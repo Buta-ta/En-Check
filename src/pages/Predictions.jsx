@@ -32,16 +32,21 @@
 //  thème de l'application, clair comme sombre, sans une seule valeur en dur.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 /*  Seules les icônes encore posées sont importées : les sept autres
     (AlertTriangle, Users, Users2, Clock, TrendingUp, Activity, ArrowRight,
     Download) ne servaient plus depuis la refonte en registre. */
-import { Sparkles, RefreshCw, ClipboardList, ShieldAlert, Building2, Filter, Target } from 'lucide-react'
+import { Sparkles, RefreshCw, ClipboardList, ShieldAlert, Filter, Target } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import FeatureService, { FEATURES } from '../services/featureService'
 import { getPredictionDashboard } from '../services/predictionService'
+import { supabase } from '../lib/supabase'
+import { useTheme } from '../contexts/ThemeContext'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 
 const ENCRE = 'var(--charte-encre)'
 const SURFACE = 'var(--charte-surface)'
@@ -192,9 +197,18 @@ const FILTRE = {
 
 export default function Predictions() {
   const navigate = useNavigate()
+  const { darkMode, toggleTheme } = useTheme()
 
   const [admin, setAdmin] = useState(null)
   const [enterpriseId, setEnterpriseId] = useState(null)
+  /*  LA COQUE : les entreprises du rail, et celle qui est ouverte.
+      `logo_url` est indispensable — une requête qui ne la ramène pas laisse
+      l'initiale du nom dans la bande, et on croit le logo perdu alors qu'il
+      n'a jamais été demandé. C'est la leçon de Pauses (26/11), de Retards
+      (25/11) et d'Annonces accueil (27/11) : la même, trois fois. On demande
+      `*`, qui porte aussi les `module_*` dont `sectionsNavAdmin` a besoin
+      pour savoir quelles rubriques montrer. */
+  const [entreprises, setEntreprises] = useState([])
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState({
     summary: {
@@ -208,14 +222,64 @@ export default function Predictions() {
   const [severityFilter, setSeverityFilter] = useState('')
   const [viewFilter, setViewFilter] = useState('all')
 
+  const loadPredictions = useCallback(async (entId) => {
+    if (!entId) return
+    setLoading(true)
+    try {
+      const { data: predictionData, error } = await getPredictionDashboard(entId)
+      if (error) throw error
+      setData(predictionData)
+    } catch (error) { console.error('Erreur loadPredictions:', error); toast.error('Impossible de charger les prédictions') } finally { setLoading(false) }
+  }, [])
+
   useEffect(() => {
     const init = async () => {
       try {
         const adminData = JSON.parse(localStorage.getItem('admin') || '{}')
         setAdmin(adminData)
-        const entId = adminData.selectedEnterprise?.id || adminData.enterprise_id
+        let entId = adminData.selectedEnterprise?.id || adminData.enterprise_id
+
+        /*  LES ENTREPRISES DU RAIL.
+            Le super-admin reçoit toute la liste — c'est elle qui fait sortir
+            la liste du sélecteur, avec le logo de chacune. L'admin simple
+            reçoit SA ligne : sans elle, la bande du rail n'a ni nom ni photo,
+            et le rail paraît vide à côté des autres pages. */
+        if (adminData.role === 'super_admin') {
+          const { data: liste } = await supabase
+            .from('enterprises')
+            .select('*')
+            .eq('is_active', true)
+            .order('name')
+          setEntreprises(liste || [])
+
+          /*  L'ENTREPRISE OUVRERTE, RETROUVÉE COMME LE TABLEAU DE BORD LA
+              RETROUVE : celle du localStorage porte la clé de l'admin, sinon
+              la dernière choisie, sinon la première de la liste. Sur la
+              version précédente de cette page, le super-admin ouvrait la vue
+              consolidée (aucune entreprise) et toutes les prédictions
+              tombaient à zéro : le service ne sait pas lire « toutes ». */
+          const derniere = localStorage.getItem(`last_enterprise_id_${adminData.id}`)
+            || localStorage.getItem('last_enterprise_id')
+          const choisie = (entId && (liste || []).find((e) => e.id === entId))
+            || (derniere && (liste || []).find((e) => e.id === derniere))
+            || (liste || [])[0]
+            || null
+          entId = choisie?.id || null
+          if (choisie) {
+            localStorage.setItem('last_enterprise_id', choisie.id)
+            if (adminData.id) localStorage.setItem(`last_enterprise_id_${adminData.id}`, choisie.id)
+          }
+        } else {
+          const { data: ligne } = await supabase
+            .from('enterprises')
+            .select('*')
+            .eq('id', entId)
+            .single()
+          setEntreprises(ligne ? [ligne] : [])
+        }
+
         setEnterpriseId(entId)
-        if (!entId && adminData.role !== 'super_admin') { toast.error('Aucune entreprise sélectionnée'); navigate('/dashboard'); return }
+        if (!entId) { toast.error('Aucune entreprise sélectionnée'); navigate('/dashboard'); return }
         if (adminData.role !== 'super_admin') {
           const hasAccess = await FeatureService.hasFeature(entId, FEATURES.PREDICTIONS)
           if (!hasAccess) { toast.error("Le module Prédictions n'est pas activé"); navigate('/dashboard'); return }
@@ -224,17 +288,24 @@ export default function Predictions() {
       } catch (error) { console.error(error); toast.error('Erreur de chargement des prédictions'); navigate('/dashboard') }
     }
     init()
-  }, [navigate])
+  }, [navigate, loadPredictions])
 
-  const loadPredictions = async (entId = enterpriseId) => {
-    if (!entId && admin?.role !== 'super_admin') return
-    setLoading(true)
-    try {
-      const targetEnterpriseId = entId || admin?.selectedEnterprise?.id || admin?.enterprise_id
-      const { data: predictionData, error } = await getPredictionDashboard(targetEnterpriseId)
-      if (error) throw error
-      setData(predictionData)
-    } catch (error) { console.error('Erreur loadPredictions:', error); toast.error('Impossible de charger les prédictions') } finally { setLoading(false) }
+  /*  CHANGER D'ENTREPRISE DANS LE RAIL RECHARGE LES PRÉDICTIONS.
+      Ce n'est pas un décor : le service travaille sur UNE entreprise. On
+      vérifie l'accès à la nouvelle, on retient le choix, et on relit. Le
+      super-admin passe toujours ; l'admin simple n'a qu'une ligne de toute
+      façon, donc rien ne bouge pour lui. */
+  const changerEntreprise = async (choix) => {
+    const id = typeof choix === 'string' ? choix : choix?.id || null
+    if (!id || id === enterpriseId) return
+    if (admin?.role !== 'super_admin') {
+      const hasAccess = await FeatureService.hasFeature(id, FEATURES.PREDICTIONS)
+      if (!hasAccess) { toast.error("Le module Prédictions n'est pas activé"); return }
+    }
+    setEnterpriseId(id)
+    localStorage.setItem('last_enterprise_id', id)
+    if (admin?.id) localStorage.setItem(`last_enterprise_id_${admin.id}`, id)
+    await loadPredictions(id)
   }
 
   const filteredAlerts = useMemo(() => {
@@ -249,16 +320,54 @@ export default function Predictions() {
     return list
   }, [data.alerts, severityFilter, viewFilter])
 
+  /*  Le rail est calculé AVANT le garde de chargement : la page doit
+      porter la coque dès la première image, sinon la barre apparaît et
+      disparaît à chaque lecture — et un changement d'entreprise la ferait
+      clignoter. Les rubriques viennent de la même fabrique que les autres
+      pages ; « Prédictions » vit dans Rapports. */
+  const sectionsNav = sectionsNavAdmin({
+    admin,
+    moduleActif: (champ) => {
+      if (admin?.role === 'super_admin') return true
+      return Boolean((entreprises || []).find((e) => e.id === enterpriseId)?.[champ])
+    },
+  })
+  const nomAdmin =
+    `${admin?.first_name || ''} ${admin?.last_name || ''}`.trim()
+    || admin?.name || admin?.email || 'Administrateur'
+  const entrepriseActive = entreprises.find((e) => e.id === enterpriseId) || null
+
+  const rail = (
+    <SidebarUnique
+      sections={sectionsNav}
+      nomAdmin={nomAdmin}
+      initialeAdmin={(admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
+      darkMode={darkMode}
+      surTheme={toggleTheme}
+      surDeconnexion={() => {
+        localStorage.removeItem('admin')
+        localStorage.removeItem('last_enterprise_id')
+        navigate('/login')
+      }}
+      entreprises={entreprises}
+      entrepriseActive={entrepriseActive}
+      surEntreprise={changerEntreprise}
+    />
+  )
+
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--charte-sable)' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-          <Sparkles size={34} color="var(--charte-aplat)" />
-          <p style={{ margin: 0, color: DOUCE, fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase' }}>
-            Lecture des signaux…
-          </p>
+      <CoqueAdmin sidebar={rail}>
+        {/*  la coque pose déjà le fond et la hauteur : on ne les redouble pas */}
+        <div style={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+            <Sparkles size={34} color="var(--charte-aplat)" />
+            <p style={{ margin: 0, color: DOUCE, fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase' }}>
+              Lecture des signaux…
+            </p>
+          </div>
         </div>
-      </div>
+      </CoqueAdmin>
     )
   }
 
@@ -276,7 +385,8 @@ export default function Predictions() {
   ]
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--charte-sable)', padding: 'clamp(14px, 3vw, 28px)' }}>
+    <CoqueAdmin sidebar={rail}>
+    <div style={{ padding: 'clamp(14px, 3vw, 28px)' }}>
       <main style={{ maxWidth: 1280, margin: '0 auto' }}>
 
         {/* ── l'onglet, au-dessus de la feuille ─────────────────────────── */}
@@ -299,11 +409,12 @@ export default function Predictions() {
               </p>
             </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => navigate('/dashboard')} style={BOUTON}>
-                <Building2 size={15} aria-hidden="true" />
-                <span>Tableau de bord</span>
-              </button>
-              <button type="button" onClick={() => loadPredictions()} style={{ ...BOUTON, backgroundColor: ENCRE, color: SURFACE }}>
+              {/*  Le bouton « Tableau de bord » est retiré (28/11) : le rail
+                  de la sidebar porte déjà le retour à l'accueil, comme sur
+                  Jours fériés. Deux chemins pour la même chose, jamais au
+                  même endroit. « Rafraîchir » reste : lui, il relit les
+                  prédictions, il ne change pas de page. */}
+              <button type="button" onClick={() => loadPredictions(enterpriseId)} style={{ ...BOUTON, backgroundColor: ENCRE, color: SURFACE }}>
                 <RefreshCw size={15} aria-hidden="true" />
                 <span>Rafraîchir</span>
               </button>
@@ -536,5 +647,6 @@ export default function Predictions() {
         }
       `}</style>
     </div>
+    </CoqueAdmin>
   )
 }
