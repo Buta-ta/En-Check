@@ -1,26 +1,6 @@
-// ═══════════════════════════════════════════════════════════
-// ✍️ LES REGISTRES DE CRAIE, SUR LE PAGNE — la peau de Rapports
-//
-// 29/11 : « Cette page on va la garder telle quelle mais on va seulement
-// appliquer le style brut adouci, double feutre. Enlever les raccourcis, le
-// bouton sombre/clair. Retravaille un peu les formes de certains blocs.
-// Remplace le bandeau motif actuel par le bandeau bogolan, en suite entoure le
-// bloc en haut par ce bogolan exactement comme dans la page Rémunération. »
-//
-// Le verrou de ce fichier est dans « **garder telle quelle** » : aucun bloc
-// déplacé, aucun libellé réécrit, aucune requête ni calcul de rapport touché.
-// Ce qui a bougé est de l'encre et de la géométrie — et deux suppressions
-// nommées. Les lois ci-dessous ne vérifient donc pas le métier (sections 5 et
-// 6 : il est le même qu'avant) mais que la peau demandée est bien posée, au
-// même endroit et de la même façon qu'à Rémunérations.
-//
-//   ① le tissu : une carte, un seul motif pour les deux bandeaux ;
-//   ② l'enveloppe : la copie de `.rw-entete`, mesurée sur les deux feuilles ;
-//   ③ les deux suppressions, et ce qu'elles emportent ;
-//   ④ la feuille : des jetons, pas une charte parallèle ;
-//   ⑤ le nsibidi qui RESTE (le blason, la frise) ;
-//   ⑥ le métier et les mots, intacts.
-// ═══════════════════════════════════════════════════════════
+// La peau Rapports : les invariants de la passe bogolan restent en vigueur,
+// sauf les points remplacés par la maquette validée : bande supérieure retirée,
+// en-tête compact et contenu déplacé dans la colonne de l'aperçu.
 
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -73,8 +53,9 @@ describe('1. le bogolan est la toile de la page', () => {
     expect((CARTE.match(/page === 'rapports'/g) || [])).toHaveLength(1)
   })
 
-  it('les deux bandeaux lisent la carte, sans motif posé à la main', () => {
-    expect(PAGE).toContain('<PageCulturalBand pathname="/rapports" />')
+  it('seul le bandeau du pied reste, sans bandeau horizontal en haut', () => {
+    expect(PAGE_NUE).not.toContain('<PageCulturalBand pathname="/rapports" />')
+    expect((PAGE_NUE.match(/<PageCulturalBand\b/g) || [])).toHaveLength(1)
     expect(PAGE).toContain('<PageCulturalBand pathname="/rapports" placement="bottom" />')
     expect(PAGE).toContain('className="rp-pied"')
     // aucun `data-cultural-motif` forcé depuis la page : la carte suffit
@@ -93,7 +74,7 @@ describe('1. le bogolan est la toile de la page', () => {
     expect(corps('.rp-pied')).not.toMatch(/(?:^|[\s;])height:/)
     expect(PARTAGE).toMatch(/\.ec-cultural-band \{[^}]*height: 76px/)
     expect(PARTAGE).toMatch(/\.ec-cultural-bottom \{ height: 32px/)
-    // et l'image du bogolan existe, en haut comme en bas
+    // le composant partagé garde ses ressources pour les autres pages et le pied
     expect(PARTAGE).toContain(".ec-cultural-band[data-cultural-motif='bogolan']")
     expect(PARTAGE).toContain('.ec-cultural-band[data-cultural-motif=\'bogolan\'].ec-cultural-bottom')
   })
@@ -147,12 +128,12 @@ describe('2. le bloc du haut est cerclé d’étoffe, comme à Rémunérations',
     expect(PAGE).toContain('className="rp-entete"')
     expect(PAGE).toContain('className="rp-entete-corps"')
     expect((PAGE.match(/className="rp-entete-corps"/g) || [])).toHaveLength(1)
-    expect(corps('.rp-entete-corps')).toContain('padding: var(--charte-espace-4) var(--charte-espace-5)')
+    expect(corps('.rp-entete-corps')).toContain('padding: var(--charte-espace-2) var(--charte-espace-3)')
     //  et l'en-tête n'a pas été mis en boîte par-dessus l'étoffe
     expect(corps('.rp-entete')).not.toMatch(/overflow: hidden/)
     //  ni cerclé deux fois : le tour d'étoffe EST le cerclage, le blason se
     //  pose dessus sans anneau à lui (un anneau dans un anneau, chap. 23)
-    expect(corps('.rp-entete-corps > svg')).not.toMatch(/box-shadow|border:/)
+    expect(PAGE_NUE).toContain('className="rp-signature"')
     expect(corps('.rp-entete-corps')).not.toMatch(/border(-top|-right|-bottom|-left)?:/)
   })
 })
@@ -178,8 +159,9 @@ describe('3. les raccourcis et la bascule sont dehors', () => {
     expect(PAGE_NUE).not.toContain('rp-bascule')
     expect(PAGE).not.toMatch(/role="switch"/)
     expect(PAGE).not.toMatch(/<Moon|<Sun\b/)
-    expect(PAGE_NUE).not.toContain('useTheme')
-    expect(PAGE_NUE).not.toMatch(/darkMode|toggleTheme/)
+    // Le seul interrupteur est celui du rail partagé, relié au thème global.
+    expect(PAGE_NUE).toContain('const { darkMode, toggleTheme } = useTheme()')
+    expect(PAGE_NUE).toContain('surTheme={toggleTheme}')
     // la page ne pose plus ni classe de thème, ni attribut
     expect(PAGE_NUE).not.toMatch(/rp-clair|data-theme=\{/)
     expect(PAGE_NUE).toMatch(/<div className="rp-page">/)
@@ -217,7 +199,7 @@ describe('4. la feuille est de l’encre, pas une charte parallèle', () => {
       expect(m[2], `bordure chiffrée : ${m[2]}`).not.toMatch(/\d+px/)
     }
     //  la règle pleine de trois : six porteurs au moins (enveloppe exceptée)
-    expect(corpsCSS.match(/var\(--rp-regle\)/g).length).toBeGreaterThanOrEqual(6)
+    expect(corpsCSS.match(/var\(--rp-regle\)/g).length).toBeGreaterThanOrEqual(4)
     expect(corpsCSS).not.toMatch(/box-shadow:[^;]*\b\d+px\s+\d+px\s+\d+px/)
     expect(corpsCSS).not.toMatch(/backdrop-filter|filter:\s*blur/)
     // la couture manquée n'est pas un style : plus un seul pointillé
@@ -270,7 +252,7 @@ describe('4. la feuille est de l’encre, pas une charte parallèle', () => {
     }
     // `50%` n'existe pas au contrôle : il passe par un jeton nommé
     expect(corps('.rp-page')).toContain('--rp-rond: 50%')
-    expect(corps('.rp-sceau-marque')).toContain('border-radius: var(--rp-rond)')
+    expect(corps('.rp-sceau-marque')).toContain('border-radius: var(--charte-rayon-champ)')
   })
 
   it('la couche de jetons ne fait que dériver la charte', () => {
@@ -289,17 +271,17 @@ describe('4. la feuille est de l’encre, pas une charte parallèle', () => {
   })
 
   it('les formes retravaillées : tampon, tuile, règle pleine', () => {
-    // un glyphe devient un tampon (badge 11) et non deux cerclages nichés
-    expect(corps('.rp-cartouche-icone')).toContain('var(--charte-rayon-badge)')
-    expect(corps('.rp-cartouche-icone')).not.toMatch(/outline|inset 0 0 0/)
+    // le composeur est compact et les états se lisent par une coche
+    expect(corps('.rp-cartouche-icone')).toContain('display: none')
+    expect(corps('.rp-sceau-marque')).toContain('order: -1')
     // les tuiles prennent le rayon tuile, le contour de deux, l'ombre de trois
     for (const tuile of ['.rp-cartouche', '.rp-apercu', '.rp-marge']) {
       expect(corps(tuile), `${tuile} n'est pas une tuile du kit`).toContain('var(--charte-rayon-tuile)')
       expect(corps(tuile)).toContain('box-shadow: var(--rp-ombre)')
-      expect(corps(tuile)).toContain('border: var(--rp-trait) solid var(--rp-ligne)')
+      expect(corps(tuile)).toContain('border: var(--rp-trait) solid var(--rp-encre)')
     }
-    // les faits du seuil sont des tampons, plus des étiquettes pointillées
-    expect(corps('.rp-seuil-fait')).toContain('border-radius: var(--charte-rayon-badge)')
+    // le contexte est une ligne discrète, pas une quatrième carte
+    expect(corps('.rp-seuil')).not.toMatch(/box-shadow|border:/)
     // le bouton du kit : capitales au jeton micro, translate à l'actif
     expect(corps('.rp-page .rp-export')).toContain('min-height: var(--rp-cadre)')
     expect(CSS).toMatch(/\.rp-page \.rp-export:active:not\(:disabled\) \{[^}]*translate\(1px, 1px\)/)
@@ -318,8 +300,8 @@ describe('4. la feuille est de l’encre, pas une charte parallèle', () => {
 
 describe('5. le nsibidi reste la signature, pas la bande', () => {
   it('le blason signe l’en-tête de la page', () => {
-    expect(PAGE).toContain('<NsibidiBlasonSvg size={48} />')
-    const blason = renderToStaticMarkup(<NsibidiBlasonSvg size={48} />)
+    expect(PAGE).toContain('<NsibidiBlasonSvg size={32} />')
+    const blason = renderToStaticMarkup(<NsibidiBlasonSvg size={32} />)
     expect(blason).toContain('viewBox="0 0 52 52"')
     expect(blason).toContain('aria-hidden="true"')
   })
@@ -369,8 +351,7 @@ describe('6. rien d’autre n’a bougé', () => {
     expect(PAGE).toContain('Composer le rapport')
     expect(PAGE).toContain('Aperçu du rapport')
     expect(PAGE).toContain('Ce que contient le rapport')
-    expect(PAGE).toContain('Les registres de craie')
-    expect(PAGE).toContain('Rapports<span>.</span>')
+    expect(PAGE).toContain('<h1 className="rp-titre">Rapports</h1>')
   })
 
   it('les rubriques restent des sceaux dessinés, pas des cases natives', () => {
@@ -390,14 +371,12 @@ describe('6. rien d’autre n’a bougé', () => {
     expect(CSS).toMatch(/@media \(max-width: 720px\) \{\n\s+\.rp-sujet-corps \{/)
     expect(CSS).toMatch(/@media \(max-width: 980px\)[\s\S]*?\.rp-apercu\s*\{[^}]*position:\s*static/)
     expect(CSS).toContain('@media (max-width: 460px)')
-    //  à 650 px, l'enveloppe ne change pas de cote de tissu : seule la plaque
-    //  se met en pile — sinon le tour d'étoffe se défera d'un côté
+    //  en poche, le cadre conserve son épaisseur et cesse d'être collant
     const bloc = CSS.slice(CSS.indexOf('@media (max-width: 650px)'))
     const nu = degommente(bloc.slice(0, bloc.indexOf('\n}', bloc.indexOf('{'))))
-    //  aucun seuil mobile sur l'enveloppe : la cote de tissu est unique, et
-    //    `.rp-entete` ne se redéclare pas en petit
+    //  aucun seuil mobile ne modifie la cote de tissu
     expect(nu).not.toMatch(/--rp-tissu/)
-    expect(nu).not.toMatch(/\.rp-entete \{/)
+    expect(nu).toMatch(/\.rp-entete \{[^}]*position: relative/ )
     expect(nu).not.toMatch(/\.rp-entete-droite/)
     expect(nu).toContain('.rp-entete-corps {')
   })

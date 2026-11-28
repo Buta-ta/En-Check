@@ -1,47 +1,6 @@
-/* ═══════════════════════════════════════════════════════════
-   ✍️ LES REGISTRES DE CRAIE, SUR LE PAGNE — page Rapports
-
-   Le 29/11, la page a été laissée TELLE QUELLE — même seuil, même
-   composeur, même aperçu, même marge, mêmes exports — et retouchée
-   d'un seul côté : l'encre. « Appliquer le style brut adouci, double
-   feutre. Enlever les raccourcis, le bouton sombre/clair. Retravaille
-   un peu les formes de certains blocs. Remplace le bandeau motif par le
-   bandeau bogolan, et entoure le bloc du haut de ce bogolan exactement
-   comme dans la page Rémunérations. »
-
-   La page s'habillait d'un indigo parallèle — 39 couleurs écrites en
-   dur, une palette de nuit et sa CLASSE `.rp-clair` posée par l'écran
-   pour le jour. Cette double peau est tombée : les valeurs vivent dans
-   `src/styles/tokens.css`, et `[data-theme='dark']` retourne l'échelle à
-   la RACINE. Une classe de page qui re-déclare vingt hex ne peut pas
-   battre la racine — deux thèmes l'un sur l'autre, c'est celui qui gagne
-   par accident. Il reste de l'indigo exactement une trace, assumée :
-   l'onyx, teinte de DATA (la rubrique « journal des pointages »), pas
-   un fond.
-
-   Le tissu, lui, est venu parce que la page EST la boucle de la paie :
-   ses exports nourissent les registres, les bulletins, la configuration
-   fiscale — le bogolan de Rémunérations et de la Paie est donc le sien,
-   en haut comme en bas. Le blason nsibidi reste sur la plaque et dans
-   le PDF : la signature du document, pas une bande.
-
-   « Double feutre », mesuré : un contour d'encre de DEUX pixels ET une
-   ombre franche à flou zéro, posées sur le même objet — jamais deux
-   anneaux l'un dans l'autre. Les pointillés de craie (le seuil, les
-   exports, l'étiquette, la marge, le pied) sont devenus des règles
-   pleines de trois : une couture manquée n'est pas un style.
-
-   Convention de placement, la même que sur toutes les pages refondues :
-
-     · retour au tableau de bord ....... en haut, à gauche
-     · sélecteur d'entreprise .......... dans le seuil
-     · action principale (exporter) .... à la fin du composeur
-
-   Deux repères sont tombés avec cette passe : la bascule clair / sombre
-   de l'en-tête — le thème est une décision du rail, pas d'un écran — et
-   les raccourcis vers les autres pages du seuil — ils disaient deux
-   fois ce que la barre latérale dit déjà.
-   ═══════════════════════════════════════════════════════════ */
+/* Rapports : maquette validée, cadre bogolan élargi et deux colonnes.
+   Le bandeau supérieur séparé a été retiré ; le bandeau du pied reste.
+   Palette, thèmes et proportions reposent sur les jetons de la charte. */
 
 /*  ── LA COUCHE DE JETONS : des alias, pas des couleurs ──────────────────
     Une couleur écrite ici serait une charte parallèle, et c'est exactement
@@ -150,25 +109,14 @@
 
 /* ── 1. L'en-tête : le bloc cerclé d'étoffe ───────────────── */
 
-/*  LA PLANQUE. Le mot de l'ancienne feuille était `bordure de craie` : une
-    bande de 9 px de pointillés, posée entre le bandeau et l'en-tête. Elle est
-    tombée, remplacée par ce que fait Rémunérations — l'en-tête EST un champ de
-    papier CERCLÉ d'étoffe, le tissu fait le tour (dessus, dessous, deux
-    liserés), il est à cru sur le bord du bloc, et la plaque est reculée de son
-    épaisseur. Le contour, ici, c'est le tissage : aucun trait d'encre sur la
-    plaque, aucun carré de cuivre aux coins — ils dédoubleraient ce que la
-    bande dit déjà.
-
-    Collé en haut, comme à Rémunérations (`position: sticky`, `top: 0`, la cage
-    peint le fond plat) : le défilement reste celui de la page, aucune hauteur à
-    compenser. Cette constance est la deuxième moitié de la demande du 29/11. */
+/* Le titre est dans le cadre bogolan, aligné sur les cartes du contenu. */
 .rp-entete {
   position: sticky;
   top: 0;
   z-index: 20;
   isolation: isolate;
   display: block;
-  width: min(1480px, 100%);
+  width: min(1432px, calc(100% - 2 * var(--charte-espace-5)));
   margin: 0 auto;
   padding: var(--rp-tissu);
   background-color: var(--rp-nuit);
@@ -221,8 +169,8 @@
   display: flex;
   align-items: center;
   gap: var(--charte-espace-3);
-  flex-wrap: wrap;
-  padding: var(--charte-espace-4) var(--charte-espace-5);
+  min-width: 0;
+  padding: var(--charte-espace-2) var(--charte-espace-3);
 }
 
 /* ── 2. Ce qui est posé sur la plaque ─────────────────────── */
@@ -252,29 +200,11 @@
   border-color: var(--rp-douce);
 }
 
-/*  Le blason se pose TEL QUEL, sans cerclage : il est le second dessin de la
-    plaque, et le tour d'étoffe en est déjà un. Un anneau autour du sceau dans
-    un bloc cerclé d'étoffe, c'est un anneau dans un anneau — exactement ce que
-    le feutre interdit. Seule sa prise au raglan se déclare ici. */
-.rp-entete-corps > svg {
-  flex: none;
-}
-
 .rp-titre-bloc {
-  display: flex;
-  flex-direction: column;
-  gap: var(--charte-espace-1);
   min-width: 0;
-  flex: 1 1 300px;
+  flex: 1 1 auto;
 }
 
-.rp-eyebrow {
-  font-size: var(--charte-taille-micro);
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--rp-ocre);
-}
 
 .rp-titre {
   margin: 0;
@@ -285,16 +215,25 @@
   color: var(--rp-encre);
 }
 
-.rp-titre span {
-  color: var(--rp-ocre);
+
+
+.rp-signature {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  flex: none;
+  color: var(--rp-encre);
 }
 
-.rp-sous-titre {
-  margin: var(--charte-espace-1) 0 0;
-  max-width: 68ch;
-  font-size: var(--charte-taille-corps);
-  line-height: 1.5;
-  color: var(--rp-douce);
+.rp-signature span {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.15;
+}
+
+.rp-signature small {
+  font-size: var(--charte-taille-micro);
 }
 
 /* ── 3. La coque ──────────────────────────────────────────── */
@@ -302,27 +241,19 @@
 .rp-coque {
   width: min(1480px, 100%);
   margin: 0 auto;
-  padding: var(--charte-espace-4) var(--charte-espace-5) var(--charte-espace-6);
+  padding: var(--charte-espace-3) var(--charte-espace-5) var(--charte-espace-6);
   flex: 1 1 auto;
 }
 
 /* ── 4. Le seuil : ce que le rapport compte ───────────────── */
 
-/*  La rangée « Aller à » est tombée avec les raccourcis : un seuil cerclé
-    d'une règle de trois, fermé, sans gouttière de navigation. Le liseré de
-    terre de 3 px tenait le rôle du tissage sur un fond : il reste, mais
-    d'encre. */
+/* Une seule ligne de contexte, avant le composeur. */
 .rp-seuil {
   display: flex;
   align-items: center;
-  gap: var(--charte-espace-3) var(--charte-espace-5);
   flex-wrap: wrap;
-  padding: var(--charte-espace-3) var(--charte-espace-4);
-  background: var(--rp-panneau);
-  border: var(--rp-trait) solid var(--rp-ligne);
-  border-top: var(--rp-regle) solid var(--rp-terre);
-  border-radius: var(--charte-rayon-carte);
-  box-shadow: var(--rp-ombre);
+  padding: 0 0 var(--charte-espace-2);
+  color: var(--rp-douce);
 }
 
 .rp-seuil-entreprise {
@@ -337,32 +268,27 @@
   flex: none;
   font-size: var(--charte-taille-micro);
   font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--rp-ocre);
+  color: var(--rp-encre);
 }
 
 .rp-seuil-nom {
-  font-size: var(--charte-taille-corps);
-  font-weight: 700;
+  font-size: var(--charte-taille-micro);
+  font-weight: 600;
   color: var(--rp-encre);
   overflow-wrap: anywhere;
 }
 
-/*  un fait du rapport : un tampon, pas une étiquette collée. Le pointillé de
-    craie est devenu un contour d'encre de deux, second passage du feutre. */
 .rp-seuil-fait {
   display: inline-flex;
   align-items: center;
   gap: var(--charte-espace-1);
-  padding: var(--charte-espace-1) var(--charte-espace-2);
   font-size: var(--charte-taille-micro);
-  font-weight: 600;
   color: var(--rp-douce);
-  background: var(--rp-creux);
-  border: var(--rp-trait) solid var(--rp-ligne);
-  border-radius: var(--charte-rayon-badge);
-  white-space: nowrap;
+}
+
+.rp-seuil-fait::before {
+  content: '·';
+  color: var(--rp-douce);
 }
 
 .rp-seuil-fait svg {
@@ -374,10 +300,9 @@
 
 .rp-atelier {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 400px);
-  gap: var(--charte-espace-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--charte-espace-3);
   align-items: start;
-  margin-top: var(--charte-espace-4);
 }
 
 .rp-colonne {
@@ -387,17 +312,11 @@
   gap: var(--charte-espace-4);
 }
 
-/*  Le cartouche : une tuile posée sur le sable. Avant, c'était un panneau
-    d'indigo cerclé d'un filet de craie à 1 px sur un fond nuit — le cerclage
-    ne se voyait pas. Il prend le rayon tuile (12), le contour d'encre de deux
-    et l'ombre dure de trois ; la règle de trois en haut est le premier passage
-    de feutre, l'ombre le second. */
 .rp-cartouche {
   position: relative;
   padding: var(--charte-espace-4);
   background: var(--rp-panneau);
-  border: var(--rp-trait) solid var(--rp-ligne);
-  border-top: var(--rp-regle) solid var(--rp-encre);
+  border: var(--rp-trait) solid var(--rp-encre);
   border-radius: var(--charte-rayon-tuile);
   box-shadow: var(--rp-ombre);
 }
@@ -409,19 +328,8 @@
   margin-bottom: var(--charte-espace-3);
 }
 
-/*  le glyphe devient un TAMPON : rayon badge 11, contour d'encre de deux,
-    lavis de surface en second passage. Il était un carré de 1 px cerclé d'un
-    filet — deux cerclages sur le même objet, ce que la double feutre interdit */
 .rp-cartouche-icone {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--rp-glyphe);
-  height: var(--rp-glyphe);
-  color: var(--rp-ocre);
-  background: var(--rp-creux);
-  border: var(--rp-trait) solid var(--rp-ligne);
-  border-radius: var(--charte-rayon-badge);
+  display: none;
 }
 
 .rp-cartouche-titres {
@@ -461,9 +369,7 @@
   gap: var(--charte-espace-1);
   font-size: var(--charte-taille-micro);
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--rp-ocre);
+  color: var(--rp-encre);
 }
 
 .rp-etiquette svg {
@@ -472,12 +378,12 @@
 
 .rp-champs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--charte-espace-3);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--charte-espace-2);
 }
 
 .rp-champ--large {
-  grid-column: 1 / -1;
+  min-width: 0;
 }
 
 /*  un champ du kit : 38 px, rayon champ, deux pixels d'encre ; la flèche est
@@ -494,7 +400,6 @@
   background-color: var(--rp-creux);
   border: var(--rp-trait) solid var(--rp-ligne-forte);
   border-radius: var(--charte-rayon-champ);
-  outline: none;
   transition: border-color var(--charte-duree) var(--charte-easing);
 }
 
@@ -531,17 +436,12 @@
 
 /* ── 6 bis. Le sujet du rapport ───────────────────────────── */
 
-/*  Pas un simple menu : un cartouche qui dit QUI est le rapport. Le cadre
-    d'encre se resserre d'une règle de trois dès qu'on vise une personne — le
-    document n'est plus une liste, c'est un dossier. */
+/* La recherche reste utilisable malgré la disposition compacte. */
 .rp-sujet {
   display: flex;
   flex-direction: column;
   gap: var(--charte-espace-2);
-  padding: var(--charte-espace-3);
-  background: var(--rp-creux);
-  border: var(--rp-trait) solid var(--rp-ligne);
-  border-radius: var(--charte-rayon-carte);
+  margin-top: var(--charte-espace-3);
 }
 
 
@@ -594,7 +494,6 @@
   color: var(--rp-encre);
   background: none;
   border: 0;
-  outline: none;
 }
 
 .rp-page .rp-recherche input::placeholder {
@@ -618,7 +517,6 @@
   background-size: 12px 7px;
   border: var(--rp-trait) solid var(--rp-ligne-forte);
   border-radius: var(--charte-rayon-champ);
-  outline: none;
   text-overflow: ellipsis;
   cursor: pointer;
   transition: border-color var(--charte-duree) var(--charte-easing);
@@ -641,28 +539,25 @@
 
 .rp-sceaux {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--charte-espace-2);
 }
 
-/*  une rubrique est un SCEAU : la tuile du kit, cerclée de deux, et son état
-    dit par un liseré de trois à gauche — l'état d'un sceau, c'est son encre,
-    pas une couleur de décor. `opacity: .45` est tombé : une rubrique éteinte
-    se lit sur le lavis de surface désactivée du kit, à contraste entier. */
+/* Boutons à coche : le texte et aria-pressed portent aussi l’état. */
 .rp-page .rp-sceau {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--charte-espace-2);
   width: 100%;
-  padding: var(--charte-espace-2) var(--charte-espace-3);
+  min-height: var(--rp-cadre);
+  padding: var(--charte-espace-2);
   text-align: left;
   font: inherit;
-  color: var(--rp-douce);
-  background: var(--rp-creux);
-  border: var(--rp-trait) solid var(--rp-ligne);
-  border-left: var(--rp-regle) solid var(--rp-ligne-forte);
-  border-radius: var(--charte-rayon-carte);
+  color: var(--rp-encre);
+  background: var(--rp-panneau);
+  border: var(--rp-trait) solid var(--rp-ligne-forte);
+  border-radius: var(--charte-rayon-champ);
   cursor: pointer;
   transition: border-color var(--charte-duree) var(--charte-easing),
     background-color var(--charte-duree) var(--charte-easing);
@@ -713,21 +608,12 @@
 }
 
 .rp-sceau-icone {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--rp-sceau);
-  height: var(--rp-sceau);
-  color: var(--rp-ocre);
-  background: var(--rp-panneau);
-  border: var(--rp-trait) solid var(--rp-ligne);
-  border-radius: var(--charte-rayon-badge);
+  display: none;
 }
 
 .rp-sceau-texte {
   display: flex;
   flex-direction: column;
-  gap: var(--charte-espace-1);
   min-width: 0;
   flex: 1;
 }
@@ -740,23 +626,26 @@
 }
 
 .rp-sceau-desc {
-  font-size: var(--charte-taille-micro);
-  line-height: 1.4;
-  color: var(--rp-faible);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/*  la pastille de coche, dessinée — jamais une case native. Ronde, remplie de
-    la teinte de l'état, l'encre du signe dedans : un seul cerclage. */
+/* La coche précède le libellé comme sur la maquette validée. */
 .rp-sceau-marque {
   display: grid;
   place-items: center;
+  order: -1;
   flex: none;
   width: var(--rp-marque);
   height: var(--rp-marque);
   color: var(--rp-panneau);
   background: transparent;
   border: var(--rp-trait) solid var(--rp-ligne-forte);
-  border-radius: var(--rp-rond);
+  border-radius: var(--charte-rayon-champ);
   transition: background-color var(--charte-duree) var(--charte-easing),
     border-color var(--charte-duree) var(--charte-easing);
 }
@@ -791,6 +680,22 @@
   border-color: var(--rp-terre);
 }
 
+.rp-sceau:disabled .rp-sceau-desc {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  font-size: var(--charte-taille-micro);
+}
+
+.rp-rubriques-titre {
+  margin: var(--charte-espace-3) 0 var(--charte-espace-2);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+}
+
 /* les deux sous-options des jours fériées, fermées d'une règle de trois */
 .rp-sous-sceaux {
   display: grid;
@@ -801,20 +706,14 @@
   border-top: var(--rp-regle) solid var(--rp-ligne);
 }
 
-/*  la note d'aide : un lavis et un liseré de trois, pas un encadré de
-    pointillés — la règle pleine est le second passage, le lavis le premier */
 .rp-note {
   display: flex;
   align-items: flex-start;
   gap: var(--charte-espace-2);
   margin: var(--charte-espace-2) 0 0;
-  padding: var(--charte-espace-2) var(--charte-espace-3);
   font-size: var(--charte-taille-micro);
   line-height: 1.5;
   color: var(--rp-douce);
-  background: color-mix(in srgb, var(--rp-ocre) 6%, var(--rp-panneau));
-  border-left: var(--rp-regle) solid color-mix(in srgb, var(--rp-ocre) 45%, transparent);
-  border-radius: 0 var(--charte-rayon-champ) var(--charte-rayon-champ) 0;
 }
 
 .rp-note svg {
@@ -848,7 +747,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--charte-espace-2);
-  flex: 1 1 180px;
+  flex: 0 1 auto;
   min-height: var(--rp-cadre);
   padding: var(--charte-espace-2) var(--charte-espace-3);
   font: inherit;
@@ -912,18 +811,14 @@
 
 /* ── 9. L'aperçu : la marge du scribe ────────────────────── */
 
-/*  posée dans la même colonne, collée sous l'en-tête cerclé : le cartouche
-    du haut fait 24 px de tissu plus sa marge, l'aperçu part du même bord. */
 .rp-apercu {
-  position: sticky;
-  top: var(--charte-espace-5);
+  position: static;
   display: flex;
   flex-direction: column;
-  gap: var(--charte-espace-3);
+  gap: var(--charte-espace-2);
   padding: var(--charte-espace-4);
   background: var(--rp-panneau);
-  border: var(--rp-trait) solid var(--rp-ligne);
-  border-top: var(--rp-regle) solid var(--rp-encre);
+  border: var(--rp-trait) solid var(--rp-encre);
   border-radius: var(--charte-rayon-tuile);
   box-shadow: var(--rp-ombre);
 }
@@ -940,11 +835,9 @@
   align-items: center;
   gap: var(--charte-espace-2);
   margin: 0;
-  font-size: var(--charte-taille-micro);
+  font-size: var(--charte-taille-corps);
   font-weight: 700;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--rp-ocre);
+  color: var(--rp-encre);
 }
 
 .rp-actualiser {
@@ -979,10 +872,8 @@
 
 .rp-apercu-lignes {
   display: flex;
-  flex-direction: column;
-  gap: var(--charte-espace-1);
-  padding-bottom: var(--charte-espace-3);
-  border-bottom: var(--rp-regle) solid var(--rp-ligne);
+  flex-wrap: wrap;
+  gap: var(--charte-espace-1) var(--charte-espace-3);
 }
 
 .rp-apercu-ligne {
@@ -1232,7 +1123,7 @@
 .rp-marge {
   padding: var(--charte-espace-4);
   background: var(--rp-panneau);
-  border: var(--rp-trait) solid var(--rp-ligne);
+  border: var(--rp-trait) solid var(--rp-encre);
   border-radius: var(--charte-rayon-tuile);
   box-shadow: var(--rp-ombre);
 }
@@ -1241,14 +1132,10 @@
   display: flex;
   align-items: center;
   gap: var(--charte-espace-2);
-  margin: 0 0 var(--charte-espace-3);
-  padding-bottom: var(--charte-espace-2);
-  font-size: var(--charte-taille-micro);
+  margin: 0 0 var(--charte-espace-2);
+  font-size: var(--charte-taille-corps);
   font-weight: 700;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--rp-ocre);
-  border-bottom: var(--rp-regle) solid var(--rp-ligne);
+  color: var(--rp-encre);
 }
 
 .rp-marge-liste {
@@ -1266,7 +1153,7 @@
   gap: var(--charte-espace-2);
   font-size: var(--charte-taille-micro);
   line-height: 1.45;
-  color: var(--rp-douce);
+  color: var(--rp-encre);
 }
 
 .rp-marge-ligne svg {
@@ -1296,9 +1183,7 @@
 
 /* ── 11. Le pied ──────────────────────────────────────────── */
 
-/*  la bande basse est au bogolan comme celle du haut — une page ne porte pas
-    deux tissus. Sa hauteur de 32 px est celle de toutes les pages, réglée par
-    la feuille partagée du bandeau : rien à redéclarer ici. */
+/* Le pied reste partagé avec les autres pages au bogolan. */
 .rp-pied {
   margin-top: auto;
   line-height: 0;
@@ -1326,8 +1211,16 @@
 /* ── 13. Adaptations ──────────────────────────────────────── */
 
 @media (max-width: 1180px) {
-  .rp-atelier {
-    grid-template-columns: minmax(0, 1fr) 340px;
+  .rp-sceaux {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rp-champs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rp-champ--large {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1364,7 +1257,6 @@
   }
 
   .rp-champs,
-  .rp-sceaux,
   .rp-sous-sceaux {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1385,44 +1277,39 @@
 }
 
 @media (max-width: 650px) {
-  /*  SUR TÉLÉPHONE, SEULE LA PLAQUE SE MET EN PILE. L'étoffe ne change pas de
-      cote — pas de seuil mobile sur `--rp-tissu`, exactement comme à
-      Rémunérations dont la feuille n'a aucun point d'arrêt sur son cartouche :
-      un tour de tissu qui s'amincit d'un côté seulement se défait aux coins,
-      là où les deux fichiers se rejoignent. */
   .rp-entete-corps {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    align-items: center;
-    gap: var(--charte-espace-2) var(--charte-espace-3);
-    padding: var(--charte-espace-2) var(--charte-espace-3);
+    gap: var(--charte-espace-2);
+    padding: var(--charte-espace-2);
   }
 
-  .rp-entete-corps > .rp-retour {
-    grid-column: 1;
-    grid-row: 1;
+  .rp-entete {
+    width: calc(100% - 2 * var(--charte-espace-4));
+    position: relative;
   }
 
-  .rp-entete-corps > svg {
-    grid-column: 2;
-    grid-row: 1;
+  .rp-coque {
+    padding-right: var(--charte-espace-4);
+    padding-left: var(--charte-espace-4);
   }
 
-  .rp-entete-corps > .rp-titre-bloc {
-    grid-column: 3;
-    grid-row: 1;
+  .rp-page .rp-recherche,
+  .rp-page .rp-select-employe,
+  .rp-page .rp-sceau,
+  .rp-actualiser {
+    min-height: 44px;
   }
 
-  .rp-sous-titre {
-    font-size: var(--charte-taille-micro);
-  }
-
-  .rp-seuil {
-    padding: var(--charte-espace-2) var(--charte-espace-3);
+  .rp-page .rp-recherche input,
+  .rp-page .rp-select-employe {
+    font-size: 16px;
   }
 }
 
 @media (max-width: 460px) {
+  .rp-sceaux {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .rp-cartouche,
   .rp-apercu,
   .rp-marge {
@@ -1431,6 +1318,12 @@
 
   .rp-mesures {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .rp-signature svg {
+    display: none;
   }
 }
 
