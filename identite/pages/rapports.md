@@ -63,3 +63,17 @@
 - Notation V1–V5 : en attente de revue humaine.
 - Dérogation : la suppression du bandeau supérieur est une instruction explicite
   du fondateur pour cette page ; le cadre reste celui déjà validé au bogolan.
+
+## 7. Reprise : sidebar, rail et profils des entreprises
+
+- Instruction du fondateur : ramener la sidebar et son rail sur la page, avec
+  les images de profil des entreprises. Modèle partagé : `CoqueAdmin`,
+  `SidebarUnique`, `SelecteurEntreprise` et `sectionsNavAdmin`.
+- Le super-admin conserve la vue consolidée et le choix des entreprises ; un
+  administrateur ordinaire ne voit que l'entreprise de son périmètre.
+- Le formulaire et le rail pilotent la même sélection. Logo public ou signé,
+  repli sur initiale ; pas de nouveau thème ou bouton de navigation local.
+- Vérification visuelle en clair et sombre, sur grand et petit écran : en
+  attente. Suite Vitest : 222 fichiers / 3 190 tests réussis ; build réussi ;
+  lint gate : 0 erreur, 7 avertissements préexistants. Charte : dette globale
+  C1/C9/C10 inchangée. Voir `docs/RAPPORTS-SIDEBAR.md`.
