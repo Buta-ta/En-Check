@@ -108,8 +108,8 @@ describe('2. la page : ce que le changement de tissu ne doit pas emporter', () =
   })
 
   it('garde ses libellés, hors des bandeaux', () => {
-    //  le changement de tissu n'a pas fait tourner un mot de la page
-    for (const mot of ['Les registres de craie', 'Composer le rapport',
+    //  les libellés fonctionnels subsistent dans la maquette validée
+    for (const mot of ['Rapports', 'Composer le rapport',
       'Aperçu du rapport', 'Ce que contient le rapport',
       'Télécharger le PDF', 'PDF graphique', 'Télécharger le tableur']) {
       expect(page).toContain(mot)

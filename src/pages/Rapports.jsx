@@ -39,7 +39,7 @@ import './Rapports.css'
 import {
   ArrowLeft, Calendar, Building2, FileText, Download,
   FileSpreadsheet, Users, Clock, CheckCircle, AlertTriangle,
-  Timer, CalendarOff, Sparkles, Eye, RefreshCw, CalendarDays,
+  Timer, CalendarOff, Eye, RefreshCw, CalendarDays,
   TrendingUp, MapPin, Search, Coffee, Wallet
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -2659,14 +2659,6 @@ export default function Rapports() {
 
   return (
     <div className="rp-page">
-      {/*  le bandeau du haut est au BOGOLAN depuis le 29/11 (« remplace le
-            bandeau motif actuel par le bandeau bogolan ») : la page habille le
-            tissu des registres de paie, puisque c'est lui qui reçoit ses
-            exports. La carte des motifs (`culturalMotif.js`) est la seule
-            source — le blason nsibidi reste sur la plaque et dans le PDF, lui,
-            c'est la signature du document, pas une bande. */}
-      <PageCulturalBand pathname="/rapports" />
-
       <header className="rp-entete">
         <div className="rp-entete-corps">
           <button
@@ -2679,17 +2671,13 @@ export default function Rapports() {
             <ArrowLeft size={16} />
           </button>
 
-        <NsibidiBlasonSvg size={48} />
-
-        <div className="rp-titre-bloc">
-          <span className="rp-eyebrow">Les registres de craie</span>
-          <h1 className="rp-titre">
-            Rapports<span>.</span>
-          </h1>
-          <p className="rp-sous-titre">
-            Choisissez une période et ce que le rapport doit compter, puis exportez-le en PDF ou en tableur.
-          </p>
-        </div>
+          <div className="rp-titre-bloc">
+            <h1 className="rp-titre">Rapports</h1>
+          </div>
+          <div className="rp-signature">
+            <NsibidiBlasonSvg size={32} />
+            <span><strong>En-Check</strong><small>Gestion RH</small></span>
+          </div>
 
         </div>
       </header>
@@ -2825,6 +2813,7 @@ export default function Rapports() {
                 </div>
               </div>
 
+              <p className="rp-rubriques-titre">Rubriques à inclure</p>
               <div className="rp-sceaux" role="group" aria-label="Rubriques du rapport">
                 {SCEAUX.map(({ cle, ton, Icone, titre, desc, actif, bascule, bloque }) => (
                   <button
@@ -2938,10 +2927,13 @@ export default function Rapports() {
               </div>
             </section>
 
-            {/* ── La marge : ce que le rapport contient ── */}
+          </div>
+
+          {/* Contenu et aperçu composent la colonne de droite. */}
+          <aside className="rp-colonne">
             <section className="rp-marge" aria-labelledby="rp-marge-titre">
               <h2 className="rp-marge-titre" id="rp-marge-titre">
-                <Sparkles size={12} aria-hidden="true" />
+                <FileText size={17} aria-hidden="true" />
                 Ce que contient le rapport
               </h2>
               <ul className="rp-marge-liste">
@@ -2953,10 +2945,6 @@ export default function Rapports() {
                 ))}
               </ul>
             </section>
-          </div>
-
-          {/* ── La marge du scribe : l'aperçu ── */}
-          <aside className="rp-colonne">
             <section className="rp-apercu" aria-labelledby="rp-apercu-titre">
               <div className="rp-apercu-tete">
                 <h2 className="rp-apercu-titre" id="rp-apercu-titre">
