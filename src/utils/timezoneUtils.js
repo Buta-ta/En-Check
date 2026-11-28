@@ -295,18 +295,53 @@ export const minutesDeBascule = (valeur) => {
 }
 
 /**
- * Le nom de la journée de travail d'un pointage : on recule de la bascule, puis
- * on lit le jour local. Avec une bascule à minuit, c'est le jour local.
+ * Le nom de la journée de travail d'un pointage.
+ *
+ * ⚠️ DÉCISION B — LA BASCULE EST UNE HEURE D'HORLOGE, PAS UNE DURÉE.
+ * Un pointage appartient à la journée J si son heure LOCALE a atteint la
+ * bascule ce jour-là ; sinon, il appartient à J−1.
+ *
+ * Ce que faisait le code avant (convention A, abandonnée) : il reculait de
+ * `bascule` minutes de TEMPS RÉEL, puis lisait le jour local. Aux
+ * changements d'heure, ce recul ne correspond plus à un recul d'horloge.
+ * Écarts mesurés, fuseau Europe/Paris, bascule 04:00 :
+ *   · printemps (dim 28/03/2027) : 04:00 → 04:59 — A disait SAMEDI, B dit
+ *     DIMANCHE ;
+ *   · automne   (dim 25/10/2026) : 03:00 → 03:59 — A disait DIMANCHE, B dit
+ *     SAMEDI.
+ * Même ampleur dans les deux sens : 60 minutes, deux fois par an.
+ * Porto-Novo (aucun changement d'heure) : AUCUN écart, à aucune minute.
+ *
+ * ⚠️ L'intérêt de B n'est pas seulement la justesse : c'est que la phrase
+ * « avant 04:00, c'est la veille » devient vraie TOUS les jours, y compris
+ * aux transitions, au lieu de demander une explication une fois par an.
+ *
+ * ⚠️ `jourDeTravailEnCours` ouvre déjà la journée avec une HEURE LOCALE
+ * (`heureLocaleVersUTC(cle, bascule/60, …)`). Les deux fonctions parlent
+ * désormais la même langue.
+ *
+ * ⚠️ Avec une bascule à 0 — le défaut, et le seul cas atteignable tant
+ * qu'aucun écran ne règle la bascule — A et B sont identiques.
  */
 export const jourDeTravail = (utcDateString, timezone, basculeMinutes = 0) => {
   const bascule = Number(basculeMinutes)
-  if (!Number.isFinite(bascule) || bascule <= 0) return jourLocal(utcDateString, timezone)
+  const jour = jourLocal(utcDateString, timezone)
+  //  Bascule nulle ou invalide : le jour local, sans détour.
+  if (!Number.isFinite(bascule) || bascule <= 0) return jour
+  //  Jour illisible : on ne fabrique rien.
+  if (!jour) return jour
 
-  const date = utcDateString instanceof Date ? utcDateString : new Date(utcDateString)
-  if (Number.isNaN(date.getTime())) return jourLocal(utcDateString, timezone)
+  const parties = getPartsLocaux(utcDateString, timezone)
+  const minutes = parties.heures * 60 + parties.minutes
+  const borne = Math.min(Math.round(bascule), 1439)
 
-  const decale = new Date(date.getTime() - Math.min(bascule, 1439) * 60000)
-  return jourLocal(decale.toISOString(), timezone)
+  //  L'horloge locale a atteint la bascule : on est dans la journée du jour.
+  if (minutes >= borne) return jour
+
+  //  Sinon, on est encore la veille.
+  const d = new Date(`${jour}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
 }
 
 // ───────────────────────────────────────────────────────────────────────────
