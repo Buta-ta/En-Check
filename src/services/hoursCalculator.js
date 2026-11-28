@@ -15,6 +15,7 @@ import {
   formaterHeureLocale,
   minutesDepuisMinuit,
   jourLocal,
+  getPartsLocaux,
   heureLocaleVersUTC,
 } from '../utils/timezoneUtils'
 import {
@@ -1249,8 +1250,21 @@ function minutesDeBascule(valeur) {
   return Number.isFinite(minutes) ? Math.max(0, Math.min(1439, minutes)) : 0
 }
 
-//  Le nom de la journée de travail d'un instant : on recule de la bascule, puis
-//  on prend le jour local (dans le fuseau de l'entreprise). Avec une bascule à minuit, c'est le jour local.
+//  Le nom de la journée de travail d'un instant, dans le fuseau de
+//  l'entreprise.
+//
+//  ⚠️ DÉCISION B — LA BASCULE EST UNE HEURE D'HORLOGE, PAS UNE DURÉE.
+//  Un pointage appartient à la journée J si son heure LOCALE a atteint la
+//  bascule ; sinon, il appartient à J−1.
+//
+//  ⚠️ Ce que faisait le code avant (convention A, abandonnée) : reculer de
+//  `bascule` minutes de TEMPS RÉEL. Aux changements d'heure, ce recul ne
+//  correspond plus à un recul d'horloge. Écarts mesurés (Europe/Paris,
+//  bascule 04:00) : printemps 04:00 → 04:59, automne 03:00 → 03:59.
+//
+//  ⚠️ `jourDeTravail` (timezoneUtils) applique la même convention : les deux
+//  chemins doivent rester d'accord, sinon un même pointage change de journée
+//  selon l'écran qui l'affiche.
 function cleJourDeTravail(date, basculeMinutes = 0, fuseau = null) {
   const bascule = minutesDeBascule(basculeMinutes)
   const d = date instanceof Date ? date : new Date(date)
@@ -1260,8 +1274,17 @@ function cleJourDeTravail(date, basculeMinutes = 0, fuseau = null) {
   //  le 26 à Porto-Novo : la journée de travail changeait de date selon
   //  l'appareil qui regardait. Un employé du Bénin à 00:30 voyait la veille.
   if (!bascule) return jourLocal(d, fuseau) || toDateKeyLocal(d)
-  const decale = new Date(d.getTime() - bascule * 60000)
-  return jourLocal(decale, fuseau) || toDateKeyLocal(decale)
+
+  const jour = jourLocal(d, fuseau) || toDateKeyLocal(d)
+  //  L'horloge locale a atteint la bascule : journée du jour même.
+  const p = getPartsLocaux(d, fuseau)
+  if (!p?.jourISO) return jour
+  if (p.heures * 60 + p.minutes >= bascule) return jour
+
+  //  Sinon : la veille.
+  const veille = new Date(`${jour}T00:00:00Z`)
+  veille.setUTCDate(veille.getUTCDate() - 1)
+  return veille.toISOString().slice(0, 10)
 }
 
 //  La journée de travail est-elle FINIE ?
