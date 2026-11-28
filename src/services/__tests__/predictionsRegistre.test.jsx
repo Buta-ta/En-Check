@@ -28,6 +28,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 
+import { ThemeProvider } from '../../contexts/ThemeContext'
 import Predictions from '../../pages/Predictions'
 
 const SOURCE = readFileSync('src/pages/Predictions.jsx', 'utf8')
@@ -89,6 +90,23 @@ const DONNEES = vi.hoisted(() => ({
   ],
 }))
 
+/*  LES ENTREPRISES DU RAIL — avec `logo_url`, sans quoi la pastille
+    retombe sur l'initiale et on croit le logo perdu. Deux entreprises :
+    c'est ce qui fait sortir la LISTE du sélecteur, et c'est là que les
+    images doivent apparaître. */
+const ENTREPRISES = vi.hoisted(() => [
+  { id: 'ent-1', name: 'Kandi Agro', code: 'KAN', logo_url: 'https://exemple.supabase.co/storage/v1/object/public/photos/kandi.png', module_predictions: true },
+  { id: 'ent-2', name: 'Parakou Coton', code: 'PAR', logo_url: 'https://exemple.supabase.co/storage/v1/object/public/photos/parakou.png', module_predictions: true },
+])
+vi.mock('../../lib/supabase', () => {
+  const requete = {
+    select: () => requete, eq: () => requete, order: () => requete,
+    single: async () => ({ data: ENTREPRISES[0], error: null }),
+    then: (suite) => Promise.resolve({ data: ENTREPRISES, error: null }).then(suite),
+  }
+  return { supabase: { from: () => requete } }
+})
+
 vi.mock('../../services/predictionService', () => ({
   getPredictionDashboard: vi.fn(async () => ({ data: DONNEES, error: null })),
 }))
@@ -117,7 +135,11 @@ afterEach(async () => {
 
 const afficher = async () => {
   await act(async () => {
-    racine.render(<MemoryRouter><Predictions /></MemoryRouter>)
+    racine.render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/predictions']}><Predictions /></MemoryRouter>
+      </ThemeProvider>,
+    )
   })
   // le chargement est asynchrone : une seconde passe laisse le `useEffect`
   // poser les données du service avant qu'on lise le document.
@@ -207,6 +229,92 @@ describe('le statut se lit sans la couleur', () => {
     //  dans le code, et il ne se confond pas avec un trait d'union à l'œil.
     expect(CODE).toMatch(/u2212\$\{corps\}/)
     expect(CODE).not.toContain("${v > 0 ? '+' : ''}")
+  })
+})
+
+// ── 3 bis. LA BARRE ET SON RAIL — et les logos des entreprises ────────────
+describe('la page porte la barre et son rail', () => {
+  it('rend la coque partagée, pas une barre réécrite pour elle', () => {
+    //  Le modèle est `CoqueAdmin` + `SidebarUnique` : une page qui
+    //  redessinerait la barre pour soi-même serait la barre d'avant, en
+    //  deux exemplaires.
+    expect(CODE).toContain('<CoqueAdmin')
+    expect(CODE).toContain('<SidebarUnique')
+    expect(CODE).toContain('sectionsNavAdmin({')
+    //  et sur l'écran de chargement aussi : la barre ne doit pas
+    //  apparaître puis disparaître à chaque lecture.
+    const garde = CODE.slice(CODE.indexOf('if (loading)'), CODE.indexOf('const s = data.summary'))
+    expect(garde).toContain('<CoqueAdmin')
+  })
+
+  it('demande `logo_url` — sinon pas de logo, quoi qu’on affiche', () => {
+    //  La leçon de Pauses / Retards / Annonces accueil, trois fois la même :
+    //  une requête qui ramène `id, name` laisse l'initiale dans la bande.
+    expect(CODE).toMatch(/from\('enterprises'\)[\s\S]{0,120}?select\('\*'\)/)
+    expect(CODE).not.toMatch(/from\('enterprises'\)[\s\S]{0,120}?select\('id,\s*name'\)/)
+  })
+
+  it('la bande du rail montre vraiment les deux logos', async () => {
+    await afficher()
+    const images = [...document.querySelectorAll('.sb img')].map((i) => i.getAttribute('src'))
+    //  PhotoSignee peint le repli tant que l'image n'est pas chargée : on
+    //  vérifie donc l'ADRESSE demandée, pas un pixel.
+    expect(images).toContain(ENTREPRISES[0].logo_url)
+    //  et la bande porte le nom de l'entreprise ouverte
+    const bande = document.querySelector('.se-bande')
+    expect(bande).not.toBeNull()
+    expect(bande.textContent).toContain('Kandi Agro')
+  })
+
+  it('la liste des entreprises, ouverte, porte une image par ligne', async () => {
+    await afficher()
+    const bande = document.querySelector('.se-bande')
+    await act(async () => { bande.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const lignes = [...document.querySelectorAll('.se-liste .se-ligne')]
+    expect(lignes.length).toBeGreaterThanOrEqual(2)
+    //  Chaque ligne a son rond ; chaque rond a sa photo (ou son initiale).
+    for (const ligne of lignes) {
+      expect(ligne.querySelector('.se-rond'), 'rond manquant').not.toBeNull()
+    }
+    //  les deux entreprises de la liste ont bien une balise image
+    const images = [...document.querySelectorAll('.se-liste img')]
+    expect(images.length).toBe(2)
+    expect(images.map((i) => i.getAttribute('src'))).toEqual(
+      expect.arrayContaining([ENTREPRISES[0].logo_url, ENTREPRISES[1].logo_url]),
+    )
+  })
+})
+
+describe('le rail sait où il est, et ce qu’il pilote', () => {
+  it('la rubrique « Rapports » est marquée courante, et Prédictions y figure', async () => {
+    await afficher()
+    const actifs = [...document.querySelectorAll('.sb-rail-item.is-actif')]
+    expect(actifs.length).toBeGreaterThan(0)
+    //  le panneau s'ouvre sur le groupe : le lien de la page est là
+    const liens = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(liens).toContain('/predictions')
+  })
+
+  it('changer d’entreprise dans le rail RELIT les prédictions de la nouvelle', async () => {
+    await afficher()
+    const appels = (await import('../../services/predictionService')).getPredictionDashboard
+    const avant = appels.mock.calls.length
+
+    //  on ouvre la liste du rail, puis on choisit la seconde entreprise
+    const bande = document.querySelector('.se-bande')
+    await act(async () => { bande.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const autre = [...document.querySelectorAll('.se-liste button.se-ligne')]
+      .find((b) => b.textContent.includes('Parakou Coton'))
+    expect(autre, 'la seconde entreprise n’est pas dans la liste').toBeTruthy()
+    await act(async () => { autre.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    await act(async () => { await Promise.resolve() })
+
+    //  un appel de plus, et il vise la BONNE entreprise : le service
+    //  travaille sur une seule entreprise, pas sur une vue consolidée.
+    expect(appels.mock.calls.length).toBe(avant + 1)
+    expect(appels.mock.calls.at(-1)[0]).toBe('ent-2')
+    //  et le choix est retenu pour la prochaine visite
+    expect(localStorage.getItem('last_enterprise_id')).toBe('ent-2')
   })
 })
 
