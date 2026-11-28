@@ -159,8 +159,9 @@ describe('3. les raccourcis et la bascule sont dehors', () => {
     expect(PAGE_NUE).not.toContain('rp-bascule')
     expect(PAGE).not.toMatch(/role="switch"/)
     expect(PAGE).not.toMatch(/<Moon|<Sun\b/)
-    expect(PAGE_NUE).not.toContain('useTheme')
-    expect(PAGE_NUE).not.toMatch(/darkMode|toggleTheme/)
+    // Le seul interrupteur est celui du rail partagé, relié au thème global.
+    expect(PAGE_NUE).toContain('const { darkMode, toggleTheme } = useTheme()')
+    expect(PAGE_NUE).toContain('surTheme={toggleTheme}')
     // la page ne pose plus ni classe de thème, ni attribut
     expect(PAGE_NUE).not.toMatch(/rp-clair|data-theme=\{/)
     expect(PAGE_NUE).toMatch(/<div className="rp-page">/)

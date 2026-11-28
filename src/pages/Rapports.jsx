@@ -5,13 +5,17 @@
 // + Génération de rapport graphique
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { supabase } from '../lib/supabase'
 import { useNavigate } from 'react-router-dom'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import PageCulturalBand from '../components/PageCulturalBand'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useTheme } from '../contexts/ThemeContext'
 import { NsibidiBlasonSvg } from '../components/NsibidiSvg'
 import { construirePauses } from '../services/pausesService'
 import { chargerBulletinsPeriode, resumerPaieParEmploye, libelleMoyen } from '../services/paiementBulletins'
@@ -471,18 +475,13 @@ export default function Rapports() {
 
   const [previewData, setPreviewData] = useState(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
+  const demandeApercu = useRef(0)
+  const demandeEmployes = useRef(0)
+  const demandeModules = useRef(0)
 
   const navigate = useNavigate()
-  // Le même thème que le reste de l'application : le choix suit l'admin
-  // d'une page à l'autre et se retient d'une visite à l'autre.
-  /*  ⚠️ Pas de `useTheme()` ici, et c'est voulu. La page a perdu SON bouton
-      sombre/clair le 29/11 (« enlever les raccourcis, le bouton sombre/clair ») :
-      le thème est une décision du rail, pas d'un écran. Ce que la page perd du
-      même coup, ce n'est pas le thème — c'est la CLASSE qu'elle posait pour
-      l'écrire (`rp-clair` avec sa palette parallèle, 27 hex). Le thème de
-      l'application se lit à la racine (`[data-theme='dark']`, `tokens.css`) :
-      deux thèmes l'un sur l'autre, c'est celui qui gagne par accident. La
-      page ne se branche donc sur rien du tout — elle hérite. */
+  // Le thème reste unique : seul le rail partagé en expose la commande.
+  const { darkMode, toggleTheme } = useTheme()
 
   useEffect(() => {
     const adminData = localStorage.getItem('admin')
@@ -503,6 +502,7 @@ export default function Rapports() {
     } else {
       const activeId = parsedAdmin.selectedEnterprise?.id || parsedAdmin.enterprise_id
       setSelectedEntrepriseId(activeId)
+      if (activeId) loadEntreprises(activeId)
     }
   }, [navigate])
 
@@ -511,21 +511,60 @@ export default function Rapports() {
     loadEmployes()
   }, [selectedEntrepriseId, admin, selectedEmployeId, entreprises.length])
 
-  const loadEntreprises = async () => {
-    const { data } = await supabase
-      .from('enterprises')
-      .select('*')
-      .eq('is_active', true)
-      .order('name')
+  // Le rail a besoin des logos ET des modules. Pour un admin simple, ne
+  // charger que son entreprise, jamais la liste globale du super-admin.
+  const loadEntreprises = async (entrepriseId = null) => {
+    let query = supabase.from('enterprises').select('*')
+    query = entrepriseId ? query.eq('id', entrepriseId) : query.eq('is_active', true)
+    const { data, error } = await query.order('name')
+    if (error) {
+      console.error('Erreur chargement des entreprises :', error)
+      return
+    }
     setEntreprises(data || [])
+  }
+
+  // Les deux sélecteurs pilotent un seul périmètre ; les anciens résultats
+  // ne doivent pas rester affichés (ni revenir après une requête tardive).
+  const changerEntreprise = (choix) => {
+    if (admin?.role !== 'super_admin') return
+    const id = typeof choix === 'string' ? choix : choix?.id || 'all'
+    if (id !== 'all' && !entreprises.some(e => e.id === id)) return
+    if (id === selectedEntrepriseId) return
+    demandeApercu.current += 1
+    demandeEmployes.current += 1
+    demandeModules.current += 1
+    const entreprise = entreprises.find(e => e.id === id)
+    const heuresActives = id === 'all' || Boolean(entreprise?.module_heures_supplementaires)
+    const absencesActives = id === 'all' || Boolean(entreprise?.module_conges)
+    const paieActive = id === 'all'
+      ? entreprises.some(e => e.module_fiches_paie === true)
+      : entreprise?.module_fiches_paie === true
+    setHasHeuresSupFeature(heuresActives)
+    setHasAbsencesFeature(absencesActives)
+    setHasBulletinsFeature(paieActive)
+    if (!heuresActives) setIncludeHeuresSup(false)
+    if (!absencesActives) { setIncludeConges(false); setIncludeAbsences(false) }
+    if (!paieActive) setIncludePaie(false)
+    setPreviewData(null)
+    setLoadingPreview(false)
+    setEmployes([])
+    setSelectedEmployeId('tous')
+    setRechercheEmploye('')
+    setSelectedEntrepriseId(id)
   }
 
   // La liste ne sert qu'à choisir : identité et entreprise, rien de plus.
   const loadEmployes = async () => {
     if (!admin) return
+    const demande = ++demandeEmployes.current
     const scope = admin.role === 'super_admin'
       ? selectedEntrepriseId
       : (admin.selectedEnterprise?.id || admin.enterprise_id)
+    if (admin.role !== 'super_admin' && (!scope || scope === 'all')) {
+      setEmployes([])
+      return
+    }
 
     let query = supabase
       .from('employees')
@@ -536,6 +575,7 @@ export default function Rapports() {
     if (scope && scope !== 'all') query = query.eq('enterprise_id', scope)
 
     const { data } = await query
+    if (demande !== demandeEmployes.current) return
     const liste = data || []
     setEmployes(liste)
     // Le salarié choisi peut sortir du nouveau périmètre : on revient à tous.
@@ -546,6 +586,7 @@ export default function Rapports() {
 
   const checkFeatures = async () => {
     if (!admin) return
+    const demande = ++demandeModules.current
 
     const enterpriseId = admin.role === 'super_admin'
       ? selectedEntrepriseId
@@ -567,10 +608,15 @@ export default function Rapports() {
         .eq('id', enterpriseId)
         .single()
 
+      if (demande !== demandeModules.current) return
       setHasHeuresSupFeature(enterprise?.module_heures_supplementaires || false)
       setHasAbsencesFeature(enterprise?.module_conges || false)
       setHasBulletinsFeature(enterprise?.module_fiches_paie === true)
+      if (!enterprise?.module_heures_supplementaires) setIncludeHeuresSup(false)
+      if (!enterprise?.module_conges) { setIncludeConges(false); setIncludeAbsences(false) }
+      if (!enterprise?.module_fiches_paie) setIncludePaie(false)
     } catch {
+      if (demande !== demandeModules.current) return
       setHasHeuresSupFeature(false)
       setHasAbsencesFeature(false)
       setHasBulletinsFeature(false)
@@ -583,6 +629,9 @@ export default function Rapports() {
       let targetEnterpriseId = selectedEntrepriseId
       if (admin.role !== 'super_admin') {
         targetEnterpriseId = admin.selectedEnterprise?.id || admin.enterprise_id
+        if (!targetEnterpriseId || targetEnterpriseId === 'all') {
+          throw new Error('Aucune entreprise associée à cet administrateur')
+        }
       }
 
       let employeesQuery = supabase
@@ -1328,9 +1377,11 @@ export default function Rapports() {
   }
 
   const loadPreview = async () => {
+    const demande = ++demandeApercu.current
     setLoadingPreview(true)
     try {
       const data = await fetchReportData()
+      if (demande !== demandeApercu.current) return
 
       const allHolidayRows = data.holidays || []
       const filteredHolidayRows = allHolidayRows.filter(h => {
@@ -1416,10 +1467,13 @@ export default function Rapports() {
 
       setPreviewData(stats)
     } catch (error) {
-      console.error('Erreur preview:', error)
-      toast.error('Erreur lors du chargement de l\'aperçu')
+      if (demande === demandeApercu.current) {
+        console.error('Erreur preview:', error)
+        toast.error('Erreur lors du chargement de l\'aperçu')
+      }
+    } finally {
+      if (demande === demandeApercu.current) setLoadingPreview(false)
     }
-    setLoadingPreview(false)
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -2523,7 +2577,7 @@ export default function Rapports() {
         ? 'Toutes les entreprises'
         : entreprises.find(e => e.id === selectedEntrepriseId)?.name || 'Entreprise'
     }
-    return admin?.selectedEnterprise?.name || 'Mon entreprise'
+    return entreprises.find(e => e.id === selectedEntrepriseId)?.name || admin?.selectedEnterprise?.name || 'Mon entreprise'
   }, [admin, selectedEntrepriseId, entreprises])
 
   const employeSelectionne = employes.find(e => e.id === selectedEmployeId) || null
@@ -2657,7 +2711,32 @@ export default function Rapports() {
     { libelle: 'Journal des pointages (entrées, sorties, zones)', Icone: MapPin, ton: 'terre', actif: includePointages },
   ]
 
+  const entrepriseActive = entreprises.find(e => e.id === selectedEntrepriseId) || null
+  const sectionsNav = sectionsNavAdmin({
+    admin,
+    moduleActif: champ => admin?.role === 'super_admin' || Boolean(entrepriseActive?.[champ]),
+  })
+  const nomAdmin = `${admin?.first_name || ''} ${admin?.last_name || ''}`.trim()
+    || admin?.name || admin?.email || 'Administrateur'
+
   return (
+    <CoqueAdmin sidebar={
+      <SidebarUnique
+        sections={sectionsNav}
+        nomAdmin={nomAdmin}
+        initialeAdmin={(admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
+        darkMode={darkMode}
+        surTheme={toggleTheme}
+        surDeconnexion={() => {
+          localStorage.removeItem('admin')
+          localStorage.removeItem('last_enterprise_id')
+          navigate('/login')
+        }}
+        entreprises={entreprises}
+        entrepriseActive={entrepriseActive}
+        surEntreprise={changerEntreprise}
+      />
+    }>
     <div className="rp-page">
       <header className="rp-entete">
         <div className="rp-entete-corps">
@@ -2756,7 +2835,7 @@ export default function Rapports() {
                     </span>
                     <select
                       value={selectedEntrepriseId}
-                      onChange={e => setSelectedEntrepriseId(e.target.value)}
+                      onChange={e => changerEntreprise(e.target.value)}
                       aria-label="Choisir l’entreprise du rapport"
                     >
                       <option value="all">Toutes les entreprises</option>
@@ -3150,5 +3229,6 @@ export default function Rapports() {
         <PageCulturalBand pathname="/rapports" placement="bottom" />
       </div>
     </div>
+    </CoqueAdmin>
   )
 }
