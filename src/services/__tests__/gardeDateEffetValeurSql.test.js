@@ -24,7 +24,7 @@ const MIGRATIONS = [
   '20261123000003_regles_retour_et_impact.sql',
   '20261124000001_informations_regle.sql',
   '20261124000002_activation_alerte_versionnee.sql',
-  '20261128000001_garde_date_effet_et_valeur.sql', // ⬅️ la garde
+  '20261128000002_garde_date_effet_et_valeur.sql', // ⬅️ la garde
 ]
 
 let db
