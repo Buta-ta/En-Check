@@ -136,9 +136,17 @@ describe('Avec une règle versionnée : elle fait autorité', () => {
 })
 
 describe('Si la migration n’est pas installée', () => {
-  it('la lecture des règles échoue sans bruit et rend null', async () => {
+  it('la lecture échoue SANS BRUIT, et l’échec est NOMMÉ (faille n°3)', async () => {
     resoudre.mockRejectedValue(new Error('PGRST202 function not found'))
-    await expect(chargerReglesAlerte('ent-fictive')).resolves.toBeNull()
+    //  ⚠️ Avant, la fonction rendait `null` : impossible de distinguer
+    //  « aucune règle » d'« une lecture a échoué ». Ces deux-là ne se
+    //  corrigent pas de la même façon, donc on ne les confond plus.
+    const ctx = await chargerReglesAlerte('ent-fictive', null, ['2026-11-02'])
+    expect(ctx.echecs).toHaveLength(1)
+    expect(ctx.echecs[0].lundi).toBe('2026-11-02')
+    expect(String(ctx.echecs[0].message)).toMatch(/PGRST202/)
+    //  Et aucune règle n'est inventée pour autant.
+    expect(ctx.parSemaine.get('2026-11-02')).toBeNull()
   })
 
   it('le calcul retombe alors sur le réglage existant', async () => {
@@ -147,10 +155,13 @@ describe('Si la migration n’est pas installée', () => {
     vi.spyOn(FeatureService, 'getOvertimeSettingsAvecOrigine').mockResolvedValue(reglage(48, true))
     vi.spyOn(FeatureService, 'loadSchedules').mockResolvedValue([])
 
+    //  `loadOvertimeContext` ne lit PLUS les règles (faille n°3) : la date
+    //  n'est pas connue à ce stade. Les réglages de paie, eux, sont inchangés.
     const ctx = await loadOvertimeContext('ent-fictive')
-    expect(ctx.reglesAlerte).toBeNull()
+    expect(ctx.reglageHebdo).toBeTruthy()
+    expect(ctx).not.toHaveProperty('reglesAlerte')
 
-    const seuils = seuilsAlerteHebdo(ctx.reglageHebdo, ctx.reglesAlerte)
+    const seuils = seuilsAlerteHebdo(ctx.reglageHebdo, null)
     expect(seuils.actif).toBe(true)
     expect(seuils.seuil).toBe(48)
   })
@@ -164,29 +175,35 @@ describe('La paie ne dépend pas de cette lecture', () => {
 
     resoudre.mockResolvedValue({ ...aucune })
     const sansRegle = await loadOvertimeContext('ent-fictive')
+    const reglesSans = await chargerReglesAlerte('ent-fictive', null, ['2026-11-02'], { resume: true })
 
     resoudre.mockImplementation(({ cle }) =>
       Promise.resolve(cle === 'alerte_hebdo_heures' ? regle(45) : { ...aucune }),
     )
     const avecRegle = await loadOvertimeContext('ent-fictive')
+    const reglesAvec = await chargerReglesAlerte('ent-fictive', null, ['2026-11-02'], { resume: true })
 
     //  La paie voit la MÊME chose ; seule l'alerte change de source.
     expect(avecRegle.overtimeSettings).toEqual(sansRegle.overtimeSettings)
-    expect(seuilsAlerteHebdo(avecRegle.reglageHebdo, avecRegle.reglesAlerte).seuil).toBe(45)
-    expect(seuilsAlerteHebdo(sansRegle.reglageHebdo, sansRegle.reglesAlerte).seuil).toBe(48)
+    expect(seuilsAlerteHebdo(avecRegle.reglageHebdo, reglesAvec).seuil).toBe(45)
+    expect(seuilsAlerteHebdo(sansRegle.reglageHebdo, reglesSans).seuil).toBe(48)
   })
 
-  it('la règle est lue sur la portée entreprise, sans employé inventé', async () => {
+  it('la règle est lue AVEC une date et l’employé demandé (faille n°3)', async () => {
+    //  ⚠️ Ce test disait l'inverse : « sans employé inventé », et surtout
+    //  SANS DATE. C'était le défaut reproduit en test : `date_effet <= NULL`
+    //  ne rend jamais rien, donc la règle versionnée était invisible.
     resoudre.mockResolvedValue({ ...aucune })
-    await chargerReglesAlerte('ent-42')
+    await chargerReglesAlerte('ent-42', 'emp-7', ['2026-11-02'])
 
     const appels = resoudre.mock.calls.map(([arg]) => arg)
     expect(appels).toEqual([
-      { entrepriseId: 'ent-42', cle: 'alerte_hebdo_heures' },
-      { entrepriseId: 'ent-42', cle: 'alerte_hebdo_niveau2_heures' },
+      { entrepriseId: 'ent-42', employeId: 'emp-7', cle: 'alerte_hebdo_heures', date: '2026-11-02' },
+      { entrepriseId: 'ent-42', employeId: 'emp-7', cle: 'alerte_hebdo_niveau2_heures', date: '2026-11-02' },
     ])
-    //  Et l'activation est lue une fois, sur la même entreprise, sans employé.
-    expect(activationAlerte).toHaveBeenCalledWith({ entrepriseId: 'ent-42' })
+    //  L'activation est lue à la MÊME date. Sans elle, la RPC rend
+    //  « jamais décidée » alors qu'une activation existe.
+    expect(activationAlerte).toHaveBeenCalledWith({ entrepriseId: 'ent-42', date: '2026-11-02' })
   })
 })
 
@@ -249,16 +266,21 @@ describe('G5-bis : l’activation versionnée fait autorité', () => {
     resoudre.mockResolvedValue(regle(45))
     activationAlerte.mockRejectedValue(new Error('réseau indisponible'))
 
-    const ctx = await chargerReglesAlerte('ent-42')
+    const ctx = await chargerReglesAlerte('ent-42', null, ['2026-11-02'], { resume: true })
+    //  Le seuil reste lisible : une panne d'activation ne l'emporte pas.
     expect(ctx.seuil.valeur).toBe(45)
-    expect(ctx.activation).toBeNull()
-
+    //  L'activation, elle, est absente — et l'échec est nommé, pas silencieux.
+    expect(ctx.echecs).toHaveLength(1)
+    //  Le moteur retombe alors sur le réglage d'entreprise : 48.
     const seuils = seuilsAlerteHebdo(reglage(48, true), ctx)
     expect(seuils.seuil).toBe(45)
   })
 
-  it('la lecture de l’activation ne prend ni employé ni verrou', async () => {
-    await chargerReglesAlerte('ent-7')
-    expect(activationAlerte).toHaveBeenCalledWith({ entrepriseId: 'ent-7' })
+  it('la lecture de l’activation porte la DATE, pas l’employé', async () => {
+    //  L'activation est une décision d'ENTREPRISE (`encheck_regle_ecrire`
+    //  refuse de la personnaliser). Elle n'a donc pas d'employé — mais elle
+    //  a une date, et c'est elle qui manquait.
+    await chargerReglesAlerte('ent-7', 'emp-1', ['2026-11-09'])
+    expect(activationAlerte).toHaveBeenCalledWith({ entrepriseId: 'ent-7', date: '2026-11-09' })
   })
 })

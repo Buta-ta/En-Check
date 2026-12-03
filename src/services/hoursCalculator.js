@@ -206,7 +206,31 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
   )
 
   // ── 7) Contexte heures sup ───────────────────────────────────
-  const { hasOvertimeFeature, overtimeSettings, reglageHebdo, reglesAlerte, allSchedules } = await loadOvertimeContext(employee.enterprise_id)
+  //  ⚠️ LES LUNDIS SONT CALCULÉS AVANT LE CHARGEMENT (faille n°3).
+  //  Avant, les règles d'alerte étaient demandées AVANT de savoir quelles
+  //  semaines seraient jugées : aucune date ne pouvait être posée, et la RPC
+  //  (`date_effet <= NULL`) rendait toujours « aucune règle ». Une entreprise
+  //  qui cochait la case dans le système versionné obtenait, côté moteur,
+  //  « jamais décidée » — et côté écran, « activée ».
+  const lundisAResoudre = lundisDeLaPeriode({
+    debutSemaines,
+    finSemaines,
+    timezone: enterprise.timezone || null,
+    lundiReference: lundiDeLaSemaine(todayKey, enterprise.timezone || null),
+  })
+  const contextOT = await loadOvertimeContext(employee.enterprise_id)
+  const { hasOvertimeFeature, overtimeSettings, reglageHebdo, allSchedules } = contextOT
+  //  ⚠️ LE CHARGEMENT DES RÈGLES PORTE ENFIN UNE DATE (faille n°3).
+  //  Il se faisait dans `loadOvertimeContext` SANS date ni employé : la RPC,
+  //  qui filtre sur `date_effet <= p_date`, rendait donc toujours « aucune
+  //  règle ». Une entreprise qui cochait la case dans le système versionné
+  //  obtenait « jamais décidée » côté moteur, et « activée » côté écran.
+  const reglesAlerte = await chargerReglesAlerte(
+    employee.enterprise_id,
+    employee.id,
+    lundisAResoudre,
+    { resume: true },
+  )
 
   // ── 8) Calcul jour par jour ──────────────────────────────────
   const daySummaries = buildDaySummariesStrict({
@@ -467,16 +491,16 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
 
   //  Les lundis à résoudre : un par semaine évaluée, plus le lundi de la
   //  semaine de référence (qui peut précéder la fenêtre).
-  const lundisAEvaluer = [...new Set(
-    semainesAgregees
-      .map((sem) => lundiDeLaSemaine(sem.debut, enterprise.timezone || null))
-      .filter(Boolean),
-  )]
-  const seuilsParLundi = await chargerReglesAlerteParSemaine(
-    employee.enterprise_id,
-    employee.id,
-    lundisAEvaluer,
-  )
+  //  ⚠️ UN SEUL CHEMIN (faille n°3) — PAS DE RATTRAPAGE ICI.
+  //  Les règles ont été chargées, datées, en amont (`lundisAResoudre`).
+  //  J'ai d'abord ajouté ici un « rechargement des lundis manquants » : il
+  //  semblait prudent. Il était nocif. Mesuré : avec la lecture sans date
+  //  réintroduite, ce rattrapage rechargeait les 5 lundis AVEC date et
+  //  réparait la faute en silence — la contre-épreuve restait verte.
+  //  Un correctif qui se répare tout seul ne se prouve pas, et c'est
+  //  exactement la « seconde vérité » que cette correction supprime.
+  //  Si un lundi manque, ce doit être VISIBLE, pas comblé.
+  const seuilsParLundi = reglesAlerte.parSemaine
 
   //  ⚠️ UNE SEMAINE, UN PALIER (décision option 3).
   //  On évalue les semaines PAR TRANCHES : toutes celles qui partagent le même
@@ -2003,12 +2027,33 @@ async function loadOvertimeContext(enterpriseId) {
     if (hasOvertimeFeature) overtimeSettings = null
   }
 
-  const [allSchedules, reglesAlerte] = await Promise.all([
-    FeatureService.loadSchedules([enterpriseId]),
-    chargerReglesAlerte(enterpriseId),
-  ])
+  //  ⚠️ LA LECTURE DES RÈGLES D'ALERTE A QUITTÉ CETTE FONCTION (faille n°3).
+  //  Elle se faisait ici SANS date, donc la RPC (`date_effet <= NULL`) rendait
+  //  toujours « aucune règle ». Or la date ne peut être connue qu'après le
+  //  calcul des semaines à évaluer, qui n'est pas disponible à ce stade.
+  //  Le calcul demande donc ses règles lui-même, datées (voir §7 de `calculer`).
+  const allSchedules = await FeatureService.loadSchedules([enterpriseId])
 
-  return { hasOvertimeFeature, overtimeSettings, reglageHebdo, reglesAlerte, allSchedules }
+  return { hasOvertimeFeature, overtimeSettings, reglageHebdo, allSchedules }
+}
+
+/**
+ * Les lundis à résoudre pour une période mensuelle.
+ *
+ * ⚠️ C'est CETTE liste qui rend la lecture datée possible. Avant, le calcul
+ * demandait les règles AVANT de savoir quelles semaines il allait juger : il
+ * ne pouvait donc poser aucune date, et la RPC rendait toujours « aucune ».
+ */
+function lundisDeLaPeriode({ debutSemaines, finSemaines, timezone = null, lundiReference = null }) {
+  const lundis = new Set()
+  if (lundiReference) lundis.add(lundiReference)
+  if (!debutSemaines || !finSemaines) return [...lundis].sort()
+  const fin = new Date(`${finSemaines}T00:00:00`)
+  for (let d = new Date(`${debutSemaines}T00:00:00`); d <= fin; d.setDate(d.getDate() + 7)) {
+    const lundi = lundiDeLaSemaine(d.toISOString().slice(0, 10), timezone)
+    if (lundi) lundis.add(lundi)
+  }
+  return [...lundis].sort()
 }
 
 /**
@@ -2050,43 +2095,92 @@ async function activationAlerteRegle(entrepriseId) {
  * @param {string[]} lundis  dates 'AAAA-MM-JJ', une par semaine à évaluer
  * @returns {Promise<Map<string, object>>} lundi → règles applicables
  */
-async function chargerReglesAlerteParSemaine(entrepriseId, employeId, lundis = []) {
-  const dates = [...new Set((lundis || []).filter(Boolean))].sort()
-  if (dates.length === 0) return new Map()
+//  Ce que rend une résolution ABSENTE — « aucune règle », pas « une erreur ».
+//  Doit garder la même forme que `normaliserResolution`, pour que les appelants
+//  n'aient pas deux contrats à connaître.
+const VIDE = Object.freeze({
+  valeur: null, origine: 'aucune', dateEffet: null,
+  majPar: null, majLe: null, verrouille: false, regleId: null,
+})
+//  Idem pour l'activation : `active: null` = « personne n'a décidé », ce qui
+//  n'est PAS `false`.
+const ACTIVATION_VIDE = Object.freeze({
+  active: null, etat: 'jamais_decidee', depuis: null,
+  majPar: null, majLe: null, regleId: null,
+})
 
+async function chargerReglesAlerte(entrepriseId, employeId = null, lundis = [], { resume = false } = {}) {
+  const dates = [...new Set((lundis || []).filter(Boolean))].sort()
+
+  //  Aucune semaine à évaluer : aucune question à poser. Ce n'est pas une
+  //  erreur, c'est le constat qu'il n'y a rien à résoudre.
+  if (dates.length === 0) {
+    return {
+      parSemaine: new Map(),
+      echecs: [],
+      seuil: VIDE,
+      niveau2: VIDE,
+      activation: ACTIVATION_VIDE,
+    }
+  }
+
+  const echecs = []
   const resultats = await Promise.all(
     dates.map(async (date) => {
       try {
         const [seuil, niveau2, activation] = await Promise.all([
           resoudreRegleTemps({ entrepriseId, employeId, cle: 'alerte_hebdo_heures', date }),
           resoudreRegleTemps({ entrepriseId, employeId, cle: 'alerte_hebdo_niveau2_heures', date }),
-          encheckActivationAlerte({ entrepriseId, date }).catch(() => null),
+          //  ⚠️ LA PANNE D'ACTIVATION EST ISOLÉE, MAIS NOMMÉE.
+          //  Sans `catch` local, un échec de la RPC d'activation faisait tomber
+          //  TOUT le `Promise.all` : le seuil, pourtant lisible, disparaissait
+          //  avec elle. Une panne d'un réglage ne doit pas emporter l'autre.
+          //  `null` = « non lu », ce qui n'est PAS `false` — et l'échec est
+          //  consigné, pour qu'un silence ne se confonde pas avec une absence.
+          encheckActivationAlerte({ entrepriseId, date }).catch((err) => {
+            echecs.push({
+              lundi: date,
+              champ: 'activation',
+              message: err?.message || 'activation illisible',
+            })
+            return null
+          }),
         ])
         return [date, { seuil, niveau2, activation }]
-      } catch {
+      } catch (e) {
+        //  ⚠️ L'ÉCHEC EST NOMMÉ, PLUS JAMAIS AVALÉ.
+        //  Avant, un `catch` total rendait `null` : la semaine n'était pas
+        //  jugée, et le repli vide s'appliquait sans que personne ne sache
+        //  qu'une lecture avait échoué. Un silence ne se distingue pas d'une
+        //  absence de règle — et les deux ne se corrigent pas de la même façon.
+        echecs.push({ lundi: date, message: e?.message || 'lecture impossible' })
         return [date, null]
       }
     }),
   )
 
-  return new Map(resultats)
-}
+  //  ⚠️ L'ORDRE EST CELUI DES DATES, PAS CELUI DES RÉPONSES.
+  //  `Promise.all` conserve l'ordre du tableau d'entrée, mais on le refait
+  //  explicitement : c'est sur ce tri que reposent « quel lundi est le plus
+  //  récent » et le résumé ci-dessous.
+  resultats.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
 
-async function chargerReglesAlerte(entrepriseId) {
-  try {
-    const [seuil, niveau2, activation] = await Promise.all([
-      resoudreRegleTemps({ entrepriseId, cle: 'alerte_hebdo_heures' }),
-      resoudreRegleTemps({ entrepriseId, cle: 'alerte_hebdo_niveau2_heures' }),
-      //  L'ACTIVATION AUSSI (G5-bis). Elle vit désormais dans la même table :
-      //  on sait qui a coché la case et quand, au lieu d'écraser un booléen.
-      //  `catch` local : sur un serveur où la migration n'est pas encore
-      //  passée, l'activation revient `null` et le repli sur
-      //  `overtime_settings` s'applique — pas de panne, pas de mensonge.
-      activationAlerteRegle(entrepriseId).catch(() => null),
-    ])
-    return { seuil, niveau2, activation }
-  } catch {
-    return null
+  const parSemaine = new Map(resultats)
+
+  if (!resume) {
+    return { parSemaine, echecs }
+  }
+
+  //  Le dernier lundi RÉSOLU, pour la lecture ponctuelle (« quel seuil
+  //  s'applique ? ») qui n'a pas de semaine à désigner.
+  const dernier = [...resultats].reverse().find(([, r]) => r) || null
+  return {
+    parSemaine,
+    echecs,
+    seuil: dernier ? dernier[1].seuil : VIDE,
+    niveau2: dernier ? dernier[1].niveau2 : VIDE,
+    activation: dernier ? dernier[1].activation : ACTIVATION_VIDE,
+    lundiDuResume: dernier ? dernier[0] : null,
   }
 }
 

@@ -59,6 +59,7 @@ vi.mock('../../lib/supabase', () => ({
 }))
 
 const { calculateEmployeeHours } = await import('../hoursCalculator')
+const { supabase } = await import('../../lib/supabase')
 
 function preparer(bascule) {
   TABLES.employees = [{ id: 'e1', enterprise_id: 'ent', first_name: 'A', last_name: 'K' }]
@@ -136,5 +137,84 @@ describe('La bascule décide de la SEMAINE, pas du total', () => {
     expect(avec.thisMonth.total_worked).toBe(sans.thisMonth.total_worked)
     expect(avec.thisMonth.normal_seconds).toBe(sans.thisMonth.normal_seconds)
     expect(avec.valorization?.normal?.amount ?? null).toBe(sans.valorization?.normal?.amount ?? null)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  FAILLE N°3 — LE CALCUL VOIT ENFIN L'ACTIVATION VERSIONNÉE
+//
+//  ⚠️ Pourquoi ce test existe. Mes tests unitaires du chargeur prouvaient
+//  qu'il SAIT poser une date, mais pas que le CALCUL s'en sert : j'ai
+//  réintroduit la faute (lecture sans date) et les 25 tests restaient verts.
+//  Un test qui ne distingue pas les deux comportements ne prouve rien.
+//
+//  Ici, on regarde le seul effet visible de bout en bout : l'activation.
+//  Elle décide si une semaine en dépassement est signalée ou non.
+// ═══════════════════════════════════════════════════════════════════════════
+describe('Faille n°3 — l’activation versionnée décide du verdict', () => {
+  const REF = new Date('2026-10-28T12:00:00Z')
+
+  //  ⚠️ Le faux `supabase.rpc` global rend `[]` pour TOUT, donc la lecture
+  //  datée ne ramènerait jamais rien : ce montage ne peut pas prouver la
+  //  correction. On remplace `rpc` par un répondeur fidèle au SQL réel :
+  //  `date_effet <= p_date` — et surtout, jamais de ligne quand la date est NULL.
+  function repondreRpc(activationActive) {
+    vi.spyOn(supabase, 'rpc').mockImplementation((nom, params) => {
+      const date = params?.p_date
+      if (!date) return Promise.resolve({ data: [], error: null })  //  <= NULL : rien
+      if (nom === 'encheck_regle_resolue') {
+        const voulue = params.p_cle === 'alerte_hebdo_heures' ? 4 : null
+        if (voulue === null) return Promise.resolve({ data: [], error: null })
+        return Promise.resolve({
+          data: [{ valeur: voulue, origine: 'entreprise', date_effet: '2026-01-01',
+                   maj_par: null, maj_le: '2026-01-01T00:00:00Z', verrouille: false, regle_id: 'R1' }],
+          error: null,
+        })
+      }
+      if (nom === 'encheck_activation_alerte') {
+        if (activationActive === null) return Promise.resolve({ data: [], error: null })
+        return Promise.resolve({
+          data: [{ active: activationActive, etat: activationActive ? 'activee' : 'desactivee',
+                   depuis: '2026-01-01', maj_par: null, maj_le: '2026-01-01T00:00:00Z', regle_id: 'A1' }],
+          error: null,
+        })
+      }
+      return Promise.resolve({ data: [], error: null })
+    })
+  }
+
+  function avecActivation(active) {
+    preparer(0)  //  bascule à minuit : la garde du 26/10 est dans la semaine
+    //  L'ancien réglage reste vierge : SEULE la table versionnée peut parler.
+    TABLES.overtime_settings = []
+    repondreRpc(active)
+  }
+
+  it('activation versionnée à TRUE : la semaine de 8 h est signalée', async () => {
+    avecActivation(true)
+    const res = await calculateEmployeeHours('e1', 'ent', REF)
+    const plafond = res.thisMonth.plafond_hebdo
+    expect(plafond.nb_depassees).toBeGreaterThan(0)
+  })
+
+  it('activation versionnée à FALSE : le dépassement existe mais n’est pas signalé', async () => {
+    avecActivation(false)
+    const res = await calculateEmployeeHours('e1', 'ent', REF)
+    const plafond = res.thisMonth.plafond_hebdo
+    //  Les heures sont mesurées…
+    expect(plafond.max.heures).toBe(8)
+    //  …mais aucune alerte n'est levée : un humain a dit non.
+    expect(plafond.nb_depassees).toBe(0)
+  })
+
+  it('les deux verdicts DIFFÈRENT : c’est la preuve que la lecture datée compte', async () => {
+    avecActivation(true)
+    const oui = await calculateEmployeeHours('e1', 'ent', REF)
+    avecActivation(false)
+    const non = await calculateEmployeeHours('e1', 'ent', REF)
+
+    //  Sans la lecture datée, les deux vaudraient 0 — indistinguables.
+    expect(oui.thisMonth.plafond_hebdo.nb_depassees)
+      .not.toBe(non.thisMonth.plafond_hebdo.nb_depassees)
   })
 })
