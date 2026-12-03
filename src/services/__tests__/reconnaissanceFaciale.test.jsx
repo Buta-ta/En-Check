@@ -374,13 +374,15 @@ describe('2. le velours kuba', () => {
     expect(MOTIFS).toContain("if (page === 'planning') return 'kuba'")
   })
 
-  it('pose le vrai bandeau kuba, pas une image inventée', () => {
+  it('ne pose pas de bandeau séparé et garde le cartouche', async () => {
     const html = renderToStaticMarkup(<PageCulturalBand pathname="/reconnaissance-faciale" />)
     expect(html).toContain('data-cultural-motif="kuba"')
     expect(html).toContain('ec-cultural-top')
     expect(fs.existsSync(path.join(ROOT, 'public/images/planning-kuba.webp'))).toBe(true)
-    expect(PAGE).not.toContain('<PageCulturalBand pathname="/reconnaissance-faciale" />')
-    expect(PAGE).toContain('placement="bottom"')
+    expect(PAGE).not.toContain('<PageCulturalBand')
+    await ouvrir()
+    expect(hote.querySelector('.ec-cultural-bottom')).toBeNull()
+    expect(hote.querySelector('.rf-entete-corps')).not.toBeNull()
   })
 
   it('dessine un blason : trois losanges, une bordure de chevrons', () => {

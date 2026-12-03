@@ -9,8 +9,8 @@
 //     validation, borne), ce qui se passe après un échec, et le mode
 //     de pointage retenu pour l'entreprise.
 //
-// Le titre est entouré du bogolan comme Rémunérations ; le blason et
-// le pied Kuba restent les signets de la page. La coque et le rail sont
+// Le titre est entouré du bogolan comme Rémunérations et garde son blason.
+// La coque et le rail sont
 // partagés avec les autres pages d'administration.
 // Le vocabulaire reste celui d'un service RH : un enrôlement, une
 // validation, un seuil, un pointage. Aucune image d'atelier à l'écran.
@@ -29,7 +29,6 @@ import {
   Search, ShieldCheck, Trash2, X, XCircle,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import PageCulturalBand from '../components/PageCulturalBand'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
@@ -1249,10 +1248,6 @@ export default function ReconnaissanceFaciale() {
           </section>
         )}
       </main>
-
-      <div className="rf-pied">
-        <PageCulturalBand pathname="/reconnaissance-faciale" placement="bottom" />
-      </div>
 
       {/* ── la photo en grand ── */}
       {photoOuverte && (
