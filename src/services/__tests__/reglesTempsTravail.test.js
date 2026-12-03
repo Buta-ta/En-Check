@@ -302,3 +302,51 @@ describe('informations() — la trace de ce qui a été dit, pas une notificatio
     expect(normaliserInformations(null)).toEqual([])
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  PARITÉ CLIENT / SERVEUR — LES BORNES DE L'ÉCRAN SUIVENT CELLES DE LA BASE
+//
+//  Le round précédent a posé le plancher d'1 h (V2) côté serveur SEULEMENT.
+//  L'écran proposait encore `min="0.5"` : on pouvait saisir 0,5 h, valider,
+//  et ne découvrir le refus qu'après l'aller-retour. Ces tests figent
+//  l'alignement pour que l'écart ne puisse pas se rouvrir en silence.
+// ═══════════════════════════════════════════════════════════════════════════
+describe('Parité des bornes avec la RPC', () => {
+  it('le plancher d’1 h s’applique AVANT l’aller-retour', () => {
+    for (const cle of [CLES.REPOS_MINIMUM, CLES.ALERTE_HEBDO, CLES.ALERTE_HEBDO_NIVEAU2]) {
+      const verdict = validerValeur(cle, 0.5)
+      expect(verdict.ok).toBe(false)
+      expect(verdict.message).toMatch(/sous le minimum de 1 h/)
+    }
+  })
+
+  it('1 h pile est accepté : le plancher est inclusif, comme côté serveur', () => {
+    expect(validerValeur(CLES.ALERTE_HEBDO, 1).ok).toBe(true)
+    expect(validerValeur(CLES.REPOS_MINIMUM, 1).ok).toBe(true)
+  })
+
+  it('les quatre clés d’heures hebdomadaires portent la même borne 1 → 168', () => {
+    for (const cle of [
+      CLES.ALERTE_HEBDO,
+      CLES.ALERTE_HEBDO_NIVEAU2,
+      CLES.DECLENCHEMENT_PAIE_HEBDO,
+      CLES.PLAFOND_LEGAL,
+    ]) {
+      expect(BORNES[cle]).toMatchObject({ min: 1, max: 168 })
+      expect(validerValeur(cle, 168).ok).toBe(true)
+      expect(validerValeur(cle, 169).ok).toBe(false)
+    }
+  })
+
+  it('le repos minimum garde ses bornes propres, 1 → 24', () => {
+    expect(BORNES[CLES.REPOS_MINIMUM]).toMatchObject({ min: 1, max: 24 })
+    expect(validerValeur(CLES.REPOS_MINIMUM, 24).ok).toBe(true)
+    expect(validerValeur(CLES.REPOS_MINIMUM, 25).ok).toBe(false)
+  })
+
+  it('l’activation n’a AUCUNE borne : 0 y est une valeur légitime, pas un plancher', () => {
+    //  Si un jour une borne apparaissait ici, `0` deviendrait illégitime et
+    //  « désactiver l'alerte » deviendrait impossible depuis l'écran.
+    expect(BORNES['alerte_hebdo_activee']).toBeUndefined()
+  })
+})

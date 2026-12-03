@@ -38,11 +38,18 @@ export const CLES_PERSONNALISABLES = [
  * Bornes techniques, miroir de celles de la RPC.
  * Elles existent ici pour prévenir AVANT l'aller-retour, jamais pour remplacer
  * le contrôle serveur : un client peut mentir, Postgres non.
+ *
+ * ⚠️ MIROIR EXACT de `encheck_regle_ecrire`. Le plancher d'1 h (V2) et les
+ * deux plafonds à 168 h ont été ajoutés côté serveur d'abord ; l'écran a suivi
+ * ici, pour qu'il ne propose plus une valeur que la base allait refuser.
+ * Un test fige la correspondance : si l'un bouge sans l'autre, il casse.
  */
 export const BORNES = {
-  [CLES.REPOS_MINIMUM]: { max: 24, unite: 'h', raison: 'au-delà de 24 h, ce n’est plus une journée' },
-  [CLES.ALERTE_HEBDO]: { max: 168, unite: 'h', raison: 'une semaine compte 168 h' },
-  [CLES.ALERTE_HEBDO_NIVEAU2]: { max: 168, unite: 'h', raison: 'une semaine compte 168 h' },
+  [CLES.REPOS_MINIMUM]: { min: 1, max: 24, unite: 'h', raison: 'au-delà de 24 h, ce n’est plus une journée' },
+  [CLES.ALERTE_HEBDO]: { min: 1, max: 168, unite: 'h', raison: 'une semaine compte 168 h' },
+  [CLES.ALERTE_HEBDO_NIVEAU2]: { min: 1, max: 168, unite: 'h', raison: 'une semaine compte 168 h' },
+  [CLES.DECLENCHEMENT_PAIE_HEBDO]: { min: 1, max: 168, unite: 'h', raison: 'une semaine compte 168 h' },
+  [CLES.PLAFOND_LEGAL]: { min: 1, max: 168, unite: 'h', raison: 'une semaine compte 168 h' },
 }
 
 const ORIGINES = {
@@ -70,6 +77,14 @@ export function validerValeur(cle, valeur) {
   }
 
   const borne = BORNES[cle]
+  //  Le plancher (V2) : sous 1 h, c'est une erreur de saisie, pas un seuil.
+  //  ⚠️ `alerte_hebdo_activee` n'a PAS de borne : 0 y est une valeur légitime.
+  if (borne && borne.min !== undefined && nombre < borne.min) {
+    return {
+      ok: false,
+      message: `${nombre} ${borne.unite} est sous le minimum de ${borne.min} ${borne.unite} : une valeur plus basse est une erreur de saisie, pas un seuil.`,
+    }
+  }
   if (borne && nombre > borne.max) {
     return {
       ok: false,
