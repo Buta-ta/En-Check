@@ -21,6 +21,8 @@ const MIGRATIONS = [
   'supabase/migrations/20261123000002_encheck_regles_temps_travail.sql',
   'supabase/migrations/20261123000003_regles_retour_et_impact.sql',
   'supabase/migrations/20261124000001_informations_regle.sql',
+  // Le tri chronologique en production utilise une séquence, pas les UUID.
+  'supabase/migrations/20261130000002_sequence_emission_informations.sql',
 ]
 
 const ENTS = {
