@@ -83,6 +83,35 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks() })
 
 describe('Géopointage : coque et périmètre', () => {
+  it('présente une zone et ses gestes sans mélanger les mesures et les états', async () => {
+    Object.assign(faux.tables.geofences[0], { name: 'Togbin', latitude: 6.34905, longitude: 2.31384, radius_meters: 200, is_blocking: false })
+    await ouvrir(admin)
+    const section = host.querySelector('.ct-zones')
+    expect(section.querySelector('.ct-zones-introduction h2').textContent).toContain('Les zones du site')
+    expect(section.querySelector('.ct-zones-note').textContent).toContain('1 zone · 1 active')
+    const ligne = section.querySelector('.ct-zone')
+    expect(ligne.querySelector('.ct-zone-numero').textContent).toBe('01')
+    expect(ligne.querySelector('.ct-zone-nom').textContent).toBe('Togbin')
+    expect(ligne.querySelector('.ct-zone-meta').textContent).toContain('6.34905, 2.31384 · rayon 200 m')
+    expect(ligne.querySelector('.ct-zone-etats').textContent).toContain('Non bloquante')
+    expect(ligne.querySelector('.ct-zone-etats').textContent).toContain('Active')
+    for (const nom of ['Modifier la zone Togbin', 'Éteindre la zone Togbin', 'Supprimer la zone Togbin']) {
+      expect([...ligne.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === nom)).toBeTruthy()
+    }
+    await click(ligne.querySelector('[aria-label="Éteindre la zone Togbin"]'))
+    expect(section.querySelector('.ct-zone-etats').textContent).toContain('Éteinte')
+    expect(section.querySelector('[aria-label="Rallumer la zone Togbin"]')).toBeTruthy()
+  })
+  it('conserve l’état vide et le verrou de création pour toutes les entreprises', async () => {
+    await ouvrir(superAdmin)
+    const section = host.querySelector('.ct-zones')
+    expect(section.textContent).toContain('Choisissez une entreprise')
+    expect([...section.querySelectorAll('button')].find(b => b.textContent.includes('Tracer une zone')).disabled).toBe(true)
+    faux.tables.geofences = []
+    await choose(host.querySelector('select[aria-label="Choisir l\'entreprise"]'), 'a')
+    expect(section.textContent).toContain('Aucune zone tracée pour cette entreprise')
+    expect([...section.querySelectorAll('button')].find(b => b.textContent.includes('Tracer une zone')).disabled).toBe(false)
+  })
   it('synchronise le rail et le sélecteur et affiche les logos', async () => {
     await ouvrir(superAdmin)
     expect(host.querySelector('.coque-admin > .sb > .sb-rail')).toBeTruthy()

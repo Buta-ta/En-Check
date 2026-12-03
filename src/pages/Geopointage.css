@@ -1695,15 +1695,15 @@
 }
 
 /* l'étiquette d'une zone : une plaque clouée au sol */
-.ct-zone[data-bloque='oui'] {
+.ct-zone-carte[data-bloque='oui'] {
   border-color: var(--charte-erreur);
 }
 
-.ct-zone[data-bloque='non'] {
+.ct-zone-carte[data-bloque='non'] {
   border-color: var(--charte-succes);
 }
 
-.ct-zone {
+.ct-zone-carte {
   display: inline-block;
   padding: 3px 9px;
   font-family: ui-sans-serif, system-ui, sans-serif;
@@ -2303,45 +2303,42 @@
    ═══════════════════════════════════════════════════════════ */
 
 .ct-zones {
-  margin: 12px 0 0;
-  padding: 12px 14px 6px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--charte-texte) 16%, transparent), transparent 36%),
-    var(--ct-panneau);
-  border: 2px solid var(--ct-bois-fonce);
-  border-radius: var(--charte-rayon-champ);
-  box-shadow: var(--ct-ombre);
+  margin: var(--charte-espace-3) 0 0;
+  padding: var(--charte-espace-5);
 }
 
 .ct-zones-tete {
   display: flex;
   align-items: center;
-  gap: 8px 12px;
+  justify-content: space-between;
+  gap: var(--charte-espace-4);
   flex-wrap: wrap;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--ct-ligne);
+  padding-bottom: var(--charte-espace-4);
+  border-bottom: 1px solid var(--charte-bordure);
+}
+
+.ct-zones-introduction {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--charte-espace-1);
 }
 
 .ct-zones-titre {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--charte-espace-2);
   margin: 0;
-  font-size: 9px;
+  font-size: var(--charte-taille-titre);
   font-weight: 700;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-  color: var(--ct-patine-douce);
+  line-height: 1.25;
+  color: var(--charte-encre);
 }
 
 .ct-zones-note {
-  font-size: 10px;
+  font-size: var(--charte-taille-corps);
   font-variant-numeric: tabular-nums;
-  color: var(--ct-patine-faible);
-}
-
-.ct-zones-tete .ct-bouton {
-  margin-left: auto;
+  color: var(--charte-douce);
 }
 
 .ct-zones-tete .ct-bouton:disabled {
@@ -2375,114 +2372,105 @@
 
 .ct-zone {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1.5fr) auto auto;
-  align-items: center;
-  gap: 6px 16px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--ct-ligne);
-  transition: box-shadow 0.14s ease;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "numero identite actions" ". etats actions";
+  align-items: start;
+  gap: var(--charte-espace-3) var(--charte-espace-4);
+  padding: var(--charte-espace-5) 0;
+  border-bottom: 1px solid var(--charte-bordure);
 }
 
-.ct-zone:last-child {
-  border-bottom: 0;
-}
-
-/* le survol marque la ligne d'un trait, sans toucher aux textes */
-.ct-zone:hover {
-  box-shadow: inset 3px 0 0 -1px var(--ct-bois-clair);
-}
-
-.ct-zone[data-occupee='oui'] {
-  pointer-events: none;
-}
+.ct-zone:last-child { border-bottom: 0; }
+.ct-zone[data-occupee='oui'] { pointer-events: none; }
 
 .ct-zone-numero {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 11px;
-  font-style: italic;
+  grid-area: numero;
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 38px;
+  padding: var(--charte-espace-1);
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--ct-patine-faible);
+  color: var(--charte-encre);
 }
 
 .ct-zone-identite {
+  grid-area: identite;
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--charte-espace-2);
 }
 
 .ct-zone-nom {
-  overflow: hidden;
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--ct-patine);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+  overflow-wrap: anywhere;
 }
 
-.ct-zone[data-active='non'] .ct-zone-nom {
-  color: var(--ct-patine-faible);
-}
-
-.ct-zone[data-active='non'] .ct-zone-meta {
-  text-decoration: line-through;
-  text-decoration-color: var(--ct-ligne-forte);
-}
+.ct-zone[data-active='non'] .ct-zone-nom { color: var(--charte-douce); }
+.ct-zone[data-active='non'] .ct-zone-meta { text-decoration: line-through; }
 
 .ct-zone-meta {
-  font-size: 10px;
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  min-width: 0;
+  font-size: var(--charte-taille-micro);
   font-variant-numeric: tabular-nums;
-  color: var(--ct-patine-faible);
+  color: var(--charte-douce);
+  overflow-wrap: anywhere;
 }
+.ct-zone-meta svg { flex: none; }
 
 .ct-zone-etats {
+  grid-area: etats;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--charte-espace-2);
   flex-wrap: wrap;
-  justify-content: flex-end;
+}
+.ct-zone-etats .ct-grain {
+  min-height: 30px;
+  padding: var(--charte-espace-1) var(--charte-espace-2);
+  font-size: var(--charte-taille-micro);
 }
 
-/* les gestes : des mots, pas des pastilles muettes */
 .ct-zone-actions {
+  grid-area: actions;
   display: flex;
   align-items: center;
-  gap: 2px;
-  flex-wrap: wrap;
+  align-self: center;
   justify-content: flex-end;
+  gap: var(--charte-espace-2);
+  flex-wrap: wrap;
 }
 
-.ct-page .ct-lien {
+.ct-page .ct-zone-actions .ct-lien {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: var(--charte-espace-1);
   min-height: 38px;
-  padding: 0 7px;
+  padding: var(--charte-espace-1) var(--charte-espace-2);
   font: inherit;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--ct-patine-douce);
-  background: transparent;
-  border: 1px solid transparent;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  color: var(--charte-encre);
+  background: var(--charte-surface);
+  border: 1px solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 0.14s ease;
 }
-
-.ct-page .ct-lien:hover {
-  border-color: var(--ct-ligne-forte);
-}
-
-.ct-page .ct-lien svg {
-  flex: none;
-  color: var(--ct-patine-faible);
-}
-
-.ct-page .ct-lien--danger,
-.ct-page .ct-lien--danger svg {
-  color: var(--ct-alerte-texte);
-}
+.ct-page .ct-zone-actions .ct-lien:hover { border-width: 2px; }
+.ct-page .ct-zone-actions .ct-lien svg { flex: none; }
+.ct-page .ct-zone-actions .ct-lien--danger { color: var(--charte-erreur); }
 
 /* ce qu'on dit quand une entreprise n'a pas encore de zone */
 .ct-zones-vide {
@@ -2749,20 +2737,15 @@
 
 @media (max-width: 980px) {
   .ct-zone {
-    grid-template-columns: 24px minmax(0, 1fr);
-    row-gap: 6px;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "numero identite" ". etats" ". actions";
   }
-
-  .ct-zone-etats,
-  .ct-zone-actions {
-    grid-column: 2;
-    justify-content: flex-start;
-  }
+  .ct-zone-actions { justify-content: flex-start; }
 }
 
 @media (max-width: 720px) {
   .ct-zones {
-    padding: 11px 11px 4px;
+    padding: var(--charte-espace-4);
   }
 
   .ct-zones-tete .ct-bouton {
