@@ -21,6 +21,10 @@ const mocks = vi.hoisted(() => ({
   resoudre: vi.fn(),
   historique: vi.fn(),
   apercuImpact: vi.fn(),
+  signOut: vi.fn(),
+  toggleTheme: vi.fn(),
+  signer: vi.fn(),
+  entreprises: null,
   entreprise: {
     id: 'ent-a',
     name: 'Entreprise fictive',
@@ -39,23 +43,39 @@ vi.mock('../reglesTempsTravail', () => ({
   apercuImpact: (...args) => mocks.apercuImpact(...args),
 }))
 
+vi.mock('../../contexts/ThemeContext', () => ({
+  useTheme: () => ({ darkMode: false, toggleTheme: mocks.toggleTheme }),
+}))
+
 vi.mock('../../lib/supabase', () => {
   const reponse = () => ({
     select: () => ({
-      eq: () => ({
-        order: async () => ({ data: [mocks.entreprise], error: null }),
-        maybeSingle: async () => ({ data: mocks.entreprise, error: null }),
+      eq: (_cle, id) => ({
+        order: async () => ({ data: mocks.entreprises || [mocks.entreprise], error: null }),
+        maybeSingle: async () => ({ data: mocks.entreprises ? mocks.entreprises.find(e => e.id === id) || null : mocks.entreprise, error: null }),
       }),
     }),
   })
-  return { supabase: { from: () => reponse() } }
+  return { supabase: {
+    from: () => reponse(),
+    auth: { signOut: (...args) => mocks.signOut(...args) },
+    storage: { from: () => ({ createSignedUrl: (...args) => mocks.signer(...args) }) },
+  } }
 })
 
 let host
 let root
 
 beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  delete mocks.entreprise.logo_url
   localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'ent-a' }))
+  localStorage.removeItem('selected_enterprise_id')
+  localStorage.removeItem('last_enterprise_id')
+  mocks.entreprises = null
+  mocks.signOut.mockReset().mockResolvedValue({ error: null })
+  mocks.toggleTheme.mockReset()
+  mocks.signer.mockReset().mockResolvedValue({ data: { signedUrl: 'https://example.test/logo-signe.png' }, error: null })
   mocks.ecrire.mockReset()
   mocks.ecrire.mockResolvedValue('nouvelle-version')
   mocks.resoudre.mockReset()
@@ -247,5 +267,142 @@ describe('Le bouton retour', () => {
 
     expect(host.textContent).toContain('Accès refusé')
     expect(host.querySelector('.me-retour')).not.toBeNull()
+  })
+})
+
+describe('La sidebar et son rail', () => {
+  it('garde la feuille existante et affiche le logo de l’entreprise', async () => {
+    mocks.entreprise.logo_url = 'https://example.test/logo-a.png'
+    await monter()
+    expect(host.querySelector('.coque-admin > .sb > .sb-rail')).not.toBeNull()
+    expect(host.querySelector('.coque-admin > .coque-admin-page > .me-page > .me-feuille')).not.toBeNull()
+    expect(host.querySelector('.se-bande').disabled).toBe(true)
+    expect(host.querySelector('.se-bande img')?.getAttribute('src')).toBe('https://example.test/logo-a.png')
+    expect(host.querySelector('.me-bande-motif')).not.toBeNull()
+    expect(host.querySelector('.me-retour')).not.toBeNull()
+    delete mocks.entreprise.logo_url
+  })
+
+  it('synchronise les choix du rail et de la feuille sans vue consolidée', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'super_admin', first_name: 'Awa' }))
+    mocks.entreprises = [
+      { ...mocks.entreprise, name: 'Entreprise A', logo_url: 'https://example.test/a.png' },
+      { ...mocks.entreprise, id: 'ent-b', name: 'Entreprise B', logo_url: 'https://example.test/storage/v1/object/authenticated/photos/mon-ent-b.png' },
+    ]
+    await monter()
+    await act(async () => host.querySelector('.se-bande').click())
+    expect(document.querySelector('.se-ligne--toutes')).toBeNull()
+    expect(document.querySelector('.se-liste img[src="https://example.test/a.png"]')).not.toBeNull()
+    expect(document.querySelector('.se-liste img[src="https://example.test/logo-signe.png"]')).not.toBeNull()
+    await act(async () => [...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise B')).click())
+    expect(host.querySelector('.me-selecteur select').value).toBe('ent-b')
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise B')
+    expect(host.querySelector('.me-identite').textContent).toContain('Entreprise B')
+    const select = host.querySelector('.me-selecteur select')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'ent-a')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise A')
+    expect(host.querySelector('.me-identite').textContent).toContain('Entreprise A')
+  })
+
+  it('confirme avant d’abandonner une édition par le rail', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'super_admin' }))
+    mocks.entreprises = [{ ...mocks.entreprise }, { ...mocks.entreprise, id: 'ent-b', name: 'Entreprise B' }]
+    await monter()
+    await act(async () => bouton('Utiliser le modèle 48 h').click())
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const choisirB = async () => {
+      await act(async () => host.querySelector('.se-bande').click())
+      await act(async () => [...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise B')).click())
+    }
+    await choisirB()
+    expect(host.querySelector('.me-selecteur select').value).toBe('ent-a')
+    expect(host.textContent).toContain('Confirmer l’application')
+    await choisirB()
+    expect(host.querySelector('.me-selecteur select').value).toBe('ent-b')
+    expect(mocks.ecrire).not.toHaveBeenCalled()
+  })
+
+  it('ignore les règles tardives après un changement d’entreprise', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'super_admin' }))
+    mocks.entreprises = [{ ...mocks.entreprise }, { ...mocks.entreprise, id: 'ent-b', name: 'Entreprise B' }]
+    let finir
+    const attente = new Promise(resolve => { finir = resolve })
+    mocks.resoudre.mockImplementation(({ entrepriseId }) => entrepriseId === 'ent-a'
+      ? attente : Promise.resolve({ valeur: 31, origine: 'entreprise' }))
+    await monter()
+    const select = host.querySelector('.me-selecteur select')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'ent-b')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(host.textContent).toContain('31 h')
+    await act(async () => { finir({ valeur: 49, origine: 'entreprise' }); await attente })
+    expect(host.querySelector('.me-identite').textContent).toContain('Entreprise B')
+    expect(host.textContent).toContain('31 h')
+    expect(host.textContent).not.toContain('49 h')
+  })
+
+  it('respecte les modules et les droits dans la navigation', async () => {
+    mocks.entreprise.module_planning = true
+    mocks.entreprise.module_conges = false
+    await monter()
+    expect(host.querySelector('a[href="/planning"]')).not.toBeNull()
+    expect(host.querySelector('a[href="/absences"]')).toBeNull()
+    expect(host.querySelector('a[href="/entreprises"]')).toBeNull()
+    delete mocks.entreprise.module_planning
+    delete mocks.entreprise.module_conges
+  })
+
+  it('refuse un changement pendant l’écriture et conserve le périmètre', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'super_admin' }))
+    mocks.entreprises = [{ ...mocks.entreprise }, { ...mocks.entreprise, id: 'ent-b', name: 'Entreprise B' }]
+    let finir
+    const attente = new Promise(resolve => { finir = resolve })
+    mocks.ecrire.mockReturnValue(attente)
+    await monter()
+    await act(async () => bouton('Utiliser le modèle 48 h').click())
+    await act(async () => bouton('Confirmer l’application').click())
+    await act(async () => host.querySelector('.se-bande').click())
+    await act(async () => [...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise B')).click())
+    expect(host.textContent).toContain('Attendez la fin de l’enregistrement')
+    expect(host.querySelector('.me-selecteur select').value).toBe('ent-a')
+    expect(mocks.ecrire.mock.calls[0][0].entrepriseId).toBe('ent-a')
+    await act(async () => { finir('ok'); await attente })
+  })
+
+  it('ignore un aperçu d’impact de l’entreprise précédente', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'super_admin' }))
+    mocks.entreprises = [{ ...mocks.entreprise }, { ...mocks.entreprise, id: 'ent-b', name: 'Entreprise B' }]
+    mocks.resoudre.mockResolvedValue({ valeur: 42, origine: 'entreprise' })
+    let finir
+    const attente = new Promise(resolve => { finir = resolve })
+    mocks.apercuImpact.mockReturnValue(attente)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await monter()
+    await act(async () => bouton('Modifier').click())
+    await act(async () => host.querySelector('.me-case input').click())
+    await act(async () => host.querySelector('.se-bande').click())
+    await act(async () => [...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise B')).click())
+    await act(async () => { finir({ valeursChangees: 7, employesConcernes: 7 }); await attente })
+    expect(host.querySelector('.me-identite').textContent).toContain('Entreprise B')
+    expect(host.textContent).not.toContain('7 employés verraient')
+  })
+
+  it('utilise le thème partagé et déconnecte la session', async () => {
+    await monter()
+    const theme = host.querySelector('.sb-rail button[aria-label="Passer en mode sombre"]')
+    await act(async () => theme.click())
+    expect(mocks.toggleTheme).toHaveBeenCalledTimes(1)
+    localStorage.setItem('last_enterprise_id', 'ent-a')
+    localStorage.setItem('selected_enterprise_id', 'ent-a')
+    await act(async () => host.querySelector('.sb-rail button[aria-label="Déconnexion"]').click())
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(localStorage.getItem('admin')).toBeNull()
+    expect(localStorage.getItem('last_enterprise_id')).toBeNull()
+    expect(localStorage.getItem('selected_enterprise_id')).toBeNull()
+    expect(suivi.chemin).toBe('/login')
   })
 })
