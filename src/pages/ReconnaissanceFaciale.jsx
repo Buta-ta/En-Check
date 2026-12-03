@@ -9,9 +9,9 @@
 //     validation, borne), ce qui se passe après un échec, et le mode
 //     de pointage retenu pour l'entreprise.
 //
-// Le dessin est celui du velours kuba : terre brune, raphia, écru,
-// losanges et chevrons. Le motif du bandeau (`planning-kuba.webp`) est
-// posé par `PageCulturalBand` ; le blason de l'en-tête en est le signet.
+// Le titre est entouré du bogolan comme Rémunérations ; le blason et
+// le pied Kuba restent les signets de la page. La coque et le rail sont
+// partagés avec les autres pages d'administration.
 // Le vocabulaire reste celui d'un service RH : un enrôlement, une
 // validation, un seuil, un pointage. Aucune image d'atelier à l'écran.
 //
@@ -21,16 +21,18 @@
 // masqué : un chiffre absent s'écrit « — », un refus se dit en français.
 // ═══════════════════════════════════════════════════════════
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Building2, Camera, CheckCircle2, Clock,
-  Eye, ImageOff, ListChecks, Moon, RefreshCw, Save, ScanFace,
-  Search, ShieldCheck, Sun, Trash2, X, XCircle,
+  Eye, ImageOff, ListChecks, RefreshCw, Save, ScanFace,
+  Search, ShieldCheck, Trash2, X, XCircle,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import PageCulturalBand from '../components/PageCulturalBand'
-import RaccourcisPages from '../components/RaccourcisPages'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import PhotoSignee from '../components/PhotoSignee'
 import { KubaEmblemeSvg } from '../components/KubaSvg'
 import { useTheme } from '../contexts/ThemeContext'
@@ -218,6 +220,8 @@ export default function ReconnaissanceFaciale() {
   const [vue, setVue] = useState('enrolements')
   const [entreprises, setEntreprises] = useState([])
   const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
+  const demandeFiches = useRef(0)
+  const demandeConfig = useRef(0)
 
   const [enrolements, setEnrolements] = useState([])
   const [chargementEnrolements, setChargementEnrolements] = useState(true)
@@ -254,19 +258,41 @@ export default function ReconnaissanceFaciale() {
     const stockee = localStorage.getItem('selected_enterprise_id')
 
     if (adminData.role === 'super_admin') {
-      supabase.from('enterprises').select('id, name').eq('is_active', true).order('name')
-        .then(({ data }) => setEntreprises(data || []))
-      if (stockee && stockee !== 'all') setSelectedEntrepriseId(stockee)
+      supabase.from('enterprises').select('*').eq('is_active', true).order('name')
+        .then(({ data, error }) => {
+          if (error) {
+            setAvis({ ton: 'alerte', texte: 'La liste des entreprises n’a pas pu être chargée.' })
+            return
+          }
+          const liste = data || []
+          setEntreprises(liste)
+          if (stockee && liste.some((ent) => ent.id === stockee)) {
+            demandeFiches.current += 1
+            demandeConfig.current += 1
+            setEnrolements([])
+            setSelectedEntrepriseId(stockee)
+          }
+        })
     } else {
-      const entId = stockee || adminData.selectedEnterprise?.id || adminData.enterprise_id
-      setSelectedEntrepriseId(entId || 'all')
+      const ids = [adminData.selectedEnterprise?.id, adminData.enterprise_id,
+        ...(Array.isArray(adminData.entreprises) ? adminData.entreprises.map((e) => e?.id) : [])].filter(Boolean)
+      const entId = ids.includes(stockee) ? stockee : (adminData.selectedEnterprise?.id || adminData.enterprise_id)
+      setSelectedEntrepriseId(entId || null)
+      if (entId) {
+        supabase.from('enterprises').select('*').eq('id', entId).maybeSingle()
+          .then(({ data, error }) => {
+            if (error) setAvis({ ton: 'alerte', texte: 'L’entreprise n’a pas pu être chargée.' })
+            else setEntreprises(data ? [data] : [])
+          })
+      }
     }
   }, [navigate])
 
   const entrepriseAffichee = useMemo(() => {
     if (admin?.role === 'super_admin' && selectedEntrepriseId === 'all') return 'Toutes les entreprises'
-    return admin?.selectedEnterprise?.name || admin?.enterprise_name || 'Entreprise non renseignée'
-  }, [admin, selectedEntrepriseId])
+    return entreprises.find((e) => e.id === selectedEntrepriseId)?.name
+      || admin?.selectedEnterprise?.name || admin?.enterprise_name || 'Entreprise non renseignée'
+  }, [admin, selectedEntrepriseId, entreprises])
 
   // Une règle de reconnaissance appartient à une entreprise : « toutes »
   // n'en a pas. Le super administrateur en choisit donc une pour régler.
@@ -290,11 +316,16 @@ export default function ReconnaissanceFaciale() {
 
   const chargerEnrolements = useCallback(async ({ silencieux = false } = {}) => {
     if (!admin) return
+    const demande = ++demandeFiches.current
     if (!silencieux) setChargementEnrolements(true)
     try {
       const cible = admin.role === 'super_admin'
         ? selectedEntrepriseId
-        : admin.selectedEnterprise?.id || admin.enterprise_id
+        : selectedEntrepriseId
+      if (admin.role !== 'super_admin' && (!cible || cible === 'all')) {
+        setEnrolements([])
+        return
+      }
 
       let requete = supabase
         .from('face_enrollments')
@@ -308,16 +339,18 @@ export default function ReconnaissanceFaciale() {
       if (cible && cible !== 'all') requete = requete.eq('enterprise_id', cible)
 
       const { data, error } = await requete
+      if (demande !== demandeFiches.current) return
       if (error) throw error
       setEnrolements(data || [])
     } catch (erreur) {
+      if (demande !== demandeFiches.current) return
       console.error('Chargement des enrôlements :', erreur)
       setAvis({
         ton: 'alerte',
         texte: 'Les fiches faciales n’ont pas pu être chargées. Vérifiez la connexion, puis actualisez.',
       })
     } finally {
-      setChargementEnrolements(false)
+      if (demande === demandeFiches.current) setChargementEnrolements(false)
     }
   }, [admin, selectedEntrepriseId])
 
@@ -327,7 +360,9 @@ export default function ReconnaissanceFaciale() {
 
   // ── les réglages de l'entreprise choisie ─────────────────
   const chargerConfig = useCallback(async () => {
+    const demande = ++demandeConfig.current
     if (!entrepriseDesReglages) {
+      setChargementConfig(false)
       setConfig(CONFIG_DEFAUT)
       setConfigEnregistree(CONFIG_DEFAUT)
       return
@@ -339,18 +374,20 @@ export default function ReconnaissanceFaciale() {
         .select('*')
         .eq('enterprise_id', entrepriseDesReglages)
         .maybeSingle()
+      if (demande !== demandeConfig.current) return
       if (error) throw error
       const lue = normaliserConfig(data)
       setConfig(lue)
       setConfigEnregistree(lue)
     } catch (erreur) {
+      if (demande !== demandeConfig.current) return
       console.error('Chargement des réglages :', erreur)
       setAvis({
         ton: 'alerte',
         texte: 'Les réglages de reconnaissance n’ont pas pu être lus. Ils restent modifiables, mais mieux vaut réessayer.',
       })
     } finally {
-      setChargementConfig(false)
+      if (demande === demandeConfig.current) setChargementConfig(false)
     }
   }, [entrepriseDesReglages])
 
@@ -546,60 +583,107 @@ export default function ReconnaissanceFaciale() {
     setErreurRefus('')
   }
 
+  const changerEntreprise = (choix) => {
+    if (admin?.role !== 'super_admin') return
+    const id = typeof choix === 'string' ? choix : choix?.id || 'all'
+    if (id === selectedEntrepriseId || (id !== 'all' && !entreprises.some((e) => e.id === id))) return
+    if (enCours || enregistrement) {
+      marquer('Attendez la fin de l’opération avant de changer d’entreprise.', 'alerte')
+      return
+    }
+    if (reglagesModifies && !window.confirm('Des réglages ne sont pas enregistrés. Les abandonner et changer d’entreprise ?')) return
+    demandeFiches.current += 1
+    demandeConfig.current += 1
+    setEnrolements([])
+    setChargementEnrolements(true)
+    setConfig(CONFIG_DEFAUT)
+    setConfigEnregistree(CONFIG_DEFAUT)
+    setChargementConfig(id !== 'all')
+    setPhotoOuverte(null)
+    setConfirmation(null)
+    setMotifRefus('')
+    setErreurRefus('')
+    setAvis(null)
+    setSelectedEntrepriseId(id)
+  }
+
+  const deconnexion = async () => {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    } catch (error) {
+      console.error('Déconnexion :', error)
+      marquer('Déconnexion impossible. Réessayez dans un instant.', 'alerte')
+      return
+    }
+    localStorage.removeItem('admin')
+    localStorage.removeItem('last_enterprise_id')
+    localStorage.removeItem('selected_enterprise_id')
+    navigate('/login')
+  }
+  const entrepriseActive = entreprises.find((e) => e.id === selectedEntrepriseId) || null
+  const sectionsNav = sectionsNavAdmin({
+    admin,
+    moduleActif: (champ) => admin?.role === 'super_admin' || Boolean(entrepriseActive?.[champ]),
+  })
+  const nomAdmin = `${admin?.first_name || ''} ${admin?.last_name || ''}`.trim()
+    || admin?.name || admin?.email || 'Administrateur'
+
   // ═══════════════════════════════════════════════════════════
   // 🖥️ L'ÉCRAN
   // ═══════════════════════════════════════════════════════════
 
   return (
-    <div className={`rf-page${darkMode ? '' : ' rf-clair'}`}>
-      <PageCulturalBand pathname="/reconnaissance-faciale" />
-      <div className="rf-lisiere" aria-hidden="true" />
-
+    <CoqueAdmin sidebar={
+      <SidebarUnique
+        sections={sectionsNav}
+        nomAdmin={nomAdmin}
+        initialeAdmin={(admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
+        darkMode={darkMode}
+        surTheme={toggleTheme}
+        surDeconnexion={deconnexion}
+        entreprises={entreprises}
+        entrepriseActive={entrepriseActive}
+        surEntreprise={changerEntreprise}
+      />
+    }>
+    <div className="rf-page">
       <header className="rf-entete">
-        <button
-          type="button"
-          className="rf-retour"
-          onClick={() => navigate('/dashboard')}
-          aria-label="Revenir au tableau de bord"
-          title="Tableau de bord"
-        >
-          <ArrowLeft size={16} />
-        </button>
-
-        <KubaEmblemeSvg size={50} />
-
-        <div className="rf-titre-bloc">
-          <p className="rf-eyebrow">Biométrie · pointage</p>
-          <h1 className="rf-titre">Reconnaissance faciale<span>.</span></h1>
-          <p className="rf-sous-titre">
-            Les fiches du visage à valider, et les règles qui s’appliquent au pointage.
-          </p>
-        </div>
-
-        <div className="rf-entete-droite">
-          {stats.attente > 0 && (
-            <span className="rf-pastille" title="Fiches en attente d’une décision">
-              <i aria-hidden="true" />
-              {stats.attente} à valider
-            </span>
-          )}
+        <div className="rf-entete-corps">
           <button
             type="button"
-            className="rf-theme"
-            role="switch"
-            aria-checked={darkMode}
-            onClick={toggleTheme}
-            aria-label={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
-            title={darkMode ? 'Thème clair' : 'Thème sombre'}
+            className="rf-retour"
+            onClick={() => navigate('/dashboard')}
+            aria-label="Revenir au tableau de bord"
+            title="Tableau de bord"
           >
-            {darkMode ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
+            <ArrowLeft size={16} />
           </button>
+
+          <KubaEmblemeSvg size={50} />
+
+          <div className="rf-titre-bloc">
+            <p className="rf-eyebrow">Biométrie · pointage</p>
+            <h1 className="rf-titre">Reconnaissance faciale<span>.</span></h1>
+            <p className="rf-sous-titre">
+              Les fiches du visage à valider, et les règles qui s’appliquent au pointage.
+            </p>
+          </div>
+
+          <div className="rf-entete-droite">
+            {stats.attente > 0 && (
+              <span className="rf-pastille" title="Fiches en attente d’une décision">
+                <i aria-hidden="true" />
+                {stats.attente} à valider
+              </span>
+            )}
+          </div>
         </div>
       </header>
 
       <main className="rf-coque">
         {/* ── le seuil : l'entreprise et les autres écrans ── */}
-        <section className="rf-seuil" aria-label="Entreprise et accès rapides">
+        <section className="rf-seuil" aria-label="Entreprise">
           <div className="rf-seuil-entreprise">
             <span className="rf-seuil-libelle">Entreprise</span>
             <span className="rf-seuil-nom">{entrepriseAffichee}</span>
@@ -610,10 +694,7 @@ export default function ReconnaissanceFaciale() {
             </span>
           </div>
 
-          <div className="rf-raccourcis">
-            <span className="rf-seuil-libelle">Aller à</span>
-            <RaccourcisPages compact />
-          </div>
+
         </section>
 
         {avis && (
@@ -732,7 +813,7 @@ export default function ReconnaissanceFaciale() {
                   </span>
                   <select
                     value={selectedEntrepriseId}
-                    onChange={(evenement) => setSelectedEntrepriseId(evenement.target.value)}
+                    onChange={(evenement) => changerEntreprise(evenement.target.value)}
                     aria-label="Choisir l’entreprise"
                   >
                     <option value="all">Toutes les entreprises</option>
@@ -961,7 +1042,7 @@ export default function ReconnaissanceFaciale() {
                     </span>
                     <select
                       value={selectedEntrepriseId}
-                      onChange={(evenement) => setSelectedEntrepriseId(evenement.target.value)}
+                      onChange={(evenement) => changerEntreprise(evenement.target.value)}
                       aria-label="Choisir l’entreprise dont on règle la reconnaissance"
                     >
                       <option value="all">Toutes les entreprises</option>
@@ -1299,5 +1380,6 @@ export default function ReconnaissanceFaciale() {
         </Fenetre>
       )}
     </div>
+    </CoqueAdmin>
   )
 }
