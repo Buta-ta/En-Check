@@ -15,64 +15,45 @@
    ═══════════════════════════════════════════════════════════ */
 
 .ct-page {
-  /* la nuit */
-  --ct-nuit: #0d0a08;
-  --ct-nuit-2: #120e0b;
-
-  /* le bois */
-  --ct-bois: #7a5230;
-  --ct-bois-clair: #8e6240;
-  --ct-bois-fonce: #5f3d22;
-  --ct-panneau: #241a14;
-  --ct-panneau-2: #2c2019;
-  --ct-creux: #180f0b;
-
-  /* les encres */
-  --ct-patine: #f0e6d4;
-  --ct-patine-douce: #cbb59a;
-  --ct-patine-faible: #9c856b;
-  --ct-terre: #b4622a;
-  --ct-ocre-clair: #c9773c;
-  --ct-brun: #8b3e1d;
-
-  /* les traits */
-  --ct-ligne: rgba(232, 220, 196, 0.14);
-  --ct-ligne-forte: rgba(232, 220, 196, 0.3);
-  --ct-ombre: 0 16px 36px rgba(0, 0, 0, 0.5);
-
-  /* les statuts — inchangés, ce sont des données */
-  --ct-ok: #10b981;
-  --ct-attente: #f59e0b;
-  --ct-alerte: #ef4444;
-  --ct-neutre: #6b7280;
-
-  /* les encres de statut, réglées pour ce fond */
-  --ct-ok-texte: #10b981;
-  --ct-attente-texte: #f59e0b;
-  --ct-alerte-texte: #ef4444;
-  --ct-neutre-texte: #9ca3af;
-
-  /* les encres d'accent et de trait */
-  --ct-accent-texte: #c9773c;
-  --ct-gps: #c9773c;
-  --ct-sur-bois: #f4ead6;
-  --ct-separateur: rgba(201, 169, 97, 0.3);
-
+  --ct-nuit: var(--charte-sable);
+  --ct-nuit-2: var(--charte-surface2);
+  --ct-bois: var(--charte-aplat);
+  --ct-bois-clair: var(--charte-texte);
+  --ct-bois-fonce: var(--charte-encre);
+  --ct-panneau: var(--charte-surface);
+  --ct-panneau-2: var(--charte-surface2);
+  --ct-creux: var(--charte-surface2);
+  --ct-patine: var(--charte-encre);
+  --ct-patine-douce: var(--charte-douce);
+  --ct-patine-faible: var(--charte-douce);
+  --ct-terre: var(--charte-aplat);
+  --ct-ocre-clair: var(--charte-texte);
+  --ct-brun: var(--charte-aplat);
+  --ct-ligne: var(--charte-bordure);
+  --ct-ligne-forte: var(--charte-encre);
+  --ct-ombre: var(--charte-ombre-dure);
+  --ct-ok: var(--charte-succes);
+  --ct-attente: var(--charte-alerte);
+  --ct-alerte: var(--charte-erreur);
+  --ct-neutre: var(--charte-douce);
+  --ct-ok-texte: var(--charte-succes);
+  --ct-attente-texte: var(--charte-alerte);
+  --ct-alerte-texte: var(--charte-erreur);
+  --ct-neutre-texte: var(--charte-douce);
+  --ct-accent-texte: var(--charte-texte);
+  --ct-gps: var(--charte-texte);
+  --ct-sur-bois: var(--charte-blanc);
+  --ct-separateur: var(--charte-bordure);
+  --ct-tissu: var(--charte-espace-5);
+  --ct-tissu-haut: url('/images/paie-bogolan-haut.webp');
+  --ct-tissu-filet: url('/images/bogolan-vertical.webp');
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   min-height: 100vh;
-  margin: 0;
-  background-color: var(--ct-nuit);
-  background-image:
-    radial-gradient(120% 80% at 50% -20%, rgba(122, 82, 48, 0.16), transparent 70%),
-    repeating-linear-gradient(
-      0deg,
-      rgba(232, 220, 196, 0.014) 0 1px,
-      transparent 1px 3px
-    );
-  color: var(--ct-patine);
-  font-family: inherit;
+  background: var(--charte-sable);
+  color: var(--charte-encre);
+  font-family: var(--charte-police);
 }
 
 .ct-page *,
@@ -84,32 +65,50 @@
 .ct-page :focus-visible {
   outline: 2px solid var(--ct-accent-texte);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
 }
 
-/* ── 1. Les chevrons taillés ──────────────────────────────── */
-
-.ct-bordure {
-  height: 10px;
-  flex: none;
-  background-color: var(--ct-bois);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='M0 8.5 L3.5 1.5 L7 8.5 L10.5 1.5 L14 8.5' fill='none' stroke='%23241a14' stroke-width='1.8'/%3E%3C/svg%3E");
-  background-repeat: repeat-x;
-  background-position: center;
-}
-
-/* ── 2. L'en-tête : le panneau gravé ──────────────────────── */
-
+/* Cartouche bogolan : même géométrie que Rémunérations. */
 .ct-entete {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  isolation: isolate;
+  width: min(1440px, calc(100% - 2 * var(--charte-espace-5)));
+  margin: var(--charte-espace-5) auto var(--charte-espace-4);
+  padding: var(--ct-tissu);
+  background: var(--charte-sable);
+  border-radius: var(--charte-rayon-champ);
+}
+.ct-entete::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: var(--charte-rayon-champ);
+  background-color: var(--charte-tissu);
+  background-image: var(--ct-tissu-haut), var(--ct-tissu-haut), var(--ct-tissu-filet), var(--ct-tissu-filet);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size: auto var(--ct-tissu), auto var(--ct-tissu), var(--ct-tissu) auto, var(--ct-tissu) auto;
+  box-shadow: var(--charte-ombre-dure);
+  pointer-events: none;
+}
+.ct-entete::after {
+  content: '';
+  position: absolute;
+  inset: var(--ct-tissu);
+  z-index: -1;
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  pointer-events: none;
+}
+.ct-entete-corps {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--charte-espace-3);
   flex-wrap: wrap;
-  padding: 22px clamp(18px, 3vw, 34px) 20px;
-  border-bottom: 1px solid var(--ct-ligne);
-  background:
-    linear-gradient(180deg, rgba(122, 82, 48, 0.16), transparent 78%),
-    var(--ct-nuit);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
 }
 
 .ct-retour {
@@ -120,9 +119,9 @@
   flex: none;
   padding: 0;
   color: var(--ct-patine-douce);
-  background: rgba(122, 82, 48, 0.2);
+  background: color-mix(in srgb, var(--charte-texte) 20%, transparent);
   border: 1.5px solid var(--ct-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   cursor: pointer;
   transition:
     color 0.16s ease,
@@ -190,9 +189,9 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ct-patine);
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--charte-succes) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--charte-succes) 45%, transparent);
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-direct i {
@@ -200,47 +199,23 @@
   height: 6px;
   border-radius: 50%;
   background: var(--ct-ok);
-  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--charte-succes) 60%, transparent);
   animation: ct-souffle 2.1s ease-out infinite;
 }
 
 @keyframes ct-souffle {
   0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--charte-succes) 55%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 7px rgba(16, 185, 129, 0);
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--charte-succes) 0%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--charte-succes) 0%, transparent);
   }
 }
 
 /* la bascule clair / sombre — le même geste que sur les autres pages */
-.ct-bascule {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  color: var(--ct-patine-douce);
-  background: var(--ct-creux);
-  border: 1.5px solid var(--ct-ligne-forte);
-  border-radius: 50%;
-  cursor: pointer;
-  transition:
-    color 0.16s ease,
-    background-color 0.16s ease,
-    border-color 0.16s ease;
-}
-
-.ct-bascule:hover {
-  color: var(--ct-accent-texte);
-  background: rgba(122, 82, 48, 0.22);
-  border-color: var(--ct-bois);
-}
-
 /* ── 3. La coque ──────────────────────────────────────────── */
 
 .ct-coque {
@@ -263,7 +238,7 @@
   background: var(--ct-panneau);
   border: 1px solid var(--ct-ligne);
   border-left: 3px solid var(--ct-bois);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-seuil-entreprise {
@@ -300,76 +275,8 @@
   color: var(--ct-patine-douce);
   background: var(--ct-creux);
   border: 1px dashed var(--ct-separateur);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   white-space: nowrap;
-}
-
-/* les raccourcis de pages, dans la matière de la page */
-.ct-raccourcis {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.ct-raccourcis .abs-raccourcis {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  max-width: 100%;
-  padding: 3px;
-  overflow-x: auto;
-  border: 1px solid var(--ct-ligne);
-  border-radius: 2px;
-  background: var(--ct-creux);
-  scrollbar-width: none;
-}
-
-.ct-raccourcis .abs-raccourcis::-webkit-scrollbar {
-  display: none;
-}
-
-.ct-raccourcis .abs-raccourci {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border: 0;
-  border-radius: 1px;
-  background: transparent;
-  color: var(--ct-patine-douce);
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 650;
-  line-height: 1.2;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color 0.14s ease,
-    background-color 0.14s ease;
-}
-
-.ct-raccourcis .abs-raccourci[data-compact='oui'] {
-  padding: 4px 9px;
-}
-
-.ct-raccourcis .abs-raccourci svg {
-  flex: none;
-  opacity: 0.85;
-}
-
-.ct-raccourcis .abs-raccourci:hover {
-  color: var(--ct-patine);
-  background: rgba(122, 82, 48, 0.4);
-}
-
-.ct-raccourcis .abs-raccourci[data-actif='oui'],
-.ct-raccourcis .abs-raccourci[data-actif='oui']:hover {
-  color: var(--ct-sur-bois);
-  background: var(--ct-brun);
-  cursor: default;
 }
 
 /* ── 5. Les registres : cinq stèles ───────────────────────── */
@@ -391,7 +298,7 @@
   background: var(--ct-panneau);
   border: 1px solid var(--ct-ligne);
   border-bottom: 2px solid var(--ct-creux);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 /* le losange taillé dans l'angle */
@@ -416,7 +323,7 @@
   color: var(--ct-patine-douce);
   background: var(--ct-creux);
   border: 1px solid var(--ct-ligne);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-stele-texte {
@@ -451,7 +358,7 @@
 
 .ct-stele[data-ton='ok'] .ct-stele-marque {
   color: var(--ct-ok-texte);
-  border-color: rgba(16, 185, 129, 0.4);
+  border-color: color-mix(in srgb, var(--charte-succes) 40%, transparent);
 }
 
 .ct-stele[data-ton='attente'] {
@@ -460,7 +367,7 @@
 
 .ct-stele[data-ton='attente'] .ct-stele-marque {
   color: var(--ct-attente-texte);
-  border-color: rgba(245, 158, 11, 0.4);
+  border-color: color-mix(in srgb, var(--charte-alerte) 40%, transparent);
 }
 
 .ct-stele[data-ton='alerte'] {
@@ -469,7 +376,7 @@
 
 .ct-stele[data-ton='alerte'] .ct-stele-marque {
   color: var(--ct-alerte-texte);
-  border-color: rgba(239, 68, 68, 0.4);
+  border-color: color-mix(in srgb, var(--charte-erreur) 40%, transparent);
 }
 
 .ct-stele[data-ton='neutre'] {
@@ -478,7 +385,7 @@
 
 .ct-stele[data-ton='neutre'] .ct-stele-marque {
   color: var(--ct-neutre-texte);
-  border-color: rgba(107, 114, 128, 0.4);
+  border-color: color-mix(in srgb, var(--charte-douce) 40%, transparent);
 }
 
 .ct-stele[data-ton='bois'] {
@@ -487,7 +394,7 @@
 
 .ct-stele[data-ton='bois'] .ct-stele-marque {
   color: var(--ct-accent-texte);
-  border-color: rgba(122, 82, 48, 0.5);
+  border-color: color-mix(in srgb, var(--charte-texte) 50%, transparent);
 }
 
 /* ── 6. L'atelier : la carte à gauche, les gens à droite ──── */
@@ -551,7 +458,7 @@
   color: var(--ct-patine);
   background-color: var(--ct-creux);
   border: 1.5px solid var(--ct-ligne-forte);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   outline: none;
   transition:
     border-color 0.15s ease,
@@ -586,7 +493,7 @@
 
 .ct-page .ct-champ :is(input, select):focus {
   border-color: var(--ct-terre);
-  box-shadow: 0 0 0 3px rgba(180, 98, 42, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--charte-erreur) 18%, transparent);
 }
 
 /* les clés de statut : quatre boutons, pas un menu déroulant */
@@ -597,7 +504,7 @@
   padding: 3px;
   background: var(--ct-creux);
   border: 1.5px solid var(--ct-ligne-forte);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-cle {
@@ -607,7 +514,7 @@
   padding: 0 10px;
   height: 30px;
   border: 1px solid transparent;
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   color: var(--ct-patine-faible);
   font: inherit;
@@ -623,7 +530,7 @@
 
 .ct-cle:hover {
   color: var(--ct-patine);
-  background: rgba(122, 82, 48, 0.32);
+  background: color-mix(in srgb, var(--charte-texte) 32%, transparent);
 }
 
 .ct-cle[aria-pressed='true'] {
@@ -661,7 +568,7 @@
   font-weight: 650;
   line-height: 1;
   white-space: nowrap;
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   border: 1.5px solid var(--ct-bois-clair);
   cursor: pointer;
   transition:
@@ -690,7 +597,7 @@
 .ct-page .ct-bouton-creux:hover {
   color: var(--ct-patine);
   border-color: var(--ct-bois-clair);
-  background: rgba(122, 82, 48, 0.28);
+  background: color-mix(in srgb, var(--charte-texte) 28%, transparent);
 }
 
 /* l'avis remplace les alertes du navigateur */
@@ -703,9 +610,9 @@
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--ct-patine-douce);
-  background: rgba(180, 98, 42, 0.12);
+  background: color-mix(in srgb, var(--charte-erreur) 12%, transparent);
   border: 1px dashed var(--ct-terre);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-avis svg {
@@ -719,10 +626,10 @@
   position: relative;
   padding: 9px;
   background:
-    linear-gradient(180deg, rgba(142, 98, 64, 0.22), transparent 40%),
+    linear-gradient(180deg, color-mix(in srgb, var(--charte-texte) 22%, transparent), transparent 40%),
     var(--ct-panneau);
   border: 2px solid var(--ct-bois-fonce);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   box-shadow: var(--ct-ombre);
 }
 
@@ -779,7 +686,7 @@
 .ct-linteau {
   height: 9px;
   margin: 0 0 9px;
-  background-color: rgba(122, 82, 48, 0.22);
+  background-color: color-mix(in srgb, var(--charte-texte) 22%, transparent);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9' viewBox='0 0 16 9'%3E%3Cpath d='M0 7.5 L4 1.5 L8 7.5 L12 1.5 L16 7.5' fill='none' stroke='%237a5230' stroke-width='1.6'/%3E%3C/svg%3E");
   background-repeat: repeat-x;
   background-position: center;
@@ -803,9 +710,9 @@
   isolation: isolate;
   width: 100%;
   height: clamp(420px, 58vh, 640px);
-  background: #e8e0d8;
+  background: var(--charte-surface);
   border: 1px solid var(--ct-creux);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   overflow: hidden;
 }
 
@@ -818,11 +725,10 @@
   z-index: 4;
   width: 186px;
   padding: 11px 12px;
-  background: rgba(24, 15, 11, 0.94);
+  background: color-mix(in srgb, var(--charte-encre) 94%, transparent);
   border: 1px solid var(--ct-bois-fonce);
-  border-radius: 1px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(3px);
+  border-radius: var(--charte-rayon-champ);
+  box-shadow: var(--charte-ombre-dure);
 }
 
 .ct-legende-titre {
@@ -878,7 +784,7 @@
 }
 
 .ct-point[data-ton='moi'] {
-  color: #6366f1;
+  color: var(--charte-texte);
 }
 
 .ct-point {
@@ -935,8 +841,7 @@
   gap: 10px;
   padding: 22px;
   text-align: center;
-  background: rgba(13, 10, 8, 0.78);
-  backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--charte-surface) 92%, transparent);
 }
 
 .ct-voile--charge p {
@@ -952,8 +857,7 @@
 
 /* la carte vide : une plaque gravée, pas un simple message perdu */
 .ct-voile--vide {
-  background: rgba(13, 10, 8, 0.52);
-  backdrop-filter: blur(1.5px);
+  background: color-mix(in srgb, var(--charte-surface) 70%, transparent);
 }
 
 .ct-vide {
@@ -1072,7 +976,7 @@
   background: var(--ct-panneau);
   border: 1px solid var(--ct-ligne);
   border-top: 2px solid var(--ct-bois);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-liste-tete {
@@ -1109,7 +1013,7 @@
   padding: 0 10px;
   background: var(--ct-creux);
   border: 1px solid var(--ct-ligne-forte);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   transition: border-color 0.15s ease;
 }
 
@@ -1160,7 +1064,7 @@
 
 .ct-planches::-webkit-scrollbar-thumb {
   background: var(--ct-bois);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-page .ct-planche {
@@ -1174,7 +1078,7 @@
   background: var(--ct-panneau-2);
   border: 1px solid var(--ct-ligne);
   border-left: 2px solid var(--ct-bois-fonce);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   cursor: pointer;
   transition:
     background-color 0.14s ease,
@@ -1183,7 +1087,7 @@
 }
 
 .ct-page .ct-planche:hover {
-  background: rgba(122, 82, 48, 0.24);
+  background: color-mix(in srgb, var(--charte-texte) 24%, transparent);
   border-color: var(--ct-bois);
   transform: translateX(1px);
 }
@@ -1284,29 +1188,29 @@
   font-size: 8.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   border: 1px solid currentColor;
   white-space: nowrap;
 }
 
 .ct-grain[data-ton='ok'] {
   color: var(--ct-ok-texte);
-  background: rgba(16, 185, 129, 0.1);
+  background: color-mix(in srgb, var(--charte-succes) 10%, transparent);
 }
 
 .ct-grain[data-ton='attente'] {
   color: var(--ct-attente-texte);
-  background: rgba(245, 158, 11, 0.1);
+  background: color-mix(in srgb, var(--charte-alerte) 10%, transparent);
 }
 
 .ct-grain[data-ton='alerte'] {
   color: var(--ct-alerte-texte);
-  background: rgba(239, 68, 68, 0.1);
+  background: color-mix(in srgb, var(--charte-erreur) 10%, transparent);
 }
 
 .ct-grain[data-ton='neutre'] {
   color: var(--ct-neutre-texte);
-  background: rgba(107, 114, 128, 0.12);
+  background: color-mix(in srgb, var(--charte-douce) 12%, transparent);
 }
 
 /* la liste vide */
@@ -1318,7 +1222,7 @@
   padding: 22px 10px;
   text-align: center;
   border: 1px dashed var(--ct-ligne-forte);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-liste-vide p {
@@ -1338,8 +1242,7 @@
   place-items: center;
   padding: 16px;
   overflow-y: auto;
-  background: rgba(8, 5, 3, 0.72);
-  backdrop-filter: blur(3px);
+  background: color-mix(in srgb, var(--charte-encre) 72%, transparent);
   animation: ct-fond 0.16s ease;
 }
 
@@ -1360,10 +1263,8 @@
   flex-direction: column;
   background: var(--ct-panneau);
   border: 2px solid var(--ct-bois-fonce);
-  border-radius: 2px;
-  box-shadow:
-    5px 5px 0 rgba(0, 0, 0, 0.45),
-    0 26px 60px rgba(0, 0, 0, 0.55);
+  border-radius: var(--charte-rayon-champ);
+  box-shadow: var(--charte-ombre-dure);
   animation: ct-fiche 0.22s cubic-bezier(0.3, 0, 0.2, 1);
 }
 
@@ -1488,7 +1389,7 @@
   padding: 8px 10px;
   background: var(--ct-creux);
   border: 1px solid var(--ct-ligne);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-fiche-info--large {
@@ -1562,7 +1463,7 @@
   padding: 7px 9px;
   background: var(--ct-panneau-2);
   border: 1px solid var(--ct-ligne);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-heure {
@@ -1581,8 +1482,8 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-align: center;
-  color: #120f0c;
-  border-radius: 1px;
+  color: var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-type[data-type='in'] {
@@ -1606,95 +1507,81 @@
   flex: none;
   width: 20px;
   height: 20px;
-  color: #ec4899;
-  background: rgba(236, 72, 153, 0.12);
-  border: 1px solid rgba(236, 72, 153, 0.4);
-  border-radius: 1px;
-}
-
-/* ── 13. Le pied ──────────────────────────────────────────── */
-
-.ct-pied {
-  margin-top: auto;
-  line-height: 0;
-  background: var(--ct-nuit-2);
-  border-top: 1px dashed var(--ct-separateur);
-}
-
-.ct-pied .ec-cultural-bottom[data-cultural-motif='dogon'] {
-  height: 32px;
-  background-color: var(--ct-bois);
+  color: var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--charte-erreur) 40%, transparent);
+  border-radius: var(--charte-rayon-champ);
 }
 
 /* ── 14. Les popups et les contrôles de Leaflet ───────────── */
 
-.custom-marker {
+.ct-page .custom-marker {
   background: transparent !important;
   border: none !important;
 }
 
 /* on éteint le fond par défaut des groupes pour poser le nôtre */
-.marker-cluster-small,
-.marker-cluster-medium,
-.marker-cluster-large,
-.marker-cluster-small div,
-.marker-cluster-medium div,
-.marker-cluster-large div {
+.ct-page .marker-cluster-small,
+.ct-page .marker-cluster-medium,
+.ct-page .marker-cluster-large,
+.ct-page .marker-cluster-small div,
+.ct-page .marker-cluster-medium div,
+.ct-page .marker-cluster-large div {
   background: transparent !important;
 }
 
-.leaflet-container {
-  background: #e8e0d8;
+.ct-page .leaflet-container {
+  background: var(--charte-surface);
   font-family: inherit;
 }
 
-.leaflet-popup-content-wrapper {
+.ct-page .leaflet-popup-content-wrapper {
   padding: 0;
   overflow: hidden;
-  background: #fbf4e4;
-  border: 2px solid #5f3d22;
-  border-radius: 2px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  background: var(--charte-surface);
+  border: 2px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  box-shadow: var(--charte-ombre-dure);
 }
 
-.leaflet-popup-content {
+.ct-page .leaflet-popup-content {
   margin: 0;
   width: 250px !important;
 }
 
-.leaflet-popup-tip {
-  background: #fbf4e4;
-  border: 2px solid #5f3d22;
+.ct-page .leaflet-popup-tip {
+  background: var(--charte-surface);
+  border: 2px solid var(--charte-encre);
   box-shadow: none;
 }
 
-.leaflet-popup-close-button {
+.ct-page .leaflet-popup-close-button {
   top: 6px !important;
   right: 6px !important;
-  color: #8b3e1d !important;
+  color: var(--charte-encre) !important;
   font-size: 16px !important;
 }
 
-.leaflet-bar a,
-.leaflet-control-zoom a {
-  color: #5f3d22 !important;
-  background: #f4ead6 !important;
-  border-color: #d8c9ad !important;
+.ct-page .leaflet-bar a,
+.ct-page .leaflet-control-zoom a {
+  color: var(--charte-encre) !important;
+  background: var(--charte-surface) !important;
+  border-color: var(--charte-bordure) !important;
   font-weight: 700;
 }
 
-.leaflet-bar a:hover {
-  background: #efe3cb !important;
+.ct-page .leaflet-bar a:hover {
+  background: var(--charte-surface) !important;
 }
 
-.leaflet-control-attribution {
-  background: rgba(251, 244, 228, 0.86) !important;
-  color: #6b5540 !important;
+.ct-page .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--charte-surface) 86%, transparent) !important;
+  color: var(--charte-douce) !important;
   font-size: 9px !important;
 }
 
-.leaflet-control-attribution a {
-  color: #8b3e1d !important;
+.ct-page .leaflet-control-attribution a {
+  color: var(--charte-encre) !important;
 }
 
 /* le marqueur d'une personne : un médaillon gravé */
@@ -1742,7 +1629,7 @@
   font-weight: 800;
   letter-spacing: 0.02em;
   border-radius: 50%;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--charte-ombre-dure);
 }
 
 .ct-pin-plaque {
@@ -1757,10 +1644,10 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #fff;
-  border: 1.5px solid #fbf4e4;
-  border-radius: 2px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  color: var(--charte-surface);
+  border: 1.5px solid var(--charte-surface);
+  border-radius: var(--charte-rayon-champ);
+  box-shadow: var(--charte-ombre-dure);
 }
 
 /* le groupe : un anneau de bois, un chiffre patine */
@@ -1771,9 +1658,9 @@
   gap: 1px;
   box-sizing: border-box;
   border-radius: 50%;
-  background: #241a14;
-  border: 3px solid #7a5230;
-  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.5);
+  background: var(--charte-encre);
+  border: 3px solid var(--charte-texte);
+  box-shadow: var(--charte-ombre-dure);
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -1793,14 +1680,14 @@
 }
 
 .ct-groupe b {
-  color: #f0e6d4;
+  color: var(--charte-surface);
   font-size: 15px;
   font-weight: 800;
   line-height: 1;
 }
 
 .ct-groupe span {
-  color: #9c856b;
+  color: var(--charte-douce);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1809,11 +1696,11 @@
 
 /* l'étiquette d'une zone : une plaque clouée au sol */
 .ct-zone[data-bloque='oui'] {
-  border-color: #ef4444;
+  border-color: var(--charte-erreur);
 }
 
 .ct-zone[data-bloque='non'] {
-  border-color: #10b981;
+  border-color: var(--charte-succes);
 }
 
 .ct-zone {
@@ -1823,47 +1710,47 @@
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
-  color: #fbf4e4;
-  background: #241a14;
-  border: 2px solid #7a5230;
-  border-radius: 2px;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+  color: var(--charte-surface);
+  background: var(--charte-encre);
+  border: 2px solid var(--charte-texte);
+  border-radius: var(--charte-rayon-champ);
+  box-shadow: var(--charte-ombre-dure);
 }
 
 
 /* l'état d'un marqueur teinte le médaillon, jamais la plaque */
 .ct-pin[data-etat='ok'] .ct-pin-halo {
-  background: #10b981;
+  background: var(--charte-succes);
 }
 
 .ct-pin[data-etat='ok'] .ct-pin-medaillon {
-  background: #0b3d2e;
-  border: 3px solid #10b981;
-  color: #d5f5e8;
+  background: var(--charte-encre);
+  border: 3px solid var(--charte-succes);
+  color: var(--charte-surface);
 }
 
 .ct-pin[data-etat='hors'] .ct-pin-halo {
-  background: #ef4444;
+  background: var(--charte-erreur);
 }
 
 .ct-pin[data-etat='hors'] .ct-pin-medaillon {
-  background: #4a1717;
-  border: 3px solid #ef4444;
-  color: #f8d7d7;
+  background: var(--charte-erreur);
+  border: 3px solid var(--charte-erreur);
+  color: var(--charte-surface);
 }
 
 .ct-pin[data-etat='inconnu'] .ct-pin-medaillon {
-  background: #2b2b32;
+  background: var(--charte-encre);
   border: 3px solid var(--ct-neutre);
-  color: #d7d9de;
+  color: var(--charte-surface);
 }
 
 .ct-pin-plaque[data-etat='present'] {
-  background: #10b981;
+  background: var(--charte-succes);
 }
 
 .ct-pin-plaque[data-etat='sorti'] {
-  background: #f59e0b;
+  background: var(--charte-alerte);
 }
 
 /* « ma position » : une chandelle indigo, éphémère */
@@ -1872,17 +1759,17 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #6366f1;
-  border: 3px solid #fff;
-  box-shadow: 0 0 0 6px rgba(99, 102, 241, 0.3);
+  background: var(--charte-texte);
+  border: 3px solid var(--charte-surface);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--charte-texte) 30%, transparent);
 }
 
 /* la popup : un carton clair posé sur la carte sombre */
 .ct-popup {
   padding: 12px 13px;
   font-family: ui-sans-serif, system-ui, sans-serif;
-  color: #241a14;
-  background: #fbf4e4;
+  color: var(--charte-encre);
+  background: var(--charte-surface);
 }
 
 .ct-popup-tete {
@@ -1891,7 +1778,7 @@
   gap: 9px;
   padding-right: 14px;
   padding-bottom: 9px;
-  border-bottom: 1px solid #e2d3b8;
+  border-bottom: 1px solid var(--charte-surface);
 }
 
 .ct-popup-portrait {
@@ -1902,9 +1789,9 @@
   height: 42px;
   font-size: 14px;
   font-weight: 800;
-  color: #7a5230;
-  background: #efe3cb;
-  border: 2px solid #7a5230;
+  color: var(--charte-texte);
+  background: var(--charte-surface);
+  border: 2px solid var(--charte-texte);
   border-radius: 50%;
   object-fit: cover;
 }
@@ -1919,13 +1806,13 @@
 .ct-popup-nom {
   font-size: 13.5px;
   line-height: 1.2;
-  color: #241a14;
+  color: var(--charte-encre);
 }
 
 .ct-popup-matricule {
   font-size: 10px;
   letter-spacing: 0.04em;
-  color: #8a7458;
+  color: var(--charte-douce);
 }
 
 .ct-popup-statut {
@@ -1936,37 +1823,37 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-popup [data-ton='ok'] {
-  color: #0f7a56;
+  color: var(--charte-succes);
 }
 
 .ct-popup [data-ton='attente'] {
-  color: #a1660b;
+  color: var(--charte-alerte);
 }
 
 .ct-popup [data-ton='alerte'],
 .ct-popup [data-ton='hors'] {
-  color: #b91c1c;
+  color: var(--charte-erreur);
 }
 
 .ct-popup [data-ton='inconnu'],
 .ct-popup [data-ton='neutre'] {
-  color: #6b7280;
+  color: var(--charte-douce);
 }
 
 .ct-popup-statut[data-ton='ok'] {
-  color: #0f7a56;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--charte-succes);
+  background: color-mix(in srgb, var(--charte-succes) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--charte-succes) 35%, transparent);
 }
 
 .ct-popup-statut[data-ton='attente'] {
-  color: #a1660b;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--charte-alerte);
+  background: color-mix(in srgb, var(--charte-alerte) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--charte-alerte) 35%, transparent);
 }
 
 .ct-popup-journee {
@@ -1979,7 +1866,7 @@
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: #8a7458;
+  color: var(--charte-douce);
 }
 
 .ct-popup-pointage {
@@ -1987,7 +1874,7 @@
   align-items: center;
   gap: 6px;
   padding: 3px 0;
-  border-bottom: 1px dashed #e6d8bf;
+  border-bottom: 1px dashed var(--charte-surface);
 }
 
 .ct-popup-pointage:last-child {
@@ -1999,16 +1886,16 @@
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: #fbf4e4;
-  border-radius: 1px;
+  color: var(--charte-surface);
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-popup-type[data-type='in'] {
-  background: #0f7a56;
+  background: var(--charte-succes);
 }
 
 .ct-popup-type[data-type='out'] {
-  background: #a1660b;
+  background: var(--charte-alerte);
 }
 
 .ct-popup-heure {
@@ -2016,7 +1903,7 @@
   font-size: 11.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #241a14;
+  color: var(--charte-encre);
 }
 
 .ct-popup-etat {
@@ -2030,21 +1917,21 @@
   flex-wrap: wrap;
   gap: 3px 8px;
   padding-top: 7px;
-  border-top: 1px dashed #e2d3b8;
+  border-top: 1px dashed var(--charte-surface);
 }
 
 .ct-popup-ligne {
   margin: 0;
   font-size: 10px;
-  color: #6b5540;
+  color: var(--charte-douce);
 }
 
 .ct-popup-ligne[data-bloque='oui'] {
-  color: #b91c1c;
+  color: var(--charte-erreur);
 }
 
 .ct-popup-ligne[data-bloque='non'] {
-  color: #0f7a56;
+  color: var(--charte-succes);
 }
 
 .ct-popup--zone {
@@ -2075,88 +1962,6 @@
 
 .ct-pointage-etat[data-ton='inconnu'] {
   color: var(--ct-neutre-texte);
-}
-
-/* ── 15. Le jour : le thème clair ─────────────────────────── */
-
-/* La même porte, vue en plein jour. La patine passe au premier
-   plan, le bois reste le bois, la gravure devient l'encre. Rien
-   d'autre ne bouge : les composants lisent des tokens. */
-.ct-page.ct-clair {
-  --ct-nuit: #f4ead6;
-  --ct-nuit-2: #ecdfc6;
-  --ct-panneau: #fbf4e4;
-  --ct-panneau-2: #f6ecd8;
-  --ct-creux: #eadcc0;
-
-  --ct-patine: #241a14;
-  --ct-patine-douce: #4a3527;
-  --ct-patine-faible: #6b5540;
-
-  --ct-ligne: rgba(36, 28, 22, 0.16);
-  --ct-ligne-forte: rgba(36, 28, 22, 0.32);
-  --ct-ombre: 0 14px 30px rgba(94, 62, 30, 0.16);
-
-  --ct-ok-texte: #0b5f43;
-  --ct-attente-texte: #8a5506;
-  --ct-alerte-texte: #b91c1c;
-  --ct-neutre-texte: #4b5563;
-
-  --ct-accent-texte: #8b3e1d;
-  --ct-gps: #8b3e1d;
-  --ct-separateur: rgba(122, 82, 48, 0.26);
-
-  background-image:
-    radial-gradient(120% 80% at 50% -20%, rgba(122, 82, 48, 0.14), transparent 70%),
-    repeating-linear-gradient(
-      0deg,
-      rgba(36, 28, 22, 0.025) 0 1px,
-      transparent 1px 3px
-    );
-}
-
-.ct-page.ct-clair :focus-visible {
-  outline-color: var(--ct-accent-texte);
-}
-
-.ct-page.ct-clair .ct-carte {
-  border-color: var(--ct-ligne-forte);
-}
-
-/* les voiles s'éclaircissent, sinon la carte disparaît sous du noir */
-.ct-page.ct-clair .ct-voile {
-  background: rgba(250, 243, 229, 0.88);
-}
-
-.ct-page.ct-clair .ct-voile--vide {
-  background: rgba(250, 243, 229, 0.64);
-}
-
-.ct-page.ct-clair .ct-legende {
-  background: rgba(251, 244, 228, 0.96);
-  box-shadow: 0 10px 22px rgba(94, 62, 30, 0.18);
-}
-
-.ct-page.ct-clair .ct-balayage::after {
-  background-image: linear-gradient(90deg, transparent, var(--ct-terre), transparent);
-}
-
-.ct-page.ct-clair .ct-fond {
-  background: rgba(43, 30, 18, 0.45);
-}
-
-.ct-page.ct-clair .ct-fiche {
-  box-shadow:
-    4px 4px 0 rgba(94, 62, 30, 0.16),
-    0 22px 50px rgba(94, 62, 30, 0.32);
-}
-
-.ct-page.ct-clair .ct-champ input[type='date'] {
-  color-scheme: light;
-}
-
-.ct-page.ct-clair .ct-champ select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%237a5230' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* ── 16. Adaptations ──────────────────────────────────────── */
@@ -2339,7 +2144,7 @@
     border-bottom: 0;
     border-left: 0;
     border-radius: 4px 4px 0 0;
-    box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--charte-ombre-dure);
     animation: ct-fiche-sheet 0.26s cubic-bezier(0.3, 0, 0.2, 1);
   }
 
@@ -2361,7 +2166,7 @@
     width: 38px;
     height: 4px;
     transform: translateX(-50%);
-    border-radius: 2px;
+    border-radius: var(--charte-rayon-champ);
     background: var(--ct-bois);
     opacity: 0.5;
   }
@@ -2373,9 +2178,8 @@
 }
 
 @media (max-width: 650px) {
-  /* l'en-tête tient en deux lignes : le retour, le blason, le titre,
-     puis la pastille et la bascule */
-  .ct-entete {
+  /* L'intérieur du cartouche tient en deux lignes sans toucher au tissu. */
+  .ct-entete-corps {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr);
     align-items: center;
@@ -2383,22 +2187,22 @@
     gap: 10px 12px;
   }
 
-  .ct-entete > .ct-retour {
+  .ct-entete-corps > .ct-retour {
     grid-column: 1;
     grid-row: 1;
   }
 
-  .ct-entete > svg {
+  .ct-entete-corps > svg {
     grid-column: 2;
     grid-row: 1;
   }
 
-  .ct-entete > .ct-titre-bloc {
+  .ct-entete-corps > .ct-titre-bloc {
     grid-column: 3;
     grid-row: 1;
   }
 
-  .ct-entete > .ct-entete-droite {
+  .ct-entete-corps > .ct-entete-droite {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-content: space-between;
@@ -2412,9 +2216,6 @@
     padding: 11px 12px;
   }
 
-  .ct-pied .ec-cultural-bottom[data-cultural-motif='dogon'] {
-    height: 28px;
-  }
 }
 
 @media (max-width: 460px) {
@@ -2505,10 +2306,10 @@
   margin: 12px 0 0;
   padding: 12px 14px 6px;
   background:
-    linear-gradient(180deg, rgba(142, 98, 64, 0.16), transparent 36%),
+    linear-gradient(180deg, color-mix(in srgb, var(--charte-texte) 16%, transparent), transparent 36%),
     var(--ct-panneau);
   border: 2px solid var(--ct-bois-fonce);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   box-shadow: var(--ct-ombre);
 }
 
@@ -2553,13 +2354,13 @@
 
 .ct-avis[data-ton='ok'] {
   color: var(--ct-ok-texte);
-  background: rgba(16, 185, 129, 0.1);
+  background: color-mix(in srgb, var(--charte-succes) 10%, transparent);
   border-color: var(--ct-ok);
 }
 
 .ct-avis[data-ton='alerte'] {
   color: var(--ct-alerte-texte);
-  background: rgba(239, 68, 68, 0.1);
+  background: color-mix(in srgb, var(--charte-erreur) 10%, transparent);
   border-color: var(--ct-alerte);
 }
 
@@ -2663,7 +2464,7 @@
   color: var(--ct-patine-douce);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 0.14s ease;
@@ -2695,7 +2496,7 @@
   text-align: center;
   color: var(--ct-patine-faible);
   border: 1px dashed var(--ct-ligne-forte);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-zones-vide p {
@@ -2727,11 +2528,11 @@
   max-height: min(92vh, 900px);
   overflow-y: auto;
   background:
-    linear-gradient(180deg, rgba(142, 98, 64, 0.14), transparent 30%),
+    linear-gradient(180deg, color-mix(in srgb, var(--charte-texte) 14%, transparent), transparent 30%),
     var(--ct-panneau);
   border: 2px solid var(--ct-bois-fonce);
-  border-radius: 2px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  border-radius: var(--charte-rayon-champ);
+  box-shadow: var(--charte-ombre-dure);
   animation: ct-fiche 0.2s ease;
 }
 
@@ -2804,9 +2605,9 @@
 .ct-formulaire-texte--attention {
   padding: 9px 11px;
   color: var(--ct-attente-texte);
-  background: rgba(245, 158, 11, 0.09);
+  background: color-mix(in srgb, var(--charte-erreur) 9%, transparent);
   border: 1px dashed var(--ct-attente);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 .ct-formulaire-texte--attention svg {
@@ -2839,7 +2640,7 @@
   color: var(--ct-patine);
   background: var(--ct-creux);
   border: 1px solid var(--ct-ligne-forte);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   outline: none;
   transition: border-color 0.15s ease;
 }
@@ -2879,7 +2680,7 @@
   height: 250px;
   background: var(--ct-creux);
   border: 1px solid var(--ct-ligne-forte);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
 }
 
 /* les deux choix : bloquante, active */
@@ -2896,7 +2697,7 @@
   padding: 10px 11px;
   background: var(--ct-panneau-2);
   border: 1px solid var(--ct-ligne);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   cursor: pointer;
 }
 
@@ -2929,13 +2730,13 @@
 }
 
 .ct-page .ct-bouton--danger {
-  color: #fdf2f2;
+  color: var(--charte-surface);
   background: var(--ct-alerte);
-  border-color: #b91c1c;
+  border-color: var(--charte-erreur);
 }
 
 .ct-page .ct-bouton--danger:hover {
-  background: #b91c1c;
+  background: var(--charte-erreur);
 }
 
 .ct-tourne {
@@ -3002,3 +2803,29 @@
     animation: none;
   }
 }
+
+/* Peau brut adouci : panneaux au double feutre. */
+.ct-coque {
+  width: min(1440px, calc(100% - 2 * var(--charte-espace-5)));
+  padding: 0 0 var(--charte-espace-6);
+}
+.ct-seuil, .ct-stele, .ct-cadre, .ct-liste, .ct-zones, .ct-fiche, .ct-formulaire {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow: 3px 3px 0 1px var(--charte-surface), 3px 3px 0 3px var(--charte-encre);
+}
+.ct-page .ct-bouton, .ct-page .ct-bouton-creux {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  font-weight: 700;
+}
+.ct-page .ct-bouton { background: var(--charte-aplat); color: var(--charte-blanc); }
+.ct-page .ct-bouton-creux { background: var(--charte-surface); color: var(--charte-encre); }
+.ct-page .ct-bouton--danger { background: var(--charte-btn-danger); color: var(--charte-blanc); }
+.ct-page .ct-bouton:disabled { background: var(--charte-btn-desactive); color: var(--charte-btn-desactive-texte); }
+.ct-legende { background: var(--charte-surface); }
+.ct-fond { background: color-mix(in srgb, var(--charte-espresso) 55%, transparent); }
+/* Les plaques de marqueurs portent une encre claire sur leur fond coloré. */
+.ct-pin-plaque, .ct-pin[data-etat='hors'] .ct-pin-medaillon { color: var(--charte-surface); }
+.ct-pin-plaque { border-color: var(--charte-surface); }

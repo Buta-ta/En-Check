@@ -104,11 +104,14 @@ describe('2. la page', () => {
     expect(fs.existsSync(path.join(ROOT, 'src/pages/CarteTempsReel.css'))).toBe(false)
   })
 
-  it('tend la bande haute, la bordure et la bande basse', () => {
-    expect(page).toContain('<PageCulturalBand pathname="/geopointage" />')
-    expect(page).toContain('<PageCulturalBand pathname="/geopointage" placement="bottom" />')
-    expect(page).toContain('className="ct-bordure"')
-    expect(page).toContain('className="ct-pied"')
+  it('garde le cartouche bogolan sans bandeaux séparés', () => {
+    expect(page).not.toContain('<PageCulturalBand')
+    expect(page).not.toContain('className="ct-bordure"')
+    expect(page).not.toContain('className="ct-pied"')
+    expect(page).toContain('className="ct-entete-corps"')
+    expect(css).toContain('background-repeat: repeat-x, repeat-x, repeat-y, repeat-y')
+    expect(css).toContain('background-position: left top, left bottom, left top, right top')
+    expect(css).toContain('inset: var(--ct-tissu)')
   })
 
   it('a remplacé le bandeau afro par le panneau gravé', () => {
@@ -145,8 +148,8 @@ describe('2. la page', () => {
     expect(page).toContain('fitBounds')
     // les couleurs de statut restent celles du produit : en CSS pour
     // l'habillage, en JavaScript pour ce que Leaflet trace lui-même
-    for (const couleur of ['#10B981', '#F59E0B', '#EF4444']) {
-      expect(css.toLowerCase()).toContain(couleur.toLowerCase())
+    for (const jeton of ['--charte-succes', '--charte-alerte', '--charte-erreur']) {
+      expect(css).toContain(jeton)
     }
     expect(page).toContain("#EF4444")
     expect(page).toContain("#10B981")
@@ -180,7 +183,7 @@ describe('3. la refonte', () => {
 
   it('bat la page en registres, en seuil et en atelier', () => {
     for (const classe of [
-      'ct-coque', 'ct-seuil', 'ct-raccourcis', 'ct-registres', 'ct-stele',
+      'ct-coque', 'ct-seuil', 'ct-registres', 'ct-stele',
       'ct-outils', 'ct-champ', 'ct-cles', 'ct-cle', 'ct-atelier', 'ct-cadre', 'ct-linteau',
       'ct-carte-niche', 'ct-legende', 'ct-liste', 'ct-planche', 'ct-fiche',
       'ct-fond',
@@ -203,10 +206,13 @@ describe('3. la refonte', () => {
     expect(css).toContain(".ct-cle[aria-pressed='true']")
   })
 
-  it('donne à la page ses raccourcis, comme les autres coques', () => {
-    expect(page).toContain('RaccourcisPages compact')
-    expect(page).toContain("excludePaths={['/geopointage']}")
-    expect(css).toContain('.ct-raccourcis .abs-raccourci')
+  it('utilise la coque et le rail partagés sans raccourcis locaux', () => {
+    expect(page).not.toContain('RaccourcisPages')
+    expect(page).toContain('<CoqueAdmin sidebar=')
+    expect(page).toContain('<SidebarUnique')
+    expect(page).toContain('entrepriseActive={entrepriseActive}')
+    expect(page).toContain('surEntreprise={changerEntreprise}')
+    expect(page).toContain('surTheme={toggleTheme}')
   })
 
   it('nomme les employés dans une colonne, avec leur heure et leur état', () => {
@@ -236,40 +242,13 @@ describe('3. la refonte', () => {
 // ── 4. Le jour et la poche ─────────────────────────────────
 
 describe('4. la bascule et le téléphone', () => {
-  it('prend la bascule clair / sombre de l’application', () => {
+  it('hérite du thème partagé sans bascule locale', () => {
     expect(page).toContain("import { useTheme } from '../contexts/ThemeContext'")
-    expect(page).toContain('const { darkMode, toggleTheme } = useTheme()')
-    // la page ne s'invente pas un thème : elle suit celui de l'admin
-    expect(page).toContain("className={`ct-page${darkMode ? '' : ' ct-clair'}`}")
-  })
-
-  it('pose un vrai interrupteur, nommé pour les deux sens', () => {
-    expect(page).toContain('className="ct-bascule"')
-    expect(page).toContain('role="switch"')
-    expect(page).toContain('aria-checked={darkMode}')
-    expect(page).toContain('onClick={toggleTheme}')
-    expect(page).toContain("darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'")
-    expect(css).toContain('.ct-bascule')
-  })
-
-  it('dessine le jour, pas seulement un bouton', () => {
-    expect(css).toContain('.ct-page.ct-clair')
-    // la patine prend la place de la nuit, l'encre celle de la patine
-    expect(css).toMatch(/\.ct-page\.ct-clair\s*\{[^}]*--ct-nuit:\s*#f4ead6/)
-    expect(css).toMatch(/\.ct-page\.ct-clair\s*\{[^}]*--ct-panneau:\s*#fbf4e4/)
-    expect(css).toMatch(/\.ct-page\.ct-clair\s*\{[^}]*--ct-patine:\s*#241a14/)
-    // les surfaces qui étaient noires doivent s'éclaircir
-    expect(css).toContain('.ct-page.ct-clair .ct-voile')
-    expect(css).toContain('.ct-page.ct-clair .ct-legende')
-    expect(css).toContain('.ct-page.ct-clair .ct-fond')
-  })
-
-  it('garde une encre lisible sur les fonds clairs', () => {
-    expect(css).toMatch(/\.ct-page\.ct-clair\s*\{[^}]*--ct-ok-texte:\s*#0b5f43/)
-    expect(css).toMatch(/\.ct-page\.ct-clair\s*\{[^}]*--ct-attente-texte:\s*#8a5506/)
-    expect(css).toMatch(/\.ct-page\.ct-clair\s*\{[^}]*--ct-alerte-texte:\s*#b91c1c/)
-    // le texte posé sur le bois reste clair dans les deux thèmes
-    expect(css).toContain('--ct-sur-bois: #f4ead6')
+    expect(page).toContain('surTheme={toggleTheme}')
+    expect(page).not.toContain('className="ct-bascule"')
+    expect(css).toContain('--ct-nuit: var(--charte-sable)')
+    expect(css).toContain('--ct-panneau: var(--charte-surface)')
+    expect(css).not.toContain('.ct-page.ct-clair')
   })
 
   it('tient dans une poche : grille d’outils et champs à 16 px', () => {
