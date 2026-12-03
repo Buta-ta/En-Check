@@ -32,7 +32,6 @@ import {
   Trash2, Wifi, WifiOff, X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import PageCulturalBand from '../components/PageCulturalBand'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
@@ -2033,12 +2032,6 @@ export default function ConfigurationPointeuse() {
           </section>
         )}
       </main>
-
-      {/* Le bandeau du bas : il ferme la toile. Celui du haut a été retiré
-          le 21/11/2026 — la lisière suffit à coudre le haut de la page. */}
-      <div className="cp-pied">
-        <PageCulturalBand pathname="/configuration-pointeuse" placement="bottom" />
-      </div>
 
       {/* ── enregistrer une pointeuse ── */}
       {showAjout && (

@@ -1,5 +1,4 @@
-/* Reconnaissance faciale : cartouche bogolan et peau brut adouci ;
-   le blason et le pied Kuba restent. */
+/* Reconnaissance faciale : cartouche bogolan, blason et peau brut adouci. */
 
 .rf-page {
   --rf-terre: var(--charte-sable);
@@ -1407,13 +1406,6 @@
 .rf-enregistrement-etat[data-modifie='oui'] {
   color: var(--rf-attente);
   font-weight: 600;
-}
-
-/* ── 16. Le pied de page : le bandeau bas ─────────────────── */
-
-.rf-pied {
-  margin-top: auto;
-  width: 100%;
 }
 
 /* ── 17. Les fenêtres ─────────────────────────────────────── */

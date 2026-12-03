@@ -480,20 +480,16 @@ describe('2. la toile de Korhogo', () => {
     expect(culturalMotifForPath('/planning')).toBe('kuba')
   })
 
-  it('pose le bandeau en bas seulement — le haut porte la lisière', () => {
+  it('garde le cartouche bogolan sans bandeau séparé en haut ni en bas', async () => {
     const html = renderToStaticMarkup(<PageCulturalBand pathname="/configuration-pointeuse" />)
     expect(html).toContain('data-cultural-motif="korhogo"')
     expect(html).toContain('<svg')
     expect(html).toContain('ec-cultural-top')
 
-    //  Décision du 21/11/2026 : plus de bande de motif en haut de cette page.
-    //  Le bandeau du bas reste — il ferme la toile. On compte les occurrences
-    //  sans `placement` : il ne doit plus en rester aucune.
-    const sansPlacement = [...PAGE.matchAll(/<PageCulturalBand\b[^>]*\/>/g)]
-      .map((m) => m[0])
-      .filter((balise) => !balise.includes('placement='))
-    expect(sansPlacement).toHaveLength(0)
-    expect(PAGE).toContain('placement="bottom"')
+    expect(PAGE).not.toContain('<PageCulturalBand')
+    await ouvrir()
+    expect(hote.querySelector('.ec-cultural-bottom')).toBeNull()
+    expect(hote.querySelector('.cp-entete-corps')).not.toBeNull()
     //  Le cartouche est entouré du bogolan ; aucune bande séparée.
     expect(PAGE).not.toContain('cp-lisiere')
     expect(PAGE).toContain('cp-entete-corps')

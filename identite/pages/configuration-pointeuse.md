@@ -5,7 +5,7 @@
 - Route : `/configuration-pointeuse`. Page existante et ses quatre vues ; l'ancienne route `/pointeuses` y redirige.
 - Instruction : garder les fonctions, appliquer brut adouci / double feutre, retirer les raccourcis et la bascule de thème du contenu, ajouter la sidebar et son rail avec photos des entreprises.
 - Référence de composition : seconde maquette choisie `maquettes/configuration-pointeuse-bogolan.png` (locale, hors dépôt). Elle dessine par erreur des raccourcis et des vues simultanées : les instructions explicites et les onglets existants prévalent.
-- Le bloc de titre est cerclé de bogolan comme Rémunérations : `src/pages/Remunerations.css` et ses images de tissu horizontal et vertical. Pas de bande supérieure séparée ; le bandeau de pied Korhogo existant est conservé.
+- Le bloc de titre est cerclé de bogolan comme Rémunérations : `src/pages/Remunerations.css` et ses images de tissu horizontal et vertical. Pas de bande de motif séparée en haut ni en bas, selon la dernière demande.
 - Coque : `CoqueAdmin`, `SidebarUnique`, `sectionsNavAdmin` et `SelecteurEntreprise` ; logos à partir de `logo_url` par `PhotoSignee`.
 - Références : `identite/CHARTE.md`, `identite/CARTE-POST-IT.md`, `identite/PROTOCOLE-IMPLEMENTATION.md`, `docs/design/refonte-configuration-pointeuse.png`.
 
@@ -15,7 +15,7 @@
 2. Cartouche titre et état machines, encadré de tissu bogolan sur quatre bords.
 3. Contexte de l'entreprise, quatre chiffres, avertissement de fuseau, sommaire des quatre vues et actualisation.
 4. Une seule vue à la fois : pointeuses, journal, poste ou temps de travail. Conserver les actions, états, dialogues, clés et seuils existants.
-5. Bandeau Korhogo de pied conservé.
+5. Aucun bandeau de motif en pied de page.
 
 ## Formes, mesures et interdits
 

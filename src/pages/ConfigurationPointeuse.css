@@ -1635,13 +1635,6 @@
   color: var(--cp-coton);
 }
 
-/* ── 22. Le pied ──────────────────────────────────────────── */
-
-.cp-pied {
-  margin-top: auto;
-  width: 100%;
-}
-
 /* ── 23. Le responsive ────────────────────────────────────── */
 
 @media (max-width: 1024px) {
