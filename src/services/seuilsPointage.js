@@ -543,3 +543,63 @@ export default {
   dansLaFenetre,
   validerCibleEstimation,
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  LES BORNES DU TAUX DE CHARGE (faille n°5)
+//
+//  Ces deux réglages existent en base depuis F4 (`20261124000004`) mais
+//  n'étaient ni lisibles à l'écran ni modifiables : le commentaire promettait
+//  « on peut désormais les régler », le code ne le permettait pas.
+//
+//  ⚠️ BORNES DE LECTURE, PAS DE PAIE. Elles décident seulement si un message
+//  apparaît dans le bandeau d'alertes. Aucun montant n'en dépend.
+//  ⚠️ MIROIR de `encheck_seuil_borne` : plancher 1 %, plafond 1000 %.
+// ═══════════════════════════════════════════════════════════════════════════
+export const BORNES_SEUILS_CHARGE = {
+  surchargePourcent: { min: 1, max: 1000, libelle: 'Le seuil de surcharge' },
+  sousUtilisationPourcent: { min: 1, max: 1000, libelle: 'Le seuil de sous-utilisation' },
+}
+
+//  Valeurs d'usage semées par F4 : ce que le moteur applique sans réglage.
+export const SEUILS_CHARGE_USAGE = { surcharge: 110, sousUtilisation: 70 }
+
+/**
+ * Valide les deux bornes du taux de charge d'un coup.
+ * Retourne `{ ok: true, valeurs }` ou `{ ok: false, erreur }`.
+ * Le message nomme la règle refusée — jamais un « valeur invalide ».
+ */
+export function validerSeuilsCharge({ surchargePourcent, sousUtilisationPourcent }) {
+  const paires = [
+    ['surchargePourcent', surchargePourcent],
+    ['sousUtilisationPourcent', sousUtilisationPourcent],
+  ]
+  for (const [nom, brut] of paires) {
+    const { libelle } = BORNES_SEUILS_CHARGE[nom]
+    //  ⚠ `Number('')` vaut 0 : un champ vidé passerait pour « 0 % ».
+    if (brut === null || brut === undefined || String(brut).trim() === '') {
+      return { ok: false, erreur: `${libelle} doit être renseigné.` }
+    }
+    const n = Number(brut)
+    if (!Number.isFinite(n)) {
+      return { ok: false, erreur: 'Les deux seuils doivent être des nombres.' }
+    }
+    if (!Number.isInteger(n)) {
+      return { ok: false, erreur: 'Les seuils doivent être des nombres entiers de pour cent.' }
+    }
+    const { min, max } = BORNES_SEUILS_CHARGE[nom]
+    if (n < min || n > max) {
+      return { ok: false, erreur: `${libelle} doit être compris entre ${min} et ${max} %.` }
+    }
+  }
+
+  const sur = Number(surchargePourcent)
+  const sous = Number(sousUtilisationPourcent)
+  if (sous >= sur) {
+    return {
+      ok: false,
+      erreur: `Le seuil de sous-utilisation (${sous} %) doit rester sous le seuil de surcharge (${sur} %) : sinon la même semaine serait signalée deux fois.`,
+    }
+  }
+
+  return { ok: true, valeurs: { surchargePourcent: sur, sousUtilisationPourcent: sous } }
+}

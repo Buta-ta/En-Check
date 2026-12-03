@@ -392,7 +392,7 @@ export default function ReglesTempsTravail({
                       <span>Nouvelle valeur (heures)</span>
                       <input
                         type="number"
-                        min="0.5"
+                        min="1"
                         step="0.5"
                         value={saisie.valeur}
                         onChange={(e) => {

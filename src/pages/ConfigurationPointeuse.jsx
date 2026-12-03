@@ -39,6 +39,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import { lirePoste, installerPoste, oublierPoste } from '../lib/postePointage'
 import {
   BORNES_SEUILS_PAUSE, invaliderCacheSeuils, validerSeuilsPause,
+  SEUILS_CHARGE_USAGE, chargerSeuilsPointage, validerSeuilsCharge,
 } from '../services/seuilsPointage'
 import './ConfigurationPointeuse.css'
 
@@ -284,6 +285,16 @@ export default function ConfigurationPointeuse() {
   const [enregistrementSeuils, setEnregistrementSeuils] = useState(false)
   const [avisSeuils, setAvisSeuils] = useState(null)
 
+  // ── Temps de travail : les bornes du taux de charge (faille n°5) ──────────
+  //  Ces deux réglages existaient en base depuis F4 sans écran. Ils décident
+  //  seulement si un message apparaît dans le bandeau : ce ne sont PAS des
+  //  seuils de paie.
+  const [charge, setCharge] = useState(null)
+  const [saisieCharge, setSaisieCharge] = useState({ surcharge: '', sousUtilisation: '' })
+  const [erreurCharge, setErreurCharge] = useState(null)
+  const [enregistrementCharge, setEnregistrementCharge] = useState(false)
+  const [avisCharge, setAvisCharge] = useState(null)
+
   const [showAjout, setShowAjout] = useState(false)
   const [form, setForm] = useState({ serial: '', label: '' })
   const [enregistrement, setEnregistrement] = useState(false)
@@ -451,6 +462,34 @@ export default function ConfigurationPointeuse() {
     if (vue === 'temps-travail' && selectedEntId) chargerSeuils(selectedEntId)
   }, [vue, selectedEntId, chargerSeuils])
 
+  // ── les bornes du taux de charge : lecture ────────────────────────────────
+  //  On lit par le service déjà utilisé partout (`chargerSeuilsPointage`) :
+  //  il applique déjà la règle « l'entreprise écrase le global ». Réécrire
+  //  cette résolution ici aurait fait une deuxième vérité.
+  const chargerCharge = useCallback(async (entId) => {
+    if (!entId) return
+    setErreurCharge(null)
+    try {
+      const lus = await chargerSeuilsPointage(entId, { force: true })
+      const sur = lus.surchargePourcent ?? SEUILS_CHARGE_USAGE.surcharge
+      const sous = lus.sousUtilisationPourcent ?? SEUILS_CHARGE_USAGE.sousUtilisation
+      setCharge({ surcharge: sur, sousUtilisation: sous, chargement: lus.chargement })
+      setSaisieCharge({ surcharge: String(sur), sousUtilisation: String(sous) })
+      setAvisCharge(null)
+    } catch (e) {
+      console.warn('[Configuration pointeuse] bornes de charge indisponibles :', e?.message)
+      setErreurCharge(
+        'Les bornes du taux de charge ne peuvent pas être lues pour le moment. Les valeurs '
+        + 'd’usage (110 % et 70 %) restent appliquées par le moteur : rien n’est cassé.',
+      )
+      setCharge(null)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (vue === 'temps-travail' && selectedEntId) chargerCharge(selectedEntId)
+  }, [vue, selectedEntId, chargerCharge])
+
   // ── enregistrer : bornes d'abord, réseau ensuite, cache invalidé après ────
   const enregistrerSeuils = async () => {
     if (!selectedEntId || enregistrementSeuils) return
@@ -492,6 +531,60 @@ export default function ConfigurationPointeuse() {
       majLe: data?.maj_le || new Date().toISOString(),
     })
     await chargerSeuils(selectedEntId)
+  }
+
+  // ── les bornes du taux de charge : enregistrement ─────────────────────────
+  const enregistrerCharge = async () => {
+    if (!selectedEntId || enregistrementCharge) return
+    //  Bornes AVANT le réseau : l'écran ne laisse pas partir ce que la base
+    //  refusera, et le message nomme la règle plutôt qu'un code d'erreur.
+    const verdict = validerSeuilsCharge({
+      surchargePourcent: saisieCharge.surcharge,
+      sousUtilisationPourcent: saisieCharge.sousUtilisation,
+    })
+    if (!verdict.ok) {
+      setErreurCharge(verdict.erreur)
+      setAvisCharge(null)
+      return
+    }
+
+    setErreurCharge(null)
+    setEnregistrementCharge(true)
+    const { data, error } = await supabase.rpc('encheck_seuil_charge_ecrire', {
+      p_enterprise: selectedEntId,
+      p_surcharge_pct: verdict.valeurs.surchargePourcent,
+      p_sous_util_pct: verdict.valeurs.sousUtilisationPourcent,
+    })
+    setEnregistrementCharge(false)
+
+    if (error) {
+      //  Le message de la base est déjà en français et nomme la règle refusée.
+      setErreurCharge(error.message || 'L’enregistrement a été refusé.')
+      setAvisCharge(null)
+      return
+    }
+
+    //  Le cache mémoire porte aussi ces deux clés : sans cette ligne, les
+    //  pages déjà ouvertes gardent l'ancien chiffre jusqu'au rechargement.
+    invaliderCacheSeuils(selectedEntId)
+    await chargerSeuilsPointage(selectedEntId, { force: true })
+
+    setAvisCharge({
+      surcharge: verdict.valeurs.surchargePourcent,
+      sousUtilisation: verdict.valeurs.sousUtilisationPourcent,
+      auteur: data?.auteur || null,
+      majLe: data?.maj_le || new Date().toISOString(),
+    })
+    await chargerCharge(selectedEntId)
+  }
+
+  const revenirAuxValeursDusageCharge = () => {
+    setSaisieCharge({
+      surcharge: String(SEUILS_CHARGE_USAGE.surcharge),
+      sousUtilisation: String(SEUILS_CHARGE_USAGE.sousUtilisation),
+    })
+    setErreurCharge(null)
+    setAvisCharge(null)
   }
 
   const revenirAuxValeursDusage = () => {
@@ -1748,6 +1841,125 @@ export default function ConfigurationPointeuse() {
             {!seuils && !seuilsErreur && (
               <Chargement texte="Lecture des seuils…" note="La valeur appliquée arrive du serveur." />
             )}
+
+            {/* ── LES BORNES DU TAUX DE CHARGE (faille n°5) ──────────────────
+                Réglables en base depuis F4, sans écran jusqu'ici. Elles ne
+                décident PAS d'un montant : seulement si un message apparaît
+                dans le bandeau d'alertes. */}
+            <section className="cp-seuils-charge" aria-labelledby="cp-charge-titre">
+              <header className="cp-seuils-charge-tete">
+                <div>
+                  <p className="cp-eyebrow">Ce que le bandeau signale</p>
+                  <h3 className="cp-seuils-charge-titre" id="cp-charge-titre">
+                    Taux de charge<span>.</span>
+                  </h3>
+                </div>
+                <p className="cp-seuils-charge-note">
+                  Bornes de LECTURE, pas de paie : aucun montant n’en dépend. Une entreprise
+                  qui travaille structurellement au-delà de son seuil reçoit un message ;
+                  c’est ici qu’on décide lequel.
+                </p>
+              </header>
+
+              {charge && (
+                <div className="cp-grille-seuils">
+                  <div className="cp-ligne-seuil">
+                    <div className="cp-seuil-libelle">
+                      <b id="cp-charge-sur-titre">Surcharge détectée au-delà de</b>
+                      <small id="cp-charge-sur-aide">
+                        Valeur d’usage : {SEUILS_CHARGE_USAGE.surcharge} %. Doit rester
+                        <strong> au-dessus </strong> du seuil de sous-utilisation.
+                      </small>
+                    </div>
+                    <div className="cp-seuil-saisie">
+                      <input
+                        type="number"
+                        min="1"
+                        max="1000"
+                        step="1"
+                        inputMode="numeric"
+                        aria-labelledby="cp-charge-sur-titre"
+                        aria-describedby="cp-charge-sur-aide"
+                        value={saisieCharge.surcharge}
+                        onChange={(e) => {
+                          setSaisieCharge((v) => ({ ...v, surcharge: e.target.value }))
+                          setErreurCharge(null)
+                        }}
+                        disabled={enregistrementCharge}
+                      />
+                      <span className="cp-seuil-unite">%</span>
+                    </div>
+                  </div>
+
+                  <div className="cp-ligne-seuil">
+                    <div className="cp-seuil-libelle">
+                      <b id="cp-charge-sous-titre">Sous-utilisation en dessous de</b>
+                      <small id="cp-charge-sous-aide">
+                        Valeur d’usage : {SEUILS_CHARGE_USAGE.sousUtilisation} %. Doit rester
+                        strictement sous le seuil de surcharge.
+                      </small>
+                    </div>
+                    <div className="cp-seuil-saisie">
+                      <input
+                        type="number"
+                        min="1"
+                        max="1000"
+                        step="1"
+                        inputMode="numeric"
+                        aria-labelledby="cp-charge-sous-titre"
+                        aria-describedby="cp-charge-sous-aide"
+                        value={saisieCharge.sousUtilisation}
+                        onChange={(e) => {
+                          setSaisieCharge((v) => ({ ...v, sousUtilisation: e.target.value }))
+                          setErreurCharge(null)
+                        }}
+                        disabled={enregistrementCharge}
+                      />
+                      <span className="cp-seuil-unite">%</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {erreurCharge && (
+                <p className="cp-erreur" role="alert" id="cp-charge-erreur">{erreurCharge}</p>
+              )}
+
+              {avisCharge && (
+                <p className="cp-sceau" data-ton="ok" role="status">
+                  Enregistré. Surcharge {avisCharge.surcharge} % · sous-utilisation{' '}
+                  {avisCharge.sousUtilisation} %
+                  {avisCharge.auteur ? ` — par ${avisCharge.auteur}` : ''}
+                  {avisCharge.majLe ? `, le ${dateHeure(avisCharge.majLe)}` : ''}.
+                </p>
+              )}
+
+              <div className="cp-seuil-pied">
+                <button
+                  type="button"
+                  className="cp-bouton"
+                  onClick={enregistrerCharge}
+                  disabled={enregistrementCharge || !charge}
+                >
+                  <Check size={14} aria-hidden="true" />
+                  {enregistrementCharge ? 'Enregistrement…' : 'Enregistrer'}
+                </button>
+                <button
+                  type="button"
+                  className="cp-bouton-creux"
+                  onClick={revenirAuxValeursDusageCharge}
+                  disabled={enregistrementCharge}
+                >
+                  Valeurs d’usage
+                </button>
+              </div>
+
+              <p className="cp-note">
+                110 % et 70 % sont des choix de lecture du produit, pas une norme. Chaque
+                enregistrement est tracé au nom de son auteur, avec l’ancienne et la nouvelle
+                valeur, dans le journal d’audit.
+              </p>
+            </section>
           </section>
         )}
       </main>
