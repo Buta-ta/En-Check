@@ -39,3 +39,6 @@
 - Revue des captures clair/sombre à 1440 px et mobile : non réalisée ; le
   tentative de navigateur de la passe précédente bloquée par les bibliothèques
   système NSS manquantes.
+- Après synchronisation de `main` : 223 fichiers / 3 213 tests réussis ; build
+  et lint gate réussis (7 avertissements préexistants). Audit strict : C1, C9
+  et C10 restent non conformes à l'échelle du dépôt ; captures toujours absentes.
