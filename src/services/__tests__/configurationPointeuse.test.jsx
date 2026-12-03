@@ -111,8 +111,11 @@ const { faux } = vi.hoisted(() => {
       },
       update: (payload) => { etat.action = 'update'; etat.payload = payload; return chaine },
       delete: () => { etat.action = 'delete'; return chaine },
-      then: (resoudre, rejeter) =>
-        Promise.resolve().then(() => executer(etat)).then(resoudre, rejeter),
+      then: (resoudre, rejeter) => {
+        const pause = etat.table === 'adms_devices' && etat.action === 'select'
+          && etat.filtres.enterprise_id === 'ent-1' ? faux.delaiRegistre : null
+        return Promise.resolve(pause).then(() => executer(etat)).then(resoudre, rejeter)
+      },
     }
     return chaine
   }
@@ -129,7 +132,7 @@ const { faux } = vi.hoisted(() => {
       tables.adms_devices = [
         ...tables.adms_devices,
         {
-          id: `dev-${identifiant}`,
+          id: `dev-nouveau-${identifiant}`,
           enterprise_id: parametres.p_enterprise_id,
           serial_number: serial,
           label: parametres.p_label,
@@ -163,7 +166,7 @@ const { faux } = vi.hoisted(() => {
       const max = tables.encheck_reglages_pointage
         ?.find((r) => r.enterprise_id === entreprise && r.cle === 'pause_duree_max_minutes')
       journal.push({ table: 'rpc', action: 'rpc', nom, parametres: { ...parametres } })
-      return Promise.resolve({
+      return Promise.resolve(entreprise === 'ent-1' ? faux.delaiSeuils : null).then(() => ({
         data: {
           tolerance_minutes: tol ? Number(tol.valeur) : 15,
           tolerance_source: tol ? 'entreprise' : 'usage',
@@ -173,7 +176,7 @@ const { faux } = vi.hoisted(() => {
           maj_par: null,
         },
         error: null,
-      })
+      }))
     }
     if (nom === 'encheck_seuil_ecrire') {
       journal.push({ table: 'rpc', action: 'rpc', nom, parametres: { ...parametres } })
@@ -204,12 +207,18 @@ const { faux } = vi.hoisted(() => {
       tables,
       from: fabriquer,
       rpc,
+      signOut: vi.fn(async () => ({ error: null })),
+      delaiRegistre: null,
+      delaiSeuils: null,
       vider() {
         journal.length = 0
         identifiant = 0
+        faux.delaiRegistre = null
+        faux.delaiSeuils = null
         tables.enterprises = []
         tables.adms_devices = []
         tables.adms_log = []
+        tables.encheck_reglages_pointage = []
       },
     },
   }
@@ -221,8 +230,9 @@ vi.mock('../../lib/supabase', () => ({
     rpc: (nom, parametres) => faux.rpc(nom, parametres),
     auth: {
       getSession: async () => ({ data: { session: { user: { id: 'adm-1' } } } }),
+      signOut: (...args) => faux.signOut(...args),
     },
-    storage: { from: () => ({ createSignedUrl: async () => ({ data: null, error: {} }) }) },
+    storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'https://exemple.supabase.co/signed-logo-b' }, error: null }) }) },
   },
 }))
 
@@ -288,8 +298,8 @@ beforeEach(() => {
   faux.vider()
 
   faux.tables.enterprises = [
-    { id: 'ent-1', name: 'Kossi & Fils SARL', code: 'ENC-229', timezone: 'Africa/Douala' },
-    { id: 'ent-2', name: 'Maison Adjovi', code: 'ENC-310', timezone: 'Africa/Porto-Novo' },
+    { id: 'ent-1', name: 'Kossi & Fils SARL', code: 'ENC-229', timezone: 'Africa/Douala', is_active: true, logo_url: 'https://exemple.supabase.co/storage/v1/object/public/photos/logo-a.png', module_pointeuses: true },
+    { id: 'ent-2', name: 'Maison Adjovi', code: 'ENC-310', timezone: 'Africa/Porto-Novo', is_active: true, logo_url: 'https://exemple.supabase.co/storage/v1/object/authenticated/photos/cp-logo-b.png', module_pointeuses: true },
   ]
   faux.tables.adms_devices = [machine()]
   faux.tables.adms_log = [ligneJournal()]
@@ -484,8 +494,25 @@ describe('2. la toile de Korhogo', () => {
       .filter((balise) => !balise.includes('placement='))
     expect(sansPlacement).toHaveLength(0)
     expect(PAGE).toContain('placement="bottom"')
-    //  Et la lisière coud le haut, elle n'est pas partie avec le bandeau.
-    expect(PAGE).toContain('cp-lisiere')
+    //  Le cartouche est entouré du bogolan ; aucune bande séparée.
+    expect(PAGE).not.toContain('cp-lisiere')
+    expect(PAGE).toContain('cp-entete-corps')
+    expect(CSS).toContain('var(--cp-tissu-haut), var(--cp-tissu-haut)')
+    expect(CSS).toContain('var(--cp-tissu-filet), var(--cp-tissu-filet)')
+    expect(CSS).toContain('background-repeat: repeat-x, repeat-x, repeat-y, repeat-y')
+    expect(CSS).toContain('inset: var(--cp-tissu)')
+    const remuneration = lire('src/pages/Remunerations.css')
+    const regle = (source, selecteur) => source.match(new RegExp(`${selecteur.replaceAll('.', '\\.') }\\s*\\{([^}]*)\\}`))?.[1] || ''
+    const tissu = regle(CSS, '.cp-entete::before')
+    const modele = regle(remuneration, '.rw-entete::before')
+    for (const declaration of ['background-repeat: repeat-x, repeat-x, repeat-y, repeat-y',
+      'background-position: left top, left bottom, left top, right top',
+      'background-color: var(--charte-tissu)', 'box-shadow: var(--charte-ombre-dure)']) {
+      expect(tissu).toContain(declaration)
+      expect(modele).toContain(declaration)
+    }
+    expect(CSS).toContain('--cp-tissu: var(--charte-espace-5)')
+    expect(remuneration).toContain('--rw-tissu: var(--charte-espace-5)')
     expect(CSS).not.toMatch(/ec-cultural-top\[data-cultural-motif='korhogo'\][^}]*height:\s*1[0-9]{2}px/)
   })
 
@@ -511,14 +538,15 @@ describe('2. la toile de Korhogo', () => {
     expect(PAGE).not.toContain("from 'react-hot-toast'")
   })
 
-  it('a sa propre bascule de thème et un thème clair complet', () => {
-    expect(PAGE).toContain('role="switch"')
-    expect(PAGE).toContain('aria-checked={darkMode}')
-    expect(CSS).toMatch(/\.cp-page\.cp-clair \{/)
-    const clair = CSS.slice(CSS.indexOf('.cp-page.cp-clair'))
-    for (const jeton of ['--cp-mur', '--cp-carte', '--cp-coton', '--cp-ocre', '--cp-ligne']) {
-      expect(clair).toContain(`${jeton}:`)
-    }
+  it('hérite du thème global et ne remet ni bascule locale ni raccourcis', () => {
+    expect(PAGE).not.toContain('role="switch"')
+    expect(PAGE).not.toContain('cp-clair')
+    expect(PAGE).not.toContain('RaccourcisPages')
+    expect(PAGE).toContain('surTheme={toggleTheme}')
+    expect(CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba\(|blur\(/i)
+    expect(CSS).toContain('--cp-mur: var(--charte-sable)')
+    expect(CSS).toContain('--cp-carte: var(--charte-surface)')
+    expect(CSS).toContain('box-shadow: var(--charte-ombre-dure)')
   })
 
   it('garde une planche de référence pour la refonte', () => {
@@ -827,6 +855,116 @@ describe('7. les règles de dessin', () => {
     expect(PAGE).toContain('cp-charge-cheuron')
     expect(CSS).toContain('@keyframes cp-cheuron')
     expect(PAGE).not.toContain('className={rafraichir ? \'spin\'')
+  })
+
+  it('rend le rail partagé, les vrais logos et synchronise les deux sélecteurs', async () => {
+    faux.tables.adms_devices.push(machine({ id: 'dev-2', enterprise_id: 'ent-2', label: 'Machine Adjovi', serial_number: 'AUTRE-001' }))
+    await ouvrir(SUPER)
+    expect(hote.querySelector('.coque-admin > .sb > .sb-rail')).not.toBeNull()
+    expect(hote.querySelector('.coque-admin > .coque-admin-page > .cp-page')).not.toBeNull()
+    expect(hote.querySelector('.cp-theme')).toBeNull()
+    expect(hote.querySelector('.cp-raccourcis')).toBeNull()
+    expect(hote.querySelector('.se-bande img')?.getAttribute('src')).toBe(faux.tables.enterprises[0].logo_url)
+    await cliquer(hote.querySelector('.se-bande'))
+    expect(document.querySelector('.se-ligne--toutes')).toBeNull()
+    expect(document.querySelector('.se-liste img[src="https://exemple.supabase.co/signed-logo-b"]')).not.toBeNull()
+    await cliquer([...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Maison Adjovi')))
+    expect(hote.querySelector('.se-bande').textContent).toContain('Maison Adjovi')
+    expect(hote.querySelector('[aria-label="Choisir l’entreprise"]').value).toBe('ent-2')
+    expect(carteMachine('Machine Adjovi')).toBeTruthy()
+    expect(carteMachine('Pointeuse entrée dépôt')).toBeFalsy()
+    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
+    await act(async () => { select.value = 'ent-1'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await laisser()
+    expect(hote.querySelector('.se-bande').textContent).toContain('Kossi')
+    expect(carteMachine('Pointeuse entrée dépôt')).toBeTruthy()
+    const img = hote.querySelector('.se-bande img')
+    await act(async () => img.dispatchEvent(new Event('error')))
+    expect(hote.querySelector('.se-bande .se-rond-initiale').textContent).toBe('K')
+  })
+
+  it('pour un administrateur simple, limite le rail à son entreprise avec son logo', async () => {
+    await ouvrir()
+    expect(hote.querySelector('.se-bande').disabled).toBe(true)
+    expect(hote.querySelector('.se-bande').textContent).toContain('Kossi')
+    expect(hote.querySelector('.se-bande img')?.getAttribute('src')).toBe(faux.tables.enterprises[0].logo_url)
+    expect(hote.querySelector('[aria-label="Choisir l’entreprise"]')).toBeNull()
+    const lectures = faux.journal.filter(x => x.table === 'enterprises' && x.action === 'select')
+    expect(lectures.every(x => x.filtres.id === 'ent-1')).toBe(true)
+  })
+
+  it('ne laisse pas une réponse tardive remettre les données de l’entreprise quittée', async () => {
+    faux.tables.adms_devices.push(machine({ id: 'dev-2', enterprise_id: 'ent-2', label: 'Machine Adjovi' }))
+    await ouvrir(SUPER)
+    let relacher
+    faux.delaiRegistre = new Promise(resolve => { relacher = resolve })
+    await cliquer(bouton('Actualiser'))
+    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
+    await act(async () => { select.value = 'ent-2'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await laisser()
+    expect(carteMachine('Machine Adjovi')).toBeTruthy()
+    await act(async () => { relacher(); await faux.delaiRegistre })
+    await laisser()
+    expect(carteMachine('Pointeuse entrée dépôt')).toBeFalsy()
+    expect(carteMachine('Machine Adjovi')).toBeTruthy()
+  })
+
+  it('ignore aussi les seuils de pause reçus en retard de l’ancienne entreprise', async () => {
+    faux.tables.encheck_reglages_pointage = [
+      { enterprise_id: 'ent-1', cle: 'pause_tolerance_minutes', valeur: '10' },
+      { enterprise_id: 'ent-2', cle: 'pause_tolerance_minutes', valeur: '25' },
+    ]
+    await ouvrir(SUPER)
+    let relacher
+    faux.delaiSeuils = new Promise(resolve => { relacher = resolve })
+    await cliquer(onglet('Temps de travail'))
+    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
+    await act(async () => { select.value = 'ent-2'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await laisser()
+    const tolerance = () => hote.querySelector('input[aria-describedby="cp-seuil-tol-aide cp-seuil-erreur"]')
+    expect(tolerance()?.value).toBe('25')
+    await act(async () => { relacher(); await faux.delaiSeuils })
+    await laisser()
+    expect(tolerance()?.value).toBe('25')
+  })
+
+  it('efface la clé affichée quand on change d’entreprise', async () => {
+    await ouvrir(SUPER)
+    await cliquer(bouton('Enregistrer une pointeuse'))
+    await ecrire(hote.querySelector('input[placeholder="AANF123456789"]'), 'NOUVEAU001')
+    await cliquer(bouton('Enregistrer et afficher la clé'))
+    expect(hote.querySelector('.cp-secret')).not.toBeNull()
+    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
+    await act(async () => { select.value = 'ent-2'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await laisser()
+    expect(hote.querySelector('.cp-secret')).toBeNull()
+  })
+
+  it('ignore une entreprise stockée qui ne fait pas partie du périmètre administrateur', async () => {
+    localStorage.setItem('selected_enterprise_id', 'ent-2')
+    await ouvrir()
+    expect(hote.querySelector('.se-bande').textContent).toContain('Kossi')
+    expect(faux.journal.filter(x => x.table === 'enterprises' && x.action === 'select').every(x => x.filtres.id === 'ent-1')).toBe(true)
+  })
+
+  it('ferme la session réelle et nettoie ses clés à la déconnexion', async () => {
+    await ouvrir()
+    localStorage.setItem('last_enterprise_id', 'ent-1')
+    localStorage.setItem('selected_enterprise_id', 'ent-1')
+    await cliquer(hote.querySelector('.sb-rail button[aria-label="Déconnexion"]'))
+    expect(faux.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(localStorage.getItem('admin')).toBeNull()
+    expect(localStorage.getItem('last_enterprise_id')).toBeNull()
+    expect(localStorage.getItem('selected_enterprise_id')).toBeNull()
+  })
+
+  it('garde la session si la déconnexion échoue', async () => {
+    await ouvrir()
+    faux.signOut.mockResolvedValueOnce({ error: new Error('échec') })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await cliquer(hote.querySelector('.sb-rail button[aria-label="Déconnexion"]'))
+    expect(localStorage.getItem('admin')).not.toBeNull()
+    expect(hote.querySelector('.cp-avis')?.textContent).toContain('Déconnexion impossible')
   })
 
   it('reste lisible sur téléphone et respecte le mouvement réduit', () => {
