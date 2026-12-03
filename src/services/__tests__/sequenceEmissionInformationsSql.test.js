@@ -28,6 +28,10 @@ const SOCLE = [
   '20261123000002_encheck_regles_temps_travail.sql',
   '20261123000003_regles_retour_et_impact.sql',
   '20261124000001_informations_regle.sql',
+  //  ⚠️ Indispensable : c'est ce fichier qui définit `encheck_informations_employe`
+  //  et `encheck_employe_courant`. Sans lui, ma migration « remplaçait » une
+  //  fonction qui n'existait pas — et le test ne voyait rien.
+  '20261124000003_information_consultation.sql',
 ]
 const SEQUENCE = '20261130000002_sequence_emission_informations.sql'
 const FUSEAU = 'Africa/Porto-Novo'
@@ -47,13 +51,17 @@ async function monter(migrations) {
       id uuid primary key default gen_random_uuid(), name text, timezone text);
     create table if not exists public.employees (
       id uuid primary key default gen_random_uuid(), enterprise_id uuid,
-      first_name text, last_name text, is_active boolean default true);
+      user_id uuid, first_name text, last_name text,
+      is_active boolean default true);
     create or replace function public.admin_has_access_to_enterprise(p uuid)
       returns boolean language sql as $$ select true $$;
     create or replace function public.current_admin_id()
       returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000000aa'::uuid $$;
     create or replace function public.encheck_est_super_admin()
       returns boolean language sql as $$ select false $$;
+    --  encheck_employe_courant() appelle auth.uid() : sans ce schema, la
+    --  migration 20261124000003 ne se charge pas.
+    create or replace function auth.uid() returns uuid language sql as $$ select null::uuid $$;
   `)
   for (const f of migrations) await db.exec(readFileSync(`${DIR}${f}`, 'utf8'))
   const ent = (
@@ -162,6 +170,62 @@ describe('faille n°8 — l’ordre des informations est celui des faits, pas du
     for (let i = 1; i < rows.length; i++) {
       expect(Number(rows[i].seq_emission)).toBeGreaterThan(Number(rows[i - 1].seq_emission))
     }
+  })
+
+  it('la vue du SALARIÉ trie aussi par la suite, et garde « non consultées d’abord »', async () => {
+    //  ⚠️ Ce test existe à cause d'une faute réelle : ma migration réécrivait
+    //  `encheck_informations_employe` en remplaçant `encheck_employe_courant()`
+    //  par une sous-requête sur `auth.uid()`. Une réécriture silencieuse dans
+    //  une migration censée ne changer QUE le tri. Mon socle de test ne
+    //  chargeait pas `20261124000003`, donc rien ne la voyait.
+    const { db, ent } = avecMigration
+    const uid = '00000000-0000-4000-8000-0000000000cc'
+    const emp = (
+      await db.query(
+        `insert into public.employees(enterprise_id, user_id, first_name, last_name)
+         values ($1, $2, 'S', 'alarie') returning id`,
+        [ent, uid],
+      )
+    ).rows[0].id
+    await db.query(
+      `insert into public.encheck_informations_regle
+         (id, entreprise_id, employe_id, cle, evenement, contenu, date_effet)
+       values ('ffffffff-ffff-4fff-8fff-ffffffffffff', $1, $2, 'alerte_hebdo_heures',
+               'valeur_personnelle_posee', 'posée', '2027-01-04'),
+              ('00000000-0000-4000-8000-000000000002', $1, $2, 'alerte_hebdo_heures',
+               'valeur_personnelle_retiree', 'retirée', '2027-01-11')`,
+      [ent, emp],
+    )
+
+    //  `auth.uid()` rend le compte du salarié : la fonction doit retrouver SA
+    //  fiche par `encheck_employe_courant()`, pas par une requête réécrite.
+    await db.exec(`create or replace function auth.uid() returns uuid
+                   language sql as $$ select '${uid}'::uuid $$`)
+    const { rows } = await db.query(`select evenement from public.encheck_informations_employe()`)
+    await db.exec(`create or replace function auth.uid() returns uuid
+                   language sql as $$ select null::uuid $$`)
+
+    expect(rows).toHaveLength(2)
+    //  Même combat qu'au-dessus : le retrait, fait le plus récent, arrive en
+    //  premier malgré un UUID plus PETIT que celui de la pose.
+    expect(rows[0].evenement).toBe('valeur_personnelle_retiree')
+  }, 60_000)
+
+  it('FIDÉLITÉ — la migration réutilise encheck_employe_courant(), elle ne le réécrit pas', async () => {
+    //  ⚠️ CONTRÔLE TEXTUEL, ET J'EXPLIQUE POURQUOI.
+    //  Ma première rédaction remplaçait `public.encheck_employe_courant()` par
+    //  une sous-requête sur `auth.uid()`. J'ai essayé de le faire attraper
+    //  par les tests de comportement : ils ne le voient PAS, parce que les
+    //  deux formes renvoient la même fiche dans ce montage. La faute n'était
+    //  pas un changement de comportement observable — c'était une
+    //  réécriture silencieuse d'un point d'accès, dans une migration qui
+    //  n'avait le droit de toucher qu'à la clé de tri.
+    //  Seule une lecture du texte SQL la détecte. C'est donc ce qu'on fait.
+    const sql = readFileSync(`${DIR}${SEQUENCE}`, 'utf8')
+    expect(sql).toMatch(/v_employe uuid := public\.encheck_employe_courant\(\)/)
+    //  Et elle ne doit PAS contenir de requête recopiée sur `employees`.
+    const corpsEmploye = sql.split('encheck_informations_employe')[1] || ''
+    expect(corpsEmploye).not.toMatch(/from public\.employees/)
   })
 
   it('la colonne dit sa limite : l’ordre du passé n’est pas reconstitué', async () => {

@@ -113,13 +113,13 @@ security definer
 set search_path = pg_catalog, public
 as $$
 declare
-  v_employe uuid;
+  --  ⚠️ `encheck_employe_courant()` et NON `auth.uid()` : c'est la fonction
+  --  que la version d'origine (`20261124000003`) appelle. La première
+  --  rédaction de ce fichier l'avait remplacée par une sous-requête — une
+  --  réécriture silencieuse qui n'avait rien à faire dans une migration
+  --  censée ne changer QUE la clé de tri.
+  v_employe uuid := public.encheck_employe_courant();
 begin
-  select e.id into v_employe
-    from public.employees e
-   where e.user_id = auth.uid()
-   limit 1;
-
   if v_employe is null then
     raise exception 'aucune fiche employe pour ce compte' using errcode = '42501';
   end if;
