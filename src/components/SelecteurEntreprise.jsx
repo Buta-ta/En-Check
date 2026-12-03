@@ -70,6 +70,7 @@ export default function SelecteurEntreprise({
   multi = false,
   surChoix = () => {},
   compact = false,
+  vueConsolidee = true,
 }) {
   const [ouvert, setOuvert] = useState(false)
   const [place, setPlace] = useState(null)
@@ -226,7 +227,7 @@ export default function SelecteurEntreprise({
       ))}
 
       {/* le retour à la vue consolidée, pour un super-admin */}
-      {multi && (
+      {multi && vueConsolidee && (
         <button
           type="button"
           className="se-ligne se-ligne--toutes"

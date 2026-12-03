@@ -28,6 +28,8 @@ Règles :
 | DÉR-04 | D-025 | Anciennes pages non redevinées (Absences, Planning, Paie, Pointages, …) | Peaux pré-charthe (or/terre/crème) | D-019 : une page = une branche ; le dépôt ne passe pas conforme page par page | 18/11/2026 | Rétro page par page |
 | DÉR-05 | — | `src/components/FicheEmployeModal.css` (modale fiche employé, 21/11) | Feuille de 940 px, hors des 420 / 560 / 760 de D-020 (et son voile passe à 44 %, conforme) | Le passeport 256 px + deux colonnes de champs ne tiennent pas en 760 ; le fondateur a demandé « garde la même interface » | 21/11/2026 | Rétro du passeport en colonne rabattable |
 
+| DÉR-06 | — | `src/pages/ConfigurationPointeuse.jsx` (suppression de machine) | Trois actions dans la confirmation, hors limite D-020 de deux boutons | Actions existantes conservées à la demande de garder la page et son métier ; décision du fondateur attendue pour déplacer « Mettre en pause plutôt » hors de la fenêtre | 08/11/2026 | Arbitrage du fondateur sur les actions de confirmation |
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |

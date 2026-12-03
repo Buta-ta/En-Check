@@ -1,99 +1,40 @@
-/* ═══════════════════════════════════════════════════════════
-   🎨 LA TOILE SUR LE MUR DE FUMÉE — Configuration pointeuse
+/* Configuration pointeuse : cartouche bogolan de Rémunérations et peau
+   brut adouci. Les quatre vues et le bandeau Korhogo de pied restent. */
 
-   La toile peinte sénoufo, posée sur un mur sombre : le coton
-   écru tient les cadres, le noir de fumée tient la pièce, l'ocre
-   brûlé fait le lien. Trois matières, trois rôles :
-
-     le mur      les fonds et les panneaux
-     le coton    les cartouches, les champs, ce qui se lit
-     l'ocre      les cadres, les accents, les liens
-
-   Les couleurs d'ÉTAT (vert en ligne, ambre à décider, rouge
-   hors ligne) restent celles du produit : elles disent des
-   données, pas un décor.
-
-   Le thème clair retourne la palette (coton clair, encre de
-   fumée) sans changer la structure.
-   ═══════════════════════════════════════════════════════════ */
-
+/* Palette et thème : les alias lisent les jetons partagés. */
 .cp-page {
-  /* le mur */
-  --cp-mur: #171310;
-  --cp-mur-2: #1e1815;
-  --cp-carte: #241d18;
-  --cp-carte-2: #2b2219;
-  --cp-creux: #100c0a;
-
-  /* la toile */
-  --cp-coton: #f2e8d5;
-  --cp-coton-doux: #cbbda4;
-  --cp-coton-faible: #9a8b73;
-
-  /* la peinture */
-  --cp-ocre: #c9773c;
-  --cp-ocre-fort: #b4622a;
-  --cp-terre: #8b3e1d;
-  --cp-or: #c9a961;
-  --cp-noir: #241c16;
-
-  /* les traits */
-  --cp-ligne: rgba(201, 169, 97, 0.18);
-  --cp-ligne-forte: rgba(201, 169, 97, 0.42);
-
-  /* les états — données, pas décor */
-  --cp-ok: #10b981;
-  --cp-attente: #f59e0b;
-  --cp-alerte: #ef4444;
-  --cp-neutre: #8b8177;
-
-  --cp-ombre: 0 18px 40px rgba(0, 0, 0, 0.45);
-
+  --cp-mur: var(--charte-sable);
+  --cp-mur-2: var(--charte-surface2);
+  --cp-carte: var(--charte-surface);
+  --cp-carte-2: var(--charte-surface2);
+  --cp-creux: var(--charte-surface2);
+  --cp-coton: var(--charte-encre);
+  --cp-coton-doux: var(--charte-douce);
+  --cp-coton-faible: var(--charte-douce);
+  --cp-ocre: var(--charte-texte);
+  --cp-ocre-fort: var(--charte-texte);
+  --cp-terre: var(--charte-aplat);
+  --cp-or: var(--charte-texte);
+  --cp-noir: var(--charte-encre);
+  --cp-ligne: var(--charte-bordure);
+  --cp-ligne-forte: var(--charte-encre);
+  --cp-ok: color-mix(in srgb, var(--charte-succes) 90%, var(--charte-encre));
+  --cp-attente: color-mix(in srgb, var(--charte-alerte) 88%, var(--charte-encre));
+  --cp-alerte: color-mix(in srgb, var(--charte-erreur) 78%, var(--charte-encre));
+  --cp-neutre: var(--charte-douce);
+  --cp-ombre: var(--charte-ombre-dure);
+  --cp-tissu: var(--charte-espace-5);
+  --cp-tissu-haut: url('/images/paie-bogolan-haut.webp');
+  --cp-tissu-filet: url('/images/bogolan-vertical.webp');
+  --cp-rayon-bloc: var(--charte-rayon-champ);
+  --cp-rayon-plaque: var(--charte-rayon-carte);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   min-height: 100vh;
-  margin: 0;
-  background-color: var(--cp-mur);
-  background-image:
-    radial-gradient(120% 65% at 50% -10%, rgba(201, 119, 60, 0.14), transparent 68%),
-    repeating-linear-gradient(0deg, rgba(242, 232, 213, 0.014) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(242, 232, 213, 0.014) 0 1px, transparent 1px 3px);
+  background: var(--cp-mur);
   color: var(--cp-coton);
-  font-family: inherit;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.cp-page.cp-clair {
-  --cp-mur: #efe3cb;
-  --cp-mur-2: #e9dcc3;
-  --cp-carte: #fbf4e4;
-  --cp-carte-2: #f4ead6;
-  --cp-creux: #e2d3b6;
-
-  --cp-coton: #241c16;
-  --cp-coton-doux: #4e3a2c;
-  --cp-coton-faible: #7d6950;
-
-  --cp-ocre: #b4622a;
-  --cp-ocre-fort: #8b3e1d;
-  --cp-terre: #7a3417;
-  --cp-or: #8a6d2c;
-
-  --cp-ligne: rgba(36, 28, 22, 0.18);
-  --cp-ligne-forte: rgba(36, 28, 22, 0.4);
-
-  --cp-ok: #0f7a5a;
-  --cp-attente: #a86a04;
-  --cp-alerte: #b3261e;
-  --cp-neutre: #7c6b57;
-
-  --cp-ombre: 0 14px 30px rgba(84, 56, 26, 0.16);
-
-  background-image:
-    radial-gradient(120% 65% at 50% -10%, rgba(180, 98, 42, 0.16), transparent 68%),
-    repeating-linear-gradient(0deg, rgba(36, 28, 22, 0.02) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(36, 28, 22, 0.02) 0 1px, transparent 1px 3px);
+  font-family: var(--charte-police);
 }
 
 .cp-page *,
@@ -105,40 +46,60 @@
 .cp-page :focus-visible {
   outline: 2px solid var(--cp-ocre);
   outline-offset: 2px;
-  border-radius: 2px;
-}
-
-/* ── 1. La couture sous le bandeau ─────────────────────────── */
-
-.cp-lisiere {
-  height: 9px;
-  flex: none;
-  background-color: var(--cp-noir);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='9' viewBox='0 0 18 9'%3E%3Cpath d='M0 7.6 L4.5 1.4 L9 7.6 L13.5 1.4 L18 7.6' fill='none' stroke='%23efe3cb' stroke-width='1.7'/%3E%3C/svg%3E");
-  background-repeat: repeat-x;
-  background-position: center;
-}
-
-.cp-page.cp-clair .cp-lisiere {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='9' viewBox='0 0 18 9'%3E%3Cpath d='M0 7.6 L4.5 1.4 L9 7.6 L13.5 1.4 L18 7.6' fill='none' stroke='%23b4622a' stroke-width='1.7'/%3E%3C/svg%3E");
+  border-radius: var(--charte-rayon-champ);
 }
 
 /* ── 2. L'en-tête ─────────────────────────────────────────── */
 
+/* Le tissu et la plaque suivent le cartouche de Rémunérations. */
 .cp-entete {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  isolation: isolate;
+  display: block;
+  width: min(1132px, calc(100% - 2 * var(--charte-espace-5)));
+  margin: var(--charte-espace-5) auto var(--charte-espace-4);
+  padding: var(--cp-tissu);
+  background-color: var(--cp-mur);
+  border-radius: var(--cp-rayon-bloc);
+}
+.cp-entete::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: var(--cp-rayon-bloc);
+  background-color: var(--charte-tissu);
+  background-image:
+    var(--cp-tissu-haut), var(--cp-tissu-haut),
+    var(--cp-tissu-filet), var(--cp-tissu-filet);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size:
+    auto var(--cp-tissu), auto var(--cp-tissu),
+    var(--cp-tissu) auto, var(--cp-tissu) auto;
+  box-shadow: var(--charte-ombre-dure);
+  pointer-events: none;
+}
+.cp-entete::after {
+  content: "";
+  position: absolute;
+  inset: var(--cp-tissu);
+  z-index: -1;
+  border-radius: var(--cp-rayon-plaque);
+  background: var(--cp-carte);
+  pointer-events: none;
+}
+.cp-entete-corps {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: var(--charte-espace-3);
   flex-wrap: wrap;
-  padding: 20px clamp(16px, 3vw, 34px) 18px;
-  border-bottom: 1px solid var(--cp-ligne);
-  background-image:
-    linear-gradient(180deg, rgba(201, 119, 60, 0.1), transparent 82%),
-    repeating-linear-gradient(135deg, rgba(201, 169, 97, 0.04) 0 1px, transparent 1px 10px);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
 }
 
 .cp-retour,
-.cp-theme,
 .cp-fermer {
   display: grid;
   place-items: center;
@@ -146,7 +107,7 @@
   height: 34px;
   flex: none;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   color: var(--cp-coton-doux);
   cursor: pointer;
@@ -158,7 +119,6 @@
   transform: translateX(-2px);
 }
 
-.cp-theme:hover,
 .cp-fermer:hover {
   border-color: var(--cp-ocre);
 }
@@ -219,7 +179,7 @@
   gap: 7px;
   padding: 5px 11px;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 999px;
+  border-radius: var(--charte-rayon-pilule);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -236,7 +196,7 @@
 
 .cp-pastille i[data-etat='ok'] {
   background-color: var(--cp-ok);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--charte-succes) 18%, transparent);
 }
 
 .cp-pastille i[data-etat='faible'] {
@@ -264,9 +224,8 @@
   flex-wrap: wrap;
   padding: 13px 16px;
   border: 1px solid var(--cp-ligne);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-mur-2);
-  background-image: repeating-linear-gradient(135deg, rgba(201, 169, 97, 0.035) 0 2px, transparent 2px 9px);
 }
 
 .cp-seuil-entreprise {
@@ -307,76 +266,6 @@
   gap: 3px;
 }
 
-.cp-raccourcis {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1 1 340px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.cp-raccourcis > :last-child {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.cp-raccourcis .abs-raccourcis {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  max-width: 100%;
-  padding: 3px;
-  overflow-x: auto;
-  border: 1px solid var(--cp-ligne);
-  border-radius: 2px;
-  background-color: var(--cp-creux);
-  scrollbar-width: none;
-}
-
-.cp-raccourcis .abs-raccourcis::-webkit-scrollbar {
-  display: none;
-}
-
-.cp-raccourcis .abs-raccourci {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid transparent;
-  border-radius: 1px;
-  background: transparent;
-  color: var(--cp-coton-doux);
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 650;
-  line-height: 1.2;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: border-color 0.14s ease;
-}
-
-.cp-raccourcis .abs-raccourci[data-compact='oui'] {
-  padding: 4px 9px;
-}
-
-.cp-raccourcis .abs-raccourci svg {
-  flex: none;
-  opacity: 0.85;
-}
-
-.cp-raccourcis .abs-raccourci:hover {
-  border-color: var(--cp-ligne-forte);
-}
-
-.cp-raccourcis .abs-raccourci[data-actif='oui'] {
-  border-color: var(--cp-ocre);
-  background-color: var(--cp-carte-2);
-  color: var(--cp-coton);
-  cursor: default;
-}
-
 /* ── 5. L'avis de la page ─────────────────────────────────── */
 
 .cp-avis {
@@ -387,7 +276,7 @@
   padding: 10px 12px 10px 14px;
   border: 1px solid var(--cp-ligne);
   border-left: 3px solid var(--cp-neutre);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--cp-coton-doux);
@@ -423,7 +312,7 @@
   flex: none;
   margin-left: auto;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   color: var(--cp-coton-faible);
   cursor: pointer;
@@ -443,8 +332,8 @@
   margin: 0;
   padding: 12px 14px;
   border: 1px solid var(--cp-alerte);
-  border-radius: 2px;
-  background-color: rgba(239, 68, 68, 0.08);
+  border-radius: var(--charte-rayon-champ);
+  background-color: color-mix(in srgb, var(--charte-erreur) 8%, transparent);
   color: var(--cp-coton-doux);
 }
 
@@ -479,7 +368,7 @@
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--cp-alerte);
-  background-color: rgba(239, 68, 68, 0.09);
+  background-color: color-mix(in srgb, var(--charte-erreur) 9%, transparent);
 }
 
 /* ── 7. Les registres de chiffres ─────────────────────────── */
@@ -489,7 +378,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   border: 1px solid var(--cp-ligne);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-ligne);
   overflow: hidden;
 }
@@ -524,7 +413,7 @@
   height: 34px;
   flex: none;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   color: var(--cp-coton-doux);
   background-color: var(--cp-mur-2);
 }
@@ -572,16 +461,16 @@
   padding: 10px 14px;
   border: 1px solid var(--cp-ligne);
   border-left: 3px solid var(--cp-ok);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 12px;
   line-height: 1.55;
   color: var(--cp-coton-doux);
-  background-color: rgba(16, 185, 129, 0.07);
+  background-color: color-mix(in srgb, var(--charte-succes) 7%, transparent);
 }
 
 .cp-fanion[data-etat='alerte'] {
   border-left-color: var(--cp-alerte);
-  background-color: rgba(239, 68, 68, 0.08);
+  background-color: color-mix(in srgb, var(--charte-erreur) 8%, transparent);
 }
 
 .cp-fanion svg {
@@ -607,7 +496,7 @@
   flex-wrap: wrap;
   padding: 5px;
   border: 1px solid var(--cp-ligne);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-mur-2);
 }
 
@@ -634,7 +523,7 @@
   gap: 7px;
   padding: 7px 13px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   font-size: 12.5px;
   font-weight: 600;
@@ -658,7 +547,7 @@
 .cp-onglet-nombre {
   padding: 1px 6px;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 999px;
+  border-radius: var(--charte-rayon-pilule);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   color: var(--cp-coton-doux);
@@ -676,9 +565,8 @@
   gap: 14px;
   padding: clamp(14px, 2.2vw, 24px);
   border: 1px solid var(--cp-ligne);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-carte);
-  background-image: radial-gradient(120% 60% at 0% 0%, rgba(201, 119, 60, 0.07), transparent 60%);
   box-shadow: var(--cp-ombre);
 }
 
@@ -745,7 +633,7 @@
   gap: 1px;
   margin: 0;
   border: 1px solid var(--cp-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-ligne);
   overflow: hidden;
 }
@@ -806,7 +694,7 @@
   gap: 7px;
   height: 34px;
   padding: 0 15px;
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 12px;
   font-weight: 600;
   font-family: inherit;
@@ -817,15 +705,12 @@
 .cp-bouton {
   border: 1px solid var(--cp-ocre);
   background-color: var(--cp-ocre);
-  color: #171310;
+  color: var(--charte-blanc);
 }
 
-.cp-page.cp-clair .cp-bouton {
-  color: #fbf4e4;
-}
 
 .cp-bouton:hover:not(:disabled) {
-  box-shadow: 0 0 0 2px rgba(201, 119, 60, 0.22);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--charte-aplat) 22%, transparent);
 }
 
 .cp-bouton-creux {
@@ -847,12 +732,9 @@
 .cp-bouton--danger {
   border-color: var(--cp-alerte);
   background-color: var(--cp-alerte);
-  color: #fff;
+  color: var(--charte-blanc);
 }
 
-.cp-page.cp-clair .cp-bouton--danger {
-  color: #fff;
-}
 
 .cp-tourne {
   animation: cp-tourne 1.1s linear infinite;
@@ -871,7 +753,7 @@
   gap: 9px;
   padding: 40px 20px 34px;
   border: 1px dashed var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-mur-2);
 }
 
@@ -919,7 +801,7 @@
   gap: 6px;
   padding: 38px 22px 32px;
   border: 1px dashed var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   text-align: center;
   background-color: var(--cp-mur-2);
 }
@@ -960,10 +842,10 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid #245039;
+  border: 1px solid var(--cp-ok);
   border-left: 3px solid var(--cp-ok);
-  border-radius: 2px;
-  background-color: rgba(16, 185, 129, 0.08);
+  border-radius: var(--charte-rayon-champ);
+  background-color: color-mix(in srgb, var(--charte-succes) 8%, transparent);
 }
 
 .cp-secret-tete {
@@ -1003,10 +885,10 @@
   flex: 1 1 260px;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid #245039;
-  border-radius: 2px;
+  border: 1px solid var(--cp-ok);
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-creux);
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   font-size: 11.5px;
   letter-spacing: 0.02em;
   color: var(--cp-coton-doux);
@@ -1037,9 +919,8 @@
   gap: 12px;
   padding: 15px 16px 13px;
   border: 1px solid var(--cp-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-mur-2);
-  background-image: repeating-linear-gradient(135deg, rgba(201, 169, 97, 0.03) 0 2px, transparent 2px 9px);
 }
 
 .cp-appareil::before {
@@ -1096,7 +977,7 @@
   height: 40px;
   flex: none;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-creux);
   color: var(--cp-ocre);
 }
@@ -1116,7 +997,7 @@
 
 .cp-appareil-serie {
   margin: 0;
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   font-size: 11px;
   letter-spacing: 0.03em;
   color: var(--cp-coton-faible);
@@ -1129,7 +1010,7 @@
   margin: 0;
   padding: 3px 9px;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.09em;
@@ -1184,14 +1065,14 @@
   min-width: 0;
   padding: 4px 4px 4px 9px;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-creux);
   color: var(--cp-coton-faible);
 }
 
 .cp-cle code {
   min-width: 0;
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--cp-coton-doux);
@@ -1207,7 +1088,7 @@
   height: 24px;
   flex: none;
   border: 1px solid var(--cp-ligne);
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   color: var(--cp-coton-doux);
   cursor: pointer;
@@ -1232,7 +1113,7 @@
   gap: 5px;
   padding: 5px 8px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   font-size: 11px;
   font-weight: 600;
@@ -1269,7 +1150,7 @@
 }
 
 .cp-note code {
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   color: var(--cp-coton-doux);
 }
 
@@ -1277,7 +1158,7 @@
 
 .cp-tableau-cadre {
   border: 1px solid var(--cp-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   overflow: hidden;
 }
 
@@ -1308,7 +1189,7 @@
 }
 
 .cp-tableau tbody tr:nth-child(even) {
-  background-color: rgba(201, 169, 97, 0.03);
+  background-color: color-mix(in srgb, var(--charte-texte) 3%, transparent);
 }
 
 .cp-tableau tbody tr:last-child td {
@@ -1330,7 +1211,7 @@
 }
 
 .cp-serie {
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   font-size: 11px;
   letter-spacing: 0.02em;
 }
@@ -1339,7 +1220,7 @@
   display: inline-flex;
   padding: 2px 8px;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1351,18 +1232,18 @@
 .cp-type[data-genre='pointages'] {
   border-color: var(--cp-or);
   color: var(--cp-or);
-  background-color: rgba(201, 169, 97, 0.08);
+  background-color: color-mix(in srgb, var(--charte-texte) 8%, transparent);
 }
 
 .cp-inconnu {
   display: inline-flex;
   padding: 2px 8px;
   border: 1px solid var(--cp-attente);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 10.5px;
   font-weight: 600;
   color: var(--cp-attente);
-  background-color: rgba(245, 158, 11, 0.08);
+  background-color: color-mix(in srgb, var(--charte-alerte) 8%, transparent);
 }
 
 .cp-faible {
@@ -1387,7 +1268,7 @@
 
 .cp-depannage {
   border: 1px solid var(--cp-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-mur-2);
   overflow: hidden;
 }
@@ -1443,7 +1324,7 @@
 }
 
 .cp-depannage-liste code {
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   color: var(--cp-ocre);
 }
 
@@ -1461,9 +1342,8 @@
   gap: 11px;
   padding: 15px 16px 17px;
   border: 1px solid var(--cp-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-mur-2);
-  background-image: repeating-linear-gradient(135deg, rgba(201, 169, 97, 0.03) 0 2px, transparent 2px 9px);
 }
 
 .cp-cartouche-titre {
@@ -1487,9 +1367,9 @@
 .cp-code code {
   padding: 7px 12px;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-creux);
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -1520,7 +1400,7 @@
 
 .cp-etapes strong {
   color: var(--cp-coton);
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   font-size: 11px;
 }
 
@@ -1546,7 +1426,7 @@
 }
 
 .cp-poste-fiche code {
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   font-size: 11px;
   color: var(--cp-ocre);
 }
@@ -1590,7 +1470,7 @@
   height: 34px;
   padding: 0 10px;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-creux);
   font-size: 12.5px;
   font-family: inherit;
@@ -1611,7 +1491,7 @@
 .cp-champ textarea:focus {
   outline: none;
   border-color: var(--cp-ocre);
-  box-shadow: 0 0 0 2px rgba(201, 119, 60, 0.18);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--charte-aplat) 18%, transparent);
 }
 
 /* ── 21. Les fenêtres ─────────────────────────────────────── */
@@ -1623,8 +1503,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background-color: rgba(10, 7, 5, 0.74);
-  backdrop-filter: blur(2px);
+  background-color: color-mix(in srgb, var(--charte-encre) 74%, transparent);
   animation: cp-voile 0.16s ease-out;
 }
 
@@ -1639,9 +1518,9 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-carte);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--charte-ombre-dure);
   animation: cp-fenetre 0.18s ease-out;
 }
 
@@ -1660,7 +1539,6 @@
   gap: 12px;
   padding: 15px 17px 12px;
   border-bottom: 1px solid var(--cp-ligne);
-  background-image: repeating-linear-gradient(135deg, rgba(201, 169, 97, 0.05) 0 2px, transparent 2px 9px);
 }
 
 .cp-fenetre-titre {
@@ -1705,7 +1583,7 @@
 
 .cp-fenetre-texte code,
 .cp-fenetre-aide code {
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font-family: var(--charte-mono);
   color: var(--cp-ocre);
 }
 
@@ -1723,8 +1601,8 @@
 .cp-fenetre-nom code {
   padding: 2px 7px;
   border: 1px solid var(--cp-ligne-forte);
-  border-radius: 2px;
-  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  border-radius: var(--charte-rayon-champ);
+  font-family: var(--charte-mono);
   font-size: 11px;
   font-weight: 400;
   color: var(--cp-coton-faible);
@@ -1745,12 +1623,12 @@
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--cp-coton-doux);
-  background-color: rgba(201, 169, 97, 0.05);
+  background-color: color-mix(in srgb, var(--charte-texte) 5%, transparent);
 }
 
 .cp-avertissements li:first-child {
   border-left-color: var(--cp-alerte);
-  background-color: rgba(239, 68, 68, 0.07);
+  background-color: color-mix(in srgb, var(--charte-erreur) 7%, transparent);
 }
 
 .cp-avertissements strong {
@@ -1911,7 +1789,7 @@
   gap: 0;
   padding: 16px;
   border: 2px solid var(--cp-coton);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-carte-2);
   /* le double feutre : le trait, puis son ombre portée dure */
   box-shadow: 3px 3px 0 0 var(--cp-ligne-forte);
@@ -1961,7 +1839,7 @@
   padding: 0 10px;
   text-align: right;
   border: 2px solid var(--cp-coton);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-creux);
   color: var(--cp-coton);
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
@@ -1986,7 +1864,7 @@
   margin-top: 16px;
   padding: 12px;
   border: 1px solid var(--cp-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--cp-creux);
 }
 
@@ -2027,7 +1905,7 @@
 .cp-seuil-pastille {
   padding: 2px 8px;
   border: 1px solid currentColor;
-  border-radius: 999px;
+  border-radius: var(--charte-rayon-pilule);
   font-size: 10.5px;
   font-weight: 600;
 }
@@ -2078,4 +1956,66 @@
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--cp-coton-doux);
+}
+
+/* Habillage brut adouci : chiffres et appareils restent distincts. */
+.cp-coque {
+  width: min(1132px, calc(100% - 2 * var(--charte-espace-5)));
+  max-width: none;
+  padding: 0 0 var(--charte-espace-6);
+  gap: var(--charte-espace-4);
+}
+.cp-seuil, .cp-vue, .cp-appareil, .cp-cartouche, .cp-fenetre, .cp-grille-seuils {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: var(--charte-ombre-dure);
+}
+/* Double passage de feutre : papier puis encre, sans flou. */
+.cp-vue, .cp-appareil {
+  box-shadow: 3px 3px 0 1px var(--charte-surface),
+    3px 3px 0 3px var(--charte-encre);
+}
+.cp-seuil-entreprise { border: 0; padding: 0; }
+.cp-registres {
+  gap: var(--charte-espace-3);
+  border: 0;
+  overflow: visible;
+  background: transparent;
+}
+.cp-stele {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: 3px 3px 0 1px var(--charte-surface),
+    3px 3px 0 3px var(--charte-encre);
+}
+.cp-stele::after { display: none; }
+.cp-sommaire, .cp-fanion, .cp-secret {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+}
+.cp-bouton, .cp-bouton-creux {
+  min-height: 36px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+}
+.cp-bouton { background-color: var(--charte-aplat); color: var(--charte-blanc); }
+.cp-bouton--danger { background-color: var(--charte-btn-danger); color: var(--charte-blanc); }
+.cp-bouton-creux { background-color: var(--charte-surface); color: var(--charte-encre); }
+.cp-bouton:disabled, .cp-bouton-creux:disabled {
+  opacity: 1;
+  background-color: var(--charte-btn-desactive);
+  color: var(--charte-btn-desactive-texte);
+}
+.cp-page :is(button, input, select, textarea):focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+.cp-voile { background-color: var(--charte-modale-voile); }
+@media (max-width: 760px) {
+  .cp-entete-corps { padding: var(--charte-espace-3); }
+  .cp-bouton, .cp-bouton-creux { min-height: 44px; }
 }

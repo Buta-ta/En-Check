@@ -42,6 +42,7 @@ export default function SidebarUnique({
   entreprises = [],
   entrepriseActive = null,
   surEntreprise = () => {},
+  vueConsolidee = true,
 }) {
   const { repliee, basculer, deplier, replier } = useSidebarRepliee()
 
@@ -128,6 +129,7 @@ export default function SidebarUnique({
             entreprises={entreprises}
             active={entrepriseActive}
             multi={entreprises.length > 1 || !entrepriseActive}
+            vueConsolidee={vueConsolidee}
             surChoix={surEntreprise}
           />
         ) : (

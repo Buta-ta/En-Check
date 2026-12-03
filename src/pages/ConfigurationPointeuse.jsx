@@ -23,17 +23,19 @@
 // receveur, même mémoire d'appareil que l'écran du poste.
 // ═══════════════════════════════════════════════════════════
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy,
-  Download, Eye, EyeOff, FileJson, Gauge, Info, KeyRound, MonitorSmartphone, Moon,
-  PauseCircle, PlayCircle, Plus, Radio, RefreshCw, Server, Sun, Tablet,
+  Download, Eye, EyeOff, FileJson, Gauge, Info, KeyRound, MonitorSmartphone,
+  PauseCircle, PlayCircle, Plus, Radio, RefreshCw, Server, Tablet,
   Trash2, Wifi, WifiOff, X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import PageCulturalBand from '../components/PageCulturalBand'
-import RaccourcisPages from '../components/RaccourcisPages'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { KorhogoBlasonNuitSvg } from '../components/KorhogoSvg'
 import { useTheme } from '../contexts/ThemeContext'
 import { lirePoste, installerPoste, oublierPoste } from '../lib/postePointage'
@@ -263,6 +265,8 @@ export default function ConfigurationPointeuse() {
   const [entreprises, setEntreprises] = useState([])
   const [entreprisesChargees, setEntreprisesChargees] = useState(false)
   const [selectedEntId, setSelectedEntId] = useState(null)
+  const demandeRegistre = useRef(0)
+  const demandeSeuils = useRef(0)
 
   const [entreprise, setEntreprise] = useState(null)
   const [appareils, setAppareils] = useState([])
@@ -325,7 +329,7 @@ export default function ConfigurationPointeuse() {
   const chargerEntreprises = useCallback(async () => {
     const { data, error } = await supabase
       .from('enterprises')
-      .select('id, name, code')
+      .select('*')
       .eq('is_active', true)
       .order('name')
 
@@ -361,9 +365,11 @@ export default function ConfigurationPointeuse() {
     if (parsed.role === 'super_admin') {
       chargerEntreprises()
     } else {
-      const entId = localStorage.getItem('selected_enterprise_id')
-        || parsed.selectedEnterprise?.id
-        || parsed.enterprise_id
+      const autorisees = [parsed.selectedEnterprise?.id, parsed.enterprise_id,
+        ...(Array.isArray(parsed.entreprises) ? parsed.entreprises.map((e) => e?.id) : [])].filter(Boolean)
+      const retenue = localStorage.getItem('selected_enterprise_id')
+      const entId = autorisees.includes(retenue) ? retenue
+        : (parsed.selectedEnterprise?.id || parsed.enterprise_id)
       setSelectedEntId(entId || null)
       setEntreprisesChargees(true)
     }
@@ -371,12 +377,13 @@ export default function ConfigurationPointeuse() {
 
   const chargerTout = useCallback(async (entId) => {
     if (!entId) { setLoading(false); return }
+    const demande = ++demandeRegistre.current
     setLoading(true)
 
     const [resEnt, resApp, resLog, resPin] = await Promise.all([
       supabase
         .from('enterprises')
-        .select('id, name, code, timezone')
+        .select('*')
         .eq('id', entId)
         .maybeSingle(),
       supabase
@@ -393,6 +400,7 @@ export default function ConfigurationPointeuse() {
       supabase.rpc('encheck_employes_sans_pin', { p_enterprise_id: entId }),
     ])
 
+    if (demande !== demandeRegistre.current) return
     setEntreprise(resEnt.data || null)
 
     if (resApp.error) {
@@ -426,8 +434,10 @@ export default function ConfigurationPointeuse() {
   //  neuf fois sur dix, et un appel de plus au chargement serait payé pour tous.
   const chargerSeuils = useCallback(async (entId) => {
     if (!entId) return
+    const demande = ++demandeSeuils.current
     setSeuilsErreur(null)
     const { data, error } = await supabase.rpc('encheck_seuils_pause', { p_enterprise: entId })
+    if (demande !== demandeSeuils.current) return
     if (error) {
       console.warn('[Configuration pointeuse] seuils de pause indisponibles :', error.message)
       setSeuilsErreur(
@@ -466,32 +476,37 @@ export default function ConfigurationPointeuse() {
 
     setErreurSaisie(null)
     setEnregistrementSeuils(true)
-    const { data, error } = await supabase.rpc('encheck_seuil_ecrire', {
-      p_enterprise: selectedEntId,
-      p_tolerance: verdict.valeurs.toleranceMinutes,
-      p_max: verdict.valeurs.maxMinutes,
-    })
-    setEnregistrementSeuils(false)
+    try {
+      const { data, error } = await supabase.rpc('encheck_seuil_ecrire', {
+        p_enterprise: selectedEntId,
+        p_tolerance: verdict.valeurs.toleranceMinutes,
+        p_max: verdict.valeurs.maxMinutes,
+      })
+      if (error) {
+        // Le message de la base est déjà en français et nomme la règle refusée.
+        setErreurSaisie(error.message || 'L’enregistrement a été refusé.')
+        setAvisSeuils(null)
+        return
+      }
 
-    if (error) {
-      // Le message de la base est déjà en français et nomme la règle refusée.
-      setErreurSaisie(error.message || 'L’enregistrement a été refusé.')
+      //  Le cache de `seuilsPointage` vit en mémoire : sans cette ligne, les
+      //  pages déjà ouvertes (Pointages, Rapports) gardent l'ancien chiffre
+      //  jusqu'au rechargement — le défaut se voit en production, pas en recette.
+      invaliderCacheSeuils(selectedEntId)
+
+      setAvisSeuils({
+        tolerance: verdict.valeurs.toleranceMinutes,
+        max: verdict.valeurs.maxMinutes,
+        auteur: data?.auteur || null,
+        majLe: data?.maj_le || new Date().toISOString(),
+      })
+      await chargerSeuils(selectedEntId)
+    } catch (error) {
+      setErreurSaisie(error.message || 'L’enregistrement a échoué.')
       setAvisSeuils(null)
-      return
+    } finally {
+      setEnregistrementSeuils(false)
     }
-
-    //  Le cache de `seuilsPointage` vit en mémoire : sans cette ligne, les
-    //  pages déjà ouvertes (Pointages, Rapports) gardent l'ancien chiffre
-    //  jusqu'au rechargement — le défaut se voit en production, pas en recette.
-    invaliderCacheSeuils(selectedEntId)
-
-    setAvisSeuils({
-      tolerance: verdict.valeurs.toleranceMinutes,
-      max: verdict.valeurs.maxMinutes,
-      auteur: data?.auteur || null,
-      majLe: data?.maj_le || new Date().toISOString(),
-    })
-    await chargerSeuils(selectedEntId)
   }
 
   const revenirAuxValeursDusage = () => {
@@ -657,73 +672,77 @@ export default function ConfigurationPointeuse() {
     if (!serial) { marquer('Le numéro de série est obligatoire.', 'alerte'); return }
     if (!selectedEntId) { marquer('Choisissez d’abord une entreprise.', 'alerte'); return }
 
-    const ouverte = await verifierSession()
-    if (!ouverte) {
-      marquer('Votre session a expiré : reconnectez-vous pour enregistrer une pointeuse.', 'alerte')
-      return
-    }
-
+    if (enregistrement) return
     setEnregistrement(true)
-    setAvis(null)
-    const { data, error } = await supabase.rpc('encheck_adms_appareil_ajouter', {
-      p_enterprise_id: selectedEntId,
-      p_serial: serial,
-      p_label: form.label.trim() || null,
-    })
-    setEnregistrement(false)
-
-    // Si la fonction serveur n'est pas joignable (service non relu après une
-    // mise à jour, ou appel indisponible), on n'immobilise pas l'installateur.
-    if (error && (error.code === 'PGRST202' || error.status === 404 || error.code === '42883'
-      || /schema cache/i.test(String(error.message || ''))
-      || /does not exist/i.test(String(error.message || '')))) {
-      console.warn('[Configuration pointeuse] fonction serveur indisponible, écriture directe :', error.message)
-      await creerDirectement(serial)
-      return
-    }
-
-    if (error) {
-      const message = String(error.message || '')
-      const { data: { session } } = await supabase.auth.getSession()
-      setSessionOk(!!session)
-
-      if (!session) {
-        marquer('Votre session a expiré : reconnectez-vous pour continuer.', 'alerte')
+    try {
+      const ouverte = await verifierSession()
+      if (!ouverte) {
+        marquer('Votre session a expiré : reconnectez-vous pour enregistrer une pointeuse.', 'alerte')
         return
       }
-      if (/schema cache/i.test(message)) {
-        console.error('[Configuration pointeuse] service indisponible (A-404) :', message)
-        marquer(
-          'Enregistrement momentanément indisponible (A-404). Réessayez dans un instant ; si cela persiste, signalez ce code à votre administrateur.',
-          'alerte',
-        )
+
+      setAvis(null)
+      const { data, error } = await supabase.rpc('encheck_adms_appareil_ajouter', {
+        p_enterprise_id: selectedEntId,
+        p_serial: serial,
+        p_label: form.label.trim() || null,
+      })
+
+      // Si la fonction serveur n'est pas joignable (service non relu après une
+      // mise à jour, ou appel indisponible), on n'immobilise pas l'installateur.
+      if (error && (error.code === 'PGRST202' || error.status === 404 || error.code === '42883'
+        || /schema cache/i.test(String(error.message || ''))
+        || /does not exist/i.test(String(error.message || '')))) {
+        console.warn('[Configuration pointeuse] fonction serveur indisponible, écriture directe :', error.message)
+        await creerDirectement(serial)
         return
       }
-      console.error('[Configuration pointeuse] enregistrement :', error)
-      marquer('L’enregistrement a échoué. Réessayez dans un instant.', 'alerte')
-      return
-    }
 
-    if (data?.ok === false) {
-      const motifs = {
-        non_connecte: 'Votre session a expiré : reconnectez-vous.',
-        acces_refuse: 'Vous n’avez pas accès à cette entreprise.',
-        numero_de_serie_manquant: 'Le numéro de série est obligatoire.',
-        numero_de_serie_deja_pris: 'Ce numéro de série est déjà rattaché à une autre entreprise.',
+      if (error) {
+        const message = String(error.message || '')
+        const { data: { session } } = await supabase.auth.getSession()
+        setSessionOk(!!session)
+
+        if (!session) {
+          marquer('Votre session a expiré : reconnectez-vous pour continuer.', 'alerte')
+          return
+        }
+        if (/schema cache/i.test(message)) {
+          console.error('[Configuration pointeuse] service indisponible (A-404) :', message)
+          marquer(
+            'Enregistrement momentanément indisponible (A-404). Réessayez dans un instant ; si cela persiste, signalez ce code à votre administrateur.',
+            'alerte',
+          )
+          return
+        }
+        console.error('[Configuration pointeuse] enregistrement :', error)
+        marquer('L’enregistrement a échoué. Réessayez dans un instant.', 'alerte')
+        return
       }
-      marquer(motifs[data.reason] || 'L’enregistrement a été refusé.', 'alerte')
-      return
-    }
 
-    setSecretCree({
-      serial: data.serial_number || serial,
-      label: form.label.trim(),
-      secret: data.secret,
-      dejaPresente: data.action === 'deja_present',
-    })
-    setForm({ serial: '', label: '' })
-    setShowAjout(false)
-    chargerTout(selectedEntId)
+      if (data?.ok === false) {
+        const motifs = {
+          non_connecte: 'Votre session a expiré : reconnectez-vous.',
+          acces_refuse: 'Vous n’avez pas accès à cette entreprise.',
+          numero_de_serie_manquant: 'Le numéro de série est obligatoire.',
+          numero_de_serie_deja_pris: 'Ce numéro de série est déjà rattaché à une autre entreprise.',
+        }
+        marquer(motifs[data.reason] || 'L’enregistrement a été refusé.', 'alerte')
+        return
+      }
+
+      setSecretCree({
+        serial: data.serial_number || serial,
+        label: form.label.trim(),
+        secret: data.secret,
+        dejaPresente: data.action === 'deja_present',
+      })
+      setForm({ serial: '', label: '' })
+      setShowAjout(false)
+      chargerTout(selectedEntId)
+    } finally {
+      setEnregistrement(false)
+    }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -1009,65 +1028,120 @@ export default function ConfigurationPointeuse() {
     )
   })()
 
+  const societesRail = estSuperAdmin ? entreprises : (entreprise ? [entreprise] : [])
+  const entrepriseActive = societesRail.find((e) => e.id === selectedEntId) || null
+  const sectionsNav = sectionsNavAdmin({
+    admin,
+    moduleActif: (champ) => estSuperAdmin || Boolean(entrepriseActive?.[champ]),
+  })
+  const nomAdmin = `${admin?.first_name || ''} ${admin?.last_name || ''}`.trim()
+    || admin?.name || admin?.email || 'Administrateur'
+
+  const changerEntreprise = (choix) => {
+    if (!estSuperAdmin) return
+    const id = typeof choix === 'string' ? choix : choix?.id
+    if (!id || id === selectedEntId || !entreprises.some((e) => e.id === id)) return
+    if (enregistrement || traitement || enregistrementSeuils || installationPoste) {
+      marquer('Attendez la fin de l’opération avant de changer d’entreprise.', 'alerte')
+      return
+    }
+    demandeRegistre.current += 1
+    demandeSeuils.current += 1
+    setEntreprise(null)
+    setAppareils([])
+    setJournal([])
+    setSansPin([])
+    setSeuils(null)
+    setSeuilsErreur(null)
+    setErreurSaisie(null)
+    setAvisSeuils(null)
+    setSaisieSeuils({ tolerance: '', max: '' })
+    setSecretCree(null)
+    setReveles({})
+    setCopie(null)
+    setShowAjout(false)
+    setASupprimer(null)
+    setForm({ serial: '', label: '' })
+    setAvis(null)
+    setRafraichir(false)
+    setLoading(true)
+    setSelectedEntId(id)
+  }
+
+  const deconnexion = async () => {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    } catch (error) {
+      console.error('[Configuration pointeuse] déconnexion :', error)
+      marquer('Déconnexion impossible. Réessayez dans un instant.', 'alerte')
+      return
+    }
+    localStorage.removeItem('admin')
+    localStorage.removeItem('last_enterprise_id')
+    localStorage.removeItem('selected_enterprise_id')
+    navigate('/login')
+  }
+
   return (
-    <div className={`cp-page${darkMode ? '' : ' cp-clair'}`}>
-      {/*  Pas de bande de motif en haut de cette page (décision du
-          21/11/2026) : la lisière suffit à marquer le haut. Le bandeau du
-          bas reste — il ferme la toile, et il n'est pas dans le champ. */}
-      <div className="cp-lisiere" aria-hidden="true" />
-
+    <CoqueAdmin sidebar={
+      <SidebarUnique
+        sections={sectionsNav}
+        nomAdmin={nomAdmin}
+        initialeAdmin={(admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
+        darkMode={darkMode}
+        surTheme={toggleTheme}
+        surDeconnexion={deconnexion}
+        entreprises={societesRail}
+        entrepriseActive={entrepriseActive}
+        surEntreprise={changerEntreprise}
+        vueConsolidee={false}
+      />
+    }>
+    <div className="cp-page">
       <header className="cp-entete">
-        <button
-          type="button"
-          className="cp-retour"
-          onClick={() => navigate('/dashboard')}
-          aria-label="Revenir au tableau de bord"
-          title="Tableau de bord"
-        >
-          <ArrowLeft size={16} />
-        </button>
-
-        <KorhogoBlasonNuitSvg size={52} />
-
-        <div className="cp-titre-bloc">
-          <p className="cp-eyebrow">Collecteurs · pointage</p>
-          <h1 className="cp-titre">Configuration pointeuse<span>.</span></h1>
-          <p className="cp-sous-titre">
-            Les machines à badge, leur journal, et l’écran du poste — dans la même pièce.
-          </p>
-        </div>
-
-        <div className="cp-entete-droite">
-          <span className="cp-pastille" title="Machines vues il y a moins de dix minutes">
-            <i aria-hidden="true" data-etat={stats.enLigne > 0 ? 'ok' : 'faible'} />
-            {stats.enLigne > 0
-              ? `${stats.enLigne} machine${stats.enLigne > 1 ? 's' : ''} en ligne`
-              : 'aucune machine en ligne'}
-          </span>
+        <div className="cp-entete-corps">
           <button
             type="button"
-            className="cp-theme"
-            role="switch"
-            aria-checked={darkMode}
-            onClick={toggleTheme}
-            aria-label={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
-            title={darkMode ? 'Thème clair' : 'Thème sombre'}
+            className="cp-retour"
+            onClick={() => navigate('/dashboard')}
+            aria-label="Revenir au tableau de bord"
+            title="Tableau de bord"
           >
-            {darkMode ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
+            <ArrowLeft size={16} />
           </button>
+
+          <KorhogoBlasonNuitSvg size={52} />
+
+          <div className="cp-titre-bloc">
+            <p className="cp-eyebrow">Collecteurs · pointage</p>
+            <h1 className="cp-titre">Configuration pointeuse<span>.</span></h1>
+            <p className="cp-sous-titre">
+              Les machines à badge, leur journal, et l’écran du poste — dans la même pièce.
+            </p>
+          </div>
+
+          <div className="cp-entete-droite">
+            <span className="cp-pastille" title="Machines vues il y a moins de dix minutes">
+              <i aria-hidden="true" data-etat={stats.enLigne > 0 ? 'ok' : 'faible'} />
+              {stats.enLigne > 0
+                ? `${stats.enLigne} machine${stats.enLigne > 1 ? 's' : ''} en ligne`
+                : 'aucune machine en ligne'}
+            </span>
+          </div>
         </div>
       </header>
 
       <main className="cp-coque">
-        {/* ── le seuil : l'entreprise, son code, les autres écrans ── */}
-        <section className="cp-seuil" aria-label="Entreprise et accès rapides">
+        {/* ── le seuil : l'entreprise et son code ── */}
+        <section className="cp-seuil" aria-label="Entreprise">
           <div className="cp-seuil-entreprise">
             {estSuperAdmin && entreprises.length > 0 ? (
               <label className="cp-champ cp-champ-select cp-champ-seuil">
                 <span className="cp-seuil-libelle">Entreprise</span>
                 <select
                   value={selectedEntId || ''}
-                  onChange={(evenement) => { setAvis(null); setSelectedEntId(evenement.target.value) }}
+                  onChange={(evenement) => changerEntreprise(evenement.target.value)}
                   aria-label="Choisir l’entreprise"
                 >
                   {entreprises.map((ent) => (
@@ -1091,10 +1165,7 @@ export default function ConfigurationPointeuse() {
             </span>
           </div>
 
-          <div className="cp-raccourcis">
-            <span className="cp-seuil-libelle">Aller à</span>
-            <RaccourcisPages compact />
-          </div>
+
         </section>
 
         {avis && (
@@ -1577,9 +1648,8 @@ export default function ConfigurationPointeuse() {
         )}
 
         {/* ═══ VUE 4 — TEMPS DE TRAVAIL ═══
-            Les deux seuils de pause, réglés par l'entreprise. Pas de bande de
-            motif ici, ni en haut ni en bas : la page entière s'en passe (le
-            fond de toile et la lisière suffisent à dire « atelier »). */}
+            Les deux seuils de pause, réglés par l'entreprise. Le motif est
+            réservé au cartouche de la page et au bandeau de pied.  */}
         {vue === 'temps-travail' && (
           <section
             className="cp-vue"
@@ -1824,6 +1894,7 @@ export default function ConfigurationPointeuse() {
         </Fenetre>
       )}
 
+      {/* DÉR DÉR-06 : trois actions existantes — lever après arbitrage du fondateur. */}
       {/* ── supprimer une pointeuse ── */}
       {aSupprimer && (
         <Fenetre
@@ -1875,5 +1946,6 @@ export default function ConfigurationPointeuse() {
         </Fenetre>
       )}
     </div>
+    </CoqueAdmin>
   )
 }
