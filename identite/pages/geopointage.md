@@ -20,3 +20,9 @@
 - Build réussi ; porte de lint du dépôt : 0 erreur et 7 avertissements préexistants.
 - Audit de charte du dépôt : verdict non conforme aux contrôles C1, C9 et C10 ; C2 et C6 passent. Aucune conformité globale déclarée.
 - Captures réelles et revue visuelle en clair, sombre et mobile non réalisées dans cet environnement ; elles restent nécessaires à la revue selon le protocole.
+
+## Ajustement du registre des zones
+
+- Première des deux maquettes retenue : `maquettes/geopointage-zones.png` (locale, hors dépôt). Titre et décompte hiérarchisés ; numéro, nom, coordonnées, rayon, états et actions distincts, réorganisés sur mobile.
+- Les étiquettes de zone sur la carte et les lignes du registre ont des classes distinctes pour éviter les styles croisés. Les données, états vides et gestes métier restent inchangés.
+- Vérification : 51 tests ciblés et 3 271 tests de la suite complète réussis ; build réussi ; porte lint sans erreur, 7 avertissements préexistants. Captures réelles et revue visuelle clair/sombre/mobile non réalisées.

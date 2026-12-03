@@ -428,6 +428,15 @@ describe('7. la fusion du plateau et des zones', () => {
     expect(page).toContain('aria-modal="true"')
   })
 
+  it('sépare la présentation du registre de l’étiquette Leaflet', () => {
+    expect(page).toContain('class="ct-zone-carte"')
+    expect(css).toContain('.ct-zone-carte[data-bloque=')
+    expect(css).toContain('grid-template-areas: "numero identite actions" ". etats actions"')
+    expect(css).toContain('grid-template-areas: "numero identite" ". etats" ". actions"')
+    expect(css).toContain('.ct-zones-introduction')
+    expect(css).toContain('overflow-wrap: anywhere')
+  })
+
   it('garde une planche de référence du nouvel écran', () => {
     expect(fs.existsSync(path.join(ROOT, 'docs/design/refonte-geopointage.png'))).toBe(true)
   })

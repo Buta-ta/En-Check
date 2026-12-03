@@ -696,7 +696,7 @@ export default function Geopointage() {
 
         const zoneIcon = L.divIcon({
           className: 'custom-marker',
-          html: `<span class="ct-zone" data-bloque="${zone.is_blocking ? 'oui' : 'non'}">${zone.name}</span>`,
+          html: `<span class="ct-zone-carte" data-bloque="${zone.is_blocking ? 'oui' : 'non'}">${zone.name}</span>`,
           iconAnchor: [0, 0],
         })
 
@@ -1331,18 +1331,20 @@ export default function Geopointage() {
         {/* ── Les zones du site : tracées, éteintes, reprises ici ── */}
         <section className="ct-zones" aria-label="Les zones de pointage du site">
           <div className="ct-zones-tete">
-            <h2 className="ct-zones-titre">
-              <Layers size={12} aria-hidden="true" />
-              Les zones du site
-            </h2>
-            <span className="ct-zones-note">
-              {zonesGestion.length} zone{zonesGestion.length > 1 ? 's' : ''}
-              {' · '}
-              {zonesGestion.filter((zone) => zone.is_active).length} active{zonesGestion.filter((zone) => zone.is_active).length > 1 ? 's' : ''}
-              {zonesGestion.some((zone) => zone.is_blocking)
-                ? ` · ${zonesGestion.filter((zone) => zone.is_blocking).length} bloquante${zonesGestion.filter((zone) => zone.is_blocking).length > 1 ? 's' : ''}`
-                : ''}
-            </span>
+            <div className="ct-zones-introduction">
+              <h2 className="ct-zones-titre">
+                <Layers size={16} aria-hidden="true" />
+                Les zones du site
+              </h2>
+              <span className="ct-zones-note">
+                {zonesGestion.length} zone{zonesGestion.length > 1 ? 's' : ''}
+                {' · '}
+                {zonesGestion.filter((zone) => zone.is_active).length} active{zonesGestion.filter((zone) => zone.is_active).length > 1 ? 's' : ''}
+                {zonesGestion.some((zone) => zone.is_blocking)
+                  ? ` · ${zonesGestion.filter((zone) => zone.is_blocking).length} bloquante${zonesGestion.filter((zone) => zone.is_blocking).length > 1 ? 's' : ''}`
+                  : ''}
+              </span>
+            </div>
             <button
               type="button"
               className="ct-bouton"
@@ -1398,6 +1400,7 @@ export default function Geopointage() {
                   <span className="ct-zone-identite">
                     <span className="ct-zone-nom">{zone.name}</span>
                     <span className="ct-zone-meta">
+                      <MapPin size={13} aria-hidden="true" />
                       {Number(zone.latitude).toFixed(5)}, {Number(zone.longitude).toFixed(5)}
                       {' · '}
                       rayon {zone.radius_meters} m
