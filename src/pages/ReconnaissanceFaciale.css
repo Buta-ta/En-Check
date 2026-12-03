@@ -1,89 +1,36 @@
-/* ═══════════════════════════════════════════════════════════
-   🧶 LE VELOURS KUBA — Reconnaissance faciale
-
-   La page emprunte au velours kuba sa logique de tissage : des
-   losanges qui s'emboîtent, des chevrons qui bordent chaque
-   registre, une trame serrée. Trois matières, trois rôles :
-
-     la terre    les fonds et les panneaux
-     le raphia   les cadres, les liens, les accents
-     l'écru      tout ce qui se lit
-
-   Les couleurs d'ÉTAT (vert, ambre, rouge) restent celles du
-   produit : elles disent des données, pas un décor. Le thème
-   clair retourne la palette (écru / terre) sans changer la
-   structure de la page.
-   ═══════════════════════════════════════════════════════════ */
+/* Reconnaissance faciale : cartouche bogolan et peau brut adouci ;
+   le blason et le pied Kuba restent. */
 
 .rf-page {
-  /* les fonds */
-  --rf-terre: #171009;
-  --rf-terre-2: #1d1510;
-  --rf-panneau: #241a12;
-  --rf-panneau-2: #2b2017;
-  --rf-creux: #120c07;
-
-  /* les matières */
-  --rf-raphia: #c98a4b;
-  --rf-raphia-clair: #e0ad6a;
-  --rf-ecru: #f1e3c8;
-  --rf-ecru-doux: #cdb795;
-  --rf-ecru-faible: #9c8768;
-
-  /* les traits */
-  --rf-ligne: rgba(224, 173, 106, 0.2);
-  --rf-ligne-forte: rgba(224, 173, 106, 0.42);
-
-  /* les états — données, pas décor */
-  --rf-ok: #10b981;
-  --rf-attente: #f59e0b;
-  --rf-alerte: #ef4444;
-  --rf-neutre: #8b8177;
-
-  --rf-ombre: 0 18px 40px rgba(0, 0, 0, 0.45);
-
+  --rf-terre: var(--charte-sable);
+  --rf-terre-2: var(--charte-surface2);
+  --rf-panneau: var(--charte-surface);
+  --rf-panneau-2: var(--charte-surface2);
+  --rf-creux: var(--charte-surface2);
+  --rf-raphia: var(--charte-texte);
+  --rf-raphia-clair: var(--charte-texte);
+  --rf-ecru: var(--charte-encre);
+  --rf-ecru-doux: var(--charte-douce);
+  --rf-ecru-faible: var(--charte-douce);
+  --rf-ligne: var(--charte-bordure);
+  --rf-ligne-forte: var(--charte-encre);
+  --rf-ok: color-mix(in srgb, var(--charte-succes) 90%, var(--charte-encre));
+  --rf-attente: color-mix(in srgb, var(--charte-alerte) 88%, var(--charte-encre));
+  --rf-alerte: color-mix(in srgb, var(--charte-erreur) 78%, var(--charte-encre));
+  --rf-neutre: var(--charte-douce);
+  --rf-ombre: var(--charte-ombre-dure);
+  --rf-tissu: var(--charte-espace-5);
+  --rf-tissu-haut: url('/images/paie-bogolan-haut.webp');
+  --rf-tissu-filet: url('/images/bogolan-vertical.webp');
+  --rf-rayon-bloc: var(--charte-rayon-champ);
+  --rf-rayon-plaque: var(--charte-rayon-carte);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   min-height: 100vh;
-  margin: 0;
-  background-color: var(--rf-terre);
-  background-image:
-    radial-gradient(120% 70% at 50% -10%, rgba(201, 138, 75, 0.14), transparent 68%),
-    repeating-linear-gradient(0deg, rgba(241, 227, 200, 0.012) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(241, 227, 200, 0.012) 0 1px, transparent 1px 3px);
+  background: var(--rf-terre);
   color: var(--rf-ecru);
-  font-family: inherit;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.rf-page.rf-clair {
-  --rf-terre: #f2e7d4;
-  --rf-terre-2: #efe0c8;
-  --rf-panneau: #fbf4e7;
-  --rf-panneau-2: #f6ead6;
-  --rf-creux: #e7d6ba;
-
-  --rf-raphia: #a4652a;
-  --rf-raphia-clair: #8f541f;
-  --rf-ecru: #2b1d10;
-  --rf-ecru-doux: #5c472f;
-  --rf-ecru-faible: #826a4d;
-
-  --rf-ligne: rgba(90, 60, 30, 0.16);
-  --rf-ligne-forte: rgba(90, 60, 30, 0.36);
-
-  --rf-ok: #0f7a5a;
-  --rf-attente: #a86a04;
-  --rf-alerte: #b3261e;
-  --rf-neutre: #7c6b57;
-
-  --rf-ombre: 0 14px 30px rgba(84, 56, 26, 0.16);
-
-  background-image:
-    radial-gradient(120% 70% at 50% -10%, rgba(164, 101, 42, 0.16), transparent 68%),
-    repeating-linear-gradient(0deg, rgba(90, 60, 30, 0.02) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(90, 60, 30, 0.02) 0 1px, transparent 1px 3px);
+  font-family: var(--charte-police);
 }
 
 .rf-page *,
@@ -95,39 +42,57 @@
 .rf-page :focus-visible {
   outline: 2px solid var(--rf-raphia-clair);
   outline-offset: 2px;
-  border-radius: 2px;
-}
-
-/* Le velours ne change jamais : le bandeau garde ses pixels. */
-
-/* ── 1. La lisière tissée, sous le bandeau ─────────────────── */
-
-.rf-lisiere {
-  height: 9px;
-  flex: none;
-  background-color: var(--rf-raphia);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9' viewBox='0 0 16 9'%3E%3Cpath d='M0 7 L4 1.6 L8 7 L12 1.6 L16 7' fill='none' stroke='%23171009' stroke-width='1.7'/%3E%3C/svg%3E");
-  background-repeat: repeat-x;
-  background-position: center;
-}
-
-.rf-page.rf-clair .rf-lisiere {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9' viewBox='0 0 16 9'%3E%3Cpath d='M0 7 L4 1.6 L8 7 L12 1.6 L16 7' fill='none' stroke='%23f2e7d4' stroke-width='1.7'/%3E%3C/svg%3E");
+  border-radius: var(--charte-rayon-champ);
 }
 
 /* ── 2. L'en-tête : le panneau à losanges ──────────────────── */
 
+/* Même enveloppe, sans étirement, que Rémunérations. */
 .rf-entete {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  isolation: isolate;
+  display: block;
+  width: min(1132px, calc(100% - 2 * var(--charte-espace-5)));
+  margin: var(--charte-espace-5) auto var(--charte-espace-4);
+  padding: var(--rf-tissu);
+  background-color: var(--rf-terre);
+  border-radius: var(--rf-rayon-bloc);
+}
+.rf-entete::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: var(--rf-rayon-bloc);
+  background-color: var(--charte-tissu);
+  background-image:
+    var(--rf-tissu-haut), var(--rf-tissu-haut),
+    var(--rf-tissu-filet), var(--rf-tissu-filet);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size:
+    auto var(--rf-tissu), auto var(--rf-tissu),
+    var(--rf-tissu) auto, var(--rf-tissu) auto;
+  box-shadow: var(--charte-ombre-dure);
+  pointer-events: none;
+}
+.rf-entete::after {
+  content: "";
+  position: absolute;
+  inset: var(--rf-tissu);
+  z-index: -1;
+  border-radius: var(--rf-rayon-plaque);
+  background: var(--rf-panneau);
+  pointer-events: none;
+}
+.rf-entete-corps {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: var(--charte-espace-3);
   flex-wrap: wrap;
-  padding: 20px clamp(16px, 3vw, 34px) 18px;
-  border-bottom: 1px solid var(--rf-ligne);
-  background-image:
-    linear-gradient(180deg, rgba(201, 138, 75, 0.1), transparent 80%),
-    repeating-linear-gradient(45deg, rgba(224, 173, 106, 0.04) 0 1px, transparent 1px 9px),
-    repeating-linear-gradient(-45deg, rgba(224, 173, 106, 0.04) 0 1px, transparent 1px 9px);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
 }
 
 .rf-retour {
@@ -137,7 +102,7 @@
   height: 36px;
   flex: none;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   color: var(--rf-ecru-doux);
   cursor: pointer;
@@ -199,7 +164,7 @@
   gap: 7px;
   padding: 5px 11px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 999px;
+  border-radius: var(--charte-rayon-pilule);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -212,24 +177,7 @@
   height: 6px;
   border-radius: 50%;
   background-color: var(--rf-attente);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
-}
-
-.rf-theme {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
-  background: transparent;
-  color: var(--rf-ecru-doux);
-  cursor: pointer;
-  transition: border-color 0.16s ease;
-}
-
-.rf-theme:hover {
-  border-color: var(--rf-raphia-clair);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--charte-alerte) 18%, transparent);
 }
 
 /* ── 3. La coque ──────────────────────────────────────────── */
@@ -253,10 +201,8 @@
   flex-wrap: wrap;
   padding: 13px 16px;
   border: 1px solid var(--rf-ligne);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-terre-2);
-  background-image:
-    repeating-linear-gradient(135deg, rgba(224, 173, 106, 0.035) 0 2px, transparent 2px 8px);
 }
 
 .rf-seuil-entreprise {
@@ -290,76 +236,6 @@
   color: var(--rf-ecru-doux);
 }
 
-.rf-raccourcis {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1 1 340px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.rf-raccourcis > :last-child {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.rf-raccourcis .abs-raccourcis {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  max-width: 100%;
-  padding: 3px;
-  overflow-x: auto;
-  border: 1px solid var(--rf-ligne);
-  border-radius: 2px;
-  background-color: var(--rf-creux);
-  scrollbar-width: none;
-}
-
-.rf-raccourcis .abs-raccourcis::-webkit-scrollbar {
-  display: none;
-}
-
-.rf-raccourcis .abs-raccourci {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid transparent;
-  border-radius: 1px;
-  background: transparent;
-  color: var(--rf-ecru-doux);
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 650;
-  line-height: 1.2;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: border-color 0.14s ease;
-}
-
-.rf-raccourcis .abs-raccourci[data-compact='oui'] {
-  padding: 4px 9px;
-}
-
-.rf-raccourcis .abs-raccourci svg {
-  flex: none;
-  opacity: 0.85;
-}
-
-.rf-raccourcis .abs-raccourci:hover {
-  border-color: var(--rf-ligne-forte);
-}
-
-.rf-raccourcis .abs-raccourci[data-actif='oui'] {
-  border-color: var(--rf-raphia);
-  background-color: var(--rf-panneau-2);
-  color: var(--rf-ecru);
-  cursor: default;
-}
-
 /* ── 5. L'avis de la page ─────────────────────────────────── */
 
 .rf-avis {
@@ -370,7 +246,7 @@
   padding: 10px 14px;
   border: 1px solid var(--rf-ligne);
   border-left: 3px solid var(--rf-neutre);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--rf-ecru-doux);
@@ -405,7 +281,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   border: 1px solid var(--rf-ligne);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-ligne);
   overflow: hidden;
 }
@@ -440,7 +316,7 @@
   height: 34px;
   flex: none;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   color: var(--rf-ecru-doux);
   background-color: var(--rf-terre-2);
 }
@@ -487,7 +363,7 @@
   flex-wrap: wrap;
   padding: 5px;
   border: 1px solid var(--rf-ligne);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-terre-2);
 }
 
@@ -513,7 +389,7 @@
   gap: 7px;
   padding: 7px 14px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   font-size: 12.5px;
   font-weight: 600;
@@ -536,7 +412,7 @@
 .rf-onglet-nombre {
   padding: 1px 6px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 999px;
+  border-radius: var(--charte-rayon-pilule);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   color: var(--rf-ecru-doux);
@@ -557,10 +433,8 @@
   gap: 14px;
   padding: clamp(14px, 2.2vw, 24px);
   border: 1px solid var(--rf-ligne);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-panneau);
-  background-image:
-    radial-gradient(120% 60% at 0% 0%, rgba(201, 138, 75, 0.07), transparent 60%);
   box-shadow: var(--rf-ombre);
 }
 
@@ -627,7 +501,7 @@
   gap: 1px;
   margin: 0;
   border: 1px solid var(--rf-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-ligne);
   overflow: hidden;
 }
@@ -672,7 +546,7 @@
   flex-wrap: wrap;
   padding: 12px;
   border: 1px solid var(--rf-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-terre-2);
 }
 
@@ -703,7 +577,7 @@
   padding: 0 10px;
   height: 34px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-panneau);
   color: var(--rf-ecru-faible);
 }
@@ -736,7 +610,7 @@
   min-width: 172px;
   padding: 0 9px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-panneau);
   font-size: 12.5px;
   font-family: inherit;
@@ -761,7 +635,7 @@
   height: 34px;
   padding: 0 11px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-panneau);
   font-size: 11.5px;
   font-weight: 600;
@@ -799,7 +673,7 @@
   gap: 7px;
   height: 34px;
   padding: 0 15px;
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 12px;
   font-weight: 600;
   font-family: inherit;
@@ -810,15 +684,12 @@
 .rf-bouton {
   border: 1px solid var(--rf-raphia);
   background-color: var(--rf-raphia);
-  color: #171009;
+  color: var(--charte-blanc);
 }
 
-.rf-page.rf-clair .rf-bouton {
-  color: #fbf4e7;
-}
 
 .rf-bouton:hover:not(:disabled) {
-  box-shadow: 0 0 0 2px rgba(201, 138, 75, 0.22);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--charte-aplat) 22%, transparent);
 }
 
 .rf-bouton-creux {
@@ -840,12 +711,9 @@
 .rf-bouton--danger {
   border-color: var(--rf-alerte);
   background-color: var(--rf-alerte);
-  color: #fff;
+  color: var(--charte-blanc);
 }
 
-.rf-page.rf-clair .rf-bouton--danger {
-  color: #fff;
-}
 
 .rf-actualiser {
   height: 34px;
@@ -868,7 +736,7 @@
   gap: 9px;
   padding: 40px 20px 34px;
   border: 1px dashed var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-terre-2);
 }
 
@@ -916,7 +784,7 @@
   gap: 6px;
   padding: 40px 22px 34px;
   border: 1px dashed var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   text-align: center;
   background-color: var(--rf-terre-2);
 }
@@ -1011,7 +879,7 @@
   flex: none;
   padding: 0;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-creux);
   cursor: pointer;
   overflow: hidden;
@@ -1041,8 +909,6 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--rf-ecru-faible);
-  background-image:
-    repeating-linear-gradient(45deg, rgba(224, 173, 106, 0.09) 0 1px, transparent 1px 6px);
 }
 
 .rf-portrait-loupe {
@@ -1053,8 +919,8 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  border-radius: 1px;
-  background-color: rgba(23, 16, 9, 0.78);
+  border-radius: var(--charte-rayon-champ);
+  background-color: color-mix(in srgb, var(--charte-espresso) 78%, transparent);
   color: var(--rf-ecru);
 }
 
@@ -1093,7 +959,7 @@
   font-size: 11px;
   line-height: 1.45;
   color: var(--rf-ecru-doux);
-  background-color: rgba(239, 68, 68, 0.07);
+  background-color: color-mix(in srgb, var(--charte-erreur) 7%, transparent);
 }
 
 .rf-entree-motif svg {
@@ -1114,7 +980,7 @@
   align-items: center;
   padding: 3px 9px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.09em;
@@ -1141,7 +1007,7 @@
   gap: 5px;
   padding: 5px 8px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   font-size: 11px;
   font-weight: 600;
@@ -1192,10 +1058,8 @@
   gap: 14px;
   padding: 15px 16px 17px;
   border: 1px solid var(--rf-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-terre-2);
-  background-image:
-    repeating-linear-gradient(135deg, rgba(224, 173, 106, 0.03) 0 2px, transparent 2px 9px);
 }
 
 .rf-feuillet--large {
@@ -1218,7 +1082,7 @@
   height: 26px;
   flex: none;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   color: var(--rf-raphia-clair);
   background-color: var(--rf-panneau);
 }
@@ -1333,7 +1197,7 @@
   width: 38px;
   height: 20px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-creux);
   transition: border-color 0.16s ease;
 }
@@ -1344,7 +1208,7 @@
   left: 2px;
   width: 14px;
   height: 14px;
-  border-radius: 1px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-ecru-faible);
   transform: rotate(0deg);
   transition: left 0.18s ease, transform 0.18s ease, background-color 0.18s ease;
@@ -1352,7 +1216,7 @@
 
 .rf-bascule[aria-checked='true'] .rf-bascule-piste {
   border-color: var(--rf-raphia);
-  background-color: rgba(201, 138, 75, 0.2);
+  background-color: color-mix(in srgb, var(--charte-aplat) 20%, transparent);
 }
 
 .rf-bascule[aria-checked='true'] .rf-bascule-pouce {
@@ -1374,7 +1238,7 @@
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   overflow: hidden;
   background-color: var(--rf-panneau);
 }
@@ -1419,11 +1283,11 @@
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--rf-alerte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   font-size: 11px;
   line-height: 1.5;
   color: var(--rf-ecru-doux);
-  background-color: rgba(239, 68, 68, 0.08);
+  background-color: color-mix(in srgb, var(--charte-erreur) 8%, transparent);
 }
 
 .rf-alerte-inline svg {
@@ -1447,7 +1311,7 @@
   gap: 10px;
   padding: 12px 13px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-panneau);
   cursor: pointer;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
@@ -1459,7 +1323,7 @@
 
 .rf-mode:focus-within {
   border-color: var(--rf-raphia);
-  box-shadow: 0 0 0 2px rgba(201, 138, 75, 0.2);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--charte-aplat) 20%, transparent);
 }
 
 .rf-mode input {
@@ -1561,8 +1425,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background-color: rgba(9, 6, 3, 0.72);
-  backdrop-filter: blur(2px);
+  background-color: color-mix(in srgb, var(--charte-encre) 72%, transparent);
   animation: rf-voile 0.16s ease-out;
 }
 
@@ -1577,9 +1440,9 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 3px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-panneau);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--charte-ombre-dure);
   animation: rf-fenetre 0.18s ease-out;
 }
 
@@ -1598,8 +1461,6 @@
   gap: 12px;
   padding: 15px 17px 12px;
   border-bottom: 1px solid var(--rf-ligne);
-  background-image:
-    repeating-linear-gradient(135deg, rgba(224, 173, 106, 0.05) 0 2px, transparent 2px 8px);
 }
 
 .rf-fenetre-titres {
@@ -1623,7 +1484,7 @@
   flex: none;
   margin-left: auto;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background: transparent;
   color: var(--rf-ecru-doux);
   cursor: pointer;
@@ -1676,10 +1537,8 @@
   min-height: 200px;
   padding: 10px;
   border: 1px solid var(--rf-ligne);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-creux);
-  background-image:
-    repeating-linear-gradient(45deg, rgba(224, 173, 106, 0.05) 0 1px, transparent 1px 8px);
 }
 
 .rf-photo {
@@ -1687,7 +1546,7 @@
   max-width: 100%;
   max-height: 54vh;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   object-fit: contain;
 }
 
@@ -1707,7 +1566,7 @@
   width: 100%;
   padding: 9px 11px;
   border: 1px solid var(--rf-ligne-forte);
-  border-radius: 2px;
+  border-radius: var(--charte-rayon-champ);
   background-color: var(--rf-panneau-2);
   font-size: 12.5px;
   font-family: inherit;
@@ -1723,7 +1582,7 @@
 .rf-zone-texte:focus {
   outline: none;
   border-color: var(--rf-raphia);
-  box-shadow: 0 0 0 2px rgba(201, 138, 75, 0.18);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--charte-aplat) 18%, transparent);
 }
 
 .rf-zone-texte[aria-invalid='true'] {
@@ -1737,7 +1596,7 @@
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--rf-alerte);
-  background-color: rgba(239, 68, 68, 0.09);
+  background-color: color-mix(in srgb, var(--charte-erreur) 9%, transparent);
 }
 
 /* ── 18. Le responsive ────────────────────────────────────── */
@@ -1898,4 +1757,65 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* Le double feutre et les formes gardent les gestes existants. */
+.rf-coque {
+  width: min(1132px, calc(100% - 2 * var(--charte-espace-5)));
+  max-width: none;
+  padding: 0 0 var(--charte-espace-6);
+  gap: var(--charte-espace-4);
+}
+.rf-seuil, .rf-vue, .rf-feuillet, .rf-fenetre {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: var(--charte-ombre-dure);
+}
+.rf-vue, .rf-feuillet {
+  box-shadow: 3px 3px 0 1px var(--charte-surface),
+    3px 3px 0 3px var(--charte-encre);
+}
+.rf-seuil-entreprise { border: 0; padding: 0; }
+.rf-registres {
+  gap: var(--charte-espace-3);
+  border: 0;
+  overflow: visible;
+  background: transparent;
+}
+.rf-stele {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: 3px 3px 0 1px var(--charte-surface),
+    3px 3px 0 3px var(--charte-encre);
+}
+.rf-stele::after { display: none; }
+.rf-onglets {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+}
+.rf-bouton, .rf-bouton-creux {
+  min-height: 36px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+}
+.rf-bouton { background-color: var(--charte-aplat); color: var(--charte-blanc); }
+.rf-bouton--danger { background-color: var(--charte-btn-danger); color: var(--charte-blanc); }
+.rf-bouton-creux { background-color: var(--charte-surface); color: var(--charte-encre); }
+.rf-bouton:disabled, .rf-bouton-creux:disabled {
+  opacity: 1;
+  background-color: var(--charte-btn-desactive);
+  color: var(--charte-btn-desactive-texte);
+}
+.rf-page :is(button, input, select, textarea):focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+.rf-voile { background-color: var(--charte-modale-voile); }
+@media (max-width: 760px) {
+  .rf-entete-corps { padding: var(--charte-espace-3); }
+  .rf-bouton, .rf-bouton-creux { min-height: 44px; }
 }

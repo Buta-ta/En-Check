@@ -89,18 +89,19 @@ const { faux } = vi.hoisted(() => {
         return (a[colonne] > b[colonne] ? 1 : -1) * (ascendant ? 1 : -1)
       })
     }
-    journal.push({ table: etat.table, action: 'select', filtres: { ...etat.filtres } })
-    const donnees = vues.map((ligne) => ({ ...ligne }))
+    journal.push({ table: etat.table, action: 'select', filtres: { ...etat.filtres }, colonnes: etat.colonnes })
+    const champs = etat.colonnes && !etat.colonnes.includes('*') ? etat.colonnes.split(',').map(x => x.trim()) : null
+    const donnees = vues.map((ligne) => champs ? Object.fromEntries(champs.map(champ => [champ, ligne[champ]])) : { ...ligne })
     return { data: etat.single ? (donnees[0] ?? null) : donnees, error: null }
   }
 
   const fabriquer = (table) => {
     const etat = {
       table, action: 'select', filtres: {}, payload: null,
-      options: null, single: false, tri: null,
+      options: null, single: false, tri: null, colonnes: '*',
     }
     const chaine = {
-      select: () => chaine,
+      select: (colonnes) => { etat.colonnes = colonnes; return chaine },
       eq: (colonne, valeur) => { etat.filtres[colonne] = valeur; return chaine },
       order: (colonne, options = {}) => {
         etat.tri = { colonne, ascendant: options.ascending !== false }
@@ -114,8 +115,13 @@ const { faux } = vi.hoisted(() => {
         etat.action = 'upsert'; etat.payload = payload; etat.options = options
         return chaine
       },
-      then: (resoudre, rejeter) =>
-        Promise.resolve().then(() => executer(etat)).then(resoudre, rejeter),
+      then: (resoudre, rejeter) => {
+        const attente = etat.action === 'upsert' ? faux.delaiEnregistrement
+          : etat.action === 'select' && etat.filtres.enterprise_id === 'ent-1'
+            ? (etat.table === 'face_enrollments' ? faux.delaiFiches : etat.table === 'face_recognition_config' ? faux.delaiConfig : null)
+            : null
+        return Promise.resolve(attente).then(() => executer(etat)).then(resoudre, rejeter)
+      },
     }
     return chaine
   }
@@ -125,8 +131,16 @@ const { faux } = vi.hoisted(() => {
       journal,
       tables,
       from: fabriquer,
+      delaiFiches: null,
+      delaiConfig: null,
+      delaiEnregistrement: null,
+      signOut: vi.fn(async () => ({ error: null })),
       vider() {
         journal.length = 0
+        faux.delaiFiches = null
+        faux.delaiConfig = null
+        faux.delaiEnregistrement = null
+        faux.signOut.mockClear()
         tables.enterprises = []
         tables.face_enrollments = []
         tables.face_recognition_config = []
@@ -138,10 +152,11 @@ const { faux } = vi.hoisted(() => {
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table) => faux.from(table),
+    auth: { signOut: (...args) => faux.signOut(...args) },
     // les buckets restent publics dans les tests : l'image garde son adresse
     storage: {
       from: () => ({
-        createSignedUrl: async () => ({ data: null, error: { message: 'bucket public' } }),
+        createSignedUrl: async () => ({ data: { signedUrl: 'https://exemple.test/logo-b-signe.png' }, error: null }),
       }),
     },
   },
@@ -164,7 +179,7 @@ const ASSISTANT = lire('src/components/AssistantDock.jsx')
 const MOTIFS = lire('src/components/culturalMotif.js')
 
 // ── les données de la fausse base ──────────────────────────────
-const enterprise = (id, name) => ({ id, name, is_active: true })
+const enterprise = (id, name) => ({ id, name, is_active: true, module_reconnaissance_faciale: true, logo_url: id === 'ent-1' ? 'https://exemple.test/storage/v1/object/public/photos/rf-a.png' : 'https://exemple.test/storage/v1/object/authenticated/photos/rf-b.png' })
 const employe = (prenom, nom, matricule) => ({
   id: `emp-${matricule}`, first_name: prenom, last_name: nom, matricule,
 })
@@ -364,7 +379,7 @@ describe('2. le velours kuba', () => {
     expect(html).toContain('data-cultural-motif="kuba"')
     expect(html).toContain('ec-cultural-top')
     expect(fs.existsSync(path.join(ROOT, 'public/images/planning-kuba.webp'))).toBe(true)
-    expect(PAGE).toContain('<PageCulturalBand pathname="/reconnaissance-faciale" />')
+    expect(PAGE).not.toContain('<PageCulturalBand pathname="/reconnaissance-faciale" />')
     expect(PAGE).toContain('placement="bottom"')
   })
 
@@ -380,22 +395,147 @@ describe('2. le velours kuba', () => {
     expect(CSS).toContain('.rf-page {')
     expect(CSS).toContain('--rf-raphia')
     expect(CSS).toContain('--rf-ecru')
-    expect(CSS).toContain('.rf-lisiere')
+    expect(CSS).not.toContain('.rf-lisiere')
     // pas de décor hérité des anciennes pages sombres
     expect(PAGE).not.toContain('#0A0A0F')
     expect(CSS).not.toContain('#0A0A0F')
     expect(PAGE).not.toMatch(/style=\{\{[^}]*(background|color):/i)
   })
 
-  it('donne à la page sa propre bascule de thème, et un thème clair complet', () => {
-    expect(PAGE).toContain('role="switch"')
-    expect(PAGE).toContain("aria-checked={darkMode}")
-    expect(CSS).toMatch(/\.rf-page\.rf-clair \{/)
-    // chaque jeton de la nuit a son équivalent clair
-    for (const jeton of ['--rf-terre', '--rf-panneau', '--rf-ecru', '--rf-raphia', '--rf-ligne']) {
-      const clair = CSS.slice(CSS.indexOf('.rf-page.rf-clair'))
-      expect(clair).toContain(`${jeton}:`)
+  it('hérite du thème global, sans raccourcis ni bascule locale', () => {
+    expect(PAGE).not.toContain('className="rf-theme"')
+    expect(PAGE).not.toContain('RaccourcisPages')
+    expect(PAGE).toContain('surTheme={toggleTheme}')
+    expect(CSS).not.toContain('.rf-page.rf-clair')
+    expect(CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba\(|blur\(/i)
+    expect(CSS).toContain('--rf-terre: var(--charte-sable)')
+    expect(CSS).toContain('--rf-panneau: var(--charte-surface)')
+  })
+
+  it('entoure le titre comme Rémunérations, avec les mêmes couches', () => {
+    const remuneration = lire('src/pages/Remunerations.css')
+    const regle = (source, selecteur) => source.match(new RegExp(`${selecteur.replaceAll('.', '\\.') }\\s*\\{([^}]*)\\}`))?.[1] || ''
+    const tissu = regle(CSS, '.rf-entete::before')
+    const modele = regle(remuneration, '.rw-entete::before')
+    for (const declaration of ['background-repeat: repeat-x, repeat-x, repeat-y, repeat-y',
+      'background-position: left top, left bottom, left top, right top',
+      'background-color: var(--charte-tissu)', 'box-shadow: var(--charte-ombre-dure)']) {
+      expect(tissu).toContain(declaration)
+      expect(modele).toContain(declaration)
     }
+    expect(CSS).toContain('--rf-tissu: var(--charte-espace-5)')
+    expect(CSS).toContain('inset: var(--rf-tissu)')
+  })
+
+  it('affiche le rail, les logos public et signé et synchronise les sélecteurs', async () => {
+    await ouvrir(ADMIN_SUPER)
+    expect(hote.querySelector('.coque-admin > .sb > .sb-rail')).not.toBeNull()
+    expect(hote.querySelector('.coque-admin > .coque-admin-page > .rf-page')).not.toBeNull()
+    expect(hote.querySelector('.rf-theme')).toBeNull()
+    expect(hote.querySelector('.rf-raccourcis')).toBeNull()
+    expect(faux.journal.some(x => x.table === 'enterprises' && x.colonnes === '*')).toBe(true)
+    await cliquer(hote.querySelector('.se-bande'))
+    const liste = document.querySelector('.se-liste')
+    expect(liste.querySelector(`img[src="${faux.tables.enterprises[0].logo_url}"]`)).not.toBeNull()
+    expect(liste.querySelector('img[src="https://exemple.test/logo-b-signe.png"]')).not.toBeNull()
+    await cliquer([...liste.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Kossi')))
+    expect(hote.querySelector('[aria-label="Choisir l’entreprise"]').value).toBe('ent-1')
+    expect(hote.querySelector('.rf-seuil-nom').textContent).toBe('Kossi & Fils SARL')
+    expect(entree('Awa Koffi')).toBeTruthy()
+    expect(entree('Sika Bio')).toBeFalsy()
+    const img = hote.querySelector('.se-bande img')
+    await act(async () => img.dispatchEvent(new Event('error')))
+    expect(hote.querySelector('.se-bande .se-rond-initiale').textContent).toBe('K')
+    await choisir(hote.querySelector('[aria-label="Choisir l’entreprise"]'), 'ent-2')
+    expect(hote.querySelector('.se-bande').textContent).toContain('Maison Adjovi')
+    expect(hote.querySelector('.rf-seuil-nom').textContent).toBe('Maison Adjovi')
+    expect(entree('Sika Bio')).toBeTruthy()
+    expect(entree('Awa Koffi')).toBeFalsy()
+    await cliquer(hote.querySelector('.se-bande'))
+    await cliquer(document.querySelector('.se-ligne--toutes'))
+    expect(hote.querySelector('[aria-label="Choisir l’entreprise"]').value).toBe('all')
+    expect(entree('Awa Koffi')).toBeTruthy()
+    expect(entree('Sika Bio')).toBeTruthy()
+  })
+
+  it('un administrateur simple ne voit que son entreprise et sa photo', async () => {
+    await ouvrir()
+    expect(hote.querySelector('.se-bande').disabled).toBe(true)
+    expect(hote.querySelector('.se-bande img')?.getAttribute('src')).toBe(faux.tables.enterprises[0].logo_url)
+    expect(faux.journal.filter(x => x.table === 'enterprises').every(x => x.filtres.id === 'ent-1')).toBe(true)
+    expect(entree('Sika Bio')).toBeFalsy()
+  })
+
+  it('ignore une entreprise stockée étrangère au périmètre', async () => {
+    localStorage.setItem('selected_enterprise_id', 'ent-2')
+    await ouvrir()
+    expect(hote.querySelector('.se-bande').textContent).toContain('Kossi')
+    expect(entree('Awa Koffi')).toBeTruthy()
+    expect(entree('Sika Bio')).toBeFalsy()
+    expect(faux.journal.filter(x => x.table === 'face_enrollments').every(x => x.filtres.enterprise_id === 'ent-1')).toBe(true)
+  })
+
+  it('prévient avant de perdre les réglages non enregistrés', async () => {
+    await ouvrir(ADMIN_SUPER)
+    await choisir(hote.querySelector('[aria-label="Choisir l’entreprise"]'), 'ent-1')
+    await versReglages()
+    await cliquer(interrupteur('Vérifier que le visage est vivant'))
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    await cliquer(hote.querySelector('.se-bande'))
+    await cliquer([...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Maison Adjovi')))
+    expect(confirmation).toHaveBeenCalledTimes(1)
+    expect(hote.querySelector('.se-bande').textContent).toContain('Kossi')
+    expect(hote.querySelector('.rf-enregistrement-etat').textContent).toContain('modifiés')
+    await cliquer(hote.querySelector('.se-bande'))
+    await cliquer([...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Maison Adjovi')))
+    expect(hote.querySelector('.se-bande').textContent).toContain('Maison Adjovi')
+    expect(dernier('upsert', 'face_recognition_config')).toBeFalsy()
+  })
+
+  it('ignore les fiches et réglages tardifs de l’entreprise quittée', async () => {
+    await ouvrir(ADMIN_SUPER)
+    let fiches, config
+    faux.delaiFiches = new Promise(resolve => { fiches = resolve })
+    faux.delaiConfig = new Promise(resolve => { config = resolve })
+    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
+    await choisir(select, 'ent-1')
+    await choisir(select, 'ent-2')
+    expect(entree('Sika Bio')).toBeTruthy()
+    await act(async () => { fiches(); config(); await Promise.all([faux.delaiFiches, faux.delaiConfig]) })
+    await laisser()
+    expect(entree('Sika Bio')).toBeTruthy()
+    expect(entree('Awa Koffi')).toBeFalsy()
+    await versReglages()
+    expect(hote.querySelector('.rf-tete-note').textContent).toContain('Maison Adjovi')
+    expect(hote.querySelector('input[type="range"]').value).toBe('0.8')
+  })
+
+  it('interdit de changer de périmètre pendant un enregistrement', async () => {
+    await ouvrir(ADMIN_SUPER)
+    await choisir(hote.querySelector('[aria-label="Choisir l’entreprise"]'), 'ent-1')
+    await versReglages()
+    await cliquer(interrupteur('Vérifier que le visage est vivant'))
+    let terminer
+    faux.delaiEnregistrement = new Promise(resolve => { terminer = resolve })
+    await cliquer(bouton('Enregistrer les réglages'))
+    await cliquer(hote.querySelector('.se-bande'))
+    await cliquer([...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Maison Adjovi')))
+    expect(hote.querySelector('.se-bande').textContent).toContain('Kossi')
+    expect(hote.textContent).toContain('Attendez la fin de l’opération')
+    await act(async () => { terminer(); await faux.delaiEnregistrement })
+    await laisser()
+    expect(dernier('upsert', 'face_recognition_config').payload.enterprise_id).toBe('ent-1')
+  })
+
+  it('déconnecte la session et nettoie les clés du rail', async () => {
+    await ouvrir()
+    localStorage.setItem('last_enterprise_id', 'ent-1')
+    localStorage.setItem('selected_enterprise_id', 'ent-1')
+    await cliquer(hote.querySelector('.sb-rail button[aria-label="Déconnexion"]'))
+    expect(faux.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(localStorage.getItem('admin')).toBeNull()
+    expect(localStorage.getItem('last_enterprise_id')).toBeNull()
+    expect(localStorage.getItem('selected_enterprise_id')).toBeNull()
   })
 
   it('garde une planche de référence pour la refonte', () => {
