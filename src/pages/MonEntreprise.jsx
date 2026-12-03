@@ -25,10 +25,14 @@
 //   · aucune valeur par défaut écrite en douce : confirmer est un acte.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, Clock4, History, Info, Lock, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useTheme } from '../contexts/ThemeContext'
 import * as Regles from '../services/reglesTempsTravail'
 import {
   MODELES_HEBDO,
@@ -44,7 +48,8 @@ import { dateEffetCourte } from '../lib/reglesPersonnelles'
 import { dateEffetAuLundi } from '../services/seuilsHebdoParSemaine'
 import './MonEntreprise.css'
 
-const CHAMPS_ENTREPRISE = 'id, name, code, country_code, currency, timezone, is_active'
+// Le rail a aussi besoin du logo et des modules de l'entreprise.
+const CHAMPS_ENTREPRISE = '*'
 //  ⚠️ `AUJOURDHUI()` (date UTC du jour) a été RETIRÉE : elle servait de date
 //  d'effet au seuil, ce que la décision B0-a interdit. La date d'effet se
 //  calcule désormais avec `dateEffetAuLundi`, dans le fuseau de l'entreprise.
@@ -123,6 +128,9 @@ function RetourEntete() {
 
 export default function MonEntreprise() {
   const navigate = useNavigate()
+  const { darkMode, toggleTheme } = useTheme()
+  const demandeRegles = useRef(0)
+  const demandeImpact = useRef(0)
   const [admin, setAdmin] = useState(null)
   const [entreprises, setEntreprises] = useState([])
   const [entrepriseId, setEntrepriseId] = useState(null)
@@ -201,7 +209,7 @@ export default function MonEntreprise() {
   )
 
   //  ── 2) Identité + règles + historique ────────────────────────
-  const chargerRegles = useCallback(async (id) => {
+  const chargerRegles = useCallback(async (id, demande) => {
     const [resolutions, histo] = await Promise.all([
       Promise.all(
         REGLES_AFFICHEES.map((regle) =>
@@ -210,6 +218,7 @@ export default function MonEntreprise() {
       ),
       Regles.historique({ entrepriseId: id }).catch(() => []),
     ])
+    if (demande !== demandeRegles.current) return
     const parCle = {}
     REGLES_AFFICHEES.forEach((regle, i) => { parCle[regle.cle] = resolutions[i] })
     setRegles(parCle)
@@ -219,6 +228,7 @@ export default function MonEntreprise() {
   useEffect(() => {
     if (!entrepriseId || !autorise) return
     let actif = true
+    const demande = ++demandeRegles.current
     setChargement(true)
     setErreur('')
 
@@ -231,7 +241,7 @@ export default function MonEntreprise() {
           .maybeSingle()
         if (!actif) return
         setEntreprise(data || null)
-        await chargerRegles(entrepriseId)
+        await chargerRegles(entrepriseId, demande)
       } catch (e) {
         if (actif) setErreur(e?.message || 'Les règles n’ont pas pu être lues.')
       } finally {
@@ -239,7 +249,10 @@ export default function MonEntreprise() {
       }
     })()
 
-    return () => { actif = false }
+    return () => {
+      actif = false
+      if (demande === demandeRegles.current) demandeRegles.current += 1
+    }
   }, [entrepriseId, autorise, chargerRegles])
 
   //  ── 3) Écriture ──────────────────────────────────────────────
@@ -277,7 +290,7 @@ export default function MonEntreprise() {
     setErreur('')
     try {
       await Regles.ecrire({ entrepriseId, cle, valeur, dateEffet })
-      await chargerRegles(entrepriseId)
+      await chargerRegles(entrepriseId, ++demandeRegles.current)
       setEdition(null)
       setConfirmationModele(false)
     } catch (e) {
@@ -293,11 +306,73 @@ export default function MonEntreprise() {
     modele,
   })
 
+  // Le rail et le sélecteur de la feuille partagent le même périmètre.
+  const changerEntreprise = (choix) => {
+    if (admin?.role !== 'super_admin') return
+    const id = typeof choix === 'string' ? choix : choix?.id
+    if (!id || id === entrepriseId || !entreprises.some((ent) => ent.id === id)) return
+    if (enCours) {
+      setErreur('Attendez la fin de l’enregistrement avant de changer d’entreprise.')
+      return
+    }
+    if ((edition || confirmationModele) && !window.confirm('Abandonner les modifications en cours et changer d’entreprise ?')) return
+    demandeRegles.current += 1
+    demandeImpact.current += 1
+    setEntreprise(null)
+    setRegles({})
+    setHistorique([])
+    setChargement(true)
+    setEdition(null)
+    setConfirmationModele(false)
+    setImpact(null)
+    setErreur('')
+    setEntrepriseId(id)
+  }
+
+  const deconnexion = async () => {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    } catch (error) {
+      console.error('Déconnexion :', error)
+      setErreur('Déconnexion impossible. Réessayez dans un instant.')
+      return
+    }
+    localStorage.removeItem('admin')
+    localStorage.removeItem('last_enterprise_id')
+    localStorage.removeItem('selected_enterprise_id')
+    navigate('/login')
+  }
+
   //  ── Rendu ────────────────────────────────────────────────────
   if (!admin) return null
 
+  const entreprisesRail = admin.role === 'super_admin'
+    ? entreprises
+    : entreprises.filter((ent) => accesAutorise(admin, ent.id, entreprises))
+  const entrepriseActive = entreprisesRail.find((ent) => ent.id === entrepriseId) || null
+  const sections = sectionsNavAdmin({
+    admin,
+    moduleActif: (champ) => admin.role === 'super_admin' || Boolean(entrepriseActive?.[champ]),
+  })
+  const nomAdmin = `${admin.first_name || ''} ${admin.last_name || ''}`.trim()
+    || admin.name || admin.email || 'Administrateur'
+  const sidebar = <SidebarUnique
+    sections={sections}
+    nomAdmin={nomAdmin}
+    initialeAdmin={nomAdmin.charAt(0).toUpperCase()}
+    darkMode={darkMode}
+    surTheme={toggleTheme}
+    surDeconnexion={deconnexion}
+    entreprises={entreprisesRail}
+    entrepriseActive={entrepriseActive}
+    surEntreprise={changerEntreprise}
+    vueConsolidee={false}
+  />
+
   if (admin.role !== 'super_admin' && entrepriseId && entreprises.length && !autorise) {
     return (
+      <CoqueAdmin sidebar={sidebar}>
       <main className="me-page">
         <div className="me-feuille">
           <span className="me-bande-motif" aria-hidden="true" />
@@ -308,12 +383,14 @@ export default function MonEntreprise() {
           </div>
         </div>
       </main>
+      </CoqueAdmin>
     )
   }
 
   const derniere = historique[0] || null
 
   return (
+    <CoqueAdmin sidebar={sidebar}>
     <main className="me-page">
       <div className="me-feuille">
         <span className="me-bande-motif" aria-hidden="true" />
@@ -335,11 +412,7 @@ export default function MonEntreprise() {
               <span className="me-selecteur-champ">
                 <select
                   value={entrepriseId || ''}
-                  onChange={(e) => {
-                    setEntrepriseId(e.target.value)
-                    setEdition(null)
-                    setConfirmationModele(false)
-                  }}
+                  onChange={(e) => changerEntreprise(e.target.value)}
                 >
                   {entreprises.map((e) => (
                     <option key={e.id} value={e.id}>{e.name || e.code || e.id}</option>
@@ -490,21 +563,24 @@ export default function MonEntreprise() {
                                   checked={edition.confirme}
                                   onChange={async (e) => {
                                     const coche = e.target.checked
+                                    demandeImpact.current += 1
                                     setEdition({ ...edition, confirme: coche })
                                     setImpact(null)
                                     if (!coche) return
                                     const valeur = Number(edition.valeur)
                                     if (!Number.isFinite(valeur)) return
+                                    const demande = ++demandeImpact.current
                                     try {
-                                      setImpact(await Regles.apercuImpact({
+                                      const resultat = await Regles.apercuImpact({
                                         entrepriseId,
                                         cle: regle.cle,
                                         valeur,
                                         date: edition.dateEffet,
-                                      }))
+                                      })
+                                      if (demande === demandeImpact.current) setImpact(resultat)
                                     } catch {
                                       //  Pas d'aperçu : on n'en fabrique pas un.
-                                      setImpact(null)
+                                      if (demande === demandeImpact.current) setImpact(null)
                                     }
                                   }}
                                 />
@@ -685,5 +761,6 @@ export default function MonEntreprise() {
         </footer>
       </div>
     </main>
+    </CoqueAdmin>
   )
 }
