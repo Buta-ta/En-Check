@@ -19,8 +19,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useNavigate } from 'react-router-dom'
-import PageCulturalBand from '../components/PageCulturalBand'
-import RaccourcisPages from '../components/RaccourcisPages'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { DogonBlasonSvg } from '../components/DogonSvg'
 import { useTheme } from '../contexts/ThemeContext'
 import './Geopointage.css'
@@ -28,7 +29,7 @@ import {
   ArrowLeft, MapPin, Users, Calendar, X, Activity,
   CheckCircle2, AlertTriangle, XCircle, Camera,
   LogIn, LogOut, Navigation, Search, RefreshCw, Building2,
-  Sun, Moon, Plus, Edit2, Trash2, Save, Lock, Unlock, Layers,
+  Plus, Edit2, Trash2, Save, Lock, Unlock, Layers,
 } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet.markercluster'
@@ -103,6 +104,8 @@ export default function Geopointage() {
   const circlesRef = useRef([])
   const zoneLabelMarkersRef = useRef([])
   const channelRef = useRef(null)
+  const demandeCarte = useRef(0)
+  const demandeZones = useRef(0)
 
   const navigate = useNavigate()
   // La même bascule que le reste de l'application : le choix suit l'admin
@@ -117,21 +120,22 @@ export default function Geopointage() {
     const adminData = localStorage.getItem('admin')
     if (!adminData) { navigate('/login'); return }
 
-    const parsedAdmin = JSON.parse(adminData)
+    let parsedAdmin
+    try { parsedAdmin = JSON.parse(adminData) } catch { navigate('/login'); return }
     setAdmin(parsedAdmin)
 
     const entName = parsedAdmin.selectedEnterprise?.name || parsedAdmin.enterprise_name || ''
     setEnterpriseName(entName)
 
     if (parsedAdmin.role === 'super_admin') {
-      loadEntreprises(parsedAdmin)
+      loadEntreprises()
       setLoading(false)
     } else {
       const activeId = parsedAdmin.selectedEnterprise?.id || parsedAdmin.enterprise_id
       setSelectedEntrepriseId(activeId)
-      if (!entName && activeId) {
-        supabase.from('enterprises').select('name').eq('id', activeId).single()
-          .then(({ data }) => { if (data) setEnterpriseName(data.name) })
+      if (activeId) {
+        supabase.from('enterprises').select('*').eq('id', activeId).maybeSingle()
+          .then(({ data }) => { if (data) { setEntreprises([data]); setEnterpriseName(data.name) } })
       }
     }
   }, [navigate])
@@ -237,6 +241,8 @@ export default function Geopointage() {
 
   useEffect(() => {
     return () => {
+      demandeCarte.current += 1
+      demandeZones.current += 1
       if (channelRef.current) supabase.removeChannel(channelRef.current)
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove()
@@ -259,10 +265,20 @@ export default function Geopointage() {
   // 📡 CHARGER ENTREPRISES
   // ═══════════════════════════════════════════════════════════
 
-  const loadEntreprises = async (adminData) => {
-    const { data } = await supabase
+  const loadEntreprises = async () => {
+    const { data, error } = await supabase
       .from('enterprises').select('*').eq('is_active', true).order('name')
-    setEntreprises(data || [])
+    if (error) { setAvis('La liste des entreprises n’a pas pu être chargée.'); return }
+    const liste = data || []
+    setEntreprises(liste)
+    const retenue = localStorage.getItem('selected_enterprise_id')
+    if (retenue && liste.some((ent) => ent.id === retenue)) {
+      demandeCarte.current += 1
+      demandeZones.current += 1
+      setPointages([]); setZones([]); setEmployees([]); setZonesGestion([])
+      setZonesChargees(false)
+      setSelectedEntrepriseId(retenue)
+    }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -270,6 +286,7 @@ export default function Geopointage() {
   // ═══════════════════════════════════════════════════════════
 
   const loadData = async () => {
+    const demande = ++demandeCarte.current
     setLoading(true)
     setAvis(null)
     try {
@@ -278,12 +295,18 @@ export default function Geopointage() {
         targetId = admin.selectedEnterprise?.id || admin.enterprise_id
       }
 
+      if (admin.role !== 'super_admin' && !targetId) {
+        setZones([]); setEmployees([]); setPointages([])
+        return
+      }
+
       // Zones
       let zonesQuery = supabase.from('geofences').select('*').eq('is_active', true)
       if (targetId && targetId !== 'all') {
         zonesQuery = zonesQuery.eq('enterprise_id', targetId)
       }
       const { data: zonesData } = await zonesQuery
+      if (demande !== demandeCarte.current) return
       setZones(zonesData || [])
 
       // Employés
@@ -293,6 +316,7 @@ export default function Geopointage() {
         empQuery = empQuery.eq('enterprise_id', targetId)
       }
       const { data: empData } = await empQuery
+      if (demande !== demandeCarte.current) return
       setEmployees(empData || [])
 
       // Pointages avec GPS
@@ -318,6 +342,7 @@ export default function Geopointage() {
       }
 
       const { data: ptData, error } = await ptQuery
+      if (demande !== demandeCarte.current) return
       if (error) throw error
       setPointages(ptData || [])
 
@@ -334,17 +359,18 @@ export default function Geopointage() {
           table: 'attendances',
           ...(filter ? { filter } : {}),
         }, (payload) => {
-          if (payload.new.location_lat && payload.new.location_lng) {
+          if (demande === demandeCarte.current && payload.new.location_lat && payload.new.location_lng) {
             loadData()
           }
         })
         .subscribe()
 
     } catch (error) {
+      if (demande !== demandeCarte.current) return
       console.error('Erreur chargement carte:', error)
       setAvis("La carte n'a pas pu se mettre à jour. Vérifiez la connexion, puis réessayez.")
     } finally {
-      setLoading(false)
+      if (demande === demandeCarte.current) setLoading(false)
     }
   }
 
@@ -358,6 +384,7 @@ export default function Geopointage() {
   // ═══════════════════════════════════════════════════════════
 
   const chargerZonesGestion = async () => {
+    const demande = ++demandeZones.current
     if (!entrepriseDesZones) {
       setZonesGestion([])
       setZonesChargees(true)
@@ -369,14 +396,16 @@ export default function Geopointage() {
         .select('*')
         .eq('enterprise_id', entrepriseDesZones)
         .order('created_at', { ascending: false })
+      if (demande !== demandeZones.current) return
       if (error) throw error
       setZonesGestion(data || [])
       setAvisZone(null)
     } catch (erreur) {
+      if (demande !== demandeZones.current) return
       console.error('Erreur chargement des zones :', erreur)
       setAvisZone({ ton: 'alerte', texte: 'Les zones n’ont pas pu être chargées. Vérifiez la connexion, puis réessayez.' })
     } finally {
-      setZonesChargees(true)
+      if (demande === demandeZones.current) setZonesChargees(true)
     }
   }
 
@@ -522,7 +551,7 @@ export default function Geopointage() {
 
   const basculerZone = async (zone) => {
     setAvisZone(null)
-    setZoneEnCoursDeSuppression(null)
+    setZoneEnCoursDeSuppression(zone.id)
     try {
       const { error } = await supabase
         .from('geofences')
@@ -535,6 +564,8 @@ export default function Geopointage() {
     } catch (erreur) {
       console.error('Erreur bascule zone :', erreur)
       setAvisZone({ ton: 'alerte', texte: 'L’état de la zone n’a pas pu être changé.' })
+    } finally {
+      setZoneEnCoursDeSuppression(null)
     }
   }
 
@@ -887,7 +918,48 @@ export default function Geopointage() {
 
   const entrepriseAffichee = selectedEntrepriseId === 'all' && admin?.role === 'super_admin'
     ? 'Toutes les entreprises'
-    : enterpriseName || 'Entreprise non renseignée'
+    : entreprises.find((ent) => ent.id === selectedEntrepriseId)?.name || enterpriseName || 'Entreprise non renseignée'
+
+  const entrepriseActive = entreprises.find((ent) => ent.id === selectedEntrepriseId) || null
+  const sectionsNav = sectionsNavAdmin({
+    admin,
+    moduleActif: (champ) => admin?.role === 'super_admin' || Boolean(entrepriseActive?.[champ]),
+  })
+  const nomAdmin = `${admin?.first_name || ''} ${admin?.last_name || ''}`.trim()
+    || admin?.name || admin?.email || 'Administrateur'
+
+  const changerEntreprise = (choix) => {
+    if (admin?.role !== 'super_admin') return
+    const id = typeof choix === 'string' ? choix : choix?.id || 'all'
+    if (id === selectedEntrepriseId || (id !== 'all' && !entreprises.some((ent) => ent.id === id))) return
+    if (enregistrementZone || zoneEnCoursDeSuppression || positionEnCours) {
+      setAvis('Attendez la fin de l’opération avant de changer d’entreprise.')
+      return
+    }
+    if (formulaireZone && !window.confirm('Abandonner la zone en cours et changer d’entreprise ?')) return
+    demandeCarte.current += 1
+    demandeZones.current += 1
+    if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null }
+    setPointages([]); setZones([]); setEmployees([]); setZonesGestion([])
+    setZonesChargees(false); setLoading(true); setFilterEmploye('tous')
+    setSelectedEmployeData(null); setFormulaireZone(null); setZoneASupprimer(null)
+    setAvis(null); setAvisZone(null); setSelectedEntrepriseId(id)
+  }
+
+  const deconnexion = async () => {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    } catch (error) {
+      console.error('Déconnexion :', error)
+      setAvis('Déconnexion impossible. Réessayez dans un instant.')
+      return
+    }
+    localStorage.removeItem('admin')
+    localStorage.removeItem('last_enterprise_id')
+    localStorage.removeItem('selected_enterprise_id')
+    navigate('/login')
+  }
 
   const pointagesGps = pointages.length
 
@@ -896,11 +968,14 @@ export default function Geopointage() {
   // ═══════════════════════════════════════════════════════════
 
   return (
-    <div className={`ct-page${darkMode ? '' : ' ct-clair'}`}>
-      <PageCulturalBand pathname="/geopointage" />
-      <div className="ct-bordure" aria-hidden="true" />
-
+    <CoqueAdmin sidebar={<SidebarUnique
+      sections={sectionsNav} nomAdmin={nomAdmin} initialeAdmin={nomAdmin.charAt(0).toUpperCase()}
+      darkMode={darkMode} surTheme={toggleTheme} surDeconnexion={deconnexion}
+      entreprises={entreprises} entrepriseActive={entrepriseActive} surEntreprise={changerEntreprise}
+    />}>
+    <div className="ct-page">
       <header className="ct-entete">
+        <div className="ct-entete-corps">
         <button
           type="button"
           className="ct-retour"
@@ -925,24 +1000,14 @@ export default function Geopointage() {
             <i aria-hidden="true" />
             En direct
           </span>
-          <button
-            type="button"
-            className="ct-bascule"
-            role="switch"
-            aria-checked={darkMode}
-            onClick={toggleTheme}
-            aria-label={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
-            title={darkMode ? 'Thème clair' : 'Thème sombre'}
-          >
-            {darkMode ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
-          </button>
+        </div>
         </div>
       </header>
 
       <main className="ct-coque">
 
         {/* ── Le seuil : l'entreprise et les autres écrans ── */}
-        <section className="ct-seuil" aria-label="Entreprise et accès rapides">
+        <section className="ct-seuil" aria-label="Entreprise">
           <div className="ct-seuil-entreprise">
             <span className="ct-seuil-libelle">Entreprise</span>
             <span className="ct-seuil-nom">{entrepriseAffichee}</span>
@@ -953,10 +1018,6 @@ export default function Geopointage() {
             {loading && <span className="ct-seuil-fait">Mise à jour…</span>}
           </div>
 
-          <div className="ct-raccourcis">
-            <span className="ct-seuil-libelle">Aller à</span>
-            <RaccourcisPages compact excludePaths={['/geopointage']} />
-          </div>
         </section>
 
         {avis && (
@@ -1010,7 +1071,7 @@ export default function Geopointage() {
               </span>
               <select
                 value={selectedEntrepriseId}
-                onChange={(e) => setSelectedEntrepriseId(e.target.value)}
+                onChange={(e) => changerEntreprise(e.target.value)}
                 aria-label="Choisir l'entreprise"
               >
                 <option value="all">Toutes les entreprises</option>
@@ -1393,10 +1454,6 @@ export default function Geopointage() {
         </section>
       </main>
 
-      <div className="ct-pied">
-        <PageCulturalBand pathname="/geopointage" placement="bottom" />
-      </div>
-
       {/* ── La fiche d'un employé ── */}
       {selectedEmployeData && (
         <div className="ct-fond" onClick={() => setSelectedEmployeData(null)}>
@@ -1745,6 +1802,7 @@ export default function Geopointage() {
         </div>
       )}
     </div>
+    </CoqueAdmin>
   )
 }
 
