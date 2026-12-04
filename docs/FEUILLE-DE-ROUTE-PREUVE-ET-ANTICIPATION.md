@@ -142,6 +142,7 @@ Un bouton, une fois par mois. Il produit :
 - Il ne dépose rien sur le portail fiscal, il ne paie rien, il ne signe rien.
 - Il ne remplace pas le comptable : il lui donne un fichier propre.
 - Il ne couvre pas la paie française (voir §8).
+- La **livraison** du dossier chez le client (Drive du client, etc.) n'est pas dans ce lot : elle est spécifiée dans `docs/FEATURE-LIVRAISON-PREUVES-STOCKAGE-CLIENT.md` — canal de livraison, à câbler après le journal de preuve (C5).
 
 ---
 
