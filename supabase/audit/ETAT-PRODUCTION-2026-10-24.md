@@ -89,7 +89,7 @@ l'accès à deux entreprises qui ne l'avaient pas payée.
 | Employés sans profil de paie | **7** sur 12 — normal si l'option paie n'est pas activée |
 | `TRUNCATE` accordé à `anon` | **61** tables |
 | `TRUNCATE` accordé à `authenticated` | **94** tables |
-| Sauvegarde automatique | **aucune** (offre gratuite) |
+| Sauvegarde automatique | ✅ **quotidienne depuis le 24/10/2026** (voir §8) |
 
 ---
 
@@ -298,3 +298,89 @@ personne. Risquer une panne pour fermer un calendrier public serait un mauvais
 | Tables où `anon` peut modifier | 6 | **0** |
 | RPC du parcours public fonctionnelles | 5 / 5 | **5 / 5** |
 | Fonctions d'audit temporaires restantes | — | **0** (nettoyées) |
+
+---
+
+## 8. Sauvegarde automatique — 24/10/2026
+
+### Le problème
+
+L'offre gratuite de Supabase **n'a aucune sauvegarde automatique** (vérifié).
+Et `pg_dump`, l'outil standard, demande un accès direct à la machine qui n'est
+pas disponible ici.
+
+### La solution trouvée : `pg_cron` était déjà installé
+
+| Constat | Valeur |
+|---|---|
+| PostgreSQL | **17.6** |
+| Extension `pg_cron` | **1.6.4 — déjà active** |
+| Tâches déjà programmées | 3 (`radar-run-all`, `encheck-alertes-scan`, `encheck-cloture-pivotable`) |
+
+`pg_cron` est un planificateur **à l'intérieur de la base** : il exécute du SQL
+à heure fixe, même si personne n'ouvre le site. **Gratuit, sans service
+extérieur, insensible à un redéploiement.**
+
+### Ce qui a été créé
+
+| Objet | Rôle |
+|---|---|
+| `encheck_sauvegardes` | Registre — une ligne par sauvegarde |
+| `encheck_sauvegarde_tables` | Contenu — une ligne par table et par sauvegarde, en JSON |
+| `encheck_sauvegarde_executer()` | Effectue la copie complète |
+| `encheck_sauvegarde_restaurer_table()` | Restaure **une** table |
+| `encheck_sauvegarde_purger()` | Garde 14 sauvegardes |
+| Tâche `0 2 * * *` | Sauvegarde — 03:00 à Cotonou |
+| Tâche `30 2 * * *` | Purge — 03:30 à Cotonou |
+
+### Ce qui a été mesuré
+
+| Point | Valeur |
+|---|---|
+| Tables copiées | **131** |
+| Lignes copiées | **8 368** |
+| Taille d'une sauvegarde | **8 Mo** |
+| Durée | **960 ms**, puis 798 ms |
+| Sauvegardes réussies | **3 / 3** avant purge |
+| Contenu relisible | **oui** — `donnees->0->>'first_name'` → « Reine » |
+
+### Ce qui a été prouvé par l'épreuve
+
+**1. La restauration marche vraiment.** Sur une table de test, jamais sur les
+données réelles :
+
+```
+3 lignes créées (alpha 10.50, beta 20.75, gamma 30.00)
+→ sauvegardées
+→ TOUT EFFACÉ (0 ligne)
+→ restaurées
+→ 3 lignes revenues, valeurs ET types identiques
+```
+
+**2. La purge ne laisse rien derrière.** Avec une limite de 1 : 3 sauvegardes
+→ 1, 262 lignes de détail → 131, **0 orphelin**.
+
+### ⚠️ Une faille que j'ai créée en croyant en fermer une
+
+`REVOKE ALL ON FUNCTION ... FROM anon` **ne suffit pas**.
+
+PostgreSQL accorde `EXECUTE` à **`PUBLIC`** par défaut sur toute fonction
+créée. `anon` hérite de `PUBLIC`. Mesure après mon premier `REVOKE` :
+**`anon` pouvait toujours exécuter la restauration** — donc effacer et
+réécrire n'importe quelle table.
+
+Correctif : `FROM public, anon, authenticated`. Vérifié après : `false` × 3.
+
+### ⚠️ Ce que cette sauvegarde ne protège PAS
+
+**Elle vit dans la même base que les données qu'elle protège.**
+
+| Protège contre | Ne protège PAS contre |
+|---|---|
+| ✅ suppression accidentelle de lignes | ❌ suppression du projet Supabase |
+| ✅ mauvaise manipulation en migration | ❌ perte du mot de passe du compte |
+| ✅ corruption d'une table | ❌ facture impayée |
+
+**Une copie hors de la base reste nécessaire.** Elle ne demande plus
+`pg_dump` : `encheck_sauvegarde_tables` contient du JSON directement
+exportable.
