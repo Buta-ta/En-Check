@@ -17,6 +17,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EmployeeInformations from '../../pages/employee/EmployeeInformations'
+import { ThemeProvider } from '../../contexts/ThemeContext'
 
 const mocks = vi.hoisted(() => ({
   mesInformations: vi.fn(),
@@ -29,15 +30,10 @@ vi.mock('../mesInformations', () => ({
   compterAConsulter: (liste) => (liste || []).filter((i) => i && !i.consulteLe).length,
 }))
 
-//  Le châssis employé lit la session et peint une barre latérale : on ne teste
-//  pas le châssis ici, on teste la page. On le réduit à son contenu.
-vi.mock('../../components/EmployeeLayout', () => ({
-  default: ({ children }) => <div data-testid="chassis">{children}</div>,
-}))
-
 vi.mock('../../services/employeeAuthService', () => ({
   default: {
-    getEmployee: () => ({ id: 'emp-1', enterprise_id: 'ent-a', first_name: 'Hippo' }),
+    getEmployee: () => ({ id: 'emp-1', enterprise_id: 'ent-a', first_name: 'Hippo', features: {} }),
+    logout: vi.fn(),
   },
 }))
 
@@ -65,6 +61,8 @@ const info = (surcharge = {}) => ({
 })
 
 beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  localStorage.clear()
   mocks.mesInformations.mockReset()
   mocks.mesInformations.mockResolvedValue([info()])
   mocks.marquerConsultee.mockReset()
@@ -84,9 +82,9 @@ afterEach(async () => {
 async function monter() {
   await act(async () => {
     root.render(
-      <MemoryRouter initialEntries={['/employee/informations']}>
+      <ThemeProvider><MemoryRouter initialEntries={['/employee/informations']}>
         <EmployeeInformations />
-      </MemoryRouter>,
+      </MemoryRouter></ThemeProvider>,
     )
   })
 }
@@ -163,4 +161,65 @@ it('un échec du marquage ne fait pas disparaître la ligne', async () => {
 
   expect(host.textContent).toContain('Votre seuil personnel passe à 38 h')
   expect(host.textContent).toContain('À consulter')
+})
+
+
+it('la coque employé est harmonisée, la page active et le thème changeable', async () => {
+  await monter()
+  expect(host.querySelector('.ed-nav-lien[aria-current="page"]')?.textContent).toContain('Mes informations')
+  expect(host.querySelector('.emp-sidebar')).toBeNull()
+  expect(host.querySelector('.ed-nav').textContent).not.toContain('Mes horaires')
+  await act(async () => host.querySelector('[aria-label="Passer en mode sombre"]').click())
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  await act(async () => host.querySelector('[aria-label="Ouvrir la navigation"]').click())
+  expect(host.querySelector('.ed-navigation').classList.contains('est-ouverte')).toBe(true)
+})
+
+it('ne prétend pas que tout est lu ou vide si la lecture échoue, puis permet de réessayer', async () => {
+  mocks.mesInformations.mockRejectedValueOnce(new Error('Lecture indisponible')).mockResolvedValueOnce([info()])
+  await monter()
+  expect(host.textContent).toContain('Informations indisponibles')
+  expect(host.textContent).not.toContain('Tout est lu')
+  expect(host.textContent).not.toContain('Aucune information enregistrée')
+  await act(async () => bouton('Réessayer').click())
+  expect(host.textContent).toContain('1 à consulter')
+})
+
+it('une réponse sans date de consultation ne prétend pas être lue', async () => {
+  mocks.marquerConsultee.mockResolvedValueOnce(null)
+  await monter(); await act(async () => bouton('J’ai lu').click())
+  expect(host.textContent).toContain('À consulter')
+  expect(bouton('J’ai lu')).toBeTruthy()
+})
+
+it('actualise les informations sans inventer de données', async () => {
+  mocks.mesInformations.mockResolvedValueOnce([info()]).mockResolvedValueOnce([])
+  await monter(); await act(async () => bouton('Actualiser').click())
+  expect(mocks.mesInformations).toHaveBeenCalledTimes(2)
+  expect(host.textContent).toContain('Rien à vous signaler pour l’instant.')
+})
+
+it('pendant le chargement ne prétend ni que tout est lu ni que le registre est vide', async () => {
+  let resoudre
+  mocks.mesInformations.mockReturnValueOnce(new Promise(resolve => { resoudre = resolve }))
+  await monter()
+  expect(host.querySelector('[role="status"]')?.textContent).toContain('Chargement')
+  expect(host.textContent).not.toContain('Tout est lu')
+  expect(host.textContent).not.toContain('Aucune information enregistrée')
+  await act(async () => resoudre([info()]))
+  expect(host.textContent).toContain('1 à consulter')
+})
+
+it('un marquage en cours empêche une seconde lecture ou un rafraîchissement concurrent', async () => {
+  let resoudre
+  mocks.mesInformations.mockResolvedValueOnce([info(), info({ id: 'info-2' })])
+  mocks.marquerConsultee.mockReturnValueOnce(new Promise(resolve => { resoudre = resolve }))
+  await monter()
+  await act(async () => bouton('J’ai lu').click())
+  expect(bouton('Actualiser').disabled).toBe(true)
+  expect(bouton('J’ai lu').disabled).toBe(true)
+  await act(async () => resoudre('2026-11-20T10:00:00Z'))
+  expect(mocks.marquerConsultee).toHaveBeenCalledTimes(1)
+  expect(bouton('Actualiser').disabled).toBe(false)
+  expect(host.textContent).toContain('1 à consulter')
 })

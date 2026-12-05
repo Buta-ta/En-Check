@@ -1,0 +1,38 @@
+# Fiche — Mes informations, espace employé
+
+## Identité
+
+- Route `/employee/informations` : ouverte à l'employé connecté, sans verrou de fonctionnalité.
+- Le fondateur demande de retravailler la page et son affichage dans la barre latérale, dans la continuité des pages employé ; la fiche est rédigée avec son accord.
+- Références : `identite/CHARTE.md`, `identite/DECISIONS-ENTERINEES.md`, `identite/PROTOCOLE-IMPLEMENTATION.md`, `identite/fiche-page-TEMPLATE.md`, `src/styles/tokens.css`, kit planche 24, `maquettes/choix-informations-employe-1.png` (registre déjà retenu ; exemples fictifs).
+- Une bande bogolan sans texte, dans la continuité du registre existant ; palette de jetons, thème clair et sombre.
+
+## Structure et métier conservés
+
+1. Coque partagée de l'espace employé, navigation conditionnelle et entrée « Mes informations » toujours visible, profil, thème et déconnexion ; lien actif sur la bonne page.
+2. Titre, sous-titre, retour au tableau de bord, registre, nombre à consulter et bouton actualiser.
+3. Tableau des informations réellement adressées à l'employé : date, texte figé émis, valeurs avant/après, état et action ; une valeur inconnue est un tiret. Pas d'événements inventés à partir de la maquette.
+4. « J'ai lu » marque uniquement l'information choisie par l'employé connecté ; date et identité viennent de la base. Conserver l'information et sa première date de consultation. Marquer comme consultée ne signifie pas accepter un réglage.
+5. États chargement, erreur, vide et données distingués, notamment ne pas annoncer « Tout est lu » sur erreur ou avant la fin du chargement. Garder la reprise en cas d'échec.
+6. Sur mobile, préserver la lisibilité et toutes les colonnes ; défilement accessible si nécessaire. Aucun statut par la couleur seule.
+
+## Formes et interdits
+
+- Jetons de la charte, contours d'encre, ombres dures, texte lisible, tampon pointillé, tableau à filets ; action de lecture et actualisation en boutons contour.
+- Pas de nouveaux réglages, filtres, compteurs ou données fictifs, pas d'écriture de données autre que la RPC de consultation existante ; accès fondé sur la session employé.
+- V1 reconnaissable, V2 hiérarchie des actions, V3 trois niveaux de lecture, V4 objets du kit, V5 lisibilité du registre avec de nombreuses lignes.
+
+## Vérifications
+
+- Tests de lecture, marquage, erreurs, actualisation, absence de données, protection, thème et navigation ; données simulées distinguées d'une vraie session/RLS.
+- Build, lint, audit strict et captures 1440 px clair et sombre ; vérifier le mobile et l'absence de débordement global.
+
+## Résultat
+
+- La coque commune remplace l'ancienne navigation, la page active est signalée ; le registre, les textes et l'action « J'ai lu » sont conservés. Les états erreur et chargement ne disent plus « Tout est lu » ; actualisation et autres lectures sont suspendues pendant un marquage, et une réponse sans date n'est pas présentée comme une confirmation.
+- Suite complète avant ajout des deux derniers tests ciblés : 239 fichiers / 3 341 tests réussis. Après ajout : 42 tests ciblés réussis, dont les cas de chargement et de marquage concurrent. Build réussi ; porte ESLint : 0 erreur, 7 avertissements préexistants.
+- Captures clair et sombre à 1440 px : `docs/captures/mes-informations-employe-clair.png` et `docs/captures/mes-informations-employe-sombre.png`. Données et réponse RPC simulées, pas de session employé réelle ; à 390 px le tableau est défilable et la page ne déborde pas. Navigation, thème et lecture ont été contrôlés en navigateur.
+- Audit strict global toujours NON CONFORME, sur la dette préexistante : C1 3 720 couleurs, C9 105 ombres, C10 307 rayons. Aucun de ces écarts n'est ajouté par la nouvelle feuille. Validation de l'accès réel et du marquage sous RLS encore nécessaire.
+- Vérification de la base active en lecture seule, avec identité SQL simulée et transaction annulée : la RPC de lecture renvoie les 4 informations du compte testé, une autre identité sans information en voit 0, et une tentative de marquer l'information d'autrui est refusée. Ce ne sont pas des sessions JWT réelles ni un essai de marquage sur une information réelle.
+- Les trois RPC avaient un droit d'exécution explicite pour `anon` malgré la révocation à `public`. La migration `20261203000001_informations_revoquer_anon.sql` le retire ; elle a été appliquée à la base active et les droits `anon`, `authenticated`, `service_role` ont été revérifiés. 55 tests ciblés réussis, dont 13 tests SQL PGlite (données fictives et privilèges). Un test fonctionnel avec une vraie session employé reste nécessaire.
+- L'audit strict est inchangé : les 3 720 occurrences C1 se trouvent dans 167 fichiers ; corriger globalement suppose de reprendre d'autres pages et documents, chacun selon sa fiche et les décisions applicables. Une substitution automatique de couleurs, ombres ou rayons pourrait altérer l'interface ou les documents générés ; aucun contournement du vérificateur ni remplacement en masse n'a été fait.
