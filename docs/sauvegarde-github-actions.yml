@@ -1,0 +1,144 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 💾 SAUVEGARDE DE LA BASE EN-CHECK — automatique, gratuite, quotidienne
+#
+# À PLACER DANS UN DÉPÔT **PRIVÉ**, sous le chemin :
+#     .github/workflows/sauvegarde.yml
+#
+# ⚠️ CE DÉPÔT DOIT ÊTRE PRIVÉ. Il contiendra les données réelles d'En-Check :
+#    noms des employés, pointages, bulletins de paie.
+#    Ne jamais copier ce fichier dans le dépôt public du code.
+#
+# ⚠️ LA SAUVEGARDE EST CHIFFRÉE (AES-256) AVANT D'ÊTRE CONSERVÉE.
+#    Même si le dépôt devenait public par erreur, le contenu resterait
+#    illisible sans la phrase de passe. Cette phrase de passe doit être
+#    conservée HORS de GitHub (gestionnaire de mots de passe).
+#
+# CE QUE CE FICHIER FAIT
+#   Chaque nuit à 3 h : pg_dump de la base → chiffrement → dépôt en artifact
+#   conservé 90 jours. Aucune installation sur votre ordinateur.
+#
+# PRÉREQUIS (une seule fois) :
+#   1. Créer un secret de dépôt nommé        SUPABASE_DB_URL
+#      valeur : l'adresse *Session pooler* complète, mot de passe inclus.
+#               (Supabase → Connect → Session pooler)
+#   2. Créer un secret de dépôt nommé        SAUVEGARDE_MOT_DE_PASSE
+#      valeur : une longue phrase de passe inventée par vous.
+#               ⚠️ NOTEZ-LA AILLEURS. Sans elle, la sauvegarde est illisible.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: Sauvegarde de la base En-Check
+
+on:
+  schedule:
+    # Tous les jours à 3 h du matin (heure UTC).
+    # 3 h UTC = 3 h à Cotonou (UTC+1 en hiver, UTC+1 toute l'année au Bénin).
+    - cron: '0 3 * * *'
+  # Permet aussi de la lancer à la main depuis l'onglet Actions.
+  workflow_dispatch:
+
+jobs:
+  sauvegarde:
+    name: Exporter, chiffrer, conserver
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Installer PostgreSQL 17 (fournit pg_dump) ────────────────────
+      #  Même version majeure que la base (Supabase est en PostgreSQL 17.6).
+      #  Un pg_dump plus ANCIEN que le serveur échoue ; on aligne donc.
+      - name: Installer le client PostgreSQL 17
+        run: |
+          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/postgresql.gpg
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          pg_dump --version
+
+      # ── 2. Exporter la base ─────────────────────────────────────────────
+      #  --format=custom : format compressé, restaurable table par table.
+      #  --no-owner / --no-privileges : évite les erreurs de rôles absents
+      #    lors d'une restauration sur une base neuve.
+      - name: Exporter la base
+        env:
+          #  Le secret n'est JAMAIS écrit dans un fichier ni dans les logs :
+          #  on le passe par variable d'environnement, et GitHub le masque.
+          PGPASSWORD_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          HORODATAGE=$(date -u +'%Y-%m-%d_%Hh%M')
+          FICHIER="encheck_${HORODATAGE}.dump"
+
+          #  Échoue immédiatement si le secret est absent, plutôt que de
+          #  produire silencieusement une sauvegarde vide.
+          if [ -z "${PGPASSWORD_URL}" ]; then
+            echo "::error::Le secret SUPABASE_DB_URL est absent."
+            exit 1
+          fi
+
+          pg_dump "${PGPASSWORD_URL}" \
+            --format=custom \
+            --no-owner \
+            --no-privileges \
+            --verbose \
+            --file="${FICHIER}"
+
+          TAILLE=$(stat -c%s "${FICHIER}")
+          echo "Sauvegarde produite : ${FICHIER} (${TAILLE} octets)"
+
+          #  Une sauvegarde absurdement petite signale un problème.
+          if [ "${TAILLE}" -lt 10000 ]; then
+            echo "::error::Sauvegarde suspecte : ${TAILLE} octets seulement."
+            exit 1
+          fi
+
+          echo "FICHIER=${FICHIER}" >> "${GITHUB_ENV}"
+
+      # ── 3. Chiffrer AVANT toute conservation ────────────────────────────
+      #  AES-256-CBC + PBKDF2 (200 000 itérations).
+      #  Sans cette étape, vos données de paie seraient stockées en clair
+      #  chez GitHub. C'est inacceptable, même dans un dépôt privé.
+      - name: Chiffrer la sauvegarde
+        env:
+          PHRASE: ${{ secrets.SAUVEGARDE_MOT_DE_PASSE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PHRASE}" ]; then
+            echo "::error::Le secret SAUVEGARDE_MOT_DE_PASSE est absent."
+            exit 1
+          fi
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 \
+            -in "${FICHIER}" -out "${FICHIER}.chiffre" -pass env:PHRASE
+          rm -f "${FICHIER}"
+          mv "${FICHIER}.chiffre" "${FICHIER}.chiffre"
+          echo "Sauvegarde chiffrée : ${FICHIER}.chiffre"
+          echo "CHIFFRE=${FICHIER}.chiffre" >> "${GITHUB_ENV}"
+
+      # ── 4. Vérifier que le chiffrement est réversible ───────────────────
+      #  Une sauvegarde qu'on ne sait pas déchiffrer n'est PAS une sauvegarde.
+      #  Ce test le prouve à chaque exécution, pas le jour du sinistre.
+      - name: Vérifier que la sauvegarde se déchiffre
+        env:
+          PHRASE: ${{ secrets.SAUVEGARDE_MOT_DE_PASSE }}
+        run: |
+          set -euo pipefail
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+            -in "${CHIFFRE}" -out ./verification.dump -pass env:PHRASE
+          #  `pg_restore --list` lit le sommaire : si le fichier est corrompu
+          #  ou mal déchiffré, la commande échoue.
+          pg_restore --list ./verification.dump > /dev/null
+          NB_TABLES=$(pg_restore --list ./verification.dump | grep -c "TABLE DATA" || true)
+          echo "Sauvegarde vérifiée : ${NB_TABLES} tables avec données."
+          if [ "${NB_TABLES}" -lt 50 ]; then
+            echo "::error::Seulement ${NB_TABLES} tables dans la sauvegarde — attendu au moins 50."
+            exit 1
+          fi
+          rm -f ./verification.dump
+
+      # ── 5. Conserver ────────────────────────────────────────────────────
+      - name: Publier la sauvegarde
+        uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-encheck-${{ github.run_id }}
+          path: ${{ env.CHIFFRE }}
+          retention-days: 90
+          if-no-files-found: error
