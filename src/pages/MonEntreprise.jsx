@@ -27,7 +27,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Check, Clock4, History, Info, Lock, ShieldCheck } from 'lucide-react'
+import {
+  ArrowLeft, Check, Clock4, History, Info, Lock, Pencil, ShieldCheck, Undo2,
+} from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
@@ -45,6 +47,13 @@ import {
   statutModele,
 } from '../lib/monEntreprise'
 import { dateEffetCourte } from '../lib/reglesPersonnelles'
+import {
+  groupesRenommables,
+  LONGUEUR_MAX_LIBELLE,
+  motifRefus,
+  renommerOnglet,
+} from '../services/libellesNavigation'
+import { useLibellesNavigation } from '../hooks/useLibellesNavigation'
 import { dateEffetAuLundi } from '../services/seuilsHebdoParSemaine'
 import './MonEntreprise.css'
 
@@ -140,6 +149,13 @@ export default function MonEntreprise() {
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState('')
   const [enCours, setEnCours] = useState(false)
+
+  /*  LES NOMS D'ONGLETS — même source que la barre, un seul chargement.
+      ⚠️ `relire` sert après une écriture : la ligne doit changer sous le
+      doigt, sans recharger la page. */
+  const { libelles, relire: relireLibelles } = useLibellesNavigation(entrepriseId)
+  const [editionNom, setEditionNom] = useState(null)
+  const [enregistreNom, setEnregistreNom] = useState(false)
 
   //  Édition en deux temps : on saisit, puis on CONFIRME en voyant l'ancienne
   //  valeur. Un écran qui écrase sans montrer ce qu'il remplace n'informe pas.
@@ -300,6 +316,58 @@ export default function MonEntreprise() {
     }
   }
 
+  /*  ── LES NOMS D'ONGLETS ────────────────────────────────────────────
+      La liste vient de la MÊME fabrique que la barre : un onglet ajouté au
+      produit apparaît ici sans qu'on y touche, et un onglet masqué pour
+      cette entreprise n'y est pas proposé.
+      ⚠️ LES RUBRIQUES N'Y SONT PAS (consigne du 28/11 : « on ne modifie pas
+      les rubriques seulement les onglets »). Elles servent de TITRES de
+      groupe, jamais de cibles. */
+  /** Ouvre l'édition d'un onglet, avec son nom AFFICHÉ pour point de départ. */
+  const commencerRenommage = (onglet) => {
+    setErreur('')
+    setEnregistreNom(false)
+    setEditionNom({ cle: onglet.cle, valeur: onglet.label })
+  }
+
+  /**
+   * Enregistre le nom, ou revient à l'origine si le champ est vidé.
+   * ⚠️ Le refus de longueur est mesuré AVANT l'appel : une erreur SQL au
+   * visage de l'utilisateur est un mauvais message.
+   */
+  const enregistrerNom = async () => {
+    if (!editionNom) return
+    const refus = motifRefus(editionNom.valeur)
+    if (refus) { setErreur(refus); return }
+    setEnCours(true)
+    setErreur('')
+    try {
+      await renommerOnglet(entrepriseId, editionNom.cle, editionNom.valeur)
+      await relireLibelles()
+      setEditionNom(null)
+      setEnregistreNom(true)
+    } catch (e) {
+      setErreur(e?.message || 'Le nom n’a pas pu être enregistré.')
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  /** « Rétablir » : le champ vidé efface la ligne, l'onglet reprend son nom. */
+  const retablirNom = async (cle) => {
+    setEnCours(true)
+    setErreur('')
+    try {
+      await renommerOnglet(entrepriseId, cle, '')
+      await relireLibelles()
+      setEnregistreNom(true)
+    } catch (e) {
+      setErreur(e?.message || 'Le nom n’a pas pu être rétabli.')
+    } finally {
+      setEnCours(false)
+    }
+  }
+
   const modele = modelePropose(entreprise?.country_code)
   const etatDuModele = statutModele({
     valeurRegle: regles.alerte_hebdo_heures?.valeur ?? null,
@@ -344,16 +412,37 @@ export default function MonEntreprise() {
     navigate('/login')
   }
 
-  //  ── Rendu ────────────────────────────────────────────────────
-  if (!admin) return null
-
-  const entreprisesRail = admin.role === 'super_admin'
+  /*  ── LES NOMS D'ONGLETS ────────────────────────────────────────────
+      La liste vient de la MÊME fabrique que la barre : un onglet ajouté au
+      produit apparaît ici sans qu'on y touche, et un onglet masqué pour
+      cette entreprise n'y est pas proposé.
+      ⚠️ LES RUBRIQUES N'Y SONT PAS (consigne du 28/11 : « on ne modifie pas
+      les rubriques seulement les onglets »). Elles servent de TITRES de
+      groupe, jamais de cibles.
+      ⚠️ Ce `useMemo` vit AVANT le `return null` ci-dessous : un hook placé
+      après un retour conditionnel n'est pas appelé au premier rendu et
+      React refuse alors de rendre l'écran (« more hooks than during the
+      previous render »). Il ne dépend que de `admin`, qu'il sait lire. */
+  const entreprisesRail = admin?.role === 'super_admin'
     ? entreprises
     : entreprises.filter((ent) => accesAutorise(admin, ent.id, entreprises))
   const entrepriseActive = entreprisesRail.find((ent) => ent.id === entrepriseId) || null
+  const groupesOnglets = useMemo(
+    () => groupesRenommables(sectionsNavAdmin({
+      admin: admin || {},
+      moduleActif: (champ) => admin?.role === 'super_admin' || Boolean(entrepriseActive?.[champ]),
+      libelles,
+    })),
+    [admin, entreprises, entrepriseId, libelles], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  //  ── Rendu ────────────────────────────────────────────────────
+  if (!admin) return null
+
   const sections = sectionsNavAdmin({
     admin,
     moduleActif: (champ) => admin.role === 'super_admin' || Boolean(entrepriseActive?.[champ]),
+    libelles,
   })
   const nomAdmin = `${admin.first_name || ''} ${admin.last_name || ''}`.trim()
     || admin.name || admin.email || 'Administrateur'
@@ -746,6 +835,107 @@ export default function MonEntreprise() {
               </li>
             ))}
           </ul>
+        </section>
+
+        {/*  ── LES NOMS D'ONGLETS ──────────────────────────────────────
+            Sa demande du 28/11 : « renommer "employés" en "collaborateurs"
+            si un client veut le faire ». L'écran est une liste GROUPÉE par
+            rubrique : la rubrique est un TITRE (du contexte), les lignes en
+            dessous sont les seules cibles possibles. */}
+        <section className="me-carte me-carte--noms" aria-label="Noms des onglets de la barre">
+          <h2 className="me-carte-titre">Noms des onglets</h2>
+          <p className="me-note">
+            <Info size={14} aria-hidden="true" />
+            Renommez les onglets de la barre pour votre entreprise — par
+            exemple « Employés » en « Collaborateurs ». L’adresse de la page
+            ne change pas : vos liens et vos favoris continuent de marcher.
+          </p>
+
+          {enregistreNom && (
+            <p className="me-succes" role="status">
+              <Check size={14} aria-hidden="true" /> Le nom est enregistré. La barre l’affiche déjà.
+            </p>
+          )}
+
+          {groupesOnglets.map((groupe) => (
+            <section key={groupe.id} className="me-groupe-noms" aria-label={`Onglets de la rubrique ${groupe.rubrique}`}>
+              <h3 className="me-groupe-titre">{groupe.rubrique}</h3>
+              <ul className="me-noms">
+                {groupe.onglets.map((onglet) => {
+                  const renomme = Boolean(libelles[onglet.cle])
+                  const enEdition = editionNom?.cle === onglet.cle
+                  return (
+                    <li key={onglet.cle} className="me-nom">
+                      {enEdition ? (
+                        <span className="me-nom-champ">
+                          <input
+                            type="text"
+                            value={editionNom.valeur}
+                            maxLength={LONGUEUR_MAX_LIBELLE}
+                            aria-label={`Nouveau nom pour l’onglet ${onglet.origine}`}
+                            onChange={(e) => setEditionNom({ cle: onglet.cle, valeur: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') { e.preventDefault(); enregistrerNom() }
+                              if (e.key === 'Escape') { e.preventDefault(); setEditionNom(null) }
+                            }}
+                            autoFocus
+                          />
+                          <span className="me-nom-compte" aria-hidden="true">
+                            {editionNom.valeur.trim().length}/{LONGUEUR_MAX_LIBELLE}
+                          </span>
+                          {/*  Le nom d'origine RESTE sous les yeux pendant la
+                              frappe : on doit toujours savoir ce qu'on renomme. */}
+                          {onglet.origine !== editionNom.valeur.trim() && (
+                            <span className="me-nom-origine">nom d’origine : {onglet.origine}</span>
+                          )}
+                          <button type="button" className="me-bouton" onClick={enregistrerNom} disabled={enCours}>
+                            <Check size={14} aria-hidden="true" /> Enregistrer
+                          </button>
+                          <button
+                            type="button"
+                            className="me-bouton me-bouton--discret"
+                            onClick={() => setEditionNom(null)}
+                            disabled={enCours}
+                          >
+                            Annuler
+                          </button>
+                        </span>
+                      ) : (
+                        <span className="me-nom-champ">
+                          <span className="me-nom-valeur">
+                            {onglet.label}
+                            {renomme && <span className="me-puce">renommé</span>}
+                          </span>
+                          {/*  L'origine SEULEMENT quand elle diffère : répéter
+                              « Employés — Employés » ne dit rien. */}
+                          {renomme && <span className="me-nom-origine">nom d’origine : {onglet.origine}</span>}
+                          <button
+                            type="button"
+                            className="me-bouton me-bouton--discret"
+                            onClick={() => commencerRenommage(onglet)}
+                            aria-label={`Renommer l’onglet ${onglet.label}`}
+                          >
+                            <Pencil size={13} aria-hidden="true" /> Renommer
+                          </button>
+                          {renomme && (
+                            <button
+                              type="button"
+                              className="me-bouton me-bouton--discret"
+                              disabled={enCours}
+                              onClick={() => retablirNom(onglet.cle)}
+                              aria-label={`Rétablir le nom d’origine de l’onglet ${onglet.label}`}
+                            >
+                              <Undo2 size={13} aria-hidden="true" /> Rétablir
+                            </button>
+                          )}
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
         </section>
 
         <footer className="me-pied">

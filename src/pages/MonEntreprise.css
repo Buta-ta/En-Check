@@ -285,6 +285,28 @@
   font-size: 13px;
 }
 
+/*  Le succès d'une écriture. Il dit ce qui s'est passé ET ce qui va suivre
+    (« la barre l'affiche déjà »), parce qu'un « Enregistré » sec laisse
+    toujours douter que quelque chose ait changé ailleurs. Jamais une
+    couleur seule : l'icône et la phrase portent l'information (C7). */
+.me-succes {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 var(--charte-espace-3);
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border-left: 3px solid var(--charte-succes);
+  background: color-mix(in srgb, var(--charte-succes) 10%, transparent);
+  font-size: 12.5px;
+  color: var(--charte-encre);
+}
+
+.me-succes svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--charte-succes);
+}
+
 .me-vide {
   margin: 0;
   font-size: 12.5px;
@@ -748,6 +770,103 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--charte-texte);
+}
+
+/* ═══ LES NOMS D'ONGLETS (28/11) ════════════════════════════════════════ */
+/*  Une LISTE, pas une grille de cartes : chaque ligne oppose le nom actuel
+    à son origine, et porte ses deux gestes. On lit la colonne d'un trait,
+    comme un registre — même dessin que le reste de la feuille.
+    Aucune couleur en dur : les jetons du thème portent tout, clair comme
+    sombre, et le contour d'encre de 1 px ne mange pas l'ombre du papier. */
+
+/*  ⚠️ LA RUBRIQUE EST UN TITRE, PAS UNE COLONNE.
+    Le premier dessin la répétait à gauche de chaque ligne. Deux raisons de
+    l'avoir changé : la rubrique « Rapports » a un onglet du même nom (les
+    deux se confondaient), et une colonne de 132 px ne laissait pas la place
+    d'écrire un nom de 24 caractères sur téléphone. En titre de groupe, elle
+    se lit comme du contexte — ce qu'elle est. */
+
+.me-groupe-noms {
+  margin-bottom: var(--charte-espace-4);
+}
+
+.me-groupe-noms:last-child {
+  margin-bottom: 0;
+}
+
+.me-groupe-titre {
+  margin: var(--charte-espace-3) 0 var(--charte-espace-1);
+  font-family: var(--charte-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.me-noms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--charte-bordure);
+}
+
+.me-nom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--charte-espace-2);
+  align-items: start;
+  padding: var(--charte-espace-3) 0;
+  border-bottom: 1px solid var(--charte-bordure);
+}
+
+.me-nom-champ {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.me-nom-valeur {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--charte-espace-2);
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--charte-encre);
+  overflow-wrap: anywhere;
+}
+
+/*  L'origine est plus petite et plus douce : c'est un repère, pas le nom.
+    Un réglage qui crierait plus fort que la valeur serait un mauvais
+    réglage. */
+.me-nom-origine {
+  font-family: var(--charte-mono);
+  font-size: 10px;
+  color: var(--charte-douce);
+}
+
+.me-nom-champ input[type='text'] {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 var(--charte-espace-2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/*  Le compteur ne décore pas : il évite le refus. On le voit avant de
+    dépasser, pas après. */
+.me-nom-compte {
+  font-family: var(--charte-mono);
+  font-size: 10px;
+  color: var(--charte-douce);
 }
 
 /* ═══ LE PIED ═══════════════════════════════════════════════════════════ */
