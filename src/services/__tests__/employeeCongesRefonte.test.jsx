@@ -6,10 +6,10 @@ import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import EmployeeConges from '../../pages/employee/EmployeeConges'
 import { ThemeProvider } from '../../contexts/ThemeContext'
 
-const mock = vi.hoisted(() => ({ employee: null, requests: [], requestError: null, calls: [], balance: null, balanceError: false, holidays: [], holidayError: false, uploadError: null, toastError: vi.fn(), toastSuccess: vi.fn() }))
+const mock = vi.hoisted(() => ({ employee: null, requests: [], requestError: null, calls: [], balance: null, balanceError: false, holidays: [], holidayError: false, uploadError: null, toastError: vi.fn(), toastSuccess: vi.fn(), calculate: vi.fn() }))
 vi.mock('../../services/employeeAuthService', () => ({ default: { getEmployee: () => mock.employee, logout: vi.fn() } }))
 vi.mock('react-hot-toast', () => ({ default: { error: mock.toastError, success: mock.toastSuccess } }))
-vi.mock('../../services/leaveBalanceService', () => ({ default: { calculateBalance: vi.fn(async () => { if (mock.balanceError) throw new Error('Panne solde'); return mock.balance }) } }))
+vi.mock('../../services/leaveBalanceService', () => ({ default: { calculateBalance: (...args) => mock.calculate(...args) } }))
 vi.mock('../../services/holidayService', () => ({ default: {
   getHolidaysForEnterprise: vi.fn(async () => { if (mock.holidayError) throw new Error('Panne jours fériés'); return mock.holidays }),
   getHolidaysForRange: vi.fn(async () => { if (mock.holidayError) throw new Error('Panne jours fériés'); return mock.holidays }),
@@ -45,6 +45,7 @@ beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   vi.clearAllMocks(); localStorage.clear()
   mock.employee = { id: 'e1', enterprise_id: 'ent1', first_name: 'Awa', last_name: 'Exemple', enterprise: { name: 'Entreprise' }, features: { conges: true } }
+  mock.calculate.mockImplementation(async () => { if (mock.balanceError) throw new Error('Panne solde'); return mock.balance })
   mock.requests = []; mock.requestError = null; mock.balance = { total_acquired: 25, total_taken: 9, total_pending: 3, pending_calendar_days: 4, balance: 13, calculation_details: { leave_days_per_month: 2.5 } }; mock.balanceError = false; mock.holidays = []; mock.holidayError = false; mock.calls = []; mock.uploadError = null
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
 })
@@ -54,6 +55,7 @@ describe('Mes congés — refonte employé', () => {
   it('affiche soldes et données authentiques, navigation conditionnelle, filtres et pièces', async () => {
     mock.requests = [request('a', 'en_attente', { document_url: 'https://example.org/documents/proof.pdf' }), request('b', 'approuve', { review_comment: 'Bon congé' }), request('c', 'refuse', { review_comment: 'À revoir' })]
     await render()
+    expect(mock.calculate).toHaveBeenCalledWith('e1', new Date().getFullYear(), { employeeReadOnly: true })
     expect(host.querySelector('[aria-current="page"]').textContent).toContain('Mes congés')
     expect(host.textContent).not.toContain('Mes tâches')
     for (const word of ['25 j', '9 j', '3 j', '13 j', '4 j calendaires', '2.5 jour(s) acquis', 'Repos prévu', 'Bon congé', 'À revoir', '3 jours calendaires']) expect(host.textContent).toContain(word)
@@ -98,6 +100,8 @@ describe('Mes congés — refonte employé', () => {
     expect(mock.calls.find(c => c[0] === 'documents' && c[1] === 'upload')[2]).toBe(file)
     expect(mock.calls.find(c => c[0] === 'notifications' && c[1] === 'insert')[2]).toMatchObject({ related_id:'new-request', type:'leave_request' })
     expect(host.querySelector('[role="dialog"]')).toBeNull()
+    expect(mock.calculate).toHaveBeenCalledTimes(2)
+    expect(mock.calculate).toHaveBeenLastCalledWith('e1', new Date().getFullYear(), { employeeReadOnly: true })
   })
   it('refuse fichier invalide et ferme la modale avec Échap', async () => {
     await render(); await click(button('Nouvelle demande'))
@@ -120,6 +124,8 @@ describe('Mes congés — refonte employé', () => {
     expect(mock.calls).toContainEqual(['leave_requests', 'delete'])
     expect(mock.calls).toContainEqual(['leave_requests', 'eq', 'employee_id', 'e1'])
     expect(mock.calls.some(c => c[0] === 'documents' && c[1] === 'remove')).toBe(true)
+    expect(mock.calculate).toHaveBeenCalledTimes(2)
+    expect(mock.calculate).toHaveBeenLastCalledWith('e1', new Date().getFullYear(), { employeeReadOnly: true })
   })
   it('respecte le verrou de fonctionnalité et le thème', async () => {
     await render(); await click(host.querySelector('[aria-label="Passer en mode sombre"]')); expect(document.documentElement.dataset.theme).toBe('dark')

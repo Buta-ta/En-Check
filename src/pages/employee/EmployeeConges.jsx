@@ -186,7 +186,7 @@ export default function EmployeeConges() {
       const year = new Date().getFullYear()
 
       // ✅ CHANGEMENT : Toujours recalculer pour avoir les données à jour
-      const balance = await LeaveBalanceService.calculateBalance(emp.id, year)
+      const balance = await LeaveBalanceService.calculateBalance(emp.id, year, { employeeReadOnly: true })
 
       setLeaveBalance(balance)
     } catch (err) {
@@ -341,7 +341,6 @@ export default function EmployeeConges() {
     setHolidaysInRange([])
 
     await loadLeaveRequests(employee)
-    await LeaveBalanceService.calculateBalance(employee.id, new Date().getFullYear())
     await loadLeaveBalance(employee)
 
   } catch (err) {
@@ -381,7 +380,6 @@ export default function EmployeeConges() {
 
       // ✅ NOUVEAU : Recalculer automatiquement après suppression
       await loadLeaveRequests(employee)
-      await LeaveBalanceService.calculateBalance(employee.id, new Date().getFullYear())
       await loadLeaveBalance(employee)
 
     } catch (err) {
