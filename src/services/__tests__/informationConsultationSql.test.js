@@ -24,6 +24,7 @@ const MIGRATIONS = [
   'supabase/migrations/20261124000002_activation_alerte_versionnee.sql',
   //  Le fichier testé.
   'supabase/migrations/20261124000003_information_consultation.sql',
+  'supabase/migrations/20261203000001_informations_revoquer_anon.sql',
 ]
 
 const ENTS = {
@@ -133,7 +134,17 @@ beforeAll(async () => {
       ('${EMPLOYES.a2}', '${ENTS.a}', '${COMPTES.a2}'),
       ('${EMPLOYES.b1}', '${ENTS.b}', '${COMPTES.b1}');
   `)
-  for (const fichier of MIGRATIONS) await db.exec(readFileSync(fichier, 'utf8'))
+  for (const fichier of MIGRATIONS) {
+    if (fichier.endsWith('informations_revoquer_anon.sql')) {
+      // Reproduit les privilèges explicites par défaut observés en production.
+      await db.exec(`
+        grant execute on function public.encheck_employe_courant() to anon;
+        grant execute on function public.encheck_informations_employe() to anon;
+        grant execute on function public.encheck_information_consultee(uuid) to anon;
+      `)
+    }
+    await db.exec(readFileSync(fichier, 'utf8'))
+  }
 }, 60000)
 
 afterAll(async () => {
@@ -270,5 +281,25 @@ describe('Marquer consultée — une fois, et jamais à la place d’un autre', 
     await expect(
       db.query('select public.encheck_information_consultee($1) as d', [id]),
     ).rejects.toThrow(/aucune fiche employe/)
+  })
+})
+
+
+describe('Privilèges des RPC de consultation', () => {
+  it('retire les droits explicites à anon et conserve authenticated et service_role', async () => {
+    const signatures = [
+      'public.encheck_employe_courant()',
+      'public.encheck_informations_employe()',
+      'public.encheck_information_consultee(uuid)',
+    ]
+    for (const signature of signatures) {
+      const { rows } = await db.query(
+        `select has_function_privilege('anon', $1, 'execute') as anon,
+                has_function_privilege('authenticated', $1, 'execute') as authenticated,
+                has_function_privilege('service_role', $1, 'execute') as service_role`,
+        [signature],
+      )
+      expect(rows[0]).toEqual({ anon: false, authenticated: true, service_role: true })
+    }
   })
 })
