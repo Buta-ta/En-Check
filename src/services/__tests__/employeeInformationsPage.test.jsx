@@ -223,3 +223,14 @@ it('un marquage en cours empêche une seconde lecture ou un rafraîchissement co
   expect(bouton('Actualiser').disabled).toBe(false)
   expect(host.textContent).toContain('1 à consulter')
 })
+
+
+it('le motif encadre le bloc supérieur et ne couvre plus le registre', async () => {
+  await monter()
+  const cadre = host.querySelector('.einfo-entete-cadre')
+  expect(cadre?.querySelector('.einfo-entete h1')?.textContent).toBe('Mes informations')
+  expect(cadre?.querySelector('.einfo-retour')).toBeTruthy()
+  expect(host.querySelector('.einfo-feuille .einfo-bande')).toBeNull()
+  expect(cadre?.contains(host.querySelector('.einfo-feuille'))).toBe(false)
+  expect(host.querySelector('.einfo-feuille .einfo-bandeau-titre')?.textContent.trim()).toBe('Registre des informations')
+})

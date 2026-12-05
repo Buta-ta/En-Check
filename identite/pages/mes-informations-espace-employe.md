@@ -5,7 +5,7 @@
 - Route `/employee/informations` : ouverte à l'employé connecté, sans verrou de fonctionnalité.
 - Le fondateur demande de retravailler la page et son affichage dans la barre latérale, dans la continuité des pages employé ; la fiche est rédigée avec son accord.
 - Références : `identite/CHARTE.md`, `identite/DECISIONS-ENTERINEES.md`, `identite/PROTOCOLE-IMPLEMENTATION.md`, `identite/fiche-page-TEMPLATE.md`, `src/styles/tokens.css`, kit planche 24, `maquettes/choix-informations-employe-1.png` (registre déjà retenu ; exemples fictifs).
-- Une bande bogolan sans texte, dans la continuité du registre existant ; palette de jetons, thème clair et sombre.
+- À la demande du fondateur, le bogolan encadre le bloc supérieur, sans texte sur le motif ; le registre ne porte plus de bande. Palette de jetons, thème clair et sombre.
 
 ## Structure et métier conservés
 
@@ -36,3 +36,9 @@
 - Vérification de la base active en lecture seule, avec identité SQL simulée et transaction annulée : la RPC de lecture renvoie les 4 informations du compte testé, une autre identité sans information en voit 0, et une tentative de marquer l'information d'autrui est refusée. Ce ne sont pas des sessions JWT réelles ni un essai de marquage sur une information réelle.
 - Les trois RPC avaient un droit d'exécution explicite pour `anon` malgré la révocation à `public`. La migration `20261203000001_informations_revoquer_anon.sql` le retire ; elle a été appliquée à la base active et les droits `anon`, `authenticated`, `service_role` ont été revérifiés. 55 tests ciblés réussis, dont 13 tests SQL PGlite (données fictives et privilèges). Un test fonctionnel avec une vraie session employé reste nécessaire.
 - L'audit strict est inchangé : les 3 720 occurrences C1 se trouvent dans 167 fichiers ; corriger globalement suppose de reprendre d'autres pages et documents, chacun selon sa fiche et les décisions applicables. Une substitution automatique de couleurs, ombres ou rayons pourrait altérer l'interface ou les documents générés ; aucun contournement du vérificateur ni remplacement en masse n'a été fait.
+
+### Retouche du cadre supérieur
+
+- À la demande du fondateur : bande du registre retirée et motif déplacé autour des quatre côtés du bloc supérieur, comme sur « Mes horaires » ; aucun texte sur le motif, aucune modification du registre ou des actions.
+- 43 tests ciblés réussis ; build réussi ; porte ESLint 0 erreur et 7 avertissements préexistants. Audit strict global inchangé : C1 3 720 occurrences, C9 105 ombres, C10 307 rayons.
+- Captures clair et sombre à 1440 px actualisées avec session et RPC simulées ; contrôle navigateur à 390 px sans débordement global, tableau défilant et action de lecture simulée. Pas de validation avec une vraie session employé.
