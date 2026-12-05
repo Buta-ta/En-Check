@@ -59,9 +59,8 @@ describe('Tableau de bord de l’espace employé', () => {
   it('présente les données réelles, le planning et les modules actifs', async () => {
     await render()
     expect(host.querySelector('.edb-entete > .edb-entete-papier h1').textContent).toContain('Awa')
-    expect(host.querySelector('.ed-marque-signe.en-check-brand-circle')).toBeNull()
-    expect(host.querySelector('.ed-marque-signe .en-check-brand-foot')).not.toBeNull()
-    expect(host.querySelector('.ed-marque-signe').tagName.toLowerCase()).toBe('svg')
+    expect(host.querySelector('.ed-marque')).toBeNull()
+    expect(host.querySelector('.ed-entreprise')).not.toBeNull()
     expect(host.textContent).toContain('Entreprise A')
     expect(host.textContent).toContain('Départ enregistré')
     expect(host.textContent).toContain('08:00 – 17:00')
@@ -73,14 +72,11 @@ describe('Tableau de bord de l’espace employé', () => {
     expect(host.textContent).not.toContain('Signaler une absence')
   })
 
-  it('met en valeur la marque et les données réelles de l’entreprise', async () => {
+  it('conserve les données réelles de l’entreprise sans la marque En-Check', async () => {
     mock.employee.enterprise = { name: 'Une entreprise au nom très long et sans troncature', logo_url: '/logo-entreprise.png' }
     await render()
-    const marque = host.querySelector('.ed-marque')
     const entreprise = host.querySelector('.ed-entreprise')
-    expect(marque.querySelector('.ed-marque-signe').getAttribute('width')).toBe('64')
-    expect(marque.textContent).toContain('En-Check')
-    expect(marque.textContent).toContain('Espace employé')
+    expect(host.querySelector('.ed-marque')).toBeNull()
     expect(entreprise.querySelector('img').getAttribute('src')).toBe('/logo-entreprise.png')
     expect(entreprise.querySelector('strong').textContent).toBe(mock.employee.enterprise.name)
     expect(entreprise.textContent).toContain('Mon entreprise')

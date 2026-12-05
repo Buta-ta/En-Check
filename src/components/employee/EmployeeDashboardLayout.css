@@ -8,16 +8,15 @@
   background: var(--charte-surface); border-right: var(--charte-trait) solid var(--charte-encre);
   padding: var(--charte-espace-5) var(--charte-espace-4); overflow-y: auto;
 }
-.ed-marque { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--charte-espace-3); padding-bottom: var(--charte-espace-5); border-bottom: var(--charte-trait) solid var(--charte-encre); }
-.ed-marque::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--charte-espace-1); border-bottom: var(--charte-bande-bordure) solid var(--charte-encre); }
-.ed-marque-signe { display: block; flex: 0 0 auto; }
-.ed-marque strong, .ed-marque span, .ed-entreprise span, .ed-entreprise strong, .ed-profil strong, .ed-profil small { display: block; }
-.ed-marque strong { font-size: var(--charte-taille-titre); }
-.ed-marque div span, .ed-entreprise span, .ed-profil small { color: var(--charte-douce); font-size: var(--charte-taille-micro); }
-.ed-entreprise { display: flex; align-items: center; gap: var(--charte-espace-3); margin: var(--charte-espace-5) 0 var(--charte-espace-5); min-width: 0; }
+.ed-entreprise span, .ed-entreprise strong, .ed-profil strong, .ed-profil small { display: block; }
+.ed-entreprise span, .ed-profil small { color: var(--charte-douce); font-size: var(--charte-taille-micro); }
+.ed-entreprise { display: flex; align-items: center; gap: var(--charte-espace-3); margin: 0 0 var(--charte-espace-5); min-width: 0; }
 .ed-entreprise-identite { min-width: 0; }
 .ed-entreprise-logo { width: 56px; height: 56px; flex: 0 0 56px; object-fit: contain; border-radius: var(--charte-rayon-champ); }
-.ed-entreprise strong { display: inline; font-size: var(--charte-taille-titre); line-height: 1.25; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--charte-aplat); text-decoration-thickness: var(--charte-trait); text-underline-offset: var(--charte-espace-1); }
+.ed-entreprise strong { position: relative; display: block; width: fit-content; max-width: 100%; padding-bottom: var(--charte-espace-3); font-size: var(--charte-taille-titre); line-height: 1.25; overflow-wrap: anywhere; }
+.ed-entreprise strong::before, .ed-entreprise strong::after { content: ""; position: absolute; left: 0; height: var(--charte-trait); background: var(--charte-aplat); transform: rotate(-2deg); transform-origin: left center; }
+.ed-entreprise strong::before { bottom: var(--charte-espace-2); width: 100%; }
+.ed-entreprise strong::after { bottom: var(--charte-espace-1); width: 85%; }
 .ed-nav-titre { color: var(--charte-douce); font-size: var(--charte-taille-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
 .ed-nav { display: grid; gap: var(--charte-espace-2); }
 .ed-nav-lien, .ed-pied-action { font: inherit; color: var(--charte-encre); text-align: left; cursor: pointer; display: flex; align-items: center; gap: var(--charte-espace-3); }
@@ -37,7 +36,7 @@
   .ed-coque { display: block; }
   .ed-mobile-barre { display: flex; align-items: center; gap: var(--charte-espace-3); padding: var(--charte-espace-3) var(--charte-espace-4); background: var(--charte-surface); border-bottom: var(--charte-trait) solid var(--charte-encre); }
   .ed-mobile-bouton, .ed-fermer { display: grid; place-items: center; background: var(--charte-surface); color: var(--charte-encre); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); width: 40px; height: 40px; }
-  .ed-fermer { position: absolute; top: 0; right: 0; }
+  .ed-fermer { align-self: flex-end; flex: none; margin-bottom: var(--charte-espace-3); }
   .ed-navigation { position: fixed; z-index: 101; left: 0; top: 0; max-width: calc(100vw - 48px); transform: translateX(-105%); visibility: hidden; transition: transform var(--charte-duree) var(--charte-easing); }
   .ed-navigation.est-ouverte { transform: translateX(0); visibility: visible; }
   .ed-voile { display: block; position: fixed; inset: 0; z-index: 100; border: 0; background: var(--charte-modale-voile); }
