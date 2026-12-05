@@ -422,3 +422,82 @@ test restante**.
 
 Mesuré dans `cron.job_run_details` : les tâches existantes tournent toutes les
 5 et 10 minutes, statut **`succeeded`**. Le planificateur est vivant.
+
+---
+
+## 10. Export hors de la base — 24/10/2026
+
+### Le problème qui restait
+
+La sauvegarde de 3 h vit **dans la base qu'elle protège**. Si le projet
+Supabase disparaît, données **et** sauvegardes disparaissent ensemble.
+
+Et je ne pouvais pas simplement « sortir un fichier » de mon côté : **8 Mo de
+données**, alors que mes outils ne peuvent en lire qu'une petite fraction.
+
+### La solution : un bouton dans l'application
+
+`/export-sauvegarde`, sous `<AdminRoute requireSuperAdmin>`.
+
+C'est **votre navigateur**, avec **votre session**, qui télécharge le fichier.
+Les données vont de la base à votre ordinateur **sans passer par aucun
+intermédiaire** — ni par moi, ni par un service tiers.
+
+### Ce qui a été créé
+
+| Objet | Rôle |
+|---|---|
+| `encheck_export_complet()` (SQL) | Rend les 131 tables en JSON |
+| `src/pages/ExportSauvegarde.jsx` | Le bouton et le téléchargement |
+| `src/pages/ExportSauvegarde.css` | La mise en page |
+| Route `/export-sauvegarde` | `AdminRoute requireSuperAdmin` |
+| `src/services/__tests__/exportSauvegarde.test.jsx` | **8 tests** |
+
+### Double verrou
+
+| Verrou | État mesuré |
+|---|---|
+| `anon` peut exécuter l'export | **`false`** |
+| `authenticated` peut exécuter l'export | `true` |
+| Écran | `AdminRoute requireSuperAdmin` |
+| `anon` peut restaurer | **`false`** |
+| `anon` peut lancer la surveillance | **`false`** |
+
+### Ce qui est prouvé
+
+| Preuve | Résultat |
+|---|---|
+| La fonction rend bien tout | **131 tables, 8 368 lignes** |
+| Le fichier contient **toutes** les tables renvoyées | 8 tests, dont un qui compare la liste exacte |
+| Aucune requête réseau | `fetch` **jamais appelé** |
+| Nom du fichier daté | `encheck_export_2026-10-24.json.gz` |
+| Un échec serveur est **affiché** | oui — et **aucun fichier produit** |
+| Contre-épreuve | bug remis → **4 tests tombent** |
+
+### ⚠️ Un vrai bug trouvé par les tests
+
+Mon premier code utilisait `Blob.stream()`. **jsdom ne l'implémente pas**, et
+`CompressionStream` existait malgré tout : la compression levait
+« `.stream is not a function` », et **l'export ne produisait rien, sans le
+moindre message**.
+
+Correctif : vérifier **les deux** (`CompressionStream` **et**
+`Blob.prototype.stream`), et à défaut produire le JSON non compressé.
+
+**Sans ces tests, le bouton aurait échoué en silence chez vous.**
+
+### ⚠️ Le fichier contient les mots de passe
+
+`pin_hash`, `password_hash`, `qr_token`, `machine_pin`. C'est **nécessaire**
+pour qu'une restauration rende les comptes utilisables — mais cela rend le
+fichier **aussi sensible que la base elle-même**.
+
+Le fichier a la même valeur qu'un trousseau de clés : ni Git, ni messagerie,
+ni dossier partagé. `.gitignore` couvre déjà `backups/`.
+
+### Un test du dépôt m'a attrapé
+
+`cablageRpc.test.js` exige que **tout** appel `rpc()` soit soit déclaré dans une
+migration du dépôt, soit inscrit sur une liste assumée. Mon nouvel appel a fait
+échouer la suite complète (**1 échec sur 3 465**). J'ai écrit la migration
+`20261205000006_export_sauvegarde.sql` — c'est la voie honnête, pas la liste.

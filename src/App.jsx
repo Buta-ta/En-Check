@@ -57,6 +57,7 @@ import PostePointage from './pages/PostePointage'
 // pointage : un seul écran pour le matériel de l'entrée.
 import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
+import ExportSauvegarde from './pages/ExportSauvegarde'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
@@ -304,6 +305,14 @@ function App() {
           <Route path="/admins" element={<AdminRoute requireSuperAdmin><AdminAccounts /></AdminRoute>} />
           <Route path="/admins/gestion-existante" element={<AdminRoute requireSuperAdmin><Navigate to="/admins" replace /></AdminRoute>} />
           <Route path="/mon-compte" element={<AdminRoute><MyAdminAccount /></AdminRoute>} />
+          {/* La seule copie qui survit a la disparition du projet Supabase.
+              Reservee au super-admin : le fichier contient les empreintes de
+              mots de passe, donc il vaut la base entiere. */}
+          <Route path="/export-sauvegarde" element={
+            <AdminRoute requireSuperAdmin>
+              <ExportSauvegarde />
+            </AdminRoute>
+          } />
           <Route path="/planning" element={
             <AdminRoute>
               <Planning />
