@@ -4,7 +4,7 @@
 // Avec demande de modification d'horaires / planning
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Calendar,
@@ -19,7 +19,6 @@ import {
   AlertCircle,
   CalendarDays,
   Briefcase,
-  User,
   Timer,
   Plus,
   X,
@@ -32,6 +31,7 @@ import EmployeeAuthService from '../../services/employeeAuthService'
 import HolidayService from '../../services/holidayService'
 import EmployeeLayout from '../../components/EmployeeLayout'
 import toast from 'react-hot-toast'
+import './EmployeeHoraires.css'
 
 function getDaysInMonth(year, month) {
   return new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
@@ -72,6 +72,7 @@ export default function EmployeeHoraires() {
 
   const [changeRequests, setChangeRequests] = useState([])
   const [showRequestModal, setShowRequestModal] = useState(false)
+  const requestModalRef = useRef(null)
   const [submittingRequest, setSubmittingRequest] = useState(false)
 
   const [requestForm, setRequestForm] = useState({
@@ -109,6 +110,28 @@ export default function EmployeeHoraires() {
   useEffect(() => {
     if (employee) loadHolidays(employee)
   }, [employee, calendarDate])
+
+  useEffect(() => {
+    if (!showRequestModal) return undefined
+    const previousFocus = document.activeElement
+    requestModalRef.current?.querySelector('button')?.focus()
+    return () => previousFocus?.focus?.()
+  }, [showRequestModal])
+
+  const handleModalKeyDown = (event) => {
+    if (event.key === 'Escape' && !submittingRequest) {
+      event.preventDefault()
+      setShowRequestModal(false)
+      return
+    }
+    if (event.key !== 'Tab') return
+    const controls = [...(requestModalRef.current?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])') || [])]
+    if (!controls.length) return
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+  }
 
   const loadInitialData = async (emp) => {
     setLoading(true)
@@ -380,214 +403,172 @@ export default function EmployeeHoraires() {
 
   return (
     <EmployeeLayout>
-      <style>{`
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes spinSlow {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        .schedule-card-hover { transition: all 0.25s ease; }
-        .schedule-card-hover:hover {
-          transform: translateY(-2px);
-          border-color: rgba(16,185,129,0.18) !important;
-          background: rgba(16,185,129,0.04) !important;
-        }
-        .calendar-day-hover:hover {
-          transform: translateY(-2px);
-          border-color: rgba(245,158,11,0.3) !important;
-        }
-        .toggle-btn:hover {
-          background: rgba(255,255,255,0.06) !important;
-        }
-        @media (max-width: 980px) {
-          .employee-planning-grid { grid-template-columns: 1fr !important; }
-        }
-        @media (max-width: 768px) {
-          .employee-planning-header { flex-direction: column !important; align-items: stretch !important; }
-          .employee-planning-toolbar { flex-direction: column !important; align-items: stretch !important; }
-          .employee-planning-calendar-cell { min-height: 84px !important; }
-          .employee-planning-summary { grid-template-columns: repeat(2, 1fr) !important; }
-          .employee-planning-form-row { grid-template-columns: 1fr !important; }
-        }
-        @media (max-width: 520px) {
-          .employee-planning-summary { grid-template-columns: 1fr !important; }
-          .employee-planning-calendar-cell { min-height: 76px !important; }
-        }
-      `}</style>
 
-      <div style={S.container}>
-        <div style={S.header} className="employee-planning-header">
+      <div className="hor-container">
+        <div className="hor-header-frame"><div className="hor-header employee-planning-header">
           <div>
-            <h1 style={S.title}>Mes horaires</h1>
-            <p style={S.subtitle}>Votre planning de travail en temps réel</p>
+            <h1 className="hor-title">Mes horaires</h1>
+            <p className="hor-subtitle">Votre planning de travail en temps réel</p>
           </div>
 
-          <div style={S.headerActions} className="employee-planning-toolbar">
-            <div style={S.viewSwitch}>
+          <div className="hor-headerActions employee-planning-toolbar">
+            <div className="hor-viewSwitch">
               <button
-                className="toggle-btn"
+                className={`hor-viewBtn ${viewMode === 'calendar' ? 'is-active' : ''}`}
+                aria-pressed={viewMode === 'calendar'}
                 onClick={() => setViewMode('calendar')}
-                style={{ ...S.viewBtn, ...(viewMode === 'calendar' ? S.viewBtnActive : {}) }}
               >
                 <CalendarDays size={15} />
                 <span>Calendrier</span>
               </button>
               <button
-                className="toggle-btn"
+                className={`hor-viewBtn ${viewMode === 'weekly' ? 'is-active' : ''}`}
+                aria-pressed={viewMode === 'weekly'}
                 onClick={() => setViewMode('weekly')}
-                style={{ ...S.viewBtn, ...(viewMode === 'weekly' ? S.viewBtnActive : {}) }}
               >
                 <Clock size={15} />
                 <span>Semaine</span>
               </button>
             </div>
 
-            <button onClick={handleOpenRequestModal} style={S.requestBtn}>
+            <button onClick={handleOpenRequestModal} className="hor-requestBtn">
               <Plus size={16} />
               <span>Demander une modification</span>
             </button>
           </div>
         </div>
 
+        </div>
+
         {loading ? (
-          <div style={S.loading}>
-            <div style={S.spinner}></div>
+          <div className="hor-loading" role="status" aria-label="Chargement des horaires">
+            <div className="hor-spinner"></div>
           </div>
         ) : !schedule ? (
-          <div style={S.empty}>
-            <Calendar size={48} color="#666" />
-            <h3 style={{ color: '#FFF', margin: 0 }}>Aucun horaire défini</h3>
-            <p style={{ color: '#666', fontSize: '14px' }}>
+          <div className="hor-empty">
+            <Calendar size={48} />
+            <h3 className="hor-emptyTitle">Aucun horaire défini</h3>
+            <p className="hor-emptyText">
               Votre administrateur n'a pas encore défini vos horaires de travail.
             </p>
           </div>
         ) : (
           <>
             {latestPendingRequest && (
-              <div style={S.pendingBanner}>
-                <div style={S.pendingBannerIcon}>
-                  <RefreshCw size={18} color="#F59E0B" />
+              <div className="hor-pendingBanner">
+                <div className="hor-pendingBannerIcon">
+                  <RefreshCw size={18} />
                 </div>
                 <div>
-                  <div style={S.pendingBannerTitle}>Demande de modification en attente</div>
-                  <div style={S.pendingBannerText}>
+                  <div className="hor-pendingBannerTitle">Demande de modification en attente</div>
+                  <div className="hor-pendingBannerText">
                     Votre demande du {new Date(latestPendingRequest.created_at).toLocaleDateString('fr-FR')} est en cours d’examen.
                   </div>
                 </div>
               </div>
             )}
 
-            <div style={S.summaryGrid} className="employee-planning-summary">
-              <div style={S.summaryCard}>
-                <div style={{ ...S.summaryIcon, background: 'rgba(16,185,129,0.14)' }}>
-                  <Clock size={20} color="#10B981" />
+            <div className="hor-summaryGrid employee-planning-summary">
+              <div className="hor-summaryCard">
+                <div className="hor-summaryIcon">
+                  <Clock size={20} />
                 </div>
                 <div>
-                  <span style={S.summaryValue}>{getStartTime()} - {getEndTime()}</span>
-                  <span style={S.summaryLabel}>Horaires</span>
+                  <span className="hor-summaryValue">{getStartTime()} - {getEndTime()}</span>
+                  <span className="hor-summaryLabel">Horaires</span>
                 </div>
               </div>
 
-              <div style={S.summaryCard}>
-                <div style={{ ...S.summaryIcon, background: 'rgba(245,158,11,0.14)' }}>
-                  <Coffee size={20} color="#F59E0B" />
+              <div className="hor-summaryCard">
+                <div className="hor-summaryIcon">
+                  <Coffee size={20} />
                 </div>
                 <div>
-                  <span style={S.summaryValue}>{hasBreak() ? `${getBreakStart()} - ${getBreakEnd()}` : 'Aucune'}</span>
-                  <span style={S.summaryLabel}>Pause</span>
+                  <span className="hor-summaryValue">{hasBreak() ? `${getBreakStart()} - ${getBreakEnd()}` : 'Aucune'}</span>
+                  <span className="hor-summaryLabel">Pause</span>
                 </div>
               </div>
 
-              <div style={S.summaryCard}>
-                <div style={{ ...S.summaryIcon, background: 'rgba(99,102,241,0.14)' }}>
-                  <AlertCircle size={20} color="#6366F1" />
+              <div className="hor-summaryCard">
+                <div className="hor-summaryIcon">
+                  <AlertCircle size={20} />
                 </div>
                 <div>
-                  <span style={S.summaryValue}>{getLateTolerance()} min</span>
-                  <span style={S.summaryLabel}>Tolérance retard</span>
+                  <span className="hor-summaryValue">{getLateTolerance()} min</span>
+                  <span className="hor-summaryLabel">Tolérance retard</span>
                 </div>
               </div>
 
-              <div style={S.summaryCard}>
-                <div style={{ ...S.summaryIcon, background: 'rgba(139,92,246,0.14)' }}>
-                  {schedule.use_custom_hours ? <Shield size={20} color="#8B5CF6" /> : <Briefcase size={20} color="#8B5CF6" />}
+              <div className="hor-summaryCard">
+                <div className="hor-summaryIcon">
+                  {schedule.use_custom_hours ? <Shield size={20} /> : <Briefcase size={20} />}
                 </div>
                 <div>
-                  <span style={S.summaryValue}>{schedule.use_custom_hours ? 'Personnalisé' : 'Entreprise'}</span>
-                  <span style={S.summaryLabel}>Type de planning</span>
+                  <span className="hor-summaryValue">{schedule.use_custom_hours ? 'Personnalisé' : 'Entreprise'}</span>
+                  <span className="hor-summaryLabel">Type de planning</span>
                 </div>
               </div>
             </div>
 
-            <div style={S.infoBanner}>
-              <div style={S.infoBannerIcon}>
-                <Sparkles size={18} color="#10B981" />
+            <div className="hor-infoBanner">
+              <div className="hor-infoBannerIcon">
+                <Sparkles size={18} />
               </div>
               <div>
-                <div style={S.infoTitle}>{getScheduleTypeLabel()}</div>
-                <div style={S.infoText}>{getScheduleTypeSubtitle()}</div>
+                <div className="hor-infoTitle">{getScheduleTypeLabel()}</div>
+                <div className="hor-infoText">{getScheduleTypeSubtitle()}</div>
               </div>
             </div>
 
-            <div style={S.mainGrid} className="employee-planning-grid">
-              <div style={S.mainCol}>
+            <div className="hor-mainGrid employee-planning-grid">
+              <div className="hor-mainCol">
                 {viewMode === 'weekly' && (
-                  <div style={S.card}>
-                    <div style={S.cardHeader}>
-                      <div style={S.cardHeaderLeft}>
-                        <div style={S.cardHeaderIcon}>
-                          <Clock size={18} color="#10B981" />
+                  <div className="hor-card">
+                    <div className="hor-cardHeader">
+                      <div className="hor-cardHeaderLeft">
+                        <div className="hor-cardHeaderIcon">
+                          <Clock size={18} />
                         </div>
                         <div>
-                          <h3 style={S.cardTitle}>Vue hebdomadaire</h3>
-                          <p style={S.cardSub}>Vos jours de travail et horaires associés</p>
+                          <h3 className="hor-cardTitle">Vue hebdomadaire</h3>
+                          <p className="hor-cardSub">Vos jours de travail et horaires associés</p>
                         </div>
                       </div>
                     </div>
 
-                    <div style={S.weekList}>
-                      {joursSemaine.map((jour, i) => {
+                    <div className="hor-weekList">
+                      {joursSemaine.map((jour) => {
                         const isWorkDay = getWorkDays().includes(jour.id)
                         const isToday = jour.id === todayId
                         return (
                           <div
                             key={jour.id}
-                            className="schedule-card-hover"
-                            style={{
-                              ...S.weekCard,
-                              ...(isWorkDay ? S.weekCardActive : {}),
-                              ...(isToday ? S.weekCardToday : {}),
-                              animation: `fadeInUp 0.3s ease ${i * 0.05}s forwards`,
-                              opacity: 0,
-                            }}
+                            className={`hor-weekCard ${isWorkDay ? 'is-work' : ''} ${isToday ? 'is-today' : ''}`}
                           >
-                            <div style={S.weekCardHeader}>
+                            <div className="hor-weekCardHeader">
                               <div>
-                                <span style={{ ...S.weekDayName, color: isWorkDay ? '#FFF' : '#666' }}>
+                                <span className="hor-weekDayName">
                                   {jour.nom}
                                 </span>
-                                {isToday && <span style={S.todayBadge}>Aujourd'hui</span>}
+                                {isToday && <span className="hor-todayBadge">Aujourd'hui</span>}
                               </div>
                             </div>
 
                             {isWorkDay ? (
-                              <div style={S.weekInfo}>
-                                <div style={S.weekInfoRow}>
-                                  <Sun size={15} color="#F59E0B" />
-                                  <span style={S.weekInfoText}>{getStartTime()} → {getEndTime()}</span>
+                              <div className="hor-weekInfo">
+                                <div className="hor-weekInfoRow">
+                                  <Sun size={15} />
+                                  <span className="hor-weekInfoText">{getStartTime()} → {getEndTime()}</span>
                                 </div>
                                 {hasBreak() && (
-                                  <div style={S.weekInfoRow}>
-                                    <Coffee size={15} color="#8B5CF6" />
-                                    <span style={S.weekInfoText}>Pause {getBreakStart()} - {getBreakEnd()}</span>
+                                  <div className="hor-weekInfoRow">
+                                    <Coffee size={15} />
+                                    <span className="hor-weekInfoText">Pause {getBreakStart()} - {getBreakEnd()}</span>
                                   </div>
                                 )}
                               </div>
                             ) : (
-                              <div style={S.weekOff}>Jour de repos</div>
+                              <div className="hor-weekOff">Jour de repos</div>
                             )}
                           </div>
                         )
@@ -597,114 +578,111 @@ export default function EmployeeHoraires() {
                 )}
 
                 {viewMode === 'calendar' && (
-                  <div style={S.card}>
-                    <div style={S.calendarHeader}>
-                      <button onClick={previousMonth} style={S.calendarNavBtn}>
+                  <div className="hor-card">
+                    <div className="hor-calendarHeader">
+                      <button type="button" aria-label="Mois précédent" onClick={previousMonth} className="hor-calendarNavBtn">
                         <ChevronLeft size={18} />
                       </button>
-                      <div style={{ textAlign: 'center' }}>
-                        <h3 style={S.cardTitle}>
+                      <div className="hor-centered">
+                        <h3 className="hor-cardTitle">
                           {calendarDate.toLocaleDateString('fr-FR', {
                             month: 'long',
                             year: 'numeric',
                           })}
                         </h3>
-                        <p style={S.cardSub}>Calendrier de vos horaires</p>
+                        <p className="hor-cardSub">Calendrier de vos horaires</p>
                       </div>
-                      <button onClick={nextMonth} style={S.calendarNavBtn}>
+                      <button type="button" aria-label="Mois suivant" onClick={nextMonth} className="hor-calendarNavBtn">
                         <ChevronRight size={18} />
                       </button>
                     </div>
 
-                    <div style={S.calendarGrid}>
+                    <div className="hor-calendarScroll" role="region" aria-label="Calendrier des horaires" tabIndex="0"><div className="hor-calendarGrid">
                       {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => (
-                        <div key={i} style={S.calendarDayHeader}>{d}</div>
+                        <div key={i} className="hor-calendarDayHeader">{d}</div>
                       ))}
 
                       {monthlyCalendar.map((cell, idx) => {
                         if (cell.empty) {
-                          return <div key={cell.key || `empty-${idx}`} style={S.calendarEmpty}></div>
+                          return <div key={cell.key || `empty-${idx}`} className="hor-calendarEmpty"></div>
                         }
 
                         const isSelected = selectedCalendarDay?.date === cell.date
 
                         return (
-                          <div
+                          <button
                             key={cell.key}
-                            className="calendar-day-hover employee-planning-calendar-cell"
+                            className={`hor-calendarCell ${cell.isWorkDay ? 'is-work' : ''} ${cell.isToday ? 'is-today' : ''} ${cell.isHoliday ? 'is-holiday' : ''} ${isSelected ? 'is-selected' : ''}`}
+                            type="button"
+                            aria-pressed={isSelected}
+                            aria-label={`${formatDateLongUTC(cell.date)}${cell.isToday ? ', aujourd’hui' : ''}${cell.isHoliday ? `, jour férié ${cell.holiday?.name || ''}` : ''}, ${cell.isWorkDay ? `travail à ${getStartTime()}` : 'repos'}`}
                             onClick={() => setSelectedCalendarDay(isSelected ? null : cell)}
-                            style={{
-                              ...S.calendarCell,
-                              ...(cell.isWorkDay ? S.calendarCellWork : {}),
-                              ...(cell.isToday ? S.calendarCellToday : {}),
-                              ...(cell.isHoliday ? S.calendarCellHoliday : {}),
-                              ...(isSelected ? S.calendarCellSelected : {}),
-                            }}
                           >
-                            <div style={S.calendarCellTop}>
-                              <span style={S.calendarCellDay}>{cell.day}</span>
-                              {cell.isHoliday && <span style={S.calendarHolidayEmoji}>🎌</span>}
+                            <div className="hor-calendarCellTop">
+                              <span className="hor-calendarCellDay">{cell.day}{cell.isToday && <span className="hor-calendarToday"> · Aujourd’hui</span>}</span>
+                              {cell.isHoliday && <CalendarDays size={14} aria-hidden="true" />}
                             </div>
 
                             {cell.isHoliday && (
-                              <div style={S.calendarHolidayName}>
-                                {cell.holiday?.name}
+                              <div className="hor-calendarHolidayName">
+                                Férié : {cell.holiday?.name}
                               </div>
                             )}
 
                             {cell.isWorkDay ? (
-                              <div style={S.calendarShiftChip}>
+                              <div className="hor-calendarShiftChip">
                                 {getStartTime()}
                               </div>
                             ) : (
-                              <div style={S.calendarRestChip}>Repos</div>
+                              <div className="hor-calendarRestChip">Repos</div>
                             )}
-                          </div>
+                          </button>
                         )
                       })}
                     </div>
 
-                    <div style={S.calendarLegend}>
-                      <div style={S.legendItem}>
-                        <div style={{ ...S.legendDot, background: '#10B981' }}></div>
-                        <span style={S.legendText}>Jour travaillé</span>
+                    </div>
+                    <div className="hor-calendarLegend">
+                      <div className="hor-legendItem">
+                        <div className="hor-legendDot" aria-hidden="true"></div>
+                        <span className="hor-legendText">Jour travaillé</span>
                       </div>
-                      <div style={S.legendItem}>
-                        <div style={{ ...S.legendDot, background: '#8B5CF6' }}></div>
-                        <span style={S.legendText}>Jour férié</span>
+                      <div className="hor-legendItem">
+                        <div className="hor-legendDot" aria-hidden="true"></div>
+                        <span className="hor-legendText">Jour férié</span>
                       </div>
-                      <div style={S.legendItem}>
-                        <div style={{ ...S.legendDot, background: '#F59E0B' }}></div>
-                        <span style={S.legendText}>Aujourd’hui</span>
+                      <div className="hor-legendItem">
+                        <div className="hor-legendDot" aria-hidden="true"></div>
+                        <span className="hor-legendText">Aujourd’hui</span>
                       </div>
                     </div>
                   </div>
                 )}
               </div>
 
-              <div style={S.sideCol}>
-                <div style={S.card}>
-                  <div style={S.cardHeader}>
-                    <div style={S.cardHeaderLeft}>
-                      <div style={S.cardHeaderIcon}>
-                        <CalendarDays size={18} color="#8B5CF6" />
+              <div className="hor-sideCol">
+                <div className="hor-card">
+                  <div className="hor-cardHeader">
+                    <div className="hor-cardHeaderLeft">
+                      <div className="hor-cardHeaderIcon">
+                        <CalendarDays size={18} />
                       </div>
                       <div>
-                        <h3 style={S.cardTitle}>Jours fériés entreprise</h3>
-                        <p style={S.cardSub}>Visibles en temps réel</p>
+                        <h3 className="hor-cardTitle">Jours fériés entreprise</h3>
+                        <p className="hor-cardSub">Visibles en temps réel</p>
                       </div>
                     </div>
                   </div>
 
-                  <div style={S.sideList}>
+                  <div className="hor-sideList">
                     {upcomingHolidays.length === 0 ? (
-                      <div style={S.emptyMini}>Aucun jour férié à venir</div>
+                      <div className="hor-emptyMini">Aucun jour férié à venir</div>
                     ) : (
                       upcomingHolidays.map(h => (
-                        <div key={h.id} style={S.sideItem}>
+                        <div key={h.id} className="hor-sideItem">
                           <div>
-                            <div style={S.sideItemTitle}>🎌 {h.name}</div>
-                            <div style={S.sideItemSub}>{formatDateShortUTC(h.date)}</div>
+                            <div className="hor-sideItemTitle">{h.name}</div>
+                            <div className="hor-sideItemSub">{formatDateShortUTC(h.date)}</div>
                           </div>
                         </div>
                       ))
@@ -713,105 +691,93 @@ export default function EmployeeHoraires() {
                 </div>
 
                 {selectedCalendarDay && !selectedCalendarDay.empty && (
-                  <div style={S.card}>
-                    <div style={S.cardHeader}>
-                      <div style={S.cardHeaderLeft}>
-                        <div style={S.cardHeaderIcon}>
-                          <Calendar size={18} color="#F59E0B" />
+                  <div className="hor-card">
+                    <div className="hor-cardHeader">
+                      <div className="hor-cardHeaderLeft">
+                        <div className="hor-cardHeaderIcon">
+                          <Calendar size={18} />
                         </div>
                         <div>
-                          <h3 style={S.cardTitle}>Détail du jour</h3>
-                          <p style={S.cardSub}>{formatDateLongUTC(selectedCalendarDay.date)}</p>
+                          <h3 className="hor-cardTitle">Détail du jour</h3>
+                          <p className="hor-cardSub">{formatDateLongUTC(selectedCalendarDay.date)}</p>
                         </div>
                       </div>
                     </div>
 
-                    <div style={S.dayDetailBox}>
+                    <div className="hor-dayDetailBox">
                       {selectedCalendarDay.isHoliday && (
-                        <div style={S.dayHighlightHoliday}>
-                          <span style={{ fontSize: 16 }}>🎌</span>
+                        <div className="hor-dayHighlightHoliday">
+                          <CalendarDays size={18} aria-hidden="true" />
                           <div>
-                            <div style={S.dayHighlightTitle}>{selectedCalendarDay.holiday?.name}</div>
-                            <div style={S.dayHighlightSub}>Jour férié entreprise</div>
+                            <div className="hor-dayHighlightTitle">{selectedCalendarDay.holiday?.name}</div>
+                            <div className="hor-dayHighlightSub">Jour férié entreprise</div>
                           </div>
                         </div>
                       )}
 
                       {selectedCalendarDay.isWorkDay ? (
-                        <div style={S.dayHighlightWork}>
-                          <CheckCircle size={18} color="#10B981" />
+                        <div className="hor-dayHighlightWork">
+                          <CheckCircle size={18} />
                           <div>
-                            <div style={S.dayHighlightTitle}>Jour travaillé</div>
-                            <div style={S.dayHighlightSub}>
+                            <div className="hor-dayHighlightTitle">Jour travaillé</div>
+                            <div className="hor-dayHighlightSub">
                               {getStartTime()} → {getEndTime()}
                               {hasBreak() && ` • Pause ${getBreakStart()} - ${getBreakEnd()}`}
                             </div>
                           </div>
                         </div>
                       ) : (
-                        <div style={S.dayHighlightRest}>
-                          <Calendar size={18} color="#666" />
+                        <div className="hor-dayHighlightRest">
+                          <Calendar size={18} />
                           <div>
-                            <div style={S.dayHighlightTitle}>Jour de repos</div>
-                            <div style={S.dayHighlightSub}>Aucun horaire prévu</div>
+                            <div className="hor-dayHighlightTitle">Jour de repos</div>
+                            <div className="hor-dayHighlightSub">Aucun horaire prévu</div>
                           </div>
                         </div>
                       )}
 
-                      <div style={S.dayMiniGrid}>
-                        <div style={S.dayMiniCard}>
-                          <span style={S.dayMiniLabel}>Type</span>
-                          <span style={S.dayMiniValue}>{schedule.use_custom_hours ? 'Personnalisé' : 'Entreprise'}</span>
+                      <div className="hor-dayMiniGrid">
+                        <div className="hor-dayMiniCard">
+                          <span className="hor-dayMiniLabel">Type</span>
+                          <span className="hor-dayMiniValue">{schedule.use_custom_hours ? 'Personnalisé' : 'Entreprise'}</span>
                         </div>
-                        <div style={S.dayMiniCard}>
-                          <span style={S.dayMiniLabel}>Tolérance</span>
-                          <span style={S.dayMiniValue}>{getLateTolerance()} min</span>
+                        <div className="hor-dayMiniCard">
+                          <span className="hor-dayMiniLabel">Tolérance</span>
+                          <span className="hor-dayMiniValue">{getLateTolerance()} min</span>
                         </div>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <div style={S.card}>
-                  <div style={S.cardHeader}>
-                    <div style={S.cardHeaderLeft}>
-                      <div style={S.cardHeaderIcon}>
-                        <MessageSquare size={18} color="#F59E0B" />
+                <div className="hor-card">
+                  <div className="hor-cardHeader">
+                    <div className="hor-cardHeaderLeft">
+                      <div className="hor-cardHeaderIcon">
+                        <MessageSquare size={18} />
                       </div>
                       <div>
-                        <h3 style={S.cardTitle}>Mes demandes</h3>
-                        <p style={S.cardSub}>Historique des demandes de changement</p>
+                        <h3 className="hor-cardTitle">Mes demandes</h3>
+                        <p className="hor-cardSub">Historique des demandes de changement</p>
                       </div>
                     </div>
                   </div>
 
-                  <div style={S.sideList}>
+                  <div className="hor-sideList">
                     {changeRequests.length === 0 ? (
-                      <div style={S.emptyMini}>Aucune demande envoyée</div>
+                      <div className="hor-emptyMini">Aucune demande envoyée</div>
                     ) : (
                       changeRequests.slice(0, 6).map(req => (
-                        <div key={req.id} style={S.sideItem}>
+                        <div key={req.id} className="hor-sideItem">
                           <div>
-                            <div style={S.sideItemTitle}>
+                            <div className="hor-sideItemTitle">
                               {req.use_custom_hours ? 'Horaires personnalisés' : 'Changement de planning'}
                             </div>
-                            <div style={S.sideItemSub}>
+                            <div className="hor-sideItemSub">
                               {new Date(req.created_at).toLocaleDateString('fr-FR')}
                             </div>
                           </div>
-                          <div style={{
-                            ...S.requestStatusBadge,
-                            background: req.status === 'pending'
-                              ? 'rgba(245,158,11,0.12)'
-                              : req.status === 'approved'
-                                ? 'rgba(16,185,129,0.12)'
-                                : 'rgba(239,68,68,0.12)',
-                            color: req.status === 'pending'
-                              ? '#F59E0B'
-                              : req.status === 'approved'
-                                ? '#10B981'
-                                : '#EF4444',
-                          }}>
+                          <div className="hor-requestStatusBadge">
                             {req.status === 'pending' ? 'En attente' : req.status === 'approved' ? 'Approuvée' : 'Refusée'}
                           </div>
                         </div>
@@ -826,34 +792,31 @@ export default function EmployeeHoraires() {
 
         {/* MODAL DEMANDE */}
         {showRequestModal && (
-          <div style={S.modalOverlay} onClick={() => !submittingRequest && setShowRequestModal(false)}>
-            <div style={S.modal} onClick={e => e.stopPropagation()}>
-              <div style={S.modalHeader}>
-                <div style={S.modalHeaderLeft}>
-                  <div style={S.modalIcon}>
-                    <MessageSquare size={20} color="#F59E0B" />
+          <div className="hor-modalOverlay" onClick={() => !submittingRequest && setShowRequestModal(false)}>
+            <div className="hor-modal" ref={requestModalRef} role="dialog" aria-modal="true" aria-labelledby="hor-modal-title" onKeyDown={handleModalKeyDown} onClick={e => e.stopPropagation()}>
+              <div className="hor-modalHeader">
+                <div className="hor-modalHeaderLeft">
+                  <div className="hor-modalIcon">
+                    <MessageSquare size={20} />
                   </div>
                   <div>
-                    <h3 style={S.modalTitle}>Demander une modification</h3>
-                    <p style={S.modalSubtitle}>Votre demande sera envoyée à l’administrateur</p>
+                    <h3 id="hor-modal-title" className="hor-modalTitle">Demander une modification</h3>
+                    <p className="hor-modalSubtitle">Votre demande sera envoyée à l’administrateur</p>
                   </div>
                 </div>
-                <button onClick={() => setShowRequestModal(false)} style={S.closeBtn}>
+                <button type="button" aria-label="Fermer" onClick={() => setShowRequestModal(false)} className="hor-closeBtn" disabled={submittingRequest}>
                   <X size={18} />
                 </button>
               </div>
 
-              <div style={S.modalBody}>
-                <div style={S.formGroup}>
-                  <label style={S.formLabel}>Type de demande</label>
-                  <div style={S.choiceRow}>
+              <div className="hor-modalBody">
+                <div className="hor-formGroup">
+                  <label className="hor-formLabel">Type de demande</label>
+                  <div className="hor-choiceRow">
                     <button
                       type="button"
                       onClick={() => setRequestForm({ ...requestForm, use_custom_hours: false })}
-                      style={{
-                        ...S.choiceBtn,
-                        ...(!requestForm.use_custom_hours ? S.choiceBtnActive : {})
-                      }}
+                      className={`hor-choiceBtn ${!requestForm.use_custom_hours ? 'is-active' : ''}`} aria-pressed={!requestForm.use_custom_hours}
                     >
                       <Briefcase size={15} />
                       <span>Planning existant</span>
@@ -861,10 +824,7 @@ export default function EmployeeHoraires() {
                     <button
                       type="button"
                       onClick={() => setRequestForm({ ...requestForm, use_custom_hours: true })}
-                      style={{
-                        ...S.choiceBtn,
-                        ...(requestForm.use_custom_hours ? S.choiceBtnActive : {})
-                      }}
+                      className={`hor-choiceBtn ${requestForm.use_custom_hours ? 'is-active' : ''}`} aria-pressed={requestForm.use_custom_hours}
                     >
                       <Shield size={15} />
                       <span>Horaire personnalisé</span>
@@ -873,12 +833,12 @@ export default function EmployeeHoraires() {
                 </div>
 
                 {!requestForm.use_custom_hours ? (
-                  <div style={S.formGroup}>
-                    <label style={S.formLabel}>Planning demandé</label>
-                    <select
+                  <div className="hor-formGroup">
+                    <label className="hor-formLabel" htmlFor="hor-request-schedule">Planning demandé</label>
+                    <select id="hor-request-schedule"
                       value={requestForm.requested_schedule_id}
                       onChange={e => setRequestForm({ ...requestForm, requested_schedule_id: e.target.value })}
-                      style={S.select}
+                      className="hor-select"
                     >
                       <option value="">-- Sélectionner un planning --</option>
                       {availableSchedules.map(s => (
@@ -890,29 +850,29 @@ export default function EmployeeHoraires() {
                   </div>
                 ) : (
                   <>
-                    <div className="employee-planning-form-row" style={S.formRow}>
-                      <div style={S.formGroup}>
-                        <label style={S.formLabel}>Heure d’arrivée</label>
-                        <input
+                    <div className="employee-planning-form-row hor-formRow">
+                      <div className="hor-formGroup">
+                        <label className="hor-formLabel" htmlFor="hor-request-start">Heure d’arrivée</label>
+                        <input id="hor-request-start"
                           type="time"
                           value={requestForm.requested_start_time}
                           onChange={e => setRequestForm({ ...requestForm, requested_start_time: e.target.value })}
-                          style={S.input}
+                          className="hor-input"
                         />
                       </div>
-                      <div style={S.formGroup}>
-                        <label style={S.formLabel}>Heure de départ</label>
-                        <input
+                      <div className="hor-formGroup">
+                        <label className="hor-formLabel" htmlFor="hor-request-end">Heure de départ</label>
+                        <input id="hor-request-end"
                           type="time"
                           value={requestForm.requested_end_time}
                           onChange={e => setRequestForm({ ...requestForm, requested_end_time: e.target.value })}
-                          style={S.input}
+                          className="hor-input"
                         />
                       </div>
                     </div>
 
-                    <div style={S.formGroup}>
-                      <label style={S.checkboxRow}>
+                    <div className="hor-formGroup">
+                      <label className="hor-checkboxRow">
                         <input
                           type="checkbox"
                           checked={requestForm.requested_has_break}
@@ -923,40 +883,37 @@ export default function EmployeeHoraires() {
                     </div>
 
                     {requestForm.requested_has_break && (
-                      <div className="employee-planning-form-row" style={S.formRow}>
-                        <div style={S.formGroup}>
-                          <label style={S.formLabel}>Début pause</label>
-                          <input
+                      <div className="employee-planning-form-row hor-formRow">
+                        <div className="hor-formGroup">
+                          <label className="hor-formLabel" htmlFor="hor-request-break-start">Début pause</label>
+                          <input id="hor-request-break-start"
                             type="time"
                             value={requestForm.requested_break_start}
                             onChange={e => setRequestForm({ ...requestForm, requested_break_start: e.target.value })}
-                            style={S.input}
+                            className="hor-input"
                           />
                         </div>
-                        <div style={S.formGroup}>
-                          <label style={S.formLabel}>Fin pause</label>
-                          <input
+                        <div className="hor-formGroup">
+                          <label className="hor-formLabel" htmlFor="hor-request-break-end">Fin pause</label>
+                          <input id="hor-request-break-end"
                             type="time"
                             value={requestForm.requested_break_end}
                             onChange={e => setRequestForm({ ...requestForm, requested_break_end: e.target.value })}
-                            style={S.input}
+                            className="hor-input"
                           />
                         </div>
                       </div>
                     )}
 
-                    <div style={S.formGroup}>
-                      <label style={S.formLabel}>Jours demandés</label>
-                      <div style={S.daysGrid}>
+                    <div className="hor-formGroup">
+                      <label className="hor-formLabel">Jours demandés</label>
+                      <div className="hor-daysGrid">
                         {joursSemaine.map(jour => (
                           <button
                             key={jour.id}
                             type="button"
                             onClick={() => toggleRequestDay(jour.id)}
-                            style={{
-                              ...S.dayBtn,
-                              ...(requestForm.requested_work_days.includes(jour.id) ? S.dayBtnActive : {})
-                            }}
+                            className={`hor-dayBtn ${requestForm.requested_work_days.includes(jour.id) ? 'is-active' : ''}`} aria-pressed={requestForm.requested_work_days.includes(jour.id)}
                           >
                             {jour.court}
                           </button>
@@ -966,26 +923,26 @@ export default function EmployeeHoraires() {
                   </>
                 )}
 
-                <div style={S.formGroup}>
-                  <label style={S.formLabel}>Motif de la demande *</label>
-                  <textarea
+                <div className="hor-formGroup">
+                  <label className="hor-formLabel" htmlFor="hor-request-reason">Motif de la demande *</label>
+                  <textarea id="hor-request-reason"
                     value={requestForm.reason}
                     onChange={e => setRequestForm({ ...requestForm, reason: e.target.value })}
                     placeholder="Expliquez pourquoi vous souhaitez modifier vos horaires..."
-                    style={S.textarea}
+                    className="hor-textarea"
                     rows={4}
                   />
                 </div>
               </div>
 
-              <div style={S.modalFooter}>
-                <button onClick={() => setShowRequestModal(false)} style={S.cancelBtn} disabled={submittingRequest}>
+              <div className="hor-modalFooter">
+                <button onClick={() => setShowRequestModal(false)} className="hor-cancelBtn" disabled={submittingRequest}>
                   Annuler
                 </button>
-                <button onClick={handleSubmitRequest} style={S.submitBtn} disabled={submittingRequest}>
+                <button onClick={handleSubmitRequest} className="hor-submitBtn" disabled={submittingRequest}>
                   {submittingRequest ? (
                     <>
-                      <RefreshCw size={15} style={{ animation: 'spinSlow 0.8s linear infinite' }} />
+                      <RefreshCw size={15}  />
                       <span>Envoi...</span>
                     </>
                   ) : (
@@ -1002,763 +959,4 @@ export default function EmployeeHoraires() {
       </div>
     </EmployeeLayout>
   )
-}
-
-const S = {
-  container: { display: 'flex', flexDirection: 'column', gap: '20px' },
-
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '12px',
-    flexWrap: 'wrap',
-  },
-  title: { color: '#FFF', fontSize: '24px', fontWeight: '700', margin: 0 },
-  subtitle: { color: '#666', fontSize: '14px', margin: '4px 0 0 0' },
-  headerActions: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    flexWrap: 'wrap',
-  },
-  viewSwitch: {
-    display: 'flex',
-    background: 'rgba(20,20,35,0.8)',
-    borderRadius: '12px',
-    padding: '4px',
-    border: '1px solid rgba(255,255,255,0.06)',
-  },
-  viewBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    padding: '9px 12px',
-    border: 'none',
-    background: 'transparent',
-    borderRadius: '8px',
-    color: '#888',
-    cursor: 'pointer',
-    fontWeight: '600',
-    fontSize: '12px',
-    fontFamily: 'inherit',
-  },
-  viewBtnActive: {
-    background: 'rgba(16,185,129,0.12)',
-    color: '#10B981',
-  },
-  requestBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    background: 'linear-gradient(135deg, #F59E0B, #D97706)',
-    color: '#000',
-    border: 'none',
-    borderRadius: '12px',
-    padding: '11px 16px',
-    fontWeight: '700',
-    fontSize: '13px',
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-  },
-
-  loading: {
-    display: 'flex',
-    justifyContent: 'center',
-    padding: '60px',
-  },
-  spinner: {
-    width: '40px', height: '40px',
-    border: '3px solid rgba(255,255,255,0.06)',
-    borderTopColor: '#10B981', borderRadius: '50%',
-    animation: 'spinSlow 0.8s linear infinite',
-  },
-
-  empty: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '16px',
-    padding: '60px 20px',
-    background: 'rgba(20, 20, 35, 0.5)',
-    borderRadius: '20px',
-    border: '1px solid rgba(255,255,255,0.04)',
-    textAlign: 'center',
-  },
-
-  pendingBanner: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '12px',
-    padding: '14px 16px',
-    background: 'rgba(245,158,11,0.08)',
-    border: '1px solid rgba(245,158,11,0.16)',
-    borderRadius: '16px',
-  },
-  pendingBannerIcon: {
-    width: '38px',
-    height: '38px',
-    borderRadius: '12px',
-    background: 'rgba(245,158,11,0.14)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  pendingBannerTitle: {
-    color: '#F59E0B',
-    fontSize: '14px',
-    fontWeight: '700',
-  },
-  pendingBannerText: {
-    color: '#D6B570',
-    fontSize: '12px',
-    marginTop: '3px',
-    lineHeight: '1.5',
-  },
-
-  summaryGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-    gap: '12px',
-  },
-  summaryCard: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    padding: '16px',
-    background: 'rgba(20, 20, 35, 0.72)',
-    borderRadius: '16px',
-    border: '1px solid rgba(255,255,255,0.06)',
-  },
-  summaryIcon: {
-    width: '42px',
-    height: '42px',
-    borderRadius: '12px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  summaryValue: {
-    display: 'block',
-    color: '#FFF',
-    fontSize: '16px',
-    fontWeight: '700',
-    lineHeight: 1.2,
-  },
-  summaryLabel: {
-    display: 'block',
-    color: '#666',
-    fontSize: '11px',
-    marginTop: '4px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px',
-  },
-
-  infoBanner: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '12px',
-    padding: '16px',
-    background: 'rgba(16,185,129,0.06)',
-    border: '1px solid rgba(16,185,129,0.15)',
-    borderRadius: '16px',
-  },
-  infoBannerIcon: {
-    width: '38px',
-    height: '38px',
-    borderRadius: '12px',
-    background: 'rgba(16,185,129,0.12)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  infoTitle: {
-    color: '#10B981',
-    fontSize: '14px',
-    fontWeight: '700',
-    marginBottom: '2px',
-  },
-  infoText: {
-    color: '#A7F3D0',
-    fontSize: '12px',
-    lineHeight: 1.5,
-  },
-
-  mainGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1.6fr) minmax(320px, 0.95fr)',
-    gap: '16px',
-    alignItems: 'start',
-  },
-  mainCol: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-  },
-  sideCol: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-  },
-
-  card: {
-    background: 'rgba(20, 20, 35, 0.72)',
-    borderRadius: '20px',
-    border: '1px solid rgba(255,255,255,0.06)',
-    padding: '18px',
-  },
-  cardHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '10px',
-    marginBottom: '16px',
-    flexWrap: 'wrap',
-  },
-  cardHeaderLeft: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-  },
-  cardHeaderIcon: {
-    width: '34px',
-    height: '34px',
-    borderRadius: '10px',
-    background: 'rgba(16,185,129,0.1)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  cardTitle: {
-    color: '#FFF',
-    fontSize: '16px',
-    fontWeight: '700',
-    margin: 0,
-    textTransform: 'capitalize',
-  },
-  cardSub: {
-    color: '#666',
-    fontSize: '12px',
-    margin: '3px 0 0 0',
-  },
-
-  weekList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '10px',
-  },
-  weekCard: {
-    padding: '16px',
-    background: 'rgba(255,255,255,0.03)',
-    borderRadius: '14px',
-    border: '1px solid rgba(255,255,255,0.05)',
-  },
-  weekCardActive: {
-    background: 'rgba(16,185,129,0.05)',
-    borderColor: 'rgba(16,185,129,0.14)',
-  },
-  weekCardToday: {
-    borderColor: 'rgba(245,158,11,0.3)',
-    boxShadow: '0 0 0 1px rgba(245,158,11,0.15)',
-  },
-  weekCardHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '10px',
-  },
-  weekDayName: {
-    fontSize: '15px',
-    fontWeight: '700',
-  },
-  todayBadge: {
-    background: 'rgba(245, 158, 11, 0.15)',
-    color: '#F59E0B',
-    padding: '2px 8px',
-    borderRadius: '6px',
-    fontSize: '10px',
-    fontWeight: '700',
-  },
-  weekInfo: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '7px',
-  },
-  weekInfoRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-  },
-  weekInfoText: {
-    color: '#E5E5E5',
-    fontSize: '13px',
-    fontWeight: '500',
-  },
-  weekOff: {
-    color: '#666',
-    fontSize: '13px',
-    fontStyle: 'italic',
-  },
-
-  calendarHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '10px',
-    marginBottom: '16px',
-  },
-  calendarNavBtn: {
-    width: '38px',
-    height: '38px',
-    borderRadius: '10px',
-    background: 'rgba(245,158,11,0.08)',
-    border: '1px solid rgba(245,158,11,0.18)',
-    color: '#F59E0B',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-  },
-  calendarGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(7, 1fr)',
-    gap: '4px',
-  },
-  calendarDayHeader: {
-    textAlign: 'center',
-    color: '#888',
-    fontSize: '11px',
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: '1px',
-    padding: '8px 0',
-  },
-  calendarEmpty: {
-    minHeight: '96px',
-    borderRadius: '12px',
-    border: '1px solid transparent',
-  },
-  calendarCell: {
-    minHeight: '96px',
-    background: 'rgba(255,255,255,0.02)',
-    borderRadius: '12px',
-    border: '1px solid rgba(255,255,255,0.05)',
-    padding: '8px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-    cursor: 'pointer',
-    transition: 'all 0.2s ease',
-  },
-  calendarCellWork: {
-    background: 'rgba(16,185,129,0.04)',
-    borderColor: 'rgba(16,185,129,0.12)',
-  },
-  calendarCellToday: {
-    borderColor: 'rgba(245,158,11,0.35)',
-  },
-  calendarCellHoliday: {
-    background: 'rgba(139,92,246,0.05)',
-    borderColor: 'rgba(139,92,246,0.14)',
-  },
-  calendarCellSelected: {
-    background: 'rgba(245,158,11,0.08)',
-    borderColor: 'rgba(245,158,11,0.3)',
-  },
-  calendarCellTop: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  calendarCellDay: {
-    color: '#FFF',
-    fontSize: '12px',
-    fontWeight: '700',
-  },
-  calendarHolidayEmoji: {
-    fontSize: '11px',
-  },
-  calendarHolidayName: {
-    color: '#A78BFA',
-    fontSize: '9px',
-    fontWeight: '700',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
-  calendarShiftChip: {
-    marginTop: 'auto',
-    alignSelf: 'flex-start',
-    background: 'rgba(16,185,129,0.14)',
-    border: '1px solid rgba(16,185,129,0.2)',
-    color: '#10B981',
-    fontSize: '10px',
-    fontWeight: '700',
-    padding: '3px 7px',
-    borderRadius: '8px',
-  },
-  calendarRestChip: {
-    marginTop: 'auto',
-    alignSelf: 'flex-start',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.08)',
-    color: '#666',
-    fontSize: '10px',
-    fontWeight: '700',
-    padding: '3px 7px',
-    borderRadius: '8px',
-  },
-  calendarLegend: {
-    display: 'flex',
-    gap: '14px',
-    flexWrap: 'wrap',
-    marginTop: '14px',
-    paddingTop: '14px',
-    borderTop: '1px solid rgba(255,255,255,0.06)',
-  },
-  legendItem: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-  },
-  legendDot: {
-    width: '10px',
-    height: '10px',
-    borderRadius: '50%',
-  },
-  legendText: {
-    color: '#888',
-    fontSize: '12px',
-  },
-
-  sideList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '10px',
-  },
-  sideItem: {
-    background: 'rgba(255,255,255,0.03)',
-    border: '1px solid rgba(255,255,255,0.05)',
-    borderRadius: '14px',
-    padding: '12px 14px',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '10px',
-  },
-  sideItemTitle: {
-    color: '#FFF',
-    fontSize: '13px',
-    fontWeight: '700',
-  },
-  sideItemSub: {
-    color: '#888',
-    fontSize: '11px',
-    marginTop: '3px',
-  },
-  requestStatusBadge: {
-    padding: '4px 9px',
-    borderRadius: '999px',
-    fontSize: '10px',
-    fontWeight: '700',
-    flexShrink: 0,
-  },
-
-  dayDetailBox: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  dayHighlightHoliday: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '10px',
-    background: 'rgba(139,92,246,0.08)',
-    border: '1px solid rgba(139,92,246,0.18)',
-    borderRadius: '14px',
-    padding: '14px',
-  },
-  dayHighlightWork: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '10px',
-    background: 'rgba(16,185,129,0.08)',
-    border: '1px solid rgba(16,185,129,0.18)',
-    borderRadius: '14px',
-    padding: '14px',
-  },
-  dayHighlightRest: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '10px',
-    background: 'rgba(255,255,255,0.03)',
-    border: '1px solid rgba(255,255,255,0.08)',
-    borderRadius: '14px',
-    padding: '14px',
-  },
-  dayHighlightTitle: {
-    color: '#FFF',
-    fontSize: '14px',
-    fontWeight: '700',
-  },
-  dayHighlightSub: {
-    color: '#888',
-    fontSize: '12px',
-    marginTop: '3px',
-    lineHeight: '1.5',
-  },
-  dayMiniGrid: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '10px',
-  },
-  dayMiniCard: {
-    background: 'rgba(255,255,255,0.03)',
-    border: '1px solid rgba(255,255,255,0.05)',
-    borderRadius: '12px',
-    padding: '12px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '6px',
-  },
-  dayMiniLabel: {
-    color: '#666',
-    fontSize: '11px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px',
-    fontWeight: '700',
-  },
-  dayMiniValue: {
-    color: '#FFF',
-    fontSize: '13px',
-    fontWeight: '700',
-  },
-
-  emptyMini: {
-    padding: '16px',
-    textAlign: 'center',
-    color: '#666',
-    fontSize: '13px',
-    background: 'rgba(255,255,255,0.02)',
-    borderRadius: '12px',
-    border: '1px dashed rgba(255,255,255,0.08)',
-  },
-
-  modalOverlay: {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(0,0,0,0.82)',
-    backdropFilter: 'blur(10px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '16px',
-    zIndex: 300,
-  },
-  modal: {
-    width: '100%',
-    maxWidth: '560px',
-    background: '#141423',
-    border: '1px solid rgba(255,255,255,0.08)',
-    borderRadius: '20px',
-    overflow: 'hidden',
-    boxShadow: '0 20px 80px rgba(0,0,0,0.6)',
-  },
-  modalHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '18px 20px',
-    borderBottom: '1px solid rgba(255,255,255,0.06)',
-  },
-  modalHeaderLeft: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-  },
-  modalIcon: {
-    width: '40px',
-    height: '40px',
-    borderRadius: '12px',
-    background: 'rgba(245,158,11,0.12)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalTitle: {
-    color: '#FFF',
-    fontSize: '17px',
-    fontWeight: '700',
-    margin: 0,
-  },
-  modalSubtitle: {
-    color: '#666',
-    fontSize: '12px',
-    margin: '3px 0 0 0',
-  },
-  closeBtn: {
-    width: '34px',
-    height: '34px',
-    borderRadius: '10px',
-    border: 'none',
-    background: 'rgba(255,255,255,0.06)',
-    color: '#888',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-  },
-  modalBody: {
-    padding: '20px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-  },
-  formGroup: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  formLabel: {
-    color: '#E5E5E5',
-    fontSize: '13px',
-    fontWeight: '600',
-  },
-  formRow: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '12px',
-  },
-  select: {
-    width: '100%',
-    padding: '12px 14px',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.08)',
-    borderRadius: '12px',
-    color: '#FFF',
-    fontSize: '14px',
-    outline: 'none',
-    fontFamily: 'inherit',
-  },
-  input: {
-    width: '100%',
-    padding: '12px 14px',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.08)',
-    borderRadius: '12px',
-    color: '#FFF',
-    fontSize: '14px',
-    outline: 'none',
-    fontFamily: 'inherit',
-    boxSizing: 'border-box',
-  },
-  textarea: {
-    width: '100%',
-    padding: '12px 14px',
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(255,255,255,0.08)',
-    borderRadius: '12px',
-    color: '#FFF',
-    fontSize: '14px',
-    outline: 'none',
-    fontFamily: 'inherit',
-    boxSizing: 'border-box',
-    resize: 'vertical',
-    minHeight: '90px',
-  },
-  choiceRow: {
-    display: 'flex',
-    gap: '8px',
-    flexWrap: 'wrap',
-  },
-  choiceBtn: {
-    flex: 1,
-    minWidth: '180px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    padding: '12px 14px',
-    borderRadius: '12px',
-    border: '1px solid rgba(255,255,255,0.08)',
-    background: 'rgba(255,255,255,0.03)',
-    color: '#888',
-    cursor: 'pointer',
-    fontWeight: '600',
-    fontSize: '13px',
-    fontFamily: 'inherit',
-  },
-  choiceBtnActive: {
-    background: 'rgba(245,158,11,0.12)',
-    color: '#F59E0B',
-    borderColor: 'rgba(245,158,11,0.22)',
-  },
-  checkboxRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    color: '#E5E5E5',
-    fontSize: '13px',
-    fontWeight: '500',
-  },
-  daysGrid: {
-    display: 'flex',
-    gap: '8px',
-    flexWrap: 'wrap',
-  },
-  dayBtn: {
-    padding: '10px 14px',
-    border: '1px solid rgba(255,255,255,0.1)',
-    borderRadius: '10px',
-    background: 'rgba(255,255,255,0.05)',
-    cursor: 'pointer',
-    fontSize: '13px',
-    fontWeight: '600',
-    color: '#888',
-    transition: 'all 0.2s',
-    fontFamily: 'inherit',
-  },
-  dayBtnActive: {
-    background: 'linear-gradient(135deg, #F59E0B, #D97706)',
-    borderColor: '#F59E0B',
-    color: '#000',
-  },
-  modalFooter: {
-    display: 'flex',
-    gap: '12px',
-    padding: '16px 20px',
-    borderTop: '1px solid rgba(255,255,255,0.06)',
-  },
-  cancelBtn: {
-    flex: 1,
-    padding: '13px',
-    borderRadius: '12px',
-    border: '1px solid rgba(255,255,255,0.08)',
-    background: 'rgba(255,255,255,0.05)',
-    color: '#E5E5E5',
-    fontWeight: '600',
-    fontSize: '14px',
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-  },
-  submitBtn: {
-    flex: 1,
-    padding: '13px',
-    borderRadius: '12px',
-    border: 'none',
-    background: 'linear-gradient(135deg, #F59E0B, #D97706)',
-    color: '#000',
-    fontWeight: '700',
-    fontSize: '14px',
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-  },
 }

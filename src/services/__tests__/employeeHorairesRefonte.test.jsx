@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import EmployeeHoraires from '../../pages/employee/EmployeeHoraires'
+
+const mock = vi.hoisted(() => ({ employee: null, schedule: null, schedules: [], requests: [], holidays: [], inserted: [], insertError: null, success: vi.fn(), error: vi.fn() }))
+vi.mock('../../services/employeeAuthService', () => ({ default: { getEmployee: () => mock.employee } }))
+vi.mock('../../components/EmployeeLayout', () => ({ default: ({ children }) => <div>{children}</div> }))
+vi.mock('react-hot-toast', () => ({ default: { success: mock.success, error: mock.error } }))
+vi.mock('../../lib/db', () => ({ db: () => ({ from: table => {
+  const q = {
+    select: () => q, eq: () => q,
+    maybeSingle: async () => ({ data: mock.schedule, error: null }),
+    order: async () => ({ data: table === 'work_schedules' ? mock.schedules : mock.requests, error: null }),
+    insert: async payload => { mock.inserted.push(payload); return { error: mock.insertError } },
+  }
+  return q
+} }) }))
+vi.mock('../../services/holidayService', () => ({ default: {
+  getHolidaysForEnterprise: async () => mock.holidays,
+  buildHolidaySet: hs => new Set(hs.map(h => h.date)),
+  buildHolidayMap: hs => new Map(hs.map(h => [h.date, h])),
+} }))
+let host, root, path
+function Observer() { path = useLocation().pathname; return null }
+async function render() { await act(async () => root.render(<MemoryRouter initialEntries={['/employee/horaires']}><Observer /><EmployeeHoraires /></MemoryRouter>)) }
+const click = async el => { expect(el).toBeTruthy(); await act(async () => el.click()) }
+const byText = text => [...host.querySelectorAll('button')].find(el => el.textContent.trim() === text)
+const inputValue = async (el, value) => { await act(async () => { const setter = Object.getOwnPropertyDescriptor(el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set; setter.call(el, value); el.dispatchEvent(new Event('input', { bubbles:true })) }) }
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-09T12:00:00Z'))
+  mock.employee = { id:'e1', enterprise_id:'ent1', features:{ planning:true } }
+  const work = { id:'s1', name:'Standard', start_time:'08:00:00', end_time:'17:00:00', has_break:true, break_start:'12:00:00', break_end:'13:00:00', work_days:[1,2,3,4,5], late_tolerance_minutes:15 }
+  mock.schedule = { schedule_id:'s1', use_custom_hours:false, work_schedules:work }
+  mock.schedules = [work]; mock.requests = [{id:'r1',created_at:'2026-11-03T10:00:00Z',status:'pending',use_custom_hours:true}]
+  mock.holidays = [{id:'h1',date:'2026-11-11',name:'Férié test',is_worked:false}]
+  mock.inserted = []; mock.insertError = null; mock.success.mockClear(); mock.error.mockClear()
+  host=document.createElement('div'); document.body.append(host); root=createRoot(host)
+})
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.useRealTimers(); vi.restoreAllMocks() })
+describe('Mes horaires : présentation et fonctions existantes', () => {
+  it('conserve les horaires, calendrier, demande en attente, fériés et détail du jour', async () => {
+    await render()
+    expect(host.querySelector('h1').textContent).toBe('Mes horaires')
+    expect(host.querySelector('.hor-header-frame .hor-header')).not.toBeNull()
+    expect(host.textContent).toContain('08:00 - 17:00'); expect(host.textContent).toContain('12:00 - 13:00')
+    expect(host.textContent).toContain('Demande de modification en attente'); expect(host.textContent).toContain('Férié test')
+    await click(host.querySelector('[aria-label*="11 novembre 2026"]'))
+    expect(host.textContent).toContain('Détail du jour'); expect(host.textContent).toContain('Jour férié entreprise')
+    await click(host.querySelector('[aria-label="Mois précédent"]')); expect(host.textContent).toContain('octobre 2026'); expect(host.textContent).not.toContain('Détail du jour')
+    await click(host.querySelector('[aria-label="Mois suivant"]')); expect(host.textContent).toContain('novembre 2026')
+  })
+  it('bascule en vue semaine sans perdre les horaires', async () => {
+    await render(); await click(byText('Semaine'))
+    expect(host.textContent).toContain('Vue hebdomadaire'); expect(host.textContent).toContain('Jour de repos')
+    expect(byText('Semaine').getAttribute('aria-pressed')).toBe('true')
+    await click(byText('Calendrier')); expect(host.querySelector('.hor-calendarGrid')).not.toBeNull()
+  })
+  it('conserve la validation et envoie la demande de planning existant', async () => {
+    await render(); const trigger=byText('Demander une modification'); trigger.focus(); await click(trigger)
+    const dialog=host.querySelector('[role="dialog"]'); expect(dialog).not.toBeNull(); expect(document.activeElement.getAttribute('aria-label')).toBe('Fermer')
+    await click(byText('Envoyer')); expect(mock.error).toHaveBeenCalledWith('Veuillez expliquer votre demande'); expect(mock.inserted).toHaveLength(0)
+    await inputValue(host.querySelector('#hor-request-reason'), 'Besoin familial')
+    await click(byText('Envoyer'))
+    expect(mock.inserted).toHaveLength(1); expect(mock.inserted[0]).toMatchObject({ employee_id:'e1', enterprise_id:'ent1', current_schedule_id:'s1', requested_schedule_id:'s1', use_custom_hours:false, reason:'Besoin familial', status:'pending' })
+    expect(mock.success).toHaveBeenCalled(); expect(host.querySelector('[role="dialog"]')).toBeNull(); expect(document.activeElement).toBe(trigger)
+  })
+  it('envoie les horaires personnalisés et conserve la modale ouverte en cas d’erreur', async () => {
+    vi.spyOn(console,'error').mockImplementation(() => {})
+    await render(); await click(byText('Demander une modification')); await click(byText('Horaire personnalisé'))
+    await inputValue(host.querySelector('#hor-request-start'),'09:30'); await inputValue(host.querySelector('#hor-request-reason'),'Études')
+    mock.insertError = new Error('RLS'); await click(byText('Envoyer'))
+    expect(mock.inserted[0]).toMatchObject({ use_custom_hours:true, requested_start_time:'09:30:00', requested_schedule_id:null, reason:'Études', requested_work_days:[1,2,3,4,5] })
+    expect(mock.error).toHaveBeenCalledWith('Erreur lors de l’envoi'); expect(host.querySelector('[role="dialog"]')).not.toBeNull()
+    await act(async () => host.querySelector('[role="dialog"]').dispatchEvent(new KeyboardEvent('keydown',{ key:'Escape',bubbles:true })))
+    expect(host.querySelector('[role="dialog"]')).toBeNull()
+  })
+  it('garde les états sans planning et le verrou de fonctionnalité', async () => {
+    mock.schedule=null; await render(); expect(host.textContent).toContain('Aucun horaire défini')
+    await act(async () => root.unmount()); root=createRoot(host); mock.employee.features.planning=false
+    await render(); expect(path).toBe('/employee/dashboard')
+  })
+})
