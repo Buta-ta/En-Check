@@ -210,7 +210,9 @@ class EmployeeAuthService {
         code: employee.enterprises.code,
         logo_url: employee.enterprises.logo_url,
         primary_color: employee.enterprises.primary_color,
+        timezone: employee.enterprises.timezone,
       },
+      enterprise_timezone: employee.enterprises.timezone,
       features,
       loginAt: new Date().toISOString(),
       expiresAt: Date.now() + EMPLOYEE_SECURITY.SESSION_DURATION_MS,
@@ -331,7 +333,7 @@ class EmployeeAuthService {
         .select(`
           *,
           enterprises (
-            id, name, code, logo_url, primary_color, is_active,
+            id, name, code, logo_url, primary_color, timezone, is_active,
             module_conges, module_heures_supplementaires,
             module_planning, module_espace_employe,
             module_fiches_paie,
@@ -468,7 +470,7 @@ class EmployeeAuthService {
         .select(`
           *,
           enterprises (
-            id, name, code, logo_url, primary_color, is_active,
+            id, name, code, logo_url, primary_color, timezone, is_active,
             module_conges, module_heures_supplementaires,
             module_planning, module_espace_employe,
             module_fiches_paie,
@@ -627,6 +629,7 @@ class EmployeeAuthService {
           module_espace_employe,
           module_fiches_paie,
           module_taches,
+          timezone,
           is_active
         `)
         .eq('id', employee.enterprise_id)
@@ -644,6 +647,9 @@ class EmployeeAuthService {
         fiches_paie: enterprise.module_fiches_paie || false,
         gestion_taches: enterprise.module_taches || false,
       }
+
+      employee.enterprise_timezone = enterprise.timezone || null
+      if (employee.enterprise) employee.enterprise.timezone = employee.enterprise_timezone
 
       // Prolonge la session si l'utilisateur est actif
       employee.expiresAt = Date.now() + EMPLOYEE_SECURITY.SESSION_DURATION_MS

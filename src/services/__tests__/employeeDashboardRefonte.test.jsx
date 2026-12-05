@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EmployeeDashboard from '../../pages/employee/EmployeeDashboard'
 import { ThemeProvider } from '../../contexts/ThemeContext'
 
-const mock = vi.hoisted(() => ({ employee: null, responses: {}, calls: [], logout: vi.fn() }))
+const mock = vi.hoisted(() => ({ employee: null, responses: {}, calls: [], filters: [], logout: vi.fn() }))
 vi.mock('../../services/employeeAuthService', () => ({ default: {
   getEmployee: () => mock.employee,
   refreshFeatures: async () => mock.employee,
@@ -19,7 +19,7 @@ vi.mock('../../lib/db', () => ({ db: () => ({ from: (table) => {
     return typeof value === 'function' ? value() : value || { data: [], error: null }
   }
   const query = {}
-  for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'or', 'is']) query[method] = () => query
+  for (const method of ['select', 'eq', 'gte', 'lte', 'lt', 'order', 'or', 'is']) query[method] = (...args) => { mock.filters.push({ table, method, args }); return query }
   query.maybeSingle = async () => response()
   query.then = (resolve, reject) => Promise.resolve(response()).then(resolve, reject)
   return query
@@ -41,6 +41,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-11-09T12:00:00Z'))
   mock.employee = { id: 'emp-1', enterprise_id: 'ent-1', first_name: 'Awa', last_name: 'Dosso', enterprise: { name: 'Entreprise A' }, features: { planning: true, conges: true, gestion_taches: true, fiches_paie: true, heures_supplementaires: true } }
   mock.calls = []
+  mock.filters = []
   mock.logout.mockClear()
   mock.responses = {
     attendances: { data: [{ check_type: 'in', check_time: '2026-11-09T08:00:00Z' }, { check_type: 'out', check_time: '2026-11-09T10:00:00Z' }], error: null },
@@ -58,6 +59,9 @@ describe('Tableau de bord de l’espace employé', () => {
   it('présente les données réelles, le planning et les modules actifs', async () => {
     await render()
     expect(host.querySelector('.edb-entete > .edb-entete-papier h1').textContent).toContain('Awa')
+    expect(host.querySelector('.ed-marque-signe.en-check-brand-circle')).toBeNull()
+    expect(host.querySelector('.ed-marque-signe .en-check-brand-foot')).not.toBeNull()
+    expect(host.querySelector('.ed-marque-signe').tagName.toLowerCase()).toBe('svg')
     expect(host.textContent).toContain('Entreprise A')
     expect(host.textContent).toContain('Départ enregistré')
     expect(host.textContent).toContain('08:00 – 17:00')
@@ -78,6 +82,26 @@ describe('Tableau de bord de l’espace employé', () => {
     expect(mock.calls).not.toContain('employee_payslips')
     expect(mock.calls).not.toContain('tasks')
     expect(mock.calls).not.toContain('leave_requests')
+  })
+
+  it('utilise le jour et les heures de l’entreprise, même autour de minuit', async () => {
+    vi.setSystemTime(new Date('2026-11-09T23:30:00Z'))
+    mock.employee.enterprise_timezone = 'Africa/Porto-Novo'
+    mock.responses.attendances = { data: [{ check_type: 'in', check_time: '2026-11-09T23:15:00Z' }], error: null }
+    await render()
+    expect(host.textContent).toContain('00:15')
+    expect(host.textContent).toContain('Présent aujourd’hui')
+    expect(mock.filters).toContainEqual({ table: 'attendances', method: 'gte', args: ['check_time', '2026-11-09T23:00:00.000Z'] })
+    expect(mock.filters).toContainEqual({ table: 'attendances', method: 'lt', args: ['check_time', '2026-11-10T23:00:00.000Z'] })
+  })
+
+  it('garde le pointage lisible si une autre rubrique échoue', async () => {
+    mock.responses.leave_requests = { count: null, error: { message: 'Erreur congés' } }
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await render()
+    expect(host.textContent).toContain('Départ enregistré')
+    expect(host.textContent).toContain('08:00')
+    expect(host.querySelector('[role="alert"]').textContent).toContain('pas pu être chargées')
   })
 
   it('distingue absence de pointage, jour de repos et planning absent', async () => {
