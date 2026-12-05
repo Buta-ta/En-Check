@@ -1,0 +1,55 @@
+/* La feuille du tableau de bord employé ; le tissu reprend le cadre de Rémunérations. */
+.edb-page { width: min(100%, 1220px); margin: 0 auto; display: grid; gap: var(--charte-espace-5); }
+.edb-entete {
+  --edb-tissu: var(--charte-espace-5);
+  padding: var(--edb-tissu); border-radius: var(--charte-rayon-champ);
+  background-color: var(--charte-tissu);
+  background-image: url('/images/paie-bogolan-haut.webp'), url('/images/paie-bogolan-haut.webp'), url('/images/bogolan-vertical.webp'), url('/images/bogolan-vertical.webp');
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size: auto var(--edb-tissu), auto var(--edb-tissu), var(--edb-tissu) auto, var(--edb-tissu) auto;
+  box-shadow: var(--charte-ombre-dure);
+}
+.edb-entete-papier { display: flex; align-items: center; justify-content: space-between; gap: var(--charte-espace-5); flex-wrap: wrap; background: var(--charte-surface); border-radius: var(--charte-rayon-carte); padding: var(--charte-espace-5); }
+.edb-entete h1 { margin: var(--charte-espace-2) 0; font-size: var(--charte-taille-titre); line-height: 1.2; }
+.edb-surtitre { margin: 0; color: var(--charte-douce); font-size: var(--charte-taille-micro); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.edb-date { margin: 0; color: var(--charte-douce); text-transform: capitalize; font-size: var(--charte-taille-corps); }
+.edb-identite { display: grid; gap: var(--charte-espace-1); padding-left: var(--charte-espace-4); border-left: var(--charte-trait) solid var(--charte-encre); font-size: var(--charte-taille-corps); }
+.edb-identite span { color: var(--charte-douce); }
+.edb-carte { background: var(--charte-surface); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-carte); box-shadow: var(--charte-ombre-dure); }
+.edb-jour { padding: var(--charte-espace-5); }
+.edb-page h2 { margin: 0; font-size: var(--charte-taille-titre); }
+.edb-page h3 { margin: 0 0 var(--charte-espace-2); font-size: var(--charte-taille-corps); }
+.edb-titre-ligne { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--charte-espace-3); }
+.edb-statut { display: inline-flex; align-items: center; gap: var(--charte-espace-2); padding: var(--charte-espace-2) var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-pilule); background: var(--charte-surface2); font-size: var(--charte-taille-micro); font-weight: 700; }
+.edb-pointages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--charte-espace-5); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); }
+.edb-pointages > div { display: grid; gap: var(--charte-espace-2); padding: var(--charte-espace-4); }
+.edb-pointages > div + div { border-left: var(--charte-trait) solid var(--charte-encre); }
+.edb-pointages span, .edb-chiffre span, .edb-chiffre small { color: var(--charte-douce); font-size: var(--charte-taille-corps); }
+.edb-pointages strong { font-size: var(--charte-taille-titre); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.edb-planning { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: var(--charte-espace-3); margin-top: var(--charte-espace-5); }
+.edb-planning p, .edb-paie p { display: flex; align-items: center; gap: var(--charte-espace-2); margin: var(--charte-espace-2) 0 0; font-size: var(--charte-taille-corps); color: var(--charte-douce); }
+.edb-planning p strong { color: var(--charte-encre); }
+.edb-lien { display: inline-flex; align-items: center; gap: var(--charte-espace-2); border: 0; border-bottom: var(--charte-trait) solid var(--charte-encre); background: transparent; color: var(--charte-encre); font: inherit; font-size: var(--charte-taille-corps); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.edb-section-titre { margin-bottom: var(--charte-espace-3); }
+.edb-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--charte-espace-4); }
+.edb-chiffre { padding: var(--charte-espace-4); display: flex; flex-direction: column; align-items: flex-start; gap: var(--charte-espace-2); min-width: 0; }
+.edb-chiffre strong { font-size: var(--charte-taille-titre); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.edb-chiffre small { font-size: var(--charte-taille-micro); }
+.edb-paie { padding: var(--charte-espace-4); display: flex; align-items: center; flex-wrap: wrap; gap: var(--charte-espace-4); }
+.edb-paie > div { flex: 1; min-width: 180px; }
+.edb-paie h2, .edb-raccourcis h2 { font-size: var(--charte-taille-corps); }
+.edb-raccourcis { padding: var(--charte-espace-4); }
+.edb-raccourcis > div { display: flex; flex-wrap: wrap; gap: var(--charte-espace-3); margin-top: var(--charte-espace-3); }
+.edb-raccourcis button { display: inline-flex; align-items: center; gap: var(--charte-espace-2); min-height: 40px; padding: var(--charte-espace-2) var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); color: var(--charte-encre); font: inherit; font-size: var(--charte-taille-corps); font-weight: 600; cursor: pointer; }
+.edb-raccourcis button:hover { background: var(--charte-surface2); }
+.edb-erreur { margin: 0; padding: var(--charte-espace-4); border: var(--charte-trait) solid var(--charte-erreur); border-radius: var(--charte-rayon-carte); background: var(--charte-surface); color: var(--charte-encre); }
+@media (max-width: 1100px) { .edb-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) {
+  .edb-entete { --edb-tissu: var(--charte-espace-4); }
+  .edb-entete-papier, .edb-jour { padding: var(--charte-espace-4); }
+  .edb-identite { width: 100%; }
+  .edb-pointages { grid-template-columns: 1fr; }
+  .edb-pointages > div + div { border-left: 0; border-top: var(--charte-trait) solid var(--charte-encre); }
+  .edb-grille { grid-template-columns: 1fr 1fr; gap: var(--charte-espace-3); }
+}

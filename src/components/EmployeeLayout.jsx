@@ -10,8 +10,9 @@ import {
   LogOut, User, ChevronRight, Menu, X, ClipboardList, Eye
 } from 'lucide-react'
 import EmployeeAuthService from '../services/employeeAuthService'
+import EmployeeDashboardLayout from './employee/EmployeeDashboardLayout'
 
-export default function EmployeeLayout({ children }) {
+export default function EmployeeLayout({ children, tableau = false, employeeTableau = null }) {
   const [employee, setEmployee] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const navigate = useNavigate()
@@ -76,9 +77,14 @@ export default function EmployeeLayout({ children }) {
     },
   ]
 
+  const employeeActif = tableau && employeeTableau ? employeeTableau : employee
   const visibleItems = menuItems.filter(item => 
-    item.always || employee.features?.[item.feature]
+    item.always || employeeActif.features?.[item.feature]
   )
+
+  if (tableau) {
+    return <EmployeeDashboardLayout employee={employeeActif} items={visibleItems} onLogout={handleLogout}>{children}</EmployeeDashboardLayout>
+  }
 
   const primaryColor = employee.enterprise?.primary_color || '#F59E0B'
 

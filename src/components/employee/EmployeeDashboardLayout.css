@@ -1,0 +1,43 @@
+.ed-coque {
+  min-height: 100vh; display: flex; background: var(--charte-sable);
+  color: var(--charte-encre); font-family: var(--charte-police);
+}
+.ed-navigation {
+  position: sticky; top: 0; height: 100vh; width: 254px; flex: 0 0 254px;
+  box-sizing: border-box; display: flex; flex-direction: column;
+  background: var(--charte-surface); border-right: var(--charte-trait) solid var(--charte-encre);
+  padding: var(--charte-espace-5) var(--charte-espace-4); overflow-y: auto;
+}
+.ed-marque { display: flex; gap: var(--charte-espace-3); align-items: center; }
+.ed-marque-signe { display: grid; place-items: center; width: 36px; height: 36px; border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-carte); background: var(--charte-surface2); font-weight: 700; }
+.ed-marque strong, .ed-marque span, .ed-entreprise span, .ed-entreprise strong, .ed-profil strong, .ed-profil small { display: block; }
+.ed-marque strong { font-size: var(--charte-taille-titre); }
+.ed-marque div span, .ed-entreprise span, .ed-profil small { color: var(--charte-douce); font-size: var(--charte-taille-micro); }
+.ed-entreprise { display: flex; align-items: center; gap: var(--charte-espace-3); margin: var(--charte-espace-6) 0 var(--charte-espace-5); padding-bottom: var(--charte-espace-4); border-bottom: var(--charte-trait) solid var(--charte-encre); }
+.ed-entreprise-logo { width: 36px; height: 36px; object-fit: contain; border-radius: var(--charte-rayon-champ); }
+.ed-entreprise strong { font-size: var(--charte-taille-corps); overflow-wrap: anywhere; }
+.ed-nav-titre { color: var(--charte-douce); font-size: var(--charte-taille-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+.ed-nav { display: grid; gap: var(--charte-espace-2); }
+.ed-nav-lien, .ed-pied-action { font: inherit; color: var(--charte-encre); text-align: left; cursor: pointer; display: flex; align-items: center; gap: var(--charte-espace-3); }
+.ed-nav-lien { width: 100%; min-height: 44px; padding: var(--charte-espace-2) var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); font-size: var(--charte-taille-corps); font-weight: 600; }
+.ed-nav-lien.est-actif { border-color: var(--charte-encre); background: var(--charte-surface2); box-shadow: var(--charte-ombre-dure); }
+.ed-nav-lien:hover, .ed-pied-action:hover { background: var(--charte-surface2); }
+.ed-pied { margin-top: auto; padding-top: var(--charte-espace-5); }
+.ed-profil { display: flex; gap: var(--charte-espace-3); align-items: center; padding-bottom: var(--charte-espace-3); border-bottom: var(--charte-trait) solid var(--charte-encre); }
+.ed-profil strong { font-size: var(--charte-taille-corps); overflow-wrap: anywhere; }
+.ed-avatar { width: 40px; height: 40px; display: grid; place-items: center; flex-shrink: 0; overflow: hidden; border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-pilule); background: var(--charte-surface2); }
+.ed-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ed-pied-action { width: 100%; padding: var(--charte-espace-3); border: 0; background: transparent; font-size: var(--charte-taille-corps); }
+.ed-contenu { flex: 1; min-width: 0; padding: var(--charte-espace-5); }
+.ed-mobile-barre, .ed-fermer, .ed-voile { display: none; }
+.ed-coque button:focus-visible { outline: var(--charte-trait) solid var(--charte-texte); outline-offset: 3px; }
+@media (max-width: 820px) {
+  .ed-coque { display: block; }
+  .ed-mobile-barre { display: flex; align-items: center; gap: var(--charte-espace-3); padding: var(--charte-espace-3) var(--charte-espace-4); background: var(--charte-surface); border-bottom: var(--charte-trait) solid var(--charte-encre); }
+  .ed-mobile-bouton, .ed-fermer { display: grid; place-items: center; background: var(--charte-surface); color: var(--charte-encre); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); width: 40px; height: 40px; }
+  .ed-fermer { margin-left: auto; }
+  .ed-navigation { position: fixed; z-index: 101; left: 0; top: 0; max-width: calc(100vw - 48px); transform: translateX(-105%); visibility: hidden; transition: transform var(--charte-duree) var(--charte-easing); }
+  .ed-navigation.est-ouverte { transform: translateX(0); visibility: visible; }
+  .ed-voile { display: block; position: fixed; inset: 0; z-index: 100; border: 0; background: var(--charte-modale-voile); }
+  .ed-contenu { padding: var(--charte-espace-4); }
+}
