@@ -73,6 +73,27 @@ describe('Tableau de bord de l’espace employé', () => {
     expect(host.textContent).not.toContain('Signaler une absence')
   })
 
+  it('met en valeur la marque et les données réelles de l’entreprise', async () => {
+    mock.employee.enterprise = { name: 'Une entreprise au nom très long et sans troncature', logo_url: '/logo-entreprise.png' }
+    await render()
+    const marque = host.querySelector('.ed-marque')
+    const entreprise = host.querySelector('.ed-entreprise')
+    expect(marque.querySelector('.ed-marque-signe').getAttribute('width')).toBe('64')
+    expect(marque.textContent).toContain('En-Check')
+    expect(marque.textContent).toContain('Espace employé')
+    expect(entreprise.querySelector('img').getAttribute('src')).toBe('/logo-entreprise.png')
+    expect(entreprise.querySelector('strong').textContent).toBe(mock.employee.enterprise.name)
+    expect(entreprise.textContent).toContain('Mon entreprise')
+  })
+
+  it('conserve le repli si l’entreprise ou son logo sont absents', async () => {
+    mock.employee.enterprise = null
+    await render()
+    const entreprise = host.querySelector('.ed-entreprise')
+    expect(entreprise.querySelector('img')).toBeNull()
+    expect(entreprise.querySelector('strong').textContent).toBe('Mon espace')
+  })
+
   it('masque les options désactivées et ne lit pas leurs données', async () => {
     mock.employee.features = {}
     await render()

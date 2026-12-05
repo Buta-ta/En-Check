@@ -40,3 +40,14 @@
 - Permettre en lecture seule les pointages de l'employé authentifié, dans son entreprise, tout en conservant les politiques restrictives existantes. Aucun droit d'écriture ajouté.
 - Utiliser le fuseau de l'entreprise pour le jour et l'heure, et ne pas masquer les pointages si une autre rubrique échoue. La migration SQL doit être appliquée à la base pour que le correctif de lecture soit actif.
 - Tests : 14 ciblés et 3 303 sur 232 fichiers réussis ; build réussi ; lint CI sans erreur, avec 7 avertissements préexistants. Audit strict global non conforme (C1, C9, C10). Revue visuelle non réalisée.
+
+## Identité de la barre latérale employé — maquette choisie
+
+- Le fondateur a choisi la deuxième des nouvelles propositions pour l'identité haute de la barre et demandé son implémentation : grand logo En-Check au-dessus de la marque, double filet, puis logo et nom de l'entreprise souligné. La maquette locale `maquettes/proposition-identite-barre-employe.png` illustre cette zone ; ses liens et données fictives ne sont pas repris.
+- Le composant partagé concerne aussi les autres pages employé déjà raccordées. Conserver logo réel, nom réel ou repli existant, liens et modules conditionnels, profil, thème, déconnexion et commande de fermeture mobile. Aucun nouveau bouton ni modification métier. Jetons existants, clair et sombre ; noms longs et logo absent restent lisibles.
+
+### Résultat — identité de la barre
+
+- Logo En-Check intact, agrandi et placé au-dessus du nom ; double filet, puis logo d'entreprise respectant ses proportions et nom souligné. Données, menu et actions inchangés.
+- 33 tests ciblés réussis ; build réussi et porte ESLint : 0 erreur, 8 avertissements préexistants. Audit strict global toujours non conforme (C1 3 720 occurrences, C9 105 ombres, C10 307 rayons), sans nouvel écart dans les changements.
+- Captures clair et sombre à 1440 px : `docs/captures/barre-employe-identite-clair.png` et `docs/captures/barre-employe-identite-sombre.png`, avec entreprise et session simulées. Contrôle navigateur à 390 px, y compris nom long, ouverture et fermeture du menu, aucun débordement ; pas de session réelle vérifiée.
