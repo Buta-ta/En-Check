@@ -27,6 +27,7 @@ import SelecteurEntreprise from './SelecteurEntreprise'
 import { useSidebarRepliee } from '../hooks/useSidebarRepliee.jsx'
 import { useLibellesNavigation } from '../hooks/useLibellesNavigation'
 import { appliquerLibelles } from '../services/libellesNavigation'
+import RenommerOnglet from './RenommerOnglet'
 import './SidebarUnique.css'
 
 const LARGEUR_PANNEAU = 254
@@ -45,6 +46,8 @@ export default function SidebarUnique({
   entrepriseActive = null,
   surEntreprise = () => {},
   vueConsolidee = true,
+  /** Le rôle décide du crayon : `admin` (le client) et `super_admin`. */
+  admin = null,
 }) {
   const { repliee, basculer, deplier, replier } = useSidebarRepliee()
 
@@ -56,8 +59,18 @@ export default function SidebarUnique({
       change d'une page à l'autre — et le client croirait le renommage perdu.
       Le chargement est NON BLOQUANT : la barre s'affiche d'abord avec les
       noms du produit, les noms personnalisés arrivent ensuite. */
-  const { libelles } = useLibellesNavigation(entrepriseActive?.id || null)
+  const { libelles, relire: relireLibelles } = useLibellesNavigation(entrepriseActive?.id || null)
   const sectionsAffichees = appliquerLibelles(sections, libelles)
+
+  /*  QUI A LE DROIT DE RENOMMER — le crayon n'apparaît que pour eux.
+      Le serveur tranche pour de bon (`admin_has_access_to_enterprise`), mais
+      montrer un crayon à un employé qui se verrait refuser serait une fausse
+      promesse. C'est le vocabulaire de TOUTE l'entreprise : un geste de
+      responsable, pas un réglage personnel.
+      Pas de crayon non plus dans la barre SANS entreprise (l'accueil super-
+      admin) : il n'y aurait rien à renommer. */
+  const peutRenommer = Boolean(entrepriseActive?.id)
+    && (admin?.role === 'admin' || admin?.role === 'super_admin')
 
   /*  SUR TÉLÉPHONE, LE PIED QUITTE LA RANGÉE POUR LE PANNEAU.
       Mesure à 390 px : la rangée fait 374 px, l'entreprise 152, les six
@@ -311,7 +324,7 @@ export default function SidebarUnique({
                         const Icone = item.icon
                         const actif = item.path === pathname
                         return (
-                          <li key={item.path}>
+                          <li key={item.path} className="sb-onglet">
                             <Link
                               to={item.path}
                               className={`sb-lien${actif ? ' is-actif' : ''}`}
@@ -324,6 +337,23 @@ export default function SidebarUnique({
                               {Icone ? <Icone size={15} aria-hidden="true" /> : null}
                               <span>{item.label}</span>
                             </Link>
+                            {/*  LE CRAYON — il n'existe qu'au survol (et au
+                                clavier, via `:focus-visible`). Il vit HORS du
+                                `<Link>` : un bouton dans un lien est invalide,
+                                et un clic dedans déclencherait la navigation.
+                                ⚠️ `label` est le mot AFFICHÉ, `libelleOrigine`
+                                le mot du produit : c'est ce dernier qu'on
+                                rétablit, et c'est lui que nomme l'infobulle. */}
+                            {peutRenommer && (
+                              <RenommerOnglet
+                                entrepriseId={entrepriseActive?.id}
+                                cle={item.path}
+                                label={item.label}
+                                origine={item.libelleOrigine || item.label}
+                                renomme={Boolean(libelles[item.path])}
+                                surEnregistre={relireLibelles}
+                              />
+                            )}
                           </li>
                         )
                       })}

@@ -1610,6 +1610,7 @@ export default function Absences() {
       <CoqueAdmin
         sidebar={
           <SidebarUnique
+            admin={admin}
             sections={sectionsNav}
             nomAdmin={nomAdmin}
             initialeAdmin={(admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
