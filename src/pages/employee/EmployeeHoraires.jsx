@@ -402,7 +402,7 @@ export default function EmployeeHoraires() {
   if (!employee) return null
 
   return (
-    <EmployeeLayout>
+    <EmployeeLayout tableau employeeTableau={employee}>
 
       <div className="hor-container">
         <div className="hor-header-frame"><div className="hor-header employee-planning-header">

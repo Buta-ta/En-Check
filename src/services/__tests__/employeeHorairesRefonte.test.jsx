@@ -4,10 +4,10 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EmployeeHoraires from '../../pages/employee/EmployeeHoraires'
+import { ThemeProvider } from '../../contexts/ThemeContext'
 
-const mock = vi.hoisted(() => ({ employee: null, schedule: null, schedules: [], requests: [], holidays: [], inserted: [], insertError: null, success: vi.fn(), error: vi.fn() }))
-vi.mock('../../services/employeeAuthService', () => ({ default: { getEmployee: () => mock.employee } }))
-vi.mock('../../components/EmployeeLayout', () => ({ default: ({ children }) => <div>{children}</div> }))
+const mock = vi.hoisted(() => ({ employee: null, schedule: null, schedules: [], requests: [], holidays: [], inserted: [], insertError: null, success: vi.fn(), error: vi.fn(), logout: vi.fn() }))
+vi.mock('../../services/employeeAuthService', () => ({ default: { getEmployee: () => mock.employee, logout: mock.logout } }))
 vi.mock('react-hot-toast', () => ({ default: { success: mock.success, error: mock.error } }))
 vi.mock('../../lib/db', () => ({ db: () => ({ from: table => {
   const q = {
@@ -25,12 +25,13 @@ vi.mock('../../services/holidayService', () => ({ default: {
 } }))
 let host, root, path
 function Observer() { path = useLocation().pathname; return null }
-async function render() { await act(async () => root.render(<MemoryRouter initialEntries={['/employee/horaires']}><Observer /><EmployeeHoraires /></MemoryRouter>)) }
+async function render() { await act(async () => root.render(<ThemeProvider><MemoryRouter initialEntries={['/employee/horaires']}><Observer /><EmployeeHoraires /></MemoryRouter></ThemeProvider>)) }
 const click = async el => { expect(el).toBeTruthy(); await act(async () => el.click()) }
 const byText = text => [...host.querySelectorAll('button')].find(el => el.textContent.trim() === text)
 const inputValue = async (el, value) => { await act(async () => { const setter = Object.getOwnPropertyDescriptor(el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set; setter.call(el, value); el.dispatchEvent(new Event('input', { bubbles:true })) }) }
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  localStorage.clear(); mock.logout.mockClear()
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-09T12:00:00Z'))
   mock.employee = { id:'e1', enterprise_id:'ent1', features:{ planning:true } }
   const work = { id:'s1', name:'Standard', start_time:'08:00:00', end_time:'17:00:00', has_break:true, break_start:'12:00:00', break_end:'13:00:00', work_days:[1,2,3,4,5], late_tolerance_minutes:15 }
@@ -52,6 +53,28 @@ describe('Mes horaires : présentation et fonctions existantes', () => {
     expect(host.textContent).toContain('Détail du jour'); expect(host.textContent).toContain('Jour férié entreprise')
     await click(host.querySelector('[aria-label="Mois précédent"]')); expect(host.textContent).toContain('octobre 2026'); expect(host.textContent).not.toContain('Détail du jour')
     await click(host.querySelector('[aria-label="Mois suivant"]')); expect(host.textContent).toContain('novembre 2026')
+  })
+  it('utilise la navigation employé harmonisée, respecte les accès et permet le changement de thème', async () => {
+    await render()
+    const active = host.querySelector('.ed-navigation [aria-current="page"]')
+    expect(active?.textContent).toContain('Mes horaires')
+    expect(host.querySelector('.emp-sidebar')).toBeNull()
+    expect(host.querySelector('.ed-navigation').textContent).toContain('Mes informations')
+    expect(host.querySelector('.ed-navigation').textContent).not.toContain('Heures supplémentaires')
+    expect(host.querySelector('.ed-navigation').textContent).not.toContain('Mes congés')
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await click(host.querySelector('[aria-label="Passer en mode sombre"]'))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    await click(host.querySelector('[aria-label="Passer en mode clair"]'))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await click(host.querySelector('[aria-label="Ouvrir la navigation"]'))
+    expect(host.querySelector('.ed-navigation').classList.contains('est-ouverte')).toBe(true)
+    await click(host.querySelector('[aria-label="Fermer la navigation"]'))
+    expect(host.querySelector('.ed-navigation').classList.contains('est-ouverte')).toBe(false)
+  })
+  it('conserve la déconnexion de la coque partagée', async () => {
+    await render(); await click(byText('Déconnexion'))
+    expect(mock.logout).toHaveBeenCalledOnce(); expect(path).toBe('/employee/login')
   })
   it('bascule en vue semaine sans perdre les horaires', async () => {
     await render(); await click(byText('Semaine'))
