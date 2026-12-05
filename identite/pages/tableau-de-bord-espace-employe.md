@@ -51,3 +51,13 @@
 - Logo En-Check intact, agrandi et placé au-dessus du nom ; double filet, puis logo d'entreprise respectant ses proportions et nom souligné. Données, menu et actions inchangés.
 - 33 tests ciblés réussis ; build réussi et porte ESLint : 0 erreur, 8 avertissements préexistants. Audit strict global toujours non conforme (C1 3 720 occurrences, C9 105 ombres, C10 307 rayons), sans nouvel écart dans les changements.
 - Captures clair et sombre à 1440 px : `docs/captures/barre-employe-identite-clair.png` et `docs/captures/barre-employe-identite-sombre.png`, avec entreprise et session simulées. Contrôle navigateur à 390 px, y compris nom long, ouverture et fermeture du menu, aucun débordement ; pas de session réelle vérifiée.
+
+## Retouche demandée — identité de l'entreprise seule
+
+- Retirer de la barre employé le logo et le texte En-Check ainsi que leur double filet, conserver l'identité de l'entreprise et ses données réelles. Sous le nom, deux traits de feutre légèrement inclinés ; fermeture mobile, navigation, thème et déconnexion conservés.
+
+### Résultat — retouche de la barre
+
+- Bloc En-Check et double filet supprimés ; bloc entreprise conservé avec deux traits inclinés. Bouton de fermeture mobile conservé hors de l'ancien bloc.
+- 34 tests ciblés réussis ; build réussi ; porte ESLint : 0 erreur, 7 avertissements préexistants. Audit strict global inchangé : C1 3 720 occurrences, C9 105 ombres, C10 307 rayons.
+- Captures clair et sombre 1440 px mises à jour (`docs/captures/barre-employe-identite-clair.png` et `docs/captures/barre-employe-identite-sombre.png`) avec données simulées. Navigateur : nom long, mobile 390 px, fermeture du menu et absence de débordement vérifiés ; pas de session réelle.

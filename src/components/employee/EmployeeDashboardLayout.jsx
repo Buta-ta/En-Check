@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { LogOut, Menu, Moon, Sun, User, X } from 'lucide-react'
 import { useTheme } from '../../contexts/ThemeContext'
-import EnCheckBrandMark from '../EnCheckBrandMark'
 import './EmployeeDashboardLayout.css'
 
 // Coque partagée par les pages employé harmonisées.
@@ -20,11 +19,7 @@ export default function EmployeeDashboardLayout({ employee, items, onLogout, chi
       </div>
       {ouvert && <button className="ed-voile" type="button" aria-label="Fermer la navigation" onClick={() => setOuvert(false)} />}
       <aside className={`ed-navigation${ouvert ? ' est-ouverte' : ''}`} aria-label="Navigation de l’espace employé">
-        <div className="ed-marque">
-          <EnCheckBrandMark className="ed-marque-signe" size={64} />
-          <div><strong>En-Check</strong><span>Espace employé</span></div>
-          <button className="ed-fermer" type="button" aria-label="Fermer la navigation" onClick={() => setOuvert(false)}><X size={20} /></button>
-        </div>
+        <button className="ed-fermer" type="button" aria-label="Fermer la navigation" onClick={() => setOuvert(false)}><X size={20} /></button>
         <div className="ed-entreprise">
           {employee.enterprise?.logo_url && <img className="ed-entreprise-logo" src={employee.enterprise.logo_url} alt="" />}
           <div className="ed-entreprise-identite">
