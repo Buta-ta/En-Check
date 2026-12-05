@@ -9,7 +9,7 @@
   padding: var(--charte-espace-5) var(--charte-espace-4); overflow-y: auto;
 }
 .ed-marque { display: flex; gap: var(--charte-espace-3); align-items: center; }
-.ed-marque-signe { display: grid; place-items: center; width: 36px; height: 36px; border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-carte); background: var(--charte-surface2); font-weight: 700; }
+.ed-marque-signe { display: block; flex: 0 0 auto; }
 .ed-marque strong, .ed-marque span, .ed-entreprise span, .ed-entreprise strong, .ed-profil strong, .ed-profil small { display: block; }
 .ed-marque strong { font-size: var(--charte-taille-titre); }
 .ed-marque div span, .ed-entreprise span, .ed-profil small { color: var(--charte-douce); font-size: var(--charte-taille-micro); }

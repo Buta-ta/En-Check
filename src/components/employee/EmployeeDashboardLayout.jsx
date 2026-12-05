@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { LogOut, Menu, Moon, Sun, User, X } from 'lucide-react'
 import { useTheme } from '../../contexts/ThemeContext'
+import EnCheckBrandMark from '../EnCheckBrandMark'
 import './EmployeeDashboardLayout.css'
 
 // Habillage isolé du tableau de bord : les autres pages gardent leur coque.
@@ -20,7 +21,7 @@ export default function EmployeeDashboardLayout({ employee, items, onLogout, chi
       {ouvert && <button className="ed-voile" type="button" aria-label="Fermer la navigation" onClick={() => setOuvert(false)} />}
       <aside className={`ed-navigation${ouvert ? ' est-ouverte' : ''}`} aria-label="Navigation de l’espace employé">
         <div className="ed-marque">
-          <span className="ed-marque-signe" aria-hidden="true">E</span>
+          <EnCheckBrandMark className="ed-marque-signe" size={36} />
           <div><strong>En-Check</strong><span>Espace employé</span></div>
           <button className="ed-fermer" type="button" aria-label="Fermer la navigation" onClick={() => setOuvert(false)}><X size={20} /></button>
         </div>

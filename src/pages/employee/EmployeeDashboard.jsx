@@ -11,7 +11,7 @@ import { db } from '../../lib/db'
 import EmployeeAuthService from '../../services/employeeAuthService'
 import EmployeeLayout from '../../components/EmployeeLayout'
 import toast from 'react-hot-toast'
-import { formaterHeureLocaleShort } from '../../utils/timezoneUtils'
+import { formaterHeureLocaleShort, heureLocaleVersUTC, isValidTimezone, jourLocal } from '../../utils/timezoneUtils'
 import './EmployeeDashboard.css'
 
 export default function EmployeeDashboard() {
@@ -31,6 +31,8 @@ export default function EmployeeDashboard() {
   })
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(false)
+  const [chargementPointages, setChargementPointages] = useState(true)
+  const [erreurPointages, setErreurPointages] = useState(false)
 
   // ═══════════════════════════════════════════════════════════
   // 📅 STATE PLANNING
@@ -81,25 +83,28 @@ export default function EmployeeDashboard() {
   // 📊 CHARGEMENT DONNÉES DASHBOARD (existant)
   // ═══════════════════════════════════════════════════════════
   const loadDashboardData = async (emp) => {
+    let jourCharge = false
     try {
       const today = new Date()
-      const todayStr = today.toISOString().split('T')[0]
-
-      const day = today.getDay()
-      const diff = today.getDate() - day + (day === 0 ? -6 : 1)
-      const monday = new Date(today)
-      monday.setDate(diff)
-      monday.setHours(0, 0, 0, 0)
-
-      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
+      const timezone = fuseauEntreprise(emp)
+      const todayStr = jourLocal(today, timezone)
+      const jourCivil = new Date(`${todayStr}T00:00:00.000Z`)
+      const debutJour = heureLocaleVersUTC(todayStr, 0, 0, 0, timezone)
+      const demain = new Date(jourCivil)
+      demain.setUTCDate(demain.getUTCDate() + 1)
+      const finJour = heureLocaleVersUTC(demain.toISOString().slice(0, 10), 0, 0, 0, timezone)
+      const lundi = new Date(jourCivil)
+      lundi.setUTCDate(lundi.getUTCDate() - ((lundi.getUTCDay() + 6) % 7))
+      const debutSemaine = heureLocaleVersUTC(lundi.toISOString().slice(0, 10), 0, 0, 0, timezone)
+      const debutMois = heureLocaleVersUTC(`${todayStr.slice(0, 7)}-01`, 0, 0, 0, timezone)
 
       // 1. Pointages du jour
       const { data: todayAttendances, error: erreurJour } = await db()
         .from('attendances')
         .select('check_time, check_type')
         .eq('employee_id', emp.id)
-        .gte('check_time', `${todayStr}T00:00:00`)
-        .lte('check_time', `${todayStr}T23:59:59`)
+        .gte('check_time', debutJour)
+        .lt('check_time', finJour)
         .order('check_time', { ascending: true })
 
       if (erreurJour) throw erreurJour
@@ -112,17 +117,22 @@ export default function EmployeeDashboard() {
         const firstIn = todayAttendances.find(a => a.check_type === 'in')
         const lastOut = [...(todayAttendances || [])].reverse().find(a => a.check_type === 'out')
 
-        todayCheckIn = firstIn ? formaterHeureLocaleShort(firstIn.check_time) : null
-        todayCheckOut = lastOut ? formaterHeureLocaleShort(lastOut.check_time) : null
+        todayCheckIn = firstIn ? formaterHeureLocaleShort(firstIn.check_time, timezone) : null
+        todayCheckOut = lastOut ? formaterHeureLocaleShort(lastOut.check_time, timezone) : null
         todayStatus = todayCheckIn ? 'present' : null
       }
+
+      // Les pointages du jour ne dépendent pas des congés, tâches ou paies.
+      setStats(prev => ({ ...prev, todayStatus, todayCheckIn, todayCheckOut }))
+      jourCharge = true
+      setChargementPointages(false)
 
       // 2. Heures de la semaine
       const { data: weekAttendances, error: erreurSemaine } = await db()
         .from('attendances')
         .select('check_time, check_type')
         .eq('employee_id', emp.id)
-        .gte('check_time', monday.toISOString())
+        .gte('check_time', debutSemaine)
         .order('check_time', { ascending: true })
 
       if (erreurSemaine) throw erreurSemaine
@@ -133,7 +143,7 @@ export default function EmployeeDashboard() {
         .from('attendances')
         .select('check_time, check_type')
         .eq('employee_id', emp.id)
-        .gte('check_time', monthStart.toISOString())
+        .gte('check_time', debutMois)
         .order('check_time', { ascending: true })
 
       if (erreurMois) throw erreurMois
@@ -214,7 +224,8 @@ export default function EmployeeDashboard() {
           }).length
         }
       }
-      setStats({
+      setStats(prev => ({
+        ...prev,
         todayStatus,
         todayCheckIn,
         todayCheckOut,
@@ -227,9 +238,13 @@ export default function EmployeeDashboard() {
         lastPayslipPeriod,
         pendingTasks,
 
-      })
+      }))
     } catch (err) {
       console.error('Erreur chargement dashboard:', err)
+      if (!jourCharge) {
+        setErreurPointages(true)
+        setChargementPointages(false)
+      }
       setErreur(true)
       toast.error('Erreur lors du chargement')
     }
@@ -293,7 +308,7 @@ export default function EmployeeDashboard() {
 
       // Déterminer si aujourd'hui est un jour de travail
       const today = new Date()
-      const jsDay = today.getDay()
+      const jsDay = new Date(`${jourLocal(today, fuseauEntreprise(emp))}T00:00:00.000Z`).getUTCDay()
       const planningDay = jsDay === 0 ? 7 : jsDay // Lundi=1 ... Dimanche=7
       const isWorkDay = workDays.includes(planningDay)
 
@@ -385,7 +400,7 @@ export default function EmployeeDashboard() {
   if (!employee) return null
 
   const nom = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employé'
-  const statut = loading ? 'Chargement…' : erreur ? 'Pointages indisponibles' : stats.todayCheckOut
+  const statut = chargementPointages ? 'Chargement…' : erreurPointages ? 'Pointages indisponibles' : stats.todayCheckOut
     ? 'Départ enregistré' : stats.todayStatus === 'present' ? 'Présent aujourd’hui' : 'Pas encore pointé'
   const actions = [
     employee.features?.conges && { label: 'Demander un congé', path: '/employee/conges', icon: CalendarDays },
@@ -403,18 +418,18 @@ export default function EmployeeDashboard() {
             <div>
               <p className="edb-surtitre">Espace employé · Tableau de bord</p>
               <h1>{getGreeting()}, {employee.first_name || 'bienvenue'}</h1>
-              <p className="edb-date">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              <p className="edb-date">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: fuseauEntreprise(employee) })}</p>
             </div>
             <div className="edb-identite"><strong>{nom}</strong><span>{employee.position || employee.matricule || 'Employé'}</span><span>{employee.enterprise?.name || 'Mon espace'}</span></div>
           </div>
         </header>
 
-        {erreur && <p className="edb-erreur" role="alert">Les données du tableau de bord n’ont pas pu être chargées. Réessayez plus tard.</p>}
+        {erreur && <p className="edb-erreur" role="alert">Certaines données du tableau de bord n’ont pas pu être chargées. Réessayez plus tard.</p>}
         <section className="edb-carte edb-jour" aria-labelledby="edb-jour-titre">
-          <div className="edb-titre-ligne"><div><p className="edb-surtitre">Aujourd’hui</p><h2 id="edb-jour-titre">Ma journée</h2></div><span className="edb-statut">{!loading && !erreur && stats.todayStatus === 'present' ? <CheckCircle size={16} aria-hidden="true" /> : <Clock size={16} aria-hidden="true" />} {statut}</span></div>
+          <div className="edb-titre-ligne"><div><p className="edb-surtitre">Aujourd’hui</p><h2 id="edb-jour-titre">Ma journée</h2></div><span className="edb-statut">{!chargementPointages && !erreurPointages && stats.todayStatus === 'present' ? <CheckCircle size={16} aria-hidden="true" /> : <Clock size={16} aria-hidden="true" />} {statut}</span></div>
           <div className="edb-pointages">
-            <div><span>Première arrivée</span><strong>{loading ? 'Chargement…' : erreur ? 'Indisponible' : stats.todayCheckIn || 'Non enregistrée'}</strong></div>
-            <div><span>Dernier départ</span><strong>{loading ? 'Chargement…' : erreur ? 'Indisponible' : stats.todayCheckOut || 'Non enregistré'}</strong></div>
+            <div><span>Première arrivée</span><strong>{chargementPointages ? 'Chargement…' : erreurPointages ? 'Indisponible' : stats.todayCheckIn || 'Non enregistrée'}</strong></div>
+            <div><span>Dernier départ</span><strong>{chargementPointages ? 'Chargement…' : erreurPointages ? 'Indisponible' : stats.todayCheckOut || 'Non enregistré'}</strong></div>
           </div>
           {employee.features?.planning && (
             <div className="edb-planning">
@@ -443,6 +458,11 @@ export default function EmployeeDashboard() {
       </div>
     </EmployeeLayout>
   )
+}
+
+function fuseauEntreprise(employee) {
+  const fuseau = employee?.enterprise_timezone || employee?.enterprise?.timezone
+  return isValidTimezone(fuseau) ? fuseau : 'UTC'
 }
 
 function getGreeting() {

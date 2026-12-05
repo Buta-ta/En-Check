@@ -33,3 +33,10 @@
 - Build Vite réussi avec variables Supabase fictives ; porte lint CI : 0 erreur, 7 avertissements existants.
 - Audit strict global de charte : non conforme (C1, C9 et C10 en écart ; C2 et C6 conformes). Les nouvelles feuilles utilisent les jetons, sans couleur en dur ni ombre floue.
 - Captures réelles clair et sombre à 1440 px et vérification mobile : non réalisées, navigateur système indisponible. La revue visuelle et les portes de fusion restent à faire ; aucune conformité visuelle n'est déclarée.
+
+## Correctif du logo et des pointages
+
+- Réutiliser le vrai logo `EnCheckBrandMark` dans la navigation du tableau de bord.
+- Permettre en lecture seule les pointages de l'employé authentifié, dans son entreprise, tout en conservant les politiques restrictives existantes. Aucun droit d'écriture ajouté.
+- Utiliser le fuseau de l'entreprise pour le jour et l'heure, et ne pas masquer les pointages si une autre rubrique échoue. La migration SQL doit être appliquée à la base pour que le correctif de lecture soit actif.
+- Tests : 14 ciblés et 3 303 sur 232 fichiers réussis ; build réussi ; lint CI sans erreur, avec 7 avertissements préexistants. Audit strict global non conforme (C1, C9, C10). Revue visuelle non réalisée.
