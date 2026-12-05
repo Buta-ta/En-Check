@@ -58,7 +58,7 @@ sauvegarde.
 | Migration | État |
 |---|---|
 | `20261205000001_overtime_settings_acces_ferme` | ✅ **appliquée** (voir ci-dessus) |
-| `20261205000002_droits_destructurants_retires` | ❌ non appliquée |
+| `20261205000002_droits_destructurants_retires` | ✅ **appliquée** (voir §5) |
 | `20261205000003_lecture_anonyme_trois_tables` | ❌ non appliquée |
 | `20261205000010_overtime_settings_creation` | ❌ non appliquée — **no-op** : la table existe |
 
@@ -89,3 +89,61 @@ l'accès à deux entreprises qui ne l'avaient pas payée.
 | `TRUNCATE` accordé à `anon` | **61** tables |
 | `TRUNCATE` accordé à `authenticated` | **94** tables |
 | Sauvegarde automatique | **aucune** (offre gratuite) |
+
+---
+
+## 5. `TRUNCATE` / `REFERENCES` / `TRIGGER` retirés — 24/10/2026
+
+Reproduit `20261205000002_droits_destructurants_retires.sql`. Seconde migration
+**réellement appliquée** en production.
+
+**Avant (mesuré) :**
+
+| Point | Valeur |
+|---|---|
+| Tables dans `public` | 129 |
+| `TRUNCATE` pour `anon` **et** `authenticated` | **60** |
+| `TRUNCATE` pour `authenticated` seul | **33** |
+| `REFERENCES` / `TRIGGER` accordés | **95** tables |
+| Séquences où `anon` a `USAGE` | **11 / 11** |
+
+> Le commentaire de la migration annonçait 61 / 33 / 35. La mesure donne
+> **60 / 33 / 36** : l'écart d'une table est `overtime_settings`, déjà corrigée
+> au tour précédent. Les chiffres se recoupent.
+
+**Après (mesuré) :**
+
+| Point | Avant | Après |
+|---|---|---|
+| `TRUNCATE` accordé à `anon` / `authenticated` | 93 tables | **0 / 129** |
+| `REFERENCES` accordé | 95 tables | **0 / 129** |
+| `TRIGGER` accordé | 95 tables | **0 / 129** |
+| `anon` : `USAGE` sur séquence | 11 / 11 | **0 / 11** |
+| `anon` : `UPDATE` sur séquence | 11 / 11 | **0 / 11** |
+| `anon` : `SELECT` sur séquence | 11 | **11 — conservé** |
+| `postgres` garde `TRUNCATE` | 129 | **129 — intact** |
+| `service_role` garde `TRUNCATE` | 129 | **129 — intact** |
+
+**Les droits utilisés par l'application sont intacts :**
+
+| Rôle | SELECT | INSERT | UPDATE | DELETE |
+|---|---|---|---|---|
+| `authenticated` | 100 / 129 | 89 / 129 | 90 / 129 | 89 / 129 |
+| `anon` | 62 / 129 | — | — | — |
+
+**Un risque que la migration ne couvrait pas, trouvé et fermé :**
+
+Retirer `USAGE` sur les séquences casse toute insertion qui tire son `id` d'une
+séquence. Une seule table était dans ce cas : `encheck_sauvegarde_rechargement`
+(`anon` avait encore `INSERT`). **Aucune référence à cette table dans `src/`** —
+jamais utilisée par l'application. `INSERT/UPDATE/DELETE` révoqués pour `anon`.
+Contrôle final : **0 table** où `anon` peut insérer sur une séquence.
+
+**Marche arrière** : `grant truncate, references, trigger on <table> to anon;`
+table par table — **non recommandée**, aucun usage applicatif ne le justifie.
+
+**Vérifications faites après application :**
+
+- Suite ciblée : 3 fichiers / 51 tests — OK
+- `vite build` : **succès**, service worker généré
+- Aucun `TRUNCATE` dans `src/` (seulement `preferences` trouvé, faux positif)
