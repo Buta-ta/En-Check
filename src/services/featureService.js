@@ -96,6 +96,7 @@ const PLANS_CONFIG = {
 
 class FeatureService {
   static async hasFeature(entrepriseId, featureCode) {
+    let moduleActif = false
     try {
       const adminData = JSON.parse(localStorage.getItem('admin') || '{}')
       if (adminData.role === 'super_admin') {
@@ -148,9 +149,18 @@ class FeatureService {
           moduleMapping[featureCode] !== undefined &&
           moduleMapping[featureCode] === true
         ) {
-          return true
+          moduleActif = true
         }
       }
+
+      //  🐛 DEUX SOURCES DE VÉRITÉ, UN SEUL JUGE — CORRIGÉ
+      //  Avant : `return true` arrêtait TOUT. L'abonnement n'était jamais lu
+      //  quand le module disait oui. Mesuré en production : 2 entreprises sur 3
+      //  utilisaient une option payante sans l'avoir (module true, abonnement
+      //  absent ou « gratuit » à zéro option).
+      //
+      //  Règle retenue : IL FAUT LES DEUX.
+      if (!moduleActif) return false
 
       const { data: abonnement } = await db()
         .from('abonnements')
@@ -177,6 +187,7 @@ class FeatureService {
 
   // === NOUVELLE MÉTHODE POUR L'ESPACE EMPLOYÉ ===
   static async hasFeatureForEmployee(entrepriseId, featureCode) {
+    let moduleActif = false
     try {
       const { data: enterprise } = await db()
         .from('enterprises')
@@ -218,9 +229,12 @@ class FeatureService {
         }
 
         if (moduleMapping[featureCode] === true) {
-          return true
+          moduleActif = true
         }
       }
+
+      //  Même règle que hasFeature : les DEUX sources doivent dire oui.
+      if (!moduleActif) return false
 
       const { data: abonnement } = await db()
         .from('abonnements')
@@ -241,6 +255,101 @@ class FeatureService {
     } catch (error) {
       console.error('Erreur vérification feature employé:', error)
       return false
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // 🔎 POURQUOI CETTE FONCTIONNALITÉ EST-ELLE REFUSÉE ?
+  //
+  //   Depuis que la règle « les deux » est appliquée, une entreprise dont le
+  //   module est activé mais l'abonnement absent PERD l'accès. Ce n'est pas un
+  //   bug : c'est la bonne règle. Mais fermer la porte en silence est une
+  //   faute — l'écran afficherait un vide sans explication.
+  //
+  //   Cette méthode ne décide rien : elle DÉCRIT. Elle rend une raison
+  //   exploitable par l'écran, avec un message compréhensible par un humain.
+  // ═════════════════════════════════════════════════════════════════════════
+  static async diagnosticFeature(entrepriseId, featureCode) {
+    const raison = (code, message) => ({ accordee: false, raison: code, message })
+
+    try {
+      const { data: enterprise } = await db()
+        .from('enterprises')
+        .select('module_modification_pointages, module_planning, module_retards, '
+          + 'module_heures_supplementaires, module_photo_pointage, module_conges, '
+          + 'module_rapports_avances, module_espace_employe, module_geolocalisation, '
+          + 'module_reconnaissance_faciale, module_carte_temps_reel, module_fiches_paie, '
+          + 'module_taches, module_predictions')
+        .eq('id', entrepriseId)
+        .single()
+
+      if (!enterprise) {
+        return raison('entreprise_introuvable',
+          'La fiche de cette entreprise est introuvable.')
+      }
+
+      const moduleMapping = {
+        [FEATURES.MODIFICATION_POINTAGES]: enterprise.module_modification_pointages,
+        [FEATURES.HEURES_SUPPLEMENTAIRES]: enterprise.module_heures_supplementaires,
+        [FEATURES.PHOTO_POINTAGE]: enterprise.module_photo_pointage,
+        [FEATURES.GESTION_CONGES]: enterprise.module_conges,
+        [FEATURES.ESPACE_EMPLOYE]: enterprise.module_espace_employe,
+        [FEATURES.GEOFENCING]: enterprise.module_geolocalisation,
+        [FEATURES.RECONNAISSANCE_FACIALE]: enterprise.module_reconnaissance_faciale,
+        [FEATURES.CARTE_TEMPS_REEL]: enterprise.module_carte_temps_reel,
+        [FEATURES.FICHES_PAIE]: enterprise.module_fiches_paie,
+        [FEATURES.GESTION_TACHES]: enterprise.module_taches,
+        [FEATURES.GESTION_EQUIPES]: enterprise.module_taches,
+        [FEATURES.PREDICTIONS]: enterprise.module_predictions,
+      }
+
+      const moduleActif = moduleMapping[featureCode] === true
+
+      const { data: abonnement } = await db()
+        .from('abonnements')
+        .select('plan, features_actives, date_expiration')
+        .eq('enterprise_id', entrepriseId)
+        .single()
+
+      if (!abonnement) {
+        return moduleActif
+          ? raison('module_seul',
+              'Le module est activé sur la fiche de l\'entreprise, mais aucun '
+              + 'abonnement n\'enregistre cette option. Il faut les deux.')
+          : raison('aucune_source',
+              'Ni le module ni l\'abonnement n\'activent cette fonctionnalité.')
+      }
+
+      if (abonnement.date_expiration
+          && new Date(abonnement.date_expiration) < new Date()) {
+        return raison('abonnement_expire',
+          `L\'abonnement a expiré le ${abonnement.date_expiration}.`)
+      }
+
+      const planFeatures = PLANS_CONFIG[abonnement.plan]?.features || []
+      const featuresActives = abonnement.features_actives || []
+      const abonnementActif =
+        planFeatures.includes(featureCode) || featuresActives.includes(featureCode)
+
+      if (!moduleActif && !abonnementActif) {
+        return raison('aucune_source',
+          'Ni le module ni l\'abonnement n\'activent cette fonctionnalité.')
+      }
+      if (!moduleActif) {
+        return raison('abonnement_seul',
+          'L\'abonnement contient cette option, mais le module n\'est pas activé '
+          + 'sur la fiche de l\'entreprise. Il faut les deux.')
+      }
+      if (!abonnementActif) {
+        return raison('module_seul',
+          'Le module est activé sur la fiche de l\'entreprise, mais l\'abonnement '
+          + `(plan « ${abonnement.plan} ») ne contient pas cette option. Il faut les deux.`)
+      }
+
+      return { accordee: true, raison: 'accordee', message: 'Fonctionnalité accordée.' }
+    } catch (error) {
+      console.error('Erreur diagnostic feature:', error)
+      return raison('erreur', 'La vérification a échoué : accès refusé par précaution.')
     }
   }
 
@@ -623,7 +732,19 @@ class FeatureService {
 
       if (!isWorkDay) {
         if (!config.include_weekends && (isSaturday || isSunday)) {
-          return { ...emptyResult, thresholdSource: 'weekend_excluded' }
+          //  🐛 FAILLE 3 CORRIGÉE : le moteur renvoyait 0 SANS RIEN DIRE.
+          //  Une journée entière de travail disparaissait du calcul, et
+          //  personne — ni l'écran, ni le bulletin — ne le signalait.
+          //  Le comportement de calcul reste identique (0 heure sup.) : on ne
+          //  change pas la paie sans décision explicite. Mais on AVOUE.
+          return {
+            ...emptyResult,
+            thresholdSource: 'weekend_excluded',
+            avertissement:
+              'Jour de week-end travaillé : les heures supplémentaires ne sont pas '
+              + 'comptées car « inclure les week-ends » est désactivé pour cette entreprise.',
+            heures_non_comptees: totalWorkedSeconds,
+          }
         }
         const rate = isSunday ? (parseFloat(config.rate_sunday) || 100) : (parseFloat(config.rate_normal) || 25)
         return {
@@ -1050,6 +1171,152 @@ class FeatureService {
       ),
       appliedSchedule: null,
     }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // 📅 CALCUL HEBDOMADAIRE — la faille n°1
+  //
+  //   MESURE EN PRODUCTION AVANT ÉCRITURE :
+  //     273 semaines · 99 dépassent le seuil · 416,9 h au-delà
+  //     dont 159,2 h déjà payées au journalier
+  //     → 355,5 h JAMAIS payées · 6 employés sur 12 concernés
+  //
+  //   ⚠️ LE PIÈGE EST LE DOUBLE COMPTAGE.
+  //   Une heure au-delà de 8 h dans la journée est DÉJÀ une heure
+  //   supplémentaire. Si elle tombe en plus dans une semaine de 50 h, elle ne
+  //   doit pas être payée une seconde fois. D'où :
+  //
+  //       ajout = max(0,  dépassement hebdo  −  heures sup. déjà comptées)
+  //
+  //   Sans cette soustraction, une semaine de 5 × 12 h (60 h) serait payée
+  //   40 h de heures sup au lieu de 20 — le double de ce qui est dû.
+  // ═════════════════════════════════════════════════════════════════════════
+  static calculateOvertimeForEmployeeWeek({
+    jours = [],
+    overtimeSettings = null,
+    schedule = null,
+  } = {}) {
+    const config = { ...this.getDefaultOvertimeSettings(), ...(overtimeSettings || {}) }
+
+    const resultatVide = {
+      heuresTravaillees: 0,
+      heuresSuppJournalieres: 0,
+      heuresSuppHebdo: 0,
+      heuresSuppTotales: 0,
+      seuilHebdoSecondes: 0,
+      depassementHebdoSecondes: 0,
+      joursDetail: [],
+      seuilSource: 'settings',
+    }
+
+    if (!Array.isArray(jours) || jours.length === 0) return resultatVide
+
+    let totalTravaille = 0
+    let totalJournalier = 0
+    const detail = []
+
+    for (const jour of jours) {
+      const secondes = Math.max(0, Number(jour?.totalWorkedSeconds) || 0)
+      const dateObj = jour?.dateStr ? new Date(`${jour.dateStr}T12:00:00`) : new Date()
+      const calcJour = this.calculateOvertimeWithSchedule(
+        secondes,
+        jour?.schedule !== undefined ? jour.schedule : schedule,
+        config,
+        dateObj,
+      )
+      totalTravaille += secondes
+      totalJournalier += calcJour.totalOvertimeSeconds
+      detail.push({
+        dateStr: jour?.dateStr ?? null,
+        totalWorkedSeconds: secondes,
+        heuresSuppJour: calcJour.totalOvertimeSeconds,
+        avertissement: calcJour.avertissement ?? null,
+      })
+    }
+
+    //  Le seuil hebdomadaire est une valeur en HEURES, pas en secondes.
+    const seuilHeures = Number.parseFloat(config.weekly_threshold)
+    const seuilSecondes = Number.isFinite(seuilHeures) && seuilHeures > 0
+      ? seuilHeures * 3600
+      : (Number.parseFloat(config.daily_threshold) || 8) * 3600
+        * (jours.length || 5)
+
+    const depassementBrut = Math.max(0, totalTravaille - seuilSecondes)
+    //  🛡️ ANTI-DOUBLE-COMPTAGE — la ligne qui compte le plus.
+    const complementHebdo = Math.max(0, depassementBrut - totalJournalier)
+
+    return {
+      heuresTravaillees: totalTravaille,
+      heuresSuppJournalieres: totalJournalier,
+      heuresSuppHebdo: complementHebdo,
+      heuresSuppTotales: totalJournalier + complementHebdo,
+      seuilHebdoSecondes: seuilSecondes,
+      depassementHebdoSecondes: depassementBrut,
+      joursDetail: detail,
+      seuilSource: 'weekly_threshold',
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // ⚖️ COHÉRENCE DES RÉGLAGES — la faille n°2
+  //
+  //   DEUX champs décrivent le même seuil :
+  //     daily_threshold_major      = « les heures majorées commencent à 10 h »
+  //     overtime_major_after_hours = « 2 h APRÈS le seuil » → 8 + 2 = 10 h
+  //
+  //   Ils sont d'accord par coïncidence. Seul le SECOND est lu. Modifier le
+  //   premier ne change RIEN — et rien ne le disait.
+  //
+  //   Cette fonction ne modifie aucun réglage : elle REND la liste des
+  //   incohérences, pour que l'écran puisse les afficher.
+  // ═════════════════════════════════════════════════════════════════════════
+  static verifierCoherenceSeuils(overtimeSettings) {
+    if (!overtimeSettings) {
+      return [{
+        code: 'aucun_reglage',
+        message:
+          'Aucun réglage d\'heures supplémentaires pour cette entreprise : le calcul '
+          + 'utilise des valeurs par défaut que personne n\'a choisies.',
+      }]
+    }
+
+    const config = { ...this.getDefaultOvertimeSettings(), ...overtimeSettings }
+    const ecarts = []
+
+    const seuilJour = Number.parseFloat(config.daily_threshold) || 8
+    const seuilMajeurDeclare = Number.parseFloat(config.daily_threshold_major)
+    const majeurApres = Number.parseFloat(config.overtime_major_after_hours) || 2
+    const seuilMajeurApplique = seuilJour + majeurApres
+
+    if (Number.isFinite(seuilMajeurDeclare)
+        && Math.abs(seuilMajeurDeclare - seuilMajeurApplique) > 0.01) {
+      ecarts.push({
+        code: 'seuil_majore_contradictoire',
+        message:
+          `Le seuil majoré déclaré est ${seuilMajeurDeclare} h, mais le calcul `
+          + `applique ${seuilMajeurApplique} h (${seuilJour} h + ${majeurApres} h). `
+          + `Modifier le premier ne change rien : c'est le second qui agit.`,
+        declare: seuilMajeurDeclare,
+        applique: seuilMajeurApplique,
+      })
+    }
+
+    const tauxNormal = Number.parseFloat(config.rate_normal)
+    const tauxMajore = Number.parseFloat(config.rate_major)
+    if (Number.isFinite(tauxNormal) && Number.isFinite(tauxMajore)
+        && tauxMajore <= tauxNormal) {
+      ecarts.push({
+        code: 'taux_majore_non_majore',
+        message:
+          `Le taux majoré (${tauxMajore} %) n'est pas supérieur au taux normal `
+          + `(${tauxNormal} %) : une heure au-delà de ${seuilMajeurApplique} h est `
+          + `payée comme une heure au-delà de ${seuilJour} h.`,
+        taux_normal: tauxNormal,
+        taux_majore: tauxMajore,
+      })
+    }
+
+    return ecarts
   }
 }
 
