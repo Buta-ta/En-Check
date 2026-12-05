@@ -49,6 +49,7 @@ On n'efface jamais l'ancienne : on la déclare remplacée.
 | D-020 | La modale : carte 420 / 560 / 760 px, voile espresso 44 %, deux boutons au plus, fermeture clavier | **entérinée** | « je valide tout » (planche 27 vue) | 18/11/2026 |
 | D-021 | Exception d'ordre : la page Employés (et ses onglets) est redevinée avant le dashboard | entérinée | « commence par la page Employés car tu étais déjà dessus » (phrase rapportée par le fondateur) | 18/11/2026 |
 | D-022 | Page Employés : la composition d'une référence fournie est reprise à l'identique (barre latérale, en-tête, KPI, graphiques, tableau) ; seuls changent palette, police, rayons et ombres | entérinée | « je valide la version clonée » | 08/11/2026 |
+| D-023 | Mes horaires dans l'espace employé : conserver la composition existante, appliquer brut adouci et double feutre, encadrer le bloc supérieur de bogolan ; ce choix particulier ne modifie pas le motif Kuba du Planning administrateur | entérinée | « garder l'interface telle quelle est et le retravailler en style brut adouci, double feutres etc, le bloc d'en haut entouré du bandeau motif bogolan » | 08/11/2026 |
 
 **Note D-018** : le tableau du registre dit « entérinée — je valide », le journal
 de la même page dit « proposée ». Le tableau fait foi (règle du document). Si le
