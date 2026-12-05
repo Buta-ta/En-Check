@@ -1,0 +1,35 @@
+# Fiche — Tableau de bord de l'espace employé
+
+## Identité et références
+
+- Route : `/employee/dashboard`. Maquette choisie : option 1, `maquettes/tableau-bord-espace-employe.png` (locale, hors dépôt). Les chiffres et les libellés non reliés aux données de la maquette sont fictifs.
+- Le fondateur a demandé d'entourer le bloc supérieur du motif bogolan ; reprendre la géométrie et les images du cadre de Rémunérations : tissu horizontal et vertical, bande de 24 px, plaque de papier à l'intérieur. Le texte reste sur la plaque, pas sur le motif. Un seul cadre de motif, pas de bande de motif distincte.
+- Références : `identite/CHARTE.md`, `identite/PROTOCOLE-IMPLEMENTATION.md`, `src/styles/tokens.css`, `src/pages/Remunerations.css`, `src/components/EmployeeLayout.jsx` et le tableau de bord existant.
+
+## Structure et périmètre
+
+1. Habillage spécifique au tableau de bord : navigation propre à l'employé, entreprise, profil, déconnexion ; les autres pages de l'espace employé ne sont pas redessinées dans cette passe. Les destinations et les options activées restent celles de la navigation existante.
+2. Bloc d'accueil supérieur encadré de bogolan : nom du portail, salutation, date, identité employé.
+3. « Ma journée » : pointages d'arrivée et de départ enregistrés, planning, pause prévue, jour de repos, accès aux horaires si l'option est activée.
+4. Synthèses des heures semaine/mois, congés en attente, tâches actives et bulletins disponibles ; raccourcis vers les pages existantes selon les modules activés.
+5. Conserver l'authentification, les requêtes et les calculs métier existants. Ne pas inventer de pointage, de jours ou d'objectifs, de solde, de liste détaillée, de lieu de travail ou de données de paie montrés dans la maquette. Pas de bouton de pointage nouveau.
+6. Prévoir chargement, absence de planning, repos, aucune donnée, erreur et petits écrans. Les statuts sont écrits et les commandes navigables au clavier.
+
+## Formes et interdits
+
+- Papier, cadres d'encre et ombres dures de la charte ; jetons existants uniquement. Pas de flou, ni couleur en dur, ni nouveau composant métier.
+- Pas de navigation administrateur, pas de sélection d'une autre entreprise, pas de modules désactivés ni de données fictives.
+- La mise en page doit rester lisible en clair et en sombre et ne pas toucher aux pages voisines.
+
+## Recette
+
+- Le cadre bogolan entoure bien les quatre côtés du bloc supérieur ; les textes restent sur la plaque intérieure.
+- Vérifier données réelles, statuts, planning, modules activés ou désactivés, navigation, déconnexion, chargement et erreur.
+- Vérifier graphiquement bureau/mobile et thèmes clair/sombre ; les captures 1440 px sont requises avant fusion.
+
+## Résultat
+
+- 7 tests ciblés réussis : données, options, planning, erreurs, navigation, déconnexion et thème. Suite complète : 230 fichiers et 3 296 tests réussis avant le dernier ajustement d'affichage du logo ; tests ciblés relancés après cet ajustement.
+- Build Vite réussi avec variables Supabase fictives ; porte lint CI : 0 erreur, 7 avertissements existants.
+- Audit strict global de charte : non conforme (C1, C9 et C10 en écart ; C2 et C6 conformes). Les nouvelles feuilles utilisent les jetons, sans couleur en dur ni ombre floue.
+- Captures réelles clair et sombre à 1440 px et vérification mobile : non réalisées, navigateur système indisponible. La revue visuelle et les portes de fusion restent à faire ; aucune conformité visuelle n'est déclarée.
