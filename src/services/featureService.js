@@ -459,7 +459,7 @@ class FeatureService {
    * Les réglages ET leur provenance, en une seule lecture.
    * `provenance.origine` ∈ 'entreprise' | 'defaut_produit' | 'historique_incertain' | 'inconnue'.
    */
-  static async getOvertimeSettingsAvecOrigine(enterpriseId) {
+  static async getOvertimeSettingsAvecOrigine(enterpriseId, { strict = false } = {}) {
     try {
       const { data, error } = await db()
         .from('overtime_settings')
@@ -474,6 +474,7 @@ class FeatureService {
         provenance: this.qualifierOrigineSeuilHebdo(data),
       }
     } catch (err) {
+      if (strict) throw err
       console.error('Erreur récupération overtime settings:', err)
       //  Une lecture qui échoue ne dit rien de l'origine : on ne prétend ni
       //  « entreprise », ni « défaut produit ».
@@ -484,8 +485,8 @@ class FeatureService {
     }
   }
 
-  static async getOvertimeSettings(enterpriseId) {
-    const { settings } = await this.getOvertimeSettingsAvecOrigine(enterpriseId)
+  static async getOvertimeSettings(enterpriseId, options = {}) {
+    const { settings } = await this.getOvertimeSettingsAvecOrigine(enterpriseId, options)
     return settings
   }
 
@@ -743,7 +744,7 @@ class FeatureService {
     return actives[0] || null
   }
 
-  static async loadSchedules(enterpriseIds) {
+  static async loadSchedules(enterpriseIds, { strict = false } = {}) {
     try {
       const ids = Array.isArray(enterpriseIds) ? enterpriseIds : [enterpriseIds]
       const validIds = ids.filter(id => id && id !== 'all')
@@ -759,6 +760,7 @@ class FeatureService {
       if (error) throw error
       return data || []
     } catch (err) {
+      if (strict) throw err
       console.error('Erreur chargement plannings:', err)
       return []
     }
