@@ -26,6 +26,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  HardDriveDownload,
   Sparkles,
   Timer,
   TrendingUp,
@@ -109,6 +110,11 @@ export function sectionsNavAdmin({ admin, moduleActif }) {
         { label: 'Messages système', icon: Bell, path: '/system-messages', show: true },
         { label: 'Prospection', icon: TrendingUp, path: '/prospection', show: true },
         { label: 'Analytics du site', icon: TrendingUp, path: '/analytics', show: true },
+        //  La seule copie qui survit a la disparition du projet Supabase.
+        //  Placee ICI et pas ailleurs : le fichier exporte contient les
+        //  empreintes de mots de passe, donc il vaut la base entiere. Un
+        //  administrateur d'entreprise n'a rien a y faire.
+        { label: 'Export de sauvegarde', icon: HardDriveDownload, path: '/export-sauvegarde', show: true },
       ],
     }] : []),
   ]
