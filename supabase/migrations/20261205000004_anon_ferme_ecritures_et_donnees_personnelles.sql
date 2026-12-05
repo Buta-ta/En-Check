@@ -218,3 +218,90 @@ END $$;
 --      GRANT UPDATE, DELETE ON TABLE public.work_schedules TO anon;
 --    ⚠️ NON RECOMMANDÉE : aucune fonctionnalité ne justifiait ces droits.
 -- ═══════════════════════════════════════════════════════════════════════════
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 4. LES TROIS DERNIÈRES TABLES — appliqué le 24/10/2026 dans la même séance
+-- ═══════════════════════════════════════════════════════════════════════════
+--
+-- La section 2 laissait volontairement `enterprises` et `work_schedules`
+-- ouverts, faute de preuve. La preuve a été faite :
+--
+--   Le parcours PUBLIC est entièrement composé de :
+--     /                    -> LandingPage        : 0 appel `.from()`
+--     /poste               -> PostePointage      : 0 appel `.from()`
+--     /employee/login      -> EmployeeLogin     : 0 appel `.from()`
+--     /dashboard-preview   -> Preview            : 0 appel `.from()`
+--
+--   Et il appelle 5 fonctions, toutes `SECURITY DEFINER` (mesuré 5/5) :
+--     encheck_entreprise_par_code · encheck_pointages_historique
+--     encheck_punch · encheck_employee_login_qr · encheck_pauses_bandeau
+--
+--   Une fonction `SECURITY DEFINER` s'exécute avec les droits de son
+--   CRÉATEUR. Elle continue de fonctionner quand `anon` perd tous ses droits
+--   sur les tables — c'est exactement ce qui a été vérifié après coup.
+
+REVOKE SELECT ON TABLE public.enterprises        FROM anon;
+REVOKE SELECT ON TABLE public.work_schedules     FROM anon;
+REVOKE SELECT ON TABLE public.employee_schedules FROM anon;
+
+--  VÉRIFICATION 3 — la preuve, pas la confiance
+DO $$
+DECLARE v int;
+BEGIN
+  SELECT count(*) INTO v
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public'
+     AND p.proname IN ('encheck_entreprise_par_code', 'encheck_pointages_historique',
+                       'encheck_punch', 'encheck_employee_login_qr', 'encheck_pauses_bandeau')
+     AND p.prosecdef
+     AND has_function_privilege('anon', p.oid, 'EXECUTE');
+  IF v <> 5 THEN
+    RAISE EXCEPTION 'les RPC du parcours public sont cassées (% / 5)', v;
+  END IF;
+
+  IF has_table_privilege('anon', 'public.enterprises', 'SELECT')
+     OR has_table_privilege('anon', 'public.work_schedules', 'SELECT')
+     OR has_table_privilege('anon', 'public.employee_schedules', 'SELECT') THEN
+    RAISE EXCEPTION 'une des trois tables est encore lisible';
+  END IF;
+
+  IF NOT has_table_privilege('anon', 'public.landing_page_visits', 'INSERT') THEN
+    RAISE EXCEPTION 'la mesure des visites est cassée';
+  END IF;
+END $$;
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 5. RÉSULTAT FINAL — MESURÉ, PAS DÉDUIT
+-- ═══════════════════════════════════════════════════════════════════════════
+--
+--   Avant : 37 tables rendaient des lignes à un visiteur sans session.
+--   Après :  3 tables, et AUCUNE ne contient de donnée personnelle.
+--
+--     absence_motifs ................ 7 lignes  -> libellés de motifs
+--                                                 (code, label, emoji, couleur)
+--     enterprise_holiday_overrides .. 218 lignes -> quels jours fériés sont
+--                                                 travaillés, par entreprise
+--     public_holidays ............... 92 lignes  -> calendrier des jours fériés
+--                                                 (nom, date, pays, taux)
+--
+--   Ces trois-là sont laissées OUVERTES volontairement : un calendrier de
+--   jours fériés n'identifie personne, et je n'ai pas de raison de risquer
+--   une panne pour fermer un calendrier public.
+--
+--   Ce qui a été fermé et rendait des données :
+--     employees .................... 14 lignes -> REFUSÉ
+--     enterprises ..................  4 lignes -> REFUSÉ
+--     work_schedules ............... 17 lignes -> REFUSÉ
+--     employee_schedules ........... 16 lignes -> REFUSÉ
+--     + abonnements, payroll_profiles_view, audit_logs, face_enrollments,
+--       pointages_modifications, attendance_corrections -> REFUSÉ
+--
+--   Et les écritures :
+--     SUPPRIMER .................... 9 tables -> 0
+--     MODIFIER ..................... 6 tables -> 0
+--
+-- ⚠️ FERMER NE NETTOIE PAS. Les données listées ci-dessus ont été lisibles
+--    sans session. Il faut les considérer comme potentiellement connues.
+-- ═══════════════════════════════════════════════════════════════════════════

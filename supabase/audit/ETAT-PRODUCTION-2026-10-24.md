@@ -239,3 +239,62 @@ Correctif : utiliser `has_any_column_privilege` en plus.
 **Fermer ne nettoie pas.** Les 4 entreprises, les 14 employés, le numéro CNPS
 et les 2 identifiants de portail ont été lisibles sans session. Il faut partir
 du principe qu'ils ont pu être collectés.
+
+---
+
+## 7. Les trois dernières tables lisibles — fermées le 24/10/2026
+
+`enterprises` et `work_schedules` étaient laissés ouverts au §6 *faute de
+preuve*. La preuve a été faite.
+
+### La preuve : le parcours public n'utilise aucun accès direct
+
+| Page publique | Appels `.from()` |
+|---|---|
+| `/` — `LandingPage` | **0** |
+| `/poste` — `PostePointage` | **0** |
+| `/employee/login` | **0** |
+| `/dashboard-preview` | **0** |
+
+Ce parcours appelle **5 fonctions**, toutes `SECURITY DEFINER` (**mesuré 5/5**) :
+
+`encheck_entreprise_par_code` · `encheck_pointages_historique` · `encheck_punch`
+· `encheck_employee_login_qr` · `encheck_pauses_bandeau`
+
+### La preuve après fermeture
+
+Sous le rôle `anon`, mesuré :
+
+```
+RPC encheck_entreprise_par_code ...... OK (répond)
+LECTURE DIRECTE enterprises .......... REFUSÉE
+LECTURE DIRECTE work_schedules ....... REFUSÉE
+LECTURE DIRECTE employees ............ REFUSÉE
+```
+
+**C'est la démonstration complète** : la fonction qui a besoin de lire `enterprises`
+répond toujours, alors que la lecture directe est refusée. `SECURITY DEFINER` fait
+exactement son travail.
+
+### Ce qui reste lisible sans session : 3 tables, 0 donnée personnelle
+
+| Table | Lignes | Contenu |
+|---|---|---|
+| `absence_motifs` | 7 | `code`, `label`, `emoji`, `color` — des libellés |
+| `enterprise_holiday_overrides` | 218 | quels jours fériés sont travaillés, par entreprise |
+| `public_holidays` | 92 | `name`, `date`, `country_code`, `overtime_rate` — un calendrier |
+
+**Laissées ouvertes volontairement** : un calendrier de jours fériés n'identifie
+personne. Risquer une panne pour fermer un calendrier public serait un mauvais
+échange.
+
+### Bilan de la session
+
+| | Avant | Après |
+|---|---|---|
+| Tables rendant des lignes à un visiteur | **37** | **3** |
+| Tables contenant des données **personnelles** lisibles | **≥ 2** | **0** |
+| Tables où `anon` peut supprimer | 9 | **0** |
+| Tables où `anon` peut modifier | 6 | **0** |
+| RPC du parcours public fonctionnelles | 5 / 5 | **5 / 5** |
+| Fonctions d'audit temporaires restantes | — | **0** (nettoyées) |
