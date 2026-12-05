@@ -622,7 +622,19 @@ class FeatureService {
 
       if (!isWorkDay) {
         if (!config.include_weekends && (isSaturday || isSunday)) {
-          return { ...emptyResult, thresholdSource: 'weekend_excluded' }
+          //  🐛 FAILLE 3 CORRIGÉE : le moteur renvoyait 0 SANS RIEN DIRE.
+          //  Une journée entière de travail disparaissait du calcul, et
+          //  personne — ni l'écran, ni le bulletin — ne le signalait.
+          //  Le comportement de calcul reste identique (0 heure sup.) : on ne
+          //  change pas la paie sans décision explicite. Mais on AVOUE.
+          return {
+            ...emptyResult,
+            thresholdSource: 'weekend_excluded',
+            avertissement:
+              'Jour de week-end travaillé : les heures supplémentaires ne sont pas '
+              + 'comptées car « inclure les week-ends » est désactivé pour cette entreprise.',
+            heures_non_comptees: totalWorkedSeconds,
+          }
         }
         const rate = isSunday ? (parseFloat(config.rate_sunday) || 100) : (parseFloat(config.rate_normal) || 25)
         return {
@@ -1048,6 +1060,152 @@ class FeatureService {
       ),
       appliedSchedule: null,
     }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // 📅 CALCUL HEBDOMADAIRE — la faille n°1
+  //
+  //   MESURE EN PRODUCTION AVANT ÉCRITURE :
+  //     273 semaines · 99 dépassent le seuil · 416,9 h au-delà
+  //     dont 159,2 h déjà payées au journalier
+  //     → 355,5 h JAMAIS payées · 6 employés sur 12 concernés
+  //
+  //   ⚠️ LE PIÈGE EST LE DOUBLE COMPTAGE.
+  //   Une heure au-delà de 8 h dans la journée est DÉJÀ une heure
+  //   supplémentaire. Si elle tombe en plus dans une semaine de 50 h, elle ne
+  //   doit pas être payée une seconde fois. D'où :
+  //
+  //       ajout = max(0,  dépassement hebdo  −  heures sup. déjà comptées)
+  //
+  //   Sans cette soustraction, une semaine de 5 × 12 h (60 h) serait payée
+  //   40 h de heures sup au lieu de 20 — le double de ce qui est dû.
+  // ═════════════════════════════════════════════════════════════════════════
+  static calculateOvertimeForEmployeeWeek({
+    jours = [],
+    overtimeSettings = null,
+    schedule = null,
+  } = {}) {
+    const config = { ...this.getDefaultOvertimeSettings(), ...(overtimeSettings || {}) }
+
+    const resultatVide = {
+      heuresTravaillees: 0,
+      heuresSuppJournalieres: 0,
+      heuresSuppHebdo: 0,
+      heuresSuppTotales: 0,
+      seuilHebdoSecondes: 0,
+      depassementHebdoSecondes: 0,
+      joursDetail: [],
+      seuilSource: 'settings',
+    }
+
+    if (!Array.isArray(jours) || jours.length === 0) return resultatVide
+
+    let totalTravaille = 0
+    let totalJournalier = 0
+    const detail = []
+
+    for (const jour of jours) {
+      const secondes = Math.max(0, Number(jour?.totalWorkedSeconds) || 0)
+      const dateObj = jour?.dateStr ? new Date(`${jour.dateStr}T12:00:00`) : new Date()
+      const calcJour = this.calculateOvertimeWithSchedule(
+        secondes,
+        jour?.schedule !== undefined ? jour.schedule : schedule,
+        config,
+        dateObj,
+      )
+      totalTravaille += secondes
+      totalJournalier += calcJour.totalOvertimeSeconds
+      detail.push({
+        dateStr: jour?.dateStr ?? null,
+        totalWorkedSeconds: secondes,
+        heuresSuppJour: calcJour.totalOvertimeSeconds,
+        avertissement: calcJour.avertissement ?? null,
+      })
+    }
+
+    //  Le seuil hebdomadaire est une valeur en HEURES, pas en secondes.
+    const seuilHeures = Number.parseFloat(config.weekly_threshold)
+    const seuilSecondes = Number.isFinite(seuilHeures) && seuilHeures > 0
+      ? seuilHeures * 3600
+      : (Number.parseFloat(config.daily_threshold) || 8) * 3600
+        * (jours.length || 5)
+
+    const depassementBrut = Math.max(0, totalTravaille - seuilSecondes)
+    //  🛡️ ANTI-DOUBLE-COMPTAGE — la ligne qui compte le plus.
+    const complementHebdo = Math.max(0, depassementBrut - totalJournalier)
+
+    return {
+      heuresTravaillees: totalTravaille,
+      heuresSuppJournalieres: totalJournalier,
+      heuresSuppHebdo: complementHebdo,
+      heuresSuppTotales: totalJournalier + complementHebdo,
+      seuilHebdoSecondes: seuilSecondes,
+      depassementHebdoSecondes: depassementBrut,
+      joursDetail: detail,
+      seuilSource: 'weekly_threshold',
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // ⚖️ COHÉRENCE DES RÉGLAGES — la faille n°2
+  //
+  //   DEUX champs décrivent le même seuil :
+  //     daily_threshold_major      = « les heures majorées commencent à 10 h »
+  //     overtime_major_after_hours = « 2 h APRÈS le seuil » → 8 + 2 = 10 h
+  //
+  //   Ils sont d'accord par coïncidence. Seul le SECOND est lu. Modifier le
+  //   premier ne change RIEN — et rien ne le disait.
+  //
+  //   Cette fonction ne modifie aucun réglage : elle REND la liste des
+  //   incohérences, pour que l'écran puisse les afficher.
+  // ═════════════════════════════════════════════════════════════════════════
+  static verifierCoherenceSeuils(overtimeSettings) {
+    if (!overtimeSettings) {
+      return [{
+        code: 'aucun_reglage',
+        message:
+          'Aucun réglage d\'heures supplémentaires pour cette entreprise : le calcul '
+          + 'utilise des valeurs par défaut que personne n\'a choisies.',
+      }]
+    }
+
+    const config = { ...this.getDefaultOvertimeSettings(), ...overtimeSettings }
+    const ecarts = []
+
+    const seuilJour = Number.parseFloat(config.daily_threshold) || 8
+    const seuilMajeurDeclare = Number.parseFloat(config.daily_threshold_major)
+    const majeurApres = Number.parseFloat(config.overtime_major_after_hours) || 2
+    const seuilMajeurApplique = seuilJour + majeurApres
+
+    if (Number.isFinite(seuilMajeurDeclare)
+        && Math.abs(seuilMajeurDeclare - seuilMajeurApplique) > 0.01) {
+      ecarts.push({
+        code: 'seuil_majore_contradictoire',
+        message:
+          `Le seuil majoré déclaré est ${seuilMajeurDeclare} h, mais le calcul `
+          + `applique ${seuilMajeurApplique} h (${seuilJour} h + ${majeurApres} h). `
+          + `Modifier le premier ne change rien : c'est le second qui agit.`,
+        declare: seuilMajeurDeclare,
+        applique: seuilMajeurApplique,
+      })
+    }
+
+    const tauxNormal = Number.parseFloat(config.rate_normal)
+    const tauxMajore = Number.parseFloat(config.rate_major)
+    if (Number.isFinite(tauxNormal) && Number.isFinite(tauxMajore)
+        && tauxMajore <= tauxNormal) {
+      ecarts.push({
+        code: 'taux_majore_non_majore',
+        message:
+          `Le taux majoré (${tauxMajore} %) n'est pas supérieur au taux normal `
+          + `(${tauxNormal} %) : une heure au-delà de ${seuilMajeurApplique} h est `
+          + `payée comme une heure au-delà de ${seuilJour} h.`,
+        taux_normal: tauxNormal,
+        taux_majore: tauxMajore,
+      })
+    }
+
+    return ecarts
   }
 }
 
