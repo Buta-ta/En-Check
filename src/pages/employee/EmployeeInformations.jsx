@@ -19,8 +19,7 @@
 //   · il n'efface rien : marquer « consultée » pose une date, et la première
 //     reste la bonne ; l'information reste dans le registre.
 //
-// ⚠️ Aucune couleur en dur : cette page vit dans la peau de l'espace employé,
-//    dont les teintes sont des jetons `--emp-*` (EmployeeInformations.css).
+// La page utilise les jetons de la charte et la coque employé partagée.
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -93,12 +92,13 @@ export default function EmployeeInformations() {
     setEnCours(information.id)
     try {
       const date = await marquerConsultee(information.id)
+      if (!date) throw new Error('La confirmation de lecture n’a pas été enregistrée.')
       //  On garde la date rendue par la base, pas `new Date()` : c'est elle qui
       //  fait foi, et c'est la première lecture.
       setInformations((liste) =>
         liste.map((i) =>
           i.id === information.id
-            ? { ...i, consulteLe: date || i.consulteLe, etat: 'consultee', etatLibelle: 'Consultée' }
+            ? { ...i, consulteLe: date, etat: 'consultee', etatLibelle: 'Consultée' }
             : i,
         ),
       )
@@ -112,7 +112,7 @@ export default function EmployeeInformations() {
   if (!employee) return null
 
   return (
-    <EmployeeLayout>
+    <EmployeeLayout tableau employeeTableau={employee}>
       <div className="einfo-page">
         <div className="einfo-entete">
           <button
@@ -139,7 +139,7 @@ export default function EmployeeInformations() {
             </h2>
             <div className="einfo-bandeau-droite">
               <span className="einfo-compte">
-                {restant === 0
+                {chargement ? 'Chargement…' : erreur ? 'Informations indisponibles' : restant === 0
                   ? 'Tout est lu'
                   : `${restant} à consulter`}
               </span>
@@ -147,7 +147,7 @@ export default function EmployeeInformations() {
                 type="button"
                 className="einfo-recharger"
                 onClick={charger}
-                disabled={chargement}
+                disabled={chargement || Boolean(enCours)}
               >
                 <RefreshCw size={14} />
                 <span>Actualiser</span>
@@ -156,7 +156,7 @@ export default function EmployeeInformations() {
           </div>
 
           {chargement && (
-            <p className="einfo-vide">Chargement du registre…</p>
+            <p className="einfo-vide" role="status">Chargement du registre…</p>
           )}
 
           {!chargement && erreur && (
@@ -180,72 +180,77 @@ export default function EmployeeInformations() {
           )}
 
           {!chargement && !erreur && informations.length > 0 && (
-            <table className="einfo-table">
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Objet</th>
-                  <th scope="col">Avant</th>
-                  <th scope="col">Après</th>
-                  <th scope="col">État</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {informations.map((info) => {
-                  const consultee = Boolean(info.consulteLe)
-                  return (
-                    <tr
-                      key={info.id}
-                      className={consultee ? 'einfo-ligne einfo-lue' : 'einfo-ligne'}
-                    >
-                      <td className="einfo-date">{dateLisible(info.emisLe)}</td>
-                      <td>
-                        <strong className="einfo-objet">{info.libelle}</strong>
-                        <p className="einfo-texte">{info.contenu}</p>
-                      </td>
-                      <td className="einfo-chiffre">{valeurOuTiret(info.valeurAvant)}</td>
-                      <td className="einfo-chiffre">{valeurOuTiret(info.valeurApres)}</td>
-                      <td>
-                        {consultee ? (
-                          <span className="einfo-tampon einfo-tampon-lu">
-                            <Check size={12} /> Consultée
-                          </span>
-                        ) : (
-                          <span className="einfo-tampon einfo-tampon-attente">
-                            À consulter
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {consultee ? (
-                          <span className="einfo-deja">
-                            le {dateLisible(info.consulteLe)}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="einfo-action"
-                            onClick={() => marquer(info)}
-                            disabled={enCours === info.id}
-                          >
-                            <Eye size={14} />
-                            <span>{enCours === info.id ? 'Un instant…' : 'J’ai lu'}</span>
-                          </button>
-                        )}
-                      </td>
+            <>
+              <p className="einfo-defile">Faites défiler le tableau pour voir toutes les colonnes.</p>
+              <div className="einfo-table-scroll" role="region" aria-label="Registre des informations" tabIndex="0">
+                <table className="einfo-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date</th>
+                      <th scope="col">Objet</th>
+                      <th scope="col">Avant</th>
+                      <th scope="col">Après</th>
+                      <th scope="col">État</th>
+                      <th scope="col">Action</th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {informations.map((info) => {
+                      const consultee = Boolean(info.consulteLe)
+                      return (
+                        <tr
+                          key={info.id}
+                          className={consultee ? 'einfo-ligne einfo-lue' : 'einfo-ligne'}
+                        >
+                          <td className="einfo-date">{dateLisible(info.emisLe)}</td>
+                          <td>
+                            <strong className="einfo-objet">{info.libelle}</strong>
+                            <p className="einfo-texte">{info.contenu}</p>
+                          </td>
+                          <td className="einfo-chiffre">{valeurOuTiret(info.valeurAvant)}</td>
+                          <td className="einfo-chiffre">{valeurOuTiret(info.valeurApres)}</td>
+                          <td>
+                            {consultee ? (
+                              <span className="einfo-tampon einfo-tampon-lu">
+                                <Check size={12} /> Consultée
+                              </span>
+                            ) : (
+                              <span className="einfo-tampon einfo-tampon-attente">
+                                À consulter
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {consultee ? (
+                              <span className="einfo-deja">
+                                le {dateLisible(info.consulteLe)}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="einfo-action"
+                                onClick={() => marquer(info)}
+                                disabled={Boolean(enCours) || chargement}
+                              >
+                                <Eye size={14} />
+                                <span>{enCours === info.id ? 'Un instant…' : 'J’ai lu'}</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
-          <p className="einfo-pied">
+          {!chargement && !erreur && <p className="einfo-pied">
             {informations.length === 0
               ? 'Aucune information enregistrée à ce jour.'
               : `${informations.length} ${informations.length > 1 ? 'informations' : 'information'} · les textes sont ceux du jour où ils ont été émis`}
-          </p>
+          </p>}
         </section>
       </div>
     </EmployeeLayout>

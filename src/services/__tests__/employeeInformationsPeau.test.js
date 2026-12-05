@@ -4,7 +4,7 @@
 //
 //   La maquette retenue impose quatre choses qu'un CSS peut perdre sans qu'on
 //   le voie à la relecture :
-//   1. aucune couleur en dur — les tons viennent des jetons `--emp-*` ;
+//   1. aucune couleur en dur — les tons viennent des jetons `--charte-*` ;
 //   2. aucune ombre FLOUE — le seul relief admis est l'ombre dure à flou zéro ;
 //   3. des rayons dans la liste blanche (6 / 8 / 11 / 12 / 999) ;
 //   4. la bande de bogolan et le tampon incliné existent vraiment.
@@ -30,8 +30,8 @@ describe('Aucune couleur en dur', () => {
     expect(CSS.match(/rgba?\(/g)).toBeNull()
   })
 
-  it('les jetons `--emp-*` utilisés sont tous déclarés dans tokens.css', () => {
-    const utilises = new Set([...CSS.matchAll(/var\((--emp-[a-z0-9-]+)\)/g)].map((m) => m[1]))
+  it('les jetons `--charte-*` utilisés sont tous déclarés dans tokens.css', () => {
+    const utilises = new Set([...CSS.matchAll(/var\((--charte-[a-z0-9-]+)\)/g)].map((m) => m[1]))
     expect(utilises.size).toBeGreaterThan(5)
     for (const jeton of utilises) {
       expect(TOKENS, `jeton manquant : ${jeton}`).toContain(`${jeton}:`)
@@ -42,7 +42,8 @@ describe('Aucune couleur en dur', () => {
 describe('Aucune ombre floue', () => {
   it('la seule ombre du fichier est l’ombre dure de la charte', () => {
     const ombres = [...CSS.matchAll(/box-shadow:\s*([^;]+);/g)].map((m) => m[1].trim())
-    expect(ombres).toEqual(['var(--charte-ombre-dure)'])
+    expect(ombres.length).toBeGreaterThan(0)
+    expect(ombres.every(ombre => ombre === 'var(--charte-ombre-dure)')).toBe(true)
   })
 
   it('aucun filtre de flou non plus', () => {
@@ -62,10 +63,11 @@ describe('Les rayons restent dans la liste blanche', () => {
 })
 
 describe('Ce que la maquette retenue impose', () => {
-  it('la bande de bogolan est un motif fait de traits, sans image', () => {
-    expect(CSS).toMatch(/repeating-linear-gradient/)
-    //  Un décor ne doit pas dépendre d'un fichier distant ni d'une photo.
-    expect(CSS).not.toMatch(/background-image:\s*url\(/)
+  it('la bande utilise le bogolan local, sans étirement et sans URL distante', () => {
+    expect(CSS).toContain("url('/images/paie-bogolan-haut.webp')")
+    expect(CSS).toMatch(/repeat-x/)
+    expect(CSS).toMatch(/background-size:\s*auto var\(--charte-bande-hauteur\)/)
+    expect(CSS).not.toMatch(/url\(['"]?https?:/)
   })
 
   it('le tampon « à consulter » est incliné et en pointillé', () => {
@@ -85,7 +87,9 @@ describe('Ce que la maquette retenue impose', () => {
     expect(CSS).not.toMatch(/\.einfo-lue[^{]*\{[^}]*visibility:/)
   })
 
-  it('le registre se replie sous 760 px au lieu de déborder', () => {
+  it('le registre garde ses colonnes et défile sur petit écran', () => {
+    expect(CSS).toMatch(/\.einfo-table-scroll\s*\{[^}]*overflow-x:\s*auto/)
+    expect(CSS).toMatch(/\.einfo-table\s*\{[^}]*min-width:\s*760px/)
     expect(CSS).toMatch(/@media\s*\(max-width:\s*760px\)/)
   })
 })
