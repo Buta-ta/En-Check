@@ -3,9 +3,9 @@
 // 👁️ MES INFORMATIONS — ce qu'on m'a dit, et ce que je n'ai pas encore lu
 //
 // Maquette retenue le 24/11/2026 : `maquettes/choix-informations-employe-1.png`
-// (option 2 sur 2). Le fondateur a choisi le REGISTRE : une feuille, une bande
-// de bogolan en tête, un tableau à colonnes séparées par des filets, le tampon
-// « à consulter » en pointillé incliné, et un pied daté.
+// (option 2 sur 2). Le fondateur a choisi le REGISTRE : une feuille, un
+// tableau à colonnes séparées par des filets, le tampon « à consulter » en
+// pointillé incliné et un pied daté. Le bogolan encadre le bloc supérieur.
 //
 // CE QUE CET ÉCRAN EST
 //   Le versant employé du devoir d'informer (§3.5.g). La base a déjà écrit, au
@@ -114,25 +114,25 @@ export default function EmployeeInformations() {
   return (
     <EmployeeLayout tableau employeeTableau={employee}>
       <div className="einfo-page">
-        <div className="einfo-entete">
-          <button
-            type="button"
-            className="einfo-retour"
-            onClick={() => navigate('/employee/dashboard')}
-          >
-            <ArrowLeft size={18} />
-            <span>Tableau de bord</span>
-          </button>
+        <div className="einfo-entete-cadre">
+          <div className="einfo-entete">
+            <button
+              type="button"
+              className="einfo-retour"
+              onClick={() => navigate('/employee/dashboard')}
+            >
+              <ArrowLeft size={18} />
+              <span>Tableau de bord</span>
+            </button>
 
-          <h1 className="einfo-titre">Mes informations</h1>
-          <p className="einfo-sous-titre">
-            Ce qu’on vous a dit, et ce que vous n’avez pas encore lu.
-          </p>
+            <h1 className="einfo-titre">Mes informations</h1>
+            <p className="einfo-sous-titre">
+              Ce qu’on vous a dit, et ce que vous n’avez pas encore lu.
+            </p>
+          </div>
         </div>
 
         <section className="einfo-feuille" aria-labelledby="einfo-registre">
-          <div className="einfo-bande" aria-hidden="true" />
-
           <div className="einfo-bandeau">
             <h2 id="einfo-registre" className="einfo-bandeau-titre">
               Registre des informations

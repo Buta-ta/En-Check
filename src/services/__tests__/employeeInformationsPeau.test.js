@@ -63,10 +63,14 @@ describe('Les rayons restent dans la liste blanche', () => {
 })
 
 describe('Ce que la maquette retenue impose', () => {
-  it('la bande utilise le bogolan local, sans étirement et sans URL distante', () => {
-    expect(CSS).toContain("url('/images/paie-bogolan-haut.webp')")
-    expect(CSS).toMatch(/repeat-x/)
-    expect(CSS).toMatch(/background-size:\s*auto var\(--charte-bande-hauteur\)/)
+  it('le bogolan encadre le bloc supérieur sur ses quatre côtés, sans URL distante', () => {
+    const cadre = CSS.match(/\.einfo-entete-cadre\s*\{([^}]*)\}/)
+    expect(cadre).not.toBeNull()
+    expect(cadre[1].match(/paie-bogolan-haut\.webp/g)).toHaveLength(2)
+    expect(cadre[1].match(/bogolan-vertical\.webp/g)).toHaveLength(2)
+    expect(cadre[1]).toMatch(/repeat-x, repeat-x, repeat-y, repeat-y/)
+    expect(cadre[1]).toContain('left top, left bottom, left top, right top')
+    expect(CSS).not.toMatch(/\.einfo-bande\s*\{/)
     expect(CSS).not.toMatch(/url\(['"]?https?:/)
   })
 
