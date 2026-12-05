@@ -1178,7 +1178,8 @@ export default function ConfigurationPointeuse() {
   return (
     <CoqueAdmin sidebar={
       <SidebarUnique
-        sections={sectionsNav}
+            admin={admin}
+            sections={sectionsNav}
         nomAdmin={nomAdmin}
         initialeAdmin={(admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
         darkMode={darkMode}

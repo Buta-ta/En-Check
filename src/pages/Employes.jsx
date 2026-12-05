@@ -1467,7 +1467,8 @@ export default function Employes() {
             avec le registre qui se ferme au repli. Elle remplace le rail
             écrit en dur ici, qui n'avait aucun panneau à dérouler. */}
         <SidebarUnique
-          sections={sectionsNav}
+            admin={admin}
+            sections={sectionsNav}
           nomAdmin={nomAdmin}
           initialeAdmin={(nomAdmin || 'A').charAt(0)}
           darkMode={darkMode}

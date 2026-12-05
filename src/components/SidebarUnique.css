@@ -393,6 +393,127 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
+   LE CRAYON DE RENOMMAGE — il paraît au survol, pas avant
+   Sa demande du 5/12 : « si on hover sur un onglet, tu fais apparaître un
+   crayon pour modifier ». Le mot se change donc LÀ OÙ IL SE LIT : plus de
+   liste de dix-huit lignes à retrouver dans une page de réglages.
+
+   ⚠️ `opacity` et non `display: none` : un bouton retiré du flux ne peut
+   recevoir ni le survol ni le focus clavier. En opacité, il reste dans le
+   DOM, tabulable, et `:focus-within` le rend visible — sans quoi le
+   renommage serait impossible au clavier.
+   ⚠️ Le crayon est posé HORS du `<Link>` : un bouton dans un lien est du
+   HTML invalide, et un clic dedans naviguerait au lieu d'ouvrir le champ.
+   ═══════════════════════════════════════════════════════════ */
+
+.sb-onglet {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sb-onglet .sb-lien { flex: 1 1 auto; min-width: 0; }
+.sb-onglet .sb-lien > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-crayon {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid var(--charte-encre);
+  border-radius: 6px;
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+  /*  Caché mais présent : le clavier doit pouvoir l'atteindre. */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+.sb-onglet:hover .sb-crayon,
+.sb-onglet:focus-within .sb-crayon {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sb-crayon:hover { background: var(--charte-fond); }
+
+/* sur un écran tactile, il n'y a pas de survol : le crayon reste visible,
+   sinon le renommage serait introuvable au doigt. */
+@media (hover: none) {
+  .sb-crayon { opacity: 1; pointer-events: auto; }
+}
+
+/* ═══ LE CHAMP DE RENOMMAGE — il prend la place du lien, dans la ligne ═══ */
+.sb-renommage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 3px 4px;
+  border: 2px solid var(--charte-encre);
+  border-radius: 8px;
+  background: var(--charte-surface);
+}
+
+.sb-renommage-champ {
+  flex: 1 1 60px;
+  min-width: 0;
+  padding: 3px 5px;
+  border: 2px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--charte-encre);
+  background: var(--charte-fond);
+}
+.sb-renommage-champ:focus { outline: 2px solid var(--charte-aplat); outline-offset: 1px; }
+
+.sb-renommage-actions { display: inline-flex; gap: 3px; }
+
+.sb-renommage-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid var(--charte-encre);
+  border-radius: 6px;
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+}
+.sb-renommage-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+.sb-renommage-valider { background: var(--charte-aplat) !important; color: var(--charte-surface) !important; }
+
+.sb-renommage-compte {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--charte-douce);
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-renommage-erreur {
+  flex: 1 1 100%;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--charte-erreur);
+}
+
+/* ═══════════════════════════════════════════════════════════
    LA BARRE DANS SA COQUE — elle défile, elle ne pousse pas
    Écrite d'abord pour la page Employés (`.empv2-layout`), élargie le 23/11 à
    `.coque-admin`, la coque partagée qu'emploie le Planning : `align-items:

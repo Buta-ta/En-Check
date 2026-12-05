@@ -843,7 +843,8 @@ suivre('taches',
     <div className="pointages-afrotech-shell empv2-coque">
       <div className="empv2-layout">
         <SidebarUnique
-          sections={sectionsNav}
+            admin={admin}
+            sections={sectionsNav}
           nomAdmin={nomAdmin}
           initialeAdmin={(nomAdmin || 'A').charAt(0)}
           darkMode={darkMode}

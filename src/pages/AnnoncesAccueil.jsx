@@ -719,7 +719,8 @@ export default function AnnoncesAccueil() {
     <CoqueAdmin
       sidebar={
         <SidebarUnique
-          sections={sectionsNav}
+            admin={admin}
+            sections={sectionsNav}
           nomAdmin={admin ? `${admin.first_name || ''} ${admin.last_name || ''}`.trim() : ''}
           initialeAdmin={(admin?.first_name || 'A').charAt(0)}
           darkMode={darkMode}

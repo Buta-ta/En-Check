@@ -849,6 +849,7 @@ export default function DashboardExperience({
             Sur petit écran, le rail disparaît : c'est le tiroir. */}
         <aside ref={sidebarRef} className={`dashboard-sidebar${mobileMenuOpen ? ' is-open' : ''}`} aria-label="Navigation principale">
           <SidebarUnique
+            admin={admin}
             sections={navigationSections}
             nomAdmin={adminName}
             initialeAdmin={adminInitials}

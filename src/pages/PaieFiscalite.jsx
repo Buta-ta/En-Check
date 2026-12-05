@@ -194,7 +194,8 @@ export default function PaieFiscalite() {
   return <CoqueAdmin
     sidebar={context ? (
       <SidebarUnique
-        sections={sectionsNav}
+            admin={context.admin}
+            sections={sectionsNav}
         nomAdmin={nomAdmin}
         initialeAdmin={(context.admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
         darkMode={darkMode}

@@ -3516,7 +3516,8 @@ export default function Planning() {
     <CoqueAdmin
       sidebar={
         <SidebarUnique
-          sections={sectionsNav}
+            admin={admin}
+            sections={sectionsNav}
           nomAdmin={nomAdmin}
           initialeAdmin={(nomAdmin || "A").charAt(0)}
           darkMode={darkMode}

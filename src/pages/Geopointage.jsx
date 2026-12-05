@@ -969,7 +969,8 @@ export default function Geopointage() {
 
   return (
     <CoqueAdmin sidebar={<SidebarUnique
-      sections={sectionsNav} nomAdmin={nomAdmin} initialeAdmin={nomAdmin.charAt(0).toUpperCase()}
+            admin={admin}
+            sections={sectionsNav} nomAdmin={nomAdmin} initialeAdmin={nomAdmin.charAt(0).toUpperCase()}
       darkMode={darkMode} surTheme={toggleTheme} surDeconnexion={deconnexion}
       entreprises={entreprises} entrepriseActive={entrepriseActive} surEntreprise={changerEntreprise}
     />}>
