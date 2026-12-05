@@ -2,6 +2,15 @@
 import { db } from '../lib/db'
 import HolidayService from './holidayService'
 
+function normalizeLeaveConfig(data) {
+  return {
+    leave_days_per_month: parseFloat(data?.leave_days_per_month) || 1.75,
+    annual_leave_cap: parseInt(data?.annual_leave_cap) || 30,
+    leave_carry_over: !!data?.leave_carry_over,
+    leave_reference_date: data?.leave_reference_date || 'hire_date',
+  }
+}
+
 function countCalendarDays(startStr, endStr) {
   if (!startStr || !endStr) return 0
   const diff = Math.ceil((new Date(endStr) - new Date(startStr)) / (1000 * 60 * 60 * 24)) + 1
@@ -18,15 +27,21 @@ class LeaveBalanceService {
 
     if (error) throw error
 
-    return {
-      leave_days_per_month: parseFloat(data?.leave_days_per_month) || 1.75,
-      annual_leave_cap: parseInt(data?.annual_leave_cap) || 30,
-      leave_carry_over: !!data?.leave_carry_over,
-      leave_reference_date: data?.leave_reference_date || 'hire_date',
-    }
+    return normalizeLeaveConfig(data)
   }
 
-  async calculateBalance(employeeId, year = new Date().getFullYear()) {
+  // Le portail ne peut ni lire toute la configuration de paie ni écrire les
+  // soldes. Cette RPC ne renvoie que les paramètres de congés de sa session.
+  async getEmployeeLeaveConfig(employeeId, enterpriseId) {
+    const { data, error } = await db().rpc('encheck_employee_leave_config').maybeSingle()
+    if (error) throw error
+    if (!data || data.employee_id !== employeeId || data.enterprise_id !== enterpriseId) {
+      throw new Error('Configuration de congés inaccessible pour cet employé')
+    }
+    return normalizeLeaveConfig(data)
+  }
+
+  async calculateBalance(employeeId, year = new Date().getFullYear(), { employeeReadOnly = false } = {}) {
     const { data: employee, error: employeeError } = await db()
       .from('employees')
       .select('id, enterprise_id, hire_date, first_name, last_name, is_active')
@@ -37,7 +52,9 @@ class LeaveBalanceService {
       throw new Error('Employé introuvable')
     }
 
-    const config = await this.getEnterpriseLeaveConfig(employee.enterprise_id)
+    const config = employeeReadOnly
+      ? await this.getEmployeeLeaveConfig(employeeId, employee.enterprise_id)
+      : await this.getEnterpriseLeaveConfig(employee.enterprise_id)
 
     const yearStart = `${year}-01-01`
     const yearEnd = `${year}-12-31`
@@ -70,7 +87,7 @@ class LeaveBalanceService {
       config.annual_leave_cap
     )
 
-    const holidayList = await HolidayService.getHolidaysForEnterprise(employee.enterprise_id, year)
+    const holidayList = await HolidayService.getHolidaysForEnterprise(employee.enterprise_id, year, { strict: employeeReadOnly })
     const holidaySet = HolidayService.buildHolidaySet((holidayList || []).filter(h => !h.is_worked))
 
     // ═══════════════════════════════════════════════════════════
@@ -132,13 +149,14 @@ class LeaveBalanceService {
     // Report de l'année précédente si activé
     let carryOverPrevious = 0
     if (config.leave_carry_over) {
-      const { data: previousBalance } = await db()
+      const { data: previousBalance, error: previousError } = await db()
         .from('employee_leave_balances')
         .select('balance')
         .eq('employee_id', employeeId)
         .eq('year', year - 1)
         .maybeSingle()
 
+      if (previousError) throw previousError
       carryOverPrevious = Math.max(0, parseFloat(previousBalance?.balance) || 0)
     }
 
@@ -166,11 +184,12 @@ class LeaveBalanceService {
       updated_at: new Date().toISOString(),
     }
 
-    const { error: upsertError } = await db()
-      .from('employee_leave_balances')
-      .upsert(payload, { onConflict: 'employee_id,year' })
-
-    if (upsertError) throw upsertError
+    if (!employeeReadOnly) {
+      const { error: upsertError } = await db()
+        .from('employee_leave_balances')
+        .upsert(payload, { onConflict: 'employee_id,year' })
+      if (upsertError) throw upsertError
+    }
 
     return payload
   }

@@ -26,3 +26,9 @@
 - Suite complète : 234 fichiers et 3 316 tests réussis ; 22 tests ciblés espace employé et 111 tests jours fériés réussis. Après ajustement d’affichage, les sept tests de la page sont à nouveau réussis. Build et porte ESLint réussis (avertissements existants).
 - Audit strict global non conforme C1, C9 et C10 sur la dette existante du dépôt. C3/C4/C5/C7 requièrent une revue ; aucun texte ne recouvre le cadre et les statuts sont écrits.
 - Captures clair/sombre 1440 px et mobile 390 px dans `docs/captures/mes-conges/` : employé, demandes et réponses réseau fictifs ; pas de débordement horizontal observé. Vérification à poursuivre en session employé réelle.
+
+## Correctif — lecture du solde employé
+
+- Le portail calcule le solde en lecture seule : il ne tente plus d'écrire dans `employee_leave_balances`, écriture réservée à l'administration. Le recalcul administrateur conserve son écriture.
+- La fonction `encheck_employee_leave_config` ne renvoie que les quatre paramètres de congés de l'entreprise de l'employé authentifié actif, sans ouvrir la table de paie. Les échecs de chargement des fériés ou du report restent visibles plutôt que de produire un solde fictif.
+- Migration `20261202000001_employee_parametres_conges.sql` appliquée à la base connectée. La correspondance avec le compte employé testé a été vérifiée au niveau SQL ; la validation dans une vraie session navigateur reste à faire après déploiement.
