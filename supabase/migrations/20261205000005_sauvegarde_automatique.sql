@@ -354,3 +354,105 @@ SELECT cron.schedule(
 --   DROP FUNCTION public.encheck_sauvegarde_restaurer_table(bigint, text, text);
 --   DROP FUNCTION public.encheck_sauvegarde_purger(int);
 -- ═══════════════════════════════════════════════════════════════════════════
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 9. LA SURVEILLANCE — ajoutée le 24/10/2026
+-- ═══════════════════════════════════════════════════════════════════════════
+--
+-- ⚠️ UNE SAUVEGARDE QUI ÉCHOUE EN SILENCE EST PIRE QU'UNE ABSENCE DE
+--    SAUVEGARDE, parce qu'on CROIT être protégé. La tâche de 3h peut très bien
+--    ne plus tourner (désactivée, renommée, base saturée) et personne ne le
+--    verrait avant le jour où l'on a besoin de restaurer — c'est-à-dire trop
+--    tard.
+--
+--    Cette fonction compare la dernière sauvegarde RÉUSSIE à l'heure actuelle.
+--    Au-delà de 48 h, elle crée une alerte de gravité `critique` dans
+--    `encheck_alertes` — le système d'alertes que l'application affiche déjà.
+--    Elle ne crée qu'une seule alerte par jour (vérifié sur `jour`).
+--
+--    ÉPREUVE RÉELLE (faite, puis annulée) :
+--      registre reculé de 5 jours  -> rien d'autre touché
+--      encheck_sauvegarde_surveiller()
+--      -> ALERTE CREEE, gravité « critique »
+--      -> « La derniere sauvegarde reussie date du 30/11/2026 a 21:52 --
+--           plus de 48 h. La tache quotidienne ne tourne plus. »
+--      Puis : date réelle rétablie, alerte de test supprimée,
+--             vérifié : 0 alerte de test restante.
+--
+--    ⚠️ PIÈGE RENCONTRÉ : la première version utilisait
+--    `select enterprise_id from enterprises` — or la clé primaire de
+--    `enterprises` est `id`, pas `enterprise_id`. Erreur 42703. C'est la même
+--    erreur que dans les audits précédents : TOUJOURS lire
+--    `information_schema.columns` avant d'écrire une requête.
+-- ───────────────────────────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.encheck_sauvegarde_surveiller()
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_derniere record;
+  v_ent_id   uuid;
+  v_msg      text;
+BEGIN
+  SELECT * INTO v_derniere
+    FROM public.encheck_sauvegardes
+   WHERE statut = 'succes'
+   ORDER BY pris_le DESC LIMIT 1;
+
+  IF v_derniere IS NULL THEN
+    v_msg := 'AUCUNE sauvegarde reussie n''a jamais ete enregistree.';
+  ELSIF v_derniere.pris_le < now() - interval '48 hours' THEN
+    v_msg := 'La derniere sauvegarde reussie date du '
+             || to_char(v_derniere.pris_le, 'DD/MM/YYYY "a" HH24:MI')
+             || ' -- plus de 48 h. La tache quotidienne ne tourne plus.';
+  ELSE
+    RETURN 'OK : derniere sauvegarde le '
+           || to_char(v_derniere.pris_le, 'DD/MM/YYYY HH24:MI');
+  END IF;
+
+  SELECT id INTO v_ent_id FROM public.enterprises ORDER BY created_at LIMIT 1;
+  IF v_ent_id IS NULL THEN
+    RETURN 'ALERTE NON CREEE : aucune entreprise pour rattacher l''alerte. ' || v_msg;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.encheck_alertes
+              WHERE type = 'sauvegarde_defaillante' AND jour = current_date) THEN
+    RETURN 'ALERTE DEJA SIGNALEE AUJOURD''HUI. ' || v_msg;
+  END IF;
+
+  INSERT INTO public.encheck_alertes (enterprise_id, type, gravite, titre, detail)
+    VALUES (v_ent_id, 'sauvegarde_defaillante', 'critique',
+            'Sauvegarde defaillante', v_msg);
+
+  RETURN 'ALERTE CREEE : ' || v_msg;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.encheck_sauvegarde_surveiller() FROM public, anon, authenticated;
+
+--  Chaque matin à 04:00 à Cotonou, une heure après la sauvegarde.
+SELECT cron.schedule(
+  'encheck-sauvegarde-surveillance',
+  '0 3 * * *',
+  $$SELECT public.encheck_sauvegarde_surveiller()$$
+);
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 10. PREUVE QUE LA PROGRAMMATION S'EXÉCUTE VRAIMENT
+-- ═══════════════════════════════════════════════════════════════════════════
+--
+--   Mesuré dans `cron.job_run_details` : les tâches existantes tournent bien
+--   toutes les 5 et 10 minutes, statut `succeeded`. Ce n'est donc pas un
+--   réglage posé dans le vide : le planificateur est vivant et exécute.
+--
+--   Pour vérifier après coup que la sauvegarde de la nuit a eu lieu :
+--     SELECT jobid, status, start_time, return_message
+--       FROM cron.job_run_details
+--      WHERE jobid IN (SELECT jobid FROM cron.job
+--                       WHERE jobname LIKE 'encheck-sauvegarde%')
+--      ORDER BY start_time DESC LIMIT 10;
+-- ═══════════════════════════════════════════════════════════════════════════

@@ -384,3 +384,41 @@ Correctif : `FROM public, anon, authenticated`. Vérifié après : `false` × 3.
 **Une copie hors de la base reste nécessaire.** Elle ne demande plus
 `pg_dump` : `encheck_sauvegarde_tables` contient du JSON directement
 exportable.
+
+---
+
+## 9. La surveillance de la sauvegarde — 24/10/2026
+
+**Une sauvegarde qui échoue en silence est pire qu'une absence de sauvegarde**,
+parce qu'on **croit** être protégé. La tâche de 3h peut ne plus tourner
+(désactivée, renommée, base saturée) et personne ne le verrait avant le jour
+où l'on a besoin de restaurer.
+
+`encheck_sauvegarde_surveiller()` compare la dernière sauvegarde **réussie** à
+l'heure actuelle. Au-delà de **48 h**, elle crée une alerte de gravité
+**`critique`** dans `encheck_alertes` — le système d'alertes que l'application
+affiche déjà. Une seule alerte par jour.
+
+### Tâches programmées (vérifiées actives)
+
+| Heure Cotonou | Tâche |
+|---|---|
+| **03:00** | Sauvegarde complète |
+| **03:30** | Purge (garde 14) |
+| **04:00** | Surveillance |
+
+### Épreuve réelle du cas d'échec
+
+Registre reculé de 5 jours (rien d'autre touché), puis appel :
+
+> **ALERTE CRÉÉE**, gravité « critique » — *« La dernière sauvegarde réussie
+> date du 30/11/2026 à 21:52 — plus de 48 h. La tâche quotidienne ne tourne
+> plus. »*
+
+Puis : date réelle rétablie, alerte de test supprimée, **vérifié : 0 alerte de
+test restante**.
+
+### `pg_cron` exécute réellement
+
+Mesuré dans `cron.job_run_details` : les tâches existantes tournent toutes les
+5 et 10 minutes, statut **`succeeded`**. Le planificateur est vivant.
