@@ -59,7 +59,8 @@ sauvegarde.
 |---|---|
 | `20261205000001_overtime_settings_acces_ferme` | ✅ **appliquée** (voir ci-dessus) |
 | `20261205000002_droits_destructurants_retires` | ✅ **appliquée** (voir §5) |
-| `20261205000003_lecture_anonyme_trois_tables` | ❌ non appliquée |
+| `20261205000003_lecture_anonyme_trois_tables` | ❌ non appliquée (remplacée par la 4) |
+| `20261205000004_anon_ferme_ecritures_et_donnees_personnelles` | ✅ **appliquée** (voir §6) |
 | `20261205000010_overtime_settings_creation` | ❌ non appliquée — **no-op** : la table existe |
 
 ---
@@ -147,3 +148,94 @@ table par table — **non recommandée**, aucun usage applicatif ne le justifie.
 - Suite ciblée : 3 fichiers / 51 tests — OK
 - `vite build` : **succès**, service worker généré
 - Aucun `TRUNCATE` dans `src/` (seulement `preferences` trouvé, faux positif)
+
+---
+
+## 6. `anon` : écritures et données personnelles fermées — 24/10/2026
+
+Troisième migration **réellement appliquée**. Elle ferme une faille qui n'était
+pas un droit latent : **n'importe quel visiteur sans session pouvait lire et
+supprimer des données.**
+
+### Méthode
+
+Les droits ont été mesurés **en se plaçant réellement sous le rôle `anon`**
+(`set local role anon`), pas en lisant les politiques. Pour les écritures,
+chaque test utilisait `where 1=0` : **aucune ligne n'a jamais été touchée**,
+et chaque transaction était annulée.
+
+### Ce qui fuyait (mesuré, avec les valeurs)
+
+| Ce que `anon` voyait sans session | Détail |
+|---|---|
+| `employees` | **14 lignes** — nom, prénom, email, téléphone, poste |
+| numéro CNPS | **`23536363`** |
+| dates de naissance | 1 |
+| identifiants portail employé | **2** |
+| `enterprises` | 4 lignes |
+| `work_schedules` | 17 lignes |
+| `public_holidays` | 92 lignes |
+| `enterprise_holiday_overrides` | 218 lignes |
+
+Et surtout — **écritures réellement testées** :
+
+| Verbe | Tables où `anon` était autorisé |
+|---|---|
+| **SUPPRIMER** | **9** : `work_schedules`, `leave_requests`, `public_holidays`, `employee_schedules`, `task_comments`, `enterprise_holiday_overrides`, `landing_page_visits`, `task_activity_logs`, `task_attachments` |
+| **MODIFIER** | **6** : `work_schedules`, `leave_requests`, `public_holidays`, `employee_schedules`, `enterprise_holiday_overrides`, `landing_page_visits` |
+| Droits d'écriture portés | **53 tables**, dont paie, congés et réglages |
+
+Cause : des politiques `FOR ALL ... TO public USING (true) WITH CHECK (true)` —
+ouvertes à tout le monde, sans aucune condition.
+
+### Pourquoi c'était sûr de fermer
+
+Aucune page publique n'écrit directement. Tout passe par des `RPC` marquées
+`SECURITY DEFINER` — **mesuré : 5 sur 5**. Une telle fonction s'exécute avec
+les droits de son créateur : elle n'a besoin d'aucun droit pour `anon`.
+
+| Page publique | Accès à la base |
+|---|---|
+| `/poste` | 3 `RPC SECURITY DEFINER` uniquement |
+| `/login` | lit `enterprises` **après** connexion |
+| `/` (accueil) | **aucun** accès |
+| espace employé | vraie session (`signInWithPassword`) → `authenticated` |
+
+### Après
+
+| Point | Avant | Après |
+|---|---|---|
+| `anon` peut SUPPRIMER | 9 tables | **0** |
+| `anon` peut MODIFIER | 6 tables | **0** |
+| `anon` lit `employees` | 14 lignes | **REFUSÉ** |
+| `anon` lit `face_enrollments` | oui | **REFUSÉ** |
+| `anon` lit `abonnements` | oui | **REFUSÉ** |
+| `anon` lit `payroll_profiles_view` | oui | **REFUSÉ** |
+| `anon` lit `audit_logs` | oui | **REFUSÉ** |
+| `anon` lit `attendances` | 0 ligne | 0 ligne — **conservé** |
+| `anon` lit `enterprises` | 4 lignes | 4 lignes — **conservé** |
+| `anon` lit `work_schedules` | 17 lignes | 17 lignes — **conservé** |
+| RPC publiques appelables | 5 / 5 | **5 / 5** |
+
+### ⚠️ Une erreur corrigée en cours de route
+
+La première tentative ne retirait la lecture que sur `employees`, et sa
+vérification utilisait `has_table_privilege`. **Cette fonction ne voit pas les
+droits accordés colonne par colonne** : `employees` n'a pas de droit de table,
+seulement **33 droits de colonne**. La vérification a donc échoué et
+**annulé toute la migration**. C'est exactement son rôle.
+
+Correctif : utiliser `has_any_column_privilege` en plus.
+
+### ⚠️ Ce qui n'est PAS fermé
+
+| Sujet | État |
+|---|---|
+| `anon` lit `enterprises` (4 lignes) | **ouvert** — pas pu prouver qu'aucun écran public n'en dépend |
+| `anon` lit `work_schedules` (17 lignes) | **ouvert** — même raison |
+| 62 tables avec des droits `SELECT` niveau colonne | **partiellement traité** |
+| Les données déjà exposées | **à considérer comme connues** |
+
+**Fermer ne nettoie pas.** Les 4 entreprises, les 14 employés, le numéro CNPS
+et les 2 identifiants de portail ont été lisibles sans session. Il faut partir
+du principe qu'ils ont pu être collectés.
