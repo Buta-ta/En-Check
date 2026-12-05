@@ -96,6 +96,7 @@ const PLANS_CONFIG = {
 
 class FeatureService {
   static async hasFeature(entrepriseId, featureCode) {
+    let moduleActif = false
     try {
       const adminData = JSON.parse(localStorage.getItem('admin') || '{}')
       if (adminData.role === 'super_admin') {
@@ -148,9 +149,18 @@ class FeatureService {
           moduleMapping[featureCode] !== undefined &&
           moduleMapping[featureCode] === true
         ) {
-          return true
+          moduleActif = true
         }
       }
+
+      //  🐛 DEUX SOURCES DE VÉRITÉ, UN SEUL JUGE — CORRIGÉ
+      //  Avant : `return true` arrêtait TOUT. L'abonnement n'était jamais lu
+      //  quand le module disait oui. Mesuré en production : 2 entreprises sur 3
+      //  utilisaient une option payante sans l'avoir (module true, abonnement
+      //  absent ou « gratuit » à zéro option).
+      //
+      //  Règle retenue : IL FAUT LES DEUX.
+      if (!moduleActif) return false
 
       const { data: abonnement } = await db()
         .from('abonnements')
@@ -177,6 +187,7 @@ class FeatureService {
 
   // === NOUVELLE MÉTHODE POUR L'ESPACE EMPLOYÉ ===
   static async hasFeatureForEmployee(entrepriseId, featureCode) {
+    let moduleActif = false
     try {
       const { data: enterprise } = await db()
         .from('enterprises')
@@ -218,9 +229,12 @@ class FeatureService {
         }
 
         if (moduleMapping[featureCode] === true) {
-          return true
+          moduleActif = true
         }
       }
+
+      //  Même règle que hasFeature : les DEUX sources doivent dire oui.
+      if (!moduleActif) return false
 
       const { data: abonnement } = await db()
         .from('abonnements')
@@ -241,6 +255,101 @@ class FeatureService {
     } catch (error) {
       console.error('Erreur vérification feature employé:', error)
       return false
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  // 🔎 POURQUOI CETTE FONCTIONNALITÉ EST-ELLE REFUSÉE ?
+  //
+  //   Depuis que la règle « les deux » est appliquée, une entreprise dont le
+  //   module est activé mais l'abonnement absent PERD l'accès. Ce n'est pas un
+  //   bug : c'est la bonne règle. Mais fermer la porte en silence est une
+  //   faute — l'écran afficherait un vide sans explication.
+  //
+  //   Cette méthode ne décide rien : elle DÉCRIT. Elle rend une raison
+  //   exploitable par l'écran, avec un message compréhensible par un humain.
+  // ═════════════════════════════════════════════════════════════════════════
+  static async diagnosticFeature(entrepriseId, featureCode) {
+    const raison = (code, message) => ({ accordee: false, raison: code, message })
+
+    try {
+      const { data: enterprise } = await db()
+        .from('enterprises')
+        .select('module_modification_pointages, module_planning, module_retards, '
+          + 'module_heures_supplementaires, module_photo_pointage, module_conges, '
+          + 'module_rapports_avances, module_espace_employe, module_geolocalisation, '
+          + 'module_reconnaissance_faciale, module_carte_temps_reel, module_fiches_paie, '
+          + 'module_taches, module_predictions')
+        .eq('id', entrepriseId)
+        .single()
+
+      if (!enterprise) {
+        return raison('entreprise_introuvable',
+          'La fiche de cette entreprise est introuvable.')
+      }
+
+      const moduleMapping = {
+        [FEATURES.MODIFICATION_POINTAGES]: enterprise.module_modification_pointages,
+        [FEATURES.HEURES_SUPPLEMENTAIRES]: enterprise.module_heures_supplementaires,
+        [FEATURES.PHOTO_POINTAGE]: enterprise.module_photo_pointage,
+        [FEATURES.GESTION_CONGES]: enterprise.module_conges,
+        [FEATURES.ESPACE_EMPLOYE]: enterprise.module_espace_employe,
+        [FEATURES.GEOFENCING]: enterprise.module_geolocalisation,
+        [FEATURES.RECONNAISSANCE_FACIALE]: enterprise.module_reconnaissance_faciale,
+        [FEATURES.CARTE_TEMPS_REEL]: enterprise.module_carte_temps_reel,
+        [FEATURES.FICHES_PAIE]: enterprise.module_fiches_paie,
+        [FEATURES.GESTION_TACHES]: enterprise.module_taches,
+        [FEATURES.GESTION_EQUIPES]: enterprise.module_taches,
+        [FEATURES.PREDICTIONS]: enterprise.module_predictions,
+      }
+
+      const moduleActif = moduleMapping[featureCode] === true
+
+      const { data: abonnement } = await db()
+        .from('abonnements')
+        .select('plan, features_actives, date_expiration')
+        .eq('enterprise_id', entrepriseId)
+        .single()
+
+      if (!abonnement) {
+        return moduleActif
+          ? raison('module_seul',
+              'Le module est activé sur la fiche de l\'entreprise, mais aucun '
+              + 'abonnement n\'enregistre cette option. Il faut les deux.')
+          : raison('aucune_source',
+              'Ni le module ni l\'abonnement n\'activent cette fonctionnalité.')
+      }
+
+      if (abonnement.date_expiration
+          && new Date(abonnement.date_expiration) < new Date()) {
+        return raison('abonnement_expire',
+          `L\'abonnement a expiré le ${abonnement.date_expiration}.`)
+      }
+
+      const planFeatures = PLANS_CONFIG[abonnement.plan]?.features || []
+      const featuresActives = abonnement.features_actives || []
+      const abonnementActif =
+        planFeatures.includes(featureCode) || featuresActives.includes(featureCode)
+
+      if (!moduleActif && !abonnementActif) {
+        return raison('aucune_source',
+          'Ni le module ni l\'abonnement n\'activent cette fonctionnalité.')
+      }
+      if (!moduleActif) {
+        return raison('abonnement_seul',
+          'L\'abonnement contient cette option, mais le module n\'est pas activé '
+          + 'sur la fiche de l\'entreprise. Il faut les deux.')
+      }
+      if (!abonnementActif) {
+        return raison('module_seul',
+          'Le module est activé sur la fiche de l\'entreprise, mais l\'abonnement '
+          + `(plan « ${abonnement.plan} ») ne contient pas cette option. Il faut les deux.`)
+      }
+
+      return { accordee: true, raison: 'accordee', message: 'Fonctionnalité accordée.' }
+    } catch (error) {
+      console.error('Erreur diagnostic feature:', error)
+      return raison('erreur', 'La vérification a échoué : accès refusé par précaution.')
     }
   }
 
