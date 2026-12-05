@@ -9,7 +9,7 @@
 
 ## Structure et métier à conserver
 
-1. Coque employé et navigation existantes ; titre, boutons Calendrier/Semaine et unique action « Demander une modification » dans le bloc supérieur.
+1. Coque employé harmonisée avec le tableau de bord, après correction demandée par le fondateur ; titre, boutons Calendrier/Semaine et unique action « Demander une modification » dans le bloc supérieur.
 2. Chargement et absence de planning ; bandeau de demande en attente lorsqu'il existe.
 3. Quatre tuiles existantes : horaires, pause, tolérance de retard et type de planning ; nom du planning.
 4. À gauche, vue calendrier mensuelle navigable et sélection d'un jour, ou vue hebdomadaire ; à droite, jours fériés, détail du jour sélectionné et six dernières demandes.
@@ -36,3 +36,10 @@
 - Captures avec données simulées, pas une session ni des données réelles : `docs/captures/mes-horaires-employe-clair.png` et `docs/captures/mes-horaires-employe-sombre.png`, 1440 px ; contrôle navigateur à 390 px : aucun débordement global, calendrier défilant ; modale et touche Échap contrôlées. Pas de validation des accès RLS avec une vraie session employé.
 - `npm run charte -- --strict` reste NON CONFORME sur le dépôt : C1 3 720 couleurs en dur, C9 105 ombres floues, C10 307 rayons hors liste. Aucun de ces écarts n'est introduit par la nouvelle feuille ; la porte globale n'est pas satisfaite.
 - Les comportements de chargement et de calcul préexistants sont conservés, notamment la distinction imparfaite entre absence de planning et certaines erreurs de lecture ; ce chantier est visuel et ne certifie pas les règles RLS.
+
+## Correction de la navigation latérale
+
+- La page utilisait encore l'ancienne coque sombre : elle utilise désormais la même navigation que le tableau de bord et les autres pages employé, sans changer le contenu métier ni les permissions.
+- Tests avec la vraie coque : onglet actif, fonctionnalités visibles selon les droits, bascule de thème, navigation mobile, déconnexion, calendrier et demandes ; suite : 239 fichiers, 3 337 tests réussis ; build et lint réussis (7 avertissements préexistants).
+- Captures clair et sombre 1440 px mises à jour avec données simulées ; navigateur également contrôlé à 390 px, sans débordement de la page, avec ouverture et fermeture du menu et bascule du thème. Aucune validation RLS avec une vraie session employé.
+- Audit strict global toujours non conforme sur les écarts préexistants C1/C9/C10 ; aucun nouvel écart de cette nature introduit par la correction.
