@@ -25,6 +25,8 @@ import EnCheckBrandMark from './EnCheckBrandMark'
 import RegistreRepli from './RegistreRepli'
 import SelecteurEntreprise from './SelecteurEntreprise'
 import { useSidebarRepliee } from '../hooks/useSidebarRepliee.jsx'
+import { useLibellesNavigation } from '../hooks/useLibellesNavigation'
+import { appliquerLibelles } from '../services/libellesNavigation'
 import './SidebarUnique.css'
 
 const LARGEUR_PANNEAU = 254
@@ -45,6 +47,17 @@ export default function SidebarUnique({
   vueConsolidee = true,
 }) {
   const { repliee, basculer, deplier, replier } = useSidebarRepliee()
+
+  /*  LES NOMS PERSONNALISÉS DE L'ENTREPRISE OUVERTE.
+      La barre est le SEUL endroit qui affiche les libellés de navigation :
+      c'est donc ici, et seulement ici, qu'ils doivent être appliqués. Les
+      douze pages passent leur `sections` déjà construite ; si chacune devait
+      penser à renommer, il suffirait d'une page qui l'oublie pour que le mot
+      change d'une page à l'autre — et le client croirait le renommage perdu.
+      Le chargement est NON BLOQUANT : la barre s'affiche d'abord avec les
+      noms du produit, les noms personnalisés arrivent ensuite. */
+  const { libelles } = useLibellesNavigation(entrepriseActive?.id || null)
+  const sectionsAffichees = appliquerLibelles(sections, libelles)
 
   /*  SUR TÉLÉPHONE, LE PIED QUITTE LA RANGÉE POUR LE PANNEAU.
       Mesure à 390 px : la rangée fait 374 px, l'entreprise 152, les six
@@ -94,7 +107,7 @@ export default function SidebarUnique({
   const [filtre, setFiltre] = useState('')
   const [groupesReplies, setGroupesReplies] = useState({})
 
-  const rubriques = sections.filter((s) => s && s.show !== false)
+  const rubriques = sectionsAffichees.filter((s) => s && s.show !== false)
   const estActive = (section) => (section.items || []).some(
     (item) => item && item.show !== false && item.path === pathname,
   )
@@ -303,6 +316,10 @@ export default function SidebarUnique({
                               to={item.path}
                               className={`sb-lien${actif ? ' is-actif' : ''}`}
                               aria-current={actif ? 'page' : undefined}
+                              /*  Un onglet renommé garde son nom d'origine
+                                  en infobulle : le client qui cherche
+                                  « Employés » retrouve « Collaborateurs ». */
+                              title={item.libelleOrigine ? `${item.label} (${item.libelleOrigine})` : undefined}
                             >
                               {Icone ? <Icone size={15} aria-hidden="true" /> : null}
                               <span>{item.label}</span>

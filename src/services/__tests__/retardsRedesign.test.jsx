@@ -89,6 +89,35 @@ vi.mock('../../lib/supabase', () => ({
     },
   },
 }))
+/*  ⚠️ LA BARRE PARLE AUSSI À LA BASE — et ce test doit le savoir.
+    Depuis le 28/11, `SidebarUnique` lit les noms d'onglets renommés
+    (`encheck_libelles_navigation_lire`) sur TOUTES les pages : c'est ce qui
+    fait qu'un renommage s'applique partout d'un seul coup. Un
+    `expect(mock.rpc).not.toHaveBeenCalled()` comptait donc aussi ce dialogue
+    de la barre, et accusait la page d'avoir lu ses données avant d'y avoir
+    droit — ce qui n'était pas vrai.
+    On ne relâche pas la garde pour autant : on la rend PRÉCISE. Ce qui est
+    interdit, c'est `encheck_retards_plage` avant l'autorisation. */
+const appelsDesRetards = () =>
+  mock.rpc.mock.calls.filter(([nom]) => nom === 'encheck_retards_plage')
+
+/*  « LA PROCHAINE LECTURE DES RETARDS SEULEMENT ».
+    Un `mockImplementationOnce` visait le prochain appel RPC, quel qu'il soit.
+    Depuis que la barre lit ses libellés au montage, ce n'est plus forcément
+    la lecture de la page : le viseur ratait sa cible. Celui-ci ne la rate
+    jamais, et ne touche pas aux autres dialogues. */
+const prochaineLectureDesRetards = (reponse) => {
+  const vrai = mock.rpc.getMockImplementation()
+  let reste = 1
+  mock.rpc.mockImplementation((nom, args) => {
+    if (nom === 'encheck_retards_plage' && reste > 0) {
+      reste -= 1
+      return reponse()
+    }
+    return vrai(nom, args)
+  })
+}
+
 function rpcResponse(result) {
   const query = { order: () => query, range: () => Promise.resolve(result) }
   return query
@@ -171,7 +200,9 @@ it('renders SQL times and a zero tolerance faithfully, without another schedule 
 it('waits for module access before requesting data', async () => {
   mock.allowed = false
   await mount()
-  expect(mock.rpc).not.toHaveBeenCalled()
+  //  Aucune lecture de la PAGE. (La barre, elle, a le droit de lire ses
+  //  libellés — c'est de la navigation, pas des données de retards.)
+  expect(appelsDesRetards()).toHaveLength(0)
   expect(host.textContent).toContain('Module Retards non activé')
 })
 it('sends a Monday–Sunday range and a complete month to the existing RPC', async () => {
@@ -191,9 +222,9 @@ it('sends a Monday–Sunday range and a complete month to the existing RPC', asy
 })
 it('shows an error instead of stale or zero metrics and supports retry', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  mock.rpc.mockImplementationOnce(() =>
-    rpcResponse({ error: new Error('offline') }),
-  )
+  //  La PREMIÈRE lecture des retards échoue ; la seconde (le « Réessayer »)
+  //  doit réussir, sinon on ne testerait pas la reprise du tout.
+  prochaineLectureDesRetards(() => rpcResponse({ error: new Error('offline') }))
   await mount()
   expect(host.querySelector('[role="alert"]')).toBeTruthy()
   expect(host.querySelector('.rt-summary')).toBeNull()
@@ -205,7 +236,9 @@ it('ignores late results from a previous period', async () => {
   const pending = new Promise((resolve) => {
     release = resolve
   })
-  mock.rpc.mockImplementationOnce(() => {
+  //  Seule la première lecture reste en suspens ; le clic sur « Semaine »
+  //  en déclenche une autre, qui répond — c'est elle qui donne les 12 min.
+  prochaineLectureDesRetards(() => {
     const q = { order: () => q, range: () => pending }
     return q
   })
@@ -465,7 +498,9 @@ it('never reveals results merely because the six-second intro has expired', asyn
   const pending = new Promise((resolve) => {
     release = resolve
   })
-  mock.rpc.mockImplementationOnce(() => {
+  //  Seule la première lecture reste en suspens ; le clic sur « Semaine »
+  //  en déclenche une autre, qui répond — c'est elle qui donne les 12 min.
+  prochaineLectureDesRetards(() => {
     const q = { order: () => q, range: () => pending }
     return q
   })

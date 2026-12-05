@@ -8,6 +8,18 @@
 //
 // `moduleActif(champ)` : renvoyé par la page appelante — l'annuaire le calcule
 // sur son `entrepriseActive`, la fiche sur l'entreprise de l'employé ouvert.
+//
+// `libelles` : les noms personnalisés de l'entreprise, `{ '/employes':
+// 'Collaborateurs' }`. Appliqués ICI, à la naissance de la liste, et pas dans
+// chaque page : une page qui oublierait de les appliquer afficherait l'ancien
+// mot dans sa barre, et le client croirait le renommage perdu sur une page sur
+// douze. `appliquerLibelles` ne change QUE le mot — ni l'ordre, ni les chemins,
+// ni les icônes, ni la visibilité.
+//
+// ⚠️ LES RUBRIQUES NE SE RENOMMENT PAS (consigne du 28/11 : « on ne modifie
+// pas les rubriques seulement les onglets »). Elles sont des catégories du
+// produit, communes à tous les clients ; leurs icônes de rail n'ont d'ailleurs
+// aucune place pour écrire un nom.
 import {
   Bell,
   Building2,
@@ -33,8 +45,10 @@ import {
   Wallet,
 } from 'lucide-react'
 
-export function sectionsNavAdmin({ admin, moduleActif }) {
-  return [
+import { appliquerLibelles } from '../../services/libellesNavigation'
+
+export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
+  const sections = [
     {
       id: 'accueil',
       label: 'Accueil',
@@ -112,4 +126,8 @@ export function sectionsNavAdmin({ admin, moduleActif }) {
       ],
     }] : []),
   ]
+
+  //  Seuls les ONGLETS sont touchés : `appliquerLibelles` ne lit que les
+  //  `path` des `items`, et une rubrique n'en a jamais.
+  return appliquerLibelles(sections, libelles)
 }
