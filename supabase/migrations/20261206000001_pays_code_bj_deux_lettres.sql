@@ -70,6 +70,38 @@ update public.enterprises
    set country_code = 'BJ'
  where country_code = 'BEN';
 
+-- ── 2 bis. ⚠️ NE PAS MIGRER LES AUTRES PAYS ────────────────────────────────
+--
+-- LE PIÈGE, RENCONTRÉ EN PRODUCTION LE 24/10/2026
+-- ────────────────────────────────────────────────────────────────────────────
+-- Après avoir migré le Bénin, j'ai voulu « faire propre » et aligner les quatre
+-- autres entreprises sur deux lettres (`CMR`→`CM`, `SEN`→`SN`, `COG`→`CG`).
+-- Résultat mesuré : ces QUATRE entreprises ont perdu leur configuration
+-- fiscale — `countries_payroll_config` ne contient que `BJ` en deux lettres,
+-- les autres pays y restent en TROIS lettres. La jointure
+-- `enterprises.country_code = countries_payroll_config.country_code` ne
+-- trouvait plus rien :
+--
+--   ANN-TEST / PHAR050 / PICE480 / TECH406 → nom_pays = (CONFIG INTROUVABLE)
+--
+-- Réparation appliquée immédiatement (retour aux trois lettres), puis vérifiée :
+-- 5 entreprises, 0 sans configuration.
+--
+-- LA LEÇON
+-- ────────────────────────────────────────────────────────────────────────────
+-- Le Bénin n'était pas un cas isolé d'une convention « trois lettres » :
+-- c'était le SEUL pays dont la liste paie et les jours fériés divergeaient.
+-- La migration correcte ne réécrit donc QUE le Bénin. Un alignement
+-- « tout en deux lettres » exige d'abord de migrer `countries_payroll_config`
+-- pour les 21 autres pays — chantier distinct, non demandé, non fait.
+--
+-- ⚠️ Si un jour ce chantier est ouvert, l'ordre est :
+--      1. migrer `countries_payroll_config` ENTIÈREMENT ;
+--      2. puis migrer `enterprises` ;
+--      3. jamais l'inverse, jamais partiellement.
+--
+-- Ce commentaire reste ici pour que personne ne refasse l'erreur.
+
 -- ── 3. Contrôle : plus aucun BEN dans le périmètre paie ─────────────────────
 do $$
 declare
