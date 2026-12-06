@@ -75,6 +75,35 @@ describe('Abonnements dans Entreprises', () => {
     expect(bouton('Heures supplémentaires : ajouter à l’abonnement')).toBeTruthy()
   })
 
+  it('enregistre le changement de plan sur un abonnement existant', async () => {
+    await render('e1')
+    await act(async () => {
+      const plan = host.querySelector('#plan-e1')
+      plan.value = 'pro'
+      plan.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(mock.operations[0]).toMatchObject({ table: 'abonnements', op: 'update', id: 'e1', charge: { plan: 'pro' } })
+    expect(host.querySelector('#plan-e1').value).toBe('pro')
+  })
+
+  it('crée un abonnement lors du premier changement de plan', async () => {
+    await render('e2')
+    await act(async () => {
+      const plan = host.querySelector('#plan-e2')
+      plan.value = 'entreprise'
+      plan.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(mock.operations[0]).toMatchObject({ table: 'abonnements', op: 'insert', charge: { enterprise_id: 'e2', plan: 'entreprise', features_actives: [] } })
+    expect(host.querySelector('#plan-e2').value).toBe('entreprise')
+  })
+
+  it('précise que l’accès reste fermé si le module est absent', async () => {
+    await render('e2')
+    await act(async () => bouton('Prédictions : ajouter à l’abonnement').click())
+    const row = [...host.querySelectorAll('tr')].find(r => r.textContent.includes('Prédictions'))
+    expect(row.textContent).toMatch(/Oui.*Absent.*Fermé/)
+  })
+
   it('distingue une option ajoutée de celle incluse dans le plan', async () => {
     mock.abonnements[0].plan = 'pro'
     await render('e1')
