@@ -51,20 +51,37 @@ import './EquipesTaches.css'
 import './EmployesV3.css'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import { formaterHeureLocale, jourLocal, minutesDepuisMinuit, obtenirDateDuJour } from '../utils/timezoneUtils'
+import {
+  ecartEnPersonnes,
+  ecartEnPourcent,
+  joursTravailles,
+  joursTravaillesEntre,
+  moyennePresents,
+  phraseEcart,
+  retardDuJour,
+} from '../services/chiffresEmployes'
 
 // Les filtres de la refonte : l'état de la journée d'abord —
 // devant la liste, c'est la présence qui compte — puis le compte
 // portail. Chacun correspond à un état réellement mesuré.
-// Dix minutes de tolérance avant de parler de retard : une arrivée à
-// 08:05 pour un poste qui commence à 08:00 n'est pas un retard.
-const RETARD_TOLERANCE_MINUTES = 10
+// ⚠️ La tolérance avant de parler de retard ne se code plus ici : chaque
+// horaire DÉCLARE la sienne (15 min chez EN-NOUS), et l'écrire en dur
+// revenait à ignorer un réglage saisi par l'utilisateur — c'est la mauvaise
+// valeur qui gagnait. Voir `services/chiffresEmployes`.
+/** Lundi → vendredi en ISO, le repli quand aucun horaire n'est connu. */
+const SEMAINE_ISO = [1, 2, 3, 4, 5]
 
+/*  ⚠️ LE MÊME MOT PARTOUT. La carte s'appelait « Présents » et son filtre
+    « En poste » — et le filtre EXCLUT les personnes en pause, que la carte
+    compte. Cliquer sur « 1 présent » puis lire une liste vide, c'est perdre
+    confiance en un clic. Les deux disent maintenant la même chose, et le
+    filtre « Présents » inclut les pauses, comme la carte. */
 const FILTRES_ANNUAIRE = [
   { key: 'all', label: 'Tous' },
-  { key: 'live_en_poste', label: 'En poste', classe: 'empv2-filtre--poste' },
+  { key: 'live_presents', label: 'Présents', classe: 'empv2-filtre--poste' },
   { key: 'live_en_pause', label: 'En pause', classe: 'empv2-filtre--pause' },
-  { key: 'live_retard', label: 'Retard', classe: 'empv2-filtre--retard' },
-  { key: 'live_absent', label: 'Absent', classe: 'empv2-filtre--absent' },
+  { key: 'live_retard', label: 'En retard', classe: 'empv2-filtre--retard' },
+  { key: 'live_absent', label: 'Absents', classe: 'empv2-filtre--absent' },
   { key: 'sans_compte', label: 'Sans compte', classe: 'empv2-filtre--migrer' },
 ]
 
@@ -102,6 +119,12 @@ export default function Employes() {
   // La moyenne des présents sur 30 jours : elle seule permet un écart honnête.
   // Pas de donnée → pas d'écart affiché (jamais un chiffre inventé).
   const [moyennePresents30j, setMoyennePresents30j] = useState(null)
+  //  Combien de jours travaillés dans la fenêtre : c'est le DÉNOMINATEUR, et
+  //  c'est lui qui rend la moyenne lisible (« 1,2 sur 22 jours ouvrés »).
+  const [joursTravailles30j, setJoursTravailles30j] = useState(0)
+  //  Faux si aucun employé n'a d'horaire connu : la moyenne est alors une
+  //  estimation lundi→vendredi, et l'écran doit le dire.
+  const [horairesConnus, setHorairesConnus] = useState(false)
   // La série des présences des quatorze derniers jours — pour l'étincelle.
   const [seriePresents, setSeriePresents] = useState(null)
   // 0 = cette semaine ; -1 = la précédente. On ne va jamais dans le futur.
@@ -114,14 +137,22 @@ export default function Employes() {
   const [semaineAbsences, setSemaineAbsences] = useState([])
   const [remunerations, setRemunerations] = useState(null)
 
-  // La moyenne des présents sur les 30 derniers jours, jour par jour.
-  // Une seule requête, silencieuse en cas d'échec : on n'affiche rien.
+  //  ── LA MOYENNE DES PRÉSENTS, SUR LES JOURS TRAVAILLÉS ────────────────
+  //  Sa demande du 5/12 : « il faut des chiffres qu'un utilisateur peut
+  //  comprendre ». Un pourcentage calculé sur « les jours où quelqu'un a
+  //  pointé » ne veut rien dire : il efface les jours vides et change de
+  //  base au gré des pointages. On mesure donc sur les JOURS TRAVAILLÉS, au
+  //  fuseau de l'entreprise — et le calcul est isolé dans
+  //  `services/chiffresEmployes` pour être testé sans navigateur.
   useEffect(() => {
     let annule = false
     const mesurer = async () => {
       try {
         const ids = employes.map((e) => e.id)
-        if (!ids.length) { if (!annule) setMoyennePresents30j(null); return }
+        if (!ids.length) {
+          if (!annule) { setMoyennePresents30j(null); setJoursTravailles30j(0) }
+          return
+        }
         const fin = new Date()
         const debut = new Date(fin.getTime() - 30 * 24 * 3600 * 1000)
         const { data, error } = await supabase
@@ -131,30 +162,60 @@ export default function Employes() {
           .gte('check_time', debut.toISOString())
           .lt('check_time', fin.toISOString())
         if (error) throw error
+
+        //  ⚠️ CLÉ = JOUR LOCAL, pas les 10 premiers caractères de l'UTC.
+        //  Un pointage à 00 h 30 à Cotonou (23 h 30 UTC) appartient au jour
+        //  SUIVANT : le compter la veille créait un jour de plus et deux
+        //  « présences » là où il n'y en avait qu'une.
         const jours = new Map()
         ;(data || []).forEach((pointage) => {
           if (String(pointage.check_type || '').toLowerCase() !== 'in') return
-          const jour = String(pointage.check_time || '').slice(0, 10)
+          const jour = jourLocal(pointage.check_time)
+          if (!jour) return
           if (!jours.has(jour)) jours.set(jour, new Set())
           jours.get(jour).add(pointage.employee_id)
         })
-        const valeurs = [...jours.values()].map((ensemble) => ensemble.size)
-        // Les quatorze derniers jours, dans l'ordre, zéros compris :
-        // un jour sans pointage est un zéro, pas un trou dans la courbe.
-        // Les clés sont celles que `jourLocal` produit pour les pointages :
-        // une date UTC ici décalerait tout d'un jour à Cotonou (UTC+1).
+
+        //  Les jours où l'entreprise TRAVAILLE dans la fenêtre. On prend
+        //  l'union des jours travaillés des personnes qui ont un horaire
+        //  connu : si une seule personne travaille le samedi, le samedi
+        //  compte. Sans aucun horaire connu, on retombe sur lundi→vendredi,
+        //  et on le dit par le libellé « estimé ».
+        const horaires = employes.map((e) => e.employee_schedules?.[0]).filter(Boolean)
+        const connus = horaires.map((h) => joursTravailles(h)).filter(Boolean)
+        const joursOuvres = connus.length
+          ? [...new Set(connus.flat())].sort()
+          : SEMAINE_ISO
+        const jourNumero = (date) => {
+          const numero = new Date(date).getUTCDay() // 0 = dimanche
+          return numero === 0 ? 7 : numero
+        }
+        const liste = joursTravaillesEntre({
+          du: debut,
+          au: fin,
+          jourSemaineDe: jourNumero,
+          jours: joursOuvres,
+        })
+        const cles = liste.map((date) => jourLocal(date))
+        const moyenne = moyennePresents(jours, cles)
+
+        //  L'étincelle : quatorze jours, zéros compris — un jour vide est une
+        //  information, pas un trou dans la courbe.
         const serie = []
         for (let i = 13; i >= 0; i -= 1) {
           const jour = new Date(fin.getTime() - i * 24 * 3600 * 1000)
           const cle = jourLocal(jour)
           serie.push(jours.has(cle) ? jours.get(cle).size : 0)
         }
-        if (!annule) setSeriePresents(serie)
-        if (!valeurs.length) { if (!annule) setMoyennePresents30j(null); return }
-        const moyenne = valeurs.reduce((somme, v) => somme + v, 0) / valeurs.length
-        if (!annule) setMoyennePresents30j(moyenne)
+
+        if (!annule) {
+          setSeriePresents(serie)
+          setMoyennePresents30j(moyenne)
+          setJoursTravailles30j(liste.length)
+          setHorairesConnus(connus.length > 0)
+        }
       } catch {
-        if (!annule) setMoyennePresents30j(null)
+        if (!annule) { setMoyennePresents30j(null); setJoursTravailles30j(0) }
       }
     }
     mesurer()
@@ -673,26 +734,27 @@ export default function Employes() {
         const activePause = empPauses.find((pa) => pa.ouverte) || null
         const firstIn = empAtts.find((a) => String(a.check_type || '').toLowerCase() === 'in') || null
 
-        // Le départ prévu, au fuseau de l'entreprise. Sans horaire connu,
-        // il n'y a pas de retard à mesurer — on n'invente pas un référent.
-        const departHHMM = sched?.use_custom_hours ? sched.custom_start_time
-          : (sched?.schedule_id ? sched.work_schedules?.start_time : null)
-        const departMinutes = departHHMM && /^\d{2}:\d{2}/.test(departHHMM)
-          ? Number(departHHMM.slice(0, 2)) * 60 + Number(departHHMM.slice(3, 5))
-          : null
-        let retardMinutes = null
-        if (departMinutes !== null) {
-          const maintenant = minutesDepuisMinuit(new Date().toISOString())
-          if (firstIn) {
-            const arrivee = minutesDepuisMinuit(firstIn.check_time)
-            if (arrivee !== null && arrivee - departMinutes >= RETARD_TOLERANCE_MINUTES) {
-              retardMinutes = arrivee - departMinutes
-            }
-          } else if (maintenant - departMinutes >= RETARD_TOLERANCE_MINUTES) {
-            // pas encore pointé, et le poste a démarré : on compte les minutes
-            retardMinutes = maintenant - departMinutes
-          }
-        }
+        /*  LE RETARD — calculé par `retardDuJour`, qui regarde TROIS choses :
+            l'heure prévue, la tolérance DÉCLARÉE par l'horaire, et le JOUR
+            DE LA SEMAINE.
+            ⚠️ Le jour est la correction du 5/12 : quatre personnes d'EN-NOUS
+            ont un horaire lundi→vendredi ; le samedi, l'ancien calcul voyait
+            « 8 h passées, aucun pointage » et comptait QUATRE retards. Un
+            patron qui vérifie une fois et voit ça ne croit plus aucun chiffre
+            de la page.
+            `null` en retour = pas de retard MESURABLE (pas d'horaire, jour
+            non travaillé) : on n'invente rien. */
+        const maintenant = minutesDepuisMinuit(new Date().toISOString())
+        const jourSemaine = (() => {
+          const numero = new Date(`${todayStr}T12:00:00`).getDay()
+          return numero === 0 ? 7 : numero
+        })()
+        const retardMinutes = retardDuJour({
+          horaire: sched,
+          jourSemaine,
+          arriveeMinutes: firstIn ? minutesDepuisMinuit(firstIn.check_time) : null,
+          maintenantMinutes: maintenant,
+        })
         const lastPunch = empAtts.length > 0 ? empAtts[empAtts.length - 1] : null
         const lastOut = lastPunch && String(lastPunch.check_type || '').toLowerCase() === 'out' ? lastPunch : null
 
@@ -1057,7 +1119,10 @@ export default function Employes() {
     }
     if (categoryFilter !== 'all') {
       const statut = liveStatusByEmployee[emp.id]
-      if (categoryFilter === 'live_en_poste' && statut?.state !== 'en_poste') return false
+      /*  « Présents » = au travail MAINTENANT, pause comprise : c'est ce que
+          la carte compte, et c'est ce que le mot veut dire. */
+      if (categoryFilter === 'live_presents'
+        && statut?.state !== 'en_poste' && statut?.state !== 'en_pause') return false
       if (categoryFilter === 'live_en_pause' && statut?.state !== 'en_pause') return false
       if (categoryFilter === 'live_retard' && (statut?.retardMinutes ?? null) === null) return false
       if (categoryFilter === 'live_absent' && statut?.state !== 'en_conge') return false
@@ -1113,6 +1178,32 @@ export default function Employes() {
     if (statut?.retardMinutes != null) compte.retards += 1
     return compte
   }, { enPoste: 0, enPause: 0, termine: 0, enConge: 0, nonPointe: 0, retards: 0 })
+  /*  QUI DEVAIT TRAVAILLER AUJOURD'HUI — le dénominateur de la carte
+      « En retard ». Une personne dont l'horaire est inconnu, ou dont le jour
+      n'est pas travaillé, ne peut pas être en retard : la compter au total
+      ferait un taux qui ne veut rien dire. */
+  const personnesAttenduesAujourdhui = (() => {
+    if (!suiviPresence) return 0
+    const numero = new Date().getDay()
+    const jourSemaine = numero === 0 ? 7 : numero
+    return employes.filter((employe) => {
+      const jours = joursTravailles(employe.employee_schedules?.[0])
+      return Boolean(jours) && jours.includes(jourSemaine)
+    }).length
+  })()
+
+  /*  LA TOLÉRANCE, EN CLAIR. Un retard ne se comprend que si l'on sait à
+      partir de quand il en est un. On lit la plus petite tolérance déclarée
+      par les horaires de l'entreprise : c'est celle qui déclenche le premier
+      retard, et c'est donc celle qu'il faut annoncer. */
+  const toleranceRetard = (() => {
+    const valeurs = employes
+      .map((e) => e.employee_schedules?.[0]?.work_schedules?.late_tolerance_minutes)
+      .map((v) => Number(v))
+      .filter((v) => Number.isFinite(v) && v >= 0)
+    return valeurs.length ? Math.min(...valeurs) : 10
+  })()
+
   const enrollmentCounts = employes.reduce((compte, employe) => {
     if (aUnCompteEmploye(employe) && employe.employee_portal_enabled) compte.portal += 1
     if (estAncienSysteme(employe)) compte.toMigrate += 1
@@ -1285,12 +1376,24 @@ export default function Employes() {
   const enPause = suiviPresence ? liveCounts.enPause : 0
 
   const presentsDuJour = enPoste + enPause
-  // L'écart n'existe que si la moyenne existe : sinon, rien.
-  const ecartPresents = (suiviPresence && moyennePresents30j && moyennePresents30j > 0)
-    ? Math.round(((presentsDuJour - moyennePresents30j) / moyennePresents30j) * 100)
-    : null
+  //  L'écart se dit en PERSONNES, pas en pourcentage : « 0,2 personne de moins
+  //  qu'un jour ordinaire » se lit ; « ↘ 15 % » oblige à calculer 15 % de 1,18
+  //  de tête. Le pourcentage reste disponible pour l'infobulle, et seulement
+  //  quand la base est assez grande pour qu'il ait un sens.
+  const ecartPresents = suiviPresence ? ecartEnPersonnes(presentsDuJour, moyennePresents30j) : null
+  const ecartPourcent = suiviPresence ? ecartEnPourcent(presentsDuJour, moyennePresents30j) : null
+  const phraseDuJour = phraseEcart(ecartPresents)
 
-  const actifsPortail = employes.filter((e) => aUnCompteEmploye(e)).length
+  /*  ⚠️ « COMPTE DE CONNEXION » N'EST PAS « ANCIEN MOT DE PASSE ».
+      La carte exigeait `user_id` ET `password_hash` : Hippo, chez EN-NOUS, a
+      un compte et son portail est ouvert, mais la carte ne le comptait pas —
+      elle annonçait « 4 à activer » là où 3 vont bien. On compte donc, comme
+      la carte le promet, les personnes dont le portail est ACTIF : soit un
+      vrai compte, soit l'ancien système encore en service. */
+  const comptesPortail = employes.filter(
+    (e) => aUnCompteEmploye(e) && e.employee_portal_enabled,
+  ).length
+  const anciensSystemes = employes.filter((e) => estAncienSysteme(e)).length
 
   // ── les cartes de chiffres agissent ─────────────────────
   // Chaque carte applique un filtre à la liste, puis y amène l'écran.
@@ -1597,27 +1700,29 @@ export default function Employes() {
                   type="button"
                   className={`empv3-carte empv3-kpi empv3-kpi--agissante${categoryFilter === 'all' ? '' : ''}`}
                   onClick={() => { setCategoryFilter('all'); allerALaListe() }}
-                  aria-label={`Effectif total : ${employes.length} collaborateurs — voir toute la liste`}
+                  aria-label={`Effectif : ${employes.length} personnes — voir toute la liste`}
                 >
                   <div className="empv3-kpi-tete">
                     <span className="empv3-kpi-ico" data-ton="argile">
                       <Users size={16} aria-hidden="true" />
                     </span>
-                    <span className="empv3-carte-titre">Effectif total</span>
+                    <span className="empv3-carte-titre">Effectif</span>
                   </div>
                   <div className="empv3-kpi-ligne">
                     <span className="empv3-kpi-chiffre">{employes.length}</span>
                   </div>
-                  <div className="empv3-kpi-pied">Collaborateurs dans l’entreprise</div>
+                  <div className="empv3-kpi-pied">
+                    personne{employes.length > 1 ? 's' : ''} dans l’entreprise
+                  </div>
                   <span className="empv3-kpi-action">Voir la liste <ArrowRight size={10} aria-hidden="true" /></span>
                 </button>
 
                 <button
                   type="button"
-                  className={`empv3-carte empv3-kpi empv3-kpi--agissante${categoryFilter === 'live_en_poste' ? ' empv3-kpi--active' : ''}`}
-                  onClick={() => filtrerParLaCarte('live_en_poste')}
-                  aria-pressed={categoryFilter === 'live_en_poste'}
-                  aria-label={`Présents : ${presentsDuJour} — filtrer la liste sur les personnes en poste`}
+                  className={`empv3-carte empv3-kpi empv3-kpi--agissante${categoryFilter === 'live_presents' ? ' empv3-kpi--active' : ''}`}
+                  onClick={() => filtrerParLaCarte('live_presents')}
+                  aria-pressed={categoryFilter === 'live_presents'}
+                  aria-label={`Présents maintenant : ${presentsDuJour} sur ${employes.length} — filtrer la liste sur les personnes au travail`}
                 >
                   <div className="empv3-kpi-tete">
                     <span className="empv3-kpi-ico" data-ton="succes">
@@ -1627,19 +1732,45 @@ export default function Employes() {
                   </div>
                   <div className="empv3-kpi-ligne">
                     <span className="empv3-kpi-chiffre">{suiviPresence ? presentsDuJour : '—'}</span>
+                    {/*  ⚠️ On affiche des PERSONNES, pas un pourcentage.
+                        « 0,2 personne de moins qu'un jour ordinaire » se lit ;
+                        « ↘ 15 % » sur une base de 1,18 oblige à faire le
+                        calcul de tête. Le pourcentage reste dans l'infobulle,
+                        pour qui le cherche. */}
                     {ecartPresents !== null && (
-                      <span className={ecartPresents >= 0 ? 'empv3-ecart empv3-ecart--haut' : 'empv3-ecart empv3-ecart--bas'}>
-                        {ecartPresents >= 0 ? '↗' : '↘'} {Math.abs(ecartPresents)} %
+                      <span
+                        className={ecartPresents >= 0 ? 'empv3-ecart empv3-ecart--haut' : 'empv3-ecart empv3-ecart--bas'}
+                        title={ecartPourcent !== null
+                          ? `soit ${ecartPourcent > 0 ? '+' : ''}${ecartPourcent} % par rapport à un jour ordinaire`
+                          : undefined}
+                      >
+                        {ecartPresents >= 0 ? '↗' : '↘'} {Math.abs(ecartPresents).toFixed(1).replace('.0', '')}
                       </span>
                     )}
                   </div>
+                  {/*  Le chiffre PORTE SON TOTAL : « 1 sur 6 ». Un chiffre sans
+                      dénominateur n'est pas un chiffre, c'est une devinette. */}
                   <div className="empv3-kpi-pied">
-                    {ecartPresents === null
+                    {!suiviPresence
                       ? 'pointés aujourd’hui'
-                      : 'par rapport à la moyenne des 30 jours'}
+                      : `sur ${employes.length} personne${employes.length > 1 ? 's' : ''} — ${phraseDuJour}`}
                   </div>
+                  {/*  D'OÙ VIENT LE « JOUR ORDINAIRE ». Sans cette ligne, le
+                      lecteur ne peut pas savoir si la comparaison porte sur
+                      une semaine ou sur un mois — et il n'a aucun moyen de
+                      refaire le calcul. On donne la moyenne ET son
+                      dénominateur. */}
+                  {seriePresents && moyennePresents30j !== null && (
+                    <span className="empv3-kpi-moyenne">
+                      <b>{moyennePresents30j.toFixed(1).replace('.0', '')}</b>
+                      {' '}
+                      {horairesConnus
+                        ? `de moyenne sur ${joursTravailles30j} jours travaillés`
+                        : `de moyenne sur ${joursTravailles30j} jours ouvrés (horaires non renseignés)`}
+                    </span>
+                  )}
                   <span className="empv3-kpi-action">
-                    {categoryFilter === 'live_en_poste' ? 'Filtre posé' : 'Filtrer'}
+                    {categoryFilter === 'live_presents' ? 'Filtre posé' : 'Filtrer'}
                     <ArrowRight size={10} aria-hidden="true" />
                   </span>
                   {seriePresents && (
@@ -1654,23 +1785,30 @@ export default function Employes() {
                   className={`empv3-carte empv3-kpi empv3-kpi--agissante${categoryFilter === 'sans_compte' ? ' empv3-kpi--active' : ''}`}
                   onClick={montrerLesSansCompte}
                   aria-pressed={categoryFilter === 'sans_compte'}
-                  aria-label={`Accès au portail : ${actifsPortail} comptes actifs sur ${employes.length} — montrer les personnes sans compte`}
+                  aria-label={`Comptes de connexion : ${comptesPortail} sur ${employes.length} — montrer les personnes sans compte`}
                 >
                   <div className="empv3-kpi-tete">
                     <span className="empv3-kpi-ico" data-ton="texte">
                       <Key size={16} aria-hidden="true" />
                     </span>
-                    <span className="empv3-carte-titre">Accès au portail</span>
+                    <span className="empv3-carte-titre">Comptes de connexion</span>
                   </div>
                   <div className="empv3-kpi-ligne">
-                    <span className="empv3-kpi-chiffre">{actifsPortail}</span>
+                    <span className="empv3-kpi-chiffre">{comptesPortail}</span>
                   </div>
                   <div className="empv3-kpi-pied">
-                    comptes actifs sur {employes.length}
-                    <span className="empv3-kpi-note"> · {Math.max(employes.length - actifsPortail, 0)} à activer</span>
+                    sur {employes.length} personne{employes.length > 1 ? 's' : ''}
+                    <span className="empv3-kpi-note">
+                      {' · '}
+                      {Math.max(employes.length - comptesPortail, 0)} sans compte
+                      {/*  Un compte hérité de l'ancien système fonctionne mais
+                          doit être migré : on le dit, sans le compter à part
+                          du chiffre principal. */}
+                      {anciensSystemes > 0 ? ` · ${anciensSystemes} à mettre à jour` : ''}
+                    </span>
                   </div>
                   <span className="empv3-kpi-action">
-                    {Math.max(employes.length - actifsPortail, 0) === 0
+                    {Math.max(employes.length - comptesPortail, 0) === 0
                       ? 'Tous activés'
                       : categoryFilter === 'sans_compte' ? 'Filtre posé' : 'Voir les sans-compte'}
                     <ArrowRight size={10} aria-hidden="true" />
@@ -1682,18 +1820,30 @@ export default function Employes() {
                   className={`empv3-carte empv3-kpi empv3-kpi--agissante${categoryFilter === 'live_retard' ? ' empv3-kpi--active' : ''}`}
                   onClick={montrerLesRetards}
                   aria-pressed={categoryFilter === 'live_retard'}
-                  aria-label={`Retards : ${liveCounts.retards} — filtrer la liste sur les retards`}
+                  aria-label={`En retard aujourd’hui : ${liveCounts.retards} sur ${personnesAttenduesAujourdhui} — filtrer la liste sur les retards`}
                 >
                   <div className="empv3-kpi-tete">
                     <span className="empv3-kpi-ico" data-ton="alerte">
                       <Clock size={16} aria-hidden="true" />
                     </span>
-                    <span className="empv3-carte-titre">Retards</span>
+                    <span className="empv3-carte-titre">En retard</span>
                   </div>
                   <div className="empv3-kpi-ligne">
                     <span className="empv3-kpi-chiffre">{suiviPresence ? liveCounts.retards : '—'}</span>
                   </div>
-                  <div className="empv3-kpi-pied">arrivées après l’heure, aujourd’hui</div>
+                  {/*  ⚠️ LE CHIFFRE DIT SUR QUI IL PORTE. « 4 retards » sans
+                      total laissait croire que 4 personnes étaient en faute ;
+                      le vrai dénominateur, c'est le nombre de personnes qui
+                      DEVALENT travailler aujourd'hui — donc celles dont le
+                      jour est travaillé et l'horaire connu. Les autres ne
+                      peuvent pas être en retard : on ne les compte pas. */}
+                  <div className="empv3-kpi-pied">
+                    {!suiviPresence
+                      ? 'aujourd’hui'
+                      : personnesAttenduesAujourdhui > 0
+                        ? `sur ${personnesAttenduesAujourdhui} personne${personnesAttenduesAujourdhui > 1 ? 's' : ''} attendue${personnesAttenduesAujourdhui > 1 ? 's' : ''} — après ${toleranceRetard} min de tolérance`
+                        : 'personne n’est attendu aujourd’hui'}
+                  </div>
                   <span className="empv3-kpi-action">
                     {categoryFilter === 'live_retard' ? 'Filtre posé' : 'Voir les retards'}
                     <ArrowRight size={10} aria-hidden="true" />
@@ -1844,7 +1994,9 @@ export default function Employes() {
                 <div className="empv3-colonne-droite">
                 <div className="empv3-carte">
                   <div className="empv3-carte-tete">
-                    <span className="empv3-carte-titre">Masse salariale</span>
+                    {/*  « Masse salariale » est un mot de comptable. Le
+                        patron qui paie dit « le coût du personnel ». */}
+                    <span className="empv3-carte-titre">Coût du personnel</span>
                     <span className="empv3-carte-total">par mois</span>
                   </div>
 
@@ -1893,10 +2045,17 @@ export default function Employes() {
                         ))}
                       </div>
 
+                      {/*  ⚠️ La définition doit être VRAIE. L'ancienne disait
+                          « salaire de base et indemnités fixes » et omettait le
+                          bonus fixe, pourtant additionné par `coutMensuelDe`.
+                          On nomme les quatre postes, et on dit sur combien de
+                          personnes porte le total : un montant sans effectif
+                          laisse croire qu'il couvre tout le monde. */}
                       <p className="empv3-legende">
-                        Coût mensuel par service — salaire de base et indemnités fixes.
+                        Par mois, pour {masseSalariale.nbProfils} personne{masseSalariale.nbProfils > 1 ? 's' : ''} :
+                        salaire de base, prime de transport, prime de logement et bonus fixe.
                         {masseSalariale.nbProfils < employes.length
-                          ? ` ${employes.length - masseSalariale.nbProfils} personne(s) sans profil de paie.`
+                          ? ` ${employes.length - masseSalariale.nbProfils} personne${employes.length - masseSalariale.nbProfils > 1 ? 's n’ont' : ' n’a'} pas de fiche de paie.`
                           : ''}
                       </p>
                     </>

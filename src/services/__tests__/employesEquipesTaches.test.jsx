@@ -368,7 +368,7 @@ describe('la vue Annuaire', () => {
     const cartes = [...hote.querySelectorAll('.empv3-cartes .empv3-carte')]
     expect(cartes).toHaveLength(4)
     expect(cartes.map((c) => c.querySelector('.empv3-carte-titre').textContent)).toEqual(
-      ['Effectif total', 'Présents', 'Accès au portail', 'Retards'],
+      ['Effectif', 'Présents', 'Comptes de connexion', 'En retard'],
     )
 
     // rien à compter : un tiret, pas un zéro inventé pour la présence
@@ -404,7 +404,7 @@ describe('la vue Annuaire', () => {
 
     // et à droite, la masse salariale : sans profils de paie, le mot le dit
     const masse = planning.querySelectorAll('.empv3-carte')[1]
-    expect(masse.querySelector('.empv3-carte-titre').textContent).toBe('Masse salariale')
+    expect(masse.querySelector('.empv3-carte-titre').textContent).toBe('Coût du personnel')
     expect(masse.querySelectorAll('.empv3-annonce')).toHaveLength(0)
     expect(masse.textContent).toMatch(/n’ont pas pu être lues|Aucune rémunération renseignée/)
 
@@ -425,7 +425,7 @@ describe('la vue Annuaire', () => {
     // plus d'annonces d'accueil sur cette page : la masse salariale les remplace
     expect(EMPLOYES).not.toContain('empv3-annonce')
     expect(EMPLOYES).not.toContain('encheck_annonce_accueil_lister')
-    expect(EMPLOYES).toContain('Masse salariale')
+    expect(EMPLOYES).toContain('Coût du personnel')
     expect(EMPLOYES).toContain("from('employee_payroll_profiles')")
   })
 
@@ -450,9 +450,13 @@ describe('la vue Annuaire', () => {
     for (let i = 0; i < 5; i += 1) await act(async () => { await Promise.resolve() })
 
     // les filtres vivent dans la barre d'outils de « Tous les employés »
-    const enPoste = [...hote.querySelectorAll('.empv2-filtre')].find((f) => f.textContent === 'En poste')
-    await act(async () => enPoste.click())
-    expect(enPoste.getAttribute('aria-pressed')).toBe('true')
+    //  Le filtre s'appelle « Présents », comme la carte qui le pose : la
+    //  carte disait « Présents » et le filtre « En poste » — et le filtre
+    //  excluait les pauses que la carte comptait.
+    const presents = [...hote.querySelectorAll('.empv2-filtre')].find((f) => f.textContent === 'Présents')
+    expect(presents, 'le filtre « Présents » manque').toBeTruthy()
+    await act(async () => presents.click())
+    expect(presents.getAttribute('aria-pressed')).toBe('true')
 
     const toutMontrer = [...hote.querySelectorAll('.empv2-filtre')].find((f) => f.textContent === 'Tout montrer')
     expect(toutMontrer).toBeTruthy()
@@ -1514,7 +1518,7 @@ describe('la page Employés', () => {
     // plus une seule carte inerte : chacune filtre la liste et y amène l'écran
     const cartes = EMPLOYES.split('empv3-kpi--agissante').length - 1
     expect(cartes).toBe(4) // une par carte de chiffres
-    expect(EMPLOYES).toContain("filtrerParLaCarte('live_en_poste')")
+    expect(EMPLOYES).toContain("filtrerParLaCarte('live_presents')")
     expect(EMPLOYES).toContain('montrerLesSansCompte')
     expect(EMPLOYES).toContain('montrerLesRetards')
     expect(EMPLOYES).toContain('scrollIntoView({ behavior: \'smooth\'')
