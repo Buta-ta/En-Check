@@ -32,6 +32,7 @@ const featureService = fs.readFileSync(
   'utf8'
 )
 const appjsx = fs.readFileSync(path.resolve(__dirname, '../../App.jsx'), 'utf8')
+const entreprises = fs.readFileSync(path.resolve(__dirname, '../../pages/Entreprises.jsx'), 'utf8')
 const nav = fs.readFileSync(
   path.resolve(__dirname, '../../components/coque/sectionsNavAdmin.js'),
   'utf8'
@@ -50,11 +51,12 @@ describe('l’écran des abonnements existe et est protégé', () => {
     expect(bloc).toMatch(/requireSuperAdmin/)
   })
 
-  it('un lien mène à l’écran depuis le menu', () => {
-    //  ⚠️ Leçon du tour précédent : une page sans lien n'existe pas pour
-    //  l'utilisateur. On vérifie le chemin complet.
-    expect(nav).toContain('/abonnements')
-    expect(nav).toMatch(/label: '[^']*[Aa]bonnement/)
+  it('le menu mène aux entreprises et l’ancienne adresse redirige vers la vue intégrée', () => {
+    expect(nav).toContain("path: '/entreprises'")
+    expect(nav).not.toContain("path: '/abonnements'")
+    expect(appjsx).toContain('/entreprises?vue=abonnements')
+    expect(entreprises).toContain('<Abonnements entrepriseInitiale=')
+    expect(entreprises).toContain('onAbonnement=')
   })
 })
 
@@ -62,7 +64,7 @@ describe('l’écran ne ment pas sur ce qui est accordé', () => {
   it('affiche les DEUX sources : abonnement ET module', () => {
     //  Le défaut d'origine : un seul des deux était visible, et l'utilisateur
     //  cherchait au mauvais endroit.
-    expect(source).toMatch(/dansAbonnement/)
+    expect(source).toMatch(/dansOption.*dansPlan/)
     expect(source).toMatch(/moduleActif/)
     expect(source).toMatch(/accordee/)
   })
@@ -83,35 +85,11 @@ describe('l’écran reste aligné sur le service', () => {
   //  Les plans qui incluent une option sans qu'elle soit dans `features_actives`
   //  sont recopiés dans l'écran. Si les deux divergent, l'écran affirme
   //  « inclus » alors que le service refuse — ou l'inverse.
-  it('le CONTENU de chaque plan est identique des deux côtés', () => {
-    //  ⚠️ PREMIÈRE VERSION DE CE TEST, ET ELLE NE VALAIT RIEN.
-    //  Elle comparait seulement les NOMS des plans (« gratuit », « pro »…).
-    //  Contre-épreuve faite : j'ai retiré HEURES_SUPPLEMENTAIRES du plan
-    //  « pro » côté écran, et les 9 tests sont restés verts. Un test qui ne
-    //  tombe pas quand on casse la chose testée ne protège rien.
-    //
-    //  On compare donc les CODES D'OPTIONS, plan par plan.
-
-    function optionsDuPlan(texte, plan) {
-      //  On isole le bloc du plan, puis on ramasse les FEATURES.X qu'il contient.
-      //  Deux écritures selon le fichier : `pro: {` (service) ou
-      //  `pro: [` (écran). On accepte les deux.
-      const marqueur = texte.indexOf(`${plan}: {`) !== -1 ? `${plan}: {` : `${plan}: [`
-      const debut = texte.indexOf(marqueur)
-      if (debut === -1) return null
-      const fin = texte.indexOf(']', debut)
-      const bloc = texte.slice(debut, fin)
-      return [...bloc.matchAll(/FEATURES\.([A-Z_]+)/g)].map((m) => m[1]).sort()
-    }
-
-    ;['pro', 'entreprise'].forEach((plan) => {
-      const coteService = optionsDuPlan(featureService, plan)
-      const coteEcran = optionsDuPlan(source, plan)
-      expect(coteService, `plan « ${plan} » introuvable dans le service`).toBeTruthy()
-      expect(coteEcran, `plan « ${plan} » introuvable dans l’écran`).toBeTruthy()
-      expect(coteEcran, `le plan « ${plan} » n’a pas les mêmes options des deux côtés`)
-        .toEqual(coteService)
-    })
+  it('utilise directement les plans du service, sans copie divergente', () => {
+    expect(featureService).toContain('export const PLANS_CONFIG')
+    expect(source).toMatch(/import \{ FEATURES, PLANS_CONFIG \}/)
+    expect(source).toMatch(/PLANS_CONFIG\[abonnement\?\.plan\]/)
+    expect(source).not.toContain('const FEATURES_DU_PLAN')
   })
 
   it('chaque option de l’écran existe dans FEATURES du service', () => {

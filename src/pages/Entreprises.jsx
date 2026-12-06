@@ -13,7 +13,7 @@
 // ═══════════════════════════════════════════════════════════
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
@@ -65,6 +65,7 @@ import PageCulturalBand from '../components/PageCulturalBand'
 import RaccourcisPages from '../components/RaccourcisPages'
 import { KorhogoBlasonSvg } from '../components/KorhogoSvg'
 import ChargementEntreprises from '../components/ChargementEntreprises'
+import Abonnements from './Abonnements'
 import './Entreprises.css'
 
 // ── Les modules qu'une entreprise peut allumer ──────────────
@@ -176,12 +177,20 @@ export default function Entreprises() {
   const [expandedCard, setExpandedCard] = useState(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(null)
   const [avis, setAvis] = useState(null)
+  const [abonnementEnCours, setAbonnementEnCours] = useState(false)
   const [paysDisponibles, setPaysDisponibles] = useState([])
   const [formData, setFormData] = useState({ ...VIDE })
   const [logoPreview, setLogoPreview] = useState(null)
   const [logoFile, setLogoFile] = useState(null)
 
   const navigate = useNavigate()
+  const [parametres, setParametres] = useSearchParams()
+  const vueAbonnements = parametres.get('vue') === 'abonnements'
+  const ouvrirAbonnements = (entrepriseId = '') => {
+    const params = new URLSearchParams({ vue: 'abonnements' })
+    if (entrepriseId) params.set('entreprise', entrepriseId)
+    setParametres(params)
+  }
   const fileInputRef = useRef(null)
   const { darkMode, toggleTheme } = useTheme()
 
@@ -538,13 +547,18 @@ export default function Entreprises() {
             >
               {darkMode ? <Moon size={14} /> : <Sun size={14} />}
             </button>
-            <button type="button" className="en-bouton" onClick={handleAdd}>
+            <button type="button" className="en-bouton" onClick={handleAdd} disabled={abonnementEnCours}>
               <Plus size={15} />
               Nouvelle entreprise
             </button>
           </div>
         </header>
 
+        <nav className="en-vues" aria-label="Vues du registre des entreprises">
+          <button type="button" className="en-vue" aria-current={!vueAbonnements ? 'page' : undefined} disabled={abonnementEnCours} onClick={() => setParametres({})}>Entreprises</button>
+          <button type="button" className="en-vue" aria-current={vueAbonnements ? 'page' : undefined} disabled={abonnementEnCours} onClick={() => ouvrirAbonnements()}>Abonnements et accès</button>
+        </nav>
+        {vueAbonnements ? <Abonnements entrepriseInitiale={parametres.get('entreprise') || ''} onBusyChange={setAbonnementEnCours} /> : <>
         <div className="en-raccourcis">
           <span className="en-raccourcis-libelle">Aller à</span>
           <RaccourcisPages compact excludePaths={['/entreprises']} />
@@ -623,6 +637,7 @@ export default function Entreprises() {
                     }
                     onAdmins={() => navigate(`/admins?enterprise=${entreprise.id}`)}
                     onModifier={() => handleEdit(entreprise)}
+                    onAbonnement={() => ouvrirAbonnements(entreprise.id)}
                     onSupprimer={() => setShowDeleteConfirm(entreprise)}
                   />
                 ))
@@ -696,6 +711,7 @@ export default function Entreprises() {
             </section>
           </aside>
         </div>
+        </>}
       </div>
 
       {/* le fil de clôture, comme sur les autres pages */}
@@ -1216,7 +1232,7 @@ export default function Entreprises() {
 }
 
 // ── Une carte : un cadre peint sur la toile ────────────────
-function CarteEntreprise({ entreprise, ouverte, peutSupprimer, onBasculer, onAdmins, onModifier, onSupprimer }) {
+function CarteEntreprise({ entreprise, ouverte, peutSupprimer, onBasculer, onAdmins, onModifier, onAbonnement, onSupprimer }) {
   const licence = LICENCES[entreprise.license_type] || LICENCES.basic
   const actifs = modulesActifs(entreprise)
 
@@ -1395,6 +1411,9 @@ function CarteEntreprise({ entreprise, ouverte, peutSupprimer, onBasculer, onAdm
             </div>
           </div>
 
+          <button type="button" className="en-bouton-creux en-abonnement-lien" onClick={onAbonnement}>
+            <CreditCard size={14} /> Abonnement et accès
+          </button>
           <div className="en-teinte">
             <span>Couleur du badge</span>
             <i style={{ background: entreprise.primary_color || '#D4AF37' }} />

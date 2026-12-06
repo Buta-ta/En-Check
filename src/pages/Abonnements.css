@@ -1,164 +1,32 @@
-/* src/pages/Abonnements.css — une page, des cartes, un tableau. */
-
-.ab-page {
-  min-height: 100vh;
-}
-
-.ab-main {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 20px 64px;
-}
-
-.ab-intro {
-  margin: 0 0 20px;
-  line-height: 1.6;
-}
-
-.ab-erreur {
-  padding: 10px 14px;
-  border: 2px solid currentColor;
-  font-weight: 600;
-}
-
-.ab-avis {
-  padding: 10px 14px;
-  border-left: 4px solid currentColor;
-}
-
-.ab-chargement {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-@keyframes ab-rotation {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.ab-tourne {
-  animation: ab-rotation 0.9s linear infinite;
-}
-
-.ab-barre {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.ab-recharger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: inherit;
-  padding: 6px 12px;
-  border: 2px solid currentColor;
-  background: transparent;
-  cursor: pointer;
-}
-
-.ab-carte {
-  border: 2px solid currentColor;
-  padding: 16px 18px;
-  margin-bottom: 16px;
-}
-
-.ab-entete {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.ab-entete h2 {
-  margin: 0;
-  font-size: 1.05rem;
-}
-
-.ab-badge {
-  font-size: 0.78rem;
-  padding: 2px 8px;
-  border: 1px solid currentColor;
-}
-
-.ab-badge-alerte {
-  font-weight: 700;
-}
-
-.ab-plan {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.ab-plan label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-}
-
-.ab-plan select {
-  font: inherit;
-  padding: 4px 8px;
-  border: 2px solid currentColor;
-  background: transparent;
-}
-
-.ab-options {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.ab-options th,
-.ab-options td {
-  text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid currentColor;
-}
-
-.ab-options th {
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  opacity: 0.7;
-}
-
-.ab-bascule {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font: inherit;
-  font-size: 0.82rem;
-  padding: 3px 9px;
-  border: 2px solid currentColor;
-  background: transparent;
-  cursor: pointer;
-}
-
-.ab-bascule.ab-on {
-  font-weight: 700;
-}
-
-.ab-bascule:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.ab-oui {
-  font-weight: 600;
-}
-
-.ab-non {
-  opacity: 0.6;
-}
-
-.ab-desaccord {
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border-left: 4px solid currentColor;
-}
+/* Vue intégrée au registre : les jetons et le motif sont ceux de la page. */
+.ab-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--charte-espace-4); min-width: 0; color: var(--charte-encre); }
+.ab-intro, .ab-carte { min-width: 0; padding: var(--charte-espace-5); background: var(--charte-surface); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-carte); box-shadow: var(--charte-ombre-dure); }
+.ab-intro h2 { margin: 0 0 var(--charte-espace-2); font-size: var(--charte-taille-titre); }
+.ab-intro p { margin: var(--charte-espace-1) 0 0; color: var(--charte-douce); line-height: 1.5; }
+.ab-erreur, .ab-avis, .ab-desaccord, .ab-vide, .ab-chargement { margin: 0; padding: var(--charte-espace-4); background: var(--charte-surface2); border: var(--charte-bande-bordure) solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); }
+.ab-erreur { border-color: var(--charte-erreur); }
+.ab-barre, .ab-entete, .ab-plan { display: flex; align-items: center; flex-wrap: wrap; gap: var(--charte-espace-3); }
+.ab-barre { justify-content: space-between; }
+.ab-barre label, .ab-plan label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--charte-espace-2); font-weight: 700; }
+.ab-barre select, .ab-plan select, .ab-recharger, .ab-bascule { min-height: 40px; padding: var(--charte-espace-2) var(--charte-espace-3); font: inherit; color: var(--charte-encre); background: var(--charte-surface); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); }
+.ab-recharger, .ab-bascule { display: inline-flex; align-items: center; gap: var(--charte-espace-2); cursor: pointer; font-weight: 700; }
+.ab-recharger:disabled, .ab-bascule:disabled, .ab-barre select:disabled, .ab-plan select:disabled { opacity: .6; cursor: not-allowed; }
+.ab-main :focus-visible { outline: var(--charte-trait) solid var(--charte-texte); outline-offset: 3px; }
+.ab-entete h3 { margin: 0; font-size: var(--charte-taille-titre); overflow-wrap: anywhere; }
+.ab-badge { padding: var(--charte-espace-1) var(--charte-espace-2); border: var(--charte-bande-bordure) solid var(--charte-texte); border-radius: var(--charte-rayon-badge); color: var(--charte-texte); font-size: var(--charte-taille-micro); font-weight: 700; }
+.ab-plan { margin: var(--charte-espace-4) 0; }
+.ab-table-scroll { overflow-x: auto; }
+.ab-options { width: 100%; min-width: 560px; border-collapse: collapse; }
+.ab-options th, .ab-options td { padding: var(--charte-espace-2) var(--charte-espace-3); border-bottom: var(--charte-bande-bordure) solid var(--charte-bordure); text-align: left; }
+.ab-options thead { background: var(--charte-surface2); }
+.ab-options thead th { font-size: var(--charte-taille-micro); text-transform: uppercase; }
+.ab-options tbody th { font-weight: 600; }
+.ab-bascule { min-height: 36px; }
+.ab-on { background: var(--charte-surface2); }
+.ab-desaccord { margin-top: var(--charte-espace-4); }
+.ab-defile { display: none; }
+.ab-chargement { display: flex; align-items: center; gap: var(--charte-espace-2); }
+.ab-tourne { animation: ab-rotation .9s linear infinite; }
+@keyframes ab-rotation { to { transform: rotate(360deg); } }
+@media (max-width: 760px) { .ab-intro, .ab-carte { min-width: 0; padding: var(--charte-espace-4); } .ab-defile { display: block; color: var(--charte-douce); font-size: var(--charte-taille-micro); } }
+@media (prefers-reduced-motion: reduce) { .ab-tourne { animation: none; } }

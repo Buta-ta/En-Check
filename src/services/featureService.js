@@ -62,7 +62,7 @@ function cleVersion(grille) {
   return `${debut}|${creation}`
 }
 
-const PLANS_CONFIG = {
+export const PLANS_CONFIG = {
   gratuit: {
     features: [],
     max_entreprises: 1,
