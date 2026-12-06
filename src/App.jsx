@@ -58,7 +58,6 @@ import PostePointage from './pages/PostePointage'
 import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
-import Abonnements from './pages/Abonnements'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
@@ -294,7 +293,7 @@ function App() {
             </AdminRoute>
           } />
           <Route path="/entreprises" element={
-            <AdminRoute>
+            <AdminRoute requireSuperAdmin>
               <Entreprises />
             </AdminRoute>
           } />
@@ -303,7 +302,7 @@ function App() {
               Reserve au super-admin : c'est une decision commerciale. */}
           <Route path="/abonnements" element={
             <AdminRoute requireSuperAdmin>
-              <Abonnements />
+              <Navigate to="/entreprises?vue=abonnements" replace />
             </AdminRoute>
           } />
           <Route path="/rapports" element={

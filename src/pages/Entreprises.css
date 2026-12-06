@@ -1790,3 +1790,10 @@
     transition: none !important;
   }
 }
+
+/* Vues du registre et de ses abonnements : une seule page, un seul motif. */
+.en-vues { display: flex; flex-wrap: wrap; gap: var(--charte-espace-3); margin: var(--charte-espace-4) 0; }
+.en-vue { padding: var(--charte-espace-2) var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); color: var(--charte-encre); font: inherit; font-weight: 700; cursor: pointer; }
+.en-vue[aria-current="page"] { background: var(--charte-surface2); box-shadow: var(--charte-ombre-dure); }
+.en-vue:focus-visible { outline: var(--charte-trait) solid var(--charte-texte); outline-offset: 3px; }
+.en-abonnement-lien { margin-top: var(--charte-espace-4); }

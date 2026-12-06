@@ -122,10 +122,6 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
       items: [
         { label: 'Entreprises', icon: Building2, path: '/entreprises', show: true },
         { label: 'Administrateurs', icon: ShieldCheck, path: '/admins', show: true },
-        //  « Ou un superadmin peut activer l abonnement ? » -- nulle part,
-        //  avant cet ecran. Une option payante exige DEUX sources ; ceci est
-        //  la seconde. Les modules restent dans « Entreprises ».
-        { label: 'Abonnements', icon: CreditCard, path: '/abonnements', show: true },
         { label: 'Messages système', icon: Bell, path: '/system-messages', show: true },
         { label: 'Prospection', icon: TrendingUp, path: '/prospection', show: true },
         { label: 'Analytics du site', icon: TrendingUp, path: '/analytics', show: true },
