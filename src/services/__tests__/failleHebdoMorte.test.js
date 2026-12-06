@@ -94,51 +94,48 @@ describe('le calcul hebdomadaire', () => {
     )
   })
 
-  it('n’a AUCUN appelant dans le dépôt — c’est le cœur du défaut', () => {
-    //  ⚠️ Ce test échouera le jour où quelqu'un branchera la fonction.
-    //  Ce jour-là il faudra le RÉÉCRIRE (en vérifiant que le branchement
-    //  est correct), pas le supprimer. Son message le dit.
-    const appelants = []
+  it('EST appelée par le moteur — la faille est refermée', () => {
+    //  ⚠️ CE TEST DISAIT L'INVERSE, ET C'ÉTAIT VOULU.
+    //
+    //  Il vérifiait qu'il n'y avait AUCUN appelant : c'était le cœur de la
+    //  faille. Le branchement a été fait (commit « brancher »), donc il
+    //  échoue — et c'est la preuve que la correction a bien eu lieu.
+    //
+    //  Il ne reste pas dans cet état : on retourne l'assertion plutôt que
+    //  de supprimer le test. Si quelqu'un débranche la fonction, il tombe
+    //  à nouveau — dans l'autre sens.
+    const appels = []
     for (const f of fichiersSource()) {
-      const s = fs.readFileSync(f, 'utf8')
-      //  On ne compte que les APPELS, pas la définition `static ...(`.
-      const motifs = s.match(/(?<!static )\bcalculateOvertimeForEmployeeWeek\s*\(/g)
-      if (motifs) appelants.push([path.relative(RACINE, f), motifs.length])
+      const src = fs.readFileSync(f, 'utf8')
+      const motifs = src.match(/(?<!static )\bcalculateOvertimeForEmployeeWeek\s*\(/g)
+      if (motifs) appels.push([path.relative(RACINE, f), motifs.length])
     }
-    const horsDefinition = appelants.filter(
-      ([f]) => f !== 'src/services/featureService.js'
-    )
+    const appelants = appels.filter(([f]) => f !== 'src/services/featureService.js')
     expect(
-      horsDefinition,
-      'La fonction hebdomadaire a maintenant un appelant. '
-      + 'Vérifier qu’il est juste, puis mettre ce test à jour.'
-    ).toEqual([])
+      appelants.length,
+      'Plus personne n’appelle le calcul hebdomadaire : la faille est revenue.',
+    ).toBeGreaterThan(0)
   })
 
-  it('le moteur d’écran écrit `overtime: null` dans SA section semaine', () => {
-    //  ⚠️ On vise la section « 10) Semaine » précisément : `overtime: null`
-    //  existe ailleurs dans le fichier pour d'autres raisons. Un test qui se
-    //  contenterait d'un `toContain` passerait même si la ligne disparaissait
-    //  de cette section — donc ne prouverait rien.
+  it('le moteur d’écran NE renvoie PLUS `overtime: null` en dur', () => {
+    //  ⚠️ Ce test verrouillait la faille (« la section écrit null »). Il
+    //  verrouille désormais la correction. La section délègue à
+    //  `construireSemaine`, qui appelle le service.
     const src = lire('src/services/hoursCalculator.js')
     const debut = src.indexOf('── 10) Semaine')
     expect(debut, 'section « 10) Semaine » introuvable').toBeGreaterThan(-1)
     const fin = src.indexOf('── 11) Mois')
     const section = src.slice(debut, fin)
-    expect(section).toMatch(/overtime:\s*null/)
-  })
-
-  it('le moteur d’écran ne calcule AUCUNE heure sup hebdomadaire', () => {
-    const src = lire('src/services/hoursCalculator.js')
-    const debut = src.indexOf('── 10) Semaine')
-    const fin = src.indexOf('── 11) Mois')
-    const section = src.slice(debut, fin)
-    //  Aucune de ces notions ne doit apparaître dans la section semaine :
-    //  leur présence serait le signe qu'un calcul a été ajouté.
-    for (const mot of ['weekly_threshold', 'depassement', 'heuresSupp']) {
-      expect(section, `« ${mot} » est soudain présent dans la section semaine`)
-        .not.toContain(mot)
-    }
+    //  ⚠️ On retire les lignes de COMMENTAIRE avant de chercher.
+    //  Ce test s'est piégé lui-même au premier essai : la section contient
+    //  la phrase « elle écrivait `overtime: null` en dur » pour expliquer
+    //  ce qui était cassé. Chercher dans la prose ne prouve rien sur le code.
+    const code = section
+      .split('\n')
+      .filter((l) => !l.trim().startsWith('//'))
+      .join('\n')
+    expect(code).not.toMatch(/overtime:\s*null/)
+    expect(section).toContain('construireSemaine')
   })
 })
 

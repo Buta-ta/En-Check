@@ -269,24 +269,19 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
   }
 
   // ── 10) Semaine ───────────────────────────────────────────────
-  const weekDays = listDaysInclusive(weekPeriod.startDate, weekPeriod.endDate)
-
-  let weekWorkedSeconds = 0
-  let weekExpectedSeconds = null
-  let weekExpectedDaysCount = null
-
-  const weekRows = weekDays.map(d => {
-    const s = daySummaries[d] || makeEmptyDaySummary(d)
-    weekWorkedSeconds += s.totalSeconds
-    return {
-      day: new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' }),
-      hours: formatDurationSeconds(s.totalSeconds),
-      overtime: null,
-    }
-  })
-
-  if (plan) {
-    const exp = computeExpectedForRange({
+  //
+  //  ⚠️ LA SEMAINE N'EST PLUS MUETTE SUR LES HEURES SUP.
+  //  Elle écrivait `overtime: null` en dur, et le calcul hebdomadaire du
+  //  service (`calculateOvertimeForEmployeeWeek`, correct et testé par
+  //  12 tests) n'avait AUCUN appelant. Mesuré : ENN-0002, semaine du
+  //  16/03/2026, 59,3 h pour un seuil de 48 h → un dépassement brut de
+  //  11,3 h dont le service vérifie ensuite qu'il n'est pas déjà payé
+  //  au journalier (voir « ce que le branchement a réellement changé »).
+  //
+  //  Le calcul vit maintenant dans `construireSemaine`, exportée pour être
+  //  testable sans base. Le moteur se contente de lui passer ses données.
+  const weekAttendus = plan
+    ? computeExpectedForRange({
       startDate: weekPeriod.startDate,
       endDate: weekPeriod.endDate,
       plan,
@@ -294,21 +289,23 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
       holidaysSet,
       absences,
     })
-    weekExpectedSeconds = exp.expectedSeconds
-    weekExpectedDaysCount = exp.expectedDaysCount
-  }
-
-  const weekCompletion = (weekExpectedSeconds && weekExpectedSeconds > 0)
-    ? (weekWorkedSeconds / weekExpectedSeconds) * 100
     : null
 
-  const weekData = {
-    period: `${formatDateShortFR(weekPeriod.startDate)} - ${formatDateShortFR(weekPeriod.endDate)}`,
-    total: formatDurationSeconds(weekWorkedSeconds),
-    expected: (weekExpectedSeconds && weekExpectedSeconds > 0) ? formatDurationSeconds(weekExpectedSeconds) : null,
-    completion: (weekCompletion !== null) ? Math.round(weekCompletion * 10) / 10 : null,
-    days: weekRows,
-  }
+  const weekData = construireSemaine({
+    jours: listDaysInclusive(weekPeriod.startDate, weekPeriod.endDate)
+      .map((d) => ({
+        dateStr: d,
+        totalWorkedSeconds: (daySummaries[d] || {}).totalSeconds || 0,
+      })),
+    overtimeSettings,
+    //  ⚠️ La règle du module est celle du moteur, pas une règle inventée
+    //  ici : sans module, aucun calcul de paie. On n'affiche donc pas
+    //  d'heures sup hebdomadaires — mais les heures travaillées restent.
+    planningActif: !!(hasOvertimeFeature && overtimeSettings),
+    seuils: enterpriseCfg.seuils,
+    attendus: weekAttendus,
+  })
+  weekData.period = `${formatDateShortFR(weekPeriod.startDate)} - ${formatDateShortFR(weekPeriod.endDate)}`
 
   // ── 11) Mois (avec taux dynamiques) ───────────────────────────
   const monthDays = listDaysInclusive(monthPeriod.startDate, monthPeriod.endDate)
@@ -2262,6 +2259,111 @@ function resoudreFerieDuJour({ date, holiday, enterpriseCfg, overtimeSettings })
  *
  * @returns {Array<{type: string, secondes: number, taux: number}>}
  */
+/**
+ * 🔌 LA SEMAINE, CALCULÉE — ET NON PLUS MUETTE
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * CE QUI ÉTAIT CASSÉ
+ * ────────────────────────────────────────────────────────────────────────────
+ *   La section semaine du moteur écrivait `overtime: null` en dur. Le calcul
+ *   hebdomadaire vivait dans `FeatureService.calculateOvertimeForEmployeeWeek`,
+ *   correct, couvert par 12 tests… et SANS AUCUN APPELANT.
+ *
+ *   Coût mesuré en production : ENN-0002, semaine du 16/03/2026, 59,3 h
+ *   travaillées pour un seuil réglé à 48 h → 11,3 h jamais calculées.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ CE QUI EST DÉCIDÉ ICI, ET CE QUI NE L'EST PAS
+ *   · Le calcul lui-même n'est PAS réécrit : on appelle le service. Deux
+ *     implémentations d'une règle de paie finiraient par diverger.
+ *   · La règle du module n'est PAS réinventée : `planningActif` vient de
+ *     l'appelant, qui applique déjà `hasOvertimeFeature && overtimeSettings`.
+ *     Quand c'est faux, on rend `supplementaires: null` — les heures
+ *     travaillées restent affichées, la paie se tait.
+ *
+ * @param {object}   options
+ * @param {Array}    options.jours            [{ dateStr, totalSeconds }]
+ * @param {object}   options.overtimeSettings réglages d'entreprise (ou null)
+ * @param {boolean}  options.planningActif    le module autorise-t-il la paie ?
+ * @param {object}   options.attendus         résultat de computeExpectedForRange
+ * @returns {object} { total, expected, completion, days, supplementaires }
+ */
+export function construireSemaine({
+  jours = [],
+  overtimeSettings = null,
+  planningActif = false,
+  attendus = null,
+} = {}) {
+  //  ⚠️ `totalWorkedSeconds` — c'est la clé que lit le service. Écrire
+  //  `totalSeconds` ici ne provoque AUCUNE erreur : le calcul reçoit des
+  //  zéros et rend une semaine vide. C'est exactement le zéro silencieux
+  //  qu'on vient de corriger ailleurs.
+  const totalSecondes = jours.reduce(
+    (acc, j) => acc + Math.max(0, Number(j?.totalWorkedSeconds) || 0),
+    0,
+  )
+
+  //  Le calcul hebdomadaire, quand la paie est autorisée.
+  //  ⚠️ `planningActif` seul ne suffit pas : sans réglages, le service
+  //  retomberait sur des valeurs par défaut que personne n'a choisies.
+  //  Le moteur applique déjà `hasOvertimeFeature && overtimeSettings` ;
+  //  on ne le contourne pas ici.
+  const supplementaires = (planningActif && overtimeSettings)
+    ? FeatureService.calculateOvertimeForEmployeeWeek({
+      jours,
+      overtimeSettings,
+    })
+    : null
+
+  //  Le détail par jour : on garde une CHAÎNE, jamais un objet.
+  //  ⚠️ Un écran peut afficher `jour.overtime` directement ; un objet s'y
+  //  afficherait « [object Object] ».
+  const parDate = new Map(
+    (supplementaires?.joursDetail || []).map((d) => [d.dateStr, d]),
+  )
+
+  const days = jours.map((j) => {
+    const detail = parDate.get(j.dateStr)
+    return {
+      day: new Date(`${j.dateStr}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' }),
+      hours: formatDurationSeconds(j.totalSeconds),
+      overtime: detail && detail.heuresSuppJour > 0
+        ? formatDurationSeconds(detail.heuresSuppJour)
+        : null,
+    }
+  })
+
+  const attenduSecondes = attendus?.expectedSeconds ?? null
+  const completion = (attenduSecondes && attenduSecondes > 0)
+    ? (totalSecondes / attenduSecondes) * 100
+    : null
+
+  return {
+    period: null, // rempli par l'appelant, qui seul connaît ses bornes
+    total: formatDurationSeconds(totalSecondes),
+    //  ⚠️ `null` et non `0` : « on ne sait pas » n'est pas « zéro prévu ».
+    expected: (attenduSecondes && attenduSecondes > 0)
+      ? formatDurationSeconds(attenduSecondes)
+      : null,
+    completion: (completion !== null) ? Math.round(completion * 10) / 10 : null,
+    days,
+    supplementaires: supplementaires
+      ? {
+        totalTravailleSecondes: supplementaires.heuresTravaillees,
+        supplementairesJournalieresSecondes: supplementaires.heuresSuppJournalieres,
+        supplementairesHebdoSecondes: supplementaires.heuresSuppHebdo,
+        supplementairesTotalesSecondes: supplementaires.heuresSuppTotales,
+        seuilHebdoSecondes: supplementaires.seuilHebdoSecondes,
+        depassementHebdoSecondes: supplementaires.depassementHebdoSecondes,
+        totalTravaille: formatDurationSeconds(supplementaires.heuresTravaillees),
+        supplementairesJournalieres: formatDurationSeconds(supplementaires.heuresSuppJournalieres),
+        supplementairesHebdo: formatDurationSeconds(supplementaires.heuresSuppHebdo),
+        supplementairesTotales: formatDurationSeconds(supplementaires.heuresSuppTotales),
+      }
+      : null,
+  }
+}
+
 export function tranchesDuJour(overtimeData) {
   if (!overtimeData) return []
   const total = Number(overtimeData.totalOvertimeSeconds) || 0
