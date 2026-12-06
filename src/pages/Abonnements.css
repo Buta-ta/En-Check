@@ -1,0 +1,164 @@
+/* src/pages/Abonnements.css — une page, des cartes, un tableau. */
+
+.ab-page {
+  min-height: 100vh;
+}
+
+.ab-main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+
+.ab-intro {
+  margin: 0 0 20px;
+  line-height: 1.6;
+}
+
+.ab-erreur {
+  padding: 10px 14px;
+  border: 2px solid currentColor;
+  font-weight: 600;
+}
+
+.ab-avis {
+  padding: 10px 14px;
+  border-left: 4px solid currentColor;
+}
+
+.ab-chargement {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@keyframes ab-rotation {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ab-tourne {
+  animation: ab-rotation 0.9s linear infinite;
+}
+
+.ab-barre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.ab-recharger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  padding: 6px 12px;
+  border: 2px solid currentColor;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ab-carte {
+  border: 2px solid currentColor;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.ab-entete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ab-entete h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ab-badge {
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+}
+
+.ab-badge-alerte {
+  font-weight: 700;
+}
+
+.ab-plan {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ab-plan label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.ab-plan select {
+  font: inherit;
+  padding: 4px 8px;
+  border: 2px solid currentColor;
+  background: transparent;
+}
+
+.ab-options {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ab-options th,
+.ab-options td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid currentColor;
+}
+
+.ab-options th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.ab-bascule {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 3px 9px;
+  border: 2px solid currentColor;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ab-bascule.ab-on {
+  font-weight: 700;
+}
+
+.ab-bascule:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ab-oui {
+  font-weight: 600;
+}
+
+.ab-non {
+  opacity: 0.6;
+}
+
+.ab-desaccord {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 4px solid currentColor;
+}

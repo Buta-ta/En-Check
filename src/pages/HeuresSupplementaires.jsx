@@ -36,6 +36,7 @@ import {
 } from '../utils/overtimePresentation'
 import './HeuresSupplementaires.css'
 import PageHeader from '../components/PageHeader'
+import BlocAccesRefuse from '../components/BlocAccesRefuse'
 import FeatureService, { FEATURES } from '../services/featureService'
 import HolidayService from '../services/holidayService'
 import { Settings, Save, X, Lock, Info } from 'lucide-react'
@@ -69,6 +70,14 @@ export default function HeuresSupplementaires() {
   // Feature & Settings
   const [accessChecked, setAccessChecked] = useState(false)
   const [hasAccess, setHasAccess] = useState(false)
+  //  ⚠️ POURQUOI CE DIAGNOSTIC EXISTE
+  //  Avant, l'ecran refusait l'acces en affichant TOUJOURS la meme phrase :
+  //  « La gestion des heures supplementaires necessite l'activation du module ».
+  //  Pour deux entreprises reelles (69d9f838, 586d6be9), c'est FAUX : leur
+  //  module EST active, c'est l'abonnement qui manque. Un ecran qui dit le
+  //  contraire de la verite envoie l'administrateur chercher au mauvais
+  //  endroit -- et c'est moi qui avais ecrit cette phrase.
+  const [diagnostic, setDiagnostic] = useState(null)
   const [overtimeSettings, setOvertimeSettings] = useState(null)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [settingsForm, setSettingsForm] = useState({})
@@ -112,6 +121,7 @@ export default function HeuresSupplementaires() {
     let active = true
     setAccessChecked(false)
     setHasAccess(false)
+    setDiagnostic(null)
     setOvertimeSettings(null)
     setProvenance(null)
     setSettingsForm({})
@@ -137,10 +147,29 @@ export default function HeuresSupplementaires() {
           access && enterpriseId !== 'all'
             ? await FeatureService.getOvertimeSettingsAvecOrigine(enterpriseId)
             : null
+
+        //  On ne demande POURQUOI que lorsque l'acces est refuse : un appel
+        //  supplementaire a chaque ouverture d'ecran serait du bruit.
+        //  `diagnosticFeature` ne decide rien -- `hasFeature` a deja decide.
+        //  Elle DECRIT. Si elle echoue, on garde le message generique : une
+        //  panne du diagnostic ne doit pas rouvrir l'acces.
+        let diag = null
+        if (!access && enterpriseId && enterpriseId !== 'all') {
+          try {
+            diag = await FeatureService.diagnosticFeature(
+              enterpriseId,
+              FEATURES.HEURES_SUPPLEMENTAIRES,
+            )
+          } catch {
+            diag = null
+          }
+        }
+
         if (!active) return
         setOvertimeSettings(complet?.settings || null)
         setProvenance(complet?.provenance || null)
         setSettingsForm(complet?.settings || {})
+        setDiagnostic(diag)
         setHasAccess(access)
       } catch {
         if (active) setHasAccess(false)
@@ -597,20 +626,7 @@ export default function HeuresSupplementaires() {
         {!accessChecked ? (
           <OvertimeLoadingScreen checkingAccess />
         ) : !hasAccess ? (
-          <section className="ot-state">
-            <Lock size={36} />
-            <h1>
-              {accessChecked ? 'Module non activé' : 'Vérification de l’accès…'}
-            </h1>
-            <p>
-              La gestion des heures supplémentaires nécessite l’activation du
-              module correspondant.
-            </p>
-            {/*  UNE seule pleine sur cet écran : ici, c'est le seul geste. */}
-            <button className="ch-btn-pleine" onClick={() => navigate('/pointages')}>
-              Retour aux pointages
-            </button>
-          </section>
+          <BlocAccesRefuse diagnostic={diagnostic} onRetour={() => navigate('/pointages')} />
         ) : (
           <>
             {etatControle && (

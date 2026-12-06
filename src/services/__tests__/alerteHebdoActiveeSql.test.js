@@ -13,6 +13,20 @@
 // prétend pas décrire la table réelle, seulement vérifier l'effet de la
 // migration sur une table qui a la bonne forme.
 // ═══════════════════════════════════════════════════════════════════════════
+//
+// ⏰ POURQUOI CHAQUE TEST PORTE UN DÉLAI DE 30 SECONDES
+//
+//   PGlite démarre un vrai PostgreSQL compilé en WebAssembly : ~2 s par base
+//   sur une machine de développement, bien plus sur une machine de CI froide.
+//   Le délai par défaut de Vitest est de 5 s. Constaté : la CI a fait tomber
+//   ce fichier sur « naît à false… » alors qu'il passe en 2,4 s en local.
+//
+//   ⚠️ Ce n'est PAS un test qui teste mal : c'est un test plus lent que le
+//   délai prévu. On ne masque donc aucun défaut, on donne seulement au test
+//   le temps dont il a besoin pour dire la vérité.
+//
+//   Convention déjà suivie par 18 autres fichiers PGlite du dépôt (`}, 30000)`).
+// ═══════════════════════════════════════════════════════════════════════════
 
 import { describe, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
@@ -55,7 +69,7 @@ describe('Migration : case d’alerte hebdomadaire', () => {
     } finally {
       await db.close()
     }
-  })
+  }, 30000)
 
   it('est rejouable sans erreur et sans perdre une activation déjà posée', async () => {
     const db = await baseAvecTable()
@@ -75,7 +89,7 @@ describe('Migration : case d’alerte hebdomadaire', () => {
     } finally {
       await db.close()
     }
-  })
+  }, 30000)
 
   it('refuse le vide : la colonne est NOT NULL', async () => {
     const db = await baseAvecTable()
@@ -87,7 +101,7 @@ describe('Migration : case d’alerte hebdomadaire', () => {
     } finally {
       await db.close()
     }
-  })
+  }, 30000)
 
   it('ne casse rien sur une base où la table n’existe pas encore', async () => {
     const db = new PGlite()
@@ -97,5 +111,5 @@ describe('Migration : case d’alerte hebdomadaire', () => {
     } finally {
       await db.close()
     }
-  })
+  }, 30000)
 })
