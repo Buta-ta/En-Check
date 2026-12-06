@@ -1526,6 +1526,20 @@
   min-height: 2.7em;
 }
 
+/*  LA MOYENNE, SOUS LE CHIFFRE — « 1,2 de moyenne sur 17 jours travaillés ».
+    Elle répond à la seule question que pose un écart : « par rapport à quoi ? »
+    et elle donne son dénominateur, pour qu'on puisse refaire le calcul.
+    Plus petite que le pied : c'est une preuve, pas un titre. */
+.empv3-kpi-moyenne {
+  display: block;
+  margin-top: -2px;
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: var(--charte-douce);
+  font-variant-numeric: tabular-nums;
+}
+.empv3-kpi-moyenne b { font-weight: 700; color: var(--charte-encre); }
+
 /* l'étincelle ferme la carte, collée au bas — c'est elle qui remplit le vide */
 .empv3-kpi {
   position: relative;
