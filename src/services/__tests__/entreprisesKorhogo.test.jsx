@@ -4,7 +4,7 @@
 //
 // Ce que ces tests gardent :
 //   ① le motif de la page est la toile de Korhogo, et il est
-//     branché sur les deux bandeaux comme sur les autres pages ;
+//     répété autour du bloc supérieur ;
 //   ② chaque entreprise est un cadre peint — nom, licence,
 //     chiffres, modules — et son dépliant dit tout ;
 //   ③ le formulaire ne perd aucun champ ni aucune règle : pays
@@ -186,39 +186,50 @@ describe('1. la toile de Korhogo', () => {
     }
   })
 
-  it('garde les hauteurs communes : 76 px en haut, 32 px en bas', () => {
-    // aucune règle propre à korhogo ne vient grossir la bande
-    expect(css).not.toMatch(/ec-cultural-top\[data-cultural-motif='korhogo'\][^}]*height:\s*1[0-9]{2}px/)
-    expect(css).toMatch(
-      /\.en-pied \.ec-cultural-bottom\[data-cultural-motif='korhogo'\]\s*\{\s*height:\s*32px/,
-    )
+  it('reprend la frise Korhogo dans un cadre répété à sa hauteur, sans bande séparée', () => {
+    expect(css).toContain("url('/images/entreprises-korhogo.svg')")
+    expect(css).toContain('background-size: auto var(--en-cadre-epaisseur)')
+    const frise = renderToStaticMarkup(<PageCulturalBand pathname="/entreprises" />)
+    const dessin = frise.slice(frise.indexOf('<svg'), frise.indexOf('</svg>') + 6)
+    expect(lire('public/images/entreprises-korhogo.svg').trim()).toBe(dessin.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))
   })
 })
 
 // ── 2. Le registre ─────────────────────────────────────────
 
 describe('2. le registre', () => {
-  it('pose la bande haute et la bande basse, comme les autres pages', async () => {
+  it('entoure le bloc supérieur avec le motif et conserve le rail partagé', async () => {
     await monter()
-    const bandes = host.querySelectorAll('.ec-cultural-band')
-    expect(bandes.length).toBe(2)
-    expect(bandes[0].className).toContain('ec-cultural-top')
-    expect(bandes[1].className).toContain('ec-cultural-bottom')
-    expect(host.querySelector('.en-pied')).not.toBeNull()
+    expect(host.querySelector('.en-cadre .en-entete')).not.toBeNull()
+    expect(host.querySelector('.en-cadre-motif').getAttribute('aria-hidden')).toBe('true')
+    expect(host.querySelectorAll('.en-page .ec-cultural-band')).toHaveLength(0)
+    expect(host.querySelector('.coque-admin > .sb .sb-rail')).not.toBeNull()
+    expect(host.querySelector('.coque-admin > .sb .sn-registre')).not.toBeNull()
+    expect(host.querySelector('.en-raccourcis')).toBeNull()
+    expect(host.querySelector('.en-entete .en-bascule')).toBeNull()
+    expect(host.querySelector('.sb button[aria-label="Passer en mode clair"]')).not.toBeNull()
+    expect(host.querySelector('.en-panneau details').textContent).toContain('l’abonnement doit aussi les inclure')
   })
 
-  it('présente l’action de thème et explique la distinction entre modules et abonnements', async () => {
-    await monter()
-    const theme = host.querySelector('button[aria-label="Passer en thème clair"]')
-    expect(theme.querySelector('.lucide-sun')).not.toBeNull()
-    const texte = host.querySelector('.en-panneau details').textContent
-    expect(texte).toContain('l’abonnement doit aussi les inclure')
-    expect(texte).not.toContain('est facturé')
+  it('sélectionne une entreprise depuis le rail et revient à la vue consolidée', async () => {
+    await monter([ENTREPRISE, { ...ENTREPRISE, id: 'e2', name: 'Seconde maison' }])
+    await cliquer(host.querySelector('.se-bande'))
+    await cliquer([...document.querySelectorAll('.se-ligne')].find((el) => el.textContent.includes('Seconde maison')))
+    expect(JSON.parse(localStorage.getItem('admin')).selectedEnterprise.id).toBe('e2')
+    expect(localStorage.getItem('last_enterprise_id_a1')).toBe('e2')
+    expect(host.querySelector('.se-bande').getAttribute('aria-label')).toContain('Seconde maison')
+    localStorage.setItem('last_enterprise_id', 'e1')
+    await cliquer(host.querySelector('.se-bande'))
+    await cliquer(document.querySelector('.se-ligne--toutes'))
+    expect(JSON.parse(localStorage.getItem('admin')).selectedEnterprise).toBeNull()
+    expect(localStorage.getItem('last_enterprise_id_a1')).toBeNull()
+    expect(localStorage.getItem('last_enterprise_id')).toBeNull()
   })
 
-  it('porte les raccourcis de pages', async () => {
+  it('déconnecte depuis le rail', async () => {
     await monter()
-    expect(host.querySelectorAll('.en-raccourcis .abs-raccourci').length).toBeGreaterThan(3)
+    await cliquer(host.querySelector('.sb-rail button[aria-label="Déconnexion"]'))
+    expect(localStorage.getItem('admin')).toBeNull()
   })
 
   it('affiche chaque maison dans un cadre peint', async () => {
@@ -293,9 +304,9 @@ describe('2 bis. la scène de chargement', () => {
     expect(host.querySelector('.ch-scene')).not.toBeNull()
     expect(host.querySelector('.en-corps')).toBeNull()
     expect(host.textContent).toContain('Chargement des entreprises…')
-    // la toile de la page est déjà tendue : bandeau haut + bordure tissée
-    expect(host.querySelector('.ec-cultural-band')).not.toBeNull()
-    expect(host.querySelector('.en-bordure')).not.toBeNull()
+    // Le chargement conserve la coque, sans bande autonome.
+    expect(host.querySelector('.coque-admin')).not.toBeNull()
+    expect(host.querySelector('.en-page .ec-cultural-band')).toBeNull()
 
     // puis le registre prend la place de la scène
     await act(async () => {
