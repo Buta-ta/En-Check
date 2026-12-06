@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  tailleDePresence,
   ecartEnPersonnes,
   ecartEnPourcent,
   heureDebutPrevue,
@@ -179,8 +180,81 @@ describe('les jours travaillés', () => {
     expect(moyennePresents(presences, jours)).toBe(1) // 3 sur 3 jours
   })
 
+  /*  ═══════════════════════════════════════════════════════════════════════
+      LA FAUTE DU 6/12 — « NaN » AFFICHÉ DANS LA CARTE PRÉSENTS
+
+      La page range, pour chaque jour, un `Set` des personnes ayant pointé.
+      `moyennePresents` faisait `Number(new Set(...))`, ce qui vaut `NaN`.
+      Résultat à l'écran : « ↘ NaN », « NaN personne de moins qu'un jour
+      ordinaire », « NaN de moyenne sur 21 jours travaillés ».
+
+      ⚠️ ET MES 18 TESTS NE L'ONT PAS VU, parce qu'ils passaient un `Map` de
+      NOMBRES — mon idée du format, pas celui de l'appelant. Ces tests-ci
+      utilisent donc la forme RÉELLE. Un test qui n'emploie pas les vraies
+      données ne prouve rien : il valide une intention.
+      ═══════════════════════════════════════════════════════════════════════ */
+
+  it('compte les personnes d’un `Set` — la forme que la page envoie vraiment', () => {
+    const presences = new Map([
+      ['2026-11-23', new Set(['emp-1'])],
+      ['2026-11-24', new Set(['emp-1', 'emp-2'])],
+    ])
+    const jours = ['2026-11-23', '2026-11-24', '2026-11-25']
+    const moyenne = moyennePresents(presences, jours)
+    //  1 + 2 + 0 sur 3 jours
+    expect(moyenne).toBe(1)
+    expect(Number.isFinite(moyenne), 'la moyenne est NaN').toBe(true)
+  })
+
+  it('accepte aussi un tableau et un nombre, pour ne jamais rendre NaN', () => {
+    expect(tailleDePresence(new Set([1, 2, 3]))).toBe(3)
+    expect(tailleDePresence([1, 2])).toBe(2)
+    expect(tailleDePresence(4)).toBe(4)
+    expect(tailleDePresence(0)).toBe(0)
+    //  Ce qu'on ne sait pas lire vaut zéro : un jour illisible ne doit pas
+    //  contaminer la moyenne de tous les autres.
+    expect(tailleDePresence(null)).toBe(0)
+    expect(tailleDePresence(undefined)).toBe(0)
+    expect(tailleDePresence('bonjour')).toBe(0)
+    expect(tailleDePresence(NaN)).toBe(0)
+  })
+
   it('sans jour travaillé, il n’y a pas de moyenne — et pas de zéro inventé', () => {
     expect(moyennePresents(new Map(), [])).toBeNull()
+  })
+})
+
+describe('la chaîne complète, avec les données réelles d’EN-NOUS', () => {
+  it('17 jours de pointages réels produisent « 1,2 » et « 0,2 » — jamais NaN', () => {
+    //  ⚠️ C'est CE test qui manquait le 5/12. Il ne teste pas une fonction
+    //  isolée : il rejoue la chaîne que la page exécute vraiment —
+    //  `Set` de personnes par jour → moyenne → écart → phrase affichée.
+    const releve = [
+      ['2026-11-06', 1], ['2026-11-07', 1], ['2026-11-09', 1], ['2026-11-10', 1],
+      ['2026-11-12', 1], ['2026-11-15', 1], ['2026-11-17', 2], ['2026-11-19', 1],
+      ['2026-11-20', 1], ['2026-11-22', 1], ['2026-11-23', 1], ['2026-11-24', 2],
+      ['2026-11-26', 2], ['2026-11-28', 1], ['2026-11-29', 1], ['2026-12-03', 1],
+      ['2026-12-05', 1],
+    ]
+    //  La forme EXACTE que la page construit : un `Set` par jour.
+    const jours = new Map(releve.map(([jour, n]) => [
+      jour,
+      new Set(Array.from({ length: n }, (_, i) => `emp-${jour}-${i}`)),
+    ]))
+    const cles = [...jours.keys()]
+
+    const moyenne = moyennePresents(jours, cles)
+    expect(Number.isFinite(moyenne), `moyenne = ${moyenne}`).toBe(true)
+    expect(moyenne.toFixed(1).replace('.0', '.',)).toBe('1.2')
+
+    const ecart = ecartEnPersonnes(1, moyenne)
+    expect(ecart).toBe(-0.2) // 20 présences / 17 jours = 1,1765 → −0,18 arrondi
+    expect(ecartEnPourcent(1, moyenne)).toBe(-15)
+
+    const phrase = phraseEcart(ecart)
+    expect(phrase).toBe('0,2 personne de moins qu’un jour ordinaire')
+    //  Le contrôle qui aurait attrapé le bug en une ligne :
+    expect(`${moyenne} ${ecart} ${phrase}`).not.toContain('NaN')
   })
 })
 
@@ -204,6 +278,15 @@ describe('l’écart se dit en personnes', () => {
 
   it('dans l’autre sens, la phrase dit « de plus »', () => {
     expect(phraseEcart(1.5)).toBe('1,5 personnes de plus qu’un jour ordinaire')
+  })
+
+  it('ni l’écart ni la phrase ne laissent passer un NaN', () => {
+    //  Le second filet : même si un appelant se trompe, l'écran ne doit pas
+    //  afficher « NaN ». On préfère ne rien dire.
+    expect(ecartEnPersonnes(1, NaN)).toBeNull()
+    expect(ecartEnPersonnes(NaN, 1.2)).toBeNull()
+    expect(ecartEnPourcent(1, NaN)).toBeNull()
+    expect(phraseEcart(NaN)).toBe('')
   })
 
   it('sans moyenne, aucun écart : on préfère le silence au faux zéro', () => {
