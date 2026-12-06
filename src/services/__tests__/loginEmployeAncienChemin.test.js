@@ -47,9 +47,14 @@ import { describe, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+//  ⚠️ `__dirname` n'existe pas dans un module ES : eslint le refuse, et
+//  l'usage silencieux d'un global absent est exactement ce qu'on traque.
+const ICI = path.dirname(fileURLToPath(import.meta.url))
 
 const source = fs.readFileSync(
-  path.resolve(__dirname, '../../services/employeeAuthService.js'),
+  path.resolve(ICI, '../../services/employeeAuthService.js'),
   'utf8'
 )
 
