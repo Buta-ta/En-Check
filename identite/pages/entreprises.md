@@ -28,3 +28,10 @@
 - Suite complète : 257 fichiers, 3 614 tests réussis (avant les tout derniers cas ajoutés), puis 9 tests d’intégration ciblés réussis sur la version finale. Build réussi ; lint CI : 0 erreur, 7 avertissements préexistants. L’audit strict global reste en échec sur C1, C9 et C10, dette existante du dépôt.
 - Captures à 1440 px : `docs/captures/entreprises-abonnements-clair.png` et `docs/captures/entreprises-abonnements-sombre.png`. Vérification mobile à 390 px : pas de débordement global, défilement du tableau, changement de vue, sélection et écriture simulée.
 - Les captures et tests d’intégration utilisent des données et une API Supabase simulées ; les permissions et la RLS n’ont pas été vérifiées avec une vraie session ni une base réelle. Aucune modification de production effectuée.
+
+## Correctif des droits d’abonnement
+
+- La base appliquait une règle de rattachement à l’entreprise sans accès global pour le super-administrateur : les abonnements invisibles pouvaient être pris pour des abonnements absents, puis leur création ou modification était refusée.
+- Migration `20261206100116_abonnements_super_admin` appliquée sur Supabase : lecture, création et modification pour le super-administrateur authentifié, sans retirer les gardes de session, MFA et rôle personnalisé. Les écritures directes par un administrateur ordinaire sont désormais refusées ; sa lecture des entreprises rattachées reste inchangée. Aucun abonnement existant n’a été modifié par la migration.
+- Tests PostgreSQL isolés des RLS et tests de l’écran (création, modification, option, droits et gardes) ; contrôles complémentaires sur la base réelle avec identités et claims simulés dans des transactions annulées : lecture globale, insertion, mise à jour et refus d’écriture d’un administrateur ordinaire. Ce ne sont pas des tests avec le JWT réel de l’utilisateur ; une vérification dans son navigateur reste nécessaire.
+- Interface inchangée, captures existantes toujours applicables. Build et lint CI réussis ; audit strict global toujours non conforme C1/C9/C10, dette existante.
