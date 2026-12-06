@@ -545,7 +545,7 @@ export default function Entreprises() {
               aria-label={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
               title={darkMode ? 'Thème clair' : 'Thème sombre'}
             >
-              {darkMode ? <Moon size={14} /> : <Sun size={14} />}
+              {darkMode ? <Sun size={14} /> : <Moon size={14} />}
             </button>
             <button type="button" className="en-bouton" onClick={handleAdd} disabled={abonnementEnCours}>
               <Plus size={15} />
@@ -683,8 +683,8 @@ export default function Entreprises() {
               <details className="en-note-pli">
                 <summary>{totalModules} modules allumés</summary>
                 <p>
-                  Chaque module coché dans une fiche est facturé à cette entreprise. Les six groupes
-                  sont : le pointage, la sécurité, l’organisation, la paie, les alertes et les
+                  Les modules cochés définissent les fonctionnalités activées dans la fiche. Pour les options
+                  payantes, l’abonnement doit aussi les inclure. Les six groupes sont : le pointage, la sécurité, l’organisation, la paie, les alertes et les
                   rapports.
                 </p>
               </details>

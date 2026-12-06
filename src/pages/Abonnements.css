@@ -30,3 +30,22 @@
 @keyframes ab-rotation { to { transform: rotate(360deg); } }
 @media (max-width: 760px) { .ab-intro, .ab-carte { min-width: 0; padding: var(--charte-espace-4); } .ab-defile { display: block; color: var(--charte-douce); font-size: var(--charte-taille-micro); } }
 @media (prefers-reduced-motion: reduce) { .ab-tourne { animation: none; } }
+
+/* Les feuilles commerciales reprennent les mêmes bords et le même feutre. */
+.ab-intro, .ab-carte {
+  position: relative;
+  padding-top: var(--charte-espace-6);
+  border-radius: 0;
+  background-color: var(--charte-surface);
+  background-image: linear-gradient(to bottom, var(--charte-surface2) 0 14px, transparent 14px);
+}
+.ab-intro h2, .ab-entete h3 { display: inline-block; padding-bottom: var(--charte-espace-1); border-bottom: 2px solid var(--charte-encre); }
+.ab-carte { padding-bottom: var(--charte-espace-5); }
+.ab-barre { gap: var(--charte-espace-4); }
+.ab-plan { padding: var(--charte-espace-3); background: var(--charte-surface2); border-left: var(--charte-trait) solid var(--charte-texte); }
+.ab-options th, .ab-options td { padding-top: var(--charte-espace-3); padding-bottom: var(--charte-espace-3); }
+.ab-bascule { min-width: 74px; justify-content: center; }
+@media (max-width: 760px) {
+  .ab-intro, .ab-carte { padding: var(--charte-espace-6) var(--charte-espace-4) var(--charte-espace-4); }
+  .ab-barre label, .ab-barre select { max-width: 100%; }
+}

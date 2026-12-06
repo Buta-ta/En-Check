@@ -207,6 +207,15 @@ describe('2. le registre', () => {
     expect(host.querySelector('.en-pied')).not.toBeNull()
   })
 
+  it('présente l’action de thème et explique la distinction entre modules et abonnements', async () => {
+    await monter()
+    const theme = host.querySelector('button[aria-label="Passer en thème clair"]')
+    expect(theme.querySelector('.lucide-sun')).not.toBeNull()
+    const texte = host.querySelector('.en-panneau details').textContent
+    expect(texte).toContain('l’abonnement doit aussi les inclure')
+    expect(texte).not.toContain('est facturé')
+  })
+
   it('porte les raccourcis de pages', async () => {
     await monter()
     expect(host.querySelectorAll('.en-raccourcis .abs-raccourci').length).toBeGreaterThan(3)
@@ -494,14 +503,13 @@ describe('4. la sortie du registre', () => {
 // ── 5. L'habillage ─────────────────────────────────────────
 
 describe('5. l’habillage', () => {
-  it('tient dans un cadre peint, pas dans une carte générique', () => {
-    expect(css).toMatch(/\.en-carte\s*\{[^}]*border:\s*2px solid var\(--en-noir\)/)
-    expect(css).toMatch(/\.en-carte::before\s*\{[^}]*border:\s*1px dashed var\(--en-couture\)/)
-    expect(css).toContain('.en-page.en-dark')
-    // la palette de la toile
-    for (const jeton of ['--en-fond', '--en-ocre', '--en-terre', '--en-encre', '--en-champ']) {
-      expect(css).toContain(`${jeton}:`)
-    }
+  it('habille le registre en papier à double feutre avec les jetons de charte', () => {
+    expect(css).toContain('background-image: linear-gradient(to bottom, var(--charte-surface2) 0 14px')
+    expect(css).toContain('.en-page .en-titre::after')
+    expect(css).toContain('.en-carte::after')
+    expect(css).toContain('var(--charte-ombre-dure)')
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i)
+    expect(css).not.toMatch(/backdrop-filter:\s*blur/)
   })
 
   it('passe au téléphone et respecte les animations réduites', () => {

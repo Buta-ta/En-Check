@@ -35,3 +35,16 @@
 - Migration `20261206100116_abonnements_super_admin` appliquée sur Supabase : lecture, création et modification pour le super-administrateur authentifié, sans retirer les gardes de session, MFA et rôle personnalisé. Les écritures directes par un administrateur ordinaire sont désormais refusées ; sa lecture des entreprises rattachées reste inchangée. Aucun abonnement existant n’a été modifié par la migration.
 - Tests PostgreSQL isolés des RLS et tests de l’écran (création, modification, option, droits et gardes) ; contrôles complémentaires sur la base réelle avec identités et claims simulés dans des transactions annulées : lecture globale, insertion, mise à jour et refus d’écriture d’un administrateur ordinaire. Ce ne sont pas des tests avec le JWT réel de l’utilisateur ; une vérification dans son navigateur reste nécessaire.
 - Interface inchangée, captures existantes toujours applicables. Build et lint CI réussis ; audit strict global toujours non conforme C1/C9/C10, dette existante.
+
+## Reprise visuelle — brut adouci
+
+- Demande : retravailler l’ensemble de la page Entreprises, registre, détails, formulaires et vue Abonnements, en peau brut adouci et double feutre, sans changer les données ni les règles de gestion.
+- Composition : conserver le motif Korhogo assigné, le registre et son panneau, les deux vues, les raccourcis et toutes les actions ; reprendre l’en-tête, les cartes, les champs, les boutons, les panneaux et les fenêtres en papier, contours francs et ombres dures, selon `identite/CARTE-POST-IT.md` et les jetons de la charte.
+- Recette : thèmes clair et sombre, mobile, recherche, dépliage, formulaire complet, navigation vers les abonnements et états de chargement/erreur, avec données simulées ; ne pas écrire de données réelles ni modifier les politiques d’accès.
+
+### Résultat de la reprise visuelle
+
+- Registre, détails, formulaires et abonnements remis en papier : encres issues des jetons, têtes soulignées au double trait, cartes post-it à bande de colle et pli, fenêtres à double feutre sans flou. Le motif Korhogo et les parcours existants sont conservés.
+- L’indication erronée « chaque module est facturé » est remplacée par la distinction entre module et abonnement ; la bascule de thème indique désormais l’action proposée.
+- Captures à 1440 px : `docs/captures/entreprises-brut-clair.png`, `entreprises-brut-sombre.png`, `entreprises-brut-abonnements-clair.png`, `entreprises-brut-abonnements-sombre.png`, `entreprises-brut-formulaire-clair.png` et `entreprises-brut-formulaire-sombre.png`. Navigation, dépliage, fenêtre et modification d’option essayés en navigateur sur données simulées ; à 390 px, la page ne déborde pas et le tableau défile dans sa région.
+- Suite complète : 258 fichiers et 3 623 tests réussis ; test ciblé final du registre : 27 réussis. Build réussi ; porte lint : 0 erreur, 7 avertissements préexistants. Audit strict global toujours en échec C1/C9/C10 : 3 686 couleurs en dur, 104 ombres floues, 307 rayons hors liste dans le dépôt (contre 3 720 / 105 / 307 auparavant). Aucune base réelle ni politique d’accès modifiée pour cette refonte.
