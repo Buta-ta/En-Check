@@ -1,6 +1,6 @@
 // Vue commerciale intégrée au registre Entreprises. Aucun module n'est écrit ici.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Building2, Check, CreditCard, Loader2, RefreshCw, X } from 'lucide-react'
+import { Building2, Check, ChevronDown, ChevronUp, CreditCard, Loader2, RefreshCw, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { FEATURES, PLANS_CONFIG } from '../services/featureService'
 import './Abonnements.css'
@@ -30,7 +30,16 @@ export function etatOption(entreprise, abonnement, option, maintenant = new Date
   return { dansOption, dansPlan, moduleActif, expire, accordee: Boolean(abonnement) && !expire && (dansOption || dansPlan) && moduleActif }
 }
 
-export default function Abonnements({ entrepriseInitiale = '', onBusyChange }) {
+const cleReplis = (adminId) => `encheck.abonnements.replis.${adminId || 'local'}`
+function lireReplis(adminId) {
+  try {
+    const valeur = JSON.parse(localStorage.getItem(cleReplis(adminId)) || '{}')
+    if (!valeur || typeof valeur !== 'object' || Array.isArray(valeur)) return {}
+    return Object.fromEntries(Object.entries(valeur).filter(([, ouvert]) => typeof ouvert === 'boolean'))
+  } catch { return {} }
+}
+
+export default function Abonnements({ entrepriseInitiale = '', onBusyChange, adminId }) {
   const [entreprises, setEntreprises] = useState([])
   const [abonnements, setAbonnements] = useState({})
   const [selection, setSelection] = useState(entrepriseInitiale)
@@ -38,6 +47,7 @@ export default function Abonnements({ entrepriseInitiale = '', onBusyChange }) {
   const [enCours, setEnCours] = useState(null)
   const [erreur, setErreur] = useState('')
   const [avis, setAvis] = useState('')
+  const [replis, setReplis] = useState(() => lireReplis(adminId))
   const verrou = useRef(false)
 
   const charger = useCallback(async () => {
@@ -69,6 +79,9 @@ export default function Abonnements({ entrepriseInitiale = '', onBusyChange }) {
   }, [])
 
   useEffect(() => { charger() }, [charger])
+  useEffect(() => {
+    try { localStorage.setItem(cleReplis(adminId), JSON.stringify(replis)) } catch { /* La page reste utilisable sans stockage. */ }
+  }, [adminId, replis])
   useEffect(() => { setSelection(entrepriseInitiale) }, [entrepriseInitiale])
   const visibles = useMemo(() => selection ? entreprises.filter((e) => e.id === selection) : entreprises, [entreprises, selection])
 
@@ -143,6 +156,8 @@ export default function Abonnements({ entrepriseInitiale = '', onBusyChange }) {
             : visibles.map((entreprise) => {
               const abonnement = abonnements[entreprise.id]
               const expire = Boolean(abonnement?.date_expiration && new Date(abonnement.date_expiration) < new Date())
+              const ouvert = Object.hasOwn(replis, entreprise.id) ? replis[entreprise.id] : selection === entreprise.id
+              const libellePlan = PLANS.find((plan) => plan.code === abonnement?.plan)?.label || abonnement?.plan
               return (
                 <section key={entreprise.id} className="ab-carte" aria-labelledby={`ab-entreprise-${entreprise.id}`}>
                   <header className="ab-entete"><Building2 size={18} aria-hidden="true" />
@@ -150,7 +165,16 @@ export default function Abonnements({ entrepriseInitiale = '', onBusyChange }) {
                     {entreprise.is_active === false && <span className="ab-badge">Entreprise inactive</span>}
                     {!abonnement && <span className="ab-badge">Aucun abonnement</span>}
                     {expire && <span className="ab-badge">Abonnement expiré</span>}
+                    {abonnement && <span className="ab-badge">Plan : {libellePlan || 'Non renseigné'}</span>}
+                    <button type="button" className="ab-deplier" aria-expanded={ouvert}
+                      aria-controls={`ab-contenu-${entreprise.id}`} disabled={Boolean(enCours)}
+                      aria-label={`${ouvert ? 'Replier' : 'Déplier'} l’abonnement de ${entreprise.name}`}
+                      onClick={() => setReplis((etat) => ({ ...etat, [entreprise.id]: !ouvert }))}>
+                      {ouvert ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                      {ouvert ? 'Replier' : 'Déplier'}
+                    </button>
                   </header>
+                  <div id={`ab-contenu-${entreprise.id}`} className="ab-contenu" hidden={!ouvert}>
                   <div className="ab-plan">
                     <label htmlFor={`plan-${entreprise.id}`}><CreditCard size={14} aria-hidden="true" /> Plan d’abonnement</label>
                     <select id={`plan-${entreprise.id}`} value={abonnement?.plan || 'gratuit'} disabled={Boolean(enCours)} onChange={(e) => changerPlan(entreprise, e.target.value)}>
@@ -178,6 +202,7 @@ export default function Abonnements({ entrepriseInitiale = '', onBusyChange }) {
                   </div>
                   {OPTIONS_VENDABLES.some((o) => { const e = etatOption(entreprise, abonnement, o); return (e.dansOption || e.dansPlan) !== e.moduleActif }) &&
                     <p className="ab-desaccord"><strong>Attention :</strong> une option et son module ne sont pas accordés pareil. Seul un accès « ouvert » donne la fonctionnalité.</p>}
+                  </div>
                 </section>
               )
             })}

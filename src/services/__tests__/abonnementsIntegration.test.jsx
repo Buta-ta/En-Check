@@ -37,6 +37,7 @@ const bouton = label => host.querySelector(`button[aria-label="${label}"]`)
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  localStorage.removeItem('encheck.abonnements.replis.local')
   mock.entreprises = [{ ...entreprise }, { ...inactive }]
   mock.abonnements = [{ ...ab, features_actives: [...ab.features_actives] }]
   mock.operations = []; mock.error = null; mock.noRows = false; mock.pending = null
@@ -53,6 +54,46 @@ describe('Abonnements dans Entreprises', () => {
     await act(async () => { host.querySelector('#ab-entreprise').value = ''; host.querySelector('#ab-entreprise').dispatchEvent(new Event('change', { bubbles: true })) })
     expect(host.querySelectorAll('.ab-carte')).toHaveLength(2)
     expect(host.textContent).toContain('Entreprise inactive')
+  })
+
+  it('replie et déplie indépendamment, puis mémorise les choix après remontage', async () => {
+    await render()
+    const e1 = () => bouton('Déplier l’abonnement de Entreprise test')
+    expect(e1().getAttribute('aria-expanded')).toBe('false')
+    expect(host.querySelector('#ab-contenu-e1').hidden).toBe(true)
+    await act(async () => e1().click())
+    expect(bouton('Replier l’abonnement de Entreprise test').getAttribute('aria-expanded')).toBe('true')
+    expect(host.querySelector('#ab-contenu-e1').hidden).toBe(false)
+    expect(host.querySelector('#ab-contenu-e2').hidden).toBe(true)
+    expect(mock.operations).toHaveLength(0)
+    await act(async () => root.unmount())
+    root = createRoot(host)
+    await render()
+    expect(host.querySelector('#ab-contenu-e1').hidden).toBe(false)
+    expect(host.querySelector('#ab-contenu-e2').hidden).toBe(true)
+  })
+
+  it('ouvre la fiche ciblée par défaut sans annuler un choix explicitement replié', async () => {
+    await render('e1')
+    expect(host.querySelector('#ab-contenu-e1').hidden).toBe(false)
+    await act(async () => bouton('Replier l’abonnement de Entreprise test').click())
+    await act(async () => root.unmount())
+    root = createRoot(host)
+    await render('e1')
+    expect(host.querySelector('#ab-contenu-e1').hidden).toBe(true)
+  })
+
+  it('sépare les préférences des administrateurs et tolère des données invalides', async () => {
+    localStorage.setItem('encheck.abonnements.replis.a1', 'invalide')
+    await act(async () => root.render(<Abonnements adminId="a1" />))
+    expect(host.querySelector('#ab-contenu-e1').hidden).toBe(true)
+    await act(async () => bouton('Déplier l’abonnement de Entreprise test').click())
+    await act(async () => root.unmount())
+    root = createRoot(host)
+    await act(async () => root.render(<Abonnements adminId="a2" />))
+    expect(host.querySelector('#ab-contenu-e1').hidden).toBe(true)
+    localStorage.removeItem('encheck.abonnements.replis.a1')
+    localStorage.removeItem('encheck.abonnements.replis.a2')
   })
 
   it('montre les deux sources et refuse les accès expirés', async () => {
@@ -152,6 +193,7 @@ describe('Abonnements dans Entreprises', () => {
     await render('e1')
     await act(async () => bouton('Heures supplémentaires : retirer de l’abonnement').click())
     expect(host.querySelector('#plan-e1').disabled).toBe(true)
+    expect(bouton('Replier l’abonnement de Entreprise test').disabled).toBe(true)
     expect(bouton('Prédictions : ajouter à l’abonnement').disabled).toBe(true)
     await act(async () => finir())
     expect(mock.operations).toHaveLength(1)

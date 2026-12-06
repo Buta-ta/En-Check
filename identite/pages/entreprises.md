@@ -48,3 +48,15 @@
 - L’indication erronée « chaque module est facturé » est remplacée par la distinction entre module et abonnement ; la bascule de thème indique désormais l’action proposée.
 - Captures à 1440 px : `docs/captures/entreprises-brut-clair.png`, `entreprises-brut-sombre.png`, `entreprises-brut-abonnements-clair.png`, `entreprises-brut-abonnements-sombre.png`, `entreprises-brut-formulaire-clair.png` et `entreprises-brut-formulaire-sombre.png`. Navigation, dépliage, fenêtre et modification d’option essayés en navigateur sur données simulées ; à 390 px, la page ne déborde pas et le tableau défile dans sa région.
 - Suite complète : 258 fichiers et 3 623 tests réussis ; test ciblé final du registre : 27 réussis. Build réussi ; porte lint : 0 erreur, 7 avertissements préexistants. Audit strict global toujours en échec C1/C9/C10 : 3 686 couleurs en dur, 104 ombres floues, 307 rayons hors liste dans le dépôt (contre 3 720 / 105 / 307 auparavant). Aucune base réelle ni politique d’accès modifiée pour cette refonte.
+
+## Retouche demandée — cadre, rail et abonnements repliables
+
+- Retirer les raccourcis et le bouton de thème de l’en-tête ; le thème reste disponible dans la barre latérale partagée. Remettre la coque admin avec son rail et son sélecteur d’entreprise.
+- Déplacer le motif Korhogo existant autour du seul bloc supérieur, sans texte sur le motif ; retirer les bandes autonomes en haut et en bas de page.
+- Chaque fiche d’abonnement devient pliable et dépliable au clavier. Son état d’ouverture est mémorisé dans le navigateur, séparément pour chaque administrateur et entreprise ; aucun plan ni option n’est modifié par le pliage. Les changements commerciaux continuent d’être enregistrés dans Supabase comme auparavant.
+
+### Résultat de la retouche
+
+Cadre Korhogo sur les quatre côtés du bloc supérieur, rail et sidebar partagés, raccourcis et commande de thème retirés de la page. Chaque abonnement peut être replié indépendamment ; l'état est local au navigateur et à l'administrateur. Captures sur données simulées : `docs/captures/entreprises-rail-cadre-clair.png`, `entreprises-rail-cadre-sombre.png`, `entreprises-rail-cadre-mobile.png`, et les trois captures `entreprises-abonnements-replies-*`. Aucune donnée réelle n'a été modifiée lors de cette vérification.
+
+Vérifications : 3 626 tests réussis ; build réussi ; porte de lint CI sans erreur (7 avertissements existants). Le lint complet reste en échec sur la dette du dépôt (283 erreurs et 64 avertissements). L'audit strict global reste non conforme sur C1, C9 et C10, avec les mêmes comptes que précédemment : 3 686 couleurs, 104 ombres et 307 rayons ; aucune validation réelle d'une session navigateur n'a été effectuée.

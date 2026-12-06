@@ -35,7 +35,6 @@ import {
   Mail,
   MapPin,
   Monitor,
-  Moon,
   Palette,
   PenTool,
   Phone,
@@ -46,7 +45,6 @@ import {
   Search,
   Shield,
   Smartphone,
-  Sun,
   Timer,
   Trash2,
   TrendingUp,
@@ -61,8 +59,9 @@ import {
 import { supabase } from '../lib/supabase'
 import TaxationService from '../services/taxationService'
 import { useTheme } from '../contexts/ThemeContext'
-import PageCulturalBand from '../components/PageCulturalBand'
-import RaccourcisPages from '../components/RaccourcisPages'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { KorhogoBlasonSvg } from '../components/KorhogoSvg'
 import ChargementEntreprises from '../components/ChargementEntreprises'
 import Abonnements from './Abonnements'
@@ -487,11 +486,33 @@ export default function Entreprises() {
   const totalPointages = entreprises.reduce((s, e) => s + (e.attendances?.[0]?.count || 0), 0)
   const totalModules = entreprises.reduce((s, e) => s + modulesActifs(e), 0)
 
+  const entrepriseActive = entreprises.find((e) => e.id === admin?.selectedEnterprise?.id) || null
+  const sectionsNav = sectionsNavAdmin({ admin, moduleActif: () => admin?.role === 'super_admin' })
+  const nomAdmin = `${admin?.first_name || ''} ${admin?.last_name || ''}`.trim() || admin?.name || admin?.email || 'Administrateur'
+  const choisirEntreprise = (choix) => {
+    const entreprise = typeof choix === 'string' ? entreprises.find((e) => e.id === choix) : choix
+    const misAJour = { ...admin, selectedEnterprise: entreprise || null }
+    setAdmin(misAJour)
+    try {
+      localStorage.setItem('admin', JSON.stringify(misAJour))
+      if (entreprise?.id) localStorage.setItem(`last_enterprise_id_${admin.id}`, entreprise.id)
+      else {
+        localStorage.removeItem(`last_enterprise_id_${admin.id}`)
+        localStorage.removeItem('last_enterprise_id')
+      }
+    } catch { /* La navigation reste utilisable sans stockage local. */ }
+  }
+  const rail = admin ? <SidebarUnique
+    admin={admin} sections={sectionsNav} nomAdmin={nomAdmin}
+    initialeAdmin={nomAdmin.charAt(0).toUpperCase()} darkMode={darkMode} surTheme={toggleTheme}
+    entreprises={entreprises} entrepriseActive={entrepriseActive} surEntreprise={choisirEntreprise}
+    surDeconnexion={() => { localStorage.removeItem('admin'); localStorage.removeItem('last_enterprise_id'); navigate('/login') }}
+  /> : null
+
   if (loading) {
     return (
+      <CoqueAdmin sidebar={rail}>
       <div className={`en-page ${darkMode ? 'en-dark' : ''}`}>
-        <PageCulturalBand pathname="/entreprises" />
-        <div className="en-bordure" aria-hidden="true" />
         <div className="en-chargement" role="status">
           <ChargementEntreprises />
           <span className="ch-etapes" aria-hidden="true">
@@ -501,15 +522,16 @@ export default function Entreprises() {
           <p className="en-chargement-texte">Chargement des entreprises…</p>
         </div>
       </div>
+      </CoqueAdmin>
     )
   }
 
   return (
+    <CoqueAdmin sidebar={rail}>
     <main className={`en-page ${darkMode ? 'en-dark' : ''}`}>
-      <PageCulturalBand pathname="/entreprises" />
-      <div className="en-bordure" aria-hidden="true" />
-
       <div className="en-shell">
+        <div className="en-cadre">
+        <div className="en-cadre-motif" aria-hidden="true" />
         <header className="en-entete">
           <div className="en-entete-gauche">
             <button
@@ -536,34 +558,19 @@ export default function Entreprises() {
           </div>
 
           <div className="en-entete-actions">
-            <button
-              type="button"
-              className="en-bascule"
-              role="switch"
-              aria-checked={darkMode}
-              onClick={toggleTheme}
-              aria-label={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
-              title={darkMode ? 'Thème clair' : 'Thème sombre'}
-            >
-              {darkMode ? <Sun size={14} /> : <Moon size={14} />}
-            </button>
             <button type="button" className="en-bouton" onClick={handleAdd} disabled={abonnementEnCours}>
               <Plus size={15} />
               Nouvelle entreprise
             </button>
           </div>
         </header>
+        </div>
 
         <nav className="en-vues" aria-label="Vues du registre des entreprises">
           <button type="button" className="en-vue" aria-current={!vueAbonnements ? 'page' : undefined} disabled={abonnementEnCours} onClick={() => setParametres({})}>Entreprises</button>
           <button type="button" className="en-vue" aria-current={vueAbonnements ? 'page' : undefined} disabled={abonnementEnCours} onClick={() => ouvrirAbonnements()}>Abonnements et accès</button>
         </nav>
-        {vueAbonnements ? <Abonnements entrepriseInitiale={parametres.get('entreprise') || ''} onBusyChange={setAbonnementEnCours} /> : <>
-        <div className="en-raccourcis">
-          <span className="en-raccourcis-libelle">Aller à</span>
-          <RaccourcisPages compact excludePaths={['/entreprises']} />
-        </div>
-
+        {vueAbonnements ? <Abonnements entrepriseInitiale={parametres.get('entreprise') || ''} key={admin?.id || 'local'} onBusyChange={setAbonnementEnCours} adminId={admin?.id} /> : <>
         <div className="en-corps">
           <div className="en-colonne">
             {avis && (
@@ -712,11 +719,6 @@ export default function Entreprises() {
           </aside>
         </div>
         </>}
-      </div>
-
-      {/* le fil de clôture, comme sur les autres pages */}
-      <div className="en-pied">
-        <PageCulturalBand pathname="/entreprises" placement="bottom" />
       </div>
 
       {showDeleteConfirm && (
@@ -1228,6 +1230,7 @@ export default function Entreprises() {
         </div>
       )}
     </main>
+    </CoqueAdmin>
   )
 }
 
