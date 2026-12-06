@@ -34,6 +34,8 @@ import {
   NOMS_PAYS,
   memePays,
   nomPays,
+  drapeau,
+  infoPays,
   normaliserPays,
   paysConnu,
 } from '../paysCodes'
@@ -125,5 +127,74 @@ describe('le catalogue ne contient plus aucun code à trois lettres', () => {
   it('le Bénin n’apparaît plus en trois lettres dans le catalogue', () => {
     expect(Object.keys(NOMS_PAYS)).not.toContain('BEN')
     expect(Object.keys(NOMS_PAYS)).toContain('BJ')
+  })
+})
+
+// ───────────────────────────────────────────────────────────────────────────
+//  AJOUTS DU 24/10/2026 — après la migration des 22 pays en deux lettres
+// ───────────────────────────────────────────────────────────────────────────
+describe('aucun drapeau n’est inventé pour un pays inconnu', () => {
+  it('un code bidon ne produit pas un faux drapeau', () => {
+    //  ⚠️ La convention Unicode accepte n'importe quelle paire de lettres :
+    //  `ZZ` dessinerait un drapeau parfaitement crédible qui n'existe pas.
+    //  Ce test est né d'un vrai bug : le premier jet de `drapeau()` rendait
+    //  un emoji pour `ZZ`, et un test existant de la page fériés l'a attrapé.
+    expect(drapeau('ZZ')).toBe('')
+  })
+
+  it('un pays connu produit le bon drapeau', () => {
+    expect(drapeau('BJ')).toBe('🇧🇯')
+    expect(drapeau('SN')).toBe('🇸🇳')
+    expect(drapeau('CG')).toBe('🇨🇬')
+  })
+
+  it('l’ancienne écriture produit le même drapeau', () => {
+    expect(drapeau('BEN')).toBe(drapeau('BJ'))
+  })
+})
+
+describe('le Congo a enfin un nom et un drapeau', () => {
+  //  La Pharmacie Blanche Gomes est au Congo-Brazzaville (`COG` puis `CG`).
+  //  `SUPPORTED_COUNTRIES` ne contenait que 14 pays et ignorait `CG` :
+  //  la page affichait « CG », sans nom ni drapeau.
+  it('CG est nommé', () => {
+    expect(nomPays('CG')).toBe('Congo-Brazzaville')
+  })
+
+  it('infoPays rend les trois informations d’un coup', () => {
+    expect(infoPays('CG')).toEqual({
+      code: 'CG',
+      nom: 'Congo-Brazzaville',
+      drapeau: '🇨🇬',
+    })
+  })
+
+  it('infoPays normalise l’ancienne écriture', () => {
+    expect(infoPays('COG').code).toBe('CG')
+    expect(infoPays('COG').nom).toBe('Congo-Brazzaville')
+  })
+})
+
+describe('les 22 pays de la page paie sont tous nommés', () => {
+  const PAYS_PAIE = [
+    'BJ', 'BF', 'CM', 'CV', 'CF', 'CG', 'CI', 'FR', 'GA', 'GH', 'GN',
+    'GM', 'GW', 'GQ', 'ML', 'NE', 'NG', 'CD', 'SN', 'SL', 'TD', 'TG',
+  ]
+
+  it('chacun a un nom', () => {
+    for (const code of PAYS_PAIE) {
+      expect(nomPays(code)).not.toBe('')
+      expect(nomPays(code)).not.toBe(code)
+    }
+  })
+
+  it('chacun a un drapeau', () => {
+    for (const code of PAYS_PAIE) {
+      expect(drapeau(code)).not.toBe('')
+    }
+  })
+
+  it('aucun n’a été oublié : 22 codes distincts', () => {
+    expect(new Set(PAYS_PAIE).size).toBe(22)
   })
 })

@@ -17,6 +17,11 @@
 // explicite au lieu de produire un document faux. C'est volontaire.
 // ═══════════════════════════════════════════════════════════════════════════
 
+//  `normaliserPays` traduit encore `BEN` → `BJ`. Les appelants qui gardent
+//  l'ancienne écriture (copie d'export, onglet ouvert pendant la migration)
+//  retrouvent donc leur devise au lieu d'un champ vide.
+import { normaliserPays } from './paysCodes'
+
 /**
  * Catalogue des devises réellement utilisées par tes marchés
  * (Afrique francophone + diaspora Europe/Amérique du Nord).
@@ -47,19 +52,26 @@ export const CURRENCIES = {
  * Elle sert à SUGGÉRER dans l'interface (et fonctionne hors ligne).
  * L'autorité reste la base de données, où un trigger refuse désormais
  * une devise incohérente avec le pays.
+ *
+ * ✅ MIGRÉ LE 24/10/2026 : les clés sont désormais en DEUX lettres (ISO 3166-1
+ *    alpha-2), comme `country_currency_reference` et `enterprises`.
+ *    Avant, elles étaient en trois lettres (`BEN`, `SEN`…) : après la migration
+ *    de la base, `suggestForCountry('BJ')` ne trouvait plus rien et l'écran
+ *    proposait un pays sans devise. `suggestForCountry` accepte toujours
+ *    l'ancienne écriture, pour les copies d'export et les onglets ouverts.
  */
 export const COUNTRY_CURRENCY = {
   // UEMOA (XOF)
-  BEN: 'XOF', BFA: 'XOF', CIV: 'XOF', GNB: 'XOF', MLI: 'XOF', NER: 'XOF', SEN: 'XOF', TGO: 'XOF',
+  BJ: 'XOF', BF: 'XOF', CI: 'XOF', GW: 'XOF', ML: 'XOF', NE: 'XOF', SN: 'XOF', TG: 'XOF',
   // CEMAC (XAF)
-  CMR: 'XAF', CAF: 'XAF', TCD: 'XAF', COG: 'XAF', GAB: 'XAF', GNQ: 'XAF',
+  CM: 'XAF', CF: 'XAF', TD: 'XAF', CG: 'XAF', GA: 'XAF', GQ: 'XAF',
   // Autres Afrique
-  GIN: 'GNF', COD: 'CDF', RWA: 'RWF', BDI: 'BIF', DJI: 'DJF', COM: 'KMF',
-  MDG: 'MGA', MRT: 'MRU', MAR: 'MAD', DZA: 'DZD', TUN: 'TND',
+  GN: 'GNF', CD: 'CDF', RW: 'RWF', BI: 'BIF', DJ: 'DJF', KM: 'KMF',
+  MG: 'MGA', MR: 'MRU', MA: 'MAD', DZ: 'DZD', TN: 'TND',
   // Europe / Amérique du Nord
-  FRA: 'EUR', BEL: 'EUR', CAN: 'CAD', CHE: 'CHF',
+  FR: 'EUR', BE: 'EUR', CA: 'CAD', CH: 'CHF',
   // Hors zone mais fréquent en diaspora
-  USA: 'USD',
+  US: 'USD',
 }
 
 /** Noms lisibles par zone, pour les messages d'erreur et l'interface. */
@@ -84,7 +96,11 @@ class CurrencyService {
   /** Devise officielle d'un pays (ou null si pays inconnu) */
   static suggestForCountry(countryCode) {
     if (!countryCode) return null
-    return COUNTRY_CURRENCY[String(countryCode).toUpperCase()] || null
+    //  ⚠️ On normalise AVANT de chercher : la table est en deux lettres, mais
+    //  un appelant peut encore passer `BEN` (copie d'export, onglet ouvert
+    //  depuis la migration). Sans cette ligne, `BEN` ne trouvait plus sa devise.
+    const code = normaliserPays(countryCode) || String(countryCode).toUpperCase()
+    return COUNTRY_CURRENCY[code] || null
   }
 
   /** Nombre de décimales à afficher (0 pour les francs CFA) */

@@ -9,6 +9,23 @@ import { db } from '../lib/db'
 
 // ── Codes pays francophones supportés ──
 //  Le Bénin ouvre la liste africaine : c'est le premier marché.
+/**
+ * Les pays proposés dans la page « Jours fériés ».
+ *
+ * ⚠️ CETTE LISTE N'EST PAS LE CATALOGUE DE LA PAIE
+ *    Les 22 pays facturables vivent dans `public.countries_payroll_config`.
+ *    Cette liste-ci sert à CHOISIR un pays pour y ranger des fêtes, et elle
+ *    peut donc en contenir d'autres (Maroc, Tunisie, Algérie, Madagascar…).
+ *
+ * ✅ COMPLÉTÉE LE 24/10/2026. Elle ne comptait que 14 entrées, alors que la
+ *    base porte des jours fériés pour `BE` et `MA` et que trois entreprises
+ *    clientes sont au Congo (`CG`), en Côte d'Ivoire (`CI`) et au Tchad (`TD`).
+ *    Conséquence mesurée : `paysInfo('CG')` ne trouvait rien et la page
+ *    affichait « CG », sans nom ni drapeau.
+ *
+ *    Le drapeau est désormais CALCULÉ depuis le code (`drapeau()` de
+ *    `paysCodes`) : un pays ajouté ici n'a pas besoin qu'on lui colle un emoji.
+ */
 export const SUPPORTED_COUNTRIES = [
   { code: 'FR', name: 'France',           flag: '🇫🇷' },
   { code: 'BE', name: 'Belgique',         flag: '🇧🇪' },
@@ -17,6 +34,13 @@ export const SUPPORTED_COUNTRIES = [
   { code: 'SN', name: 'Sénégal',          flag: '🇸🇳' },
   { code: 'CI', name: 'Côte d\'Ivoire',   flag: '🇨🇮' },
   { code: 'CM', name: 'Cameroun',         flag: '🇨🇲' },
+  { code: 'CG', name: 'Congo-Brazzaville', flag: '🇨🇬' },
+  { code: 'CD', name: 'RD Congo',         flag: '🇨🇩' },
+  { code: 'TD', name: 'Tchad',            flag: '🇹🇩' },
+  { code: 'GA', name: 'Gabon',            flag: '🇬🇦' },
+  { code: 'CF', name: 'Centrafrique',     flag: '🇨🇫' },
+  { code: 'TG', name: 'Togo',             flag: '🇹🇬' },
+  { code: 'GN', name: 'Guinée',           flag: '🇬🇳' },
   { code: 'MA', name: 'Maroc',            flag: '🇲🇦' },
   { code: 'TN', name: 'Tunisie',          flag: '🇹🇳' },
   { code: 'DZ', name: 'Algérie',          flag: '🇩🇿' },

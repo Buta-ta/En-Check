@@ -16,7 +16,7 @@ import PaiePreparation, { resumePreparation, grouperControles } from '../../comp
 let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  state.enterprises = [{ id: 'A', name: 'Entreprise A', country_code: 'COG', currency: 'XAF', logo_url: 'https://exemple/logo-a.png', module_fiches_paie: true, module_config_fiscale: true }, { id: 'B', name: 'Entreprise B', module_fiches_paie: false, module_config_fiscale: true }]
+  state.enterprises = [{ id: 'A', name: 'Entreprise A', country_code: 'CG', currency: 'XAF', logo_url: 'https://exemple/logo-a.png', module_fiches_paie: true, module_config_fiscale: true }, { id: 'B', name: 'Entreprise B', module_fiches_paie: false, module_config_fiscale: true }]
   state.error = null
   localStorage.setItem('admin', JSON.stringify({ id: 'admin', role: 'admin', enterprise_id: 'A', entreprises: [{ id: 'A' }, { id: 'B' }] }))
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host)
@@ -247,7 +247,7 @@ it('médaillons de navigation accessibles et contexte entreprise explicite', asy
   expect(host.querySelectorAll('.pw-coin-tab')).toHaveLength(5)
   expect(host.querySelectorAll('.pw-coin-tab[aria-current="page"]')).toHaveLength(1)
   expect(host.querySelector('[aria-label="Entreprise"]')).toBeTruthy()
-  expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('COG')
+  expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('CG')
   await click('Profils salariés')
   expect(host.querySelector('.pw-coin-tab[aria-current="page"]').textContent).toBe('Profils salariés')
 })
