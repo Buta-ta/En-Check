@@ -101,6 +101,27 @@ function nomCompletDe(employee) {
   return [employee.first_name, employee.last_name].filter(Boolean).join(' ') || 'Sans nom'
 }
 
+/*  UN NOMBRE QUI SE LIT — ou rien du tout.
+    ⚠️ Faute du 6/12 : l'écran a affiché « NaN » dans trois endroits de la
+    carte Présents. Un calcul raté ne doit pas devenir un mot à l'écran : il
+    doit disparaître. Ce formateur rend `null` plutôt qu'une chaîne fausse,
+    et l'appelant n'affiche alors rien.
+    Il met aussi la VIRGULE décimale française : « 0,2 », jamais « 0.2 ». */
+function nombreLisible(valeur) {
+  //  ⚠️ `Number(null)` vaut 0, et `Number('')` aussi : sans ce garde-fou,
+  //  une mesure ABSENTE s'affichait « ↗ 0 » — un écart inventé entre deux
+  //  choses qu'on n'a pas mesurées. C'est le test de l'annuaire vide qui l'a
+  //  attrapé.
+  if (valeur === null || valeur === undefined || valeur === '') return null
+  const n = Number(valeur)
+  if (!Number.isFinite(n)) return null
+  //  Un écart qui arrondit à zéro n'est pas un écart : on n'affiche pas
+  //  « ↗ 0 », on n'affiche rien. Le pied dit déjà « autant qu'un jour
+  //  ordinaire ».
+  if (Math.abs(n) < 0.05) return null
+  return n.toFixed(1).replace(/\.0$/, '').replace('.', ',')
+}
+
 const pourcent = (morceau, total) =>
   (total > 0 ? `${Math.round((morceau / total) * 100)} %` : '—')
 
@@ -1737,14 +1758,14 @@ export default function Employes() {
                         « ↘ 15 % » sur une base de 1,18 oblige à faire le
                         calcul de tête. Le pourcentage reste dans l'infobulle,
                         pour qui le cherche. */}
-                    {ecartPresents !== null && (
+                    {nombreLisible(ecartPresents) !== null && (
                       <span
                         className={ecartPresents >= 0 ? 'empv3-ecart empv3-ecart--haut' : 'empv3-ecart empv3-ecart--bas'}
                         title={ecartPourcent !== null
                           ? `soit ${ecartPourcent > 0 ? '+' : ''}${ecartPourcent} % par rapport à un jour ordinaire`
                           : undefined}
                       >
-                        {ecartPresents >= 0 ? '↗' : '↘'} {Math.abs(ecartPresents).toFixed(1).replace('.0', '')}
+                        {ecartPresents >= 0 ? '↗' : '↘'} {nombreLisible(Math.abs(ecartPresents))}
                       </span>
                     )}
                   </div>
@@ -1760,9 +1781,11 @@ export default function Employes() {
                       une semaine ou sur un mois — et il n'a aucun moyen de
                       refaire le calcul. On donne la moyenne ET son
                       dénominateur. */}
-                  {seriePresents && moyennePresents30j !== null && (
+                  {seriePresents
+                    && nombreLisible(moyennePresents30j) !== null
+                    && joursTravailles30j > 0 && (
                     <span className="empv3-kpi-moyenne">
-                      <b>{moyennePresents30j.toFixed(1).replace('.0', '')}</b>
+                      <b>{nombreLisible(moyennePresents30j)}</b>
                       {' '}
                       {horairesConnus
                         ? `de moyenne sur ${joursTravailles30j} jours travaillés`

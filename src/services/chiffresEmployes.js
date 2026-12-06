@@ -136,8 +136,34 @@ export function moyennePresents(presencesParJour, joursTravaillesListe) {
   const jours = (joursTravaillesListe || []).filter(Boolean)
   if (!jours.length) return null
   let somme = 0
-  for (const jour of jours) somme += Number(presencesParJour?.get?.(jour) || 0)
+  for (const jour of jours) somme += tailleDePresence(presencesParJour?.get?.(jour))
   return somme / jours.length
+}
+
+/**
+ * COMBIEN DE PERSONNES DANS UNE CASE DE JOUR.
+ *
+ * ⚠️ LA FAUTE DU 6/12 — « NaN » affiché dans la carte Présents.
+ * La page range, pour chaque jour, l'ENSEMBLE des personnes qui ont pointé
+ * (`Set` : on ne compte pas deux fois la même). Cette fonction faisait
+ * `Number(valeur)` : `Number(new Set(...))` vaut `NaN`, la moyenne devenait
+ * `NaN`, et l'écran affichait « ↘ NaN », « NaN personne de moins »,
+ * « NaN de moyenne ». Mes tests, eux, passaient un `Map` de NOMBRES : ils
+ * validaient mon idée du format, pas celui de l'appelant. Un test qui
+ * n'utilise pas la vraie forme des données ne prouve rien.
+ *
+ * On accepte donc les trois formes réelles, et une seule chose est
+ * interdite : rendre `NaN`. Une valeur illisible vaut zéro — un jour qu'on
+ * ne sait pas lire ne doit pas contaminer la moyenne de tous les autres.
+ */
+export function tailleDePresence(valeur) {
+  if (valeur === null || valeur === undefined) return 0
+  if (typeof valeur === 'number') return Number.isFinite(valeur) ? valeur : 0
+  //  Un `Set` (le format réel) ou un tableau : le nombre d'éléments.
+  if (typeof valeur?.size === 'number') return valeur.size
+  if (Array.isArray(valeur)) return valeur.length
+  const n = Number(valeur)
+  return Number.isFinite(n) ? n : 0
 }
 
 /**
@@ -149,15 +175,22 @@ export function moyennePresents(presencesParJour, joursTravaillesListe) {
  * Le pourcentage reste disponible à part, pour qui le cherche.
  */
 export function ecartEnPersonnes(presentsAujourdhui, moyenne) {
-  if (moyenne === null || moyenne === undefined || moyenne <= 0) return null
-  const brut = Number(presentsAujourdhui) - moyenne
+  //  ⚠️ `Number.isFinite` AVANT tout calcul : c'est ce garde-fou qui aurait
+  //  empêché « NaN » d'atteindre l'écran, même si un appelant se trompait.
+  //  Un chiffre qu'on ne sait pas calculer ne s'affiche pas.
+  const presents = Number(presentsAujourdhui)
+  const moy = Number(moyenne)
+  if (!Number.isFinite(presents) || !Number.isFinite(moy) || moy <= 0) return null
+  const brut = presents - moy
   return Math.round(brut * 10) / 10
 }
 
 /** Le pourcentage, gardé pour l'infobulle. `null` si la base est nulle. */
 export function ecartEnPourcent(presentsAujourdhui, moyenne) {
-  if (!moyenne || moyenne <= 0) return null
-  return Math.round(((Number(presentsAujourdhui) - moyenne) / moyenne) * 100)
+  const presents = Number(presentsAujourdhui)
+  const moy = Number(moyenne)
+  if (!Number.isFinite(presents) || !Number.isFinite(moy) || moy <= 0) return null
+  return Math.round(((presents - moy) / moy) * 100)
 }
 
 /**
@@ -176,7 +209,8 @@ export function surTotal(valeur, total) {
  * `null` quand il n'y a rien à dire — on préfère le silence à un « 0 % ».
  */
 export function phraseEcart(ecart) {
-  if (ecart === null || ecart === undefined) return ''
+  //  Un `NaN` n'est pas un écart : c'est un calcul raté. On se taît.
+  if (ecart === null || ecart === undefined || !Number.isFinite(Number(ecart))) return ''
   if (Math.abs(ecart) < 0.05) return 'autant qu’un jour ordinaire'
   //  ⚠️ La virgule décimale française : « 0,2 personne », jamais « 0.2 ».
   const n = Math.abs(ecart).toFixed(1).replace('.0', '').replace('.', ',')
