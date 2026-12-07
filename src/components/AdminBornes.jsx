@@ -1,110 +1,111 @@
-import { useEffect, useRef, useState } from 'react'
-import { accountRpc } from '../services/adminAccounts'
-import useAdminMfaCheckpoint from '../hooks/useAdminMfaCheckpoint'
-import AdminExplication from './AdminExplication'
-import AdminConfirmModal from './AdminConfirmModal'
+import { useEffect, useRef, useState } from "react";
+import { accountRpc } from "../services/adminAccounts";
+import useAdminMfaCheckpoint from "../hooks/useAdminMfaCheckpoint";
+import AdminExplication from "./AdminExplication";
+import AdminConfirmModal from "./AdminConfirmModal";
 
 // Chaque action sur une ligne de la liste passe par une modale
 // de confirmation avec son propre motif : plus besoin de remplir
 // un champ en haut de page, et plus de window.confirm.
 const ACTIONS = {
   renouveler: {
-    rpc: 'encheck_borne_secret_renouveler',
+    rpc: "encheck_borne_secret_renouveler",
     titre: (b) => `Renouveler le secret de ${b.device_id}`,
     texte:
-      'Le nouveau secret sera présenté une seule fois, puis masqué. Les sessions actuelles de la borne sont invalidées : l’appareil devra être ré-autorisé avec le nouveau secret.',
-    label: 'Renouveler le secret',
-    tonne: 'plein',
+      "Le nouveau secret sera présenté une seule fois, puis masqué. Les sessions actuelles de la borne sont invalidées : l’appareil devra être ré-autorisé avec le nouveau secret.",
+    label: "Renouveler le secret",
+    tonne: "plein",
   },
   revoquer: {
-    rpc: 'encheck_borne_revoquer',
+    rpc: "encheck_borne_revoquer",
     titre: (b) => `Révoquer l’accès de ${b.device_id}`,
     texte:
-      'La borne ne pourra plus se connecter ni synchroniser. La révocation est consignée au journal. Une borne révoquée peut ensuite être supprimée.',
-    label: 'Révoquer la borne',
-    tonne: 'danger',
+      "La borne ne pourra plus se connecter ni synchroniser. La révocation est consignée au journal. Une borne révoquée peut ensuite être supprimée.",
+    label: "Révoquer la borne",
+    tonne: "danger",
   },
   supprimer: {
-    rpc: 'encheck_borne_supprimer',
+    rpc: "encheck_borne_supprimer",
     titre: (b) => `Supprimer définitivement ${b.device_id}`,
     texte:
-      'La borne, ses sessions et son secret seront définitivement supprimés. La trace de l’intervention reste au journal. Cette action est irréversible.',
-    label: 'Supprimer définitivement',
-    tonne: 'danger',
+      "La borne, ses sessions et son secret seront définitivement supprimés. La trace de l’intervention reste au journal. Cette action est irréversible.",
+    label: "Supprimer définitivement",
+    tonne: "danger",
   },
-}
+};
 
 export default function AdminBornes({ enterprises = [] }) {
   const [rows, setRows] = useState(null),
-    [device, setDevice] = useState(''),
-    [enterprise, setEnterprise] = useState(''),
+    [device, setDevice] = useState(""),
+    [enterprise, setEnterprise] = useState(""),
     [days, setDays] = useState(30),
-    [reason, setReason] = useState(''),
+    [reason, setReason] = useState(""),
     [secret, setSecret] = useState(null),
     [busy, setBusy] = useState(false),
     [action, setAction] = useState(null),
-    [message, setMessage] = useState('')
-  const lock = useRef(false)
-  const { ensureMfa, challenge } = useAdminMfaCheckpoint()
+    [message, setMessage] = useState("");
+  const lock = useRef(false);
+  const { ensureMfa, challenge } = useAdminMfaCheckpoint();
   useEffect(() => {
-    if (!secret) return
-    const timer = setTimeout(() => setSecret(null), 120000)
+    if (!secret) return;
+    const timer = setTimeout(() => setSecret(null), 120000);
     const hide = () => {
-      if (document.hidden) setSecret(null)
-    }
-    document.addEventListener('visibilitychange', hide)
+      if (document.hidden) setSecret(null);
+    };
+    document.addEventListener("visibilitychange", hide);
     return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', hide)
-    }
-  }, [secret])
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [secret]);
   async function load() {
-    const data = await accountRpc('encheck_bornes_lister', {})
-    if (data?.ok !== true || !Array.isArray(data.bornes)) throw Error('invalid')
-    setRows(data.bornes)
+    const data = await accountRpc("encheck_bornes_lister", {});
+    if (data?.ok !== true || !Array.isArray(data.bornes))
+      throw Error("invalid");
+    setRows(data.bornes);
   }
   async function run(name, args) {
-    if (lock.current) return
-    lock.current = true
-    setBusy(true)
-    setSecret(null)
-    setMessage('')
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setSecret(null);
+    setMessage("");
     try {
-      await ensureMfa()
+      await ensureMfa();
       if (name) {
-        const result = await accountRpc(name, args)
-        if (result?.ok !== true) throw Error('refused')
+        const result = await accountRpc(name, args);
+        if (result?.ok !== true) throw Error("refused");
         if (result.secret)
-          setSecret({ value: result.secret, id: result.borne_id })
+          setSecret({ value: result.secret, id: result.borne_id });
         setMessage(
-          'Intervention enregistrée. Le secret ne sera pas conservé dans cet écran.',
-        )
+          "Intervention enregistrée. Le secret ne sera pas conservé dans cet écran.",
+        );
       }
       try {
-        await load()
+        await load();
       } catch {
         setMessage(
           name
-            ? 'Intervention enregistrée, mais liste non actualisée. Ne répétez pas la création.'
-            : 'Liste indisponible. Vérifiez la migration et votre session MFA dans Mon compte.',
-        )
+            ? "Intervention enregistrée, mais liste non actualisée. Ne répétez pas la création."
+            : "Liste indisponible. Vérifiez la migration et votre session MFA dans Mon compte.",
+        );
       }
     } catch {
       setMessage(
-        'Intervention refusée ou non confirmée. Vérifiez votre session MFA et le catalogue avant de réessayer.',
-      )
+        "Intervention refusée ou non confirmée. Vérifiez votre session MFA et le catalogue avant de réessayer.",
+      );
     } finally {
-      lock.current = false
-      setBusy(false)
+      lock.current = false;
+      setBusy(false);
     }
   }
   function lancerAction(type, borne, motif) {
-    const def = ACTIONS[type]
+    const def = ACTIONS[type];
     return run(def.rpc, { p_borne_id: borne.id, p_motif: motif }).finally(() =>
       setAction(null),
-    )
+    );
   }
-  if (challenge) return challenge
+  if (challenge) return challenge;
   const creationBloquee =
     busy ||
     reason.trim().length < 5 ||
@@ -112,170 +113,281 @@ export default function AdminBornes({ enterprises = [] }) {
     !device.trim() ||
     !enterprise ||
     days < 1 ||
-    days > 90
-  const def = action ? ACTIONS[action.type] : null
+    days > 90;
+  const def = action ? ACTIONS[action.type] : null;
   return (
-    <section className="cp-bornes-admin aa-panel aa-workflow">
-      <details
-        onToggle={(e) => {
-          if (!e.currentTarget.open) setSecret(null)
-        }}
-      >
-        <summary>Bornes de pointage autorisées</summary>
-        <AdminExplication titre="Ce que cette autorisation permet">
-          <p>
-            Une borne peut recevoir les employés actifs et les gabarits
-            approuvés de son entreprise. Réservez cette autorisation aux
-            appareils contrôlés. MFA obligatoire.
+    <section className="cpa" aria-labelledby="cpa-titre">
+      {/* ══ LA PLAQUE — ce qu'on voit avant d'avoir chargé quoi que ce soit ══
+          Le titre porte le double feutre de la page ; le cartouche des deux
+          gestes tient le cadre d'encre, l'ombre dure et la bande de colle.
+          Rien n'est plus habillé à distance par la page Administrateurs. */}
+      <header className="cpa-tete">
+        <div className="cpa-tete-texte">
+          <p className="cpa-surtitre">Le parc autorisé</p>
+          <h2 className="cpa-titre" id="cpa-titre">
+            Bornes de pointage autorisées
+          </h2>
+          <p className="cpa-sous-titre">
+            Une tablette n’accède aux employés et aux gabarits de son entreprise
+            qu’après cette autorisation. Chaque geste exige la double
+            authentification et laisse une trace au journal.
           </p>
-          <p>
-            Une révocation bloque les prochaines requêtes, pas une copie déjà
-            téléchargée hors ligne. Le cache doit expirer au plus tard à la date
-            renvoyée par le serveur.
-          </p>
-          <p>
-            Suppression : une borne encore autorisée (et non expirée) doit
-            d’abord être révoquée. Une fois révoquée ou expirée, elle peut être
-            supprimée définitivement ; la trace reste au journal.
-          </p>
-        </AdminExplication>
-        <button type="button" disabled={busy} onClick={() => run()}>
-          Charger les bornes avec vérification MFA
-        </button>
+        </div>
+        <span className="cpa-sceau">
+          {rows === null
+            ? "non chargées"
+            : `${rows.length} autorisée${rows.length > 1 ? "s" : ""}`}
+        </span>
+      </header>
+
+      <AdminExplication titre="Ce que cette autorisation permet">
+        <p>
+          Une borne peut recevoir les employés actifs et les gabarits approuvés
+          de son entreprise. Réservez cette autorisation aux appareils
+          contrôlés. MFA obligatoire.
+        </p>
+        <p>
+          Une révocation bloque les prochaines requêtes, pas une copie déjà
+          téléchargée hors ligne. Le cache doit expirer au plus tard à la date
+          renvoyée par le serveur.
+        </p>
+        <p>
+          Suppression : une borne encore autorisée (et non expirée) doit d’abord
+          être révoquée. Une fois révoquée ou expirée, elle peut être supprimée
+          définitivement ; la trace reste au journal.
+        </p>
+      </AdminExplication>
+
+      {/* ── LE CARTEAU D'INTERVENTION : ce qui se fait, et sous quel contrôle ── */}
+      <div className="cpa-cartouche">
+        <div className="cpa-cartouche-tete">
+          <h3 className="cpa-cartouche-titre">Autoriser une nouvelle borne</h3>
+          <button
+            type="button"
+            className="cpa-lire"
+            disabled={busy}
+            onClick={() => run()}
+          >
+            Charger les bornes avec vérification MFA
+          </button>
+        </div>
+
         <form
+          className="cpa-form"
           onSubmit={(e) => {
-            e.preventDefault()
-            if (creationBloquee) return
-            run('encheck_borne_creer', {
+            e.preventDefault();
+            if (creationBloquee) return;
+            run("encheck_borne_creer", {
               p_device_id: device.trim(),
               p_enterprise_id: enterprise,
               p_expire_le: new Date(Date.now() + days * 86400000).toISOString(),
               p_motif: reason.trim(),
-            })
+            });
           }}
         >
-          <label>
-            Identifiant de l’appareil
-            <input
-              required
-              maxLength={128}
-              value={device}
-              disabled={busy}
-              onChange={(e) => setDevice(e.target.value)}
-              placeholder="Identifiant affiché par la tablette"
-            />
-          </label>
-          <label>
-            Entreprise de la borne
-            <select
-              required
-              value={enterprise}
-              disabled={busy}
-              onChange={(e) => setEnterprise(e.target.value)}
-            >
-              <option value="">Choisir une entreprise</option>
-              {enterprises.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Validité en jours
-            <input
-              type="number"
-              required
-              min={1}
-              max={90}
-              value={days}
-              disabled={busy}
-              onChange={(e) => setDays(Number(e.target.value))}
-            />
-          </label>
-          <label>
-            Motif de l’intervention
-            <textarea
-              required
-              minLength={5}
-              maxLength={500}
-              value={reason}
-              disabled={busy}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Ex. : installation de la tablette d’accueil"
-            />
-          </label>
-          <button type="submit" disabled={creationBloquee}>
-            Autoriser la borne
-          </button>
-        </form>
-        {secret && (
-          <section role="status">
-            <p>
-              Secret présenté une seule fois pour la borne {secret.id}. Il sera
-              masqué après deux minutes ou en quittant cet écran. Transmettez-le
-              par un canal sécurisé, jamais dans le journal.
-            </p>
-            <label>
-              Secret de la borne
+          <div className="cpa-champs">
+            <label className="cpa-champ cpa-champ--large">
+              <span className="cpa-etiquette">
+                Identifiant de l’appareil
+                <b className="cpa-obligatoire">requis</b>
+              </span>
               <input
-                type="text"
-                readOnly
-                autoComplete="off"
-                value={secret.value}
+                required
+                maxLength={128}
+                value={device}
+                disabled={busy}
+                onChange={(e) => setDevice(e.target.value)}
+                placeholder="Identifiant affiché par la tablette"
               />
             </label>
-            <button type="button" onClick={() => setSecret(null)}>
+            <label className="cpa-champ cpa-champ--large">
+              <span className="cpa-etiquette">
+                Entreprise de la borne
+                <b className="cpa-obligatoire">requis</b>
+              </span>
+              <select
+                required
+                value={enterprise}
+                disabled={busy}
+                onChange={(e) => setEnterprise(e.target.value)}
+              >
+                <option value="">Choisir une entreprise</option>
+                {enterprises.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="cpa-champ">
+              <span className="cpa-etiquette">Validité en jours</span>
+              <input
+                type="number"
+                required
+                min={1}
+                max={90}
+                value={days}
+                disabled={busy}
+                onChange={(e) => setDays(Number(e.target.value))}
+              />
+              <small className="cpa-aide">De 1 à 90 jours.</small>
+            </label>
+            <label className="cpa-champ cpa-champ--large">
+              <span className="cpa-etiquette">
+                Motif de l’intervention
+                <b className="cpa-obligatoire">requis</b>
+              </span>
+              <textarea
+                required
+                minLength={5}
+                maxLength={500}
+                rows={3}
+                value={reason}
+                disabled={busy}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Ex. : installation de la tablette d’accueil"
+              />
+            </label>
+          </div>
+
+          <div className="cpa-pied">
+            <p className="cpa-pied-note">
+              Le motif reste au journal ; le secret, lui, ne s’affiche qu’une
+              fois.
+            </p>
+            <button
+              type="submit"
+              className="cpa-autoriser"
+              disabled={creationBloquee}
+            >
+              Autoriser la borne
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* ── LE SECRET — présenté une fois, et il ne se conserve nulle part ── */}
+      {secret && (
+        <section className="cpa-secret" role="status" aria-live="polite">
+          <h3 className="cpa-secret-titre">
+            Secret de la borne <span className="cpa-mono">{secret.id}</span>
+          </h3>
+          <p className="cpa-secret-texte">
+            Il n’est présenté qu’une fois, puis masqué au bout de deux minutes
+            ou en quittant cet écran. Transmettez-le par un canal sécurisé,
+            jamais dans le journal.
+          </p>
+          <div className="cpa-secret-cle">
+            <code>{secret.value}</code>
+          </div>
+          <div className="cpa-secret-gestes">
+            <button
+              type="button"
+              className="cpa-bouton"
+              onClick={() => setSecret(null)}
+            >
               Masquer le secret
             </button>
-          </section>
-        )}
-        {message && <p role="status">{message}</p>}
-        {rows && rows.length === 0 && (
-          <p role="status">Aucune borne autorisée pour l’instant.</p>
-        )}
-        {rows && (
-          <ul>
+          </div>
+        </section>
+      )}
+
+      {message && (
+        <p className="cpa-message" role="status">
+          {message}
+        </p>
+      )}
+
+      {/* ── LA LISTE — un registre, pas une suite de phrases ── */}
+      {rows && rows.length === 0 && (
+        <p className="cpa-vide" role="status">
+          Aucune borne autorisée pour l’instant. Une tablette n’apparaît ici
+          qu’après son autorisation.
+        </p>
+      )}
+
+      {rows && rows.length > 0 && (
+        <div className="cpa-registre">
+          <div className="cpa-registre-tete">
+            <h3 className="cpa-registre-titre">Les bornes autorisées</h3>
+            <p className="cpa-registre-note">
+              Une ligne par appareil. La révocation des unes n’efface jamais la
+              trace des autres.
+            </p>
+          </div>
+          <ul className="cpa-list">
             {rows.map((b) => {
-              const expirée = new Date(b.expire_le) <= new Date()
+              const expirée = new Date(b.expire_le) <= new Date();
+              const etat = b.revoque_le
+                ? "revoquee"
+                : expirée
+                  ? "expiree"
+                  : "active";
+              const mot =
+                etat === "revoquee"
+                  ? `Révoquée le ${new Date(b.revoque_le).toLocaleDateString("fr-FR")}`
+                  : etat === "expiree"
+                    ? `Expirée le ${new Date(b.expire_le).toLocaleDateString("fr-FR")}`
+                    : `Valable jusqu’au ${new Date(b.expire_le).toLocaleDateString("fr-FR")}`;
               return (
-                <li key={b.id}>
-                  <strong>{b.device_id}</strong> ·{' '}
-                  {enterprises.find((e) => e.id === b.enterprise_id)?.name ||
-                    b.enterprise_id}{' '}
-                  ·{' '}
-                  {b.revoque_le
-                    ? `Révoquée le ${new Date(b.revoque_le).toLocaleDateString('fr-FR')}`
-                    : expirée
-                      ? `Expirée le ${new Date(b.expire_le).toLocaleDateString('fr-FR')}`
-                      : `Valable jusqu'au ${new Date(b.expire_le).toLocaleDateString('fr-FR')}`}
-                  <button
-                    disabled={busy || !!b.revoque_le || expirée}
-                    type="button"
-                    onClick={() => setAction({ type: 'renouveler', borne: b })}
-                  >
-                    Renouveler le secret
-                  </button>
-                  <button
-                    disabled={busy || !!b.revoque_le}
-                    type="button"
-                    onClick={() => setAction({ type: 'revoquer', borne: b })}
-                  >
-                    Révoquer la borne
-                  </button>
-                  <button
-                    disabled={busy || (!b.revoque_le && !expirée)}
-                    type="button"
-                    onClick={() => setAction({ type: 'supprimer', borne: b })}
-                  >
-                    Supprimer
-                  </button>
+                <li key={b.id} className="cpa-ligne" data-etat={etat}>
+                  <span className="cpa-ligne-trait" aria-hidden="true" />
+                  <div className="cpa-ligne-corps">
+                    <div className="cpa-ligne-haut">
+                      <strong className="cpa-ligne-device cpa-mono">
+                        {b.device_id}
+                      </strong>
+                      <span className="cpa-tampon">
+                        {etat === "active"
+                          ? "Autorisée"
+                          : etat === "revoquee"
+                            ? "Révoquée"
+                            : "Expirée"}
+                      </span>
+                    </div>
+                    <p className="cpa-ligne-meta">
+                      <span className="cpa-ligne-ent">
+                        {enterprises.find((e) => e.id === b.enterprise_id)
+                          ?.name || b.enterprise_id}
+                      </span>
+                      <span className="cpa-ligne-suite"> · {mot}</span>
+                    </p>
+                  </div>
+                  <div className="cpa-ligne-gestes">
+                    <button
+                      className="cpa-bouton"
+                      disabled={busy || !!b.revoque_le || expirée}
+                      type="button"
+                      onClick={() =>
+                        setAction({ type: "renouveler", borne: b })
+                      }
+                    >
+                      Renouveler le secret
+                    </button>
+                    <button
+                      className="cpa-bouton"
+                      disabled={busy || !!b.revoque_le}
+                      type="button"
+                      onClick={() => setAction({ type: "revoquer", borne: b })}
+                    >
+                      Révoquer la borne
+                    </button>
+                    <button
+                      className="cpa-bouton cpa-bouton--danger"
+                      disabled={busy || (!b.revoque_le && !expirée)}
+                      type="button"
+                      onClick={() => setAction({ type: "supprimer", borne: b })}
+                    >
+                      Supprimer
+                    </button>
+                  </div>
                 </li>
-              )
+              );
             })}
           </ul>
-        )}
-      </details>
+        </div>
+      )}
+
       {action && def && (
         <AdminConfirmModal
           ouvert
@@ -285,9 +397,11 @@ export default function AdminBornes({ enterprises = [] }) {
           tonne={def.tonne}
           busy={busy}
           onFermer={() => setAction(null)}
-          onConfirmer={(motif) => lancerAction(action.type, action.borne, motif)}
+          onConfirmer={(motif) =>
+            lancerAction(action.type, action.borne, motif)
+          }
         />
       )}
     </section>
-  )
+  );
 }
