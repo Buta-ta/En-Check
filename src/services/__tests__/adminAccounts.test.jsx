@@ -605,3 +605,13 @@ it('never exposes a replacement form for oneself even when another account is se
   )
   expect(mock.rpc).not.toHaveBeenCalled()
 })
+
+it('affiche les préférences personnelles chargées et leur contrôle de notification', async () => {
+  mock.rpc.mockResolvedValue({ data: { phone: '', job_title: '', home_path: '/dashboard', email_notifications: true }, error: null })
+  await act(async () => root.render(<MemoryRouter><MyAdminAccount /></MemoryRouter>))
+  const tab = [...host.querySelectorAll('[role="tab"]')].find((element) => element.textContent.includes('Mes préférences'))
+  await act(async () => tab.click())
+  expect(host.textContent).toContain('Informations complémentaires')
+  expect(host.textContent).toContain('Recevoir les alertes e-mail existantes')
+  expect(host.querySelector('.aa-preferences input[type="checkbox"]').checked).toBe(true)
+})

@@ -26,6 +26,7 @@ import {
   uploadAdminAvatar,
 } from '../services/adminAccounts'
 import './AdminAccounts.css'
+import './AdminBrut.css'
 import AdminAvatarCrop from '../components/AdminAvatarCrop'
 import AdminMfaSettings from '../components/AdminMfaSettings'
 import AdminAccountSessions from '../components/AdminAccountSessions'
