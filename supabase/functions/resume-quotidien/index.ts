@@ -1,3 +1,4 @@
+import { courrielResume } from '../_shared/courriel-identite.js'
 // Déploiement et cron explicitement séparés : ce fichier seul ne programme rien.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { traiterResumes } from '../_shared/resume-quotidien-traitement.js'
@@ -52,9 +53,6 @@ async function destinataires(enterpriseId: string) {
   for (const id of userIds) { const user = await compte(id); if (user) comptes.push(user) }
   return selectionnerDestinatairesResume({ entrepriseId: enterpriseId, admins, liens, employes, comptes, rolesPersonnalises, adressesVerifiees })
 }
-function texteHtml(value: string) {
-  return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c))
-}
 async function compter(table: string, enterpriseId: string, personne: any, colonne: string, fenetre: any, extra?: (q: any) => any) {
   let query = client.from(table).select('id', { count: 'exact', head: true })
     .eq('enterprise_id', enterpriseId).gte(colonne, fenetre.debut).lt(colonne, fenetre.fin)
@@ -93,10 +91,11 @@ const adapter = {
   },
   envoyer: async (entreprise: any, personne: any, jour: string, resume: any) => {
     if (!brevo || !expediteur) throw new Error('Fournisseur non configuré')
-    const corps = `Résumé d’activité du ${jour}, de 18 h la veille à 18 h aujourd’hui (heure de l’entreprise).\nPointages : ${resume.pointages}\nCongés : ${resume.conges} demande(s), ${resume.congesTraites} décision(s)\nHoraires : ${resume.horaires} demande(s), ${resume.horairesTraites} décision(s)\nCorrections de pointage : ${resume.corrections} demande(s), ${resume.correctionsTraitees} décision(s)\nConsultez En-Check pour les détails.`
+    const aucuneActivite = Object.values(resume).every((nombre) => nombre === 0)
+    const corps = `Résumé d’activité du ${jour}, de 18 h la veille à 18 h aujourd’hui (heure de l’entreprise).${aucuneActivite ? '\nAucune activité enregistrée sur cette période.' : ''}\nPointages : ${resume.pointages}\nCongés : ${resume.conges} demande(s), ${resume.congesTraites} décision(s)\nHoraires : ${resume.horaires} demande(s), ${resume.horairesTraites} décision(s)\nCorrections de pointage : ${resume.corrections} demande(s), ${resume.correctionsTraitees} décision(s)\nConsultez En-Check pour les détails.`
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST', headers: { 'content-type': 'application/json', 'api-key': brevo },
-      body: JSON.stringify({ sender: { email: expediteur, name: nomExpediteur }, to: [{ email: personne.email }], subject: `[En-Check] Résumé quotidien — ${entreprise.name || 'Entreprise'}`, textContent: corps, htmlContent: `<p>${texteHtml(corps).replace(/\n/g, '<br>')}</p>` }),
+      body: JSON.stringify({ sender: { email: expediteur, name: nomExpediteur }, to: [{ email: personne.email }], subject: `[En-Check] Résumé quotidien — ${entreprise.name || 'Entreprise'}`, textContent: corps, htmlContent: courrielResume(jour, resume) }),
       signal: AbortSignal.timeout(12000),
     })
     if (response.ok) return 'accepte'

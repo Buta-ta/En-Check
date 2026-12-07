@@ -1,3 +1,4 @@
+import { courrielConfirmation } from '../_shared/courriel-identite.js'
 // Aucun SDK distant : cette fonction est déployable comme un seul fichier.
 const url = Deno.env.get('SUPABASE_URL') || ''
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -53,7 +54,7 @@ Deno.serve(async (req: Request) => {
     const ok = await base('rpc/encheck_adresse_resume_demander', 'POST', { p_employee: employee.id, p_user: user.id, p_entreprise: employee.enterprise_id, p_email: email, p_hash: await hash(code) })
     if (!ok) return response(429, { error: 'Patientez dix minutes avant une nouvelle demande.' })
     const lien = `${app}/employee/informations#confirmer-adresse=${code}`
-    const mail = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'content-type': 'application/json', 'api-key': apiKey }, body: JSON.stringify({ sender: { email: from, name: 'En-Check' }, to: [{ email }], subject: 'Confirmez votre adresse En-Check', textContent: `Pour confirmer votre adresse pour le résumé quotidien, connectez-vous d’abord avec votre compte employé, puis ouvrez ce lien dans le même navigateur : ${lien}\nCe lien expire dans 30 minutes et ne peut servir qu'une fois. Si vous n'avez pas demandé cette vérification, ignorez ce message.` }), signal: AbortSignal.timeout(12000) })
+    const mail = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'content-type': 'application/json', 'api-key': apiKey }, body: JSON.stringify({ sender: { email: from, name: 'En-Check' }, to: [{ email }], subject: 'Confirmez votre adresse En-Check', htmlContent: courrielConfirmation(lien), textContent: `Pour confirmer votre adresse pour le résumé quotidien, connectez-vous d’abord avec votre compte employé, puis ouvrez ce lien dans le même navigateur : ${lien}\nCe lien expire dans 30 minutes et ne peut servir qu'une fois. Si vous n'avez pas demandé cette vérification, ignorez ce message.` }), signal: AbortSignal.timeout(12000) })
     if (!mail.ok) return response(502, { error: 'Le courriel n’a pas pu être confirmé comme envoyé. Réessayez plus tard.' })
     return response(200, { ok: true })
   } catch { return response(500, { error: 'Vérification indisponible' }) }

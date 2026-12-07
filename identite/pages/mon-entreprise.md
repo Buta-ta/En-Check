@@ -51,3 +51,9 @@
 - En cours : non déployé, non vérifié visuellement, aucun envoi planifié activé.
 
 - Phase de test du résumé : le réglage est séparé par entreprise et désactivé par défaut. Un avertissement indique que les envois automatiques ne sont pas encore en service, même si le réglage est activé. La mise en service et les captures du changement restent à valider.
+
+### Courriel du résumé — demande de mise en forme
+
+- Le fondateur demande le style brut adouci à double feutre pour les courriels du résumé. Conserver les chiffres, les périmètres et le texte sans activité, avec une version texte ; aucun nouveau destinataire ni envoi automatique. Le rendu HTML doit échapper les données et rester lisible sans images.
+
+- Résultat : gabarit HTML du résumé préparé, valeurs échappées et mention d'absence d'activité ; version texte conservée. Aucun changement d'activation du résumé automatique ni essai d'envoi réel.
