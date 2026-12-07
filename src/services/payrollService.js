@@ -1540,10 +1540,28 @@ class PayrollService {
         netSalary: Math.round(netSalary),
         totalEarnings: Math.round(totalEarnings),
         totalDeductions: Math.round(totalDeductions),
-        employerCost: Math.round(grossSalary + employerContributions),
+        // ── ⭐ LE COÛT EMPLOYEUR PORTE ENFIN LES RISQUES PROFESSIONNELS ──
+        //   AVANT : `grossSalary + employerContributions`. Le moteur ne
+        //   connaît pas le taux de risques quand aucune cotisation « risques »
+        //   n'existe en base, donc le coût était sous-estimé -- jusqu'à
+        //   220 434 F/an sur EN-NOUS. Un coût trop bas fait choisir une
+        //   embauche qui ne passe pas.
+        //   `coutEmployeur` est calculé par TaxationService, qui sait déjà
+        //   ajouter la part absente (`risquesSansCotisation`).
+        employerCost: taxCalculation.coutEmployeur
+          ?? Math.round(grossSalary + employerContributions),
 
         earnings,
         deductions,
+
+        // ── LA VENTILATION PATRONALE, SUR LE BULLETIN REMIS ─────────────
+        //   Elle vivait dans le simulateur seulement. Sans elle, le bulletin
+        //   n'affiche qu'une ligne agrégée et le trou du taux de risques est
+        //   invisible. `risquesNonRenseigne` est le drapeau qui le dit.
+        ventilation: taxCalculation.ventilation || null,
+        taux_risques_renseigne: taxCalculation.taux_risques_renseigne !== false,
+        amo: taxCalculation.amo || null,
+        amo_raison: taxCalculation.amo_raison || null,
 
         taxation: {
           contributions: taxCalculation.contributions,

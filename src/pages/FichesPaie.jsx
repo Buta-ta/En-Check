@@ -17,6 +17,7 @@ import PayrollService from '../services/payrollService'
 import CurrencyService from '../services/currencyService'
 import { publishPayrollBatch, PayrollDeliveryBlocked, PayrollTaxReviewRequired } from '../services/payrollDelivery'
 import PaieDeliveryControl from '../components/PaieDeliveryControl'
+import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
@@ -1850,14 +1851,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
                                   <span>{row.avertissement || row.taxation?.avertissement}</span>
                                 </div>
                               )}
-                              <div style={S.taxGrid}>
-                                <div style={S.taxMini}><span style={S.taxMiniLabel}>Revenu imposable</span><span style={S.taxMiniValue}>{fmt(row.taxation.taxableIncome || 0)}</span></div>
-                                <div style={S.taxMini}><span style={S.taxMiniLabel}>Net imposable</span><span style={S.taxMiniValue}>{fmt((row.grossSalary || 0) - (row.taxation?.contributions?.totalEmployee || 0))}</span></div>
-                                <div style={S.taxMini}><span style={S.taxMiniLabel}>Impôt IRPP</span><span style={{ ...S.taxMiniValue, color: P.rouge }}>{fmt(row.taxation.tax?.totalTax || 0)}</span></div>
-                                <div style={S.taxMini}><span style={S.taxMiniLabel}>Taux effectif</span><span style={S.taxMiniValue}>{row.taxation.tax?.effectiveRate || 0}%</span></div>
-                                <div style={S.taxMini}><span style={S.taxMiniLabel}>Cotis. salariales</span><span style={S.taxMiniValue}>{fmt(row.taxation.contributions?.totalEmployee || 0)}</span></div>
-                                <div style={S.taxMini}><span style={S.taxMiniLabel}>Cotis. patronales</span><span style={S.taxMiniValue}>{fmt(row.taxation.contributions?.totalEmployer || 0)}</span></div>
-                              </div>
+                              <BlocFiscalBulletin row={row} S={S} />
                             </div>
                           )}
 

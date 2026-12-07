@@ -175,8 +175,11 @@ son **numéro employeur**. Fourchette légale : **1 % à 4 %**.
   votre notification d'affiliation CNSS. »*
 
 **Pourquoi :** sur 6 salariés à 300 000 F (masse 21 600 000 F/an), passer de
-1 % à 4 % change **864 000 F/an**. Un menu déroulant transforme ce montant
-en préférence.
+1 % à 4 % change **648 000 F/an** (3 points × 21 600 000). Le montant total de
+la cotisation, lui, est de **216 000 F** à 1 % et **864 000 F** à 4 % — c'est
+le TOTAL, pas l'écart. Confondre les deux fait annoncer une précision six fois
+trop grande, et une erreur de ce genre suffit à faire rejeter un chiffre juste
+par un fiscaliste. Un menu déroulant transforme cet écart en préférence.
 
 ---
 

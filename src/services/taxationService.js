@@ -7,6 +7,7 @@
 import { supabase } from '../lib/supabase'
 import CurrencyService from './currencyService'
 import { remplacerConfigurationFiscale } from './fiscalTransactions'
+import { ventilerPatronal } from '../lib/ventilationPatronale'
 
 class TaxationService {
   // ═══════════════════════════════════════════════════════════
@@ -61,10 +62,16 @@ class TaxationService {
         .eq('is_active', true)
         .order('bracket_order')
 
-      // 5. Règles custom stockées dans payroll_settings
+      // 5. Règles custom + taux de risques, stockés dans payroll_settings
+      // ⭐ LE TAUX DE RISQUES ENTRE DANS LE CALCUL.
+      //   Mesure du 24/10/2026 : la paie réelle ne le lisait NULLE PART
+      //   (`grep -rn taux_risques src/services/*.js` hors simulateur → 0).
+      //   Conséquence chiffrée sur EN-NOUS : part patronale comptée à 15,4 %
+      //   au lieu de 16,4 à 19,4 %, soit jusqu'à 220 434 F/an sous-estimés.
+      //   ⚠️ On le LIT ici ; on ne le suppose jamais. NULL = non renseigné.
       const { data: payrollSettings, error: rulesError } = await supabase
         .from('payroll_settings')
-        .select('custom_tax_rules')
+        .select('custom_tax_rules, taux_risques_professionnels, taux_risques_piece, taux_risques_le')
         .eq('enterprise_id', enterpriseId)
         .maybeSingle()
 
@@ -89,6 +96,15 @@ class TaxationService {
       // Merge des règles
       const calculationRules = this.mergeCalculationRules(defaultRules, customRules)
 
+      // Le taux de risques : nombre, ou null s'il n'est pas renseigné.
+      const tauxRisquesProfessionnels =
+        payrollSettings?.taux_risques_professionnels === null
+        || payrollSettings?.taux_risques_professionnels === undefined
+          ? null
+          : Number(payrollSettings.taux_risques_professionnels)
+      const tauxRisquesPiece = payrollSettings?.taux_risques_piece ?? null
+      const tauxRisquesLe = payrollSettings?.taux_risques_le ?? null
+
       return {
         countryCode,
         currency:
@@ -99,6 +115,12 @@ class TaxationService {
         taxBrackets,
         calculationRules,
         customRulesSnapshot: customRules,
+        // ── Taux de risques professionnels CNSS ──────────────────────────
+        //    `null` signifie « pas renseigné ». Ce n'est PAS zéro : la
+        //    contrainte `payroll_settings_risques_chk` interdit 0 hors NULL.
+        tauxRisques: tauxRisquesProfessionnels,
+        tauxRisquesPiece,
+        tauxRisquesLe,
       }
     } catch (error) {
       console.error('Erreur chargement config paie:', error)
@@ -793,14 +815,161 @@ class TaxationService {
   // 💵 5. CALCUL GLOBAL DU BULLETIN
   // ═══════════════════════════════════════════════════════════
 
+  /**
+   * Lit la couverture AMO d'UN salarié.
+   *
+   * ⚠️ L'AMO EST DUE (décret 2025-672), PAS UNE OPTION.
+   *    `null` ne veut donc pas dire « pas d'AMO » : cela veut dire
+   *    « la prime réelle n'est pas connue ». La distinction est portée
+   *    jusqu'à l'écran — un bulletin ne doit jamais afficher 0 F d'AMO
+   *    comme s'il n'y avait rien à payer.
+   *
+   * @returns {{amo: object|null, raison: string|null}}
+   */
+  /**
+   * Part salariale et part patronale mensuelles de l'AMO.
+   *
+   * Reprend EXACTEMENT la règle du simulateur (`amoCalculeeDepuis`) : une
+   * seule règle, un seul code, pour que les deux ne divergent jamais.
+   * Plancher légal de 80 % côté employeur (décret 2025-672, art. 10).
+   */
+  static calculerAmoMensuelle(amo) {
+    if (!amo) return null
+    const primeAnnuelle = Number(amo.prime_annuelle)
+    if (!Number.isFinite(primeAnnuelle) || primeAnnuelle <= 0) return null
+
+    const pctEmployeur = Number.isFinite(Number(amo.part_employeur_pct))
+      ? Number(amo.part_employeur_pct)
+      : 80
+    const mensuelle = primeAnnuelle / 12
+
+    return {
+      prime_annuelle: primeAnnuelle,
+      mensuelle: Math.round(mensuelle * 100) / 100,
+      part_employeur_pct: pctEmployeur,
+      part_employeur_mensuelle: Math.round((mensuelle * pctEmployeur) / 100),
+      part_salariale_mensuelle: Math.round((mensuelle * (100 - pctEmployeur)) / 100),
+    }
+  }
+
+  /**
+   * Ajoute l'AMO aux cotisations du bulletin.
+   *
+   * ⚠️ Le moteur ORIGINAL n'est pas modifié : on renvoie une COPIE. Les totaux
+   *    restent ceux du moteur pour les cotisations légales, et l'AMO est
+   *    comptée à part. C'est ce qui permet à un contrôle de distinguer
+   *    « cotisation CNSS » de « prime d'assurance ».
+   */
+  static ajouterAmoAuxContributions(contributions, amoMensuelle) {
+    const base = contributions || {
+      employee: [], employer: [], totalEmployee: 0, totalEmployer: 0,
+    }
+    if (!amoMensuelle) return { ...base, amo: null }
+
+    const salarie = Number(amoMensuelle.part_salariale_mensuelle) || 0
+    const patronal = Number(amoMensuelle.part_employeur_mensuelle) || 0
+
+    const employee = [...(base.employee || [])]
+    const employer = [...(base.employer || [])]
+
+    if (salarie > 0) {
+      employee.push({
+        code: 'AMO_SAL',
+        name: 'AMO — part salariale (retenue à la source)',
+        type: 'social',
+        base: 0,
+        rate: 0,
+        amount: salarie,
+        is_mandatory: true,
+        is_amo: true,
+      })
+    }
+    if (patronal > 0) {
+      employer.push({
+        code: 'AMO_PAT',
+        name: 'AMO — part employeur',
+        type: 'social',
+        base: 0,
+        rate: 0,
+        amount: patronal,
+        is_mandatory: true,
+        is_amo: true,
+      })
+    }
+
+    return {
+      ...base,
+      employee,
+      employer,
+      totalEmployee: Number(base.totalEmployee || 0) + salarie,
+      totalEmployer: Number(base.totalEmployer || 0) + patronal,
+      amo: amoMensuelle,
+    }
+  }
+
+  static async lireAmoEmploye(employeeId) {
+    if (!employeeId) return { amo: null, raison: 'salarié inconnu' }
+    try {
+      const { data, error } = await supabase
+        .from('employee_amo')
+        .select('prime_annuelle, part_employeur_pct, nb_ayants_droit, organisme, date_effet')
+        .eq('employee_id', employeeId)
+        .maybeSingle()
+
+      if (error) throw error
+      if (!data) return { amo: null, raison: 'aucune couverture AMO enregistrée' }
+
+      const prime = data.prime_annuelle === null || data.prime_annuelle === undefined
+        ? null
+        : Number(data.prime_annuelle)
+
+      if (prime === null || !Number.isFinite(prime) || prime <= 0) {
+        return {
+          amo: { ...data, prime_annuelle: null },
+          raison: 'prime réelle inconnue : l\'AMO est due mais son montant n\'est pas saisi',
+        }
+      }
+      return { amo: { ...data, prime_annuelle: prime }, raison: null }
+    } catch (e) {
+      // ⚠️ Une table absente ne doit pas casser un bulletin. Mais elle ne doit
+      //    pas non plus passer pour « pas d'AMO » : on remonte la raison.
+      return { amo: null, raison: `couverture AMO illisible (${e?.message || 'erreur'})` }
+    }
+  }
+
   static async calculateDetailedPayslip(enterpriseId, employee, profile, grossSalary, options = {}) {
     try {
       const config = await this.getEnterprisePayrollConfig(enterpriseId)
+
+      // ── ⭐ L'AMO ENTRE DANS LE BULLETIN RÉEL ─────────────────────────────
+      //
+      //   AVANT le 24/10/2026 : elle n'existait QUE dans le simulateur.
+      //   `grep -rn amo src/services/payrollService.js` → 0 résultat.
+      //   Aucun bulletin ne retenait un centime d'AMO, alors que le décret
+      //   2025-672 la rend obligatoire depuis sa signature. Exposé mesuré :
+      //   1 200 000 F d'amende pour les 6 salariés d'EN-NOUS (art. 25).
+      //
+      //   ⚠️ ELLE S'AJOUTE, ELLE NE RECONSTRUIT RIEN. Une ligne de plus sur
+      //      un bulletin existant, jamais un recalcul de ce qui est déjà là.
+      const couvertureAmo = await this.lireAmoEmploye(employee?.id)
+      const amo = couvertureAmo.amo
+      const amoMensuelle = this.calculerAmoMensuelle(amo)
 
       const contributions = this.calculateSocialContributions(
         grossSalary,
         config.contributions
       )
+
+      // ── LA BASE DE L'ITS : DÉCISION MESURÉE, PAS SUPPOSÉE ──────────────
+      //   Avec une prime de 16 000 F/an (1 333,33 F/mois), faire entrer l'AMO
+      //   dans le brut coûterait 48 F de CNSS au salarié ET remonterait la base
+      //   imposable de 2 000 F (à cause de l'arrondi au millier). Ce n'est pas
+      //   un détail : c'est de l'argent prélevé sur un salaire.
+      //   DÉCISION : l'AMO ne modifie NI le brut fiscal NI les cotisations.
+      //   Elle est retenue à la source sur le NET, comme l'indique l'art. 10
+      //   du décret (« solde retenu à la source »). Aucune source ne permet
+      //   d'affirmer qu'elle entre dans l'assiette de l'ITS.
+      const contributionsAvecAmo = this.ajouterAmoAuxContributions(contributions, amoMensuelle)
 
       const taxableIncome = this.calculateTaxableIncome(
         grossSalary,
@@ -830,12 +999,37 @@ class TaxationService {
         moisDePaie
       )
 
-      const netSalary = grossSalary - contributions.totalEmployee - taxCalculation.totalTax
+      // ⭐ Le net retient l'AMO salariale : c'est le « solde retenu à la
+      //   source » de l'art. 10 du décret 2025-672. Sans AMO connue,
+      //   `contributionsAvecAmo.totalEmployee` est identique à avant.
+      const netSalary = grossSalary - contributionsAvecAmo.totalEmployee - taxCalculation.totalTax
 
       // ⭐ LE FILET : le bulletin sort marqué PROVISOIRE tant que l'impôt du
       //    pays n'a pas été confronté à un bulletin réel.
       const impotAVerifier =
         this.impotEstAVerifier(config.calculationRules) || taxCalculation.impot_a_verifier === true
+
+      // ── ⭐ VENTILATION PATRONALE SUR LE VRAI BULLETIN ────────────────────
+      //    Elle était dans le SIMULATEUR seulement. La paie n'affichait
+      //    qu'une ligne agrégée, donc l'absence du taux de risques était
+      //    invisible sur le document remis au salarié.
+      //
+      //    ⚠️ AUCUN MONTANT VERSÉ AU SALARIÉ NE CHANGE ICI.
+      //       `netSalary`, `totalDeductions` et `contributions` sont calculés
+      //       AVANT et ne sont pas retouchés. Seuls l'AFFICHAGE et le COÛT
+      //       EMPLOYEUR deviennent exacts.
+      const ventilation = ventilerPatronal(
+        contributionsAvecAmo.employer,
+        config.tauxRisques,
+        grossSalary,
+      )
+
+      // Le coût employeur RÉEL inclut la part de risques que le moteur ne
+      // connaît pas quand aucune cotisation « risques » n'existe en base.
+      // (Ce défaut a déjà été corrigé une fois dans le simulateur : le coût
+      //  était sous-estimé de 3 000 à 12 000 F selon le taux.)
+      const coutEmployeur =
+        Math.round(grossSalary + contributionsAvecAmo.totalEmployer + ventilation.risquesSansCotisation)
 
       return {
         employee,
@@ -844,14 +1038,21 @@ class TaxationService {
         grossSalary: Math.round(grossSalary),
         taxableIncome,
         netSalary: Math.round(netSalary),
-        contributions,
+        contributions: contributionsAvecAmo,
         tax: {
           ...taxCalculation,
           taxableIncome,
         },
-        totalDeductions: contributions.totalEmployee + taxCalculation.totalTax,
+        totalDeductions: contributionsAvecAmo.totalEmployee + taxCalculation.totalTax,
+        // ── L'AMO, désormais sur le vrai bulletin ────────────────────────
+        amo: amoMensuelle,
+        amo_raison: couvertureAmo.raison,
         fiscal_parts: fiscalParts,
         parts_non_renseignees: partsNonRenseignees,
+        // ── La ventilation, désormais disponible sur un vrai bulletin ────
+        ventilation,
+        coutEmployeur,
+        taux_risques_renseigne: config.tauxRisques !== null,
         impot_a_verifier: impotAVerifier,
         avertissement: impotAVerifier
           ? (this.avertissementImpot(config.calculationRules, config.country?.country_name)
