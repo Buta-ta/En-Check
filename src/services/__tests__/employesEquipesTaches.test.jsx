@@ -324,8 +324,12 @@ describe('la vue Annuaire', () => {
     expect(peau).toContain('.empv3-fiche-avatar')
 
     // la masse salariale se lit sur toutes les entreprises chargées, pas une seule
-    expect(EMPLOYES).toContain("entreprisesDesEmployes")
-    expect(EMPLOYES).toContain(".in('enterprise_id', entreprisesDesEmployes)")
+    expect(EMPLOYES).toContain('entreprisesDesEmployes')
+    // ⚠️ Et les profils de paie se lisent SANS filtre d'entreprise : une
+    // personne désactivée n'est plus dans la liste chargée, mais sa fiche
+    // existe encore — c'est justement elle qu'il faut montrer.
+    expect(EMPLOYES).toContain("from('employee_payroll_profiles')")
+    expect(EMPLOYES).not.toMatch(/from\('employee_payroll_profiles'\)[\s\S]{0,200}\.in\('enterprise_id'/)
   })
 
   it('pose une carte par personne, avec ses contacts et son état', () => {
@@ -405,6 +409,9 @@ describe('la vue Annuaire', () => {
     // et à droite, la masse salariale : sans profils de paie, le mot le dit
     const masse = planning.querySelectorAll('.empv3-carte')[1]
     expect(masse.querySelector('.empv3-carte-titre').textContent).toBe('Coût du personnel')
+    // la carte de gauche dit ce qu'elle montre : des pointages, pas un planning
+    expect(planning.querySelectorAll('.empv3-carte')[0]
+      .querySelector('.empv3-carte-titre').textContent).toBe('Pointages de la semaine')
     expect(masse.querySelectorAll('.empv3-annonce')).toHaveLength(0)
     expect(masse.textContent).toMatch(/n’ont pas pu être lues|Aucune rémunération renseignée/)
 
@@ -1408,10 +1415,15 @@ describe('la page Employés', () => {
     expect(EMPLOYES).toContain('} sur {employes.length}')
   })
 
-  it('un retard se dit en heures et minutes, jamais en minutes seules', () => {
-    expect(EMPLOYES).toContain('function dureeEnHeuresEtMinutes')
-    // 523 min ne doit plus jamais s'écrire tel quel
-    expect(EMPLOYES).toContain('dureeEnHeuresEtMinutes(retard.retardMinutes)')
+  it('un retard se dit en heures et minutes, jamais en minutes seules', async () => {
+    //  ⚠️ La règle a déménagé : elle vit dans `services/semaineEmployes`,
+    //  avec l'état des jours. On la vérifie en l'appelant pour de vrai —
+    //  pas en cherchant une fonction dans le texte de la page.
+    const { dureeCourte } = await import('../../services/semaineEmployes')
+    expect(dureeCourte(42)).toBe('42 min')
+    expect(dureeCourte(523)).toBe('8 h 43')
+    expect(dureeCourte(60)).toBe('1 h')
+    // la page ne fabrique plus la durée elle-même
     expect(EMPLOYES).not.toContain('Retard de ${retard.retardMinutes} min')
     // la légende montre une durée lisible, pas « +12 »
     expect(EMPLOYES).toContain('+42 min')
@@ -1433,17 +1445,22 @@ describe('la page Employés', () => {
     expect(CSS_EMP).toMatch(/\.empv3-colonne-droite \{[\s\S]{0,120}flex-direction: column/)
   })
 
-  it('les jours sont calculés en heure de l’entreprise, jamais en UTC', () => {
+  it('les jours sont calculés en heure de l’entreprise, jamais en UTC', async () => {
     // le bug du 19/11 : un pointage du 19 à 00 h 30 locale tombait sur le 18
-    expect(EMPLOYES).toContain('const iso = jourLocal(jour)')
     expect(EMPLOYES).toContain('obtenirDateDuJour()')
     expect(EMPLOYES).toContain('const cle = jourLocal(jour)')
-    expect(EMPLOYES).toContain('jourLocal(dimanche)')
-    // plus aucune date de la semaine tirée de toISOString
-    const semaine = EMPLOYES.slice(EMPLOYES.indexOf('const semaineAffichee'), EMPLOYES.indexOf('const semaineAffichee') + 900)
+    // ⚠️ La semaine ne se calcule plus à l'heure du POSTE :
+    // `joursDeLaSemaine(obtenirDateDuJour(), decalageSemaine)` prend le jour
+    // de l'entreprise, et les bornes SQL passent par `heureLocaleVersUTC`.
+    expect(EMPLOYES).toContain('joursDeLaSemaine(obtenirDateDuJour(), decalageSemaine)')
+    expect(EMPLOYES).toContain('heureLocaleVersUTC(premierJour, 0, 0, 0)')
+    expect(EMPLOYES).toContain('heureLocaleVersUTC(dernierJour, 23, 59, 59)')
+    const semaine = EMPLOYES.slice(EMPLOYES.indexOf('const semaineAffichee'), EMPLOYES.indexOf('const semaineAffichee') + 300)
     expect(semaine).not.toContain('toISOString')
+    expect(semaine).not.toContain('setHours')
     // un jour passé sans pointage est nommé, pas laissé vide
-    expect(EMPLOYES).toContain("'Non pointé'")
+    const { etatDUnJour } = await import('../../services/semaineEmployes')
+    expect(etatDUnJour({ iso: '2026-12-03', joursTravailles: [1, 2, 3, 4, 5] }).mot).toBe('Non pointé')
   })
 
   it('les états du planning s’expliquent au survol, en bulle lisible', () => {
@@ -1475,10 +1492,12 @@ describe('la page Employés', () => {
     expect(EMPLOYES).toContain('empv3-legende-intro')
     expect(EMPLOYES).toMatch(/empv3-legende-item[\s\S]{0,120}empv3-case empv3-case--pointe/)
     expect(EMPLOYES).toMatch(/empv3-legende-item[\s\S]{0,120}empv3-case empv3-case--conge/)
-    // les cinq états sont nommés en clair
-    for (const mot of ['Pointé', 'Retard', 'Absence', 'À venir', 'Rien pointé']) {
+    // les états sont nommés en clair — et le repos n'est plus une faute
+    for (const mot of ['Pointé', 'Retard', 'Absence', 'À venir',
+      'Jour non travaillé', 'Non pointé', 'Horaire inconnu']) {
       expect(EMPLOYES).toContain(mot)
     }
+    expect(EMPLOYES).not.toContain('Rien pointé')
     const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
     expect(CSS_EMP).toMatch(/\.empv3-legende-item \.empv3-case \{[\s\S]{0,160}width: 26px/)
   })
@@ -1494,12 +1513,17 @@ describe('la page Employés', () => {
   it('la masse salariale dit son effectif et sa part, et ne prend plus la hauteur du planning', () => {
     expect(EMPLOYES).toContain('empv3-rang-detail')
     expect(EMPLOYES).toContain('pers. ·')
-    expect(EMPLOYES).toContain('personnes: compter.get(service) || 0')
+    //  ⚠️ Le décompte par service ne se fait plus à part : c'est le même
+    //  calcul (`coutDeLEquipe`) qui donne le total, les barres ET les
+    //  effectifs. Deux boucles séparées, c'est ce qui faisait « 2 personnes »
+    //  au-dessus de trois barres.
+    expect(EMPLOYES).toContain('coutDeLEquipe')
+    expect(EMPLOYES).not.toContain('personnes: compter.get(service) || 0')
     const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
     expect(CSS_EMP).toMatch(/\.empv3-grille-planning \{ align-items: start; \}/)
   })
 
-  it('le planning suit le modèle B : une piste par personne, photo et état écrit', () => {
+  it('le planning suit le modèle B : une piste par personne, photo et état écrit', async () => {
     expect(EMPLOYES).toContain('empv3-piste-identite')
     expect(EMPLOYES).toContain('empv3-avatar--piste')
     // la photo est affichée quand elle existe, les initiales sinon
@@ -1507,8 +1531,12 @@ describe('la page Employés', () => {
     // chaque état a un mot : la couleur ne parle jamais seule
     expect(EMPLOYES).toContain('empv3-etat--')
     expect(EMPLOYES).toContain("'En poste'")
-    expect(EMPLOYES).toContain("etat: 'retard'")
-    expect(EMPLOYES).toContain("etat: jour.futur ? 'avenir' : 'rien'")
+    //  ⚠️ Le choix de l'état vit dans `semaineEmployes` : un jour de repos
+    //  n'est plus écrit « Non pointé », et un horaire inconnu n'est pas une
+    //  absence. La page ne décide plus, elle affiche.
+    expect(EMPLOYES).toContain('semaineDUnePersonne')
+    const { etatDUnJour } = await import('../../services/semaineEmployes')
+    expect(etatDUnJour({ iso: '2026-12-05', joursTravailles: [1, 2, 3, 4, 5] }).etat).toBe('repos')
     const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
     expect(CSS_EMP).toContain('.empv3-legende-pastille--retard')
     expect(CSS_EMP).toMatch(/\.empv3-piste \{[\s\S]{0,140}grid-template-columns: 216px repeat\(7/)
@@ -1553,8 +1581,9 @@ describe('la page Employés', () => {
     expect(EMPLOYES).toContain('aria-label="La semaine suivante"')
     expect(EMPLOYES).toContain('setDecalageSemaine((n) => Math.min(0, n + 1))')
     expect(EMPLOYES).toContain('Semaine du ')
-    // la lecture suit le décalage, sinon on afficherait deux semaines à la fois
-    expect(EMPLOYES).toContain('decalageSemaine * 7')
+    //  La lecture suit le décalage — il est passé au calcul de la semaine,
+    //  sinon on afficherait deux semaines à la fois.
+    expect(EMPLOYES).toContain('joursDeLaSemaine(obtenirDateDuJour(), decalageSemaine)')
     expect(EMPLOYES).toMatch(/\}, \[employes, decalageSemaine\]\)/)
   })
 
