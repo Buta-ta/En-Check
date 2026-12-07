@@ -50,7 +50,7 @@
 
 - En cours : non déployé, non vérifié visuellement, aucun envoi planifié activé.
 
-- Phase de test du résumé : le réglage est séparé par entreprise et désactivé par défaut. Un avertissement indique que les envois automatiques ne sont pas encore en service, même si le réglage est activé. La mise en service et les captures du changement restent à valider.
+- Phase de test du résumé : le réglage est séparé par entreprise et désactivé par défaut. Le texte indique la phase de validation et les retards ou absences possibles lorsque le quota est atteint. Le cron demeure suspendu jusqu’à la publication de cet avertissement ; les captures du changement restent à valider.
 
 ### Courriel du résumé — demande de mise en forme
 

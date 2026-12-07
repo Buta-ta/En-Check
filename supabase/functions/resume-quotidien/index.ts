@@ -1,8 +1,8 @@
 import { courrielResume } from '../_shared/courriel-identite.js'
 // Déploiement et cron explicitement séparés : ce fichier seul ne programme rien.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'npm:@supabase/supabase-js@2.87.3'
 import { traiterResumes } from '../_shared/resume-quotidien-traitement.js'
-import { selectionnerDestinatairesResume } from '../_shared/resume-quotidien.js'
+import { selectionnerDestinatairesResume, capaciteResumeDepuisCompte } from '../_shared/resume-quotidien.js'
 
 const url = Deno.env.get('SUPABASE_URL') || ''
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -43,7 +43,7 @@ async function destinataires(enterpriseId: string) {
   const admins: any[] = [], rolesPersonnalises: any[] = []
   for (let i = 0; i < ids.length; i += 100) {
     const lot = ids.slice(i, i + 100)
-    admins.push(...verifier<any[]>(await client.from('admins').select('id,user_id,is_active,alertes_email').in('id', lot)))
+    admins.push(...verifier<any[]>(await client.from('admins').select('id,user_id,email,role,is_active,alertes_email').in('id', lot)))
     rolesPersonnalises.push(...verifier<any[]>(await client.from('admin_permission_bindings').select('admin_id').in('admin_id', lot)))
   }
   const employes = await toutes((a, b) => client.from('employees').select('id,user_id,enterprise_id,is_active').eq('enterprise_id', enterpriseId).eq('is_active', true).order('id').range(a, b))
@@ -63,6 +63,12 @@ async function compter(table: string, enterpriseId: string, personne: any, colon
   return r.count
 }
 const adapter = {
+  capaciteFournisseur: async () => {
+    if (!brevo) return 0
+    const r = await fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': brevo }, signal: AbortSignal.timeout(10000) })
+    if (!r.ok) return 0
+    return capaciteResumeDepuisCompte(await r.json())
+  },
   entreprisesActives: async () => toutes((a, b) => client.from('enterprises').select('id,name,is_active,timezone').eq('is_active', true).order('id').range(a, b)),
   entreprise: async (id: string) => verifier<any>(await client.from('enterprises').select('id,name,is_active,timezone').eq('id', id).maybeSingle()),
   configuration: async (id: string) => verifier<any>(await client.from('encheck_resume_quotidien_config').select('enterprise_id,resume_quotidien_actif').eq('enterprise_id', id).maybeSingle()),

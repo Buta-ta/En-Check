@@ -7,7 +7,7 @@ test('fenêtre locale sans trou, y compris bascule heure été/hiver', async () 
   const db = new PGlite()
   try {
     await db.exec('create role anon; create role authenticated; create role service_role;')
-    await db.exec(await readFile('supabase/migrations/20261208000003_resume_quotidien_fenetre.sql', 'utf8'))
+    await db.exec(await readFile('supabase/migrations/20261207213755_resume_quotidien_fenetre.sql', 'utf8'))
     const { rows } = await db.query(`select extract(epoch from fin-debut)/3600 as heures from public.encheck_resume_quotidien_fenetre('2026-03-29','Europe/Paris')`)
     assert.equal(Number(rows[0].heures), 23)
     const hiver = await db.query(`select extract(epoch from fin-debut)/3600 as heures from public.encheck_resume_quotidien_fenetre('2026-10-25','Europe/Paris')`)
