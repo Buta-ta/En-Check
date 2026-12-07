@@ -56,3 +56,15 @@ enabled = true
 # The handler verifies the application token via caller-context RPC, no cookies.
 verify_jwt = false
 entrypoint = "./functions/pointage-enrollment-photo/index.ts"
+
+[functions.resume-quotidien]
+enabled = true
+# Les appels SQL portent x-email-secret ; la fonction refuse tout autre appel.
+verify_jwt = false
+entrypoint = "./functions/resume-quotidien/index.ts"
+
+[functions.adresse-resume]
+enabled = true
+# Vérification explicite du JWT employé par getUser.
+verify_jwt = false
+entrypoint = "./functions/adresse-resume/index.ts"

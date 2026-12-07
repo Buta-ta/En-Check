@@ -38,3 +38,16 @@
 - Audit strict de la charte : non conforme à l'échelle du dépôt (C1, C9 et C10 en écart ; C2 et C6 conformes). Ce travail ne modifie pas le CSS de la page.
 - Captures réelles clair et sombre à 1440 px : non réalisées, navigateur système indisponible. La revue visuelle et les portes de fusion du protocole restent à faire ; aucune conformité visuelle n'est déclarée.
 - Dérogation : aucune nouvelle dérogation demandée pour cette intégration.
+
+## Extension demandée — résumé d’activité quotidien
+
+- Ajouter, dans la feuille existante et sans réinventer son habillage, un réglage explicite « Résumé quotidien par courriel ». Il est désactivé par défaut, propre à l’entreprise sélectionnée et réversible. L’état doit être nommé, sans couleur seule.
+- Informer : 18 h dans le fuseau de l’entreprise, même sans activité ; employés avec adresse de compte vérifiée et administrateurs habilités uniquement. Ce réglage ne modifie pas les autres courriels.
+- Les écritures doivent être refusées sans session administrateur active, MFA satisfaite et accès à l’entreprise. Refuser les rôles personnalisés non audités. En cas d’échec ou de changement d’entreprise, ne pas afficher un succès fictif ni réutiliser une réponse tardive.
+- Ne pas modifier les règles de temps, le modèle, la navigation ou le motif. Réutiliser les formes et jetons de la page ; vérifier les deux thèmes, le clavier et le mobile. Aucun vrai envoi pendant les tests simulés.
+
+### Résultat de l’extension
+
+- En cours : non déployé, non vérifié visuellement, aucun envoi planifié activé.
+
+- Phase de test du résumé : le réglage est séparé par entreprise et désactivé par défaut. Un avertissement indique que les envois automatiques ne sont pas encore en service, même si le réglage est activé. La mise en service et les captures du changement restent à valider.

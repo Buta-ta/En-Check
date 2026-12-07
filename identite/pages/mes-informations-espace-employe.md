@@ -42,3 +42,11 @@
 - À la demande du fondateur : bande du registre retirée et motif déplacé autour des quatre côtés du bloc supérieur, comme sur « Mes horaires » ; aucun texte sur le motif, aucune modification du registre ou des actions.
 - 43 tests ciblés réussis ; build réussi ; porte ESLint 0 erreur et 7 avertissements préexistants. Audit strict global inchangé : C1 3 720 occurrences, C9 105 ombres, C10 307 rayons.
 - Captures clair et sombre à 1440 px actualisées avec session et RPC simulées ; contrôle navigateur à 390 px sans débordement global, tableau défilant et action de lecture simulée. Pas de validation avec une vraie session employé.
+
+### Vérification d'adresse pour le résumé quotidien — en préparation
+
+- Le fondateur a autorisé l'ajout d'une adresse personnelle vérifiée pour le résumé quotidien, indépendamment de l'identifiant technique de connexion. Cette demande étend l'interdit de nouveaux réglages ci-dessus pour ce seul usage ; le registre et sa lecture restent inchangés.
+- L'adresse ne doit recevoir de résumé qu'après confirmation, être liée à la session, à la fiche employé et à l'entreprise, et perdre sa confirmation lors d'un changement. Aucune adresse de la fiche non vérifiée ne fait foi.
+- La confirmation et l'envoi restent à implémenter et à tester, notamment expiration et usage unique du lien, limitation des demandes, isolation des entreprises, modification et révocation d'adresse, et absence d'envoi pendant les tests. Prévoir états accessibles, captures clair/sombre/mobile et contrôles RLS réels avant déploiement.
+
+- Phase de test : composant de saisie et vérification déployable séparément, courriel de confirmation lié à la session employé et valable 30 minutes. Le résumé automatique reste suspendu ; le texte affiché le précise. Tests UI, SQL simulé et fonction serveur simulée réussis ; le parcours complet avec une vraie session et les captures de cette modification restent à vérifier.
