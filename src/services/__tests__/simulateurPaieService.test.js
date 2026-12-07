@@ -54,7 +54,13 @@ describe('1. Le taux de risques — refus d’une valeur inventée', () => {
     for (const t of [1, 2.5, 4]) {
       await expect(enregistrerTauxRisques('ent-1', t)).resolves.toBeTruthy()
     }
-    expect(requetes.filter(r => r.op === 'upsert')).toHaveLength(3)
+    // ⚠️ `upsert` a été remplacé par `insert` le 24/10/2026. Raison : un
+    //    `upsert` réécrit la ligne entière et déclenche le contrôle de devise
+    //    de `payroll_settings`, qui refusait l'écriture avec un message sans
+    //    rapport. Ici `maybeSingle` renvoie `data: null`, donc la ligne
+    //    n'existe pas : c'est bien une INSERTION qui doit partir.
+    expect(requetes.filter(r => r.op === 'insert' || r.op === 'update')).toHaveLength(3)
+    expect(requetes.filter(r => r.op === 'upsert')).toHaveLength(0)
   })
 
   it('refuse 0 — une entreprise paie toujours au moins 1 %', async () => {
@@ -94,6 +100,8 @@ describe('2. L’AMO — le plancher de 80 % est infranchissable', () => {
 
   it('accepte une prime inconnue (null) sans l’inventer', async () => {
     await enregistrerAmo('emp-1', { prime_annuelle: null, part_employeur_pct: 80 })
+    // `enregistrerAmo` utilise toujours `upsert` : seule la table
+    // `payroll_settings` (taux de risques) a changé de méthode.
     const ecriture = requetes.find(r => r.op === 'upsert')
     expect(ecriture.valeurs.prime_annuelle).toBeNull()
   })

@@ -33,12 +33,12 @@ import {
 import {
   VARIANTES_BENIN,
   calculerBulletin,
-  mesurerEcart,
   choixParDefaut,
   tauxRisquesValide,
   MESSAGE_RISQUES_MANQUANT,
   amoCalculeeDepuis,
 } from '../lib/simulateurPaie'
+import { ecartsDesVariantes, resumeEcarts } from '../lib/ecartsDesOptions'
 import { enregistrerTauxRisques, appliquerChoix } from '../services/simulateurPaieService'
 
 const MOIS = [
@@ -114,16 +114,17 @@ export default function SimulateurPaieComplet({
 
   const bulletin = useMemo(() => calculerBulletin({ ...params, choix }), [params, choix])
 
-  // L'écart de chaque règle, mesuré séparément pour pouvoir l'afficher
-  // à côté de la règle concernée.
+  // ⚠️ LE DÉFAUT CORRIGÉ ICI, VU À L'ÉCRAN LE 24/10/2026.
+  //    L'ancienne version ne mesurait que l'écart du choix ACTIF contre la
+  //    recommandation. Comme les deux sont identiques par défaut, l'écart
+  //    valait 0 — et l'écran affichait « Aucune différence à ce salaire »
+  //    sous CHACUNE des trois règles, quelle que soit l'option cochée.
+  //    Or à 250 000 F, les 6 tranches changent 24 000 F et le VPS 5 000 F.
+  //    On mesure désormais l'écart de CHAQUE variante, contre le choix actif.
   const ecarts = useMemo(() => {
     const out = {}
     for (const cle of Object.keys(VARIANTES_BENIN)) {
-      for (const v of VARIANTES_BENIN[cle]) {
-        if (String(v.valeur) === String(choix[cle]?.valeur)) {
-          out[cle] = mesurerEcart(params, { ...choix, [cle]: { ...v, choisi: true } })
-        }
-      }
+      out[cle] = ecartsDesVariantes(params, choix, cle)
     }
     return out
   }, [params, choix])
@@ -193,20 +194,6 @@ export default function SimulateurPaieComplet({
     )
   }
 
-  const ecartAffiche = (cle) => {
-    const e = ecarts[cle]
-    if (!e || e.indisponible) return null
-    return e
-  }
-
-  const ecartTexte = (cle) => {
-    const e = ecartAffiche(cle)
-    if (!e) return null
-    const valeur = cle === 'vps_taux' ? e.ecartCout : e.ecartIts
-    if (valeur === 0 && e.message) return e.message
-    if (valeur === 0) return 'Aucune différence à ce salaire.'
-    return `Écart avec la recommandation : ${valeur > 0 ? '+' : ''}${Math.round(valeur).toLocaleString('fr-FR')} F`
-  }
 
   return (
     <div>
@@ -307,37 +294,84 @@ export default function SimulateurPaieComplet({
           Là où la loi est muette, c’est vous qui tranchez — et l’écart est
           chiffré sur ce salaire. Un choix ne s’enregistre qu’en bas de l’écran.
         </p>
+        {/* ⚠️ Une phrase de synthèse, parce que trois « aucune différence »
+            alignées faisaient croire que le choix était sans conséquence. */}
+        <p style={{ ...S.note, fontWeight: 600, marginTop: 4 }}>
+          <Info size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>{resumeEcarts(ecarts)}</span>
+        </p>
 
-        {['its_tranches', 'its_base', 'vps_taux'].map(cle => (
-          <div key={cle} style={S.regle}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-              {VARIANTES_BENIN[cle].map(v => (
-                <label key={v.valeur} style={S.puce}>
-                  <input
-                    type="radio" name={`regle-${cle}`} value={v.valeur}
-                    checked={String(choix[cle]?.valeur) === String(v.valeur)}
-                    onChange={() => choisir(cle, v.valeur)}
-                  />
-                  <span>{v.libelle}</span>
-                  {v.etat === 'sourcee' && (
-                    <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: '#e8f5e9', color: '#256e35' }}>
-                      sourcé
+        {['its_tranches', 'its_base', 'vps_taux'].map(cle => {
+          const variantes = ecarts[cle] || []
+          // Le plus grand écart de la règle : c'est lui qui dit s'il faut
+          // regarder. S'il est nul partout, la règle n'a pas d'enjeu ici.
+          const enjeu = Math.max(
+            0,
+            ...variantes.filter(v => !v.actif && !v.indisponible)
+              .map(v => Math.abs(cle === 'vps_taux' ? v.ecartCout || 0 : v.ecartIts || 0)),
+          )
+          return (
+            <div key={cle} style={S.regle}>
+              <div style={{ display: 'grid', gap: 6 }}>
+                {variantes.map(v => (
+                  <label
+                    key={v.valeur}
+                    style={{
+                      ...S.puce,
+                      justifyContent: 'space-between',
+                      borderColor: v.actif ? '#c9a227' : undefined,
+                      fontWeight: v.actif ? 600 : 400,
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <input
+                        type="radio" name={`regle-${cle}`} value={v.valeur}
+                        checked={v.actif}
+                        onChange={() => choisir(cle, v.valeur)}
+                      />
+                      <span>{v.libelle}</span>
+                      {v.etat === 'sourcee' && (
+                        <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: '#e8f5e9', color: '#256e35' }}>
+                          sourcé
+                        </span>
+                      )}
+                      {v.etat === 'usage' && (
+                        <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: '#fff5e6', color: '#7a5200' }}>
+                          usage
+                        </span>
+                      )}
                     </span>
-                  )}
-                  {v.etat === 'usage' && (
-                    <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: '#fff5e6', color: '#7a5200' }}>
-                      usage
+                    {/* ⚠️ L'ÉCART SOUS CHAQUE OPTION, PAS SOUS LA RÈGLE.
+                        C'est ce qui manquait : l'utilisateur lisait « aucune
+                        différence » sous la règle entière et croyait que rien
+                        ne pouvait changer, alors que le VPS valait 5 000 F. */}
+                    <span
+                      style={{
+                        fontSize: 11,
+                        whiteSpace: 'nowrap',
+                        color: v.actif ? '#7a5200'
+                          : v.indisponible ? '#7f8c8d'
+                          : (Math.abs(cle === 'vps_taux' ? v.ecartCout || 0 : v.ecartIts || 0) > 0 ? '#c0392b' : '#7f8c8d'),
+                        fontWeight: v.actif ? 700 : 600,
+                      }}
+                    >
+                      {v.texte}
                     </span>
-                  )}
-                </label>
-              ))}
+                  </label>
+                ))}
+              </div>
+              <div style={S.note}>
+                <Info size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>
+                  {enjeu > 0
+                    ? `Choisir ici change la paie de jusqu'à ${new Intl.NumberFormat('fr-FR').format(enjeu)} F à ce salaire. `
+                      + (choix[cle]?.source || '')
+                    : (choix[cle]?.source || '')}
+                </span>
+              </div>
             </div>
-            <div style={S.note}>
-              <Info size={12} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>{ecartTexte(cle) || choix[cle]?.source}</span>
-            </div>
-          </div>
-        ))}
+          )
+        })}
 
         {/* L'AMO : présente, non désactivable. */}
         <div style={{ ...S.regle, borderBottom: 'none' }}>
@@ -382,6 +416,20 @@ export default function SimulateurPaieComplet({
           <div style={S.ligne}>
             <span>Prestations familiales 9 %</span><span>{f(bulletin.ventilation.prestationsFamiliales)}</span>
           </div>
+          {(bulletin.ventilation.autres > 0
+            && bulletin.ventilation.retraite === 0
+            && bulletin.ventilation.prestationsFamiliales === 0) && (
+            <div style={{ ...S.note, marginTop: 2, marginBottom: 8 }}>
+              <Info size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>
+                Votre configuration ne détaille pas la CNSS patronale : elle est
+                enregistrée en une seule ligne à 15,4 %, sans séparation entre
+                retraite (6,4 %) et prestations familiales (9 %). Les deux postes
+                ci-dessus sont donc à 0 F, et le montant réel apparaît en
+                « CNSS patronale ». Le total, lui, est exact.
+              </span>
+            </div>
+          )}
           <div style={S.ligne}>
             <span>
               Risques professionnels
@@ -394,6 +442,18 @@ export default function SimulateurPaieComplet({
           <div style={S.ligne}><span>VPS</span><span>{f(bulletin.ventilation.vps)}</span></div>
           {bulletin.ventilation.amo > 0 && (
             <div style={S.ligne}><span>AMO — part employeur</span><span>{f(bulletin.ventilation.amo)}</span></div>
+          )}
+          {/* ⚠️ LA LIGNE QUI MANQUAIT, VUE À L'ÉCRAN LE 24/10/2026.
+              La base réelle ne contient qu'UNE ligne patronale « CNSS » à
+              15,4 % — la ventilation la classe en « autres ». Sans cette
+              ligne, l'écran affichait Retraite 0 F, Prestations familiales 0 F,
+              et sautait 38 500 F sur 250 000 F de salaire. Le total était
+              juste, mais trois lignes sur cinq mentaient par omission. */}
+          {bulletin.ventilation.autres > 0 && (
+            <div style={S.ligne}>
+              <span>CNSS patronale (ligne agrégée)</span>
+              <span>{f(bulletin.ventilation.autres)}</span>
+            </div>
           )}
           <div style={S.ligneTotal}>
             <span>= Coût employeur</span>

@@ -55,16 +55,55 @@ export async function enregistrerTauxRisques(enterpriseId, taux, { piece = null,
     )
   }
 
-  const { error } = await supabase
+  // ⚠️ ON N'ÉCRIT QUE LES TROIS COLONNES DU TAUX DE RISQUES.
+  //    Raison mesurée le 24/10/2026 : un déclencheur de la base,
+  //    `trg_sync_payroll_settings_currency`, s'exécute sur tout INSERT ou tout
+  //    UPDATE de `payroll_settings` et REFUSE l'écriture quand la devise des
+  //    réglages diffère de celle de l'entreprise. Un `upsert` complet, qui
+  //    réécrit la ligne entière, déclenchait ce contrôle et échouait avec :
+  //      « Devise des réglages de paie (XAF) différente de celle de
+  //        l'entreprise (XOF) »
+  //    L'utilisateur voyait ce message technique en enregistrant un taux de
+  //    risques, qui n'a aucun rapport avec une devise.
+  //
+  //    Ce service ne doit donc NI toucher à `currency`, NI réécrire la ligne
+  //    entière : une mise à jour ciblée, et une insertion seulement si la
+  //    ligne n'existe pas (auquel cas la devise vient de l'entreprise).
+  const { data: existante, error: errLecture } = await supabase
     .from('payroll_settings')
-    .upsert({
-      enterprise_id: enterpriseId,
-      taux_risques_professionnels: t,
-      taux_risques_piece: piece,
-      taux_risques_le: date || new Date().toISOString().slice(0, 10),
-    }, { onConflict: 'enterprise_id' })
+    .select('enterprise_id')
+    .eq('enterprise_id', enterpriseId)
+    .maybeSingle()
 
-  if (error) throw new Error(`Taux de risques non enregistré : ${error.message}`)
+  if (errLecture) {
+    throw new Error(`Réglages de paie illisibles : ${errLecture.message}`)
+  }
+
+  const valeurs = {
+    taux_risques_professionnels: t,
+    taux_risques_piece: piece,
+    taux_risques_le: date || new Date().toISOString().slice(0, 10),
+  }
+
+  const { error } = existante
+    ? await supabase.from('payroll_settings').update(valeurs).eq('enterprise_id', enterpriseId)
+    : await supabase.from('payroll_settings').insert({ enterprise_id: enterpriseId, ...valeurs })
+
+  if (error) {
+    // ── On traduit l'erreur technique en une phrase qui dit quoi faire.
+    //    Un message de devise devant un champ « taux de risques » n'aide
+    //    personne : il ne nomme ni la cause, ni le remède.
+    const message = String(error.message || '')
+    if (/devise/i.test(message) && /payroll_settings|r[ée]glages/i.test(message)) {
+      throw new Error(
+        'Les réglages de paie de cette entreprise sont enregistrés dans une autre '
+        + 'devise que celle de l’entreprise, ce qui bloque toute modification. '
+        + 'Corrigez d’abord la devise dans les réglages de paie : elle doit être '
+        + 'identique à celle de l’entreprise. Message d’origine : ' + message,
+      )
+    }
+    throw new Error(`Taux de risques non enregistré : ${message}`)
+  }
   return { taux: t }
 }
 
