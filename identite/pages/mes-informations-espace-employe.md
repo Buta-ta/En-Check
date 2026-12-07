@@ -50,3 +50,10 @@
 - La confirmation et l'envoi restent à implémenter et à tester, notamment expiration et usage unique du lien, limitation des demandes, isolation des entreprises, modification et révocation d'adresse, et absence d'envoi pendant les tests. Prévoir états accessibles, captures clair/sombre/mobile et contrôles RLS réels avant déploiement.
 
 - Phase de test : composant de saisie et vérification déployable séparément, courriel de confirmation lié à la session employé et valable 30 minutes. Le résumé automatique reste suspendu ; le texte affiché le précise. Tests UI, SQL simulé et fonction serveur simulée réussis ; le parcours complet avec une vraie session et les captures de cette modification restent à vérifier.
+
+### Courriel de confirmation — demande de mise en forme
+
+- Le fondateur demande d'habiller le courriel de confirmation en brut adouci à double feutre. Le lien, sa durée de 30 minutes, son usage unique, l'obligation de session employé et la version texte restent inchangés. Un seul bouton d'action, texte lisible sans images, mise en page adaptable en courrier HTML ; aucune donnée personnelle additionnelle.
+- Les couleurs inline nécessaires aux clients de messagerie sont dérivées automatiquement des jetons de `src/styles/tokens.css` ; leur copie générée doit être vérifiée par test. Les clients qui retirent les styles conservent le contenu et le lien.
+
+- Résultat : courriel HTML et texte alternatif avec lien identique et contrôles conservés ; couleurs projetées depuis les jetons. Tests automatisés de contenu et d'échappement, sans véritable envoi. La présentation peut varier selon le logiciel de messagerie ; captures et revue réelle dans les clients de courriel non effectuées.

@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { transform } from 'esbuild'
+import { build } from 'esbuild'
 import { runInNewContext } from 'node:vm'
 import { webcrypto } from 'node:crypto'
 
@@ -18,9 +17,8 @@ test('handler : authentification, périmètre et émission du lien sans secret e
     if (url === 'https://api.brevo.com/v3/smtp/email') return Response.json({ messageId: 'ok' })
     throw Error('requête inattendue')
   }
-  const source = await readFile('supabase/functions/adresse-resume/index.ts', 'utf8')
-  const js = await transform(source, { loader: 'ts', format: 'iife' })
-  runInNewContext(js.code, { Deno: { env: { get: (k) => env[k] }, serve: (fn) => { handler = fn } }, fetch, Response, Request, URL, TextEncoder, Uint8Array, crypto: webcrypto, AbortSignal, console })
+  const js = await build({ entryPoints: ['supabase/functions/adresse-resume/index.ts'], bundle: true, write: false, format: 'iife', platform: 'neutral' })
+  runInNewContext(js.outputFiles[0].text, { Deno: { env: { get: (k) => env[k] }, serve: (fn) => { handler = fn } }, fetch, Response, Request, URL, TextEncoder, Uint8Array, crypto: webcrypto, AbortSignal, console })
   const request = (body, bearer = 'valide') => new Request('https://example.test', { method: 'POST', headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' }, body: JSON.stringify(body) })
   assert.equal((await handler(request({ action: 'demander', email: 'alice@example.test' }, 'invalide'))).status, 401)
   assert.equal(appels.some((a) => a.url.includes('/rest/v1/')), false)
@@ -30,7 +28,10 @@ test('handler : authentification, périmètre et émission du lien sans secret e
   const payload = JSON.parse(rpc.options.body)
   assert.equal(payload.p_user, user); assert.equal(payload.p_employee, employee); assert.equal(payload.p_entreprise, enterprise); assert.match(payload.p_hash, /^[a-f0-9]{64}$/)
   const email = JSON.parse(appels.find((a) => a.url === 'https://api.brevo.com/v3/smtp/email').options.body)
+  assert.match(email.htmlContent, /CONFIRMER MON ADRESSE/)
+  assert.match(email.htmlContent, /border-bottom:4px double/)
   const code = email.textContent.match(/#confirmer-adresse=([a-f0-9]{64})/)[1]
   assert.notEqual(payload.p_hash, code)
+  assert.ok(email.htmlContent.includes('#confirmer-adresse=' + code))
   assert.equal((await handler(request({ action: 'confirmer', token: code }))).status, 400)
 })
