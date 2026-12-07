@@ -50,7 +50,7 @@ import './EmployesRefonte.css'
 import './EquipesTaches.css'
 import './EmployesV3.css'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
-import { formaterHeureLocale, jourLocal, minutesDepuisMinuit, obtenirDateDuJour } from '../utils/timezoneUtils'
+import { formaterHeureLocale, heureLocaleVersUTC, jourLocal, minutesDepuisMinuit, obtenirDateDuJour } from '../utils/timezoneUtils'
 import {
   ecartEnPersonnes,
   ecartEnPourcent,
@@ -60,6 +60,13 @@ import {
   phraseEcart,
   retardDuJour,
 } from '../services/chiffresEmployes'
+import { NOMS_JOURS, joursDeLaSemaine, semaineDUnePersonne } from '../services/semaineEmployes'
+import {
+  coutDeLEquipe,
+  coutDesPartis,
+  phraseEffectifCouvert,
+  repartirLePersonnel,
+} from '../services/coutPersonnel'
 
 // Les filtres de la refonte : l'état de la journée d'abord —
 // devant la liste, c'est la présence qui compte — puis le compte
@@ -89,16 +96,27 @@ const FILTRES_ANNUAIRE = [
 
 // Un retard se dit en heures et minutes, jamais en minutes seules :
 // « 523 min » ne veut rien dire, « 8 h 43 » se lit.
-function dureeEnHeuresEtMinutes(minutes) {
-  const total = Math.max(0, Math.round(Number(minutes) || 0))
-  if (total < 60) return `${total} min`
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`
-}
+//  ⚠️ Le calcul vit désormais dans `services/semaineEmployes` (`dureeCourte`),
+//  avec l'état des jours : une seule règle, testée à un seul endroit.
 
 function nomCompletDe(employee) {
   return [employee.first_name, employee.last_name].filter(Boolean).join(' ') || 'Sans nom'
+}
+
+/*  LE MOIS EN COURS, DANS LE FUSEAU DE L'ENTREPRISE.
+    La carte dit « par mois » : elle doit compter le mois qu'on est en train
+    de vivre chez le client, pas celui du poste d'où on regarde. `AAAA-MM-JJ`
+    est le format attendu par `encheck_cout_periode`. */
+function bornesDuMois(aujourdhuiISO = obtenirDateDuJour()) {
+  const jour = /^\d{4}-\d{2}-\d{2}$/.test(String(aujourdhuiISO || ''))
+    ? aujourdhuiISO
+    : new Date().toISOString().slice(0, 10)
+  const [annee, mois] = jour.split('-').map(Number)
+  const premier = `${annee}-${String(mois).padStart(2, '0')}-01`
+  //  Le dernier jour du mois : le jour 0 du mois suivant. En UTC, jamais en
+  //  heure locale — sinon un poste en décalage rendrait le 30 au lieu du 31.
+  const dernier = new Date(Date.UTC(annee, mois, 0)).getUTCDate()
+  return { du: premier, au: `${annee}-${String(mois).padStart(2, '0')}-${String(dernier).padStart(2, '0')}` }
 }
 
 /*  UN NOMBRE QUI SE LIT — ou rien du tout.
@@ -157,6 +175,9 @@ export default function Employes() {
   const [semainePointages, setSemainePointages] = useState(null)
   const [semaineAbsences, setSemaineAbsences] = useState([])
   const [remunerations, setRemunerations] = useState(null)
+  //  Le coût réel du mois (brut + cotisations), calculé par la base.
+  //  `null` = pas encore lu, ou calcul impossible.
+  const [coutsDuMois, setCoutsDuMois] = useState(null)
 
   //  ── LA MOYENNE DES PRÉSENTS, SUR LES JOURS TRAVAILLÉS ────────────────
   //  Sa demande du 5/12 : « il faut des chiffres qu'un utilisateur peut
@@ -251,28 +272,33 @@ export default function Employes() {
         const ids = employes.map((e) => e.id)
         if (!ids.length) { if (!annule) { setSemainePointages(null); setSemaineAbsences([]) } return }
 
-        const maintenant = new Date()
-        const lundi = new Date(maintenant)
-        const decalage = (maintenant.getDay() + 6) % 7
-        lundi.setDate(maintenant.getDate() - decalage + decalageSemaine * 7)
-        lundi.setHours(0, 0, 0, 0)
-        const dimanche = new Date(lundi)
-        dimanche.setDate(lundi.getDate() + 6)
-        dimanche.setHours(23, 59, 59 , 999)
+        /*  ⚠️ LA SEMAINE APPARTIENT À L'ENTREPRISE, PAS AU POSTE.
+            Avant, le lundi était calculé avec `setHours(0,0,0,0)` — c'est-à-dire
+            à l'heure du NAVIGATEUR — puis comparé à des horodatages UTC.
+            Sur un poste réglé ailleurs qu'à Cotonou, la fenêtre glissait d'un
+            jour, et un pointage du lundi 00 h 30 pouvait tomber dans la
+            semaine précédente. On calcule maintenant les deux bornes à
+            l'heure de l'entreprise (`heureLocaleVersUTC`). */
+        const joursSemaine = joursDeLaSemaine(obtenirDateDuJour(), decalageSemaine)
+        if (joursSemaine.length !== 7) { if (!annule) { setSemainePointages(null); setSemaineAbsences([]) } return }
+        const premierJour = joursSemaine[0].iso
+        const dernierJour = joursSemaine[6].iso
+        const debutFenetre = heureLocaleVersUTC(premierJour, 0, 0, 0)
+        const finFenetre = heureLocaleVersUTC(dernierJour, 23, 59, 59)
 
         const [pointagesRes, absencesRes] = await Promise.all([
           supabase
             .from('attendances')
             .select('employee_id, check_time, check_type')
             .in('employee_id', ids)
-            .gte('check_time', lundi.toISOString())
-            .lte('check_time', dimanche.toISOString()),
+            .gte('check_time', debutFenetre)
+            .lte('check_time', finFenetre),
           supabase
             .from('absences')
             .select('id, employee_id, start_date, end_date, reason')
             .in('employee_id', ids)
-            .lte('start_date', jourLocal(dimanche))
-            .gte('end_date', jourLocal(lundi)),
+            .lte('start_date', dernierJour)
+            .gte('end_date', premierJour),
         ])
 
         const carte = new Map()
@@ -294,23 +320,54 @@ export default function Employes() {
     return () => { annule = true }
   }, [employes, decalageSemaine])
 
-  // La masse salariale : les profils de rémunération des entreprises
-  // réellement chargées — pas seulement celle de l'administrateur, sinon
-  // un super-administrateur lisait une table vide.
+  // LA MASSE SALARIALE — LE VRAI COÛT, PAS LE BRUT.
+  //
+  //  ⚠️ Ce que faisait le code : il additionnait lui-même `base_salary`
+  //  + primes, sans AUCUNE cotisation patronale. Chez EN-NOUS, l'employeur
+  //  paie 27,33 % de plus que le brut (six cotisations déclarées). La carte
+  //  sous-estimait donc le coût d'environ un quart — un patron qui budgète
+  //  dessus se trompe de 100 000 F par mois sur une seule personne.
+  //
+  //  Le calcul appartient aux fonctions de la base, qui connaissent les taux,
+  //  leurs bornes et les heures supplémentaires. La page ne fait plus le
+  //  calcul : elle l'affiche. C'est aussi ce qui garantit que cet écran et
+  //  la page Rémunérations annoncent le MÊME chiffre.
   useEffect(() => {
     let annule = false
     const lire = async () => {
       try {
         const entreprisesDesEmployes = [...new Set(employes.map((e) => e.enterprise_id).filter(Boolean))]
-        if (entreprisesDesEmployes.length === 0) { if (!annule) setRemunerations([]); return }
+        if (entreprisesDesEmployes.length === 0) {
+          if (!annule) { setRemunerations([]); setCoutsDuMois(null) }
+          return
+        }
+        //  ⚠️ Les profils sont lus SANS filtre d'entreprise : une personne
+        //  désactivée n'est plus dans la liste chargée, mais sa fiche de paie
+        //  existe encore — et c'est justement ce qu'il faut montrer.
         const { data, error } = await supabase
           .from('employee_payroll_profiles')
           .select('employee_id, enterprise_id, salary_type, base_salary, hourly_rate, daily_rate, contract_hours_per_month, contract_days_per_month, transport_allowance, housing_allowance, fixed_bonus, is_active')
-          .in('enterprise_id', entreprisesDesEmployes)
         if (error) throw error
-        if (!annule) setRemunerations((data || []).filter((p) => p.is_active !== false))
+        const profils = (data || []).filter((p) => p.is_active !== false)
+
+        //  Le mois en cours, aux bornes de l'ENTREPRISE (voir `bornesDuMois`).
+        const bornes = bornesDuMois()
+        const parEntreprise = await Promise.all(entreprisesDesEmployes.map(async (entId) => {
+          const { data: lignes, error: errCout } = await supabase.rpc('encheck_cout_periode', {
+            p_enterprise: entId,
+            p_du: bornes.du,
+            p_au: bornes.au,
+          })
+          return errCout || !Array.isArray(lignes) ? null : lignes
+        }))
+        if (!annule) {
+          setRemunerations(profils)
+          //  `null` = le calcul a échoué : la carte le dira, elle n'inventera
+          //  pas un total à partir des seuls montants bruts.
+          setCoutsDuMois(parEntreprise.some((l) => l === null) ? null : parEntreprise.flat())
+        }
       } catch {
-        if (!annule) setRemunerations(null)
+        if (!annule) { setRemunerations(null); setCoutsDuMois(null) }
       }
     }
     lire()
@@ -318,6 +375,9 @@ export default function Employes() {
   }, [employes])
 
   const payslipIndicators = useEmployeePayslipIndicators(employes)
+  //  ⚠️ Le filtre d'entreprise doit pouvoir GARDER une entreprise sans
+  //  personne : sans cela, on perdait son fuseau et sa devise — et la
+  //  semaine comme le coût se calculaient avec les réglages d'une autre.
   const [entreprises, setEntreprises] = useState([])
   const [plannings, setPlannings] = useState([])
   // Le bouton du titre déclenche la création dans la vue affichée.
@@ -1436,119 +1496,129 @@ export default function Employes() {
     allerALaListe()
   }
 
-  // La semaine en cours, découpée en sept jours.
-  const semaineAffichee = (() => {
-    const maintenant = new Date()
-    const lundi = new Date(maintenant)
-    lundi.setDate(maintenant.getDate() - ((maintenant.getDay() + 6) % 7) + decalageSemaine * 7)
-    lundi.setHours(0, 0, 0, 0)
-    const noms = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.']
-    const aujourdhuiISO = obtenirDateDuJour()
-    return Array.from({ length: 7 }, (_, i) => {
-      const jour = new Date(lundi)
-      jour.setDate(lundi.getDate() + i)
-      // La clé d'un jour doit être celle de l'entreprise, pas celle d'UTC :
-      // sinon un pointage du 19 à 00 h 30 heure de Cotonou se lit le 18.
-      const iso = jourLocal(jour)
-      return {
-        iso,
-        nom: noms[i],
-        num: jour.getDate(),
-        futur: iso > aujourdhuiISO,
-        aujourdhui: iso === aujourdhuiISO,
-      }
-    })
-  })()
+  /*  LA SEMAINE EN COURS, DÉCOUPÉE EN SEPT JOURS.
+      ⚠️ Les jours sont calculés à partir du jour de l'ENTREPRISE
+      (`obtenirDateDuJour`) et non de l'horloge du poste : un lundi à 00 h 30
+      à Cotonou est encore dimanche en UTC, et la grille s'ouvrait alors sur
+      la mauvaise semaine. Le calcul vit dans `services/semaineEmployes` — il
+      est testé pour de vrai, séparément de l'écran. */
+  const aujourdhuiISO = obtenirDateDuJour()
+  const semaineAffichee = joursDeLaSemaine(aujourdhuiISO, decalageSemaine)
 
   const libelleSemaine = (() => {
     if (decalageSemaine === 0) return 'Cette semaine'
+    if (semaineAffichee.length !== 7) return 'Semaine'
     const premier = semaineAffichee[0]
     const dernier = semaineAffichee[6]
-    const court = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+    //  ⚠️ `timeZone: 'UTC'` : la date est déjà un jour d'entreprise, ne pas
+    //  la reconvertir avec le fuseau du poste (le 1er deviendrait le 31).
+    const court = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', {
+      day: 'numeric', month: 'short', timeZone: 'UTC',
+    })
     return `Semaine du ${court(premier.iso)} au ${court(dernier.iso)}`
   })()
 
-  // Une ligne = une personne, sept cases. Trois états, jamais devinés :
-  // absence connue, pointage connu, ou rien.
-  const lignesPlanning = employes.slice(0, 6).map((employee) => {
-    const jours = semaineAffichee.map((jour) => {
-      const absence = semaineAbsences.find(
-        (a) => a.employee_id === employee.id
-          && String(a.start_date || '').slice(0, 10) <= jour.iso
-          && String(a.end_date || '').slice(0, 10) >= jour.iso,
-      )
-      if (absence) return { etat: 'conge', mot: absence.reason || 'Congé' }
-      if (semainePointages?.get(employee.id)?.has(jour.iso)) {
-        const retard = liveStatusByEmployee?.[employee.id]
-        if (jour.aujourdhui && retard?.retardMinutes) {
-          return {
-            etat: 'retard',
-            mot: `Retard de ${dureeEnHeuresEtMinutes(retard.retardMinutes)}`,
-            minutes: retard.retardMinutes,
-            court: dureeEnHeuresEtMinutes(retard.retardMinutes),
-          }
-        }
-        return { etat: 'pointe', mot: 'Pointé' }
-      }
-      // Un jour passé sans pointage est un fait, pas un vide : on le nomme.
-      return {
-        etat: jour.futur ? 'avenir' : 'rien',
-        mot: jour.futur ? 'À venir — jour non encore écoulé' : 'Non pointé',
-      }
+  /*  UNE LIGNE = UNE PERSONNE, SEPT CASES. Aucun état deviné.
+      ⚠️ Ce que faisait le code : il écrivait « Non pointé » en rouge sur un
+      jour qui n'est PAS travaillé. Chez EN-NOUS, Hippo travaille lundi,
+      mardi et mercredi, Emma le lundi : jeudi et vendredi affichaient quatre
+      « Non pointé » comme quatre fautes. Un patron qui vérifie une fois et
+      voit quatre absences un jour de repos cesse de croire la grille.
+      Cinq états distincts désormais : pointé, retard, congé, à venir, et
+      « jour non travaillé » — plus un sixième pour l'horaire qu'on ignore.
+      ⚠️ Plus de plafond à six lignes en silence : toutes les personnes sont
+      affichées, et la carte dit combien elle en montre.
+      ⚠️ Une personne sans horaire n'est ni en retard ni absente : on écrit
+      « Horaire non renseigné », on ne choisit pas à sa place. */
+  const lignesPlanning = employes.map((employee) => {
+    const { jours, aUnHoraireInconnu } = semaineDUnePersonne({
+      jours: semaineAffichee,
+      pointages: semainePointages?.get(employee.id) || null,
+      absences: semaineAbsences.filter((a) => a.employee_id === employee.id),
+      joursTravailles: joursTravailles(employee.employee_schedules?.[0]),
+      retardDuJourAujourdhui: liveStatusByEmployee?.[employee.id] || null,
     })
     // Une absence de trois jours est une barre, pas trois cases.
-    return { employee, jours, barres: grouperAbsences(jours) }
+    return { employee, jours, barres: grouperAbsences(jours), aUnHoraireInconnu }
   })
 
+  const personnesSansHoraire = lignesPlanning.filter((l) => l.aUnHoraireInconnu).length
+
   // ── la masse salariale ──────────────────────────────────
-  // Le coût mensuel d'une personne = sa base (salaire mensuel, ou taux
-  // horaire × heures, ou taux journalier × jours) plus ses indemnités.
-  // On ne convertit rien : ce qui n'est pas chiffré en base ne compte pas.
-  const coutMensuelDe = (profil) => {
-    const n = (v) => Number(v) || 0
-    const fixe = profil.salary_type === 'hourly'
-      ? n(profil.hourly_rate) * n(profil.contract_hours_per_month)
-      : profil.salary_type === 'daily'
-        ? n(profil.daily_rate) * n(profil.contract_days_per_month)
-        : n(profil.base_salary)
-    return fixe + n(profil.transport_allowance) + n(profil.housing_allowance) + n(profil.fixed_bonus)
-  }
+  //
+  //  ⚠️ Trois fautes corrigées ici, et elles se cumulaient :
+  //
+  //  1. AUCUNE COTISATION PATRONALE. L'ancien calcul additionnait les
+  //     salaires bruts. EN-NOUS déclare 27,33 % de charges employeur : le
+  //     chiffre affiché était inférieur d'un quart au vrai coût. Le calcul
+  //     appartient désormais à `encheck_cout_periode`, la même fonction que
+  //     la page Rémunérations — les deux écrans ne peuvent plus se
+  //     contredire.
+  //
+  //  2. UNE PERSONNE PARTIE RESTAIT DANS LE TOTAL. Sa fiche de paie est
+  //     encore active, mais la personne n'est plus là. La carte exclut les
+  //     partis du total et les nomme à part : « fiche à clôturer ».
+  //
+  //  3. LE DÉCOMPTE ET LES BARRES NE PARLAIENT PAS DES MÊMES GENS. La
+  //     légende comptait tous les profils, les barres seulement ceux dont le
+  //     montant dépasse zéro — d'où « 2 personnes » au-dessus de trois
+  //     barres. Une seule liste décide maintenant des deux, et ce qui n'est
+  //     pas couvert est écrit en clair.
 
   const devise = (() => {
     const id = selectedEnterpriseFilter !== 'all'
       ? selectedEnterpriseFilter
       : admin?.enterprise_id
-    const ent = entreprises.find((e) => e.id === id) || entreprises[0] || null
+    //  ⚠️ Le filtre tombe sur l'entreprise AFFICHÉE (celle du rail), pas sur
+    //  la première de la liste : sinon une entreprise de devise différente
+    //  prêtait son symbole aux montants d'une autre.
+    const ent = entreprises.find((e) => e.id === id)
+      || entreprises.find((e) => e.id === admin?.selectedEnterprise?.id)
+      || entreprises[0]
+      || null
     return CurrencyService.resolveCurrency({ enterprise: ent }) || null
   })()
 
   const masseSalariale = (() => {
-    if (!remunerations) return null
-    let total = 0
-    const parService = new Map()
-    remunerations.forEach((profil) => {
-      const montant = coutMensuelDe(profil)
-      if (montant <= 0) return
-      total += montant
-      const employe = employes.find((e) => e.id === profil.employee_id)
-      const service = employe?.department || employe?.position || 'Sans service'
-      parService.set(service, (parService.get(service) || 0) + montant)
-    })
-    const compter = new Map()
-    remunerations.forEach((profil) => {
-      if (coutMensuelDe(profil) <= 0) return
-      const employe = employes.find((e) => e.id === profil.employee_id)
-      const service = employe?.department || employe?.position || 'Sans service'
-      compter.set(service, (compter.get(service) || 0) + 1)
-    })
-    const lignes = [...parService.entries()]
-      .map(([service, montant]) => ({ service, montant, personnes: compter.get(service) || 0 }))
-      .sort((a, b) => b.montant - a.montant)
-      .slice(0, 6)
-    return { total, lignes, max: lignes[0]?.montant || 0, nbProfils: remunerations.length }
+    //  Rien à lire, aucune fiche, ou calcul de la base en panne : la carte le
+    //  dit à chaque fois dans ses mots — elle n'invente pas un total à partir
+    //  des seuls montants bruts.
+    if (!remunerations || remunerations.length === 0) return null
+    //  Des fiches existent mais la base n'a rendu aucune ligne : ce n'est pas
+    //  « personne n'est payé », c'est « le calcul n'a pas abouti ».
+    if (!coutsDuMois || coutsDuMois.length === 0) return { echecDeCalcul: true }
+    const { actifs, partis, sansFiche } = repartirLePersonnel(employes, remunerations)
+    const compte = coutDeLEquipe({ lignes: coutsDuMois, actifs })
+    const partisPayes = coutDesPartis({ lignes: coutsDuMois, partis })
+    return {
+      ...compte,
+      partisPayes,
+      sansFiche: sansFiche.length,
+      nbProfils: compte.personnesPayees,
+      phrase: phraseEffectifCouvert({
+        personnesPayees: compte.personnesPayees,
+        sansFiche: sansFiche.length,
+        sansMontant: compte.sansMontant,
+      }),
+    }
   })()
 
   const montant = (valeur) => CurrencyService.format(valeur, devise)
+
+  /*  ⚠️ « TOUT » N'EST PAS UNE ENTREPRISE.
+      Quand le filtre est sur « Toutes les entreprises », des montants de
+      devises différentes se retrouvent dans le même total. FCFA (XOF), FCFA
+      (XAF) et euro s'écrivent différemment mais se lisent pareil : additionnés,
+      ils donnent un chiffre comptablement faux. On ne l'interdit pas — c'est
+      un repère utile — mais on DIT ce qu'il mélange. */
+  const devisesMelangees = (() => {
+    const libelles = new Set()
+    entreprises.forEach((ent) => {
+      const code = CurrencyService.resolveCurrency({ enterprise: ent })
+      if (code) libelles.add(code)
+    })
+    return libelles.size > 1
+  })()
 
   // L'export : ce que l'écran montre, à l'identique.
   const exporterCsv = () => {
@@ -1879,7 +1949,13 @@ export default function Employes() {
 
                 <div className="empv3-carte">
                   <div className="empv3-carte-tete">
-                    <span className="empv3-carte-titre">Planning de la semaine</span>
+                    {/*  ⚠️ Le titre disait « Planning », le contenu montrait
+                        les POINTAGES. Un patron qui a saisi des horaires
+                        cherche ici une prévision et trouve un constat : il
+                        croit que le planning n'est pas pris en compte. Le
+                        titre dit maintenant ce que la grille montre, et
+                        l'horaire est rappelé sur chaque ligne. */}
+                    <span className="empv3-carte-titre">Pointages de la semaine</span>
                     <span className="empv3-semaine-commande">
                       <button
                         type="button"
@@ -1946,6 +2022,21 @@ export default function Employes() {
                                   {[employee.position, employee.department].filter(Boolean).join(' · ')
                                     || 'poste non renseigné'}
                                 </span>
+                                {/*  ⚠️ Les jours travaillés doivent être
+                                    écrits : sans eux, une case « jour non
+                                    travaillé » et une case « non pointé » se
+                                    ressemblent, et le lecteur ne peut pas
+                                    vérifier ce que la grille affirme. */}
+                                <span className="empv3-semaine-horaire">
+                                  {(() => {
+                                    const jours = joursTravailles(employee.employee_schedules?.[0])
+                                    if (!jours) return 'Jours travaillés non renseignés'
+                                    return `Travaille ${jours
+                                      .map((n) => NOMS_JOURS[n - 1]?.replace('.', ''))
+                                      .filter(Boolean)
+                                      .join(', ')}`
+                                  })()}
+                                </span>
                               </span>
                               {motEtat && (
                                 <span className={`empv3-etat empv3-etat--${presence.state}`}>{motEtat}</span>
@@ -2008,10 +2099,35 @@ export default function Employes() {
                         À venir
                       </span>
                       <span className="empv3-legende-item">
-                        <i className="empv3-case empv3-case--rien" />
-                        Rien pointé
+                        <i className="empv3-case empv3-case--repos" />
+                        Jour non travaillé
+                      </span>
+                      <span className="empv3-legende-item">
+                        <i className="empv3-case empv3-case--non_pointe" />
+                        Non pointé
+                      </span>
+                      <span className="empv3-legende-item">
+                        <i className="empv3-case empv3-case--sans_horaire" />
+                        Horaire inconnu
                       </span>
                     </div>
+
+                    {/*  Ce que la grille ne peut pas dire, elle l'avoue.
+                        Un horaire sans heures (« perso » sans heure de
+                        début) ne permet ni de compter un retard ni de dire
+                        qu'un jour est travaillé : la personne apparaît alors
+                        sans jugement, pas en absence. */}
+                    {personnesSansHoraire > 0 && (
+                      <p className="empv3-legende empv3-legende-horaire">
+                        {personnesSansHoraire} personne{personnesSansHoraire > 1 ? 's n’a' : ' n’a'} pas d’horaire complet :
+                        ses jours apparaissent sans retard ni absence, faute de référence.
+                      </p>
+                    )}
+                    {employes.length > lignesPlanning.length && (
+                      <p className="empv3-legende">
+                        {lignesPlanning.length} personnes affichées sur {employes.length}.
+                      </p>
+                    )}
                 </div>
 
                 <div className="empv3-colonne-droite">
@@ -2024,7 +2140,14 @@ export default function Employes() {
                   </div>
 
                   {masseSalariale === null ? (
-                    <p className="empv3-legende">Les rémunérations n’ont pas pu être lues.</p>
+                    <p className="empv3-legende">
+                      Aucune rémunération renseignée : la masse ne peut pas être calculée.
+                    </p>
+                  ) : masseSalariale.echecDeCalcul ? (
+                    <p className="empv3-legende">
+                      Le coût n’a pas pu être calculé. Il vient de la paie : sans ce calcul,
+                      la carte n’affiche rien plutôt qu’un montant faux.
+                    </p>
                   ) : masseSalariale.nbProfils === 0 ? (
                     <p className="empv3-legende">
                       Aucune rémunération renseignée : la masse ne peut pas être calculée.
@@ -2036,6 +2159,19 @@ export default function Employes() {
                   ) : (
                     <>
                       <p className="empv3-masse">{montant(masseSalariale.total)}</p>
+                      {/*  ⚠️ Le mot « coût » doit dire ce qu'il contient.
+                          Le chiffre précédent était un brut : il omettait
+                          27,33 % de cotisations patronales, soit près d'un
+                          quart du montant. On écrit donc ce qui est dedans,
+                          et on donne la part des charges — pas seulement le
+                          total, qui laisse croire que tout part en salaire. */}
+                      <p className="empv3-legende empv3-masse-detail">
+                        par mois, cotisations patronales comprises :{' '}
+                        {montant(masseSalariale.brut)} de salaires bruts
+                        {masseSalariale.charges > 0
+                          ? ` + ${montant(masseSalariale.charges)} de charges`
+                          : ''}.
+                      </p>
 
                       <div
                         className="empv3-rang"
@@ -2068,19 +2204,40 @@ export default function Employes() {
                         ))}
                       </div>
 
-                      {/*  ⚠️ La définition doit être VRAIE. L'ancienne disait
-                          « salaire de base et indemnités fixes » et omettait le
-                          bonus fixe, pourtant additionné par `coutMensuelDe`.
-                          On nomme les quatre postes, et on dit sur combien de
-                          personnes porte le total : un montant sans effectif
-                          laisse croire qu'il couvre tout le monde. */}
+                      {/*  ⚠️ Le montant ne couvre pas forcément tout le monde.
+                          Un total sans effectif laisse croire qu'il paie
+                          l'équipe entière ; quatre personnes sur six n'ont
+                          aucune fiche de paie chez EN-NOUS. La phrase le dit,
+                          et elle est construite à partir des vrais manques —
+                          jamais d'un chiffre supposé. */}
                       <p className="empv3-legende">
-                        Par mois, pour {masseSalariale.nbProfils} personne{masseSalariale.nbProfils > 1 ? 's' : ''} :
-                        salaire de base, prime de transport, prime de logement et bonus fixe.
-                        {masseSalariale.nbProfils < employes.length
-                          ? ` ${employes.length - masseSalariale.nbProfils} personne${employes.length - masseSalariale.nbProfils > 1 ? 's n’ont' : ' n’a'} pas de fiche de paie.`
-                          : ''}
+                        {masseSalariale.phrase
+                          || `Total pour ${masseSalariale.nbProfils} personne${masseSalariale.nbProfils > 1 ? 's' : ''} au total.`}
                       </p>
+
+                      {/*  Une personne partie qui garde une fiche de paie
+                          active coûte encore. On ne la met pas dans le total
+                          des présents — on la nomme, pour que le patron sache
+                          qu'il reste une fiche à clôturer. Si elle pèse
+                          lourd, c'est une fuite d'argent, pas un détail. */}
+                      {selectedEnterpriseFilter === 'all' && devisesMelangees && (
+                        <p className="empv3-legende">
+                          Plusieurs entreprises de devises différentes sont affichées : leurs montants
+                          sont additionnés tels quels, sans conversion. Choisissez une entreprise pour
+                          lire un total exact.
+                        </p>
+                      )}
+
+                      {masseSalariale.partisPayes.nombre > 0 && (
+                        <p className="empv3-legende empv3-masse-partis">
+                          <AlertTriangle size={11} aria-hidden="true" />
+                          {masseSalariale.partisPayes.nombre > 1
+                            ? `${masseSalariale.partisPayes.nombre} personnes parties gardent une fiche de paie active`
+                            : 'Une personne partie garde une fiche de paie active'}
+                          {' '}({montant(masseSalariale.partisPayes.total)} par mois, {masseSalariale.partisPayes.nombre > 1 ? 'non comptés' : 'non compté'} ci-dessus) —
+                          à clôturer pour arrêter le coût.
+                        </p>
+                      )}
                     </>
                   )}
                 </div>

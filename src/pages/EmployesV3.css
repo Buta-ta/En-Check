@@ -4024,3 +4024,96 @@
   .borne.est-proche,
   .empv3-herbe.est-proche { transform: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   UN JOUR DE REPOS N'EST PAS UNE ABSENCE
+   Sa remarque du 7/12 : la grille écrivait « Non pointé » en
+   rouge sur un jour qui n'est pas travaillé. Quatre personnes
+   lundi→vendredi, et le jeudi affichait quatre fautes.
+   Trois états nouveaux, chacun avec sa forme : le repos est
+   calme et creux, l'oubli est un trait plein, l'horaire
+   inconnu est une question, pas un reproche.
+   ═══════════════════════════════════════════════════════════ */
+
+/* le jour non travaillé : creux, sans couleur d'alerte */
+.empv2-annuaire .empv3-piste .empv3-case--repos {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--charte-bordure) 70%, transparent);
+  border-style: solid;
+}
+
+/* le vrai oubli : un trait plein, discret mais présent */
+.empv2-annuaire .empv3-piste .empv3-case--non_pointe {
+  background: var(--charte-surface2);
+  border-color: color-mix(in srgb, var(--charte-douce) 60%, transparent);
+}
+
+/* l'horaire qu'on ignore : pointillés fins + point d'interrogation */
+.empv2-annuaire .empv3-piste .empv3-case--sans_horaire {
+  background: transparent;
+  border-style: dotted;
+  border-color: color-mix(in srgb, var(--charte-douce) 45%, transparent);
+  color: var(--charte-douce);
+  font-size: 10px;
+}
+
+.empv3-legende-item .empv3-case--repos {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--charte-bordure) 70%, transparent);
+}
+.empv3-legende-item .empv3-case--non_pointe {
+  background: var(--charte-surface2);
+  border-color: color-mix(in srgb, var(--charte-douce) 60%, transparent);
+}
+.empv3-legende-item .empv3-case--sans_horaire {
+  background: transparent;
+  border-style: dotted;
+  border-color: color-mix(in srgb, var(--charte-douce) 45%, transparent);
+}
+
+/* les jours travaillés, écrits sous le poste */
+.empv3-semaine-horaire {
+  display: block;
+  margin-top: 1px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--charte-douce);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* la phrase qui avoue un horaire incomplet */
+.empv3-legende-horaire {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--charte-douce);
+}
+
+/* ── le coût : ce que le montant contient, et qui il couvre ── */
+
+.empv3-masse-detail {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.empv3-masse-partis {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: var(--charte-trait) solid color-mix(in srgb, var(--charte-attention) 55%, var(--charte-bordure));
+  border-radius: var(--charte-rayon-champ);
+  background: color-mix(in srgb, var(--charte-attention) 14%, var(--charte-surface));
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--charte-encre);
+}
+
+.empv3-masse-partis svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--charte-attention);
+}
