@@ -14,3 +14,14 @@
 - Sidebar et rail partagés rétablis, frise d'Abomey autour de l'en-tête ; raccourcis, bouton de thème de page et bandes autonomes retirés. Les routes, filtres et protections des comptes restent inchangés.
 - Vérifications Chromium avec données simulées en clair et sombre à 1440 px et mobile à 390 px : cadre visible sur ses quatre côtés, sans débordement ; sélection d'entreprise et ouverture/fermeture des fiches et de l'invitation. Captures : `docs/captures/administrateurs-cadre-clair.png`, `administrateurs-cadre-sombre.png`, `administrateurs-cadre-mobile.png`. Aucune donnée réelle modifiée.
 - 3 629 tests réussis ; build réussi ; porte de lint CI sans erreur et 7 avertissements préexistants. L'audit strict global reste en échec sur C1/C9/C10, à 3 686 couleurs en dur, 104 ombres floues et 307 rayons hors liste : dette préexistante inchangée. Les vérifications navigateur n'utilisent pas une session réelle.
+
+## Reprise complète — brut adouci et double feutre
+
+- Demande : reprendre toute la page, et non seulement le cadre et le rail, en papier brut adouci et double feutre ; garder le cadre Abomey, le rail, tous les comptes, les filtres, rôles, journaux, invitations, fiches et protections. Aucun changement de données ni de règles serveur.
+- Indicateurs, tableau, panneau latéral, champs, actions et fenêtres reprennent les jetons de la charte et la grammaire `identite/CARTE-POST-IT.md`. Vérifier en clair, sombre et mobile, avec comptes simulés et sans écritures réelles ; préserver les états chargement, erreur, vide et les parcours au clavier.
+
+### Résultat de la reprise
+
+- Indicateurs en notes à colle et pli, titre au double feutre, registre et panneau en papier, commandes et fiche harmonisées. Cadre Abomey et coque préservés ; aucune modification des droits ou données.
+- Chromium avec comptes simulés : clair, sombre (1440 px) et mobile (390 px), sans débordement horizontal ; sélection et ouverture/fermeture d'une fiche. Captures `docs/captures/admins-brut-{clair,sombre,mobile}.png`. Pas de session réelle ni d'écriture.
+- 3 652 tests réussis avec variables Supabase fictives, build et lint CI réussis ; audit strict global inchangé en échec (C1/C9/C10 : 3 686 couleurs en dur, 104 ombres floues, 307 rayons hors liste).

@@ -1,0 +1,169 @@
+/* Administrateurs et Mon compte — papier brut adouci, sans changer les règles. */
+.aa-page:is(.aa-register, .aa-compte),
+.aa-register .aa-fiche.aa-dark {
+  --aa-fond: var(--charte-sable);
+  --aa-fond-2: var(--charte-surface2);
+  --aa-carte: var(--charte-surface);
+  --aa-panneau: var(--charte-surface);
+  --aa-encre: var(--charte-encre);
+  --aa-encre-douce: var(--charte-douce);
+  --aa-encre-faible: var(--charte-douce);
+  --aa-fil: var(--charte-texte);
+  --aa-couture: var(--charte-bordure);
+  --aa-couture-forte: var(--charte-encre);
+  --aa-ligne: var(--charte-bordure);
+  --aa-terre: var(--charte-aplat);
+  --aa-terre-chaud: var(--charte-btn-survol);
+  --aa-indigo: var(--charte-encre);
+  --aa-indigo-nuit: var(--charte-encre);
+  --aa-tuile: var(--charte-encre);
+  --aa-tuile-survol: var(--charte-douce);
+  --aa-ivoire: var(--charte-blanc);
+  --aa-champ: var(--charte-surface);
+  --aa-ok: var(--charte-succes);
+  --aa-alerte: var(--charte-alerte);
+  --aa-ombre: var(--charte-ombre-dure);
+  color: var(--charte-encre);
+  background-color: var(--charte-sable);
+}
+
+/* Le titre a deux passages de feutre ; le motif reste derrière le passe-partout. */
+.aa-register .aa-cadre .aa-heading,
+.aa-compte .aa-compte-entete {
+  background: var(--charte-surface);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: 0;
+}
+.aa-compte .aa-compte-entete {
+  padding: var(--charte-espace-5);
+  margin: var(--charte-espace-4) 0;
+  box-shadow: 3px 3px 0 2px var(--charte-surface), 3px 3px 0 4px var(--charte-encre);
+}
+.aa-register .aa-heading h1, .aa-compte .aa-compte-entete h1,
+.aa-compte .aa-compte-section-tete h2, .aa-register .aa-panneau-tete h2 {
+  display: table;
+  position: relative;
+  width: fit-content;
+  color: var(--charte-encre);
+  font-weight: 700;
+  border-bottom: var(--charte-trait) solid var(--charte-encre);
+}
+.aa-register .aa-heading h1::after, .aa-compte .aa-compte-entete h1::after,
+.aa-compte .aa-compte-section-tete h2::after, .aa-register .aa-panneau-tete h2::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -5px;
+  border-bottom: 1px solid var(--charte-encre); transform: rotate(-.5deg);
+}
+.aa-register .aa-heading h1, .aa-compte .aa-compte-entete h1 { font-size: var(--charte-taille-titre); }
+.aa-register .aa-heading p, .aa-compte .aa-compte-entete p { font-size: var(--charte-taille-corps); color: var(--charte-douce); }
+
+/* Les indicateurs et les deux panneaux du compte sont de vraies notes, non rognées. */
+.aa-register .aa-metrique,
+.aa-compte .aa-compte-identite,
+.aa-compte .aa-compte-panneau {
+  position: relative; overflow: visible; border: var(--charte-trait) solid var(--charte-encre); border-radius: 0;
+  background-color: var(--charte-surface);
+  background-image: linear-gradient(to bottom, var(--charte-surface2) 0 14px, transparent 14px);
+  box-shadow: var(--charte-ombre-dure);
+}
+.aa-register .aa-metrique { padding: var(--charte-espace-6) var(--charte-espace-5) var(--charte-espace-5); }
+.aa-compte .aa-compte-identite, .aa-compte .aa-compte-panneau { padding: var(--charte-espace-6) var(--charte-espace-5) var(--charte-espace-5); }
+.aa-register .aa-metrique::before, .aa-compte .aa-compte-identite::before, .aa-compte .aa-compte-panneau::before {
+  content: ''; position: absolute; inset: auto -5px -5px auto; width: 20px; height: 20px;
+  background: linear-gradient(135deg, transparent 49%, var(--charte-sable) 50%); pointer-events: none;
+}
+.aa-register .aa-metrique::after, .aa-compte .aa-compte-identite::after, .aa-compte .aa-compte-panneau::after {
+  content: ''; position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px;
+  background: linear-gradient(135deg, var(--charte-surface2) 0 44%, var(--charte-encre) 45% 50%, transparent 51%); pointer-events: none;
+}
+.aa-register .aa-metrique-coin { display: none; }
+.aa-register .aa-metrique-libelle { padding-left: 0; font-size: var(--charte-taille-micro); font-weight: 700; }
+.aa-register .aa-metrique-pied, .aa-register .aa-metrique-total { font-size: var(--charte-taille-micro); color: var(--charte-douce); }
+.aa-register .aa-metrique-valeur strong { font-variant-numeric: tabular-nums; }
+.aa-register .aa-metrics, .aa-compte .aa-compte-grille { gap: var(--charte-espace-5); }
+
+/* Registre et panneau restent distincts ; les lignes ne deviennent pas des cartes imbriquées. */
+.aa-register .aa-grille { padding-right: var(--charte-espace-4); }
+.aa-register .aa-panneau, .aa-register .aa-list, .aa-register .aa-empty,
+.aa-register .aa-panel, .aa-compte .aa-compte-vide {
+  background: var(--charte-surface); border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: 0; box-shadow: var(--charte-ombre-dure);
+}
+.aa-register .aa-panneau { padding-top: var(--charte-espace-5); }
+.aa-register .aa-list { padding: 0 var(--charte-espace-4); }
+.aa-register .aa-row { border-color: var(--charte-bordure); }
+.aa-register .aa-row:hover, .aa-register .aa-row.is-choisi { background: var(--charte-surface2); }
+.aa-register .aa-person-nom, .aa-register .aa-panneau-identite strong { font-size: var(--charte-taille-corps); }
+.aa-register .aa-person-sub, .aa-register .aa-champs, .aa-register .aa-footnote { font-size: var(--charte-taille-micro); }
+
+/* Champs, filtres et commandes — pas d'ombres floues, état actif lisible. */
+.aa-register :is(.aa-retour, .aa-lien-compte, .aa-recherche, .aa-tuile, .aa-puces > button, .aa-puce-select),
+.aa-compte :is(.aa-compte-retour, .aa-compte-photo, .aa-compte-reglage),
+.aa-page:is(.aa-register, .aa-compte) :is(.aa-primary, .aa-secondary, .aa-bouton-plein, .aa-bouton-creux, .aa-bouton-danger) {
+  border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface); color: var(--charte-encre); box-shadow: none;
+}
+.aa-page:is(.aa-register, .aa-compte) :is(.aa-primary, .aa-bouton-plein) {
+  background: var(--charte-aplat); color: var(--charte-blanc); font-weight: 700;
+  box-shadow: var(--charte-ombre-dure);
+}
+.aa-page:is(.aa-register, .aa-compte) .aa-bouton-danger { color: var(--charte-erreur); border-color: var(--charte-erreur); }
+.aa-register .aa-puces > button[aria-pressed='true'], .aa-compte .aa-compte-onglets > button[aria-pressed='true'],
+.aa-register .aa-fiche-onglets > button[aria-pressed='true'] { background: var(--charte-encre); color: var(--charte-sable); box-shadow: none; }
+.aa-register .aa-recherche { min-height: 44px; box-shadow: var(--charte-ombre-dure); }
+.aa-register .aa-puces > button, .aa-register .aa-puce-select { min-height: 36px; }
+.aa-page:is(.aa-register, .aa-compte) :is(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='hidden']), select, textarea) {
+  border: 1px solid var(--charte-douce); border-radius: var(--charte-rayon-champ);
+  background-color: var(--charte-surface); color: var(--charte-encre); font-size: var(--charte-taille-corps);
+}
+.aa-register .aa-recherche input, .aa-register .aa-puce-select select { border: 0; background: transparent; }
+.aa-page:is(.aa-register, .aa-compte) :focus-visible { outline: 2px solid var(--charte-texte); outline-offset: 2px; }
+
+/* Fiche et contenus de sécurité : une feuille à double contour, sans voile flou. */
+.aa-register .aa-fiche {
+  background: var(--charte-surface); color: var(--charte-encre);
+  border: var(--charte-trait) solid var(--charte-encre); border-radius: 0;
+  box-shadow: 4px 4px 0 6px var(--charte-surface2), 4px 4px 0 8px var(--charte-encre);
+}
+.aa-register .aa-fiche::backdrop { background: var(--charte-modale-voile); backdrop-filter: none; }
+.aa-register .aa-fiche-tete { border-bottom: var(--charte-trait) solid var(--charte-encre); }
+.aa-register .aa-fiche-onglets, .aa-compte .aa-compte-onglets {
+  background: var(--charte-surface2); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ);
+}
+.aa-register .aa-fiche-onglets > button, .aa-compte .aa-compte-onglets > button { border-radius: var(--charte-rayon-champ); color: var(--charte-encre); }
+.aa-page:is(.aa-register, .aa-compte) :is(.aa-section, .aa-workflow, .aa-panel, .aa-journal, .aa-compte-sections > section, .aa-compte-sections > form) {
+  background: var(--charte-surface); border: 1px solid var(--charte-bordure); border-radius: 0; box-shadow: none;
+}
+.aa-compte .aa-compte-section-tete { border-bottom: 1px solid var(--charte-bordure); }
+.aa-compte .aa-compte-note, .aa-compte .aa-compte-meta dt, .aa-compte .aa-compte-meta dd,
+.aa-compte .aa-compte-formulaire > label, .aa-compte .aa-compte-champs > label { font-size: var(--charte-taille-micro); }
+.aa-compte :is(.aa-compte-identite, .aa-compte-photo) .ec-profile-photo { border-radius: 0; border: var(--charte-trait) solid var(--charte-encre); background: var(--charte-surface2); color: var(--charte-encre); }
+.aa-compte .aa-compte-role { background: var(--charte-surface2); color: var(--charte-encre); border: 1px solid var(--charte-encre); font-size: var(--charte-taille-micro); }
+@media (max-width: 600px) {
+  .aa-register .aa-grille { padding-right: var(--aa-pad); }
+  .aa-register .aa-metrique, .aa-compte .aa-compte-identite, .aa-compte .aa-compte-panneau { padding-left: var(--charte-espace-4); padding-right: var(--charte-espace-4); }
+  .aa-compte .aa-compte-entete { padding: var(--charte-espace-4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aa-page:is(.aa-register, .aa-compte) *, .aa-page:is(.aa-register, .aa-compte) *::before, .aa-page:is(.aa-register, .aa-compte) *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+.aa-register .aa-tabs { border-bottom: var(--charte-trait) solid var(--charte-encre); }
+.aa-register .aa-tabs > button { color: var(--charte-douce); font-size: var(--charte-taille-micro); }
+.aa-register .aa-tabs > button[aria-pressed='true'] { color: var(--charte-encre); }
+.aa-register .aa-tabs > button[aria-pressed='true']::after { height: 3px; border-radius: 0; background: var(--charte-encre); }
+
+/* Les commandes inversées restent lisibles en thème sombre et au clavier. */
+.aa-compte .aa-compte-photo-actions :is(label, button) {
+  color: var(--charte-sable); background: var(--charte-encre);
+  border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ);
+}
+.aa-compte .aa-compte-photo-actions :is(label, button):hover { color: var(--charte-encre); background: var(--charte-surface2); }
+.aa-compte .aa-compte-photo-actions input[type='file'] {
+  display: block; position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.aa-compte .aa-compte-photo-actions label:focus-within { outline: 2px solid var(--charte-texte); outline-offset: 2px; }
+.aa-compte .aa-bascule { background: var(--charte-encre); border-color: var(--charte-encre); }
+.aa-compte .aa-bascule-pastille { background: var(--charte-sable); color: var(--charte-encre); }
+.aa-page.aa-register .aa-recherche input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='hidden']) { border: 0; background: transparent; }
+.aa-page.aa-register .aa-puce-select select { border: 0; background: transparent; }

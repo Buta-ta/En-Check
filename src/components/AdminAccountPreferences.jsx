@@ -1,3 +1,4 @@
+import AdminSceau from './AdminSceau'
 import { useEffect, useRef, useState } from 'react'
 import { accountRpc } from '../services/adminAccounts'
 export const ADMIN_HOME_PATHS = [

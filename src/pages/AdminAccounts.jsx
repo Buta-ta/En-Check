@@ -31,6 +31,7 @@ import {
   filterAdminAccounts,
 } from '../services/adminAccounts'
 import './AdminAccounts.css'
+import './AdminBrut.css'
 import AdminAccountSessions from '../components/AdminAccountSessions'
 import AdminAccountJournal from '../components/AdminAccountJournal'
 import {
