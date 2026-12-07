@@ -2262,79 +2262,632 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
-   LES BORNES DE POINTAGE — LE PANNEAU A DÉMÉNAGÉ ICI
-   Il vivait dans la page « Administrateurs », sous les styles
-   `.aa-page`. Ces styles ne suivent pas le composant : sans eux,
-   le panneau perdrait son cadre, ses tailles de texte, et les
-   modales perdraient leurs couleurs (elles lisent les mêmes
-   jetons `--aa-*`). On transporte donc les jetons avec lui.
-   Rien n'est redessiné : ce sont les valeurs d'origine.
+   LES BORNES AUTORISÉES — la gestion du parc, en peau brut adouci
+   ───────────────────────────────────────────────────────────
+   Ce panneau vivait dans la page « Administrateurs », sous les
+   styles `.aa-page`. Déménagé, il n'emportait pas ses habits :
+   les boutons et les champs n'avaient AUCUNE classe et se
+   faisaient peindre à distance par la page d'origine. Ici,
+   chaque objet est nommé `cpa-` et porte sa propre peau.
+
+   La règle de la maison (D-016) :
+     · contour d'encre de 2 px sur tout objet actif ;
+     · ombre DURE de 3 px, sans flou, et sa seconde passe ;
+     · rayons 6 / 8 / 11 / 12 / 999, rien d'autre ;
+     · aucun hexadécimal, aucun flou — tout par les jetons.
    ═══════════════════════════════════════════════════════════ */
 
-/* les jetons du panneau — les valeurs de la charte, pour qu'il suive aussi
-   le thème sombre (la page Administrateurs restait ivoire en toutes
-   circonstances : un panneau clair posé sur une page sombre) */
-.cp-bornes-admin {
-  --aa-fond: var(--charte-sable);
-  --aa-fond-2: var(--charte-surface2);
+.cpa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-4);
+  margin-top: var(--charte-espace-5);
+  padding-top: var(--charte-espace-5);
+  border-top: 1px solid var(--cp-ligne);
+}
+
+/* ── la plaque : un titre de feuille, pas un titre de carte ── */
+
+.cpa-tete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--charte-espace-4);
+  flex-wrap: wrap;
+}
+
+.cpa-surtitre {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cp-coton-doux);
+}
+
+/* le double feutre sous le titre : un trait de 4 px et sa seconde passe
+   décalée — la figure que la maison pose sous ses grands titres. */
+.cpa-titre {
+  position: relative;
+  display: inline-block;
+  margin: var(--charte-espace-2) 0 0;
+  padding-bottom: 9px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--cp-coton);
+}
+
+.cpa-titre::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: 14%;
+  bottom: 0;
+  height: 4px;
+  background: var(--charte-encre);
+  box-shadow: 2px 4px 0 0 var(--charte-encre);
+  transform: rotate(-0.4deg);
+}
+
+.cpa-sous-titre {
+  max-width: 62ch;
+  margin: var(--charte-espace-3) 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--cp-coton-doux);
+}
+
+/* le sceau : ce qu'on sait du parc, même avant de l'avoir chargé.
+   Il dit « non chargées » — il ne laisse jamais croire à zéro borne. */
+.cpa-sceau {
+  flex: none;
+  padding: 5px 10px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-badge);
+  background: var(--cp-carte);
+  box-shadow: var(--charte-ombre-dure);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--cp-coton);
+  transform: rotate(-1deg);
+}
+
+/* ── le cartouche d'intervention : la bande de colle, le cadre, l'ombre ── */
+
+.cpa-cartouche {
+  position: relative;
+  padding: clamp(14px, 1.8vw, 20px);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background-color: var(--cp-carte);
+  /* la bande de colle : plus claire sur les 14 premiers px, un filet
+     d'encre à son pied — la feuille est collée à la page, pas posée. */
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--charte-blanc) 40%, transparent) 0 14px,
+    color-mix(in srgb, var(--charte-encre) 16%, transparent) 14px 15px,
+    transparent 15px
+  );
+  /* le double feutre : papier à 6 px, encre à 8 px. Deux ombres dures,
+     flou à zéro dans les deux — C9 ne bronche pas. */
+  box-shadow:
+    3px 3px 0 6px color-mix(in srgb, var(--charte-encre) 7%, var(--cp-carte)),
+    3px 3px 0 8px var(--charte-encre);
+  overflow: visible;
+}
+
+.cpa-cartouche-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  flex-wrap: wrap;
+  padding-bottom: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-4);
+  border-bottom: 1px solid var(--cp-ligne);
+}
+
+.cpa-cartouche-titre {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--cp-coton);
+}
+
+/* ── les gestes : contour par défaut, pleine pour l'acte principal ──
+   Le panneau ne prend pas la forme `ch-btn-*` : ses boutons se lisent
+   dans le vocabulaire de CETTE page, qui a déjà le sien (cp-bouton). */
+
+.cpa-lire,
+.cpa-bouton,
+.cpa-autoriser {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 var(--charte-espace-3);
+  border-radius: var(--charte-rayon-champ);
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--charte-duree) var(--charte-easing),
+    color var(--charte-duree) var(--charte-easing);
+}
+
+/* le geste de lecture : contour d'encre, jamais rempli — deux gestes
+   principaux côte à côte ne diraient plus lequel engage. */
+.cpa-lire {
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: var(--cp-carte);
+  color: var(--cp-coton);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.cpa-lire:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* les gestes sur une ligne du registre : un filet, pas une pastille */
+.cpa-bouton {
+  border: 1px solid var(--charte-encre);
+  background: transparent;
+  color: var(--cp-coton-doux);
+}
+
+.cpa-bouton:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* le rouge est réservé à l'irréversible — « Supprimer », jamais « Annuler » */
+.cpa-bouton--danger:not(:disabled) {
+  border-color: var(--charte-erreur);
+  color: var(--charte-erreur);
+}
+
+.cpa-bouton--danger:hover:not(:disabled) {
+  text-decoration-thickness: 2px;
+}
+
+/* l'acte principal : le seul pleinement rempli de la section */
+.cpa-autoriser {
+  min-height: 36px;
+  padding: 0 var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+/* le survol du bouton plein : le second feutre passe SOUS le mot.
+   Pas de fond qui change — la page a une règle, le panneau la suit. */
+.cpa-autoriser:hover:not(:disabled) {
+  box-shadow:
+    var(--charte-ombre-dure),
+    inset 0 -3px 0 0 color-mix(in srgb, var(--charte-encre) 20%, transparent);
+}
+
+.cpa-autoriser:active:not(:disabled) {
+  background: var(--charte-btn-actif);
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+/* le désactivé n'est jamais une opacité : il change de peau, et reste lisible */
+.cpa-lire:disabled,
+.cpa-bouton:disabled,
+.cpa-autoriser:disabled {
+  border-color: var(--charte-bordure);
+  background: var(--charte-surface2);
+  color: var(--charte-btn-desactive-texte);
+  box-shadow: none;
+  cursor: default;
+}
+
+/* ── le formulaire ── */
+
+.cpa-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-4);
+}
+
+.cpa-champs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--charte-espace-3) var(--charte-espace-4);
+}
+
+.cpa-champ {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cpa-champ--large {
+  grid-column: 1 / -1;
+}
+
+.cpa-etiquette {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cp-coton-doux);
+}
+
+/* « requis » : le mot est la donnée, pas une étoile rouge */
+.cpa-obligatoire {
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--cp-coton-faible);
+}
+
+.cpa-champ input,
+.cpa-champ select,
+.cpa-champ textarea {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 var(--charte-espace-3);
+  border: 1px solid var(--cp-ligne-forte);
+  border-radius: var(--charte-rayon-champ);
+  background-color: var(--cp-creux);
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--cp-coton);
+}
+
+.cpa-champ textarea {
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.cpa-champ select {
+  cursor: pointer;
+}
+
+.cpa-champ input::placeholder,
+.cpa-champ textarea::placeholder {
+  color: var(--cp-coton-faible);
+}
+
+/* le focus est un bord de 2 px : visible sans couleur, donc au soleil */
+.cpa-champ input:focus,
+.cpa-champ select:focus,
+.cpa-champ textarea:focus {
+  outline: none;
+  border: var(--charte-trait) solid var(--charte-encre);
+}
+
+.cpa-aide {
+  font-size: 10px;
+  color: var(--cp-coton-faible);
+}
+
+.cpa-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  flex-wrap: wrap;
+  padding-top: var(--charte-espace-3);
+  border-top: 1px solid var(--cp-ligne);
+}
+
+.cpa-pied-note {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--cp-coton-faible);
+}
+
+.cpa-mono {
+  font-family: var(--charte-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── le secret : présenté une fois, encadré, jamais conservé ── */
+
+.cpa-secret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+  padding: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-left: 6px solid var(--charte-alerte);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--cp-carte);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.cpa-secret-titre {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cp-coton);
+}
+
+.cpa-secret-texte {
+  margin: 0;
+  max-width: 66ch;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--cp-coton-doux);
+}
+
+.cpa-secret-cle {
+  padding: var(--charte-espace-3);
+  border: 1px dashed var(--cp-ligne-forte);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--cp-creux);
+  overflow-x: auto;
+}
+
+.cpa-secret-cle code {
+  font-family: var(--charte-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--cp-coton);
+  overflow-wrap: anywhere;
+}
+
+.cpa-secret-gestes {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ── les messages : une carte, une phrase qui dit quoi faire ── */
+
+.cpa-message,
+.cpa-vide {
+  margin: 0;
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border: 1px solid var(--cp-ligne);
+  border-left: var(--charte-trait) solid var(--charte-alerte);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--cp-carte);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--cp-coton);
+}
+
+.cpa-vide {
+  border-left-color: var(--cp-ligne-forte);
+  color: var(--cp-coton-doux);
+}
+
+/* ── le registre : une ligne par appareil, jamais une phrase ── */
+
+.cpa-registre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+}
+
+.cpa-registre-tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  flex-wrap: wrap;
+}
+
+.cpa-registre-titre {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--cp-coton);
+}
+
+.cpa-registre-note {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--cp-coton-faible);
+}
+
+.cpa-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cpa-ligne {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  flex-wrap: wrap;
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  padding-left: 18px;
+  border: 1px solid var(--cp-ligne);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--cp-carte);
+}
+
+/* le trait de feutre par état : 5 px à gauche, une seconde passe sur le
+   révoqué — la couleur ne parle jamais seule, le tampon porte le mot. */
+.cpa-ligne-trait {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  bottom: -1px;
+  width: 5px;
+  border-radius: var(--charte-rayon-champ) 0 0 var(--charte-rayon-champ);
+  background: var(--charte-succes);
+}
+
+.cpa-ligne[data-etat='expiree'] .cpa-ligne-trait {
+  background: var(--charte-alerte);
+}
+
+.cpa-ligne[data-etat='revoquee'] .cpa-ligne-trait {
+  background: var(--charte-erreur);
+  box-shadow: 3px 0 0 0 color-mix(in srgb, var(--charte-erreur) 28%, transparent);
+}
+
+.cpa-ligne-corps {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.cpa-ligne-haut {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  flex-wrap: wrap;
+}
+
+.cpa-ligne-device {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--cp-coton);
+}
+
+/* le tampon : statut figé, contour 2 px, capitales — jamais une pastille vide */
+.cpa-tampon {
+  padding: 2px var(--charte-espace-2);
+  border: var(--charte-trait) solid currentColor;
+  border-radius: var(--charte-rayon-badge);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  color: var(--charte-succes);
+}
+
+.cpa-ligne[data-etat='expiree'] .cpa-tampon {
+  color: var(--charte-alerte);
+}
+
+.cpa-ligne[data-etat='revoquee'] .cpa-tampon {
+  color: var(--charte-erreur);
+}
+
+.cpa-ligne-meta {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--cp-coton-doux);
+}
+
+.cpa-ligne-ent {
+  font-weight: 600;
+  color: var(--cp-coton);
+}
+
+.cpa-ligne-suite {
+  color: var(--cp-coton-faible);
+}
+
+.cpa-ligne-gestes {
+  display: flex;
+  gap: var(--charte-espace-2);
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/* ── sur téléphone : une colonne, les gestes sous le nom ── */
+
+@media (max-width: 760px) {
+  .cpa-titre {
+    font-size: 18px;
+  }
+  .cpa-champs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cpa-cartouche-tete {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cpa-lire,
+  .cpa-autoriser {
+    min-height: 44px;
+  }
+  .cpa-bouton {
+    min-height: 40px;
+  }
+  .cpa-ligne-gestes {
+    width: 100%;
+    margin-left: 0;
+  }
+  .cpa-seuil,
+  .cpa-pied {
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cpa-lire,
+  .cpa-bouton,
+  .cpa-autoriser {
+    transition: none;
+  }
+  .cpa-autoriser:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ── la modale de confirmation : elle est lue DANS ce panneau ──
+   `AdminConfirmModal.css` écrit `var(--aa-carte)` & co. sans les
+   définir : ses jetons viennent d'ici, et de nulle part ailleurs.
+   Les formes de la charte remplacent ses rayons hors liste. */
+
+.cpa,
+.aa-modal-voile {
   --aa-carte: var(--charte-surface);
   --aa-panneau: var(--charte-surface2);
   --aa-encre: var(--charte-encre);
   --aa-encre-douce: var(--charte-douce);
   --aa-encre-faible: var(--charte-douce);
-  --aa-fil: var(--charte-bordure);
   --aa-couture: var(--charte-bordure);
   --aa-couture-forte: var(--charte-encre);
-  --aa-ligne: var(--charte-bordure);
-  --aa-terre: var(--charte-texte);
-  --aa-terre-chaud: var(--charte-texte);
-  --aa-indigo: var(--charte-encre);
-  --aa-indigo-nuit: var(--charte-encre);
-  --aa-tuile: var(--charte-encre);
-  --aa-tuile-survol: var(--charte-encre);
-  --aa-ivoire: var(--charte-surface);
+  --aa-fil: var(--charte-encre);
   --aa-champ: var(--charte-surface2);
-  --aa-ok: var(--charte-succes);
-  --aa-alerte: var(--charte-alerte);
   --aa-ombre: var(--charte-ombre-dure);
-  --aa-ecart: clamp(14px, 2.1vw, 26px);
+  --aa-terre: var(--charte-texte);
+  --aa-alerte: var(--charte-erreur);
+  --aa-ivoire: var(--charte-blanc);
 }
 
-/* le panneau lui-même */
-.cp-bornes-admin .aa-panel {
-  background: var(--aa-carte);
-  border: var(--charte-trait) dashed var(--aa-ligne);
-  border-radius: var(--charte-rayon-champ);
-  padding: clamp(15px, 1.8vw, 22px);
-}
-
-.cp-bornes-admin .aa-panel h2,
-.cp-bornes-admin .aa-panel h3 {
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--aa-encre);
-}
-
-.cp-bornes-admin .aa-panel p {
-  margin: 0 0 10px;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--aa-encre-douce);
-}
-
-.cp-bornes-admin .aa-panel h2,
-.cp-bornes-admin .aa-panel h3 {
-  font-family: var(--charte-police);
-}
-
-/* la modale de confirmation lit les mêmes jetons : elle les trouve ici */
-.cp-bornes-admin .aa-modal-voile {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 18px;
+.aa-modal-voile {
   background: var(--charte-modale-voile);
-  z-index: 60;
+  backdrop-filter: none;
+}
+
+.cpa .aa-modal {
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.cpa .aa-modal-champ textarea {
+  border-radius: var(--charte-rayon-champ);
+  min-height: 76px;
+}
+
+.cpa .aa-modal-champ textarea:focus {
+  outline: var(--charte-trait) solid var(--charte-encre);
 }

@@ -497,19 +497,52 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(supervision).not.toContain('estSuperAdmin')
   })
 
-  it('le panneau emporte ses jetons : il ne dépend plus de la page Administrateurs', async () => {
-    //  ⚠️ Les styles `.aa-panel` sont limités à `.aa-page`. Sans ce
-    //  transport, le panneau perdrait son cadre et les modales leurs
-    //  couleurs — un déménagement qui casse l'apparence sans rien dire.
+  it('le panneau porte sa propre peau, sans rien emprunter à la page Administrateurs', async () => {
+    //  ⚠️ Le défaut d'origine, et il était visible : déménagé, le panneau
+    //  gardait des boutons et des champs SANS AUCUNE CLASSE. Ils étaient
+    //  peints à distance par `.aa-page button`, `.aa-page .aa-panel`…
+    //  Quitter cette page les laissait nus — des boutons de navigateur.
     const PANNEAU = lire('src/components/AdminBornes.jsx')
-    expect(PANNEAU).toContain('cp-bornes-admin')
-    expect(CSS).toContain('.cp-bornes-admin {')
+
+    //  chaque bouton nomme sa forme. On lit jusqu'au `>` qui SUIT le tag —
+    //  un `<button` s'écrit souvent sur trois lignes, et une regex paresseuse
+    //  s'arrêtant au premier `>` louperait les attributs.
+    const boutons = [...PANNEAU.matchAll(/<button\b([^>]*)>/g)].map((m) => m[1])
+    expect(boutons.length).toBeGreaterThan(4)
+    for (const b of boutons) expect(b).toMatch(/className=/)
+
+    //  et le panneau ne dépend plus d'aucune classe `aa-`
+    expect(PANNEAU).not.toMatch(/aa-(panel|workflow|bouton)/)
+    expect(PANNEAU).toContain('className="cpa"')
+
+    //  la modale de confirmation, elle, lit des `--aa-*` qu'elle ne définit
+    //  pas : le panneau les fournit, et pour elle seule.
+    expect(CSS).toContain('.cpa,')
     expect(CSS).toContain('--aa-carte: var(--charte-surface)')
-    expect(CSS).toContain('.cp-bornes-admin .aa-panel {')
-    //  et les couleurs viennent de la charte, pas d'un ivoire figé :
-    //  le panneau suit donc le thème sombre, comme le reste de la page.
-    const bloc = CSS.slice(CSS.indexOf('.cp-bornes-admin {'), CSS.indexOf('.cp-bornes-admin .aa-modal-voile'))
-    expect(bloc).not.toMatch(/#[0-9a-f]{3,8}\b|rgba\(/i)
+    expect(CSS).toContain('.aa-modal-voile {')
+  })
+
+  it('le panneau est dessiné en brut adouci, double feutre, et sans valeur en dur', () => {
+    const bloc = CSS.slice(CSS.indexOf('LES BORNES AUTORISÉES — la gestion du parc'))
+
+    //  le double feutre : le titre, puis le cartouche (papier + encre)
+    expect(bloc).toContain('.cpa-titre::after')
+    expect(bloc).toMatch(/box-shadow:\s*2px 4px 0 0/)
+    expect(bloc).toContain('.cpa-cartouche')
+    expect(bloc).toMatch(/3px 3px 0 8px var\(--charte-encre\)/)
+
+    //  le trait de feutre par état, et le tampon qui porte le MOT
+    expect(bloc).toContain(".cpa-ligne[data-etat='revoquee'] .cpa-ligne-trait")
+    expect(bloc).toContain('.cpa-tampon')
+    //  le rouge ne remplit pas un bouton au repos : il borde et il écrit
+    expect(bloc).not.toMatch(/\.cpa-bouton\b[^{]*\{[^}]*background:\s*var\(--charte-erreur\)/)
+
+    //  la charte, sans exception : rien en dur, aucun flou
+    expect(bloc).not.toMatch(/#[0-9a-f]{3,8}\b|rgba\(|blur\(/i)
+
+    //  et la modale ne garde ni son voile flouté ni ses rayons hors liste
+    expect(bloc).toContain('backdrop-filter: none')
+    expect(bloc).toContain('.cpa .aa-modal {')
   })
 
   it('l’onglet Temps de travail est câblé : lecture, bornes, RPC unique, cache', () => {

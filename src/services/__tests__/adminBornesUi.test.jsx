@@ -75,14 +75,16 @@ it('requires explicit scoped creation after MFA and allows hiding the one-time s
       p_motif: 'Recette demandée',
     }),
   )
-  expect(host.querySelector('input[readonly]').value).toBe('one-time-fixture')
+  //  le secret s'affiche dans une boîte à code, pas dans un champ qui
+  //  ressemble à une saisie : on le lit, on ne le modifie pas.
+  expect(host.querySelector('.cpa-secret code').textContent).toBe('one-time-fixture')
   expect(localStorage.getItem('borne_secret')).toBeNull()
   await act(async () =>
     [...host.querySelectorAll('button')]
       .find((b) => b.textContent === 'Masquer le secret')
       .click(),
   )
-  expect(host.querySelector('input[readonly]')).toBeNull()
+  expect(host.querySelector('.cpa-secret')).toBeNull()
 })
 it('shows an explicit empty state after loading with MFA', async () => {
   await mount()
