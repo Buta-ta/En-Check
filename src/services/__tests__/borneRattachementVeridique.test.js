@@ -159,7 +159,7 @@ describe('les écrans', () => {
     expect(src).toContain('verifierIdentifiantAppareil')
     //  Et la liste des appareils observés est proposée.
     expect(src).toContain('encheck_borne_appareils_candidats')
-    expect(src).toContain('Aucun ne peut être « prouvé »')
+    expect(src).toContain('c’est un indice, pas une preuve')
   })
 
   it('la supervision ne peut plus ignorer le lien', () => {

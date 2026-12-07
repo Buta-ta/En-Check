@@ -7,6 +7,7 @@ import {
   lienDeLaBorne,
   verifierIdentifiantAppareil,
   appareilsObservés,
+  POURQUOI_PAS_DE_CERTITUDE,
 } from "../services/bornesSupervision";
 
 // Chaque action sur une ligne de la liste passe par une modale
@@ -38,8 +39,7 @@ const ACTIONS = {
   lier: {
     rpc: "encheck_borne_lier_appareil",
     titre: (b) => `Rattacher un appareil à ${b.device_id}`,
-    texte:
-      "Indiquez l’identifiant que la tablette envoie au pointage (celui qu’elle affiche, ou que le serveur enregistre). Tant qu’il n’est pas rattaché, révoquer cette borne arrête sa télémétrie mais NE COUPE PAS son pointage.",
+    texte: `${POURQUOI_PAS_DE_CERTITUDE} Tant qu’aucun appareil n’est rattaché, révoquer cette borne arrête sa télémétrie mais NE COUPE PAS son pointage.`,
     label: "Rattacher l’appareil",
     tonne: "plein",
   },
@@ -517,8 +517,13 @@ export default function AdminBornes({ enterprises = [] }) {
           champSupplementaire={
             action.type === "lier"
               ? {
-                  etiquette: "Identifiant de l’appareil au pointage",
-                  aide: "Celui que la tablette envoie au serveur — jamais le nom de la borne.",
+                  //  ⚠️ LE CHAMP N'EST PLUS LE CHEMIN PRINCIPAL.
+                  //  « moi je n'ai pas cet identifiant tout le temps » — il a
+                  //  raison, et l'exiger était un défaut de conception. La
+                  //  liste suffit ; le champ ne sert qu'au cas où l'appareil
+                  //  n'a jamais pointé (tablette neuve).
+                  etiquette: "Ou saisir l’identifiant à la main (facultatif)",
+                  aide: "La liste suffit dans le cas normal. Ce champ ne sert qu’à une tablette qui n’a jamais pointé. Jamais le nom de la borne.",
                   placeholder: "ex. : f9486271-4fcf-445f-a695-a4edb5dfb38f",
                   maxLength: 128,
                   //  Le même refus que le serveur, dit AVANT l'envoi.
@@ -539,9 +544,8 @@ export default function AdminBornes({ enterprises = [] }) {
                       <>
                         <p className="aa-modal-note">
                           Appareils ayant réellement pointé pour cette
-                          entreprise. Aucun ne peut être « prouvé » comme
-                          étant cette borne : choisissez celui que vous
-                          reconnaissez.
+                          entreprise. Celui qui partage le réseau de la borne
+                          est en tête — c’est un indice, pas une preuve.
                         </p>
                         <ul className="aa-modal-appareils">
                           {appareils.map((a) => (
@@ -549,6 +553,7 @@ export default function AdminBornes({ enterprises = [] }) {
                               <button
                                 type="button"
                                 className="aa-modal-appareil"
+                                data-reseau={a.memeReseau ? "oui" : undefined}
                                 disabled={busy || !a.utilisable}
                                 onClick={() => choisir(a.deviceId)}
                                 title={
@@ -558,6 +563,7 @@ export default function AdminBornes({ enterprises = [] }) {
                                 }
                               >
                                 <code>{a.deviceId}</code>
+                                {a.indice ? <b>{a.indice}</b> : null}
                                 <span>{a.description}</span>
                                 {!a.utilisable ? (
                                   <em>déjà rattaché à {a.dejaLieA}</em>
