@@ -28,6 +28,9 @@ export default function AdminConfirmModal({
 }) {
   const [motif, setMotif] = useState('')
   const [identifiant, setIdentifiant] = useState('')
+  //  Une raison de refus calculée AVANT l'envoi. Le serveur refusera de toute
+  //  façon ; le dire ici évite d'attendre un aller-retour pour rien.
+  const [refusLocal, setRefusLocal] = useState(null)
   const champRef = useRef(null)
   const champSuppRef = useRef(null)
   useEffect(() => {
@@ -52,7 +55,10 @@ export default function AdminConfirmModal({
     motif.trim().length > 500 ||
     //  Un champ supplémentaire demandé et laissé vide est une saisie
     //  incomplète, pas un motif valable.
-    (Boolean(champSupplementaire) && identifiant.trim().length === 0)
+    (Boolean(champSupplementaire) && identifiant.trim().length === 0) ||
+    //  Un identifiant refusé d'avance (nom de borne, trop long…) ne doit
+    //  pas pouvoir être envoyé.
+    Boolean(refusLocal)
   return (
     <div
       className="aa-modal-voile"
@@ -79,11 +85,32 @@ export default function AdminConfirmModal({
               maxLength={champSupplementaire.maxLength || 128}
               value={identifiant}
               disabled={busy}
-              onChange={(e) => setIdentifiant(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value
+                setIdentifiant(v)
+                setRefusLocal(
+                  champSupplementaire.verifier
+                    ? champSupplementaire.verifier(v)
+                    : null,
+                )
+              }}
               placeholder={champSupplementaire.placeholder}
             />
             {champSupplementaire.aide ? (
               <small>{champSupplementaire.aide}</small>
+            ) : null}
+            {/*  ⚠️ LE REFUS, DIT AVANT L'ENVOI. Le 7 décembre, saisir le nom
+                de la borne a produit un lien vert qui ne coupait rien : le
+                serveur acceptait, l'écran approuvait. */}
+            {refusLocal ? (
+              <small className="aa-modal-refus" role="alert">
+                {refusLocal}
+              </small>
+            ) : null}
+            {champSupplementaire.propositions ? (
+              <div className="aa-modal-propositions">
+                {champSupplementaire.propositions}
+              </div>
             ) : null}
           </label>
         ) : null}
