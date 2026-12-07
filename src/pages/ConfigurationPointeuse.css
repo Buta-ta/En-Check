@@ -2050,6 +2050,15 @@
   color: var(--cp-coton-doux);
 }
 
+/* de quand date ce qu'on regarde : la phrase qui rend l'écran honnête */
+.cp-bornes-fraicheur {
+  margin: var(--charte-espace-2) 0 0;
+  font-family: var(--charte-mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: var(--cp-coton-faible);
+}
+
 .cp-bornes-sous-titre {
   margin: 5px 0 0;
   max-width: 62ch;
