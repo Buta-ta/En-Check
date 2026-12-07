@@ -60,6 +60,7 @@ import {
 
 import { supabase } from '../lib/supabase'
 import TaxationService from '../services/taxationService'
+import { coutureModele, remplacerParModelePays } from '../services/fiscalTransactions'
 import { useTheme } from '../contexts/ThemeContext'
 import PageCulturalBand from '../components/PageCulturalBand'
 import RaccourcisPages from '../components/RaccourcisPages'
@@ -177,6 +178,13 @@ export default function Entreprises() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(null)
   const [avis, setAvis] = useState(null)
   const [paysDisponibles, setPaysDisponibles] = useState([])
+  //  ⚖️ LE MODÈLE DU PAYS A CHANGÉ — on ne décide pas à la place de l'admin.
+  //  `couture` décrit ce que l'entreprise a aujourd'hui. Tant que l'admin n'a
+  //  pas répondu, `choixModele` vaut null et l'enregistrement est bloqué.
+  //  Décision du fondateur du 24/10/2026 : option B.
+  const [couture, setCouture] = useState(null)
+  const [choixModele, setChoixModele] = useState(null)
+  const [modeleEnCours, setModeleEnCours] = useState(false)
   const [formData, setFormData] = useState({ ...VIDE })
   const [logoPreview, setLogoPreview] = useState(null)
   const [logoFile, setLogoFile] = useState(null)
@@ -312,6 +320,8 @@ export default function Entreprises() {
   const handleAdd = () => {
     setFormData({ ...VIDE })
     setEditingEntreprise(null)
+    setCouture(null)
+    setChoixModele(null)
     setLogoPreview(null)
     setLogoFile(null)
     setAvis(null)
@@ -324,11 +334,41 @@ export default function Entreprises() {
     setLogoPreview(entreprise.logo_url || null)
     setLogoFile(null)
     setAvis(null)
+    setChoixModele(null)
+    setCouture(null)
     setShowModal(true)
+
+    //  On lit l'état du modèle en tâche de fond. Un échec ici ne doit PAS
+    //  empêcher d'ouvrir la fiche : on l'ignore, et l'écran ne proposera
+    //  simplement aucun choix.
+    coutureModele(entreprise.id)
+      .then(setCouture)
+      .catch(() => setCouture(null))
   }
 
   const handleSave = async () => {
     try {
+      //  🔀 OPTION B (fondateur 24/10/2026) — LE CHANGEMENT DE PAYS SE DEMANDE.
+      //  Si le pays change ET que l'entreprise a déjà un modèle, on refuse
+      //  d'enregistrer tant que l'admin n'a pas dit quoi faire. Sans ce verrou,
+      //  la base aurait laissé l'ancien modèle en place : une entreprise
+      //  camerounaise devenue sénégalaise gardait la CRTV et le FNE.
+      const paysChangeIci =
+        editingEntreprise &&
+        formData.country_code &&
+        formData.country_code !== (editingEntreprise.country_code || '')
+
+      if (paysChangeIci && couture?.aConfiguration && !choixModele) {
+        setAvis({
+          ton: 'alerte',
+          texte:
+            'Ce pays change, et l’entreprise a déjà un modèle fiscal. '
+            + 'Choisissez ci-dessous : appliquer le modèle du nouveau pays, '
+            + 'ou conserver celui d’aujourd’hui. Rien n’a été enregistré.',
+        })
+        return
+      }
+
       if (!formData.name) {
         setAvis({ ton: 'erreur', texte: 'Le nom de l’entreprise est obligatoire.' })
         return
@@ -392,10 +432,40 @@ export default function Entreprises() {
       //    ⚠️ Sans ça, une entreprise créée avec un pays n'a pourtant ni barème
       //       ni cotisations : son impôt sort à zéro, et rien ne le dit. C'est
       //       arrivé à « Pharmacie Blanche Gomes » et à « EN-NOUS ».
-      //    On ne recharge QUE si le pays est nouveau ou a changé : remettre à
-      //    zéro une configuration réglée à la main serait une perte sèche.
+      //
+      //    ⚠️⚠️ DEPUIS LE 24/10/2026, CE N'EST PLUS LE SEUL GARANT.
+      //       La base pose elle-même le modèle (trigger `trg_modele_pays`).
+      //       Prouvé par témoin : une entreprise créée par SQL pur reçoit ses
+      //       4 cotisations et 4 barèmes. Cet appel reste pour l'écran — il
+      //       donne un message d'erreur utile — mais il n'est plus la seule
+      //       sécurité.
+      //
+      //    🔀 ET QUAND L'ENTREPRISE DEMENAGE (option B, fondateur 24/10/2026)
+      //       On ne recharge plus en silence : la base ne remplace RIEN tant
+      //       que l'admin n'a pas choisi. L'écran affiche les deux modèles, et
+      //       l'appel ci-dessous ne s'exécute que si `choixModele === 'nouveau'`.
       const paysAvant = editingEntreprise?.country_code || null
-      const doitCharger = formData.country_code && formData.country_code !== paysAvant
+      const paysChange = Boolean(formData.country_code && formData.country_code !== paysAvant)
+
+      if (idEntreprise && paysChange && choixModele === 'nouveau') {
+        //  Choix explicite : on remplace le modèle hérité du pays, la base
+        //  conserve les lignes que l'entreprise a personnalisées.
+        const texte = await remplacerParModelePays(idEntreprise, formData.country_code)
+        setAvis({ ton: 'succes', texte: `Nouveau pays appliqué — ${texte}.` })
+      } else if (idEntreprise && paysChange && choixModele === 'garder') {
+        //  Choix explicite inverse : on ne touche à RIEN, et on le dit.
+        setAvis({
+          ton: 'alerte',
+          texte:
+            'Le modèle fiscal précédent a été conservé. Vérifiez qu’il correspond '
+            + 'bien à la fiscalité du nouveau pays : des cotisations étrangères '
+            + 'peuvent subsister.',
+        })
+      }
+
+      //  Création : le trigger de la base pose le modèle, mais on garde
+      //  l'appel pour obtenir un message clair si le pays est incomplet.
+      const doitCharger = !editingEntreprise && formData.country_code
 
       if (idEntreprise && doitCharger) {
         const res = await TaxationService.initializeEnterpriseFromCountry(
@@ -471,6 +541,12 @@ export default function Entreprises() {
   }
 
   const paysChoisi = paysDisponibles.find((x) => x.country_code === formData.country_code)
+  //  Le pays a-t-il changé par rapport à ce qui est enregistré en base ?
+  const changementPays = Boolean(
+    editingEntreprise &&
+    formData.country_code &&
+    formData.country_code !== (editingEntreprise.country_code || ''),
+  )
   const sansBareme =
     paysChoisi && (!paysChoisi.default_tax_brackets || paysChoisi.default_tax_brackets.length === 0)
 
@@ -995,6 +1071,68 @@ export default function Entreprises() {
                         </option>
                       ))}
                     </select>
+                    {/* ══════════════════════════════════════════════════
+                        🔀 LE PAYS CHANGE — À L'ADMIN DE DIRE QUOI FAIRE
+                        Option B, décision du fondateur du 24/10/2026.
+                        On affiche les DEUX modèles. On ne choisit jamais.
+                        ══════════════════════════════════════════════════ */}
+                    {changementPays && couture?.aConfiguration && (
+                      <div
+                        className="en-choix-modele"
+                        role="group"
+                        aria-label="Modèle fiscal du nouveau pays"
+                        style={{
+                          marginTop: '0.75rem',
+                          padding: '0.85rem',
+                          border: '1px solid var(--en-trait)',
+                          borderRadius: '10px',
+                          background: 'var(--en-fond-doux, transparent)',
+                        }}
+                      >
+                        <strong style={{ display: 'block', marginBottom: '.35rem' }}>
+                          Cette entreprise change de pays. Que faire de son modèle fiscal ?
+                        </strong>
+                        <p className="en-aide" style={{ marginTop: 0 }}>
+                          Elle a aujourd’hui <b>{couture.cotisations} cotisation(s)</b> et{' '}
+                          <b>{couture.baremes} barème(s)</b>. Rien n’est enregistré tant que
+                          vous n’avez pas choisi.
+                        </p>
+
+                        <label style={{ display: 'block', margin: '.5rem 0', cursor: 'pointer' }}>
+                          <input
+                            type="radio"
+                            name="choix-modele"
+                            value="nouveau"
+                            checked={choixModele === 'nouveau'}
+                            onChange={() => setChoixModele('nouveau')}
+                          />{' '}
+                          <b>Appliquer le modèle du nouveau pays</b>
+                          <span className="en-aide" style={{ display: 'block', marginLeft: '1.4rem' }}>
+                            Le modèle actuel est remplacé par celui de{' '}
+                            {paysChoisi?.country_name || formData.country_code}.
+                            Les lignes que vous avez personnalisées sont conservées.
+                          </span>
+                        </label>
+
+                        <label style={{ display: 'block', margin: '.5rem 0', cursor: 'pointer' }}>
+                          <input
+                            type="radio"
+                            name="choix-modele"
+                            value="garder"
+                            checked={choixModele === 'garder'}
+                            onChange={() => setChoixModele('garder')}
+                          />{' '}
+                          <b>Conserver le modèle actuel</b>
+                          <span className="en-aide" style={{ display: 'block', marginLeft: '1.4rem' }}>
+                            Recommandé seulement si cette entreprise relève encore de la
+                            fiscalité précédente. Sinon, des cotisations étrangères
+                            subsisteront — par exemple la redevance audiovisuelle
+                            camerounaise sur une entreprise sénégalaise.
+                          </span>
+                        </label>
+                      </div>
+                    )}
+
                     {formData.country_code ? (
                       <span className="en-aide" data-ton={sansBareme ? 'alerte' : undefined}>
                         {sansBareme
