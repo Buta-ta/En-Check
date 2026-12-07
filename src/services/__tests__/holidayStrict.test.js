@@ -7,7 +7,23 @@ describe('Fériés stricts pour assistant RH', () => {
   it('propage une panne au lieu d’inventer une liste vide, même avec cache', async () => {
     HolidayService._cache.set('e_2026', [{ date: '2026-01-01' }])
     HolidayService._cacheExpiry.set('e_2026', Date.now() + 60000)
-    const builder = { select: () => builder, is: () => builder, order: async () => ({ error: Error('database unavailable') }) }
+    //  ⚠️ MIS À JOUR LE 24/10/2026, sans changer l'intention du test.
+    //  `getHolidaysForEnterprise` lit désormais l'entreprise EN PREMIER (pour
+    //  connaître son pays), donc le constructeur de requête doit accepter
+    //  `.eq()` et `.maybeSingle()` — sinon on obtenait « eq is not a function »
+    //  au lieu de la panne simulée, et le test échouait pour la mauvaise raison.
+    //  Chaque terminaison rend la MÊME panne : la conclusion du test est
+    //  inchangée — une base en panne doit être propagée, jamais masquée.
+    const panne = { error: Error('database unavailable') }
+    const builder = {
+      select: () => builder,
+      is: () => builder,
+      eq: () => builder,
+      or: () => builder,
+      order: async () => panne,
+      maybeSingle: async () => panne,
+      then: (ok, ko) => Promise.resolve(panne).then(ok, ko),
+    }
     from.mockReturnValue(builder)
     await expect(HolidayService.getHolidaysForRange('e', '2026-01-01', '2026-01-05', { strict: true })).rejects.toThrow('database unavailable')
   })

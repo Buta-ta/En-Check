@@ -3,7 +3,7 @@ import PaieDrawer from '../components/PaieDrawer'
 import { PaieFiscalGuide, PaieCountrySummary, PaieRulesSummary, PaieSectionIntro } from '../components/PaieInteriorSections'
 // src/pages/ConfigurationFiscale.jsx
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -33,6 +33,8 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import TaxationService from '../services/taxationService'
+import SimulateurPaieComplet from '../components/SimulateurPaieComplet'
+import { lireTauxRisques } from '../services/simulateurPaieService'
 import FeatureService, { FEATURES } from '../services/featureService'
 import CurrencyService from '../services/currencyService'
 import PayrollService from '../services/payrollService'
@@ -60,6 +62,8 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
   useEffect(() => { onBusyChange?.(saving) }, [saving, onBusyChange])
 
   const [enterpriseId, setEnterpriseId] = useState(null)
+  // Alias local : voir la note avant le rendu.
+  const entrepriseFiscaleId = enterpriseId
   const [enterpriseName, setEnterpriseName] = useState('')
   const [enterprisesList, setEnterprisesList] = useState([])
 
@@ -99,13 +103,19 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
     details: null,
   })
 
-  const [simulationGross, setSimulationGross] = useState(250000)
+  // ⚠️ L'aperçu d'origine tenait ici trois états (brut, situation,
+  //   enfants). Le simulateur complet les porte désormais lui-même ; les
+  //   garder ici ne ferait que recalculer un second résultat jamais affiché.
   // ⭐ LE QUOTIENT FAMILIAL — deux champs, et ils n'apparaissent QUE pour les
   //   pays qui l'utilisent vraiment. Le simulateur ne pouvait simuler qu'un
   //   célibataire : il annonçait donc 26 741 F à un parent congolais qui doit
   //   10 269 F. Un simulateur qui ignore la famille fait peur pour rien.
-  const [simulationSituation, setSimulationSituation] = useState('')
-  const [simulationEnfants, setSimulationEnfants] = useState(0)
+  //   (Voir `SimulateurPaieComplet`.)
+
+  // ⭐ LE TAUX DE RISQUES vit dans `enterprise_payroll_config`, pas dans les
+  //   cotisations. Il peut être NULL — et un NULL transmis au simulateur
+  //   vaut « non renseigné », jamais 0.
+  const [tauxRisques, setTauxRisques] = useState(null)
 
   const navigate = useNavigate()
 
@@ -255,6 +265,14 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
       setCalculationRules(config.calculationRules || {})
       setRulesSnapshot(config.customRulesSnapshot)
       setLoadError('')
+
+      // Lu à part : une erreur ici ne doit pas masquer le reste de la config.
+      try {
+        const risques = await lireTauxRisques(entId)
+        setTauxRisques(risques.renseigne ? risques.taux : null)
+      } catch {
+        setTauxRisques(null)
+      }
     } catch (err) {
       console.error('Erreur chargement config:', err)
       setLoadError(err.message || 'Configuration indisponible')
@@ -641,45 +659,11 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
   const displayedFiscalCountryLabel =
     pendingFiscalCountryLabel?.trim() || selectedCountryName
 
-  const simulationExplanation = useMemo(() => {
-    try {
-      const gross = Number(simulationGross || 0)
-      const social = TaxationService.calculateSocialContributions(gross, contributions || [])
-      const taxable = TaxationService.calculateTaxableIncome(gross, social, calculationRules || {})
-
-      // ⭐ les parts se lisent sur la SITUATION DE FAMILLE simulée
-      const parts = TaxationService.getFiscalParts(
-        { marital_status: simulationSituation, dependents_count: simulationEnfants },
-        calculationRules || {},
-      )
-
-      const tax = TaxationService.calculateIncomeTax(taxable, taxBrackets || [], calculationRules || {}, parts)
-      const net = gross - (social.totalEmployee || 0) - (tax.totalTax || 0)
-
-      // 🛡️ LE DRAPEAU : ce net est-il digne de confiance ?
-      const impotAVerifier =
-        TaxationService.impotEstAVerifier(calculationRules) || tax.impot_a_verifier === true
-
-      return {
-        gross,
-        social,
-        taxable,
-        tax,
-        parts,
-        // ⚠️ 1 part faute de situation renseignée n'est pas 1 part choisie
-        parts_non_renseignees:
-          calculationRules?.situation_famille?.type === 'parts' && !simulationSituation,
-        net: Math.round(net),
-        impot_a_verifier: impotAVerifier,
-        avertissement: impotAVerifier
-          ? (TaxationService.avertissementImpot(calculationRules, selectedCountryName)
-             || TaxationService.avertissementSansTranche())
-          : null,
-      }
-    } catch {
-      return null
-    }
-  }, [simulationGross, contributions, taxBrackets, calculationRules, simulationSituation, simulationEnfants])
+  // ⚠️ `simulationExplanation` a été SUPPRIMÉ avec l'ancien aperçu. Il
+  //   appelait `calculateIncomeTax` SANS le mois de paie : l'ORTB n'y
+  //   apparaissait jamais, et le net affiché était faux en mars et en
+  //   juin. Le simulateur complet le remplace, avec les tests qui vont
+  //   avec (voir src/lib/__tests__/simulateurPaie.test.js).
 
   if (loadError) return <div role="alert" className="pw-error">{loadError}<button className="paie-btn" onClick={() => loadCurrentConfig(enterpriseId)}>Réessayer</button></div>
 
@@ -1031,201 +1015,14 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
           )}
 
           {activeTab === 'preview' && (
-            <div style={S.card} className="fiscal-card">
-              <div style={S.cardHeader}>
-                <div style={S.cardHeaderLeft}>
-                  <div style={{ ...S.cardIcon, background: P.ambre4 }}>
-                    <Calculator size={18} color={P.ambre} />
-                  </div>
-                  <div>
-                    <h3 style={S.cardTitle}>Aperçu de simulation</h3>
-                    <p style={S.cardSub}>Visualisez l’impact des cotisations et de l’impôt sur un salaire brut test</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="fiscal-form-row" style={S.formRow}>
-                <div style={S.formGroup}>
-                  <FormLabel
-                    help="Montant brut utilisé pour tester les calculs de cotisations et d’impôt"
-                    example={`Ex: 250000 ${pendingCurrency}`}
-                  >
-                    Salaire brut test ({pendingCurrency})
-                  </FormLabel>
-                  <input
-                    type="number"
-                    value={simulationGross}
-                    onChange={e => setSimulationGross(e.target.value)}
-                    style={S.input}
-                    placeholder="Ex: 250000"
-                  />
-                </div>
-
-                {/* ⭐ N'apparaît QUE si le pays applique un quotient familial */}
-                {calculationRules?.situation_famille?.type === 'parts' && (
-                  <>
-                    <div style={S.formGroup}>
-                      <FormLabel
-                        help="Le barème de ce pays s'applique au revenu divisé par un nombre de parts, puis l'impôt est remultiplié par ce nombre. L’effet dépend du barème et des plafonds configurés."
-                      >
-                        Situation (test)
-                      </FormLabel>
-                      <select
-                        value={simulationSituation}
-                        onChange={e => setSimulationSituation(e.target.value)}
-                        style={S.input}
-                      >
-                        <option value="">Non précisée (1 part)</option>
-                        <option value="celibataire">Célibataire</option>
-                        <option value="marie">Marié(e)</option>
-                        <option value="divorce">Divorcé(e)</option>
-                        <option value="veuf">Veuf/Veuve</option>
-                        <option value="union_libre">Union libre</option>
-                      </select>
-                    </div>
-                    <div style={S.formGroup}>
-                      <FormLabel help="Nombre d’enfants pris en compte par les règles familiales configurées, dans les limites prévues.">
-                        Enfants à charge (test)
-                      </FormLabel>
-                      <input
-                        type="number"
-                        min="0"
-                        value={simulationEnfants}
-                        onChange={e => setSimulationEnfants(parseInt(e.target.value) || 0)}
-                        style={S.input}
-                        placeholder="0"
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {calculationRules?.situation_famille?.type === 'parts' && simulationExplanation && (
-                <div style={{ ...S.noteBox, marginBottom: 14 }}>
-                  <span style={{ fontSize: 12, lineHeight: 1.5 }}>
-                    ⭐ Parts retenues pour ce test : <strong>{simulationExplanation.parts}</strong>
-                    {simulationExplanation.parts_non_renseignees && (
-                      <> — ⚠️ 1 part <em>faute de situation renseignée</em>, pas 1 part choisie.
-                      Le même salarié marié avec 2 enfants aurait {`des parts en plus`}.</>
-                    )}
-                  </span>
-                </div>
-              )}
-
-              {simulationExplanation && (
-                <>
-                  {simulationExplanation.impot_a_verifier && (
-                    <div
-                      style={{
-                        ...S.noteBox,
-                        background: P.rouge2,
-                        border: `1px solid ${P.rouge4}`,
-                        marginBottom: 14,
-                        alignItems: 'flex-start',
-                      }}
-                    >
-                      <AlertTriangle size={16} color={P.rouge} style={{ flexShrink: 0, marginTop: 1 }} />
-                      <span style={{ color: P.rougeClair, fontSize: 12, lineHeight: 1.5 }}>
-                        {simulationExplanation.avertissement}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="fiscal-sim-grid" style={S.simGrid}>
-                    <div style={S.simCard}>
-                      <span style={S.simLabel}>Salaire brut</span>
-                      <span style={S.simValue}>{fmt(simulationExplanation.gross)}</span>
-                    </div>
-
-                    <div style={S.simCard}>
-                      <span style={S.simLabel}>Cotisations salariales</span>
-                      <span style={{ ...S.simValue, color: P.rouge }}>
-                        - {fmt(simulationExplanation.social.totalEmployee || 0)}
-                      </span>
-                    </div>
-
-                    <div style={S.simCard}>
-                      <span style={S.simLabel}>Revenu imposable</span>
-                      <span style={S.simValue}>{fmt(simulationExplanation.taxable || 0)}</span>
-                    </div>
-
-                    <div style={S.simCard}>
-                      <span style={S.simLabel}>Impôt total</span>
-                      <span style={{ ...S.simValue, color: P.rouge }}>
-                        - {fmt(simulationExplanation.tax.totalTax || 0)}
-                      </span>
-                    </div>
-
-                    <div style={S.simCard}>
-                      <span style={S.simLabel}>
-                        Net {simulationExplanation.impot_a_verifier ? 'PROVISOIRE ⚠️' : 'estimé'}
-                      </span>
-                      <span
-                        style={{
-                          ...S.simValue,
-                          color: simulationExplanation.impot_a_verifier ? P.ambre : P.vert,
-                        }}
-                      >
-                        {fmt(simulationExplanation.net || 0)}
-                      </span>
-                    </div>
-
-                    <div style={S.simCard}>
-                      <span style={S.simLabel}>Cotisations patronales</span>
-                      <span style={S.simValue}>{fmt(simulationExplanation.social.totalEmployer || 0)}</span>
-                    </div>
-                  </div>
-
-                  <div style={{ marginTop: 16 }}>
-                    <p style={S.customRuleTitle}>Détail des cotisations salariales</p>
-                    {simulationExplanation.social.employee?.length ? (
-                      <div style={S.customRuleList}>
-                        {simulationExplanation.social.employee.map((item, idx) => (
-                          <div key={idx} style={S.customRuleItem}>
-                            <div>
-                              <div style={S.customRuleName}>{item.name}</div>
-                              <div style={S.customRuleDesc}>
-                                Base: {fmt(item.base)} • Taux: {item.rate || 0}%
-                              </div>
-                            </div>
-                            <div style={S.customRuleValue}>{fmt(item.amount)}</div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div style={S.noteBox}>
-                        <Info size={14} color={P.indigo} />
-                        <span style={{ color: P.texteDoux2, fontSize: 12 }}>Aucune cotisation salariale appliquée sur ce test.</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{ marginTop: 16 }}>
-                    <p style={S.customRuleTitle}>Détail des tranches fiscales appliquées</p>
-                    {simulationExplanation.tax.details?.length ? (
-                      <div style={S.customRuleList}>
-                        {simulationExplanation.tax.details.map((item, idx) => (
-                          <div key={idx} style={S.customRuleItem}>
-                            <div>
-                              <div style={S.customRuleName}>{item.bracket}</div>
-                              <div style={S.customRuleDesc}>
-                                {fmt(item.min)} → {item.max ? fmt(item.max) : '∞'} • Taux: {item.rate}%
-                              </div>
-                            </div>
-                            <div style={S.customRuleValue}>{fmt(item.tax)}</div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div style={S.noteBox}>
-                        <Info size={14} color={P.indigo} />
-                        <span style={{ color: P.texteDoux2, fontSize: 12 }}>Aucune tranche fiscale appliquée sur ce test.</span>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
+            <SimulateurPaieComplet
+              entrepriseId={entrepriseFiscaleId}
+              config={{ contributions, taxBrackets, calculationRules }}
+              tauxRisques={tauxRisques}
+              onTauxRisquesEnregistre={setTauxRisques}
+              adminId={admin?.id || null}
+              devise={pendingCurrency}
+            />
           )}
 
           {(showAddContribution || editingContribution) && (

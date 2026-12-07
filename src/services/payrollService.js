@@ -1374,11 +1374,19 @@ class PayrollService {
 
       const totalEarnings = earnings.reduce((sum, e) => sum + e.amount, 0)
 
+      // ⭐ LE MOIS DE PAIE EST TRANSMIS AU CALCUL FISCAL.
+      //   Certaines retenues ne sont dues que certains mois — au Bénin, la
+      //   redevance ORTB tombe sur les salaires de MARS et de JUIN. Sans
+      //   cette information, le bulletin sort avec 0 F de redevance, en
+      //   silence, et la déclaration à la DGI est incomplète.
+      const moisDePaie = Number(String(periodStart || '').slice(5, 7)) || 0
+
       const taxCalculation = await TaxationService.calculateDetailedPayslip(
         employee.enterprise_id,
         employee,
         profile,
-        grossSalary
+        grossSalary,
+        { moisDePaie }
       )
 
       const fixedDeduction = salaryType === 'monthly' ? this.safeNumber(profile?.fixed_deduction) : 0

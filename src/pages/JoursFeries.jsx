@@ -33,6 +33,9 @@ import toast from 'react-hot-toast'
 
 import { supabase } from '../lib/supabase'
 import HolidayService, { SUPPORTED_COUNTRIES } from '../services/holidayService'
+//  `infoPays` normalise le code (BEN → BJ) ET calcule le drapeau. Il remplace
+//  la recherche manuelle dans `SUPPORTED_COUNTRIES`, qui ignorait le Congo.
+import { infoPays } from '../services/paysCodes'
 import { modeleFeries, paysAvecModele, feriesAAjouter } from '../services/modelesFeries'
 import { useTheme } from '../contexts/ThemeContext'
 import useLoadingMinimum from '../hooks/useLoadingMinimum'
@@ -105,14 +108,24 @@ function joursAvant(date, depuis = new Date()) {
   return Math.round((a - b) / 86400000)
 }
 
-//  Tous les pays ne sont pas au catalogue (le Bénin, par exemple, y manque) :
-//  on affiche alors le code, sans inventer de drapeau.
+/**
+ * Le nom et le drapeau d'un pays.
+ *
+ * ✅ RÉÉCRIT LE 24/10/2026. L'ancienne version cherchait dans une liste de
+ *    14 pays, elle-même en deux lettres. Trois défauts mesurés :
+ *      1. `CG` (Congo-Brazzaville) n'y était pas → la page affichait « CG »,
+ *         sans nom ni drapeau. La Pharmacie Blanche Gomes est au Congo.
+ *      2. `BEN` (trois lettres, encore présent dans des données anciennes)
+ *         ne trouvait rien non plus.
+ *      3. Le nom venait d'une liste maintenue à la main, pas du traducteur.
+ *
+ *    On passe maintenant par `infoPays()`, qui normalise d'abord : `BEN` et
+ *    `BJ` rendent tous deux « Bénin » 🇧🇯, et le drapeau est calculé depuis
+ *    le code au lieu d'être recopié.
+ */
 function paysInfo(code) {
-  const connu = SUPPORTED_COUNTRIES.find(c => c.code === code)
-  return {
-    nom: connu?.name || code || '—',
-    drapeau: connu?.flag || '',
-  }
+  const { nom, drapeau: emoji } = infoPays(code)
+  return { nom: nom || code || '—', drapeau: emoji || '' }
 }
 
 function formaterJour(date) {
