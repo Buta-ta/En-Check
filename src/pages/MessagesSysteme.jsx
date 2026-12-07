@@ -21,12 +21,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Bell, CalendarClock, Check, CheckCircle2, Download, Info,
-  Mail, Megaphone, Moon, RefreshCw, Send, Shield, Sun, Target, Trash2, Volume2, VolumeX,
+  Mail, Megaphone, RefreshCw, Send, Shield, Target, Trash2, Volume2, VolumeX,
   Wrench, X, XCircle, Zap,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import PageCulturalBand from '../components/PageCulturalBand'
-import RaccourcisPages from '../components/RaccourcisPages'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import CourrielsSysteme from '../components/CourrielsSysteme'
 import FenetreModale from '../components/FenetreModale'
 import { KorhogoBlasonNuitSvg } from '../components/KorhogoSvg'
@@ -40,6 +41,7 @@ import {
 } from '../lib/messagesSysteme'
 import { resumeCourriels } from '../lib/courriels'
 import './MessagesSysteme.css'
+import './MessagesSystemeBrut.css'
 
 const VUES = [
   { cle: 'annonces', libelle: 'Annonces', icone: Megaphone },
@@ -124,6 +126,7 @@ export default function MessagesSysteme() {
   const [parametres, setParametres] = useSearchParams()
 
   const [admin, setAdmin] = useState(null)
+  const [entrepriseChoisie, setEntrepriseChoisie] = useState(null)
   const [avis, setAvis] = useState(null)
   const [vue, setVue] = useState(() => {
     const demandee = parametres.get('vue')
@@ -177,6 +180,7 @@ export default function MessagesSysteme() {
     }
     if (parse.role !== 'super_admin') { navigate('/dashboard'); return }
     setAdmin(parse)
+    setEntrepriseChoisie(parse.selectedEnterprise?.id || null)
   }, [navigate])
 
   const chargerAnnonces = useCallback(async () => {
@@ -500,11 +504,46 @@ export default function MessagesSysteme() {
     },
   ]
 
-  return (
-    <div className={`ms-page${darkMode ? '' : ' ms-clair'}`}>
-      <PageCulturalBand pathname="/system-messages" />
-      <div className="ms-lisiere" aria-hidden="true" />
+  const entrepriseActive = entreprises.find((ent) => ent.id === entrepriseChoisie) || null
+  const choisirEntreprise = (choix) => {
+    const id = typeof choix === 'string' ? choix : choix?.id
+    const entreprise = entreprises.find((ent) => ent.id === id) || null
+    if (id && !entreprise) return
+    setEntrepriseChoisie(entreprise?.id || null)
+    try {
+      localStorage.setItem('admin', JSON.stringify({ ...admin, selectedEnterprise: entreprise }))
+      if (entreprise) localStorage.setItem(`last_enterprise_id_${admin.id}`, entreprise.id)
+      else {
+        localStorage.removeItem(`last_enterprise_id_${admin.id}`)
+        localStorage.removeItem('last_enterprise_id')
+      }
+    } catch { /* Le contexte local reste facultatif. */ }
+  }
+  const deconnexion = async () => {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) throw error
+      localStorage.removeItem('admin')
+      localStorage.removeItem('last_enterprise_id')
+      localStorage.removeItem('selected_enterprise_id')
+      navigate('/login')
+    } catch {
+      setAvis({ ton: 'erreur', texte: 'Déconnexion impossible. Réessayez dans un instant.' })
+    }
+  }
+  const nomAdmin = [admin.first_name, admin.last_name].filter(Boolean).join(' ') || admin.email || 'Administrateur'
+  const rail = <SidebarUnique
+    admin={admin} sections={sectionsNavAdmin({ admin, moduleActif: () => true })}
+    nomAdmin={nomAdmin} initialeAdmin={nomAdmin.charAt(0).toUpperCase()}
+    darkMode={darkMode} surTheme={toggleTheme} surDeconnexion={deconnexion}
+    entreprises={entreprises} entrepriseActive={entrepriseActive} surEntreprise={choisirEntreprise}
+  />
 
+  return (
+    <CoqueAdmin sidebar={rail}>
+    <div className={`ms-page${darkMode ? '' : ' ms-clair'}`}>
+      <div className="ms-cadre">
+      <div className="ms-cadre-motif" data-cultural-motif="korhogo" aria-hidden="true" />
       <header className="ms-entete">
         <button
           type="button"
@@ -533,23 +572,13 @@ export default function MessagesSysteme() {
               ? 'aucune annonce à l’écran'
               : `${compteAnnonces.actives} annonce${compteAnnonces.actives > 1 ? 's' : ''} à l’écran`}
           </span>
-          <button
-            type="button"
-            className="ms-theme"
-            role="switch"
-            aria-checked={darkMode}
-            onClick={toggleTheme}
-            aria-label={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
-            title={darkMode ? 'Thème clair' : 'Thème sombre'}
-          >
-            {darkMode ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
-          </button>
         </div>
       </header>
+      </div>
 
       <main className="ms-coque">
         {/* ── le seuil ───────────────────────────────────── */}
-        <section className="ms-seuil" aria-label="Période et accès rapides">
+        <section className="ms-seuil" aria-label="Période des envois">
           <div className="ms-seuil-groupe">
             <span className="ms-seuil-libelle">Période des envois</span>
             <div className="ms-segments" role="group" aria-label="Période analysée">
@@ -566,11 +595,6 @@ export default function MessagesSysteme() {
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="ms-raccourcis">
-            <span className="ms-seuil-libelle">Aller à</span>
-            <RaccourcisPages compact />
           </div>
 
           <button
@@ -1066,7 +1090,6 @@ export default function MessagesSysteme() {
         </span>
       </footer>
 
-      <PageCulturalBand pathname="/system-messages" placement="bottom" />
 
       {/* ── les fenêtres de suppression ─────────────────── */}
       {suppression?.type === 'annonce' && (
@@ -1164,5 +1187,6 @@ export default function MessagesSysteme() {
         </FenetreModale>
       )}
     </div>
+    </CoqueAdmin>
   )
 }

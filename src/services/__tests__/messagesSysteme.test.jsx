@@ -371,17 +371,18 @@ describe('2. la toile de korhogo', () => {
     expect(culturalMotifForPath('/analytics')).toBe('korhogo')
   })
 
-  it('pose le vrai bandeau, en haut et en bas', () => {
+  it('préserve le motif Korhogo en cadre autour du titre', () => {
     const html = renderToStaticMarkup(<PageCulturalBand pathname="/system-messages" />)
     expect(html).toContain('data-cultural-motif="korhogo"')
     expect(html).toContain('<svg')
-    expect(PAGE).toContain('<PageCulturalBand pathname="/system-messages" />')
-    expect(PAGE).toContain('placement="bottom"')
+    expect(PAGE).toContain('className="ms-cadre-motif" data-cultural-motif="korhogo"')
+    expect(PAGE).not.toContain('<PageCulturalBand')
   })
 
-  it('garde la bascule clair/sombre propre à la page', () => {
+  it('confie la bascule de thème au rail partagé', () => {
     expect(PAGE).toContain('useTheme')
-    expect(PAGE).toContain('role="switch"')
+    expect(PAGE).toContain('surTheme={toggleTheme}')
+    expect(PAGE).not.toContain('className="ms-theme"')
     expect(CSS).toContain('.ms-page.ms-clair')
     expect(CSS).toMatch(/--ms-fumee:/)
     expect(CSS).toMatch(/--ms-ecru:/)
@@ -392,6 +393,17 @@ describe('2. la toile de korhogo', () => {
 // ═══════════════════════════════════════════════════════════
 // 3. LA BIBLIOTHÈQUE
 // ═══════════════════════════════════════════════════════════
+
+describe('la coque de navigation partagée', () => {
+  it('affiche le rail, sans raccourcis ni bascule dans l’en-tête', async () => {
+    await ouvrir()
+    expect(hote.querySelector('.coque-admin > .sb .sb-rail')).not.toBeNull()
+    expect(hote.querySelector('.ms-raccourcis')).toBeNull()
+    expect(hote.querySelector('.ms-entete .ms-theme')).toBeNull()
+    expect(hote.querySelector('.sb-rail button[aria-label="Passer en mode clair"]')).not.toBeNull()
+    expect(hote.querySelectorAll('.ms-onglet')).toHaveLength(3)
+  })
+})
 
 describe('3. ce que les trois sources disent', () => {
   it('nomme les types, priorités, cibles et gravités', () => {
@@ -780,10 +792,9 @@ describe('7. la toile, à la lecture', () => {
     expect(CSS).toContain('prefers-reduced-motion')
   })
 
-  it('garde les raccourcis en haut, jamais en bas', () => {
-    const positions = [...PAGE.matchAll(/<RaccourcisPages[^>]*>/g)].map((m) => m.index)
-    expect(positions).toHaveLength(1)
-    const pied = PAGE.indexOf('<footer className="ms-pied"')
-    expect(positions[0]).toBeLessThan(pied)
+  it('remplace les raccourcis par la coque et le rail partagés', () => {
+    expect(PAGE).not.toContain('<RaccourcisPages')
+    expect(PAGE).toContain('<CoqueAdmin sidebar={rail}>')
+    expect(PAGE).toContain('<SidebarUnique')
   })
 })

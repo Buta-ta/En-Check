@@ -1,0 +1,74 @@
+/* Messages système : papier, encre et Korhogo, sans toucher aux envois. */
+.ms-page.ms-page {
+  --ms-fumee: var(--charte-sable); --ms-fumee-2: var(--charte-surface2);
+  --ms-carte: var(--charte-surface); --ms-carte-2: var(--charte-surface2);
+  --ms-creux: var(--charte-surface); --ms-coton: var(--charte-encre);
+  --ms-coton-doux: var(--charte-encre); --ms-faible: var(--charte-douce);
+  --ms-ocre: var(--charte-texte); --ms-terre: var(--charte-texte); --ms-or: var(--charte-texte);
+  --ms-vert: var(--charte-succes); --ms-attente: var(--charte-alerte); --ms-alerte: var(--charte-erreur);
+  --ms-lete: var(--charte-erreur); --ms-encre: var(--charte-encre); --ms-ecru: var(--charte-surface);
+  --ms-ecru-2: var(--charte-surface2); --ms-encre-douce: var(--charte-douce);
+  --ms-ligne: var(--charte-bordure); --ms-ligne-forte: var(--charte-encre); --ms-trait: var(--charte-bordure);
+  background: var(--charte-sable); color: var(--charte-encre); font-family: var(--charte-police);
+}
+.ms-cadre { --ms-cadre-epaisseur: 26px; position: relative; padding: var(--ms-cadre-epaisseur); }
+.ms-cadre-motif { position: absolute; inset: 0; background: url('/images/entreprises-korhogo.svg') repeat; background-size: auto var(--ms-cadre-epaisseur); pointer-events: none; }
+.ms-cadre .ms-entete { position: relative; background: var(--charte-surface); border: var(--charte-trait) solid var(--charte-encre); }
+.ms-page :is(.ms-titre, .ms-vue-titre, .ms-vide-titre, .ms-fenetre-titre, .ms-stele-nombre) { font-family: var(--charte-police); color: var(--charte-encre); }
+.ms-page :is(.ms-titre, .ms-vue-titre) { display: table; position: relative; font-weight: 700; border-bottom: 2px solid var(--charte-encre); }
+.ms-page :is(.ms-titre, .ms-vue-titre)::after { content: ''; position: absolute; left: 0; right: 0; bottom: -5px; border-bottom: 1px solid var(--charte-encre); transform: rotate(-.5deg); }
+.ms-page .ms-titre { font-size: var(--charte-taille-titre); }
+.ms-page .ms-titre span { color: var(--charte-encre); }
+.ms-page .ms-sous-titre { font-size: var(--charte-taille-corps); }
+.ms-page .ms-steles { gap: var(--charte-espace-5); }
+.ms-page .ms-stele {
+  overflow: visible; padding: var(--charte-espace-6) var(--charte-espace-5) var(--charte-espace-5);
+  border: 2px solid var(--charte-encre); border-radius: 0; background-color: var(--charte-surface);
+  background-image: linear-gradient(to bottom, var(--charte-surface2) 0 14px, transparent 14px);
+  box-shadow: var(--charte-ombre-dure);
+}
+.ms-page .ms-stele::before, .ms-page .ms-stele[data-ton]::before {
+  content: ''; position: absolute; inset: auto -5px -5px auto; width: 20px; height: 20px;
+  background: linear-gradient(135deg, transparent 49%, var(--charte-sable) 50%); pointer-events: none;
+}
+.ms-page .ms-stele::after { content: ''; position: absolute; inset: auto -2px -2px auto; width: 14px; height: 14px; border: 0; background: linear-gradient(135deg, var(--charte-surface2) 0 44%, var(--charte-encre) 45% 50%, transparent 51%); pointer-events: none; }
+.ms-page .ms-stele-nombre { font-variant-numeric: tabular-nums; }
+.ms-page .ms-stele-libelle, .ms-page .ms-stele-note { font-size: var(--charte-taille-micro); }
+.ms-page :is(.ms-seuil, .ms-vue) { border: 2px solid var(--charte-encre); border-radius: 0; background: var(--charte-surface); box-shadow: var(--charte-ombre-dure); }
+.ms-page .ms-vue { padding: var(--charte-espace-5); }
+.ms-page .ms-cartouche-ecru { border: 1px solid var(--charte-bordure); border-radius: 0; background: var(--charte-surface2); color: var(--charte-encre); }
+.ms-page :is(.ms-cartouche-titre, .ms-cartouche-entete, .ms-champ-libelle, .ms-son) { color: var(--charte-encre); border-color: var(--charte-bordure); }
+.ms-page :is(.ms-champ input, .ms-champ select, .ms-champ textarea, .ms-date select) { color: var(--charte-encre); background: var(--charte-surface); border: 1px solid var(--charte-douce); border-radius: var(--charte-rayon-champ); font-size: var(--charte-taille-corps); }
+.ms-page :is(.ms-champ input, .ms-champ textarea)::placeholder { color: var(--charte-douce); }
+.ms-page :is(.ms-bouton, .ms-bouton-creux, .ms-retour, .ms-onglet, .ms-segment) { border: 2px solid var(--charte-encre); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); color: var(--charte-encre); box-shadow: none; }
+.ms-page .ms-bouton { background: var(--charte-aplat); color: var(--charte-blanc); box-shadow: var(--charte-ombre-dure); }
+.ms-page .ms-bouton--danger { color: var(--charte-erreur); border-color: var(--charte-erreur); background: var(--charte-surface); box-shadow: none; }
+.ms-page :is(.ms-onglet[data-actif='oui'], .ms-segment[data-actif='oui']) { background: var(--charte-encre); color: var(--charte-sable); }
+.ms-page .ms-pastille i[data-etat='ok'] { box-shadow: none; }
+.ms-page :is(.ms-annonce-marque[data-type='info'], .ms-envoi-marque, .ms-envoi[data-gravite='info'] .ms-envoi-gravite) { color: var(--charte-texte); }
+.ms-page .ms-envoi[data-gravite='info'] { border-left-color: var(--charte-texte); }
+.ms-page .ms-envoi[data-gravite='critical'] .ms-envoi-gravite, .ms-page .ms-envoi-compte[data-ok='non'] { color: var(--charte-erreur); }
+.ms-page .ms-envoi-compte { color: var(--charte-succes); }
+.ms-page :focus-visible { outline: 2px solid var(--charte-texte); outline-offset: 2px; }
+@media (max-width: 600px) { .ms-cadre { --ms-cadre-epaisseur: 16px; } .ms-page .ms-vue { padding: var(--charte-espace-4); } }
+.ms-page :is(.ms-destinataires, .ms-destinataires svg, .ms-case-ligne strong, .ms-apercu-titre, .ms-apercu-marque, .ms-apercu-bandeau strong, .ms-apercu-entete, .ms-apercu-contenu strong) { color: var(--charte-encre); }
+.ms-page :is(.ms-case-ligne small, .ms-apercu-bandeau small, .ms-apercu-contenu small) { color: var(--charte-douce); }
+.ms-page :is(.ms-apercu-bandeau, .ms-apercu-push) { background: var(--charte-surface); border-color: var(--charte-bordure); }
+.ms-page .ms-apercu-push[data-gravite='info'] { border-left-color: var(--charte-texte); }
+.ms-page .ms-apercu-push[data-gravite='warning'], .ms-page .ms-apercu-bandeau[data-type='maintenance'] { border-left-color: var(--charte-alerte); }
+.ms-page .ms-apercu-push[data-gravite='critical'], .ms-page .ms-apercu-bandeau[data-priorite='haute'] { border-left-color: var(--charte-erreur); }
+.ms-page .ms-apercu-bandeau[data-type='mise_a_jour'] { border-left-color: var(--charte-succes); }
+.ms-page .ms-apercu-appli { background: var(--charte-aplat); color: var(--charte-blanc); }
+.ms-page .ms-case { border-color: var(--charte-encre); color: var(--charte-encre); }
+.ms-page .ms-case[aria-checked='true'] { background: var(--charte-encre); border-color: var(--charte-encre); color: var(--charte-sable); }
+.ms-page :is(.ms-annonce-titre, .ms-registre-nombre) { font-family: var(--charte-police); }
+.ms-page.ms-clair .ms-etiquette[data-ton='attente'] { color: var(--charte-alerte); }
+.ms-page.ms-clair .ms-etiquette[data-ton='or'] { color: var(--charte-texte); }
+.ms-page.ms-clair .ms-etiquette[data-ton='lete'] { color: var(--charte-erreur); }
+.ms-page .ms-sante-criteres li[data-ok='non'] .ms-sante-valeur, .ms-page .ms-confirmation-envoi strong { color: var(--charte-erreur); }
+.ms-page :is(.ms-courriel-erreur, .ms-confirmation-envoi) { color: var(--charte-erreur); border-color: var(--charte-erreur); background: var(--charte-surface2); }
+.ms-page .ms-puces li { color: var(--charte-succes); border-color: var(--charte-succes); background: var(--charte-surface); }
+[data-theme='dark'] .ms-page input[type='datetime-local'] { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) {
+  .ms-page *, .ms-page *::before, .ms-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
