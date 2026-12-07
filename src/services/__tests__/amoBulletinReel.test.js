@@ -238,3 +238,40 @@ describe('AMO — la paie réelle la retient enfin', () => {
     expect(b.amo_raison).toMatch(/illisible/i)  // et le dit
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CE QUE LE SALARIÉ REÇOIT VRAIMENT : la remontée jusqu'au bulletin
+// ═══════════════════════════════════════════════════════════════════════════
+// Les tests précédents portent sur `TaxationService`. Celui-ci vérifie que
+// `PayrollService.buildPayrollSlip` -- le producteur du document remis --
+// ne reperd pas l'information en chemin.
+describe('bulletin remis — la ventilation et le coût survivent au transport', () => {
+  it('9. la ventilation et le coût réel atteignent le bulletin final', async () => {
+    const PayrollService = (await import('../payrollService')).default
+
+    configurer({ amo: AMO_16K, tauxRisques: 2 })
+
+    const bulletin = await PayrollService.buildPayrollSlip({
+      employee: SALARIE,
+      profile: { salary_type: 'monthly', base_salary: BRUT },
+      settings: {},
+      enCheckData: {},
+      periodStart: '2026-04-01',
+      periodEnd: '2026-04-30',
+    })
+
+    // La ventilation traverse.
+    expect(bulletin.ventilation).toBeTruthy()
+    expect(bulletin.ventilation.risques).toBe(4793)
+    expect(bulletin.ventilation.amo).toBe(1067)
+    expect(bulletin.taux_risques_renseigne).toBe(true)
+
+    // Le coût employeur inclut les risques : 239 674 + 36 910 + 4 793 + 1 067
+    expect(bulletin.employerCost).toBe(239674 + 36910 + 4793 + 1067)
+
+    // Les lignes AMO figurent bien dans les retenues du salarié.
+    const codes = bulletin.deductions.map(d => d.code)
+    expect(codes).toContain('AMO_SAL')
+    expect(bulletin.amo.part_salariale_mensuelle).toBe(267)
+  })
+})
