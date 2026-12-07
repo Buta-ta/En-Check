@@ -5,22 +5,23 @@ import AdminMfaRecovery from '../components/AdminMfaRecovery'
 import AdminAccountOperations from '../components/AdminAccountOperations'
 import AdminInvitations from '../components/AdminInvitations'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Search, ShieldCheck, Users, X,
   Plus, History, Building2, KeyRound, User,
-  Sun, Moon, ArrowUpRight, ArrowLeft, Lock, UserPlus,
+  ArrowUpRight, ArrowLeft, Lock, UserPlus,
   Crown, UserCog, Eye,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
-import PageCulturalBand from '../components/PageCulturalBand'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import {
   AbomeyBlasonSvg, AbomeyCoinSvg, CourbeOnduleeSvg, CaurisEtatSvg,
 } from '../components/AbomeySvg'
 import EmployeeProfilePhoto from '../components/EmployeeProfilePhoto'
 import AdminsLoadingScreen from '../components/AdminsLoadingScreen'
-import RaccourcisPages from '../components/RaccourcisPages'
 import AdminExplication from '../components/AdminExplication'
 import AdminSceau from '../components/AdminSceau'
 import {
@@ -64,6 +65,10 @@ function depuis(iso) {
 export default function AdminAccounts() {
   const { darkMode, toggleTheme } = useTheme()
   const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [contexte, setContexte] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('admin') || 'null') } catch { return null }
+  })
   const [me, setMe] = useState(null),
     [rows, setRows] = useState([]),
     [enterprises, setEnterprises] = useState([])
@@ -109,7 +114,7 @@ export default function AdminAccounts() {
           .limit(1000),
         supabase
           .from('enterprises')
-          .select('id,name')
+          .select('id,name,logo_url,is_active')
           .order('name')
           .limit(1000),
       ])
@@ -383,6 +388,34 @@ export default function AdminAccounts() {
   const auTiroir = selected || me || null
   const cible = auTiroir
 
+  // Le contexte du rail n'est jamais une preuve d'identité ou de rôle : seul
+  // `me`, vérifié côté serveur, donne accès à la page et construit les liens.
+  const entreprisesRail = enterprises.filter((e) => e.is_active !== false)
+  const entrepriseActive = contexte?.id === me?.id
+    ? entreprisesRail.find((e) => e.id === contexte?.selectedEnterprise?.id) || null
+    : null
+  const choisirEntreprise = (choix) => {
+    const entreprise = typeof choix === 'string' ? entreprisesRail.find((e) => e.id === choix) : choix
+    const misAJour = { ...(contexte?.id === me.id ? contexte : {}), ...me, selectedEnterprise: entreprise || null }
+    setContexte(misAJour)
+    try {
+      localStorage.setItem('admin', JSON.stringify(misAJour))
+      if (entreprise?.id) localStorage.setItem(`last_enterprise_id_${me.id}`, entreprise.id)
+      else {
+        localStorage.removeItem(`last_enterprise_id_${me.id}`)
+        localStorage.removeItem('last_enterprise_id')
+      }
+    } catch { /* La navigation reste utilisable sans stockage local. */ }
+  }
+  const nomAdmin = `${me?.first_name || ''} ${me?.last_name || ''}`.trim() || me?.email || 'Administrateur'
+  const sidebar = me ? <SidebarUnique
+    admin={me} sections={sectionsNavAdmin({ admin: me, moduleActif: () => me.role === 'super_admin' })}
+    nomAdmin={nomAdmin} initialeAdmin={nomAdmin.charAt(0).toUpperCase()}
+    darkMode={darkMode} surTheme={toggleTheme}
+    entreprises={entreprisesRail} entrepriseActive={entrepriseActive} surEntreprise={choisirEntreprise}
+    surDeconnexion={() => { localStorage.removeItem('admin'); localStorage.removeItem('last_enterprise_id'); navigate('/login') }}
+  /> : null
+
   // ═══ L'ÉCRAN DE CHARGEMENT — la case des cauris ═══
   if (chargeur && !chargeurSaute) {
     return (
@@ -397,16 +430,14 @@ export default function AdminAccounts() {
   }
 
   return (
+    <CoqueAdmin sidebar={sidebar}>
     <main className={`aa-page aa-register ${darkMode ? 'aa-dark' : ''}`}>
-      {/* ═══ LA BANDE TISSÉE — pleine largeur, haute ═══ */}
-      <div className="aa-bande">
-        <PageCulturalBand pathname="/admins" />
-      </div>
-
       {/* ═══ LA GRILLE : contenu à gauche, tiroir permanent à droite ═══ */}
       <div className="aa-grille">
         <div className="aa-colonne">
           {/* ── La barre de titre ── */}
+          <div className="aa-cadre">
+          <div className="aa-cadre-motif" data-cultural-motif="abomey" aria-hidden="true" />
           <header className="aa-heading">
             <div className="aa-heading-gauche">
               <Link
@@ -438,26 +469,8 @@ export default function AdminAccounts() {
                 <Plus size={15} />
                 Nouveau
               </button>
-              <button
-                type="button"
-                className="aa-bascule"
-                role="switch"
-                aria-checked={darkMode}
-                onClick={toggleTheme}
-                aria-label={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
-                title={darkMode ? 'Thème clair' : 'Thème sombre'}
-              >
-                <span className="aa-bascule-pastille">
-                  {darkMode ? <Moon size={10} /> : <Sun size={10} />}
-                </span>
-              </button>
             </div>
           </header>
-
-          {/* ── Les raccourcis : sortir de la page sans repasser par l'accueil ── */}
-          <div className="aa-raccourcis">
-            <span className="aa-raccourcis-libelle">Aller à</span>
-            <RaccourcisPages compact excludePaths={['/admins', '/mon-compte']} />
           </div>
 
           {/* ── Les trois chiffres ── */}
@@ -851,13 +864,6 @@ export default function AdminAccounts() {
         </aside>
       </div>
 
-      {/* ═══ LA BANDE BASSE — insérée et arrondie ═══ */}
-      <div className="aa-bande-basse">
-        <div className="aa-bande-basse-cadre">
-          <PageCulturalBand pathname="/admins" placement="bottom" />
-        </div>
-      </div>
-
       {/* ═══════════════════════════════════════════════════════
           LA FICHE COMPLÈTE — plein écran
           ═══════════════════════════════════════════════════════ */}
@@ -1155,5 +1161,6 @@ export default function AdminAccounts() {
         )}
       </dialog>
     </main>
+    </CoqueAdmin>
   )
 }

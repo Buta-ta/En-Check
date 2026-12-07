@@ -1,8 +1,8 @@
 // ═══════════════════════════════════════════════════════════
 // 👤 COMPTES & ACCÈS — la mise en page et les règles
 //
-// La page a été refaite sur une maquette : bandes tissées pleine
-// largeur, trois cartes de chiffres, tableau à cinq colonnes,
+// La page a été refaite sur une maquette : cadre d’Abomey,
+// trois cartes de chiffres, tableau à cinq colonnes,
 // tiroir latéral. Ces tests tiennent ce que la refonte promet —
 // et interdisent les régressions qu'on vient de corriger.
 // ═══════════════════════════════════════════════════════════
@@ -10,6 +10,9 @@
 import { it, expect, describe } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { AbomeyFriseSvg } from '../../components/AbomeySvg'
 import {
   ROLES,
   entreprisesCouvertes,
@@ -155,20 +158,16 @@ describe('5. les trois chiffres', () => {
 // ── 6. La mise en page, vérifiée dans le code ─────────────
 
 describe('6. la page reconstruite (v3, mesurée sur la maquette)', () => {
-  it('pose une bande haute pleine largeur et une bande basse insérée', () => {
-    expect(page).toContain('className="aa-bande"')
-    expect(page).toContain('className="aa-bande-basse"')
-    expect(page).toContain('placement="bottom"')
-    // la bande haute prend la hauteur de toutes les pages, pas un gabarit propre
-    expect(css).toMatch(
-      /\.aa-register \.aa-bande \.ec-cultural-top\[data-cultural-motif='abomey'\][^}]*height:\s*var\(--aa-bande-h\)/,
-    )
-    expect(css).toMatch(/--aa-bande-h:\s*76px/)
-    // et la bande basse est insérée dans la colonne de contenu, arrondie
-    expect(css).toMatch(
-      /\.aa-register \.aa-bande-basse\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) var\(--aa-panneau-w\)/,
-    )
-    expect(css).toMatch(/\.aa-register \.aa-bande-basse-cadre\s*\{[^}]*border-radius:\s*10px/)
+  it('encadre le bloc supérieur avec Abomey et retire les bandes autonomes', () => {
+    expect(page).toContain('className="aa-cadre"')
+    expect(page).toContain('data-cultural-motif="abomey"')
+    expect(page).not.toContain('<PageCulturalBand')
+    expect(page).not.toContain('className="aa-bande"')
+    expect(page).not.toContain('className="aa-bande-basse"')
+    expect(css).toContain("url('/images/admins-abomey.svg')")
+    expect(css).toContain('background-size: auto var(--aa-cadre-epaisseur)')
+    const frise = renderToStaticMarkup(createElement(AbomeyFriseSvg)).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
+    expect(lire('public/images/admins-abomey.svg').trim()).toBe(frise)
   })
 
   it('garde le panneau à droite comme un meuble, jamais une fenêtre', () => {
@@ -419,10 +418,10 @@ describe('7. la page Mon compte', () => {
     expect(compte).toContain('to="/dashboard"')
   })
 
-  it('pose les raccourcis sur les deux pages', () => {
-    expect(page).toContain('RaccourcisPages')
+  it('retire les raccourcis du registre sans changer Mon compte', () => {
+    expect(page).not.toContain('RaccourcisPages')
     expect(compte).toContain('RaccourcisPages')
-    expect(page).toContain('className="aa-raccourcis"')
+    expect(page).not.toContain('className="aa-raccourcis"')
     expect(compte).toContain('className="aa-raccourcis"')
     // et chacun sait où il est : la page courante est marquée par le composant
     expect(css).toMatch(/\.aa-raccourcis \.abs-raccourci\[data-actif='oui'\]/)
