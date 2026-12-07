@@ -17,7 +17,7 @@
 // lisière de chevrons. Aucun envoi ne part sans dire qui il touche.
 // ═══════════════════════════════════════════════════════════
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Bell, CalendarClock, Check, CheckCircle2, Download, Info,
@@ -160,6 +160,8 @@ export default function MessagesSysteme() {
   const [suppression, setSuppression] = useState(null)
   const [confirmation, setConfirmation] = useState('')
   const [travail, setTravail] = useState(false)
+  const [erreurSuppression, setErreurSuppression] = useState('')
+  const suppressionEnCours = useRef(false)
   const [rafraichir, setRafraichir] = useState(false)
 
   const changerVue = (cle) => {
@@ -413,11 +415,14 @@ export default function MessagesSysteme() {
 
   const ouvrirSuppression = (cible) => {
     setConfirmation('')
+    setErreurSuppression('')
     setSuppression(cible)
   }
 
   const supprimer = async () => {
-    if (!suppression) return
+    if (!suppression || suppressionEnCours.current || (suppression.type === 'historique' && !confirmationValide(confirmation))) return
+    suppressionEnCours.current = true
+    setErreurSuppression('')
     setTravail(true)
     try {
       if (suppression.type === 'annonce') {
@@ -425,26 +430,31 @@ export default function MessagesSysteme() {
         if (error) throw error
         setAvis({ ton: 'ok', texte: 'Annonce supprimée : elle quitte les écrans.' })
         await chargerAnnonces()
-      } else if (suppression.type === 'envoi') {
-        const { error } = await supabase.from('push_logs').delete().eq('id', suppression.envoi.id)
+      } else if (suppression.type === 'envoi' || suppression.type === 'historique') {
+        const ids = suppression.type === 'envoi' ? [suppression.envoi.id] : suppression.ids
+        if (!ids.length) throw new Error('Aucune entrée à supprimer.')
+        const { data, error } = await supabase.rpc('encheck_supprimer_push_logs', { p_ids: ids })
         if (error) throw error
-        setAvis({ ton: 'ok', texte: 'Entrée retirée de l’historique.' })
-        await chargerEnvois()
-      } else if (suppression.type === 'historique') {
-        const { error } = await supabase
-          .from('push_logs')
-          .delete()
-          .neq('id', '00000000-0000-0000-0000-000000000000')
-        if (error) throw error
-        setEnvois([])
-        setAvis({ ton: 'ok', texte: 'L’historique des envois est vidé.' })
+        const nombre = Number.isInteger(data) ? data : 0
+        if (nombre === 0) {
+          setErreurSuppression('Aucune entrée supprimée : vérifiez vos droits ou actualisez l’historique.')
+          await chargerEnvois()
+          return
+        }
+        setAvis({
+          ton: nombre === ids.length ? 'ok' : 'erreur',
+          texte: nombre === ids.length
+            ? `${nombre} entrée${nombre > 1 ? 's' : ''} retirée${nombre > 1 ? 's' : ''} de l’historique.`
+            : `${nombre} entrée${nombre > 1 ? 's' : ''} supprimée${nombre > 1 ? 's' : ''} sur ${ids.length}. Les autres étaient absentes ou non autorisées.`,
+        })
         await chargerEnvois()
       }
       setSuppression(null)
     } catch (probleme) {
       console.error(probleme)
-      setAvis({ ton: 'erreur', texte: 'La suppression a échoué. Rien n’a été effacé.' })
+      setErreurSuppression('Impossible de confirmer la suppression. Actualisez l’historique avant de réessayer.')
     } finally {
+      suppressionEnCours.current = false
       setTravail(false)
     }
   }
@@ -838,7 +848,7 @@ export default function MessagesSysteme() {
                 <button
                   type="button"
                   className="ms-bouton ms-bouton--danger"
-                  onClick={() => ouvrirSuppression({ type: 'historique' })}
+                  onClick={() => ouvrirSuppression({ type: 'historique', ids: envois.map((log) => log.id), periode })}
                   disabled={envois.length === 0}
                 >
                   <Trash2 size={14} /> Vider l’historique
@@ -1107,6 +1117,7 @@ export default function MessagesSysteme() {
             </>
           )}
         >
+          {erreurSuppression && <p role="alert" className="ms-note ms-note--forte">{erreurSuppression}</p>}
           <p className="ms-note">
             « {suppression.annonce.titre} » disparaît des écrans à l’instant. Les personnes qui l’ont lue ne la
             reverront pas ; les autres ne la verront jamais.
@@ -1130,6 +1141,7 @@ export default function MessagesSysteme() {
             </>
           )}
         >
+          {erreurSuppression && <p role="alert" className="ms-note ms-note--forte">{erreurSuppression}</p>}
           <p className="ms-note">
             « {suppression.envoi.title} » quitte l’historique. Le téléphone qui l’a reçue la garde, et les
             compteurs de la période baissent d’autant.
@@ -1140,7 +1152,7 @@ export default function MessagesSysteme() {
       {suppression?.type === 'historique' && (
         <FenetreModale
           eyebrow="Suppression · notifications"
-          titre={`Vider ${envois.length} envoi${envois.length > 1 ? 's' : ''} de l’historique ?`}
+          titre={`Vider ${suppression.ids.length} envoi${suppression.ids.length > 1 ? 's' : ''} de l’historique ?`}
           labelledBy="ms-titre-historique"
           surFermer={() => setSuppression(null)}
           pied={(
@@ -1157,11 +1169,11 @@ export default function MessagesSysteme() {
             </>
           )}
         >
+          {erreurSuppression && <p role="alert" className="ms-note ms-note--forte">{erreurSuppression}</p>}
           <div className="ms-fenetre-alerte">
             <p className="ms-fenetre-alerte-titre">Ce qui sera effacé</p>
             <p>
-              {envois.length} entrée{envois.length > 1 ? 's' : ''} de l’historique des notifications push,
-              avec leurs compteurs d’envoi et d’échec.
+              {suppression.ids.length} entrée{suppression.ids.length > 1 ? 's' : ''} chargée{suppression.ids.length > 1 ? 's' : ''} sur les {suppression.periode} derniers jours, avec leurs compteurs d’envoi et d’échec. Les filtres de gravité et de cible ne limitent pas cette suppression. Les entrées plus anciennes ou non chargées restent conservées.
             </p>
             <p className="ms-fenetre-alerte-note">
               Les annonces, les courriels, les comptes et les pointages ne sont pas touchés.

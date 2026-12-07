@@ -115,6 +115,15 @@ const { faux } = vi.hoisted(() => {
       journal,
       tables,
       from: fabriquer,
+      rpc: async (nom, { p_ids }) => {
+        if (nom !== 'encheck_supprimer_push_logs') throw new Error('RPC inattendue')
+        const ids = new Set(p_ids)
+        const avant = tables.push_logs.length
+        tables.push_logs = tables.push_logs.filter((ligne) => !ids.has(ligne.id))
+        const nombre = avant - tables.push_logs.length
+        journal.push({ table: 'push_logs', action: 'delete', nombre, ids: p_ids })
+        return { data: nombre, error: null }
+      },
       vider() {
         journal.length = 0
         Object.keys(tables).forEach((cle) => { tables[cle] = [] })
@@ -126,6 +135,7 @@ const { faux } = vi.hoisted(() => {
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table) => faux.from(table),
+    rpc: (nom, args) => faux.rpc(nom, args),
     auth: { getSession: async () => ({ data: { session: { access_token: 'jeton-de-test' } } }) },
   },
   supabaseEmployee: { from: (table) => faux.from(table) },
@@ -712,8 +722,52 @@ describe('5. les notifications push', () => {
     await ecrire(fenetre.querySelector('input'), 'EFFACER')
     expect(confirmer.disabled).toBe(false)
     await cliquer(confirmer)
-    expect(dernier('delete', 'push_logs').appels).toContain('neq:id')
-    expect(hote.textContent).toContain('L’historique des envois est vidé')
+    expect(dernier('delete', 'push_logs').ids).toEqual(['p-1', 'p-2', 'p-3'])
+    expect(hote.textContent).toContain('3 entrées retirées de l’historique')
+  })
+
+  it('ne supprime que les entrées chargées au moment de la confirmation', async () => {
+    faux.tables.push_logs.push(envoi({ id: 'ancien', created_at: ilYA(60, 1) }))
+    await ouvrir('/system-messages?vue=push')
+    await cliquer(bouton('Vider l’historique'))
+    const fenetre = hote.querySelector('.ms-fenetre')
+    expect(fenetre.textContent).toContain('Les filtres de gravité et de cible ne limitent pas cette suppression')
+    faux.tables.push_logs.push(envoi({ id: 'nouveau', created_at: ilYA(0, 1) }))
+    await ecrire(fenetre.querySelector('input'), 'EFFACER')
+    await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Supprimer')))
+    expect(faux.tables.push_logs.map((ligne) => ligne.id)).toEqual(['ancien', 'nouveau'])
+    expect(dernier('delete', 'push_logs').ids).toEqual(['p-1', 'p-2', 'p-3'])
+  })
+
+  it('signale une suppression refusée ou sans ligne, sans faux succès', async () => {
+    await ouvrir('/system-messages?vue=push')
+    vi.spyOn(faux, 'rpc').mockResolvedValue({ data: 0, error: null })
+    await cliquer(hote.querySelector('.ms-envoi .ms-icon-bouton'))
+    const fenetre = hote.querySelector('.ms-fenetre')
+    await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Retirer')))
+    expect(fenetre.querySelector('[role="alert"]').textContent).toContain('Aucune entrée supprimée')
+    expect(hote.querySelectorAll('.ms-envoi')).toHaveLength(3)
+    expect(hote.textContent).not.toContain('entrée retirée de l’historique')
+  })
+
+  it('signale un résultat partiel sans annoncer que tout est effacé', async () => {
+    await ouvrir('/system-messages?vue=push')
+    vi.spyOn(faux, 'rpc').mockResolvedValue({ data: 1, error: null })
+    await cliquer(bouton('Vider l’historique'))
+    const fenetre = hote.querySelector('.ms-fenetre')
+    await ecrire(fenetre.querySelector('input'), 'EFFACER')
+    await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Supprimer')))
+    expect(hote.textContent).toContain('1 entrée supprimée sur 3')
+  })
+
+  it('affiche les erreurs serveur dans la fenêtre de confirmation', async () => {
+    await ouvrir('/system-messages?vue=push')
+    vi.spyOn(faux, 'rpc').mockResolvedValue({ data: null, error: { message: 'refus' } })
+    await cliquer(hote.querySelector('.ms-envoi .ms-icon-bouton'))
+    const fenetre = hote.querySelector('.ms-fenetre')
+    await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Retirer')))
+    expect(fenetre.querySelector('[role="alert"]').textContent).toContain('Impossible de confirmer la suppression')
+    expect(hote.querySelectorAll('.ms-envoi')).toHaveLength(3)
   })
 
   it('garde le son de confirmation dans les préférences', async () => {
