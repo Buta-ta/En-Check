@@ -343,7 +343,8 @@
     width: auto;
     margin: 8px 12px 0;
   }
-  .pw-bandeau { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px 12px 12px; flex-wrap: nowrap; min-width: 0; }
+  .pw-bandeau { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px 12px 12px; flex-wrap: nowrap; min-width: 0; width: 100%; }
+.pw-bandeau > * { flex-shrink: 1; min-width: 0; }
   .pw-bandeau-titre h1 { font-size: 15px; }
   .pw-bandeau button.pw-retour { width: 34px; height: 34px; }
   .pw-bandeau-entreprise {
@@ -459,3 +460,4 @@
    en lui retirant son collage — sinon on revient exactement au défaut
    constaté le 28/11.
 */
+.pw-bandeau-pays strong,.pw-bandeau-pays .pw-eyebrow{white-space:nowrap}
