@@ -3,7 +3,11 @@ import { accountRpc } from "../services/adminAccounts";
 import useAdminMfaCheckpoint from "../hooks/useAdminMfaCheckpoint";
 import AdminExplication from "./AdminExplication";
 import AdminConfirmModal from "./AdminConfirmModal";
-import { lienDeLaBorne } from "../services/bornesSupervision";
+import {
+  lienDeLaBorne,
+  verifierIdentifiantAppareil,
+  appareilsObservés,
+} from "../services/bornesSupervision";
 
 // Chaque action sur une ligne de la liste passe par une modale
 // de confirmation avec son propre motif : plus besoin de remplir
@@ -67,6 +71,12 @@ export default function AdminBornes({ enterprises = [] }) {
     [busy, setBusy] = useState(false),
     [action, setAction] = useState(null),
     [message, setMessage] = useState("");
+  //  ⚠️ CE QUE LE SERVEUR A VU, PAS CE QU'ON IMAGINE. Chargé à l'ouverture
+  //  du geste de rattachement : les appareils qui ont réellement pointé
+  //  pour cette entreprise. Il n'y a aucune preuve qui les relie à la
+  //  borne — l'administrateur reconnaît sa tablette, c'est tout.
+  const [appareils, setAppareils] = useState(null);
+  const [chargementAppareils, setChargementAppareils] = useState(false);
   const lock = useRef(false);
   const { ensureMfa, challenge } = useAdminMfaCheckpoint();
   useEffect(() => {
@@ -136,6 +146,31 @@ export default function AdminBornes({ enterprises = [] }) {
         : { p_borne_id: borne.id, p_motif: motif };
     return run(def.rpc, args).finally(() => setAction(null));
   }
+  //  Le geste de rattachement demande au serveur ce qu'il a observé. Une
+  //  lecture ratée ne doit pas empêcher la saisie manuelle : on le dit, et
+  //  on laisse le champ libre.
+  useEffect(() => {
+    if (!action || action.type !== "lier") return;
+    let vivant = true;
+    setAppareils(null);
+    setChargementAppareils(true);
+    accountRpc("encheck_borne_appareils_candidats", {
+      p_borne_id: action.borne.id,
+    })
+      .then((data) => {
+        if (vivant) setAppareils(appareilsObservés(data));
+      })
+      .catch(() => {
+        if (vivant) setAppareils(null);
+      })
+      .finally(() => {
+        if (vivant) setChargementAppareils(false);
+      });
+    return () => {
+      vivant = false;
+    };
+  }, [action]);
+
   if (challenge) return challenge;
   const creationBloquee =
     busy ||
@@ -483,9 +518,61 @@ export default function AdminBornes({ enterprises = [] }) {
             action.type === "lier"
               ? {
                   etiquette: "Identifiant de l’appareil au pointage",
-                  aide: "Celui que la tablette envoie au serveur — pas forcément le nom affiché dans la liste.",
+                  aide: "Celui que la tablette envoie au serveur — jamais le nom de la borne.",
                   placeholder: "ex. : f9486271-4fcf-445f-a695-a4edb5dfb38f",
                   maxLength: 128,
+                  //  Le même refus que le serveur, dit AVANT l'envoi.
+                  verifier: (valeur) =>
+                    verifierIdentifiantAppareil(
+                      valeur,
+                      (rows || []).map((b) => b.device_id),
+                    ).message,
+                  //  ⚠️ CE QUE LE SERVEUR A VU. Pas une preuve : une liste de
+                  //  faits. L'administrateur reconnaît sa tablette.
+                  //  Une fonction : la modale seule sait écrire dans son
+                  //  champ. Cliquer une proposition ne devine rien — ça
+                  //  remplit le champ, que l'humain peut encore corriger.
+                  propositions: ({ choisir }) =>
+                    chargementAppareils ? (
+                      <p className="aa-modal-note">Lecture des appareils…</p>
+                    ) : appareils && appareils.length > 0 ? (
+                      <>
+                        <p className="aa-modal-note">
+                          Appareils ayant réellement pointé pour cette
+                          entreprise. Aucun ne peut être « prouvé » comme
+                          étant cette borne : choisissez celui que vous
+                          reconnaissez.
+                        </p>
+                        <ul className="aa-modal-appareils">
+                          {appareils.map((a) => (
+                            <li key={a.deviceId}>
+                              <button
+                                type="button"
+                                className="aa-modal-appareil"
+                                disabled={busy || !a.utilisable}
+                                onClick={() => choisir(a.deviceId)}
+                                title={
+                                  a.utilisable
+                                    ? undefined
+                                    : `Déjà rattaché à ${a.dejaLieA}`
+                                }
+                              >
+                                <code>{a.deviceId}</code>
+                                <span>{a.description}</span>
+                                {!a.utilisable ? (
+                                  <em>déjà rattaché à {a.dejaLieA}</em>
+                                ) : null}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className="aa-modal-note">
+                        Aucun appareil observé pour cette entreprise. Saisissez
+                        l’identifiant affiché par la tablette.
+                      </p>
+                    ),
                 }
               : null
           }

@@ -389,3 +389,93 @@ export function lienDeLaBorne(borne) {
       : 'La révocation ne coupera pas le pointage : aucun appareil n’est rattaché.',
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔗 RATTACHER UN APPAREIL SANS SE MENTIR À SOI-MÊME
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// LE 7 DÉCEMBRE AU SOIR, le fondateur a rattaché sa borne à... « Borne 1 » :
+// le NOM de la borne, pas l'identifiant que la tablette envoie au pointage.
+// Le lien est devenu vert, et il ne couvrait rien.
+//
+// Pire : deux écrans se contredisaient. Le registre disait « appareil
+// rattaché », la supervision disait « aucun appareil rattaché » — parce que
+// `encheck_bornes_etat` ne rendait pas le lien. Elle n'affichait pas un fait,
+// elle affichait son ignorance.
+//
+// ⚠️ IL N'EXISTE AUCUNE PREUVE reliant un appareil à une borne.
+//   La tablette s'authentifie sous « Borne 1 » et s'annonce au pointage sous
+//   un UUID qu'elle tire elle-même. Rien dans les données ne relie les deux.
+//   J'ai d'abord cru trouver une preuve (un pointage suivant de près une
+//   connexion) : MESURÉ, le délai est de 1 à 7 secondes sur TOUS les
+//   appareils. C'est le geste normal de tout le monde. Ce module ne prétend
+//   donc pas prouver : il montre les faits, et l'humain reconnaît sa tablette.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * CET IDENTIFIANT PEUT-IL ÊTRE UN APPAREL ? — miroir exact du refus serveur.
+ *
+ * ⚠️ La même règle est écrite deux fois, ici et dans la migration. C'est
+ * volontaire : le serveur doit refuser même si l'écran est contourné, et
+ * l'écran doit expliquer AVANT que le serveur refuse. Un test vérifie que
+ * les deux textes disent la même chose.
+ *
+ * @returns {{valide:boolean, raison:string|null, message:string|null}}
+ */
+export function verifierIdentifiantAppareil(saisie, nomsDesBornes = []) {
+  const valeur = String(saisie ?? '').trim()
+  if (!valeur) {
+    return { valide: false, raison: 'vide', message: 'Saisissez un identifiant.' }
+  }
+  if (valeur.length > 128) {
+    return {
+      valide: false,
+      raison: 'trop_long',
+      message: 'Un identifiant d’appareil fait au plus 128 caractères.',
+    }
+  }
+  //  Le nom d'une borne n'est pas un identifiant d'appareil. C'est
+  //  exactement l'erreur commise le 7 décembre.
+  const noms = (nomsDesBornes || [])
+    .map((n) => String(n ?? '').trim().toLowerCase())
+    .filter(Boolean)
+  if (noms.includes(valeur.toLowerCase())) {
+    return {
+      valide: false,
+      raison: 'nom_de_borne',
+      message:
+        'C’est le nom de la borne, pas l’identifiant qu’envoie la tablette. Rattacher à un nom produit un lien qui ne coupe aucun pointage.',
+    }
+  }
+  return { valide: true, raison: null, message: null }
+}
+
+/**
+ * LES APPAREILS OBSERVÉS, tels qu'on les présente.
+ *
+ * On ne classe pas par « force de preuve » : il n'y en a pas. On classe par
+ * ce qui parle à un patron — celui qui a pointé le plus récemment.
+ */
+export function appareilsObservés(reponse) {
+  if (!reponse || reponse.ok !== true || !Array.isArray(reponse.appareils)) {
+    return []
+  }
+  return reponse.appareils.map((a) => ({
+    deviceId: texte(a.device_id),
+    pointages30j: Number(a.pointages_30j) || 0,
+    dernierPointage: instant(a.dernier_pointage),
+    derniereSession: instant(a.derniere_session),
+    dejaLieA: texte(a.deja_lie_a),
+    //  ⚠️ On ne dit jamais « preuve ». On dit ce qu'on a vu.
+    description: [
+      a.pointages_30j ? `${a.pointages_30j} pointage${a.pointages_30j > 1 ? 's' : ''} sur 30 jours` : null,
+      instant(a.dernier_pointage)
+        ? `dernier le ${instant(a.dernier_pointage).toLocaleDateString('fr-FR')}`
+        : null,
+      instant(a.derniere_session) && !a.dernier_pointage ? 'connexion sans pointage' : null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    utilisable: !texte(a.deja_lie_a),
+  }))
+}
