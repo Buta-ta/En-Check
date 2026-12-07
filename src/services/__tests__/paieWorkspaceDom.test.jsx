@@ -84,7 +84,7 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   //  retour + onglets + sélecteur Rubrique + pays/devise.
   expect(host.querySelector('.pw-retour')).toBeTruthy()
   expect(host.querySelectorAll('.pw-tabs button')).toHaveLength(3)
-  expect(host.querySelector('select[aria-label="Rubrique"]')).toBeTruthy()
+  expect(host.querySelector('button[aria-label="Rubrique"]')).toBeTruthy()
   expect(host.querySelector('.pw-bandeau-pays')).toBeTruthy()
   //  Plus de titre, plus de sous-titre, plus d'entreprise dans le bandeau.
   expect(host.querySelector('.pw-bandeau-titre')).toBeNull()
@@ -245,22 +245,29 @@ it('les contrôles sont regroupés par identifiant sans perdre les remarques', (
     { key: 'B', name: 'Emma B.', reasons: ['Aucun profil'] },
   ])
 })
-it('sélecteur Rubrique accessible et contexte entreprise explicite', async () => {
+it('badge Rubrique avec menu déroulant, accessible et contexte entreprise explicite', async () => {
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
-  // Sélecteur Rubrique : liste toutes les rubriques de la section active
-  const select = host.querySelector('select[aria-label="Rubrique"]')
-  expect(select).toBeTruthy()
-  expect(select.value).toBe('preparation')
-  const options = select.querySelectorAll('option')
-  expect(options.length).toBe(7)
-  expect([...options].map(o => o.value)).toEqual(['preparation', 'profiles', 'amo', 'amo-declaration', 'allowances', 'imports', 'preview'])
+  // Badge Rubrique : affiche la rubrique active avec son icône
+  const badge = host.querySelector('button[aria-label="Rubrique"]')
+  expect(badge).toBeTruthy()
+  expect(badge.getAttribute('aria-expanded')).toBe('false')
+  expect(badge.textContent).toContain('Rubrique : Préparation')
+  // Le menu est fermé par défaut
+  expect(host.querySelector('.pw-rubrique-menu')).toBeNull()
   expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('CG')
-  // Changer de rubrique via le sélecteur compact
-  await act(async () => {
-    select.value = 'profiles'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  expect(select.value).toBe('profiles')
+  // Ouvrir le menu Rubrique
+  await act(async () => { badge.click() })
+  expect(badge.getAttribute('aria-expanded')).toBe('true')
+  const menu = host.querySelector('.pw-rubrique-menu')
+  expect(menu).toBeTruthy()
+  const items = menu.querySelectorAll('.pw-rubrique-menu-item')
+  expect(items.length).toBe(7)
+  expect([...items].map(i => i.textContent.trim())).toEqual(['Préparation', 'Profils salariés', 'Couverture AMO', 'Déclaration AMO', 'Primes & retenues', 'Import variables', 'Fiches calculées'])
+  // Sélectionner une autre rubrique
+  const profilesItem = [...items].find(i => i.textContent.includes('Profils salariés'))
+  await act(async () => { profilesItem.click() })
+  expect(badge.textContent).toContain('Rubrique : Profils salariés')
+  expect(badge.getAttribute('aria-expanded')).toBe('false')
 })
 it('affiche toutes les anomalies, y compris après la quatrième, dans une liste regroupée', async () => {
   const issues = Array.from({ length: 6 }, (_, i) => ({ employeeId: 'A', employee: 'Emma B.', reason: `Contrôle ${i + 1}` }))
