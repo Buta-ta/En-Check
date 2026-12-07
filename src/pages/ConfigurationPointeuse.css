@@ -2234,6 +2234,9 @@
 .cp-borne-ligne--en-ligne { color: var(--cp-ok); }
 .cp-borne-ligne--hors-ligne { color: var(--cp-coton-faible); }
 
+/* jamais de contact : ni vert, ni gris de « tombée » — un mot à part */
+.cp-borne-ligne--muette { color: var(--cp-attente); }
+
 /* ── batterie, synchro, bail ── */
 
 .cp-borne-batterie,

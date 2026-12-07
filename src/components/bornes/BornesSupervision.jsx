@@ -195,11 +195,21 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
                     </td>
 
                     <td>
+                      {/*  Trois mots, pas deux : une borne qui n'a JAMAIS parlé
+                          n'est pas une borne tombée. « Muette » envoie vers
+                          l'installation ; « hors ligne » vers le réseau. */}
                       <span
-                        className={`cp-borne-ligne cp-borne-ligne--${ligne.enLigne ? 'en-ligne' : 'hors-ligne'}`}
+                        className={`cp-borne-ligne cp-borne-ligne--${
+                          ligne.enLigne
+                            ? 'en-ligne'
+                            : ligne.dejaParle
+                              ? 'hors-ligne'
+                              : 'muette'
+                        }`}
+                        title={ligne.presenceNote || undefined}
                       >
                         <i aria-hidden="true" />
-                        {ligne.enLigne ? 'En ligne' : 'Hors ligne'}
+                        {ligne.presenceMot}
                       </span>
                     </td>
 
