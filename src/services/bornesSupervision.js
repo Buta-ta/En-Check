@@ -152,8 +152,18 @@ export function ligneDeBorne(borne, maintenant = new Date()) {
     ? Math.max(0, Math.min(100, Math.round(Number(borne.batterie_pct))))
     : null
 
+  const lien = etatDuLien(borne)
+
   return {
     deviceId: texte(borne?.device_id),
+    //  ⚠️ LE LIEN, DÈS LA LIGNE. Sans lui, l'écran ne peut pas dire si
+    //  « Révoquer » coupera le pointage — et un bouton qui promet plus
+    //  qu'il ne fait est le défaut qu'on corrige.
+    liee: lien.liee,
+    deviceAlias: lien.deviceAlias ?? null,
+    coupeLePointage: lien.coupeLePointage,
+    lienPromesse: lien.promesse,
+    lienAvertissement: lien.avertissement,
     etat: etat.etat,
     etatMot: etat.mot,
     revoquee: etat.revoquee,
@@ -200,6 +210,10 @@ export function alertesDesBornes(lignes = []) {
   //  alerte, on croit superviser une flotte alors qu'on regarde un
   //  formulaire rempli.
   const muettes = (lignes || []).filter((l) => !l.revoquee && !l.dejaParle)
+  //  ⚠️ UNE BORNE NON LIÉE N'EST PAS UNE PANNE, C'EST UN MENSONGE EN PUISSANCE.
+  //  Son bouton « Révoquer » ne coupera rien : il faut le dire AVANT que
+  //  quelqu'un s'en serve, pas après. Une borne déjà révoquée est exclue —
+  //  il n'y a plus rien à couper.
   const alertes = []
   if (expirees.length) {
     alertes.push({
@@ -226,6 +240,17 @@ export function alertesDesBornes(lignes = []) {
       nombre: muettes.length,
       libelle: 'Jamais connectée',
       appareils: muettes.map((l) => l.deviceId).filter(Boolean),
+    })
+  }
+  const nonLiees = (lignes || []).filter((l) => !l.liee && !l.revoquee)
+  if (nonLiees.length) {
+    alertes.push({
+      cle: 'non_liee',
+      ton: 'attention',
+      nombre: nonLiees.length,
+      libelle: 'Révoquer ne coupera pas le pointage',
+      appareils: nonLiees.map((l) => l.deviceId).filter(Boolean),
+      detail: 'aucun appareil rattaché',
     })
   }
   return alertes
@@ -258,4 +283,109 @@ export function bornesDeLaReponse(reponse) {
   if (!reponse || reponse.ok !== true) return null
   if (!Array.isArray(reponse.bornes)) return null
   return reponse.bornes.map((borne) => ligneDeBorne(borne))
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔗 LE LIEN BORNE ↔ APPAREIL — ce que « Révoquer » fait vraiment
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// LE DÉFAUT DU 7 DÉCEMBRE
+//
+//   `encheck_borne_revoquer` pose `revoque_le` sur `pointage_bornes`.
+//   `encheck_punch` lit `employee_sessions`. Les deux noms n'ont jamais été
+//   reliés : « Borne 1 » d'un côté, un UUID de l'autre. Révoquer coupait la
+//   télémétrie, pas le pointage.
+//
+//   Le lien existe désormais (`pointage_bornes.device_alias`), et un
+//   déclencheur refuse tout pointage venu d'une borne révoquée. Mais le lien
+//   se pose à la main : tant qu'il est vide, le bouton ne coupe RIEN.
+//
+// ⚠️ CE MODULE EXISTE POUR QUE L'ÉCRAN NE PROMETTE JAMAIS PLUS.
+//   Un bouton « Révoquer » qui affirme une coupure qu'il ne fait pas est
+//   précisément le mensonge qu'on corrige. Chaque libellé ci-dessous est
+//   écrit dans cet esprit, et trois tests les verrouillent.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * CE QUE LA RÉVOCATION FERA VRAIMENT, pour cette borne.
+ *
+ * Trois cas, et le troisième est le piège : une borne DÉJÀ révoquée n'a plus
+ * rien à couper — annoncer « ne coupera pas » serait inquiétant pour rien.
+ *
+ * @param {{device_alias?:string|null, revoque_le?:string|null}} borne
+ * @returns {{liee:boolean, dejaRevoquee:boolean, coupeLePointage:boolean,
+ *            promesse:string, avertissement:string|null,
+ *            allowHref:string|null, allowHrefMot:string|null}}
+ */
+export function etatDuLien(borne) {
+  const alias = texte(borne?.device_alias)
+  const liee = Boolean(alias)
+  const dejaRevoquee = Boolean(instant(borne?.revoque_le))
+
+  //  Le serveur ne rend pas l'URL ; on la compose ici, à un seul endroit,
+  //  pour que le message et l'écran ne divergent jamais.
+  const allowHref = liee
+    ? null
+    : borne?.enterprise_id
+      ? `/?entreprise=${encodeURIComponent(borne.enterprise_id)}#pointage`
+      : null
+
+  if (dejaRevoquee) {
+    return {
+      liee,
+      dejaRevoquee: true,
+      coupeLePointage: liee,
+      promesse: liee
+        ? `Appareil ${alias} : déjà révoquée, son pointage est coupé.`
+        : 'Déjà révoquée, mais aucun appareil n’était lié : le pointage n’a jamais été coupé.',
+      avertissement: null,
+      allowHref: null,
+      allowHrefMot: null,
+    }
+  }
+
+  if (liee) {
+    return {
+      liee: true,
+      dejaRevoquee: false,
+      coupeLePointage: true,
+      promesse: `Révoquer coupera aussi le pointage de l’appareil ${alias}.`,
+      avertissement: null,
+      allowHref: null,
+      allowHrefMot: null,
+    }
+  }
+
+  return {
+    liee: false,
+    dejaRevoquee: false,
+    coupeLePointage: false,
+    promesse: 'Révoquer ne coupera PAS le pointage.',
+    avertissement:
+      'Aucun appareil n’est rattaché à cette borne. Révoquer arrête sa télémétrie, mais la tablette continuera de pointer : elle s’identifie sous un autre nom que le sien.',
+    allowHref,
+    allowHrefMot: "Rattacher l'appareil",
+  }
+}
+
+/**
+ * LA LIGNE DU REGISTRE SUPER-ADMIN — le lien, et ce qu'il permet.
+ *
+ * `encheck_bornes_lister` rend `device_alias` et `liee`. On ne relit pas la
+ * date de révocation ici : `AdminBornes` la lit déjà pour son tampon, et
+ * deux lectures d'une même vérité finissent toujours par diverger.
+ */
+export function lienDeLaBorne(borne) {
+  const alias = texte(borne?.device_alias)
+  return {
+    liee: Boolean(alias),
+    deviceAlias: alias,
+    aliasMot: alias || 'non liée',
+    //  Le mot de l'état, pour la colonne « Pointage » du registre.
+    pointageMot: alias ? 'coupé à la révocation' : 'non coupé à la révocation',
+    //  Une phrase, pas un mot : c'est une conséquence, pas un état.
+    explication: alias
+      ? 'La révocation coupera aussi le pointage de cet appareil.'
+      : 'La révocation ne coupera pas le pointage : aucun appareil n’est rattaché.',
+  }
 }

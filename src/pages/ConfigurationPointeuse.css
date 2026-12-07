@@ -2815,6 +2815,44 @@
   color: var(--cp-coton-faible);
 }
 
+/* ── le lien borne ↔ appareil, dit à côté du bouton ──
+   Deux tons, jamais la couleur seule : le texte porte le sens.
+   Une borne sans appareil rattaché voit sa révocation annoncée
+   comme inopérante AVANT qu'on clique. */
+.cpa-ligne-lien {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.cpa-ligne-lien[data-lien='non'] {
+  color: var(--cp-alerte);
+}
+
+.cpa-ligne-lien[data-lien='oui'] {
+  color: var(--cp-coton-doux);
+}
+
+.cpa-ligne-lien-mot {
+  font-weight: 700;
+}
+
+.cpa-ligne-lien-suite {
+  color: var(--cp-coton-faible);
+}
+
+.cpa-ligne-lien[data-lien='non'] .cpa-ligne-lien-suite {
+  color: inherit;
+}
+
+/* le geste qui manque se voit : contour plein, pas un fantôme */
+.cpa-bouton--lier {
+  border-width: 2px;
+  border-color: var(--cp-alerte);
+  color: var(--cp-alerte);
+  font-weight: 700;
+}
+
 .cpa-ligne-gestes {
   display: flex;
   gap: var(--charte-espace-2);
