@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   BAREME_ITS_BENIN,
+  baseImposableArrondie,
   itsBrutBenin,
   arrondiDizaine,
   redevanceOrtb,
@@ -76,6 +77,35 @@ describe('Arrondi à la dizaine — CGI art. 514', () => {
   })
 })
 
+describe('Base imposable arrondie au millier INFÉRIEUR — CGI art. 514 §4', () => {
+  it('abaisse au millier inférieur, jamais au supérieur', () => {
+    // ⭐ RÈGLE QUE J'AVAIS MANQUÉE. Le CGI arrondit la BASE au millier
+    //   inférieur AVANT le barème. L'oublier gonfle l'impôt de 80 à 150 F
+    //   par bulletin sur les trois bulletins d'EN-NOUS.
+    expect(baseImposableArrondie(239673.74)).toBe(239000)
+    expect(baseImposableArrondie(264791)).toBe(264000)
+    expect(baseImposableArrondie(310433)).toBe(310000)
+    expect(baseImposableArrondie(600999)).toBe(600000)
+    expect(baseImposableArrondie(600000)).toBe(600000)
+  })
+
+  it('laisse zéro à zéro et ne rend rien de négatif', () => {
+    expect(baseImposableArrondie(0)).toBe(0)
+    expect(baseImposableArrondie(999)).toBe(0)
+    expect(baseImposableArrondie(-5000)).toBe(0)
+  })
+
+  it('change vraiment l’impôt de mars : 22 350 et non 22 450', () => {
+    // ⭐ LE CHIFFRE JUSTE POUR MARs 2026, brut 239 673,74 :
+    //   base 239 000 → ITS 22 350 → + 1 000 F de redevance = 23 350 F.
+    //   J'avais annoncé 22 451, puis 22 450. Les deux étaient faux.
+    const r = itsTotalBenin(239673.74, 3)
+    expect(r.baseImposable).toBe(239000)
+    expect(r.itsBareme).toBe(22350)
+    expect(r.total).toBe(23350)
+  })
+})
+
 describe('Redevance ORTB — CGI art. 125-2', () => {
   it('est due en mars quel que soit le revenu, sauf s’il n’y a pas de salaire', () => {
     expect(redevanceOrtb(3, 35000)).toBe(1000)
@@ -99,27 +129,31 @@ describe('Redevance ORTB — CGI art. 125-2', () => {
 })
 
 describe('Impôt total — le chiffre opposable', () => {
-  it('mars 2026, BIYOKILA : 22 450 F de barème + 1 000 F de redevance', () => {
-    // ⭐ CE CHIFFRE CORRIGE MON ERREUR DU 24/10/2026.
-    //   J'avais annoncé 22 451 F, hors redevance, sans arrondi.
-    //   Le fiscaliste : « mars n'est pas un simple test de barème ».
+  it('mars 2026, BIYOKILA : 22 350 F de barème + 1 000 F de redevance', () => {
+    // ⭐ CE CHIFFRE CORRIGE DEUX ERREURS SUCCESSIVES.
+    //   24/10, 1re annonce : 22 451 F — hors redevance, sans arrondi.
+    //   24/10, 2e annonce : 22 450 F — arrondi à la dizaine, mais SANS
+    //   l'arrondi de la base au millier inférieur (CGI art. 514 §4).
+    //   Juste : base 239 000 → ITS 22 350 → + 1 000 F = 23 350 F.
     const r = itsTotalBenin(239673.74, 3)
-    expect(r.itsBareme).toBe(22450)
+    expect(r.itsBareme).toBe(22350)
     expect(r.redevance).toBe(1000)
-    expect(r.total).toBe(23450)
+    expect(r.total).toBe(23350)
   })
 
-  it('avril 2026, BIYOKILA : 26 810 F, sans redevance', () => {
+  it('avril 2026, BIYOKILA : 26 660 F, sans redevance', () => {
     const r = itsTotalBenin(264791, 4)
-    expect(r.itsBareme).toBe(26810)
+    expect(r.baseImposable).toBe(264000)
+    expect(r.itsBareme).toBe(26660)
     expect(r.redevance).toBe(0)
-    expect(r.total).toBe(26810)
+    expect(r.total).toBe(26660)
   })
 
-  it('octobre 2026, BIYOKILA : 35 480 F, sans redevance', () => {
+  it('octobre 2026, BIYOKILA : 35 400 F, sans redevance', () => {
     const r = itsTotalBenin(310433, 10)
-    expect(r.itsBareme).toBe(35480)
-    expect(r.total).toBe(35480)
+    expect(r.baseImposable).toBe(310000)
+    expect(r.itsBareme).toBe(35400)
+    expect(r.total).toBe(35400)
   })
 })
 

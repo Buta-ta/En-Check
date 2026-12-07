@@ -20,7 +20,8 @@
  *  - cinq tranches, 30 % sur la fraction au-delà de 500 000 F, sans 40 % ;
  *  - assiette = BRUT FISCAL, sans déduction de la CNSS salariale ;
  *  - la CNSS salariale réduit le NET, pas la BASE ;
- *  - impôt arrondi à la dizaine de francs (CGI art. 514) ;
+ *  - base imposable arrondie au millier INFÉRIEUR (CGI art. 514 §4) ;
+ *  - impôt arrondi à la dizaine la plus proche (CGI art. 514 §5) ;
  *  - redevance ORTB : 1 000 F en mars, 3 000 F en juin ;
  *    en juin seulement, les revenus imposables ≤ 60 000 F en sont exonérés.
  *
@@ -46,6 +47,20 @@ export const BAREME_ITS_BENIN = Object.freeze([
 
 /** Seuil d'exonération de la redevance ORTB, en juin, sur le revenu imposable. */
 const SEUIL_ORTB_JUIN = 60000
+
+/**
+ * Arrondi de la BASE IMPOSABLE au millier de francs INFÉRIEUR.
+ * CGI art. 514 §4. 239 673,74 F devient 239 000 F.
+ *
+ * ⚠️ CE N'EST PAS UN DÉTAIL. L'oublier gonfle l'impôt de 80 à 150 F par
+ * bulletin — mesuré sur les trois bulletins d'EN-NOUS. Sur 8 salariés et
+ * 12 mois, cela change le montant déclaré à la DGI.
+ */
+export function baseImposableArrondie(brutFiscal) {
+  const revenu = Number(brutFiscal)
+  if (!Number.isFinite(revenu) || revenu <= 0) return 0
+  return Math.floor(revenu / 1000) * 1000
+}
 
 /**
  * Impôt sur les traitements et salaires, brut, AVANT arrondi.
@@ -117,12 +132,17 @@ export function redevanceOrtb(mois, revenuImposable) {
  */
 export function itsTotalBenin(brutFiscal, mois) {
   const revenu = Number(brutFiscal) || 0
-  const impotBareme = arrondiDizaine(itsBrutBenin(revenu))
+  // ⭐ L'ORDRE COMPTE : on arrondit la BASE au millier inférieur, PUIS on
+  //   applique le barème, PUIS on arrondit l'impôt à la dizaine.
+  //   Arrondir après le barème ne donne pas le même résultat.
+  const base = baseImposableArrondie(revenu)
+  const impotBareme = arrondiDizaine(itsBrutBenin(base))
   return {
     brutFiscal: revenu,
+    baseImposable: base,
     itsBareme: impotBareme,
-    redevance: redevanceOrtb(mois, revenu),
-    total: impotBareme + redevanceOrtb(mois, revenu),
+    redevance: redevanceOrtb(mois, base),
+    total: impotBareme + redevanceOrtb(mois, base),
   }
 }
 

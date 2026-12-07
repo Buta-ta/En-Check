@@ -363,14 +363,28 @@ class TaxationService {
       return 0
     }
 
-    return Math.max(0, Math.round(taxableIncome))
+    // ⭐ 5. ARRONDI DE LA BASE AU MULTIPLE INFÉRIEUR.
+    //   Bénin, CGI art. 514 §4 : « le revenu imposable est arrondi au millier
+    //   de francs inférieur ». Un brut de 239 673,74 F s'impose donc sur
+    //   239 000 F, pas sur 239 674 F.
+    //   ⚠️ L'oublier gonfle l'impôt de 80 à 150 F PAR BULLETIN. Sur 8
+    //     salariés et 12 mois, cela change le montant déclaré à la DGI.
+    //   👉 Le multiple est lu dans la config du pays, jamais codé en dur :
+    //     d'autres pays de la zone arrondissent différemment.
+    const multipleBase = Number(calculationRules.arrondi_base_multiple) || 0
+    const baseArrondie = multipleBase > 0
+      ? Math.floor(Math.round(taxableIncome) / multipleBase) * multipleBase
+      : Math.round(taxableIncome)
+    taxableIncome = baseArrondie
+
+    return Math.max(0, taxableIncome)
   }
 
   // ═══════════════════════════════════════════════════════════
   // 📈 4. IMPÔT SUR LE REVENU
   // ═══════════════════════════════════════════════════════════
 
-  static calculateIncomeTax(taxableIncome, taxBrackets, calculationRules, fiscalParts = 1) {
+  static calculateIncomeTax(taxableIncome, taxBrackets, calculationRules, fiscalParts = 1, moisDePaie = 0) {
     if (!taxBrackets || taxBrackets.length === 0) {
       return {
         totalTax: 0,
@@ -403,6 +417,9 @@ class TaxationService {
       }
     }
 
+    // ⭐ ON ARRÊTE ICI SI LE REVENU EST NUL : mais l'appelant a besoin de la
+    //   même forme de sortie que le cas normal, sinon un bulletin à zéro
+    //   affiche `undefined` là où les autres affichent 0.
     const method = calculationRules?.tax_calculation_method || 'progressive'
 
     const sf = calculationRules?.situation_famille
@@ -421,7 +438,7 @@ class TaxationService {
         calculationRules,
         enQuotient ? fiscalParts : 1,
       )
-      return this._appliquerAjustementsSurImpot(resultat, calculationRules, fiscalParts, taxableIncome)
+      return this._appliquerAjustementsSurImpot(resultat, calculationRules, fiscalParts, taxableIncome, moisDePaie)
     }
 
     return {
@@ -600,13 +617,23 @@ class TaxationService {
    *
    *   ⚠️ Une réduction ne rend pas d'argent : l'impôt s'arrête à ZÉRO.
    */
-  static _appliquerAjustementsSurImpot(resultat, calculationRules, fiscalParts, taxableIncome) {
+  static _appliquerAjustementsSurImpot(resultat, calculationRules, fiscalParts, taxableIncome, moisDePaie = 0) {
     const sf = calculationRules?.situation_famille
     const majoration = Number(calculationRules?.majoration_impot_percent) || 0
     const appReductionFixe = sf?.type === 'parts' && sf.application === 'reduction'
     const appReductionTaux  = sf?.type === 'parts' && sf.application === 'reduction_taux'
 
-    if (majoration <= 0 && !appReductionFixe && !appReductionTaux) return resultat
+    // ⭐ LA SORTIE RAPIDE DÉPENDAIT DE DEUX RÉGLES SEULEMENT.
+    //   Elle sautait donc l'arrondi du montant exigible et la redevance
+    //   mensuelle, ajoutés le 24/10/2026 : sur un pays sans majoration en
+    //   pourcentage (le Bénin), la redevance ORTB n'était JAMAIS produite.
+    //   Un early-return qui énumère les règles existantes casse en silence
+    //   dès qu'on en ajoute une. Il doit lister TOUT ce qui s'applique.
+    const arrondiImpot = Number(calculationRules?.arrondi_impot_multiple) || 0
+    const aRedevance = !!calculationRules?.redevance_mensuelle
+
+    if (majoration <= 0 && !appReductionFixe && !appReductionTaux
+        && arrondiImpot <= 0 && !aRedevance) return resultat
 
     // ⭐ LA MAJORATION SE CALCULE SUR L'IMPÔT **BRUT**.
     //   Cameroun : les Centimes Additionnels Communaux sont « un supplément
@@ -671,12 +698,42 @@ class TaxationService {
       if (totalTax > maximum) totalTax = Math.round(maximum)
     }
 
+    // ⭐ ARRONDI DU MONTANT EXIGIBLE À UN MULTIPLE (Bénin : dizaine la plus
+    //   proche, CGI art. 514 §5). Lu dans la config : un autre pays peut
+    //   arrondir au franc supérieur, ou pas du tout.
+    const multipleImpot = Number(calculationRules?.arrondi_impot_multiple) || 0
+    if (multipleImpot > 0) {
+      totalTax = Math.round(totalTax / multipleImpot) * multipleImpot
+    }
+
+    // ⭐ MAJORATION FIXE PAR MOIS DE PAIE (Bénin : redevance ORTB).
+    //   1 000 F sur les salaires de mars, 3 000 F sur ceux de juin.
+    //   ⚠️ Ce n'est PAS un pourcentage : le champ générique
+    //     `majoration_impot_percent` ne sait pas l'exprimer.
+    //   ⚠️ Elle porte sur le MOIS DE PAIE, pas sur le mois de travail.
+    let redevance = 0
+    if (moisDePaie > 0 && taxableIncome > 0) {
+      const bareme = calculationRules?.redevance_mensuelle
+      if (bareme && typeof bareme === 'object') {
+        const montant = Number(bareme[String(moisDePaie)]) || 0
+        const seuil = Number(bareme.seuil_exoneration) || 0
+        // ⚠️ Le seuil ne s'applique QUE si la règle le prévoit : au Bénin,
+        //   l'exonération joue en juin (≤ 60 000 F) mais PAS en mars.
+        const seuilDuMois = Number(bareme[`seuil_${moisDePaie}`]) || 0
+        if (!(seuilDuMois > 0 && taxableIncome <= seuilDuMois)) {
+          if (!(seuil > 0 && taxableIncome <= seuil)) redevance = montant
+        }
+      }
+    }
+    totalTax += redevance
+
     return {
       ...resultat,
       totalTax,
       impots_brut: resultat.totalTax,
       ...(majoration > 0 ? { majoration_impot: impotsBrut - resultat.totalTax } : {}),
       ...(reduction > 0 ? { reduction_famille: Math.round(reduction) } : {}),
+      ...(redevance > 0 ? { redevance_fixe: redevance } : {}),
       ...(reductionEncadree ? { reduction_plafonnee: true } : {}),
       effectiveRate:
         taxableIncome > 0 ? Math.round((totalTax / taxableIncome) * 100 * 100) / 100 : 0,
@@ -736,7 +793,7 @@ class TaxationService {
   // 💵 5. CALCUL GLOBAL DU BULLETIN
   // ═══════════════════════════════════════════════════════════
 
-  static async calculateDetailedPayslip(enterpriseId, employee, profile, grossSalary) {
+  static async calculateDetailedPayslip(enterpriseId, employee, profile, grossSalary, options = {}) {
     try {
       const config = await this.getEnterprisePayrollConfig(enterpriseId)
 
@@ -760,11 +817,17 @@ class TaxationService {
         config.calculationRules?.situation_famille?.type === 'parts' &&
         !employee?.marital_status
 
+      // ⭐ LE MOIS DE PAIE ENTRE DANS LE CALCUL. Certaines retenues ne sont
+      //   dues que certains mois (Bénin : redevance ORTB en mars et en juin).
+      //   Sans cette information, le moteur ne peut pas les produire.
+      const moisDePaie = Number(options?.moisDePaie) || 0
+
       const taxCalculation = this.calculateIncomeTax(
         taxableIncome,
         config.taxBrackets,
         config.calculationRules,
-        fiscalParts
+        fiscalParts,
+        moisDePaie
       )
 
       const netSalary = grossSalary - contributions.totalEmployee - taxCalculation.totalTax

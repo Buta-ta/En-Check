@@ -14,7 +14,8 @@ après avis du fiscaliste.*
 | Assiette | **brut fiscal, sans déduction de la CNSS salariale** | **position de travail** — la disposition écrite manque encore |
 | Abattement | **aucun** | validé |
 | Quotient familial | **aucun** | validé |
-| Arrondi de l'ITS | à la dizaine de francs (CGI art. 514) | à confirmer par le praticien |
+| **Arrondi de la base** | **au millier inférieur** (CGI art. 514 §4) | texte lu et appliqué |
+| **Arrondi de l'ITS** | **à la dizaine la plus proche** (CGI art. 514 §5) | texte lu et appliqué |
 | Redevance ORTB | 1 000 F mars · 3 000 F juin | **validé** |
 | CNSS salariée | 3,6 % — réduit le NET, pas la base | validé |
 | CNSS patronale | 15,4 % | taux validé, **assiette et plafond non démontrés** |
@@ -28,11 +29,31 @@ après avis du fiscaliste.*
 |---|---|
 | 57 557 F retenus en moins sur les salariés | ❌ **faux** — oubliait la redevance ORTB de mars, et 109 498 F de trop-perçu patronal |
 | 134 429 F non provisionnés côté employeur | ❌ **faux** — ne tenait pas compte du trop-versé d'octobre |
-| 5 228 F d'écart entre les deux lectures de la CNSS | ✔️ exact, mais ce n'est plus la question posée |
-| 22 451 F d'ITS en mars | ❌ **faux** — c'est **22 450**, et il faut ajouter **1 000 F** de redevance |
+| 5 228 F d'écart entre les deux lectures de la CNSS | ❌ **faux** — 5 220 F avec les arrondis |
+| 22 451 F d'ITS en mars | ❌ **faux** — c'est **22 350**, plus **1 000 F** de redevance |
 
 **Ce document remplace ces chiffres.** Ils sont recalculés une deuxième fois,
 avec les règles du fiscaliste.
+
+---
+
+## ⚠️ Une règle qui manquait, et qu'un texte a révélée
+
+Le CGI béninois **article 514 §4** arrondit **la base imposable au millier
+inférieur**, avant d'appliquer le barème.
+
+**J'ai fait trois calculs successifs pour les mêmes bulletins :**
+
+| Version | Base imposée | ITS de mars (BIYOKILA) |
+|---|---|---|
+| 1re — sans aucun arrondi | 239 673,74 | 22 451 |
+| 2e — arrondi à la dizaine seulement | 239 673,74 | 22 450 |
+| **3e — base au millier inférieur** | **239 000** | **22 350** |
+
+**100 F d'écart sur un seul bulletin, et je ne l'avais pas vu.** L'erreur ne
+venait pas d'une lecture fautive : elle venait d'une **règle que je ne
+connaissais pas** et que j'ai cherchée parce que le fiscaliste a demandé une
+recette, pas une estimation.
 
 ---
 
@@ -43,12 +64,13 @@ avec les règles du fiscaliste.
 | | BIYOKILA | lula | BAYLE |
 |---|---|---|---|
 | Brut | 239 674 | 35 032 | **0** |
-| ITS de barème (arrondi) | **22 450** | 0 | 0 |
+| **Base imposable** (millier inf.) | **239 000** | 35 000 | 0 |
+| ITS de barème (dizaine) | **22 350** | 0 | 0 |
 | Redevance ORTB | **1 000** | **1 000** | **0** |
 | CNSS salariée 3,6 % | **8 628** | **1 261** | 0 |
-| **Total dû par le salarié** | **32 078** | **2 261** | **0** |
+| **Total dû par le salarié** | **31 978** | **2 261** | **0** |
 | Retenu sur le bulletin | **0** | **0** | 0 |
-| **Écart** | **+32 078** | **+2 261** | **0** |
+| **Écart** | **+31 978** | **+2 261** | **0** |
 | Employeur dû (19,4 %) | **46 497** | **6 796** | 0 |
 | Employeur versé | **0** | **0** | 0 |
 | **Écart employeur** | **+46 497** | **+6 796** | **0** |
@@ -62,12 +84,13 @@ avec les règles du fiscaliste.
 | | BIYOKILA | BAYLE |
 |---|---|---|
 | Brut | 264 791 | 53 533 |
-| ITS de barème | **26 810** | 0 |
+| **Base imposable** (millier inf.) | **264 000** | 53 000 |
+| ITS de barème | **26 660** | 0 |
 | Redevance ORTB | 0 | 0 |
 | CNSS salariée 3,6 % | **9 532** | **1 927** |
-| **Total dû par le salarié** | **36 342** | **1 927** |
+| **Total dû par le salarié** | **36 192** | **1 927** |
 | Retenu sur le bulletin | **19 806** | **3 000** |
-| **Écart** | **+16 536** | **−1 073** |
+| **Écart** | **+16 386** | **−1 073** |
 | Employeur dû (19,4 %) | **51 369** | **10 385** |
 | Employeur versé | **4 500** | **4 500** |
 | **Écart employeur** | **+46 869** | **+5 885** |
@@ -80,12 +103,13 @@ avec les règles du fiscaliste.
 | | BIYOKILA |
 |---|---|
 | Brut | 310 433 |
-| ITS de barème | **35 480** |
+| **Base imposable** (millier inf.) | **310 000** |
+| ITS de barème | **35 400** |
 | Redevance ORTB | 0 |
 | CNSS salariée 3,6 % | **11 176** |
-| **Total dû par le salarié** | **46 656** |
+| **Total dû par le salarié** | **46 576** |
 | Retenu sur le bulletin | **36 904** |
-| **Écart** | **+9 752** |
+| **Écart** | **+9 672** |
 | Employeur dû (19,4 %) | **60 224** |
 | Employeur versé | **84 842** |
 | **Écart employeur** | **−24 618** |
@@ -100,15 +124,15 @@ avec les règles du fiscaliste.
 
 | | Montant |
 |---|---|
-| **Salariés — retenu en moins** | **60 627 F** |
+| **Salariés — retenu en moins** | **60 297 F** |
 | Salariés — retenu en trop | **1 073 F** |
-| **Salariés — solde net à régulariser** | **59 554 F** |
+| **Salariés — solde net à régulariser** | **59 224 F** |
 | **Employeur — non provisionné** | **105 447 F** |
 | **Employeur — trop versé** | **24 618 F** |
 | **Employeur — solde net** | **80 829 F** |
 
 **Vérification arithmétique :**
-32 078 + 2 261 + 16 536 + 9 752 − 1 073 = **59 554**
+31 978 + 2 261 + 16 386 + 9 672 − 1 073 = **59 224**
 46 497 + 6 796 + 46 869 + 5 885 − 24 618 = **80 829**
 
 ---
