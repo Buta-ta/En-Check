@@ -244,7 +244,10 @@ it('les contrôles sont regroupés par identifiant sans perdre les remarques', (
 })
 it('médaillons de navigation accessibles et contexte entreprise explicite', async () => {
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
-  expect(host.querySelectorAll('.pw-coin-tab')).toHaveLength(5)
+  // 6 médaillons depuis l'ajout de « Couverture AMO » (24/10/2026).
+  // Ce compte est un CONTRAT : il vérifie que la barre rend bien tous les
+  // onglets déclarés dans PAIE_SECTIONS, pas seulement « au moins un ».
+  expect(host.querySelectorAll('.pw-coin-tab')).toHaveLength(6)
   expect(host.querySelectorAll('.pw-coin-tab[aria-current="page"]')).toHaveLength(1)
   expect(host.querySelector('[aria-label="Entreprise"]')).toBeTruthy()
   expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('CG')

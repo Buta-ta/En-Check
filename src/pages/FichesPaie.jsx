@@ -20,6 +20,7 @@ import PaieDeliveryControl from '../components/PaieDeliveryControl'
 import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
+import CouvertureAmoEmployeur from '../components/CouvertureAmoEmployeur'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import * as XLSX from 'xlsx'
 import LeaveBalanceService from '../services/leaveBalanceService'
@@ -31,7 +32,7 @@ import {
   Plus, Edit, CreditCard, Smartphone, Landmark, Clock, TrendingUp,
   Gift, Minus, AlertCircle, ChevronDown, ChevronUp, Layers,
   PenTool, Image, RotateCcw, Search, Copy, History, Table,
-  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash
+  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash, ShieldCheck
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import PaiePreparation from '../components/PaiePreparation'
@@ -908,6 +909,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
 
   const fmt = (amount, currency = settings.currency) => PayrollService.formatMoney(amount, currency); const payrollCurrency = CurrencyService.resolveCurrency({ enterprise: enterpriseData, settings })
 
+
   // ═══════════════════════════════════════════════════════════
   // PRÉ-VALIDATION
   // ═══════════════════════════════════════════════════════════
@@ -1144,7 +1146,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
           )}
 
           {/* PÉRIODE — les primes, les imports et les fiches sont rattachés à une période */}
-          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && (
+          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && activeTab !== 'amo' && (
           <div style={S.periodBar}>
             <div style={S.periodGroup}>
               <FormLabel help="Date de début" example="01/06/2025">Début période</FormLabel>
@@ -1174,6 +1176,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
               { key: 'profiles', icon: Users, label: 'Profils salariés' },
               { key: 'allowances', icon: Gift, label: 'Primes & Retenues', badge: (periodBonuses.length + periodDeductions.length) || null },
               { key: 'imports', icon: Upload, label: 'Import variables' },
+              { key: 'amo', icon: ShieldCheck, label: 'Couverture AMO' },
               { key: 'preview', icon: Eye, label: 'Fiches générées', badge: previewRows.length || null },
             ].map(tab => (
               <button key={tab.key} onClick={() => changerOnglet(tab.key)} style={{ ...S.tabBtn, ...(activeTab === tab.key ? S.tabBtnActive : {}) }}>
@@ -1462,6 +1465,12 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
                 {preCheckResults.ready.length === employees.length && employees.length > 0 && <div style={S.successNote}><CheckCircle size={14} color={P.vert} /><span>Tous les employés sont prêts ✓</span></div>}
               </div>
             </div>
+          )}
+
+          {/* ═══ ONGLET COUVERTURE AMO — service `enregistrerAmo` sans écran
+              jusqu'ici : 16 salariés, 0 couverture en base réelle. */}
+          {activeTab === 'amo' && (
+            <CouvertureAmoEmployeur entrepriseId={entrepriseIdForce} />
           )}
 
           {/* ═══ ONGLET PROFILS ═══ */}
