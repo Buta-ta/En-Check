@@ -18,11 +18,11 @@ import './PaieAfroTech.css'
 import './PaieWorkspace.css'
 
 export const PAIE_SECTIONS = [
-  { id: 'bulletins', label: 'Bulletins', icon: FileText, tabs: [['preparation', 'Préparation'], ['profiles', 'Profils salariés'], ['amo', 'Couverture AMO'], ['allowances', 'Primes & retenues'], ['imports', 'Import variables'], ['preview', 'Fiches calculées']] },
+  { id: 'bulletins', label: 'Bulletins', icon: FileText, tabs: [['preparation', 'Préparation'], ['profiles', 'Profils salariés'], ['amo', 'Couverture AMO'], ['amo-declaration', 'Déclaration AMO'], ['allowances', 'Primes & retenues'], ['imports', 'Import variables'], ['preview', 'Fiches calculées']] },
   { id: 'fiscal', label: 'Fiscalité', icon: Landmark, tabs: [['pays', 'Vue d’ensemble'], ['contributions', 'Cotisations'], ['taxes', 'Barème'], ['rules', 'Règles fiscales'], ['simulation', 'Simulation']] },
   { id: 'settings', label: 'Paramètres', icon: Settings, tabs: [['settings', 'Moteur & bulletin']] },
 ]
-const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, amo: ShieldCheck, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
+const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, amo: ShieldCheck, 'amo-declaration': FileText, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
 
 const LEGACY = { moteur: 'settings', apercu: 'pays', profils: 'profiles', primes: 'allowances', fiches: 'preview' }
 export function paieAccess(enterprise, superAdmin) {

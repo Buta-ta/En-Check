@@ -1386,7 +1386,9 @@ class PayrollService {
         employee,
         profile,
         grossSalary,
-        { moisDePaie }
+        // ⚠️ La période part AUSSI : c'est elle qui permet de ne pas retenir
+        //    une couverture AMO qui prend effet plus tard (art. 10).
+        { moisDePaie, periodeDebut: periodStart || null }
       )
 
       const fixedDeduction = salaryType === 'monthly' ? this.safeNumber(profile?.fixed_deduction) : 0

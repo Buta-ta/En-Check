@@ -35,7 +35,7 @@ import TaxationService from '../taxationService'
 import { supabase } from '../../lib/supabase'
 
 /** Construit un faux client Supabase qui répond à getEnterprisePayrollConfig. */
-function configurerSupabase({ tauxRisques = null, contributions = null } = {}) {
+function configurerSupabase({ tauxRisques = null, contributions = null, amo = null } = {}) {
   const contribs = contributions ?? [
     {
       contribution_code: 'CNSS',
@@ -86,6 +86,7 @@ function configurerSupabase({ tauxRisques = null, contributions = null } = {}) {
         ],
       })
     }
+    if (table === 'employee_amo') return reponse(amo)
     if (table === 'enterprise_payroll_contributions') return reponse([])
     if (table === 'enterprise_tax_brackets') return reponse([])
     if (table === 'payroll_settings') {
@@ -223,5 +224,83 @@ describe('calculateDetailedPayslip — le vrai bulletin voit le trou du taux de 
     expect(mars.tax.redevance_fixe).toBe(1000)
     // La redevance est comprise dans totalTax : le net de mars est plus bas.
     expect(mars.netSalary).toBe(avril.netSalary - 1000)
+  })
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // 7 à 10 — LA DATE D'EFFET DE L'AMO (chantier du 24/10/2026)
+  //
+  //   AVANT : `date_effet` était saisie, affichée… et ignorée. Une police
+  //   prenant effet en janvier 2027 était retenue sur la paie de novembre
+  //   2026. Le salarié payait une assurance qui n'existait pas encore.
+  //
+  //   Ces quatre tests couvrent les deux sens : ce qui doit être retenu,
+  //   et ce qui ne doit pas l'être. Un seul sens testé ne prouve rien.
+  // ═══════════════════════════════════════════════════════════════════════
+
+  const AMO_16K = { prime_annuelle: '16000.00', part_employeur_pct: '80.00', date_effet: null }
+
+  it("7. sans date d'effet, la retenue a lieu — comme avant", async () => {
+    configurerSupabase({ tauxRisques: 2, amo: AMO_16K })
+
+    const b = await TaxationService.calculateDetailedPayslip(
+      'ent-bj', SALARIE, { salary_type: 'monthly' }, BRUT,
+      { moisDePaie: 11, periodeDebut: '2026-11-01' },
+    )
+
+    expect(b.amo).not.toBeNull()
+    expect(b.amo.part_salariale_mensuelle).toBe(267)
+    expect(b.amo_date_effet.appliquee).toBe(true)
+  })
+
+  it("8. une police de janvier 2027 n'est PAS retenue sur la paie de novembre 2026", async () => {
+    configurerSupabase({ tauxRisques: 2, amo: { ...AMO_16K, date_effet: '2027-01-01' } })
+
+    const b = await TaxationService.calculateDetailedPayslip(
+      'ent-bj', SALARIE, { salary_type: 'monthly' }, BRUT,
+      { moisDePaie: 11, periodeDebut: '2026-11-01' },
+    )
+
+    // Aucune cotisation AMO, ni côté salarié ni côté employeur.
+    expect(b.amo).toBeNull()
+    expect(b.contributions.employee.some(c => c.is_amo)).toBe(false)
+    expect(b.contributions.employer.some(c => c.is_amo)).toBe(false)
+    // Et le bulletin DIT pourquoi — pas un zéro muet.
+    expect(b.amo_raison).toMatch(/2027-01/)
+    expect(b.amo_date_effet.appliquee).toBe(false)
+  })
+
+  it('9. la même police est bien retenue sur la paie de janvier 2027', async () => {
+    configurerSupabase({ tauxRisques: 2, amo: { ...AMO_16K, date_effet: '2027-01-01' } })
+
+    const b = await TaxationService.calculateDetailedPayslip(
+      'ent-bj', SALARIE, { salary_type: 'monthly' }, BRUT,
+      { moisDePaie: 1, periodeDebut: '2027-01-31' },
+    )
+
+    expect(b.amo.part_salariale_mensuelle).toBe(267)
+    expect(b.amo_date_effet.appliquee).toBe(true)
+  })
+
+  it("10. la date ne change QUE l'AMO : le reste du bulletin est identique", async () => {
+    configurerSupabase({ tauxRisques: 2, amo: { ...AMO_16K, date_effet: '2027-01-01' } })
+    const future = await TaxationService.calculateDetailedPayslip(
+      'ent-bj', SALARIE, { salary_type: 'monthly' }, BRUT,
+      { moisDePaie: 11, periodeDebut: '2026-11-01' },
+    )
+
+    supabase.from.mockReset()
+    configurerSupabase({ tauxRisques: 2, amo: null })
+    const aucune = await TaxationService.calculateDetailedPayslip(
+      'ent-bj', SALARIE, { salary_type: 'monthly' }, BRUT,
+      { moisDePaie: 11, periodeDebut: '2026-11-01' },
+    )
+
+    // Une couverture future doit produire EXACTEMENT le bulletin d'un salarié
+    // sans couverture — ni plus, ni moins. C'est la contre-épreuve : si une
+    // trace de l'AMO fuyait dans le net ou la ventilation, ce test tombe.
+    expect(future.netSalary).toBe(aucune.netSalary)
+    expect(future.totalDeductions).toBe(aucune.totalDeductions)
+    expect(future.tax.totalTax).toBe(aucune.tax.totalTax)
+    expect(future.coutEmployeur).toBe(aucune.coutEmployeur)
   })
 })

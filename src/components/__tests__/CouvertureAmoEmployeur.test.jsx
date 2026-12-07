@@ -184,9 +184,25 @@ describe('3. L’aperçu chiffre l’effet avant l’écriture', () => {
   })
 })
 
-describe('4. La date d’effet est annoncée comme non appliquée', () => {
-  it('l’avertissement est écrit à l’écran, pas caché dans une infobulle', async () => {
+describe('4. La date d’effet dit ce qu’elle fait VRAIMENT', () => {
+  // ⚠️ CE TEST A CHANGÉ DE SENS le 24/10/2026, et c'est le signe que le
+  //    produit a avancé. Il vérifiait « la date n'est pas appliquée » —
+  //    c'était vrai, et c'était un défaut. Le moteur applique désormais la
+  //    date ; l'écran doit donc annoncer la règle, pas l'absence de règle.
+  //    Un test qui garderait l'ancien texte protégerait un mensonge.
+  it('annonce la borne au MOIS, pas au jour', async () => {
     await monter()
-    expect(texte()).toMatch(/enregistrée mais pas encore appliquée/)
+    expect(texte()).toMatch(/à partir du mois/)
+    expect(texte()).toMatch(/1er janvier 2027/)
+  })
+
+  it('dit aussi ce qui se passe si la date est laissée vide', async () => {
+    await monter()
+    expect(texte()).toMatch(/Laissée vide, elle s'applique immédiatement/)
+  })
+
+  it('ne prétend plus que la date est ignorée', async () => {
+    await monter()
+    expect(texte()).not.toMatch(/pas encore appliquée/)
   })
 })

@@ -434,9 +434,9 @@ export default function CouvertureAmoEmployeur({ entrepriseId, devise = 'FCFA' }
                 style={styles.input}
               />
               <p style={styles.aide}>
-                ⚠️ La date est <strong>enregistrée mais pas encore appliquée</strong> aux calculs :
-                aucune règle de date n'a été tranchée. Une couverture datée de janvier 2027
-                compterait dès aujourd'hui dans un bulletin.
+                La couverture ne sera retenue qu'à partir du <strong>mois</strong> de cette
+                date : une police au 1er janvier 2027 ne touche pas la paie de décembre 2026.
+                Laissée vide, elle s'applique immédiatement.
               </p>
             </div>
           </div>
