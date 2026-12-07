@@ -34,6 +34,7 @@ import {
 import { supabase } from '../lib/supabase'
 import TaxationService from '../services/taxationService'
 import SimulateurPaieComplet from '../components/SimulateurPaieComplet'
+import RegistreReglesPaie from '../components/RegistreReglesPaie'
 import { lireTauxRisques } from '../services/simulateurPaieService'
 import FeatureService, { FEATURES } from '../services/featureService'
 import CurrencyService from '../services/currencyService'
@@ -1015,14 +1016,23 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
           )}
 
           {activeTab === 'preview' && (
-            <SimulateurPaieComplet
-              entrepriseId={entrepriseFiscaleId}
-              config={{ contributions, taxBrackets, calculationRules }}
-              tauxRisques={tauxRisques}
-              onTauxRisquesEnregistre={setTauxRisques}
-              adminId={admin?.id || null}
-              devise={pendingCurrency}
-            />
+            <>
+              <SimulateurPaieComplet
+                entrepriseId={entrepriseFiscaleId}
+                config={{ contributions, taxBrackets, calculationRules }}
+                tauxRisques={tauxRisques}
+                onTauxRisquesEnregistre={setTauxRisques}
+                adminId={admin?.id || null}
+                devise={pendingCurrency}
+              />
+              {/* ── LE REGISTRE, SOUS LE SIMULATEUR ──────────────────────
+                  Le simulateur écrit ses décisions ; ce bloc les relit, avec
+                  leur source et leur écart en francs. Sans lui, la trace
+                  existait en base et personne ne pouvait la produire. */}
+              <div style={{ marginTop: 24 }}>
+                <RegistreReglesPaie entrepriseId={entrepriseFiscaleId} />
+              </div>
+            </>
           )}
 
           {(showAddContribution || editingContribution) && (
