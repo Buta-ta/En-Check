@@ -21,13 +21,22 @@ export default function AdminConfirmModal({
   busy = false,
   onFermer,
   onConfirmer,
+  //  ⚠️ FACULTATIF, ET INVERSÉ POUR NE RIEN CASSER. Les six appels
+  //  existants ne le passent pas : ils gardent exactement la modale à un
+  //  champ qu'ils connaissent. Seul le geste de liaison s'en sert.
+  champSupplementaire = null,
 }) {
   const [motif, setMotif] = useState('')
+  const [identifiant, setIdentifiant] = useState('')
   const champRef = useRef(null)
+  const champSuppRef = useRef(null)
   useEffect(() => {
     if (!ouvert) return
     setMotif('')
-    const timer = setTimeout(() => champRef.current?.focus(), 0)
+    const timer = setTimeout(
+      () => (champSuppRef.current || champRef.current)?.focus(),
+      0,
+    )
     const onKey = (e) => {
       if (e.key === 'Escape' && !busy) onFermer()
     }
@@ -38,7 +47,12 @@ export default function AdminConfirmModal({
     }
   }, [ouvert, busy, onFermer])
   if (!ouvert) return null
-  const invalide = motif.trim().length < 5 || motif.trim().length > 500
+  const invalide =
+    motif.trim().length < 5 ||
+    motif.trim().length > 500 ||
+    //  Un champ supplémentaire demandé et laissé vide est une saisie
+    //  incomplète, pas un motif valable.
+    (Boolean(champSupplementaire) && identifiant.trim().length === 0)
   return (
     <div
       className="aa-modal-voile"
@@ -56,6 +70,23 @@ export default function AdminConfirmModal({
           {titre}
         </h2>
         {texte ? <p className="aa-modal-texte">{texte}</p> : null}
+        {champSupplementaire ? (
+          <label className="aa-modal-champ">
+            {champSupplementaire.etiquette}
+            <input
+              ref={champSuppRef}
+              required
+              maxLength={champSupplementaire.maxLength || 128}
+              value={identifiant}
+              disabled={busy}
+              onChange={(e) => setIdentifiant(e.target.value)}
+              placeholder={champSupplementaire.placeholder}
+            />
+            {champSupplementaire.aide ? (
+              <small>{champSupplementaire.aide}</small>
+            ) : null}
+          </label>
+        ) : null}
         <label className="aa-modal-champ">
           Motif de l’intervention
           <textarea
@@ -88,7 +119,13 @@ export default function AdminConfirmModal({
               tonne === 'danger' ? ' aa-bouton-danger' : ''
             }`}
             disabled={busy || invalide}
-            onClick={() => onConfirmer(motif.trim())}
+            onClick={() =>
+              onConfirmer(
+                champSupplementaire
+                  ? { motif: motif.trim(), identifiant: identifiant.trim() }
+                  : motif.trim(),
+              )
+            }
           >
             {busy ? 'En cours…' : actionLabel}
           </button>

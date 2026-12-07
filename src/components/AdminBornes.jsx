@@ -3,6 +3,7 @@ import { accountRpc } from "../services/adminAccounts";
 import useAdminMfaCheckpoint from "../hooks/useAdminMfaCheckpoint";
 import AdminExplication from "./AdminExplication";
 import AdminConfirmModal from "./AdminConfirmModal";
+import { lienDeLaBorne } from "../services/bornesSupervision";
 
 // Chaque action sur une ligne de la liste passe par une modale
 // de confirmation avec son propre motif : plus besoin de remplir
@@ -19,9 +20,31 @@ const ACTIONS = {
   revoquer: {
     rpc: "encheck_borne_revoquer",
     titre: (b) => `Révoquer l’accès de ${b.device_id}`,
-    texte:
-      "La borne ne pourra plus se connecter ni synchroniser. La révocation est consignée au journal. Une borne révoquée peut ensuite être supprimée.",
+    //  ⚠️ CE TEXTE A DÉJÀ MENTI. Il affirmait « ne pourra plus se connecter
+    //  ni synchroniser » — vrai pour la télémétrie, faux pour le pointage,
+    //  qui continuait. Il dit maintenant la vérité de CETTE borne, et il la
+    //  dit AVANT qu'on clique.
+    texte: (b) =>
+      b && b.device_alias
+        ? `La borne ne pourra plus se connecter ni synchroniser. Son pointage sera aussi coupé : l’appareil ${b.device_alias} est rattaché et ne pourra plus enregistrer d’arrivée ni de départ. La révocation est consignée au journal.`
+        : "La borne ne pourra plus se connecter ni synchroniser. MAIS, aucun appareil n’étant rattaché, la tablette pourra continuer à pointer : révoquez, puis rattachez l’appareil pour couper réellement le pointage. La révocation est consignée au journal.",
     label: "Révoquer la borne",
+    tonne: "danger",
+  },
+  lier: {
+    rpc: "encheck_borne_lier_appareil",
+    titre: (b) => `Rattacher un appareil à ${b.device_id}`,
+    texte:
+      "Indiquez l’identifiant que la tablette envoie au pointage (celui qu’elle affiche, ou que le serveur enregistre). Tant qu’il n’est pas rattaché, révoquer cette borne arrête sa télémétrie mais NE COUPE PAS son pointage.",
+    label: "Rattacher l’appareil",
+    tonne: "plein",
+  },
+  delier: {
+    rpc: "encheck_borne_delier_appareil",
+    titre: (b) => `Détacher l’appareil de ${b.device_id}`,
+    texte:
+      "La borne redevient « non liée ». Elle ne révoque rien : ses pointages repasseront, comme avant le rattachement. Le motif reste au journal.",
+    label: "Détacher l’appareil",
     tonne: "danger",
   },
   supprimer: {
@@ -101,9 +124,17 @@ export default function AdminBornes({ enterprises = [] }) {
   }
   function lancerAction(type, borne, motif) {
     const def = ACTIONS[type];
-    return run(def.rpc, { p_borne_id: borne.id, p_motif: motif }).finally(() =>
-      setAction(null),
-    );
+    //  ⚠️ LE GESTE DE LIAISON PORTE UN PARAMÈTRE DE PLUS. On le construit
+    //  ici : c'est le seul endroit qui connaît à la fois le geste et la borne.
+    const args =
+      type === "lier"
+        ? {
+            p_borne_id: borne.id,
+            p_device_id: (motif.identifiant || "").trim(),
+            p_motif: (motif.motif || "").trim(),
+          }
+        : { p_borne_id: borne.id, p_motif: motif };
+    return run(def.rpc, args).finally(() => setAction(null));
   }
   if (challenge) return challenge;
   const creationBloquee =
@@ -329,6 +360,7 @@ export default function AdminBornes({ enterprises = [] }) {
                   : etat === "expiree"
                     ? `Expirée le ${new Date(b.expire_le).toLocaleDateString("fr-FR")}`
                     : `Valable jusqu’au ${new Date(b.expire_le).toLocaleDateString("fr-FR")}`;
+              const lien = lienDeLaBorne(b);
               return (
                 <li key={b.id} className="cpa-ligne" data-etat={etat}>
                   <span className="cpa-ligne-trait" aria-hidden="true" />
@@ -352,8 +384,50 @@ export default function AdminBornes({ enterprises = [] }) {
                       </span>
                       <span className="cpa-ligne-suite"> · {mot}</span>
                     </p>
+
+                    {/*  ⚠️ CE QUE « RÉVOQUER » FERA VRAIMENT, dit à côté du
+                        bouton et pas dans une aide à trois écrans de là.
+                        Sans appareil rattaché, la révocation arrête la
+                        télémétrie mais laisse la tablette pointer : c’est
+                        exactement le défaut du 7 décembre. */}
+                    <p
+                      className="cpa-ligne-lien"
+                      data-lien={lien.liee ? "oui" : "non"}
+                    >
+                      <span className="cpa-ligne-lien-mot">
+                        {lien.liee
+                          ? `Appareil rattaché : ${lien.deviceAlias}`
+                          : "Aucun appareil rattaché"}
+                      </span>
+                      <span className="cpa-ligne-lien-suite">
+                        {" "}
+                        · {lien.explication}
+                      </span>
+                    </p>
                   </div>
                   <div className="cpa-ligne-gestes">
+                    {/*  ⚠️ LE PREMIER GESTE, PARCE QUE SANS LUI LES AUTRES
+                        MENTENT. Tant que l’appareil n’est pas rattaché,
+                        « Révoquer » ne coupe pas le pointage. */}
+                    {!lien.liee ? (
+                      <button
+                        className="cpa-bouton cpa-bouton--lier"
+                        disabled={busy || !!b.revoque_le}
+                        type="button"
+                        onClick={() => setAction({ type: "lier", borne: b })}
+                      >
+                        Rattacher l’appareil
+                      </button>
+                    ) : (
+                      <button
+                        className="cpa-bouton"
+                        disabled={busy || !!b.revoque_le}
+                        type="button"
+                        onClick={() => setAction({ type: "delier", borne: b })}
+                      >
+                        Détacher l’appareil
+                      </button>
+                    )}
                     <button
                       className="cpa-bouton"
                       disabled={busy || !!b.revoque_le || expirée}
@@ -390,15 +464,30 @@ export default function AdminBornes({ enterprises = [] }) {
 
       {action && def && (
         <AdminConfirmModal
+          key={`${action.type}-${action.borne.id}`}
           ouvert
           titre={def.titre(action.borne)}
-          texte={def.texte}
+          texte={
+            typeof def.texte === "function" ? def.texte(action.borne) : def.texte
+          }
           actionLabel={def.label}
           tonne={def.tonne}
           busy={busy}
           onFermer={() => setAction(null)}
           onConfirmer={(motif) =>
             lancerAction(action.type, action.borne, motif)
+          }
+          //  Le seul geste qui demande DEUX renseignements : l’appareil à
+          //  rattacher, puis pourquoi.
+          champSupplementaire={
+            action.type === "lier"
+              ? {
+                  etiquette: "Identifiant de l’appareil au pointage",
+                  aide: "Celui que la tablette envoie au serveur — pas forcément le nom affiché dans la liste.",
+                  placeholder: "ex. : f9486271-4fcf-445f-a695-a4edb5dfb38f",
+                  maxLength: 128,
+                }
+              : null
           }
         />
       )}

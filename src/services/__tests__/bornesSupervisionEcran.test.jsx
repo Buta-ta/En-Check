@@ -86,13 +86,17 @@ async function monter(reponse, props = {}) {
 const texte = () => hote.textContent
 
 describe('la supervision s’affiche', () => {
-  it('une ligne par tablette, avec les sept colonnes du brief', async () => {
+  it('une ligne par tablette, avec les sept colonnes du brief et le lien', async () => {
+    //  ⚠️ HUIT, ET LA HUITIÈME EST UNE CORRECTION. Les sept colonnes du
+    //  brief ne disaient pas si « Révoquer » couperait le pointage — le
+    //  7 décembre, il ne le coupait pas. Une colonne qui ne promet rien
+    //  de plus qu'elle ne fait vaut mieux qu'un bouton qui promet trop.
     await monter({ ok: true, bornes: [BORNE_VIDE, BORNE_BIENTOT] })
 
     const entetes = [...hote.querySelectorAll('th')].map((t) => t.textContent.trim())
     expect(entetes).toEqual([
       'Tablette', 'État', 'En ligne', 'Version', 'Batterie',
-      'Dernière synchro', 'Fin de bail',
+      'Dernière synchro', 'Fin de bail', 'Pointage',
     ])
 
     const lignes = hote.querySelectorAll('tbody tr')
@@ -160,9 +164,14 @@ describe('les alertes passent devant', () => {
     //  dont tout serait simplement « hors ligne ».
     await monter({ ok: true, bornes: [BORNE_VIDE] })
     const alertes = [...hote.querySelectorAll('.cp-borne-alerte')]
-    expect(alertes).toHaveLength(1)
+    //  ⚠️ DEUX ALERTES, ET C'EST VOULU. La seconde est celle qui manquait
+    //  le 7 décembre : cette borne n'a aucun appareil rattaché, donc la
+    //  révoquer ne coupera PAS son pointage. Elle n'est pas seulement
+    //  muette — elle est un bouton qui ne fait rien.
+    expect(alertes).toHaveLength(2)
     expect(alertes[0].textContent).toContain('Jamais connectée')
     expect(alertes[0].textContent).toContain('Borne En-Nous')
+    expect(alertes[1].textContent).toContain('Révoquer ne coupera pas le pointage')
     expect(texte()).toContain('muette')
   })
 

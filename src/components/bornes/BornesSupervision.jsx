@@ -190,6 +190,7 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
               <span>
                 {alerte.nombre} borne{alerte.nombre > 1 ? 's' : ''}
                 {alerte.appareils.length > 0 ? ` : ${alerte.appareils.join(', ')}` : ''}
+                {alerte.detail ? ` — ${alerte.detail}` : ''}
               </span>
             </li>
           ))}
@@ -228,7 +229,8 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
               <caption className="cp-bornes-legende">
                 Une ligne par tablette. Les données vides sont écrites « non vérifiée »
                 ou « non rapportée » : elles n’ont jamais été reçues, ce qui n’est pas
-                la même chose qu’une valeur à zéro.
+                la même chose qu’une valeur à zéro. La colonne « Pointage » dit si
+                révoquer couperait vraiment les arrivées et les départs.
               </caption>
               <thead>
                 <tr>
@@ -239,6 +241,11 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
                   <th scope="col">Batterie</th>
                   <th scope="col">Dernière synchro</th>
                   <th scope="col">Fin de bail</th>
+                  {/*  ⚠️ CETTE COLONNE EXISTE PARCE QUE LE BOUTON MENTAIT.
+                      Révoquer ne coupe le pointage que si un appareil est
+                      rattaché à la borne ; sinon la tablette continue de
+                      pointer sous un autre nom. */}
+                  <th scope="col">Pointage</th>
                 </tr>
               </thead>
               <tbody>
@@ -321,6 +328,22 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
                           )}
                         </span>
                       )}
+                    </td>
+
+                    <td data-vide={ligne.liee ? undefined : 'oui'}>
+                      <span
+                        className={`cp-borne-lien cp-borne-lien--${
+                          ligne.coupeLePointage ? 'coupe' : 'ouvert'
+                        }`}
+                        title={ligne.lienAvertissement || ligne.lienPromesse}
+                      >
+                        {ligne.coupeLePointage ? 'coupé' : 'non coupé'}
+                      </span>
+                      <em className="cp-borne-lien-note">
+                        {ligne.liee
+                          ? `appareil ${ligne.deviceAlias}`
+                          : 'aucun appareil rattaché'}
+                      </em>
                     </td>
                   </tr>
                 ))}
