@@ -99,11 +99,11 @@ it('le bloc de tête est collant, et seul le contenu défile dessous', async () 
   expect(defile).toBeTruthy()
   expect(fixe.compareDocumentPosition(defile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-  //  Le cadre bogolan et les DEUX barres sont dans la partie fixe…
+  //  Le cadre bogolan, la barre des sections et le sélecteur Rubrique sont dans la partie fixe…
   expect(fixe.querySelector('.pw-cadre')).toBeTruthy()
   expect(fixe.querySelector('.ec-cultural-cadre')).toBeTruthy()
   expect(fixe.querySelector('.pw-tabs')).toBeTruthy()
-  expect(fixe.querySelector('.pw-subtabs')).toBeTruthy()
+  expect(fixe.querySelector('.pw-rubrique')).toBeTruthy()
 
   //  …et le contenu des volets dans celle qui défile.
   expect(defile.querySelector('.pw-main')).toBeTruthy()
@@ -242,17 +242,23 @@ it('les contrôles sont regroupés par identifiant sans perdre les remarques', (
     { key: 'B', name: 'Emma B.', reasons: ['Aucun profil'] },
   ])
 })
-it('médaillons de navigation accessibles et contexte entreprise explicite', async () => {
+it('sélecteur Rubrique accessible et contexte entreprise explicite', async () => {
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
-  // 7 médaillons depuis l'ajout de « Couverture AMO » et « Déclaration AMO »
-  // (24/10/2026). Ce compte est un CONTRAT : il vérifie que la barre rend bien
-  // tous les onglets déclarés dans PAIE_SECTIONS, pas seulement « au moins un ».
-  expect(host.querySelectorAll('.pw-coin-tab')).toHaveLength(7)
-  expect(host.querySelectorAll('.pw-coin-tab[aria-current="page"]')).toHaveLength(1)
+  // Sélecteur Rubrique : liste toutes les rubriques de la section active
+  const select = host.querySelector('select[aria-label="Rubrique"]')
+  expect(select).toBeTruthy()
+  expect(select.value).toBe('preparation')
+  const options = select.querySelectorAll('option')
+  expect(options.length).toBe(7)
+  expect([...options].map(o => o.value)).toEqual(['preparation', 'profiles', 'amo', 'amo-declaration', 'allowances', 'imports', 'preview'])
   expect(host.querySelector('[aria-label="Entreprise"]')).toBeTruthy()
   expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('CG')
-  await click('Profils salariés')
-  expect(host.querySelector('.pw-coin-tab[aria-current="page"]').textContent).toBe('Profils salariés')
+  // Changer de rubrique via le sélecteur compact
+  await act(async () => {
+    select.value = 'profiles'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(select.value).toBe('profiles')
 })
 it('affiche toutes les anomalies, y compris après la quatrième, dans une liste regroupée', async () => {
   const issues = Array.from({ length: 6 }, (_, i) => ({ employeeId: 'A', employee: 'Emma B.', reason: `Contrôle ${i + 1}` }))
