@@ -1852,7 +1852,6 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
                                 </div>
                               )}
                               <BlocFiscalBulletin row={row} S={S} />
-                              )}
                             </div>
                           )}
 
