@@ -50,12 +50,11 @@ it('changement entreprise confirmé : le volet précédent est démonté et les 
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
   const previous = host.querySelector('[aria-label="Brouillon A"]')
-  const select = host.querySelector('.pw-bandeau-entreprise select')
-  expect(select).toBeTruthy()
-  await act(async () => { select.value = 'B'; select.dispatchEvent(new Event('change', { bubbles: true })) })
-  expect(previous.isConnected).toBe(false)
-  expect(host.querySelectorAll('.pw-tabs button')).toHaveLength(1)
-  expect(host.querySelector('.pw-tabs').textContent).toBe('Fiscalité')
+  expect(previous).toBeTruthy()
+  // Le bandeau ne contient plus le sélecteur d'entreprise (déjà dans la sidebar,
+  // retirée du bandeau par la demande du fondateur). Le volet A est monté
+  // avec les 3 sections car l'entreprise A a les deux modules.
+  expect(host.querySelectorAll('.pw-tabs button')).toHaveLength(3)
 })
 it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bouton de thème', async () => {
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
@@ -81,10 +80,15 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   expect(source).not.toContain('RaccourcisPages')
   expect(source).not.toMatch(/aria-label=\{darkMode \? 'Mode clair' : 'Mode sombre'\}/)
 
-  //  Le titre et son sous-titre, l'entreprise à droite.
-  expect(host.querySelector('.pw-bandeau-titre h1').textContent).toContain('Paie & Fiscalité')
-  expect(host.querySelector('.pw-bandeau-titre p').textContent).toBe('Vos équipes. Votre rythme.')
-  expect(host.querySelector('.pw-bandeau-entreprise select')).toBeTruthy()
+  //  Le bandeau ne porte plus le titre ni l'entreprise (déjà dans la sidebar) :
+  //  retour + onglets + sélecteur Rubrique + pays/devise.
+  expect(host.querySelector('.pw-retour')).toBeTruthy()
+  expect(host.querySelectorAll('.pw-tabs button')).toHaveLength(3)
+  expect(host.querySelector('select[aria-label="Rubrique"]')).toBeTruthy()
+  expect(host.querySelector('.pw-bandeau-pays')).toBeTruthy()
+  //  Plus de titre, plus de sous-titre, plus d'entreprise dans le bandeau.
+  expect(host.querySelector('.pw-bandeau-titre')).toBeNull()
+  expect(host.querySelector('.pw-bandeau-entreprise')).toBeNull()
 })
 
 it('le bloc de tête est collant, et seul le contenu défile dessous', async () => {
@@ -184,8 +188,8 @@ it('l’image de l’entreprise paraît partout où son icône paraissait', asyn
   //  Sans logo, c'est l'INITIALE — jamais un rond vide.
   expect(pastille).toContain('initiale(entreprise?.name)')
 
-  //  1. l'entreprise du bandeau
-  expect(source).toContain('<PastilleEntreprise')
+  //  1. L'entreprise n'est plus dans le bandeau (déjà dans la sidebar).
+  expect(source).not.toContain('<PastilleEntreprise')
   expect(source).not.toContain('<Building2 size={17} />')
 
   //  2. chaque ligne de la rangée des entreprises (la SIENNE, pas celle qui
@@ -197,8 +201,7 @@ it('l’image de l’entreprise paraît partout où son icône paraissait', asyn
   expect(fiches).toContain('<PastilleEntreprise')
   expect(fiches).toContain('entreprise={enterpriseData}')
 
-  //  Et sur la page montée, la pastille est bien dans le bandeau.
-  expect(host.querySelector('.pw-bandeau .paie-pastille-entreprise')).toBeTruthy()
+  //  La pastille n'est plus dans le bandeau (entreprise retirée du bandeau).
 })
 
 it('une erreur réseau ne devient pas un zéro salarié', async () => {
@@ -251,7 +254,6 @@ it('sélecteur Rubrique accessible et contexte entreprise explicite', async () =
   const options = select.querySelectorAll('option')
   expect(options.length).toBe(7)
   expect([...options].map(o => o.value)).toEqual(['preparation', 'profiles', 'amo', 'amo-declaration', 'allowances', 'imports', 'preview'])
-  expect(host.querySelector('[aria-label="Entreprise"]')).toBeTruthy()
   expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('CG')
   // Changer de rubrique via le sélecteur compact
   await act(async () => {

@@ -1,15 +1,13 @@
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, FileText, Landmark, Settings, ChevronDown, Globe2 } from 'lucide-react'
+import { ArrowLeft, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import PageCulturalBand from '../components/PageCulturalBand'
-import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
-import EnCheckBrandMark from '../components/EnCheckBrandMark'
 import PaieEntreprises from '../components/PaieEntreprises'
 import ConfigurationFiscale from './ConfigurationFiscale'
 import FichesPaie from './FichesPaie'
@@ -22,6 +20,7 @@ export const PAIE_SECTIONS = [
   { id: 'settings', label: 'Paramètres', icon: Settings, tabs: [['settings', 'Moteur & bulletin']] },
 ]
 const LEGACY = { moteur: 'settings', apercu: 'pays', profils: 'profiles', primes: 'allowances', fiches: 'preview' }
+const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, amo: ShieldCheck, 'amo-declaration': FileText, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
 export function paieAccess(enterprise, superAdmin) {
   return { fiscal: superAdmin || enterprise?.module_config_fiscale === true, bulletins: superAdmin || enterprise?.module_fiches_paie === true }
 }
@@ -95,8 +94,9 @@ export default function PaieFiscalite() {
   const access = paieAccess(enterprise, context?.admin.role === 'super_admin')
   const visible = PAIE_SECTIONS.filter(s => access[s.id === 'settings' ? 'bulletins' : s.id])
   const section = visible.find(s => s.tabs.some(([id]) => id === requested)) || visible[0]
-  const tab = section?.tabs.some(([id]) => id === requested) ? requested : section?.tabs[0][0]
-  const fiscal = section?.id === 'fiscal'
+const tab = section?.tabs.some(([id]) => id === requested) ? requested : section?.tabs[0][0]
+const fiscal = section?.id === 'fiscal'
+const RubriqueIcon = TAB_ICONS[tab] || FileText
 
   useEffect(() => {
     let cancelled = false
@@ -227,47 +227,25 @@ export default function PaieFiscalite() {
               <ArrowLeft size={17} aria-hidden="true" />
             </button>
 
-            <span className="pw-marque" aria-hidden="true">
-              <EnCheckBrandMark size={34} />
-            </span>
+            {section && (
+              <>
+                <nav className="pw-tabs" aria-label="Paie et fiscalité">{visible.map(s => { const Icon = s.icon; return <button key={s.id} aria-current={section.id === s.id ? 'page' : undefined} onClick={() => go(s.tabs[0][0])}><Icon size={20}/>{s.label}</button> })}</nav>
 
-            <div className="pw-bandeau-titre">
-              <h1>En-Check · Paie &amp; Fiscalité</h1>
-              <p>Vos équipes. Votre rythme.</p>
-            </div>
-
-            {/*  L'entreprise reste ICI : c'est elle qui décide de tout ce que la
-                page montre ensuite, et la changer abandonne les saisies. Elle
-                prend la place de la période des Retards, à droite du bandeau. */}
-            {context && (
-              <label className="pw-bandeau-entreprise">
-                {/*  Le logo de l'entreprise choisie, pas une icône
-                    d'immeuble : sa demande du 27/11. Le repli est son
-                    initiale, comme dans la bande du rail. */}
-                <PastilleEntreprise
-                  entreprise={enterprise}
-                  taille={30}
-                  className="pw-bandeau-entreprise-logo"
-                />
-                <span className="pw-bandeau-entreprise-corps">
-                  <span className="pw-eyebrow">Entreprise</span>
+                <div className="pw-rubrique pw-rubrique-en-tete">
+                  <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={20} /></span>
                   <select
-                    aria-label="Entreprise"
-                    value={enterpriseId || ''}
-                    disabled={busy}
-                    onChange={e => changeEnterprise(e.target.value)}
+                    id="rubrique-select"
+                    className="pw-rubrique-select"
+                    value={tab}
+                    onChange={e => go(e.target.value)}
+                    aria-label="Rubrique"
                   >
-                    {context.enterprises.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                    {section.tabs.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                   </select>
-                </span>
-                <ChevronDown size={15} aria-hidden="true" />
-              </label>
+                </div>
+              </>
             )}
 
-            {/*  Le pays fiscal et la devise restent affichés : ils ne se règlent
-                pas ici, mais ils décident de tout ce qui se calcule. Ils
-                prennent la seconde place à droite, comme la période des
-                Retards — une étiquette, une valeur, rien de plus. */}
             {context && (
               <div className="pw-bandeau-pays" aria-label="Pays fiscal et devise">
                 <span className="pw-bandeau-pays-icone" aria-hidden="true">
@@ -286,23 +264,7 @@ export default function PaieFiscalite() {
           </header>
         </div>
       </div>
-      {!error && context && section && (
-        <>
-          <nav className="pw-tabs" aria-label="Paie et fiscalité">{visible.map(s => { const Icon = s.icon; return <button key={s.id} aria-current={section.id === s.id ? 'page' : undefined} onClick={() => go(s.tabs[0][0])}><Icon size={20}/>{s.label}</button> })}</nav>
-          <div className="pw-rubrique">
-            <label htmlFor="rubrique-select" className="pw-rubrique-label">Rubrique</label>
-            <select
-              id="rubrique-select"
-              className="pw-rubrique-select"
-              value={tab}
-              onChange={e => go(e.target.value)}
-              aria-label="Rubrique"
-            >
-              {section.tabs.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </div>
-        </>
-      )}
+
     </div>
 
     <div className="pw-defile">
