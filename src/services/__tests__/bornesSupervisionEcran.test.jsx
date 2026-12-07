@@ -11,7 +11,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import BornesSupervision from '../../components/bornes/BornesSupervision'
+import BornesSupervision, { RYTHME_LECTURE_MS } from '../../components/bornes/BornesSupervision'
 
 const mock = vi.hoisted(() => ({ rpc: vi.fn() }))
 
@@ -231,5 +231,86 @@ describe('le contrat de sécurité et de juste parole', () => {
     expect(mock.rpc).toHaveBeenCalledWith('encheck_bornes_etat', {
       p_enterprise_id: 'ent-ennous',
     })
+  })
+})
+
+// ═══════════════════════════════════════════════════════════
+// 8. LE RYTHME — un écran de supervision qui ne vieillit pas
+// ═══════════════════════════════════════════════════════════
+
+describe('8. le rafraîchissement', () => {
+  it('se relit tout seul, sans qu’on touche à rien', async () => {
+    //  ⚠️ Le défaut d'origine : une seule lecture au montage. L'écran
+    //  pouvait afficher un vert de la veille avec l'autorité d'un état
+    //  vivant. Ici, le temps passe et la lecture se répète.
+    await monter({ ok: true, bornes: [BORNE_BIENTOT] })
+    expect(mock.rpc).toHaveBeenCalledTimes(1)
+
+    await act(async () => { vi.advanceTimersByTime(RYTHME_LECTURE_MS) })
+    await act(async () => { await Promise.resolve() })
+    expect(mock.rpc).toHaveBeenCalledTimes(2)
+
+    await act(async () => { vi.advanceTimersByTime(RYTHME_LECTURE_MS) })
+    await act(async () => { await Promise.resolve() })
+    expect(mock.rpc).toHaveBeenCalledTimes(3)
+  })
+
+  it('se tait quand l’onglet est en arrière-plan', async () => {
+    //  Une tablette laissée ouverte toute la nuit n'a aucune raison
+    //  d'interroger la base pour un écran que personne ne regarde.
+    await monter({ ok: true, bornes: [BORNE_BIENTOT] })
+    expect(mock.rpc).toHaveBeenCalledTimes(1)
+
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+
+    await act(async () => { vi.advanceTimersByTime(RYTHME_LECTURE_MS * 3) })
+    await act(async () => { await Promise.resolve() })
+    expect(mock.rpc).toHaveBeenCalledTimes(1)
+
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+  })
+
+  it('relit sur-le-champ au retour sur l’onglet', async () => {
+    //  Sans cela, l'écran afficherait l'état d'il y a six heures pendant
+    //  encore trente secondes — et sans le dire.
+    await monter({ ok: true, bornes: [BORNE_BIENTOT] })
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(mock.rpc).toHaveBeenCalledTimes(1)
+
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await act(async () => { await Promise.resolve() })
+    expect(mock.rpc).toHaveBeenCalledTimes(2)
+  })
+
+  it('dit de quand date ce qu’il montre, et son rythme', async () => {
+    //  Un écran de supervision qui ne dit pas sa fraîcheur demande une
+    //  confiance qu'il ne peut pas justifier.
+    await monter({ ok: true, bornes: [BORNE_BIENTOT] })
+    const fraicheur = hote.querySelector('.cp-bornes-fraicheur')
+    expect(fraicheur).not.toBeNull()
+    expect(fraicheur.textContent).toContain('Lu à')
+    expect(fraicheur.textContent).toContain(`${RYTHME_LECTURE_MS / 1000} s`)
+  })
+
+  it('nomme la veille au lieu de laisser croire à une lecture figée', async () => {
+    await monter({ ok: true, bornes: [BORNE_BIENTOT] })
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(hote.querySelector('.cp-bornes-fraicheur').textContent).toContain('en pause')
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true })
+  })
+
+  it('garde l’heure même quand la lecture échoue', async () => {
+    //  « dernière lecture à 14 h 02, en échec » vaut mieux que rien.
+    await monter({ ok: true, bornes: [] })
+    //  La lecture suivante échoue : l'heure doit rester, et l'échec se lire.
+    mock.rpc.mockResolvedValue({ data: null, error: new Error('réseau') })
+    await act(async () => { vi.advanceTimersByTime(RYTHME_LECTURE_MS) })
+    await act(async () => { await Promise.resolve() })
+    expect(hote.querySelector('.cp-bornes-fraicheur').textContent).toContain('Lu à')
+    expect(texte()).toContain('lecture impossible')
   })
 })

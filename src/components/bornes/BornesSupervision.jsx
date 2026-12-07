@@ -17,7 +17,7 @@
 // d'entreprise, et le serveur revérifie ses droits à chaque lecture.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw, Smartphone, BatteryMedium, ShieldAlert, Clock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import {
@@ -25,6 +25,13 @@ import {
   bornesDeLaReponse,
   SEUIL_EN_LIGNE_MIN,
 } from '../../services/bornesSupervision'
+
+//  ⚠️ LE RYTHME DE LECTURE — et pourquoi il n'est pas plus court.
+//  Le serveur déclare « en ligne » en deçà de 5 minutes : interroger plus
+//  vite que le seuil ne dirait rien de neuf, et ferait payer à la base une
+//  fraîcheur qu'elle ne peut pas fournir. 30 s = le seuil / 10, largement
+//  assez pour qu'un écran ouvert ne vieillisse jamais de plus d'une minute.
+export const RYTHME_LECTURE_MS = 30000
 
 /** « 07/12/2026 à 11 h 07 » — la forme lue par un patron, pas un ISO. */
 function dateHeure(date) {
@@ -49,6 +56,15 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
   const [lignes, setLignes] = useState(null)
   const [etatLecture, setEtatLecture] = useState('attente') // attente | ok | erreur
   const [chargement, setChargement] = useState(false)
+  //  DE QUAND DATE CE QU'ON REGARDE. Sans cette heure, l'écran demande une
+  //  confiance qu'il ne peut pas justifier : il a l'air vivant même figé.
+  const [luLe, setLuLe] = useState(null)
+  //  L'onglet caché endort la lecture. Une tablette laissée ouverte toute la
+  //  nuit ne doit pas marteler la base — et son `setInterval` n'a aucune
+  //  raison de tourner pour un écran que personne ne regarde.
+  const [ongletVisible, setOngletVisible] = useState(
+    () => (typeof document === 'undefined' ? true : !document.hidden),
+  )
 
   const lire = useCallback(async () => {
     if (!enterpriseId) {
@@ -66,17 +82,51 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
       if (!lues) throw new Error('réponse illisible')
       setLignes(lues)
       setEtatLecture('ok')
+      setLuLe(new Date())
     } catch {
       //  ⚠️ Une lecture en panne ne doit pas se déguiser en « aucune borne » :
       //  ce sont deux informations opposées, et la seconde rassure à tort.
       setLignes(null)
       setEtatLecture('erreur')
+      //  L'heure de la tentative compte aussi : « dernière lecture il y a
+      //  12 min, en échec » est plus honnête qu'aucune heure du tout.
+      setLuLe(new Date())
     } finally {
       setChargement(false)
     }
   }, [enterpriseId])
 
   useEffect(() => { lire() }, [lire])
+
+  //  ── LE RYTHME ────────────────────────────────────────────────────────
+  //  Trois règles, et chacune corrige un défaut précis :
+  //    · l'écran se relit tout seul — sinon il vieillit en silence et garde
+  //      un vert qui ne veut plus rien dire ;
+  //    · il se tait quand l'onglet est caché — sinon une tablette laissée
+  //      ouverte interroge la base toute la nuit pour personne ;
+  //    · il relit IMMÉDIATEMENT au retour — sinon il affiche l'état d'il y a
+  //      six heures pendant trente secondes de plus, sans le dire.
+  useEffect(() => {
+    if (!enterpriseId) return
+    const surVisibilite = () => setOngletVisible(!document.hidden)
+    document.addEventListener('visibilitychange', surVisibilite)
+    return () => document.removeEventListener('visibilitychange', surVisibilite)
+  }, [enterpriseId])
+
+  useEffect(() => {
+    if (!enterpriseId || !ongletVisible) return
+    //  On ne relit pas tout de suite : le montage a déjà lu, et le retour
+    //  d'onglet vient de le faire. Cet intervalle ne sert qu'à la suite.
+    const t = setInterval(() => { lire() }, RYTHME_LECTURE_MS)
+    return () => clearInterval(t)
+  }, [enterpriseId, ongletVisible, lire])
+
+  //  Le retour sur l'onglet relit sur-le-champ, sans attendre le prochain tour.
+  const premiereVue = useRef(true)
+  useEffect(() => {
+    if (premiereVue.current) { premiereVue.current = false; return }
+    if (ongletVisible) lire()
+  }, [ongletVisible, lire])
 
   const alertes = alertesDesBornes(lignes || [])
   const enLigne = (lignes || []).filter((l) => l.enLigne).length
@@ -94,6 +144,22 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
             Ce que chaque tablette a rapporté au serveur. « En ligne » signifie une
             manifestation de moins de {SEUIL_EN_LIGNE_MIN} minutes — un seuil décidé
             par le serveur, pas par cet écran.
+          </p>
+          {/*  ⚠️ LA FRAÎCHEUR, ÉCRITE. Un écran de supervision qui ne dit pas
+              de quand date ce qu'il montre demande une confiance qu'il ne peut
+              pas justifier. Le rythme est annoncé pour qu'on sache sans
+              deviner, et l'attente se nomme quand l'onglet est en veille. */}
+          <p className="cp-bornes-fraicheur" role="status">
+            {luLe
+              ? `Lu à ${luLe.toLocaleTimeString('fr-FR', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}`
+              : 'Pas encore lu'}
+            {ongletVisible
+              ? ` · relu toutes les ${RYTHME_LECTURE_MS / 1000} s`
+              : ' · onglet en arrière-plan : la lecture est en pause'}
           </p>
         </div>
         <button
