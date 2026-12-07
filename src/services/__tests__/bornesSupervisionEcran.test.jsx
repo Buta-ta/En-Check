@@ -1,0 +1,214 @@
+// @vitest-environment jsdom
+// ═══════════════════════════════════════════════════════════
+// 📟 L'ÉCRAN DE SUPERVISION, MONTÉ POUR DE VRAI
+//
+// Un module testé ne prouve pas que l'écran s'en sert. On monte donc le
+// panneau avec la VRAIE réponse de `encheck_bornes_etat` et on lit ce que
+// le patron voit : une ligne par tablette, les alertes en tête, et le mot
+// « non vérifiée » là où le serveur n'a rien dit.
+// ═══════════════════════════════════════════════════════════
+
+import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import BornesSupervision from '../../components/bornes/BornesSupervision'
+
+const mock = vi.hoisted(() => ({ rpc: vi.fn() }))
+
+vi.mock('../../lib/supabase', () => ({
+  supabase: { rpc: mock.rpc },
+}))
+
+const MAINTENANT = new Date('2026-12-07T12:00:00Z')
+
+//  La vraie réponse du serveur pour EN-NOUS, plus deux cas d'alerte.
+const BORNE_VIDE = {
+  device_id: 'Borne En-Nous',
+  cree_le: '2026-11-07T11:07:39.909092+00:00',
+  expire_le: '2026-12-20T11:07:39.475+00:00',
+  revoque_le: null,
+  dernier_heartbeat: null,
+  version_app: null,
+  derniere_synchro: null,
+  batterie_pct: null,
+  en_ligne: false,
+}
+const BORNE_EXPIREE = {
+  ...BORNE_VIDE,
+  device_id: 'Tablette entrée',
+  expire_le: '2026-12-06T09:00:00+00:00',
+  en_ligne: false,
+}
+const BORNE_BIENTOT = {
+  ...BORNE_VIDE,
+  device_id: 'Tablette atelier',
+  expire_le: '2026-12-08T06:00:00+00:00',
+  en_ligne: true,
+  version_app: '2.4.1',
+  batterie_pct: 82,
+  derniere_synchro: '2026-12-07T11:58:00+00:00',
+}
+const BORNE_REVOQUEE = {
+  ...BORNE_VIDE,
+  device_id: 'Tablette partie',
+  revoque_le: '2026-12-01T10:00:00+00:00',
+  expire_le: '2026-12-02T10:00:00+00:00',
+}
+
+let hote, racine
+
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  vi.resetAllMocks()
+  vi.useFakeTimers()
+  vi.setSystemTime(MAINTENANT)
+  hote = document.createElement('div')
+  document.body.append(hote)
+  racine = createRoot(hote)
+})
+
+afterEach(async () => {
+  await act(async () => racine.unmount())
+  hote.remove()
+  vi.useRealTimers()
+})
+
+async function monter(reponse, props = {}) {
+  mock.rpc.mockResolvedValue({ data: reponse, error: null })
+  await act(async () => {
+    racine.render(<BornesSupervision enterpriseId="ent-ennous" enterpriseNom="EN-NOUS" {...props} />)
+  })
+  //  la promesse de lecture doit se résoudre avant qu'on lise le DOM
+  await act(async () => { await Promise.resolve() })
+}
+
+const texte = () => hote.textContent
+
+describe('la supervision s’affiche', () => {
+  it('une ligne par tablette, avec les sept colonnes du brief', async () => {
+    await monter({ ok: true, bornes: [BORNE_VIDE, BORNE_BIENTOT] })
+
+    const entetes = [...hote.querySelectorAll('th')].map((t) => t.textContent.trim())
+    expect(entetes).toEqual([
+      'Tablette', 'État', 'En ligne', 'Version', 'Batterie',
+      'Dernière synchro', 'Fin de bail',
+    ])
+
+    const lignes = hote.querySelectorAll('tbody tr')
+    expect(lignes).toHaveLength(2)
+    expect(lignes[0].textContent).toContain('Borne En-Nous')
+    expect(lignes[1].textContent).toContain('Tablette atelier')
+  })
+
+  it('écrit « non vérifiée » et « non rapportée » au lieu d’inventer', async () => {
+    await monter({ ok: true, bornes: [BORNE_VIDE] })
+    expect(texte()).toContain('non rapportée')
+    expect(texte()).toContain('non vérifiée')
+    expect(texte()).toContain('jamais rapportée')
+    //  ⚠️ Ni « 0 % », ni une date de 1970
+    expect(texte()).not.toContain('0 %')
+    expect(texte()).not.toContain('1970')
+  })
+
+  it('allume « En ligne » seulement quand le serveur le dit', async () => {
+    await monter({ ok: true, bornes: [BORNE_BIENTOT, BORNE_VIDE] })
+    const enLigne = hote.querySelectorAll('.cp-borne-ligne--en-ligne')
+    expect(enLigne).toHaveLength(1)
+    expect(enLigne[0].textContent).toContain('En ligne')
+    expect(hote.querySelectorAll('.cp-borne-ligne--hors-ligne')).toHaveLength(1)
+  })
+
+  it('donne le compte des bornes et des présentes', async () => {
+    await monter({ ok: true, bornes: [BORNE_BIENTOT, BORNE_VIDE, BORNE_REVOQUEE] })
+    const compte = hote.querySelector('.cp-bornes-compte').textContent
+    expect(compte).toContain('3 bornes')
+    expect(compte).toContain('1')
+    expect(compte).toContain('en ligne')
+  })
+})
+
+describe('les alertes passent devant', () => {
+  it('rouge pour le bail expiré, orange pour celui qui expire', async () => {
+    await monter({ ok: true, bornes: [BORNE_EXPIREE, BORNE_BIENTOT, BORNE_VIDE] })
+
+    const alertes = [...hote.querySelectorAll('.cp-borne-alerte')]
+    expect(alertes).toHaveLength(2)
+    expect(alertes[0].className).toContain('erreur')
+    expect(alertes[0].textContent).toContain('Bail expiré')
+    expect(alertes[1].className).toContain('attention')
+    expect(alertes[1].textContent).toContain('Bail expire dans moins de 24 h')
+
+    //  ⚠️ Elles vivent AVANT le tableau dans le document : le patron doit
+    //  les voir sans faire défiler.
+    const tableau = hote.querySelector('.cp-bornes-tableau')
+    expect(alertes[0].compareDocumentPosition(tableau))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('une borne révoquée ne déclenche pas d’alerte', async () => {
+    await monter({ ok: true, bornes: [BORNE_REVOQUEE] })
+    expect(hote.querySelectorAll('.cp-borne-alerte')).toHaveLength(0)
+    //  mais son état est bien écrit
+    expect(hote.querySelector('.cp-borne-etat').textContent).toBe('Révoquée')
+  })
+})
+
+describe('les cas où l’écran ne sait pas', () => {
+  it('une lecture en panne ne se déguise pas en « aucune borne »', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+    await act(async () => {
+      racine.render(<BornesSupervision enterpriseId="ent-ennous" />)
+    })
+    await act(async () => { await Promise.resolve() })
+
+    expect(texte()).toContain('n’a pas pu être lue')
+    expect(texte()).toContain('Ce n’est pas « aucune borne »')
+    expect(texte()).not.toContain('Aucune borne autorisée')
+    //  et aucun tableau vide qui laisserait croire à une lecture réussie
+    expect(hote.querySelector('table')).toBeNull()
+  })
+
+  it('une réponse refusée par les droits est aussi une panne de lecture', async () => {
+    await monter({ ok: false, message: 'Acces non autorise a cette entreprise.' })
+    expect(texte()).toContain('n’a pas pu être lue')
+  })
+
+  it('une liste vide, elle, dit vraiment « aucune borne »', async () => {
+    await monter({ ok: true, bornes: [] })
+    expect(texte()).toContain('Aucune borne autorisée pour cette entreprise')
+    expect(texte()).not.toContain('n’a pas pu être lue')
+  })
+
+  it('sans entreprise sélectionnée, l’écran le dit au lieu d’appeler le serveur', async () => {
+    await monter({ ok: true, bornes: [] }, { enterpriseId: null })
+    expect(texte()).toContain('Aucune entreprise n’est sélectionnée')
+    expect(mock.rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('le contrat de sécurité et de juste parole', () => {
+  it('ne montre jamais de secret, même si la réponse en contenait', async () => {
+    //  Le serveur ne les rend pas ; si un jour il le faisait, l'écran ne
+    //  doit pas les peindre.
+    await monter({
+      ok: true,
+      bornes: [{ ...BORNE_VIDE, secret_hash: '$2b$12$grainesale', secret: 'clair-123' }],
+    })
+    expect(hote.innerHTML).not.toContain('$2b$12$')
+    expect(texte()).not.toContain('clair-123')
+  })
+
+  it('dit qu’il ne fait que lire, et où se font les gestes', async () => {
+    await monter({ ok: true, bornes: [BORNE_VIDE] })
+    expect(texte()).toContain('Cet écran lit seulement')
+    expect(texte()).toContain('double authentification')
+    expect(texte()).toContain('Aucun secret ni empreinte de jeton')
+  })
+
+  it('appelle la fonction du brief, avec l’entreprise demandée', async () => {
+    await monter({ ok: true, bornes: [] })
+    expect(mock.rpc).toHaveBeenCalledWith('encheck_bornes_etat', {
+      p_enterprise_id: 'ent-ennous',
+    })
+  })
+})

@@ -2012,3 +2012,251 @@
   .cp-entete-corps { padding: var(--charte-espace-3); }
   .cp-bouton, .cp-bouton-creux { min-height: 44px; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   LA SUPERVISION DES BORNES — une ligne par tablette
+   Le brief de l'app de pointage : état, en ligne, version,
+   batterie, synchro, fin de bail — et les alertes en tête.
+   Ce que la couleur dit, le mot le dit aussi : un gérant
+   daltonien doit lire la même chose qu'un autre.
+   ═══════════════════════════════════════════════════════════ */
+
+.cp-bornes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--cp-ligne);
+}
+
+.cp-bornes-tete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.cp-bornes-titre {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: var(--cp-coton);
+}
+
+.cp-bornes-ent {
+  font-weight: 600;
+  color: var(--cp-coton-doux);
+}
+
+.cp-bornes-sous-titre {
+  margin: 5px 0 0;
+  max-width: 62ch;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--cp-coton-doux);
+}
+
+/* ── les alertes : avant le tableau, jamais après ── */
+
+.cp-bornes-alertes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cp-borne-alerte {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid;
+  border-radius: var(--charte-rayon-pilule);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.cp-borne-alerte strong { font-weight: 700; }
+
+/* rouge : le bail est déjà échu */
+.cp-borne-alerte--erreur {
+  border-color: var(--cp-alerte);
+  background: color-mix(in srgb, var(--charte-erreur) 13%, var(--cp-carte));
+  color: var(--cp-alerte);
+}
+
+/* orange : il est encore temps d'agir */
+.cp-borne-alerte--attention {
+  border-color: var(--cp-attente);
+  background: color-mix(in srgb, var(--charte-alerte) 16%, var(--cp-carte));
+  color: var(--cp-attente);
+}
+
+.cp-bornes-erreur {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--cp-alerte);
+  border-radius: var(--charte-rayon-champ);
+  background: color-mix(in srgb, var(--charte-erreur) 10%, var(--cp-carte));
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--cp-coton);
+}
+
+.cp-bornes-compte {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--cp-coton-doux);
+}
+
+.cp-bornes-compte strong { color: var(--cp-coton); }
+
+/* ── le tableau ── */
+
+.cp-bornes-tableau-cadre {
+  overflow-x: auto;
+  border: 1px solid var(--cp-ligne);
+  border-radius: var(--charte-rayon-champ);
+}
+
+.cp-bornes-tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.cp-bornes-legende {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--cp-ligne);
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--cp-coton-faible);
+  caption-side: top;
+}
+
+.cp-bornes-tableau th {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--cp-ligne-forte);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--cp-coton-doux);
+}
+
+.cp-bornes-tableau td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cp-ligne);
+  vertical-align: middle;
+  color: var(--cp-coton);
+}
+
+.cp-bornes-tableau tbody tr:last-child td { border-bottom: 0; }
+
+/* une valeur jamais reçue s'écrit en creux — elle ne se lit pas comme un zéro */
+.cp-bornes-tableau td[data-vide="oui"] {
+  font-style: italic;
+  color: var(--cp-coton-faible);
+}
+
+.cp-borne-device {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.cp-borne-device strong { font-weight: 700; }
+
+/* ── l'état : une pastille, toujours avec son mot ── */
+
+.cp-borne-etat {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px solid;
+  border-radius: var(--charte-rayon-pilule);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cp-borne-etat--active {
+  border-color: var(--cp-ok);
+  background: color-mix(in srgb, var(--charte-succes) 14%, var(--cp-carte));
+  color: var(--cp-ok);
+}
+
+.cp-borne-etat--revoquee {
+  border-color: var(--cp-ligne-forte);
+  background: var(--cp-creux);
+  color: var(--cp-coton-doux);
+}
+
+.cp-borne-etat--expiree {
+  border-color: var(--cp-alerte);
+  background: color-mix(in srgb, var(--charte-erreur) 12%, var(--cp-carte));
+  color: var(--cp-alerte);
+}
+
+.cp-borne-etat--inconnue {
+  border-style: dashed;
+  border-color: var(--cp-ligne-forte);
+  background: transparent;
+  color: var(--cp-coton-doux);
+}
+
+/* ── en ligne : un point ET un mot ── */
+
+.cp-borne-ligne {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cp-borne-ligne i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cp-borne-ligne--en-ligne { color: var(--cp-ok); }
+.cp-borne-ligne--hors-ligne { color: var(--cp-coton-faible); }
+
+/* ── batterie, synchro, bail ── */
+
+.cp-borne-batterie,
+.cp-borne-bail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.cp-borne-bail-note {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--cp-coton-faible);
+}
+
+.cp-borne-bail-note--proche {
+  font-weight: 700;
+  color: var(--cp-attente);
+}
+
+@media (max-width: 760px) {
+  .cp-bornes-tete { flex-direction: column; }
+  .cp-bornes-tableau th,
+  .cp-bornes-tableau td { padding: 8px 9px; }
+}

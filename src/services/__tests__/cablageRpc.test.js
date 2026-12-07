@@ -192,6 +192,12 @@ const HORS_DEPOT = new Set([
   'admin_login_result', 'encheck_employes_sans_pin', 'encheck_adms_appareil_ajouter',
   'encheck_entreprise_par_code', 'encheck_pointages_historique', 'encheck_punch',
   'encheck_employee_login_qr', 'employee_login_precheck', 'get_employees_triggers',
+  //  La supervision des bornes : cette fonction est livrée par l'app de
+  //  pointage (migrations `bornes_telemetrie_20261206` et
+  //  `enterprises_grant_anon_fix_20261205`, consignées dans
+  //  `docs/CONSIGNATION-BORNES-SUPERVISION.md`). Elle n'existe pas dans ce
+  //  dépôt — et le test doit le savoir, pas le tolérer en silence.
+  'encheck_bornes_etat',
 ])
 
 const VERIFIES = APPELS.filter((a) => SIGNATURES.has(a.nom))
