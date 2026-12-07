@@ -31,9 +31,18 @@ export default function ResumeQuotidienEntreprise({ entrepriseId, enCours, setEn
     setEnCours(true)
     setErreur('')
     try {
-      const { data, error } = await supabase.from('encheck_resume_quotidien_config')
-        .upsert({ enterprise_id: entrepriseId, resume_quotidien_actif: !etat }, { onConflict: 'enterprise_id' })
+      // L'identifiant d'entreprise n'est pas modifiable. Un upsert PostgREST
+      // tente aussi de mettre à jour cette colonne et échoue donc en permissions.
+      const miseAJour = await supabase.from('encheck_resume_quotidien_config')
+        .update({ resume_quotidien_actif: !etat }).eq('enterprise_id', entrepriseId)
+        .select('resume_quotidien_actif').maybeSingle()
+      if (miseAJour.error) throw miseAJour.error
+      // La première activation crée la ligne ; un conflit concurrent est traité
+      // comme une réponse incertaine et exige un rechargement, jamais un succès fictif.
+      const resultat = miseAJour.data ? miseAJour : await supabase.from('encheck_resume_quotidien_config')
+        .insert({ enterprise_id: entrepriseId, resume_quotidien_actif: !etat })
         .select('resume_quotidien_actif').single()
+      const { data, error } = resultat
       if (error || typeof data?.resume_quotidien_actif !== 'boolean' || data.resume_quotidien_actif !== !etat) throw error || new Error('Réponse incertaine')
       if (ticket === sequence.current) setEtat(data.resume_quotidien_actif)
     } catch {

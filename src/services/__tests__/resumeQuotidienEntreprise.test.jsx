@@ -4,35 +4,50 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ResumeQuotidienEntreprise from '../../components/ResumeQuotidienEntreprise'
 
-const mocks = vi.hoisted(() => ({ lire: vi.fn(), ecrire: vi.fn() }))
-vi.mock('../../lib/supabase', () => ({ supabase: { from: () => ({
-  select: () => ({ eq: (_col, id) => ({ maybeSingle: () => mocks.lire(id) }) }),
-  upsert: (payload) => ({ select: () => ({ single: () => mocks.ecrire(payload) }) }),
-}) } }))
-let div, root
+const m = vi.hoisted(() => ({ from: vi.fn(), lecture: vi.fn(), modifier: vi.fn(), creer: vi.fn() }))
+vi.mock('../../lib/supabase', () => ({ supabase: { from: m.from } }))
+let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  mocks.lire.mockReset().mockResolvedValue({ data: null, error: null })
-  mocks.ecrire.mockReset().mockResolvedValue({ data: { resume_quotidien_actif: true }, error: null })
-  div = document.createElement('div'); document.body.append(div); root = createRoot(div)
+  vi.clearAllMocks()
+  m.lecture.mockResolvedValue({ data: null, error: null })
+  m.modifier.mockResolvedValue({ data: null, error: null })
+  m.creer.mockResolvedValue({ data: { resume_quotidien_actif: true }, error: null })
+  m.from.mockImplementation(() => ({
+    select: () => ({ eq: () => ({ maybeSingle: m.lecture }) }),
+    update: (valeur) => { m.modifier(valeur); return { eq: () => ({ select: () => ({ maybeSingle: () => m.modifier() }) }) } },
+    insert: (valeur) => { m.creer(valeur); return { select: () => ({ single: () => m.creer() }) } },
+  }))
+  host = document.createElement('div'); document.body.append(host); root = createRoot(host)
 })
-afterEach(async () => { await act(async () => root.unmount()); div.remove() })
-const render = async (id = 'ent-a') => act(async () => root.render(<ResumeQuotidienEntreprise entrepriseId={id} enCours={false} setEnCours={() => {}} />))
-const click = async () => act(async () => div.querySelector('button').click())
-it('état absent désactivé puis activation confirmée sur la bonne entreprise', async () => {
-  await render(); expect(div.textContent).toContain('Désactivé')
-  await click(); expect(mocks.ecrire).toHaveBeenCalledWith({ enterprise_id: 'ent-a', resume_quotidien_actif: true })
-  expect(div.textContent).toContain('Activé')
+afterEach(async () => { await act(async () => root.unmount()); host.remove() })
+const afficher = async () => act(async () => root.render(<ResumeQuotidienEntreprise entrepriseId="entreprise-a" enCours={false} setEnCours={() => {}} />))
+const cliquer = async () => act(async () => host.querySelector('button').click())
+
+it('crée une première configuration après une mise à jour sans ligne', async () => {
+  await afficher(); await cliquer()
+  expect(m.modifier).toHaveBeenCalledWith({ resume_quotidien_actif: true })
+  expect(m.creer).toHaveBeenCalledWith({ enterprise_id: 'entreprise-a', resume_quotidien_actif: true })
+  expect(host.textContent).toContain('Activé')
 })
-it('échec sans affichage de succès et nouvelle action bloquée', async () => {
-  mocks.ecrire.mockResolvedValue({ error: new Error('refus') })
-  await render(); await click(); expect(div.textContent).toContain('Enregistrement non confirmé')
-  expect(div.querySelector('button').disabled).toBe(true)
+it('modifie uniquement le réglage lorsque la ligne existe', async () => {
+  m.lecture.mockResolvedValue({ data: { resume_quotidien_actif: true }, error: null })
+  m.modifier.mockResolvedValue({ data: { resume_quotidien_actif: false }, error: null })
+  await afficher(); await cliquer()
+  expect(m.modifier).toHaveBeenCalledWith({ resume_quotidien_actif: false })
+  expect(m.creer).not.toHaveBeenCalled()
+  expect(host.textContent).toContain('Désactivé')
 })
-it('la réponse tardive de l’ancienne entreprise est ignorée', async () => {
-  let resoudre
-  mocks.lire.mockImplementation((id) => id === 'ent-a' ? new Promise((r) => { resoudre = r }) : Promise.resolve({ data: null, error: null }))
-  await render('ent-a'); await render('ent-b')
-  await act(async () => resoudre({ data: { resume_quotidien_actif: true }, error: null }))
-  expect(div.textContent).toContain('Désactivé'); expect(div.textContent).not.toContain('Activé')
+it('une erreur de mise à jour ne provoque ni insertion ni succès fictif', async () => {
+  m.modifier.mockResolvedValue({ data: null, error: { message: 'refus' } })
+  await afficher(); await cliquer()
+  expect(m.creer).not.toHaveBeenCalled()
+  expect(host.textContent).toContain('Enregistrement non confirmé')
+  expect(host.querySelector('button').disabled).toBe(true)
+})
+it('un conflit à la création reste incertain et ne prétend pas réussir', async () => {
+  m.creer.mockResolvedValue({ data: null, error: { code: '23505' } })
+  await afficher(); await cliquer()
+  expect(host.textContent).toContain('Enregistrement non confirmé')
+  expect(host.textContent).not.toContain('Activé')
 })

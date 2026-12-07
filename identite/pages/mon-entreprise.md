@@ -57,3 +57,9 @@
 - Le fondateur demande le style brut adouci à double feutre pour les courriels du résumé. Conserver les chiffres, les périmètres et le texte sans activité, avec une version texte ; aucun nouveau destinataire ni envoi automatique. Le rendu HTML doit échapper les données et rester lisible sans images.
 
 - Résultat : gabarit HTML du résumé préparé, valeurs échappées et mention d'absence d'activité ; version texte conservée. Aucun changement d'activation du résumé automatique ni essai d'envoi réel.
+
+### Correctif — enregistrement du résumé quotidien
+
+- L'identifiant de l'entreprise reste non modifiable : enregistrer le seul booléen sur une ligne existante, ou créer la ligne au premier réglage. Ne pas élargir les droits SQL pour contourner l'erreur d'upsert.
+- En cas de conflit concurrent ou d'erreur, ne pas afficher de succès et demander un rechargement. Les permissions, la MFA et l'isolation par entreprise restent inchangées.
+- Validation : tests ciblés UI et SQL simulé ; une activation avec une session administrateur réelle reste à confirmer après publication.
