@@ -20,7 +20,12 @@ test('activation isolée par entreprise, session, MFA et rôle', async () => {
     const politiques = await db.query("select count(*)::int as nombre from pg_policy where polrelid = 'public.encheck_resume_quotidien_config'::regclass and not polpermissive and polname in ('encheck_custom_read','encheck_custom_create','encheck_custom_update','encheck_custom_delete')")
     assert.equal(politiques.rows[0].nombre, 4)
     await db.exec(`set role authenticated; set test.session='oui'; set test.mfa='oui'; set test.enterprise='00000000-0000-4000-8000-000000000001';`)
+    // L'upsert générique modifie également enterprise_id, interdit même
+    // lorsque la ligne n'existe pas encore.
+    await assert.rejects(db.exec(`insert into public.encheck_resume_quotidien_config(enterprise_id,resume_quotidien_actif) values ('00000000-0000-4000-8000-000000000001',true) on conflict(enterprise_id) do update set enterprise_id=excluded.enterprise_id,resume_quotidien_actif=excluded.resume_quotidien_actif`))
     await db.exec(`insert into public.encheck_resume_quotidien_config(enterprise_id,resume_quotidien_actif) values ('00000000-0000-4000-8000-000000000001',true)`)
+    await db.exec(`update public.encheck_resume_quotidien_config set resume_quotidien_actif=false where enterprise_id='00000000-0000-4000-8000-000000000001'`)
+    assert.equal((await db.query('select resume_quotidien_actif from public.encheck_resume_quotidien_config')).rows[0].resume_quotidien_actif, false)
     await assert.rejects(db.exec(`insert into public.encheck_resume_quotidien_config(enterprise_id,resume_quotidien_actif) values ('00000000-0000-4000-8000-000000000002',true)`))
     await assert.rejects(db.exec(`update public.encheck_resume_quotidien_config set modifie_le='2000-01-01'`))
     await db.exec(`set test.mfa='non'`)
