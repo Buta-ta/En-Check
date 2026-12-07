@@ -278,7 +278,7 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
             {context && (
               <div className="pw-bandeau-pays" aria-label="Pays fiscal et devise">
                 <span className="pw-bandeau-pays-icone" aria-hidden="true">
-                  <Globe2 size={17} />
+                  🇧🇯
                 </span>
                 <span className="pw-bandeau-entreprise-corps">
                   <span className="pw-eyebrow">Pays · devise</span>
