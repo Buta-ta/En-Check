@@ -121,10 +121,22 @@ describe('AMO — la paie réelle la retient enfin', () => {
   beforeEach(() => supabase.from.mockReset())
   afterEach(() => vi.restoreAllMocks())
 
-  const bulletin = (opts) => {
+  /**
+   * ⚠️ LA PÉRIODE DOIT ÊTRE COHÉRENTE AVEC LA DATE D'EFFET — et ne l'était pas.
+   *
+   *    `AMO_16K.date_effet = '2026-10-29'` (date de publication du décret),
+   *    alors que ce helper payait AVRIL 2026. Ce cas est impossible dans la
+   *    réalité : on ne peut pas être couvert avant la publication du texte.
+   *
+   *    Avant le filtre de date, ça passait sans qu'on le voie. Depuis que la
+   *    date s'applique (24/10/2026), la paie d'avril ne retient plus rien —
+   *    à juste titre. On paie donc une période POSTÉRIEURE à la police, et le
+   *    test retrouve son objet : « la paie réelle retient enfin l'AMO ».
+   */
+  const bulletin = (opts, { moisDePaie = 11, periodeDebut = '2026-11-01' } = {}) => {
     configurer(opts)
     return TaxationService.calculateDetailedPayslip(
-      'ent-bj', SALARIE, { salary_type: 'monthly' }, BRUT, { moisDePaie: 4 },
+      'ent-bj', SALARIE, { salary_type: 'monthly' }, BRUT, { moisDePaie, periodeDebut },
     )
   }
 
@@ -256,8 +268,12 @@ describe('bulletin remis — la ventilation et le coût survivent au transport',
       profile: { salary_type: 'monthly', base_salary: BRUT },
       settings: {},
       enCheckData: {},
-      periodStart: '2026-04-01',
-      periodEnd: '2026-04-30',
+      // ⚠️ Novembre, pas avril : la police prend effet le 29/10/2026. Payer
+      //    avril avec une police d'octobre testait un cas impossible, et le
+      //    test ne mesurait donc plus « l'AMO arrive au bulletin » mais
+      //    « une période antérieure à la police ne retient rien ».
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
     })
 
     // La ventilation traverse.
@@ -273,5 +289,32 @@ describe('bulletin remis — la ventilation et le coût survivent au transport',
     const codes = bulletin.deductions.map(d => d.code)
     expect(codes).toContain('AMO_SAL')
     expect(bulletin.amo.part_salariale_mensuelle).toBe(267)
+  })
+
+  // ── 10. LA CONTRE-ÉPREUVE : la même police, payée AVANT son effet ──────
+  //    Sans ce test, « la date est appliquée » resterait une intention. Il
+  //    vérifie le document REMIS au salarié, pas seulement le service.
+  it('10. une paie antérieure à la police ne retient RIEN sur le bulletin remis', async () => {
+    const PayrollService = (await import('../payrollService')).default
+
+    configurer({ amo: AMO_16K, tauxRisques: 2 })  // police au 29/10/2026
+
+    const bulletin = await PayrollService.buildPayrollSlip({
+      employee: SALARIE,
+      profile: { salary_type: 'monthly', base_salary: BRUT },
+      settings: {},
+      enCheckData: {},
+      periodStart: '2026-04-01',   // AVANT la police
+      periodEnd: '2026-04-30',
+    })
+
+    // Aucune ligne AMO sur le document.
+    const lignes = [
+      ...(bulletin.contributions?.employee || []),
+      ...(bulletin.contributions?.employer || []),
+    ]
+    expect(lignes.some(l => l?.is_amo)).toBe(false)
+    // Et la ventilation ne porte pas de part AMO.
+    expect(bulletin.ventilation?.amo || 0).toBe(0)
   })
 })

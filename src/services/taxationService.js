@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import CurrencyService from './currencyService'
 import { remplacerConfigurationFiscale } from './fiscalTransactions'
 import { ventilerPatronal } from '../lib/ventilationPatronale'
+import { couvertureApplicable } from '../lib/amoDateEffet'
 
 class TaxationService {
   // ═══════════════════════════════════════════════════════════
@@ -952,7 +953,25 @@ class TaxationService {
       //   ⚠️ ELLE S'AJOUTE, ELLE NE RECONSTRUIT RIEN. Une ligne de plus sur
       //      un bulletin existant, jamais un recalcul de ce qui est déjà là.
       const couvertureAmo = await this.lireAmoEmploye(employee?.id)
-      const amo = couvertureAmo.amo
+
+      // ── ⭐ LA DATE D'EFFET EST ENFIN APPLIQUÉE (24/10/2026) ─────────────
+      //
+      //   AVANT : une police prenant effet en janvier 2027 était retenue sur
+      //   les bulletins de novembre 2026. Le salarié payait une assurance qui
+      //   n'existait pas encore. `date_effet` était saisie, affichée, et
+      //   ignorée par le moteur.
+      //
+      //   La règle appliquée est celle du DÉPÔT, pas une invention : les
+      //   règles versionnées filtrent sur `date_effet <= p_date` (voir
+      //   `reglesTempsTravail.js`), et `amoDateEffet.js` porte la même borne,
+      //   au mois près. Une couverture NON DATÉE reste appliquée : c'est
+      //   l'état de tout l'existant, et la traiter comme « jamais » aurait
+      //   supprimé des retenues en place.
+      const dateEffetAmo = couvertureApplicable(
+        couvertureAmo.amo?.date_effet ?? null,
+        options?.periodeDebut ?? null,
+      )
+      const amo = dateEffetAmo.appliquee ? couvertureAmo.amo : null
       const amoMensuelle = this.calculerAmoMensuelle(amo)
 
       const contributions = this.calculateSocialContributions(
@@ -1046,7 +1065,12 @@ class TaxationService {
         totalDeductions: contributionsAvecAmo.totalEmployee + taxCalculation.totalTax,
         // ── L'AMO, désormais sur le vrai bulletin ────────────────────────
         amo: amoMensuelle,
-        amo_raison: couvertureAmo.raison,
+        // Deux raisons distinctes, jamais confondues : « pas de couverture »
+        // et « couverture pas encore en vigueur » ne se corrigent pas pareil.
+        amo_raison: dateEffetAmo.appliquee
+          ? couvertureAmo.raison
+          : dateEffetAmo.raison,
+        amo_date_effet: dateEffetAmo,
         fiscal_parts: fiscalParts,
         parts_non_renseignees: partsNonRenseignees,
         // ── La ventilation, désormais disponible sur un vrai bulletin ────
