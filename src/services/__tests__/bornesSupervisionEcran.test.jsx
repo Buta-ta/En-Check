@@ -43,6 +43,7 @@ const BORNE_BIENTOT = {
   ...BORNE_VIDE,
   device_id: 'Tablette atelier',
   expire_le: '2026-12-08T06:00:00+00:00',
+  dernier_heartbeat: '2026-12-07T11:59:30+00:00', // elle vient de parler
   en_ligne: true,
   version_app: '2.4.1',
   batterie_pct: 82,
@@ -115,7 +116,9 @@ describe('la supervision s’affiche', () => {
     const enLigne = hote.querySelectorAll('.cp-borne-ligne--en-ligne')
     expect(enLigne).toHaveLength(1)
     expect(enLigne[0].textContent).toContain('En ligne')
-    expect(hote.querySelectorAll('.cp-borne-ligne--hors-ligne')).toHaveLength(1)
+    //  La seconde n'a JAMAIS parlé : elle est « muette », pas « hors ligne ».
+    expect(hote.querySelectorAll('.cp-borne-ligne--muette')).toHaveLength(1)
+    expect(hote.querySelectorAll('.cp-borne-ligne--hors-ligne')).toHaveLength(0)
   })
 
   it('donne le compte des bornes et des présentes', async () => {
@@ -129,20 +132,38 @@ describe('la supervision s’affiche', () => {
 
 describe('les alertes passent devant', () => {
   it('rouge pour le bail expiré, orange pour celui qui expire', async () => {
-    await monter({ ok: true, bornes: [BORNE_EXPIREE, BORNE_BIENTOT, BORNE_VIDE] })
+    await monter({ ok: true, bornes: [BORNE_EXPIREE, BORNE_BIENTOT] })
 
+    //  Deux alertes de bail. BORNE_VIDE est écartée d'ici exprès : elle n'a
+    //  jamais parlé, elle relève de « jamais connectée », pas du bail.
     const alertes = [...hote.querySelectorAll('.cp-borne-alerte')]
-    expect(alertes).toHaveLength(2)
+    const libelles = alertes.map((a) => a.textContent)
+    //  La plus grave d'abord : le bail expiré, puis le bail qui court.
+    expect(libelles[0]).toContain('Bail expiré')
     expect(alertes[0].className).toContain('erreur')
-    expect(alertes[0].textContent).toContain('Bail expiré')
+    expect(libelles[1]).toContain('Bail expire dans moins de 24 h')
     expect(alertes[1].className).toContain('attention')
-    expect(alertes[1].textContent).toContain('Bail expire dans moins de 24 h')
+    //  Et la troisième : BORNE_EXPIREE n'a jamais parlé non plus. Deux
+    //  informations justes sur la même borne, deux mots différents.
+    expect(libelles[2]).toContain('Jamais connectée')
 
     //  ⚠️ Elles vivent AVANT le tableau dans le document : le patron doit
     //  les voir sans faire défiler.
     const tableau = hote.querySelector('.cp-bornes-tableau')
     expect(alertes[0].compareDocumentPosition(tableau))
       .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('une borne jamais branchée est annoncée en toutes lettres', async () => {
+    //  Le cas exact de la base le 7/12 : aucune borne n'a jamais parlé.
+    //  L'écran doit le dire en tête, pas laisser croire à un parc vivant
+    //  dont tout serait simplement « hors ligne ».
+    await monter({ ok: true, bornes: [BORNE_VIDE] })
+    const alertes = [...hote.querySelectorAll('.cp-borne-alerte')]
+    expect(alertes).toHaveLength(1)
+    expect(alertes[0].textContent).toContain('Jamais connectée')
+    expect(alertes[0].textContent).toContain('Borne En-Nous')
+    expect(texte()).toContain('muette')
   })
 
   it('une borne révoquée ne déclenche pas d’alerte', async () => {

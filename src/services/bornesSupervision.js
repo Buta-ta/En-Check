@@ -136,6 +136,13 @@ export function etatDeLaBorne(borne, maintenant = new Date()) {
 export function ligneDeBorne(borne, maintenant = new Date()) {
   const etat = etatDeLaBorne(borne, maintenant)
   const enLigne = borne?.en_ligne === true // strictement vrai : jamais « supposé »
+  //  ⚠️ JAMAIS PARLÉ N'EST PAS « HORS LIGNE ».
+  //  `dernier_heartbeat` à NULL veut dire qu'on n'a jamais eu de ses
+  //  nouvelles — pas qu'elle est tombée. Le 7/12 la base ne porte qu'une
+  //  borne, créée mais jamais branchée : lui écrire « hors ligne » ferait
+  //  chercher une panne réseau là où il n'y a qu'une installation
+  //  inachevée. On le dit avec un mot différent, et une action différente.
+  const dejaParle = Boolean(instant(borne?.dernier_heartbeat))
   const version = texte(borne?.version_app)
   const synchro = instant(borne?.derniere_synchro)
   //  ⚠️ Une batterie à 0 est une information (déchargée), pas une absence.
@@ -155,6 +162,10 @@ export function ligneDeBorne(borne, maintenant = new Date()) {
     finDuBail: etat.finDuBail,
     finDuBailInconnue: etat.finDuBailInconnue,
     enLigne,
+    dejaParle,
+    //  La colonne « En ligne » a trois mots, pas deux.
+    presenceMot: enLigne ? 'En ligne' : dejaParle ? 'Hors ligne' : 'muette',
+    presenceNote: dejaParle ? null : 'aucun contact depuis son autorisation',
     version,
     versionMot: version || 'non rapportée',
     derniereSynchro: synchro,
@@ -167,9 +178,14 @@ export function ligneDeBorne(borne, maintenant = new Date()) {
 /**
  * LES ALERTES À REMONTER EN TÊTE.
  *
- * Deux pastilles, dans cet ordre de gravité :
+ * Trois pastilles, dans cet ordre de gravité :
  *   · rouge  « Bail expiré »            — la borne ne peut plus se connecter ;
- *   · orange « Bail expire dans moins de 24 h » — il est encore temps d'agir.
+ *   · orange « Bail expire dans moins de 24 h » — il est encore temps d'agir ;
+ *   · orange « Jamais connectée »       — autorisée, mais qu'on n'a jamais vue.
+ *
+ * ⚠️ La gravité du BAIL passe avant la nouveauté : une borne dont l'accès
+ * expire demain est une urgence datée ; une borne muette est un chantier à
+ * reprendre. Les deux sont orange, la première a une échéance.
  *
  * ⚠️ Une borne RÉVOQUÉE n'est ni « expirée » ni « à renouveler » : elle a été
  * coupée volontairement. La remonter comme une urgence ferait courir après
@@ -178,6 +194,12 @@ export function ligneDeBorne(borne, maintenant = new Date()) {
 export function alertesDesBornes(lignes = []) {
   const expirees = (lignes || []).filter((l) => l.expiree && !l.revoquee)
   const proches = (lignes || []).filter((l) => l.bailBientotFini && !l.revoquee)
+  //  Une borne autorisée qui n'a JAMAIS parlé : le bail court, mais rien
+  //  n'est branché. C'est l'état exact de la base le 7/12 — « Borne 1 »
+  //  créée le 7, bail jusqu'au 6 janvier, aucun heartbeat. Sans cette
+  //  alerte, on croit superviser une flotte alors qu'on regarde un
+  //  formulaire rempli.
+  const muettes = (lignes || []).filter((l) => !l.revoquee && !l.dejaParle)
   const alertes = []
   if (expirees.length) {
     alertes.push({
@@ -195,6 +217,15 @@ export function alertesDesBornes(lignes = []) {
       nombre: proches.length,
       libelle: 'Bail expire dans moins de 24 h',
       appareils: proches.map((l) => l.deviceId).filter(Boolean),
+    })
+  }
+  if (muettes.length) {
+    alertes.push({
+      cle: 'muette',
+      ton: 'attention',
+      nombre: muettes.length,
+      libelle: 'Jamais connectée',
+      appareils: muettes.map((l) => l.deviceId).filter(Boolean),
     })
   }
   return alertes

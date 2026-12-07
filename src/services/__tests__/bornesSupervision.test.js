@@ -139,9 +139,9 @@ describe('l’état d’une borne, déduit de ses deux dates', () => {
 describe('les alertes remontent en tête', () => {
   it('rouge pour les bail expirés, orange pour ceux qui expirent', () => {
     const lignes = [
-      ligneDeBorne({ device_id: 'expirée', expire_le: '2026-12-01T00:00:00Z' }, MAINTENANT),
-      ligneDeBorne({ device_id: 'bientôt', expire_le: '2026-12-08T08:00:00Z' }, MAINTENANT),
-      ligneDeBorne({ device_id: 'tranquille', expire_le: '2027-01-01T00:00:00Z' }, MAINTENANT),
+      ligneDeBorne({ device_id: 'expirée', expire_le: '2026-12-01T00:00:00Z', dernier_heartbeat: '2026-12-06T00:00:00Z' }, MAINTENANT),
+      ligneDeBorne({ device_id: 'bientôt', expire_le: '2026-12-08T08:00:00Z', dernier_heartbeat: '2026-12-06T00:00:00Z' }, MAINTENANT),
+      ligneDeBorne({ device_id: 'tranquille', expire_le: '2027-01-01T00:00:00Z', dernier_heartbeat: '2026-12-06T00:00:00Z' }, MAINTENANT),
     ]
     const alertes = alertesDesBornes(lignes)
     expect(alertes.map((a) => a.cle)).toEqual(['expiree', 'bientot'])
@@ -164,8 +164,42 @@ describe('les alertes remontent en tête', () => {
     expect(alertesDesBornes(lignes)).toEqual([])
   })
 
+  it('« jamais connectée » n’est pas « hors ligne » — et cela se voit en tête', () => {
+    //  Le cas réel du 7/12 : « Borne 1 » autorisée pour EN-NOUS, bail jusqu'au
+    //  6 janvier, AUCUN heartbeat. Écrire « hors ligne » ferait chercher une
+    //  panne réseau là où il n'y a qu'une installation jamais terminée.
+    const muette = ligneDeBorne(
+      { device_id: 'Borne 1', expire_le: '2027-01-06T00:00:00Z', dernier_heartbeat: null },
+      MAINTENANT,
+    )
+    expect(muette.enLigne).toBe(false)
+    expect(muette.dejaParle).toBe(false)
+    expect(muette.presenceMot).toBe('muette')
+    expect(muette.presenceNote).toMatch(/aucun contact/)
+
+    //  Et elle remonte, pour qu'on ne croie pas superviser une flotte.
+    const alertes = alertesDesBornes([muette])
+    expect(alertes.map((a) => a.cle)).toEqual(['muette'])
+    expect(alertes[0].libelle).toBe('Jamais connectée')
+    expect(alertes[0].appareils).toEqual(['Borne 1'])
+
+    //  Une borne qui a parlé, puis s'est tue, n'est PAS « jamais connectée ».
+    const tombee = ligneDeBorne(
+      { device_id: 'ancienne', expire_le: '2027-01-06T00:00:00Z', dernier_heartbeat: '2026-12-01T00:00:00Z' },
+      MAINTENANT,
+    )
+    expect(tombee.presenceMot).toBe('Hors ligne')
+    expect(alertesDesBornes([tombee])).toEqual([])
+  })
+
   it('aucune alerte quand tout va bien', () => {
-    const lignes = [ligneDeBorne({ expire_le: '2027-06-01T00:00:00Z' }, MAINTENANT)]
+    //  Elle a parlé, son bail est loin : rien à signaler.
+    const lignes = [
+      ligneDeBorne(
+        { expire_le: '2027-06-01T00:00:00Z', dernier_heartbeat: '2026-12-06T00:00:00Z' },
+        MAINTENANT,
+      ),
+    ]
     expect(alertesDesBornes(lignes)).toEqual([])
     expect(alertesDesBornes([])).toEqual([])
     expect(alertesDesBornes(null)).toEqual([])
