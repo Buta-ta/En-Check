@@ -1,11 +1,17 @@
 # La révocation d'une borne coupe le pointage
 
-> **État au 7 décembre 2026 : migration appliquée en production.**
-> Le dispositif est en place, mais **inerte** tant que la liaison
-> borne ↔ appareil n'est pas posée. La borne « Borne 1 » a
-> `device_alias = NULL` : révoquer aujourd'hui ne coupe **toujours pas** son
-> pointage. C'est le seul geste qui reste à faire, et il appartient à un
-> administrateur.
+> **État au 7 décembre 2026, soir : appliqué, éprouvé, et désormais réparable
+> depuis l'écran.**
+>
+> Trois migrations en production. Le dispositif mord — vérifié en base, pas
+> sur parole. L'écran de supervision dit maintenant, en toutes lettres, si
+> révoquer coupera le pointage ; le registre super-admin permet de poser le
+> lien et de le défaire.
+>
+> **La borne « Borne 1 » a encore `device_alias = NULL`.** Révoquer ne coupe
+> toujours pas son pointage — mais l'écran le dit à côté du bouton, et le
+> geste pour y remédier est là. C'est un administrateur qui le pose : la
+> décision lui appartient, le serveur l'enregistre.
 
 ## Le défaut
 
@@ -115,18 +121,69 @@ session valide le confirme :
 La bascule a eu lieu fin septembre. Les 2921 pointages « sans session » sont
 l'historique d'avant, pas un trou actuel. Rien à changer de ce côté.
 
+## Les trois migrations
+
+| Version | Ce qu'elle fait |
+|---|---|
+| `20261207210321` | colonne `device_alias`, geste de liaison, déclencheur `BEFORE INSERT` |
+| `20261208000003` | `encheck_bornes_lister` rend le lien ; geste de **déliaison** |
+| (correctif) | `anon` retiré de `lier`, `délier`, `revoquer` |
+
+### L'écran, désormais
+
+**Supervision** — une huitième colonne, « Pointage ». Elle dit « coupé » ou
+« non coupé », avec le nom de l'appareil ou « aucun appareil rattaché ». Une
+alerte en tête remonte les bornes non liées : *« Révoquer ne coupera pas le
+pointage — aucun appareil rattaché »*.
+
+**Registre super-admin** — le lien s'affiche sous chaque borne, et deux gestes
+apparaissent : « Rattacher l'appareil » (en tête quand il manque, contour
+plein) et « Détacher l'appareil ».
+
+> ⚠️ **Délier ne révoque pas.** C'est un retour en arrière assumé : la borne
+> redevient « non liée » et ses pointages repassent. Le présenter comme une
+> révocation déguisée aurait été pire que le défaut d'origine.
+
+### Le texte qui avait menti
+
+« La borne ne pourra plus se connecter ni synchroniser. » Vrai pour la
+télémétrie, faux pour le pointage. Il dit maintenant la vérité de **cette**
+borne — coupure annoncée si un appareil est rattaché, mise en garde sinon.
+Un test interdit le retour de la phrase exacte.
+
+## Un piège de droits, trouvé en appliquant
+
+`revoke all ... from public` **ne suffit pas**. Mesuré en base juste après
+l'application : `anon` pouvait encore exécuter le geste de déliaison.
+Supabase accorde ses droits à `anon` et `authenticated` par des `GRANT`
+explicites, que `PUBLIC` ne couvre pas. Corrigé en nommant les rôles, et
+étendu aux gestes voisins. Vérifié : `anon = false`, `authenticated = true`.
+
+## Éprouvé en base, dans une transaction annulée
+
+```
+lie = OK        → le pointage passe
+révoqué = bloqué → le déclencheur mord
+délié = OK      → le pointage repasse
+```
+
+Puis : 0 résidu de test, 1 borne réelle, 3061 pointages réels — intacts.
+
 ## Ce qui reste ouvert — à dire, pas à masquer
 
-1. **La liaison n'est pas posée.** Tant que `device_alias` est `NULL`,
-   révoquer reste sans effet sur le pointage. C'est le geste suivant.
-2. **Le changement d'appareil.** Forcer la réinstallation de la PWA, ou
-   changer de navigateur, crée un nouvel identifiant : la nouvelle empreinte
-   n'est pas révoquée. La révocation reste définitive pour l'appareil **connu**.
-3. **L'écran ne le dit pas encore.** Rien n'affiche aujourd'hui « cette borne
-   n'est pas liée, la révocation ne coupera pas son pointage ». Un bouton qui
-   promet plus qu'il ne fait est exactement le défaut qu'on vient de corriger.
+1. **La liaison n'est pas posée sur « Borne 1 ».** L'écran le dit et le geste
+   existe ; il manque la décision.
+2. **Le changement d'appareil.** Réinstaller la PWA ou changer de navigateur
+   crée un nouvel identifiant, non révoqué. La révocation reste définitive
+   pour l'appareil **connu**.
+3. **L'identifiant à rattacher doit être connu.** L'écran ne peut pas le
+   deviner : `mobile_devices.app_version` est `NULL` partout, donc aucune
+   preuve ne relie un appareil à une borne. Un humain décide.
 
 ## Fichiers
 
 - `supabase/migrations/20261208000002_borne_lien_appareil_et_revocation.sql`
-- `src/services/__tests__/revocationBorneCoupePointage.test.js` (8 tests, 1 sabotage)
+- `supabase/migrations/20261208000003_borne_lien_montre_et_delie.sql`
+- `src/services/__tests__/revocationBorneCoupePointage.test.js` (8 tests)
+- `src/services/__tests__/borneLienEcran.test.jsx` (16 tests, 3 sabotages)
+- `src/services/bornesSupervision.js` — `etatDuLien`, `lienDeLaBorne`
