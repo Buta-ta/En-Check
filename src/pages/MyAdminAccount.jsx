@@ -3,7 +3,7 @@ import AdminSecurityAlerts from '../components/AdminSecurityAlerts'
 import AdminSupportDiagnostic from '../components/AdminSupportDiagnostic'
 import AdminVerifiedEmail from '../components/AdminVerifiedEmail'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   Moon,
@@ -17,7 +17,9 @@ import { useTheme } from '../contexts/ThemeContext'
 import PageCulturalBand from '../components/PageCulturalBand'
 import { AbomeyBlasonSvg } from '../components/AbomeySvg'
 import AdminsLoadingScreen from '../components/AdminsLoadingScreen'
-import RaccourcisPages from '../components/RaccourcisPages'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import AdminExplication from '../components/AdminExplication'
 import EmployeeProfilePhoto from '../components/EmployeeProfilePhoto'
 import {
@@ -36,6 +38,11 @@ import { formaterDerniereConnexion, libelleRole } from '../utils/adminsPresentat
 
 export default function MyAdminAccount() {
   const { darkMode, toggleTheme } = useTheme()
+  const navigate = useNavigate()
+  const [entreprises, setEntreprises] = useState([])
+  const [contexte, setContexte] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('admin') || 'null') } catch { return null }
+  })
   const { ensureMfa, challenge } = useAdminMfaCheckpoint()
   const [me, setMe] = useState(null),
     [error, setError] = useState(''),
@@ -70,6 +77,16 @@ export default function MyAdminAccount() {
       alive = false
     }
   }, [])
+  useEffect(() => {
+    if (!me) return undefined
+    let alive = true
+    // La liste et les modules sont lus sous la session et les règles serveur.
+    supabase.from('enterprises').select('*').order('name').limit(1000)
+      .then(({ data, error: erreur }) => {
+        if (alive && !erreur) setEntreprises((data || []).filter((ent) => ent.is_active !== false))
+      }).catch(() => { if (alive) setEntreprises([]) })
+    return () => { alive = false }
+  }, [me?.id])
   useEffect(() => {
     if (me || error) {
       setChargeur(false)
@@ -200,7 +217,47 @@ export default function MyAdminAccount() {
     ['preferences', 'Mes préférences', SlidersHorizontal],
   ]
 
+  const entrepriseActive = entreprises.find((ent) => ent.id === (
+    contexte?.id === me?.id ? contexte?.selectedEnterprise?.id || me?.enterprise_id : me?.enterprise_id
+  )) || null
+  const choisirEntreprise = (choix) => {
+    const id = typeof choix === 'string' ? choix : choix?.id
+    const entreprise = entreprises.find((ent) => ent.id === id) || null
+    if (id && !entreprise) return
+    const misAJour = { ...(contexte?.id === me.id ? contexte : {}), ...me, selectedEnterprise: entreprise }
+    setContexte(misAJour)
+    try {
+      localStorage.setItem('admin', JSON.stringify(misAJour))
+      if (entreprise) localStorage.setItem(`last_enterprise_id_${me.id}`, entreprise.id)
+      else {
+        localStorage.removeItem(`last_enterprise_id_${me.id}`)
+        localStorage.removeItem('last_enterprise_id')
+      }
+    } catch { /* Le stockage local reste facultatif. */ }
+  }
+  const deconnexion = async () => {
+    try {
+      const { error: erreur } = await supabase.auth.signOut({ scope: 'local' })
+      if (erreur) throw erreur
+      localStorage.removeItem('admin')
+      localStorage.removeItem('last_enterprise_id')
+      localStorage.removeItem('selected_enterprise_id')
+      navigate('/login')
+    } catch {
+      setNotice('Déconnexion impossible. Réessayez dans un instant.')
+    }
+  }
+  const nomAdmin = [me?.first_name, me?.last_name].filter(Boolean).join(' ') || me?.email || 'Administrateur'
+  const sidebar = me ? <SidebarUnique
+    admin={me} nomAdmin={nomAdmin} initialeAdmin={nomAdmin.charAt(0).toUpperCase()}
+    sections={sectionsNavAdmin({ admin: me, moduleActif: (champ) => me.role === 'super_admin' || Boolean(entrepriseActive?.[champ]) })}
+    darkMode={darkMode} surTheme={toggleTheme} surDeconnexion={deconnexion}
+    entreprises={entreprises} entrepriseActive={entrepriseActive} surEntreprise={choisirEntreprise}
+    vueConsolidee={me.role === 'super_admin'}
+  /> : null
+
   return (
+    <CoqueAdmin sidebar={sidebar}>
     <main className={`aa-page aa-compte ${darkMode ? 'aa-dark' : ''}`}>
       {/* La même bande que le registre : 76 px, comme Planning. */}
       <div className="aa-compte-bande">
@@ -222,21 +279,6 @@ export default function MyAdminAccount() {
               Tableau de bord
             </Link>
           )}
-          <div className="aa-compte-barre-actions">
-            <button
-              type="button"
-              className="aa-bascule"
-              role="switch"
-              aria-checked={darkMode}
-              onClick={toggleTheme}
-              aria-label={darkMode ? 'Passer en thème clair' : 'Passer en thème sombre'}
-              title={darkMode ? 'Thème clair' : 'Thème sombre'}
-            >
-              <span className="aa-bascule-pastille">
-                {darkMode ? <Moon size={10} /> : <Sun size={10} />}
-              </span>
-            </button>
-          </div>
         </nav>
 
         <header className="aa-compte-entete">
@@ -249,12 +291,6 @@ export default function MyAdminAccount() {
             <p>Votre identité, votre sécurité, vos préférences.</p>
           </div>
         </header>
-
-        {/* Les raccourcis : les mêmes que sur l'accueil de l'administration */}
-        <div className="aa-raccourcis">
-          <span className="aa-raccourcis-libelle">Aller à</span>
-          <RaccourcisPages compact excludePaths={['/admins', '/mon-compte']} />
-        </div>
 
         {error ? (
           <div role="alert" className="aa-compte-vide">
@@ -541,5 +577,6 @@ export default function MyAdminAccount() {
         />
       )}
     </main>
+    </CoqueAdmin>
   )
 }

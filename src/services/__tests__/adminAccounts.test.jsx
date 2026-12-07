@@ -615,3 +615,21 @@ it('affiche les préférences personnelles chargées et leur contrôle de notifi
   expect(host.textContent).toContain('Recevoir les alertes e-mail existantes')
   expect(host.querySelector('.aa-preferences input[type="checkbox"]').checked).toBe(true)
 })
+
+it('affiche le rail partagé sur Mon compte sans raccourcis ni bascule dans la barre supérieure', async () => {
+  await act(async () => root.render(<MemoryRouter><MyAdminAccount /></MemoryRouter>))
+  expect(host.querySelector('.coque-admin > .sb .sb-rail')).not.toBeNull()
+  expect(host.querySelector('.aa-compte .aa-raccourcis')).toBeNull()
+  expect(host.querySelector('.aa-compte-barre [role="switch"]')).toBeNull()
+  expect(host.querySelector('.sb-rail button[aria-label="Passer en mode sombre"]')).not.toBeNull()
+  expect(host.querySelector('.aa-compte-bande')).not.toBeNull()
+  expect(host.querySelectorAll('.aa-compte-onglets [role="tab"]')).toHaveLength(3)
+})
+
+it('présente aussi le rail aux administrateurs ordinaires', async () => {
+  mock.role = 'admin'
+  await act(async () => root.render(<MemoryRouter><MyAdminAccount /></MemoryRouter>))
+  expect(host.querySelector('.coque-admin > .sb .sb-rail')).not.toBeNull()
+  expect(host.querySelector('.aa-compte-retour').getAttribute('href')).toBe('/dashboard')
+  expect(host.querySelector('.sb').textContent).not.toContain('En-Check interne')
+})

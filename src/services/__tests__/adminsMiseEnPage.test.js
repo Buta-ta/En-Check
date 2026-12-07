@@ -397,7 +397,7 @@ describe('7. la page Mon compte', () => {
     expect(compte).toContain('className="aa-bouton-plein"')
     expect(css).toMatch(/\.aa-compte-pied\s*\{[^}]*justify-content:\s*flex-end/)
     // plus aucun bouton nu pour changer de thème : un interrupteur
-    expect(compte.match(/role="switch"/g)).toHaveLength(2)
+    expect(compte.match(/role="switch"/g)).toHaveLength(1)
     expect(compte).toContain('className="aa-bascule"')
     expect(compte).not.toContain('SunMoon')
   })
@@ -418,12 +418,12 @@ describe('7. la page Mon compte', () => {
     expect(compte).toContain('to="/dashboard"')
   })
 
-  it('retire les raccourcis du registre sans changer Mon compte', () => {
+  it('retire les raccourcis des deux pages et emploie la coque partagée', () => {
     expect(page).not.toContain('RaccourcisPages')
-    expect(compte).toContain('RaccourcisPages')
+    expect(compte).not.toContain('RaccourcisPages')
     expect(page).not.toContain('className="aa-raccourcis"')
-    expect(compte).toContain('className="aa-raccourcis"')
-    // et chacun sait où il est : la page courante est marquée par le composant
-    expect(css).toMatch(/\.aa-raccourcis \.abs-raccourci\[data-actif='oui'\]/)
+    expect(compte).not.toContain('className="aa-raccourcis"')
+    expect(compte).toContain('<CoqueAdmin sidebar={sidebar}>')
+    expect(compte).toContain('<SidebarUnique')
   })
 })
