@@ -14,7 +14,7 @@ beforeEach(() => {
   m.modifier.mockResolvedValue({ data: null, error: null })
   m.creer.mockResolvedValue({ data: { resume_quotidien_actif: true }, error: null })
   m.from.mockImplementation(() => ({
-    select: () => ({ eq: () => ({ maybeSingle: m.lecture }) }),
+    select: () => ({ eq: (_colonne, id) => ({ maybeSingle: () => m.lecture(id) }) }),
     update: (valeur) => { m.modifier(valeur); return { eq: () => ({ select: () => ({ maybeSingle: () => m.modifier() }) }) } },
     insert: (valeur) => { m.creer(valeur); return { select: () => ({ single: () => m.creer() }) } },
   }))
@@ -49,5 +49,15 @@ it('un conflit à la création reste incertain et ne prétend pas réussir', asy
   m.creer.mockResolvedValue({ data: null, error: { code: '23505' } })
   await afficher(); await cliquer()
   expect(host.textContent).toContain('Enregistrement non confirmé')
+  expect(host.textContent).not.toContain('Activé')
+})
+
+it('ignore la réponse tardive de l’entreprise précédemment sélectionnée', async () => {
+  let resoudre
+  m.lecture.mockImplementation((id) => id === 'ancienne' ? new Promise((r) => { resoudre = r }) : Promise.resolve({ data: null, error: null }))
+  await act(async () => root.render(<ResumeQuotidienEntreprise entrepriseId="ancienne" enCours={false} setEnCours={() => {}} />))
+  await act(async () => root.render(<ResumeQuotidienEntreprise entrepriseId="nouvelle" enCours={false} setEnCours={() => {}} />))
+  await act(async () => resoudre({ data: { resume_quotidien_actif: true }, error: null }))
+  expect(host.textContent).toContain('Désactivé')
   expect(host.textContent).not.toContain('Activé')
 })
