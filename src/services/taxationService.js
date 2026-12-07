@@ -7,6 +7,7 @@
 import { supabase } from '../lib/supabase'
 import CurrencyService from './currencyService'
 import { remplacerConfigurationFiscale } from './fiscalTransactions'
+import { ventilerPatronal } from '../lib/ventilationPatronale'
 
 class TaxationService {
   // ═══════════════════════════════════════════════════════════
@@ -61,10 +62,16 @@ class TaxationService {
         .eq('is_active', true)
         .order('bracket_order')
 
-      // 5. Règles custom stockées dans payroll_settings
+      // 5. Règles custom + taux de risques, stockés dans payroll_settings
+      // ⭐ LE TAUX DE RISQUES ENTRE DANS LE CALCUL.
+      //   Mesure du 24/10/2026 : la paie réelle ne le lisait NULLE PART
+      //   (`grep -rn taux_risques src/services/*.js` hors simulateur → 0).
+      //   Conséquence chiffrée sur EN-NOUS : part patronale comptée à 15,4 %
+      //   au lieu de 16,4 à 19,4 %, soit jusqu'à 220 434 F/an sous-estimés.
+      //   ⚠️ On le LIT ici ; on ne le suppose jamais. NULL = non renseigné.
       const { data: payrollSettings, error: rulesError } = await supabase
         .from('payroll_settings')
-        .select('custom_tax_rules')
+        .select('custom_tax_rules, taux_risques_professionnels, taux_risques_piece, taux_risques_le')
         .eq('enterprise_id', enterpriseId)
         .maybeSingle()
 
@@ -89,6 +96,15 @@ class TaxationService {
       // Merge des règles
       const calculationRules = this.mergeCalculationRules(defaultRules, customRules)
 
+      // Le taux de risques : nombre, ou null s'il n'est pas renseigné.
+      const tauxRisquesProfessionnels =
+        payrollSettings?.taux_risques_professionnels === null
+        || payrollSettings?.taux_risques_professionnels === undefined
+          ? null
+          : Number(payrollSettings.taux_risques_professionnels)
+      const tauxRisquesPiece = payrollSettings?.taux_risques_piece ?? null
+      const tauxRisquesLe = payrollSettings?.taux_risques_le ?? null
+
       return {
         countryCode,
         currency:
@@ -99,6 +115,12 @@ class TaxationService {
         taxBrackets,
         calculationRules,
         customRulesSnapshot: customRules,
+        // ── Taux de risques professionnels CNSS ──────────────────────────
+        //    `null` signifie « pas renseigné ». Ce n'est PAS zéro : la
+        //    contrainte `payroll_settings_risques_chk` interdit 0 hors NULL.
+        tauxRisques: tauxRisquesProfessionnels,
+        tauxRisquesPiece,
+        tauxRisquesLe,
       }
     } catch (error) {
       console.error('Erreur chargement config paie:', error)
@@ -837,6 +859,28 @@ class TaxationService {
       const impotAVerifier =
         this.impotEstAVerifier(config.calculationRules) || taxCalculation.impot_a_verifier === true
 
+      // ── ⭐ VENTILATION PATRONALE SUR LE VRAI BULLETIN ────────────────────
+      //    Elle était dans le SIMULATEUR seulement. La paie n'affichait
+      //    qu'une ligne agrégée, donc l'absence du taux de risques était
+      //    invisible sur le document remis au salarié.
+      //
+      //    ⚠️ AUCUN MONTANT VERSÉ AU SALARIÉ NE CHANGE ICI.
+      //       `netSalary`, `totalDeductions` et `contributions` sont calculés
+      //       AVANT et ne sont pas retouchés. Seuls l'AFFICHAGE et le COÛT
+      //       EMPLOYEUR deviennent exacts.
+      const ventilation = ventilerPatronal(
+        contributions.employer,
+        config.tauxRisques,
+        grossSalary,
+      )
+
+      // Le coût employeur RÉEL inclut la part de risques que le moteur ne
+      // connaît pas quand aucune cotisation « risques » n'existe en base.
+      // (Ce défaut a déjà été corrigé une fois dans le simulateur : le coût
+      //  était sous-estimé de 3 000 à 12 000 F selon le taux.)
+      const coutEmployeur =
+        Math.round(grossSalary + contributions.totalEmployer + ventilation.risquesSansCotisation)
+
       return {
         employee,
         profile,
@@ -852,6 +896,10 @@ class TaxationService {
         totalDeductions: contributions.totalEmployee + taxCalculation.totalTax,
         fiscal_parts: fiscalParts,
         parts_non_renseignees: partsNonRenseignees,
+        // ── La ventilation, désormais disponible sur un vrai bulletin ────
+        ventilation,
+        coutEmployeur,
+        taux_risques_renseigne: config.tauxRisques !== null,
         impot_a_verifier: impotAVerifier,
         avertissement: impotAVerifier
           ? (this.avertissementImpot(config.calculationRules, config.country?.country_name)

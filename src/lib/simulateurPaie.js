@@ -29,6 +29,7 @@
  */
 
 import TaxationService from '../services/taxationService'
+import { ventilerPatronal } from './ventilationPatronale'
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. LES RÈGLES CHOISISSABLES
@@ -389,48 +390,14 @@ export function amoCalculeeDepuis(amo) {
  *    l'absence du taux de risques — et c'est exactement le défaut de
  *    l'aperçu existant.
  */
-export function ventilerPatronal(employerContribs = [], tauxRisques = null, gross = 0) {
-  const postes = { retraite: 0, prestationsFamiliales: 0, risques: 0, vps: 0, amo: 0, autres: 0 }
-  let risquesTrouve = false
-  // Ce que le moteur a DÉJÀ compté dans `totalEmployer`, pour ne pas compter
-  // deux fois quand on ajoute l'estimation.
-  let risquesDansCotisations = 0
-
-  for (const c of employerContribs || []) {
-    const code = String(c.code || c.contribution_code || '').toUpperCase()
-    const nom = String(c.name || c.contribution_name || '').toUpperCase()
-    const montant = Number(c.amount) || 0
-
-    if (code.includes('VPS') || nom.includes('VPS')) postes.vps += montant
-    else if (code.includes('AMO') || nom.includes('AMO')) postes.amo += montant
-    else if (code.includes('RISQUE') || nom.includes('RISQUE')) {
-      postes.risques += montant
-      risquesDansCotisations += montant
-      risquesTrouve = true
-    }
-    else if (code.includes('FAMILLE') || nom.includes('FAMILLE')) postes.prestationsFamiliales += montant
-    else if (code.includes('RETRAITE') || nom.includes('RETRAITE') || nom.includes('PENSION')) postes.retraite += montant
-    else postes.autres += montant
-  }
-
-  // ── Le taux de risques n'est pas une cotisation présente dans la base.
-  //    On l'estime ici pour l'AFFICHAGE seulement, à partir du brut.
-  let risquesNonRenseigne = false
-  let risquesSansCotisation = 0
-  if (!risquesTrouve) {
-    if (tauxRisques === null || tauxRisques === undefined) {
-      risquesNonRenseigne = true
-    } else {
-      risquesSansCotisation = Math.round((Number(gross) * Number(tauxRisques)) / 100)
-      postes.risques = risquesSansCotisation
-    }
-  }
-  if (risquesNonRenseigne) postes.risques = 0
-
-  // `risquesSansCotisation` = la part ABSENTE du moteur, à ajouter au coût.
-  // `risquesDansCotisations` = déjà comprise dans `totalEmployer`.
-  return { ...postes, risquesNonRenseigne, risquesSansCotisation, risquesDansCotisations }
-}
+/**
+ * Ventilation patronale — RÉ-EXPORTÉE, plus définie ici.
+ *
+ * Raison : la paie réelle doit utiliser le MÊME code que le simulateur.
+ * Le corps a été déplacé tel quel dans `src/lib/ventilationPatronale.js`.
+ * Ce fichier ne garde que le ré-export pour ne pas casser ses appelants.
+ */
+export { ventilerPatronal } from './ventilationPatronale'
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 4. MESURER L'ÉCART D'UN CHOIX
