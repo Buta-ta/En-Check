@@ -1,10 +1,9 @@
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, FileText, Landmark, Settings, ChevronDown, Globe2, Users, Gift, Upload, ClipboardCheck, SlidersHorizontal, Percent, Eye, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, FileText, Landmark, Settings, ChevronDown, Globe2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
-import PaieCoin from '../components/PaieCoin'
 import PageCulturalBand from '../components/PageCulturalBand'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -22,8 +21,6 @@ export const PAIE_SECTIONS = [
   { id: 'fiscal', label: 'Fiscalité', icon: Landmark, tabs: [['pays', 'Vue d’ensemble'], ['contributions', 'Cotisations'], ['taxes', 'Barème'], ['rules', 'Règles fiscales'], ['simulation', 'Simulation']] },
   { id: 'settings', label: 'Paramètres', icon: Settings, tabs: [['settings', 'Moteur & bulletin']] },
 ]
-const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, amo: ShieldCheck, 'amo-declaration': FileText, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
-
 const LEGACY = { moteur: 'settings', apercu: 'pays', profils: 'profiles', primes: 'allowances', fiches: 'preview' }
 export function paieAccess(enterprise, superAdmin) {
   return { fiscal: superAdmin || enterprise?.module_config_fiscale === true, bulletins: superAdmin || enterprise?.module_fiches_paie === true }
@@ -292,7 +289,18 @@ export default function PaieFiscalite() {
       {!error && context && section && (
         <>
           <nav className="pw-tabs" aria-label="Paie et fiscalité">{visible.map(s => { const Icon = s.icon; return <button key={s.id} aria-current={section.id === s.id ? 'page' : undefined} onClick={() => go(s.tabs[0][0])}><Icon size={20}/>{s.label}</button> })}</nav>
-          <nav className="pw-subtabs" aria-label={`Rubriques ${section.label}`}>{section.tabs.map(([id, label], index) => { const Icon = TAB_ICONS[id] || FileText; return <button key={id} className="pw-coin-tab" aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><PaieCoin variant={index}><Icon size={21}/></PaieCoin><span className="pw-coin-label">{label}</span><span className="pw-tab-active-mark" aria-hidden="true"/></button> })}</nav>
+          <div className="pw-rubrique">
+            <label htmlFor="rubrique-select" className="pw-rubrique-label">Rubrique</label>
+            <select
+              id="rubrique-select"
+              className="pw-rubrique-select"
+              value={tab}
+              onChange={e => go(e.target.value)}
+              aria-label="Rubrique"
+            >
+              {section.tabs.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </div>
         </>
       )}
     </div>
