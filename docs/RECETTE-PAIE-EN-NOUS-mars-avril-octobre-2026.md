@@ -127,13 +127,14 @@ recette, pas une estimation.
 | **Salariés — retenu en moins** | **60 297 F** |
 | Salariés — retenu en trop | **1 073 F** |
 | **Salariés — solde net à régulariser** | **59 224 F** |
-| **Employeur — non provisionné** | **105 447 F** |
+| **Employeur — non provisionné** | **106 047 F** |
 | **Employeur — trop versé** | **24 618 F** |
-| **Employeur — solde net** | **80 829 F** |
+| **Employeur — solde net** | **81 429 F** |
 
 **Vérification arithmétique :**
 31 978 + 2 261 + 16 386 + 9 672 − 1 073 = **59 224**
-46 497 + 6 796 + 46 869 + 5 885 − 24 618 = **80 829**
+46 497 + 6 796 + 46 869 + 5 885 = **106 047**
+106 047 − 24 618 = **81 429**
 
 ---
 
@@ -150,7 +151,7 @@ recette, pas une estimation.
 3. **Le plafond CNSS de 600 000 F n'est pas appliqué** (aucun salaire ne
    l'atteint ici, donc l'effet est nul — mais la question reste ouverte).
 4. **L'exonération de VPS d'En-Nous n'est pas acquise.** Ces calculs
-   appliquent le VPS à 4 %. **S'il est exonéré, l'écart employeur de 80 829 F
+   appliquent le VPS à 4 %. **S'il est exonéré, l'écart employeur de 81 429 F
    baisse d'environ 16 %.**
 
 ---
