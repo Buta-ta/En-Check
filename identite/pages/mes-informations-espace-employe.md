@@ -49,7 +49,7 @@
 - L'adresse ne doit recevoir de résumé qu'après confirmation, être liée à la session, à la fiche employé et à l'entreprise, et perdre sa confirmation lors d'un changement. Aucune adresse de la fiche non vérifiée ne fait foi.
 - La confirmation et l'envoi restent à implémenter et à tester, notamment expiration et usage unique du lien, limitation des demandes, isolation des entreprises, modification et révocation d'adresse, et absence d'envoi pendant les tests. Prévoir états accessibles, captures clair/sombre/mobile et contrôles RLS réels avant déploiement.
 
-- Phase de test : composant de saisie et vérification déployable séparément, courriel de confirmation lié à la session employé et valable 30 minutes. Le résumé automatique reste suspendu ; le texte affiché le précise. Tests UI, SQL simulé et fonction serveur simulée réussis ; le parcours complet avec une vraie session et les captures de cette modification restent à vérifier.
+- Phase de test : composant de saisie et vérification déployable séparément, courriel de confirmation lié à la session employé et valable 30 minutes. Le texte précise que le résumé dépend de l’activation par l’entreprise et de la disponibilité du service. Tests UI, SQL simulé et fonction serveur simulée réussis ; le parcours complet avec une vraie session et les captures de cette modification restent à vérifier.
 
 ### Courriel de confirmation — demande de mise en forme
 

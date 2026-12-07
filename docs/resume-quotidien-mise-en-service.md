@@ -2,7 +2,7 @@
 
 ## État de cette branche
 
-La file, la fenêtre, le plafond et le cron ont été installés en production ; le cron et la fonction sont actifs ; aucune entreprise n'a activé son option, donc aucun résumé automatique n'est encore attendu. Ne pas enlever l'avertissement de test de l'interface avant validation et mise en service effective.
+La file, la fenêtre, le plafond et le cron ont été installés en production ; la fonction est active ; le cron a été testé puis suspendu avant publication de l'interface, dont l'avertissement actuel annonce encore qu'aucun envoi n'est possible. Aucune entreprise n'a activé son option. Ne pas enlever l'avertissement de test de l'interface avant validation et mise en service effective.
 
 ## Sécurité de la file préparée
 
@@ -23,7 +23,7 @@ La file, la fenêtre, le plafond et le cron ont été installés en production ;
 
 La fonction v3 charge une fois par instance l'artefact de `deploiement.js` depuis `encheck_resume_quotidien_artefact`, table non accessible aux utilisateurs ; le code est vérifié par SHA-256 avant exécution. Le code source est assemblé par `node scripts/assembler-resume-quotidien.mjs`. L'artefact et l'empreinte du chargeur doivent être mis à jour ensemble ; l'absence ou l'altération de l'artefact échoue sans envoi. L'insertion initiale en production a utilisé le contenu du commit `678c67afaf5efa0906ffbd97f57d45ff5004f833`, vérifié avec SHA-256. La migration crée la table mais ne la peuple pas : `node scripts/preparer-resume-quotidien-sql.mjs > artefact.sql` génère le SQL d'installation après assemblage et vérification de concordance avec l'empreinte du chargeur. L'insertion en base nécessite un rôle d'opération privilégié et doit précéder le déploiement du chargeur correspondant.
 
-Le cron a été activé sans activer d'entreprise. Un appel du déclencheur renvoie 200 avec zéro destinataire ; l'absence de secret renvoie 401. Les essais EN-Nous ont temporairement activé son option, puis elle a été remise à false. Le déclenchement automatique à 18 h et la réception du résumé administrateur restent à confirmer.
+Le cron a été activé et testé sans activer d'entreprise, puis suspendu dans l’attente de la publication de l’interface mise à jour. Un appel du déclencheur renvoie 200 avec zéro destinataire ; l'absence de secret renvoie 401. Les essais EN-Nous ont temporairement activé son option, puis elle a été remise à false. Le déclenchement automatique à 18 h et la réception du résumé administrateur restent à confirmer.
 
 ## Diagnostic opérateur
 

@@ -51,7 +51,7 @@ export default function AdresseResumeEmploye() {
   }
   return <section className="einfo-feuille einfo-adresse" aria-labelledby="adresse-resume-titre">
     <h2 id="adresse-resume-titre">Adresse du résumé quotidien</h2>
-    <p>Cette adresse ne change pas votre identifiant de connexion. Le résumé quotidien est en préparation et n’est pas encore envoyé automatiquement.</p>
+    <p>Cette adresse ne change pas votre identifiant de connexion. Le résumé dépend de l’activation par votre entreprise et de la disponibilité du service.</p>
     <p>État : {adresse ? (adresse.confirmed_at ? 'adresse confirmée' : 'confirmation en attente') : 'aucune adresse personnelle confirmée'}</p>
     <form onSubmit={(e) => { e.preventDefault(); agir('demander') }}>
       <label htmlFor="adresse-resume">Adresse personnelle</label>

@@ -49,7 +49,7 @@ export default function ResumeQuotidienEntreprise({ entrepriseId, enCours, setEn
     <section className="me-carte" aria-label="Résumé quotidien par courriel">
       <h2 className="me-carte-titre">Résumé quotidien par courriel</h2>
       <p className="me-note">Chaque jour à 18 h dans le fuseau de l’entreprise, même sans activité. Les employés doivent avoir une adresse vérifiée. Les autres courriels ne sont pas modifiés.</p>
-      <p className="me-note" role="status">Phase de test : les envois quotidiens ne sont pas encore en service, même si le réglage est activé.</p>
+      <p className="me-note" role="status">Le traitement est en cours de validation. Les résumés peuvent être retardés ou non envoyés si le quota de courriels est atteint.</p>
       {erreur ? <p className="me-erreur" role="alert">{erreur}</p> : (
         <p className="me-note" role="status">{etat === null ? 'Lecture du réglage…' : etat ? 'Activé' : 'Désactivé'}</p>
       )}
