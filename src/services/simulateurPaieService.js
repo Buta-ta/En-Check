@@ -18,7 +18,7 @@ import { choixParDefaut, varianteRecommandee, VARIANTES_BENIN } from '../lib/sim
 /** Le taux de risques professionnels, ou null s'il n'est pas renseigné. */
 export async function lireTauxRisques(enterpriseId) {
   const { data, error } = await supabase
-    .from('enterprise_payroll_config')
+    .from('payroll_settings')
     .select('taux_risques_professionnels, taux_risques_piece, taux_risques_le')
     .eq('enterprise_id', enterpriseId)
     .maybeSingle()
@@ -56,7 +56,7 @@ export async function enregistrerTauxRisques(enterpriseId, taux, { piece = null,
   }
 
   const { error } = await supabase
-    .from('enterprise_payroll_config')
+    .from('payroll_settings')
     .upsert({
       enterprise_id: enterpriseId,
       taux_risques_professionnels: t,

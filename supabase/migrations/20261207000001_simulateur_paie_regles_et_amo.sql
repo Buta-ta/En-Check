@@ -11,6 +11,12 @@
 --
 -- ⚠️ AUCUN `default` chiffré. Un défaut à 0 sur le taux de risques ferait
 --    exactement ce que ce chantier combat : un chiffre plausible et faux.
+--
+-- ⚠️ ERREUR CORRIGÉE AVANT EXÉCUTION : ma première rédaction visait
+--    `enterprise_payroll_config`. Cette table N'EXISTE PAS — la vraie est
+--    `payroll_settings`. La migration aurait échoué sur la première ligne,
+--    et le code applicatif avec elle. Vérifié en interrogeant la vraie base
+--    le 24 octobre 2026, pas en relisant le dépôt.
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- ── 1. Le taux de risques professionnels ────────────────────────────────────
@@ -20,21 +26,21 @@
 --
 --    ⚠️ `numeric(5,2)` et pas `integer` : un taux de 2,5 % existe.
 --    ⚠️ PAS de `default 1` : on ne peut pas supposer un taux.
-alter table public.enterprise_payroll_config
+alter table public.payroll_settings
   add column if not exists taux_risques_professionnels numeric(5,2);
 
-alter table public.enterprise_payroll_config
+alter table public.payroll_settings
   add column if not exists taux_risques_piece text;
 
-alter table public.enterprise_payroll_config
+alter table public.payroll_settings
   add column if not exists taux_risques_le date;
 
-comment on column public.enterprise_payroll_config.taux_risques_professionnels is
+comment on column public.payroll_settings.taux_risques_professionnels is
   'Taux de risques professionnels CNSS, en pourcentage. Attribué selon l''activité, '
   'attaché au numéro employeur. NULL = non renseigné : le calcul patronal doit être '
   'signalé incomplet, JAMAIS complété par un défaut.';
 
-comment on column public.enterprise_payroll_config.taux_risques_piece is
+comment on column public.payroll_settings.taux_risques_piece is
   'Référence de la pièce justificative (notification d''affiliation CNSS).';
 
 -- Une contrainte de plage, mais PAS de contrainte de présence :
@@ -42,10 +48,10 @@ comment on column public.enterprise_payroll_config.taux_risques_piece is
 do $$
 begin
   if not exists (
-    select 1 from pg_constraint where conname = 'enterprise_payroll_config_risques_chk'
+    select 1 from pg_constraint where conname = 'payroll_settings_risques_chk'
   ) then
-    alter table public.enterprise_payroll_config
-      add constraint enterprise_payroll_config_risques_chk
+    alter table public.payroll_settings
+      add constraint payroll_settings_risques_chk
       check (
         taux_risques_professionnels is null
         or (taux_risques_professionnels >= 1 and taux_risques_professionnels <= 4)
@@ -275,7 +281,7 @@ begin
   select count(*) into v_cols
     from information_schema.columns
    where table_schema = 'public'
-     and table_name = 'enterprise_payroll_config'
+     and table_name = 'payroll_settings'
      and column_name like 'taux_risques%';
 
   select count(*) into v_tables
