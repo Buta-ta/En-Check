@@ -115,7 +115,7 @@ export default function AdminBornes({ enterprises = [] }) {
     days > 90
   const def = action ? ACTIONS[action.type] : null
   return (
-    <section className="aa-panel aa-workflow">
+    <section className="cp-bornes-admin aa-panel aa-workflow">
       <details
         onToggle={(e) => {
           if (!e.currentTarget.open) setSecret(null)

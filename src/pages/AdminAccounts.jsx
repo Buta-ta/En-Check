@@ -1,6 +1,5 @@
 import AdminMfaRequirement from '../components/AdminMfaRequirement'
 import AdminPermissionRoles from '../components/AdminPermissionRoles'
-import AdminBornes from '../components/AdminBornes'
 import AdminMfaRecovery from '../components/AdminMfaRecovery'
 import AdminAccountOperations from '../components/AdminAccountOperations'
 import AdminInvitations from '../components/AdminInvitations'
@@ -644,8 +643,14 @@ export default function AdminAccounts() {
                 <AdminAccountJournal accounts={rows} />
               ) : view === 'roles' ? (
                 <>
+                  {/*  ⚠️ Les bornes de pointage ne vivent plus ici : elles ont
+                      rejoint la page « Configuration pointeuse », avec la
+                      supervision — les deux technologies de pointage se
+                      lisent enfin côte à côte. Le panneau reste réservé au
+                      super-admin (son verrou le vérifie), parce que les quatre
+                      gestes qu'il porte exigent super-admin + MFA côté serveur
+                      (`encheck_borne_admin_guard`). */}
                   <AdminPermissionRoles accounts={rows} enterprises={enterprises} onSaved={load} />
-                  <AdminBornes enterprises={enterprises} />
                 </>
               ) : (
                 <>

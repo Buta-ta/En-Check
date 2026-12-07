@@ -458,6 +458,60 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(SUPERVISION).not.toContain('requireSuperAdmin')
   })
 
+  it('le panneau de gestion des bornes a quitté Administrateurs pour ici', async () => {
+    //  Sa demande du 7/12 : « il faut rapprocher les 2 écrans. l'écran borne
+    //  de la page administrateurs doit aller dans la page configuration
+    //  pointeuse ». Les deux technologies de pointage se lisent maintenant
+    //  au même endroit : les pointeuses ADMS du tableau, et les bornes
+    //  natives d'En-Check juste en dessous.
+    const ADMINS = lire('src/pages/AdminAccounts.jsx')
+    expect(ADMINS).not.toContain('import AdminBornes')
+    expect(ADMINS).not.toContain('<AdminBornes')
+
+    expect(PAGE).toContain("import AdminBornes from '../components/AdminBornes'")
+    expect(PAGE).toContain('<AdminBornes enterprises={entreprises} />')
+
+    //  ⚠️ Il est rendu APRÈS la supervision : la lecture d'abord, les gestes
+    //  ensuite. Un patron qui ouvre l'onglet voit l'état avant les boutons.
+    const vue = PAGE.slice(
+      PAGE.indexOf("vue === 'pointeuses'"),
+      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+    )
+    expect(vue.indexOf('<BornesSupervision')).toBeLessThan(vue.indexOf('<AdminBornes'))
+  })
+
+  it('la gestion des bornes reste au super-admin, parce que le serveur l’exige', async () => {
+    //  `encheck_borne_admin_guard` refuse tout appel qui n'est pas
+    //  super-admin + MFA. Afficher ces boutons à un gérant lui donnerait
+    //  quatre gestes qui échouent tous — une promesse qu'on ne tient pas.
+    const vue = PAGE.slice(
+      PAGE.indexOf("vue === 'pointeuses'"),
+      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+    )
+    const bloc = vue.slice(vue.indexOf('<AdminBornes') - 260, vue.indexOf('<AdminBornes'))
+    expect(bloc).toContain('estSuperAdmin &&')
+
+    //  Et la supervision, elle, reste ouverte au gérant.
+    expect(vue).toContain('<BornesSupervision')
+    const supervision = vue.slice(vue.indexOf('<BornesSupervision') - 120, vue.indexOf('<BornesSupervision'))
+    expect(supervision).not.toContain('estSuperAdmin')
+  })
+
+  it('le panneau emporte ses jetons : il ne dépend plus de la page Administrateurs', async () => {
+    //  ⚠️ Les styles `.aa-panel` sont limités à `.aa-page`. Sans ce
+    //  transport, le panneau perdrait son cadre et les modales leurs
+    //  couleurs — un déménagement qui casse l'apparence sans rien dire.
+    const PANNEAU = lire('src/components/AdminBornes.jsx')
+    expect(PANNEAU).toContain('cp-bornes-admin')
+    expect(CSS).toContain('.cp-bornes-admin {')
+    expect(CSS).toContain('--aa-carte: var(--charte-surface)')
+    expect(CSS).toContain('.cp-bornes-admin .aa-panel {')
+    //  et les couleurs viennent de la charte, pas d'un ivoire figé :
+    //  le panneau suit donc le thème sombre, comme le reste de la page.
+    const bloc = CSS.slice(CSS.indexOf('.cp-bornes-admin {'), CSS.indexOf('.cp-bornes-admin .aa-modal-voile'))
+    expect(bloc).not.toMatch(/#[0-9a-f]{3,8}\b|rgba\(/i)
+  })
+
   it('l’onglet Temps de travail est câblé : lecture, bornes, RPC unique, cache', () => {
     //  Vérifié dans la source : le rendu de cet onglet est couvert par le
     //  test de l'onglet lui-même (présence de #cp-vue-temps-travail) et par

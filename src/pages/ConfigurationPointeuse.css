@@ -2260,3 +2260,81 @@
   .cp-bornes-tableau th,
   .cp-bornes-tableau td { padding: 8px 9px; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   LES BORNES DE POINTAGE — LE PANNEAU A DÉMÉNAGÉ ICI
+   Il vivait dans la page « Administrateurs », sous les styles
+   `.aa-page`. Ces styles ne suivent pas le composant : sans eux,
+   le panneau perdrait son cadre, ses tailles de texte, et les
+   modales perdraient leurs couleurs (elles lisent les mêmes
+   jetons `--aa-*`). On transporte donc les jetons avec lui.
+   Rien n'est redessiné : ce sont les valeurs d'origine.
+   ═══════════════════════════════════════════════════════════ */
+
+/* les jetons du panneau — les valeurs de la charte, pour qu'il suive aussi
+   le thème sombre (la page Administrateurs restait ivoire en toutes
+   circonstances : un panneau clair posé sur une page sombre) */
+.cp-bornes-admin {
+  --aa-fond: var(--charte-sable);
+  --aa-fond-2: var(--charte-surface2);
+  --aa-carte: var(--charte-surface);
+  --aa-panneau: var(--charte-surface2);
+  --aa-encre: var(--charte-encre);
+  --aa-encre-douce: var(--charte-douce);
+  --aa-encre-faible: var(--charte-douce);
+  --aa-fil: var(--charte-bordure);
+  --aa-couture: var(--charte-bordure);
+  --aa-couture-forte: var(--charte-encre);
+  --aa-ligne: var(--charte-bordure);
+  --aa-terre: var(--charte-texte);
+  --aa-terre-chaud: var(--charte-texte);
+  --aa-indigo: var(--charte-encre);
+  --aa-indigo-nuit: var(--charte-encre);
+  --aa-tuile: var(--charte-encre);
+  --aa-tuile-survol: var(--charte-encre);
+  --aa-ivoire: var(--charte-surface);
+  --aa-champ: var(--charte-surface2);
+  --aa-ok: var(--charte-succes);
+  --aa-alerte: var(--charte-alerte);
+  --aa-ombre: var(--charte-ombre-dure);
+  --aa-ecart: clamp(14px, 2.1vw, 26px);
+}
+
+/* le panneau lui-même */
+.cp-bornes-admin .aa-panel {
+  background: var(--aa-carte);
+  border: var(--charte-trait) dashed var(--aa-ligne);
+  border-radius: var(--charte-rayon-champ);
+  padding: clamp(15px, 1.8vw, 22px);
+}
+
+.cp-bornes-admin .aa-panel h2,
+.cp-bornes-admin .aa-panel h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--aa-encre);
+}
+
+.cp-bornes-admin .aa-panel p {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--aa-encre-douce);
+}
+
+.cp-bornes-admin .aa-panel h2,
+.cp-bornes-admin .aa-panel h3 {
+  font-family: var(--charte-police);
+}
+
+/* la modale de confirmation lit les mêmes jetons : elle les trouve ici */
+.cp-bornes-admin .aa-modal-voile {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: var(--charte-modale-voile);
+  z-index: 60;
+}
