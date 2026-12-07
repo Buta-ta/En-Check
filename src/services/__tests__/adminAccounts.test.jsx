@@ -85,6 +85,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
+  localStorage.clear()
 })
 async function mount() {
   await act(async () =>
@@ -139,6 +140,44 @@ it('renders actual counts, both active and inactive accounts and opens the selec
   await act(async () => close.click())
   expect(host.querySelector('.aa-fiche').open).toBe(false)
 })
+it('utilise la coque partagée et le motif autour du titre, sans raccourcis ni thème en tête', async () => {
+  await mount()
+  expect(host.querySelector('.coque-admin > .sb .sb-rail')).not.toBeNull()
+  expect(host.querySelector('.aa-cadre .aa-heading')).not.toBeNull()
+  expect(host.querySelector('.aa-cadre-motif').getAttribute('aria-hidden')).toBe('true')
+  expect(host.querySelector('.aa-register .ec-cultural-band')).toBeNull()
+  expect(host.querySelector('.aa-register .aa-raccourcis')).toBeNull()
+  expect(host.querySelector('.aa-heading .aa-bascule')).toBeNull()
+  expect(host.querySelector('.sb-rail button[aria-label="Passer en mode sombre"]')).not.toBeNull()
+})
+it('change le contexte partagé sans modifier les filtres du répertoire', async () => {
+  localStorage.setItem('admin', JSON.stringify(admin))
+  const original = mock.from.getMockImplementation()
+  mock.from.mockImplementation((table) => {
+    if (table !== 'enterprises') return original(table)
+    const q = { select: () => q, order: () => q, limit: async () => ({ data: [
+      { id: 'ent', name: 'Horizon' }, { id: 'ent2', name: 'Seconde' },
+    ] }) }
+    return q
+  })
+  await mount()
+  await act(async () => host.querySelector('.se-bande').click())
+  await act(async () => [...document.querySelectorAll('.se-ligne')].find((e) => e.textContent.includes('Seconde')).click())
+  expect(JSON.parse(localStorage.getItem('admin')).selectedEnterprise.id).toBe('ent2')
+  expect(localStorage.getItem('last_enterprise_id_super')).toBe('ent2')
+  expect(host.querySelectorAll('.aa-row')).toHaveLength(2)
+  await act(async () => host.querySelector('.se-bande').click())
+  await act(async () => document.querySelector('.se-ligne--toutes').click())
+  expect(JSON.parse(localStorage.getItem('admin')).selectedEnterprise).toBeNull()
+  expect(localStorage.getItem('last_enterprise_id_super')).toBeNull()
+})
+it('déconnecte depuis le rail', async () => {
+  localStorage.setItem('admin', JSON.stringify(admin))
+  await mount()
+  await act(async () => host.querySelector('.sb-rail button[aria-label="Déconnexion"]').click())
+  expect(localStorage.getItem('admin')).toBeNull()
+})
+
 it('filters without silently dropping inactive accounts', () => {
   expect(
     filterAdminAccounts([admin, member], 'aïcha', 'ent', 'inactive'),
