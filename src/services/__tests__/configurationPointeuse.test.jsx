@@ -426,6 +426,38 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(hote.querySelectorAll('.cp-stele')).toHaveLength(4)
   })
 
+  it('l’onglet Pointeuses porte la supervision des bornes, ouverte au gérant', async () => {
+    //  Le brief de l'app de pointage : une ligne par tablette. Le panneau vit
+    //  dans l'onglet que le gérant voit déjà — pas dans un écran super-admin.
+    const SUPERVISION = lire('src/components/bornes/BornesSupervision.jsx')
+    expect(PAGE).toContain("from '../components/bornes/BornesSupervision'")
+    expect(PAGE).toContain('<BornesSupervision')
+    expect(PAGE).toContain('enterpriseId={selectedEntId}')
+    //  ⚠️ Il lit la fonction du brief, avec SON entreprise.
+    expect(SUPERVISION).toContain("rpc('encheck_bornes_etat'")
+    expect(SUPERVISION).toContain('p_enterprise_id: enterpriseId')
+    //  ⚠️ Et il n'écrit rien : aucun geste de parc dans ce panneau.
+    for (const ecriture of ['encheck_borne_creer', 'encheck_borne_revoquer',
+      'encheck_borne_secret_renouveler', 'encheck_borne_supprimer']) {
+      expect(SUPERVISION).not.toContain(ecriture)
+    }
+    //  Il est rendu dans la vue Pointeuses, avant la note de bas de vue.
+    const vuePointeuses = PAGE.slice(
+      PAGE.indexOf("vue === 'pointeuses'"),
+      PAGE.indexOf('{/* ═══ VUE 2 — LE JOURNAL ═══ */}'),
+    )
+    expect(vuePointeuses).toContain('<BornesSupervision')
+  })
+
+  it('la supervision s’ouvre à l’administrateur d’entreprise, sans MFA super-admin', async () => {
+    //  C'est le serveur qui garde la porte (`admin_has_access_to_enterprise`).
+    //  Si l'écran exigeait en plus une MFA super-admin, le gérant ne verrait
+    //  jamais ses propres tablettes.
+    const SUPERVISION = lire('src/components/bornes/BornesSupervision.jsx')
+    expect(SUPERVISION).not.toContain('useAdminMfaCheckpoint')
+    expect(SUPERVISION).not.toContain('requireSuperAdmin')
+  })
+
   it('l’onglet Temps de travail est câblé : lecture, bornes, RPC unique, cache', () => {
     //  Vérifié dans la source : le rendu de cet onglet est couvert par le
     //  test de l'onglet lui-même (présence de #cp-vue-temps-travail) et par

@@ -38,6 +38,7 @@ import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { KorhogoBlasonNuitSvg } from '../components/KorhogoSvg'
 import { useTheme } from '../contexts/ThemeContext'
 import { lirePoste, installerPoste, oublierPoste } from '../lib/postePointage'
+import BornesSupervision from '../components/bornes/BornesSupervision'
 import {
   BORNES_SEUILS_PAUSE, invaliderCacheSeuils, validerSeuilsPause,
   SEUILS_CHARGE_USAGE, chargerSeuilsPointage, validerSeuilsCharge,
@@ -1507,6 +1508,16 @@ export default function ConfigurationPointeuse() {
             )}
 
             {vuRegistre}
+
+            {/*  ═══ LES BORNES DE POINTAGE — LA SUPERVISION ═══
+                Le brief de l'app de pointage (le serveur est prêt) : une ligne
+                par tablette, son état, sa fraîcheur. Ce panneau LIT seulement ;
+                la gestion du parc reste à l'écran super-admin, sous double
+                authentification. */}
+            <BornesSupervision
+              enterpriseId={selectedEntId}
+              enterpriseNom={admin?.selectedEnterprise?.name || ''}
+            />
 
             <p className="cp-note">
               Une machine en pause garde sa clé : elle reprend dès sa réactivation. La supprimer détruit
