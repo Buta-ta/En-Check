@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Footprints, LayoutDashboard, Calendar, Clock, CalendarDays,
-  LogOut, User, ChevronRight, Menu, X, ClipboardList, Eye
+  LogOut, User, ChevronRight, Menu, X, ClipboardList, Eye, ShieldCheck
 } from 'lucide-react'
 import EmployeeAuthService from '../services/employeeAuthService'
 import EmployeeDashboardLayout from './employee/EmployeeDashboardLayout'
@@ -73,6 +73,14 @@ export default function EmployeeLayout({ children, tableau = false, employeeTabl
       path: '/employee/informations',
       icon: Eye,
       label: 'Mes informations',
+      always: true,
+    },
+    {
+      // 🛡️ Toujours visible, pour la même raison : une assurance dont la part
+      // est retenue sur le salaire doit être consultable par celui qui la paie.
+      path: '/employee/amo',
+      icon: ShieldCheck,
+      label: 'Ma couverture AMO',
       always: true,
     },
   ]

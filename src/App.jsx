@@ -66,6 +66,7 @@ import PaieFiscalite from './pages/PaieFiscalite'
 import AnalyticsSite from './pages/AnalyticsSite'
 import EmployeeTasks from './pages/employee/EmployeeTasks'
 import EmployeeInformations from './pages/employee/EmployeeInformations'
+import EmployeeAmo from './pages/employee/EmployeeAmo'
 import Predictions from './pages/Predictions'
 import AiConnectionTest from './pages/AiConnectionTest'
 import AssistantDock from './components/AssistantDock'
@@ -492,6 +493,16 @@ function App() {
           <Route path="/employee/informations" element={
             <EmployeeRoute>
               <EmployeeInformations />
+            </EmployeeRoute>
+          } />
+
+          {/* 🛡️ MA COUVERTURE AMO — toujours ouverte, elle aussi.
+              Une assurance dont la part est retenue sur le salaire doit être
+              consultable par celui qui la paie. La fonction SQL déduit
+              l'employé de la session : aucun identifiant dans l'URL. */}
+          <Route path="/employee/amo" element={
+            <EmployeeRoute>
+              <EmployeeAmo />
             </EmployeeRoute>
           } />
 
