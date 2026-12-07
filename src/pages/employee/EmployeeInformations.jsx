@@ -26,6 +26,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, Eye, Inbox, RefreshCw } from 'lucide-react'
 import EmployeeLayout from '../../components/EmployeeLayout'
+import AdresseResumeEmploye from '../../components/AdresseResumeEmploye'
 import EmployeeAuthService from '../../services/employeeAuthService'
 import toast from 'react-hot-toast'
 import {
@@ -132,6 +133,7 @@ export default function EmployeeInformations() {
           </div>
         </div>
 
+        <AdresseResumeEmploye />
         <section className="einfo-feuille" aria-labelledby="einfo-registre">
           <div className="einfo-bandeau">
             <h2 id="einfo-registre" className="einfo-bandeau-titre">

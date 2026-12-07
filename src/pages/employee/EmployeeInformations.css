@@ -39,3 +39,9 @@
 .einfo-erreur p { margin: 0 0 var(--charte-espace-3); }
 .einfo-pied { margin: 0; padding: var(--charte-espace-4) var(--charte-espace-5); color: var(--charte-douce); font-size: var(--charte-taille-micro); }
 @media (max-width: 760px) { .einfo-defile { display: block; margin: 0; padding: var(--charte-espace-2) var(--charte-espace-4); color: var(--charte-douce); font-size: var(--charte-taille-micro); } .einfo-entete { padding: var(--charte-espace-4); } .einfo-entete-cadre { --einfo-tissu: var(--charte-espace-4); } .einfo-bandeau { padding: var(--charte-espace-4); } .einfo-pied { padding: var(--charte-espace-4); } }
+.einfo-adresse { padding: var(--charte-espace-5); }
+.einfo-adresse h2 { margin: 0; font-size: var(--charte-taille-titre); }
+.einfo-adresse form { display: grid; gap: var(--charte-espace-2); max-width: 42rem; }
+.einfo-adresse label { font-weight: 700; }
+.einfo-adresse input { width: 100%; min-height: 40px; padding: var(--charte-espace-2); background: var(--charte-surface); color: var(--charte-encre); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); font: inherit; }
+.einfo-adresse-actions { display: flex; flex-wrap: wrap; gap: var(--charte-espace-2); }

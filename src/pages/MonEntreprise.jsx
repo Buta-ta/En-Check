@@ -32,6 +32,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
+import ResumeQuotidienEntreprise from '../components/ResumeQuotidienEntreprise'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useTheme } from '../contexts/ThemeContext'
@@ -466,6 +467,8 @@ export default function MonEntreprise() {
             « Entreprises », réservé au super-administrateur. Ici, elle se lit.
           </p>
         </section>
+
+        <ResumeQuotidienEntreprise key={entrepriseId} entrepriseId={entrepriseId} enCours={enCours} setEnCours={setEnCours} />
 
         {/* ── Règles de temps de travail + historique ───────────────── */}
         <section className="me-carte me-carte--regles" aria-label="Règles de temps de travail">
