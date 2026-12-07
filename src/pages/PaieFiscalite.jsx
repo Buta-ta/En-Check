@@ -1,7 +1,7 @@
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import PageCulturalBand from '../components/PageCulturalBand'
@@ -87,7 +87,16 @@ export default function PaieFiscalite() {
   }, [context])
 
   const busy = bulletinsBusy || fiscalBusy
+  const [rubriqueOpen, setRubriqueOpen] = useState(false)
   const [fiscalRevision, setFiscalRevision] = useState(0)
+
+  //  Fermer le menu Rubrique quand on clique en dehors.
+  useEffect(() => {
+    if (!rubriqueOpen) return undefined
+    const fermer = () => setRubriqueOpen(false)
+    document.addEventListener('mousedown', fermer)
+    return () => document.removeEventListener('mousedown', fermer)
+  }, [rubriqueOpen])
   const [visited, setVisited] = useState({})
   const requested = LEGACY[params.get('onglet')] || params.get('onglet') || 'preparation'
   const enterprise = context?.enterprises.find(e => e.id === enterpriseId)
@@ -232,16 +241,36 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
                 <nav className="pw-tabs" aria-label="Paie et fiscalité">{visible.map(s => { const Icon = s.icon; return <button key={s.id} aria-current={section.id === s.id ? 'page' : undefined} onClick={() => go(s.tabs[0][0])}><Icon size={20}/>{s.label}</button> })}</nav>
 
                 <div className="pw-rubrique pw-rubrique-en-tete">
-                  <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={20} /></span>
-                  <select
-                    id="rubrique-select"
-                    className="pw-rubrique-select"
-                    value={tab}
-                    onChange={e => go(e.target.value)}
+                  <button
+                    type="button"
+                    className="pw-rubrique-badge"
                     aria-label="Rubrique"
+                    aria-haspopup="listbox"
+                    aria-expanded={rubriqueOpen}
+                    onClick={() => setRubriqueOpen(!rubriqueOpen)}
                   >
-                    {section.tabs.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                  </select>
+                    <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={18} /></span>
+                    <span className="pw-rubrique-label">Rubrique : {section.tabs.find(([id]) => id === tab)?.[1] || ''}</span>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </button>
+                  {rubriqueOpen && (
+                    <div className="pw-rubrique-menu" onClick={(e) => e.stopPropagation()}>
+                  {section.tabs.map(([id, label]) => {
+                    const ItemIcon = TAB_ICONS[id] || FileText
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`pw-rubrique-menu-item${id === tab ? ' pw-rubrique-menu-item--active' : ''}`}
+                        onClick={() => { go(id); setRubriqueOpen(false) }}
+                      >
+                        <span className="pw-rubrique-icone" aria-hidden="true"><ItemIcon size={16} /></span>
+                        <span className="pw-rubrique-menu-label">{label}</span>
+                      </button>
+                    )
+                  })}
+                    </div>
+                  )}
                 </div>
               </>
             )}
