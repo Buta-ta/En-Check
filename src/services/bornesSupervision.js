@@ -466,6 +466,11 @@ export function appareilsObservés(reponse) {
     dernierPointage: instant(a.dernier_pointage),
     derniereSession: instant(a.derniere_session),
     dejaLieA: texte(a.deja_lie_a),
+    //  ⚠️ MÊME RÉSEAU — UN INDICE, PAS UNE PREUVE.
+    //  Deux appareils derrière la même box ont la même adresse publique.
+    //  C'est utile pour classer, jamais pour décider : on l'écrit comme un
+    //  indice, et l'écran doit le dire avec ces mots-là.
+    memeReseau: a.meme_reseau === true,
     //  ⚠️ On ne dit jamais « preuve ». On dit ce qu'on a vu.
     description: [
       a.pointages_30j ? `${a.pointages_30j} pointage${a.pointages_30j > 1 ? 's' : ''} sur 30 jours` : null,
@@ -477,5 +482,21 @@ export function appareilsObservés(reponse) {
       .filter(Boolean)
       .join(' · '),
     utilisable: !texte(a.deja_lie_a),
+    //  Ce que l'écran écrit sous l'identifiant. Le mot « indice » est
+    //  obligatoire quand on parle du réseau : sans lui, on laisse croire
+    //  à une certitude qu'on n'a pas.
+    indice: a.meme_reseau === true
+      ? 'même réseau que la borne — indice fort, pas une preuve'
+      : null,
   }))
 }
+
+/**
+ * LA PHRASE QUI EXPLIQUE POURQUOI IL N'Y A PAS DE CERTITUDE.
+ *
+ * ⚠️ Elle est écrite ici et non dans le JSX pour être testable : c'est
+ * exactement le genre de texte qu'on « simplifie » six mois plus tard en
+ * lui faisant dire plus qu'il ne sait.
+ */
+export const POURQUOI_PAS_DE_CERTITUDE =
+  'Aucun appareil ne peut être prouvé comme étant cette borne : la tablette s’identifie sous un nom à l’authentification et sous un identifiant différent au pointage. Choisissez celui que vous reconnaissez.';

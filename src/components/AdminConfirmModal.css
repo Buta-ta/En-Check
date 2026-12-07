@@ -69,3 +69,114 @@
   gap: 10px;
   margin-top: 16px;
 }
+
+/* ── LE CHAMP TEXTE DE LA MODALE ────────────────────────────────────────────
+   ⚠️ IL N'EXISTAIT AUCUNE RÈGLE POUR `input`. La modale n'avait qu'un
+   textarea ; en ajoutant un champ, il a pris le style NATIF du navigateur :
+   bordure noire épaisse, largeur au contenu, texte tronqué. Mesuré sur
+   capture le 7 décembre au soir. Il reprend donc exactement la peau du
+   textarea — même encre, même couture, même rayon. */
+.aa-modal-champ input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--aa-encre);
+  background: var(--aa-champ);
+  border: 1px solid var(--aa-couture);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+.aa-modal-champ input:focus {
+  outline: 2px solid var(--aa-fil);
+  outline-offset: 1px;
+}
+.aa-modal-champ input::placeholder {
+  color: var(--aa-encre-faible);
+  opacity: 1;
+}
+
+/* ── LE REFUS, DIT AVANT L'ENVOI ────────────────────────────────────────────
+   Rouge du registre : c'est un blocage, pas une remarque. Le signe ⚠ porte
+   le sens même sans couleur. */
+.aa-modal-refus {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, transparent);
+  color: var(--charte-erreur);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.aa-modal-refus::before {
+  content: "⚠ ";
+}
+
+/* ── LA LISTE DES APPAREILS OBSERVÉS ────────────────────────────────────────
+   Un choix, pas une devinette : chaque proposition porte l'identifiant
+   complet ET les faits qui aident à le reconnaître. */
+.aa-modal-note {
+  display: block;
+  margin: 8px 0 0;
+  color: var(--aa-encre-faible);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.aa-modal-appareils {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.aa-modal-appareil {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+  background: var(--aa-champ);
+  color: var(--aa-encre);
+  border: 1px solid var(--aa-couture);
+  border-radius: 10px;
+  padding: 8px 10px;
+  transition: border-color 120ms ease;
+}
+.aa-modal-appareil:hover:not(:disabled),
+.aa-modal-appareil:focus-visible:not(:disabled) {
+  border-color: var(--aa-encre);
+  border-width: 2px;
+  padding: 7px 9px;
+}
+.aa-modal-appareil:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.aa-modal-appareil code {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  word-break: break-all;
+  line-height: 1.4;
+}
+.aa-modal-appareil span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--aa-encre-faible);
+}
+.aa-modal-appareil em {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--charte-erreur);
+}

@@ -53,9 +53,8 @@ export default function AdminConfirmModal({
   const invalide =
     motif.trim().length < 5 ||
     motif.trim().length > 500 ||
-    //  Un champ supplémentaire demandé et laissé vide est une saisie
-    //  incomplète, pas un motif valable.
-    (Boolean(champSupplementaire) && identifiant.trim().length === 0) ||
+    //  ⚠️ Un champ VIDE n'invalide plus : la liste est le chemin principal.
+    //  Seul un identifiant explicitement refusé bloque.
     //  Un identifiant refusé d'avance (nom de borne, trop long…) ne doit
     //  pas pouvoir être envoyé.
     Boolean(refusLocal)
@@ -81,7 +80,9 @@ export default function AdminConfirmModal({
             {champSupplementaire.etiquette}
             <input
               ref={champSuppRef}
-              required
+              //  ⚠️ PLUS `required`. On peut désormais choisir dans la
+              //  liste ; exiger une saisie en plus bloquerait le geste le
+              //  plus simple. L'invalidation reste portée par `refusLocal`.
               maxLength={champSupplementaire.maxLength || 128}
               value={identifiant}
               disabled={busy}
@@ -109,7 +110,16 @@ export default function AdminConfirmModal({
             ) : null}
             {champSupplementaire.propositions ? (
               <div className="aa-modal-propositions">
-                {champSupplementaire.propositions}
+                {champSupplementaire.propositions({
+                  choisir: (valeur) => {
+                    setIdentifiant(valeur)
+                    setRefusLocal(
+                      champSupplementaire.verifier
+                        ? champSupplementaire.verifier(valeur)
+                        : null,
+                    )
+                  },
+                })}
               </div>
             ) : null}
           </label>
