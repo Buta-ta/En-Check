@@ -39,6 +39,7 @@ import { KorhogoBlasonNuitSvg } from '../components/KorhogoSvg'
 import { useTheme } from '../contexts/ThemeContext'
 import { lirePoste, installerPoste, oublierPoste } from '../lib/postePointage'
 import BornesSupervision from '../components/bornes/BornesSupervision'
+import AdminBornes from '../components/AdminBornes'
 import {
   BORNES_SEUILS_PAUSE, invaliderCacheSeuils, validerSeuilsPause,
   SEUILS_CHARGE_USAGE, chargerSeuilsPointage, validerSeuilsCharge,
@@ -1518,6 +1519,20 @@ export default function ConfigurationPointeuse() {
               enterpriseId={selectedEntId}
               enterpriseNom={admin?.selectedEnterprise?.name || ''}
             />
+
+            {/*  ═══ LES BORNES DE POINTAGE — LA GESTION DU PARC ═══
+                Ce panneau vivait dans la page « Administrateurs ». Il rejoint
+                la supervision : les deux technologies de pointage — les
+                pointeuses ADMS du tableau ci-dessus, et les bornes natives
+                d'En-Check — se lisent enfin au même endroit.
+                ⚠️ Il reste RÉSERVÉ AU SUPER-ADMIN, et pas par goût du secret :
+                ses quatre gestes (créer, révoquer, renouveler le secret,
+                supprimer) appellent `encheck_borne_admin_guard`, qui exige
+                super-admin + MFA côté serveur. L'afficher à un gérant lui
+                donnerait quatre boutons qui échouent tous. */}
+            {estSuperAdmin && (
+              <AdminBornes enterprises={entreprises} />
+            )}
 
             <p className="cp-note">
               Une machine en pause garde sa clé : elle reprend dès sa réactivation. La supprimer détruit
