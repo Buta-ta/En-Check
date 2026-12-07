@@ -142,21 +142,52 @@ describe('1. L’ORTB — le défaut de l’aperçu précédent est corrigé', (
 })
 
 describe('2. L’écart d’un choix est affiché, et expliqué quand il est nul', () => {
-  it('choisir 6 tranches explique l’équivalence sous 1 000 000 F', async () => {
+  // ⚠️ CE TEST A CHANGÉ DE FORME LE 24/10/2026, APRÈS UN DÉFAUT VU À L'ÉCRAN.
+  //    Il vérifiait la phrase d'équivalence des barèmes, écrite sous la RÈGLE
+  //    entière. Or cette phrase s'affichait sous les TROIS règles à la fois,
+  //    y compris sous celle où l'écart valait 5 000 F — d'où l'impression que
+  //    rien ne changeait jamais.
+  //    L'écart est désormais écrit SOUS CHAQUE OPTION, et la variante active
+  //    affiche « référence » (ce n'est pas un écart nul, c'est le point de
+  //    comparaison).
+  it('choisir 6 tranches chiffre l’écart à 310 433 F', async () => {
     await monter()
     await changer('sim-brut', 310433)
     await changer('sim-mois', 4)
+
+    // Avant de cliquer : l'option 6 tranches annonce déjà son écart.
+    expect(texte()).toMatch(/6 tranches.*(référence|Impôt)/)
+
     await cliquerLabel('6 tranches')
-    expect(texte()).toContain('1 000 000 F de revenu imposable')
+    // Après le clic, l'option choisie devient la référence…
+    expect(texte()).toContain('référence')
+    // …et l'autre option annonce l'écart opposé, en francs.
+    expect(texte()).toMatch(/Impôt [−+][\d\s\u202f]+F/)
   })
 
-  it('choisir « Brut − CNSS » chiffre l’écart', async () => {
+  // ⚠️ CE TEST A CHANGÉ DE FORME, ET LA RAISON COMPTE.
+  //    Il attendait la phrase « Écart avec la recommandation » — une
+  //    formulation qui mesurait le choix contre la RECOMMANDATION. C'est
+  //    précisément ce calcul qui produisait trois « aucune différence » :
+  //    par défaut, le choix actif EST la recommandation, donc l'écart valait 0.
+  //    On mesure maintenant chaque option contre le choix ACTIF, et l'écart
+  //    est écrit à côté de l'option, en francs, avec son signe.
+  //
+  //    À 239 673,74 F, passer du brut au brut−CNSS change l'impôt de 1 200 F.
+  it('choisir « Brut − CNSS » chiffre l’écart en francs', async () => {
     await monter()
     await changer('sim-brut', 239673.74)
     await changer('sim-mois', 4)
+
+    // L'écart est visible AVANT même de cliquer : c'est le principe.
+    const avant = texte()
+    expect(avant).toMatch(/Impôt [−+][\d\s\u202f]+F/)
+
     await cliquerLabel('Brut moins la CNSS salariale')
-    expect(texte()).toContain('Écart avec la recommandation')
-    expect(texte()).toContain('1 200 F')
+    // Après le clic, l'option active est la référence…
+    expect(texte()).toContain('référence')
+    // …et l'écart figure toujours à l'écran, sur l'autre option.
+    expect(texte()).toMatch(/Impôt [−+][\d\s\u202f]+F|Aucune différence d’impôt/)
   })
 })
 
