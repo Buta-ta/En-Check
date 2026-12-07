@@ -18,20 +18,27 @@ export async function traiterResumes(adapter, maintenant = new Date()) {
       if (await adapter.preparer(entreprise.id, jour, destinataire)) bilan.prepares += 1
     }
   }
-  // Une seule tâche par invocation : un arrêt ne bloque jamais cent messages.
-  const taches = await adapter.reclamer(1)
-  for (const tache of taches) {
+  // Refus par défaut si le solde fournisseur ne peut pas être vérifié.
+  let capacite = 0
+  try { capacite = await adapter.capaciteFournisseur() } catch { /* aucun envoi */ }
+  if (!Number.isInteger(capacite) || capacite < 1 || capacite > 10) {
+    bilan.quotaBloque = true
+    return bilan
+  }
+  // Dix tâches au plus en parallèle : chaque réservation reste durable en cas d’arrêt.
+  const taches = await adapter.reclamer(capacite)
+  await Promise.all(taches.map(async (tache) => {
     let tentativeFournisseur = false
     try {
       const entreprise = await adapter.entreprise(tache.enterprise_id)
       const config = await adapter.configuration(tache.enterprise_id)
       if (!resumeQuotidienAutorise(entreprise, config)) {
-        await adapter.terminer(tache.id, 'annule'); bilan.annules += 1; continue
+        await adapter.terminer(tache.id, 'annule'); bilan.annules += 1; return
       }
       // Recalcule les droits et adresses à l'instant de l'envoi, pas au moment
       // de la mise en file : un opt-out ou une révocation n'est pas ignoré.
       const personne = (await adapter.destinataires(entreprise.id)).find((d) => d.type === tache.destinataire_type && d.id === tache.destinataire_id)
-      if (!personne) { await adapter.terminer(tache.id, 'annule'); bilan.annules += 1; continue }
+      if (!personne) { await adapter.terminer(tache.id, 'annule'); bilan.annules += 1; return }
       const fenetre = await adapter.fenetre(tache.jour_local, entreprise.timezone)
       const resume = await adapter.resume(entreprise.id, personne, fenetre)
       // Une exception ou un timeout lors de l'appel fournisseur est incertain :
@@ -39,7 +46,7 @@ export async function traiterResumes(adapter, maintenant = new Date()) {
       let resultat
       tentativeFournisseur = true
       try { resultat = await adapter.envoyer(entreprise, personne, tache.jour_local, resume) }
-      catch { await adapter.terminer(tache.id, 'incertain'); bilan.incertains += 1; continue }
+      catch { await adapter.terminer(tache.id, 'incertain'); bilan.incertains += 1; return }
       if (resultat === 'accepte') { await adapter.terminer(tache.id, 'accepte'); bilan.acceptes += 1 }
       else { await adapter.terminer(tache.id, 'echec'); bilan.echoues += 1 }
     } catch {
@@ -52,6 +59,6 @@ export async function traiterResumes(adapter, maintenant = new Date()) {
         bilan.incertains += 1
       }
     }
-  }
+  }))
   return bilan
 }

@@ -49,9 +49,10 @@ export function selectionnerDestinatairesResume({ entrepriseId, admins = [], lie
   const rattaches = new Set(liens.filter((l) => l.enterprise_id === entrepriseId && l.is_active === true).map((l) => l.admin_id))
   const resultat = []
   for (const admin of admins) {
-    if (!admin?.id || !rattaches.has(admin.id) || admin.is_active !== true || admin.alertes_email !== true || exclus.has(admin.id)) continue
+    if (!admin?.id || !rattaches.has(admin.id) || admin.is_active !== true || admin.alertes_email !== true || exclus.has(admin.id) || !['admin', 'manager', 'super_admin'].includes(admin.role)) continue
     const email = adresses(admin.user_id)
-    if (email) resultat.push({ type: 'admin', id: admin.id, email })
+    // Certaines RPC vérifient l'adresse de la fiche contre celle du compte Auth.
+    if (email && typeof admin.email === 'string' && admin.email.toLowerCase() === email.toLowerCase()) resultat.push({ type: 'admin', id: admin.id, email })
   }
   for (const employe of employes) {
     if (!employe?.id || employe.enterprise_id !== entrepriseId || employe.is_active !== true) continue
@@ -72,4 +73,13 @@ export function selectionnerDestinatairesResume({ entrepriseId, admins = [], lie
 export function resumeQuotidienAutorise(entreprise, parametres) {
   return Boolean(entreprise?.id && entreprise.is_active === true &&
     parametres?.enterprise_id === entreprise.id && parametres.resume_quotidien_actif === true)
+}
+
+// Garde conservatrice : ne pas utiliser les cent derniers crédits pour le
+// résumé. Une réponse inconnue ne prouve pas la capacité et interdit l'envoi.
+export function capaciteResumeDepuisCompte(compte) {
+  const plans = Array.isArray(compte?.plan) ? compte.plan : []
+  const limites = plans.filter((plan) => plan?.type === 'free' && plan.creditsType === 'sendLimit')
+  if (limites.length !== 1 || !Number.isSafeInteger(limites[0].credits) || limites[0].credits < 0) return 0
+  return Math.max(0, Math.min(10, limites[0].credits - 100))
 }

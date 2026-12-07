@@ -34,9 +34,9 @@ test('seules les adresses Auth confirmées et les identités autorisées sont re
   const destinataires = selectionnerDestinatairesResume({
     entrepriseId: 'a',
     admins: [
-      { id: 'admin', user_id: 'u1', is_active: true, alertes_email: true },
-      { id: 'restreint', user_id: 'u1', is_active: true, alertes_email: true },
-      { id: 'autre', user_id: 'u1', is_active: true, alertes_email: true },
+      { id: 'admin', user_id: 'u1', email: 'admin@exemple.test', role: 'admin', is_active: true, alertes_email: true },
+      { id: 'restreint', user_id: 'u1', email: 'admin@exemple.test', role: 'admin', is_active: true, alertes_email: true },
+      { id: 'autre', user_id: 'u1', email: 'admin@exemple.test', role: 'admin', is_active: true, alertes_email: true },
     ],
     liens: [
       { admin_id: 'admin', enterprise_id: 'a', is_active: true },
@@ -91,4 +91,29 @@ test('une nouvelle adresse en attente suspend l’ancienne adresse Auth', async 
   const { selectionnerDestinatairesResume } = await import('../../supabase/functions/_shared/resume-quotidien.js')
   const args = { entrepriseId: 'a', employes: [{ id: 'e', user_id: 'u', enterprise_id: 'a', is_active: true }], comptes: [{ id: 'u', email: 'ancienne@exemple.test', email_confirmed_at: 'date' }], adressesVerifiees: [{ employee_id: 'e', user_id: 'u', enterprise_id: 'a', email: 'nouvelle@exemple.test', confirmed_at: null }] }
   assert.deepEqual(selectionnerDestinatairesResume(args), [])
+})
+
+
+test('quota fournisseur gratuit : réserve de 100 crédits et refus si inconnu', async () => {
+  const { capaciteResumeDepuisCompte } = await import('../../supabase/functions/_shared/resume-quotidien.js')
+  const compte = (credits) => ({ plan: [{ type: 'free', creditsType: 'sendLimit', credits }] })
+  assert.equal(capaciteResumeDepuisCompte(compte(297)), 10)
+  assert.equal(capaciteResumeDepuisCompte(compte(105)), 5)
+  assert.equal(capaciteResumeDepuisCompte(compte(100)), 0)
+  assert.equal(capaciteResumeDepuisCompte({ plan: [{ type: 'paid', creditsType: 'sendLimit', credits: 1000 }] }), 0)
+  assert.equal(capaciteResumeDepuisCompte(compte('297')), 0)
+  assert.equal(capaciteResumeDepuisCompte({}), 0)
+  assert.equal(capaciteResumeDepuisCompte({ plan: [...compte(297).plan, ...compte(297).plan] }), 0)
+})
+
+
+test('administrateurs : rôle reconnu et adresse de fiche concordante obligatoires', async () => {
+  const { selectionnerDestinatairesResume } = await import('../../supabase/functions/_shared/resume-quotidien.js')
+  const base = { entrepriseId: 'a', liens: [{ admin_id: 'a', enterprise_id: 'a', is_active: true }], comptes: [{ id: 'u', email: 'Admin@exemple.test', email_confirmed_at: 'date' }] }
+  const admin = { id: 'a', user_id: 'u', email: 'admin@exemple.test', role: 'manager', is_active: true, alertes_email: true }
+  const selection = (a) => selectionnerDestinatairesResume({ ...base, admins: [a] })
+  assert.equal(selection(admin).length, 1)
+  for (const variante of [{ role: 'autre' }, { role: null }, { email: null }, { email: 'autre@exemple.test' }, { is_active: false }]) {
+    assert.deepEqual(selection({ ...admin, ...variante }), [])
+  }
 })
