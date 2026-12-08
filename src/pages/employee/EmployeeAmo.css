@@ -1,12 +1,13 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   MA COUVERTURE AMO — jetons de la charte employé, aucun style inventé.
-
-   Les couleurs d'état ne sont pas décoratives : elles portent les trois
-   situations, qui ne doivent jamais se confondre.
-     rouge  → une obligation n'est pas honorée
-     ambre  → la couverture existe, son prix est inconnu
-     vert   → les deux parts sont connues
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* ═════════════════════════════════════════════════════════════════════════════════
+   ASSURANCE MALADIE (anciennement « Ma couverture AMO ») — espace employé
+   Style brut adouci, double feutres (charte D). Toutes les couleurs sont des
+   jetons --charte-… (aucune valeur en dur, contrôle C1).
+   Les trois états ne sont pas décoratifs : ils portent une information,
+   toujours accompagnée de son mot (jamais de couleur seule, C7).
+     ok      → vert  : les deux parts sont connues
+     attention → ambre : la couverture existe, son prix est inconnu
+     alerte/erreur → rouge : une obligation n'est pas honorée
+   ═════════════════════════════════════════════════════════════════════════════════ */
 
 .eamo-page {
   width: min(100%, 820px);
@@ -26,6 +27,7 @@
   outline-offset: 3px;
 }
 
+/* ── Boutons : contour 2px encre, ombre dure, rayon champ ── */
 .eamo-retour,
 .eamo-recharger {
   display: inline-flex;
@@ -38,6 +40,7 @@
   color: var(--charte-encre);
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
+  box-shadow: var(--charte-ombre-dure);
   font-family: var(--charte-police);
   font-size: var(--charte-taille-bouton);
   font-weight: 700;
@@ -54,7 +57,6 @@
 .eamo-entete { display: grid; gap: var(--charte-espace-2); }
 
 .eamo-titre {
-  display: table;
   margin: 0;
   font-size: var(--charte-taille-titre);
   font-weight: 700;
@@ -62,6 +64,7 @@
   text-decoration-style: double;
   text-decoration-thickness: var(--charte-trait);
   text-underline-offset: var(--charte-espace-2);
+  color: var(--charte-encre);
 }
 
 .eamo-sous-titre {
@@ -72,6 +75,7 @@
   line-height: 1.5;
 }
 
+/* ── Feuille principale : contour 2px encre, ombre dure, rayon carte ── */
 .eamo-feuille {
   background: var(--charte-surface);
   border: var(--charte-trait) solid var(--charte-encre);
@@ -102,7 +106,7 @@
   padding: var(--charte-espace-5);
 }
 
-/* ── Les états ──────────────────────────────────────────────────────────── */
+/* ── États : contour 2px encre, ombre dure, rayon champ, bord latéral accent ── */
 .eamo-etat {
   display: flex;
   align-items: flex-start;
@@ -110,7 +114,8 @@
   padding: var(--charte-espace-4);
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
-  border-left-width: 6px;
+  box-shadow: var(--charte-ombre-dure);
+  border-left-width: var(--charte-trait);
   font-size: var(--charte-taille-corps);
   line-height: 1.5;
 }
@@ -118,12 +123,12 @@
 .eamo-etat p { margin: var(--charte-espace-2) 0 0; }
 .eamo-etat strong { display: block; font-weight: 700; }
 
-.eamo-etat--ok { border-left-color: var(--charte-succes, #157f3c); }
-.eamo-etat--attention { border-left-color: var(--charte-alerte, #b47000); }
+.eamo-etat--ok { border-left-color: var(--charte-succes); }
+.eamo-etat--attention { border-left-color: var(--charte-alerte); }
 .eamo-etat--alerte { border-left-color: var(--charte-erreur); }
 .eamo-etat--erreur { border-left-color: var(--charte-erreur); }
 
-/* ── Le tableau ─────────────────────────────────────────────────────────── */
+/* ── Tableau : surface, contour 2px encre, pas de flou ── */
 .eamo-table {
   width: 100%;
   border-collapse: collapse;
@@ -158,7 +163,7 @@
   white-space: nowrap;
 }
 
-/* ⚠️ La retenue salariale est mise en évidence : c'est la ligne qui touche
+/* La retenue salariale est mise en évidence : c'est la ligne qui touche
    directement le salaire. Ce n'est pas une décoration, c'est une information. */
 .eamo-chiffre--retenue { font-weight: 700; }
 
@@ -168,4 +173,17 @@
   color: var(--charte-douce);
   font-size: var(--charte-taille-corps);
   line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .eamo-page {
+    width: 100%;
+    gap: var(--charte-espace-3);
+  }
+  .eamo-feuille {
+    border-radius: var(--charte-rayon-champ);
+  }
+  .eamo-corps {
+    padding: var(--charte-espace-4);
+  }
 }

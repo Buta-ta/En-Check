@@ -168,7 +168,7 @@ export default function CouvertureAmoEmployeur({ entrepriseId, devise = 'FCFA' }
       // On relit : c'est la base qui fait foi, pas ce qu'on croit avoir écrit.
       const relu = await lireAmo(selection)
       setAmoParSalarie(prev => ({ ...prev, [selection]: relu }))
-      setMessage({ ton: 'ok', texte: 'Couverture enregistrée. Elle est visible par le salarié dans « Ma couverture AMO ».' })
+      setMessage({ ton: 'ok', texte: 'Couverture enregistrée. Elle est visible par le salarié dans « Assurance Maladie ».' })
     } catch (e) {
       setMessage({ ton: 'erreur', texte: e?.message || 'Enregistrement refusé' })
     } finally {
