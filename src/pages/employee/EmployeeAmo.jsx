@@ -216,7 +216,7 @@ export default function EmployeeAmo() {
   return (
       <EmployeeLayout tableau employeeTableau={employee}>
       <div className="eamo-page">
-        <button type="button" className="eamo-retour" onClick={() => navigate('/employee')}>
+        <button type="button" className="eamo-retour" onClick={() => navigate(-1)}>
           <ArrowLeft size={15} /> Retour
         </button>
 
