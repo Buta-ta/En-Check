@@ -78,8 +78,32 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   expect(nu).toMatch(/\.pw-cadre \{[^}]*--ec-cadre-epaisseur: var\(--pw-cadre-epaisseur\);/)
   expect(nu).toMatch(/\.pw-cadre \{[^}]*box-shadow: 3px 3px 0 var\(--charte-encre\), 7px 7px 0 var\(--charte-encre\);/)
   expect(nu).toMatch(/\.pw-cadre \{[^}]*border-radius: 0 6px 6px 6px;/)
+
+  //  ═══ LA TOILE EST UN CALQUE, LA FEUILLE EST DEVANT ═══
+  //  Capture du 08/12 : tout le bloc baignait dans le bogolan, plus un mot
+  //  lisible. La cause est écrite ici pour qu'elle ne revienne pas — la toile
+  //  du `placement="cadre"` est `position: absolute; z-index: 0`, et un enfant
+  //  positionné passe devant un frère simplement peint. La planche doit donc
+  //  porter son propre empilement.
+  const toile = readFileSync('src/components/PageCulturalBand.css', 'utf8')
+  expect(toile).toMatch(/\.ec-cultural-cadre \{[^}]*position: absolute;/)
+  expect(toile).toMatch(/\.ec-cultural-cadre \{[^}]*z-index: 0;/)
+  expect(nu).toMatch(/\.pw-planche \{[^}]*position: relative;/)
+  expect(nu).toMatch(/\.pw-planche \{[^}]*z-index: 1;/)
+  //  et la feuille a un fond opaque, sans quoi la lisière laisserait voir le
+  //  motif jusque sous le papier.
+  expect(nu).toMatch(/\.pw-planche \{[^}]*background: var\(--charte-surface\);/)
   expect(nu).toMatch(/\.pw-bandeau button\.pw-retour \{[^}]*width: 36px;/)
   expect(nu).toMatch(/\.pw-bandeau-titre h1 \{[^}]*font-size: 17px;/)
+
+  //  « le bloc est un peu trop gros, réduis sa hauteur » (08/12) : les trois
+  //  hauteurs du bloc sont plafonnées, mesurées ici pour qu'aucune ne regonfle
+  //  au prochain passage — intercalaire au repos 27 px, actif 32 px, champ 40 px,
+  //  et le premier étage respire moins (11 px en haut, 26 px en bas).
+  expect(nu).toMatch(/\.pw-tabs button \{[^}]*height: 27px;/)
+  expect(nu).toMatch(/\.pw-tabs button\[aria-current\] \{[^}]*height: 32px;/)
+  expect(nu).toMatch(/\.pw-rubrique-badge \{[^}]*height: 40px;/)
+  expect(nu).toMatch(/\.pw-bandeau \{[^}]*padding: 11px 16px 26px;/)
 
   //  Les deux retraits du 27/11 tiennent toujours : plus de raccourcis, plus
   //  de bascule de thème dans ce bloc.
