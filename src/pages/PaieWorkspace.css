@@ -241,6 +241,9 @@
       deux. Les trois autres gardent le rayon de la maison. */
   border: 2px solid var(--charte-encre);
   border-radius: 0 6px 6px 6px;
+  /*  Un fond OPAQUE, et c'est la condition du cadre : la toile est un calque
+      posé en `inset: 0` sous la planche ; sans ce fond, le motif passerait
+      dans la lisière jusque sous le papier. */
   background: var(--charte-surface);
   /*  Le double feutre, en ombres dures : deux passages d'encre, aucun flou. */
   box-shadow: 3px 3px 0 var(--charte-encre), 7px 7px 0 var(--charte-encre);
@@ -273,7 +276,17 @@
   pointer-events: none;
 }
 
+/*  ⚠️ `position: relative` + `z-index` NE SONT PAS DÉCORATIFS.
+    La toile est un calque `position: absolute; z-index: 0` (PageCulturalBand,
+    placement « cadre ») — et un enfant positionné passe DEVANT un frère
+    simplement peint, quel que soit l'ordre du DOM. Sans ces deux lignes, le
+    bogolan recouvrait la feuille : la capture du fondateur (08/12) montre le
+    bloc entier dans le motif, plus un mot lisible. C'est `.rt-planche` des
+    Retards qui le premier porte ce `z-index: 1` ; on l'applique ici, à la
+    lettre. */
 .pw-planche {
+  position: relative;
+  z-index: 1;
   background: var(--charte-surface);
   border-radius: 0 11px 11px 11px;
   overflow: hidden;
@@ -284,7 +297,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 19px 18px 33px;
+  padding: 11px 16px 26px;
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -333,7 +346,7 @@
   position: relative;
   height: 4px;
   width: 100%;
-  margin: 9px 0 0;
+  margin: 6px 0 0;
   background: var(--charte-aplat);
   border-radius: 1px;
   transform: rotate(-0.5deg);
@@ -356,7 +369,7 @@
   letter-spacing: 1.3px;
   text-transform: uppercase;
   color: var(--charte-douce);
-  margin: 6px 0 0;
+  margin: 4px 0 0;
 }
 
 /* à droite : le pays, puis l'entreprise */
@@ -480,9 +493,9 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 15px;
+  gap: 6px;
+  height: 27px;
+  padding: 0 13px;
   border: 1.5px solid var(--charte-bordure);
   border-bottom: 0;
   border-radius: 6px 6px 0 0;
@@ -503,7 +516,7 @@
 /*  L'ACTIF ENTRE DANS LE CADRE : 36 px de haut, contour d'encre, et son fond
     descend de 2 px sous la ligne du cadre pour souder les deux. */
 .pw-tabs button[aria-current] {
-  height: 36px;
+  height: 32px;
   margin-bottom: -2px;
   border: 2px solid var(--charte-encre);
   border-bottom: 0;
@@ -515,10 +528,10 @@
 .pw-tabs button[aria-current]::after {
   content: '';
   position: absolute;
-  left: 9px;
-  right: 9px;
-  bottom: 7px;
-  height: 4px;
+  left: 8px;
+  right: 8px;
+  bottom: 5px;
+  height: 3px;
   background: var(--charte-aplat);
   border-radius: 1px;
   transform: rotate(-0.6deg);
@@ -529,8 +542,8 @@
 .pw-rubrique {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 0 18px 18px;
+  gap: 18px;
+  padding: 0 16px 12px;
   flex-wrap: wrap;
   position: relative;
   background: transparent;
@@ -551,9 +564,9 @@
 .pw-rubrique-badge {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  height: 44px;
-  padding: 0 11px;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
   min-width: 0;
   border: 2px solid var(--charte-encre);
   border-radius: 6px;
@@ -717,11 +730,11 @@
     width: auto;
     margin: 0 12px;
   }
-  .pw-bandeau { padding: 14px 12px 26px; gap: 10px; }
+  .pw-bandeau { padding: 9px 12px 24px; gap: 10px; }
   .pw-bandeau-titre h1 { font-size: 15px; }
   .pw-bandeau button.pw-retour { width: 34px; height: 34px; }
   .pw-bandeau-droite { margin-left: 0; flex-wrap: wrap; }
-  .pw-rubrique { gap: 12px; padding: 0 12px 14px; }
+  .pw-rubrique { gap: 10px; padding: 0 12px 10px; }
   .pw-fixe-etat { margin-left: 0; width: 100%; justify-content: space-between; }
   .pw-rubrique-menu { left: 12px; right: 12px; min-width: 0; max-width: none; }
 }
@@ -748,7 +761,7 @@
   top: 0;
   z-index: 40;
   background: var(--paie-bg);
-  padding: 18px 0 10px;
+  padding: 14px 0 8px;
 }
 
 /*  Aucun palier ne remet ce bloc dans le flux, à aucune largeur : c'est la
