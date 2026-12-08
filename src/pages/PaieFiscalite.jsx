@@ -249,9 +249,9 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
                     aria-expanded={rubriqueOpen}
                     onClick={() => setRubriqueOpen(!rubriqueOpen)}
                   >
-                    <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={18} /></span>
+                    <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={16} /></span>
                     <span className="pw-rubrique-label">Rubrique : {section.tabs.find(([id]) => id === tab)?.[1] || ''}</span>
-                    <ChevronDown size={16} aria-hidden="true" />
+                    <ChevronDown size={14} aria-hidden="true" />
                   </button>
                   {rubriqueOpen && (
                     <div className="pw-rubrique-menu" onClick={(e) => e.stopPropagation()}>
