@@ -1,0 +1,525 @@
+/* ═════════════════════════════════════════════════════════════════════════════════
+   ESPACE EMPLOYÉ — MES FICHES DE PAIE
+   Style brut adouci, double feutres (charte D). Toutes les couleurs sont des
+   jetons --charte-… : aucune valeur en dur (contrôle C1).
+   ═════════════════════════════════════════════════════════════════════════════════ */
+
+.ef-page {
+  width: min(100%, 1220px);
+  margin: 0 auto;
+  display: grid;
+  gap: var(--charte-espace-5);
+}
+
+/* ── En-tête de page ── */
+.ef-entete {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+  margin-bottom: var(--charte-espace-2);
+}
+
+.ef-entete-papier {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-5);
+  flex-wrap: wrap;
+  background: var(--charte-surface);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: var(--charte-ombre-dure);
+  padding: var(--charte-espace-5);
+}
+
+.ef-entete-icone {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ef-entete-icone svg {
+  fill: none;
+  stroke: var(--charte-encre);
+  stroke-width: 2.2;
+}
+
+.ef-entete h1 {
+  margin: 0;
+  font-size: var(--charte-taille-titre);
+  line-height: 1.2;
+  color: var(--charte-encre);
+}
+
+.ef-surtitre {
+  margin: 0;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.ef-sous-titre {
+  margin: 0;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-corps);
+}
+
+/* ── Liste des fiches ── */
+.ef-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-4);
+}
+
+/* Carte fiche : surface, contour 2px encre, ombre dure, rayon carte */
+.ef-carte {
+  background: var(--charte-surface);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: var(--charte-ombre-dure);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ef-carte-en-tete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--charte-espace-4);
+  padding: var(--charte-espace-4);
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+
+.ef-carte-en-tete:hover {
+  background: var(--charte-surface2);
+}
+
+.ef-carte-gauche {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+}
+
+.ef-badge-periode {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ef-badge-periode svg {
+  fill: none;
+  stroke: var(--charte-encre);
+  stroke-width: 2.2;
+}
+
+.ef-periode {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+}
+
+.ef-date-pub {
+  margin: var(--charte-espace-1) 0 0 0;
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.ef-carte-droite {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+}
+
+.ef-montant-net {
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  color: var(--charte-encre);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ef-chevron {
+  fill: none;
+  stroke: var(--charte-douce);
+  stroke-width: 2.2;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.ef-chevron--ouvert {
+  transform: rotate(180deg);
+}
+
+/* ── Statistiques rapides ── */
+.ef-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--charte-espace-3);
+  padding: 0 var(--charte-espace-4) var(--charte-espace-4) var(--charte-espace-4);
+}
+
+.ef-stat {
+  padding: var(--charte-espace-3);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-1);
+}
+
+.ef-stat-label {
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.ef-stat-valeur {
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+  font-variant-numeric: tabular-nums;
+}
+
+.ef-stat-valeur.net {
+  color: var(--charte-aplat);
+}
+
+.ef-stat-valeur.retenues {
+  color: var(--charte-erreur);
+}
+
+/* ── Détails étendus ── */
+.ef-details {
+  padding: 0 var(--charte-espace-4) var(--charte-espace-4) var(--charte-espace-4);
+  border-top: var(--charte-trait) solid var(--charte-encre);
+  padding-top: var(--charte-espace-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-4);
+}
+
+.ef-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+}
+
+.ef-section-ligne {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+}
+
+.ef-section-ligne svg {
+  fill: none;
+  stroke: var(--charte-encre);
+  stroke-width: 2.2;
+  flex-shrink: 0;
+}
+
+.ef-section-titre {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.ef-ligne {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  gap: var(--charte-espace-3);
+}
+
+.ef-label {
+  font-size: var(--charte-taille-corps);
+  color: var(--charte-douce);
+}
+
+.ef-valeur {
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ef-valeur.retenues {
+  color: var(--charte-erreur);
+}
+
+/* ── Bloc fiscalité ── */
+.ef-bloc-fiscalite {
+  padding: var(--charte-espace-4);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-4);
+}
+
+.ef-grille-fiscale {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--charte-espace-3);
+}
+
+.ef-mini {
+  padding: var(--charte-espace-3);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  border: var(--charte-trait) solid var(--charte-encre);
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-1);
+}
+
+.ef-mini-label {
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.ef-mini-valeur {
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+  font-variant-numeric: tabular-nums;
+}
+
+.ef-sous-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+}
+
+.ef-sous-section-ligne {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin-top: var(--charte-espace-1);
+  margin-bottom: var(--charte-espace-1);
+}
+
+.ef-sous-section-ligne svg {
+  fill: none;
+  stroke: var(--charte-encre);
+  stroke-width: 2.2;
+  flex-shrink: 0;
+}
+
+.ef-sous-section-titre {
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+}
+
+/* ── Totaux ── */
+.ef-totaux {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+  padding-top: var(--charte-espace-3);
+  border-top: var(--charte-trait) solid var(--charte-encre);
+}
+
+.ef-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  gap: var(--charte-espace-3);
+}
+
+.ef-total.net {
+  background: color-mix(in srgb, var(--charte-aplat) 8%, var(--charte-surface));
+  border-color: var(--charte-aplat);
+}
+
+.ef-total-label {
+  font-size: var(--charte-taille-corps);
+  font-weight: 600;
+  color: var(--charte-douce);
+}
+
+.ef-total-label.net {
+  color: var(--charte-aplat);
+  font-weight: 700;
+}
+
+.ef-total-valeur {
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+  font-variant-numeric: tabular-nums;
+}
+
+.ef-total-valeur.net {
+  color: var(--charte-aplat);
+  font-size: 18px;
+}
+
+/* ── Bouton téléchargement ── */
+.ef-bouton-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border-radius: var(--charte-rayon-champ);
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font: inherit;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.ef-bouton-download:hover {
+  background: var(--charte-surface2);
+}
+
+.ef-bouton-download svg {
+  fill: none;
+  stroke: var(--charte-encre);
+  stroke-width: 2.2;
+  flex-shrink: 0;
+}
+
+/* ── Note publiée ── */
+.ef-note-publiee {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border-radius: var(--charte-rayon-champ);
+  background: color-mix(in srgb, var(--charte-succes) 10%, var(--charte-surface));
+  border: var(--charte-trait) solid var(--charte-succes);
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-micro);
+  font-weight: 600;
+}
+
+.ef-note-publiee svg {
+  fill: none;
+  stroke: var(--charte-succes);
+  stroke-width: 2;
+  flex-shrink: 0;
+}
+
+/* ── État vide ── */
+.ef-etat-vide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  background: var(--charte-surface);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: var(--charte-ombre-dure);
+  padding: var(--charte-espace-7);
+  text-align: center;
+}
+
+.ef-etat-vide svg {
+  fill: none;
+  stroke: var(--charte-douce);
+  stroke-width: 2.2;
+  margin-bottom: var(--charte-espace-3);
+}
+
+.ef-titre-vide {
+  margin: var(--charte-espace-2) 0 var(--charte-espace-1) 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+}
+
+.ef-texte-vide {
+  margin: 0;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.6;
+}
+
+/* ── État chargement ── */
+.ef-etat-chargement {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  gap: var(--charte-espace-3);
+  color: var(--charte-douce);
+}
+
+.ef-etat-chargement svg {
+  fill: none;
+  stroke: var(--charte-aplat);
+  stroke-width: 2.2;
+  animation: ef-turn 1s linear infinite;
+}
+
+@keyframes ef-turn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ── Icônes feutre dans le texte ── */
+.ef-icone {
+  fill: none;
+  stroke: var(--charte-encre);
+  stroke-width: 2.2;
+}
+
+@media (max-width: 640px) {
+  .ef-entete-papier {
+    padding: var(--charte-espace-4);
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ef-stats {
+    grid-template-columns: 1fr;
+  }
+  .ef-carte-en-tete {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--charte-espace-3);
+  }
+  .ef-carte-droite {
+    justify-content: space-between;
+    width: 100%;
+  }
+}
