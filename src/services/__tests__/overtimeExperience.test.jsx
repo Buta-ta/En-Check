@@ -78,7 +78,10 @@ it('distinguishes real access/loading states with a decorative scene and no fake
     )
     expect(html).toContain('role="status"')
     expect(html).toContain('aria-hidden="true"')
-    expect(html).toContain('data-cultural-motif="aso-oke"')
+    //  Le bandeau culturel de cette page est devenu le bogolan (29/11,
+    //  « remplace le bandeau motif actuel par le bandeau bogolan ») : le
+    //  chargement porte le même tissu que la page, pas un motif à part.
+    expect(html.match(/class="ot-bandeau-bogolan/g) || []).toHaveLength(2)
     expect(html).toContain(
       checkingAccess
         ? 'Vérification de l’accès'

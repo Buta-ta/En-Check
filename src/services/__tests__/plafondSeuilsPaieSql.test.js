@@ -28,7 +28,15 @@ const SOCLE = [
 ]
 const PLAFOND = '20261130000003_plafond_seuils_paie.sql'
 const FUSEAU = 'Africa/Porto-Novo'
-const AUJOURDHUI = new Date().toISOString().slice(0, 10)
+/** « Aujourd'hui » tel que la BASE le lit : dans le fuseau de l'entreprise.
+    Entre 23 h et minuit UTC, la date UTC est encore la veille à Porto-Novo
+    (UTC+1) : la garde refusait alors la date « du jour » du test. */
+function aujourdHuiDans(fuseau) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date())
+}
+const AUJOURDHUI = aujourdHuiDans(FUSEAU)
 
 async function monter(migrations) {
   const db = new PGlite()

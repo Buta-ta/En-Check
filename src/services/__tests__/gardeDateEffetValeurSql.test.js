@@ -30,7 +30,16 @@ const MIGRATIONS = [
 let db
 let entAvecFuseau
 let entSansFuseau
-const AUJOURDHUI = new Date().toISOString().slice(0, 10)
+const FUSEAU = 'Africa/Porto-Novo'
+/** « Aujourd'hui » tel que la BASE le lit : dans le fuseau de l'entreprise.
+    Entre 23 h et minuit UTC, la date UTC est encore la veille à Porto-Novo
+    (UTC+1) : la garde refusait alors la date « du jour » du test. */
+function aujourdHuiDans(fuseau) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date())
+}
+const AUJOURDHUI = aujourdHuiDans(FUSEAU)
 const PASSE_LOINTAIN = '2020-01-01'
 
 beforeAll(async () => {
@@ -58,7 +67,7 @@ beforeAll(async () => {
     await db.exec(readFileSync(`${DIR}${f}`, 'utf8'))
   }
   entAvecFuseau = (await db.query(
-    `insert into public.enterprises(name, timezone) values ('A', 'Africa/Porto-Novo') returning id`,
+    `insert into public.enterprises(name, timezone) values ('A', '${FUSEAU}') returning id`,
   )).rows[0].id
   entSansFuseau = (await db.query(
     `insert into public.enterprises(name, timezone) values ('B', null) returning id`,
@@ -93,7 +102,7 @@ describe('D1 — une date d’effet antérieure à aujourd’hui est refusée', 
     expect(r.ok).toBe(false)
     expect(r.message).toContain('2019-06-15')
     expect(r.message).toContain(AUJOURDHUI)
-    expect(r.message).toContain('Africa/Porto-Novo')
+    expect(r.message).toContain(FUSEAU)
   })
 
   it('aujourd’hui : ACCEPTÉE', async () => {
