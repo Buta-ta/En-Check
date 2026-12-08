@@ -662,7 +662,7 @@ export default function HeuresSupplementaires() {
           </>
         )}
       </main>
-      <div className="ot-bandeau-bogolan ot-bandeau-bogolan--bottom" aria-hidden="true" />
+
       {showSettingsModal && (
         <OvertimeRulesDrawer
           busy={savingSettings}
