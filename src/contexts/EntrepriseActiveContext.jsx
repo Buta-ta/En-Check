@@ -13,7 +13,7 @@ const CLE_LOCALSTORAGE = 'last_enterprise_id'
 
 const EntrepriseActiveContext = createContext(null)
 
-export function EntrepriseActiveProvider({ enfants }) {
+export function EntrepriseActiveProvider({ children }) {
   const [entrepriseId, setEntrepriseIdEtat] = useState(() => {
     if (typeof window === 'undefined') return null
     return localStorage.getItem(CLE_LOCALSTORAGE) || null
@@ -31,8 +31,8 @@ export function EntrepriseActiveProvider({ enfants }) {
   const valeur = { entrepriseId, setEntrepriseId }
 
   return (
-    <EntrepriseActiveContext.Provider valeur={valeur}>
-      {enfants}
+    <EntrepriseActiveContext.Provider value={valeur}>
+      {children}
     </EntrepriseActiveContext.Provider>
   )
 }
