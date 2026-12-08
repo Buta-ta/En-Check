@@ -243,7 +243,7 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
                 <div className="pw-rubrique pw-rubrique-en-tete">
                   <button
                     type="button"
-                    className="pw-rubrique-badge"
+                    className="pw-rubrique-badge pw-rubrique-badge-tampon"
                     aria-label="Rubrique"
                     aria-haspopup="listbox"
                     aria-expanded={rubriqueOpen}
@@ -277,8 +277,13 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
 
             {context && (
               <div className="pw-bandeau-pays" aria-label="Pays fiscal et devise">
-                <span className="pw-bandeau-pays-icone" aria-hidden="true">
-                  🇧🇯
+                <span className="pw-bandeau-pays-drapeau" aria-hidden="true">
+                  <svg viewBox="0 0 24 16" width="22" height="15" role="img" aria-label="Drapeau du Bénin">
+                    <rect width="8" height="16" fill="#009A44"/>
+                    <rect x="8" width="8" height="16" fill="#FCD116"/>
+                    <rect x="16" width="8" height="16" fill="#CE1126"/>
+                    <circle cx="20" cy="8" r="2.6" fill="#FCD116"/>
+                  </svg>
                 </span>
                 <span className="pw-bandeau-entreprise-corps">
                   <span className="pw-eyebrow">Pays · devise</span>
