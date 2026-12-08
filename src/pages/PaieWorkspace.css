@@ -228,8 +228,8 @@
 .pw-planche {
   position: relative;
   z-index: 1;
-  background: var(--charte-surface);
-  border-radius: 8px;
+  background: transparent;
+  border-radius: 0;
 }
 
 /* la ligne du bandeau : retour, marque, titre — puis l'entreprise */
@@ -464,5 +464,5 @@
 .pw-bandeau-pays-drapeau{display:grid;place-items:center}
 .pw-bandeau-pays-drapeau svg{width:22px;height:15px;filter:drop-shadow(0 1px 0 rgba(0,0,0,0.15))}
 .pw-rubrique-badge-tampon{border-width:2px;border-style:solid;box-shadow:3px 3px 0 0 var(--charte-encre)}
-.pw-tabs svg{stroke-width:2.2;stroke:var(--charte-encre);fill:var(--charte-encre)}
-.pw-tabs button[aria-current] svg{fill:var(--charte-aplat);stroke:var(--charte-aplat)}
+.pw-tabs svg{stroke-width:2.2;stroke:var(--charte-encre);fill:none}
+.pw-tabs button[aria-current] svg{fill:none;stroke:var(--charte-aplat)}
