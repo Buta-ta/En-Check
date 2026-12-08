@@ -30,6 +30,26 @@ vi.mock('../../lib/supabase', () => ({
 vi.mock('../../contexts/ThemeContext', () => ({
   useTheme: () => ({ darkMode: false, toggleTheme: vi.fn() }),
 }))
+/*  ⚠️ 09/12 (nuit du 08) : CE TEST MONTE LA VRAIE BARRE LATÉRALE, et celle-ci
+    lit le contexte `EntrepriseActive`. En local la suite passait (26/26), sur le
+    runner de la CI elle tombait sur « useEntrepriseActive doit être utilisé dans
+    un EntrepriseActiveProvider » — une différence de montage entre Node 20 et
+    Node 22, pas une différence de code. Un test ne dépend pas du hasard de
+    l'ordre des modules : on fournit le contexte ici, explicitement. Le fournisseur
+    est un simple passe-plat : ce que la barre en lit n'est pas le sujet de cette
+    suite. */
+vi.mock('../../contexts/EntrepriseActiveContext', async () => {
+  const React = await import('react')
+  return {
+    useEntrepriseActive: () => ({
+      entreprises: [],
+      entrepriseActive: null,
+      setEntrepriseActive: vi.fn(),
+      chargement: false,
+    }),
+    EntrepriseActiveProvider: ({ children }) => React.createElement(React.Fragment, null, children),
+  }
+})
 const admin = {
   id: 'super',
   user_id: 'auth-super',
