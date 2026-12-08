@@ -20,7 +20,7 @@ import PaieDeliveryControl from '../components/PaieDeliveryControl'
 import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
-import CouvertureAmoEmployeur from '../components/CouvertureAmoEmployeur'
+import CouvertureAmoEnMasse from '../components/CouvertureAmoEnMasse'
 import DeclarationAmo from '../components/DeclarationAmo'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import * as XLSX from 'xlsx'
@@ -1471,7 +1471,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
 
           {/* ═══ ONGLET COUVERTURE AMO — service `enregistrerAmo` sans écran
               jusqu'ici : 16 salariés, 0 couverture en base réelle. */}
-          {activeTab === 'amo' && <CouvertureAmoEmployeur entrepriseId={entrepriseIdForce} />}
+          {activeTab === 'amo' && <CouvertureAmoEnMasse entrepriseId={entrepriseIdForce} />}
           {activeTab === 'amo-declaration' && <DeclarationAmo entrepriseId={entrepriseIdForce} />}
 
           {/* ═══ ONGLET PROFILS ═══ */}
