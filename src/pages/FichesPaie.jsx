@@ -21,7 +21,7 @@ import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
 import CouvertureAmoEnMasse from '../components/CouvertureAmoEnMasse'
-import DeclarationAmo from '../components/DeclarationAmo'; import RegistrePersonnel from '../components/RegistrePersonnel'
+import DeclarationAmo from '../components/DeclarationAmo'; import RegistrePersonnel from '../components/RegistrePersonnel'; import EncartTrousPaie from '../components/EncartTrousPaie'; import { reglagesPourTrous } from '../lib/listeTrousPaie'; import { fabriquerChargeurSoldes } from '../lib/soldesConges'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import * as XLSX from 'xlsx'
 import LeaveBalanceService from '../services/leaveBalanceService'
@@ -243,7 +243,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       setDeductionTypes(freshDeductions)
     }
 
-    await loadLeaveBalances(targetEnterpriseId, employeesData, new Date().getFullYear())
+    await loadLeaveBalances(employeesData)
   }
 
   const initPage = async (adminData) => {
@@ -361,24 +361,16 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   // SOLDE CONGÉS
   // ═══════════════════════════════════════════════════════════
 
-const loadLeaveBalances = async (entId, employeesList, year) => {
-  try {
-    const balances = {}
-    await Promise.all(
-      employeesList.map(async (emp) => {
-        const balance = await LeaveBalanceService.getOrCalculateBalance(emp.id, year)
-        balances[emp.id] = {
-          acquired: balance.total_acquired || 0,
-          taken: balance.total_taken || 0,
-          remaining: balance.balance || 0,
-        }
-      })
-    )
-    setLeaveBalances(balances)
-  } catch (err) {
-    console.error('Erreur congés:', err)
+  //  Le calcul vit dans `lib/soldesConges` : il ne lisait rien de la page.
+  const loadLeaveBalances = async (employeesList, anneeFournie) => {
+    try {
+      const lireSolde = (id, year) => LeaveBalanceService.getOrCalculateBalance(id, year)
+      const annee = anneeFournie ?? (periodStart ? new Date(periodStart + 'T12:00:00Z').getFullYear() : new Date().getFullYear())
+      setLeaveBalances(await fabriquerChargeurSoldes({ lireSolde })(employeesList, annee))
+    } catch (err) {
+      console.error('Erreur congés:', err)
+    }
   }
-}
 
   const loadEmployeeAllowancesAndDeductions = useCallback(async (empId) => {
     if (!enterpriseId || !empId) return
@@ -408,7 +400,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
   useEffect(() => {
     if (enterpriseId && employees.length > 0 && settings.leave_days_per_month) {
       const year = periodStart ? new Date(periodStart + 'T12:00:00Z').getFullYear() : new Date().getFullYear()
-      loadLeaveBalances(enterpriseId, employees, year)
+      loadLeaveBalances(employees, year)
     }
   }, [enterpriseId, employees, settings.leave_days_per_month, settings.annual_leave_cap, periodStart])
 
@@ -1110,6 +1102,9 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
           {taxConfirmation && activeTab === 'preview' && <PaieTaxOverrideDialog rows={taxConfirmation.rows} periodStart={periodStart} periodEnd={periodEnd}
             onCancel={() => setTaxConfirmation(null)} onConfirm={() => { const pending = taxConfirmation; setTaxConfirmation(null); return deliverRows(pending.rows, { ...pending.options, taxOverride: { acknowledged: true, confirmedBy: admin?.id } }) }}/>}
           {integre && activeTab === 'preparation' && <PaiePayrollChart key={`${enterpriseId}:${payrollCurrency}`} enterpriseId={enterpriseId} currency={payrollCurrency} revision={sentSlips}/>}
+          {integre && activeTab === 'preparation' && (
+            <EncartTrousPaie salaries={employees} reglages={reglagesPourTrous(settings)} />
+          )}
           {integre && activeTab === 'preparation' && <PaiePreparation
             employees={employees} profiles={profiles} previewRows={previewRows}
             currency={settings.currency} start={periodStart} end={periodEnd}
@@ -1192,6 +1187,9 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
           )}
 
           {/* ═══ ONGLET PARAMÈTRES ═══ */}
+          {activeTab === 'settings' && (
+            <EncartTrousPaie salaries={employees} reglages={reglagesPourTrous(settings)} />
+          )}
           {activeTab === 'settings' && (
             <div className="pay-grid-2 pw-settings-layout" style={S.grid2}>
               <div style={S.card} className="pay-card pw-settings-editor">
