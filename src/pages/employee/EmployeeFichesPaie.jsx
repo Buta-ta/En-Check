@@ -125,7 +125,7 @@ export default function EmployeeFichesPaie() {
   return (
     <>
       <NotificationPermissionPrompt userType="employee" />
-      <EmployeeLayout>
+      <EmployeeLayout tableau employeeTableau={employee}>
         <div className="ef-page">
           {/* ── En-tête de page ── */}
           <header className="ef-entete">
