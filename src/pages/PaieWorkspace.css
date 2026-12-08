@@ -622,25 +622,50 @@
   outline-offset: 2px;
 }
 
-/* le compte, séparé par un filet : le chiffre en premier, la phrase ensuite */
-.pw-rubrique-compte {
+/*  L'ÉTAPE — « Étape 3 sur 7 · puis Couverture AMO », derrière son filet,
+    avec sa jauge de feutre. Le mot est en capitales monospace comme tous les
+    repères du bloc ; la rubrique suivante reste en bas de casse, c'est un
+    titre, pas une étiquette. */
+.pw-rubrique-etape {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-left: 20px;
+  padding-left: 18px;
   border-left: 1.5px solid var(--charte-bordure);
-  font-family: var(--charte-mono);
-  font-size: 8.6px;
-  letter-spacing: 0.2px;
-  color: var(--charte-douce);
   flex: 0 0 auto;
+  min-width: 0;
 }
-.pw-rubrique-compte strong {
+.pw-rubrique-etape strong {
+  font-family: var(--charte-mono);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--charte-encre);
+}
+.pw-rubrique-etape > span {
+  font-family: var(--charte-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.2px;
+  color: var(--charte-douce);
+}
+/*  La jauge : quatre pixels de haut, un fond de bordure et la part faite en
+    argile. C'est un repère, pas un objet actif — ni contour, ni ombre, et les
+    angles restent DROITS : un rayon de 1 px serait hors de la liste de D-016,
+    et les 1 px du fichier appartiennent déjà aux trois traits de feutre
+    (DÉR-07). */
+.pw-rubrique-jauge {
+  display: block;
+  width: 92px;
+  height: 4px;
+  margin-top: 3px;
+  background: var(--charte-bordure);
+  overflow: hidden;
+}
+.pw-rubrique-jauge i {
+  display: block;
+  height: 100%;
+  background: var(--charte-aplat);
 }
 
 /* le menu Rubrique : même feuille que le champ, ombre dure de 3 px */
@@ -650,6 +675,14 @@
     estimation qui ne tombait juste sur aucune largeur d'écran. */
 .pw-rubrique {
   position: relative;
+}
+/*  L'ENVELOPPE DU CHAMP — son repère, et rien d'autre. Elle est
+    `position: relative` pour que le menu se pose SOUS LE CHAMP et non sous le
+    pied entier : c'était la seconde cause du « ça ne mène nulle part ». */
+.pw-rubrique-champ {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
 }
 .pw-rubrique-badge {
   position: relative;

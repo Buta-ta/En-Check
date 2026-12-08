@@ -101,8 +101,9 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   //  peut voir une découpe : on lit donc la règle, comme on lit l'empilement.
   const planche = (nu.match(/\.pw-planche \{[^}]*\}/) || [''])[0]
   expect(planche).not.toMatch(/overflow:\s*hidden/)
-  //  et le menu est ancré à SON champ, pas à un `8ch` deviné
-  expect(nu).toMatch(/\.pw-rubrique-badge \{[^}]*position: relative;/)
+  //  et le menu est ancré à SON champ, pas à un `8ch` deviné — puis plus au
+  //  pied : il vit dans `.pw-rubrique-champ`, qui est son repère.
+  expect(nu).toMatch(/\.pw-rubrique-champ \{[^}]*position: relative;/)
   expect(nu).toMatch(/\.pw-rubrique-menu \{[^}]*top: calc\(100% \+ 6px\);/)
   expect(nu).toMatch(/\.pw-rubrique-menu \{[^}]*left: 0;/)
   expect(nu).toMatch(/\.pw-bandeau button\.pw-retour \{[^}]*width: 36px;/)
@@ -136,18 +137,29 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   expect(host.querySelector('.pw-marque svg')).toBeTruthy()
   expect(host.querySelector('.pw-bandeau-titre h1').textContent).toBe('Paie & Fiscalité')
   expect(host.querySelector('.pw-bandeau-titre .pw-feutre')).toBeTruthy()
+  //  08/12 : « enlève 4 entreprises, on n'a pas besoin de savoir ça ». Le
+  //  sous-titre est parti ; l'entreprise reste dans la pastille, à droite.
+  expect(host.querySelector('.pw-bandeau-titre p')).toBeNull()
+  expect(source).not.toContain('entreprises.length || 0')
   expect(host.querySelector('.pw-bandeau-pays')).toBeTruthy()
   expect(host.querySelector('.pw-bandeau-entreprise')).toBeTruthy()
   expect(host.querySelector('.pw-bandeau-entreprise strong').textContent).toBe('Entreprise A')
-  expect(host.querySelector('button[aria-label="Rubrique"]')).toBeTruthy()
+  expect(host.querySelector('button[aria-label^="Rubrique"]')).toBeTruthy()
   expect(host.querySelector('.pw-rubrique-etiquette').textContent).toContain('Rubrique')
-  expect(host.querySelector('.pw-rubrique-compte').textContent).toContain('7 rubriques')
+  //  08/12 : « propose des textes utiles et dynamiques ». Le compte a laissé la
+  //  place à l'ÉTAPE — où l'on est, ce qui suit, et la jauge de la section.
+  const etape = host.querySelector('.pw-rubrique-etape')
+  expect(etape.textContent).toContain('Étape 1 sur 7')
+  expect(etape.textContent).toContain('puis Profils salariés')
+  expect(etape.querySelector('.pw-rubrique-jauge i').style.width).toBe('14%')
 
   //  Un état ne s'écrit jamais dans la couleur seule (D-009) : le tampon
-  //  du pied dit « Le bloc ne défile pas », en toutes lettres.
+  //  du pied dit quels MODULES sont ouverts, en toutes lettres — « Le bloc ne
+  //  défile pas » parlait au développeur (08/12).
   const tampon = host.querySelector('.pw-badge-fige')
   expect(tampon).toBeTruthy()
-  expect(tampon.textContent).toContain('Le bloc ne défile pas')
+  expect(tampon.textContent).toContain('Paie et fiscalité')
+  expect(host.querySelector('.pw-fixe-etat-mot').textContent).toContain('Modules actifs')
   expect(nu).toMatch(/\.pw-badge-fige \{[^}]*border: 1\.5px dashed var\(--charte-encre\);/)
 })
 
@@ -315,13 +327,13 @@ it('les contrôles sont regroupés par identifiant sans perdre les remarques', (
 it('badge Rubrique avec menu déroulant, accessible et contexte entreprise explicite', async () => {
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
   // Badge Rubrique : affiche la rubrique active avec son icône
-  const badge = host.querySelector('button[aria-label="Rubrique"]')
+  const badge = host.querySelector('button[aria-label^="Rubrique"]')
   expect(badge).toBeTruthy()
   expect(badge.getAttribute('aria-expanded')).toBe('false')
   //  La maquette B écrit la SECTION puis la RUBRIQUE, l'une sous l'autre —
-  //  le champ se lit « Bulletins / Préparation ». Le nom accessible, lui,
-  //  reste « Rubrique » : un lecteur d'écran n'annonce pas deux fois la
-  //  hiérarchie.
+  //  le champ se lit « Bulletins / Préparation ». Le nom accessible commence
+  //  par « Rubrique » et DIT laquelle est ouverte : le 08/12, un lecteur
+  //  d'écran qui n'entendait que « Rubrique » ne savait pas où il était.
   expect(badge.textContent).toContain('Bulletins')
   expect(badge.textContent).toContain('Préparation')
   // Le menu est fermé par défaut
@@ -345,6 +357,40 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   await act(async () => { profilesItem.click() })
   expect(badge.textContent).toContain('Profils salariés')
   expect(badge.getAttribute('aria-expanded')).toBe('false')
+})
+
+it('ouvrir une rubrique la SÉLECTIONNE vraiment (le clic qui ne menait nulle part)', async () => {
+  await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
+  const source = readFileSync('src/pages/PaieFiscalite.jsx', 'utf8')
+
+  //  LA CAUSE, telle qu'elle était écrite : la fermeture écoutait `mousedown`
+  //  au niveau du document, donc AVANT le `click` du bouton — le menu était
+  //  démonté au moment du geste, et le clic tombait dans le vide. On écoute
+  //  maintenant `pointerdown`, et l'on ignore ce qui se passe DANS le champ.
+  expect(source).toContain("document.addEventListener('pointerdown', fermer)")
+  expect(source).not.toContain("document.addEventListener('mousedown', fermer)")
+  expect(source).toContain('champRubrique.current?.contains(e.target)')
+
+  //  Et le menu vit DANS l'enveloppe du champ : sans elle il se posait sous le
+  //  pied, hors du bloc.
+  const badge = host.querySelector('button[aria-label^="Rubrique"]')
+  expect(badge.closest('.pw-rubrique-champ')).toBeTruthy()
+  await act(async () => { badge.click() })
+  expect(badge.closest('.pw-rubrique-champ').querySelector('.pw-rubrique-menu')).toBeTruthy()
+
+  //  Le geste va jusqu'au bout : on choisit « Profils salariés », la rubrique
+  //  change, le menu se referme, et l'ÉTAPE suit.
+  const item = [...host.querySelectorAll('.pw-rubrique-menu-item')]
+    .find((b) => b.textContent.includes('Profils salariés'))
+  await act(async () => { item.click() })
+  expect(host.querySelector('button[aria-label^="Rubrique"]').textContent).toContain('Profils salariés')
+  expect(host.querySelector('.pw-rubrique-menu')).toBeNull()
+  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('Étape 2 sur 7')
+  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('puis Couverture AMO')
+
+  //  Échap referme, et le focus revient au bouton : un menu qui ne s'échappe
+  //  pas au clavier est un piège.
+  expect(source).toContain("e.key !== 'Escape'")
 })
 it('affiche toutes les anomalies, y compris après la quatrième, dans une liste regroupée', async () => {
   const issues = Array.from({ length: 6 }, (_, i) => ({ employeeId: 'A', employee: 'Emma B.', reason: `Contrôle ${i + 1}` }))

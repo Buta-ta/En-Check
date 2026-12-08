@@ -93,12 +93,43 @@ export default function PaieFiscalite() {
   const [rubriqueOpen, setRubriqueOpen] = useState(false)
   const [fiscalRevision, setFiscalRevision] = useState(0)
 
-  //  Fermer le menu Rubrique quand on clique en dehors.
+  /*  ═══ LE CLIC QUI NE MENAIT NULLE PART (08/12) ═══
+
+      « quand je clique sur rubrique ça ne mène nulle part ». Deux fautes,
+      deux corrections.
+
+      ① LA FERMETURE AVAIT LIEU AVANT LE CLIC. L'écouteur écoutait `mousedown`
+         au niveau du document et fermait sans regarder où : au moment où le
+         doigt se levait sur une rubrique, le menu était DÉJÀ démonté et le
+         `click` tombait dans le vide. On écoute maintenant `pointerdown`, et
+         l'on ignore tout ce qui se passe DANS le champ ou son menu — c'est la
+         même garde que la liste déroulante native.
+      ② LE MENU N'ÉTAIT PAS SOUS SON CHAMP. Il était frère du bouton, dans le
+         pied : son repère était le pied entier. Il vit maintenant dans
+         `.pw-rubrique-champ`, une enveloppe `position: relative` autour du
+         bouton — donc sous lui, à toutes les largeurs. */
+  const champRubrique = useRef(null)
   useEffect(() => {
     if (!rubriqueOpen) return undefined
-    const fermer = () => setRubriqueOpen(false)
-    document.addEventListener('mousedown', fermer)
-    return () => document.removeEventListener('mousedown', fermer)
+    const fermer = (e) => {
+      if (champRubrique.current?.contains(e.target)) return
+      setRubriqueOpen(false)
+    }
+    document.addEventListener('pointerdown', fermer)
+    return () => document.removeEventListener('pointerdown', fermer)
+  }, [rubriqueOpen])
+
+  /*  ÉCHAP REFERME LE MENU — un menu déroulant qui ne s'échappe pas au clavier
+      est un piège. Le focus revient au bouton, d'où l'on vient. */
+  useEffect(() => {
+    if (!rubriqueOpen) return undefined
+    const surTouche = (e) => {
+      if (e.key !== 'Escape') return
+      setRubriqueOpen(false)
+      champRubrique.current?.querySelector('button')?.focus()
+    }
+    document.addEventListener('keydown', surTouche)
+    return () => document.removeEventListener('keydown', surTouche)
   }, [rubriqueOpen])
   const [visited, setVisited] = useState({})
   const requested = LEGACY[params.get('onglet')] || params.get('onglet') || 'preparation'
@@ -174,6 +205,22 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
           || Boolean(enterprise?.[champ]),
       })
     : []
+  /*  OÙ L'ON EST DANS LA SECTION, ET CE QUI SUIT. Deux valeurs, calculées une
+      fois : le rang de la rubrique ouverte, et le libellé de la suivante (ou
+      rien, si l'on est à la dernière). */
+  const rang = section ? section.tabs.findIndex(([id]) => id === tab) + 1 : 0
+  const suivante = section && rang < section.tabs.length ? section.tabs[rang][1] : ''
+
+  /*  LES MODULES ACTIFS, EN MOTS. `access` est déjà calculé plus haut : on ne
+      relit rien, on écrit ce qu'il dit. */
+  const modulesActifs = access.bulletins && access.fiscal
+    ? 'Paie et fiscalité'
+    : access.fiscal
+      ? 'Fiscalité seule'
+      : access.bulletins
+        ? 'Paie seule'
+        : 'Aucun module'
+
   const nomAdmin =
     `${context?.admin?.first_name || ''} ${context?.admin?.last_name || ''}`.trim()
     || context?.admin?.name || context?.admin?.email || 'Administrateur'
@@ -284,8 +331,11 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
               <h1>Paie &amp; Fiscalité</h1>
               {/*  Le double feutre du titre : une passe d'argile, une passe
                   d'encre. Deux pseudo-éléments, zéro flou. */}
+              {/*  Le sous-titre a quitté le bloc (08/12) : « enlève 4 entreprises,
+                  on n'a pas besoin de savoir ça ». Il disait deux fois la même
+                  chose — l'entreprise est déjà dans la pastille, à droite — et le
+                  compte d'entreprises ne sert à personne sur un écran de paie. */}
               <span className="pw-feutre" aria-hidden="true" />
-              <p>{enterprise?.name || 'Entreprise non choisie'}<span aria-hidden="true"> · </span>{context?.enterprises.length || 0} entreprise{(context?.enterprises.length || 0) > 1 ? 's' : ''}</p>
             </div>
 
             {context && (
@@ -322,51 +372,73 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
             {section && (
               <>
                 <span className="pw-rubrique-etiquette" aria-hidden="true">Rubrique<br />du bloc</span>
-                <button
-                  type="button"
-                  className="pw-rubrique-badge pw-rubrique-badge-tampon"
-                  aria-label="Rubrique"
-                  aria-haspopup="listbox"
-                  aria-expanded={rubriqueOpen}
-                  onClick={(e) => { e.stopPropagation(); setRubriqueOpen(!rubriqueOpen) }}
-                >
-                  <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={16} /></span>
-                  <span className="pw-rubrique-corps">
-                    <span className="pw-rubrique-section">{section.label}</span>
-                    <span className="pw-rubrique-label">{section.tabs.find(([id]) => id === tab)?.[1] || ''}</span>
+
+                {/*  ⚠️ L'ENVELOPPE N'EST PAS DÉCORATIVE : c'est elle qui donne au
+                    menu son repère. Sans elle, il se posait sous le PIED — donc
+                    hors du bloc. */}
+                <div className="pw-rubrique-champ" ref={champRubrique}>
+                  <button
+                    type="button"
+                    className="pw-rubrique-badge pw-rubrique-badge-tampon"
+                    aria-label={`Rubrique : ${section.tabs.find(([id]) => id === tab)?.[1] || ''}`}
+                    aria-haspopup="listbox"
+                    aria-expanded={rubriqueOpen}
+                    onClick={(e) => { e.stopPropagation(); setRubriqueOpen(!rubriqueOpen) }}
+                  >
+                    <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={16} /></span>
+                    <span className="pw-rubrique-corps">
+                      <span className="pw-rubrique-section">{section.label}</span>
+                      <span className="pw-rubrique-label">{section.tabs.find(([id]) => id === tab)?.[1] || ''}</span>
+                    </span>
+                    <ChevronDown size={14} aria-hidden="true" />
+                  </button>
+
+                  {rubriqueOpen && (
+                    <div className="pw-rubrique-menu" role="listbox" aria-label="Rubriques de la section" onClick={(e) => e.stopPropagation()}>
+                      {section.tabs.map(([id, label]) => {
+                        const ItemIcon = TAB_ICONS[id] || FileText
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            role="option"
+                            aria-selected={id === tab}
+                            className={`pw-rubrique-menu-item${id === tab ? ' pw-rubrique-menu-item--active' : ''}`}
+                            onClick={() => { go(id); setRubriqueOpen(false) }}
+                          >
+                            <span className="pw-rubrique-icone" aria-hidden="true"><ItemIcon size={16} /></span>
+                            <span className="pw-rubrique-menu-label">{label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/*  L'ÉTAPE — 08/12 : « propose des textes utiles et dynamiques ».
+                    « 7 rubriques · les 7 restent à un clic » disait un compte et
+                    une évidence. On dit maintenant OÙ L'ON EST et CE QUI SUIT,
+                    et l'on ajoute l'avancement de la section. Les trois nombres
+                    sont vrais pour les trois sections (7, 5 et 1 rubrique) et le
+                    mot « Étape » ne s'accorde jamais. */}
+                <span className="pw-rubrique-etape">
+                  <strong>Étape {rang} sur {section.tabs.length}</strong>
+                  <span>{suivante ? `puis ${suivante}` : 'dernière rubrique de la section'}</span>
+                  <span className="pw-rubrique-jauge" aria-hidden="true">
+                    <i style={{ width: `${Math.round((rang / section.tabs.length) * 100)}%` }} />
                   </span>
-                  <ChevronDown size={14} aria-hidden="true" />
-                </button>
-                <span className="pw-rubrique-compte">
-                  <strong>{section.tabs.length} rubriques</strong>
-                  <span>les {section.tabs.length} restent à un clic</span>
                 </span>
 
-                {rubriqueOpen && (
-                  <div className="pw-rubrique-menu" role="listbox" aria-label="Rubriques de la section" onClick={(e) => e.stopPropagation()}>
-                    {section.tabs.map(([id, label]) => {
-                      const ItemIcon = TAB_ICONS[id] || FileText
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          role="option"
-                          aria-selected={id === tab}
-                          className={`pw-rubrique-menu-item${id === tab ? ' pw-rubrique-menu-item--active' : ''}`}
-                          onClick={() => { go(id); setRubriqueOpen(false) }}
-                        >
-                          <span className="pw-rubrique-icone" aria-hidden="true"><ItemIcon size={16} /></span>
-                          <span className="pw-rubrique-menu-label">{label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-
+                {/*  À DROITE DU PIED : les modules réellement ouverts pour cette
+                    entreprise, en MOTS, puis leur tampon. « Le bloc reste collé
+                    au défilement » parlait au développeur, pas au comptable ; et
+                    ce que l'écran a d'utile à dire ici, c'est ce qu'on a acheté
+                    et ce qu'on n'a pas. Une seule source : `access`, déjà lu pour
+                    décider des sections. */}
                 <div className="pw-fixe-etat">
-                  <span className="pw-fixe-etat-mot">Le bloc reste collé<br />au défilement</span>
-                  <span className="pw-badge-fige" title="Ce bloc ne défile pas : il est collé en haut de l’écran">
-                    <i aria-hidden="true" />Le bloc ne défile pas
+                  <span className="pw-fixe-etat-mot">Modules actifs</span>
+                  <span className="pw-badge-fige" title="Modules ouverts pour cette entreprise">
+                    <i aria-hidden="true" />{modulesActifs}
                   </span>
                 </div>
               </>
