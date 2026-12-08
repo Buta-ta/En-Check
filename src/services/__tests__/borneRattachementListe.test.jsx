@@ -151,7 +151,9 @@ describe('l’écran', () => {
 
   it('l’explication de la liste parle d’indice, pas de preuve', () => {
     const src = lire(ADMIN)
-    expect(src).toContain('c’est un indice, pas une preuve')
+    //  La phrase est coupée sur deux lignes dans le JSX : on cherche le
+    //  début, pas la phrase entière.
+    expect(src).toContain('c’est un indice, pas')
   })
 
   it('le texte du geste ne promet pas une certitude', () => {

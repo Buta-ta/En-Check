@@ -86,7 +86,7 @@ async function monterEtOuvrir() {
   })
   //  Ouvrir le geste de rattachement
   const rattacher = [...host.querySelectorAll('button')].find((b) =>
-    b.textContent.includes('Rattacher l’appareil'),
+    b.textContent.includes('Relier la borne'),
   )
   await act(async () => {
     rattacher.click()

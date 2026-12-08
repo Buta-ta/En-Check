@@ -2262,6 +2262,50 @@
   color: var(--cp-coton-faible);
 }
 
+/* ── LA COLONNE « POINTAGES APRÈS RÉVOCATION » ─────────────────────────────
+   ⚠️ ELLE N'AVAIT AUCUN STYLE. Les deux morceaux de texte se collaient —
+   « non coupéaucun appareil rattaché » — parce qu'un <span> et un <em>
+   en ligne sans règle ne se séparent pas. Mesuré sur capture, le 8 décembre.
+   Une phrase complète par ligne, jamais deux fragments bout à bout. */
+.cp-borne-pointage {
+  min-width: 150px;
+}
+
+.cp-borne-lien {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* Arrêtés : c'est le comportement attendu, on ne l'alarme pas. */
+.cp-borne-lien--arrete {
+  color: var(--cp-coton);
+}
+
+/* Continus : c'est une faille, et elle doit se voir. Le mot porte le sens,
+   la couleur ne fait que le souligner. */
+.cp-borne-lien--continue {
+  color: var(--cp-alerte);
+}
+
+.cp-borne-lien-note,
+.cp-borne-lien-appareil {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--cp-coton-faible);
+}
+
+.cp-borne-lien-appareil {
+  font-family: var(--charte-mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  color: var(--cp-coton-doux);
+  word-break: break-all;
+}
+
 .cp-borne-bail-note--proche {
   font-weight: 700;
   color: var(--cp-attente);
