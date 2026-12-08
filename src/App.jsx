@@ -5,6 +5,7 @@ import AdminRecovery from './pages/AdminRecovery'
 // src/App.jsx
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
+import { EntrepriseActiveProvider } from './contexts/EntrepriseActiveContext'
 import { Toaster } from 'react-hot-toast'
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
@@ -242,6 +243,7 @@ function SessionListener() {
 function App() {
   return (
     <ThemeProvider>
+      <EntrepriseActiveProvider>
       <SidebarProvider>
       <BrowserRouter>
         <Toaster position="top-center" />
@@ -541,6 +543,7 @@ function App() {
         </VerrouOptions>
       </BrowserRouter>
       </SidebarProvider>
+      </EntrepriseActiveProvider>
     </ThemeProvider>
   )
 }
