@@ -30,6 +30,8 @@ Règles :
 
 | DÉR-06 | — | `src/pages/ConfigurationPointeuse.jsx` (suppression de machine) | Trois actions dans la confirmation, hors limite D-020 de deux boutons | Actions existantes conservées à la demande de garder la page et son métier ; décision du fondateur attendue pour déplacer « Mettre en pause plutôt » hors de la fenêtre | 08/11/2026 | Arbitrage du fondateur sur les actions de confirmation |
 
+| DÉR-07 | — | `src/pages/PaieWorkspace.css` (bloc d'en haut, maquette B, 08/12) | Trois `border-radius: 1px` sur les traits de feutre, hors de la liste {6, 8, 11, 12, 999} de D-016 | un trait de feutre est une passe de marqueur, pas un objet : le passer à 6 px arrondirait une trace de marqueur. Le fondateur a choisi la planche où le trait est visible (`maquette-paie-haut-B-intercalaires.png`) | 08/12/2026 | Prochaine rétro du bloc de tête, si la charte admet un rayon de trait |
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |

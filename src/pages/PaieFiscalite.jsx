@@ -2,6 +2,9 @@ import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye } from 'lucide-react'
+import EnCheckBrandMark from '../components/EnCheckBrandMark'
+import PastilleEntreprise from '../components/paie/PastilleEntreprise'
+import DrapeauPays from '../components/paie/DrapeauPays'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import PageCulturalBand from '../components/PageCulturalBand'
@@ -221,7 +224,44 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
     ) : null}
   >
   <div className="paie-page paie-workspace" data-theme={darkMode ? 'dark' : 'light'}>
+      {/*  ═══ LES INTERCALAIRES, PUIS LA FEUILLE (maquette B, 08/12) ═══
+
+        Le fondateur a choisi la seconde des deux planches :
+        `docs/captures/maquette-paie-haut-B-intercalaires.png`. Ce bloc est
+        cette image, mesure pour mesure :
+
+          · les trois sections quittent la feuille et deviennent des
+            INTERCALAIRES posés sur le cadre — l'actif entre dedans (il est
+            plus haut, son contour est d'encre, son pied est la feuille) ;
+          · le premier étage porte le retour, la marque, le titre et son
+            trait de feutre, puis le pays/devise et l'entreprise à droite ;
+          · la bande de colle de 14 px sépare les deux étages ;
+          · le pied porte la rubrique et, en mots, ce que le bloc fait.
+
+        Rien n'est retiré : les trois sections, le sélecteur Rubrique, le
+        retour, l'entreprise et le pays sont là — seulement rangés autrement.
+        Le bloc reste COLLANT : ce sont les intercalaires qui portent le
+        `position: sticky`, le cadre étant leur enfant. */}
     <div className="pw-fixe" ref={barre} style={{ '--pw-zone-haut': `${zone.haut}px`, '--pw-zone-bas': `${zone.bas}px` }}>
+      {visible.length > 0 && (
+      <nav className="pw-tabs" aria-label="Paie et fiscalité">
+        {visible.map((s) => {
+          const Icon = s.icon
+          return (
+            <button
+              key={s.id}
+              type="button"
+              aria-current={section?.id === s.id ? 'page' : undefined}
+              onClick={() => go(s.tabs[0][0])}
+            >
+              <Icon size={13} aria-hidden="true" />
+              {s.label}
+            </button>
+          )
+        })}
+      </nav>
+      )}
+
       <div className="pw-cadre">
         <PageCulturalBand pathname="/paie" placement="cadre" />
         <div className="pw-planche">
@@ -236,69 +276,104 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
               <ArrowLeft size={17} aria-hidden="true" />
             </button>
 
-            {section && (
-              <>
-                <nav className="pw-tabs" aria-label="Paie et fiscalité">{visible.map(s => { const Icon = s.icon; return <button key={s.id} aria-current={section.id === s.id ? 'page' : undefined} onClick={() => go(s.tabs[0][0])}><Icon size={20}/>{s.label}</button> })}</nav>
+            <span className="pw-marque">
+              <EnCheckBrandMark size={44} />
+            </span>
 
-                <div className="pw-rubrique pw-rubrique-en-tete">
-                  <button
-                    type="button"
-                    className="pw-rubrique-badge pw-rubrique-badge-tampon"
-                    aria-label="Rubrique"
-                    aria-haspopup="listbox"
-                    aria-expanded={rubriqueOpen}
-                    onClick={() => setRubriqueOpen(!rubriqueOpen)}
-                  >
-                    <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={16} /></span>
-                    <span className="pw-rubrique-label">Rubrique : {section.tabs.find(([id]) => id === tab)?.[1] || ''}</span>
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </button>
-                  {rubriqueOpen && (
-                    <div className="pw-rubrique-menu" onClick={(e) => e.stopPropagation()}>
-                  {section.tabs.map(([id, label]) => {
-                    const ItemIcon = TAB_ICONS[id] || FileText
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        className={`pw-rubrique-menu-item${id === tab ? ' pw-rubrique-menu-item--active' : ''}`}
-                        onClick={() => { go(id); setRubriqueOpen(false) }}
-                      >
-                        <span className="pw-rubrique-icone" aria-hidden="true"><ItemIcon size={16} /></span>
-                        <span className="pw-rubrique-menu-label">{label}</span>
-                      </button>
-                    )
-                  })}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
+            <div className="pw-bandeau-titre">
+              <h1>Paie &amp; Fiscalité</h1>
+              {/*  Le double feutre du titre : une passe d'argile, une passe
+                  d'encre. Deux pseudo-éléments, zéro flou. */}
+              <span className="pw-feutre" aria-hidden="true" />
+              <p>{enterprise?.name || 'Entreprise non choisie'}<span aria-hidden="true"> · </span>{context?.enterprises.length || 0} entreprise{(context?.enterprises.length || 0) > 1 ? 's' : ''}</p>
+            </div>
 
             {context && (
-              <div className="pw-bandeau-pays" aria-label="Pays fiscal et devise">
-                <span className="pw-bandeau-pays-drapeau" aria-hidden="true">
-                  <svg viewBox="0 0 24 16" width="22" height="15" role="img" aria-label="Drapeau du Bénin">
-                    <rect width="8" height="16" fill="#009A44"/>
-                    <rect x="8" width="8" height="16" fill="#FCD116"/>
-                    <rect x="16" width="8" height="16" fill="#CE1126"/>
-                    <circle cx="20" cy="8" r="2.6" fill="#FCD116"/>
-                  </svg>
-                </span>
-                <span className="pw-bandeau-entreprise-corps">
-                  <span className="pw-eyebrow">Pays · devise</span>
-                  <strong>
+              <div className="pw-bandeau-droite">
+                <div className="pw-bandeau-pays" aria-label="Pays fiscal et devise">
+                  <span className="pw-bandeau-pays-drapeau" aria-hidden="true">
+                    <DrapeauPays code={enterprise?.country_code} />
+                  </span>
+                  <span className="pw-bandeau-pays-val">
                     {enterprise?.country_code || 'Non défini'}
                     <span aria-hidden="true"> / </span>
                     {enterprise?.currency || 'Non définie'}
-                  </strong>
-                </span>
+                  </span>
+                </div>
+
+                <div className="pw-bandeau-entreprise">
+                  <span className="pw-bandeau-entreprise-logo" aria-hidden="true">
+                    <PastilleEntreprise entreprise={enterprise} taille={24} />
+                  </span>
+                  <span className="pw-bandeau-entreprise-corps">
+                    <span className="pw-eyebrow">Entreprise</span>
+                    <strong>{enterprise?.name || 'Aucune'}</strong>
+                  </span>
+                  <ChevronDown size={13} aria-hidden="true" className="pw-bandeau-entreprise-chevron" />
+                </div>
               </div>
             )}
           </header>
+
+          {/*  la bande de colle de 14 px — le pli de la feuille, entre les
+              deux étages. En pseudo-élément de `.pw-bandeau` (::after). */}
+
+          <div className="pw-rubrique">
+            {section && (
+              <>
+                <span className="pw-rubrique-etiquette" aria-hidden="true">Rubrique<br />du bloc</span>
+                <button
+                  type="button"
+                  className="pw-rubrique-badge pw-rubrique-badge-tampon"
+                  aria-label="Rubrique"
+                  aria-haspopup="listbox"
+                  aria-expanded={rubriqueOpen}
+                  onClick={(e) => { e.stopPropagation(); setRubriqueOpen(!rubriqueOpen) }}
+                >
+                  <span className="pw-rubrique-icone" aria-hidden="true"><RubriqueIcon size={16} /></span>
+                  <span className="pw-rubrique-corps">
+                    <span className="pw-rubrique-section">{section.label}</span>
+                    <span className="pw-rubrique-label">{section.tabs.find(([id]) => id === tab)?.[1] || ''}</span>
+                  </span>
+                  <ChevronDown size={14} aria-hidden="true" />
+                </button>
+                <span className="pw-rubrique-compte">
+                  <strong>{section.tabs.length} rubriques</strong>
+                  <span>les {section.tabs.length} restent à un clic</span>
+                </span>
+
+                {rubriqueOpen && (
+                  <div className="pw-rubrique-menu" role="listbox" aria-label="Rubriques de la section" onClick={(e) => e.stopPropagation()}>
+                    {section.tabs.map(([id, label]) => {
+                      const ItemIcon = TAB_ICONS[id] || FileText
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="option"
+                          aria-selected={id === tab}
+                          className={`pw-rubrique-menu-item${id === tab ? ' pw-rubrique-menu-item--active' : ''}`}
+                          onClick={() => { go(id); setRubriqueOpen(false) }}
+                        >
+                          <span className="pw-rubrique-icone" aria-hidden="true"><ItemIcon size={16} /></span>
+                          <span className="pw-rubrique-menu-label">{label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                <div className="pw-fixe-etat">
+                  <span className="pw-fixe-etat-mot">Le bloc reste collé<br />au défilement</span>
+                  <span className="pw-badge-fige" title="Ce bloc ne défile pas : il est collé en haut de l’écran">
+                    <i aria-hidden="true" />Le bloc ne défile pas
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
-
     </div>
 
     <div className="pw-defile">

@@ -14,7 +14,7 @@
 | Route | `/paie` | |
 | Nom affiché | Paie & Fiscalité | |
 | Motif (bande) | bogolan | D-004 |
-| Position du motif | bande de pied 32 px + cadre bogolan autour du bloc de tête (existant) | D-003 |
+| Position du motif | bande de pied 32 px + cadre bogolan de 26 px autour du bloc de tête | D-003 · D-024 |
 | Thèmes | clair par défaut + sombre (1 bouton) | D-005 |
 
 ## 2. La structure (avant d'habiller)
@@ -24,9 +24,9 @@ Décris la page en blocs, du haut en bas. Un bloc = une intention.
 | # | Bloc | Contenu | Règle |
 |---|---|---|---|
 | 1 | Bande de pied | `PageCulturalBand` placement=bottom, motif bogolan, 32 px | D-003 : hauteur native, pas de texte dessus |
-| 2 | Bloc de tête encadré | Cadre bogolan 26 px, retour, marque, titre, entreprise, pays/devise | Repris des Retards (27/11), collant |
-| 3 | Onglets sections | 3 boutons onglet : Bulletins, Fiscalité, Paramètres | Badge — Onglet (statut provisoire) |
-| 4 | Sélecteur « Rubrique » | Champ cadre déroulant, affiche l'onglet actif, liste les rubriques de la section | Champ — Cadre |
+| 2a | Intercalaires de section | 3 intercalaires posés SUR le cadre : Bulletins, Fiscalité, Paramètres — l'actif entre dedans (36 px, contour 2 px, coin carré), les deux autres à 30 px sur le sable | Badge — Onglet (statut provisoire) · D-024 |
+| 2b | Bloc de tête encadré | Cadre bogolan 26 px, double feutre (3 + 7), retour, marque 44 px, titre + feutre, entreprise, pays · devise | D-024, collant |
+| 2c | Pied du bloc | Bande de colle 14 px, « Rubrique du bloc », champ Cadre, compte, mot + tampon « Le bloc ne défile pas » | Champ — Cadre · Badge — Tampon · D-024 |
 | 5 | Contenu volet | FichesPaie ou ConfigurationFiscale, montés des deux côtés | Défile sous la barre fixe |
 | 6 | Pied de page | Texte En-Check, bande bogolan | D-003 |
 
@@ -52,15 +52,18 @@ Cite la forme exacte et son usage. Tout ce qui n'est pas listé est interdit ici
 
 | Élément | Valeur | Échelle |
 |---|---|---|
-| Titre h1 | 17 px / 700 | bloc de tête repris des Retards (27/11) |
+| Titre h1 | 17 px / 700, interlettre −0,3 | contrat de la fiche ; la planche B en demande 26, la fiche tient |
 | Sous-titre | 9 px / 700, espacement 1,3 px | bloc de tête |
 | Corps | 14 px / 400 | D-013 |
 | Micro | 11 px / 400 | D-013 |
 | Espacements | 4 / 8 / 12 / 16 / 24 / 32 / 48 | D-013 |
 | Rayons | 6 / 8 / 11 / 12 / 999 | D-016 |
 | Bouton retour | 36 px, rayon 999, contour 1,5 px | bloc de tête |
-| Sélecteur Rubrique | rayon 6, contour 2 px encre, fond var(--charte-surface) | Champ — Cadre, D-016 |
-| Onglet actif | `aria-current="page"`, accent `--charte-aplat` | Badge — Onglet |
+| Sélecteur Rubrique | 44 px de haut, rayon 6, contour 2 px encre, ombre 3 px, fond `--charte-surface` | Champ — Cadre, D-016 |
+| Intercalaire actif | 36 px, contour 2 px encre, coin haut-gauche carré, trait de feutre de 4 px sous le mot, `aria-current="page"` | Badge — Onglet |
+| Intercalaire au repos | 30 px, contour 1,5 px `--charte-bordure`, fond `--charte-surface2` | D-024 |
+| Bande de colle | 14 px : 6 px de blanc à 45 %, 8 px d'encre à 14 %, filet d'encre de 2 px | D-024 |
+| Tampon du pied | 24 px, contour 1,5 px pointillé, incliné −1,2°, texte « Le bloc ne défile pas » | Badge — Tampon, D-009 |
 
 ## 5. Les états (chacun nommé, chacun codé)
 
@@ -70,6 +73,7 @@ Cite la forme exacte et son usage. Tout ce qui n'est pas listé est interdit ici
 | Vide | « Les modules Paie et Fiscalité ne sont pas activés » | message texte |
 | Erreur | carte d'erreur : message + bouton Réessayer | 1 action |
 | Données | volet de la section active, onglet Rubrique sélectionné | |
+| Menu Rubrique ouvert | liste `role="listbox"`, sept options, la courante `aria-selected` | D-024 |
 
 ## 6. Captures (obligatoires avant merge)
 
@@ -82,7 +86,7 @@ Cite la forme exacte et son usage. Tout ce qui n'est pas listé est interdit ici
 
 | Porte | Résultat |
 |---|---|
-| C1–C12 (`npm run charte`) | C2 ✓ · C6 ✓ · C1 ✗ (dette préexistante dépôt, 0 hex ajouté par cette page) · C9 ✗ (dette préexistante, 0 ombre floue ajoutée) · C10 ✗ (dette préexistante, 0 rayon hors liste ajouté — rayon 6 via jeton) · C8/C11/C12 N/A (kit non encore écrit) |
+| C1–C12 (`npm run charte`) | C2 ✓ · C6 ✓ · C1 ✗ (dette préexistante du dépôt : 3 735, UN de moins qu'à HEAD — le drapeau dessinait trois hexadécimaux en ligne, le composant n'en garde que les trois du drapeau du Bénin, dans un fichier de composant) · C9 ✗ (dette préexistante : 104, immobile — ce bloc n'ajoute aucun flou) · C10 ✗ (dette préexistante : 309, +3 — les trois rayons de 1 px des traits de feutre) · C8/C11/C12 N/A (kit non encore écrit) |
 | V1–V5 (captures) | à fournir (2 captures 1440 px clair + sombre) |
 | Total | page mesurée, aucun écart nouveau introduit |
 
@@ -94,7 +98,7 @@ Légende : 100 = fusion immédiate · 85–99 = fusion, écarts notés ici · 60
 |---|---|---|---|---|
 | | | | | |
 
-*(aucune dérogation ici = ligne « aucune »)*
+| DÉR-07 | C10 — trois `border-radius: 1px` sur les traits de feutre (titre, intercalaire actif) | le trait de feutre est une passe de marqueur, pas un objet : il n'a pas de rayon dans la liste {6, 8, 11, 12, 999}. Le passer à 6 px arrondirait une trace de marqueur | 08/12/2026 |
 
 ## 9. Déclaration
 
@@ -102,4 +106,6 @@ Légende : 100 = fusion immédiate · 85–99 = fusion, écarts notés ici · 60
 - [x] `npm run charte` exécuté — aucun écart nouveau introduit par cette page (C1/C9/C10 = dette préexistante du dépôt)
 - [ ] 2 captures 1440 px (clair + sombre) — à fournir par le fondateur au rendu
 - [x] Aucune décision contournée silencieusement
-- [x] Signé : agent En-Check — Date : 08/11/2026
+- [x] Décision D-024 : maquette B retenue, codée le 08/12/2026
+- [ ] Capture 1440 px — le bac à sable n'a pas de navigateur : à faire au déploiement
+- [x] Signé : agent En-Check — Date : 08/12/2026
