@@ -69,26 +69,50 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   expect(cadre.querySelector('.ec-cultural-cadre').getAttribute('data-cultural-motif')).toBe('bogolan')
   expect(cadre.querySelector('.pw-planche')).toBeTruthy()
 
-  //  Repris tel quel du `.rt-cadre` / `.rt-bandeau` des Retards.
-  expect(css).toMatch(/\.pw-cadre \{[^}]*--pw-cadre-epaisseur: 26px;/)
-  expect(css).toMatch(/\.pw-cadre \{[^}]*--ec-cadre-epaisseur: var\(--pw-cadre-epaisseur\);/)
-  expect(css).toMatch(/\.pw-bandeau button\.pw-retour \{[^}]*width: 36px;/)
-  expect(css).toMatch(/\.pw-bandeau-titre h1 \{[^}]*font-size: 17px;/)
+  //  ═══ DEPUIS LA MAQUETTE B (08/12) : « je choisis B, je veux un résultat
+  //  exactement pareil en tout ». Le cadre garde ses mesures ; il gagne le
+  //  second passage de feutre, et le coin haut-gauche carré pour que
+  //  l'intercalaire actif entre dedans.
+  const nu = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  expect(nu).toMatch(/\.pw-cadre \{[^}]*--pw-cadre-epaisseur: 26px;/)
+  expect(nu).toMatch(/\.pw-cadre \{[^}]*--ec-cadre-epaisseur: var\(--pw-cadre-epaisseur\);/)
+  expect(nu).toMatch(/\.pw-cadre \{[^}]*box-shadow: 3px 3px 0 var\(--charte-encre\), 7px 7px 0 var\(--charte-encre\);/)
+  expect(nu).toMatch(/\.pw-cadre \{[^}]*border-radius: 0 6px 6px 6px;/)
+  expect(nu).toMatch(/\.pw-bandeau button\.pw-retour \{[^}]*width: 36px;/)
+  expect(nu).toMatch(/\.pw-bandeau-titre h1 \{[^}]*font-size: 17px;/)
 
-  //  Les deux retraits du 27/11 : plus de raccourcis, plus de bascule de thème.
+  //  Les deux retraits du 27/11 tiennent toujours : plus de raccourcis, plus
+  //  de bascule de thème dans ce bloc.
   expect(host.querySelector('.pw-shortcuts')).toBeNull()
   expect(source).not.toContain('RaccourcisPages')
   expect(source).not.toMatch(/aria-label=\{darkMode \? 'Mode clair' : 'Mode sombre'\}/)
 
-  //  Le bandeau ne porte plus le titre ni l'entreprise (déjà dans la sidebar) :
-  //  retour + onglets + sélecteur Rubrique + pays/devise.
+  //  Ce que la maquette B fait paraître, étage par étage :
+  //   · les trois sections en INTERCALAIRES, hors du cadre et avant lui ;
+  //   · le retour, la marque, le titre et son trait de feutre ;
+  //   · le pays/devise et l'entreprise à droite ;
+  //   · le pied : la rubrique, puis le mot qui dit que le bloc ne défile pas.
+  const onglets = host.querySelectorAll('.pw-tabs button')
+  expect(onglets).toHaveLength(3)
+  expect(cadre.querySelector('.pw-tabs')).toBeNull()
+  expect(host.querySelector('.pw-tabs').compareDocumentPosition(cadre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(host.querySelector('.pw-retour')).toBeTruthy()
-  expect(host.querySelectorAll('.pw-tabs button')).toHaveLength(3)
-  expect(host.querySelector('button[aria-label="Rubrique"]')).toBeTruthy()
+  expect(host.querySelector('.pw-marque svg')).toBeTruthy()
+  expect(host.querySelector('.pw-bandeau-titre h1').textContent).toBe('Paie & Fiscalité')
+  expect(host.querySelector('.pw-bandeau-titre .pw-feutre')).toBeTruthy()
   expect(host.querySelector('.pw-bandeau-pays')).toBeTruthy()
-  //  Plus de titre, plus de sous-titre, plus d'entreprise dans le bandeau.
-  expect(host.querySelector('.pw-bandeau-titre')).toBeNull()
-  expect(host.querySelector('.pw-bandeau-entreprise')).toBeNull()
+  expect(host.querySelector('.pw-bandeau-entreprise')).toBeTruthy()
+  expect(host.querySelector('.pw-bandeau-entreprise strong').textContent).toBe('Entreprise A')
+  expect(host.querySelector('button[aria-label="Rubrique"]')).toBeTruthy()
+  expect(host.querySelector('.pw-rubrique-etiquette').textContent).toContain('Rubrique')
+  expect(host.querySelector('.pw-rubrique-compte').textContent).toContain('7 rubriques')
+
+  //  Un état ne s'écrit jamais dans la couleur seule (D-009) : le tampon
+  //  du pied dit « Le bloc ne défile pas », en toutes lettres.
+  const tampon = host.querySelector('.pw-badge-fige')
+  expect(tampon).toBeTruthy()
+  expect(tampon.textContent).toContain('Le bloc ne défile pas')
+  expect(nu).toMatch(/\.pw-badge-fige \{[^}]*border: 1\.5px dashed var\(--charte-encre\);/)
 })
 
 it('le bloc de tête est collant, et seul le contenu défile dessous', async () => {
@@ -121,7 +145,12 @@ it('le bloc de tête est collant, et seul le contenu défile dessous', async () 
   expect(css).toMatch(/\.pw-fixe \{[^}]*top: 0;/)
   //  Un fond opaque, sans quoi le contenu se verrait à travers le bogolan.
   expect(css).toMatch(/\.pw-fixe \{[^}]*background: var\(--paie-bg\);/)
-  expect(css).toMatch(/\.pw-fixe \.pw-tabs \{[^}]*background: var\(--paie-bg-elevated\);/)
+  //  Depuis la maquette B, les onglets ne sont plus DANS le cadre : ils le
+  //  surplombent. Le fond opaque qu'on leur demandait est donc celui du
+  //  bloc collant lui-même, qui les porte tous les deux.
+  expect(css).toMatch(/\.pw-fixe \{[^}]*background: var\(--paie-bg\);/)
+  //  et le cadre n'a plus à coller : son parent le fait pour lui.
+  expect(fixe.querySelector('.pw-tabs')).toBeTruthy()
 
   //  Et elle colle PARTOUT : desktop, tablette, téléphone, portrait comme
   //  paysage. Sa demande du 28/11 : « je veux ce même comportement en
@@ -188,8 +217,10 @@ it('l’image de l’entreprise paraît partout où son icône paraissait', asyn
   //  Sans logo, c'est l'INITIALE — jamais un rond vide.
   expect(pastille).toContain('initiale(entreprise?.name)')
 
-  //  1. L'entreprise n'est plus dans le bandeau (déjà dans la sidebar).
-  expect(source).not.toContain('<PastilleEntreprise')
+  //  1. La maquette B fait revenir la pastille DANS le bloc de tête (le
+  //     fondateur l'y a vue et l'a choisie) : c'est le logo de l'entreprise
+  //     ouverte qui s'y pose, jamais une icône d'immeuble générique.
+  expect(source).toContain('<PastilleEntreprise')
   expect(source).not.toContain('<Building2 size={17} />')
 
   //  2. chaque ligne de la rangée des entreprises (la SIENNE, pas celle qui
@@ -251,7 +282,12 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   const badge = host.querySelector('button[aria-label="Rubrique"]')
   expect(badge).toBeTruthy()
   expect(badge.getAttribute('aria-expanded')).toBe('false')
-  expect(badge.textContent).toContain('Rubrique : Préparation')
+  //  La maquette B écrit la SECTION puis la RUBRIQUE, l'une sous l'autre —
+  //  le champ se lit « Bulletins / Préparation ». Le nom accessible, lui,
+  //  reste « Rubrique » : un lecteur d'écran n'annonce pas deux fois la
+  //  hiérarchie.
+  expect(badge.textContent).toContain('Bulletins')
+  expect(badge.textContent).toContain('Préparation')
   // Le menu est fermé par défaut
   expect(host.querySelector('.pw-rubrique-menu')).toBeNull()
   expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('CG')
@@ -266,7 +302,7 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   // Sélectionner une autre rubrique
   const profilesItem = [...items].find(i => i.textContent.includes('Profils salariés'))
   await act(async () => { profilesItem.click() })
-  expect(badge.textContent).toContain('Rubrique : Profils salariés')
+  expect(badge.textContent).toContain('Profils salariés')
   expect(badge.getAttribute('aria-expanded')).toBe('false')
 })
 it('affiche toutes les anomalies, y compris après la quatrième, dans une liste regroupée', async () => {
