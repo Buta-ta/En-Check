@@ -226,10 +226,7 @@
   overflow: hidden;
 }
 .pw-planche {
-  position: relative;
-  z-index: 1;
-  background: transparent;
-  border-radius: 0;
+  display: contents;
 }
 
 /* la ligne du bandeau : retour, marque, titre — puis l'entreprise */
