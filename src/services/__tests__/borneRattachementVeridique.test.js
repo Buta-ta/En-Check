@@ -159,7 +159,8 @@ describe('les écrans', () => {
     expect(src).toContain('verifierIdentifiantAppareil')
     //  Et la liste des appareils observés est proposée.
     expect(src).toContain('encheck_borne_appareils_candidats')
-    expect(src).toContain('c’est un indice, pas une preuve')
+    //  La mise en garde reste, même après le passage à « borne ».
+    expect(src).toContain('c’est un indice, pas')
   })
 
   it('la supervision ne peut plus ignorer le lien', () => {
@@ -167,6 +168,11 @@ describe('les écrans', () => {
     //  Ce qui manquait était côté serveur — mais on vérifie que l'écran
     //  utilise bien le champ, sinon la correction serveur ne servirait à rien.
     expect(lire(ECRAN)).toContain('ligne.coupeLePointage')
-    expect(lire(ECRAN)).toContain('aucun appareil rattaché')
+    //  ⚠️ La PHRASE a quitté le JSX pour le service. C'est voulu : dans le
+    //  composant, deux fragments se collaient faute de style. Elle est
+    //  composée une seule fois, dans `bornesSupervision.js`, et testée en
+    //  rendu par `bornesColonneLisible.test.jsx`.
+    expect(lire(ECRAN)).toContain('ligne.phrasePointage')
+    expect(lire(ECRAN)).toContain('ligne.detailPointage')
   })
 })

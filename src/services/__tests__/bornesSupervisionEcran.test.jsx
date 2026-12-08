@@ -95,8 +95,8 @@ describe('la supervision s’affiche', () => {
 
     const entetes = [...hote.querySelectorAll('th')].map((t) => t.textContent.trim())
     expect(entetes).toEqual([
-      'Tablette', 'État', 'En ligne', 'Version', 'Batterie',
-      'Dernière synchro', 'Fin de bail', 'Pointage',
+      'Borne', 'État', 'En ligne', 'Version', 'Batterie',
+      'Dernière synchro', 'Fin de bail', 'Pointages après révocation',
     ])
 
     const lignes = hote.querySelectorAll('tbody tr')

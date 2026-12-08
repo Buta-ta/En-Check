@@ -41,6 +41,16 @@ export const ETATS = {
   INCONNUE: 'inconnue',
 }
 
+/**
+ * UN IDENTIFIANT COURT. Un UUID de 36 caractères dans un tableau ne se
+ * compare pas à l'œil : il pousse la ligne sur trois et personne ne le lit.
+ */
+export function abreger(identifiant) {
+  const valeur = String(identifiant ?? '').trim()
+  if (!valeur) return '—'
+  return valeur.length <= 12 ? valeur : `${valeur.slice(0, 8)}…`
+}
+
 /** Un champ vide, ou seulement des espaces, vaut `null` — jamais `''`. */
 const texte = (v) => {
   const s = String(v ?? '').trim()
@@ -164,6 +174,23 @@ export function ligneDeBorne(borne, maintenant = new Date()) {
     coupeLePointage: lien.coupeLePointage,
     lienPromesse: lien.promesse,
     lienAvertissement: lien.avertissement,
+    //  ⚠️ UNE SEULE PHRASE, COMPOSÉE ICI. Dans le JSX, un <span> et un <em>
+    //  se collent dès qu'aucun style ne les sépare — et le fondateur a lu
+    //  « non coupéaucun appareil rattaché ». Le sens ne doit pas dépendre
+    //  d'une règle CSS : la phrase se lit entière, même sans feuille de style.
+    //  ⚠️ DEUX LIGNES COURTES, ET CHACUNE SE SUFFIT. Ma première version
+    //  répétait « cette borne » puis « borne reliée » — deux fois le même
+    //  mot, et toujours pas de réponse nette. Ici la première ligne dit
+    //  CE QUI SE PASSE, la seconde dit POURQUOI.
+    //  ⚠️ CHAQUE LIGNE EST UNE PHRASE FINIE, avec son point. Sans feuille
+    //  de style — et il y en a toujours une qui saute — les deux lignes se
+    //  suivent alors sans se confondre. C'est la leçon du « non coupéaucun ».
+    phrasePointage: lien.liee
+      ? 'Les pointages s’arrêtent à la révocation.'
+      : 'Les pointages continuent après la révocation.',
+    detailPointage: lien.liee
+      ? `Borne reliée à cet enregistrement : ${abreger(lien.deviceAlias)}`
+      : 'Aucune borne n’est reliée à cet enregistrement.',
     etat: etat.etat,
     etatMot: etat.mot,
     revoquee: etat.revoquee,
@@ -333,11 +360,12 @@ export function etatDuLien(borne) {
   if (dejaRevoquee) {
     return {
       liee,
+      deviceAlias: alias,
       dejaRevoquee: true,
       coupeLePointage: liee,
       promesse: liee
-        ? `Appareil ${alias} : déjà révoquée, son pointage est coupé.`
-        : 'Déjà révoquée, mais aucun appareil n’était lié : le pointage n’a jamais été coupé.',
+        ? 'Déjà révoquée : les pointages de cette borne sont arrêtés.'
+        : 'Déjà révoquée, mais aucune borne n’y était reliée : ses pointages n’ont jamais été arrêtés.',
       avertissement: null,
       allowHref: null,
       allowHrefMot: null,
@@ -347,9 +375,10 @@ export function etatDuLien(borne) {
   if (liee) {
     return {
       liee: true,
+      deviceAlias: alias,
       dejaRevoquee: false,
       coupeLePointage: true,
-      promesse: `Révoquer coupera aussi le pointage de l’appareil ${alias}.`,
+      promesse: 'Révoquer arrêtera aussi les pointages de cette borne.',
       avertissement: null,
       allowHref: null,
       allowHrefMot: null,
@@ -358,11 +387,12 @@ export function etatDuLien(borne) {
 
   return {
     liee: false,
+    deviceAlias: null,
     dejaRevoquee: false,
     coupeLePointage: false,
-    promesse: 'Révoquer ne coupera PAS le pointage.',
+    promesse: 'Révoquer n’arrêtera PAS les pointages de cette borne.',
     avertissement:
-      'Aucun appareil n’est rattaché à cette borne. Révoquer arrête sa télémétrie, mais la tablette continuera de pointer : elle s’identifie sous un autre nom que le sien.',
+      'Aucune borne n’est reliée à cet enregistrement. Révoquer arrête sa remontée, mais la borne continuera de pointer : elle s’identifie sous un autre nom que celui-ci.',
     allowHref,
     allowHrefMot: "Rattacher l'appareil",
   }
@@ -380,13 +410,15 @@ export function lienDeLaBorne(borne) {
   return {
     liee: Boolean(alias),
     deviceAlias: alias,
-    aliasMot: alias || 'non liée',
-    //  Le mot de l'état, pour la colonne « Pointage » du registre.
-    pointageMot: alias ? 'coupé à la révocation' : 'non coupé à la révocation',
-    //  Une phrase, pas un mot : c'est une conséquence, pas un état.
+    aliasMot: alias || 'non reliée',
+    //  ⚠️ UNE PHRASE COMPLÈTE, PAS UN MOT. « coupé » ne dit pas coupé QUOI,
+    //  et le fondateur a buté dessus : « personne ne comprend ça ».
+    pointageMot: alias
+      ? 'Les pointages s’arrêtent à la révocation'
+      : 'Les pointages continuent après révocation',
     explication: alias
-      ? 'La révocation coupera aussi le pointage de cet appareil.'
-      : 'La révocation ne coupera pas le pointage : aucun appareil n’est rattaché.',
+      ? 'La révocation arrêtera aussi les pointages de cette borne.'
+      : 'La révocation n’arrêtera pas les pointages : aucune borne n’y est reliée.',
   }
 }
 

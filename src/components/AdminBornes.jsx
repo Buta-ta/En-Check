@@ -18,7 +18,7 @@ const ACTIONS = {
     rpc: "encheck_borne_secret_renouveler",
     titre: (b) => `Renouveler le secret de ${b.device_id}`,
     texte:
-      "Le nouveau secret sera présenté une seule fois, puis masqué. Les sessions actuelles de la borne sont invalidées : l’appareil devra être ré-autorisé avec le nouveau secret.",
+      "Le nouveau secret sera présenté une seule fois, puis masqué. Les sessions actuelles de la borne sont invalidées : la borne devra être ré-autorisée avec le nouveau secret.",
     label: "Renouveler le secret",
     tonne: "plein",
   },
@@ -31,24 +31,24 @@ const ACTIONS = {
     //  dit AVANT qu'on clique.
     texte: (b) =>
       b && b.device_alias
-        ? `La borne ne pourra plus se connecter ni synchroniser. Son pointage sera aussi coupé : l’appareil ${b.device_alias} est rattaché et ne pourra plus enregistrer d’arrivée ni de départ. La révocation est consignée au journal.`
-        : "La borne ne pourra plus se connecter ni synchroniser. MAIS, aucun appareil n’étant rattaché, la tablette pourra continuer à pointer : révoquez, puis rattachez l’appareil pour couper réellement le pointage. La révocation est consignée au journal.",
+        ? `La borne ne pourra plus se connecter ni synchroniser. Ses pointages seront aussi coupés : la borne ${b.device_alias} est reliée et ne pourra plus enregistrer d’arrivée ni de départ. La révocation est consignée au journal.`
+        : "La borne ne pourra plus se connecter ni synchroniser. MAIS, aucune borne n’étant reliée, elle pourra continuer à pointer : révoquez, puis reliez la borne pour arrêter réellement ses pointages. La révocation est consignée au journal.",
     label: "Révoquer la borne",
     tonne: "danger",
   },
   lier: {
     rpc: "encheck_borne_lier_appareil",
-    titre: (b) => `Rattacher un appareil à ${b.device_id}`,
-    texte: `${POURQUOI_PAS_DE_CERTITUDE} Tant qu’aucun appareil n’est rattaché, révoquer cette borne arrête sa télémétrie mais NE COUPE PAS son pointage.`,
-    label: "Rattacher l’appareil",
+    titre: (b) => `Relier une borne à ${b.device_id}`,
+    texte: `${POURQUOI_PAS_DE_CERTITUDE} Tant qu’aucune borne n’est reliée, révoquer cet enregistrement arrête sa remontée mais N’ARRÊTE PAS ses pointages.`,
+    label: "Relier la borne",
     tonne: "plein",
   },
   delier: {
     rpc: "encheck_borne_delier_appareil",
-    titre: (b) => `Détacher l’appareil de ${b.device_id}`,
+    titre: (b) => `Délier la borne de ${b.device_id}`,
     texte:
       "La borne redevient « non liée ». Elle ne révoque rien : ses pointages repasseront, comme avant le rattachement. Le motif reste au journal.",
-    label: "Détacher l’appareil",
+    label: "Délier la borne",
     tonne: "danger",
   },
   supprimer: {
@@ -254,7 +254,7 @@ export default function AdminBornes({ enterprises = [] }) {
           <div className="cpa-champs">
             <label className="cpa-champ cpa-champ--large">
               <span className="cpa-etiquette">
-                Identifiant de l’appareil
+                Identifiant de la borne
                 <b className="cpa-obligatoire">requis</b>
               </span>
               <input
@@ -377,7 +377,7 @@ export default function AdminBornes({ enterprises = [] }) {
           <div className="cpa-registre-tete">
             <h3 className="cpa-registre-titre">Les bornes autorisées</h3>
             <p className="cpa-registre-note">
-              Une ligne par appareil. La révocation des unes n’efface jamais la
+              Une ligne par borne. La révocation des unes n’efface jamais la
               trace des autres.
             </p>
           </div>
@@ -422,7 +422,7 @@ export default function AdminBornes({ enterprises = [] }) {
 
                     {/*  ⚠️ CE QUE « RÉVOQUER » FERA VRAIMENT, dit à côté du
                         bouton et pas dans une aide à trois écrans de là.
-                        Sans appareil rattaché, la révocation arrête la
+                        Sans borne reliée, la révocation arrête la
                         télémétrie mais laisse la tablette pointer : c’est
                         exactement le défaut du 7 décembre. */}
                     <p
@@ -431,8 +431,8 @@ export default function AdminBornes({ enterprises = [] }) {
                     >
                       <span className="cpa-ligne-lien-mot">
                         {lien.liee
-                          ? `Appareil rattaché : ${lien.deviceAlias}`
-                          : "Aucun appareil rattaché"}
+                          ? `Borne reliée : ${lien.deviceAlias}`
+                          : "Aucune borne reliée"}
                       </span>
                       <span className="cpa-ligne-lien-suite">
                         {" "}
@@ -442,7 +442,7 @@ export default function AdminBornes({ enterprises = [] }) {
                   </div>
                   <div className="cpa-ligne-gestes">
                     {/*  ⚠️ LE PREMIER GESTE, PARCE QUE SANS LUI LES AUTRES
-                        MENTENT. Tant que l’appareil n’est pas rattaché,
+                        MENTENT. Tant que la borne n’est pas reliée,
                         « Révoquer » ne coupe pas le pointage. */}
                     {!lien.liee ? (
                       <button
@@ -451,7 +451,7 @@ export default function AdminBornes({ enterprises = [] }) {
                         type="button"
                         onClick={() => setAction({ type: "lier", borne: b })}
                       >
-                        Rattacher l’appareil
+                        Relier la borne
                       </button>
                     ) : (
                       <button
@@ -460,7 +460,7 @@ export default function AdminBornes({ enterprises = [] }) {
                         type="button"
                         onClick={() => setAction({ type: "delier", borne: b })}
                       >
-                        Détacher l’appareil
+                        Délier la borne
                       </button>
                     )}
                     <button
@@ -512,7 +512,7 @@ export default function AdminBornes({ enterprises = [] }) {
           onConfirmer={(motif) =>
             lancerAction(action.type, action.borne, motif)
           }
-          //  Le seul geste qui demande DEUX renseignements : l’appareil à
+          //  Le seul geste qui demande DEUX renseignements : la borne à
           //  rattacher, puis pourquoi.
           champSupplementaire={
             action.type === "lier"
@@ -520,7 +520,7 @@ export default function AdminBornes({ enterprises = [] }) {
                   //  ⚠️ LE CHAMP N'EST PLUS LE CHEMIN PRINCIPAL.
                   //  « moi je n'ai pas cet identifiant tout le temps » — il a
                   //  raison, et l'exiger était un défaut de conception. La
-                  //  liste suffit ; le champ ne sert qu'au cas où l'appareil
+                  //  liste suffit ; le champ ne sert qu'au cas où la borne
                   //  n'a jamais pointé (tablette neuve).
                   etiquette: "Ou saisir l’identifiant à la main (facultatif)",
                   aide: "La liste suffit dans le cas normal. Ce champ ne sert qu’à une tablette qui n’a jamais pointé. Jamais le nom de la borne.",
@@ -539,13 +539,14 @@ export default function AdminBornes({ enterprises = [] }) {
                   //  remplit le champ, que l'humain peut encore corriger.
                   propositions: ({ choisir }) =>
                     chargementAppareils ? (
-                      <p className="aa-modal-note">Lecture des appareils…</p>
+                      <p className="aa-modal-note">Lecture des bornes…</p>
                     ) : appareils && appareils.length > 0 ? (
                       <>
                         <p className="aa-modal-note">
-                          Appareils ayant réellement pointé pour cette
-                          entreprise. Celui qui partage le réseau de la borne
-                          est en tête — c’est un indice, pas une preuve.
+                          Bornes ayant réellement pointé pour cette
+                          entreprise. Celle qui partage le réseau de cet
+                          enregistrement est en tête — c’est un indice, pas
+                          une preuve.
                         </p>
                         <ul className="aa-modal-appareils">
                           {appareils.map((a) => (
@@ -575,7 +576,7 @@ export default function AdminBornes({ enterprises = [] }) {
                       </>
                     ) : (
                       <p className="aa-modal-note">
-                        Aucun appareil observé pour cette entreprise. Saisissez
+                        Aucune borne observée pour cette entreprise. Saisissez
                         l’identifiant affiché par la tablette.
                       </p>
                     ),

@@ -135,13 +135,13 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
     <section className="cp-bornes" aria-labelledby="cp-bornes-titre">
       <header className="cp-bornes-tete">
         <div>
-          <p className="cp-eyebrow">Le parc de tablettes</p>
+          <p className="cp-eyebrow">Le parc de bornes</p>
           <h3 className="cp-bornes-titre" id="cp-bornes-titre">
             Supervision des bornes
             {enterpriseNom ? <span className="cp-bornes-ent"> · {enterpriseNom}</span> : null}
           </h3>
           <p className="cp-bornes-sous-titre">
-            Ce que chaque tablette a rapporté au serveur. « En ligne » signifie une
+            Ce que chaque borne a rapporté au serveur. « En ligne » signifie une
             manifestation de moins de {SEUIL_EN_LIGNE_MIN} minutes — un seuil décidé
             par le serveur, pas par cet écran.
           </p>
@@ -212,7 +212,7 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
 
       {etatLecture === 'ok' && lignes.length === 0 && (
         <p className="cp-note">
-          Aucune borne autorisée pour cette entreprise pour l’instant. Une tablette
+          Aucune borne autorisée pour cette entreprise pour l’instant. Une borne
           n’apparaît ici qu’après son autorisation.
         </p>
       )}
@@ -227,14 +227,14 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
           <div className="cp-bornes-tableau-cadre">
             <table className="cp-bornes-tableau">
               <caption className="cp-bornes-legende">
-                Une ligne par tablette. Les données vides sont écrites « non vérifiée »
+                Une ligne par borne. Les données vides sont écrites « non vérifiée »
                 ou « non rapportée » : elles n’ont jamais été reçues, ce qui n’est pas
                 la même chose qu’une valeur à zéro. La colonne « Pointage » dit si
                 révoquer couperait vraiment les arrivées et les départs.
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Tablette</th>
+                  <th scope="col">Borne</th>
                   <th scope="col">État</th>
                   <th scope="col">En ligne</th>
                   <th scope="col">Version</th>
@@ -245,7 +245,7 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
                       Révoquer ne coupe le pointage que si un appareil est
                       rattaché à la borne ; sinon la tablette continue de
                       pointer sous un autre nom. */}
-                  <th scope="col">Pointage</th>
+                  <th scope="col">Pointages après révocation</th>
                 </tr>
               </thead>
               <tbody>
@@ -330,19 +330,23 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
                       )}
                     </td>
 
-                    <td data-vide={ligne.liee ? undefined : 'oui'}>
+                    {/*  ⚠️ CETTE CELLULE A ÉTÉ ILLISIBLE. Elle affichait « non coupé »
+                        collé à « aucun appareil rattaché », sans séparateur :
+                        « non coupéaucun appareil rattaché ». Et « coupé » ne
+                        disait pas coupé QUOI. Le sens est maintenant dans la
+                        PHRASE, pas dans une règle CSS — deux blocs, deux
+                        lignes, et chacun se lit seul. */}
+                    <td className="cp-borne-pointage">
                       <span
                         className={`cp-borne-lien cp-borne-lien--${
-                          ligne.coupeLePointage ? 'coupe' : 'ouvert'
+                          ligne.coupeLePointage ? 'arrete' : 'continue'
                         }`}
-                        title={ligne.lienAvertissement || ligne.lienPromesse}
+                        title={ligne.lienAvertissement || undefined}
                       >
-                        {ligne.coupeLePointage ? 'coupé' : 'non coupé'}
+                        {ligne.phrasePointage}
                       </span>
                       <em className="cp-borne-lien-note">
-                        {ligne.liee
-                          ? `appareil ${ligne.deviceAlias}`
-                          : 'aucun appareil rattaché'}
+                        {ligne.detailPointage}
                       </em>
                     </td>
                   </tr>

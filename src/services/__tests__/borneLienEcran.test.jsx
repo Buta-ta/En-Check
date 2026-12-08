@@ -27,18 +27,20 @@ describe('etatDuLien — ce que la révocation fera', () => {
     expect(lien.coupeLePointage).toBe(false)
     //  La phrase doit être NÉGATIVE et explicite. « non coupé » tout court
     //  se lit mal ; on écrit la conséquence en toutes lettres.
-    expect(lien.promesse).toBe('Révoquer ne coupera PAS le pointage.')
+    expect(lien.promesse).toBe('Révoquer n’arrêtera PAS les pointages de cette borne.')
     expect(lien.avertissement).toContain('continuera de pointer')
     //  Et elle ne doit pas rassurer : c'est bien une conséquence fâcheuse.
-    expect(lien.avertissement).toContain('autre nom que le sien')
+    expect(lien.avertissement).toContain('autre nom que celui-ci')
   })
 
   it('une borne rattachée : annonce la coupure, avec le nom de l’appareil', () => {
     const lien = etatDuLien({ device_alias: 'f9486271-4fcf-445f-a695-a4edb5dfb38f' })
     expect(lien.liee).toBe(true)
     expect(lien.coupeLePointage).toBe(true)
-    expect(lien.promesse).toContain('coupera aussi le pointage')
-    expect(lien.promesse).toContain('f9486271-4fcf-445f-a695-a4edb5dfb38f')
+    //  ⚠️ Le nom de la borne n'est plus dans la promesse : il vit sur la
+    //  seconde ligne de la cellule, et l'écran parle de « borne ».
+    expect(lien.promesse).toContain('arrêtera aussi les pointages')
+    expect(lien.deviceAlias).toBe('f9486271-4fcf-445f-a695-a4edb5dfb38f')
     expect(lien.avertissement).toBeNull()
   })
 
@@ -55,7 +57,7 @@ describe('etatDuLien — ce que la révocation fera', () => {
     const nonLiee = etatDuLien({ revoque_le: new Date().toISOString() })
     expect(nonLiee.dejaRevoquee).toBe(true)
     //  Et là, on le dit : la révocation passée n'a rien coupé.
-    expect(nonLiee.promesse).toContain('jamais été coupé')
+    expect(nonLiee.promesse).toContain('jamais été arrêtés')
   })
 
   it('le champ vide, les espaces et l’absence valent « non liée »', () => {
@@ -113,27 +115,29 @@ describe('lienDeLaBorne — le registre super-admin', () => {
   it('écrit « non liée » et la conséquence, pas un tiret', () => {
     const lien = lienDeLaBorne({ device_alias: null })
     expect(lien.liee).toBe(false)
-    expect(lien.aliasMot).toBe('non liée')
-    expect(lien.explication).toContain('ne coupera pas le pointage')
+    expect(lien.aliasMot).toBe('non reliée')
+    expect(lien.explication).toContain('n’arrêtera pas les pointages')
   })
 
   it('écrit l’appareil rattaché quand il existe', () => {
     const lien = lienDeLaBorne({ device_alias: 'f9486271' })
     expect(lien.liee).toBe(true)
     expect(lien.deviceAlias).toBe('f9486271')
-    expect(lien.explication).toContain('coupera aussi le pointage')
+    expect(lien.explication).toContain('arrêtera aussi les pointages')
   })
 })
 
 describe('les écrans ne promettent plus', () => {
-  it('la supervision a une colonne « Pointage »', () => {
-    expect(lire(ECRAN)).toContain('<th scope="col">Pointage</th>')
+  it('la supervision a une colonne « Pointages après révocation »', () => {
+    //  ⚠️ « Pointage » tout court ne disait pas ce qu'on regarde, et le
+    //  fondateur a buté dessus. L'en-tête porte maintenant sa question.
+    expect(lire(ECRAN)).toContain('<th scope="col">Pointages après révocation</th>')
   })
 
   it('le registre affiche le lien à côté des gestes', () => {
     const source = lire(REGISTRE)
     expect(source).toContain('cpa-ligne-lien')
-    expect(source).toContain('Aucun appareil rattaché')
+    expect(source).toContain('Aucune borne reliée')
   })
 
   it('le texte de révocation n’affirme plus la coupure sans condition', () => {
@@ -144,8 +148,8 @@ describe('les écrans ne promettent plus', () => {
       'La borne ne pourra plus se connecter ni synchroniser. La révocation est consignée au journal.',
     )
     //  Et la version honnête est bien là, dans les deux branches.
-    expect(source).toContain('Son pointage sera aussi coupé')
-    expect(source).toContain('aucun appareil n’étant rattaché')
+    expect(source).toContain('Ses pointages seront aussi coupés')
+    expect(source).toContain('aucune borne n’étant reliée')
   })
 
   it('les deux gestes de liaison existent et passent par la modale', () => {
