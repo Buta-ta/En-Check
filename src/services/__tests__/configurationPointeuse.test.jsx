@@ -826,12 +826,12 @@ describe('4. les gestes du registre', () => {
 // ═══════════════════════════════════════════════════════════
 
 describe('5. le poste de pointage', () => {
-  it('donne le code de l’entreprise à saisir sur la tablette', async () => {
+  it('donne le code de l’entreprise à saisir sur la borne', async () => {
     await ouvrir()
     await cliquer(onglet('Poste de pointage'))
 
     expect(hote.querySelector('.cp-code').textContent).toContain('ENC-229')
-    expect(hote.textContent).toContain('Cet appareil n’est pas encore un poste')
+    expect(hote.textContent).toContain('Cet appareil n’est pas encore une borne')
     // on peut ouvrir l'écran du poste depuis la page
     expect(PAGE).toContain("navigate('/poste')")
   })
@@ -860,7 +860,7 @@ describe('5. le poste de pointage', () => {
 
     await cliquer(bouton('Détacher cet appareil'))
     expect(localStorage.getItem(CLE_POSTE)).toBeNull()
-    expect(hote.textContent).toContain('Cet appareil n’est pas encore un poste')
+    expect(hote.textContent).toContain('Cet appareil n’est pas encore une borne')
   })
 
   it('affiche un refus lisible quand le code ne vaut rien', async () => {

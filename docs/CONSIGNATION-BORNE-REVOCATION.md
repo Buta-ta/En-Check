@@ -187,3 +187,40 @@ Puis : 0 résidu de test, 1 borne réelle, 3061 pointages réels — intacts.
 - `src/services/__tests__/revocationBorneCoupePointage.test.js` (8 tests)
 - `src/services/__tests__/borneLienEcran.test.jsx` (16 tests, 3 sabotages)
 - `src/services/bornesSupervision.js` — `etatDuLien`, `lienDeLaBorne`
+
+---
+
+## 9 décembre — supprimer une borne ne rend pas la parole à sa tablette
+
+**Le défaut, trouvé en suivant la base et non l'écran.**
+
+Révoquer coupait bien le pointage. Mais « Supprimer » était actif juste à côté,
+sur la même ligne, dès que la borne était révoquée. Une fois la ligne
+`pointage_bornes` partie, plus aucun `device_alias` ne reliait la tablette à
+quoi que ce soit : le déclencheur ne trouvait plus de borne révoquée et
+**laissait passer**. La révocation s'évaporait au moment le plus naturel, le
+nettoyage.
+
+Vérifié en base : `pointage_borne_events` n'a aucune clé étrangère vers
+`pointage_bornes`. Le journal gardait l'action, pas l'identifiant que la
+tablette envoie. L'information nécessaire au refus était détruite avec la borne.
+
+**Le correctif** — `20261209000001_borne_supprimee_reste_revoquee.sql` :
+
+- nouvelle table `pointage_bornes_revoquees` : l'identifiant de la tablette,
+  l'entreprise, la date où le refus a commencé. **Aucun secret, aucune
+  empreinte de jeton** ;
+- `encheck_borne_revoquee_pour` consulte désormais **deux** endroits : les
+  bornes vivantes et ce souvenir ;
+- `encheck_borne_supprimer` transmet le souvenir **avant** de détruire la ligne ;
+- `encheck_borne_lier_appareil` efface la dette quand le même appareil redevient
+  une borne autorisée — sans cette sortie, on aurait fabriqué la borne
+  éternellement maudite, et le réflexe aurait été de purger la table à la main.
+
+**Ce qui ne change pas** : la suppression reste interdite sur une borne encore
+active, exige super-admin + MFA et un motif. La table du souvenir est en RLS
+sans politique, sans aucun droit pour `anon`, `authenticated` ni `PUBLIC`.
+
+**Vérifié en base le 9 décembre** : table inaccessible directement ; identifiant
+inconnu → `false` (aucun dégât) ; identifiant présent au souvenir → `true`
+(refus) ; les deux bornes actives restent `false` (elles pointent).

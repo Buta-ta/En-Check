@@ -904,13 +904,13 @@ export default function ConfigurationPointeuse() {
     }
     setPoste(reponse.config)
     setCodePoste('')
-    marquer(`Cet appareil est maintenant le poste de pointage de ${reponse.config.nom}.`)
+    marquer(`Cet appareil est maintenant une borne de pointage de ${reponse.config.nom}.`)
   }
 
   const detacherAppareil = () => {
     oublierPoste()
     setPoste(null)
-    marquer('Cet appareil n’est plus un poste de pointage. La tablette demandera de nouveau le code.')
+    marquer('Cet appareil n’est plus une borne de pointage. Elle demandera de nouveau le code.')
   }
 
   // ── les fenêtres se ferment à Échap, le fond ne défile plus ──
@@ -941,7 +941,7 @@ export default function ConfigurationPointeuse() {
       return (
         <div className="cp-vide">
           <span className="cp-vide-sceau" aria-hidden="true"><Server size={19} /></span>
-          <p className="cp-vide-titre">Aucune pointeuse enregistrée pour cette entreprise.</p>
+          <p className="cp-vide-titre">Aucune borne enregistrée pour cette entreprise.</p>
           <p className="cp-vide-note">
             Le numéro de série est inscrit sur la machine : <strong>Menu → Info → Serial Number</strong>.
             Enregistrez-la, sa clé d’accès s’affiche aussitôt.
@@ -952,7 +952,7 @@ export default function ConfigurationPointeuse() {
             onClick={() => { setAvis(null); setShowAjout(true) }}
           >
             <Plus size={14} aria-hidden="true" />
-            Enregistrer une pointeuse
+            Enregistrer une borne
           </button>
         </div>
       )
@@ -1617,7 +1617,7 @@ export default function ConfigurationPointeuse() {
           >
             <div className="cp-folio">
               <p className="cp-marque"><strong>En-Check</strong> · Configuration pointeuse</p>
-              <p className="cp-folio-droite">La tablette de l’entrée</p>
+              <p className="cp-folio-droite">La borne de l’entrée</p>
             </div>
 
             <header className="cp-vue-tete">
@@ -1627,13 +1627,13 @@ export default function ConfigurationPointeuse() {
               </div>
               <p className="cp-tete-note">
                 <Tablet size={11} aria-hidden="true" />
-                un appareil par entrée
+                une borne par entrée
               </p>
             </header>
 
             <div className="cp-poste">
               <div className="cp-cartouche">
-                <p className="cp-cartouche-titre">Le code à saisir sur la tablette</p>
+                <p className="cp-cartouche-titre">Le code à saisir sur la borne</p>
                 <div className="cp-code">
                   {codeEntreprise ? (
                     <>
@@ -1655,13 +1655,13 @@ export default function ConfigurationPointeuse() {
                   )}
                 </div>
                 <p className="cp-aide">
-                  Ce code ne se saisit qu’une fois par appareil. Il se lit aussi sur la fiche de
+                  Ce code ne se saisit qu’une fois par borne. Il se lit aussi sur la fiche de
                   l’entreprise.
                 </p>
 
                 <ol className="cp-etapes">
-                  <li>Ouvrez <strong>/poste</strong> sur la tablette de l’entrée.</li>
-                  <li>Saisissez le code de l’entreprise : l’appareil s’installe et retient son identifiant.</li>
+                  <li>Ouvrez <strong>/poste</strong> sur la borne de l’entrée.</li>
+                  <li>Saisissez le code de l’entreprise : la borne s’installe et retient son identifiant.</li>
                   <li>Autorisez la caméra, puis laissez l’écran allumé. Le poste travaille seul.</li>
                 </ol>
 
@@ -1676,7 +1676,7 @@ export default function ConfigurationPointeuse() {
               </div>
 
               <div className="cp-cartouche">
-                <p className="cp-cartouche-titre">Cet appareil est-il déjà un poste ?</p>
+                <p className="cp-cartouche-titre">Cet appareil est-il déjà une borne ?</p>
 
                 {poste ? (
                   <>
@@ -1716,7 +1716,7 @@ export default function ConfigurationPointeuse() {
                 ) : (
                   <>
                     <p className="cp-aide">
-                      Cet appareil n’est pas encore un poste. Installez-le ici si c’est la tablette
+                      Cet appareil n’est pas encore une borne. Installez-le ici si c’est la borne
                       de l’entrée ; sinon, donnez le code ci-contre à l’appareil qui le sera.
                     </p>
                     <label className="cp-champ cp-champ-large">
@@ -1760,7 +1760,7 @@ export default function ConfigurationPointeuse() {
             <p className="cp-note">
               Le poste ne demande ni photo ni empreinte : c’est un poste de bonne foi. Le geste double,
               le pointage hors zone et la sortie manquante remontent dans la cloche, comme pour les
-              autres collecteurs. Son identifiant d’appareil vit dans la mémoire de la tablette et ne
+              autres collecteurs. Son identifiant d’appareil vit dans la mémoire de la borne et ne
               change pas tant qu’on ne la réinstalle pas.
             </p>
           </section>

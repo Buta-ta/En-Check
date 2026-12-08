@@ -54,8 +54,15 @@ const ACTIONS = {
   supprimer: {
     rpc: "encheck_borne_supprimer",
     titre: (b) => `Supprimer définitivement ${b.device_id}`,
-    texte:
-      "La borne, ses sessions et son secret seront définitivement supprimés. La trace de l’intervention reste au journal. Cette action est irréversible.",
+    //  ⚠️ CE TEXTE DOIT DIRE LA VÉRITÉ DEPUIS LE CORRECTIF DU 9/12.
+    //  Il promettait « irréversible » sans dire ce qui restait : la borne
+    //  disparaît, mais si elle était reliée, son identifiant reste au
+    //  souvenir et sa tablette demeure refusée. Le taire ferait croire
+    //  qu’une borne supprimée peut repointeur — c’est faux.
+    texte: (b) =>
+      b && b.device_alias
+        ? "La borne, ses sessions et son secret seront définitivement supprimés. Son identifiant reste consigné : cette tablette ne pourra pas recommencer à pointer. La trace de l’intervention reste au journal. Cette action est irréversible."
+        : "La borne, ses sessions et son secret seront définitivement supprimés. Aucune tablette n’étant reliée à cet enregistrement, rien ne sera retenu de son identifiant. La trace de l’intervention reste au journal. Cette action est irréversible.",
     label: "Supprimer définitivement",
     tonne: "danger",
   },
@@ -194,7 +201,7 @@ export default function AdminBornes({ enterprises = [] }) {
             Bornes de pointage autorisées
           </h2>
           <p className="cpa-sous-titre">
-            Une tablette n’accède aux employés et aux gabarits de son entreprise
+            Une borne n’accède aux employés et aux gabarits de son entreprise
             qu’après cette autorisation. Chaque geste exige la double
             authentification et laisse une trace au journal.
           </p>
@@ -209,8 +216,8 @@ export default function AdminBornes({ enterprises = [] }) {
       <AdminExplication titre="Ce que cette autorisation permet">
         <p>
           Une borne peut recevoir les employés actifs et les gabarits approuvés
-          de son entreprise. Réservez cette autorisation aux appareils
-          contrôlés. MFA obligatoire.
+          de son entreprise. Réservez cette autorisation aux bornes
+          contrôlées. MFA obligatoire.
         </p>
         <p>
           Une révocation bloque les prochaines requêtes, pas une copie déjà
@@ -263,7 +270,7 @@ export default function AdminBornes({ enterprises = [] }) {
                 value={device}
                 disabled={busy}
                 onChange={(e) => setDevice(e.target.value)}
-                placeholder="Identifiant affiché par la tablette"
+                placeholder="Identifiant affiché par la borne"
               />
             </label>
             <label className="cpa-champ cpa-champ--large">
@@ -311,7 +318,7 @@ export default function AdminBornes({ enterprises = [] }) {
                 value={reason}
                 disabled={busy}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Ex. : installation de la tablette d’accueil"
+                placeholder="Ex. : installation de la borne d’accueil"
               />
             </label>
           </div>
@@ -523,7 +530,7 @@ export default function AdminBornes({ enterprises = [] }) {
                   //  liste suffit ; le champ ne sert qu'au cas où la borne
                   //  n'a jamais pointé (tablette neuve).
                   etiquette: "Ou saisir l’identifiant à la main (facultatif)",
-                  aide: "La liste suffit dans le cas normal. Ce champ ne sert qu’à une tablette qui n’a jamais pointé. Jamais le nom de la borne.",
+                  aide: "La liste suffit dans le cas normal. Ce champ ne sert qu’à une borne qui n’a jamais pointé. Jamais le nom de la borne.",
                   placeholder: "ex. : f9486271-4fcf-445f-a695-a4edb5dfb38f",
                   maxLength: 128,
                   //  Le même refus que le serveur, dit AVANT l'envoi.
