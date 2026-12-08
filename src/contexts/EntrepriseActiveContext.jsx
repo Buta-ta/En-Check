@@ -13,7 +13,7 @@ const CLE_LOCALSTORAGE = 'last_enterprise_id'
 
 const EntrepriseActiveContext = createContext(null)
 
-export function EntrepriseActiveProvider({ enfants }) {
+export function EntrepriseActiveProvider({ enfants, children }) {
   const [entrepriseId, setEntrepriseIdEtat] = useState(() => {
     if (typeof window === 'undefined') return null
     return localStorage.getItem(CLE_LOCALSTORAGE) || null
@@ -31,10 +31,21 @@ export function EntrepriseActiveProvider({ enfants }) {
   const valeur = { entrepriseId, setEntrepriseId }
 
   return (
-    <EntrepriseActiveContext.Provider valeur={valeur}>
-      {enfants}
+    <EntrepriseActiveContext.Provider value={valeur}>
+      {enfants ?? children}
     </EntrepriseActiveContext.Provider>
   )
+}
+
+/*  LA VARIANTE TOLÉRANTE, pour les composants qui doivent marcher DEHORS
+    comme dedans. La barre latérale est de ceux-là : elle est montée par des
+    écrans qui ne passent pas encore par le contexte (et par des tests qui
+    montent une page seule). Sans elle, faire du contexte la source de vérité a
+    cassé 267 suites le 09/12 — et, en production, toute page oubliée.
+    Elle ne remplace pas `useEntrepriseActive` : celui-là continue de lever,
+    pour qu'une page qui COMPTE sur le contexte ne se taise pas si on l'oublie. */
+export function useEntrepriseActiveOptionnel() {
+  return useContext(EntrepriseActiveContext) || { entrepriseId: null, setEntrepriseId: null }
 }
 
 export function useEntrepriseActive() {

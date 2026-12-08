@@ -28,7 +28,7 @@ import { useSidebarRepliee } from '../hooks/useSidebarRepliee.jsx'
 import { useLibellesNavigation } from '../hooks/useLibellesNavigation'
 import { appliquerLibelles } from '../services/libellesNavigation'
 import RenommerOnglet from './RenommerOnglet'
-import { useEntrepriseActive } from '../contexts/EntrepriseActiveContext'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import './SidebarUnique.css'
 
 const LARGEUR_PANNEAU = 254
@@ -54,10 +54,27 @@ export default function SidebarUnique({
   admin = null,
 }) {
   const { repliee, basculer, deplier, replier } = useSidebarRepliee()
-  const { entrepriseId, setEntrepriseId } = useEntrepriseActive()
+  const { entrepriseId, setEntrepriseId } = useEntrepriseActiveOptionnel()
 
-  /* L'entreprise active, résolue depuis le contexte et la liste fournie. */
-  const entrepriseActiveDuContexte = entreprises.find((e) => e && e.id === entrepriseId) || null
+  /*  L'ENTREPRISE ACTIVE, résolue dans cet ordre :
+        ① le contexte partagé, quand il porte un choix (PR #511, 09/12) ;
+        ② la prop `entrepriseActive`, sinon — les pages qui ne sont pas encore
+           passées au contexte gardent leur sélection. Sans ce repli, le rail
+           affichait « Toutes » sur Configuration Pointeuse alors que la page,
+           elle, savait quelle entreprise était ouverte : deux sources, deux
+           réponses, et le client voit la mauvaise.
+      Le repli disparaîtra quand toutes les pages écriront le contexte. */
+  const activeDuContexte = entreprises.find((e) => e && e.id === entrepriseId) || null
+  /*  Si la PAGE change de choix (son propre sélecteur, la barre du haut), le
+      contexte reste sur l'ancien et gagnerait toujours : on le réaligne. Le
+      contexte est la mémoire ; il ne doit pas être une opinion figée. */
+  useEffect(() => {
+    const idPage = entrepriseActive?.id || null
+    if (idPage && idPage !== entrepriseId && typeof setEntrepriseId === 'function') {
+      setEntrepriseId(idPage)
+    }
+  }, [entrepriseActive?.id, entrepriseId, setEntrepriseId])
+  const entrepriseActiveDuContexte = activeDuContexte || entrepriseActive || null
 
   /*  LES NOMS PERSONNALISÉS DE L'ENTREPRISE OUVERTE.
       La barre est le SEUL endroit qui affiche les libellés de navigation :
@@ -164,7 +181,19 @@ export default function SidebarUnique({
             active={entrepriseActiveDuContexte}
             multi={entreprises.length > 1 || !entrepriseActiveDuContexte}
             vueConsolidee={vueConsolidee}
-            surChoix={(entreprise) => setEntrepriseId(entreprise?.id || null)}
+            surChoix={(entreprise) => {
+              /*  09/12 — PR #511 a fait du contexte la source de vérité, mais a
+                  oublié de prévenir la PAGE. Les écrans qui tiennent encore leur
+                  propre choix (Administrateurs, et son écriture `admin` en
+                  localStorage) ne recevaient plus rien : le geste était avalé.
+                  On écrit le contexte, PUIS l'on prévient la page — l'un ne
+                  remplace pas l'autre. L'écriture du contexte est mise à l'abri
+                  d'un contexte incomplet : un rail ne doit pas casser la page. */
+              if (typeof setEntrepriseId === 'function') {
+                setEntrepriseId(entreprise?.id || null)
+              }
+              surEntreprise(entreprise)
+            }}
           />
         ) : (
           <span className="sb-rail-logo">
