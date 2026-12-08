@@ -26,7 +26,7 @@ Décris la page en blocs, du haut en bas. Un bloc = une intention.
 | 1 | Bande de pied | `PageCulturalBand` placement=bottom, motif bogolan, 32 px | D-003 : hauteur native, pas de texte dessus |
 | 2a | Intercalaires de section | 3 intercalaires posés SUR le cadre : Bulletins, Fiscalité, Paramètres — l'actif entre dedans (36 px, contour 2 px, coin carré), les deux autres à 30 px sur le sable | Badge — Onglet (statut provisoire) · D-024 |
 | 2b | Bloc de tête encadré | Cadre bogolan 26 px, double feutre (3 + 7), retour, marque 44 px, titre + feutre, entreprise, pays · devise | D-024, collant |
-| 2c | Pied du bloc | Bande de colle 14 px, « Rubrique du bloc », champ Cadre, compte, mot + tampon « Le bloc ne défile pas » | Champ — Cadre · Badge — Tampon · D-024 |
+| 2c | Pied du bloc | Bande de colle 14 px, « Rubrique du bloc », champ Cadre et son menu (dans l'enveloppe du champ), **Étape n sur N + la rubrique suivante + jauge**, mot « Modules actifs » + tampon des modules ouverts | Champ — Cadre · Badge — Tampon · D-024 |
 | 5 | Contenu volet | FichesPaie ou ConfigurationFiscale, montés des deux côtés | Défile sous la barre fixe |
 | 6 | Pied de page | Texte En-Check, bande bogolan | D-003 |
 
@@ -59,7 +59,8 @@ Cite la forme exacte et son usage. Tout ce qui n'est pas listé est interdit ici
 | Espacements | 4 / 8 / 12 / 16 / 24 / 32 / 48 | D-013 |
 | Rayons | 6 / 8 / 11 / 12 / 999 | D-016 |
 | Bouton retour | 36 px, rayon 999, contour 1,5 px | bloc de tête |
-| Sélecteur Rubrique | 44 px de haut, rayon 6, contour 2 px encre, ombre 3 px, fond `--charte-surface` | Champ — Cadre, D-016 |
+| Sélecteur Rubrique | 40 px de haut, rayon 6, contour 2 px encre, ombre 3 px, fond `--charte-surface` · menu `z-index` 60, à 6 px sous le champ | Champ — Cadre, D-016 |
+| Étape | `Étape 3 sur 7` (monospace 8 px capitales) · `puis Couverture AMO` (8,5 px) · jauge 92 × 4 px, angles droits (un rayon de 1 px sortirait de D-016) | Repère, D-009 (le mot porte l'information, pas la couleur) |
 | Intercalaire actif | 36 px, contour 2 px encre, coin haut-gauche carré, trait de feutre de 4 px sous le mot, `aria-current="page"` | Badge — Onglet |
 | Intercalaire au repos | 30 px, contour 1,5 px `--charte-bordure`, fond `--charte-surface2` | D-024 |
 | Bande de colle | 14 px : 6 px de blanc à 45 %, 8 px d'encre à 14 %, filet d'encre de 2 px | D-024 |
@@ -73,7 +74,7 @@ Cite la forme exacte et son usage. Tout ce qui n'est pas listé est interdit ici
 | Vide | « Les modules Paie et Fiscalité ne sont pas activés » | message texte |
 | Erreur | carte d'erreur : message + bouton Réessayer | 1 action |
 | Données | volet de la section active, onglet Rubrique sélectionné | |
-| Menu Rubrique ouvert | liste `role="listbox"`, sept options, la courante `aria-selected` | D-024 |
+| Menu Rubrique ouvert | liste `role="listbox"` dans `.pw-rubrique-champ`, sept options, la courante `aria-selected` ; `pointerdown` hors champ referme, Échap referme et rend le focus | D-024 |
 
 ## 6. Captures (obligatoires avant merge)
 
