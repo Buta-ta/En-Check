@@ -75,14 +75,14 @@ export default function EmployeeLayout({ children, tableau = false, employeeTabl
       label: 'Mes informations',
       always: true,
     },
-    {
-      // 🛡️ Toujours visible, pour la même raison : une assurance dont la part
-      // est retenue sur le salaire doit être consultable par celui qui la paie.
-      path: '/employee/amo',
-      icon: ShieldCheck,
-      label: 'Ma couverture AMO',
-      always: true,
-    },
+      {
+        // 🛡️ Toujours visible, pour la même raison : une assurance dont la part
+        // est retenue sur le salaire doit être consultable par celui qui la paie.
+        path: '/employee/amo',
+        icon: ShieldCheck,
+        label: 'Assurance Maladie',
+        always: true,
+      },
   ]
 
   const employeeActif = tableau && employeeTableau ? employeeTableau : employee
