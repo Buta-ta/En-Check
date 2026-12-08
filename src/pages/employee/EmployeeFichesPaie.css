@@ -1,7 +1,8 @@
 /* ═════════════════════════════════════════════════════════════════════════════════
    ESPACE EMPLOYÉ — MES FICHES DE PAIE
    Style brut adouci, double feutres (charte D). Toutes les couleurs sont des
-   jetons --charte-… : aucune valeur en dur (contrôle C1).
+   jetons --charte-… (aucune valeur en dur, contrôle C1).
+   Relief : bandeau bogolan, contour 2px encre, ombre dure 3px 3px 0 0 (pas de flou).
    ═════════════════════════════════════════════════════════════════════════════════ */
 
 .ef-page {
@@ -11,12 +12,17 @@
   gap: var(--charte-espace-5);
 }
 
-/* ── En-tête de page ── */
+/* ── Bandeau bogolan en tête de page (même traitement que EmployeeDashboard) ── */
 .ef-entete {
-  display: flex;
-  flex-direction: column;
-  gap: var(--charte-espace-2);
-  margin-bottom: var(--charte-espace-2);
+  --edb-tissu: var(--charte-espace-5);
+  padding: var(--edb-tissu);
+  border-radius: var(--charte-rayon-champ);
+  background-color: var(--charte-tissu);
+  background-image: url('/images/paie-bogolan-haut.webp'), url('/images/paie-bogolan-haut.webp'), url('/images/bogolan-vertical.webp'), url('/images/bogolan-vertical.webp');
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size: auto var(--edb-tissu), auto var(--edb-tissu), var(--edb-tissu) auto, var(--edb-tissu) auto;
+  box-shadow: var(--charte-ombre-dure);
 }
 
 .ef-entete-papier {
@@ -26,10 +32,10 @@
   gap: var(--charte-espace-5);
   flex-wrap: wrap;
   background: var(--charte-surface);
-  border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-carte);
-  box-shadow: var(--charte-ombre-dure);
   padding: var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
 }
 
 .ef-entete-icone {
@@ -41,6 +47,7 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  box-shadow: var(--charte-ombre-dure);
 }
 
 .ef-entete-icone svg {
@@ -66,7 +73,7 @@
 }
 
 .ef-sous-titre {
-  margin: 0;
+  margin: var(--charte-espace-1) 0 0 0;
   color: var(--charte-douce);
   font-size: var(--charte-taille-corps);
 }
@@ -118,6 +125,7 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  box-shadow: var(--charte-ombre-dure);
 }
 
 .ef-badge-periode svg {
@@ -178,6 +186,7 @@
   border-radius: var(--charte-rayon-champ);
   background: var(--charte-surface2);
   border: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
   display: flex;
   flex-direction: column;
   gap: var(--charte-espace-1);
@@ -252,6 +261,7 @@
   border-radius: var(--charte-rayon-champ);
   background: var(--charte-surface2);
   border: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
   gap: var(--charte-espace-3);
 }
 
@@ -278,6 +288,7 @@
   border-radius: var(--charte-rayon-carte);
   background: var(--charte-surface2);
   border: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
   display: flex;
   flex-direction: column;
   gap: var(--charte-espace-4);
@@ -294,6 +305,7 @@
   border-radius: var(--charte-rayon-champ);
   background: var(--charte-surface);
   border: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
   display: flex;
   flex-direction: column;
   gap: var(--charte-espace-1);
@@ -355,6 +367,7 @@
   border-radius: var(--charte-rayon-champ);
   background: var(--charte-surface2);
   border: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
   gap: var(--charte-espace-3);
 }
 
@@ -426,6 +439,7 @@
   border-radius: var(--charte-rayon-champ);
   background: color-mix(in srgb, var(--charte-succes) 10%, var(--charte-surface));
   border: var(--charte-trait) solid var(--charte-succes);
+  box-shadow: var(--charte-ombre-dure);
   color: var(--charte-encre);
   font-size: var(--charte-taille-micro);
   font-weight: 600;
