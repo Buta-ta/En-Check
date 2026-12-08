@@ -74,9 +74,27 @@ Le kente n'est pas une bande de page : c'est un **bandeau de lettrage de 28 px s
 
 Trois niveaux, jamais plus : **titre 20/700**, **corps 14/400**, **légende 11/400**.
 
-## 1.4 Le logotype (D-007, entérinée)
+## 1.4 Le logotype (D-025, entérinée — remplace D-007)
 
-Inchangé. Il reste en palette A dans un produit en palette B : l'écart est **choisi**, pas subi. Il se rouvre sur une nouvelle décision, jamais au détour d'une page.
+**La tablette de pointage.** Une tablette à l'horizontale sur sa béquille en A,
+une empreinte d'argile au centre, une coche d'encre qui la traverse, trois barres
+de relevé en haut, une ligne de sol sous les pieds. Maquette retenue :
+`docs/captures/logo/choix-2-tablette-support.png` — « je préfère le logo choix 2
+tablette - support ».
+
+Deux règles de fabrication, opposables :
+
+- **aucune couleur en dur.** La marque prend `--charte-encre` et `--charte-aplat` ;
+  elle s'inverse donc d'elle-même en thème sombre. L'ancienne marque était en
+  dégradé doré, hors palette (D-001).
+- **une seule géométrie, deux sorties.** Le composant `EnCheckBrandMark` pour
+  l'écran, `scripts/generer-icones-marque.mjs` pour les fichiers de `public/`
+  (manifeste PWA, icône Apple, favicon, image de notification). Aucune autre
+  marque ne se dessine à la main dans une page.
+
+Sur les fonds espresso, la marque se pose sur une plaque de surface (DÉR-08) :
+encre sur espresso vaut 1,04:1, elle y serait invisible. En petit, l'empreinte
+garde trois arcs et non cinq (DÉR-09).
 
 ---
 

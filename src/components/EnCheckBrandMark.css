@@ -1,0 +1,82 @@
+/*  ═══ LA MARQUE EN-CHECK — la tablette de pointage ═══
+
+    Les deux encres viennent des jetons : `--charte-encre` pour le boîtier, les
+    pieds, le sol et la coche ; `--charte-aplat` pour l'empreinte. En thème
+    sombre, l'encre s'inverse en sable : la marque suit la page toute seule,
+    sans une seule valeur en dur (contrôle C1).
+
+    Aucun dégradé, aucune ombre, aucun flou (D-016) : deux aplats et un trou. */
+
+.ec-marque {
+  display: block;
+  flex: 0 0 auto;
+}
+
+/* ── le corps : boîtier, pieds, sol, coche — l'encre de la page ── */
+.ec-marque-boite,
+.ec-marque-socle,
+.ec-marque-coche {
+  fill: var(--charte-encre);
+}
+
+.ec-marque-boite,
+.ec-marque-socle rect {
+  stroke: none;
+}
+
+/* ── la coche est un trait, pas un aplat ── */
+.ec-marque-coche {
+  stroke: var(--charte-encre);
+}
+
+/* ── l'écran : un TROU. Sa couleur est celle du support, donc il laisse voir la
+      page en clair comme la plaque en espresso. ── */
+.ec-marque-ecran {
+  fill: var(--charte-sable);
+}
+
+/* ── le curseur et les barres de relevé : l'écran, éteint ── */
+.ec-marque-curseur,
+.ec-marque-barres rect {
+  fill: var(--charte-sable);
+  opacity: 0.62;
+}
+
+/* ── l'empreinte : trois arcs d'argile, ouverts en bas ── */
+.ec-marque-empreinte path {
+  fill: none;
+  stroke: var(--charte-aplat);
+}
+
+/*  ═══ LA PLAQUE DE CONTRÔLE ═══
+
+    Quatre emplacements posent la marque sur l'espresso (`--charte-barre` : la
+    barre latérale, le rail, le tiroir, le pied) : le boîtier en encre y
+    disparaîtrait, à 1,04:1. La plaque est un fond de LISIBILITÉ, pas un
+    ornement, et elle ne s'allume qu'à ces endroits-là (propriété `plaque`).
+    Sur le sable, la marque se pose à même la page. C'est l'écart DÉR-08. */
+.ec-marque-plaque-fond {
+  fill: var(--charte-surface);
+}
+
+/* Sur la plaque, l'écran prend la surface — même valeur que la plaque, donc il
+   disparaît et la tablette se lit comme une seule pièce. */
+.ec-marque-plaque .ec-marque-ecran,
+.ec-marque-plaque .ec-marque-curseur,
+.ec-marque-plaque .ec-marque-barres rect {
+  fill: var(--charte-surface);
+}
+
+/* ── le chargement : la marque respire, sans mouvement brusque ── */
+.ec-marque.is-loading {
+  animation: ec-marque-pose 1.8s ease-in-out infinite;
+}
+
+@keyframes ec-marque-pose {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-marque.is-loading { animation: none; }
+}

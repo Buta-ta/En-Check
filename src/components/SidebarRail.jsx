@@ -138,7 +138,7 @@ export default function SidebarRail({
   return (
     <div className="nav-rail">
       <div className="nav-rail-marque" aria-hidden="true">
-        <EnCheckBrandMark className="nav-rail-logo" size={30} />
+        <EnCheckBrandMark className="nav-rail-logo" size={30} plaque />
       </div>
 
       {panneauReplie && (

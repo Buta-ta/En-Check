@@ -14,7 +14,7 @@ function formatChoiceLabel(choice, allChoices = []) {
 export default function AssistantAnswer({ answer, onChoice, onNavigate, live = true }) {
   return <section className="ec-dialogue-answer" aria-label="Réponse de l’assistant" aria-live={live ? "polite" : "off"}>
     <AdinkraWatermarkSvg className="ec-dialogue-watermark" />
-    <div className="ec-dialogue-speaker"><EnCheckBrandMark size={18} /><span>✧ Assistant En-Check</span></div>
+    <div className="ec-dialogue-speaker"><EnCheckBrandMark size={18} plaque /><span>✧ Assistant En-Check</span></div>
     {answer.title && <h3>{answer.title}</h3>}
     <p className="ec-dialogue-text">{answer.text}</p>
     {answer.period && <p className="ec-dialogue-scope">{answer.enterprise} · {answer.period}</p>}

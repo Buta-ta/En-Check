@@ -842,7 +842,7 @@ export default function Login() {
         </div>
 
         <div style={styles.bottomBrand}>
-          <EnCheckBrandMark size={16} />
+          <EnCheckBrandMark size={16} plaque />
           <span>EN-CHECK · On gère !</span>
         </div>
       </div>
@@ -956,8 +956,11 @@ const styles = {
     border: '2px solid rgba(245,158,11,0.15)',
   },
   logoInner: {
-    width: '64px', height: '64px', borderRadius: '16px',
-    background: 'rgba(245,158,11,0.08)',
+    //  08/12 : la marque a changé (la tablette de pointage). L'ancienne pastille
+    //  ambrée pré-charthe ne portait plus rien : on pose le fond de surface, et
+    //  la marque se lit dessus comme sur la page. Rayon de la liste de D-016.
+    width: '64px', height: '64px', borderRadius: '12px',
+    background: 'var(--charte-surface)',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     animation: 'float 6s ease-in-out infinite',
   },

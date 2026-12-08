@@ -160,7 +160,7 @@ export default function SidebarUnique({
           />
         ) : (
           <span className="sb-rail-logo">
-            <EnCheckBrandMark size={26} />
+            <EnCheckBrandMark size={26} plaque />
           </span>
         )}
         <span className="sb-rail-sep" aria-hidden="true" />
@@ -262,7 +262,7 @@ export default function SidebarUnique({
         <div className="sb-panneau-inner" style={{ width: `${LARGEUR_PANNEAU}px` }}>
           <header className="sb-tete">
             <span className="sb-tete-marque">
-              <EnCheckBrandMark size={22} />
+              <EnCheckBrandMark size={22} plaque />
             </span>
             <span className="sb-tete-copy">
               <strong>En-Check</strong>
