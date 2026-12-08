@@ -93,6 +93,18 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   //  et la feuille a un fond opaque, sans quoi la lisière laisserait voir le
   //  motif jusque sous le papier.
   expect(nu).toMatch(/\.pw-planche \{[^}]*background: var\(--charte-surface\);/)
+
+  //  ═══ LA FEUILLE NE DOIT PAS ROGNER LE MENU RUBRIQUE ═══
+  //  08/12 : « la rubrique ne déroule toujours à l'intérieur du bloc donc on
+  //  ne les voit pas ». Le menu s'ouvrait (aria-expanded, sept options), mais
+  //  `overflow: hidden` sur la planche le COUPAIT net. Aucun test de DOM ne
+  //  peut voir une découpe : on lit donc la règle, comme on lit l'empilement.
+  const planche = (nu.match(/\.pw-planche \{[^}]*\}/) || [''])[0]
+  expect(planche).not.toMatch(/overflow:\s*hidden/)
+  //  et le menu est ancré à SON champ, pas à un `8ch` deviné
+  expect(nu).toMatch(/\.pw-rubrique-badge \{[^}]*position: relative;/)
+  expect(nu).toMatch(/\.pw-rubrique-menu \{[^}]*top: calc\(100% \+ 6px\);/)
+  expect(nu).toMatch(/\.pw-rubrique-menu \{[^}]*left: 0;/)
   expect(nu).toMatch(/\.pw-bandeau button\.pw-retour \{[^}]*width: 36px;/)
   expect(nu).toMatch(/\.pw-bandeau-titre h1 \{[^}]*font-size: 17px;/)
 
@@ -322,6 +334,11 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   expect(menu).toBeTruthy()
   const items = menu.querySelectorAll('.pw-rubrique-menu-item')
   expect(items.length).toBe(7)
+  //  Le 08/12, les sept options existaient déjà et le menu restait invisible :
+  //  c'est la feuille qui le rognait. Le test de DOM ne peut pas le voir, mais
+  //  il tient celui-ci : le panneau est BIEN un enfant du pied, pas du volet.
+  expect(menu.closest('.pw-planche')).toBeTruthy()
+  expect(menu.closest('.pw-fixe')).toBeTruthy()
   expect([...items].map(i => i.textContent.trim())).toEqual(['Préparation', 'Profils salariés', 'Couverture AMO', 'Déclaration AMO', 'Primes & retenues', 'Import variables', 'Fiches calculées'])
   // Sélectionner une autre rubrique
   const profilesItem = [...items].find(i => i.textContent.includes('Profils salariés'))

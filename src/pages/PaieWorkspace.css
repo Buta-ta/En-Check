@@ -284,12 +284,22 @@
     bloc entier dans le motif, plus un mot lisible. C'est `.rt-planche` des
     Retards qui le premier porte ce `z-index: 1` ; on l'applique ici, à la
     lettre. */
+/*  ⚠️ PAS D'`overflow: hidden` ICI — il rognait le menu Rubrique.
+    Le 08/12 : « la rubrique ne déroule toujours à l'intérieur du bloc donc
+    on ne les voit pas ». Le menu s'ouvrait bel et bien (`aria-expanded` à
+    `true`, sept options dans le DOM, la suite le prouvait), mais la planche
+    le ROGNAIT : un menu absolu qui déborde de son ancêtre est coupé net quand
+    cet ancêtre a `overflow: hidden`. Le menu était donc déroulé À L'INTÉRIEUR
+    DU BLOC, invisible.
+    Les coins arrondis restent, sans la découpe : le rayon borne la peinture
+    du seul fond de la planche, et c'est le fond du CADRE qui tient le coin
+    bas-gauche. La forme, elle, ne change pas d'un pixel.
+    (Même choix que `.rt-planche`, des Retards, qui note déjà pourquoi.) */
 .pw-planche {
   position: relative;
   z-index: 1;
   background: var(--charte-surface);
   border-radius: 0 11px 11px 11px;
-  overflow: hidden;
 }
 
 /* ── le premier étage : retour, marque, titre, puis pays et entreprise ── */
@@ -634,12 +644,24 @@
 }
 
 /* le menu Rubrique : même feuille que le champ, ombre dure de 3 px */
+/*  Le menu est ABSOLU DANS SON CHAMP (`.pw-rubrique-badge` porte le
+    `position: relative`) : il se pose donc sous le champ, quelle que soit la
+    largeur de l'étiquette « Rubrique du bloc » — l'ancien `8ch` était une
+    estimation qui ne tombait juste sur aucune largeur d'écran. */
+.pw-rubrique {
+  position: relative;
+}
+.pw-rubrique-badge {
+  position: relative;
+}
 .pw-rubrique-menu {
   position: absolute;
-  top: calc(100% - 10px);
-  left: calc(18px + 8ch);
-  z-index: 50;
-  min-width: 260px;
+  top: calc(100% + 6px);
+  left: 0;
+  right: auto;
+  z-index: 60;
+  min-width: 100%;
+  width: max-content;
   max-width: 340px;
   margin: 0;
   padding: 0;
@@ -736,7 +758,7 @@
   .pw-bandeau-droite { margin-left: 0; flex-wrap: wrap; }
   .pw-rubrique { gap: 10px; padding: 0 12px 10px; }
   .pw-fixe-etat { margin-left: 0; width: 100%; justify-content: space-between; }
-  .pw-rubrique-menu { left: 12px; right: 12px; min-width: 0; max-width: none; }
+  .pw-rubrique-menu { left: 0; right: auto; width: 100%; min-width: 0; max-width: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -759,6 +781,8 @@
 .pw-fixe {
   position: sticky;
   top: 0;
+  /*  Au-dessus du contenu qui glisse dessous — et le menu Rubrique, à 60 dans
+      ce contexte, passe donc devant les volets. */
   z-index: 40;
   background: var(--paie-bg);
   padding: 14px 0 8px;
