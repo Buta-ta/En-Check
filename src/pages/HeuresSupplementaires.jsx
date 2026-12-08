@@ -24,7 +24,7 @@ import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useTheme } from '../contexts/ThemeContext'
-import PageCulturalBand from '../components/PageCulturalBand'
+
 import OvertimeDashboard, {
   OvertimeRulesDrawer,
 } from '../components/OvertimeDashboard'
@@ -621,7 +621,7 @@ export default function HeuresSupplementaires() {
     >
     <div className="ot-page">
       <PageHeader title="Heures supplémentaires" />
-      <PageCulturalBand pathname="/heures-supplementaires" />
+      <div className="ot-bandeau-bogolan" aria-hidden="true" />
       <main className="ot-main">
         {!accessChecked ? (
           <OvertimeLoadingScreen checkingAccess />
@@ -662,7 +662,7 @@ export default function HeuresSupplementaires() {
           </>
         )}
       </main>
-      <PageCulturalBand pathname="/heures-supplementaires" placement="bottom" />
+
       {showSettingsModal && (
         <OvertimeRulesDrawer
           busy={savingSettings}

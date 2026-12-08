@@ -116,6 +116,10 @@ const revokes = {
     enterprise_id: 'ent',
     expire_le: new Date(Date.now() + 30 * 86400000).toISOString(),
     revoque_le: new Date(Date.now() - 86400000).toISOString(),
+    //  ⚠️ RELIÉE : le cas du défaut du 9/12. Sans ce champ, l'écran
+    //  promettait une suppression « définitive » sans dire que la tablette
+    //  resterait refusée — ni qu'elle ne le resterait.
+    device_alias: 'f9486271-4fcf-445f-a695-a4edb5dfb38f',
   },
   active: {
     id: 'ba1',
@@ -147,6 +151,11 @@ it('replaces window.confirm with a styled modal and deletes a revoked borne', as
   const modal = host.querySelector('[role="dialog"]')
   expect(modal).not.toBeNull()
   expect(modal.textContent).toContain('Supprimer définitivement borne-test')
+  //  ⚠️ LE TEXTE DIT CE QUI SURVIT À LA SUPPRESSION. Il promettait
+  //  « irréversible » sans dire que l'identifiant reste consigné : on
+  //  pouvait croire qu'une borne supprimée pouvait repointeur.
+  expect(modal.textContent).toContain('Son identifiant reste consigné')
+  expect(modal.textContent).toContain('ne pourra pas recommencer à pointer')
   await act(async () => {
     const champ = host.querySelector('.aa-modal textarea')
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(

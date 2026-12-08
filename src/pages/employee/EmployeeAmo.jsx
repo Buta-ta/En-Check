@@ -214,14 +214,14 @@ export default function EmployeeAmo() {
   }
 
   return (
-    <EmployeeLayout employee={employee}>
+      <EmployeeLayout tableau employeeTableau={employee}>
       <div className="eamo-page">
-        <button type="button" className="eamo-retour" onClick={() => navigate('/employee')}>
+        <button type="button" className="eamo-retour" onClick={() => navigate(-1)}>
           <ArrowLeft size={15} /> Retour
         </button>
 
         <header className="eamo-entete">
-          <h1 className="eamo-titre">Ma couverture AMO</h1>
+          <h1 className="eamo-titre">Assurance Maladie</h1>
           <p className="eamo-sous-titre">
             L'Assurance Maladie Obligatoire couvre les salariés, leurs conjoints
             et leurs enfants à charge. Voici ce qui est enregistré à votre nom.

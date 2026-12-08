@@ -1,7 +1,17 @@
 /* Tissu Aso-oké attribué à la page des heures supplémentaires. */
 .eh-page { width: min(100%, 1220px); margin: 0 auto; display: grid; gap: var(--charte-espace-5); color: var(--charte-encre); }
 .eh-entete { overflow: hidden; border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-carte); box-shadow: var(--charte-ombre-dure); }
-.eh-bande { height: var(--charte-bande-hauteur); background: var(--charte-tissu) url('/images/heures-aso-oke.svg') repeat-x center; background-size: auto var(--charte-bande-hauteur); }
+.eh-bande {
+  --edb-tissu: var(--charte-espace-5);
+  padding: var(--edb-tissu);
+  border-radius: var(--charte-rayon-champ);
+  background-color: var(--charte-tissu);
+  background-image: url('/images/paie-bogolan-haut.webp'), url('/images/paie-bogolan-haut.webp'), url('/images/bogolan-vertical.webp'), url('/images/bogolan-vertical.webp');
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size: auto var(--edb-tissu), auto var(--edb-tissu), var(--edb-tissu) auto, var(--edb-tissu) auto;
+  box-shadow: var(--charte-ombre-dure);
+}
 .eh-entete-papier { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--charte-espace-4); padding: var(--charte-espace-5); background: var(--charte-surface); border-radius: var(--charte-rayon-carte); }
 .eh-entete h1 { margin: var(--charte-espace-2) 0; font-size: var(--charte-taille-titre); }
 .eh-entete p { margin: 0; color: var(--charte-douce); font-size: var(--charte-taille-corps); }

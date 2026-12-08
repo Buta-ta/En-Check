@@ -1,5 +1,4 @@
 import { Clock, FileClock, ArrowRight } from 'lucide-react'
-import PageCulturalBand from './PageCulturalBand'
 
 export function OvertimeCalculationGuide() {
   return (
@@ -46,10 +45,7 @@ export function OvertimeCalculationGuide() {
 export function OvertimeLoadingScreen({ checkingAccess = false }) {
   return (
     <section className="ot-loading" role="status" aria-live="polite">
-      <PageCulturalBand
-        pathname="/heures-supplementaires"
-        placement="loading"
-      />
+      <div className="ot-bandeau-bogolan" aria-hidden="true" />
       <div className="ot-loading-scene" aria-hidden="true">
         <div className="ot-loading-paper">
           <FileClock size={38} />
@@ -80,7 +76,7 @@ export function OvertimeLoadingScreen({ checkingAccess = false }) {
           ? 'Vérification des droits de votre entreprise.'
           : 'Lecture des pointages et application des règles du planning.'}
       </p>
-      <PageCulturalBand pathname="/heures-supplementaires" placement="bottom" />
+      <div className="ot-bandeau-bogolan ot-bandeau-bogolan--bottom" aria-hidden="true" />
     </section>
   )
 }

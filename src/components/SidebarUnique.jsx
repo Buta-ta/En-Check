@@ -28,6 +28,7 @@ import { useSidebarRepliee } from '../hooks/useSidebarRepliee.jsx'
 import { useLibellesNavigation } from '../hooks/useLibellesNavigation'
 import { appliquerLibelles } from '../services/libellesNavigation'
 import RenommerOnglet from './RenommerOnglet'
+import { useEntrepriseActive } from '../contexts/EntrepriseActiveContext'
 import './SidebarUnique.css'
 
 const LARGEUR_PANNEAU = 254
@@ -43,6 +44,9 @@ export default function SidebarUnique({
   vueActive = '',
   surVue = () => {},
   entreprises = [],
+  /* L'entreprise active provient désormais du contexte partagé
+     (EntrepriseActiveProvider). La prop `entrepriseActive` est ignorée :
+     une seule source de vérité pour toutes les pages. */
   entrepriseActive = null,
   surEntreprise = () => {},
   vueConsolidee = true,
@@ -50,6 +54,10 @@ export default function SidebarUnique({
   admin = null,
 }) {
   const { repliee, basculer, deplier, replier } = useSidebarRepliee()
+  const { entrepriseId, setEntrepriseId } = useEntrepriseActive()
+
+  /* L'entreprise active, résolue depuis le contexte et la liste fournie. */
+  const entrepriseActiveDuContexte = entreprises.find((e) => e && e.id === entrepriseId) || null
 
   /*  LES NOMS PERSONNALISÉS DE L'ENTREPRISE OUVERTE.
       La barre est le SEUL endroit qui affiche les libellés de navigation :
@@ -59,7 +67,7 @@ export default function SidebarUnique({
       change d'une page à l'autre — et le client croirait le renommage perdu.
       Le chargement est NON BLOQUANT : la barre s'affiche d'abord avec les
       noms du produit, les noms personnalisés arrivent ensuite. */
-  const { libelles, relire: relireLibelles } = useLibellesNavigation(entrepriseActive?.id || null)
+  const { libelles, relire: relireLibelles } = useLibellesNavigation(entrepriseActiveDuContexte?.id || null)
   const sectionsAffichees = appliquerLibelles(sections, libelles)
 
   /*  QUI A LE DROIT DE RENOMMER — le crayon n'apparaît que pour eux.
@@ -69,7 +77,7 @@ export default function SidebarUnique({
       responsable, pas un réglage personnel.
       Pas de crayon non plus dans la barre SANS entreprise (l'accueil super-
       admin) : il n'y aurait rien à renommer. */
-  const peutRenommer = Boolean(entrepriseActive?.id)
+  const peutRenommer = Boolean(entrepriseActiveDuContexte?.id)
     && (admin?.role === 'admin' || admin?.role === 'super_admin')
 
   /*  SUR TÉLÉPHONE, LE PIED QUITTE LA RANGÉE POUR LE PANNEAU.
@@ -153,10 +161,10 @@ export default function SidebarUnique({
         {entreprises.length > 0 ? (
           <SelecteurEntreprise
             entreprises={entreprises}
-            active={entrepriseActive}
-            multi={entreprises.length > 1 || !entrepriseActive}
+            active={entrepriseActiveDuContexte}
+            multi={entreprises.length > 1 || !entrepriseActiveDuContexte}
             vueConsolidee={vueConsolidee}
-            surChoix={surEntreprise}
+            surChoix={(entreprise) => setEntrepriseId(entreprise?.id || null)}
           />
         ) : (
           <span className="sb-rail-logo">
@@ -346,7 +354,7 @@ export default function SidebarUnique({
                                 rétablit, et c'est lui que nomme l'infobulle. */}
                             {peutRenommer && (
                               <RenommerOnglet
-                                entrepriseId={entrepriseActive?.id}
+                                entrepriseId={entrepriseActiveDuContexte?.id}
                                 cle={item.path}
                                 label={item.label}
                                 origine={item.libelleOrigine || item.label}
