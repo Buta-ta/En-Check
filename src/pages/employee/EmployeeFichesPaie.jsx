@@ -72,7 +72,7 @@ export default function EmployeeFichesPaie() {
     return CurrencyService.format(amount, currency)
   }
 
-  const handleDownloadPDF = (slip) => {
+  const handleDownloadPDF = async (slip) => {
     try {
       const details = slip.details || {}
       const row = {
@@ -90,18 +90,29 @@ export default function EmployeeFichesPaie() {
 
       const settings = details.settings_snapshot || {}
 
-      PayrollService.generatePayrollSlipPDF(
+      const enterpriseData = {
+        name: details.enterprise_name || 'Entreprise',
+        currency: employee?.enterprise?.currency || slip.currency || details?.currency || null,
+        country_code: employee?.enterprise?.country_code || null,
+      }
+
+      const ok = await PayrollService.generatePayrollSlipPDF(
         row,
         settings,
         details.enterprise_name || 'Entreprise',
         slip.period_start,
-        slip.period_end
+        slip.period_end,
+        enterpriseData
       )
 
-      toast.success('Fiche de paie téléchargée')
+      if (ok) {
+        toast.success('Fiche de paie téléchargée')
+      } else {
+        toast.error('Impossible de générer le bulletin PDF')
+      }
     } catch (err) {
       console.error(err)
-      toast.error('Erreur téléchargement')
+      toast.error('Erreur lors du téléchargement')
     }
   }
 
