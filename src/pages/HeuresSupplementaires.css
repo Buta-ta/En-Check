@@ -1382,3 +1382,20 @@
     morceaux. */
 @media(prefers-reduced-motion:reduce){.ot-page *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media(prefers-reduced-motion:reduce){.ot-loading-scene *{animation:none!important}.ot-loading-paper{transform:rotate(-8deg);opacity:1}.ot-loading-normal,.ot-loading-extra{transform:scaleX(1)}}
+
+/* ───────────  BANDEAU BOGOLAN — remplace l'ancien bandeau culturel ─────────── */
+.ot-bandeau-bogolan {
+  --edb-tissu: var(--charte-espace-5);
+  padding: var(--edb-tissu);
+  border-radius: var(--charte-rayon-champ);
+  background-color: var(--charte-tissu);
+  background-image: url('/images/paie-bogolan-haut.webp'), url('/images/paie-bogolan-haut.webp'), url('/images/bogolan-vertical.webp'), url('/images/bogolan-vertical.webp');
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size: auto var(--edb-tissu), auto var(--edb-tissu), var(--edb-tissu) auto, var(--edb-tissu) auto;
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.ot-bandeau-bogolan--bottom {
+  margin-top: var(--charte-espace-5);
+}
