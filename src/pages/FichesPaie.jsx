@@ -21,7 +21,7 @@ import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
 import CouvertureAmoEnMasse from '../components/CouvertureAmoEnMasse'
-import DeclarationAmo from '../components/DeclarationAmo'
+import DeclarationAmo from '../components/DeclarationAmo'; import RegistrePersonnel from '../components/RegistrePersonnel'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import * as XLSX from 'xlsx'
 import LeaveBalanceService from '../services/leaveBalanceService'
@@ -33,7 +33,7 @@ import {
   Plus, Edit, CreditCard, Smartphone, Landmark, Clock, TrendingUp,
   Gift, Minus, AlertCircle, ChevronDown, ChevronUp, Layers,
   PenTool, Image, RotateCcw, Search, Copy, History, Table,
-  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash, ShieldCheck
+  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash, ShieldCheck, BookOpen
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import PaiePreparation from '../components/PaiePreparation'
@@ -1147,7 +1147,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
           )}
 
           {/* PÉRIODE — les primes, les imports et les fiches sont rattachés à une période */}
-          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && activeTab !== 'amo' && activeTab !== 'amo-declaration' && (
+          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && activeTab !== 'amo' && activeTab !== 'amo-declaration' && activeTab !== 'registre' && (
           <div style={S.periodBar}>
             <div style={S.periodGroup}>
               <FormLabel help="Date de début" example="01/06/2025">Début période</FormLabel>
@@ -1179,6 +1179,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
               { key: 'imports', icon: Upload, label: 'Import variables' },
               { key: 'amo', icon: ShieldCheck, label: 'Couverture AMO' },
               { key: 'amo-declaration', icon: FileText, label: 'Déclaration AMO' },
+              { key: 'registre', icon: BookOpen, label: 'Registre du personnel' },
               { key: 'preview', icon: Eye, label: 'Fiches générées', badge: previewRows.length || null },
             ].map(tab => (
               <button key={tab.key} onClick={() => changerOnglet(tab.key)} style={{ ...S.tabBtn, ...(activeTab === tab.key ? S.tabBtnActive : {}) }}>
@@ -1469,10 +1470,9 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
             </div>
           )}
 
-          {/* ═══ ONGLET COUVERTURE AMO — service `enregistrerAmo` sans écran
-              jusqu'ici : 16 salariés, 0 couverture en base réelle. */}
           {activeTab === 'amo' && <CouvertureAmoEnMasse entrepriseId={entrepriseIdForce} />}
           {activeTab === 'amo-declaration' && <DeclarationAmo entrepriseId={entrepriseIdForce} />}
+          {activeTab === 'registre' && <RegistrePersonnel entrepriseId={entrepriseIdForce} />}
 
           {/* ═══ ONGLET PROFILS ═══ */}
           {activeTab === 'profiles' && (

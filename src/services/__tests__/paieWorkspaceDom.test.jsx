@@ -338,6 +338,13 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   expect(badge.textContent).toContain('Préparation')
   // Le menu est fermé par défaut
   expect(host.querySelector('.pw-rubrique-menu')).toBeNull()
+  // 8 médaillons depuis l'ajout de « Couverture AMO », « Déclaration AMO » et
+  // « Registre du personnel » (08/12/2026). Ce compte est un CONTRAT : il
+  // vérifie que la barre rend bien TOUS les onglets déclarés dans
+  // PAIE_SECTIONS, pas seulement « au moins un ».
+  expect(host.querySelectorAll('.pw-coin-tab')).toHaveLength(8)
+  expect(host.querySelectorAll('.pw-coin-tab[aria-current="page"]')).toHaveLength(1)
+  expect(host.querySelector('[aria-label="Entreprise"]')).toBeTruthy()
   expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('CG')
   // Ouvrir le menu Rubrique
   await act(async () => { badge.click() })
