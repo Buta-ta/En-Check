@@ -764,6 +764,10 @@
 
 /* ── KPIs de l'activité ───────────────────────────────────── */
 
+.e360-carte[aria-label="Activité sur la période"] {
+  container: e360-activity / inline-size;
+}
+
 .e360-kpis {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -799,6 +803,16 @@
 .e360-kpi span {
   font-size: 11px;
   color: var(--rg-faint);
+}
+
+/* Dans une piste étroite, deux rangées gardent les cartes KPI lisibles au lieu
+   d'écraser les quatre en mini-colonnes. La largeur mesurée est celle de la
+   carte d'activité, quelle que soit la coque qui contient la fiche. */
+@container e360-activity (max-width: 420px) {
+  .e360-kpis,
+  .e360-kpis--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ── graphes en barres (à la main) ────────────────────────── */
