@@ -910,7 +910,7 @@ suivre('taches',
           {employesEnt.length >= 1 && (
             <div className="e360-carrousel" role="group" aria-label="Feuilleter les employés">
               {employesEnt.length > 1 && (
-                <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent" disabled={indexActif === 0}>
+                <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent" disabled={indexActif <= 0}>
                   <ChevronLeft size={18} />
                 </button>
               )}
@@ -919,23 +919,35 @@ suivre('taches',
                   {[employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'}
                 </h2>
                 <div className="e360-carrousel-avatars">
-                  {fenetre.map((e, i) => (
+                  {fenetre.length > 0 ? (
+                    fenetre.map((e, i) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        className={`e360-carrousel-avatar${e.id === employee?.id ? ' is-actif' : ''}`}
+                        onClick={() => allerA(indexActif - Math.floor(fenetre.length / 2) + i)}
+                        aria-label={`Ouvrir la fiche de ${[e.first_name, e.last_name].join(' ')}`}
+                      >
+                        {e.photo_url
+                          ? <img src={e.photo_url} alt="" />
+                          : initialesDe(e.first_name, e.last_name)}
+                      </button>
+                    ))
+                  ) : (
                     <button
-                      key={e.id}
                       type="button"
-                      className={`e360-carrousel-avatar${e.id === employee?.id ? ' is-actif' : ''}`}
-                      onClick={() => allerA(indexActif - Math.floor(fenetre.length / 2) + i)}
-                      aria-label={`Ouvrir la fiche de ${[e.first_name, e.last_name].join(' ')}`}
+                      className="e360-carrousel-avatar is-actif"
+                      aria-label={`Fiche de ${[employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'}`}
                     >
-                      {e.photo_url
-                        ? <img src={e.photo_url} alt="" />
-                        : initialesDe(e.first_name, e.last_name)}
+                      {employee?.photo_url
+                        ? <img src={employee.photo_url} alt="" />
+                        : initialesDe(employee?.first_name, employee?.last_name)}
                     </button>
-                  ))}
+                  )}
                 </div>
               </div>
               {employesEnt.length > 1 && (
-                <button type="button" onClick={() => allerA(indexActif + 1)} aria-label="Employé suivant" disabled={indexActif === employesEnt.length - 1}>
+                <button type="button" onClick={() => allerA(indexActif + 1)} aria-label="Employé suivant" disabled={indexActif >= employesEnt.length - 1}>
                   <ChevronRight size={18} />
                 </button>
               )}
