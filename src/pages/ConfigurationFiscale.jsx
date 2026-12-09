@@ -43,6 +43,7 @@ import toast from 'react-hot-toast'
 import { useTheme } from '../contexts/ThemeContext'
 import { palettePaie, stylesPaie } from '../styles/paieTheme'
 import { remplacerConfigurationFiscale } from '../services/fiscalTransactions'
+import { origineDEcriture } from '../lib/origineRegle'
 import PaieKpiCards from '../components/PaieKpiCards'
 import { BarresTranches, CarteGraphique } from '../components/PaieGraphiques'
 import RecapChargement from '../components/PaieRecapChargement'
@@ -540,6 +541,28 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
       return
     }
 
+    /*  🏷️ L'ORIGINE SE DÉDUIT, ELLE NE SE DÉCLARE PAS.
+        Avant : on ne l'écrivait jamais, la base mettait son défaut ('pays'),
+        et encheck_remplacer_par_modele_pays SUPPRIMAIT la cotisation maison
+        au prochain changement de pays. Une entreprise ne pouvait donc pas
+        exercer le droit de créer sa propre règle.
+        On compare à la ligne du pays : création, surcharge, ou copie. */
+    //  ⚠️ On lit la référence côté BASE, pas dans une copie en mémoire :
+    //     le modèle du pays a pu changer depuis l'ouverture de l'écran, et
+    //     c'est la base qui fait foi. Un échec de lecture ne bloque pas
+    //     l'enregistrement : sans référence, le module tranche pour le choix
+    //     sûr (personnalisée → survit au changement de pays).
+    const modelePays = await TaxationService.getCountryConfig(
+      pendingCountryCode || currentCountryCode,
+    ).catch(() => null)
+    const lignePays = (modelePays?.default_contributions || []).find(
+      c => (c.contribution_code || c.code) === (contrib.contribution_code || contrib.code),
+    )
+    const origine = origineDEcriture(
+      { ...contrib, contribution_code: contrib.contribution_code || contrib.code },
+      { valeurPays: lignePays || null, creeParEntreprise: !lignePays },
+    )
+
     setSaving(true)
     try {
       const dataToSave = {
@@ -559,6 +582,8 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
         is_active: contrib.is_active !== false,
         display_order: parseInt(contrib.display_order || 0),
         notes: contrib.notes || null,
+        origine: origine.origine_base,
+        valeur_pays: origine.valeur_pays,
       }
 
       const { error } = await supabase
