@@ -289,9 +289,11 @@
      la largeur réelle du conteneur décide, pas la largeur de la fenêtre. */
   grid-template-columns: 1fr 1fr;
   gap: 14px;
-  /* align-items: stretch par défaut : toutes les colonnes d'une même
-     rangée font la même hauteur (celle de la plus haute). Pas d'alignement
-     en haut qui laisserait un vide sous les colonnes plus courtes. */
+  /* align-items: start : chaque colonne prend sa propre hauteur naturelle.
+     Pas d'étirement forcé à la colonne la plus haute, qui laissait un vide
+     sous « Profil & accès » quand la colonne du milieu (graphique) était
+     plus haute. Les cartes s'étirent toujours en largeur via .e360-col. */
+  align-items: start;
 }
 
 .e360-col {
