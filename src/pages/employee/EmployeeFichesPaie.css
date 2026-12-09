@@ -563,3 +563,13 @@
   background: var(--charte-douce);
 }
 .ef-provenance.is-absente { border-left-color: var(--charte-aplat); }
+
+/*  ⚠️ LA PRISE EN CHARGE DOIT SE DISTINGUER D'UN CALCUL.
+    Un salarié qui voit un net plus élevé que l'addition de ses lignes croit
+    à une erreur — ou à un avantage qu'on lui reprendra. Cette ligne dit que
+    c'est l'employeur qui paie, et que rien ne sera repris. */
+.ef-provenance.is-prise-en-charge {
+  border-left-color: var(--charte-succes);
+  background: var(--charte-douce);
+  color: var(--charte-encre);
+}

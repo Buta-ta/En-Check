@@ -1581,6 +1581,12 @@ class PayrollService {
           //      sait pas, avec son motif. On ne le remplace jamais par la
           //      version du jour, qui pourrait être une autre.
           config_utilisee: taxCalculation.config_utilisee || null,
+          //  ⚠️ LES RÈGLES SONT-ELLES DATÉES ? Un bulletin calculé faute de
+          //     version connue n'est pas faux, il est NON DATÉ. Le taire
+          //     reviendrait à faire passer une absence de preuve pour une
+          //     preuve — le défaut qu'on a passé quatre séances à corriger.
+          regles_datees: taxCalculation.regles_datees === true,
+          regles_datees_motif: taxCalculation.regles_datees_motif || null,
         },
 
         // ═══════════════════════════════════════════════════════════════════
