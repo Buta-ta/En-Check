@@ -299,7 +299,9 @@
 .e360-col {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  align-self: start; /* chaque colonne se cale en haut de sa cellule, jamais etiree a la plus haute */
+  height: auto;
+  min-height: 0;
   min-width: 0;
 }
 
