@@ -1,5 +1,6 @@
 import TaxationService from './taxationService'
 import { supabase } from '../lib/supabase'
+import { diagnostiquerBulletin, ALERTES } from '../lib/integriteBulletin'
 
 export class PayrollDeliveryBlocked extends Error {
   constructor(message) { super(message); this.name = 'PayrollDeliveryBlocked' }
@@ -8,6 +9,25 @@ export class PayrollDeliveryBlocked extends Error {
 // Only this refusal can be acknowledged; structural checks and RLS cannot.
 export class PayrollTaxReviewRequired extends PayrollDeliveryBlocked {
   constructor(message) { super(message); this.name = 'PayrollTaxReviewRequired' }
+}
+
+/**
+ * ⚠️ LE BULLETIN SE CONTREDIT LUI-MÊME — et ce refus-là ne se lève pas.
+ *
+ * MESURE DU 24/10/2026 : les bulletins d'avril d'EN-NOUS portaient
+ * `details.taxation.config.countryCode = 'CMR'` — les règles du CAMEROUN —
+ * sur une entreprise déclarée au Bénin. Impôt retenu 16 806 F au lieu de
+ * 26 660 F. Rien ne comparait ces deux faits, donc rien ne le disait.
+ *
+ * ⚠️ POURQUOI CE REFUS N'EST PAS DÉROGEABLE, contrairement au doute fiscal.
+ *    `PayrollTaxReviewRequired` se lève par une confirmation humaine : c'est
+ *    un DOUTE, et quelqu'un peut l'assumer. Ici il n'y a pas de doute : le
+ *    document dit deux choses incompatibles. Aucune signature ne rend un
+ *    barème camerounais béninois. Le seul chemin est de corriger la cause et
+ *    de recalculer.
+ */
+export class PayrollIncoherent extends PayrollDeliveryBlocked {
+  constructor(message) { super(message); this.name = 'PayrollIncoherent' }
 }
 
 /**
@@ -45,9 +65,30 @@ export async function publishPayrollBatch(rows, buildPayload, {
 } = {}) {
   if (!rows.length) throw new PayrollDeliveryBlocked('Aucune fiche calculée à envoyer.')
   const identities = new Set()
-  const payloads = rows.map(row => {
+  const payloads = rows.map((row, index) => {
     if (!row?.employee?.id) throw new PayrollDeliveryBlocked('Une fiche ne possède pas de salarié identifié. Recalculez les bulletins.')
     const taxUnverified = !!(row.impot_a_verifier || row.taxation?.impot_a_verifier)
+
+    // ── LE BULLETIN SE CONTREDIT-IL ? ───────────────────────────────────
+    //  Placé AVANT le doute fiscal : un bulletin incohérent ne doit pas
+    //  pouvoir être « dérogé » par la confirmation qui lève un doute. On ne
+    //  signe pas au-dessus d'une contradiction.
+    //
+    //  ⚠️ ON NOMME LA FICHE. Le 9/12, un refus portait sur une fiche sur
+    //     huit sans dire laquelle : on cherchait à la main.
+    const integrite = diagnostiquerBulletin(
+      { ...row, details: row.details || { taxation: row.taxation } },
+      { paysEntreprise: row.paysEntreprise ?? row.enterprise?.country_code ?? null },
+    )
+    if (integrite.bloquant) {
+      const nom = row.employee?.last_name || row.employee?.name || `fiche ${index + 1}`
+      const alertes = integrite.alertes.filter(a => a.code === ALERTES.PAYS_INCOHERENT || a.code === ALERTES.AUCUN_BAREME)
+      throw new PayrollIncoherent(
+        `Bulletin refusé pour « ${nom} » : ${alertes.map(a => a.message).join(' ')} `
+        + 'Aucun envoi de ce lot n’a été effectué.',
+      )
+    }
+
     try {
       TaxationService.verifierAvantRemise({ ...row, impot_a_verifier: row.impot_a_verifier || row.taxation?.impot_a_verifier })
     } catch (error) {

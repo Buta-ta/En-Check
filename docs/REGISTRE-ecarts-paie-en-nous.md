@@ -87,6 +87,13 @@ pour le salarié. Ce n'est pas une dette envers le salarié mais envers la
 **CNSS** : elle se règle par une déclaration, pas par un bulletin. Aucun acte
 n'a été pris sur ce point.
 
+> 📄 **Détail complet et chiffres vérifiés :
+> `DETTE-CNSS-avril-2026.md`.** Ce qu'il ajoute, et qui n'était pas mesuré
+> ici : la part **patronale** est aussi fausse (4 500 F au lieu de 40 778 F),
+> soit **42 810 F** de dette totale envers la CNSS pour avril — pas 6 532 F.
+> La question bloquante est simple : *qu'a-t-on déclaré pour avril ?*
+> La base ne le sait pas.
+
 ### b) Mars 2026 n'a jamais été émis
 
 Trois bulletins, `sent_at` nul, aucun numéro — pourtant `status = 'sent'`.
@@ -107,6 +114,13 @@ au Bénin, ces 20 767 F sont eux-mêmes à déclarer, et le calcul boucle.
 l'inventer serait refaire à la main l'erreur qu'on vient de corriger dans le
 moteur.
 
+> 📄 **Le dossier est monté : `③-QUALIFICATION-FISCALE-prise-en-charge.md`.**
+> Il ne tranche pas davantage — il dit ce que chaque réponse change. La
+> réponse A (imposable) oblige à **refaire les deux rectifications** ; la
+> réponse B (non imposable) demande seulement une justification à opposer en
+> contrôle. Tant que la question est ouverte, **le registre ne doit pas être
+> signé** : il attesterait une conclusion qu'on ne peut pas tenir.
+
 ---
 
 ## 4. Ce que le système garantit désormais
@@ -125,15 +139,28 @@ moteur.
 
 ## 5. Ce qui manque encore pour être complet
 
-- **Les règles datées ne sont pas branchées** (travail ④). Le moteur lit
-  toujours la configuration *actuelle*, pas celle de la période. Les
-  recalculs ci-dessus utilisent donc les règles de **décembre 2026**, pas
-  celles d'avril. C'est acceptable ici — le barème béninois n'a pas changé —
-  mais ce n'est pas démontré.
-- **Les 22 versions pays portent toutes `effective_date = 1970-01-01`**.
-  Tant que ce n'est pas daté, « quelle version appliquiez-vous en avril ? »
-  n'a pas de réponse vérifiable.
+- ~~**Les règles datées ne sont pas branchées** (travail ④).~~ **FAIT le
+  24/10/2026.** Le moteur résout la version en vigueur **à la date du
+  bulletin**, et chaque bulletin porte `regles_datees: true/false` avec son
+  motif. Mesure de neutralité avant branchement : 22 pays sur 22 et 3 périodes
+  sur 3 rendaient exactement la configuration du jour — le branchement ne
+  change donc aucun montant aujourd'hui.
+- **Les 22 versions pays portent toujours `effective_date = 1970-01-01`.**
+  C'était un choix assumé le 9/12 (« valable depuis l'origine »), pas un
+  oubli — je ne l'ai donc pas réécrit. Conséquence : « quelle version
+  s'appliquait en avril ? » répond « 1.0, depuis 1970 », ce qui est vrai mais
+  **ne distingue rien**. La base est prête : ajouter une version datée suffit,
+  le moteur la lira.
 - **10 pays n'ont aucun barème** : CF, CV, FR, GN, GQ, ML, NE, NG, TD, TG.
+  Mesuré le 24/10 : ces pays calculent **0 F d'impôt**, mais l'envoi est
+  **bloqué** (`impot_a_verifier` par défaut). Ce n'est donc pas un trou
+  silencieux — c'est une **impasse bloquée**. Mieux vaut ne pas pouvoir
+  envoyer que d'envoyer un impôt nul.
+- ~~**Rien ne confrontait le pays du calcul au pays de l'entreprise.**~~
+  **FAIT le 24/10/2026.** C'est ce qui a laissé passer avril : des règles
+  camerounaises (`CMR`) sur une entreprise béninoise, 8 mois sans alerte.
+  Désormais `payrollDelivery` **refuse** un bulletin calculé avec le barème
+  d'un autre pays, sans dérogation possible (`PayrollIncoherent`).
 
 ---
 
