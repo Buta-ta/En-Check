@@ -2961,6 +2961,16 @@
 
 .empv3-d-etat { margin-top: 8px; }
 
+/* Le badge terminé contient deux heures : le contraindre à la place libre
+   avant la photo, et signaler le texte complet au survol si nécessaire. */
+.empv3-d-etat .ch-badge-tampon {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
 .empv3-d-chips {
   display: flex;
   flex-wrap: wrap;
