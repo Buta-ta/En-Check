@@ -169,6 +169,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  /* DEBUG carrousel : bordure rouge pour vérifier le rendu dans le DOM */
+  border: 4px solid #ff0000;
+  background: #ffff0022;
+  min-height: 60px;
 }
 
 .e360-carrousel > button {
@@ -223,6 +227,9 @@
   padding: 0;
   display: grid;
   place-items: center;
+  /* DEBUG avatar : bordure rouge pour vérifier le rendu dans le DOM */
+  border: 3px solid #ff0000;
+  background: #ff000022;
   /* 11 px / 600 : le réglage des pastilles de l'annuaire, pas un 13 px maison */
   font-family: var(--charte-police);
   font-size: var(--charte-taille-micro);
