@@ -32,6 +32,8 @@ describe('Fiche employé — origine du planning affiché', () => {
   it('affiche l’origine du planning du jour sans reprendre un autre jour du mois', () => {
     expect(page).toContain('const plansEmployeParJour = __internal.construirePlanningsParJour({')
     expect(page).toContain('includeDefaultSchedule: false')
+    expect(page).toContain('planningCustomDefaults: true')
+    expect(page).toContain('onlyScheduledWorkdays: true')
     expect(page).toContain('const planRythme = plansEmployeParJour[dateDuJour] || null')
     expect(page).toContain('d.rythme.sourceLibelle')
     expect(page).toContain('Aucun planning attribué à cet employé aujourd’hui.')
