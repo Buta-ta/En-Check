@@ -13,7 +13,9 @@ const CLE_LOCALSTORAGE = 'last_enterprise_id'
 
 const EntrepriseActiveContext = createContext(null)
 
-export function EntrepriseActiveProvider({ enfants, children }) {
+/*  ⚠️ `children`, PAS `enfants` : ne lire que `enfants` faisait rendre
+    l'application entière vide, sans la moindre erreur (09/12). */
+export function EntrepriseActiveProvider({ children }) {
   const [entrepriseId, setEntrepriseIdEtat] = useState(() => {
     if (typeof window === 'undefined') return null
     return localStorage.getItem(CLE_LOCALSTORAGE) || null
@@ -32,7 +34,7 @@ export function EntrepriseActiveProvider({ enfants, children }) {
 
   return (
     <EntrepriseActiveContext.Provider value={valeur}>
-      {enfants ?? children}
+      {children}
     </EntrepriseActiveContext.Provider>
   )
 }
