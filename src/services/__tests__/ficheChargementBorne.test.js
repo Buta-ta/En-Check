@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 
 const page = readFileSync('src/pages/Employee360.jsx', 'utf8')
+const cssFiche = readFileSync('src/pages/Employee360.css', 'utf8')
 const ecran = readFileSync('src/components/EmployesLoadingScreen.jsx', 'utf8')
 
 const nomsSuivis = [...page.matchAll(/suivre\(\s*'([a-zA-Z]+)'/g)].map((m) => m[1])
@@ -17,6 +18,20 @@ const nomsGroupes = [...blocGroupes.matchAll(/requetes: \[([^\]]+)\]/g)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean))
 
 describe('Fiche employé — écran de chargement sur la progression réelle', () => {
+  it('garde les colonnes à leur hauteur propre sans réduire les cartes en largeur', () => {
+    const grille = cssFiche.slice(cssFiche.indexOf('.e360-grille {'), cssFiche.indexOf('.e360-col {'))
+    const colonne = cssFiche.match(/\.e360-col \{([^}]+)\}/)?.[1] || ''
+    expect(grille).toContain('display: flex')
+    expect(grille).toContain('align-items: flex-start')
+    expect(grille).not.toContain('grid-template-columns')
+    expect(colonne).toContain('flex: 1 1 calc(50% - 7px)')
+    expect(colonne).toContain('flex-direction: column')
+    // Pas d'align-items:flex-start sur la colonne : ses cartes gardent stretch.
+    expect(colonne).not.toContain('align-items: flex-start')
+    expect(cssFiche).toContain('flex-direction: column')
+    expect(cssFiche).toContain('.e360-col:nth-child(2) { flex: 1.3 1 330px; }')
+  })
+
   it('remplace le point pulsant par la scène de l’annuaire', () => {
     expect(page).toContain('<EmployesLoadingScreen')
     expect(page).toContain('etapes={ETAPES_CHARGEMENT_FICHE}')
