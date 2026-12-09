@@ -282,27 +282,27 @@
 /* ── la grille bento ──────────────────────────────────────── */
 
 .e360-grille {
-  display: grid;
-  /* Deux colonnes PAR DÉFAUT — le socle honnête pour un écran de téléphone.
-     Les 3 et 4 colonnes ne viennent plus d'un `minmax` gourmand qui
-     débordait de la page (min. 1 302 px !) mais des @container finaux :
-     la largeur réelle du conteneur décide, pas la largeur de la fenêtre. */
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  /* Modèle A — colonnes indépendantes. Chaque colonne garde sa propre
+     hauteur naturelle, calée en haut, jamais étirée à la plus haute de
+     la rangée. C'est ça qui élimine le vide sous « Profil & accès »
+     quand la colonne du milieu (graphique d'activité) est plus haute.
+     En flexbox, il n'y a pas d'étirement forcé à la hauteur de la
+     rangée (contrairement à CSS Grid où align-items: stretch est le
+     défaut). Les largeurs se partagent équitablement via flex: 1 1 0
+     sur chaque .e360-col. */
   gap: 14px;
-  /* align-items: start : chaque colonne prend sa propre hauteur naturelle.
-     Pas d'étirement forcé à la colonne la plus haute, qui laissait un vide
-     sous « Profil & accès » quand la colonne du milieu (graphique) était
-     plus haute. Les cartes s'étirent toujours en largeur via .e360-col. */
-  align-items: start;
+  align-items: flex-start;
 }
 
 .e360-col {
   display: flex;
   flex-direction: column;
-  align-self: start; /* chaque colonne se cale en haut de sa cellule, jamais etiree a la plus haute */
-  height: auto;
-  min-height: 0;
+  flex: 1 1 0;
+  gap: 14px;
   min-width: 0;
+  min-height: 0;
 }
 
 .e360-carte {
@@ -1649,10 +1649,6 @@
 /* une colonne, la tête respire, les actions prennent le rang ; le carrousel
    des collègues est caché faute de place pour son centrage */
 @container fiche (max-width: 700px) {
-  .e360-grille {
-    grid-template-columns: 1fr;
-  }
-
   .e360-tete {
     flex-wrap: wrap;
   }
@@ -1700,23 +1696,10 @@
   }
 }
 
-/* trois colonnes : identité, un large milieu, une fine */
-@container fiche (min-width: 1021px) and (max-width: 1159px) {
-  .e360-grille {
-    grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.35fr) minmax(230px, 0.9fr);
-  }
-}
-
-/* quatre colonnes, la disposition aimée — mais à des largeurs qui TENENT :
-   le total des minimums fait 1 112 px (pistes 250+330+240+240 + trois trous
-   de 14), contre 1 290 + 42 avant — d'où le défilement horizontal sur un
-   1 456 ordinaire. Le seuil est pris à 1 160, pas au plus juste : la marge
-   de 48 px absorbe les arrondis sans jamais rouvrir le débordement. */
-@container fiche (min-width: 1160px) {
-  .e360-grille {
-    grid-template-columns: minmax(250px, 320px) minmax(330px, 1.3fr) minmax(240px, 1fr) minmax(240px, 1fr);
-  }
-}
+/* Les largeurs des colonnes sont gérées par flex: 1 1 0 sur .e360-col
+   (largeurs égales automatiques : 50% / 33% / 25% selon le nombre de
+   colonnes). Pas de grid-template-columns ici : en flexbox, chaque
+   colonne garde sa propre hauteur naturelle. */
 
 /* ── alerte hebdomadaire ────────────────────────────────────────────────
    Une carte qui n'existe que si l'entreprise a coché « m'alerter » ET qu'une
