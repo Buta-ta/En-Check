@@ -21,15 +21,18 @@ describe('Fiche employé — écran de chargement sur la progression réelle', (
   it('garde les colonnes à leur hauteur propre sans réduire les cartes en largeur', () => {
     const grille = cssFiche.slice(cssFiche.indexOf('.e360-grille {'), cssFiche.indexOf('.e360-col {'))
     const colonne = cssFiche.match(/\.e360-col \{([^}]+)\}/)?.[1] || ''
-    expect(grille).toContain('display: flex')
-    expect(grille).toContain('align-items: flex-start')
-    expect(grille).not.toContain('grid-template-columns')
-    expect(colonne).toContain('flex: 1 1 calc(50% - 7px)')
+    expect(grille).toContain('display: grid')
+    expect(grille).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
+    expect(grille).toContain('align-items: start')
+    expect(colonne).toContain('align-self: start')
+    expect(colonne).toContain('width: 100%')
     expect(colonne).toContain('flex-direction: column')
-    // Pas d'align-items:flex-start sur la colonne : ses cartes gardent stretch.
+    // La colonne remplit sa piste et garde le stretch interne des cartes.
     expect(colonne).not.toContain('align-items: flex-start')
-    expect(cssFiche).toContain('flex-direction: column')
-    expect(cssFiche).toContain('.e360-col:nth-child(2) { flex: 1.3 1 330px; }')
+    expect(cssFiche).toContain('grid-template-columns: minmax(0, 1fr)')
+    expect(cssFiche).toContain('minmax(330px, 1.3fr)')
+    expect(cssFiche).toContain('container: e360-activity / inline-size')
+    expect(cssFiche).toContain('@container e360-activity (max-width: 420px)')
   })
 
   it('remplace le point pulsant par la scène de l’annuaire', () => {

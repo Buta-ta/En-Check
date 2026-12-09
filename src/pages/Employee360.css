@@ -282,26 +282,24 @@
 /* ── la grille bento ──────────────────────────────────────── */
 
 .e360-grille {
-  display: flex;
-  flex-wrap: wrap;
-  /* Deux colonnes PAR DÉFAUT — le socle honnête pour un écran de téléphone.
-     Les seuils des trois et quatre colonnes viennent des @container finaux :
-     la largeur réelle du conteneur décide, pas celle de la fenêtre. */
-  align-items: flex-start;
+  display: grid;
+  /* Deux colonnes par défaut ; les seuils des trois et quatre colonnes sont
+     définis plus bas selon la largeur réelle de la fiche. Les pistes Grid
+     gardent leur largeur, tandis que l'alignement individuel des colonnes
+     évite que la plus haute impose sa hauteur aux autres. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 14px;
 }
 
 .e360-col {
   display: flex;
-  flex: 1 1 calc(50% - 7px);
   flex-direction: column;
-  align-self: start; /* chaque colonne se cale en haut de sa cellule, jamais etiree a la plus haute */
-  height: auto;
-  min-height: 0;
+  align-self: start;
+  width: 100%;
   min-width: 0;
-  /* En ligne, flex-start sur .e360-grille laisse chaque colonne à sa hauteur
-     naturelle. Le stretch par défaut de cette colonne garde ses cartes pleine
-     largeur — ne pas déplacer cet alignement sur .e360-col. */
+  /* La colonne prend toute sa piste ; ses cartes gardent le stretch par défaut
+     et restent donc pleine largeur. */
 }
 
 .e360-carte {
@@ -763,6 +761,10 @@
 
 /* ── KPIs de l'activité ───────────────────────────────────── */
 
+.e360-carte[aria-label="Activité sur la période"] {
+  container: e360-activity / inline-size;
+}
+
 .e360-kpis {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -798,6 +800,16 @@
 .e360-kpi span {
   font-size: 11px;
   color: var(--rg-faint);
+}
+
+/* Dans une piste étroite, deux rangées gardent les cartes KPI lisibles au lieu
+   d'écraser les quatre en mini-colonnes. La largeur mesurée est celle de la
+   carte d'activité, quelle que soit la coque qui contient la fiche. */
+@container e360-activity (max-width: 420px) {
+  .e360-kpis,
+  .e360-kpis--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ── graphes en barres (à la main) ────────────────────────── */
@@ -1649,12 +1661,7 @@
    des collègues est caché faute de place pour son centrage */
 @container fiche (max-width: 700px) {
   .e360-grille {
-    flex-direction: column;
-  }
-
-  .e360-col {
-    flex: none;
-    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .e360-tete {
@@ -1707,28 +1714,18 @@
 /* trois colonnes : identité, un large milieu, une fine */
 @container fiche (min-width: 1021px) and (max-width: 1159px) {
   .e360-grille {
-    flex-wrap: nowrap;
+    grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.35fr) minmax(230px, 0.9fr);
   }
-
-  .e360-col:nth-child(1) { flex: 1 1 240px; }
-  .e360-col:nth-child(2) { flex: 1.35 1 300px; }
-  .e360-col:nth-child(3) { flex: 0.9 1 230px; }
 }
 
 /* quatre colonnes, la disposition aimée — mais à des largeurs qui TENENT :
-   le total des minimums fait 1 112 px (pistes 250+330+240+240 + trois trous
-   de 14), contre 1 290 + 42 avant — d'où le défilement horizontal sur un
-   1 456 ordinaire. Le seuil est pris à 1 160, pas au plus juste : la marge
-   de 48 px absorbe les arrondis sans jamais rouvrir le débordement. */
+   le minimum des pistes est de 1 060 px (250+330+240+240), plus trois trous
+   de 14 px. Le seuil à 1 160 laisse une marge pour les arrondis et évite le
+   débordement horizontal sur un écran ordinaire. */
 @container fiche (min-width: 1160px) {
   .e360-grille {
-    flex-wrap: nowrap;
+    grid-template-columns: minmax(250px, 320px) minmax(330px, 1.3fr) repeat(2, minmax(240px, 1fr));
   }
-
-  .e360-col:nth-child(1) { flex: 1 1 250px; max-width: 320px; }
-  .e360-col:nth-child(2) { flex: 1.3 1 330px; }
-  .e360-col:nth-child(3),
-  .e360-col:nth-child(4) { flex: 1 1 240px; }
 }
 
 /* ── alerte hebdomadaire ────────────────────────────────────────────────
