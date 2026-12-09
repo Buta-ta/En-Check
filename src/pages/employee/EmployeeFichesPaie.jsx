@@ -359,6 +359,21 @@ export default function EmployeeFichesPaie() {
                                 </p>
                               )
                             })()}
+
+                            {/*  ⚠️ LA PRISE EN CHARGE SE DIT, ELLE NE SE DEVINE PAS.
+                                    Décision du 10/12/2026 : l'écart d'impôt d'un
+                                    bulletin mal paramétré est assumé par
+                                    l'employeur, et le net du salarié ne bouge
+                                    pas. Sans cette ligne, le bulletin affiche
+                                    un net que l'addition ne justifie pas — le
+                                    salarié croit à une erreur, ou à un cadeau. */}
+                            {Number(slip.prise_en_charge_employeur || 0) > 0 && (
+                              <p className="ef-provenance is-prise-en-charge">
+                                <strong>Écart d’impôt assumé par l’employeur</strong> —{' '}
+                                {fmt(slip.prise_en_charge_employeur, currency)} payés par l’entreprise
+                                pour que votre net reste inchangé. Ce montant n’est pas déduit de votre salaire.
+                              </p>
+                            )}
                           </div>
                         )}
 
