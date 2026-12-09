@@ -1,7 +1,7 @@
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye, BookOpen } from 'lucide-react'
 import EnCheckBrandMark from '../components/EnCheckBrandMark'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import DrapeauPays from '../components/paie/DrapeauPays'
@@ -18,12 +18,12 @@ import './PaieAfroTech.css'
 import './PaieWorkspace.css'
 
 export const PAIE_SECTIONS = [
-  { id: 'bulletins', label: 'Bulletins', icon: FileText, tabs: [['preparation', 'Préparation'], ['profiles', 'Profils salariés'], ['amo', 'Couverture AMO'], ['amo-declaration', 'Déclaration AMO'], ['allowances', 'Primes & retenues'], ['imports', 'Import variables'], ['preview', 'Fiches calculées']] },
+  { id: 'bulletins', label: 'Bulletins', icon: FileText, tabs: [['preparation', 'Préparation'], ['profiles', 'Profils salariés'], ['amo', 'Couverture AMO'], ['amo-declaration', 'Déclaration AMO'], ['registre', 'Registre du personnel'], ['allowances', 'Primes & retenues'], ['imports', 'Import variables'], ['preview', 'Fiches calculées']] },
   { id: 'fiscal', label: 'Fiscalité', icon: Landmark, tabs: [['pays', 'Vue d’ensemble'], ['contributions', 'Cotisations'], ['taxes', 'Barème'], ['rules', 'Règles fiscales'], ['simulation', 'Simulation']] },
   { id: 'settings', label: 'Paramètres', icon: Settings, tabs: [['settings', 'Moteur & bulletin']] },
 ]
 const LEGACY = { moteur: 'settings', apercu: 'pays', profils: 'profiles', primes: 'allowances', fiches: 'preview' }
-const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, amo: ShieldCheck, 'amo-declaration': FileText, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
+const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, amo: ShieldCheck, 'amo-declaration': FileText, registre: BookOpen, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
 export function paieAccess(enterprise, superAdmin) {
   return { fiscal: superAdmin || enterprise?.module_config_fiscale === true, bulletins: superAdmin || enterprise?.module_fiches_paie === true }
 }

@@ -20,8 +20,8 @@ import PaieDeliveryControl from '../components/PaieDeliveryControl'
 import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
-import CouvertureAmoEmployeur from '../components/CouvertureAmoEmployeur'
-import DeclarationAmo from '../components/DeclarationAmo'
+import CouvertureAmoEnMasse from '../components/CouvertureAmoEnMasse'
+import DeclarationAmo from '../components/DeclarationAmo'; import RegistrePersonnel from '../components/RegistrePersonnel'; import EncartTrousPaie from '../components/EncartTrousPaie'; import { reglagesPourTrous } from '../lib/listeTrousPaie'; import { fabriquerChargeurSoldes } from '../lib/soldesConges'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import * as XLSX from 'xlsx'
 import LeaveBalanceService from '../services/leaveBalanceService'
@@ -33,7 +33,7 @@ import {
   Plus, Edit, CreditCard, Smartphone, Landmark, Clock, TrendingUp,
   Gift, Minus, AlertCircle, ChevronDown, ChevronUp, Layers,
   PenTool, Image, RotateCcw, Search, Copy, History, Table,
-  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash, ShieldCheck
+  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash, ShieldCheck, BookOpen
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import PaiePreparation from '../components/PaiePreparation'
@@ -243,7 +243,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       setDeductionTypes(freshDeductions)
     }
 
-    await loadLeaveBalances(targetEnterpriseId, employeesData, new Date().getFullYear())
+    await loadLeaveBalances(employeesData)
   }
 
   const initPage = async (adminData) => {
@@ -361,24 +361,16 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   // SOLDE CONGÉS
   // ═══════════════════════════════════════════════════════════
 
-const loadLeaveBalances = async (entId, employeesList, year) => {
-  try {
-    const balances = {}
-    await Promise.all(
-      employeesList.map(async (emp) => {
-        const balance = await LeaveBalanceService.getOrCalculateBalance(emp.id, year)
-        balances[emp.id] = {
-          acquired: balance.total_acquired || 0,
-          taken: balance.total_taken || 0,
-          remaining: balance.balance || 0,
-        }
-      })
-    )
-    setLeaveBalances(balances)
-  } catch (err) {
-    console.error('Erreur congés:', err)
+  //  Le calcul vit dans `lib/soldesConges` : il ne lisait rien de la page.
+  const loadLeaveBalances = async (employeesList, anneeFournie) => {
+    try {
+      const lireSolde = (id, year) => LeaveBalanceService.getOrCalculateBalance(id, year)
+      const annee = anneeFournie ?? (periodStart ? new Date(periodStart + 'T12:00:00Z').getFullYear() : new Date().getFullYear())
+      setLeaveBalances(await fabriquerChargeurSoldes({ lireSolde })(employeesList, annee))
+    } catch (err) {
+      console.error('Erreur congés:', err)
+    }
   }
-}
 
   const loadEmployeeAllowancesAndDeductions = useCallback(async (empId) => {
     if (!enterpriseId || !empId) return
@@ -408,7 +400,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
   useEffect(() => {
     if (enterpriseId && employees.length > 0 && settings.leave_days_per_month) {
       const year = periodStart ? new Date(periodStart + 'T12:00:00Z').getFullYear() : new Date().getFullYear()
-      loadLeaveBalances(enterpriseId, employees, year)
+      loadLeaveBalances(employees, year)
     }
   }, [enterpriseId, employees, settings.leave_days_per_month, settings.annual_leave_cap, periodStart])
 
@@ -1110,6 +1102,9 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
           {taxConfirmation && activeTab === 'preview' && <PaieTaxOverrideDialog rows={taxConfirmation.rows} periodStart={periodStart} periodEnd={periodEnd}
             onCancel={() => setTaxConfirmation(null)} onConfirm={() => { const pending = taxConfirmation; setTaxConfirmation(null); return deliverRows(pending.rows, { ...pending.options, taxOverride: { acknowledged: true, confirmedBy: admin?.id } }) }}/>}
           {integre && activeTab === 'preparation' && <PaiePayrollChart key={`${enterpriseId}:${payrollCurrency}`} enterpriseId={enterpriseId} currency={payrollCurrency} revision={sentSlips}/>}
+          {integre && activeTab === 'preparation' && (
+            <EncartTrousPaie salaries={employees} reglages={reglagesPourTrous(settings)} />
+          )}
           {integre && activeTab === 'preparation' && <PaiePreparation
             employees={employees} profiles={profiles} previewRows={previewRows}
             currency={settings.currency} start={periodStart} end={periodEnd}
@@ -1147,7 +1142,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
           )}
 
           {/* PÉRIODE — les primes, les imports et les fiches sont rattachés à une période */}
-          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && activeTab !== 'amo' && activeTab !== 'amo-declaration' && (
+          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && activeTab !== 'amo' && activeTab !== 'amo-declaration' && activeTab !== 'registre' && (
           <div style={S.periodBar}>
             <div style={S.periodGroup}>
               <FormLabel help="Date de début" example="01/06/2025">Début période</FormLabel>
@@ -1179,6 +1174,7 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
               { key: 'imports', icon: Upload, label: 'Import variables' },
               { key: 'amo', icon: ShieldCheck, label: 'Couverture AMO' },
               { key: 'amo-declaration', icon: FileText, label: 'Déclaration AMO' },
+              { key: 'registre', icon: BookOpen, label: 'Registre du personnel' },
               { key: 'preview', icon: Eye, label: 'Fiches générées', badge: previewRows.length || null },
             ].map(tab => (
               <button key={tab.key} onClick={() => changerOnglet(tab.key)} style={{ ...S.tabBtn, ...(activeTab === tab.key ? S.tabBtnActive : {}) }}>
@@ -1191,6 +1187,9 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
           )}
 
           {/* ═══ ONGLET PARAMÈTRES ═══ */}
+          {activeTab === 'settings' && (
+            <EncartTrousPaie salaries={employees} reglages={reglagesPourTrous(settings)} />
+          )}
           {activeTab === 'settings' && (
             <div className="pay-grid-2 pw-settings-layout" style={S.grid2}>
               <div style={S.card} className="pay-card pw-settings-editor">
@@ -1469,10 +1468,9 @@ const loadLeaveBalances = async (entId, employeesList, year) => {
             </div>
           )}
 
-          {/* ═══ ONGLET COUVERTURE AMO — service `enregistrerAmo` sans écran
-              jusqu'ici : 16 salariés, 0 couverture en base réelle. */}
-          {activeTab === 'amo' && <CouvertureAmoEmployeur entrepriseId={entrepriseIdForce} />}
+          {activeTab === 'amo' && <CouvertureAmoEnMasse entrepriseId={entrepriseIdForce} />}
           {activeTab === 'amo-declaration' && <DeclarationAmo entrepriseId={entrepriseIdForce} />}
+          {activeTab === 'registre' && <RegistrePersonnel entrepriseId={entrepriseIdForce} />}
 
           {/* ═══ ONGLET PROFILS ═══ */}
           {activeTab === 'profiles' && (

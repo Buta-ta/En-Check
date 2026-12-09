@@ -18,7 +18,7 @@
 // ═══════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import EmployesLoadingScreen, { EMPLOYES_INTRO_MS } from '../components/EmployesLoadingScreen'
 import { useTheme } from '../contexts/ThemeContext'
@@ -229,7 +229,21 @@ export default function Employee360() {
   const [donnees, setDonnees] = useState(null)
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState(null)
-  const [modalFiche, setModalFiche] = useState(false)
+  /*  LA FICHE S'OUVRE SUR DEMANDE — `?completer=1`
+      ───────────────────────────────────────────────────────────────
+      Les trous de paie (numéro CNPS, type de contrat) se corrigent dans la
+      modale d'édition : la page 360, elle, ne fait que lire. Un lien
+      « Compléter » qui déposerait l'utilisateur sur une fiche en lecture
+      l'obligerait à chercher le bouton « Modifier » — c'est-à-dire à refaire
+      le chemin qu'on vient de lui mâcher.
+
+      ⚠️ L'état se DÉDUIT du paramètre au montage, il ne se fixe pas dans un
+         effet : ouvrir une modale par effet, c'est un rendu de plus, et
+         eslint le signale (`react-hooks/set-state-in-effect`). La modale
+         n'apparaît de toute façon que quand `employee` est chargé — voir le
+         rendu, qui teste les deux. */
+  const [parametres] = useSearchParams()
+  const [modalFiche, setModalFiche] = useState(() => parametres.get('completer') === '1')
   const [badgeOuvert, setBadgeOuvert] = useState(false)
   const [periode, setPeriode] = useState('mois') // « mois » | « annee » — le sélecteur de l'activité
   const rechargementRef = useRef(0)
