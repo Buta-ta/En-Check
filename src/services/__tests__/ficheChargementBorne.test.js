@@ -17,6 +17,18 @@ const blocGroupes = page.slice(
 const nomsGroupes = [...blocGroupes.matchAll(/requetes: \[([^\]]+)\]/g)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean))
 
+describe('Fiche employé — cohérence des données des cartes', () => {
+  it('charge les absences qui chevauchent la période, même si elles ont commencé avant', () => {
+    const debutRequete = page.indexOf(".from('absences')")
+    const finRequete = page.indexOf(".from('encheck_pauses')", debutRequete)
+    const requete = page.slice(debutRequete, finRequete)
+    expect(requete).toContain(".lte('start_date', dateDuJour)")
+    expect(requete).toContain('.or(`end_date.is.null,end_date.gte.${anneeDebut}`)')
+    expect(requete).not.toContain(".gte('start_date', anneeDebut)")
+    expect(requete).not.toContain(".lte('end_date', dateDuJour)")
+  })
+})
+
 describe('Fiche employé — écran de chargement sur la progression réelle', () => {
   it('garde les colonnes à leur hauteur propre sans réduire les cartes en largeur', () => {
     const grille = cssFiche.slice(cssFiche.indexOf('.e360-grille {'), cssFiche.indexOf('.e360-col {'))
