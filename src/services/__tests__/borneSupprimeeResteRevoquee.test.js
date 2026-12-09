@@ -24,6 +24,17 @@ const CHEMIN =
   'supabase/migrations/20261209000001_borne_supprimee_reste_revoquee.sql'
 const SQL = existsSync(CHEMIN) ? readFileSync(CHEMIN, 'utf8') : ''
 
+//  ⚠️ L'EFFACEMENT DE LA DETTE A DÉMÉNAGÉ.
+//  Il vivait dans 000001, qui redéfinissait `lier_appareil` avec TROIS
+//  arguments. Or `create or replace` ne remplace que les fonctions de même
+//  signature : la version à quatre arguments est restée, et l'orpheline à
+//  trois s'est ajoutée à côté — c'est elle que le client appelait, sans les
+//  gardes du 8 décembre. 000002 retire l'orpheline et reporte l'effacement
+//  dans la bonne fonction. C'est donc CE fichier qui porte le comportement.
+const CHEMIN_LIER =
+  'supabase/migrations/20261209000002_lier_une_seule_version.sql'
+const SQL_LIER = existsSync(CHEMIN_LIER) ? readFileSync(CHEMIN_LIER, 'utf8') : ''
+
 //  Le corps d'une fonction, du `create ... function` jusqu'au `$$;` qui la
 //  ferme. Sert à ne PAS confondre deux fonctions qui parlent du même sujet.
 function corps(nom) {
@@ -126,7 +137,9 @@ describe('supprimer une borne ne rouvre pas le pointage', () => {
     //  maudite : une tablette réinstallée pointerait dans le vide pour
     //  toujours, et le premier réflexe serait de purger la table à la main
     //  — ce qui ramènerait exactement le défaut.
-    const lier = corps('encheck_borne_lier_appareil')
+    const lier = SQL_LIER.slice(
+      SQL_LIER.indexOf('function public.encheck_borne_lier_appareil('),
+    )
     expect(lier).toContain(
       'delete from public.pointage_bornes_revoquees where device_alias = v_alias',
     )
