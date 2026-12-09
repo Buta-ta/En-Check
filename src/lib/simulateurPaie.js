@@ -29,6 +29,7 @@
  */
 
 import TaxationService from '../services/taxationService'
+import { baseItsVersCharges, codesDeductiblesPour } from './chargesDeductibles'
 import { ventilerPatronal } from './ventilationPatronale'
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -158,23 +159,30 @@ export const BAREME_6_TRANCHES = Object.freeze([
  *
  * @param {object} rulesBase      les règles du pays (issues de la config)
  * @param {object} choix          le résultat de `choixParDefaut()` modifié
- * @param {number} tauxRisques    le taux de risques professionnels, ou null
+ * @param {number|null} tauxRisques    le taux de risques professionnels, ou null
+ * @param {Array|null} contributionsDisponibles  les cotisations de l'entreprise,
+ *   telles qu'elles existent (`contribution_code`). Sert à traduire la base ITS
+ *   en codes RÉELS : sans elles, on ne peut pas savoir comment cette
+ *   entreprise nomme sa CNSS salariale, et l'on ne déduit rien.
  * @returns {object}              les règles à passer au moteur
  */
-export function reglesEffectives(rulesBase = {}, choix = {}, tauxRisques = null) {
+export function reglesEffectives(rulesBase = {}, choix = {}, tauxRisques = null, contributionsDisponibles = null) {
   const regles = { ...(rulesBase || {}) }
 
   // ── Base de l'ITS : c'est `charges_deductibles` qui la porte.
   //    Le moteur retire de la base les cotisations salariales dont le code
   //    figure dans ce tableau. Ne PAS écrire un second mécanisme.
+  //
+  //    ⚠️ MESURE DU 09/12/2026 : cette ligne écrivait `CNSS_SAL` et
+  //    `AMO_SAL` — deux codes qui n'existent dans AUCUNE table. La paie
+  //    réelle compare les codes à l'identique ; elle ne trouvait rien,
+  //    ne déduisait rien, et ne le disait pas. On traduit donc la base en
+  //    MOTIFS, puis en codes RÉELS lus dans les cotisations de l'entreprise.
   const base = choix.its_base?.valeur || 'brut'
-  if (base === 'brut') {
-    regles.charges_deductibles = []
-  } else if (base === 'brut_cnss') {
-    regles.charges_deductibles = ['CNSS_SAL']
-  } else if (base === 'brut_cnss_amo') {
-    regles.charges_deductibles = ['CNSS_SAL', 'AMO_SAL']
-  }
+  const codesDisponibles = (contributionsDisponibles || rulesBase?.contributions || [])
+    .map(c => c.contribution_code || c.code)
+    .filter(Boolean)
+  regles.charges_deductibles = codesDeductiblesPour(codesDisponibles, baseItsVersCharges(base))
 
   // ── Taux du VPS
   const vps = Number(choix.vps_taux?.valeur)
@@ -294,7 +302,7 @@ export function calculerBulletin({
   // ── AMO : la part salariale se calcule ici, elle n'est pas dans la config.
   const amoCalculee = amoCalculeeDepuis(amo)
 
-  const regles = reglesEffectives(config.calculationRules || {}, choix, tauxRisques)
+  const regles = reglesEffectives(config.calculationRules || {}, choix, tauxRisques, config.contributions || [])
   const cotisations = cotisationsEffectives(config.contributions || [], choix, amoCalculee)
 
   const bareme = choix.its_tranches?.valeur === '6'

@@ -23,6 +23,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { db } from '../../lib/db'
+import { provenanceBulletin } from '../../lib/provenanceBulletin'
 import EmployeeAuthService from '../../services/employeeAuthService'
 import PayrollService from '../../services/payrollService'
 import EmployeeLayout from '../../components/EmployeeLayout'
@@ -343,6 +344,21 @@ export default function EmployeeFichesPaie() {
                                 ))}
                               </div>
                             )}
+
+                            {/*  ⚠️ LA PROVENANCE, SOUS LES CHIFFRES.
+                                  Les tranches ci-dessus disent CE QUI a été
+                                  appliqué ; cette ligne dit DE QUELLE VERSION.
+                                  Elle ne modifie aucun montant et n'accuse
+                                  aucun bulletin passé : un bulletin antérieur
+                                  au 10/12/2026 n'a simplement pas la trace. */}
+                            {(() => {
+                              const prov = provenanceBulletin(taxation.config_utilisee)
+                              return (
+                                <p className={`ef-provenance is-${prov.etat}`}>
+                                  <strong>{prov.titre}</strong> — {prov.detail}
+                                </p>
+                              )
+                            })()}
                           </div>
                         )}
 

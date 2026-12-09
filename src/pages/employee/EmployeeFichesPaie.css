@@ -537,3 +537,29 @@
     width: 100%;
   }
 }
+
+/*  ═══════════════════════════════════════════════════════════════════════
+    LA LIGNE DE PROVENANCE — sous les tranches, jamais au-dessus
+    ═══════════════════════════════════════════════════════════════════════
+    Elle décrit la RÈGLE, pas le montant : typographie plus discrète que les
+    chiffres, pour qu'on ne la lise pas comme une ligne de calcul.
+    Trois états distincts : connue / inconnue / absente (bulletin ancien).
+    Aucune valeur en dur : uniquement les jetons --charte-… (contrôle C1). */
+.ef-provenance {
+  margin: var(--charte-espace-2) 0 0;
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border-radius: var(--charte-rayon-champ);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  background: var(--charte-surface2);
+  color: var(--charte-encre);
+  border-left: 3px solid var(--charte-aplat);
+}
+.ef-provenance strong { font-weight: 600; }
+/*  ⚠️ L'état « inconnue » doit se VOIR : c'est le seul qui demande une
+    action (dater une version pays). « absente » est un héritage assumé. */
+.ef-provenance.is-inconnue {
+  border-left-color: var(--charte-erreur);
+  background: var(--charte-douce);
+}
+.ef-provenance.is-absente { border-left-color: var(--charte-aplat); }

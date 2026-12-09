@@ -189,6 +189,32 @@ it('6. copier refuse une entreprise source vide', async () => {
   expect(r.error).toContain('rien à copier')
 })
 
+it('copier d’une entreprise à l’autre ne prétend pas copier du PAYS', async () => {
+  //  ⚠️ `origine = 'pays'` veut dire : « effaçable au changement de pays, sans
+  //     perte, parce que la source est le pays ». Une ligne recopiée depuis une
+  //     AUTRE entreprise n'a pas cette source-là. La laisser en 'pays' ferait
+  //     disparaître la copie au prochain déménagement — ou, si la source avait
+  //     personnalisé la ligne, ferait refuser l'écriture par le trigger
+  //     (code absent du modèle pays de la cible).
+  etat.tables['enterprise_payroll_contributions'][0] = {
+    ...COTISATIONS[0], origine: 'pays', valeur_pays: null,
+  }
+  const result = await copierConfigurationFiscale('source', 'cible')
+  expect(result.success).toBe(true)
+  const envoi = etat.appels.find(a => a.type === 'rpc').payload
+  expect(envoi.p_contributions.every(c => c.origine === 'personnalisee')).toBe(true)
+  expect(envoi.p_tranches.every(t => t.origine === 'personnalisee')).toBe(true)
+})
+
+it('la copie garde la valeur pays, pour savoir de quoi la copie s’écarte', async () => {
+  etat.tables['enterprise_payroll_contributions'][0] = {
+    ...COTISATIONS[0], origine: 'surcharge', valeur_pays: { rate_employee: 3.6 },
+  }
+  await copierConfigurationFiscale('source', 'cible')
+  const envoi = etat.appels.find(a => a.type === 'rpc').payload
+  expect(envoi.p_contributions[0].valeur_pays).toEqual({ rate_employee: 3.6 })
+})
+
 it('la copie transmet la cible et toutes les données dans un seul appel atomique', async () => {
   const result = await copierConfigurationFiscale('source', 'cible')
   expect(result.success).toBe(true)

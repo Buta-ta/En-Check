@@ -356,3 +356,39 @@ fieldset.pay-volet { padding: 0; margin: 0; border: 0; min-width: 0; }
 
 .pw-delivery-control > p, .pw-delivery-safety { font-size: 12px; line-height: 1.7; color: var(--paie-text-soft); }.pw-delivery-safety { display: flex; align-items: start; gap: 8px; padding-top: 8px; }.pw-delivery-safety svg { flex-shrink: 0; margin-top: 3px; color: var(--paie-amber); }.pw-delivery-notice { margin-top: 12px; padding: 12px; border-radius: 8px; background: var(--paie-bg-soft); border: 1px solid var(--paie-emerald); font-size: 13px; line-height: 1.7; }.pw-delivery-notice.is-error { border-color: var(--paie-coral); }
 @media(max-width:400px) { .pw-delivery-icon { display: none; }.pw-delivery-control { padding: 14px; }.pw-delivery-switch { gap: 8px; } }
+
+/*  ═══════════════════════════════════════════════════════════════════════
+    L'ÉCART ENTRE LA RÈGLE SAISIE ET LA RÈGLE PAYS — trois états distincts
+    ═══════════════════════════════════════════════════════════════════════
+    « Conforme » et « on ne sait pas » ne se ressemblent pas : l'un est une
+    vérification faite, l'autre une vérification impossible (aucune
+    référence pays pour ce code). Les peindre pareil ferait passer une
+    absence de contrôle pour un contrôle réussi.
+    Aucune valeur de repli hexadécimale : ces variables sont la charte. */
+.pi-ecart {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.45;
+  background: var(--paie-bg-soft);
+  color: var(--paie-text-soft);
+  border-left: 3px solid transparent;
+}
+.pi-ecart strong { font-weight: 600; }
+.pi-ecart[data-niveau="ecart"] {
+  background: var(--paie-amber-soft);
+  color: var(--paie-amber-ink);
+  border-left-color: var(--paie-amber);
+}
+.pi-ecart[data-niveau="conforme"] {
+  background: var(--paie-green-soft);
+  color: var(--paie-green);
+}
+.pi-ecart[data-niveau="inconnu"] {
+  background: var(--paie-bg-soft);
+  color: var(--paie-text-soft);
+}
