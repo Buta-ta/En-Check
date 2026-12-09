@@ -43,7 +43,7 @@ import toast from 'react-hot-toast'
 import { useTheme } from '../contexts/ThemeContext'
 import { palettePaie, stylesPaie } from '../styles/paieTheme'
 import { remplacerConfigurationFiscale } from '../services/fiscalTransactions'
-import { origineDEcriture, refusVerrou, entreeCatalogue, estCotisationLegale } from '../lib/origineRegle'
+import { origineDEcriture, refusVerrou, entreeCatalogue, estCotisationLegale, resumeEcarts } from '../lib/origineRegle'
 import PaieKpiCards from '../components/PaieKpiCards'
 import { BarresTranches, CarteGraphique } from '../components/PaieGraphiques'
 import RecapChargement from '../components/PaieRecapChargement'
@@ -1070,6 +1070,26 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
                   La part salariale est déduite du bulletin. La part patronale impacte le coût employeur.
                 </span>
               </div>
+
+              {/*  ⚠️ LA MÉMOIRE DE LA SURCHARGE, AVANT LA LISTE.
+                      Mesure du 10/12/2026 : sur EN-NOUS, il fallait ouvrir
+                      onze cartes pour voir qu'un barème maison remplaçait
+                      celui du pays — alors que la conséquence était de
+                      10 202 F par mois et par salarié.
+                      Le résumé répond à « y a-t-il quelque chose à
+                      regarder ? » sans ouvrir une carte. */}
+              {contributions.length > 0 && (() => {
+                const r = resumeEcarts(
+                  contributions,
+                  modelePays?.default_contributions || [],
+                  { unite: () => 'pourcent' },
+                )
+                return (
+                  <p className="pi-ecart" data-niveau={r.aRegarder ? 'ecart' : (r.inconnus > 0 ? 'inconnu' : 'conforme')}>
+                    <strong>{r.aRegarder ? 'Écart avec le pays' : 'État des règles'}</strong> — {r.phrase}
+                  </p>
+                )
+              })()}
 
               {contributions.length === 0 ? (
                 <div style={S.emptyState}>

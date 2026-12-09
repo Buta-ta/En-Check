@@ -47,6 +47,7 @@ import {
   entreeCatalogue,
   estCotisationLegale,
   ecartEnClair,
+  resumeEcarts,
 } from '../origineRegle'
 
 //  Une cotisation du pays, telle que la base la stocke.
@@ -355,5 +356,88 @@ describe('7. L’écart se dit en français — c’est lui qui manquait en avri
   it('les nombres venus de la base (« 3.60 ») ne créent pas un faux écart', () => {
     const e = ecartEnClair({ ...CNSS_PAYS, rate_employee: '3.60' }, CNSS_PAYS, { unite: 'pourcent' })
     expect(e.niveau).toBe('conforme')
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LA MÉMOIRE DE LA SURCHARGE, EN UNE LIGNE
+//
+// Mesure du 10/12/2026 : sur EN-NOUS, il fallait ouvrir onze cartes pour
+// découvrir qu'un barème maison remplaçait celui du pays. Le résumé doit
+// répondre à « y a-t-il quelque chose à regarder ? » sans qu'on ouvre rien.
+//
+// ⚠️ LES TROIS ÉTATS NE SE FONDENT PAS. Additionner conformes + inconnus
+//    ferait passer une vérification IMPOSSIBLE pour une vérification réussie.
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('resumeEcarts', () => {
+  const pays = [
+    { contribution_code: 'CNSS_SAL', rate_employee: 3.6 },
+    { contribution_code: 'CNSS_PAT', rate_employer: 15.4 },
+    { contribution_code: 'ITS', rate_employee: 15 },
+  ]
+
+  it('compte séparément conformes, écarts et sans-référence', () => {
+    const lignes = [
+      { contribution_code: 'CNSS_SAL', rate_employee: 3.6 },   // conforme
+      { contribution_code: 'CNSS_PAT', rate_employer: 20 },    // écart
+      { contribution_code: 'MAISON', rate_employee: 5 },       // sans référence
+    ]
+    const r = resumeEcarts(lignes, pays, { unite: () => 'pourcent' })
+    expect(r).toMatchObject({ total: 3, conformes: 1, ecarts: 1, inconnus: 1 })
+    expect(r.aRegarder).toBe(true)
+  })
+
+  it('« sans référence » n’est PAS compté comme un écart à regarder', () => {
+    //  ⚠️ Une cotisation maison n'est pas une faute : c'est le modèle pays
+    //     qui ne la connaît pas. L'appeler « écart » alarmerait à tort.
+    const r = resumeEcarts([{ contribution_code: 'MAISON', rate_employee: 5 }], pays)
+    expect(r.inconnus).toBe(1)
+    expect(r.ecarts).toBe(0)
+    expect(r.aRegarder).toBe(false)
+  })
+
+  it('la phrase nomme les trois états dans l’ordre du danger', () => {
+    const r = resumeEcarts(
+      [
+        { contribution_code: 'CNSS_PAT', rate_employer: 20 },
+        { contribution_code: 'MAISON', rate_employee: 5 },
+        { contribution_code: 'CNSS_SAL', rate_employee: 3.6 },
+      ],
+      pays,
+      { unite: () => 'pourcent' },
+    )
+    expect(r.phrase).toMatch(/^1 règle s’écarte du pays · 1 sans référence pays · 1 conforme\.$/)
+  })
+
+  it('le cas réel d’avril : une seule tranche maison à 50 % est UN écart', () => {
+    const tranchesPays = [
+      { bracket_order: 1, tax_rate: 10 },
+      { bracket_order: 2, tax_rate: 15 },
+      { bracket_order: 3, tax_rate: 25 },
+      { bracket_order: 4, tax_rate: 35 },
+    ]
+    const maison = [{ bracket_order: 1, tax_rate: 50 }]
+    const r = resumeEcarts(maison, tranchesPays, { unite: () => 'pourcent' })
+    expect(r.ecarts).toBe(1)
+    expect(r.total).toBe(1)
+  })
+
+  it('aucune règle : la phrase le dit, sans division ni zéro trompeur', () => {
+    const r = resumeEcarts([], pays)
+    expect(r.total).toBe(0)
+    expect(r.phrase).toBe('Aucune règle à comparer pour l’instant.')
+  })
+
+  it('une règle conforme au pluriel s’accorde', () => {
+    const r = resumeEcarts(
+      [
+        { contribution_code: 'CNSS_SAL', rate_employee: 3.6 },
+        { contribution_code: 'CNSS_PAT', rate_employer: 15.4 },
+      ],
+      pays,
+      { unite: () => 'pourcent' },
+    )
+    expect(r.phrase).toMatch(/^2 conformes\.$/)
   })
 })

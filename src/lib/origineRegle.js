@@ -400,3 +400,67 @@ export function ecartEnClair(ligne, pays, { unite = 'montant' } = {}) {
       + 'Cette règle vous appartient : elle restera si le pays change.',
   }
 }
+
+/**
+ * La mémoire de la surcharge, en une ligne.
+ *
+ * ⚠️ POURQUOI UN RÉSUMÉ, ALORS QUE CHAQUE CARTE DIT DÉJÀ SON ÉCART.
+ *    Mesure du 10/12/2026 sur EN-NOUS : le bulletin d'avril avait un barème
+ *    maison, signalé sur sa carte — mais il fallait dérouler la liste et lire
+ *    onze messages pour le savoir. La conséquence chiffrée (10 202 F/mois,
+ *    122 424 F/an par salarié) n'apparaissait nulle part.
+ *    Un écran qui exige qu'on ouvre dix cartes pour comprendre un risque
+ *    n'avertit pas : il documente.
+ *
+ * ⚠️ ON COMPTE LES TROIS ÉTATS SÉPARÉMENT, ON NE LES FOND PAS.
+ *    « conforme » est une vérification faite ; « inconnu » est une
+ *    vérification IMPOSSIBLE (aucune référence pays). Les additionner
+ *    (« 9 règles vérifiées ») ferait passer une absence de contrôle pour un
+ *    contrôle réussi — exactement le défaut qu'on corrige.
+ *
+ * @param {Array} lignes  les règles de l'entreprise
+ * @param {Array} refPays les règles du modèle pays (peut être vide)
+ * @param {{unite?:function}} [options] `unite(ligne)` → 'pourcent' | 'montant'
+ * @returns {{total:number, conformes:number, ecarts:number, inconnus:number,
+ *            aRegarder:boolean, phrase:string}}
+ */
+export function resumeEcarts(lignes = [], refPays = [], { unite = null } = {}) {
+  const parCode = new Map()
+  for (const r of refPays || []) {
+    const cle = r?.contribution_code || r?.code || r?.bracket_order || r?.id
+    if (cle !== undefined && cle !== null) parCode.set(String(cle), r)
+  }
+
+  let conformes = 0
+  let ecarts = 0
+  let inconnus = 0
+
+  for (const ligne of lignes || []) {
+    const cle = ligne?.contribution_code || ligne?.code || ligne?.bracket_order || ligne?.id
+    const ref = parCode.get(String(cle)) || null
+    const u = unite ? unite(ligne) : 'montant'
+    const { niveau } = ecartEnClair(ligne, ref, { unite: u })
+    if (niveau === 'conforme') conformes += 1
+    else if (niveau === 'ecart') ecarts += 1
+    else inconnus += 1
+  }
+
+  const total = conformes + ecarts + inconnus
+  const morceaux = []
+  if (ecarts > 0) morceaux.push(`${ecarts} règle${ecarts > 1 ? 's' : ''} s’écarte${ecarts > 1 ? 'nt' : ''} du pays`)
+  if (inconnus > 0) morceaux.push(`${inconnus} sans référence pays`)
+  if (conformes > 0) morceaux.push(`${conformes} conforme${conformes > 1 ? 's' : ''}`)
+
+  return {
+    total,
+    conformes,
+    ecarts,
+    inconnus,
+    //  ⚠️ `aRegarder` ne compte QUE les écarts : une règle sans référence
+    //     pays n'est pas une faute de l'entreprise, c'est un manque du modèle.
+    aRegarder: ecarts > 0,
+    phrase: total === 0
+      ? 'Aucune règle à comparer pour l’instant.'
+      : (morceaux.length ? morceaux.join(' · ') + '.' : 'Aucune règle.'),
+  }
+}
