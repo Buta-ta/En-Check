@@ -463,7 +463,7 @@ export default function AssistantDock() {
         ) : (
           <>
             <div className="ec-assistant-label">
-              <span><EnCheckBrandMark size={18} /> ASSISTANT EN-CHECK · ON GÈRE !</span>
+              <span><EnCheckBrandMark size={18} plaque /> ASSISTANT EN-CHECK · ON GÈRE !</span>
               <span className="ec-assistant-label-droite">
                 <span className="ec-assistant-label-devise">Converser · Vérifier · Comprendre</span>
                 <button type="button" className="ec-assistant-replier" onClick={() => replierRecherche(true)} aria-expanded="true" aria-controls="ec-assistant-recherche" title="Replier la barre de recherche — elle reste à portée de clic">

@@ -54,8 +54,11 @@ export default defineConfig({
         name: 'En-Check Admin',
         short_name: 'En-Check',
         description: 'Gestion de pointage - Administration',
-        theme_color: '#3D2B1F',
-        background_color: '#E5D4C0',
+        //  08/12 : les deux teintes du manifeste passent aux jetons de D-001.
+        //  L'ancienne barre (#3D2B1F / #E5D4C0) était une paire pré-charthe,
+        //  désaccordée du sable et de l'espresso de l'application.
+        theme_color: '#2A1708',
+        background_color: '#F3E9DA',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',

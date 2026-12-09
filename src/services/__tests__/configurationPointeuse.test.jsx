@@ -27,6 +27,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
+//  09/12 : le rail lit le contexte `EntrepriseActive` (mémoire de l'entreprise,
+//  arrivée dans main). On monte le vrai fournisseur, comme l'application le fait.
+import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 
 import ConfigurationPointeuse from '../../pages/ConfigurationPointeuse'
 import PostePointage from '../../pages/PostePointage'
@@ -325,7 +328,9 @@ async function ouvrir(admin = ADMIN) {
   await act(async () => {
     racine.render(
       <MemoryRouter initialEntries={['/configuration-pointeuse']}>
-        <ConfigurationPointeuse />
+        <EntrepriseActiveProvider>
+          <ConfigurationPointeuse />
+        </EntrepriseActiveProvider>
       </MemoryRouter>,
     )
   })
@@ -337,7 +342,9 @@ async function ouvrirPoste() {
   await act(async () => {
     racine.render(
       <MemoryRouter initialEntries={['/poste']}>
-        <PostePointage />
+        <EntrepriseActiveProvider>
+          <PostePointage />
+        </EntrepriseActiveProvider>
       </MemoryRouter>,
     )
   })

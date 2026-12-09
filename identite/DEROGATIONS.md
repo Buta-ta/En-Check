@@ -32,6 +32,9 @@ Règles :
 
 | DÉR-07 | — | `src/pages/PaieWorkspace.css` (bloc d'en haut, maquette B, 08/12) | Trois `border-radius: 1px` sur les traits de feutre, hors de la liste {6, 8, 11, 12, 999} de D-016 | un trait de feutre est une passe de marqueur, pas un objet : le passer à 6 px arrondirait une trace de marqueur. Le fondateur a choisi la planche où le trait est visible (`maquette-paie-haut-B-intercalaires.png`) | 08/12/2026 | Prochaine rétro du bloc de tête, si la charte admet un rayon de trait |
 
+| DÉR-08 | — | `src/components/EnCheckBrandMark.jsx` (plaque de la marque) | Un disque de fond (`--charte-surface`, rayon 61,5) derrière la marque sur les quatre emplacements à fond espresso | Le boîtier de la tablette est en encre : sur la barre espresso, la marque tombe à **1,04:1** et disparaît. Un logo se doit d'être lisible partout ; le disque est le plus petit fond qui règle ça, et il ne s'allume que là (propriété `plaque`) | 08/12/2026 | Quand la barre latérale passera au sable, ou si la charte admet une version inversée de la marque |
+| DÉR-09 | — | `src/components/EnCheckBrandMark.jsx` (traits de l'empreinte) | L'empreinte de la maquette est un dessin au trait à cinq fils ; la marque n'en garde que **trois arcs**, et la coche est en encre au lieu d'être à cheval sur le cadre | À 22–24 px, cinq fils d'argile se referment en pâté et la marque devient une tache (vérifié au rendu, planche `docs/captures/logo/essai-g-3vs2.png`). Trois arcs gardent le blanc entre eux. La coche en encre tient 14,27:1 ; en argile sur sable, 3,64:1 | 08/12/2026 | À la première refonte de la marque, si une version « détaillée » pour le grand format est demandée |
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |
