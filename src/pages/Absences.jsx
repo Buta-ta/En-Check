@@ -736,6 +736,32 @@ export default function Absences() {
     setLoadingLeaveBalancesPreview(false)
   }
 
+  /*  RAFRAÎCHIR LES SOLDES APRÈS UN GESTE QUI LES CHANGE.
+      Rien en base ne le fait : les trois triggers des absences, des demandes et des
+      soldes n'émettent que des notifications (vérifié en base le 09/12/2026). Le solde
+      d'un employé ne bougeait donc qu'au clic sur « Recalculer tous les soldes », et
+      restait faux entre-temps — un chiffre périmé que rien à l'écran ne signalait.
+
+      Un seul chemin, appelé par les CINQ gestes qui déplacent un solde : approbation
+      d'une demande, enregistrement ou modification d'une absence de congé, changement
+      de statut, suppression d'une absence, suppression d'une demande. Un seul calcul,
+      une seule lecture — la règle de la maison.
+
+      Le recalcul ne bloque jamais le geste : s'il échoue, on le dit et la page garde
+      ce qu'elle a déjà chargé. Un solde en retard se rattrape ; un formulaire perdu,
+      non. */
+  const rafraichirSoldes = useCallback(async (employeeIds = []) => {
+    try {
+      const annee = new Date().getFullYear()
+      const ids = [...new Set((employeeIds || []).filter(Boolean))]
+      await Promise.all(ids.map(id => LeaveBalanceService.recalculateForEmployee(id, annee)))
+      await loadLeaveBalancesPreview()
+    } catch (err) {
+      console.error('Erreur rafraîchissement des soldes:', err)
+      toast.error("Le geste est enregistré, mais les soldes n'ont pas pu être recalculés")
+    }
+  }, [])
+
 
     const handleSaveLeaveConfig = async () => {
     try {
@@ -877,6 +903,11 @@ export default function Absences() {
       setReviewComment('')
       setReviewAction(null)
       await Promise.all([loadLeaveRequests(), loadData()])
+
+      // Un congé approuvé déplace le solde : le recalcul suit, par le chemin unique.
+      if (reviewAction === 'approuve') {
+        await rafraichirSoldes([selectedRequest.employee_id])
+      }
     } catch (err) {
       console.error('Erreur review:', err)
       toast.error('Erreur lors du traitement')
@@ -896,6 +927,8 @@ export default function Absences() {
       )
       loadLeaveRequests()
       loadData()
+      // la demande part avec l'absence qu'elle avait créée : le solde revient aussi
+      await rafraichirSoldes([request?.employee_id])
     } catch (err) {
       console.error('Erreur suppression demande:', err)
       toast.error('Erreur lors de la suppression')
@@ -949,10 +982,24 @@ export default function Absences() {
   // la page calcule, le composant affiche. Le MÊME calcul que celui de la planche des
   // congés restants (`services/congesRestants`), jamais un second : deux affichages
   // d'un nombre se tolèrent, deux calculs non.
+  //
+  // 09/12/2026 — le nombre vient des SOLDES, plus du plafond. La table des soldes
+  // est déjà lue pour le tableau de la configuration (`leaveBalancesPreview`) :
+  // c'est le seul endroit où le service de paie a écrit 24 quand la carte annonçait 30.
+  // Aucun solde chargé → `null`, et l'écran affiche « — » au lieu d'un 30 inventé.
+  const soldesParEmploye = useMemo(() => {
+    if (!leaveBalancesPreview.length) return null
+    const map = {}
+    leaveBalancesPreview.forEach(b => {
+      if (b.employee_id) map[b.employee_id] = b.balance
+    })
+    return map
+  }, [leaveBalancesPreview])
+
   const transat = useMemo(() => ({
-    jours: soldeMoyen({ employes, joursPrisParEmploye, plafond: leaveConfig.annual_leave_cap || 30 }),
+    jours: soldeMoyen({ employes, soldesParEmploye }),
     retour: formatRetourFr(prochainRetour(absences, isoLocal(new Date()))),
-  }), [employes, joursPrisParEmploye, leaveConfig, absences])
+  }), [employes, soldesParEmploye, absences])
 
   // Le geste du retour est celui de la maison (MonEntreprise, fiche employé, annuaire) :
   // on repart D'OÙ L'ON VIENT, et sans historique derrière on atterrit au tableau de
@@ -1129,27 +1176,31 @@ export default function Absences() {
     return map
   }, [leaveRequests, absencesParDemande, conflitParAbsence])
 
-  // les soldes cloués à droite du fil : les mêmes nombres que lit la poutre
-  // (`joursPrisParEmploye`, `annual_leave_cap`), triés du plus court au plus long
+  // les soldes cloués à droite du fil : les mêmes nombres que lit la poutre,
+  // c'est-à-dire les SOLDES calculés (`soldesParEmploye`), triés du plus court au plus
+  // long. Un employé dont le solde n'est pas calculé ne figure pas au fil : afficher
+  // `plafond − pris` pour lui, c'était annoncer 30 à quelqu'un qui en a 24 (09/12/2026).
   const soldesDuFil = useMemo(() => {
     const plafond = leaveConfig.annual_leave_cap || 30
+    if (!soldesParEmploye) return []
     const concernes = new Map()
     leaveRequests.forEach(r => {
       const id = r.employee_id
-      if (id == null) return
-      if (!concernes.has(id)) {
-        concernes.set(id, {
-          id,
-          initiales: `${(r.employees?.first_name || '?')[0]}${(r.employees?.last_name || '?')[0]}`.toUpperCase(),
-          pris: joursPrisParEmploye[id] || 0,
-          plafond,
-          restant: plafond - (joursPrisParEmploye[id] || 0),
-          court: plafond - (joursPrisParEmploye[id] || 0) <= 0,
-        })
-      }
+      if (id == null || concernes.has(id)) return
+      const lu = soldesParEmploye[id]
+      if (lu == null || !Number.isFinite(Number(lu))) return
+      const restant = Math.max(0, Number(lu))
+      concernes.set(id, {
+        id,
+        initiales: `${(r.employees?.first_name || '?')[0]}${(r.employees?.last_name || '?')[0]}`.toUpperCase(),
+        pris: joursPrisParEmploye[id] || 0,
+        plafond,
+        restant,
+        court: restant <= 0,
+      })
     })
     return [...concernes.values()].sort((a, b) => a.restant - b.restant).slice(0, 6)
-  }, [leaveRequests, joursPrisParEmploye, leaveConfig.annual_leave_cap])
+  }, [leaveRequests, joursPrisParEmploye, leaveConfig.annual_leave_cap, soldesParEmploye])
 
   const ouvrirDemande = (d) => {
     if (d.status === 'en_attente') openReviewModal(d, 'approuve')
@@ -1369,6 +1420,10 @@ export default function Absences() {
 
       setShowModal(false)
       loadData()
+      // une absence de congé, approuvée, change le solde de son employé
+      if (record.reason === 'conge' && record.status === 'approuve') {
+        await rafraichirSoldes([record.employee_id])
+      }
     } catch (error) {
       console.error('Erreur sauvegarde:', error)
       toast.error(error.message || 'Erreur lors de l\'enregistrement')
@@ -1378,10 +1433,13 @@ export default function Absences() {
 
   const handleStatusChange = async (id, newStatus) => {
     try {
+      const absence = absences.find(a => a.id === id)
       const { error } = await supabase.from('absences').update({ status: newStatus, updated_at: new Date().toISOString() }).eq('id', id)
       if (error) throw error
       toast.success(newStatus === 'approuve' ? '✅ Approuvée' : '❌ Refusée')
       loadData()
+      // approuver ou refuser un congé déplace le solde dans les deux sens
+      if (absence?.reason === 'conge') await rafraichirSoldes([absence.employee_id])
     } catch {
       toast.error('Erreur changement de statut')
     }
@@ -1404,6 +1462,8 @@ export default function Absences() {
       setShowDeleteModal(false)
       setItemToDelete(null)
       loadData()
+      // les jours repris par la suppression reviennent au solde
+      if (absence?.reason === 'conge') await rafraichirSoldes([absence.employee_id])
     } catch {
       toast.error('Impossible de supprimer')
     }
@@ -1666,7 +1726,7 @@ export default function Absences() {
                 absences={absences}
                 employes={employes}
                 conflitsEnAttente={stats.conflitsPending}
-                joursPrisParEmploye={joursPrisParEmploye}
+                soldesParEmploye={soldesParEmploye}
                 plafondConges={leaveConfig.annual_leave_cap || 30}
                 jours={transat.jours}
                 retour={transat.retour}
@@ -2341,9 +2401,18 @@ export default function Absences() {
           feries={getModalHolidaysInRange().map((d) => ({ date: d, nom: getModalHolidayMap().get(d)?.name || null }))}
           chevauchement={overlapWarning}
           solde={(() => {
-            const pris = joursPrisParEmploye[formData.employee_id] ?? 0
-            const plafond = leaveConfig.annual_leave_cap || 30
-            return { pris, plafond, restant: Math.max(0, plafond - pris) }
+            // Le solde affiché ici est celui des SOLDES, pas `plafond − pris` : le
+            // plafond n'est qu'un maximum, et l'annoncer comme un reste faisait dire
+            // « Reste 30 sur 30 » à un employé qui en avait 24 (09/12/2026). Sans solde
+            // calculé, `null` : le bloc se tait au lieu d'inventer.
+            const id = formData.employee_id
+            const lu = id && soldesParEmploye ? soldesParEmploye[id] : null
+            if (lu == null || !Number.isFinite(Number(lu))) return null
+            return {
+              pris: joursPrisParEmploye[id] ?? 0,
+              plafond: leaveConfig.annual_leave_cap || 30,
+              restant: Math.max(0, Number(lu)),
+            }
           })()}
           onVoirHistorique={(emp) => setShowEmployeeHistory(emp)}
         />
