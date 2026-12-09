@@ -43,6 +43,9 @@ import {
   aChangeParRapportAuPays,
   refusVerrou,
   ORIGINES,
+  CATALOGUE_VERROU,
+  entreeCatalogue,
+  estCotisationLegale,
 } from '../origineRegle'
 
 //  Une cotisation du pays, telle que la base la stocke.
@@ -129,6 +132,82 @@ describe('3. La surcharge garde la trace de ce qu’elle remplace', () => {
   })
 })
 
+describe('4 bis. Le catalogue du verrou dit les DEUX côtés', () => {
+  it('le barème de l’impôt est verrouillé', () => {
+    expect(CATALOGUE_VERROU.bareme_its.modifiable).toBe(false)
+  })
+
+  it('les taux de cotisations légales sont verrouillés', () => {
+    expect(CATALOGUE_VERROU.taux_cotisations_legales.modifiable).toBe(false)
+  })
+
+  it('l’abattement et les arrondis restent MODIFIABLES', () => {
+    //  ⚠️ Un catalogue qui ne verrouille que d'un côté est un catalogue
+    //     incomplet : il laisse croire que tout le reste est interdit.
+    expect(CATALOGUE_VERROU.abattement.modifiable).toBe(true)
+    expect(CATALOGUE_VERROU.arrondis.modifiable).toBe(true)
+  })
+
+  it('chaque entrée porte un motif — un verrou sans raison est arbitraire', () => {
+    for (const e of Object.values(CATALOGUE_VERROU)) {
+      expect(e.motif).toBeTruthy()
+      expect(e.libelle).toBeTruthy()
+    }
+  })
+
+  it('entreeCatalogue retrouve une règle, et rend null pour l’inconnue', () => {
+    expect(entreeCatalogue('bareme_its')).toBe(CATALOGUE_VERROU.bareme_its)
+    expect(entreeCatalogue('regle_qui_n_existe_pas')).toBeNull()
+  })
+})
+
+describe('4 ter. Légale ou maison : où passe la frontière', () => {
+  it('les caisses de sécurité sociale sont légales', () => {
+    for (const c of ['CNSS', 'CNPS', 'CSS', 'PVID', 'cnps_employee', 'css_employee']) {
+      expect(estCotisationLegale(c)).toBe(true)
+    }
+  })
+
+  it('la santé obligatoire est légale', () => {
+    for (const c of ['AMO', 'CAMU']) expect(estCotisationLegale(c)).toBe(true)
+  })
+
+  it('les impôts et redevances assis sur le salaire sont légaux', () => {
+    for (const c of ['ITS', 'IRPP', 'IPM', 'FNE', 'CRTV', 'TOL', 'VPS']) {
+      expect(estCotisationLegale(c)).toBe(true)
+    }
+  })
+
+  it('une cotisation maison reste LIBRE — le verrou ne doit pas surprendre', () => {
+    //  ⚠️ Si le verrou attrapait une mutuelle maison, l'entreprise
+    //     contournerait le logiciel au lieu de l'utiliser.
+    for (const c of ['MUTUELLE_MAISON', 'PRIME_ANCIENNETE', 'AVANTAGE_LOGEMENT']) {
+      expect(estCotisationLegale(c)).toBe(false)
+    }
+  })
+
+  it('« CNSS_SAL » est légal — et ce code n’existe pas en base, ce qui est normal', () => {
+    //  Le motif reconnaît la FAMILLE, pas un code exact : c'est ce qui lui
+    //  permet de tenir quand les codes réels changent (CNSS, cnps_employee…).
+    expect(estCotisationLegale('CNSS_SAL')).toBe(true)
+    expect(estCotisationLegale('AMO_SAL')).toBe(true)
+  })
+
+  it('ne confond pas un code qui CONTIENT le motif avec un code qui commence par lui', () => {
+    expect(estCotisationLegale('MA_MUTUELLE_CNSS')).toBe(false)
+    expect(estCotisationLegale('FOND_CONS')).toBe(false)
+  })
+
+  it('is_mandatory=true fait foi, même sur un code inconnu', () => {
+    expect(estCotisationLegale('MAISON_OBLIGATOIRE', { is_mandatory: true })).toBe(true)
+  })
+
+  it('un code vide n’est pas légal', () => {
+    expect(estCotisationLegale('')).toBe(false)
+    expect(estCotisationLegale(null)).toBe(false)
+  })
+})
+
 describe('4. Le verrou : certaines règles ne se modifient pas', () => {
   it('un barème d’impôt non modifiable refuse l’écriture', () => {
     const r = refusVerrou({ regle: 'bareme_its', modifiable: false }, 'entreprise')
@@ -153,5 +232,62 @@ describe('4. Le verrou : certaines règles ne se modifient pas', () => {
 
   it('une règle de pays qui n’existe pas dans le catalogue est modifiable', () => {
     expect(refusVerrou(null, 'entreprise')).toBeNull()
+  })
+})
+
+describe('5. Le verrou ne s’applique que si le PAYS fournit la règle', () => {
+  it('le barème est refusé quand le pays fournit un barème', () => {
+    const r = refusVerrou(entreeCatalogue('bareme_its'), 'entreprise', { paysFournit: true })
+    expect(r).not.toBeNull()
+  })
+
+  it('le barème est LIBRE quand le pays n’en fournit aucun', () => {
+    //  ⚠️ Mesuré le 9/12/2026 : 10 pays sur 22 (CF, CV, FR, GN, GQ, ML, NE,
+    //     NG, TD, TG) n'ont aucune tranche au modèle. Un verrou inconditionnel
+    //     y interdisait toute saisie — la paie devenait impossible, et le
+    //     message renvoyait vers une « configuration du pays » qui n'avait
+    //     rien à corriger. On ne protège pas une loi qui n'existe pas.
+    expect(refusVerrou(entreeCatalogue('bareme_its'), 'entreprise', { paysFournit: false })).toBeNull()
+  })
+
+  it('par défaut, le verrou s’applique — le silence ne désarme pas la loi', () => {
+    //  L'appelant qui ne dit rien n'obtient pas l'exemption par omission.
+    expect(refusVerrou(entreeCatalogue('bareme_its'), 'entreprise')).not.toBeNull()
+  })
+
+  it('le refus nomme la règle en français et son motif, pas son code technique', () => {
+    const r = refusVerrou(entreeCatalogue('bareme_its'), 'entreprise')
+    expect(r.message).toContain('impôt sur les traitements et salaires')
+    expect(r.message).toContain('loi de finances')
+  })
+
+  it('une règle modifiable reste libre même si le pays la fournit', () => {
+    expect(refusVerrou(entreeCatalogue('abattement'), 'entreprise', { paysFournit: true })).toBeNull()
+  })
+})
+
+describe('6. La tranche fiscale sait d’où elle vient, comme la cotisation', () => {
+  const B = { bracket_name: 'Jusqu’à 60 000', min_amount: 0, max_amount: 60000, tax_rate: 0, bracket_order: 1 }
+
+  it('une tranche créée par l’entreprise est PERSONNELLE', () => {
+    //  ⚠️ L'écran de tranche n'écrivait AUCUNE origine au 133 : la base mettait
+    //     son défaut. Avant le 133 c'était 'pays' (la tranche maison était
+    //     effacée au changement de pays) ; depuis, 'personnalisee' (la copie du
+    //     pays survivait à tort). Les deux sont faux, chacun dans un sens.
+    const e = origineDEcriture(B, { creeParEntreprise: true })
+    expect(e.origine).toBe(ORIGINES.PERSONNALISEE)
+    expect(e.valeur_pays).toBeNull()
+  })
+
+  it('une tranche identique au pays reste une tranche du pays', () => {
+    const e = origineDEcriture({ ...B }, { valeurPays: B, creeParEntreprise: false })
+    expect(e.origine).toBe(ORIGINES.PAYS)
+  })
+
+  it('une tranche dont le taux change est une SURCHARGE qui garde le taux du pays', () => {
+    const e = origineDEcriture({ ...B, tax_rate: 5 }, { valeurPays: B, creeParEntreprise: false })
+    expect(e.origine).toBe(ORIGINES.SURCHARGE)
+    expect(e.valeur_pays.tax_rate).toBe(0)
+    expect(e.origine_base).toBe('personnalisee')
   })
 })

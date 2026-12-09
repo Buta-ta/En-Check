@@ -43,7 +43,7 @@ import toast from 'react-hot-toast'
 import { useTheme } from '../contexts/ThemeContext'
 import { palettePaie, stylesPaie } from '../styles/paieTheme'
 import { remplacerConfigurationFiscale } from '../services/fiscalTransactions'
-import { origineDEcriture } from '../lib/origineRegle'
+import { origineDEcriture, refusVerrou, entreeCatalogue, estCotisationLegale } from '../lib/origineRegle'
 import PaieKpiCards from '../components/PaieKpiCards'
 import { BarresTranches, CarteGraphique } from '../components/PaieGraphiques'
 import RecapChargement from '../components/PaieRecapChargement'
@@ -82,6 +82,11 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
   const [availableCountries, setAvailableCountries] = useState([])
   const [contributions, setContributions] = useState([])
   const [taxBrackets, setTaxBrackets] = useState([])
+  /*  🔒 Le pays fournit-il un barème ? C'est ce qui décide si le verrou
+      s'applique. On le lit au chargement (une fois par entreprise), pas à
+      chaque frappe : le modèle du pays ne change pas entre deux clics.
+      `null` = pas encore su — on n'affiche alors ni ne bloquons rien. */
+  const [paysFournitBareme, setPaysFournitBareme] = useState(null)
   const [calculationRules, setCalculationRules] = useState({})
 
   const [ongletInterne, setOngletInterne] = useState('contributions')
@@ -268,6 +273,17 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
       setRulesSnapshot(config.customRulesSnapshot)
       setLoadError('')
 
+      //  Le verrou du barème dépend du PAYS : sans barème au modèle, il n'y a
+      //  pas de loi à protéger (10 pays sur 22 au 9/12/2026).
+      try {
+        const modele = await TaxationService.getCountryConfig(config.countryCode)
+        setPaysFournitBareme((modele?.default_tax_brackets || []).length > 0)
+      } catch {
+        //  ⚠️ En cas d'échec de lecture, on ne prétend pas savoir : `true`
+        //     serait un verrou sans preuve, `false` une permission sans preuve.
+        setPaysFournitBareme(null)
+      }
+
       // Lu à part : une erreur ici ne doit pas masquer le reste de la config.
       try {
         const risques = await lireTauxRisques(entId)
@@ -453,7 +469,25 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
     })
   }
 
+  /*  🔒 SUPPRIMER N'EST PAS UNE PORTE DE SORTIE DU VERROU.
+      Au 136 on refusait la MODIFICATION d'une cotisation légale, mais le
+      bouton « Supprimer » restait ouvert : on ne pouvait pas changer le taux
+      de la CNSS, on pouvait l'effacer. Une règle que la loi impose et qu'on
+      peut retirer n'est pas verrouillée, elle est décorative.
+      ⚠️ Une cotisation maison reste supprimable : le verrou ne protège que
+      ce qui est légal, et `estCotisationLegale` le dit explicitement. */
+  const refusSuppressionCotisation = (contrib) => {
+    if (!estCotisationLegale(contrib.contribution_code || contrib.code, contrib)) return null
+    return refusVerrou(entreeCatalogue('taux_cotisations_legales'), 'entreprise')
+  }
+
   const handleDeleteContribution = async (contrib) => {
+    const refus = refusSuppressionCotisation(contrib)
+    if (refus) {
+      toast.error(refus.message)
+      return
+    }
+
     openConfirm({
       title: 'Supprimer cette cotisation ?',
       message: `La cotisation "${contrib.contribution_name || contrib.name}" sera supprimée définitivement.`,
@@ -482,6 +516,21 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
   }
 
   const handleDeleteBracket = async (bracket) => {
+    /*  🔒 Même raisonnement que pour les cotisations : on ne peut pas
+        supprimer la tranche que la loi fixe. Et la même exception : si le
+        pays ne fournit aucun barème, il n'y a pas de loi à protéger. */
+    const modeleBareme = await TaxationService.getCountryConfig(
+      pendingCountryCode || currentCountryCode,
+    ).catch(() => null)
+    const paysFournitBareme = (modeleBareme?.default_tax_brackets || []).length > 0
+    const refus = refusVerrou(entreeCatalogue('bareme_its'), 'entreprise', {
+      paysFournit: paysFournitBareme,
+    })
+    if (refus) {
+      toast.error(refus.message)
+      return
+    }
+
     openConfirm({
       title: 'Supprimer cette tranche fiscale ?',
       message: `La tranche "${bracket.bracket_name}" sera supprimée définitivement.`,
@@ -539,6 +588,19 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
     if (validationError) {
       toast.error(validationError)
       return
+    }
+
+    /*  🔒 LES TAUX LÉGAUX NE SE NÉGOCIENT PAS — mais seulement EUX.
+        La CNSS et l'impôt sont fixés par la loi. Une mutuelle complémentaire,
+        une prime, un avantage maison restent libres : c'est la frontière
+        entre « cotisation légale » et « cotisation de l'employeur ». */
+    const codeSaisi = (contrib.contribution_code || contrib.code || '').trim()
+    if (estCotisationLegale(codeSaisi)) {
+      const refus = refusVerrou(entreeCatalogue('taux_cotisations_legales'), 'entreprise')
+      if (refus) {
+        toast.error(refus.message)
+        return
+      }
     }
 
     /*  🏷️ L'ORIGINE SE DÉDUIT, ELLE NE SE DÉCLARE PAS.
@@ -627,8 +689,50 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
       return
     }
 
+    /*  🔒 LE BARÈME DE L'IMPÔT NE SE NÉGOCIE PAS — QUAND LE PAYS LE FIXE.
+        Un barème progressif, c'est la loi fiscale elle-même. Si l'entreprise
+        peut le modifier librement, elle peut décider de son impôt — et le
+        logiciel l'y aiderait en silence. On refuse AVANT d'écrire, en disant
+        pourquoi et où corriger (la configuration du PAYS, pas celle de
+        l'entreprise).
+
+        ⚠️ MAIS SI LE PAYS NE FOURNIT AUCUN BARÈME, IL N'Y A RIEN À PROTÉGER.
+        Mesuré le 9/12/2026 : 10 pays sur 22 (CF, CV, FR, GN, GQ, ML, NE, NG,
+        TD, TG) n'ont pas une seule tranche au modèle. Un verrou inconditionnel
+        y interdisait toute saisie : la paie devenait impossible, et l'écran
+        renvoyait l'entreprise « vers la configuration du pays » — qui n'avait
+        rien à corriger. On ne verrouille pas ce que la loi n'a pas décidé. */
+    const modeleBareme = await TaxationService.getCountryConfig(
+      pendingCountryCode || currentCountryCode,
+    ).catch(() => null)
+    const paysFournitBareme = (modeleBareme?.default_tax_brackets || []).length > 0
+    const refus = refusVerrou(entreeCatalogue('bareme_its'), 'entreprise', {
+      paysFournit: paysFournitBareme,
+    })
+    if (refus) {
+      toast.error(refus.message)
+      return
+    }
+
     setSaving(true)
     try {
+      /*  🏷️ L'ORIGINE SE DÉDUIT, ELLE NE SE DÉCLARE PAS — POUR LES TRANCHES AUSSI.
+          Au 133, seule la cotisation écrivait son origine. La tranche laissait
+          le défaut de colonne (d'abord 'pays', puis 'personnalisee' depuis la
+          migration du 133). Conséquence dans les deux sens :
+            · défaut « pays »  → une tranche MAISON était supprimée au changement
+              de pays, sans un mot ;
+            · défaut « personnalisee » → une copie du pays survivait au changement
+              de pays, en silence.
+          On compare donc à la tranche du pays, comme pour la cotisation. */
+      const tranchePays = (modeleBareme?.default_tax_brackets || []).find(
+        b => Number(b.bracket_order) === Number(bracket.bracket_order),
+      )
+      const origine = origineDEcriture(
+        { ...bracket, tax_type: bracket.tax_type || 'irpp' },
+        { valeurPays: tranchePays || null, creeParEntreprise: !tranchePays },
+      )
+
       const dataToSave = {
         enterprise_id: enterpriseId,
         bracket_name: bracket.bracket_name,
@@ -639,6 +743,8 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
         tax_type: bracket.tax_type || 'irpp',
         bracket_order: parseInt(bracket.bracket_order || 1),
         is_active: bracket.is_active !== false,
+        origine: origine.origine_base,
+        valeur_pays: origine.valeur_pays,
       }
 
       const { error } = await supabase
@@ -682,8 +788,17 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
   const selectedCountryName =
     availableCountries.find(c => c.country_code === pendingCountryCode)?.country_name || 'Pays fiscal'
 
-  const displayedFiscalCountryLabel =
-    pendingFiscalCountryLabel?.trim() || selectedCountryName
+  /*  ⚠️ DEUX LIBELLÉS, ET IL FAUT LES DISTINGUER.
+      `pendingFiscalCountryLabel` est le BROUILLON : ce que l'utilisateur est
+      en train de taper, pas encore enregistré.
+      `currentFiscalCountryLabel` est ce qui est EN BASE, donc ce que la paie
+      appliquera si l'on ferme le tiroir sans enregistrer.
+      Afficher le brouillon comme « libellé actuel » annonçait un changement
+      qui n'avait pas eu lieu. C'est la même faute que « pays et devise
+      incohérents » : l'écran affirmait un état qui n'existait pas encore. */
+  const displayedFiscalCountryLabel = pendingFiscalCountryLabel?.trim() || selectedCountryName
+  const libelleEnregistre = currentFiscalCountryLabel?.trim() || ''
+  const brouillonModifie = pendingFiscalCountryLabel !== currentFiscalCountryLabel
 
   // ⚠️ `simulationExplanation` a été SUPPRIMÉ avec l'ancien aperçu. Il
   //   appelait `calculateIncomeTax` SANS le mois de paie : l'ORTB n'y
@@ -804,7 +919,7 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
           </>}
           {(!integre || activeTab === 'pays') && (<>
           <PaieFiscalGuide />
-          <PaieCountrySummary country={pendingCountryCode} label={pendingFiscalCountryLabel || selectedCountryName} currency={pendingCurrency} onEdit={() => setShowCountryDrawer(true)} />
+          <PaieCountrySummary country={pendingCountryCode} label={displayedFiscalCountryLabel} currency={pendingCurrency} onEdit={() => setShowCountryDrawer(true)} />
           {showCountryDrawer && <PaieDrawer title="Pays, libellé et devise" onClose={() => setShowCountryDrawer(false)} busy={saving} help="Le pays propose une devise. Le libellé change seulement le texte affiché. Enregistrez pour appliquer vos choix." example="Pour le Bénin, la devise suggérée est XOF. Réinitialiser la devise restaure cette suggestion sans convertir les montants.">
           <div className="pi-country-form"><header><h3>Pays, libellé & devise</h3><button onClick={() => setShowCountryDrawer(false)} disabled={saving}>Fermer</button></header>
           <div className="fiscal-grid-2" style={S.countryBar}>
@@ -875,7 +990,10 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
             <span style={{ color: P.texteDoux2, fontSize: 12 }}>
               Le <strong>code pays</strong> est utilisé pour la logique fiscale et les modèles par défaut.
               Le <strong>libellé affiché</strong> sert uniquement à personnaliser le texte visible dans l’interface.
-              Libellé actuel : <strong>{displayedFiscalCountryLabel}</strong>
+              Libellé enregistré : <strong>{libelleEnregistre || 'aucun (le nom du pays est affiché)'}</strong>
+              {brouillonModifie && (
+                <> — brouillon en cours : <strong>{pendingFiscalCountryLabel?.trim() || 'vide'}</strong>, à enregistrer pour l’appliquer.</>
+              )}
             </span>
           </div>
 
@@ -982,10 +1100,50 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
                   </div>
                 </div>
 
-                <button onClick={() => setShowAddBracket(true)} style={S.addBtn}>
-                  <Plus size={16} />
-                  <span>Ajouter une tranche</span>
-                </button>
+                {(() => {
+                  /*  ⚠️ LE BOUTON DOIT DIRE POURQUOI IL REFUSE.
+                      Un bouton qui ouvre un formulaire dont l'enregistrement
+                      est refusé est une humiliation : on saisit cinq champs
+                      pour apprendre, à la fin, qu'on n'avait pas le droit.
+                      On l'annonce donc AVANT le premier clic, avec la raison
+                      et le chemin de correction (la configuration du pays). */
+                  const verrou = refusVerrou(entreeCatalogue('bareme_its'), 'entreprise', {
+                    paysFournit: paysFournitBareme !== false,
+                  })
+                  return (
+                    <button
+                      onClick={() => setShowAddBracket(true)}
+                      style={S.addBtn}
+                      disabled={Boolean(verrou)}
+                      title={verrou ? verrou.message : 'Ajouter une tranche au barème'}
+                    >
+                      <Plus size={16} />
+                      <span>{verrou ? 'Barème fixé par la loi' : 'Ajouter une tranche'}</span>
+                    </button>
+                  )
+                })()}
+
+                {paysFournitBareme === false && (
+                  <div style={S.noteBox}>
+                    <Info size={14} color={P.ambre} />
+                    <span style={{ color: P.texteDoux2, fontSize: 12 }}>
+                      Ce pays n’a <strong>aucun barème</strong> dans la configuration pays.
+                      Vous pouvez donc saisir le vôtre : sans cela, la retenue à la source
+                      ne pourrait pas être calculée. Signalez le barème officiel pour qu’il
+                      devienne la référence du pays.
+                    </span>
+                  </div>
+                )}
+                {paysFournitBareme === true && (
+                  <div style={S.noteBox}>
+                    <Info size={14} color={P.indigo} />
+                    <span style={{ color: P.texteDoux2, fontSize: 12 }}>
+                      Le barème de ce pays est <strong>fixé par la loi</strong> : il ne se
+                      modifie pas ici. Une erreur de taux se corrige dans la configuration
+                      du pays, pas dans celle de l’entreprise.
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div style={S.noteBox}>

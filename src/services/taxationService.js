@@ -1123,6 +1123,13 @@ class TaxationService {
         is_mandatory: c.is_mandatory || false,
         is_active: true,
         display_order: c.display_order ?? i + 1,
+        //  ⚠️ ON DIT D'OÙ ÇA VIENT, EXPLICITEMENT.
+        //     Ce sont des lignes COPIEES du pays : `origine = 'pays'`, et le
+        //     trigger de la base vérifie que le code existe vraiment dans le
+        //     modèle. Sans cette ligne, la base appliquait son défaut
+        //     ('personnalisee' depuis le 133), et le modèle importé devenait
+        //     indestructible au changement de pays. Mesuré le 9/12/2026.
+        origine: 'pays',
       }))
 
       // 2. Tranches fiscales
@@ -1137,6 +1144,11 @@ class TaxationService {
         tax_type: 'irpp',
         bracket_order: b.bracket_order ?? 0,
         is_active: true,
+        //  ⚠️ Même raison que pour les cotisations ci-dessus. Une tranche
+        //     importée du barème du pays est une ligne du pays, donc
+        //     effaçable au changement de pays — sans quoi l'ancien barème
+        //     survivrait au déménagement, en silence.
+        origine: 'pays',
       }))
 
       // ⭐ 3. VALIDER AVANT DE DÉTRUIRE

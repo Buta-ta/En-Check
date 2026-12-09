@@ -156,25 +156,149 @@ export function surchargeDepuisLePays(ligne, valeurPays) {
  *    Le verrou doit être EXPLICITE, comme le « bloc 1 » du droit français :
  *    il existe parce qu'on l'a écrit, pas parce qu'on l'a oublié.
  *
+ * ⚠️ LE VERROU NE S'APPLIQUE QUE SI LE PAYS FOURNIT LA RÈGLE.
+ *    Mesuré le 9/12/2026 : 10 pays sur 22 n'ont AUCUNE tranche au modèle
+ *    (CF, CV, FR, GN, GQ, ML, NE, NG, TD, TG). Un verrou inconditionnel y
+ *    interdisait toute saisie de barème — donc rendait la paie impossible.
+ *    La règle juste est celle du 136 lui-même : on ne verrouille pas une
+ *    décision que la loi n'a pas prise. Si le pays ne fournit pas de barème,
+ *    l'entreprise doit pouvoir saisir le sien (et elle en répond).
+ *
  * @param {{regle:string, modifiable:boolean}|null} entree catalogue
  * @param {string} acteur  'entreprise' | 'admin'
+ * @param {{paysFournit?:boolean}} [contexte]
+ *        `paysFournit: false` → le pays n'a pas cette règle, donc il n'y a
+ *        rien à protéger : l'écriture passe.
  * @returns {{message:string}|null}  null si l'écriture passe
  */
-export function refusVerrou(entree, acteur = 'entreprise') {
+export function refusVerrou(entree, acteur = 'entreprise', { paysFournit = true } = {}) {
   if (!entree) return null
   if (entree.modifiable !== false) return null
+  //  ⚠️ Rien à protéger : le pays ne dit rien sur cette règle.
+  if (paysFournit === false) return null
 
+  const qui = acteur === 'entreprise' ? 'L’entreprise ne peut pas' : 'Vous ne pouvez pas'
   return {
     message:
-      `La règle « ${entree.regle} » ne se modifie pas : elle est fixée par la loi `
-      + `du pays. ${acteur === 'entreprise' ? 'L’entreprise ne peut pas' : 'Vous ne pouvez pas'} `
+      `La règle « ${entree.libelle || entree.regle} » ne se modifie pas : elle est `
+      + `fixée par la loi du pays (${entree.motif || 'règle légale'}). ${qui} `
       + 'en décider à la place du législateur. Si vous pensez que ce taux est faux, '
       + 'signalez-le : c’est la configuration du PAYS qu’il faut corriger, pas celle de l’entreprise.',
   }
 }
 
+/*  ═══════════════════════════════════════════════════════════════════════════
+    LE CATALOGUE DU VERROU — ce que l'entreprise n'a pas le droit de décider
+    ═══════════════════════════════════════════════════════════════════════════
+
+    ⚠️ POURQUOI CERTAINES RÈGLES SONT VERROUILLÉES.
+
+       Un taux d'impôt n'est pas un réglage : c'est une loi. Si l'entreprise
+       peut le changer librement, elle peut décider de ne pas payer d'impôt —
+       et le logiciel devient complice, en silence. Ce n'est pas de la
+       souplesse, c'est un défaut de conception.
+
+       Mais tout n'est pas verrouillé : un abattement conventionnel, une
+       prime, un arrondi interne sont des décisions légitimes de l'employeur.
+       Le verrou doit donc être EXPLICITE, règle par règle.
+
+    ⚠️ LE MODÈLE VIENT DU DROIT FRANÇAIS, ET IL EST PLUS FIN QUE « TOUT OU RIEN ».
+       Le Code du travail distingue trois blocs (art. L.2253-1 à L.2253-3) :
+         · bloc 1 : la branche gagne, l'entreprise ne peut pas déroger ;
+         · bloc 2 : la branche PEUT verrouiller, si elle l'a écrit ;
+         · bloc 3 : l'entreprise gagne, même en moins favorable.
+       Nous gardons l'idée, pas la matière : ici c'est le PAYS qui joue le
+       rôle de la branche.
+
+    ⚠️ L'ABSENCE D'ENTRÉE N'EST PAS UN VERROU (testé dans origineRegle.test.js).
+       Les 22 pays n'ont pas encore de catalogue : présumer verrouillé
+       bloquerait toute personnalisation du jour au lendemain.
+    ═══════════════════════════════════════════════════════════════════════════ */
+export const CATALOGUE_VERROU = Object.freeze({
+  /*  ⚠️ LES TRANCHES DU BARÈME SONT VERROUILLÉES.
+      Un barème progressif est le cœur de la loi fiscale. Autoriser
+      l'entreprise à le modifier, c'est autoriser un impôt sur mesure.
+      Ce qu'elle PEUT faire : choisir son pays, et signaler une erreur. */
+  bareme_its: Object.freeze({
+    regle: 'bareme_its',
+    libelle: 'Barème de l’impôt sur les traitements et salaires',
+    modifiable: false,
+    motif: 'fixé par la loi de finances',
+  }),
+
+  /*  ⚠️ LES TAUX DE COTISATION SOCIALE SONT VERROUILLÉS EUX AUSSI.
+      Ce sont des taux légaux, pas des taux commerciaux. Une entreprise peut
+      négocier une mutuelle complémentaire — elle ne négocie pas la CNSS. */
+  taux_cotisations_legales: Object.freeze({
+    regle: 'taux_cotisations_legales',
+    libelle: 'Taux des cotisations sociales légales',
+    modifiable: false,
+    motif: 'fixés par la loi et les caisses sociales',
+  }),
+
+  /*  ⚠️ CE QUI RESTE MODIFIABLE, ET C'EST VOLONTAIRE.
+      L'abattement conventionnel, les arrondis internes, les primes : ce sont
+      des décisions de l'employeur. Les verrouiller ferait de la paie un
+      logiciel inutilisable. On les liste quand même pour que le catalogue
+      dise les DEUX côtés, et pour qu'aucun développeur n'ait à deviner. */
+  abattement: Object.freeze({
+    regle: 'abattement',
+    libelle: 'Abattement sur la base imposable',
+    modifiable: true,
+    motif: 'peut relever d’un accord d’entreprise',
+  }),
+  arrondis: Object.freeze({
+    regle: 'arrondis',
+    libelle: 'Arrondis de calcul',
+    modifiable: true,
+    motif: 'convention interne, sans incidence sur le droit',
+  }),
+})
+
+/*  ⚠️ QU'EST-CE QU'UNE COTISATION LÉGALE ?
+    C'est une cotisation obligatoire, assise sur le salaire, due à une caisse
+    ou à l'État. Le critère n'est pas le nom : c'est le RATTACHEMENT.
+
+    On reconnaît les codes réels des caisses de la zone (relevé du 9/12/2026) :
+      · sécurité sociale : CNSS, CNPS, CSS, PVID, cnps_employee, css_employee…
+      · santé obligatoire : AMO, CAMU
+      · impôts et redevances assis sur le salaire : ITS, IRPP, IPM, PVID, FNE,
+        CRTV, TOL, VPS (versement patronal sur salaires)
+    ⚠️ Ce n'est PAS une liste d'exceptions « tout sauf » : une cotisation
+    inconnue reste libre. Le verrou ne doit surprendre que sur ce qu'il
+    protège vraiment — surprendre ailleurs ferait contourner le logiciel.
+*/
+const MOTIF_LEGAL = /^(CNSS|CNPS|CSS|PVID|CAMU|AMO|ITS|IRPP|IPM|VFN|FNE|CRTV|TOL|VPS|CNAM|INPS|CNRPS)([_-]|$)/i
+
+/**
+ * La cotisation est-elle légale (donc verrouillée), ou propre à l'employeur ?
+ *
+ * @param {string} code  le code de la cotisation
+ * @param {object=} ligne la ligne complète, si `is_mandatory` est renseigné
+ * @returns {boolean}
+ */
+export function estCotisationLegale(code, ligne = null) {
+  //  ⚠️ `is_mandatory` fait foi quand il est POSÉ : c'est la donnée qui dit
+  //     « cette cotisation est obligatoire ». Le nom du code n'est qu'un
+  //     filet quand la donnée manque.
+  if (ligne && typeof ligne.is_mandatory === 'boolean') {
+    if (ligne.is_mandatory === true) return true
+  }
+  if (!code) return false
+  return MOTIF_LEGAL.test(String(code).trim())
+}
+
+/** Cherche l'entrée du catalogue, ou null si la règle n'y figure pas. */
+export function entreeCatalogue(regle) {
+  const trouvee = Object.values(CATALOGUE_VERROU).find(e => e.regle === regle)
+  return trouvee || null
+}
+
 export default {
   ORIGINES,
+  CATALOGUE_VERROU,
+  entreeCatalogue,
+  estCotisationLegale,
   ORIGINES_EN_BASE,
   aChangeParRapportAuPays,
   origineDEcriture,
