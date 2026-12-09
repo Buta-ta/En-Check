@@ -717,12 +717,23 @@ suivre('taches',
     navigate(`/employes/${emp.id}`)
   }, [employesEnt, navigate])
   const fenetre = useMemo(() => {
-    if (!employesEnt.length) return employee ? [employee] : []
-    const n = employesEnt.length
-    const largeur = 5
-    let debut = indexActif - Math.floor(largeur / 2)
-    debut = ((debut % n) + n) % n
-    return Array.from({ length: Math.min(largeur, n) }, (_, i) => employesEnt[(debut + i) % n])
+    const resultat = !employesEnt.length
+      ? employee ? [employee] : []
+      : Array.from({ length: Math.min(5, employesEnt.length) }, (_, i) => {
+        const n = employesEnt.length
+        let debut = indexActif - Math.floor(5 / 2)
+        debut = ((debut % n) + n) % n
+        return employesEnt[(debut + i) % n]
+      })
+    console.log('[E360-CARROUSEL] fenetre calculée:', {
+      employesEntLength: employesEnt.length,
+      employeeId: employee?.id,
+      employeeNom: [employee?.first_name, employee?.last_name].filter(Boolean).join(' '),
+      indexActif,
+      fenetreLongueur: resultat.length,
+      fenetreIds: resultat.map((e) => e.id),
+    })
+    return resultat
   }, [employesEnt, indexActif, employee])
 
   // ── profil & contact ───────────────────────────────────────
@@ -907,7 +918,14 @@ suivre('taches',
             <h1 className="e360-titre">Fiche employée</h1>
           </div>
 
-          {(employesEnt.length >= 1 || employee) && (
+          {console.log('[E360-CARROUSEL] condition affichage:', {
+            employesEntLength: employesEnt.length,
+            employeeExists: Boolean(employee),
+            employeeId: employee?.id,
+            employeeNom: [employee?.first_name, employee?.last_name].filter(Boolean).join(' '),
+            fenetreLongueur: fenetre.length,
+            montreCarrousel: employesEnt.length >= 1 || Boolean(employee),
+          }), (employesEnt.length >= 1 || employee) && (
             <div className="e360-carrousel" role="group" aria-label="Feuilleter les employés">
               {employesEnt.length > 1 && (
                 <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent" disabled={indexActif <= 0}>
