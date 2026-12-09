@@ -325,7 +325,6 @@ export default function DashboardExperience({
         { label: 'Employés', icon: Users, path: '/employes', show: true, tabKey: 'EMPLOYES' },
         { label: 'Planning', icon: Calendar, path: '/planning', show: isSuperAdmin || modulePlanning, tabKey: 'PLANNING', count: scheduleRequestsPending.length },
         { label: 'Absences', icon: CalendarOff, path: '/absences', show: isSuperAdmin || moduleConges, tabKey: 'ABSENCES' },
-        { label: 'Annonces d’accueil', icon: Megaphone, path: '/annonces-accueil', show: isSuperAdmin },
       ],
     },
     {
@@ -396,6 +395,7 @@ export default function DashboardExperience({
         { label: 'Messages système', icon: Bell, path: '/system-messages', show: true },
         { label: 'Prospection', icon: TrendingUp, path: '/prospection', show: true },
         { label: 'Analytics du site', icon: TrendingUp, path: '/analytics', show: true },
+        { label: 'Annonces d’accueil', icon: Megaphone, path: '/annonces-accueil', show: true },
         // Page de développement : gardée au bas de la rubrique. La garde
         // est portée par la rubrique (super admin) ET répétée ici — c'est
         // ce double cran que contrôle le test de régression source.

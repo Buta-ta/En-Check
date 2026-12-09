@@ -67,7 +67,6 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         { label: 'Employés', icon: Users, path: '/employes', show: true },
         { label: 'Planning', icon: Calendar, path: '/planning', show: moduleActif('module_planning') },
         { label: 'Absences', icon: CalendarOff, path: '/absences', show: moduleActif('module_conges') },
-        { label: 'Annonces d’accueil', icon: Megaphone, path: '/annonces-accueil', show: admin?.role === 'super_admin' },
       ],
     },
     {
@@ -125,6 +124,7 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         { label: 'Messages système', icon: Bell, path: '/system-messages', show: true },
         { label: 'Prospection', icon: TrendingUp, path: '/prospection', show: true },
         { label: 'Analytics du site', icon: TrendingUp, path: '/analytics', show: true },
+        { label: 'Annonces d’accueil', icon: Megaphone, path: '/annonces-accueil', show: true },
         //  La seule copie qui survit a la disparition du projet Supabase.
         //  Placee ICI et pas ailleurs : le fichier exporte contient les
         //  empreintes de mots de passe, donc il vaut la base entiere. Un
