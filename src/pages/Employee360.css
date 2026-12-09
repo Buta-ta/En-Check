@@ -172,15 +172,15 @@
 }
 
 .e360-carrousel > button {
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--charte-rayon-pilule);
   border: var(--charte-trait) solid var(--charte-encre);
   background: var(--charte-surface);
   color: var(--charte-encre);
+  cursor: pointer;
   display: grid;
   place-items: center;
-  cursor: pointer;
   padding: 0;
   transition: background-color 140ms ease;
 }
@@ -189,14 +189,31 @@
   background: var(--charte-surface2);
 }
 
+.e360-carrousel-avec-nom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.e360-carrousel-nom-actif {
+  margin: 0;
+  font-family: var(--charte-police);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
 .e360-carrousel-avatars {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .e360-carrousel-avatar {
-  width: 38px;
-  height: 38px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--charte-rayon-pilule);
   border: var(--charte-trait) solid var(--charte-encre);
   background: var(--charte-surface);
@@ -224,10 +241,11 @@
    le même feutre double que le bloc, en miniature. La photo reste la photo :
    aucun filtre, aucun retouchage (refus du 21/11). */
 .e360-carrousel-avatar.is-actif {
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
   border: var(--charte-trait) solid var(--charte-encre);
-  box-shadow: 2px 2px 0 0 var(--charte-encre);
+  box-shadow: 3px 3px 0 0 var(--charte-encre);
+  background: var(--charte-surface2);
 }
 
 /* ── boutons de la tête ───────────────────────────────────── */
