@@ -14,13 +14,31 @@
 // ═══════════════════════════════════════════════════════════
 
 // Ce qu'il reste de congés, en moyenne, sur l'effectif passé.
-// Formule inchangée depuis la tuile de compteur : un plancher à zéro
-// (personne ne doit un congé négatif), un plafond par défaut, une
-// décimale seulement — l'écran affiche des jours, pas des promesses.
-export function soldeMoyen({ employes = [], joursPrisParEmploye = {}, plafond = 30 } = {}) {
-  const plan = plafond || 30
-  const restants = employes.map((e) => Math.max(0, plan - (joursPrisParEmploye[e.id] ?? 0)))
-  if (!restants.length) return plan
+//
+// ⚠️ CE NOMBRE NE SE DÉDUIT PAS DU PLAFOND. Jusqu'au 09/12/2026 cette
+// fonction faisait `plafond − jours pris` : elle affichait donc le DROIT
+// théorique de l'année entière en le présentant comme un solde. Chez le
+// client, dont la configuration dit 2 j/mois, la carte annonçait 30 quand
+// son tableau des soldes affichait 24 (2 × 12 mois) — six jours de trop,
+// sur un nombre que le RH lit pour décider.
+//
+// La règle de la maison : un chiffre affiché est celui que le service de
+// paie a calculé, ou il n'est pas affiché. On lit donc `balance` sur les
+// soldes, et quand aucun solde n'est chargé on renvoie `null` — l'écran
+// sait dire « — », il ne sait pas dire « 30 par défaut ».
+//
+// `joursPrisParEmploye` et `plafond` restent acceptés pour les appelants
+// existants, mais ne servent plus de base au calcul : le premier ne voit
+// que les congés, le second n'est qu'un maximum.
+export function soldeMoyen({ employes = [], soldesParEmploye = null } = {}) {
+  if (!soldesParEmploye) return null
+  const restants = employes
+    .map((e) => soldesParEmploye[e.id])
+    // un employé sans solde calculé ne compte ni au numérateur ni au
+    // dénominateur : une moyenne se fait sur ceux qu'on sait lire
+    .filter((n) => Number.isFinite(Number(n)))
+    .map((n) => Math.max(0, Number(n)))
+  if (!restants.length) return null
   return Math.round((restants.reduce((somme, n) => somme + n, 0) / restants.length) * 10) / 10
 }
 

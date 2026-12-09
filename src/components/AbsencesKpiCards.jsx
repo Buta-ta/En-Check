@@ -152,7 +152,7 @@ export default function AbsencesKpiCards({
   absences = [],
   employes = [],
   conflitsEnAttente = 0,
-  joursPrisParEmploye = {},
+  soldesParEmploye = null,
   plafondConges = 30,
   // Le solde que portait le transat, et le jour du prochain retour. Ils entrent par
   // props parce que la PAGE les calcule déjà (`transat`) : les re-calculer ici serait
@@ -217,9 +217,13 @@ export default function AbsencesKpiCards({
     // transat, maquette E du 27/11) suspend le MÊME nombre. Deux affichages d'un
     // chiffre, oui ; deux calculs d'un même chiffre, jamais — l'un des deux finirait
     // par rester faux le jour où l'autre est corrigé.
+    // Le solde vient des SOLDES, passés par la page :
+    // c'est le chiffre que le service de paie a calculé, avec la vraie acquisition
+    // (2 j/mois chez le client) et les vrais jours pris. `null` quand rien n'est
+    // chargé — la planche affiche alors « — », jamais un plafond déguisé en solde.
     const plafond = plafondConges || 30
-    const solde = soldeMoyen({ employes, joursPrisParEmploye, plafond })
-    const tauxConges = Math.round((solde / plafond) * 1000) / 10
+    const solde = soldeMoyen({ employes, soldesParEmploye })
+    const tauxConges = solde == null ? null : Math.round((solde / plafond) * 1000) / 10
 
     const enAttente = absences.filter((a) => (a.status || 'approuve') === 'en_attente').length
 
@@ -241,7 +245,7 @@ export default function AbsencesKpiCards({
         return debut <= aujourdhui && aujourdhui <= fin && (a.status || 'approuve') !== 'refuse'
       }).length,
     }
-  }, [absences, employes, joursPrisParEmploye, plafondConges])
+  }, [absences, employes, soldesParEmploye, plafondConges])
 
   const apercu = mesures.absents.slice(0, 4)
   const enPlus = mesures.absents.length - apercu.length
@@ -290,15 +294,27 @@ export default function AbsencesKpiCards({
 
         {/* 4. Congés restants. Le MÊME nombre que celui que le transat porte au creux
             de sa corde — deux affichages, un seul calcul (`soldeMoyen`). La redite est
-            voulue par la maquette : ici on la lit, plus loin on la voit pendre. */}
-        <Planche
-          testId="abs-kpi-conges"
-          valeur={mesures.soldeMoyen}
-          suffixe="j"
-          label="Congés restants (moyenne)"
-          precision={`plafond ${mesures.plafond} jours · ${mesures.tauxConges} % encore disponible`}
-          jauge={mesures.tauxConges}
-        />
+            voulue par la maquette : ici on la lit, plus loin on la voit pendre.
+            Sans solde chargé, la planche dit « — » : elle ne remplit pas son canevas
+            avec le plafond, ce qui était exactement le défaut du 09/12 (30 affiché
+            pour 24 réel). */}
+        {mesures.soldeMoyen == null ? (
+          <Planche
+            testId="abs-kpi-conges"
+            valeur="—"
+            label="Congés restants (moyenne)"
+            precision="soldes non chargés — lancez un recalcul pour dater ce nombre"
+          />
+        ) : (
+          <Planche
+            testId="abs-kpi-conges"
+            valeur={mesures.soldeMoyen}
+            suffixe="j"
+            label="Congés restants (moyenne)"
+            precision={`moyenne de l'effectif · ${mesures.tauxConges} % du plafond de ${mesures.plafond} j`}
+            jauge={mesures.tauxConges}
+          />
+        )}
 
         {/* 5. LE SOLDE, jadis porté à cru par le transat au-dessus de la rangée. R1 le
             veut PENDU avec les autres : même nombre, même calcul, une planche de plus.
@@ -317,7 +333,7 @@ export default function AbsencesKpiCards({
             valeur={jours}
             suffixe="j"
             label="Jours de congé qui restent"
-            precision={`plafond ${mesures.plafond} jours · moyenne de l'effectif`}
+            precision="moyenne de l'effectif · lue sur les soldes calculés"
           >
             {retour && (
               <span className="abs-planche-note" data-testid="abs-kpi-retour">
