@@ -10,9 +10,39 @@ export class PayrollTaxReviewRequired extends PayrollDeliveryBlocked {
   constructor(message) { super(message); this.name = 'PayrollTaxReviewRequired' }
 }
 
+/**
+ * ⚠️ REMPLACER N'EST PAS ÉCRASER — mesuré le 10/12/2026.
+ *
+ * `publishPayrollBatch` faisait un `upsert` sur (entreprise, salarié, période).
+ * Renvoyer un bulletin recalculé ÉCRASAIT donc l'original EN PLACE : son
+ * numéro (`FP-202604-0001`), sa date d'envoi du 15/04/2026 et le PDF déjà
+ * remis au salarié pointaient vers un document qui n'existait plus.
+ *
+ * Depuis la migration `rectification_bulletins`, un bulletin qui occupe sa
+ * période porte `est_vivant = true`. Le remplacer proprement, c'est :
+ *
+ *   ① constater qu'un bulletin vivant occupe déjà la place ;
+ *   ② le LIBÉRER (`est_vivant = false`) — sa ligne, son numéro et sa date
+ *      d'envoi survivent, et la base en garde une copie dans
+ *      `employee_payslips_archive` ;
+ *   ③ insérer le nouveau À CÔTÉ, avec `is_rectification = true` et
+ *      `original_payslip_id` renseigné.
+ *
+ * ⚠️ ET SI L'ON NE SAIT PAS SI LA PLACE EST OCCUPÉE, ON N'ÉCRIT PAS.
+ *    Une lecture qui échoue n'est pas « aucune ligne ». On refuse le lot
+ *    entier plutôt que d'écraser à l'aveugle : le pire scénario est un
+ *    bulletin remis qui disparaît sans trace, et c'est exactement ce que ce
+ *    code existe pour empêcher.
+ */
+export class PayrollPeriodOccupied extends PayrollDeliveryBlocked {
+  constructor(message) { super(message); this.name = 'PayrollPeriodOccupied' }
+}
+
 /** verifierAvantRemise succeeds with void, and rejects by throwing — never a result object.
  * Preflight the ENTIRE batch before the single atomic database statement. */
-export async function publishPayrollBatch(rows, buildPayload, { automatic = false, taxOverride = null, isCurrent = () => true } = {}) {
+export async function publishPayrollBatch(rows, buildPayload, {
+  automatic = false, taxOverride = null, isCurrent = () => true, rectifier = true,
+} = {}) {
   if (!rows.length) throw new PayrollDeliveryBlocked('Aucune fiche calculée à envoyer.')
   const identities = new Set()
   const payloads = rows.map(row => {
@@ -48,10 +78,87 @@ export async function publishPayrollBatch(rows, buildPayload, { automatic = fals
     return payload
   })
   if (!isCurrent()) throw new PayrollDeliveryBlocked('Le contexte de calcul a changé. Recalculez avant envoi.')
-  // A single upsert: no subset is sent if the statement is rejected by validation/RLS.
-  const { error } = await supabase.from('employee_payslips').upsert(payloads, {
-    onConflict: 'enterprise_id,employee_id,period_start,period_end',
+
+  // ── QUI OCCUPE DÉJÀ SA PÉRIODE ? ────────────────────────────────────────
+  //  Une seule lecture pour tout le lot : on demande les bulletins vivants
+  //  des couples (salarié, période) concernés, société par société.
+  const parEntreprise = new Map()
+  for (const p of payloads) {
+    const liste = parEntreprise.get(p.enterprise_id) || []
+    liste.push(p)
+    parEntreprise.set(p.enterprise_id, liste)
+  }
+
+  const occupations = []
+  for (const [enterpriseId, lot] of parEntreprise) {
+    const employes = [...new Set(lot.map(p => p.employee_id))]
+    const periodes = [...new Set(lot.map(p => p.period_start))]
+    const { data, error } = await supabase
+      .from('employee_payslips')
+      .select('id, employee_id, period_start, period_end, slip_number, sent_at')
+      .eq('enterprise_id', enterpriseId)
+      .eq('est_vivant', true)
+      .in('employee_id', employes)
+      .in('period_start', periodes)
+    //  ⚠️ On ne devine PAS « personne n'occupe la place » quand la lecture
+    //     échoue. C'est le seul endroit où une erreur silencieuse effacerait
+    //     un bulletin remis.
+    if (error) throw new PayrollDeliveryBlocked(
+      `Impossible de vérifier les bulletins déjà remis (${error.message}). Aucun envoi n'a été effectué, aucune fiche n'a été écrasée.`,
+    )
+    occupations.push(...(data || []))
+  }
+
+  const occupantDe = new Map()
+  for (const o of occupations) occupantDe.set(`${o.employee_id}:${o.period_start}`, o)
+
+  //  ⚠️ SI L'ON NE DOIT PAS RECTIFIER, ON REFUSE AVANT D'ÉCRIRE.
+  //     Un « renvoi » silencieux d'un bulletin déjà remis doit être une
+  //     décision, pas un effet de bord.
+  if (!rectifier) {
+    const deja = payloads.find(p => occupantDe.has(`${p.employee_id}:${p.period_start}`))
+    if (deja) {
+      const o = occupantDe.get(`${deja.employee_id}:${deja.period_start}`)
+      throw new PayrollPeriodOccupied(
+        `Un bulletin a déjà été remis pour cette période${o?.slip_number ? ` (${o.slip_number})` : ''}. `
+        + 'Le remplacer crée une rectification : l’original est conservé. Confirmez la rectification pour continuer.',
+      )
+    }
+  }
+
+  // ── ① LIBÉRER LA PLACE, SANS EFFACER ───────────────────────────────────
+  if (occupantDe.size > 0) {
+    const aLiberer = [...occupantDe.values()].map(o => o.id)
+    const { error: liberationError } = await supabase
+      .from('employee_payslips')
+      .update({ est_vivant: false })
+      .in('id', aLiberer)
+    if (liberationError) throw new PayrollDeliveryBlocked(
+      `Impossible de libérer la période des bulletins à rectifier (${liberationError.message}). Aucun envoi n'a été effectué.`,
+    )
+  }
+
+  // ── ② INSÉRER LE NOUVEAU, À CÔTÉ DE L'ORIGINAL ─────────────────────────
+  const aEnvoyer = payloads.map(p => {
+    const o = occupantDe.get(`${p.employee_id}:${p.period_start}`)
+    if (!o) return p
+    return {
+      ...p,
+      //  Le nouveau document DIT qu'il corrige. Sans ces deux champs, la
+      //  base refuserait (déclencheur) et la chaîne de preuve serait rompue.
+      is_rectification: true,
+      original_payslip_id: o.id,
+      rectification_reason: p.rectification_reason
+        || 'Recalcul du bulletin avec les règles du pays de l’entreprise.',
+    }
+  })
+
+  //  Un seul upsert : aucun sous-ensemble n'est envoyé si la validation ou
+  //  les droits rejettent l'écriture. Les lignes libérées ne sont plus dans
+  //  l'index unique de période (est_vivant = false), donc l'insertion passe.
+  const { error } = await supabase.from('employee_payslips').upsert(aEnvoyer, {
+    onConflict: 'enterprise_id,employee_id,period_start,period_end,est_vivant',
   })
   if (error) throw error
-  return payloads.map(payload => payload.employee_id)
+  return aEnvoyer.map(payload => payload.employee_id)
 }

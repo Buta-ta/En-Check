@@ -3,8 +3,51 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-const mock = vi.hoisted(() => ({ upsert: vi.fn(), from: vi.fn() }))
-vi.mock('../../lib/supabase', () => ({ supabase: { from: (...args) => { mock.from(...args); return { upsert: mock.upsert } } } }))
+/**
+ * ⚠️ LE FAUX CLIENT DOIT SAVOIR LIRE, DEPUIS LE 10/12/2026.
+ * `publishPayrollBatch` ne se contente plus d'écrire : il DEMANDE d'abord
+ * quels bulletins vivants occupent déjà leur période, pour ne pas écraser un
+ * bulletin remis. Un faux client qui ne saurait qu'écrire ne testerait plus
+ * le vrai chemin — il testerait un chemin qui n'existe pas.
+ */
+const mock = vi.hoisted(() => ({
+  upsert: vi.fn(),
+  select: vi.fn(),
+  update: vi.fn(),
+  from: vi.fn(),
+  //  Ce que la lecture rend : aucun occupant par défaut.
+  occupants: { value: [] },
+  liberation: { value: { error: null } },
+  lecture: { value: { data: null, error: null } },
+}))
+
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    from: (...args) => {
+      mock.from(...args)
+      return {
+        upsert: mock.upsert,
+        update: (patch) => {
+          mock.update(patch)
+          return { in: () => Promise.resolve(mock.liberation.value) }
+        },
+        select: () => {
+          mock.select()
+          //  Chaîne PostgREST : .eq().eq().in().in() → thenable.
+          const chaine = {
+            eq: () => chaine,
+            in: () => chaine,
+            then: (resolve) => Promise.resolve({
+              data: mock.lecture.value.error ? null : mock.occupants.value,
+              error: mock.lecture.value.error,
+            }).then(resolve),
+          }
+          return chaine
+        },
+      }
+    },
+  },
+}))
 import { publishPayrollBatch, PayrollDeliveryBlocked } from '../payrollDelivery'
 import TaxationService from '../taxationService'
 import PaieDeliveryControl from '../../components/PaieDeliveryControl'
@@ -12,12 +55,25 @@ import PaieTaxOverrideDialog from '../../components/PaieTaxOverrideDialog'
 const row = (id, patch = {}) => ({ employee: { id }, grossSalary: 100000, netSalary: 90000, impot_a_verifier: false, profile: { salary_type: 'monthly', base_salary: 100000 }, ...patch })
 const payload = row => ({ enterprise_id: 'a', employee_id: row.employee.id, period_start: '2026-10-01', period_end: '2026-10-31', currency: 'XOF', status: 'sent' })
 let host, root
-beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; mock.from.mockClear(); mock.upsert.mockReset().mockResolvedValue({ error: null }); host = document.createElement('div'); document.body.append(host); root = createRoot(host) })
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  mock.from.mockClear()
+  mock.select.mockClear()
+  mock.update.mockClear()
+  mock.upsert.mockReset().mockResolvedValue({ error: null })
+  mock.occupants.value = []
+  mock.liberation.value = { error: null }
+  mock.lecture.value = { data: null, error: null }
+  host = document.createElement('div'); document.body.append(host); root = createRoot(host)
+})
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 it('respecte le vrai contrat void du garde fiscal et envoie un bulletin vérifié', async () => {
   expect(TaxationService.verifierAvantRemise(row('e'))).toBeUndefined()
   await expect(publishPayrollBatch([row('e')], payload)).resolves.toEqual(['e'])
-  expect(mock.upsert).toHaveBeenCalledWith([payload(row('e'))], { onConflict: 'enterprise_id,employee_id,period_start,period_end' })
+  expect(mock.upsert).toHaveBeenCalledWith([payload(row('e'))], { onConflict: 'enterprise_id,employee_id,period_start,period_end,est_vivant' })
+  //  ⚠️ La lecture précède l'écriture : sans elle, on ne saurait pas si un
+  //     bulletin remis occupe déjà la période.
+  expect(mock.select).toHaveBeenCalledBefore(mock.upsert)
 })
 it('intercepte le refus fiscal dans une erreur métier explicite, avant toute écriture', async () => {
   await expect(publishPayrollBatch([row('e', { impot_a_verifier: true })], payload)).rejects.toThrow(PayrollDeliveryBlocked)
@@ -36,6 +92,9 @@ it('préserve aussi un drapeau fiscal imbriqué', async () => {
 it('valide toutes les fiches avant un unique upsert groupé', async () => {
   await expect(publishPayrollBatch([row('e'), row('f')], payload, { automatic: true })).resolves.toEqual(['e','f'])
   expect(mock.upsert).toHaveBeenCalledOnce(); expect(mock.upsert.mock.calls[0][0]).toHaveLength(2)
+  //  Un seul lot, une seule écriture — la vérification d'occupation ne doit
+  //  pas multiplier les appels d'écriture.
+  expect(mock.update).not.toHaveBeenCalled()
 })
 it('refuse devise absente, montant inconnu, identité absente et doublons', async () => {
   await expect(publishPayrollBatch([row('e')], r => ({ ...payload(r), currency: null }))).rejects.toThrow(PayrollDeliveryBlocked)
@@ -157,4 +216,66 @@ it('le contexte annule la confirmation et seul le clic confirmé fournit la dér
   expect(source).toContain('request === generationRequest.current')
   expect(source).toContain('taxOverride: { acknowledged: true, confirmedBy: admin?.id }')
   expect(source).toContain('!options.automatic && !options.taxOverride')
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// REMPLACER N'EST PAS ÉCRASER — le cœur de la rectification
+//
+// Mesure du 10/12/2026 : renvoyer un bulletin recalculé écrasait en place
+// `FP-202604-0001`, sa date d'envoi du 15/04/2026 et le PDF déjà remis.
+// Ces tests verrouillent le chemin qui remplace la destruction.
+// ═══════════════════════════════════════════════════════════════════════════
+
+it('un bulletin déjà remis : il est LIBÉRÉ, pas effacé, et le nouveau le désigne', async () => {
+  mock.occupants.value = [{
+    id: 'payslip-original', employee_id: 'e', period_start: '2026-10-01',
+    period_end: '2026-10-31', slip_number: 'FP-202604-0001', sent_at: '2026-04-15T14:55:41Z',
+  }]
+
+  await expect(publishPayrollBatch([row('e')], payload)).resolves.toEqual(['e'])
+
+  //  ① La place est libérée — par un UPDATE, JAMAIS par une suppression.
+  expect(mock.update).toHaveBeenCalledWith({ est_vivant: false })
+  //  ② Le nouveau s'insère à côté, et se déclare comme une rectification.
+  const [envoyes] = mock.upsert.mock.calls[0]
+  expect(envoyes[0].is_rectification).toBe(true)
+  expect(envoyes[0].original_payslip_id).toBe('payslip-original')
+  expect(envoyes[0].rectification_reason).toMatch(/règles du pays/)
+})
+
+it('aucun occupant : on n’écrit pas est_vivant = false pour rien', async () => {
+  mock.occupants.value = []
+  await publishPayrollBatch([row('e')], payload)
+  expect(mock.update).not.toHaveBeenCalled()
+  const [envoyes] = mock.upsert.mock.calls[0]
+  expect(envoyes[0].is_rectification).toBeUndefined()
+})
+
+it('une lecture qui échoue ne devient JAMAIS « personne n’occupe la place »', async () => {
+  //  ⚠️ C'est le seul endroit où une erreur silencieuse effacerait un
+  //     bulletin remis. Un « data: null » mal interprété suffirait.
+  mock.lecture.value = { data: null, error: { message: 'timeout réseau' } }
+  await expect(publishPayrollBatch([row('e')], payload)).rejects.toThrow(/timeout réseau/)
+  expect(mock.upsert).not.toHaveBeenCalled()
+  expect(mock.update).not.toHaveBeenCalled()
+})
+
+it('une libération qui échoue arrête tout avant l’insertion', async () => {
+  mock.occupants.value = [{ id: 'payslip-original', employee_id: 'e', period_start: '2026-10-01' }]
+  mock.liberation.value = { error: { message: 'RLS refuse' } }
+  await expect(publishPayrollBatch([row('e')], payload)).rejects.toThrow(/RLS refuse/)
+  //  ⚠️ Surtout pas d'insertion : on aurait deux bulletins vivants sur la
+  //     même période, et l'index unique les refuserait APRÈS coup.
+  expect(mock.upsert).not.toHaveBeenCalled()
+})
+
+it('rectifier: false refuse AVANT d’écrire, avec le numéro du bulletin en cause', async () => {
+  mock.occupants.value = [{
+    id: 'payslip-original', employee_id: 'e', period_start: '2026-10-01', slip_number: 'FP-202604-0001',
+  }]
+  await expect(
+    publishPayrollBatch([row('e')], payload, { rectifier: false }),
+  ).rejects.toThrow(/FP-202604-0001/)
+  expect(mock.upsert).not.toHaveBeenCalled()
+  expect(mock.update).not.toHaveBeenCalled()
 })
