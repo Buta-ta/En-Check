@@ -208,6 +208,15 @@ describe('retardDuJour — jugé à l’heure de l’entreprise', () => {
     expect(retardDuJour({ firstIn: { check_time: '2026-10-15T07:23:00Z' }, planDuJour: plan, fuseau: 'Africa/Porto-Novo' })).toBe(23)
   })
 
+  it('respecte une tolérance personnalisée à zéro', () => {
+    expect(retardDuJour({
+      firstIn: { check_time: '2026-10-15T07:01:00Z' },
+      planDuJour: plan,
+      fuseau: 'Africa/Porto-Novo',
+      toleranceMinutes: 0,
+    })).toBe(1)
+  })
+
   it('sans plan, service de nuit, ou pas d’entrée : null', () => {
     expect(retardDuJour({ firstIn: { check_time: '2026-10-15T07:23:00Z' }, planDuJour: null, fuseau: 'Africa/Porto-Novo' })).toBeNull()
     expect(retardDuJour({ firstIn: { check_time: '2026-10-15T22:30:00Z' }, planDuJour: { start_time: '22:00:00', end_time: '06:00:00' }, fuseau: 'Africa/Porto-Novo' })).toBeNull()
@@ -361,15 +370,32 @@ describe('rythmePlanning — le rythme depuis le plan du jour', () => {
     expect(r.perso).toBe(false)
   })
 
+  it('indique visiblement un horaire personnalisé ou une grille attribuée', () => {
+    const perso = rythmePlanning({
+      plan: { ...plan, sourcePlanning: 'personnalise', grilleNom: 'Horaire personnalisé' },
+      tolerance: 7,
+    })
+    const affecte = rythmePlanning({
+      plan: { ...plan, sourcePlanning: 'affecte', grilleNom: 'Equipe matin' },
+      tolerance: 12,
+    })
+    const defaut = rythmePlanning({ plan: { ...plan, sourcePlanning: 'defaut', grilleNom: 'Equipe matin' } })
+    const entreprise = rythmePlanning({ plan: { ...plan, sourcePlanning: 'entreprise', grilleNom: 'Equipe matin' } })
+    expect(perso).toMatchObject({ perso: true, sourceLibelle: 'Horaire personnalisé', tolerance: 7 })
+    expect(affecte).toMatchObject({ perso: false, sourceLibelle: 'Grille attribuée à l’employé · Equipe matin' })
+    expect(defaut.sourceLibelle).toBe('Grille par défaut de l’entreprise · Equipe matin')
+    expect(entreprise.sourceLibelle).toBe('Grille de l’entreprise · Equipe matin')
+  })
+
   it('pas de planning → defini: false (on ne devine pas)', () => {
     expect(rythmePlanning({ plan: null }).defini).toBe(false)
     expect(rythmePlanning({ plan: { start_time: '08:00:00' } }).defini).toBe(false)
   })
 
-  it('sans pause déclarée, « pause: null » ; tolérance nulle ou absente → null', () => {
+  it('sans pause déclarée, « pause: null » ; une tolérance zéro reste une valeur réelle', () => {
     const r = rythmePlanning({ plan: { ...plan, has_break: false, break_start: null, break_end: null }, tolerance: 0 })
     expect(r.pause).toBeNull()
-    expect(r.tolerance).toBeNull()
+    expect(r.tolerance).toBe(0)
   })
 })
 

@@ -456,3 +456,51 @@ describe('hoursCalculator — Fonctions pures de calcul des heures (VD-15)', () 
     resetActiveTimezone()
   })
 })
+
+describe('construirePlanningsParJour — provenance et tolérance réelle', () => {
+  const jour = '2026-12-09'
+
+  it('conserve la tolérance personnalisée et identifie le plan employé', () => {
+    const plan = construirePlanningsParJour({
+      affectations: [{
+        id: 'custom-emp', employee_id: 'emp-1', is_active: true, use_custom_hours: true,
+        custom_start_time: '09:00:00', custom_end_time: '17:00:00',
+        custom_has_break: true, custom_break_start: '12:00:00', custom_break_end: '13:00:00',
+        custom_work_days: [1, 2, 3, 4, 5], custom_late_tolerance_minutes: 7,
+      }],
+      // Une grille d’entreprise existe, mais ne doit pas fournir sa tolérance
+      // à l’horaire personnalisé de l’employé.
+      grilles: [{ id: 'company-grid', name: 'Grille entreprise', start_time: '08:00:00', end_time: '16:00:00', work_days: [1, 2, 3, 4, 5], late_tolerance_minutes: 99 }],
+      startDate: jour, endDate: jour,
+    })[jour]
+
+    expect(plan).toMatchObject({
+      start_time: '09:00:00',
+      late_tolerance_minutes: 7,
+      sourcePlanning: 'personnalise',
+      grilleNom: 'Horaire personnalisé',
+    })
+  })
+
+  it('distingue une grille affectée d’une grille par défaut', () => {
+    const grille = {
+      id: 'grid-1', name: 'Equipe matin', start_time: '08:00:00', end_time: '17:00:00',
+      work_days: [1, 2, 3, 4, 5], late_tolerance_minutes: 12, is_default: true,
+    }
+    const affecte = construirePlanningsParJour({
+      affectations: [{ id: 'assignment-1', is_active: true, use_custom_hours: false, work_schedules: grille }],
+      grilles: [grille], startDate: jour, endDate: jour,
+    })[jour]
+    const defaut = construirePlanningsParJour({
+      affectations: [], grilles: [grille], startDate: jour, endDate: jour,
+    })[jour]
+    const entreprise = construirePlanningsParJour({
+      affectations: [], grilles: [{ ...grille, id: 'grid-company', is_default: false }],
+      startDate: jour, endDate: jour,
+    })[jour]
+
+    expect(affecte).toMatchObject({ sourcePlanning: 'affecte', grilleNom: 'Equipe matin', late_tolerance_minutes: 12 })
+    expect(defaut).toMatchObject({ sourcePlanning: 'defaut', grilleNom: 'Equipe matin', late_tolerance_minutes: 12 })
+    expect(entreprise).toMatchObject({ sourcePlanning: 'entreprise', grilleNom: 'Equipe matin', late_tolerance_minutes: 12 })
+  })
+})
