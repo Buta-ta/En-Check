@@ -121,17 +121,25 @@ export function ContributionCard({ contrib, currency, onEdit, onDelete, lignePay
 }
 
 export function BracketCard({ bracket, currency, onEdit, onDelete, lignePays = null }) {
+  const min = TaxationService.formatMoney(bracket.min_amount || 0, currency)
+  const max = bracket.max_amount != null ? TaxationService.formatMoney(bracket.max_amount, currency) : 'Sans limite supérieure'
+
   return (
     <article className="pi-bracket">
-      <button className="pi-bracket-edit" onClick={onEdit} aria-label={`Modifier la tranche ${bracket.bracket_name || bracket.bracket_order}`}>
-        <span className="pi-bracket-order">{bracket.bracket_order}</span>
-        <span className="pi-bracket-range"><strong>{bracket.bracket_name}</strong><span>{TaxationService.formatMoney(bracket.min_amount, currency)} → {bracket.max_amount != null ? TaxationService.formatMoney(bracket.max_amount, currency) : 'Sans limite supérieure'}</span>{bracket.fixed_deduction > 0 && <small>Déduction fixe : {TaxationService.formatMoney(bracket.fixed_deduction, currency)}</small>}</span>
-        <span className="pi-bracket-rate">{bracket.tax_rate}<small>%</small></span>
-        <Edit size={16} aria-hidden="true"/>
-      </button>
-      <button onClick={onDelete} className="pi-bracket-delete" aria-label={`Supprimer la tranche ${bracket.bracket_name || bracket.bracket_order}`}><Trash2 size={16}/>Supprimer</button>
+      <div className="pi-bracket-ligne">
+        <span className="pi-bracket-numero">{bracket.bracket_order}</span>
+        <span className="pi-bracket-libelle">{bracket.bracket_name}</span>
+        <span className="pi-bracket-plage">{min} → {max}</span>
+        <span className="pi-bracket-taux">{bracket.tax_rate}%</span>
+        <button onClick={onEdit} className="pi-bracket-modifier" aria-label={`Modifier la tranche ${bracket.bracket_name || bracket.bracket_order}`}>
+          <Edit size={14} aria-hidden="true" />
+        </button>
+        <button onClick={onDelete} className="pi-bracket-supprimer" aria-label={`Supprimer la tranche ${bracket.bracket_name || bracket.bracket_order}`}>
+          Supprimer
+        </button>
+      </div>
       {lignePays !== undefined && (
-        <div style={{ flexBasis: '100%', padding: '0 12px 8px' }}>
+        <div className="pi-bracket-note">
           <EcartPays ligne={bracket} pays={lignePays} unite="pourcent" />
         </div>
       )}
