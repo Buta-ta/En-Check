@@ -918,14 +918,7 @@ suivre('taches',
             <h1 className="e360-titre">Fiche employée</h1>
           </div>
 
-          {console.log('[E360-CARROUSEL] condition affichage:', {
-            employesEntLength: employesEnt.length,
-            employeeExists: Boolean(employee),
-            employeeId: employee?.id,
-            employeeNom: [employee?.first_name, employee?.last_name].filter(Boolean).join(' '),
-            fenetreLongueur: fenetre.length,
-            montreCarrousel: employesEnt.length >= 1 || Boolean(employee),
-          }), (employesEnt.length >= 1 || employee) && (
+          {Boolean(employee) && (
             <div className="e360-carrousel" role="group" aria-label="Feuilleter les employés">
               {employesEnt.length > 1 && (
                 <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent" disabled={indexActif <= 0}>
