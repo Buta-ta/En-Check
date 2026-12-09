@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { db } from '../../lib/db'
 import { provenanceBulletin } from '../../lib/provenanceBulletin'
+import { bulletinsAVoir } from '../../lib/bulletinsAVoir'
 import EmployeeAuthService from '../../services/employeeAuthService'
 import PayrollService from '../../services/payrollService'
 import EmployeeLayout from '../../components/EmployeeLayout'
@@ -60,7 +61,16 @@ export default function EmployeeFichesPaie() {
         .order('period_start', { ascending: false })
 
       if (error) throw error
-      setPayslips(data || [])
+      /*  ⚠️ UNE SEULE LIGNE PAR PÉRIODE — LA RECTIFICATION REMPLACE À L'ÉCRAN.
+          Mesure du 10/12/2026 : depuis la migration `rectification_bulletins`,
+          une rectification existe À CÔTÉ de son original (l'original garde
+          `est_vivant = true`). Sans ce filtre, le salarié voyait DEUX
+          bulletins pour avril — 241 985 F sans prise en charge, et
+          241 985 F avec 9 854 F. Deux nets identiques, deux histoires
+          différentes : illisible, et propre à faire croire à un doublon.
+          La règle est une FONCTION PURE, testée à part : voir
+          `lib/bulletinsAVoir.js`. */
+      setPayslips(bulletinsAVoir(data))
     } catch (err) {
       console.error('Erreur chargement fiches:', err)
       toast.error('Impossible de charger vos fiches de paie')
