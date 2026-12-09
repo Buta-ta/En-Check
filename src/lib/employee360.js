@@ -190,7 +190,9 @@ export function retardDuJour({ firstIn, planDuJour, fuseau, toleranceMinutes = 1
   if (!heureLocale) return null
   const [h2, m2] = heureLocale.split(':').map(Number)
   const depassement = (h2 * 60 + m2) - (h1 * 60 + m1)
-  if (depassement <= (Number(toleranceMinutes) || 15)) return null
+  const toleranceBrute = toleranceMinutes == null || toleranceMinutes === '' ? 15 : Number(toleranceMinutes)
+  const tolerance = Number.isFinite(toleranceBrute) && toleranceBrute >= 0 ? toleranceBrute : 15
+  if (depassement <= tolerance) return null
   return depassement
 }
 
@@ -415,9 +417,23 @@ export function rythmePlanning({ plan = null, tolerance = null, perso = false })
   const pauseMinutes = aPause
     ? minutesEntreHeures(String(plan.break_start).slice(0, 5), String(plan.break_end).slice(0, 5))
     : null
+  const origine = plan?.sourcePlanning || (perso ? 'personnalise' : null)
+  const sourceLibelle = origine === 'personnalise'
+    ? 'Horaire personnalisé'
+    : origine === 'affecte'
+      ? `Grille attribuée à l’employé${plan?.grilleNom ? ` · ${plan.grilleNom}` : ''}`
+      : origine === 'defaut'
+        ? `Grille par défaut de l’entreprise${plan?.grilleNom ? ` · ${plan.grilleNom}` : ''}`
+        : origine === 'entreprise'
+          ? `Grille de l’entreprise${plan?.grilleNom ? ` · ${plan.grilleNom}` : ''}`
+          : null
+  const toleranceNum = tolerance == null || tolerance === '' ? null : Number(tolerance)
+
   return {
     defini: true,
-    perso: Boolean(perso),
+    perso: origine === 'personnalise',
+    sourcePlanning: origine,
+    sourceLibelle,
     jours: libelleJoursSemaine(plan?.work_days),
     joursListe,
     journee: `${start} → ${end}`,
@@ -425,7 +441,7 @@ export function rythmePlanning({ plan = null, tolerance = null, perso = false })
       ? `${String(plan.break_start).slice(0, 5)} – ${String(plan.break_end).slice(0, 5)}`
       : null,
     pauseMinutes,
-    tolerance: Number(tolerance) > 0 ? Number(tolerance) : null,
+    tolerance: Number.isFinite(toleranceNum) && toleranceNum >= 0 ? toleranceNum : null,
   }
 }
 

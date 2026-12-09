@@ -28,6 +28,15 @@ describe('Fiche employé — cohérence des données des cartes', () => {
   })
 })
 
+describe('Fiche employé — origine du planning affiché', () => {
+  it('affiche l’origine du planning du jour sans reprendre un autre jour du mois', () => {
+    expect(page).toContain("const planRythme = planDuJour")
+    expect(page).toContain('d.rythme.sourceLibelle')
+    expect(page).toContain('Aucun planning applicable aujourd’hui.')
+    expect(page).toContain("const planPersonnalise = planRythme?.sourcePlanning === 'personnalise'")
+  })
+})
+
 describe('Fiche employé — écran de chargement sur la progression réelle', () => {
   it('remplace le point pulsant par la scène de l’annuaire', () => {
     expect(page).toContain('<EmployesLoadingScreen')

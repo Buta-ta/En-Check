@@ -1484,6 +1484,13 @@ function construirePlanningsParJour({ affectations, grilles, startDate, endDate 
       grilleNom: affectation?.use_custom_hours
         ? 'Horaire personnalisé'
         : (grilleDuJour?.name || null),
+      sourcePlanning: affectationCustom
+        ? 'personnalise'
+        : affectationGrille
+          ? 'affecte'
+          : grilleDuJour?.is_default
+            ? 'defaut'
+            : 'entreprise',
       valide_du: grilleDuJour?.valide_du || null,
     }
   }
@@ -1607,6 +1614,7 @@ function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow) {
       break_start: breakStart,
       break_end: breakEnd,
       work_days: workDays,
+      late_tolerance_minutes: employeeScheduleRow.custom_late_tolerance_minutes ?? null,
       bascule: minutesDeBascule(employeeScheduleRow.custom_bascule),
     }
   }
@@ -1622,6 +1630,7 @@ function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow) {
       break_start: ws.break_start?.slice(0, 8) || null,
       break_end: ws.break_end?.slice(0, 8) || null,
       work_days: Array.isArray(ws.work_days) ? ws.work_days : [1, 2, 3, 4, 5],
+      late_tolerance_minutes: ws.late_tolerance_minutes ?? null,
       bascule: minutesDeBascule(ws.bascule),
     }
   }
@@ -1634,6 +1643,7 @@ function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow) {
       break_start: defaultScheduleRow.break_start?.slice(0, 8) || null,
       break_end: defaultScheduleRow.break_end?.slice(0, 8) || null,
       work_days: Array.isArray(defaultScheduleRow.work_days) ? defaultScheduleRow.work_days : [1, 2, 3, 4, 5],
+      late_tolerance_minutes: defaultScheduleRow.late_tolerance_minutes ?? null,
       bascule: minutesDeBascule(defaultScheduleRow.bascule),
     }
   }

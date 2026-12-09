@@ -439,10 +439,11 @@ suivre('taches',
       })
       const tolerancesParJour = Object.fromEntries(
         listeJoursInclusifs(anneeDebut, dateDuJour).map((jour) => {
-          const plan = plansParJourAnnee[jour]
-          const grille = grilles.find((g) => g.id === plan?.grilleId)
-          const tolerance = Number(grille?.late_tolerance_minutes)
-          return [jour, tolerance > 0 ? tolerance : 15]
+          const toleranceBrute = plansParJourAnnee[jour]?.late_tolerance_minutes
+          const tolerance = toleranceBrute == null || toleranceBrute === ''
+            ? 15
+            : Number(toleranceBrute)
+          return [jour, Number.isFinite(tolerance) && tolerance >= 0 ? tolerance : 15]
         }),
       )
       const planDuJour = plansParJour[dateDuJour] || null
@@ -553,16 +554,14 @@ suivre('taches',
         tolerancesParJour,
       })
 
-      // Le rythme affiché : le plan du jour, sinon le premier plan
-      // du mois. La tolérance vient de la grille (jamais inventée).
-      const jourPlanRythme = planDuJour
-        ? dateDuJour
-        : Object.keys(plansParJour).sort().find((jour) => plansParJour[jour])
-      const planRythme = jourPlanRythme ? plansParJour[jourPlanRythme] : null
-      const planPersonnalise = Boolean(planRythme?.grilleId?.startsWith('custom-'))
+      // La carte décrit uniquement le planning applicable aujourd'hui. Si le
+      // jour n'a pas de planning, elle l'indique au lieu d'emprunter celui d'un
+      // autre jour du mois.
+      const planRythme = planDuJour
+      const planPersonnalise = planRythme?.sourcePlanning === 'personnalise'
       const rythme = rythmePlanning({
         plan: planRythme,
-        tolerance: jourPlanRythme ? tolerancesParJour[jourPlanRythme] : null,
+        tolerance: planRythme ? tolerancesParJour[dateDuJour] : null,
         perso: planPersonnalise,
       })
 
@@ -1180,6 +1179,9 @@ suivre('taches',
                 <h3 className="e360-carte-titre">Rythme &amp; régularité</h3>
                 {d.rythme.defini ? (
                   <>
+                    {d.rythme.sourceLibelle && (
+                      <p className="e360-rythme-origine">{d.rythme.sourceLibelle}</p>
+                    )}
                     {chipsJours.length > 0 && (
                       <div className="e360-chips-jours">
                         {chipsJours.map((j) => (
@@ -1208,7 +1210,7 @@ suivre('taches',
                         <span className="e360-info-icone"><Timer size={14} /></span>
                         <span className="e360-info-texte">
                           <span className="e360-info-principal">
-                            {d.rythme.tolerance ? `Tolérance ${d.rythme.tolerance} min` : 'Tolérance non définie'}
+                            {d.rythme.tolerance != null ? `Tolérance ${d.rythme.tolerance} min` : 'Tolérance non définie'}
                           </span>
                           <span className="e360-info-sous">Avant retard</span>
                         </span>
@@ -1216,7 +1218,7 @@ suivre('taches',
                     </ul>
                   </>
                 ) : (
-                  <p className="e360-vide">Aucun horaire de référence n'est déclaré.</p>
+                  <p className="e360-vide">Aucun planning applicable aujourd’hui.</p>
                 )}
               </section>
             </div>
