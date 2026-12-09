@@ -33,10 +33,18 @@
  * ⚠️ ET LA PHRASE SUIT LES FAITS. `message` ne promet « bulletins suivants »
  *    que si une écriture a réellement eu lieu. Une promesse conditionnée à
  *    ce qu'on a fait, pas à ce qu'on espérait.
+ *
+ * ⚠️⚠️ LE PIÈGE QUE CE MODULE AURAIT PU CRÉER LUI-MÊME.
+ *    Avant, les variantes « usage » (non recommandées) ne changeaient rien,
+ *    puisque rien ne s'appliquait. Maintenant qu'elles s'appliquent vraiment,
+ *    choisir « brut − CNSS » ferait entrer dans la PAIE RÉELLE une règle que
+ *    le simulateur lui-même présente comme NON SOURCÉE — sans un mot.
+ *    Ce module refuse de le faire en silence : il le dit, et il chiffre.
  */
 
 import PayrollService from './payrollService'
 import { chargesPourBaseIts } from '../lib/chargesDeductibles'
+import { VARIANTES_BENIN } from '../lib/simulateurPaie'
 
 /** Compare deux listes de codes sans tenir compte de l'ordre. */
 function memeCharges(a, b) {
@@ -110,9 +118,26 @@ export async function conserverChoixPaiement({
 
   await PayrollService.saveCustomTaxRules(entrepriseId, rules, reglesActuelles)
 
+  /*  ⚠️ SI LA VARIANTE N'EST PAS SOURCÉE, ON LE MET DANS LE MESSAGE, AVEC
+      LE MONTANT. Un « usage » qui devient la loi de la paie sans que
+      personne ne le lise, c'est exactement ce que ce chantier combat.
+      On lit l'état dans VARIANTES_BENIN, pas dans ce que le client envoie :
+      un état déclaré par l'appelant ne prouve rien. */
+  const variante = (VARIANTES_BENIN.its_base || []).find(v => v.valeur === base)
+  const sourcee = variante?.etat === 'sourcee'
+  const ecart = Number(choix?.its_base?.ecart?.ecartIts) || 0
+
+  const avertissement = sourcee ? null
+    : `⚠️ Cette base n'est pas sourcée (${variante?.source || 'aucun texte cité'}) : `
+      + 'elle applique donc un usage au calcul réel de la paie, pas une règle établie.'
+      + (ecart !== 0
+        ? ` Sur le brut de référence, cela change l’impôt de ${ecart > 0 ? '+' : ''}${ecart} F par bulletin.`
+        : ' Sur le brut de référence, cela ne change rien.')
+
   return {
     ecrit: true,
     charges,
+    avertissement,
     message:
       'Base imposable enregistrée : elle s’applique aux bulletins SUIVANTS.',
   }

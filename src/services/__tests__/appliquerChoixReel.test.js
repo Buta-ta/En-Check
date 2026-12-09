@@ -150,7 +150,47 @@ describe('2. Ce qui ne doit PAS écrire', () => {
   })
 })
 
-describe('3. La promesse affichée dit ce qui s’est passé', () => {
+describe('3. Une variante « usage » ne devient pas la loi en silence', () => {
+  it('choisir « brut − CNSS » (usage, non sourcé) écrit ET avertit', async () => {
+    const r = await conserverChoixPaiement({
+      entrepriseId: 'ent',
+      choix: { its_base: { valeur: 'brut_cnss', ecart: { ecartIts: -1441 } } },
+      reglesActuelles,
+      contributions: COTISATIONS_EN_NOUS,
+    })
+    //  Elle s'applique vraiment — c'est le but d'a2. Mais elle se déclare.
+    expect(r.ecrit).toBe(true)
+    expect(r.avertissement).toMatch(/pas sourcée/i)
+    //  ⚠️ Et elle CHIFFRE : un usage sans montant ne dit rien.
+    expect(r.avertissement).toMatch(/-1441 F/)
+  })
+
+  it('la base « brut » (sourcée, CGI art. 122-123) n’avertit pas', async () => {
+    //  On part d'une CNSS déduite pour forcer une ÉCRITURE, puis on revient
+    //  à « brut » : c'est le retour à la base sourcée qui doit être silencieux.
+    const r = await conserverChoixPaiement({
+      entrepriseId: 'ent',
+      choix: { its_base: { valeur: 'brut' } },
+      reglesActuelles: { charges_deductibles: ['CNSS'] },
+      contributions: COTISATIONS_EN_NOUS,
+    })
+    expect(r.ecrit).toBe(true)
+    expect(r.avertissement).toBeNull()
+  })
+
+  it('l’état « sourcé » se lit dans le catalogue, pas dans ce que le client envoie', async () => {
+    //  Le client prétend que sa variante est sourcée : on ne le croit pas.
+    const r = await conserverChoixPaiement({
+      entrepriseId: 'ent',
+      choix: { its_base: { valeur: 'brut_cnss', etat: 'sourcee' }, },
+      reglesActuelles,
+      contributions: COTISATIONS_EN_NOUS,
+    })
+    expect(r.avertissement).toMatch(/pas sourcée/i)
+  })
+})
+
+describe('4. La promesse affichée dit ce qui s’est passé', () => {
   it('si rien n’a été écrit, la phrase ne promet RIEN', async () => {
     const r = await conserverChoixPaiement({
       entrepriseId: 'ent',

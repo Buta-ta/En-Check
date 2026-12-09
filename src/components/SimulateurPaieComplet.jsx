@@ -203,9 +203,14 @@ export default function SimulateurPaieComplet({
             l'écriture a eu lieu : c'est `conservation.message` qui en décide,
             et lui seul. */
       const RASSURANCE = ' Aucun bulletin déjà remis n’a été recalculé.'
+      /*  ⚠️ UN AVERTISSEMENT N'EST PAS UNE RÉUSSITE PROPRE.
+          Choisir une base « usage » l'applique vraiment désormais. Si on
+          l'affichait en vert, l'entreprise croirait avoir pris une décision
+          sourcée. On le laisse en tête, en orange, avec son montant. */
+      const enTete = conservation.avertissement ? conservation.avertissement + ' ' : ''
       setMessageApplique(
         conservation.ecrit
-          ? { ok: true, texte: conservation.message + RASSURANCE + texteTracage }
+          ? { ok: !conservation.avertissement, texte: enTete + conservation.message + RASSURANCE + texteTracage }
           : {
             ok: !conservation.avertissement,
             texte: (conservation.avertissement || conservation.message) + RASSURANCE + texteTracage,
