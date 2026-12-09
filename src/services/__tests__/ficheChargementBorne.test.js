@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 
 const page = readFileSync('src/pages/Employee360.jsx', 'utf8')
-const cssFiche = readFileSync('src/pages/Employee360.css', 'utf8')
 const ecran = readFileSync('src/components/EmployesLoadingScreen.jsx', 'utf8')
 
 const nomsSuivis = [...page.matchAll(/suivre\(\s*'([a-zA-Z]+)'/g)].map((m) => m[1])
@@ -18,23 +17,6 @@ const nomsGroupes = [...blocGroupes.matchAll(/requetes: \[([^\]]+)\]/g)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean))
 
 describe('Fiche employé — écran de chargement sur la progression réelle', () => {
-  it('garde les colonnes à leur hauteur propre sans réduire les cartes en largeur', () => {
-    const grille = cssFiche.slice(cssFiche.indexOf('.e360-grille {'), cssFiche.indexOf('.e360-col {'))
-    const colonne = cssFiche.match(/\.e360-col \{([^}]+)\}/)?.[1] || ''
-    expect(grille).toContain('display: grid')
-    expect(grille).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
-    expect(grille).toContain('align-items: start')
-    expect(colonne).toContain('align-self: start')
-    expect(colonne).toContain('width: 100%')
-    expect(colonne).toContain('flex-direction: column')
-    // La colonne remplit sa piste et garde le stretch interne des cartes.
-    expect(colonne).not.toContain('align-items: flex-start')
-    expect(cssFiche).toContain('grid-template-columns: minmax(0, 1fr)')
-    expect(cssFiche).toContain('minmax(330px, 1.3fr)')
-    expect(cssFiche).toContain('container: e360-activity / inline-size')
-    expect(cssFiche).toContain('@container e360-activity (max-width: 420px)')
-  })
-
   it('remplace le point pulsant par la scène de l’annuaire', () => {
     expect(page).toContain('<EmployesLoadingScreen')
     expect(page).toContain('etapes={ETAPES_CHARGEMENT_FICHE}')

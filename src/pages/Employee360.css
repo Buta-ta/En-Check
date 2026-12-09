@@ -282,24 +282,27 @@
 /* ── la grille bento ──────────────────────────────────────── */
 
 .e360-grille {
-  display: grid;
-  /* Deux colonnes par défaut ; les seuils des trois et quatre colonnes sont
-     définis plus bas selon la largeur réelle de la fiche. Les pistes Grid
-     gardent leur largeur, tandis que l'alignement individuel des colonnes
-     évite que la plus haute impose sa hauteur aux autres. */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  /* Modèle A — colonnes indépendantes. Chaque colonne garde sa propre
+     hauteur naturelle, calée en haut, jamais étirée à la plus haute de
+     la rangée. C'est ça qui élimine le vide sous « Profil & accès »
+     quand la colonne du milieu (graphique d'activité) est plus haute.
+     En flexbox, il n'y a pas d'étirement forcé à la hauteur de la
+     rangée (contrairement à CSS Grid où align-items: stretch est le
+     défaut). Les largeurs se partagent équitablement via flex: 1 1 0
+     sur chaque .e360-col. */
   gap: 14px;
+  align-items: flex-start;
 }
 
 .e360-col {
   display: flex;
   flex-direction: column;
-  align-self: start;
-  width: 100%;
+  flex: 1 1 0;
+  gap: 14px;
   min-width: 0;
-  /* La colonne prend toute sa piste ; ses cartes gardent le stretch par défaut
-     et restent donc pleine largeur. */
+  min-height: 0;
 }
 
 .e360-carte {
@@ -1660,10 +1663,6 @@
 /* une colonne, la tête respire, les actions prennent le rang ; le carrousel
    des collègues est caché faute de place pour son centrage */
 @container fiche (max-width: 700px) {
-  .e360-grille {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .e360-tete {
     flex-wrap: wrap;
   }
@@ -1711,22 +1710,10 @@
   }
 }
 
-/* trois colonnes : identité, un large milieu, une fine */
-@container fiche (min-width: 1021px) and (max-width: 1159px) {
-  .e360-grille {
-    grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.35fr) minmax(230px, 0.9fr);
-  }
-}
-
-/* quatre colonnes, la disposition aimée — mais à des largeurs qui TENENT :
-   le minimum des pistes est de 1 060 px (250+330+240+240), plus trois trous
-   de 14 px. Le seuil à 1 160 laisse une marge pour les arrondis et évite le
-   débordement horizontal sur un écran ordinaire. */
-@container fiche (min-width: 1160px) {
-  .e360-grille {
-    grid-template-columns: minmax(250px, 320px) minmax(330px, 1.3fr) repeat(2, minmax(240px, 1fr));
-  }
-}
+/* Les largeurs des colonnes sont gérées par flex: 1 1 0 sur .e360-col
+   (largeurs égales automatiques : 50% / 33% / 25% selon le nombre de
+   colonnes). Pas de grid-template-columns ici : en flexbox, chaque
+   colonne garde sa propre hauteur naturelle. */
 
 /* ── alerte hebdomadaire ────────────────────────────────────────────────
    Une carte qui n'existe que si l'entreprise a coché « m'alerter » ET qu'une
