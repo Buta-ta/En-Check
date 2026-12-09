@@ -301,13 +301,6 @@
   min-width: 0;
 }
 
-/* Quand la grille étire une colonne pour égaler la plus haute de la rangée,
-   la dernière carte remonte en bas : plus de vide sous « Profil & accès »
-   avant que la rangée suivante ne commence. */
-.e360-grille > .e360-col > :last-child {
-  margin-top: auto;
-}
-
 .e360-carte {
   /* « post-it », 23/11. La recette est recopiée de `.empv3-fiche`, la fiche de
      l'annuaire — l'exemple que le fondateur cite : contour de `--charte-trait`
