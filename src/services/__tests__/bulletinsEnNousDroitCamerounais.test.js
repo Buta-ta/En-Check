@@ -1,6 +1,14 @@
 /**
- * TÉMOIN — LES BULLETINS EN-NOUS CALCULÉS EN DROIT CAMEROUNAIS
+ * TÉMOIN — LES BULLETINS EN-NOUS CALCULÉS EN DROIT CONGOLAIS
  * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ LE NOM DU FICHIER ET DU DOCUMENT DIT « CAMEROUNAIS » : C'EST L'ERREUR.
+ *    La mesure du 9/12/2026 a établi que les seuils 51 250 / 125 000 /
+ *    291 666,67 / 416 666,67, l'abattement de 20 % et les six cotisations
+ *    (PVID, PF, AT_MP, CAMU, FOND_CONS, ACPE) sont ceux du CONGO
+ *    (`country_code = 'CG'`), pas du Cameroun. Le Cameroun, lui, a un barème
+ *    à 10/15/25/35 %, un abattement de 30 % et `cnps_employee`.
+ *    Le nom est gardé pour ne pas casser les liens ; le CONTENU est corrigé.
  *
  * Ce test ne calcule rien de neuf : il GÈLE la démonstration de
  * `docs/BULLETINS-EN-NOUS-CALCULES-EN-DROIT-CAMEROUNAIS.md`.
@@ -23,7 +31,9 @@
 import { describe, it, expect } from 'vitest'
 import TaxationService from '../taxationService'
 
-// ── Barème CAMEROUN tel qu'il est enregistré dans le bulletin d'octobre ────
+// ── Barème CONGO (`country_code = 'CG') tel qu'enregistré dans le bulletin ──
+//    ⚠️ `CG` = Congo. Ne pas confondre avec le Cameroun (`CM`), qui n'a
+//    ni ces seuils, ni l'abattement de 20 %, ni ces six cotisations.
 const BAREME_CG = [
   { min_amount: 0, max_amount: 51250, tax_rate: 0, bracket_order: 1, bracket_name: 'Tranche 1' },
   { min_amount: 51250, max_amount: 125000, tax_rate: 10, bracket_order: 2 },
@@ -120,8 +130,10 @@ describe('1. La contre-épreuve : on sait reproduire le bulletin existant', () =
     expect(272529).toBe(273529 - 1000)  // ce qui est stocké, retenue comprise
   })
 
-  it('le barème camerounais n’a AUCUN seuil 60 000 : le premier palier est 51 250', () => {
-    //  C'est la signature du droit camerounais dans un bulletin « BEN ».
+  it('le barème congolais n’a AUCUN seuil 60 000 : le premier palier est 51 250', () => {
+    //  C'est la signature du droit CONGOLAIS dans un bulletin « BEN ».
+    //  Le Cameroun, lui, commence à 166 666,67 avec 10 % dès la première
+    //  tranche — encore autre chose.
     expect(BAREME_CG[0].max_amount).toBe(51250)
     expect(BAREME_BJ[0].max_amount).toBe(60000)
   })
@@ -129,12 +141,12 @@ describe('1. La contre-épreuve : on sait reproduire le bulletin existant', () =
 
 describe('2. Le même salarié, le même brut, en droit béninois', () => {
   const benin = bulletin(310433, CONTRIB_BJ, BAREME_BJ, REGLES_BJ, 10)
-  const cameroun = bulletin(310433, CONTRIB_CG, BAREME_CG, REGLES_CG, 10)
+  const congo = bulletin(310433, CONTRIB_CG, BAREME_CG, REGLES_CG, 10)
 
   it('cotisation salariale : CNSS 3,6 % au lieu de PVID 4 %', () => {
     expect(benin.cotisationSalariale).toBe(11176)
-    expect(cameroun.cotisationSalariale).toBe(12417)
-    expect(benin.cotisationSalariale - cameroun.cotisationSalariale).toBe(-1241)
+    expect(congo.cotisationSalariale).toBe(12417)
+    expect(benin.cotisationSalariale - congo.cotisationSalariale).toBe(-1241)
   })
 
   it('aucun abattement : la base reste le brut fiscal, arrondi au millier inférieur', () => {
@@ -142,33 +154,33 @@ describe('2. Le même salarié, le même brut, en droit béninois', () => {
     //  `charges_deductibles: []` → rien ne se déduit avant l'abattement,
     //  et il n'y a pas d'abattement : 310 433 → 310 000.
     expect(benin.base).toBe(310000)
-    expect(cameroun.base).toBe(238413)
-    expect(benin.base - cameroun.base).toBe(71587)
+    expect(congo.base).toBe(238413)
+    expect(benin.base - congo.base).toBe(71587)
   })
 
   it('impôt : 35 400 F au lieu de 24 487 F — 10 913 F sous-prélevés', () => {
     expect(benin.impot).toBe(35400)
-    expect(cameroun.impot).toBe(24487)
-    expect(benin.impot - cameroun.impot).toBe(10913)
+    expect(congo.impot).toBe(24487)
+    expect(benin.impot - congo.impot).toBe(10913)
   })
 
   it('net : 9 672 F payés en trop au salarié', () => {
     expect(benin.net).toBe(263857)
-    expect(benin.net - cameroun.net).toBe(-9672)
+    expect(benin.net - congo.net).toBe(-9672)
   })
 
   it('le coût patronal baisse de 24 618 F/mois — l’erreur ne « se compense » pas', () => {
     expect(benin.cotisationPatronale).toBe(60224)
-    expect(cameroun.cotisationPatronale).toBe(84842)
-    expect(benin.cotisationPatronale - cameroun.cotisationPatronale).toBe(-24618)
+    expect(congo.cotisationPatronale).toBe(84842)
+    expect(benin.cotisationPatronale - congo.cotisationPatronale).toBe(-24618)
   })
 
   it('les deux erreurs vont dans des sens OPPOSÉS', () => {
     //  Le salarié est payé trop, et l'employeur cotise trop. Les additionner
     //  serait une faute de raisonnement : ce ne sont pas les mêmes caisses
     //  ni les mêmes créanciers.
-    expect(benin.net).toBeLessThan(cameroun.net)                      // salarié : trop payé
-    expect(benin.cotisationPatronale).toBeLessThan(cameroun.cotisationPatronale)
+    expect(benin.net).toBeLessThan(congo.net)                      // salarié : trop payé
+    expect(benin.cotisationPatronale).toBeLessThan(congo.cotisationPatronale)
   })
 })
 
