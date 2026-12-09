@@ -289,8 +289,9 @@
      la largeur réelle du conteneur décide, pas la largeur de la fenêtre. */
   grid-template-columns: 1fr 1fr;
   gap: 14px;
-  align-items: start;
-  align-content: start;
+  /* align-items: stretch par défaut : toutes les colonnes d'une même
+     rangée font la même hauteur (celle de la plus haute). Pas d'alignement
+     en haut qui laisserait un vide sous les colonnes plus courtes. */
 }
 
 .e360-col {
@@ -298,6 +299,13 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+}
+
+/* Quand la grille étire une colonne pour égaler la plus haute de la rangée,
+   la dernière carte remonte en bas : plus de vide sous « Profil & accès »
+   avant que la rangée suivante ne commence. */
+.e360-grille > .e360-col > :last-child {
+  margin-top: auto;
 }
 
 .e360-carte {
