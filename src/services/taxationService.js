@@ -18,7 +18,7 @@ class TaxationService {
   /**
    * Récupère la configuration complète de paie d'une entreprise
    */
-  static async getEnterprisePayrollConfig(enterpriseId) {
+  static async getEnterprisePayrollConfig(enterpriseId, { dateReference = null } = {}) {
     try {
       // 1. Entreprise
       const { data: enterprise, error: entError } = await supabase
@@ -46,6 +46,36 @@ class TaxationService {
         .eq('country_code', countryCode)
         .eq('is_active', true)
         .single()
+
+      // 2 bis. ⚠️ LA VERSION QUI S'APPLIQUAIT À CETTE DATE, PAS CELLE DU JOUR.
+      //   `countries_payroll_config` est la ligne ACTUELLE. Un bulletin de
+      //   mars recalculé en décembre lisait donc les règles de décembre.
+      //   `configPaysALaDate` demande la version en vigueur à la date du
+      //   bulletin, et la substitue AUX SEULS CHAMPS DE RÈGLE : les tranches,
+      //   les cotisations pays et les règles de calcul.
+      //
+      //   ⚠️ ON NE REMPLACE RIEN D'AUTRE. Ni le pays, ni la devise de
+      //   l'entreprise, ni les cotisations propres à l'entreprise : ce sont
+      //   des décisions d'entreprise, pas des règles de pays.
+      //
+      //   ⚠️ SANS DATE DE RÉFÉRENCE, ON NE RÉSOUT PAS. Le simulateur et les
+      //   écrans de configuration n'ont pas de période ; leur appliquer une
+      //   date inventée serait pire que de lire la config du jour.
+      const versionDatee = dateReference
+        ? await this.configPaysALaDate(countryCode, dateReference)
+        : { resolue: false, motif: 'Aucune date de référence fournie.', config: null }
+
+      const reglesPays = versionDatee.resolue
+        ? {
+          ...countryConfig,
+          default_tax_brackets: versionDatee.config.taxBrackets,
+          default_contributions: versionDatee.config.contributions,
+          calculation_rules: versionDatee.config.calculationRules,
+          //  La devise de la VERSION, pas celle d'aujourd'hui : un pays qui
+          //  change de devise change la monnaie de ses anciens bulletins.
+          currency: versionDatee.config.currency || countryConfig?.currency,
+        }
+        : countryConfig
 
       // 3. Cotisations entreprise
       const { data: customContributions, error: contributionsError } = await supabase
@@ -81,18 +111,22 @@ class TaxationService {
       if (bracketsError) throw bracketsError
       if (rulesError) throw rulesError
 
-      const defaultRules = countryConfig?.calculation_rules || {}
+      //  ⚠️ `reglesPays`, PAS `countryConfig` : ce sont les règles de la
+      //     VERSION en vigueur à la date du bulletin. Sur une base sans
+      //     version datée, `reglesPays` EST `countryConfig` — le comportement
+      //     d'avant est conservé à l'identique.
+      const defaultRules = reglesPays?.calculation_rules || {}
       const customRules = payrollSettings?.custom_tax_rules || null
 
       const contributions =
         customContributions && customContributions.length > 0
           ? customContributions
-          : (countryConfig?.default_contributions || [])
+          : (reglesPays?.default_contributions || [])
 
       const taxBrackets =
         customTaxBrackets && customTaxBrackets.length > 0
           ? customTaxBrackets
-          : (countryConfig?.default_tax_brackets || [])
+          : (reglesPays?.default_tax_brackets || [])
 
       // Merge des règles
       const calculationRules = this.mergeCalculationRules(defaultRules, customRules)
@@ -108,14 +142,29 @@ class TaxationService {
 
       return {
         countryCode,
+        //  ⚠️ L'ORDRE COMPTE, ET IL A ÉTÉ CORRIGÉ LE 10/12/2026.
+        //     1. La devise de la VERSION DATÉE. C'est la seule qui décrive la
+        //        monnaie de l'époque : un pays qui change de devise ne
+        //        réécrit pas ses anciens bulletins.
+        //     2. À défaut, la devise de l'entreprise (un choix explicite).
+        //     3. Enfin, la config pays du jour.
+        //     Avant, `resolveCurrency` passait en premier et écrasait la
+        //     version datée avec la devise d'AUJOURD'HUI — vérifié par le
+        //     test « la devise de la version datée prime ».
         currency:
-          CurrencyService.resolveCurrency({ enterprise: { country_code: countryCode, currency: enterprise?.currency } })
-          || countryConfig?.currency
+          versionDatee.config?.currency
+          || CurrencyService.resolveCurrency({ enterprise: { country_code: countryCode, currency: enterprise?.currency } })
+          || reglesPays?.currency
           || null,
         contributions,
         taxBrackets,
         calculationRules,
         customRulesSnapshot: customRules,
+        //  ⚠️ D'OÙ VIENNENT CES RÈGLES : version datée, ou configuration du
+        //     jour faute de mieux. Sans ce drapeau, un bulletin calculé sans
+        //     version datée serait indiscernable d'un bulletin vérifié.
+        regles_datees: versionDatee.resolue === true,
+        regles_datees_motif: versionDatee.motif || null,
         // ── Taux de risques professionnels CNSS ──────────────────────────
         //    `null` signifie « pas renseigné ». Ce n'est PAS zéro : la
         //    contrainte `payroll_settings_risques_chk` interdit 0 hors NULL.
@@ -182,6 +231,78 @@ class TaxationService {
       // ⭐ majoration de l'impôt brut (Cameroun : +10 % de CAC)
       majoration_impot_percent: 0,
       custom_rules: [],
+    }
+  }
+
+  /**
+   * LA CONFIGURATION PAYS, RÉSOLUE À UNE DATE — et non « la config du jour ».
+   *
+   * ⚠️ LE DÉFAUT QUE CETTE FONCTION FERME, MESURÉ LE 10/12/2026.
+   *    `getEnterprisePayrollConfig` lisait `countries_payroll_config`, c'est-à-
+   *    dire LA LIGNE ACTUELLE. Recalculer un bulletin de mars avec ce moteur
+   *    appliquait donc les règles de décembre. Sur EN-NOUS, le barème béninois
+   *    n'a heureusement pas changé depuis avril — mais rien ne le prouvait, et
+   *    la preuve manquait au moment où elle servait.
+   *
+   * ⚠️ POURQUOI ÇA NE CHANGE RIEN AUJOURD'HUI, ET COMMENT ON LE SAIT.
+   *    Mesure en base avant d'écrire ce code : pour les 22 pays actifs,
+   *    `encheck_config_pays_a_la_date(pays, current_date)` rend des tranches,
+   *    des cotisations et des règles **identiques** à `countries_payroll_config`
+   *    (comparaison jsonb, 22/22). Brancher la résolution est donc neutre
+   *    aujourd'hui, et devient utile le jour où une version est ajoutée.
+   *
+   * ⚠️ ZÉRO LIGNE N'EST PAS « LA CONFIG DU JOUR ».
+   *    Si la base ne sait pas quelle version s'appliquait, on rend `null` et
+   *    l'appelant garde la config actuelle — en le DISANT (`resolue: false`).
+   *    Inventer un repli silencieux reproduirait exactement le défaut qu'on
+   *    corrige, à l'envers.
+   */
+  static async configPaysALaDate(countryCode, dateReference) {
+    if (!countryCode || !dateReference) {
+      return { resolue: false, motif: 'Pays ou date manquant : aucune version à résoudre.', config: null }
+    }
+
+    try {
+      const { data, error } = await supabase.rpc('encheck_config_pays_a_la_date', {
+        p_pays: countryCode,
+        p_date: dateReference,
+      })
+      if (error) {
+        //  ⚠️ Une fonction absente (base plus ancienne que la migration) ne
+        //     doit PAS casser une paie : on le dit et on continue avec la
+        //     config actuelle.
+        return {
+          resolue: false,
+          motif: `Version datée non lue (${error.message}). La configuration actuelle est utilisée.`,
+          config: null,
+        }
+      }
+      //  `returns table (...)` : PostgREST rend un TABLEAU. Zéro ligne = on
+      //  ne sait pas.
+      const ligne = Array.isArray(data) ? data[0] : data
+      if (!ligne) {
+        return { resolue: false, motif: 'Aucune version connue pour ce pays à cette date.', config: null }
+      }
+      return {
+        resolue: true,
+        motif: null,
+        config: {
+          taxBrackets: ligne.tax_brackets || [],
+          contributions: ligne.contributions || [],
+          calculationRules: ligne.calculation_rules || {},
+          currency: ligne.currency || null,
+          version: ligne.version,
+          effectiveDate: ligne.effective_date,
+          source: ligne.source || null,
+          regleId: ligne.regle_id || null,
+        },
+      }
+    } catch (e) {
+      return {
+        resolue: false,
+        motif: `Version datée non lue (${e.message}). La configuration actuelle est utilisée.`,
+        config: null,
+      }
     }
   }
 
@@ -994,7 +1115,13 @@ class TaxationService {
 
   static async calculateDetailedPayslip(enterpriseId, employee, profile, grossSalary, options = {}) {
     try {
-      const config = await this.getEnterprisePayrollConfig(enterpriseId)
+      //  ⚠️ LA PÉRIODE EST TRANSMISE À LA CONFIG, PAS SEULEMENT AU CALCUL.
+      //     C'est elle qui fait choisir la VERSION de règle en vigueur, et
+      //     non « la config du jour ». Sans elle, un bulletin de mars serait
+      //     calculé avec les règles de décembre — le défaut du 10/12/2026.
+      const config = await this.getEnterprisePayrollConfig(enterpriseId, {
+        dateReference: options.periodeDebut || null,
+      })
 
       // ── LA RÉFÉRENCE DE LA RÈGLE, À CÔTÉ DES CHIFFRES ────────────────────
       //   Lue avec la config, donc avec le MÊME pays et la MÊME date que le
@@ -1149,6 +1276,13 @@ class TaxationService {
         ventilation,
         coutEmployeur,
         taux_risques_renseigne: config.tauxRisques !== null,
+        //  ⚠️ D'OÙ VIENNENT LES RÈGLES, DIT SUR LE BULLETIN.
+        //     `true` = version datée trouvée et appliquée. `false` = on a
+        //     calculé avec la configuration du jour, faute de date connue.
+        //     Un bulletin « false » n'est pas faux, il est non daté — et le
+        //     taire serait exactement ce qu'on reproche au passé.
+        regles_datees: config.regles_datees === true,
+        regles_datees_motif: config.regles_datees_motif || null,
         impot_a_verifier: impotAVerifier,
         avertissement: impotAVerifier
           ? (this.avertissementImpot(config.calculationRules, config.country?.country_name)
