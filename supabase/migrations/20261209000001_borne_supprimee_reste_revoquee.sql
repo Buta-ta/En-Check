@@ -157,60 +157,18 @@ grant execute on function public.encheck_borne_supprimer(uuid, text)
 --  table à la main, ce qui ramènerait exactement le défaut.
 --
 --  Même geste humain, mêmes gardes : super-admin + MFA + motif.
-create or replace function public.encheck_borne_lier_appareil(
-  p_borne_id uuid,
-  p_device_id text,
-  p_motif text
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_actor uuid := public.encheck_borne_admin_guard();
-  v_alias text := btrim(coalesce(p_device_id, ''));
-  v_prise text;
-begin
-  if p_motif is null or length(btrim(p_motif)) not between 5 and 500
-     or p_motif ~ '(bs1_|bk1_)' then
-    raise exception 'Motif requis.';
-  end if;
-
-  if v_alias = '' or length(v_alias) > 128 then
-    raise exception 'Identifiant d''appareil invalide.';
-  end if;
-
-  select b.device_id into v_prise
-    from public.pointage_bornes b
-   where b.device_alias = v_alias
-     and b.id <> p_borne_id
-   limit 1;
-  if v_prise is not null then
-    return jsonb_build_object(
-      'ok', false,
-      'raison', 'appareil_deja_lie',
-      'a_la_borne', v_prise);
-  end if;
-
-  update public.pointage_bornes
-     set device_alias = v_alias
-   where id = p_borne_id;
-  if not found then
-    raise exception 'Borne introuvable.';
-  end if;
-
-  --  ⚠️ La dette s'efface APRÈS la pose du lien, jamais avant : si l'UPDATE
-  --  échoue, la tablette reste refusée. On préfère un refus de trop qu'un
-  --  pointage qu'on croyait fermé.
-  delete from public.pointage_bornes_revoquees where device_alias = v_alias;
-
-  insert into public.pointage_borne_events (actor_id, borne_id, action, motif)
-  values (v_actor, p_borne_id, 'liee', btrim(p_motif));
-
-  return jsonb_build_object('ok', true, 'device_alias', v_alias);
-end
-$$;
-
-comment on function public.encheck_borne_lier_appareil(uuid, text, text) is
-  'Relie une borne autorisée à l''identifiant que sa PWA envoie au pointage, et efface la dette de refus laissée par une borne supprimée du même identifiant.';
+-- ⚠️ CETTE MIGRATION NE REDÉFINIT PLUS `encheck_borne_lier_appareil`.
+--
+--   Elle le faisait, avec trois arguments — pour y ajouter l'effacement de
+--   la dette. C'était une ERREUR : `create or replace` ne remplace que les
+--   fonctions de MÊME SIGNATURE. La version à quatre arguments (celle qui
+--   porte les gardes du 8 décembre) est restée, et une seconde, à trois
+--   arguments, s'est ajoutée à côté. PostgreSQL choisit la plus spécifique :
+--   c'est l'orpheline qui répondait au client, sans les gardes.
+--
+--   La réparation vit dans `20261209000002_lier_une_seule_version.sql` :
+--   elle retire l'orpheline et reporte l'effacement de la dette dans la
+--   version à quatre arguments.
+--
+--   Rien à faire ici, donc. Une base neuve rejoue 000001 puis 000002 et
+--   arrive au même état qu'une base réparée.
