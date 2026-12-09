@@ -46,6 +46,7 @@ import {
   CATALOGUE_VERROU,
   entreeCatalogue,
   estCotisationLegale,
+  ecartEnClair,
 } from '../origineRegle'
 
 //  Une cotisation du pays, telle que la base la stocke.
@@ -289,5 +290,70 @@ describe('6. La tranche fiscale sait d’où elle vient, comme la cotisation', (
     expect(e.origine).toBe(ORIGINES.SURCHARGE)
     expect(e.valeur_pays.tax_rate).toBe(0)
     expect(e.origine_base).toBe('personnalisee')
+  })
+})
+
+describe('7. L’écart se dit en français — c’est lui qui manquait en avril', () => {
+  //  ⚠️ LE CAS RÉEL, MESURÉ LE 10/12/2026.
+  //     Bulletin d'avril d'EN-NOUS : une seule tranche, 50 % de 200 000 à
+  //     300 000, au lieu du barème camerounais 10/15/25/35. Impôt retenu
+  //     16 806 F, impôt légal 27 008 F. Aucun écran ne le disait.
+  const TRANCHE_PAYS_CMR = { bracket_name: 'Tranche 2', min_amount: 166666.75, max_amount: 250000, tax_rate: 15, bracket_order: 2 }
+  const TRANCHE_MAISON = { bracket_name: 'Tranche maison', min_amount: 200000, max_amount: 300000, tax_rate: 50, bracket_order: 2 }
+
+  it('le barème maison d’avril est signalé comme ÉCART, avec les deux taux', () => {
+    const e = ecartEnClair(TRANCHE_MAISON, TRANCHE_PAYS_CMR, { unite: 'pourcent' })
+    expect(e.niveau).toBe('ecart')
+    expect(e.detail).toContain('50 %')
+    expect(e.detail).toContain('15 %')
+  })
+
+  it('une tranche identique au pays est dite CONFORME, et effaçable', () => {
+    const e = ecartEnClair({ ...TRANCHE_PAYS_CMR }, TRANCHE_PAYS_CMR, { unite: 'pourcent' })
+    expect(e.niveau).toBe('conforme')
+    expect(e.detail).toMatch(/remplacée/)
+  })
+
+  it('sans référence pays, on dit INCONNU — pas « conforme », pas « écart »', () => {
+    //  ⚠️ « Conforme » sans référence serait un mensonge rassurant ;
+    //     « écart » alarmerait pour une règle qui n'a rien à voir avec le pays.
+    const e = ecartEnClair(TRANCHE_MAISON, null, { unite: 'pourcent' })
+    expect(e.niveau).toBe('inconnu')
+    expect(e.detail).toMatch(/vient de l’entreprise/)
+  })
+
+  it('un écart de cotisation nomme le taux salarial et patronal', () => {
+    const e = ecartEnClair(
+      { ...CNSS_PAYS, rate_employee: 5 },
+      CNSS_PAYS,
+      { unite: 'pourcent' },
+    )
+    expect(e.niveau).toBe('ecart')
+    expect(e.detail).toContain('Taux salarial')
+    expect(e.detail).toContain('5 %')
+    expect(e.detail).toContain('3,6 %')
+  })
+
+  it('l’écart dit ce qui se passe ensuite : la règle survit au pays', () => {
+    const e = ecartEnClair({ ...CNSS_PAYS, rate_employee: 5 }, CNSS_PAYS, { unite: 'pourcent' })
+    expect(e.detail).toMatch(/restera si le pays change/)
+  })
+
+  it('un montant fixe qui change est signalé en francs, pas en taux', () => {
+    const pays = { contribution_code: 'MUT', calculation_method: 'fixed', fixed_amount: 2000 }
+    const e = ecartEnClair({ ...pays, fixed_amount: 5000 }, pays)
+    expect(e.niveau).toBe('ecart')
+    //  ⚠️ `toLocaleString('fr-FR')` rend une ESPACE FINE INSÉCABLE
+    //     (U+202F), pas une espace ordinaire. C'est la typographie
+    //     française correcte ; on normalise donc avant de comparer, plutôt
+    //     que d'exiger une espace fausse dans le code.
+    const plat = e.detail.replace(/\u202f|\u00a0/g, ' ')
+    expect(plat).toContain('5 000')
+    expect(plat).toContain('2 000')
+  })
+
+  it('les nombres venus de la base (« 3.60 ») ne créent pas un faux écart', () => {
+    const e = ecartEnClair({ ...CNSS_PAYS, rate_employee: '3.60' }, CNSS_PAYS, { unite: 'pourcent' })
+    expect(e.niveau).toBe('conforme')
   })
 })

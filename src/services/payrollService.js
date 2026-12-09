@@ -10,6 +10,7 @@ import { SEUILS_PAR_DEFAUT, filtrerPointagesPayables } from './seuilsPointage'
 import jsPDF from 'jspdf'
 import { texteImprimable } from '../utils/textePdf'
 import autoTable from 'jspdf-autotable'
+import { provenanceBulletin } from '../lib/provenanceBulletin'
 
 class PayrollService {
   static getDefaultPayrollSettings() {
@@ -1570,6 +1571,16 @@ class PayrollService {
           tax: taxCalculation.tax,
           taxableIncome: taxCalculation.taxableIncome,
           config: taxCalculation.config,
+          // ── QUELLE VERSION DE RÈGLE A PRODUIT CES CHIFFRES ────────────────
+          //   `config` ci-dessus est l'INSTANTANÉ : il prouve les montants.
+          //   `config_utilisee` est la RÉFÉRENCE : elle nomme la règle.
+          //   Sans elle, « voici les tranches utilisées » ne permet pas de
+          //   répondre à « quelle version appliquiez-vous en avril ? ».
+          //
+          //   ⚠️ `connue:false` est une RÉPONSE, pas un vide : il dit qu'on ne
+          //      sait pas, avec son motif. On ne le remplace jamais par la
+          //      version du jour, qui pourrait être une autre.
+          config_utilisee: taxCalculation.config_utilisee || null,
         },
 
         // ═══════════════════════════════════════════════════════════════════
@@ -2107,6 +2118,27 @@ class PayrollService {
 
         doc.text(paymentText, margin, yPos)
         yPos += 8
+      }
+
+      //  ── LA PROVENANCE SUR LE BULLETIN REMIS ────────────────────────────
+      //   ⚠️ Un bulletin sans provenance est un bulletin qu'on ne peut pas
+      //      défendre en contrôle : « d'où viennent ces tranches ? » n'a pas
+      //      de réponse imprimée. On l'écrit EN PETIT, sous les montants —
+      //      c'est une référence, pas un chiffre de paie.
+      //   `connue:false` est IMPRIMÉ tel quel : ne rien écrire laisserait
+      //      croire que la question ne se pose pas.
+      {
+        const prov = provenanceBulletin(slip?.details?.taxation?.config_utilisee)
+        if (yPos > pageHeight - 30) { doc.addPage(); yPos = 20 }
+        doc.setFontSize(7)
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(110, 110, 110)
+        const lignes = doc.splitTextToSize(
+          `${prov.titre} — ${prov.detail}`,
+          pageWidth - 2 * margin,
+        )
+        doc.text(lignes, margin, yPos)
+        yPos += lignes.length * 3 + 6
       }
 
       if (settings.company_footer) {

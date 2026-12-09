@@ -303,5 +303,100 @@ export default {
   aChangeParRapportAuPays,
   origineDEcriture,
   surchargeDepuisLePays,
+  ecartEnClair,
   refusVerrou,
+}
+
+/*  ═══════════════════════════════════════════════════════════════════════════
+    L'ÉCART, EN FRANÇAIS — ce que l'écran doit dire
+    ═══════════════════════════════════════════════════════════════════════════
+
+    ⚠️ POURQUOI CETTE FONCTION EXISTE, MESURÉ LE 10/12/2026
+
+       Le bulletin d'avril d'EN-NOUS (Hippo BIYOKILA) a été calculé avec UNE
+       seule tranche — 50 % de 200 000 à 300 000 — alors que le Cameroun
+       appliquait 10/15/25/35 % par tranches. Impôt retenu : 16 806 F.
+       Impôt au barème légal : 27 008 F. Écart : 10 202 F sur un bulletin,
+       122 424 F sur douze mois pour un seul salarié.
+
+       Le calcul était COHÉRENT avec le barème saisi. Rien n'a mal calculé :
+       c'est le barème qui n'était pas celui du pays, et AUCUN ÉCRAN NE LE
+       DISAIT. L'entreprise ne pouvait pas voir qu'elle s'écartait de la loi.
+
+    ⚠️ CETTE FONCTION N'INTERDIT RIEN. Elle rend une phrase lisible.
+       Décider reste à l'entreprise ; voir ce qu'elle décide est le minimum.
+       Le verrou, lui, est ailleurs (`refusVerrou`) et ne s'applique qu'aux
+       règles que le pays fournit RÉELLEMENT.
+*/
+
+/** Un nombre lisible : 50 reste 50, 3.6 reste 3.6, 166666.67 devient 166 666,67. */
+function formaterNombre(valeur, decimales = 2) {
+  if (valeur === null || valeur === undefined || valeur === '') return null
+  const n = Number(valeur)
+  if (!Number.isFinite(n)) return String(valeur)
+  return n.toLocaleString('fr-FR', { maximumFractionDigits: decimales })
+}
+
+/**
+ * Décrit, en une phrase, l'écart entre une ligne et celle du pays.
+ *
+ * @param {object} ligne   la règle telle que l'entreprise l'applique
+ * @param {object|null} pays  la règle du pays, ou null si inconnue
+ * @param {{unite?:string}} [options]  'pourcent' pour un taux, 'montant' sinon
+ * @returns {{niveau:'ecart'|'conforme'|'inconnu', titre:string, detail:string}}
+ */
+export function ecartEnClair(ligne, pays, { unite = 'montant' } = {}) {
+  //  ⚠️ SANS RÉFÉRENCE, ON NE COMPARE PAS — et on ne fait pas semblant.
+  //     Dire « conforme » quand le pays est inconnu serait un mensonge
+  //     rassurant ; dire « écart » alarmerait pour rien. On dit qu'on ne sait
+  //     pas, et quoi faire pour le savoir.
+  if (!pays) {
+    return {
+      niveau: 'inconnu',
+      titre: 'Origine inconnue',
+      detail: 'Cette règle ne figure pas dans le modèle du pays : elle vient de '
+        + 'l’entreprise. Elle survivra au changement de pays.',
+    }
+  }
+
+  if (!aChangeParRapportAuPays(ligne, pays)) {
+    return {
+      niveau: 'conforme',
+      titre: 'Conforme au pays',
+      detail: 'Cette règle est identique à celle du modèle pays : elle sera '
+        + 'remplacée si le pays change.',
+    }
+  }
+
+  //  Ce qui a changé, et de combien. On prend les champs que l'écran montre.
+  const ecarts = []
+  const pousser = (libelle, cle, suffixe = '') => {
+    const avant = formaterNombre(pays[cle])
+    const apres = formaterNombre(ligne[cle])
+    if (avant === null && apres === null) return
+    if (normaliser(ligne[cle]) === normaliser(pays[cle])) return
+    ecarts.push(`${libelle} : ${apres ?? '—'}${suffixe} au lieu de ${avant ?? '—'}${suffixe}`)
+  }
+
+  if (unite === 'pourcent') {
+    pousser('Taux salarial', 'rate_employee', ' %')
+    pousser('Taux patronal', 'rate_employer', ' %')
+    pousser('Taux', 'tax_rate', ' %')
+  } else {
+    pousser('Montant', 'fixed_amount')
+  }
+  pousser('Assiette minimale', 'min_base')
+  pousser('Assiette maximale', 'max_base')
+  pousser('Déduction fixe', 'fixed_deduction')
+  pousser('Nom', 'contribution_name')
+  pousser('Nom', 'bracket_name')
+
+  return {
+    niveau: 'ecart',
+    titre: 'S’écarte du pays',
+    //  ⚠️ On dit aussi CE QUI SE PASSE ENSUITE : une surcharge survit au
+    //     changement de pays, et c'est un choix, pas un oubli.
+    detail: (ecarts.length ? `${ecarts.join(' · ')}. ` : '')
+      + 'Cette règle vous appartient : elle restera si le pays change.',
+  }
 }

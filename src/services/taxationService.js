@@ -186,6 +186,60 @@ class TaxationService {
   }
 
   /**
+   * LA RÉFÉRENCE DE LA RÈGLE UTILISÉE — pour la ranger dans le bulletin.
+   *
+   * ⚠️ L'INSTANTANÉ NE NOMME PAS LA RÈGLE.
+   *    `details.taxation.config` garde les chiffres appliqués (tranches,
+   *    cotisations, règles). C'est ce qui a permis de prouver que le bulletin
+   *    d'avril avait été calculé avec un barème maison à 50 %, et non avec le
+   *    barème camerounais. Mais « voici les tranches » ne dit pas « voici la
+   *    VERSION qui les portait » : on ne peut ni dater un recalcul, ni
+   *    répondre « quelle version appliquiez-vous en avril ? » autrement qu'en
+   *    montrant un JSON.
+   *
+   * ⚠️ ON NE DEVINE JAMAIS LA VERSION.
+   *    La fonction SQL rend `connue:false` quand aucune version n'est datée.
+   *    On PROPAGE ce `false` tel quel. Le remplacer par « version actuelle »
+   *    ferait d'un trou de traçabilité une affirmation fausse — et c'est
+   *    précisément ce que le bulletin doit rendre vérifiable.
+   *
+   * ⚠️ CET APPEL NE PEUT PAS FAIRE ÉCHOUER UNE PAIE.
+   *    Il ne change aucun montant : il ajoute une ligne de provenance. Si la
+   *    fonction n'est pas installée (base plus ancienne que la migration) ou
+   *    si le réseau tombe, on range un `connue:false` AVEC son motif. Une
+   *    trace manquante est un défaut ; un bulletin refusé pour une trace
+   *    serait une faute plus grave.
+   */
+  static async referenceConfigPays(countryCode, dateReference) {
+    const indetermine = (motif) => ({
+      connue: false,
+      pays: countryCode || null,
+      date_reference: dateReference || null,
+      motif,
+    })
+
+    if (!countryCode) return indetermine('Pays fiscal inconnu : aucune version à référencer.')
+    if (!dateReference) return indetermine('Période de paie inconnue : aucune version à référencer.')
+
+    try {
+      const { data, error } = await supabase.rpc('encheck_config_utilisee', {
+        p_pays: countryCode,
+        p_date: dateReference,
+      })
+      if (error) {
+        return indetermine(
+          `Référence de version non lue (${error.message}). Les montants du bulletin ne sont pas affectés.`,
+        )
+      }
+      return data || indetermine('La base n’a rien rendu pour cette date.')
+    } catch (e) {
+      return indetermine(
+        `Référence de version non lue (${e.message}). Les montants du bulletin ne sont pas affectés.`,
+      )
+    }
+  }
+
+  /**
    * Charge la config d'un pays
    */
   static async getCountryConfig(countryCode) {
@@ -942,6 +996,21 @@ class TaxationService {
     try {
       const config = await this.getEnterprisePayrollConfig(enterpriseId)
 
+      // ── LA RÉFÉRENCE DE LA RÈGLE, À CÔTÉ DES CHIFFRES ────────────────────
+      //   Lue avec la config, donc avec le MÊME pays et la MÊME date que le
+      //   calcul : si elle était lue ailleurs, elle pourrait nommer une autre
+      //   version que celle qui a servi.
+      //
+      //   ⚠️ `options.periodeDebut` peut manquer (simulateur, tests). On ne
+      //      retombe PAS sur « aujourd'hui » : la date du jour n'est pas la
+      //      date du bulletin, et une référence fausse est pire qu'une
+      //      référence absente. `referenceConfigPays` rend alors `connue:false`
+      //      avec son motif.
+      const referenceConfig = await this.referenceConfigPays(
+        config?.countryCode || null,
+        options.periodeDebut || null,
+      )
+
       // ── ⭐ L'AMO ENTRE DANS LE BULLETIN RÉEL ─────────────────────────────
       //
       //   AVANT le 24/10/2026 : elle n'existait QUE dans le simulateur.
@@ -1054,6 +1123,9 @@ class TaxationService {
         employee,
         profile,
         config,
+        //  ⚠️ À CÔTÉ de l'instantané, jamais à sa place : `config` prouve les
+        //     chiffres, `config_utilisee` nomme la règle qui les portait.
+        config_utilisee: referenceConfig,
         grossSalary: Math.round(grossSalary),
         taxableIncome,
         netSalary: Math.round(netSalary),

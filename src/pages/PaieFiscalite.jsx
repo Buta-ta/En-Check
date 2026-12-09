@@ -12,6 +12,7 @@ import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import PaieEntreprises from '../components/PaieEntreprises'
+import PaieGroupes from '../components/PaieGroupes'
 import ConfigurationFiscale from './ConfigurationFiscale'
 import FichesPaie from './FichesPaie'
 import './PaieAfroTech.css'
@@ -153,7 +154,10 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
               d'entreprise du rail affiche en pastille. Sans lui, la barre
               retombe sur l'initiale — la leçon du 26/11 sur la page Pauses,
               où la barre montrait des lettres au lieu des logos. */
-          .select('id, name, country_code, currency, logo_url, module_config_fiscale, module_fiches_paie')
+          /*  `groupe_id` sert à l'écran « Groupes de sociétés » : sans lui, il
+              ne saurait pas quelles sociétés sont déjà rattachées et proposerait
+              un rattachement déjà fait (que la base refuserait). */
+          .select('id, name, country_code, currency, groupe_id, logo_url, module_config_fiscale, module_fiches_paie')
           .eq('is_active', true).order('name')
         if (failure) throw failure
         // Server RLS remains the authority; the local membership list only narrows the selector.
@@ -461,6 +465,7 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
           </div>}
           {access.fiscal && (visited[`${enterpriseId}:fiscal`] || fiscal) && <div hidden={!fiscal}>
             {context.admin.role === 'super_admin' && fiscal && tab === 'pays' && <PaieEntreprises entreprises={context.enterprises} entrepriseCouranteId={enterpriseId} darkMode={darkMode} onCopieEffectuee={() => setFiscalRevision(n => n + 1)}/>}
+            {fiscal && tab === 'pays' && (context.enterprises || []).length > 1 && <PaieGroupes entreprises={context.enterprises} entrepriseCouranteId={enterpriseId} darkMode={darkMode} onChange={() => setRetry(n => n + 1)}/>}
             <ConfigurationFiscale refreshVersion={fiscalRevision} integre entrepriseIdForce={enterpriseId} ongletExterne={tab === 'simulation' ? 'preview' : fiscal ? tab : 'pays'} onContextChange={() => setRetry(n => n + 1)} onBusyChange={setFiscalBusy}/>
           </div>}
         </main>

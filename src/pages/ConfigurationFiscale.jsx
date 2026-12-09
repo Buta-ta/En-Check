@@ -87,6 +87,12 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
       chaque frappe : le modèle du pays ne change pas entre deux clics.
       `null` = pas encore su — on n'affiche alors ni ne bloquons rien. */
   const [paysFournitBareme, setPaysFournitBareme] = useState(null)
+  /*  🏷️ LE MODÈLE DU PAYS, GARDÉ POUR COMPARER CHAQUE LIGNE.
+      Une carte de cotisation a besoin de la ligne du pays pour dire « vous
+      appliquez 5 % là où la loi dit 3,6 % ». On le charge une fois par
+      entreprise, pas une fois par ligne : le modèle du pays ne change pas
+      entre deux rendus. */
+  const [modelePays, setModelePays] = useState(null)
   const [calculationRules, setCalculationRules] = useState({})
 
   const [ongletInterne, setOngletInterne] = useState('contributions')
@@ -277,11 +283,13 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
       //  pas de loi à protéger (10 pays sur 22 au 9/12/2026).
       try {
         const modele = await TaxationService.getCountryConfig(config.countryCode)
+        setModelePays(modele || null)
         setPaysFournitBareme((modele?.default_tax_brackets || []).length > 0)
       } catch {
         //  ⚠️ En cas d'échec de lecture, on ne prétend pas savoir : `true`
         //     serait un verrou sans preuve, `false` une permission sans preuve.
         setPaysFournitBareme(null)
+        setModelePays(null)
       }
 
       // Lu à part : une erreur ici ne doit pas masquer le reste de la config.
@@ -1077,6 +1085,10 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
                     <ContributionCard
                       key={contrib.id || i}
                       contrib={contrib}
+                      lignePays={(modelePays?.default_contributions || []).find(
+                        c => (c.contribution_code || c.code)
+                          === (contrib.contribution_code || contrib.code),
+                      ) || null}
                       currency={pendingCurrency}
                       onEdit={() => setEditingContribution(contrib)}
                       onDelete={() => handleDeleteContribution(contrib)}
@@ -1165,6 +1177,9 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
                     <BracketCard
                       key={bracket.id || i}
                       bracket={bracket}
+                      lignePays={(modelePays?.default_tax_brackets || []).find(
+                        b => Number(b.bracket_order) === Number(bracket.bracket_order),
+                      ) || null}
                       currency={pendingCurrency}
                       onEdit={() => setEditingBracket(bracket)}
                       onDelete={() => handleDeleteBracket(bracket)}
