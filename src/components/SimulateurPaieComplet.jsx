@@ -40,6 +40,7 @@ import {
 } from '../lib/simulateurPaie'
 import { ecartsDesVariantes, resumeEcarts } from '../lib/ecartsDesOptions'
 import { enregistrerTauxRisques, appliquerChoix } from '../services/simulateurPaieService'
+import { conserverChoixPaiement } from '../services/appliquerChoixPaiement'
 
 const MOIS = [
   [1, 'Janvier'], [2, 'Février'], [3, 'Mars'], [4, 'Avril'], [5, 'Mai'], [6, 'Juin'],
@@ -81,6 +82,11 @@ const S = {
 export default function SimulateurPaieComplet({
   entrepriseId,
   config = {},
+  /*  Les règles fiscales TELLES QU'ELLES SONT en base (`custom_tax_rules`).
+      Elles servent de point de départ à l'écriture : c'est l'instantané que
+      l'écrivain unique compare, et c'est ce qui empêche deux rédacteurs de
+      s'écraser. Un `undefined` fait échouer l'écriture exprès. */
+  reglesFiscales = null,
   tauxRisques = null,
   amo = null,
   onTauxRisquesEnregistre = null,
@@ -167,14 +173,42 @@ export default function SimulateurPaieComplet({
           },
         }
       }
+      /*  ⚠️ L'ORDRE COMPTE, ET C'EST LUI QUI REND LA PROMESSE VRAIE.
+          `appliquerChoix` trace le choix dans `payroll_rule_choices` — le
+          registre d'audit, relu par le registre mais par AUCUN service de
+          paie. Une trace n'est pas une application. C'est `conserverChoixPaiement`
+          qui l'écrit là où la paie le lit (`custom_tax_rules`). On conserve
+          donc D'ABORD, et on n'annonce les bulletins suivants que si
+          l'écriture a réellement eu lieu. */
+      const conservation = await conserverChoixPaiement({
+        entrepriseId,
+        choix: enriched,
+        reglesActuelles: reglesFiscales,
+        contributions: config.contributions || [],
+      })
+
+      //  Une écriture refusée (conflit de version) remonte : on ne trace pas
+      //  une décision qui n'a pas été écrite.
       const r = await appliquerChoix(entrepriseId, enriched, adminId)
+
+      const texteTracage = r.erreurs.length
+        ? ` Trace partielle : ${r.erreurs.map(e => e.message).join(' · ')}`
+        : ''
+
+      /*  ⚠️ DEUX PHRASES, DEUX NATURES.
+          - « Aucun bulletin déjà remis n'a été recalculé » est TOUJOURS vraie :
+            on n'écrit jamais dans un bulletin, quelle que soit la branche. On
+            la dit donc toujours.
+          - « s'applique aux bulletins SUIVANTS » n'est vraie que si
+            l'écriture a eu lieu : c'est `conservation.message` qui en décide,
+            et lui seul. */
+      const RASSURANCE = ' Aucun bulletin déjà remis n’a été recalculé.'
       setMessageApplique(
-        r.erreurs.length
-          ? { ok: false, texte: `Enregistré partiellement : ${r.erreurs.map(e => e.message).join(' · ')}` }
+        conservation.ecrit
+          ? { ok: true, texte: conservation.message + RASSURANCE + texteTracage }
           : {
-            ok: true,
-            texte: 'Choix enregistrés. Ils s’appliquent aux bulletins SUIVANTS. '
-              + 'Aucun bulletin déjà remis n’a été recalculé.',
+            ok: !conservation.avertissement,
+            texte: (conservation.avertissement || conservation.message) + RASSURANCE + texteTracage,
           },
       )
     } catch (e) {

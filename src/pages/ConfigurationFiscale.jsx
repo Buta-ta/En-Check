@@ -1020,6 +1020,7 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
               <SimulateurPaieComplet
                 entrepriseId={entrepriseFiscaleId}
                 config={{ contributions, taxBrackets, calculationRules }}
+                reglesFiscales={calculationRules}
                 tauxRisques={tauxRisques}
                 onTauxRisquesEnregistre={setTauxRisques}
                 adminId={admin?.id || null}
