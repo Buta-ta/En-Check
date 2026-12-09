@@ -1822,7 +1822,7 @@ export default function Employes() {
                         Pointé
                       </span>
                       <span className="empv3-legende-item">
-                        <i className="empv3-case empv3-case--retard"><b className="empv3-case-plus" aria-hidden="true">+42 min</b></i>
+                        <i className="empv3-case empv3-case--retard" aria-hidden="true" />
                         Retard
                       </span>
                       <span className="empv3-legende-item">
