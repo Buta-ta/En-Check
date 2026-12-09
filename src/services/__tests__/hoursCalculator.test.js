@@ -482,6 +482,37 @@ describe('construirePlanningsParJour — provenance et tolérance réelle', () =
     })
   })
 
+  it('reprend les valeurs de repli de Planning pour un horaire personnel incomplet', () => {
+    const plan = construirePlanningsParJour({
+      affectations: [{
+        id: 'custom-incomplete', employee_id: 'emp-1', is_active: true, use_custom_hours: true,
+        custom_start_time: null, custom_end_time: null, custom_has_break: true,
+        custom_work_days: [1, 2, 3],
+      }],
+      grilles: [], startDate: jour, endDate: jour,
+      includeDefaultSchedule: false, planningCustomDefaults: true,
+    })[jour]
+
+    expect(plan).toMatchObject({
+      start_time: '08:00:00', end_time: '17:00:00',
+      break_start: '12:00:00', break_end: '13:00:00',
+      work_days: [1, 2, 3], sourcePlanning: 'personnalise',
+    })
+  })
+
+  it('ne présente pas le planning personnel d’un autre jour comme applicable aujourd’hui', () => {
+    const plan = construirePlanningsParJour({
+      affectations: [{
+        id: 'custom-monday-wednesday', employee_id: 'emp-1', is_active: true, use_custom_hours: true,
+        custom_start_time: null, custom_end_time: null, custom_work_days: [1, 2, 3],
+      }],
+      grilles: [], startDate: '2026-12-11', endDate: '2026-12-11',
+      includeDefaultSchedule: false, planningCustomDefaults: true, onlyScheduledWorkdays: true,
+    })['2026-12-11']
+
+    expect(plan).toBeUndefined()
+  })
+
   it('n’attribue pas la grille générale à un employé sans planning personnel', () => {
     const grilles = [{
       id: 'company-default', name: 'Journée de travail', start_time: '08:00:00', end_time: '17:00:00',
