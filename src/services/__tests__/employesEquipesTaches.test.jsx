@@ -1425,8 +1425,9 @@ describe('la page Employés', () => {
     expect(dureeCourte(60)).toBe('1 h')
     // la page ne fabrique plus la durée elle-même
     expect(EMPLOYES).not.toContain('Retard de ${retard.retardMinutes} min')
-    // la légende montre une durée lisible, pas « +12 »
-    expect(EMPLOYES).toContain('+42 min')
+    // La légende explique le code couleur sans afficher de retard fictif.
+    expect(EMPLOYES).not.toContain('+42 min')
+    expect(EMPLOYES).toContain('empv3-case empv3-case--retard" aria-hidden="true"')
   })
 
   it('la case en retard est rouge pleine, sans rayure, et la tâche reste sous la masse', () => {

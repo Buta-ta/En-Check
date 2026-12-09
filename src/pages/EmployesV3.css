@@ -2262,17 +2262,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* l'échantillon de la légende suit : rouge plein, durée écrite */
+/* l'échantillon de légende indique seulement l'état, sans durée fictive */
 .empv3-legende-item .empv3-case--retard {
-  position: relative;
   background: var(--charte-erreur);
   border-color: color-mix(in srgb, var(--charte-erreur) 70%, var(--charte-encre));
-  color: var(--charte-blanc);
-}
-.empv3-legende-item .empv3-case-plus {
-  right: 2px;
-  bottom: 1px;
-  font-size: 6px;
 }
 
 /* l'absence garde ses hachures : c'est elle qui doit rester reconnaissable */
