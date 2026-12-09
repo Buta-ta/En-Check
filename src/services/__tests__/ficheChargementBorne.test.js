@@ -30,9 +30,11 @@ describe('Fiche employé — cohérence des données des cartes', () => {
 
 describe('Fiche employé — origine du planning affiché', () => {
   it('affiche l’origine du planning du jour sans reprendre un autre jour du mois', () => {
-    expect(page).toContain("const planRythme = planDuJour")
+    expect(page).toContain('const plansEmployeParJour = __internal.construirePlanningsParJour({')
+    expect(page).toContain('includeDefaultSchedule: false')
+    expect(page).toContain('const planRythme = plansEmployeParJour[dateDuJour] || null')
     expect(page).toContain('d.rythme.sourceLibelle')
-    expect(page).toContain('Aucun planning applicable aujourd’hui.')
+    expect(page).toContain('Aucun planning attribué à cet employé aujourd’hui.')
     expect(page).toContain("const planPersonnalise = planRythme?.sourcePlanning === 'personnalise'")
   })
 })

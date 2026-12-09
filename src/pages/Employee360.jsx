@@ -431,6 +431,16 @@ suivre('taches',
         startDate: debutMois,
         endDate: dateDuJour,
       })
+      // La carte du rythme décrit un planning effectivement attribué à cette
+      // personne. La grille générale par défaut reste disponible aux calculs
+      // communs, mais ne doit pas être présentée comme son planning individuel.
+      const plansEmployeParJour = __internal.construirePlanningsParJour({
+        affectations,
+        grilles,
+        startDate: dateDuJour,
+        endDate: dateDuJour,
+        includeDefaultSchedule: false,
+      })
       const plansParJourAnnee = __internal.construirePlanningsParJour({
         affectations,
         grilles,
@@ -557,11 +567,11 @@ suivre('taches',
       // La carte décrit uniquement le planning applicable aujourd'hui. Si le
       // jour n'a pas de planning, elle l'indique au lieu d'emprunter celui d'un
       // autre jour du mois.
-      const planRythme = planDuJour
+      const planRythme = plansEmployeParJour[dateDuJour] || null
       const planPersonnalise = planRythme?.sourcePlanning === 'personnalise'
       const rythme = rythmePlanning({
         plan: planRythme,
-        tolerance: planRythme ? tolerancesParJour[dateDuJour] : null,
+        tolerance: planRythme ? (planRythme.late_tolerance_minutes ?? 15) : null,
         perso: planPersonnalise,
       })
 
@@ -1245,7 +1255,7 @@ suivre('taches',
                     </ul>
                   </>
                 ) : (
-                  <p className="e360-vide">Aucun planning applicable aujourd’hui.</p>
+                  <p className="e360-vide">Aucun planning attribué à cet employé aujourd’hui.</p>
                 )}
               </section>
             </div>

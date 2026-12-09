@@ -482,6 +482,18 @@ describe('construirePlanningsParJour — provenance et tolérance réelle', () =
     })
   })
 
+  it('n’attribue pas la grille générale à un employé sans planning personnel', () => {
+    const grilles = [{
+      id: 'company-default', name: 'Journée de travail', start_time: '08:00:00', end_time: '17:00:00',
+      work_days: [1, 2, 3, 4, 5], is_default: true, late_tolerance_minutes: 15,
+    }]
+    const planIndividuel = construirePlanningsParJour({
+      affectations: [], grilles, startDate: jour, endDate: jour, includeDefaultSchedule: false,
+    })[jour]
+
+    expect(planIndividuel).toBeUndefined()
+  })
+
   it('distingue une grille affectée d’une grille par défaut', () => {
     const grille = {
       id: 'grid-1', name: 'Equipe matin', start_time: '08:00:00', end_time: '17:00:00',

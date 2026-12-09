@@ -1453,7 +1453,7 @@ async function loadPlanningsDeLaPeriode({ supabase, employeeId, enterpriseId, st
   }
 }
 
-function construirePlanningsParJour({ affectations, grilles, startDate, endDate }) {
+function construirePlanningsParJour({ affectations, grilles, startDate, endDate, includeDefaultSchedule = true }) {
   const parJour = {}
   if (!startDate || !endDate) return parJour
 
@@ -1469,7 +1469,7 @@ function construirePlanningsParJour({ affectations, grilles, startDate, endDate 
         .sort((a, b) => parDateEffetDecroissante(a.work_schedules, b.work_schedules))[0] || null
 
     const affectation = affectationCustom || affectationGrille
-    const grilleDuJour = affectation?.work_schedules || choisirGrilleParDefaut(grilles, jour)
+    const grilleDuJour = affectation?.work_schedules || (includeDefaultSchedule ? choisirGrilleParDefaut(grilles, jour) : null)
 
     if (!affectation && !grilleDuJour) continue
 
