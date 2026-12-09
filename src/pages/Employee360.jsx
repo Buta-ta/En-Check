@@ -907,11 +907,13 @@ suivre('taches',
             <h1 className="e360-titre">Fiche employée</h1>
           </div>
 
-          {employesEnt.length > 1 && (
+          {employesEnt.length >= 1 && (
             <div className="e360-carrousel" role="group" aria-label="Feuilleter les employés">
-              <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent">
-                <ChevronLeft size={18} />
-              </button>
+              {employesEnt.length > 1 && (
+                <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent" disabled={indexActif === 0}>
+                  <ChevronLeft size={18} />
+                </button>
+              )}
               <div className="e360-carrousel-avec-nom">
                 <h2 className="e360-carrousel-nom-actif">
                   {[employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'}
@@ -932,9 +934,11 @@ suivre('taches',
                   ))}
                 </div>
               </div>
-              <button type="button" onClick={() => allerA(indexActif + 1)} aria-label="Employé suivant">
-                <ChevronRight size={18} />
-              </button>
+              {employesEnt.length > 1 && (
+                <button type="button" onClick={() => allerA(indexActif + 1)} aria-label="Employé suivant" disabled={indexActif === employesEnt.length - 1}>
+                  <ChevronRight size={18} />
+                </button>
+              )}
             </div>
           )}
 
