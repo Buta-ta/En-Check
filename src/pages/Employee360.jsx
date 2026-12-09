@@ -717,13 +717,13 @@ suivre('taches',
     navigate(`/employes/${emp.id}`)
   }, [employesEnt, navigate])
   const fenetre = useMemo(() => {
-    if (!employesEnt.length) return []
+    if (!employesEnt.length) return employee ? [employee] : []
     const n = employesEnt.length
     const largeur = 5
     let debut = indexActif - Math.floor(largeur / 2)
     debut = ((debut % n) + n) % n
     return Array.from({ length: Math.min(largeur, n) }, (_, i) => employesEnt[(debut + i) % n])
-  }, [employesEnt, indexActif])
+  }, [employesEnt, indexActif, employee])
 
   // ── profil & contact ───────────────────────────────────────
   const nomComplet = [employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'
@@ -907,7 +907,7 @@ suivre('taches',
             <h1 className="e360-titre">Fiche employée</h1>
           </div>
 
-          {employesEnt.length >= 1 && (
+          {(employesEnt.length >= 1 || employee) && (
             <div className="e360-carrousel" role="group" aria-label="Feuilleter les employés">
               {employesEnt.length > 1 && (
                 <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent" disabled={indexActif <= 0}>
