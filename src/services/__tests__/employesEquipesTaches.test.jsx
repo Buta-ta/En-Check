@@ -32,6 +32,7 @@ import Employes from '../../pages/Employes'
 import EquipesVue from '../../components/equipes/EquipesVue'
 import TachesVue from '../../components/taches/TachesVue'
 import EntreeEmploye from '../../components/equipes/EntreeEmploye'
+import CarteEmploye from '../../components/equipes/CarteEmploye'
 
 const APP = readFileSync('src/App.jsx', 'utf8')
 const MENU = readFileSync('src/components/DashboardExperience.jsx', 'utf8')
@@ -359,6 +360,27 @@ describe('la vue Annuaire', () => {
     const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
     expect(CSS_EMP).toMatch(/\.empv3-fiches \{[\s\S]{0,120}grid-template-columns: repeat\(3/)
     expect(CSS_EMP).toContain('.empv3-fiche-pastille--en_poste')
+  })
+
+  it('raccourcit les heures du badge terminé et garde le badge dans la largeur libre de la carte', async () => {
+    await rendre(
+      <CarteEmploye
+        employee={personne()}
+        liveStatus={{ state: 'termine', entryHHMM: '00:47:24', exitHHMM: '10:43:58' }}
+        contractLabel="CDI"
+        portalEnabled
+        aCompte
+        planningEnabled={false}
+      />,
+    )
+    const badge = hote.querySelector('.empv3-d-etat .ch-badge-tampon')
+    expect(badge.textContent).toContain('Terminé · 00:47 → 10:43')
+    expect(badge.textContent).not.toContain(':24')
+    expect(badge.getAttribute('title')).toContain('00:47 → 10:43')
+    const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
+    const contrainte = CSS_EMP.slice(CSS_EMP.indexOf('.empv3-d-etat .ch-badge-tampon'), CSS_EMP.indexOf('.empv3-d-chips'))
+    expect(contrainte).toContain('max-width: 100%')
+    expect(contrainte).toContain('text-overflow: ellipsis')
   })
 
   it('pose les trois cartes de la composition validée, et n’invente pas de présence', async () => {
