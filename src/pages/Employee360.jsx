@@ -60,9 +60,12 @@ import {
   libelleMontantCourt,
   lienAppel,
   lienWhatsApp,
+  libelleTauxPresence,
   listeJoursInclusifs,
+  pointagesDuJour,
   pourcentageSiEchantillon,
   retardDuJour,
+  retardsSurPeriode,
   resumerTaches,
   rythmePlanning,
   secondesVersHeures,
@@ -342,8 +345,8 @@ suivre('absences',
             .from('absences')
             .select('id, start_date, end_date, reason')
             .eq('employee_id', emp.id)
-            .gte('start_date', anneeDebut)
-            .lte('end_date', dateDuJour)
+            .lte('start_date', dateDuJour)
+            .or(`end_date.is.null,end_date.gte.${anneeDebut}`)
 ),
 suivre('pauses',
 
@@ -420,28 +423,41 @@ suivre('taches',
         .filter((p) => estPauseReelleEffectuee(p))
 
       // Le planning du mois — le même moteur que retards et absences.
+      const affectations = affectRes?.data || []
+      const grilles = grillesRes?.data || []
       const plansParJour = __internal.construirePlanningsParJour({
-        affectations: affectRes?.data || [],
-        grilles: grillesRes?.data || [],
+        affectations,
+        grilles,
         startDate: debutMois,
         endDate: dateDuJour,
       })
+      const plansParJourAnnee = __internal.construirePlanningsParJour({
+        affectations,
+        grilles,
+        startDate: anneeDebut,
+        endDate: dateDuJour,
+      })
+      const tolerancesParJour = Object.fromEntries(
+        listeJoursInclusifs(anneeDebut, dateDuJour).map((jour) => {
+          const plan = plansParJourAnnee[jour]
+          const grille = grilles.find((g) => g.id === plan?.grilleId)
+          const tolerance = Number(grille?.late_tolerance_minutes)
+          return [jour, tolerance > 0 ? tolerance : 15]
+        }),
+      )
       const planDuJour = plansParJour[dateDuJour] || null
-      // Tolérance retard : celle de la grille du jour (défaut 15 min).
-      let toleranceMinutes = 15
-      if (planDuJour?.grilleId) {
-        const grilleDuJour = (grillesRes?.data || []).find((g) => g.id === planDuJour.grilleId)
-        toleranceMinutes = Number(grilleDuJour?.late_tolerance_minutes) > 0
-          ? Number(grilleDuJour.late_tolerance_minutes)
-          : 15
-      }
+      // Même tolérance de grille pour le KPI du jour et les totaux de période.
+      const toleranceMinutes = tolerancesParJour[dateDuJour] ?? 15
 
-      const attsAsc = [...attsAnnee].reverse()
+      // Les pointages sont lus du plus ancien au plus récent. Cette chronologie
+      // est nécessaire pour que le premier IN et le dernier pointage soient
+      // réellement ceux de la journée.
+      const attsChrono = [...attsAnnee].sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
       // Le fil d'activité ne montre que sa fenêtre (14 jours ou le mois).
-      const attsFenetre = attsAsc.filter((a) => jourLocal(a.check_time, fuseau) >= debutFil)
+      const attsFenetre = attsChrono.filter((a) => jourLocal(a.check_time, fuseau) >= debutFil)
       // L'état du JOUR se juge sur les pointages du jour — pas sur
       // toute la fenêtre du fil.
-      const attsDuJour = attsAsc.filter((a) => jourLocal(a.check_time, fuseau) === dateDuJour)
+      const attsDuJour = pointagesDuJour(attsChrono, dateDuJour, fuseau)
       const firstIn = attsDuJour.find((a) => String(a.check_type || '').toLowerCase() === 'in') || null
       const lastPunch = attsDuJour.length > 0 ? attsDuJour[attsDuJour.length - 1] : null
       // Une pause ouverte ne juge la journée que si ELLE est du jour : sans
@@ -512,31 +528,41 @@ suivre('taches',
         retsParJour[jour] = { secondes: r?.totalSecondes || 0, pointe: (r?.attendances || []).length > 0 }
       }
 
-      // Retards sur la période — le même moteur que l'app
-      // (computeRetardsAlignedRetardsJSX), planning résolu + fériés.
-      const affectationLigne = (affectRes?.data || [])[0] || null
-      const grilleDefaut = (grillesRes?.data || [])[0] || null
-      const scheduleResolved = __internal.resolveScheduleLikeRetards(affectationLigne, grilleDefaut)
+      // Les totaux de retards réutilisent le planning daté, comme la carte
+      // « Aujourd'hui » : un changement de grille ne fait pas disparaître la
+      // référence du jour ni appliquer la première ligne retournée par la base.
       const holidaysSet = HolidayService.buildHolidaySet(
         (feriesRes || []).filter((h) => !h.is_worked)
       )
-      const retardMois = __internal.computeRetardsAlignedRetardsJSX({
-        attendances: attsAnnee, scheduleResolved, holidaysSet, startDate: debutMois, endDate: dateDuJour,
+      const retardMois = retardsSurPeriode({
+        attendances: attsAnnee,
+        plansParJour,
+        dateDebut: debutMois,
+        dateFin: dateDuJour,
+        fuseau,
+        joursFeries: holidaysSet,
+        tolerancesParJour,
       })
-      const retardAnnee = __internal.computeRetardsAlignedRetardsJSX({
-        attendances: attsAnnee, scheduleResolved, holidaysSet, startDate: anneeDebut, endDate: dateDuJour,
+      const retardAnnee = retardsSurPeriode({
+        attendances: attsAnnee,
+        plansParJour: plansParJourAnnee,
+        dateDebut: anneeDebut,
+        dateFin: dateDuJour,
+        fuseau,
+        joursFeries: holidaysSet,
+        tolerancesParJour,
       })
 
       // Le rythme affiché : le plan du jour, sinon le premier plan
       // du mois. La tolérance vient de la grille (jamais inventée).
-      const planRythme = planDuJour
-        || Object.keys(plansParJour).sort().map((j) => plansParJour[j]).find(Boolean)
-        || null
-      const planPersonnalise = Boolean(affectationLigne?.use_custom_hours)
-      const grilleRythme = (grillesRes?.data || []).find((g) => g.id === planRythme?.grilleId) || null
+      const jourPlanRythme = planDuJour
+        ? dateDuJour
+        : Object.keys(plansParJour).sort().find((jour) => plansParJour[jour])
+      const planRythme = jourPlanRythme ? plansParJour[jourPlanRythme] : null
+      const planPersonnalise = Boolean(planRythme?.grilleId?.startsWith('custom-'))
       const rythme = rythmePlanning({
         plan: planRythme,
-        tolerance: grilleRythme ? grilleRythme.late_tolerance_minutes : null,
+        tolerance: jourPlanRythme ? tolerancesParJour[jourPlanRythme] : null,
         perso: planPersonnalise,
       })
 
@@ -1245,7 +1271,7 @@ suivre('taches',
                         <span>prévus</span>
                       </div>
                       <div className="e360-tile3">
-                        <strong className="is-or">{d.presencePct != null ? `${d.presencePct} %` : '—'}</strong>
+                        <strong className="is-or">{libelleTauxPresence(d.joursPointes, d.joursPrevus, d.presencePct)}</strong>
                         <span>taux de présence</span>
                       </div>
                     </div>
@@ -1267,7 +1293,7 @@ suivre('taches',
                       <span><i className="e360-leg-3" aria-hidden="true" /> Non planifié</span>
                     </p>
                     {d.presencePct == null && d.joursPrevus > 0 && (
-                      <p className="e360-note">Moins de 15 jours prévus : le taux se lit en jours, pas en pourcentage.</p>
+                      <p className="e360-note">Moins de 15 jours prévus : présence affichée en jours pointés / jours prévus, pas en pourcentage.</p>
                     )}
                   </>
                 ) : (
