@@ -282,27 +282,26 @@
 /* ── la grille bento ──────────────────────────────────────── */
 
 .e360-grille {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   /* Deux colonnes PAR DÉFAUT — le socle honnête pour un écran de téléphone.
-     Les 3 et 4 colonnes ne viennent plus d'un `minmax` gourmand qui
-     débordait de la page (min. 1 302 px !) mais des @container finaux :
-     la largeur réelle du conteneur décide, pas la largeur de la fenêtre. */
-  grid-template-columns: 1fr 1fr;
+     Les seuils des trois et quatre colonnes viennent des @container finaux :
+     la largeur réelle du conteneur décide, pas celle de la fenêtre. */
+  align-items: flex-start;
   gap: 14px;
-  /* align-items: start : chaque colonne prend sa propre hauteur naturelle.
-     Pas d'étirement forcé à la colonne la plus haute, qui laissait un vide
-     sous « Profil & accès » quand la colonne du milieu (graphique) était
-     plus haute. Les cartes s'étirent toujours en largeur via .e360-col. */
-  align-items: start;
 }
 
 .e360-col {
   display: flex;
+  flex: 1 1 calc(50% - 7px);
   flex-direction: column;
   align-self: start; /* chaque colonne se cale en haut de sa cellule, jamais etiree a la plus haute */
   height: auto;
   min-height: 0;
   min-width: 0;
+  /* En ligne, flex-start sur .e360-grille laisse chaque colonne à sa hauteur
+     naturelle. Le stretch par défaut de cette colonne garde ses cartes pleine
+     largeur — ne pas déplacer cet alignement sur .e360-col. */
 }
 
 .e360-carte {
@@ -1650,7 +1649,12 @@
    des collègues est caché faute de place pour son centrage */
 @container fiche (max-width: 700px) {
   .e360-grille {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+
+  .e360-col {
+    flex: none;
+    width: 100%;
   }
 
   .e360-tete {
@@ -1703,8 +1707,12 @@
 /* trois colonnes : identité, un large milieu, une fine */
 @container fiche (min-width: 1021px) and (max-width: 1159px) {
   .e360-grille {
-    grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.35fr) minmax(230px, 0.9fr);
+    flex-wrap: nowrap;
   }
+
+  .e360-col:nth-child(1) { flex: 1 1 240px; }
+  .e360-col:nth-child(2) { flex: 1.35 1 300px; }
+  .e360-col:nth-child(3) { flex: 0.9 1 230px; }
 }
 
 /* quatre colonnes, la disposition aimée — mais à des largeurs qui TENENT :
@@ -1714,8 +1722,13 @@
    de 48 px absorbe les arrondis sans jamais rouvrir le débordement. */
 @container fiche (min-width: 1160px) {
   .e360-grille {
-    grid-template-columns: minmax(250px, 320px) minmax(330px, 1.3fr) minmax(240px, 1fr) minmax(240px, 1fr);
+    flex-wrap: nowrap;
   }
+
+  .e360-col:nth-child(1) { flex: 1 1 250px; max-width: 320px; }
+  .e360-col:nth-child(2) { flex: 1.3 1 330px; }
+  .e360-col:nth-child(3),
+  .e360-col:nth-child(4) { flex: 1 1 240px; }
 }
 
 /* ── alerte hebdomadaire ────────────────────────────────────────────────
