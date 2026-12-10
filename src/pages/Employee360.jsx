@@ -23,6 +23,7 @@ import { supabase } from '../lib/supabase'
 import EmployesLoadingScreen, { EMPLOYES_INTRO_MS } from '../components/EmployesLoadingScreen'
 import { useTheme } from '../contexts/ThemeContext'
 import FicheEmployeModal from '../components/FicheEmployeModal'
+import EmployeeChangeHistory from '../components/EmployeeChangeHistory'
 import BadgeEmploye from '../components/BadgeEmploye'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
@@ -167,6 +168,7 @@ function GrapheBarres({ colonnes, echelle, libelleGraduation, ariaLabel, fine = 
 }
 
 // Les quatre groupes de requêtes de la fiche, dans l'ordre où ils rentrent.
+// Export volontaire : les tests vérifient que la progression reflète les requêtes réelles.
 export const ETAPES_CHARGEMENT_FICHE = [
   { id: 1, court: 'Identité', detail: 'Lecture du dossier du collaborateur…', requetes: ['fiche'], pct: 8 },
   { id: 2, court: 'Entreprise', detail: 'Repère de l’entreprise et des collègues…', requetes: ['entreprise', 'carrousel'], pct: 22 },
@@ -201,12 +203,17 @@ function useCompteur(cible) {
     const reduit = typeof window !== 'undefined'
       && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduit) { setValeur(numerique); return undefined }
     const depuis = precedent.current
     precedent.current = numerique
-    if (depuis === numerique) { setValeur(numerique); return undefined }
-    const t0 = performance.now()
+    if (depuis === numerique) return undefined
+
     let raf = 0
+    if (reduit) {
+      raf = requestAnimationFrame(() => setValeur(numerique))
+      return () => cancelAnimationFrame(raf)
+    }
+
+    const t0 = performance.now()
     const pas = (t) => {
       const p = Math.min(1, (t - t0) / 750)
       const assoupli = 1 - Math.pow(1 - p, 3)
@@ -247,6 +254,7 @@ export default function Employee360() {
          rendu, qui teste les deux. */
   const [parametres] = useSearchParams()
   const [modalFiche, setModalFiche] = useState(() => parametres.get('completer') === '1')
+  const [historiqueRevision, setHistoriqueRevision] = useState(0)
   const [badgeOuvert, setBadgeOuvert] = useState(false)
   const [periode, setPeriode] = useState('mois') // « mois » | « annee » — le sélecteur de l'activité
   const rechargementRef = useRef(0)
@@ -1387,6 +1395,12 @@ suivre('taches',
                 )}
               </section>
 
+              <EmployeeChangeHistory
+                employeeId={employee?.id}
+                timezone={entreprise?.timezone}
+                refreshKey={historiqueRevision}
+              />
+
               {d.modules.taches && (
                 <section className="e360-carte e360-carte--sable" aria-label="Tâches">
                   <h3 className="e360-carte-titre">
@@ -1452,6 +1466,7 @@ suivre('taches',
           onClose={() => setModalFiche(false)}
           onSaved={() => {
             setModalFiche(false)
+            setHistoriqueRevision((value) => value + 1)
             if (entreprise) charger(employee, entreprise)
           }}
         />

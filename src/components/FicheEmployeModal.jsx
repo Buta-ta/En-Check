@@ -23,6 +23,7 @@ import {
   Shield,
   User,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -35,6 +36,10 @@ import '../pages/PointagesAfroTech.css'
    `.fiche-v2--postit`. Les motifs culturels du bandeau et du filigrane sont
    tombés avec la refonte — la feuille de papier fait l'objet, rien derrière. */
 import './FicheEmployeModal.css'
+import './organigramme/OrganigrammeResponsabilites.css'
+
+const EMPLOYES_VIDES = []
+const nomCompletDe = (employee) => [employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'
 
 async function hasherPinEmploye(pin) {
   const sel = 'EnCheck_2024_Secure'
@@ -51,6 +56,7 @@ export default function FicheEmployeModal({
   mode,
   scheduleInfo = null,
   entreprises = [],
+  employes = EMPLOYES_VIDES,
   defaultEnterpriseId = '',
   isSuperAdmin = false,
   canEdit = true,
@@ -72,6 +78,11 @@ export default function FicheEmployeModal({
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [enterpriseList, setEnterpriseList] = useState(entreprises)
   const [enterpriseMeta, setEnterpriseMeta] = useState(employee?.enterprises || null)
+  const [managerCandidates, setManagerCandidates] = useState(employes)
+  const [responsablesSecondaires, setResponsablesSecondaires] = useState([])
+  const [nouveauResponsableId, setNouveauResponsableId] = useState('')
+  const [nouveauTypeResponsabilite, setNouveauTypeResponsabilite] = useState('functional')
+  const [nouveauLibelleResponsabilite, setNouveauLibelleResponsabilite] = useState('')
 
   // D-020 : la modale se ferme au clavier. Le badge QR a SON propre écouteur
   // d'Échap (BadgeEmploye) : quand il est ouvert, on ne fait rien, sinon une
@@ -107,6 +118,7 @@ export default function FicheEmployeModal({
     phone: employee?.phone || '',
     department: employee?.department || '',
     position: employee?.position || '',
+    manager_employee_id: employee?.manager_employee_id || '',
     photo_url: employee?.photo_url || '',
     date_of_birth: employee?.date_of_birth || '',
     place_of_birth: employee?.place_of_birth || '',
@@ -150,6 +162,43 @@ export default function FicheEmployeModal({
     }
   }, [entreprises])
 
+  // Les choix restent justes même lors d’une création super-admin dans une
+  // entreprise différente de celle affichée dans l’annuaire.
+  useEffect(() => {
+    const alreadyLoaded = employes.filter((person) =>
+      person.enterprise_id === formData.enterprise_id && person.is_active !== false)
+    setManagerCandidates(alreadyLoaded)
+    if (!formData.enterprise_id) return undefined
+    let cancelled = false
+    supabase
+      .from('employees')
+      .select('id, enterprise_id, first_name, last_name, position, is_active')
+      .eq('enterprise_id', formData.enterprise_id)
+      .eq('is_active', true)
+      .order('last_name')
+      .then(({ data, error }) => {
+        if (!cancelled && !error && Array.isArray(data)) setManagerCandidates(data)
+      })
+      .catch(() => null)
+    return () => { cancelled = true }
+  }, [employes, formData.enterprise_id])
+
+  useEffect(() => {
+    if (isCreate || !employee?.id) { setResponsablesSecondaires([]); return undefined }
+    let cancelled = false
+    supabase.from('employee_reporting_lines')
+      .select('id, manager_employee_id, relationship_type, label')
+      .eq('employee_id', employee.id)
+      .order('created_at')
+      .then(({ data, error }) => {
+        if (!cancelled && !error && Array.isArray(data)) {
+          setResponsablesSecondaires(data)
+        }
+      })
+      .catch(() => null)
+    return () => { cancelled = true }
+  }, [isCreate, employee?.id])
+
   // Charge la fiche complète depuis Supabase si l'objet passé est partiel (ex: depuis Pauses)
   useEffect(() => {
     if (isCreate || !employee?.id) return undefined
@@ -178,6 +227,7 @@ export default function FicheEmployeModal({
           phone: data.phone || '',
           department: data.department || '',
           position: data.position || '',
+          manager_employee_id: data.manager_employee_id || '',
           photo_url: data.photo_url || '',
           date_of_birth: data.date_of_birth || '',
           place_of_birth: data.place_of_birth || '',
@@ -323,6 +373,7 @@ export default function FicheEmployeModal({
         phone: formData.phone.trim() || null,
         department: formData.department.trim() || null,
         position: formData.position.trim() || null,
+        manager_employee_id: formData.manager_employee_id || null,
         photo_url: photoUrl || null,
         date_of_birth: formData.date_of_birth || null,
         place_of_birth: formData.place_of_birth.trim() || null,
@@ -368,6 +419,32 @@ export default function FicheEmployeModal({
           .eq('id', employee.id)
         if (updateErr) throw updateErr
         toast.success(vocabulaire ? 'Fiche mise à jour' : 'Fiche employé mise à jour')
+      }
+
+      if (targetEmployeeId) {
+        const secondaryPayload = responsablesSecondaires
+          .filter((line) => line.manager_employee_id && line.manager_employee_id !== targetEmployeeId)
+          .map((line) => ({
+            ...(line.id ? { id: line.id } : {}),
+            enterprise_id: formData.enterprise_id,
+            employee_id: targetEmployeeId,
+            manager_employee_id: line.manager_employee_id,
+            relationship_type: line.relationship_type,
+            label: line.label || null,
+          }))
+        let keepIds = []
+        if (secondaryPayload.length) {
+          const { data: savedLines, error: linesError } = await supabase
+            .from('employee_reporting_lines')
+            .upsert(secondaryPayload, { onConflict: 'id' })
+            .select('id')
+          if (linesError) throw new Error(`Fiche enregistrée, mais les responsabilités secondaires n’ont pas été sauvegardées : ${linesError.message}`)
+          keepIds = (savedLines || []).map((line) => line.id)
+        }
+        let removeLines = supabase.from('employee_reporting_lines').delete().eq('employee_id', targetEmployeeId)
+        if (keepIds.length) removeLines = removeLines.not('id', 'in', `(${keepIds.join(',')})`)
+        const { error: removeError } = await removeLines
+        if (removeError) throw new Error(`Fiche enregistrée, mais les anciennes responsabilités secondaires n’ont pas pu être retirées : ${removeError.message}`)
       }
 
       // Synchronisation du numéro sur la pointeuse via la RPC dédiée
@@ -713,11 +790,27 @@ export default function FicheEmployeModal({
                         type="text"
                         disabled={!effectiveCanEdit}
                         value={formData.position}
+                        list="fiche-v2-suggestions-poste"
                         onChange={(e) =>
                           setFormData({ ...formData, position: e.target.value })
                         }
-                        placeholder="Ex: Analyste, Comptable, Pharmacien..."
+                        placeholder="Ex: Responsable de secteur, Chef de service…"
                       />
+                      <datalist id="fiche-v2-suggestions-poste">
+                        <option value="Directeur général" />
+                        <option value="Directeur général adjoint" />
+                        <option value="Directeur des opérations" />
+                        <option value="Responsable de secteur" />
+                        <option value="Chef de département" />
+                        <option value="Chef de service" />
+                        <option value="Chef d’équipe" />
+                        <option value="Responsable des ressources humaines" />
+                        <option value="Responsable administratif et financier" />
+                        <option value="Responsable commercial" />
+                        <option value="Responsable informatique" />
+                        <option value="Responsable de site" />
+                      </datalist>
+                      <small>Suggestions facultatives : vous pouvez saisir tout intitulé personnalisé.</small>
                     </div>
 
                     <div className="fiche-v2-field">
@@ -733,6 +826,93 @@ export default function FicheEmployeModal({
                         }
                         placeholder="Ex: Opérations, BI & Data, RH..."
                       />
+                    </div>
+
+                    <div className="fiche-v2-field">
+                      <label><UserPlus size={13} /> Responsable direct</label>
+                      <select
+                        disabled={!effectiveCanEdit}
+                        value={formData.manager_employee_id}
+                        onChange={(e) => setFormData({ ...formData, manager_employee_id: e.target.value })}
+                      >
+                        <option value="">Aucun responsable (racine de l’organigramme)</option>
+                        {formData.manager_employee_id
+                          && !managerCandidates.some((person) => person.id === formData.manager_employee_id)
+                          && <option value={formData.manager_employee_id}>Responsable actuel indisponible</option>}
+                        {managerCandidates
+                          .filter((person) => person.enterprise_id === formData.enterprise_id
+                            && person.id !== employee?.id)
+                          .sort((a, b) => nomCompletDe(a).localeCompare(nomCompletDe(b), 'fr'))
+                          .map((person) => (
+                            <option key={person.id} value={person.id}>{nomCompletDe(person)}{person.position ? ` · ${person.position}` : ''}</option>
+                          ))}
+                      </select>
+                      <small>Ce lien hiérarchique principal est indépendant des unités et des équipes.</small>
+                    </div>
+
+                    <div className="fiche-v2-field is-full">
+                      <label><Users size={13} /> Responsabilités complémentaires</label>
+                      <small>Ajoutez un responsable fonctionnel, de projet ou temporaire. Ces liens ne remplacent pas le responsable principal.</small>
+                      {responsablesSecondaires.map((line, index) => (
+                        <div className="fiche-v2-row" key={line.id || `${line.manager_employee_id}-${index}`}>
+                          <select
+                            aria-label={`Responsable complémentaire ${index + 1}`}
+                            value={line.manager_employee_id}
+                            onChange={(event) => setResponsablesSecondaires((current) => current.map((item, i) => i === index ? { ...item, manager_employee_id: event.target.value } : item))}
+                          >
+                            <option value="">Choisir un responsable</option>
+                            {managerCandidates.filter((person) => person.enterprise_id === formData.enterprise_id && person.id !== employee?.id && person.id !== formData.manager_employee_id).map((person) => (
+                              <option key={person.id} value={person.id}>{nomCompletDe(person)}</option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label={`Type de responsabilité ${index + 1}`}
+                            value={line.relationship_type}
+                            onChange={(event) => setResponsablesSecondaires((current) => current.map((item, i) => i === index ? { ...item, relationship_type: event.target.value } : item))}
+                          >
+                            <option value="functional">Fonctionnelle</option>
+                            <option value="project">Projet</option>
+                            <option value="temporary">Temporaire</option>
+                            <option value="other">Autre</option>
+                          </select>
+                          <input
+                            value={line.label || ''}
+                            onChange={(event) => setResponsablesSecondaires((current) => current.map((item, i) => i === index ? { ...item, label: event.target.value } : item))}
+                            placeholder="Intitulé libre (facultatif)"
+                            aria-label={`Intitulé libre de la responsabilité ${index + 1}`}
+                          />
+                          <button type="button" className="fiche-v2-close-btn" aria-label={`Retirer le responsable complémentaire ${index + 1}`} onClick={() => setResponsablesSecondaires((current) => current.filter((_, i) => i !== index))}><X size={14} /></button>
+                        </div>
+                      ))}
+                      <div className="fiche-v2-row">
+                        <select aria-label="Nouveau responsable complémentaire" value={nouveauResponsableId} onChange={(event) => setNouveauResponsableId(event.target.value)}>
+                          <option value="">Choisir une personne</option>
+                          {managerCandidates.filter((person) => person.enterprise_id === formData.enterprise_id && person.id !== employee?.id && person.id !== formData.manager_employee_id && !responsablesSecondaires.some((line) => line.manager_employee_id === person.id)).map((person) => (
+                            <option key={person.id} value={person.id}>{nomCompletDe(person)}</option>
+                          ))}
+                        </select>
+                        <select aria-label="Type du nouveau rattachement" value={nouveauTypeResponsabilite} onChange={(event) => setNouveauTypeResponsabilite(event.target.value)}>
+                          <option value="functional">Fonctionnelle</option>
+                          <option value="project">Projet</option>
+                          <option value="temporary">Temporaire</option>
+                          <option value="other">Autre</option>
+                        </select>
+                        <input
+                          value={nouveauLibelleResponsabilite}
+                          onChange={(event) => setNouveauLibelleResponsabilite(event.target.value)}
+                          placeholder="Intitulé libre (facultatif)"
+                          aria-label="Intitulé libre du nouveau rattachement"
+                        />
+                        <button type="button" className="ch-btn-contour" disabled={!nouveauResponsableId} onClick={() => {
+                          setResponsablesSecondaires((current) => [...current, {
+                            manager_employee_id: nouveauResponsableId,
+                            relationship_type: nouveauTypeResponsabilite,
+                            label: nouveauLibelleResponsabilite.trim(),
+                          }])
+                          setNouveauResponsableId('')
+                          setNouveauLibelleResponsabilite('')
+                        }}>Ajouter</button>
+                      </div>
                     </div>
                   </div>
                 )}
