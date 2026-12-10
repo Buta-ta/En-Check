@@ -6,7 +6,7 @@ import useEmployeePayslipIndicators from '../hooks/useEmployeePayslipIndicators'
 // Sections repliables, date embauche, CNPS, catégorie...
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -46,6 +46,7 @@ import { getTasks, TASK_STATUS } from '../services/taskService'
 import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import { libellesEmploye, motAuPluriel } from '../services/vocabulaireEmploye'
 import TachesVue from '../components/taches/TachesVue'
+import OrganigrammeModal from '../components/organigramme/OrganigrammeModal'
 import '../components/zoulou/zoulou.css'
 import '../pages/Dashboard.css'
 import './EmployesRefonte.css'
@@ -141,9 +142,6 @@ function nombreLisible(valeur) {
   if (Math.abs(n) < 0.05) return null
   return n.toFixed(1).replace(/\.0$/, '').replace('.', ',')
 }
-
-const pourcent = (morceau, total) =>
-  (total > 0 ? `${Math.round((morceau / total) * 100)} %` : '—')
 
 // ═══════════════════════════════════════════════════════════
 // COMPOSANT SECTION REPLIABLE
@@ -411,14 +409,9 @@ export default function Employes() {
   const [employeeToDelete, setEmployeeToDelete] = useState(null)
   const [badgeEmployee, setBadgeEmployee] = useState(null)
   const [selectedEmployeeForSchedule, setSelectedEmployeeForSchedule] = useState(null)
-
-  const [showPin, setShowPin] = useState(false)
-  const [uploading, setUploading] = useState(false)
+  const [organigrammeModal, setOrganigrammeModal] = useState(null)
 
   const [moduleTaches, setModuleTaches] = useState(false)
-  const [modulePlanning, setModulePlanning] = useState(false)
-  const [moduleQRCode, setModuleQRCode] = useState(false)
-
   const [showPasswordModal, setShowPasswordModal] = useState(false)
   const [selectedEmployeeForPassword, setSelectedEmployeeForPassword] = useState(null)
   // l'employé dont on prépare l'envoi des horaires
@@ -426,8 +419,12 @@ export default function Employes() {
 
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const fileInputRef = useRef(null)
-
+  useEffect(() => {
+    const entrepriseDemandee = searchParams.get('entreprise')
+    if (entrepriseDemandee && entrepriseDemandee !== selectedEnterpriseFilter) {
+      setSelectedEnterpriseFilter(entrepriseDemandee)
+    }
+  }, [searchParams, selectedEnterpriseFilter])
   const joursSemaine = [
     { id: 1, nom: 'Lundi', court: 'Lun' },
     { id: 2, nom: 'Mardi', court: 'Mar' },
@@ -437,38 +434,6 @@ export default function Employes() {
     { id: 6, nom: 'Samedi', court: 'Sam' },
     { id: 7, nom: 'Dimanche', court: 'Dim' },
   ]
-
-  const [formData, setFormData] = useState({
-    enterprise_id: '',
-    matricule: '',
-    first_name: '',
-    last_name: '',
-    email: '',
-    phone: '',
-    department: '',
-    position: '',
-    pin: '',
-    machine_pin: '',
-    photo_url: '',
-    // Nouveaux champs personnels
-    date_of_birth: '',
-    place_of_birth: '',
-    nationality: '',
-    gender: '',
-    marital_status: '',
-    dependents_count: 0,
-    national_id_number: '',
-    // Nouveaux champs professionnels
-    hire_date: '',
-    contract_type: '',
-    contract_end_date: '',
-    professional_category: '',
-    echelon: '',
-    classification: '',
-    // Nouveaux champs sociaux
-    cnps_number: '',
-    tax_id_number: '',
-  })
 
   const [scheduleFormData, setScheduleFormData] = useState({
     schedule_id: '',
@@ -480,9 +445,6 @@ export default function Employes() {
     custom_has_break: true,
     custom_work_days: [1, 2, 3, 4, 5]
   })
-
-  const [photoPreview, setPhotoPreview] = useState(null)
-  const [photoFile, setPhotoFile] = useState(null)
 
   useEffect(() => {
     const adminData = localStorage.getItem('admin')
@@ -684,7 +646,6 @@ export default function Employes() {
       setProgressionChargement(80)
 
       let modulePlanningActif = false
-      let moduleQRCodeActif = false
 
       // ⚠️ SUPER-ADMIN : on charge TOUJOURS la liste complète, même quand une
       // entreprise est déjà choisie. Avant, `&& !targetEnterpriseId` faisait
@@ -700,20 +661,16 @@ export default function Employes() {
           .order('name')
         setEntreprises(entreprisesData || [])
         modulePlanningActif = true
-        moduleQRCodeActif = true
         setModuleTaches(true)
       } else if (targetEnterpriseId) {
         const { data: entrepriseData } = await supabase.from('enterprises').select('*').eq('id', targetEnterpriseId).single()
         setEntreprises(entrepriseData ? [entrepriseData] : [])
         if (entrepriseData) {
           modulePlanningActif = entrepriseData.module_planning || false
-          moduleQRCodeActif = entrepriseData.module_qr_scanner || false
           setModuleTaches(Boolean(entrepriseData.module_taches))
         }
       }
 
-      setModulePlanning(modulePlanningActif)
-      setModuleQRCode(moduleQRCodeActif)
       setEtapeChargement(4)
       setProgressionChargement(95)
 
@@ -865,233 +822,17 @@ export default function Employes() {
     }
   }
 
-  const hasherPin = async (pin) => {
-    const sel = 'EnCheck_2024_Secure'
-    const contenu = `${sel}${pin}${sel}`
-    const encoder = new TextEncoder()
-    const data = encoder.encode(contenu)
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-    const hashArray = Array.from(new Uint8Array(hashBuffer))
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
-  }
-
-  const genererMatricule = async (enterpriseId) => {
-    const entreprise = entreprises.find(e => e.id === enterpriseId)
-    if (!entreprise) return ''
-    const prefix = entreprise.matricule_prefix || 'EMP'
-    const { count } = await supabase.from('employees').select('*', { count: 'exact', head: true }).eq('enterprise_id', enterpriseId)
-    const numero = ((count || 0) + 1).toString().padStart(4, '0')
-    return `${prefix}-${numero}`
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // PHOTO
-  // ═══════════════════════════════════════════════════════════
-
-  const handlePhotoSelect = (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (!file.type.startsWith('image/')) { toast.error('Veuillez sélectionner une image'); return }
-    if (file.size > 5 * 1024 * 1024) { toast.error("L'image est trop grande (max 5MB)"); return }
-    setPhotoFile(file)
-    const reader = new FileReader()
-    reader.onloadend = () => setPhotoPreview(reader.result)
-    reader.readAsDataURL(file)
-  }
-
-  const handleRemovePhoto = () => { setPhotoPreview(null); setPhotoFile(null); setFormData({ ...formData, photo_url: '' }) }
-
-  const uploadPhoto = async (matricule) => {
-    if (!photoFile) return null
-    setUploading(true)
-    try {
-      const extension = photoFile.name.split('.').pop()
-      const fileName = `${matricule}-${Date.now()}.${extension}`
-      const { error } = await supabase.storage.from('photos').upload(fileName, photoFile, { cacheControl: '3600', upsert: true })
-      if (error) { console.error('Erreur upload:', error); return null }
-      const { data: urlData } = supabase.storage.from('photos').getPublicUrl(fileName)
-      return urlData.publicUrl
-    } catch (error) { console.error('Erreur upload:', error); return null }
-    finally { setUploading(false) }
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // CRUD EMPLOYÉS
-  // ═══════════════════════════════════════════════════════════
-
-  const handleAdd = async () => {
-    const targetEnterpriseId = admin.selectedEnterprise?.id || admin.enterprise_id
-    const matricule = await genererMatricule(targetEnterpriseId)
-    setFormData({
-      enterprise_id: targetEnterpriseId,
-      matricule,
-      first_name: '', last_name: '', email: '', phone: '',
-      department: '', position: '', pin: '', machine_pin: '', photo_url: '',
-      date_of_birth: '', place_of_birth: '', nationality: '',
-      gender: '', marital_status: '', dependents_count: 0,
-      national_id_number: '',
-      hire_date: new Date().toISOString().split('T')[0],
-      contract_type: 'CDI', contract_end_date: '',
-      professional_category: '', echelon: '', classification: '',
-      cnps_number: '', tax_id_number: '',
-    })
+  const handleAdd = () => {
     setEditingEmployee(null)
-    setPhotoPreview(null)
-    setPhotoFile(null)
     setShowModal(true)
   }
 
   const handleEdit = (employee) => {
-    setFormData({
-      enterprise_id: employee.enterprise_id,
-      matricule: employee.matricule,
-      first_name: employee.first_name,
-      last_name: employee.last_name,
-      email: employee.email || '',
-      phone: employee.phone || '',
-      department: employee.department || '',
-      position: employee.position || '',
-      pin: '',
-      machine_pin: employee.machine_pin || '',
-      photo_url: employee.photo_url || '',
-      date_of_birth: employee.date_of_birth || '',
-      place_of_birth: employee.place_of_birth || '',
-      nationality: employee.nationality || '',
-      gender: employee.gender || '',
-      marital_status: employee.marital_status || '',
-      dependents_count: employee.dependents_count || 0,
-      national_id_number: employee.national_id_number || '',
-      hire_date: employee.hire_date || '',
-      contract_type: employee.contract_type || '',
-      contract_end_date: employee.contract_end_date || '',
-      professional_category: employee.professional_category || '',
-      echelon: employee.echelon || '',
-      classification: employee.classification || '',
-      cnps_number: employee.cnps_number || '',
-      tax_id_number: employee.tax_id_number || '',
-    })
     setEditingEmployee(employee)
-    setPhotoPreview(employee.photo_url || null)
-    setPhotoFile(null)
     setShowModal(true)
   }
 
   const handleShowBadge = (employee) => { setBadgeEmployee(employee); setShowBadge(true) }
-
-  const handleSave = async () => {
-    try {
-      if (!formData.first_name || !formData.last_name) { toast.error('Le prénom et le nom sont obligatoires'); return }
-      if (!editingEmployee && !formData.pin) { toast.error(vocabulaire ? 'Le code PIN est obligatoire pour une nouvelle fiche' : 'Le code PIN est obligatoire pour un nouvel employé'); return }
-      if (formData.pin && formData.pin.length !== 4) { toast.error('Le code PIN doit contenir 4 chiffres'); return }
-
-      let pinHash = null
-      if (formData.pin) pinHash = await hasherPin(formData.pin)
-
-      let photoUrl = formData.photo_url
-      if (photoFile) {
-        const uploadedUrl = await uploadPhoto(formData.matricule)
-        if (uploadedUrl) photoUrl = uploadedUrl
-      }
-
-      const commonData = {
-        first_name: formData.first_name,
-        last_name: formData.last_name,
-        email: formData.email || null,
-        phone: formData.phone || null,
-        department: formData.department || null,
-        position: formData.position || null,
-        photo_url: photoUrl || null,
-        // Nouveaux champs personnels
-        date_of_birth: formData.date_of_birth || null,
-        place_of_birth: formData.place_of_birth || null,
-        nationality: formData.nationality || null,
-        gender: formData.gender || null,
-        marital_status: formData.marital_status || null,
-        dependents_count: parseInt(formData.dependents_count) || 0,
-        national_id_number: formData.national_id_number || null,
-        // Nouveaux champs professionnels
-        hire_date: formData.hire_date || null,
-        contract_type: formData.contract_type || null,
-        contract_end_date: formData.contract_end_date || null,
-        professional_category: formData.professional_category || null,
-        echelon: formData.echelon || null,
-        classification: formData.classification || null,
-        // Nouveaux champs sociaux
-        cnps_number: formData.cnps_number || null,
-        tax_id_number: formData.tax_id_number || null,
-        updated_at: new Date().toISOString(),
-      }
-
-      let employeId = editingEmployee?.id || null
-
-      if (editingEmployee) {
-        const updateData = { ...commonData }
-        if (pinHash) updateData.pin_hash = pinHash
-        const { error: errMaj } = await supabase.from('employees').update(updateData).eq('id', editingEmployee.id)
-        if (errMaj) throw errMaj
-        toast.success(vocabulaire ? 'Fiche mise à jour' : 'Employé modifié !')
-      } else {
-        const { data: cree, error: errInsert } = await supabase
-          .from('employees')
-          .insert({
-            ...commonData,
-            enterprise_id: formData.enterprise_id,
-            matricule: formData.matricule,
-            pin_hash: pinHash,
-            is_active: true,
-          })
-          .select('id')
-          .single()
-        if (errInsert) throw errInsert
-        employeId = cree?.id || null
-        toast.success(vocabulaire ? 'Fiche créée' : 'Employé ajouté !')
-      }
-
-      // ── Le numéro porté SUR la pointeuse ─────────────────────────────────
-      //  Attribué par la fonction dédiée : elle normalise la saisie
-      //  (« 0001 » et « 1 » désignent le même numéro), refuse un numéro déjà
-      //  porté par un collègue de la même entreprise, et efface le champ
-      //  lorsqu'il est vidé.
-      if (employeId) {
-        const numeroSaisi = formData.machine_pin.trim()
-        const { data: resPin, error: errPin } = await supabase.rpc('encheck_employe_pin_machine', {
-          p_employee_id: employeId,
-          p_pin: numeroSaisi,
-        })
-
-        if (errPin) {
-          console.warn('[Employés] numéro de pointeuse :', errPin.message)
-          toast.error(vocabulaire
-            ? "Le numéro de pointeuse n'a pas pu être enregistré. Réessayez depuis la fiche."
-            : "Le numéro de pointeuse n'a pas pu être enregistré. Réessayez depuis la fiche de l'employé.")
-        } else if (resPin?.ok === false && resPin.reason === 'numero_deja_pris') {
-          toast.error(
-            vocabulaire
-              //  ⚠️ « Une autre personne » : « employé » est masculin, « collaborateur »
-              //  aussi, mais « équipe » est féminin — « un autre employé » deviendrait
-              //  « un autre équipe ». La phrase reformulée ne dépend plus du mot choisi.
-              ? 'Numéro refusé : il est déjà porté par une autre personne de cette entreprise. '
-                + 'Deux personnes avec le même numéro faussent les pointages.'
-              : 'Numéro refusé : il est déjà porté par un autre employé de cette entreprise. '
-                + 'Deux employés avec le même numéro faussent les pointages.',
-            { duration: 9000 },
-          )
-        } else if (resPin?.ok === false) {
-          console.warn('[Employés] numéro de pointeuse refusé :', resPin.reason)
-          toast.error("Le numéro de pointeuse n'a pas pu être enregistré.")
-        } else if (numeroSaisi) {
-          toast.success(`Numéro ${resPin.machine_pin} attribué sur la pointeuse.`)
-        } else {
-          toast.success('Numéro de pointeuse retiré.')
-        }
-      }
-
-      setShowModal(false)
-      setPhotoFile(null)
-      setPhotoPreview(null)
-      loadData(admin)
-    } catch (error) { console.error('Erreur sauvegarde:', error); toast.error('Erreur lors de la sauvegarde') }
-  }
 
   const initiateDelete = (employee) => { setEmployeeToDelete(employee); setShowDeleteModal(true) }
 
@@ -1184,11 +925,6 @@ export default function Employes() {
   // envoyé, et le navigateur ne peut plus « ne rien faire » en silence.
   const handleShareSchedule = (employee) => {
     setHorairesEmploye(employee)
-  }
-
-  const handleEnterpriseChange = async (enterpriseId) => {
-    const matricule = await genererMatricule(enterpriseId)
-    setFormData({ ...formData, enterprise_id: enterpriseId, matricule })
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -1315,10 +1051,30 @@ export default function Employes() {
     ? '0'
     : `${(pageAnnuaireCourante - 1) * TAILLE_PAGE_ANNUAIRE + 1}\u2013${Math.min(pageAnnuaireCourante * TAILLE_PAGE_ANNUAIRE, employesFiltres.length)}`
 
-  // L'entreprise dont on lit les équipes : celle qu'on regarde, sinon la sienne.
+  // L'entreprise des vues intégrées : celle qu'on regarde, sinon la sienne.
   const entrepriseDesVues = selectedEnterpriseFilter !== 'all'
     ? selectedEnterpriseFilter
     : (admin?.selectedEnterprise?.id || admin?.enterprise_id || null)
+
+  useEffect(() => {
+    if (searchParams.get('vue') !== 'organigramme') return
+    setOrganigrammeModal((current) => current || {
+      enterpriseId: searchParams.get('entreprise') || entrepriseDesVues,
+      initialEmployeeId: searchParams.get('configurer') && searchParams.get('configurer') !== 'true'
+        ? searchParams.get('configurer')
+        : '',
+      fromUrl: true,
+    })
+  }, [searchParams, entrepriseDesVues])
+
+  const ouvrirOrganigramme = (enterpriseId = entrepriseDesVues, employeeId = '') => {
+    setOrganigrammeModal({ enterpriseId: enterpriseId || entrepriseDesVues, initialEmployeeId: employeeId, fromUrl: false })
+  }
+  const fermerOrganigramme = () => {
+    const fromUrl = organigrammeModal?.fromUrl
+    setOrganigrammeModal(null)
+    if (fromUrl || searchParams.get('vue') === 'organigramme') setSearchParams({}, { replace: true })
+  }
 
   /*  🗣️ LE MOT « EMPLOYÉ », TEL QUE LE CLIENT L'A RENOMMÉ (15/12).
       Si l'onglet a été renommé depuis la barre — « Collaborateurs », « Équipe »
@@ -1384,13 +1140,12 @@ export default function Employes() {
   }
 
   // ═══════════════════════════════════════════════════════════
-  // LA PAGE A TROIS VUES : ANNUAIRE · ÉQUIPES · TÂCHES
+  // LES VUES DE LA PAGE : ANNUAIRE · ÉQUIPES · TÂCHES · ORGANIGRAMME
   //
-  // L'annuaire reste la vue d'entrée. Les deux autres vues
-  // remplacent les anciennes pages /equipes et /taches, qui
-  // renvoient maintenant ici (App.jsx). L'adresse porte la vue
-  // (`?vue=equipes`), donc un lien reste partageable et le
-  // bouton « retour » du navigateur fonctionne.
+  // L'annuaire reste la vue d'entrée. Équipes et Tâches remplacent
+  // leurs anciennes pages ; l'organigramme porte son propre lien.
+  // Le paramètre `?vue=` rend chaque vue partageable et conserve
+  // le fonctionnement du bouton « retour » du navigateur.
   //
   // Si l'option « Équipes et tâches » est éteinte sur la fiche
   // de l'entreprise, ces deux vues ne sont pas proposées : on
@@ -1398,16 +1153,16 @@ export default function Employes() {
   // ═══════════════════════════════════════════════════════════
   const vueDemandee = searchParams.get('vue')
   const vueAutorisee = moduleTaches || admin?.role === 'super_admin'
-  // L'annuaire n'est plus un onglet : c'est la page elle-même.
-  // vueActive = 'equipes' | 'taches' | null (null = la liste).
-  const vueActive = vueAutorisee && (vueDemandee === 'equipes' || vueDemandee === 'taches')
-    ? vueDemandee
-    : null
+  // L'annuaire reste la page d'entrée ; les vues intégrées sont partageables
+  // via l'URL, dont l'organigramme hiérarchique.
+  const vuesDisponibles = ['organigramme', ...(vueAutorisee ? ['equipes', 'taches'] : [])]
+  // L’organigramme reste accessible par son ancienne entrée, mais n’est plus
+  // une page : son URL ouvre le modal au-dessus de l’annuaire.
+  const vueActive = vueDemandee === 'organigramme' ? null : (vuesDisponibles.includes(vueDemandee) ? vueDemandee : null)
   const changerVue = (cle) => {
     // Re-cliquer l'onglet actif rabat sur la liste.
     setSearchParams(cle === vueActive ? {} : { vue: cle }, { replace: true })
   }
-
   // ═══════════════════════════════════════════════════════════
   // LA SIDEBAR — la même navigation que le tableau de bord :
   // mêmes entrées, mêmes rubriques, mêmes garde-fous par module,
@@ -1690,10 +1445,13 @@ export default function Employes() {
           entreprises={entreprises}
           entrepriseActive={entrepriseActive}
           surEntreprise={changerEntreprise}
-          vues={vueAutorisee ? [
-            { id: 'equipes', label: 'Équipes', icon: Users },
-            { id: 'taches', label: 'Tâches', icon: ListChecks },
-          ] : null}
+          vues={[
+            ...(vueAutorisee ? [
+              { id: 'equipes', label: 'Équipes', icon: Users },
+              { id: 'taches', label: 'Tâches', icon: ListChecks },
+            ] : []),
+            { id: 'organigramme', label: 'Organigramme', icon: Network },
+          ]}
           vueActive={vueActive}
           surVue={changerVue}
         />
@@ -2569,6 +2327,7 @@ export default function Employes() {
                 : null
             }
             entreprises={entreprises}
+            employes={employes}
             defaultEnterpriseId={
               selectedEnterpriseFilter !== 'all'
                 ? selectedEnterpriseFilter
@@ -2585,6 +2344,18 @@ export default function Employes() {
               setEditingEmployee(null)
             }}
             onSaved={() => loadData(admin)}
+            onOpenOrganigramme={ouvrirOrganigramme}
+          />
+        )}
+
+        {organigrammeModal && (
+          <OrganigrammeModal
+            enterpriseId={organigrammeModal.enterpriseId}
+            employes={employes}
+            initialEmployeeId={organigrammeModal.initialEmployeeId}
+            onClose={fermerOrganigramme}
+            onEdit={handleEdit}
+            onChanged={() => loadData(admin)}
           />
         )}
 
