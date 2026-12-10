@@ -83,3 +83,66 @@
 .org-lien-secondaire--project { stroke: #7254a1; stroke-dasharray: 2 4; }
 .org-lien-secondaire--temporary { stroke: #b47a22; stroke-dasharray: 7 4 2 4; }
 .org-lien-secondaire--other { stroke: #68778b; stroke-dasharray: 3 5; }
+
+/* Éditeur distinct de l’organigramme : le canevas reste lisible, le panneau
+   latéral porte les changements immédiats et leur état de sauvegarde. */
+.org-entete-actions, .org-config-entete-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.org-action-principal { min-height: 40px; padding: 0 18px; color: var(--charte-surface); background: var(--charte-encre); border: 1px solid var(--charte-encre); border-radius: 7px 12px 7px 12px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.org-action-principal:hover { filter: brightness(1.12); }
+.org-save-status { display: inline-flex; align-items: center; gap: 6px; color: #32715a; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.org-save-status--error { color: #a33c2a; }
+.org-save-status--saving { color: var(--org-muted); }
+.org-spin { animation: org-rotation .9s linear infinite; }
+@keyframes org-rotation { to { transform: rotate(360deg); } }
+.org-carte--selected { outline: 2px solid var(--charte-aplat); outline-offset: 2px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--charte-aplat) 13%, transparent); }
+.org-config-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 355px); align-items: start; gap: 18px; margin-top: 18px; }
+.org-config-canvas-column { min-width: 0; }
+.org-config-search { margin: 0 0 12px; }
+.org-config-canevas { min-height: 340px; max-height: min(68vh, 720px); }
+.org-config-hint { margin: 10px 2px 0; color: var(--org-muted); font-size: 11px; line-height: 1.5; }
+.org-config-panel { display: grid; gap: 17px; padding: 18px; color: var(--org-ink); background: color-mix(in srgb, var(--org-paper) 72%, var(--charte-sable)); border: 1px solid var(--org-line); border-radius: 8px 14px 8px 14px; box-shadow: 2px 2px 0 color-mix(in srgb, var(--charte-encre) 10%, transparent); }
+.org-config-personne { display: flex; align-items: center; gap: 11px; padding-bottom: 14px; border-bottom: 1px solid var(--org-line); }
+.org-config-personne > span:last-child { display: grid; gap: 4px; min-width: 0; }
+.org-config-personne strong { color: var(--org-ink); font-size: 14px; }
+.org-config-personne small, .org-config-label small, .org-config-section-title small { color: var(--org-muted); font-size: 11px; line-height: 1.45; }
+.org-config-label { display: grid; gap: 8px; color: var(--org-ink); font-size: 12px; font-weight: 800; }
+.org-config-label select, .org-config-lien select, .org-config-ajout select { width: 100%; min-width: 0; min-height: 40px; padding: 0 10px; color: var(--org-ink); background: var(--org-paper); border: 1px solid var(--org-line); border-radius: 7px 11px 7px 11px; font: inherit; font-size: 12px; }
+.org-config-label select:focus-visible, .org-config-lien select:focus-visible, .org-config-ajout select:focus-visible, .org-action-principal:focus-visible, .org-icon-action:focus-visible, .org-ajouter-lien:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 2px; }
+.org-config-secondaires { display: grid; gap: 10px; }
+.org-config-section-title { display: grid; gap: 3px; margin-bottom: 1px; }
+.org-config-section-title strong { color: var(--org-ink); font-size: 13px; }
+.org-config-lien { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(100px, .8fr) 34px; gap: 6px; align-items: center; }
+.org-config-lien select { min-height: 37px; padding-inline: 8px; font-size: 11px; }
+.org-icon-action { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--org-muted); background: transparent; border: 1px solid var(--org-line); border-radius: 50%; cursor: pointer; }
+.org-icon-action:hover:not(:disabled) { color: #a33c2a; border-color: #a33c2a; }
+.org-icon-action:disabled { cursor: wait; opacity: .55; }
+.org-config-empty { margin: 0; color: var(--org-muted); font-size: 11px; }
+.org-config-ajout { display: grid; gap: 7px; padding-top: 10px; border-top: 1px dashed var(--org-line); }
+.org-ajouter-lien { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 37px; padding: 0 12px; color: var(--org-ink); background: color-mix(in srgb, var(--charte-texte) 9%, var(--org-paper)); border: 1px solid var(--org-line); border-radius: 7px 11px 7px 11px; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+.org-ajouter-lien:disabled { cursor: not-allowed; opacity: .5; }
+.org-config-error { margin: 0; padding: 9px 10px; color: #8d2d20; background: #fce9e4; border: 1px solid #e9b8ab; border-radius: 7px; font-size: 11px; line-height: 1.45; }
+.org-config-panel-vide { display: grid; justify-items: center; gap: 8px; padding: 38px 12px; color: var(--org-muted); text-align: center; }
+.org-config-panel-vide svg { color: var(--charte-texte); }
+.org-config-panel-vide strong { color: var(--org-ink); font-size: 14px; }
+.org-config-panel-vide span { max-width: 220px; font-size: 11px; line-height: 1.5; }
+@media (max-width: 900px) {
+  .org-config-layout { grid-template-columns: minmax(0, 1fr); }
+  .org-config-panel { order: -1; }
+  .org-config-canevas { max-height: 58vh; }
+}
+@media (max-width: 560px) {
+  .org-entete-actions, .org-config-entete-actions { width: 100%; justify-content: flex-start; }
+  .org-entete-actions { flex-direction: column; align-items: flex-start; }
+  .org-config-panel { padding: 14px; }
+  .org-config-lien { grid-template-columns: minmax(0, 1fr) minmax(96px, .85fr) 32px; gap: 5px; }
+}
+.org-config-launch { min-height: 37px; padding: 0 12px; color: var(--org-ink); background: transparent; border: 1px solid var(--org-line); border-radius: 11px 6px 11px 6px; font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; white-space: nowrap; }
+.org-config-launch:hover { background: color-mix(in srgb, var(--charte-texte) 9%, var(--org-paper)); }
+.org-config-launch:focus-visible { outline: var(--charte-trait) solid var(--charte-encre); outline-offset: 2px; }
+.org-config-lien { grid-template-columns: minmax(0, 1fr) minmax(92px, .78fr) minmax(100px, .9fr) 34px; }
+.org-config-lien input, .org-config-ajout input { width: 100%; min-width: 0; min-height: 37px; padding: 0 9px; color: var(--org-ink); background: var(--org-paper); border: 1px solid var(--org-line); border-radius: 7px 11px 7px 11px; font: inherit; font-size: 11px; }
+.org-config-lien input::placeholder, .org-config-ajout input::placeholder { color: var(--org-muted); opacity: .8; }
+.org-config-lien input:focus-visible, .org-config-ajout input:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .org-config-lien { grid-template-columns: minmax(0, 1fr) minmax(85px, .8fr) minmax(92px, .9fr) 32px; }
+}

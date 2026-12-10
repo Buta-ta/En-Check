@@ -418,6 +418,12 @@ export default function Employes() {
 
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const entrepriseDemandee = searchParams.get('entreprise')
+    if (entrepriseDemandee && entrepriseDemandee !== selectedEnterpriseFilter) {
+      setSelectedEnterpriseFilter(entrepriseDemandee)
+    }
+  }, [searchParams, selectedEnterpriseFilter])
   const joursSemaine = [
     { id: 1, nom: 'Lundi', court: 'Lun' },
     { id: 2, nom: 'Mardi', court: 'Mar' },
@@ -1133,6 +1139,12 @@ export default function Employes() {
   const changerVue = (cle) => {
     // Re-cliquer l'onglet actif rabat sur la liste.
     setSearchParams(cle === vueActive ? {} : { vue: cle }, { replace: true })
+  }
+  const ouvrirConfigurationOrganigramme = (employeeId = '') => {
+    setSearchParams({ vue: 'organigramme', configurer: employeeId || 'true' }, { replace: true })
+  }
+  const fermerConfigurationOrganigramme = () => {
+    setSearchParams({ vue: 'organigramme' }, { replace: true })
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -2265,7 +2277,15 @@ export default function Employes() {
           )}
 
           {vueActive === 'organigramme' && (
-            <OrganigrammeVue enterpriseId={entrepriseDesVues} employes={employes} onEdit={handleEdit} />
+            <OrganigrammeVue
+              enterpriseId={entrepriseDesVues}
+              employes={employes}
+              onEdit={handleEdit}
+              configurationInitiale={searchParams.get('configurer')}
+              onConfigure={ouvrirConfigurationOrganigramme}
+              onCloseConfiguration={fermerConfigurationOrganigramme}
+              onChanged={() => loadData(admin)}
+            />
           )}
 
         </main>
