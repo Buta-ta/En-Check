@@ -169,7 +169,6 @@ function GrapheBarres({ colonnes, echelle, libelleGraduation, ariaLabel, fine = 
 
 // Les quatre groupes de requêtes de la fiche, dans l'ordre où ils rentrent.
 // Export volontaire : les tests vérifient que la progression reflète les requêtes réelles.
-// eslint-disable-next-line react-refresh/only-export-components
 export const ETAPES_CHARGEMENT_FICHE = [
   { id: 1, court: 'Identité', detail: 'Lecture du dossier du collaborateur…', requetes: ['fiche'], pct: 8 },
   { id: 2, court: 'Entreprise', detail: 'Repère de l’entreprise et des collègues…', requetes: ['entreprise', 'carrousel'], pct: 22 },
