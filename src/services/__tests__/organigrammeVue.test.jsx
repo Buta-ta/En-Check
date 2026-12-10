@@ -15,7 +15,6 @@ vi.mock('../../lib/supabase', () => {
     let operation = 'select'
     let payload = null
     const query = {
-      select: () => query,
       eq: () => query,
       order: () => query,
       update: (values) => { operation = 'update'; payload = values; structureMock.operations.push({ table, operation, payload }); return query },
