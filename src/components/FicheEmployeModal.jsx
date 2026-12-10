@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   Award,
   Baby,
@@ -18,13 +17,13 @@ import {
   Layers,
   Mail,
   MapPin,
+  Network,
   Phone,
   QrCode,
   Radio,
   Shield,
   User,
   UserPlus,
-  Network,
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -75,9 +74,9 @@ export default function FicheEmployeModal({
   vocabulaire = null,
   onClose,
   onSaved,
+  onOpenOrganigramme,
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
-  const navigate = useNavigate()
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
@@ -484,14 +483,27 @@ export default function FicheEmployeModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              className="fiche-v2-close-btn"
-              onClick={onClose}
-              aria-label={vocabulaire ? 'Fermer la fiche' : 'Fermer la fiche employé'}
-            >
-              <X size={18} />
-            </button>
+            <div className="fiche-v2-header-actions">
+              {onOpenOrganigramme && (
+                <button
+                  type="button"
+                  className="fiche-v2-org-btn"
+                  onClick={() => onOpenOrganigramme(employee?.enterprise_id || formData.enterprise_id, employee?.id || '')}
+                  aria-label="Ouvrir l’organigramme"
+                  title="Ouvrir l’organigramme"
+                >
+                  <Network size={18} aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                className="fiche-v2-close-btn"
+                onClick={onClose}
+                aria-label={vocabulaire ? 'Fermer la fiche' : 'Fermer la fiche employé'}
+              >
+                <X size={18} />
+              </button>
+            </div>
           </header>
 
           {/* Corps en 2 colonnes : Carte Passeport à gauche + Onglets à droite */}
@@ -771,26 +783,6 @@ export default function FicheEmployeModal({
                         <option value="Responsable de site" />
                       </datalist>
                       <small>Suggestions facultatives : vous pouvez saisir tout intitulé personnalisé.</small>
-                    </div>
-
-                    <div className="fiche-v2-field is-full fiche-v2-org-link">
-                      <div>
-                        <strong><Network size={15} /> Organigramme</strong>
-                        <small>Les rattachements se règlent dans l’organigramme, en temps réel.</small>
-                      </div>
-                      <button
-                        type="button"
-                        className="ch-btn-contour"
-                        disabled={saving || !effectiveCanEdit}
-                        onClick={() => handleSave(undefined, {
-                          afterSave: (savedEmployeeId) => {
-                            if (!savedEmployeeId) return
-                            navigate(`/employes?vue=organigramme&entreprise=${encodeURIComponent(formData.enterprise_id)}&configurer=${savedEmployeeId}`)
-                          },
-                        })}
-                      >
-                        {isCreate ? 'Enregistrer et configurer' : 'Configurer l’organigramme'}
-                      </button>
                     </div>
 
                     <div className="fiche-v2-field">

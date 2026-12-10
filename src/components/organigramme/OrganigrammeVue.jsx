@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Search, Users, Network, UserRound, ChevronDown, ChevronRight, GitBranch, Plus, X, Check, LoaderCircle } from 'lucide-react'
+import { Search, Users, Network, UserRound, ChevronDown, ChevronRight, GitBranch, Plus, X, Check, LoaderCircle, Pencil } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import OrganigrammeUnites from './OrganigrammeUnites'
 import './OrganigrammeVue.css'
@@ -24,7 +24,7 @@ function cheminUnite(unit, units, levels) {
   return parts.join(' / ')
 }
 
-function EmployeeCard({ employee, reportCount, hasReports, secondaryLines = [], unitLabels = [], onEdit, onSelect, selected = false }) {
+function EmployeeCard({ employee, reportCount, hasReports, secondaryLines = [], unitLabels = [], onEdit, onSelect, onConfigure, selected = false }) {
   return (
     <article className={`org-carte${hasReports ? ' org-carte--parent' : ''}${selected ? ' org-carte--selected' : ''}`} data-org-employee-id={employee.id}>
       <button type="button" className="org-carte-identite" onClick={() => (onSelect ? onSelect(employee) : onEdit?.(employee))} aria-label={`${onSelect ? 'Configurer les rattachements de' : 'Ouvrir la fiche de'} ${nom(employee)}`} aria-pressed={onSelect ? selected : undefined}>
@@ -36,6 +36,7 @@ function EmployeeCard({ employee, reportCount, hasReports, secondaryLines = [], 
           <span>{employee.position || 'Poste à préciser'}</span>
         </span>
       </button>
+      {onConfigure && <button type="button" className="org-carte-configure" aria-label={`Organiser les rattachements de ${nom(employee)}`} title="Organiser cette personne" onClick={() => onConfigure(employee)}><Pencil size={13} aria-hidden="true" /></button>}
       <div className="org-carte-bas">
         {employee.department && <span className="org-departement">{employee.department}</span>}
         <span className="org-effectif"><Users size={12} aria-hidden="true" /> {reportCount} direct{reportCount > 1 ? 's' : ''}</span>
@@ -117,13 +118,13 @@ function SecondaryConnectors({ canvasRef, lines, layoutKey }) {
   return <svg ref={svgRef} className="org-connecteurs-secondaires" aria-hidden="true" />
 }
 
-function Branch({ node, onEdit, onSelect, selectedId, openIds, toggleOpen, forceOpen, reportCounts, unitsByEmployee, linesByEmployee }) {
+function Branch({ node, onEdit, onSelect, onConfigure, selectedId, openIds, toggleOpen, forceOpen, reportCounts, unitsByEmployee, linesByEmployee }) {
   const hasChildren = node.children.length > 0
   const isOpen = forceOpen || !openIds.has(node.employee.id)
   return (
     <li className="org-branche">
       <div className="org-noeud">
-        <EmployeeCard employee={node.employee} reportCount={reportCounts.get(node.employee.id) || 0} hasReports={hasChildren && isOpen} secondaryLines={linesByEmployee.get(node.employee.id) || []} unitLabels={unitsByEmployee.get(node.employee.id) || []} onEdit={onEdit} onSelect={onSelect} selected={selectedId === node.employee.id} />
+        <EmployeeCard employee={node.employee} reportCount={reportCounts.get(node.employee.id) || 0} hasReports={hasChildren && isOpen} secondaryLines={linesByEmployee.get(node.employee.id) || []} unitLabels={unitsByEmployee.get(node.employee.id) || []} onEdit={onEdit} onSelect={onSelect} onConfigure={onConfigure ? (person) => onConfigure(person.id) : null} selected={selectedId === node.employee.id} />
         {hasChildren && !forceOpen && (
           <button type="button" className="org-replier" onClick={() => toggleOpen(node.employee.id)} aria-expanded={isOpen} aria-label={`${isOpen ? 'Replier' : 'Déplier'} les collaborateurs de ${nom(node.employee)}`}>
             {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -132,14 +133,14 @@ function Branch({ node, onEdit, onSelect, selectedId, openIds, toggleOpen, force
       </div>
       {hasChildren && isOpen && (
         <ul className="org-enfants">
-          {node.children.map((child) => <Branch key={child.employee.id} node={child} onEdit={onEdit} onSelect={onSelect} selectedId={selectedId} openIds={openIds} toggleOpen={toggleOpen} forceOpen={forceOpen} reportCounts={reportCounts} unitsByEmployee={unitsByEmployee} linesByEmployee={linesByEmployee} />)}
+          {node.children.map((child) => <Branch key={child.employee.id} node={child} onEdit={onEdit} onSelect={onSelect} onConfigure={onConfigure} selectedId={selectedId} openIds={openIds} toggleOpen={toggleOpen} forceOpen={forceOpen} reportCounts={reportCounts} unitsByEmployee={unitsByEmployee} linesByEmployee={linesByEmployee} />)}
         </ul>
       )}
     </li>
   )
 }
 
-export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, configurationInitiale = null, onConfigure, onCloseConfiguration, onChanged }) {
+export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, configurationInitiale = null, onConfigure, onCloseConfiguration, onChanged, modal = false, onClose, initialEmployeeId = '' }) {
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState('all')
   const [unitId, setUnitId] = useState('all')
@@ -421,29 +422,31 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, c
   })
 
   return (
-    <section className="org-vue" aria-label="Organigramme de l’entreprise">
-      <header className="org-entete">
+    <div className={modal ? 'org-modal-backdrop' : undefined} role={modal ? 'presentation' : undefined} onClick={modal ? onClose : undefined}>
+    <section className={`org-vue${modal ? ' org-vue--modal' : ''}`} aria-label="Organigramme de l’entreprise" role={modal ? 'dialog' : undefined} aria-modal={modal ? 'true' : undefined} onClick={modal ? (event) => event.stopPropagation() : undefined}>
+      <header className="org-entete org-entete--unified">
         <div className="org-titre-bloc">
           <span className="org-sur-titre"><Network size={13} aria-hidden="true" /> Organisation & responsabilités</span>
-          <h2>{configurationMode ? 'Configurer l’organigramme' : 'Organigramme'}</h2>
-          <p>{configurationMode ? 'Sélectionnez une personne pour régler ses rattachements. Les changements sont enregistrés automatiquement.' : 'Les liens hiérarchiques directs, distincts des équipes de travail.'}</p>
+          <h2>Organigramme</h2>
+          <p>{configurationMode ? 'Choisissez une personne pour modifier ses rattachements.' : 'Les liens hiérarchiques directs, distincts des équipes de travail.'}</p>
         </div>
-        {configurationMode ? (
-          <div className="org-config-entete-actions">
-            <span className={`org-save-status org-save-status--${savingState}`} aria-live="polite">
-              {savingState === 'saving' ? <><LoaderCircle size={14} className="org-spin" /> Enregistrement…</> : savingState === 'error' ? 'À vérifier' : <><Check size={14} /> À jour</>}
-            </span>
-            <button type="button" className="org-action-principal" disabled={savingState === 'saving'} onClick={() => onCloseConfiguration?.()}>Terminer</button>
-          </div>
-        ) : (
-          <div className="org-entete-actions">
+        <div className="org-header-tools">
+          {!configurationMode ? (
             <div className="org-compteurs" aria-label="Effectif et rattachements">
               <span><strong>{total}</strong> collaborateurs</span>
               <span><strong>{rattaches}</strong> rattachements</span>
             </div>
-            <button type="button" className="org-config-launch" onClick={() => onConfigure?.('')}>Configurer l’organigramme</button>
-          </div>
-        )}
+          ) : (
+            <span className={`org-save-status org-save-status--${savingState}`} aria-live="polite">
+              {savingState === 'saving' ? <><LoaderCircle size={14} className="org-spin" /> Enregistrement…</> : savingState === 'error' ? 'À vérifier' : <><Check size={14} /> À jour</>}
+            </span>
+          )}
+          {modal && <button type="button" className="org-modal-close" aria-label="Fermer l’organigramme" onClick={onClose}><X size={19} /></button>}
+        </div>
+        <div className="org-mode-switch" role="tablist" aria-label="Mode de l’organigramme">
+          <button type="button" role="tab" aria-selected={!configurationMode} className={!configurationMode ? 'is-active' : ''} onClick={() => configurationMode && onCloseConfiguration?.()}>Vue</button>
+          <button type="button" role="tab" aria-selected={configurationMode} className={configurationMode ? 'is-active' : ''} onClick={() => !configurationMode && onConfigure?.(initialEmployeeId)}>Organiser</button>
+        </div>
       </header>
       {!configurationMode && <div className="org-modes" role="tablist" aria-label="Vues de l’organisation">
         <button type="button" role="tab" aria-selected={mode === 'people'} className={mode === 'people' ? 'is-active' : ''} onClick={() => setMode('people')}>Responsabilités</button>
@@ -553,12 +556,13 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, c
         <div className="org-canevas" ref={canvasRef}>
           <SecondaryConnectors canvasRef={canvasRef} lines={activeMatrixData.lines} layoutKey={layoutKey} />
           <ul className="org-racines">
-            {filteredRoots.map((node) => <Branch key={node.employee.id} node={node} onEdit={onEdit} openIds={collapsedIds} toggleOpen={toggleOpen} forceOpen={forceOpen} reportCounts={reportCounts} unitsByEmployee={unitsByEmployee} linesByEmployee={linesByEmployee} />)}
+            {filteredRoots.map((node) => <Branch key={node.employee.id} node={node} onEdit={onEdit} onConfigure={onConfigure} openIds={collapsedIds} toggleOpen={toggleOpen} forceOpen={forceOpen} reportCounts={reportCounts} unitsByEmployee={unitsByEmployee} linesByEmployee={linesByEmployee} />)}
           </ul>
         </div>
       )}
       <footer className="org-note"><span aria-hidden="true">✳</span> Les rattachements hiérarchiques, les liens fonctionnels et les unités d’organisation sont gérés séparément.</footer>
       </> : <OrganigrammeUnites enterpriseId={enterpriseId} employes={enterpriseEmployees} />}
     </section>
+    </div>
   )
 }
