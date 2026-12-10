@@ -1353,7 +1353,7 @@ suivre('taches',
               </figure>
             </div>
 
-            {/* ═══ Colonne 4 — activité récente, tâches, promo ═══ */}
+            {/* ═══ Colonne 4 — activité récente, tâches ═══ */}
             <div className="e360-col">
               <section className="e360-carte e360-carte--sable" aria-label="Activité récente">
                 <h3 className="e360-carte-titre">
@@ -1424,10 +1424,6 @@ suivre('taches',
                   )}
                 </section>
               )}
-
-              <section className="e360-carte e360-carte-promo" aria-label="En-Check">
-                <p className="e360-promo-texte">Nos talents font avancer l'Afrique</p>
-              </section>
             </div>
           </div>
         )}
