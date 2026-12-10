@@ -32,8 +32,10 @@
 
 //  `process.env.TZ` : le défaut corrigé ne se produisait qu'en UTC+1, on doit
 //  donc pouvoir changer de fuseau DANS le test (même procédé que
-//  `semaineEmployes.test.js`).
-/* global process */
+//  `semaineEmployes.test.js`). `process` est fourni par la config ESLint des
+//  tests (`eslint.gate.config.js`, `globals.node`) : l'ancienne directive
+//  `/* global process */` y était redondante et faisait échouer la porte avec
+//  « 'process' is already defined ».
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/supabase', () => ({ supabase: {}, supabaseEmployee: {} }))
