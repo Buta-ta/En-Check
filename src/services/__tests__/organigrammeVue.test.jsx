@@ -22,6 +22,17 @@ vi.mock('../../lib/supabase', () => {
       insert: (values) => { operation = 'insert'; payload = values; structureMock.operations.push({ table, operation, payload }); return query },
       delete: () => { operation = 'delete'; structureMock.operations.push({ table, operation }); return query },
       single: () => Promise.resolve({ data: { id: 'line-added', ...payload }, error: null }),
+      //  ⚠️ `.select()` APRÈS un `update` : le code le demande pour vérifier
+      //  qu'une ligne a bien été modifiée (une règle de sécurité peut refuser en
+      //  silence, sans erreur). Le mock doit donc répondre comme PostgREST :
+      //  une ligne modifiée pour un `update`, `data` vide pour un `delete`.
+      select: () => {
+        //  Un `update ... select` renvoie les lignes modifiées ; une LECTURE
+        //  (`select` initial) garde son résultat de table.
+        if (operation === 'update') return Promise.resolve({ data: [{ id: payload?.id || 'ligne-modifiee' }], error: null })
+        if (operation === 'insert') return Promise.resolve({ data: { id: 'line-added', ...payload }, error: null })
+        return query
+      },
       then: (resolve, reject) => Promise.resolve(operation === 'insert' ? { data: { id: 'line-added', ...payload }, error: null } : result()).then(resolve, reject),
       catch: (reject) => Promise.resolve(result()).catch(reject),
     }
@@ -85,8 +96,13 @@ describe('vue Organigramme', () => {
     expect(carte('Émile Inactif')).toBeFalsy()
     expect(carte('Fara Autre entreprise')).toBeFalsy()
     expect(host.querySelectorAll('.org-enfants').length).toBe(2)
-    expect(host.textContent).toContain('4 collaborateurs')
-    expect(host.textContent).toContain('3 rattachements')
+    //  ⚠️ Les deux compteurs d'en-tête (« 4 collaborateurs », « 3 rattachements »)
+    //  ont quitté la barre avec la maquette B : ils coûtaient un rang entier pour
+    //  deux chiffres, sur un écran qui en fait 900 px de haut. L'effectif se lit
+    //  désormais dans l'arbre lui-même — quatre cartes, et les compteurs
+    //  « N directs » de chaque responsable.
+    expect(host.querySelectorAll('.org-carte').length).toBe(4)
+    expect(carte('Awa Directrice').querySelector('.org-effectif').textContent).toContain('2 directs')
   })
 
   it('recherche un collaborateur en gardant ses responsables visibles et le nombre réel de rapports', async () => {
@@ -107,12 +123,15 @@ describe('vue Organigramme', () => {
     expect(host.textContent).toContain('Organiser')
     expect(host.textContent).toContain('Chaque changement est enregistré immédiatement')
     expect(host.textContent).toContain('Célestin Collaborateur')
-    expect(host.querySelector('[aria-label="Éditer les rattachements"]')).toBeTruthy()
+    //  Le panneau latéral de droite est devenu la BANDE D'IDENTITÉ (maquette B) :
+    //  même information (la personne, son responsable direct), mais sur un rang,
+    //  au-dessus de l'arbre — plus de colonne de formulaire.
+    expect(host.querySelector('[aria-label="Personne à organiser"]')).toBeTruthy()
     expect(host.querySelector('[role="tablist"][aria-label="Mode de l’organigramme"] [aria-selected="true"]')?.textContent).toBe('Organiser')
     expect(host.querySelector('.org-save-status').textContent).toContain('À jour')
 
     await act(async () => carte('Dara Autre').querySelector('button').click())
-    expect(host.querySelector('.org-config-personne').textContent).toContain('Dara Autre')
+    expect(host.querySelector('.org-bande-personne').textContent).toContain('Dara Autre')
   })
 
   it('enregistre un changement hiérarchique directement et met à jour l’arbre', async () => {
