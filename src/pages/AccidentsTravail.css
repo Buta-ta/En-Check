@@ -1,0 +1,361 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LES ACCIDENTS DU TRAVAIL — feuille de style
+
+   ⚠️ Les couleurs portent un SENS, jamais une décoration :
+     rouge  = hors délai, acquis, irréversible
+     ocre   = en cours, à finir
+     gris   = inconnu, non calculable (ce n'est pas une faute, c'est un manque)
+     vert   = fait
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.acc-page {
+  padding: 24px 28px 64px;
+  max-width: 1080px;
+  margin: 0 auto;
+  color: var(--texte-principal, #1a1a1a);
+}
+
+.acc-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.acc-entete h1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1.35rem;
+  font-weight: 650;
+  margin: 0 0 4px;
+}
+
+.acc-sous-titre { margin: 0; font-size: .86rem; opacity: .68; }
+.acc-actions { display: flex; gap: 8px; }
+
+.acc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, .32);
+  background: transparent;
+  color: inherit;
+  font-size: .84rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.acc-btn:hover:not(:disabled) { background: rgba(128, 128, 128, .1); }
+.acc-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.acc-btn-primaire { background: #8a2f2f; border-color: #8a2f2f; color: #fff; }
+.acc-btn-primaire:hover:not(:disabled) { background: #742626; }
+
+.acc-btn-mini {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: .72rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: .85;
+}
+.acc-btn-mini:hover { opacity: 1; }
+
+.acc-tourne { animation: acc-rotation 1s linear infinite; }
+@keyframes acc-rotation { to { transform: rotate(360deg); } }
+
+/* ── Les cartes ── */
+.acc-carte {
+  background: var(--surface-carte, #fff);
+  border: 1px solid rgba(128, 128, 128, .18);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+
+.acc-carte h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: .98rem;
+  font-weight: 620;
+  margin: 0 0 12px;
+}
+
+.acc-carte-refus { border-color: rgba(128, 128, 128, .4); background: rgba(128, 128, 128, .05); }
+.acc-carte-refus p { margin: 0; font-size: .86rem; line-height: 1.6; }
+.acc-carte-discrete { background: transparent; border-style: dashed; }
+
+.acc-dim {
+  margin-left: auto;
+  font-size: .74rem;
+  font-weight: 500;
+  opacity: .6;
+}
+
+.acc-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 12px 0 0;
+  font-size: .8rem;
+  line-height: 1.55;
+  opacity: .8;
+}
+.acc-note svg { flex: 0 0 auto; margin-top: 2px; }
+
+/* ── Les bandeaux d'avertissement ── */
+.acc-avert {
+  padding: 14px 18px;
+  border-radius: 11px;
+  margin-bottom: 14px;
+  border-left: 4px solid;
+}
+
+.acc-avert strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .9rem;
+  margin-bottom: 5px;
+}
+.acc-avert p { margin: 0 0 7px; font-size: .85rem; line-height: 1.55; }
+.acc-avert ul { margin: 0; padding-left: 20px; font-size: .82rem; line-height: 1.6; }
+
+.acc-avert-retard { background: rgba(170, 40, 40, .09); border-color: #a33; }
+.acc-avert-en_cours { background: rgba(180, 120, 20, .09); border-color: #b47814; }
+.acc-avert-manquant { background: rgba(128, 128, 128, .1); border-color: #888; }
+
+/* ── Le formulaire ── */
+.acc-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.acc-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: .76rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  opacity: .78;
+}
+
+.acc-form input,
+.acc-form select,
+.acc-form textarea {
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(128, 128, 128, .35);
+  background: transparent;
+  color: inherit;
+  font-size: .88rem;
+  font-weight: 500;
+  font-family: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.acc-form textarea { resize: vertical; }
+.acc-pleine-largeur { grid-column: 1 / -1; }
+
+/*  ⚠️ Le champ qui porte le délai est SIGNALÉ visuellement. Il est le seul
+    point de départ du compte à rebours, et le plus souvent mal rempli. */
+.acc-champ-cle {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(180, 120, 20, .08);
+  border-left: 3px solid #b47814;
+}
+
+.acc-aide {
+  display: block;
+  font-size: .74rem;
+  font-weight: 450;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.5;
+  opacity: .8;
+  margin-top: 2px;
+}
+
+.acc-apercu {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: rgba(31, 111, 74, .08);
+  border-left: 3px solid #1f6f4a;
+  font-size: .85rem;
+}
+.acc-apercu svg { flex: 0 0 auto; margin-top: 2px; color: #1f6f4a; }
+.acc-apercu strong { display: block; font-size: .88rem; margin-bottom: 2px; }
+
+.acc-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+/* ── Le registre ── */
+.acc-liste { display: flex; flex-direction: column; gap: 10px; }
+
+.acc-item {
+  border: 1px solid rgba(128, 128, 128, .2);
+  border-radius: 10px;
+  padding: 13px 15px;
+}
+
+.acc-item-tete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+
+.acc-item-tete strong { font-size: .9rem; }
+.acc-item-date { font-size: .78rem; opacity: .65; }
+
+.acc-item-corps {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: .8rem;
+  opacity: .8;
+  margin-bottom: 8px;
+}
+.acc-sep { opacity: .4; }
+
+.acc-motif {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: .79rem;
+  line-height: 1.5;
+  opacity: .85;
+}
+.acc-motif svg { flex: 0 0 auto; margin-top: 2px; }
+.acc-motif-retard { color: #a33; opacity: 1; font-weight: 550; }
+
+/* ── Les destinataires ── */
+.acc-destinataires {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.acc-dest {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-size: .8rem;
+  background: rgba(128, 128, 128, .06);
+  border-left: 3px solid transparent;
+}
+
+.acc-dest > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.acc-dest strong { font-size: .82rem; }
+
+.acc-simultane {
+  font-size: .65rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  opacity: .55;
+}
+
+.acc-dest-etat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.acc-dest-faite { border-left-color: #1f6f4a; background: rgba(31, 111, 74, .07); }
+.acc-dest-a_faire { border-left-color: #b47814; background: rgba(180, 120, 20, .07); }
+.acc-dest-en_retard { border-left-color: #a33; background: rgba(170, 40, 40, .07); }
+
+/* ── Les pastilles ── */
+.acc-pastille {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: .7rem;
+  font-weight: 650;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+.acc-pastille-fait { background: rgba(31, 111, 74, .14); color: #1f6f4a; }
+.acc-pastille-cours { background: rgba(180, 120, 20, .16); color: #8a5d0f; }
+.acc-pastille-retard { background: rgba(170, 40, 40, .14); color: #a33; }
+.acc-pastille-inconnu { background: rgba(128, 128, 128, .16); opacity: .75; }
+
+.acc-pastille-loi { background: rgba(31, 111, 74, .13); color: #1f6f4a; }
+.acc-pastille-pratique { background: rgba(128, 128, 128, .16); }
+
+/* ── Les mentions ── */
+.acc-mentions { list-style: none; margin: 0; padding: 0; }
+
+.acc-mentions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, .12);
+  font-size: .83rem;
+  line-height: 1.55;
+}
+.acc-mentions li:last-child { border-bottom: 0; }
+
+/* ── Bandeau d'erreur ── */
+.acc-bandeau {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  margin-bottom: 14px;
+  font-size: .86rem;
+}
+.acc-bandeau-rouge { background: rgba(170, 40, 40, .12); color: #a33; }
+
+/* ── Mode sombre ── */
+@media (prefers-color-scheme: dark) {
+  .acc-page { color: #e8e8e8; }
+  .acc-carte { background: rgba(255, 255, 255, .035); }
+  .acc-btn-primaire { background: #a33; border-color: #a33; }
+  .acc-pastille-cours { color: #e0a83c; }
+}
+
+@media (max-width: 720px) {
+  .acc-page { padding: 16px 14px 48px; }
+  .acc-actions { width: 100%; }
+  .acc-btn { flex: 1; justify-content: center; }
+  .acc-form { grid-template-columns: 1fr; }
+}

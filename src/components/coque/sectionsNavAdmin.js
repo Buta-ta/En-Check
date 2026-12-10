@@ -30,6 +30,8 @@ import {
   Coffee,
   Cpu,
   CreditCard,
+  FileSpreadsheet,
+  HeartPulse,
   FileText,
   LayoutDashboard,
   MapPin,
@@ -88,6 +90,14 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         { label: 'Heures supplémentaires', icon: Timer, path: '/heures-supplementaires', show: moduleActif('module_heures_supplementaires') },
         { label: 'Rémunérations', icon: Wallet, path: '/remunerations', show: moduleActif('module_remunerations') },
         { label: 'Paie & fiscalité', icon: Shield, path: '/paie', show: moduleActif('module_fiches_paie') || moduleActif('module_config_fiscale') },
+        //  ⚠️ TOUJOURS VISIBLE, et ce n'est pas un oubli de garde : déclarer
+        //     n'est pas vendu par module. C'est une obligation de l'employeur.
+        //     Un module coupé n'éteint pas un devoir légal — masquer cet écran
+        //     ferait croire que la déclaration n'existe pas.
+        { label: 'Déclaration sociale', icon: FileSpreadsheet, path: '/declaration-sociale', show: true },
+        //  Le registre des accidents, pour la même raison : c'est une
+        //  obligation de l'employeur, pas un module qu'on active.
+        { label: 'Accidents du travail', icon: HeartPulse, path: '/accidents-travail', show: true },
       ],
     },
     {

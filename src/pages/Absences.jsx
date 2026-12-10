@@ -18,6 +18,7 @@ import { BogolanPastilleSvg } from '../components/BogolanMudclothSvg'
 import AbsencesCalendrier from '../components/AbsencesCalendrier'
 import { STATUTS_ABSENCE, getMotifConfig } from '../constants/motifsAbsence'
 import { compterJoursOuvres, isoLocal } from '../services/absencesCalendrier'
+import { confronterCongesAuPlancher } from '../services/leaveBalanceService'
 import AbsencesMotifsManager from '../components/AbsencesMotifsManager'
 import AbsencesKpiCards from '../components/AbsencesKpiCards'
 import AbsenceFormulaire from '../components/AbsenceFormulaire'
@@ -461,6 +462,7 @@ export default function Absences() {
 
   const [activeTab, setActiveTab] = useState('absences')
 
+    const [paysEntreprise, setPaysEntreprise] = useState(null)
     const [leaveConfig, setLeaveConfig] = useState({
     leave_days_per_month: 1.75,
     annual_leave_cap: 30,
@@ -558,9 +560,13 @@ export default function Absences() {
     const enterpriseId = parsedAdmin.selectedEnterprise?.id || parsedAdmin.enterprise_id
     if (!enterpriseId) { toast.error('Accès non autorisé'); navigate('/dashboard'); return }
     try {
-      const { data: entreprise } = await supabase.from('enterprises').select('module_conges').eq('id', enterpriseId).single()
+      //  ⚖️ ROUND 176 — `country_code` est chargé EN MÊME TEMPS que le module.
+      //     Une requête de plus pour un champ qui sert à confronter le réglage
+      //     de congés au plancher légal serait un aller-retour pour rien.
+      const { data: entreprise } = await supabase.from('enterprises').select('module_conges, country_code').eq('id', enterpriseId).single()
       if (!entreprise?.module_conges) { toast.error('Le module Absences & Congés n\'est pas activé pour votre entreprise'); navigate('/dashboard'); return }
       setSelectedEntrepriseId(enterpriseId)
+      setPaysEntreprise(entreprise?.country_code || null)
       await loadEntreprises(enterpriseId)
       setAccessChecked(true)
     } catch {
@@ -2215,6 +2221,38 @@ export default function Absences() {
                       sur une année pleine
                     </span>
                   </label>
+
+                  {/*  ⚖️ ROUND 176 — CE QUE LA LOI EXIGE, FACE À CE QUI EST RÉGLÉ.
+                       ⚠️ Placé SOUS le taux d'acquisition, parce que c'est le
+                          seul endroit où l'écart se lit sans chercher. Un
+                          avertissement relégué en bas de page ne serait pas
+                          vu par la personne qui change le chiffre. */}
+                  {(() => {
+                    const constat = confronterCongesAuPlancher(paysEntreprise, leaveConfig)
+                    if (!constat.connu) return null
+                    const enDessous = constat.sens === 'INFRACTION'
+                    return (
+                      <div
+                        className={`abs-config-plancher${enDessous ? ' abs-config-plancher--alerte' : ''}`}
+                        role={enDessous ? 'alert' : undefined}
+                      >
+                        <span className="abs-config-plancher-titre">
+                          {enDessous
+                            ? 'En dessous du plancher légal'
+                            : constat.sens === 'FAVORABLE'
+                              ? 'Plus favorable que la loi'
+                              : 'Au plancher légal'}
+                        </span>
+                        <p>{constat.texte}</p>
+                        <p className="abs-config-plancher-source">
+                          {constat.pays} · {constat.article || 'art. 158'}
+                          {constat.plafondLegal
+                            ? ` · plafond légal ${constat.plafondLegal} j`
+                            : ''}
+                        </p>
+                      </div>
+                    )
+                  })()}
 
                   <label className="abs-config-champ">
                     <span className="abs-config-etiquette">Plafond annuel</span>

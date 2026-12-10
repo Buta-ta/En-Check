@@ -30,6 +30,7 @@ import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
+import { texteGenreObligatoire } from '../lib/eligibilitePays'
 import '../pages/PointagesAfroTech.css'
 /* La modale est redevinée en post-it (21/11) : elle hérite des classes
    `fiche-v2-*` de la peau partagée, puis les reprend à son compte sous
@@ -77,6 +78,15 @@ export default function FicheEmployeModal({
   onOpenOrganigramme,
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
+  //  ⚠️ LE PAYS DE L'ENTREPRISE DU SALARIÉ, pas « le Bénin ».
+  //     Un pays inconnu laisse le module répondre « aucune règle » — ce qui
+  //     est vrai, et vaut mieux qu'un article béninois cité hors du Bénin.
+  const codePaysModal =
+    (entreprises || []).find((e) => e.id === formData.enterprise_id)?.country_code ||
+    employee?.enterprises?.country_code ||
+    (entreprises || [])[0]?.country_code ||
+    null
+
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
@@ -336,6 +346,27 @@ export default function FicheEmployeModal({
     }
     if (formData.pin && formData.pin.length !== 4) {
       toast.error('Le code PIN doit contenir exactement 4 chiffres')
+      setActiveTab('identite')
+      return
+    }
+
+    //  ⚖️ LE GENRE — UNE RÈGLE DE CONFORMITÉ, PAS UN CHAMP DÉCORATIF.
+    //
+    //  ⚠️ CE QUE DIT LA LOI. Le code du travail béninois interdit de prendre
+    //     en compte « le sexe », SAUF pour les textes qui protègent les femmes
+    //     (art. 4). Le congé de maternité (art. 170-173) est dans cette
+    //     exception : sans genre, il ne s'applique à personne ; avec un genre
+    //     supposé, il s'applique au hasard.
+    //
+    //  ⚠️ ON NE L'EXIGE QUE S'IL MANQUE. Un salarié déjà enregistré sans genre
+    //     doit rester modifiable : bloquer la correction d'un numéro de
+    //     téléphone parce que le genre de 2019 manque punirait l'utilisateur
+    //     pour un défaut du produit.
+    if (!employee?.gender && !formData.gender) {
+      toast.error(
+        texteGenreObligatoire(codePaysModal, 'femmes_enceintes'),
+        { duration: 8000 },
+      )
       setActiveTab('identite')
       return
     }

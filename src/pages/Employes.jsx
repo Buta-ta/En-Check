@@ -379,6 +379,15 @@ export default function Employes() {
   //  personne : sans cela, on perdait son fuseau et sa devise — et la
   //  semaine comme le coût se calculaient avec les réglages d'une autre.
   const [entreprises, setEntreprises] = useState([])
+  /**
+   * LE PAYS DE L'ENTREPRISE — et pas « le Bénin ».
+   *
+   * ⚠️ L'écran écrivait les articles du code béninois en dur dans son
+   *    message d'erreur. Le jour où une entreprise est congolaise, ce texte
+   *    devient faux : il cite des articles qui ne la régissent pas.
+   *    `eligibilite()` lit la fiche du pays et rend le bon texte — ou dit
+   *    qu'il n'y a pas de règle.
+   */
   const [plannings, setPlannings] = useState([])
   // Le bouton du titre déclenche la création dans la vue affichée.
   const [signalCreationEquipe, setSignalCreationEquipe] = useState(0)
@@ -656,7 +665,7 @@ export default function Employes() {
       if (isSuperAdmin) {
         const { data: entreprisesData } = await supabase
           .from('enterprises')
-          .select('id, name, code, logo_url, primary_color, is_active')
+          .select('id, name, code, logo_url, primary_color, is_active, country_code')
           .eq('is_active', true)
           .order('name')
         setEntreprises(entreprisesData || [])
