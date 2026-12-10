@@ -88,10 +88,17 @@ describe('Fiche employé — avec renommage', () => {
     expect(html.toLowerCase()).not.toContain("l'employé")
   })
 
-  it('garde le poste dans la fiche mais déplace les rattachements dans l’éditeur dédié', () => {
-    const html = rendre({ employee: { id: 'e1', first_name: 'Awa', last_name: 'Test' }, mode: 'edit' })
+  it('garde le poste et place l’accès à l’organigramme près de la fermeture', () => {
+    const html = rendre({
+      employee: { id: 'e1', first_name: 'Awa', last_name: 'Test' },
+      mode: 'edit',
+      onOpenOrganigramme: () => {},
+    })
     expect(html).toContain('Poste / Fonction')
-    expect(html).toContain('Configurer l’organigramme')
+    expect(html).toContain('aria-label="Ouvrir l’organigramme"')
+    expect(html).toContain('fiche-v2-header-actions')
+    expect(html).not.toContain('Les rattachements se règlent dans l’organigramme')
+    expect(html).not.toContain('Configurer l’organigramme')
     expect(html).not.toContain('Responsable direct')
     expect(html).not.toContain('Responsabilités complémentaires')
   })

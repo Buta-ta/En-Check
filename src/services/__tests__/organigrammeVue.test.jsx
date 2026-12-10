@@ -101,14 +101,14 @@ describe('vue Organigramme', () => {
     expect(host.querySelector('.org-action-secondaire').disabled).toBe(true)
   })
 
-  it('ouvre un espace de configuration séparé avec la personne ciblée et un statut de sauvegarde instantanée', async () => {
+  it('bascule le même organigramme en mode organisation, avec la personne ciblée et le statut de sauvegarde', async () => {
     const onCloseConfiguration = vi.fn()
     await mount({ configurationInitiale: 'staff', onCloseConfiguration })
-    expect(host.textContent).toContain('Configurer l’organigramme')
-    expect(host.textContent).toContain('Les changements sont enregistrés automatiquement')
+    expect(host.textContent).toContain('Organiser')
+    expect(host.textContent).toContain('Chaque changement est enregistré immédiatement')
     expect(host.textContent).toContain('Célestin Collaborateur')
     expect(host.querySelector('[aria-label="Éditer les rattachements"]')).toBeTruthy()
-    expect(host.querySelector('button[role="tab"]')).toBeFalsy()
+    expect(host.querySelector('[role="tablist"][aria-label="Mode de l’organigramme"] [aria-selected="true"]')?.textContent).toBe('Organiser')
     expect(host.querySelector('.org-save-status').textContent).toContain('À jour')
 
     await act(async () => carte('Dara Autre').querySelector('button').click())

@@ -46,7 +46,7 @@ import { getTasks, TASK_STATUS } from '../services/taskService'
 import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import { libellesEmploye, motAuPluriel } from '../services/vocabulaireEmploye'
 import TachesVue from '../components/taches/TachesVue'
-import OrganigrammeVue from '../components/organigramme/OrganigrammeVue'
+import OrganigrammeModal from '../components/organigramme/OrganigrammeModal'
 import '../components/zoulou/zoulou.css'
 import '../pages/Dashboard.css'
 import './EmployesRefonte.css'
@@ -409,6 +409,7 @@ export default function Employes() {
   const [employeeToDelete, setEmployeeToDelete] = useState(null)
   const [badgeEmployee, setBadgeEmployee] = useState(null)
   const [selectedEmployeeForSchedule, setSelectedEmployeeForSchedule] = useState(null)
+  const [organigrammeModal, setOrganigrammeModal] = useState(null)
 
   const [moduleTaches, setModuleTaches] = useState(false)
   const [showPasswordModal, setShowPasswordModal] = useState(false)
@@ -1055,6 +1056,26 @@ export default function Employes() {
     ? selectedEnterpriseFilter
     : (admin?.selectedEnterprise?.id || admin?.enterprise_id || null)
 
+  useEffect(() => {
+    if (searchParams.get('vue') !== 'organigramme') return
+    setOrganigrammeModal((current) => current || {
+      enterpriseId: searchParams.get('entreprise') || entrepriseDesVues,
+      initialEmployeeId: searchParams.get('configurer') && searchParams.get('configurer') !== 'true'
+        ? searchParams.get('configurer')
+        : '',
+      fromUrl: true,
+    })
+  }, [searchParams, entrepriseDesVues])
+
+  const ouvrirOrganigramme = (enterpriseId = entrepriseDesVues, employeeId = '') => {
+    setOrganigrammeModal({ enterpriseId: enterpriseId || entrepriseDesVues, initialEmployeeId: employeeId, fromUrl: false })
+  }
+  const fermerOrganigramme = () => {
+    const fromUrl = organigrammeModal?.fromUrl
+    setOrganigrammeModal(null)
+    if (fromUrl || searchParams.get('vue') === 'organigramme') setSearchParams({}, { replace: true })
+  }
+
   /*  🗣️ LE MOT « EMPLOYÉ », TEL QUE LE CLIENT L'A RENOMMÉ (15/12).
       Si l'onglet a été renommé depuis la barre — « Collaborateurs », « Équipe »
       — la page emploie ce mot-là. Sinon `vocabulaire` vaut `null` et la page
@@ -1135,18 +1156,13 @@ export default function Employes() {
   // L'annuaire reste la page d'entrée ; les vues intégrées sont partageables
   // via l'URL, dont l'organigramme hiérarchique.
   const vuesDisponibles = ['organigramme', ...(vueAutorisee ? ['equipes', 'taches'] : [])]
-  const vueActive = vuesDisponibles.includes(vueDemandee) ? vueDemandee : null
+  // L’organigramme reste accessible par son ancienne entrée, mais n’est plus
+  // une page : son URL ouvre le modal au-dessus de l’annuaire.
+  const vueActive = vueDemandee === 'organigramme' ? null : (vuesDisponibles.includes(vueDemandee) ? vueDemandee : null)
   const changerVue = (cle) => {
     // Re-cliquer l'onglet actif rabat sur la liste.
     setSearchParams(cle === vueActive ? {} : { vue: cle }, { replace: true })
   }
-  const ouvrirConfigurationOrganigramme = (employeeId = '') => {
-    setSearchParams({ vue: 'organigramme', configurer: employeeId || 'true' }, { replace: true })
-  }
-  const fermerConfigurationOrganigramme = () => {
-    setSearchParams({ vue: 'organigramme' }, { replace: true })
-  }
-
   // ═══════════════════════════════════════════════════════════
   // LA SIDEBAR — la même navigation que le tableau de bord :
   // mêmes entrées, mêmes rubriques, mêmes garde-fous par module,
@@ -2276,18 +2292,6 @@ export default function Employes() {
             <TachesVue enterpriseId={entrepriseDesVues} employes={employes} signalCreation={signalCreationTache} />
           )}
 
-          {vueActive === 'organigramme' && (
-            <OrganigrammeVue
-              enterpriseId={entrepriseDesVues}
-              employes={employes}
-              onEdit={handleEdit}
-              configurationInitiale={searchParams.get('configurer')}
-              onConfigure={ouvrirConfigurationOrganigramme}
-              onCloseConfiguration={fermerConfigurationOrganigramme}
-              onChanged={() => loadData(admin)}
-            />
-          )}
-
         </main>
         </div>
         </div>
@@ -2340,6 +2344,18 @@ export default function Employes() {
               setEditingEmployee(null)
             }}
             onSaved={() => loadData(admin)}
+            onOpenOrganigramme={ouvrirOrganigramme}
+          />
+        )}
+
+        {organigrammeModal && (
+          <OrganigrammeModal
+            enterpriseId={organigrammeModal.enterpriseId}
+            employes={employes}
+            initialEmployeeId={organigrammeModal.initialEmployeeId}
+            onClose={fermerOrganigramme}
+            onEdit={handleEdit}
+            onChanged={() => loadData(admin)}
           />
         )}
 

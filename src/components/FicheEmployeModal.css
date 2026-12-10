@@ -418,3 +418,26 @@
 @media (max-width: 560px) {
   .fiche-v2--postit .fiche-v2-org-link { align-items: stretch; flex-direction: column; }
 }
+
+/* Accès direct à l'organigramme, aligné au bouton de fermeture de la fiche. */
+.fiche-v2--postit .fiche-v2-header-actions { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.fiche-v2--postit .fiche-v2-org-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: var(--charte-encre);
+  background: var(--charte-surface);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: 0;
+  box-shadow: var(--charte-ombre-dure);
+  cursor: pointer;
+  transition: transform .15s ease, background .15s ease, color .15s ease;
+}
+.fiche-v2--postit .fiche-v2-org-btn:hover { color: var(--charte-surface); background: var(--charte-encre); transform: translateY(-1px); }
+.fiche-v2--postit .fiche-v2-org-btn:focus-visible { outline: 2px solid var(--charte-texte); outline-offset: 3px; }
+@media (max-width: 560px) {
+  .fiche-v2--postit .fiche-v2-header-actions { gap: 5px; }
+  .fiche-v2--postit .fiche-v2-org-btn { width: 38px; height: 38px; }
+}
