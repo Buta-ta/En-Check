@@ -1453,14 +1453,24 @@ async function loadPlanningsDeLaPeriode({ supabase, employeeId, enterpriseId, st
   }
 }
 
-function construirePlanningsParJour({ affectations, grilles, startDate, endDate, includeDefaultSchedule = true }) {
+function construirePlanningsParJour({
+  affectations,
+  grilles,
+  startDate,
+  endDate,
+  includeDefaultSchedule = true,
+  planningCustomDefaults = false,
+  onlyScheduledWorkdays = false,
+}) {
   const parJour = {}
   if (!startDate || !endDate) return parJour
 
   for (const jour of listDaysInclusive(startDate, endDate)) {
     const affectationCustom =
       (affectations || []).find(
-        (r) => r && r.is_active !== false && r.use_custom_hours && r.custom_start_time && r.custom_end_time
+        (r) => r && r.is_active !== false && r.use_custom_hours && (
+          (r.custom_start_time && r.custom_end_time) || planningCustomDefaults
+        )
       ) || null
 
     const affectationGrille =
@@ -1473,8 +1483,9 @@ function construirePlanningsParJour({ affectations, grilles, startDate, endDate,
 
     if (!affectation && !grilleDuJour) continue
 
-    const plan = resolvePlanForExpected(affectation, grilleDuJour)
+    const plan = resolvePlanForExpected(affectation, grilleDuJour, { planningCustomDefaults })
     if (!plan) continue
+    if (onlyScheduledWorkdays && !plan.work_days.includes(getPlanDayIndex(jour))) continue
 
     parJour[jour] = {
       ...plan,
@@ -1596,14 +1607,14 @@ function computeExpectedForDay(dateKey, plan) {
   return Math.max(0, minutes - pauseMinutes) * 60
 }
 
-function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow) {
+function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow, { planningCustomDefaults = false } = {}) {
   if (employeeScheduleRow?.use_custom_hours) {
-    const start = employeeScheduleRow.custom_start_time?.slice(0, 8) || null
-    const end = employeeScheduleRow.custom_end_time?.slice(0, 8) || null
+    const start = employeeScheduleRow.custom_start_time?.slice(0, 8) || (planningCustomDefaults ? '08:00:00' : null)
+    const end = employeeScheduleRow.custom_end_time?.slice(0, 8) || (planningCustomDefaults ? '17:00:00' : null)
     const hasBreak = employeeScheduleRow.custom_has_break !== false
-    const breakStart = employeeScheduleRow.custom_break_start?.slice(0, 8) || null
-    const breakEnd = employeeScheduleRow.custom_break_end?.slice(0, 8) || null
-    const workDays = employeeScheduleRow.custom_work_days || null
+    const breakStart = employeeScheduleRow.custom_break_start?.slice(0, 8) || (planningCustomDefaults ? '12:00:00' : null)
+    const breakEnd = employeeScheduleRow.custom_break_end?.slice(0, 8) || (planningCustomDefaults ? '13:00:00' : null)
+    const workDays = employeeScheduleRow.custom_work_days || (planningCustomDefaults ? [1, 2, 3, 4, 5] : null)
 
     if (!start || !end || !Array.isArray(workDays) || workDays.length === 0) return null
 

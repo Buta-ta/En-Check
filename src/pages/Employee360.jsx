@@ -440,6 +440,8 @@ suivre('taches',
         startDate: dateDuJour,
         endDate: dateDuJour,
         includeDefaultSchedule: false,
+        planningCustomDefaults: true,
+        onlyScheduledWorkdays: true,
       })
       const plansParJourAnnee = __internal.construirePlanningsParJour({
         affectations,
