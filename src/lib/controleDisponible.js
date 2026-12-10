@@ -50,6 +50,23 @@ export const ETIQUETTE_INDISPONIBLE = 'Contrôle indisponible'
  * @returns {{etiquette: string, raison: string}|null}
  */
 export function pourquoiControleIndisponible(plafond) {
+  //  ⚠️ LA CARTE PARLE DÉJÀ (constat : carte « Contrôle hebdomadaire » suivie
+  //  de la ligne, décembre 2026).
+  //
+  //  `AlerteHebdoCard` nomme UNE PAR UNE les semaines sans verdict, avec leurs
+  //  dates. Reprendre la parole ici pour dire la même chose en moins précis
+  //  produit deux messages qui se répètent — et, quand les deux formulations
+  //  diffèrent, deux messages qui semblent se contredire.
+  //
+  //  La règle est la même que celle de la carte : s'il existe au moins une
+  //  semaine marquée `regle_resolue: false`, c'est ELLE qui l'explique. La
+  //  ligne garde la parole pour tous les autres silences (aucun seuil choisi,
+  //  alerte désactivée, semaine en cours, calcul absent).
+  const sansVerdict = ((plafond && plafond.semaines) || []).filter(
+    (s) => s && s.regle_resolue === false,
+  )
+  if (sansVerdict.length > 0) return null
+
   //  Évalué : il n'y a rien à dire de plus que le résultat lui-même.
   //  ⚠️ SAUF si la semaine n'a pas été vécue en entier. Une semaine en cours ou
   //  à venir n'est pas « sans dépassement » : elle n'a pas encore eu lieu. La

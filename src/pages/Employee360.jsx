@@ -1412,7 +1412,13 @@ suivre('taches',
                     <p className="e360-vide">Aucune tâche attribuée.</p>
                   ) : d.taches.prochaines.length === 0 ? (
                     <p className="e360-vide">
-                      {`Rien d'échéant — ${d.taches.enCours} en cours, ${d.taches.terminees} terminée${d.taches.terminees > 1 ? 's' : ''} ce mois.`}
+                      {/*  ⚠️ « Rien d'échéant » était du jargon juridique : personne ne
+                          parle comme ça. On dit ce que la carte montre vraiment —
+                          des dates à venir absentes, et le compte du mois. Le lien
+                          n'est plus coupé par un tiret : le lecteur d'écran
+                          l'annonce d'un trait, au lieu de le lire comme un
+                          deuxième chiffre. */}
+                      {`${d.taches.enCours} tâche${d.taches.enCours > 1 ? 's' : ''} en cours, ${d.taches.terminees} terminée${d.taches.terminees > 1 ? 's' : ''} ce mois-ci.`}
                     </p>
                   ) : (
                     <ul className="e360-taches">

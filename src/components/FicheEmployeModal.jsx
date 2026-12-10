@@ -60,6 +60,10 @@ export default function FicheEmployeModal({
   defaultEnterpriseId = '',
   isSuperAdmin = false,
   canEdit = true,
+  /**  🗣️ Le mot renommé par le client (« Collaborateurs »), ou `null`.
+   *   Fourni par la page Employés ; absent ailleurs (Pointages, Pauses), où
+   *   la fiche garde alors ses mots d'origine. */
+  vocabulaire = null,
   onClose,
   onSaved,
 }) {
@@ -319,7 +323,7 @@ export default function FicheEmployeModal({
 
   const fullNameDisplay =
     `${formData.first_name || ''} ${formData.last_name || ''}`.trim() ||
-    (isCreate ? 'Nouvel employé' : 'Employé')
+    (isCreate ? (vocabulaire ? 'Nouvelle personne' : 'Nouvel employé') : (vocabulaire ? 'Personne' : 'Employé'))
   const initials =
     `${formData.first_name?.[0] || ''}${formData.last_name?.[0] || ''}`.toUpperCase() ||
     'EC'
@@ -341,7 +345,9 @@ export default function FicheEmployeModal({
       return
     }
     if (isCreate && !formData.pin.trim()) {
-      toast.error('Le code PIN (4 chiffres) est obligatoire pour un nouvel employé')
+      toast.error(vocabulaire
+        ? 'Le code PIN (4 chiffres) est obligatoire pour une nouvelle fiche'
+        : 'Le code PIN (4 chiffres) est obligatoire pour un nouvel employé')
       setActiveTab('identite')
       return
     }
@@ -403,7 +409,7 @@ export default function FicheEmployeModal({
           .single()
         if (insertErr) throw insertErr
         targetEmployeeId = created?.id || null
-        toast.success('Nouvel employé enregistré avec succès')
+        toast.success(vocabulaire ? 'Nouvelle fiche enregistrée' : 'Nouvel employé enregistré avec succès')
       } else {
         const updatePayload = { ...commonPayload }
         if (pinHash) updatePayload.pin_hash = pinHash
@@ -412,7 +418,7 @@ export default function FicheEmployeModal({
           .update(updatePayload)
           .eq('id', employee.id)
         if (updateErr) throw updateErr
-        toast.success('Fiche employé mise à jour')
+        toast.success(vocabulaire ? 'Fiche mise à jour' : 'Fiche employé mise à jour')
       }
 
       if (targetEmployeeId) {
@@ -460,7 +466,7 @@ export default function FicheEmployeModal({
           )
         } else if (resPin?.ok === false && resPin.reason === 'numero_deja_pris') {
           toast.error(
-            'Numéro de pointeuse refusé : déjà attribué à un autre employé de cette entreprise.',
+            (vocabulaire ? 'Numéro de pointeuse refusé : déjà attribué à une autre personne de cette entreprise.' : 'Numéro de pointeuse refusé : déjà attribué à un autre employé de cette entreprise.'),
             { duration: 7000 }
           )
         }
@@ -489,8 +495,8 @@ export default function FicheEmployeModal({
           aria-modal="true"
           aria-label={
             isCreate
-              ? 'Nouvel employé'
-              : `Fiche de l'employé ${fullNameDisplay}`
+              ? (vocabulaire ? 'Nouvelle personne' : 'Nouvel employé')
+              : (vocabulaire ? `Fiche de ${fullNameDisplay}` : `Fiche de l'employé ${fullNameDisplay}`)
           }
           onClick={(event) => event.stopPropagation()}
         >
@@ -507,8 +513,8 @@ export default function FicheEmployeModal({
               <div className="fiche-v2-header-title">
                 <h2>
                   {isCreate
-                    ? '+ Nouvel Employé'
-                    : `Fiche Employé · ${fullNameDisplay}`}
+                    ? (vocabulaire ? '+ Nouvelle personne' : '+ Nouvel Employé')
+                    : (vocabulaire ? `Fiche · ${fullNameDisplay}` : `Fiche Employé · ${fullNameDisplay}`)}
                 </h2>
                 <span>
                   {isCreate
@@ -522,7 +528,7 @@ export default function FicheEmployeModal({
               type="button"
               className="fiche-v2-close-btn"
               onClick={onClose}
-              aria-label="Fermer la fiche employé"
+              aria-label={vocabulaire ? 'Fermer la fiche' : 'Fermer la fiche employé'}
             >
               <X size={18} />
             </button>
@@ -620,7 +626,7 @@ export default function FicheEmployeModal({
 
               {/* COLONNE DROITE : ONGLETS HORIZONTAUX + CHAMPS */}
               <div className="fiche-v2-form-col">
-                <div className="fiche-v2-tabs" role="tablist" aria-label="Sections de la fiche employé">
+                <div className="fiche-v2-tabs" role="tablist" aria-label={vocabulaire ? 'Sections de la fiche' : 'Sections de la fiche employé'}>
                   <button
                     type="button"
                     role="tab"
@@ -1196,8 +1202,8 @@ export default function FicheEmployeModal({
                     {saving
                       ? 'Enregistrement…'
                       : isCreate
-                        ? 'Enregistrer l’employé'
-                        : 'Enregistrer l’employé'}
+                        ? (vocabulaire ? 'Enregistrer' : 'Enregistrer l’employé')
+                        : (vocabulaire ? 'Enregistrer' : 'Enregistrer l’employé')}
                   </span>
                 </button>
               )}

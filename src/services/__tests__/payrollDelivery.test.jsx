@@ -48,7 +48,7 @@ vi.mock('../../lib/supabase', () => ({
     },
   },
 }))
-import { publishPayrollBatch, PayrollDeliveryBlocked } from '../payrollDelivery'
+import { publishPayrollBatch, PayrollDeliveryBlocked, PayrollIncoherent } from '../payrollDelivery'
 import TaxationService from '../taxationService'
 import PaieDeliveryControl from '../../components/PaieDeliveryControl'
 import PaieTaxOverrideDialog from '../../components/PaieTaxOverrideDialog'
@@ -278,4 +278,55 @@ it('rectifier: false refuse AVANT d’écrire, avec le numéro du bulletin en ca
   ).rejects.toThrow(/FP-202604-0001/)
   expect(mock.upsert).not.toHaveBeenCalled()
   expect(mock.update).not.toHaveBeenCalled()
+})
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔎 LE BULLETIN SE CONTREDIT — le cas d'avril, rejoué à l'envoi
+// ═══════════════════════════════════════════════════════════════════════════
+//  Ces tests portent sur les VRAIES valeurs d'avril 2026 : règles du Cameroun
+//  (`CMR`) sur une entreprise déclarée au Bénin (`BJ`), 16 806 F retenus au
+//  lieu de 26 660 F. Le contrôle doit refuser — et AVANT toute écriture.
+
+const avrilEnCmr = (patch = {}) => row('e', {
+  paysEntreprise: 'BJ',
+  details: { taxation: { config: { countryCode: 'CMR', taxBrackets: [{ tax_rate: 50, bracket_order: 2 }] } } },
+  ...patch,
+})
+
+it('refuse un bulletin calculé avec le barème d’un AUTRE pays que l’entreprise', async () => {
+  await expect(publishPayrollBatch([avrilEnCmr()], payload)).rejects.toThrow(PayrollIncoherent)
+  expect(mock.upsert).not.toHaveBeenCalled()
+  expect(mock.update).not.toHaveBeenCalled()
+})
+
+it('nomme la fiche refusée — on ne cherche pas « laquelle » à la main', async () => {
+  const b = avrilEnCmr({ employee: { id: 'e', last_name: 'BIYOKILA' } })
+  await expect(publishPayrollBatch([b], payload)).rejects.toThrow(/BIYOKILA/)
+})
+
+it('⚠️ CE REFUS NE SE DÉROGE PAS — aucune confirmation ne rend un barème camerounais béninois', async () => {
+  //  Un doute fiscal se lève par une signature. Une CONTRADICTION, non.
+  await expect(
+    publishPayrollBatch([avrilEnCmr()], payload, {
+      taxOverride: { acknowledged: true, confirmedBy: 'admin-1' },
+    }),
+  ).rejects.toThrow(PayrollIncoherent)
+  expect(mock.upsert).not.toHaveBeenCalled()
+})
+
+it('le même bulletin calculé au BÉNIN passe — le contrôle ne bloque pas tout', async () => {
+  const benin = row('e', {
+    paysEntreprise: 'BJ',
+    details: { taxation: { config: { countryCode: 'BEN', taxBrackets: [1, 2, 3, 4, 5] } } },
+  })
+  await expect(publishPayrollBatch([benin], payload)).resolves.toBeDefined()
+})
+
+it('ne confond pas le code court et le code long : BJ et BEN sont le même pays', async () => {
+  const b = row('e', {
+    paysEntreprise: 'ben',
+    details: { taxation: { config: { countryCode: 'BJ', taxBrackets: [1, 2, 3, 4, 5] } } },
+  })
+  await expect(publishPayrollBatch([b], payload)).resolves.toBeDefined()
 })

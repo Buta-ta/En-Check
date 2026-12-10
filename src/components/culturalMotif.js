@@ -38,7 +38,8 @@ export function culturalMotifForPath(pathname = '') {
   if (['system-messages', 'push-notifications'].includes(page)) return 'korhogo'
   // Le journal, la carte et les visites ont une seule page : une seule toile.
   if (['analytics', 'connexions', 'connexions-map'].includes(page)) return 'korhogo'
-  if (page === 'pauses' || page === 'jours-feries') return 'lesotho'
+  if (page === 'pauses') return 'benin'
+  if (page === 'jours-feries') return 'lesotho'
   if (page === 'employes') return 'zoulou'
   if (page === 'planning') return 'kuba'
   // Les enrôlements et les réglages ont fusionné sous le même velours.

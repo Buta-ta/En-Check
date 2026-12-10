@@ -43,6 +43,8 @@ import { KenteWovenTapestrySvg } from '../components/AfroCulturalSvg'
 import EquipesVue from '../components/equipes/EquipesVue'
 import { getTeams } from '../services/teamService'
 import { getTasks, TASK_STATUS } from '../services/taskService'
+import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
+import { libellesEmploye, motAuPluriel } from '../services/vocabulaireEmploye'
 import TachesVue from '../components/taches/TachesVue'
 import OrganigrammeVue from '../components/organigramme/OrganigrammeVue'
 import '../components/zoulou/zoulou.css'
@@ -517,7 +519,7 @@ export default function Employes() {
     if (!motDePasse || motDePasse.length < 6) {
       return { ok: false, message: 'Le mot de passe doit contenir au moins 6 caractères.' }
     }
-    if (!employe) return { ok: false, message: 'Aucun employé sélectionné.' }
+    if (!employe) return { ok: false, message: vocabulaire ? 'Aucune personne sélectionnée.' : 'Aucun employé sélectionné.' }
     try {
       // ═══════════════════════════════════════════════════════════
       // 06.B.4 — LE MOT DE PASSE EST VÉRIFIÉ PAR SUPABASE, PAS ICI
@@ -551,7 +553,7 @@ export default function Employes() {
         if (error) throw error
         if (data && data.ok === false) throw new Error(data.message || 'Refus de la base')
         toast.success(
-          `Compte créé pour ${employe.first_name} — il se connecte avec son matricule ${employe.matricule || ''} et ce mot de passe.`,
+          `Compte créé pour ${employe.first_name} — la connexion se fait avec le matricule ${employe.matricule || ''} et ce mot de passe.`,
           { duration: 10000 }
         )
       }
@@ -831,7 +833,7 @@ export default function Employes() {
     if (!employeeToDelete) return
     try {
       await supabase.from('employees').update({ is_active: false }).eq('id', employeeToDelete.id)
-      toast.success('Employé supprimé')
+      toast.success(vocabulaire ? 'Fiche supprimée' : 'Employé supprimé')
       loadData(admin)
     } catch (error) { console.error('Erreur suppression:', error); toast.error('Erreur lors de la suppression') }
     finally { setShowDeleteModal(false); setEmployeeToDelete(null) }
@@ -1046,6 +1048,15 @@ export default function Employes() {
   const entrepriseDesVues = selectedEnterpriseFilter !== 'all'
     ? selectedEnterpriseFilter
     : (admin?.selectedEnterprise?.id || admin?.enterprise_id || null)
+
+  /*  🗣️ LE MOT « EMPLOYÉ », TEL QUE LE CLIENT L'A RENOMMÉ (15/12).
+      Si l'onglet a été renommé depuis la barre — « Collaborateurs », « Équipe »
+      — la page emploie ce mot-là. Sinon `vocabulaire` vaut `null` et la page
+      garde ses mots d'origine, à la lettre : une entreprise qui n'a jamais
+      touché au crayon ne voit AUCUNE différence.
+      ⚠️ Les phrases sont accordées à « personne », jamais au mot choisi : c'est
+      ce qui permet à « Équipe » (féminin) de ne pas produire « Nouvel équipe ». */
+  const { vocabulaire } = useVocabulaireEmploye(entrepriseDesVues)
 
   // ── les tâches par équipe ───────────────────────────────
   // On lit les équipes de l'entreprise affichée, puis leurs tâches.
@@ -1448,17 +1459,27 @@ export default function Employes() {
                   <i className="empv3-entete-point" aria-hidden="true" />
                 </span>
                 <h1 className="empv3-entete-titre">
-                  Employés
+                  {/*  Le mot RENOMMÉ, à la lettre, quand il y en a un. Sinon
+                      « Employés » — le nom du produit, inchangé. */}
+                  {vocabulaire ? motAuPluriel(vocabulaire.mot) : 'Employés'}
                   {vueActive === null && (
                     <span className="empv3-entete-compte">
-                      {employes.length} employé{employes.length > 1 ? 's' : ''}
+                      {/*  ⚠️ « 12 personnes » et non « 12 collaborateurs » : le
+                          nombre et le mot choisi ne s'accordent pas ensemble
+                          quand le client tape un singulier ou un mot invariable.
+                          « personnes » est vrai dans tous les cas. */}
+                      {vocabulaire
+                        ? libellesEmploye(vocabulaire.mot, employes.length).compte
+                        : `${employes.length} employé${employes.length > 1 ? 's' : ''}`}
                     </span>
                   )}
                 </h1>
                 <p className="empv3-entete-sous">
                   {vueActive === null
                     ? `Bonjour, ${prenomAdmin} — ${jourEnClair}`
-                    : 'La page Employés, vue par vue'}
+                    : vocabulaire
+                      ? `La page ${motAuPluriel(vocabulaire.mot)}, vue par vue`
+                      : 'La page Employés, vue par vue'}
                 </p>
               </div>
 
@@ -1490,7 +1511,13 @@ export default function Employes() {
                   )}
                   {vueActive === null && (
                     <button type="button" className="ch-btn-pleine" onClick={handleAdd}>
-                      <UserPlus size={13} aria-hidden="true" /> Nouvel employé
+                      {/*  ⚠️ « Ajouter une personne » et non « Nouvel employé » :
+                          « nouvel » s'accorde au masculin. Avec « Équipe »
+                          (féminin), la phrase dirait « Nouvel équipe ». On
+                          reformule pour que le genre du mot choisi n'ait plus
+                          aucune prise sur la phrase. */}
+                      <UserPlus size={13} aria-hidden="true" />{' '}
+                      {vocabulaire ? libellesEmploye(vocabulaire.mot).ajouter : 'Nouvel employé'}
                     </button>
                   )}
                 </div>
@@ -2061,7 +2088,9 @@ export default function Employes() {
                   la recherche, puis l'état de la journée */}
               <div className="empv3-liste-tete">
                 <span className="empv3-bloc-titre">
-                  Tous les employés
+                  {vocabulaire
+                    ? libellesEmploye(vocabulaire.mot).toutesLesFiches
+                    : 'Tous les employés'}
                   <small className="empv3-bloc-compte">
                     {employesFiltres.length} sur {employes.length}
                   </small>
@@ -2105,7 +2134,9 @@ export default function Employes() {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Nom, matricule, poste, service, CNPS…"
-                    aria-label="Rechercher un employé"
+                    aria-label={vocabulaire
+                      ? libellesEmploye(vocabulaire.mot).rechercher
+                      : 'Rechercher un employé'}
                   />
                   {searchTerm && (
                     <button
@@ -2124,8 +2155,13 @@ export default function Employes() {
                 <div className="ch-message-fiche" role="status">
                   <AlertTriangle size={15} aria-hidden="true" />
                   <span>
-                    {enrollmentCounts.toMigrate} employé{enrollmentCounts.toMigrate > 1 ? 's' : ''} encore sur
-                    l'ancien portail — ouvrez <strong>Mot de passe</strong> dans leur menu pour activer
+                    {/*  ⚠️ « 3 personnes » plutôt que « 3 employés » : le mot
+                        renommé ne s'accorde pas ici avec un nombre inconnu au
+                        moment de l'écriture, et « personnes » reste vrai. */}
+                    {vocabulaire
+                      ? `${enrollmentCounts.toMigrate} personne${enrollmentCounts.toMigrate > 1 ? 's' : ''}`
+                      : `${enrollmentCounts.toMigrate} employé${enrollmentCounts.toMigrate > 1 ? 's' : ''}`}{' '}
+                    encore sur l'ancien portail — ouvrez <strong>Mot de passe</strong> dans leur menu pour activer
                     leur nouvel accès.
                   </span>
                 </div>
@@ -2135,7 +2171,11 @@ export default function Employes() {
 
               {employesFiltres.length === 0 ? (
                 <div className="empv2-vide">
-                  <h3>{employes.length === 0 ? 'Aucun employé pour l’instant' : 'Aucune personne ne correspond'}</h3>
+                  <h3>
+                    {employes.length === 0
+                      ? (vocabulaire ? libellesEmploye(vocabulaire.mot).aucune : 'Aucun employé pour l’instant')
+                      : 'Aucune personne ne correspond'}
+                  </h3>
                   <p>
                     {employes.length === 0
                       ? 'Créez la première fiche : le nom, le matricule et le poste suffisent pour commencer.'
@@ -2143,7 +2183,8 @@ export default function Employes() {
                   </p>
                   {employes.length === 0 ? (
                     <button type="button" className="ch-btn-pleine" onClick={handleAdd}>
-                      <UserPlus size={13} aria-hidden="true" /> Nouvel employé
+                      <UserPlus size={13} aria-hidden="true" />{' '}
+                      {vocabulaire ? libellesEmploye(vocabulaire.mot).ajouter : 'Nouvel employé'}
                     </button>
                   ) : (
                     <button
@@ -2270,6 +2311,10 @@ export default function Employes() {
             }
             isSuperAdmin={admin?.role === 'super_admin'}
             canEdit={true}
+            /*  🗣️ Le mot renommé suit jusque dans la fiche. Absent (`null`),
+                la fiche garde ses mots d'origine — c'est le cas quand elle est
+                ouverte depuis Pointages ou Pauses, qui ne l'ont pas renommée. */
+            vocabulaire={vocabulaire}
             onClose={() => {
               setShowModal(false)
               setEditingEmployee(null)
@@ -2409,6 +2454,9 @@ export default function Employes() {
             ancienSysteme={estAncienSysteme(selectedEmployeeForPassword)}
             derniereConnexion={formatDerniereConnexion(selectedEmployeeForPassword)}
             portailActif={Boolean(selectedEmployeeForPassword.employee_portal_enabled)}
+            /*  🗣️ Le mot renommé suit jusqu'ici : c'est la même personne dont
+                on parle, la cohérence ne doit pas s'arrêter à la modale. */
+            vocabulaire={vocabulaire}
             onEnregistrer={(motDePasse) => enregistrerMotDePasse(selectedEmployeeForPassword, motDePasse)}
             onBasculerPortail={handleTogglePortalAccess}
             onClose={() => setShowPasswordModal(false)}
