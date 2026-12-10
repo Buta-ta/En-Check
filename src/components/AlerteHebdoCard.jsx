@@ -76,13 +76,19 @@ export default function AlerteHebdoCard({ plafond }) {
 
   const message = semaines.length > 0 ? messageDepassement(plafond) : null
 
+  //  ⚠️ LE TITRE ET CE QUE LIT UN LECTEUR D'ÉCRAN DOIVENT DIRE LA MÊME CHOSE.
+  //  `aria-label` était figé sur « Dépassement hebdomadaire » : une carte qui
+  //  ne porte que des semaines sans verdict était donc annoncée comme un
+  //  dépassement, alors que son titre visible dit « Contrôle hebdomadaire ».
+  const titre = semaines.length > 0 ? 'Dépassement hebdomadaire' : 'Contrôle hebdomadaire'
+
   return (
-    <section className="e360-carte e360-alerte-hebdo" aria-label="Dépassement hebdomadaire">
+    <section className="e360-carte e360-alerte-hebdo" aria-label={titre}>
       <h3 className="e360-carte-titre">
         {/*  ⚠️ Le titre ne doit pas annoncer un dépassement quand aucun n'est
             affiché. Une carte qui ne porte que des semaines sans verdict
             parle de contrôle, pas de dépassement. */}
-        {semaines.length > 0 ? 'Dépassement hebdomadaire' : 'Contrôle hebdomadaire'}
+        {titre}
         {semaines.length > 0 && (
           <span className="e360-alerte-hebdo-compte">
             {semaines.length} semaine{semaines.length > 1 ? 's' : ''}

@@ -30,6 +30,8 @@ export default function ModaleAccesPortail({
   ancienSysteme = false,
   derniereConnexion = null,
   portailActif = false,
+  /**  🗣️ Le mot renommé (« Collaborateurs »), ou `null` = mots d'origine. */
+  vocabulaire = null,
   onEnregistrer,
   onBasculerPortail,
   onClose,
@@ -85,7 +87,7 @@ export default function ModaleAccesPortail({
 
   return (
     <ModaleRegistre
-      eyebrow="Espace employé"
+      eyebrow={vocabulaire ? 'Espace personnel' : 'Espace employé'}
       titre={titre}
       sousTitre={`${employee?.first_name || ''} ${employee?.last_name || ''}`.trim()}
       onClose={onClose}
@@ -229,8 +231,12 @@ export default function ModaleAccesPortail({
             </span>
             <span className="rgm-etat-note">
               {portail
-                ? 'L’employé peut se connecter dès maintenant.'
-                : 'L’employé ne peut pas se connecter, même avec le bon mot de passe.'}
+                ? (vocabulaire
+                  ? 'La personne peut se connecter dès maintenant.'
+                  : 'L’employé peut se connecter dès maintenant.')
+                : (vocabulaire
+                  ? 'La personne ne peut pas se connecter, même avec le bon mot de passe.'
+                  : 'L’employé ne peut pas se connecter, même avec le bon mot de passe.')}
             </span>
           </span>
           <button
