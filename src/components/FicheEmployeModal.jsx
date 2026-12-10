@@ -1126,6 +1126,7 @@ export default function FicheEmployeModal({
           entrepriseName={enterpriseName}
           entrepriseLogo={resolvedEnterprise?.logo_url}
           primaryColor={resolvedEnterprise?.primary_color ?? '#D4AF37'}
+          vocabulaire={vocabulaire}
           onClose={() => setShowBadgeModal(false)}
         />
       )}

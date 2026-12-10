@@ -22,6 +22,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import EmployesLoadingScreen, { EMPLOYES_INTRO_MS } from '../components/EmployesLoadingScreen'
 import { useTheme } from '../contexts/ThemeContext'
+import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import EmployeeChangeHistory from '../components/EmployeeChangeHistory'
 import BadgeEmploye from '../components/BadgeEmploye'
@@ -235,6 +236,9 @@ export default function Employee360() {
 
   const [employee, setEmployee] = useState(null)
   const [entreprise, setEntreprise] = useState(null)
+  //  Le mot renommé (« Collaborateurs »…) suit jusqu'ici : le badge ouvert
+  //  depuis cette fiche ne doit pas contredire l'onglet qui y mène.
+  const { vocabulaire } = useVocabulaireEmploye(entreprise?.id)
   const [employesEnt, setEmployesEnt] = useState([])
   const [donnees, setDonnees] = useState(null)
   const [chargement, setChargement] = useState(true)
@@ -1361,7 +1365,7 @@ suivre('taches',
               </figure>
             </div>
 
-            {/* ═══ Colonne 4 — activité récente, tâches, promo ═══ */}
+            {/* ═══ Colonne 4 — activité récente, tâches ═══ */}
             <div className="e360-col">
               <section className="e360-carte e360-carte--sable" aria-label="Activité récente">
                 <h3 className="e360-carte-titre">
@@ -1438,10 +1442,6 @@ suivre('taches',
                   )}
                 </section>
               )}
-
-              <section className="e360-carte e360-carte-promo" aria-label="En-Check">
-                <p className="e360-promo-texte">Nos talents font avancer l'Afrique</p>
-              </section>
             </div>
           </div>
         )}
@@ -1479,6 +1479,7 @@ suivre('taches',
           entrepriseName={entreprise?.name || ''}
           entrepriseLogo={entreprise?.logo_url}
           primaryColor={entreprise?.primary_color ?? '#c9a961'}
+          vocabulaire={vocabulaire}
           onClose={() => setBadgeOuvert(false)}
         />
       )}

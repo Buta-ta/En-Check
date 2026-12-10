@@ -254,6 +254,27 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, c
     ? activeMatrixData.lines.filter((line) => line.employee_id === selectedEmployee.id)
     : []
 
+  //  ═══ LE CHEMIN HIÉRARCHIQUE (« le chemin », maquette B) ═══
+  //  La chaîne des responsables, du plus haut au plus proche, jusqu'à la
+  //  personne. Dessinée en petites têtes reliées, elle répond d'un regard à
+  //  « où est cette personne dans la maison ? » — la question qu'on se pose
+  //  avant d'ouvrir un menu déroulant.
+  //  ⚠️ Une donnée cyclique (anciennes bases) ne doit pas boucler ici : le
+  //  `seen` coupe la marche, exactement comme pour l'arbre.
+  const cheminHierarchique = useMemo(() => {
+    if (!selectedEmployee) return []
+    const byId = new Map(enterpriseEmployees.map((person) => [person.id, person]))
+    const chaine = []
+    const seen = new Set()
+    let courant = byId.get(selectedEmployee.manager_employee_id)
+    while (courant && !seen.has(courant.id)) {
+      seen.add(courant.id)
+      chaine.unshift(courant)
+      courant = byId.get(courant.manager_employee_id)
+    }
+    return chaine
+  }, [selectedEmployee, enterpriseEmployees])
+
   const runLiveSave = async (operation) => {
     if (savingState === 'saving') return false
     setSavingState('saving')
@@ -285,11 +306,20 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, c
   const updatePrimaryManager = async (managerId) => {
     if (!selectedEmployee || managerWouldCreateCycle(selectedEmployee.id, managerId)) return
     await runLiveSave(async () => {
-      const { error } = await supabase.from('employees')
+      //  ⚠️ `.select('id')` : sans lui, une modification REFUSÉE par une règle
+      //  de sécurité (RLS) revient sans erreur et avec ZÉRO ligne touchée. Le
+      //  code croyait alors avoir enregistré — l'écran affichait « À jour »
+      //  pendant que la base n'avait rien changé (constat du 10/12/2026).
+      //  Demander l'identifiant rend le refus VISIBLE : `data` revient vide.
+      const { data, error } = await supabase.from('employees')
         .update({ manager_employee_id: managerId || null })
         .eq('id', selectedEmployee.id)
         .eq('enterprise_id', enterpriseId)
+        .select('id')
       if (error) throw error
+      if (!data || data.length === 0) {
+        throw new Error('La modification n’a pas été appliquée : vos droits sur cette entreprise ne la permettent pas. Rien n’a changé.')
+      }
       setManagerOverrides((current) => ({ ...current, [selectedEmployee.id]: managerId || null }))
     })
   }
@@ -424,28 +454,28 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, c
   return (
     <div className={modal ? 'org-modal-backdrop' : undefined} role={modal ? 'presentation' : undefined} onClick={modal ? onClose : undefined}>
     <section className={`org-vue${modal ? ' org-vue--modal' : ''}`} aria-label="Organigramme de l’entreprise" role={modal ? 'dialog' : undefined} aria-modal={modal ? 'true' : undefined} onClick={modal ? (event) => event.stopPropagation() : undefined}>
+      {/*  ═══ L'EN-TÊTE, MAQUETTE B (« le chemin », 10/12/2026) ═══
+          Un seul rang de 56 px : le titre à gauche, les deux onglets et la
+          croix à droite. Le titre de 36 px centré, le sur-titre et le
+          paragraphe explicatif ont quitté la barre : ils coûtaient 230 px de
+          hauteur avant le premier nœud, sur un écran qui en fait 900.
+
+          Les onglets sont des MOTS SOULIGNÉS, pas une pastille de 60 px : le
+          mode est une intention de lecture, pas un objet qu'on manipule. */}
       <header className="org-entete org-entete--unified">
-        <div className="org-titre-bloc">
-          <span className="org-sur-titre"><Network size={13} aria-hidden="true" /> Organisation & responsabilités</span>
-          <h2>Organigramme</h2>
-          <p>{configurationMode ? 'Choisissez une personne pour modifier ses rattachements.' : 'Les liens hiérarchiques directs, distincts des équipes de travail.'}</p>
-        </div>
-        <div className="org-header-tools">
-          {!configurationMode ? (
-            <div className="org-compteurs" aria-label="Effectif et rattachements">
-              <span><strong>{total}</strong> collaborateurs</span>
-              <span><strong>{rattaches}</strong> rattachements</span>
-            </div>
-          ) : (
-            <span className={`org-save-status org-save-status--${savingState}`} aria-live="polite">
-              {savingState === 'saving' ? <><LoaderCircle size={14} className="org-spin" /> Enregistrement…</> : savingState === 'error' ? 'À vérifier' : <><Check size={14} /> À jour</>}
-            </span>
-          )}
+        <h2 className="org-titre-court">
+          <Network size={17} aria-hidden="true" />
+          Organigramme
+        </h2>
+        <div className="org-entete-droite">
+          <div className="org-mode-onglets" role="tablist" aria-label="Mode de l’organigramme">
+            <button type="button" role="tab" aria-selected={!configurationMode} className={!configurationMode ? 'is-active' : ''} onClick={() => configurationMode && onCloseConfiguration?.()}>Vue</button>
+            <button type="button" role="tab" aria-selected={configurationMode} className={configurationMode ? 'is-active' : ''} onClick={() => !configurationMode && onConfigure?.(initialEmployeeId)}>Organiser</button>
+          </div>
+          <span className={`org-save-status org-save-status--${savingState}`} aria-live="polite">
+            {savingState === 'saving' ? <><LoaderCircle size={13} className="org-spin" /> Enregistrement…</> : savingState === 'error' ? 'À vérifier' : <><Check size={13} /> À jour</>}
+          </span>
           {modal && <button type="button" className="org-modal-close" aria-label="Fermer l’organigramme" onClick={onClose}><X size={19} /></button>}
-        </div>
-        <div className="org-mode-switch" role="tablist" aria-label="Mode de l’organigramme">
-          <button type="button" role="tab" aria-selected={!configurationMode} className={!configurationMode ? 'is-active' : ''} onClick={() => configurationMode && onCloseConfiguration?.()}>Vue</button>
-          <button type="button" role="tab" aria-selected={configurationMode} className={configurationMode ? 'is-active' : ''} onClick={() => !configurationMode && onConfigure?.(initialEmployeeId)}>Organiser</button>
         </div>
       </header>
       {!configurationMode && <div className="org-modes" role="tablist" aria-label="Vues de l’organisation">
@@ -453,8 +483,85 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, c
         <button type="button" role="tab" aria-label="Unités & niveaux" aria-selected={mode === 'units'} className={mode === 'units' ? 'is-active' : ''} onClick={() => setMode('units')}>Unités & niveaux</button>
       </div>}
 
+      {/*  ═══ LE MODE ORGANISER, MAQUETTE B ═══
+          Trois étages, plus de colonne de formulaire :
+            1. la BANDE D'IDENTITÉ — la personne, son chemin dans la
+               hiérarchie, et son responsable direct ;
+            2. l'ARBRE, pleine largeur ;
+            3. la BARRE DU BAS — les autres rattachements.
+
+          Ce qui a disparu du panneau de droite : le formulaire « Ajouter une
+          personne » toujours déplié, et les trois barres de défilement collées
+          (canevas, panneau, modale). Le formulaire descend dans la barre du
+          bas, et le canevas garde la hauteur. */}
       {configurationMode ? (
-        <div className="org-config-layout">
+        <div className="org-config">
+          <section className="org-bande" aria-label="Personne à organiser">
+            {selectedEmployee ? (
+              <>
+                <div className="org-bande-personne">
+                  <span className="org-bande-avatar">
+                    {selectedEmployee.photo_url
+                      ? <img src={selectedEmployee.photo_url} alt="" />
+                      : initiales(selectedEmployee) || <UserRound size={24} />}
+                  </span>
+                  <span className="org-bande-texte">
+                    <strong>{nom(selectedEmployee)}</strong>
+                    <small>{selectedEmployee.position || 'Poste à préciser'}</small>
+                  </span>
+                </div>
+
+                {/*  Le chemin : les têtes des responsables, reliées. */}
+                <div className="org-chemin" aria-label="Chemin hiérarchique">
+                  {cheminHierarchique.length === 0 ? (
+                    <span className="org-chemin-racine">Racine de l’organigramme</span>
+                  ) : (
+                    <>
+                      {cheminHierarchique.map((personne) => (
+                        <span className="org-chemin-etape" key={personne.id}>
+                          <button
+                            type="button"
+                            className="org-chemin-tete"
+                            title={`${nom(personne)}${personne.position ? ` · ${personne.position}` : ''}`}
+                            aria-label={`Choisir ${nom(personne)}`}
+                            onClick={() => { setSelectedEmployeeId(personne.id); setNewManagerId(''); setNewRelationshipLabel(''); setSaveError(''); setSavingState('saved') }}
+                          >
+                            {personne.photo_url ? <img src={personne.photo_url} alt="" /> : initiales(personne) || <UserRound size={12} />}
+                          </button>
+                          <ChevronRight size={11} aria-hidden="true" className="org-chemin-fleche" />
+                        </span>
+                      ))}
+                      <span className="org-chemin-pastille">{nom(selectedEmployee)}</span>
+                    </>
+                  )}
+                </div>
+
+                <label className="org-bande-responsable">
+                  <span>Responsable direct</span>
+                  <select aria-label="Responsable direct" value={selectedEmployee.manager_employee_id || ''} disabled={savingState === 'saving'} onChange={(event) => updatePrimaryManager(event.target.value)}>
+                    <option value="">Aucun responsable · racine de l’organigramme</option>
+                    {enterpriseEmployees.slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => {
+                      const estLaPersonne = person.id === selectedEmployee.id
+                      const estActuel = person.id === selectedEmployee.manager_employee_id
+                      const createsCycle = !estLaPersonne && !estActuel && managerWouldCreateCycle(selectedEmployee.id, person.id)
+                      return (
+                        <option key={person.id} value={person.id} disabled={estLaPersonne || createsCycle}>
+                          {nom(person)}{person.position ? ` · ${person.position}` : ''}
+                          {estLaPersonne ? ' · la personne elle-même' : ''}
+                          {estActuel ? ' · responsable actuel' : ''}
+                          {createsCycle ? ' · boucle impossible' : ''}
+                        </option>
+                      )
+                    })}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <p className="org-bande-vide"><Network size={17} aria-hidden="true" /> Choisissez une personne dans l’arbre pour organiser ses rattachements.</p>
+            )}
+            {saveError && <p className="org-config-error" role="alert">{saveError}</p>}
+          </section>
+
           <div className="org-config-canvas-column">
             <label className="org-recherche org-config-search"><Search size={15} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher une personne…" aria-label="Rechercher une personne à configurer" /></label>
             {total === 0 ? (
@@ -472,60 +579,49 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, c
             <p className="org-config-hint">Choisissez une carte pour modifier ses rattachements. Chaque changement est enregistré immédiatement.</p>
           </div>
 
-          <aside className="org-config-panel" aria-label="Éditer les rattachements">
-            {selectedEmployee ? (
+          {/*  La barre du bas. Aucune personne choisie : on invite, sans
+              afficher un formulaire qui ne peut rien recevoir. */}
+          <section className="org-barre-bas" aria-label="Autres rattachements">
+            {!selectedEmployee ? (
+              <p className="org-barre-invite">Sélectionnez une personne pour gérer ses autres rattachements.</p>
+            ) : (
               <>
-                <div className="org-config-personne">
-                  <span className="org-avatar">{selectedEmployee.photo_url ? <img src={selectedEmployee.photo_url} alt="" /> : initiales(selectedEmployee) || <UserRound size={19} />}</span>
-                  <span><strong>{nom(selectedEmployee)}</strong><small>{selectedEmployee.position || 'Poste à préciser'}</small></span>
+                <div className="org-barre-legende">
+                  <strong>Autres rattachements</strong>
+                  <small>Fonctionnels, projet ou temporaires</small>
                 </div>
-                <label className="org-config-label">Responsable direct
-                  <select aria-label="Responsable direct" value={selectedEmployee.manager_employee_id || ''} disabled={savingState === 'saving'} onChange={(event) => updatePrimaryManager(event.target.value)}>
-                    <option value="">Aucun responsable · racine de l’organigramme</option>
-                    {enterpriseEmployees.filter((person) => person.id !== selectedEmployee.id).slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => {
-                      const createsCycle = managerWouldCreateCycle(selectedEmployee.id, person.id)
-                      return <option key={person.id} value={person.id} disabled={createsCycle}>{nom(person)}{person.position ? ` · ${person.position}` : ''}{createsCycle ? ' · boucle impossible' : ''}</option>
-                    })}
-                  </select>
-                  <small>Le lien principal détermine la hiérarchie de l’arbre.</small>
-                </label>
-
-                <div className="org-config-secondaires">
-                  <div className="org-config-section-title"><strong>Autres rattachements</strong><small>Fonctionnels, projet ou temporaires</small></div>
-                  {selectedSecondaryLines.length ? selectedSecondaryLines.map((line) => (
-                    <div className="org-config-lien" key={line.id}>
-                      <select aria-label="Responsable complémentaire" value={line.manager_employee_id} disabled={savingState === 'saving'} onChange={(event) => updateSecondaryLine(line.id, { manager_employee_id: event.target.value })}>
-                        {enterpriseEmployees.filter((person) => person.id !== selectedEmployee.id && (person.id === line.manager_employee_id || (person.id !== selectedEmployee.manager_employee_id && !selectedSecondaryLines.some((other) => other.id !== line.id && other.manager_employee_id === person.id)))).slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => <option key={person.id} value={person.id}>{nom(person)}</option>)}
-                      </select>
-                      <select aria-label="Type de rattachement complémentaire" value={line.relationship_type} disabled={savingState === 'saving'} onChange={(event) => updateSecondaryLine(line.id, { relationship_type: event.target.value })}>
-                        {Object.entries(TYPES_RELATION_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                      </select>
-                      <input className="org-config-label-lien" aria-label="Intitulé libre du rattachement (facultatif)" defaultValue={line.label || ''} placeholder="Précision (facultatif)" disabled={savingState === 'saving'} onBlur={(event) => {
-                        const label = event.target.value.trim() || null
-                        if (label !== (line.label || null)) updateSecondaryLine(line.id, { label })
-                      }} />
-                      <button type="button" className="org-icon-action" aria-label="Supprimer ce rattachement" disabled={savingState === 'saving'} onClick={() => removeSecondaryLine(line.id)}><X size={15} /></button>
-                    </div>
-                  )) : <p className="org-config-empty">Aucun rattachement complémentaire.</p>}
-
-                  <div className="org-config-ajout">
-                    <select aria-label="Choisir une personne à rattacher" value={newManagerId} disabled={savingState === 'saving'} onChange={(event) => setNewManagerId(event.target.value)}>
-                      <option value="">Ajouter une personne…</option>
-                      {enterpriseEmployees.filter((person) => person.id !== selectedEmployee.id && person.id !== selectedEmployee.manager_employee_id && !selectedSecondaryLines.some((line) => line.manager_employee_id === person.id)).slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => <option key={person.id} value={person.id}>{nom(person)}</option>)}
+                {selectedSecondaryLines.length === 0 && !newManagerId && (
+                  <p className="org-barre-vide">Aucun pour l’instant.</p>
+                )}
+                {selectedSecondaryLines.map((line) => (
+                  <div className="org-barre-lien" key={line.id}>
+                    <select aria-label="Responsable complémentaire" value={line.manager_employee_id} disabled={savingState === 'saving'} onChange={(event) => updateSecondaryLine(line.id, { manager_employee_id: event.target.value })}>
+                      {enterpriseEmployees.filter((person) => person.id !== selectedEmployee.id && (person.id === line.manager_employee_id || (person.id !== selectedEmployee.manager_employee_id && !selectedSecondaryLines.some((other) => other.id !== line.id && other.manager_employee_id === person.id)))).slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => <option key={person.id} value={person.id}>{nom(person)}</option>)}
                     </select>
-                    <select aria-label="Type du nouveau rattachement" value={newRelationshipType} disabled={savingState === 'saving'} onChange={(event) => setNewRelationshipType(event.target.value)}>
+                    <select aria-label="Type de rattachement complémentaire" value={line.relationship_type} disabled={savingState === 'saving'} onChange={(event) => updateSecondaryLine(line.id, { relationship_type: event.target.value })}>
                       {Object.entries(TYPES_RELATION_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                     </select>
-                    <input aria-label="Intitulé libre du nouveau rattachement (facultatif)" value={newRelationshipLabel} placeholder="Précision (facultatif)" disabled={savingState === 'saving'} onChange={(event) => setNewRelationshipLabel(event.target.value)} />
-                    <button type="button" className="org-ajouter-lien" disabled={!newManagerId || savingState === 'saving'} onClick={addSecondaryManager}><Plus size={15} /> Ajouter</button>
+                    <input className="org-config-label-lien" aria-label="Intitulé libre du rattachement (facultatif)" defaultValue={line.label || ''} placeholder="Précision (facultatif)" disabled={savingState === 'saving'} onBlur={(event) => {
+                      const label = event.target.value.trim() || null
+                      if (label !== (line.label || null)) updateSecondaryLine(line.id, { label })
+                    }} />
+                    <button type="button" className="org-icon-action" aria-label="Supprimer ce rattachement" disabled={savingState === 'saving'} onClick={() => removeSecondaryLine(line.id)}><X size={15} /></button>
                   </div>
+                ))}
+                <div className="org-barre-ajout">
+                  <select aria-label="Choisir une personne à rattacher" value={newManagerId} disabled={savingState === 'saving'} onChange={(event) => setNewManagerId(event.target.value)}>
+                    <option value="">Ajouter une personne…</option>
+                    {enterpriseEmployees.filter((person) => person.id !== selectedEmployee.id && person.id !== selectedEmployee.manager_employee_id && !selectedSecondaryLines.some((line) => line.manager_employee_id === person.id)).slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => <option key={person.id} value={person.id}>{nom(person)}</option>)}
+                  </select>
+                  <select aria-label="Type du nouveau rattachement" value={newRelationshipType} disabled={savingState === 'saving'} onChange={(event) => setNewRelationshipType(event.target.value)}>
+                    {Object.entries(TYPES_RELATION_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                  <input aria-label="Intitulé libre du nouveau rattachement (facultatif)" value={newRelationshipLabel} placeholder="Précision (facultatif)" disabled={savingState === 'saving'} onChange={(event) => setNewRelationshipLabel(event.target.value)} />
+                  <button type="button" className="org-ajouter-lien" disabled={!newManagerId || savingState === 'saving'} onClick={addSecondaryManager}><Plus size={15} /> Ajouter</button>
                 </div>
-                {saveError && <p className="org-config-error" role="alert">{saveError}</p>}
               </>
-            ) : (
-              <div className="org-config-panel-vide"><Network size={23} /><strong>Choisissez une personne</strong><span>Son panneau de rattachements apparaîtra ici.</span></div>
             )}
-          </aside>
+          </section>
         </div>
       ) : mode === 'people' ? <>
       <div className="org-outils">

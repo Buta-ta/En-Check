@@ -2366,6 +2366,7 @@ export default function Employes() {
             entrepriseName={badgeEmployee.enterprises?.name || 'En-Check'}
             entrepriseLogo={badgeEmployee.enterprises?.logo_url}
             primaryColor={badgeEmployee.enterprises?.primary_color ?? '#D4AF37'}
+            vocabulaire={vocabulaire}
             onClose={() => setShowBadge(false)}
           />
         )}
