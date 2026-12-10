@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Search, Users, Network, UserRound, ChevronDown, ChevronRight, GitBranch } from 'lucide-react'
+import { Search, Users, Network, UserRound, ChevronDown, ChevronRight, GitBranch, Plus, X, Check, LoaderCircle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import OrganigrammeUnites from './OrganigrammeUnites'
 import './OrganigrammeVue.css'
@@ -24,10 +24,10 @@ function cheminUnite(unit, units, levels) {
   return parts.join(' / ')
 }
 
-function EmployeeCard({ employee, reportCount, hasReports, secondaryLines = [], unitLabels = [], onEdit }) {
+function EmployeeCard({ employee, reportCount, hasReports, secondaryLines = [], unitLabels = [], onEdit, onSelect, selected = false }) {
   return (
-    <article className={`org-carte${hasReports ? ' org-carte--parent' : ''}`} data-org-employee-id={employee.id}>
-      <button type="button" className="org-carte-identite" onClick={() => onEdit?.(employee)} aria-label={`Ouvrir la fiche de ${nom(employee)}`}>
+    <article className={`org-carte${hasReports ? ' org-carte--parent' : ''}${selected ? ' org-carte--selected' : ''}`} data-org-employee-id={employee.id}>
+      <button type="button" className="org-carte-identite" onClick={() => (onSelect ? onSelect(employee) : onEdit?.(employee))} aria-label={`${onSelect ? 'Configurer les rattachements de' : 'Ouvrir la fiche de'} ${nom(employee)}`} aria-pressed={onSelect ? selected : undefined}>
         <span className="org-avatar">
           {employee.photo_url ? <img src={employee.photo_url} alt="" /> : initiales(employee) || <UserRound size={19} />}
         </span>
@@ -117,13 +117,13 @@ function SecondaryConnectors({ canvasRef, lines, layoutKey }) {
   return <svg ref={svgRef} className="org-connecteurs-secondaires" aria-hidden="true" />
 }
 
-function Branch({ node, onEdit, openIds, toggleOpen, forceOpen, reportCounts, unitsByEmployee, linesByEmployee }) {
+function Branch({ node, onEdit, onSelect, selectedId, openIds, toggleOpen, forceOpen, reportCounts, unitsByEmployee, linesByEmployee }) {
   const hasChildren = node.children.length > 0
   const isOpen = forceOpen || !openIds.has(node.employee.id)
   return (
     <li className="org-branche">
       <div className="org-noeud">
-        <EmployeeCard employee={node.employee} reportCount={reportCounts.get(node.employee.id) || 0} hasReports={hasChildren && isOpen} secondaryLines={linesByEmployee.get(node.employee.id) || []} unitLabels={unitsByEmployee.get(node.employee.id) || []} onEdit={onEdit} />
+        <EmployeeCard employee={node.employee} reportCount={reportCounts.get(node.employee.id) || 0} hasReports={hasChildren && isOpen} secondaryLines={linesByEmployee.get(node.employee.id) || []} unitLabels={unitsByEmployee.get(node.employee.id) || []} onEdit={onEdit} onSelect={onSelect} selected={selectedId === node.employee.id} />
         {hasChildren && !forceOpen && (
           <button type="button" className="org-replier" onClick={() => toggleOpen(node.employee.id)} aria-expanded={isOpen} aria-label={`${isOpen ? 'Replier' : 'Déplier'} les collaborateurs de ${nom(node.employee)}`}>
             {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -132,21 +132,59 @@ function Branch({ node, onEdit, openIds, toggleOpen, forceOpen, reportCounts, un
       </div>
       {hasChildren && isOpen && (
         <ul className="org-enfants">
-          {node.children.map((child) => <Branch key={child.employee.id} node={child} onEdit={onEdit} openIds={openIds} toggleOpen={toggleOpen} forceOpen={forceOpen} reportCounts={reportCounts} unitsByEmployee={unitsByEmployee} linesByEmployee={linesByEmployee} />)}
+          {node.children.map((child) => <Branch key={child.employee.id} node={child} onEdit={onEdit} onSelect={onSelect} selectedId={selectedId} openIds={openIds} toggleOpen={toggleOpen} forceOpen={forceOpen} reportCounts={reportCounts} unitsByEmployee={unitsByEmployee} linesByEmployee={linesByEmployee} />)}
         </ul>
       )}
     </li>
   )
 }
 
-export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit }) {
+export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit, configurationInitiale = null, onConfigure, onCloseConfiguration, onChanged }) {
   const [search, setSearch] = useState('')
   const [department, setDepartment] = useState('all')
   const [unitId, setUnitId] = useState('all')
   const [relationshipType, setRelationshipType] = useState('all')
   const [mode, setMode] = useState('people')
   const [collapsedIds, setCollapsedIds] = useState(() => new Set())
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState('')
+  const [managerOverrides, setManagerOverrides] = useState({})
+  const [newManagerId, setNewManagerId] = useState('')
+  const [newRelationshipType, setNewRelationshipType] = useState('functional')
+  const [newRelationshipLabel, setNewRelationshipLabel] = useState('')
+  const [savingState, setSavingState] = useState('saved')
+  const [saveError, setSaveError] = useState('')
+  const configurationMode = Boolean(configurationInitiale)
+  const previousConfigurationMode = useRef(configurationMode)
   const [matrixData, setMatrixData] = useState({ enterpriseId: null, lines: [], assignments: [], units: [], levels: [] })
+
+  useEffect(() => {
+    if (previousConfigurationMode.current && !configurationMode) onChanged?.()
+    previousConfigurationMode.current = configurationMode
+  }, [configurationMode, onChanged])
+
+  useEffect(() => {
+    if (!configurationInitiale) return
+    if (configurationInitiale === 'true') {
+      const firstPerson = employes.find((person) => person.is_active !== false && (!enterpriseId || person.enterprise_id === enterpriseId))
+      if (firstPerson) setSelectedEmployeeId(firstPerson.id)
+    } else {
+      setSelectedEmployeeId(configurationInitiale)
+    }
+  }, [configurationInitiale, employes, enterpriseId])
+
+  useEffect(() => {
+    setManagerOverrides({})
+    if (!configurationInitiale) setSelectedEmployeeId('')
+    else if (configurationInitiale !== 'true') setSelectedEmployeeId(configurationInitiale)
+  }, [enterpriseId])
+
+  useEffect(() => {
+    if (configurationMode) {
+      setDepartment('all')
+      setUnitId('all')
+      setRelationshipType('all')
+    }
+  }, [configurationMode])
 
   useEffect(() => {
     if (!enterpriseId) return undefined
@@ -170,8 +208,11 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit })
     return () => { cancelled = true }
   }, [enterpriseId])
 
-  const enterpriseEmployees = useMemo(() => employes.filter((person) =>
-    person.is_active !== false && (!enterpriseId || person.enterprise_id === enterpriseId)), [employes, enterpriseId])
+  const enterpriseEmployees = useMemo(() => employes
+    .filter((person) => person.is_active !== false && (!enterpriseId || person.enterprise_id === enterpriseId))
+    .map((person) => Object.prototype.hasOwnProperty.call(managerOverrides, person.id)
+      ? { ...person, manager_employee_id: managerOverrides[person.id] }
+      : person), [employes, enterpriseId, managerOverrides])
   const departments = useMemo(() => [...new Set(enterpriseEmployees.map((p) => p.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')), [enterpriseEmployees])
 
   const roots = useMemo(() => {
@@ -207,6 +248,99 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit })
   }, [enterpriseEmployees])
 
   const activeMatrixData = matrixData.enterpriseId === enterpriseId ? matrixData : { lines: [], assignments: [], units: [], levels: [] }
+  const selectedEmployee = enterpriseEmployees.find((person) => person.id === selectedEmployeeId) || null
+  const selectedSecondaryLines = selectedEmployee
+    ? activeMatrixData.lines.filter((line) => line.employee_id === selectedEmployee.id)
+    : []
+
+  const runLiveSave = async (operation) => {
+    if (savingState === 'saving') return false
+    setSavingState('saving')
+    setSaveError('')
+    try {
+      await operation()
+      setSavingState('saved')
+      return true
+    } catch (error) {
+      setSavingState('error')
+      setSaveError(error?.message || 'Impossible d’enregistrer cette modification.')
+      return false
+    }
+  }
+
+  const managerWouldCreateCycle = (employeeId, managerId) => {
+    if (!managerId) return false
+    const byId = new Map(enterpriseEmployees.map((person) => [person.id, person]))
+    let current = byId.get(managerId)
+    const seen = new Set()
+    while (current && !seen.has(current.id)) {
+      if (current.id === employeeId) return true
+      seen.add(current.id)
+      current = byId.get(current.manager_employee_id)
+    }
+    return false
+  }
+
+  const updatePrimaryManager = async (managerId) => {
+    if (!selectedEmployee || managerWouldCreateCycle(selectedEmployee.id, managerId)) return
+    await runLiveSave(async () => {
+      const { error } = await supabase.from('employees')
+        .update({ manager_employee_id: managerId || null })
+        .eq('id', selectedEmployee.id)
+        .eq('enterprise_id', enterpriseId)
+      if (error) throw error
+      setManagerOverrides((current) => ({ ...current, [selectedEmployee.id]: managerId || null }))
+    })
+  }
+
+  const addSecondaryManager = async () => {
+    if (!selectedEmployee || !newManagerId) return
+    const duplicate = selectedSecondaryLines.some((line) => line.manager_employee_id === newManagerId)
+    if (duplicate || newManagerId === selectedEmployee.manager_employee_id) return
+    await runLiveSave(async () => {
+      const { data, error } = await supabase.from('employee_reporting_lines')
+        .insert({
+          enterprise_id: enterpriseId,
+          employee_id: selectedEmployee.id,
+          manager_employee_id: newManagerId,
+          relationship_type: newRelationshipType,
+          label: newRelationshipLabel.trim() || null,
+        })
+        .select('id, employee_id, manager_employee_id, relationship_type, label')
+        .single()
+      if (error) throw error
+      setMatrixData((current) => ({ ...current, enterpriseId, lines: [...current.lines, data] }))
+      setNewManagerId('')
+      setNewRelationshipLabel('')
+    })
+  }
+
+  const updateSecondaryLine = async (lineId, changes) => {
+    await runLiveSave(async () => {
+      const { error } = await supabase.from('employee_reporting_lines')
+        .update(changes)
+        .eq('id', lineId)
+        .eq('enterprise_id', enterpriseId)
+      if (error) throw error
+      setMatrixData((current) => ({
+        ...current,
+        enterpriseId,
+        lines: current.lines.map((line) => line.id === lineId ? { ...line, ...changes } : line),
+      }))
+    })
+  }
+
+  const removeSecondaryLine = async (lineId) => {
+    await runLiveSave(async () => {
+      const { error } = await supabase.from('employee_reporting_lines')
+        .delete()
+        .eq('id', lineId)
+        .eq('enterprise_id', enterpriseId)
+      if (error) throw error
+      setMatrixData((current) => ({ ...current, enterpriseId, lines: current.lines.filter((line) => line.id !== lineId) }))
+    })
+  }
+
   const linesByEmployee = useMemo(() => {
     const result = new Map()
     activeMatrixData.lines.forEach((line) => {
@@ -291,20 +425,106 @@ export default function OrganigrammeVue({ employes = [], enterpriseId, onEdit })
       <header className="org-entete">
         <div className="org-titre-bloc">
           <span className="org-sur-titre"><Network size={13} aria-hidden="true" /> Organisation & responsabilités</span>
-          <h2>Organigramme</h2>
-          <p>Les liens hiérarchiques directs, distincts des équipes de travail.</p>
+          <h2>{configurationMode ? 'Configurer l’organigramme' : 'Organigramme'}</h2>
+          <p>{configurationMode ? 'Sélectionnez une personne pour régler ses rattachements. Les changements sont enregistrés automatiquement.' : 'Les liens hiérarchiques directs, distincts des équipes de travail.'}</p>
         </div>
-        <div className="org-compteurs" aria-label="Effectif et rattachements">
-          <span><strong>{total}</strong> collaborateurs</span>
-          <span><strong>{rattaches}</strong> rattachements</span>
-        </div>
+        {configurationMode ? (
+          <div className="org-config-entete-actions">
+            <span className={`org-save-status org-save-status--${savingState}`} aria-live="polite">
+              {savingState === 'saving' ? <><LoaderCircle size={14} className="org-spin" /> Enregistrement…</> : savingState === 'error' ? 'À vérifier' : <><Check size={14} /> À jour</>}
+            </span>
+            <button type="button" className="org-action-principal" disabled={savingState === 'saving'} onClick={() => onCloseConfiguration?.()}>Terminer</button>
+          </div>
+        ) : (
+          <div className="org-entete-actions">
+            <div className="org-compteurs" aria-label="Effectif et rattachements">
+              <span><strong>{total}</strong> collaborateurs</span>
+              <span><strong>{rattaches}</strong> rattachements</span>
+            </div>
+            <button type="button" className="org-config-launch" onClick={() => onConfigure?.('')}>Configurer l’organigramme</button>
+          </div>
+        )}
       </header>
-      <div className="org-modes" role="tablist" aria-label="Vues de l’organisation">
+      {!configurationMode && <div className="org-modes" role="tablist" aria-label="Vues de l’organisation">
         <button type="button" role="tab" aria-selected={mode === 'people'} className={mode === 'people' ? 'is-active' : ''} onClick={() => setMode('people')}>Responsabilités</button>
         <button type="button" role="tab" aria-label="Unités & niveaux" aria-selected={mode === 'units'} className={mode === 'units' ? 'is-active' : ''} onClick={() => setMode('units')}>Unités & niveaux</button>
-      </div>
+      </div>}
 
-      {mode === 'people' ? <>
+      {configurationMode ? (
+        <div className="org-config-layout">
+          <div className="org-config-canvas-column">
+            <label className="org-recherche org-config-search"><Search size={15} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher une personne…" aria-label="Rechercher une personne à configurer" /></label>
+            {total === 0 ? (
+              <div className="org-vide"><Network size={25} /><h3>Aucun collaborateur à afficher</h3><p>Ajoutez d’abord des collaborateurs à cette entreprise.</p></div>
+            ) : filteredRoots.length === 0 ? (
+              <div className="org-vide"><Search size={23} /><h3>Aucun résultat</h3><p>Essayez un autre nom.</p></div>
+            ) : (
+              <div className="org-canevas org-config-canevas" ref={canvasRef}>
+                <SecondaryConnectors canvasRef={canvasRef} lines={activeMatrixData.lines} layoutKey={`${layoutKey}-${selectedEmployeeId}`} />
+                <ul className="org-racines">
+                  {filteredRoots.map((node) => <Branch key={node.employee.id} node={node} onSelect={(person) => { setSelectedEmployeeId(person.id); setNewManagerId(''); setNewRelationshipLabel(''); setSaveError(''); setSavingState('saved') }} selectedId={selectedEmployeeId} openIds={collapsedIds} toggleOpen={toggleOpen} forceOpen={forceOpen} reportCounts={reportCounts} unitsByEmployee={unitsByEmployee} linesByEmployee={linesByEmployee} />)}
+                </ul>
+              </div>
+            )}
+            <p className="org-config-hint">Choisissez une carte pour modifier ses rattachements. Chaque changement est enregistré immédiatement.</p>
+          </div>
+
+          <aside className="org-config-panel" aria-label="Éditer les rattachements">
+            {selectedEmployee ? (
+              <>
+                <div className="org-config-personne">
+                  <span className="org-avatar">{selectedEmployee.photo_url ? <img src={selectedEmployee.photo_url} alt="" /> : initiales(selectedEmployee) || <UserRound size={19} />}</span>
+                  <span><strong>{nom(selectedEmployee)}</strong><small>{selectedEmployee.position || 'Poste à préciser'}</small></span>
+                </div>
+                <label className="org-config-label">Responsable direct
+                  <select aria-label="Responsable direct" value={selectedEmployee.manager_employee_id || ''} disabled={savingState === 'saving'} onChange={(event) => updatePrimaryManager(event.target.value)}>
+                    <option value="">Aucun responsable · racine de l’organigramme</option>
+                    {enterpriseEmployees.filter((person) => person.id !== selectedEmployee.id).slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => {
+                      const createsCycle = managerWouldCreateCycle(selectedEmployee.id, person.id)
+                      return <option key={person.id} value={person.id} disabled={createsCycle}>{nom(person)}{person.position ? ` · ${person.position}` : ''}{createsCycle ? ' · boucle impossible' : ''}</option>
+                    })}
+                  </select>
+                  <small>Le lien principal détermine la hiérarchie de l’arbre.</small>
+                </label>
+
+                <div className="org-config-secondaires">
+                  <div className="org-config-section-title"><strong>Autres rattachements</strong><small>Fonctionnels, projet ou temporaires</small></div>
+                  {selectedSecondaryLines.length ? selectedSecondaryLines.map((line) => (
+                    <div className="org-config-lien" key={line.id}>
+                      <select aria-label="Responsable complémentaire" value={line.manager_employee_id} disabled={savingState === 'saving'} onChange={(event) => updateSecondaryLine(line.id, { manager_employee_id: event.target.value })}>
+                        {enterpriseEmployees.filter((person) => person.id !== selectedEmployee.id && (person.id === line.manager_employee_id || (person.id !== selectedEmployee.manager_employee_id && !selectedSecondaryLines.some((other) => other.id !== line.id && other.manager_employee_id === person.id)))).slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => <option key={person.id} value={person.id}>{nom(person)}</option>)}
+                      </select>
+                      <select aria-label="Type de rattachement complémentaire" value={line.relationship_type} disabled={savingState === 'saving'} onChange={(event) => updateSecondaryLine(line.id, { relationship_type: event.target.value })}>
+                        {Object.entries(TYPES_RELATION_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                      </select>
+                      <input className="org-config-label-lien" aria-label="Intitulé libre du rattachement (facultatif)" defaultValue={line.label || ''} placeholder="Précision (facultatif)" disabled={savingState === 'saving'} onBlur={(event) => {
+                        const label = event.target.value.trim() || null
+                        if (label !== (line.label || null)) updateSecondaryLine(line.id, { label })
+                      }} />
+                      <button type="button" className="org-icon-action" aria-label="Supprimer ce rattachement" disabled={savingState === 'saving'} onClick={() => removeSecondaryLine(line.id)}><X size={15} /></button>
+                    </div>
+                  )) : <p className="org-config-empty">Aucun rattachement complémentaire.</p>}
+
+                  <div className="org-config-ajout">
+                    <select aria-label="Choisir une personne à rattacher" value={newManagerId} disabled={savingState === 'saving'} onChange={(event) => setNewManagerId(event.target.value)}>
+                      <option value="">Ajouter une personne…</option>
+                      {enterpriseEmployees.filter((person) => person.id !== selectedEmployee.id && person.id !== selectedEmployee.manager_employee_id && !selectedSecondaryLines.some((line) => line.manager_employee_id === person.id)).slice().sort((a, b) => nom(a).localeCompare(nom(b), 'fr')).map((person) => <option key={person.id} value={person.id}>{nom(person)}</option>)}
+                    </select>
+                    <select aria-label="Type du nouveau rattachement" value={newRelationshipType} disabled={savingState === 'saving'} onChange={(event) => setNewRelationshipType(event.target.value)}>
+                      {Object.entries(TYPES_RELATION_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                    <input aria-label="Intitulé libre du nouveau rattachement (facultatif)" value={newRelationshipLabel} placeholder="Précision (facultatif)" disabled={savingState === 'saving'} onChange={(event) => setNewRelationshipLabel(event.target.value)} />
+                    <button type="button" className="org-ajouter-lien" disabled={!newManagerId || savingState === 'saving'} onClick={addSecondaryManager}><Plus size={15} /> Ajouter</button>
+                  </div>
+                </div>
+                {saveError && <p className="org-config-error" role="alert">{saveError}</p>}
+              </>
+            ) : (
+              <div className="org-config-panel-vide"><Network size={23} /><strong>Choisissez une personne</strong><span>Son panneau de rattachements apparaîtra ici.</span></div>
+            )}
+          </aside>
+        </div>
+      ) : mode === 'people' ? <>
       <div className="org-outils">
         <label className="org-recherche"><Search size={15} aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Personne, poste, unité ou responsabilité…" aria-label="Rechercher dans l’organigramme" /></label>
         <label className="org-filtre">Département

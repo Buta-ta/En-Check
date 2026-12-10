@@ -7,15 +7,22 @@ const structureMock = vi.hoisted(() => ({
   employee_org_unit_assignments: [],
   enterprise_org_units: [],
   enterprise_org_levels: [],
+  operations: [],
 }))
 vi.mock('../../lib/supabase', () => {
   const queryFor = (table) => {
     const result = () => ({ data: structureMock[table] || [], error: null })
+    let operation = 'select'
+    let payload = null
     const query = {
       select: () => query,
       eq: () => query,
       order: () => query,
-      then: (resolve, reject) => Promise.resolve(result()).then(resolve, reject),
+      update: (values) => { operation = 'update'; payload = values; structureMock.operations.push({ table, operation, payload }); return query },
+      insert: (values) => { operation = 'insert'; payload = values; structureMock.operations.push({ table, operation, payload }); return query },
+      delete: () => { operation = 'delete'; structureMock.operations.push({ table, operation }); return query },
+      single: () => Promise.resolve({ data: { id: 'line-added', ...payload }, error: null }),
+      then: (resolve, reject) => Promise.resolve(operation === 'insert' ? { data: { id: 'line-added', ...payload }, error: null } : result()).then(resolve, reject),
       catch: (reject) => Promise.resolve(result()).catch(reject),
     }
     return query
@@ -92,6 +99,35 @@ describe('vue Organigramme', () => {
     expect(carte('Dara Autre')).toBeFalsy()
     expect(carte('Binta Responsable').querySelector('.org-effectif').textContent).toContain('1 direct')
     expect(host.querySelector('.org-action-secondaire').disabled).toBe(true)
+  })
+
+  it('ouvre un espace de configuration séparé avec la personne ciblée et un statut de sauvegarde instantanée', async () => {
+    const onCloseConfiguration = vi.fn()
+    await mount({ configurationInitiale: 'staff', onCloseConfiguration })
+    expect(host.textContent).toContain('Configurer l’organigramme')
+    expect(host.textContent).toContain('Les changements sont enregistrés automatiquement')
+    expect(host.textContent).toContain('Célestin Collaborateur')
+    expect(host.querySelector('[aria-label="Éditer les rattachements"]')).toBeTruthy()
+    expect(host.querySelector('button[role="tab"]')).toBeFalsy()
+    expect(host.querySelector('.org-save-status').textContent).toContain('À jour')
+
+    await act(async () => carte('Dara Autre').querySelector('button').click())
+    expect(host.querySelector('.org-config-personne').textContent).toContain('Dara Autre')
+  })
+
+  it('enregistre un changement hiérarchique directement et met à jour l’arbre', async () => {
+    await mount({ configurationInitiale: 'staff' })
+    const managerSelect = host.querySelector('select[aria-label="Responsable direct"]')
+    await act(async () => {
+      changeInput(managerSelect, 'staff-2')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(structureMock.operations).toContainEqual({
+      table: 'employees', operation: 'update', payload: { manager_employee_id: 'staff-2' },
+    })
+    expect(host.querySelector('.org-save-status').textContent).toContain('À jour')
+    expect(carte('Célestin Collaborateur')).toBeTruthy()
+    expect(carte('Dara Autre').querySelector('.org-effectif').textContent).toContain('1 direct')
   })
 
   it('filtre par département et ouvre la fiche depuis une carte', async () => {

@@ -31,6 +31,7 @@ const LIBELLES_CHAMPS = {
   enterprise_id: 'Entreprise',
   is_active: 'État de la fiche',
   employee_portal_enabled: 'Accès au portail',
+  pin_hash: 'Code PIN',
   manager_employee_id: 'Responsable hiérarchique principal',
   responsabilites_secondaires: 'Responsabilités complémentaires',
 }
@@ -74,11 +75,15 @@ function HistoriqueEntree({ evenement, fuseau }) {
                   ? 'Responsable principal modifié'
                   : field === 'responsabilites_secondaires'
                     ? 'Rattachements complémentaires mis à jour'
-                    : <>
-                      {afficherValeur(values?.before, values?.sensitive)}
-                      <span aria-hidden="true"> → </span>
-                      {afficherValeur(values?.after, values?.sensitive)}
-                    </>}
+                    : field === 'pin_hash'
+                      ? 'Code mis à jour — sa valeur n’est jamais affichée ici'
+                      : values?.sensitive || values?.before === '[masqué]' || values?.after === '[masqué]'
+                        ? 'Donnée modifiée — valeur masquée pour protéger votre confidentialité'
+                        : <>
+                          {afficherValeur(values?.before)}
+                          <span aria-hidden="true"> → </span>
+                          {afficherValeur(values?.after)}
+                        </>}
               </span>
             </li>
           ))}

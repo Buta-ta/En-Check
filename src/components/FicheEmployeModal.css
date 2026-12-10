@@ -409,3 +409,12 @@
     padding-right: 16px;
   }
 }
+
+/* L’accès à l’éditeur hiérarchique est une action séparée du poste du salarié. */
+.fiche-v2--postit .fiche-v2-org-link { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 13px 15px; background: color-mix(in srgb, var(--charte-texte) 5%, var(--fv-input-bg)); border: 1px solid var(--fv-border); border-radius: var(--charte-rayon-champ); }
+.fiche-v2--postit .fiche-v2-org-link > div { display: grid; gap: 4px; }
+.fiche-v2--postit .fiche-v2-org-link strong { display: flex; align-items: center; gap: 7px; color: var(--charte-encre); font-size: 12px; }
+.fiche-v2--postit .fiche-v2-org-link small { color: var(--fv-muted); font-size: 11px; line-height: 1.45; }
+@media (max-width: 560px) {
+  .fiche-v2--postit .fiche-v2-org-link { align-items: stretch; flex-direction: column; }
+}
