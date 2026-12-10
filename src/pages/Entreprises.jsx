@@ -382,6 +382,23 @@ export default function Entreprises() {
         return
       }
 
+      //  🌍 LE PAYS EST OBLIGATOIRE (décision du fondateur, round 148).
+      //  « C'est de là que va découler toutes les règles légales de
+      //  fonctionnement. » Une entreprise sans pays n'a ni barème, ni devise,
+      //  ni majorations, ni plafonds : la base refuse désormais `NULL`. On
+      //  refuse AVANT l'insertion pour afficher un message utile, plutôt que
+      //  de laisser remonter une violation de contrainte en anglais.
+      if (!formData.country_code) {
+        setAvis({
+          ton: 'erreur',
+          texte:
+            'Le pays est obligatoire : de lui découlent le barème fiscal, la '
+            + 'devise, les majorations d’heures supplémentaires et les jours '
+            + 'fériés. Choisissez-en un avant d’enregistrer.',
+        })
+        return
+      }
+
       let code = formData.code
       let matricule_prefix = formData.matricule_prefix
 
@@ -1070,16 +1087,24 @@ export default function Entreprises() {
                 <div className="en-champs">
                   <div className="en-champ">
                     <label className="en-etiquette" htmlFor="en-pays">
-                      Pays (fiscalité)
+                      Pays (fiscalité et droit du travail) *
                     </label>
                     <select
                       id="en-pays"
+                      required
                       value={formData.country_code}
                       onChange={(e) =>
                         setFormData({ ...formData, country_code: e.target.value })
                       }
                     >
-                      <option value="">— Aucun pays —</option>
+                      {/*  ⚠️ AUCUN PAYS N'EST PROPOSÉ PAR DÉFAUT (round 148).
+                       *  Le pays est la RACINE des règles légales : barème
+                       *  fiscal, devise, majorations d'heures supplémentaires,
+                       *  jours fériés, plafonds de durée du travail. Un pays
+                       *  pré-sélectionné serait un pays non choisi — et une
+                       *  entreprise camerounaise par accident. La base refuse
+                       *  désormais `NULL` (migration 20261212090000). */}
+                      <option value="">— Choisir un pays —</option>
                       {paysDisponibles.map((p) => (
                         <option key={p.country_code} value={p.country_code}>
                           {p.country_name || p.country_code}

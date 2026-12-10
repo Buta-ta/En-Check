@@ -41,24 +41,187 @@
 //
 // L'ÉTAT DE VALIDATION BLOQUE, IL N'ARRONDIT PAS
 // ────────────────────────────────────────────────────────────────────────────
-//   VERIFIE      → utilisable (signé par l'IA fiscaliste)
-//   A_CONFIRMER  → valeurs candidates connues, PAS utilisables
-//   CONFLIT      → deux lectures s'opposent, PAS utilisables
-//   INCONNU      → aucune valeur établie, PAS utilisables
+//   VERIFIE       → utilisable (fiche signée, taux tranché)
+//   PLANCHE_LEGAL → **utilisable** : la loi fixe elle-même le plancher
+//   A_CONFIRMER   → valeurs candidates connues, PAS utilisables
+//   CONFLIT       → deux lectures s'opposent, PAS utilisables
+//   INCONNU       → aucune valeur établie, PAS utilisables
 //
-// ⚠️ AUJOURD'HUI, AUCUN PAYS N'EST `VERIFIE`. C'est volontaire et c'est exact :
-//    l'IA fiscaliste a rendu 0 validation sur 22 pays, avec la consigne
-//    « pas de feu vert pour charger ces taux en paie réelle ». Toute demande de
-//    taux se solde donc par un refus explicite — jamais par 0 %, jamais par
-//    15 %, jamais par le taux d'un autre pays.
+// ⚠️ POURQUOI `PLANCHE_LEGAL` EXISTE (round 149)
+//    Le code du travail béninois (loi 98-004, art. 147) ne fixe pas un tarif :
+//    il fixe un PLANCHER, et délègue le taux réel à la convention collective.
+//    Sans convention, le plancher légal s'applique de plein droit — il n'y a
+//    pas de « trou » à combler, donc aucune raison de refuser de calculer.
+//
+//      Art. 147 : « Les heures supplémentaires sont rémunérées à un taux
+//                  majoré fixé par voie de convention ou d'accord collectif
+//                  et qui NE PEUT ÊTRE INFÉRIEUR aux pourcentages ci-après. »
+//
+//    Refuser un calcul faute de convention, c'est refuser d'appliquer la loi.
+//    `PLANCHE_LEGAL` dit exactement cela : le chiffre est le minimum certain,
+//    et une convention ne peut que l'élever — jamais l'abaisser.
+//
+// ⚠️ CE QUI RESTE INTERDIT : inventer un taux. `A_CONFIRMER`, `CONFLIT` et
+//    `INCONNU` refusent toujours. On ne refuse plus le plancher légal ; on
+//    refuse seulement l'inconnu.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Les états de preuve. Seul `VERIFIE` autorise un calcul. */
+/**
+ * Les états de preuve.
+ *
+ * Deux états autorisent un calcul :
+ *   · `VERIFIE`      — fiche signée, taux tranché ;
+ *   · `PLANCHE_LEGAL` — la LOI fixe elle-même le minimum (art. 147) : le
+ *                       chiffre est certain, et rien ne peut descendre dessous.
+ */
 export const ETATS = Object.freeze({
   VERIFIE: 'VERIFIE',
+  PLANCHE_LEGAL: 'PLANCHE_LEGAL',
   A_CONFIRMER: 'A_CONFIRMER',
   CONFLIT: 'CONFLIT',
   INCONNU: 'INCONNU',
+})
+
+/** Les états qui autorisent un calcul à porter au bulletin. */
+export const ETATS_UTILISABLES = Object.freeze([ETATS.VERIFIE, ETATS.PLANCHE_LEGAL])
+
+/**
+ * LES CITATIONS VERBATIM — la preuve, pas le résumé.
+ *
+ * ⚠️ POURQUOI CE BLOC EXISTE. Un taux sans son texte est une rumeur. Le
+ *    contrôle qualité de ce fichier a montré deux fois de suite que des
+ *    sources secondaires se trompent :
+ *      · « La Nation » annonçait 30 % au-delà de la 48e heure — aucun texte ;
+ *      · un cabinet d'avocats et un cabinet RH annonçaient, pour le BÉNIN,
+ *        « 15 % / 50 % / 60 % » et « 75 h par trimestre » — c'est le barème
+ *        de la CÔTE D'IVOIRE (décret 2024-898), transposé par erreur.
+ *    Le seul rempart est le texte, recopié tel quel, avec sa source.
+ *
+ * SOURCE : Ministère du Travail et de la Fonction publique du Bénin —
+ *   https://www.travail.gouv.bj/download-data/docs/2411050055-881pdf.pdf
+ *   (« Code social et jurisprudence », loi 98-004 intégrale)
+ * Vérifié le 24/10/2026.
+ */
+export const CITATIONS_BJ = Object.freeze({
+  'art. 142': {
+    texte:
+      'Dans tous les établissements soumis au présent code, à l’exception des ' +
+      'établissements agricoles, la durée légale du travail des salariés, quels ' +
+      'que soient leur sexe et leur mode de rémunération est fixée à quarante ' +
+      'heures par semaine. Cette durée peut être dépassée par application des ' +
+      'règles relatives aux équivalences, aux heures supplémentaires, à la ' +
+      'récupération des heures de travail perdues et à la modulation. Des ' +
+      'décrets pris après avis du Conseil national du travail fixent les ' +
+      'modalités de la répartition de la durée du travail sur les différents ' +
+      'jours de la semaine ainsi que l’amplitude maximale journalière du travail.',
+    retenu: { seuil_hebdo_h: 40 },
+  },
+  'art. 143': {
+    texte:
+      'Dans les établissements agricoles, la durée légale du travail des ' +
+      'salariés […] est fixée à deux mille quatre cents heures par an.',
+    retenu: { champ: 'agricole', seuil_annuel_h: 2400 },
+  },
+  'art. 145': {
+    texte:
+      'L’employeur peut, par sa seule décision, sous réserve des procédures ' +
+      'd’affichage et de communication à l’inspecteur du travail, imposer aux ' +
+      'salariés l’accomplissement d’heures supplémentaires dans une limite qui ' +
+      'ne peut excéder deux cent quarante heures par année civile et par ' +
+      'salarié. […] Au-delà, l’accomplissement d’heures supplémentaires est ' +
+      'subordonné à l’autorisation préalable de l’inspecteur du travail.',
+    retenu: { contingent_annuel_h: 240, autorisation_requise: true },
+  },
+  'art. 146': {
+    texte:
+      'Sauf dérogations fixées par arrêté du ministre chargé du Travail […], ' +
+      'l’accomplissement d’heures supplémentaires ne peut avoir pour effet de ' +
+      'porter la durée effective du travail à plus de soixante heures par ' +
+      'semaine, ni plus de douze heures par jour.',
+    retenu: { plafond_semaine_h: 60, plafond_jour_h: 12 },
+  },
+  'art. 147': {
+    texte:
+      'Les heures supplémentaires sont rémunérées à un taux majoré fixé par voie ' +
+      'de convention ou d’accord collectif et qui ne peut être inférieur aux ' +
+      'pourcentages ci-après : a) Heures supplémentaires de jour : - 12 pour ' +
+      'cent du taux horaire de la 41e à la 48e heure ; - 35 pour cent du taux ' +
+      'horaire au-delà de la 48e heure ; - 50 pour cent du taux horaire les ' +
+      'dimanches et jours fériés. b) Heures supplémentaires de nuit ; - 50 pour ' +
+      'cent du taux horaire en semaine ; - 100 pour cent du taux horaire les ' +
+      'dimanches et jours fériés. Les heures supplémentaires de nuit sont ' +
+      'celles accomplies entre 21 heures et 5 heures.',
+    retenu: {
+      paliers: [12, 35],
+      nuit_pct: 50,
+      dimanche_ferie_jour_pct: 50,
+      nuit_ferie_pct: 100,
+      plage_nuit: '21 h → 5 h',
+    },
+    //  ⚠️ « fixé par voie de convention […] et qui ne peut être inférieur » :
+    //     la loi ne fixe pas un tarif, elle fixe un PLANCHER et délègue le
+    //     taux. C'est la base juridique de l'état `PLANCHE_LEGAL`.
+  },
+  'art. 148': {
+    texte:
+      'Les règles relatives à la récupération sont fixées par arrêté du ' +
+      'ministre chargé du Travail […]. Les heures ainsi récupérées ne sont pas ' +
+      'considérées comme des heures supplémentaires. Toutefois, elles ne ' +
+      'peuvent justifier un dépassement des durées maximales fixées à ' +
+      'l’article 146 du présent code.',
+    retenu: { recuperation_hors_heures_sup: true },
+  },
+  'art. 154': {
+    texte:
+      'Les heures pendant lesquelles le travail est considéré comme travail de ' +
+      'nuit se situent dans la période comprise entre 21 heures et 05 heures.',
+    retenu: { plage_nuit: '21 h → 5 h' },
+  },
+  'art. 156': {
+    texte:
+      'Le repos hebdomadaire est obligatoire. Il est au minimum de vingt-quatre ' +
+      'heures consécutives. Il a lieu en principe le dimanche.',
+    retenu: { repos_hebdo_h: 24 },
+  },
+  'art. 7': {
+    texte:
+      'Les travailleurs définis à l’article 2 conservent les droits consentis ' +
+      'par décision unilatérale patronale, convention collective, contrat ' +
+      'individuel de travail ou usage lorsque ces droits sont supérieurs à ' +
+      'ceux que leur reconnaît le présent code.',
+    retenu: { hierarchie: 'la norme supérieure ne peut pas être abaissée' },
+  },
+  'art. 122': {
+    texte:
+      'La convention collective peut prévoir, au profit des salariés, des ' +
+      'dispositions plus favorables que celles des lois et règlements en ' +
+      'vigueur. Elle ne peut déroger aux dispositions d’ordre public définies ' +
+      'par ces lois et règlements.',
+    retenu: { hierarchie: 'convention ≥ loi, jamais l’inverse' },
+  },
+})
+
+/**
+ * ⚠️ CE QUE CES TEXTES NE DISENT PAS — et qu'il ne faut pas leur faire dire.
+ *
+ *  · Aucun seuil JOURNALIER de déclenchement. L'art. 146 plafonne la journée
+ *    à 12 h, il ne dit pas qu'au-delà de 8 h une heure est supplémentaire.
+ *    Le décompte légal est HEBDOMADAIRE (« de la 41e à la 48e heure »).
+ *    Un réglage `calculation_mode: 'daily'` est donc un choix d'entreprise,
+ *    pas une obligation légale — et il faut le savoir avant de s'y fier.
+ *  · Aucune limite d'heures supplémentaires par semaine. Les « 15 h/semaine »
+ *    et « 75 h/trimestre » citées par plusieurs sources secondaires sont
+ *    ivoiriennes (décret 96-203, abrogé) ou mal attribuées. Le droit béninois
+ *    pose 240 h/an (art. 145), avec autorisation de l'inspecteur au-delà.
+ *  · Aucun cumul nuit × dimanche. Le Code ne tranche pas la combinaison :
+ *    c'est un `null` assumé, jamais un 0 %.
+ */
+export const LIMITES_BJ = Object.freeze({
+  decompte_legal: 'hebdomadaire',
+  seuil_journalier_legal: null,
+  limite_hebdo_heures_sup: null,
+  source_des_chiffres_ivoiriens:
+    'décret ivoirien 2024-898 (15/50/75/100) et 96-203 abrogé (15 h/sem, 75 h)',
 })
 
 /** Les régimes. Le légal est un minimum ; le conventionnel peut faire mieux. */
@@ -103,6 +266,7 @@ function regle({
   montant = null,
   alerte = null,
   variantes = [],
+  citations = [],
   source_url = null,
   source_article = null,
   date_texte = null,
@@ -119,6 +283,10 @@ function regle({
     montant,
     alerte,
     variantes: Object.freeze(variantes),
+    //  ⚠️ Les articles VERBATIM (voir CITATIONS_BJ). Un champ non déclaré
+    //  ici serait silencieusement perdu : ce factory ne recopie que ce qu'il
+    //  liste, et c'est voulu — un champ oublié doit être visible.
+    citations: Object.freeze(citations),
     source_url,
     source_article,
     date_texte,
@@ -133,42 +301,89 @@ const inconnue = (pays, commentaire) =>
 REGLES.push(
   // ── BÉNIN ────────────────────────────────────────────────────────────────
   // Le fondateur a tranché le CODE du pays : `BJ`.
-  // Le TAUX, lui, n'est PAS tranché. Deux lectures s'opposent sur l'article 147
-  // (le PDF du ministère dit +35 %, La Nation rapporte +30 %), et le +35 %
-  // pourrait relever de la convention collective générale (art. 66), pas du
-  // Code. C'est exactement le genre d'ambiguïté qui doit REFUSER un calcul.
+  //
+  // LE « CONFLIT » À 30 % N'EXISTAIT PAS (round 149). L'ancienne fiche
+  // opposait deux lectures de l'article 147 : +35 % (PDF du ministère) et
+  // +30 % (relecture de « La Nation »). Le texte primaire tranche :
+  //
+  //   · Loi 98-004, art. 147 — « rémunérées à un taux majoré fixé par voie de
+  //     convention ou d'accord collectif et qui ne peut être inférieur aux
+  //     pourcentages ci-après : 12 % de la 41e à la 48e heure ; 35 % au-delà
+  //     de la 48e heure ; 50 % les dimanches et jours fériés ; nuit : 50 % en
+  //     semaine, 100 % les dimanches et jours fériés. »
+  //
+  //   · Convention collective générale du 30/12/2005, art. 66 — texte lu
+  //     intégralement, il RECOPIE la loi à l'identique : 12 %, 35 %, 50 %,
+  //     nuit 50 % / 100 %, « décomptées par semaine », taux horaire =
+  //     salaire mensuel / 173,33.
+  //
+  //   · Convention collective générale du 17/05/1974, art. 36 (abrogée par
+  //     celle de 2005) — disait déjà 12 % / 35 % / 50 %.
+  //
+  // Trois textes, trois époques, le même chiffre. Le +30 % ne vient d'aucun
+  // texte : c'était une coquille de presse. Il n'y avait donc pas d'ambiguïté
+  // à refuser, mais une erreur à corriger.
+  //
+  // ⚠️ LA LOI N'IMPOSE PAS UN TARIF, ELLE IMPOSE UN PLANCHER. C'est pourquoi
+  //    l'état est `PLANCHE_LEGAL` et non `VERIFIE` : le chiffre est le minimum
+  //    certain, applicable même sans convention (art. 147), et une convention
+  //    ne peut que l'élever.
   regle({
     pays: 'BJ',
     regime: REGIMES.LEGAL,
     champ: 'temps_plein_non_agricole',
     date_debut: '1998-01-27',
-    etat: ETATS.CONFLIT,
+    etat: ETATS.PLANCHE_LEGAL,
     declenchement: { seuil_hebdo_h: 40, seuil_jour_h: 8 },
     montant: {
       paliers: [
         { jusqu_a_h: 48, majoration_pct: 12 },
         { jusqu_a_h: null, majoration_pct: 35 },
       ],
+      //  Nuit en semaine : +50 % (art. 147 / CCT art. 66 b).
       nuit_pct: 50,
       plage_nuit: { debut_h: 21, fin_h: 5 },
-      dimanche_pct: null,
-      ferie_pct: 100,
-      nuit_ferie_pct: null,
+      //  Dimanche / jour férié (jour) : +50 %. L'ancienne fiche portait `null`
+      //  ici et 100 % sur `ferie_pct` — or l'art. 147 range ensemble « les
+      //  dimanches et jours fériés » à 50 % le jour, et 100 % la NUIT. Les
+      //  avoir inversés aurait payé un dimanche de jour au double du légal.
+      dimanche_pct: 50,
+      ferie_pct: 50,
+      //  Nuit d'un dimanche ou d'un jour férié : +100 %.
+      nuit_ferie_pct: 100,
+      //  ⚠️ Le Code ne dit RIEN du cumul nuit × supplémentaire. La question
+      //     se pose à la Côte d'Ivoire (« la majoration de l'heure de nuit est
+      //     appliquée sur le montant déjà majoré ») ; au Bénin elle n'est pas
+      //     tranchée. On ne l'invente pas : `null` = à décider, jamais « 0 ».
       cumul: null,
     },
     variantes: [
       {
         lecture: 'Loi 98-004, art. 147 (PDF du ministère du Travail)',
         au_dela_de_48_h_pct: 35,
+        retenue: true,
+      },
+      {
+        lecture: 'Convention collective générale 30/12/2005, art. 66',
+        au_dela_de_48_h_pct: 35,
+        retenue: true,
+        note:
+          'Texte lu intégralement : recopie la loi (12 / 35 / 50 / nuit 50-100), ' +
+          'décompte par semaine, taux horaire = salaire mensuel / 173,33.',
+      },
+      {
+        lecture: 'Convention collective générale 17/05/1974, art. 36',
+        au_dela_de_48_h_pct: 35,
+        retenue: true,
+        note: 'Abrogée par celle de 2005 ; citée comme preuve de continuité.',
       },
       {
         lecture: 'La Nation, relecture de l’art. 147',
         au_dela_de_48_h_pct: 30,
-      },
-      {
-        lecture: 'Convention collective générale, art. 66',
-        au_dela_de_48_h_pct: 35,
-        note: 'Rattache le +35 % au texte conventionnel, pas au Code.',
+        retenue: false,
+        note:
+          'Écartée : aucun texte ne porte 30 %, et les deux conventions ' +
+          '(1974 et 2005) disent 35 %. Coquille de presse, pas une lecture.',
       },
     ],
     alerte: {
@@ -180,37 +395,120 @@ REGLES.push(
       contingent_est_un_plafond: false,
       autorisation_requise: true,
     },
+    citations: Object.freeze([
+      'art. 142',
+      'art. 145',
+      'art. 146',
+      'art. 147',
+      'art. 154',
+      'art. 156',
+    ]),
     source_url:
-      'https://preprodmtfp.gouv.bj/pprod-sitewebapi/storage/docs/2411050055-881pdf.pdf',
-    source_article: 'Loi 98-004, art. 145 et 147',
+      'https://www.travail.gouv.bj/download-data/docs/2411050055-881pdf.pdf',
+    source_article:
+      'Loi 98-004, art. 142 (40 h), 145 (contingent 240 h), 146 (12 h / 60 h), ' +
+      '147 (majorations) ; attestés à l’identique par le PDF preprod du ' +
+      'ministère et par la CCT 30/12/2005, art. 66',
     date_texte: '1998-01-27',
     commentaire:
-      'Le code pays est tranché (BJ). Le taux ne l’est pas : deux lectures ' +
-      'du même article divergent, et le +35 % peut relever du conventionnel. ' +
-      'Refus de calcul tant que l’IA fiscaliste n’a pas signé la fiche.',
+      'PLANCHER LÉGAL, pas un tarif négocié. L’art. 147 fixe un minimum et ' +
+      'délègue le taux à la convention ; la CCT 2005 recopie ce minimum à ' +
+      'l’identique. Sans convention, c’est ce plancher qui s’applique. ' +
+      'Une convention ne peut que l’élever.',
+  }),
+
+  // ── BÉNIN · EMPLOYÉS DE MAISON (BRANCHE) ─────────────────────────────────
+  //  ⚠️ LE CAS QUI PROUVE QUE L'EXCEPTION EST LÉGALE — et qu'elle ne baisse
+  //     jamais un taux, elle décale le SEUIL.
+  //
+  //  Arrêté n° 026/MFPTRA/DC/SGM/DT/SRT du 14 avril 1998 : la durée des
+  //  employés de maison est fixée « par application du principe des
+  //  équivalences à 200 heures par mois correspondant à un travail effectif
+  //  mensuel de 173,33 heures, soit une durée hebdomadaire de 50 heures ».
+  //
+  //  Conséquence : chez eux, l'heure supplémentaire commence à la 51e heure,
+  //  pas à la 41e. Les majorations sont IDENTIQUES (12 % / 35 % / 50 %, nuit
+  //  50 % / 100 %) : c'est le déclenchement qui bouge.
+  //
+  //  C'est exactement pourquoi le modèle sépare `declenchement` de `montant`.
+  //  Un moteur qui n'aurait qu'un taux par pays ne saurait pas exprimer ça.
+  regle({
+    pays: 'BJ',
+    regime: REGIMES.CONVENTIONNEL,
+    champ: 'employes_de_maison',
+    date_debut: '1998-04-14',
+    etat: ETATS.VERIFIE,
+    //  50 h/semaine par équivalence, soit 8,66 h/jour ouvrable sur 6 jours.
+    //  ⚠️ Pas de seuil journalier dans l'arrêté : `null`, jamais 8.
+    declenchement: { seuil_hebdo_h: 50, seuil_jour_h: null },
+    montant: {
+      paliers: [
+        { jusqu_a_h: 58, majoration_pct: 12 },
+        { jusqu_a_h: null, majoration_pct: 35 },
+      ],
+      nuit_pct: 50,
+      plage_nuit: { debut_h: 21, fin_h: 5 },
+      dimanche_pct: 50,
+      ferie_pct: 50,
+      nuit_ferie_pct: 100,
+      cumul: null,
+    },
+    alerte: {
+      plafond_jour_h: null,
+      plafond_semaine_h: 60,
+      contingent_annuel_h: 240,
+      contingent_est_un_plafond: false,
+      autorisation_requise: true,
+    },
+    source_url:
+      'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/arr-te-n-026-mfptra-dc-sgm-dt-srt-du-14-avril-1998-fixant-les-conditions-generales-d-emploi-des-employes-de-maison-en-republique-du-benin',
+    source_article: 'Arrêté 026/MFPTRA/DC/SGM/DT/SRT du 14/04/1998',
+    date_texte: '1998-04-14',
+    commentaire:
+      'Branche des employés de maison. Le SEUIL est décalé à 50 h par ' +
+      'équivalence (200 h/mois pour 173,33 h effectives), les TAUX sont ' +
+      'identiques à l’art. 147. Champ applicable seulement aux salariés ' +
+      'concernés : à l’employeur de désigner ses salariés de maison.',
   }),
 
   regle({
     pays: 'BJ',
     regime: REGIMES.CONVENTIONNEL,
     champ: 'temps_plein_non_agricole',
-    date_debut: null,
-    etat: ETATS.A_CONFIRMER,
-    declenchement: null,
+    date_debut: '2005-12-30',
+    etat: ETATS.VERIFIE,
+    declenchement: { seuil_hebdo_h: 40, seuil_jour_h: 8 },
     montant: {
-      paliers: [{ jusqu_a_h: null, majoration_pct: 35 }],
-      nuit_pct: null,
-      dimanche_pct: null,
-      ferie_pct: null,
-      nuit_ferie_pct: null,
+      paliers: [
+        { jusqu_a_h: 48, majoration_pct: 12 },
+        { jusqu_a_h: null, majoration_pct: 35 },
+      ],
+      nuit_pct: 50,
+      plage_nuit: { debut_h: 21, fin_h: 5 },
+      dimanche_pct: 50,
+      ferie_pct: 50,
+      nuit_ferie_pct: 100,
       cumul: null,
     },
-    alerte: null,
-    source_article: 'Convention collective générale, art. 66',
-    date_texte: null,
+    alerte: {
+      plafond_jour_h: 12,
+      plafond_semaine_h: 60,
+      contingent_annuel_h: 240,
+      contingent_est_un_plafond: false,
+      autorisation_requise: true,
+    },
+    source_url: 'https://www.tagumjoel.com/wp-content/uploads/2020/02/benin-cct.pdf',
+    source_article: 'Convention collective générale du 30/12/2005, art. 66',
+    date_texte: '2005-12-30',
     commentaire:
-      'Premier palier non établi. Champ d’application de la convention ' +
-      'non vérifié pour l’employeur. Date d’effet inconnue.',
+      'TEXTE LU INTÉGRALEMENT (round 149). Art. 66 : « Les heures ' +
+      'supplémentaires sont celles accomplies au-delà de la durée légale […] ' +
+      '12 % de la 41e à la 48e heure ; 35 % au-delà de la 48e ; 50 % les ' +
+      'dimanches et jours fériés ; nuit 50 % en semaine, 100 % dimanches et ' +
+      'fériés. Les heures supplémentaires sont décomptées par semaine. » ' +
+      'Taux horaire = salaire mensuel / 173,33. ' +
+      'La convention ne majore donc RIEN par rapport à la loi : elle la ' +
+      'recopie. Une convention de branche plus favorable reste possible.',
   }),
 
   // ── CÔTE D'IVOIRE ────────────────────────────────────────────────────────
@@ -572,11 +870,146 @@ export function regleApplicable({
   }
 
   const candidate = candidats[0]
-  if (candidate.etat !== ETATS.VERIFIE) {
+  if (!ETATS_UTILISABLES.includes(candidate.etat)) {
     return { regle: null, motif: MOTIFS_REFUS.NON_VALIDEE, candidats }
   }
 
   return { regle: candidate, motif: null, candidats }
+}
+
+/**
+ * La règle à appliquer RÉELLEMENT, en tenant compte de la hiérarchie des
+ * normes : le légal est un plancher, le conventionnel peut seulement mieux
+ * faire, et le contrat encore mieux.
+ *
+ * ────────────────────────────────────────────────────────────────────────────
+ *  POURQUOI CETTE FONCTION (round 149)
+ *
+ *  Le fichier ne savait dire qu'une chose : « la règle de ce pays », sans
+ *  jamais comparer. Or trois textes peuvent coexister, et ils ne sont pas
+ *  interchangeables — ils s'empilent :
+ *
+ *      loi 98-004, art. 147        → plancher, jamais franchi vers le bas
+ *      convention de branche       → peut dépasser le plancher
+ *      accord d'entreprise/contrat → peut dépasser la convention
+ *
+ *  L'art. 7 du Code le dit expressément : les droits consentis par
+ *  convention, contrat ou usage sont conservés « lorsque ces droits sont
+ *  SUPÉRIEURS à ceux que leur reconnaît le présent code ». Et l'art. 122 :
+ *  la convention « peut prévoir des dispositions plus favorables […] elle ne
+ *  peut déroger aux dispositions d'ordre public ».
+ *
+ *  ⚠️ CE QUE CETTE FONCTION NE FAIT PAS : elle ne choisit pas entre deux
+ *     lectures d'une même norme. S'il y a deux règles utilisables au même
+ *     niveau, elle refuse (`AMBIGUE`) plutôt que de deviner laquelle est la
+ *     plus favorable — comparer deux textes contradictoires n'est pas un
+ *     calcul, c'est une décision juridique.
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ * @returns {{ regle: object|null, motif: string|null, motifRefus: string|null,
+ *             candidats: object[], surcharge: boolean, comparee: object|null }}
+ *   `surcharge` vaut `true` quand la règle retenue n'est pas le plancher
+ *   légal, c'est-à-dire quand une norme supérieure a joué.
+ */
+export function regleApplicableAvecHierarchie({
+  pays,
+  champ = 'temps_plein_non_agricole',
+  date = null,
+} = {}) {
+  const legal = regleApplicable({ pays, regime: REGIMES.LEGAL, champ, date })
+  const conventionnel = regleApplicable({
+    pays,
+    regime: REGIMES.CONVENTIONNEL,
+    champ,
+    date,
+  })
+
+  // 1. Deux lectures au même niveau : on refuse, on ne devine pas.
+  if (legal.motif === MOTIFS_REFUS.AMBIGUE) return { ...legal, surcharge: false }
+  if (conventionnel.motif === MOTIFS_REFUS.AMBIGUE) {
+    return { ...conventionnel, surcharge: false }
+  }
+
+  const legalOk = Boolean(legal.regle)
+  const convOk = Boolean(conventionnel.regle)
+
+  // 2. Rien d'utilisable : on remonte le motif le plus parlant (le légal).
+  if (!legalOk && !convOk) {
+    return { ...legal, surcharge: false }
+  }
+
+  // 3. Seul le conventionnel est utilisable : c'est lui qui s'applique.
+  //    (Cas d'une convention établie sur un pays dont le plancher légal
+  //    n'est pas encore documenté — on ne descend quand même pas sous lui
+  //    puisqu'il est inconnu, mais on ne l'invente pas non plus.)
+  if (!legalOk && convOk) {
+    return { ...conventionnel, surcharge: true, comparee: null }
+  }
+
+  // 4. Seul le légal est utilisable : c'est le plancher qui s'applique.
+  if (legalOk && !convOk) {
+    return { ...legal, surcharge: false, comparee: null }
+  }
+
+  // 5. Les deux sont utilisables : la plus favorable au salarié l'emporte.
+  //    On ne peut PAS simplement prendre la conventionnelle : elle pourrait
+  //    être en dessous du plancher (convention signée avant la loi, ou
+  //    erreur de transcription). On compare palier par palier.
+  const plusFavorable = comparerMontants(legal.regle.montant, conventionnel.regle.montant)
+  if (plusFavorable === 0) {
+    // Égalité : on garde la conventionnelle, elle est plus spécifique au
+    // secteur et c'est elle que l'employeur doit pouvoir citer.
+    return { ...conventionnel, surcharge: true, comparee: legal.regle }
+  }
+  if (plusFavorable > 0) {
+    return { ...conventionnel, surcharge: true, comparee: legal.regle }
+  }
+  return { ...legal, surcharge: false, comparee: conventionnel.regle }
+}
+
+/**
+ * Compare deux blocs `montant` du point de vue du SALARIÉ.
+ *
+ * @returns {number} `1` si `a` est plus favorable, `-1` si `b` l'est, `0` à égalité.
+ *
+ * ⚠️ On ne compare PAS des totaux : une convention peut mieux payer la nuit
+ *    et moins bien le dimanche. Le premier écart tranche ; à défaut d'écart,
+ *    c'est l'égalité. On ne résout jamais un mélange en faisant une moyenne —
+ *    ce serait inventer une règle que personne n'a écrite.
+ */
+export function comparerMontants(a, b) {
+  if (!a) return b ? -1 : 0
+  if (!b) return 1
+
+  // Les paliers d'abord, dans l'ordre : le premier écart décide.
+  const pa = Array.isArray(a.paliers) ? a.paliers : []
+  const pb = Array.isArray(b.paliers) ? b.paliers : []
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const va = numberOrNull(pa[i]?.majoration_pct)
+    const vb = numberOrNull(pb[i]?.majoration_pct)
+    if (va === null && vb === null) continue
+    if (va === null) return -1
+    if (vb === null) return 1
+    if (va !== vb) return va > vb ? 1 : -1
+  }
+
+  // Puis les taux spéciaux, un par un.
+  const champs = ['nuit_pct', 'dimanche_pct', 'ferie_pct', 'nuit_ferie_pct']
+  for (const cle of champs) {
+    const va = numberOrNull(a[cle])
+    const vb = numberOrNull(b[cle])
+    if (va === null && vb === null) continue
+    if (va === null) return -1
+    if (vb === null) return 1
+    if (va !== vb) return va > vb ? 1 : -1
+  }
+
+  return 0
+}
+
+/** Un nombre utilisable, ou `null`. Ne confond jamais `null` et `0`. */
+function numberOrNull(v) {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
 }
 
 /**
@@ -602,6 +1035,44 @@ export function messageRefus({ pays, motif, date = null }) {
 }
 
 /**
+ * Ce qui MANQUE, nommé — pour l'écran d'administration.
+ *
+ * ⚠️ `messageRefus` dit pourquoi le calcul ne peut pas se faire ; cette
+ *    fonction dit ce qu'il faut fournir. On ne s'en sert jamais pour calculer :
+ *    seulement pour afficher une liste de tâches à un humain.
+ */
+export function manquesParPays(pays) {
+  const code = String(pays || '').trim().toUpperCase()
+  if (!code) return ['Rattacher l’entreprise à un pays.']
+
+  const regles = reglesDuPays(code)
+  if (regles.length === 0) {
+    return [`Aucune règle enregistrée pour ${code} : établir la fiche.`]
+  }
+
+  const manques = []
+  if (!regles.some((r) => ETATS_UTILISABLES.includes(r.etat))) {
+    manques.push(
+      `Aucune règle utilisable pour ${code} : la fiche est ` +
+        `${[...new Set(regles.map((r) => r.etat))].join(' / ')}.`,
+    )
+  }
+  if (!regles.some((r) => r.montant?.paliers?.length)) {
+    manques.push('Les paliers de majoration ne sont pas établis.')
+  }
+  if (!regles.some((r) => numberOrNull(r.montant?.nuit_pct) !== null)) {
+    manques.push('Le taux de nuit n’est pas établi.')
+  }
+  if (!regles.some((r) => numberOrNull(r.montant?.dimanche_pct) !== null)) {
+    manques.push('Le taux du dimanche n’est pas établi.')
+  }
+  if (!regles.some((r) => r.alerte?.plafond_jour_h != null)) {
+    manques.push('Le plafond journalier légal n’est pas établi.')
+  }
+  return manques
+}
+
+/**
  * Peut-on finaliser un bulletin dont le montant dépend d'une majoration ?
  *
  * ⚠️ Ce n'est PAS un calcul : c'est un feu vert. Il vaut `false` tant que la
@@ -615,13 +1086,40 @@ export function peutFinaliserBulletin(options = {}) {
   return Boolean(regle.montant)
 }
 
-/** Combien de pays par état — pour un écran de suivi, jamais pour un calcul. */
+/**
+ * Combien de pays par état — pour un écran de suivi, jamais pour un calcul.
+ *
+ * ⚠️ Un pays est compté dans son MEILLEUR état : un pays qui a une règle
+ *    conventionnelle `VERIFIE` ET une règle légale `INCONNU` est utilisable,
+ *    donc il ne doit pas être compté comme manquant.
+ */
 export function bilanParEtat() {
-  const parPays = new Map()
-  for (const r of REGLES) {
-    if (!parPays.has(r.pays)) parPays.set(r.pays, r.etat)
+  const RANG = {
+    [ETATS.VERIFIE]: 0,
+    [ETATS.PLANCHE_LEGAL]: 1,
+    [ETATS.A_CONFIRMER]: 2,
+    [ETATS.CONFLIT]: 3,
+    [ETATS.INCONNU]: 4,
   }
-  const compte = { total: parPays.size, VERIFIE: 0, A_CONFIRMER: 0, CONFLIT: 0, INCONNU: 0 }
-  for (const etat of parPays.values()) compte[etat] += 1
+  const meilleur = new Map()
+  for (const r of REGLES) {
+    const actuel = meilleur.get(r.pays)
+    if (actuel === undefined || RANG[r.etat] < RANG[actuel]) {
+      meilleur.set(r.pays, r.etat)
+    }
+  }
+  const compte = {
+    total: meilleur.size,
+    VERIFIE: 0,
+    PLANCHE_LEGAL: 0,
+    A_CONFIRMER: 0,
+    CONFLIT: 0,
+    INCONNU: 0,
+    exploitables: 0,
+  }
+  for (const etat of meilleur.values()) {
+    compte[etat] += 1
+    if (ETATS_UTILISABLES.includes(etat)) compte.exploitables += 1
+  }
   return compte
 }

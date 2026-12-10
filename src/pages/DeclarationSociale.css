@@ -1,0 +1,285 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LA DÉCLARATION SOCIALE — feuille de style
+
+   ⚠️ Aucune couleur de pays, aucun accent décoratif : l'écran porte une
+   obligation légale, il doit se lire comme un document, pas comme une
+   présentation. Les seules couleurs sont des SENS : rouge bloquant, ocre
+   avertissement, vert prouvé.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.decl-page {
+  padding: 24px 28px 64px;
+  max-width: 1120px;
+  margin: 0 auto;
+  color: var(--texte-principal, #1a1a1a);
+}
+
+.decl-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.decl-entete h1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1.35rem;
+  font-weight: 650;
+  margin: 0 0 4px;
+}
+
+.decl-sous-titre {
+  margin: 0;
+  font-size: .86rem;
+  opacity: .68;
+}
+
+.decl-actions { display: flex; gap: 8px; }
+
+.decl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, .32);
+  background: transparent;
+  color: inherit;
+  font-size: .84rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.decl-btn:hover:not(:disabled) { background: rgba(128, 128, 128, .1); }
+.decl-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.decl-btn-primaire {
+  background: #1f6f4a;
+  border-color: #1f6f4a;
+  color: #fff;
+}
+.decl-btn-primaire:hover:not(:disabled) { background: #185a3c; }
+
+.decl-tourne { animation: decl-rotation 1s linear infinite; }
+@keyframes decl-rotation { to { transform: rotate(360deg); } }
+
+/* ── Les cartes ── */
+.decl-carte {
+  background: var(--surface-carte, #fff);
+  border: 1px solid rgba(128, 128, 128, .18);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+
+.decl-carte h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: .98rem;
+  font-weight: 620;
+  margin: 0 0 12px;
+}
+
+.decl-carte-refus { border-color: rgba(180, 120, 20, .42); background: rgba(180, 120, 20, .055); }
+.decl-carte-discrete { background: transparent; border-style: dashed; }
+
+.decl-motif { margin: 0 0 10px; font-size: .88rem; line-height: 1.55; }
+
+.decl-a-faire {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: .84rem;
+  line-height: 1.6;
+  opacity: .85;
+}
+
+/* ── Les champs de période ── */
+.decl-champs { display: flex; gap: 14px; flex-wrap: wrap; }
+
+.decl-champs label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: .76rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  opacity: .78;
+}
+
+.decl-champs select {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(128, 128, 128, .35);
+  background: transparent;
+  color: inherit;
+  font-size: .88rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ── Les notes ── */
+.decl-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 12px 0 0;
+  font-size: .8rem;
+  line-height: 1.55;
+  opacity: .8;
+}
+.decl-note svg { flex: 0 0 auto; margin-top: 2px; }
+.decl-note-forte { opacity: 1; color: #a33; font-weight: 550; }
+.decl-note-avert { opacity: 1; color: #8a5d0f; }
+
+/* ── Les références légales ── */
+.decl-refs { list-style: none; margin: 0; padding: 0; }
+
+.decl-refs li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, .12);
+  font-size: .85rem;
+}
+.decl-refs li:last-child { border-bottom: 0; }
+
+.decl-ref-texte { flex: 1 1 320px; }
+.decl-refs a { font-size: .78rem; }
+
+.decl-pastille {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: .7rem;
+  font-weight: 650;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.decl-pastille-lue { background: rgba(31, 111, 74, .14); color: #1f6f4a; }
+.decl-pastille-non-lue { background: rgba(128, 128, 128, .16); color: inherit; opacity: .75; }
+
+/* ── Les tableaux ── */
+.decl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .82rem;
+}
+
+.decl-table th {
+  text-align: left;
+  padding: 6px 8px;
+  font-weight: 650;
+  font-size: .76rem;
+  letter-spacing: .03em;
+  border-bottom: 1px solid rgba(128, 128, 128, .3);
+}
+
+.decl-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(128, 128, 128, .1);
+  font-variant-numeric: tabular-nums;
+}
+
+.decl-table-entete th {
+  width: 34px;
+  text-align: center;
+  border-bottom: 0;
+}
+
+.decl-libelle { opacity: .72; }
+.decl-valeur { font-weight: 600; }
+
+.decl-vide {
+  color: #a33;
+  font-style: italic;
+  opacity: .9;
+}
+
+.decl-scroll { overflow-x: auto; }
+.decl-scroll .decl-table { min-width: 720px; }
+.decl-scroll .decl-table th,
+.decl-scroll .decl-table td { text-align: right; }
+.decl-scroll .decl-table td:first-child,
+.decl-scroll .decl-table th:first-child { text-align: left; }
+
+.decl-dim {
+  margin-left: auto;
+  font-size: .74rem;
+  font-weight: 500;
+  opacity: .6;
+  letter-spacing: 0;
+}
+
+/* ── Les alertes ── */
+.decl-alertes { list-style: none; margin: 0; padding: 0; }
+
+.decl-alerte {
+  padding: 8px 11px;
+  border-radius: 7px;
+  margin-bottom: 7px;
+  font-size: .83rem;
+  line-height: 1.5;
+}
+
+.decl-alerte-bloquant { background: rgba(170, 40, 40, .1); border-left: 3px solid #a33; }
+.decl-alerte-avertissement { background: rgba(180, 120, 20, .1); border-left: 3px solid #b47814; }
+
+/* ── L'écart de taux ── */
+.decl-ecart {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.decl-ecart > div { display: flex; flex-direction: column; gap: 3px; }
+
+.decl-etiquette {
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  opacity: .6;
+}
+
+.decl-ecart strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+
+.decl-bandeau {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  margin-bottom: 14px;
+  font-size: .86rem;
+}
+
+.decl-bandeau-rouge { background: rgba(170, 40, 40, .12); color: #a33; }
+
+/* ── Mode sombre ── */
+@media (prefers-color-scheme: dark) {
+  .decl-page { color: #e8e8e8; }
+  .decl-carte { background: rgba(255, 255, 255, .035); }
+  .decl-carte-refus { background: rgba(180, 120, 20, .1); }
+  .decl-btn-primaire { background: #2a8a5e; border-color: #2a8a5e; }
+}
+
+/* ── Petits écrans ── */
+@media (max-width: 720px) {
+  .decl-page { padding: 16px 14px 48px; }
+  .decl-ecart { gap: 16px; }
+  .decl-actions { width: 100%; }
+  .decl-btn { flex: 1; justify-content: center; }
+}

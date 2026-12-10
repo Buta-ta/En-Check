@@ -1,6 +1,11 @@
 // src/services/payrollService.js
 import { db } from '../lib/db'
 import FeatureService from './featureService'
+import {
+  baremeHebdomadaire,
+  calculerRemunerationLegale,
+} from '../lib/decompteHebdomadaire'
+import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import HolidayService from './holidayService'
 import TaxationService from './taxationService'
 import CurrencyService from './currencyService'
@@ -800,16 +805,32 @@ class PayrollService {
           .gte('end_date', periodStart)
           .eq('status', 'approuve'),
 
-        FeatureService.getOvertimeSettings(enterpriseId),
+        //  ⚠️ Round 168 : les réglages effectifs par entreprise, avec le
+        //     plancher du pays comme défaut. `getOvertimeSettings` seul
+        //     renvoyait le défaut d'usine (25/50) au lieu du taux légal.
+        FeatureService.getOvertimeSettingsParEntreprise(
+          [enterpriseId],
+        ).then(m => m[enterpriseId] || null),
         FeatureService.loadSchedules(enterpriseId),
         HolidayService.getHolidaysForRange(enterpriseId, periodStart, periodEnd),
       ])
+
+      //  ⚖️ ROUND 178 — LE PAYS DE L'ENTREPRISE, POUR QUE LA PAIE LE LISE.
+      //  ⚠️ `country_code` est obligatoire depuis la migration
+      //     `pays_obligatoire_entreprise` ; s'il manque, on rend `null` et la
+      //     paie reste au jour. On ne devine pas un pays.
+      const { data: ent } = await db()
+        .from('enterprises')
+        .select('country_code')
+        .eq('id', enterpriseId)
+        .maybeSingle()
 
       return {
         employees: employeesRes.data || [],
         attendances: attendancesRes.data || [],
         absences: absencesRes.data || [],
         overtimeSettings,
+        countryCode: ent?.country_code || null,
         schedules: schedules || [],
         holidays: holidays || [],
         holidaySet: HolidayService.buildHolidaySet(holidays || []),
@@ -822,6 +843,7 @@ class PayrollService {
         attendances: [],
         absences: [],
         overtimeSettings: FeatureService.getDefaultOvertimeSettings(),
+        countryCode: null, // ⚖️ pays inconnu → la paie reste au jour
         schedules: [],
         holidays: [],
         holidaySet: new Set(),
@@ -906,7 +928,13 @@ class PayrollService {
     holidaySet,
     holidayMap,
     periodStart,
-    periodEnd
+    periodEnd,
+    //  ⚖️ ROUND 178 — LE PAYS ENTRE DANS LE CALCUL DE LA PAIE.
+    //  ⚠️ Avant : `construireSemaine` produisait un `constat_legal`, mais il
+    //     partait dans l'écran de l'employé et la paie ne l'a jamais lu. Une
+    //     entreprise béninoise voyait donc son constat légal à l'écran et se
+    //     faisait payer au jour. Deux vérités, un seul bulletin.
+    { countryCode = null } = {}
   ) {
     const employeeId = employee.id
     const enterpriseId = employee.enterprise_id
@@ -928,6 +956,23 @@ class PayrollService {
 
     const empAttendances = (attendances || []).filter(a => a.employee_id === employeeId)
     const empAbsences = (absences || []).filter(a => a.employee_id === employeeId)
+
+    //  ⚖️ LE BARÈME LÉGAL DU PAYS, LU UNE SEULE FOIS.
+    //
+    //  ⚠️ `decompteHebdoLegal` ne vaut true QUE si la fiche pays déclare ses
+    //     majorations ET que le pays déclare un décompte hebdomadaire. Trois
+    //     cas restent donc au calcul au jour, et c'est voulu :
+    //       · pays inconnu          → on ne sait pas, on ne change rien ;
+    //       · fiche incomplète      → le barème de repli n'est pas la loi ;
+    //       · décompte journalier   → le pays l'a écrit, on le respecte.
+    const baremePays = countryCode
+      ? baremeHebdomadaire(reglesPays(countryCode, DOMAINE_HS))
+      : null
+    const decompteHebdoLegal = Boolean(baremePays && baremePays.source === 'pays')
+    //  ⚠️ Les jours du décompte, avec leur nature. Un dimanche ou un férié
+    //     n'est PAS une heure supplémentaire ordinaire : il a sa majoration
+    //     propre, et le compter ici le paierait deux fois.
+    const joursPourLegal = []
 
     allDaysWorked.forEach(([dateStr, jourMinutes]) => {
       if (jourMinutes <= 0) return
@@ -958,8 +1003,38 @@ class PayrollService {
         holiday,
       })
 
-      totalOvertimeNormalMinutes += Math.round((overtimeResult.overtimeSeconds || 0) / 60)
-      totalOvertimeMajorMinutes += Math.round((overtimeResult.overtimeMajorSeconds || 0) / 60)
+      //  ⚖️ ROUND 178 — ON NE COMPTE PLUS AU JOUR QUAND LA LOI DÉCOMPTE À LA SEMAINE.
+      //
+      //  ⚠️ CE QUI SE PASSAIT AVANT. Cette boucle payait « au-delà de 8 h par
+      //     jour ». Une semaine de 4 × 10 h produisait donc 8 h supplémentaires
+      //     alors que la semaine ne dépasse pas 40 h : un trop-payé, silencieux,
+      //     sur chaque bulletin. Une semaine de 5 × 7 h 30 n'en produisait
+      //     aucune alors qu'elle dépasse de 5 h : un sous-payé.
+      //
+      //  ⚠️ CE QUI SE PASSE MAINTENANT. Les heures supplémentaires ne sont plus
+      //     accumulées ici : elles sont calculées UNE FOIS, à la semaine, par
+      //     `calculerRemunerationLegale` (plus bas), sur le volume réel de la
+      //     semaine — y compris quand elle traverse la fin du mois.
+      //
+      //  ⚠️ LA BRANCHE « AU JOUR » RESTE, ET ELLE DOIT RESTER. Un pays sans
+      //     fiche, ou une entreprise qui n'a pas de barème, garde exactement le
+      //     comportement d'avant. Basculer tout le monde d'un coup changerait
+      //     des bulletins de pays dont on n'a pas lu la loi — c'est interdit.
+      if (!decompteHebdoLegal) {
+        totalOvertimeNormalMinutes += Math.round((overtimeResult.overtimeSeconds || 0) / 60)
+        totalOvertimeMajorMinutes += Math.round((overtimeResult.overtimeMajorSeconds || 0) / 60)
+      }
+
+      //  ⚖️ On garde le jour pour le décompte hebdomadaire, avec sa NATURE.
+      //  ⚠️ `decompteHebdoLegal` est connu ici : le test est fait une fois.
+      if (decompteHebdoLegal) {
+        joursPourLegal.push({
+          dateStr,
+          totalSeconds: jourMinutes * 60,
+          estDimanche: isSunday,
+          estFerie: isHoliday,
+        })
+      }
     })
 
     empAbsences.forEach(abs => {
@@ -999,13 +1074,61 @@ class PayrollService {
       }
     })
 
+    //  ⚖️ LA RÉMUNÉRATION LÉGALE — calculée à la semaine, sur la période entière.
+    //
+    //  ⚠️ Le taux horaire vient du salaire de base, qui est ici le seul chiffre
+    //     dont dispose cette fonction. `buildPayrollSlip` a le profil complet ;
+    //     c'est lui qui valorise (voir `calculateOvertimePay`). On prépare donc
+    //     les HEURES et les PALIERS, pas les francs — sauf pour l'écran, où le
+    //     taux horaire est transmis par l'appelant quand il le connaît.
+    //
+    //  ⚠️ Quand le pays décompte à la semaine, la rémunération légale REMPLACE
+    //     les minutes accumulées au jour. Les deux comptabilités ne coexistent
+    //     pas : garder les deux ferait payer les mêmes heures deux fois.
+    let remunerationLegale = null
+    if (decompteHebdoLegal) {
+      remunerationLegale = calculerRemunerationLegale({
+        jours: joursPourLegal,
+        bareme: baremePays,
+        tauxHoraire: 1, // les francs sont calculés par `buildPayrollSlip`
+      })
+      //  ⚠️ `tauxHoraire: 1` rend des lignes à « heures × (1 + taux/100) »,
+      //     c'est-à-dire des ÉQUIVALENTS-HEURES, pas des francs. On les
+      //     reconvertit en heures pures pour que l'appelant multiplie lui-même
+      //     par le vrai taux, une seule fois.
+      if (remunerationLegale?.payable) {
+        for (const l of remunerationLegale.lignes) {
+          l.equivalentHeures = Math.round(l.heures * (1 + l.taux / 100) * 10000) / 10000
+          l.montant = 0
+        }
+        remunerationLegale.total = 0
+      }
+    }
+
+    //  ⚖️ LES SOURCES SONT EXCLUSIVES — l'une OU l'autre, jamais les deux.
+    //
+    //  ⚠️ UNE PREMIÈRE VERSION LES AVAIT MISES EN CONCURRENCE : un `...{...}`
+    //     conditionnel suivi des propriétés historiques. Le spread était donc
+    //     ÉCRASÉ par la ligne suivante, et les minutes légales valaient zéro.
+    //     Le test l'a attrapé (« expected +0 to be 480 »). Les deux sources se
+    //     calculent maintenant dans des variables distinctes, et une seule
+    //     alimente les totaux.
+    const minutesLegalesP1 = Math.round(
+      (remunerationLegale?.parSemaine || []).reduce((a, s) => a + s.palier1, 0) * 60,
+    )
+    const minutesLegalesP2 = Math.round(
+      (remunerationLegale?.parSemaine || []).reduce((a, s) => a + s.palier2, 0) * 60,
+    )
+    const minutesSuppP1 = decompteHebdoLegal ? minutesLegalesP1 : totalOvertimeNormalMinutes
+    const minutesSuppP2 = decompteHebdoLegal ? minutesLegalesP2 : totalOvertimeMajorMinutes
+
     return {
       workedDays,
       workedHolidayDays,
       totalWorkedMinutes,
-      totalOvertimeNormalMinutes,
-      totalOvertimeMajorMinutes,
-      totalOvertimeAllMinutes: totalOvertimeNormalMinutes + totalOvertimeMajorMinutes,
+      totalOvertimeNormalMinutes: minutesSuppP1,
+      totalOvertimeMajorMinutes: minutesSuppP2,
+      totalOvertimeAllMinutes: minutesSuppP1 + minutesSuppP2,
       sundayMinutes,
       holidayMinutes,
       absencesDays,
@@ -1013,6 +1136,8 @@ class PayrollService {
       maladieDays,
       retardsCount,
       retardsMinutes,
+      //  ⚖️ Le détail payable, pour le bulletin ET pour la rectification.
+      remunerationLegale,
       appliedRates: {
         rate_normal: overtimeSettings?.rate_normal ?? 25,
         rate_major: overtimeSettings?.rate_major ?? 50,
@@ -1023,9 +1148,94 @@ class PayrollService {
     }
   }
 
+  /**
+   * D'OÙ VIENNENT LES TAUX DE CETTE PAIE.
+   *
+   * ⚠️ Un taux de 12 % parce que la loi le dit et un taux de 25 % parce que
+   *    c'est le défaut d'usine ne s'affichent pas de la même façon. Le
+   *    bulletin doit pouvoir répondre à « pourquoi 12 ? » — sinon un
+   *    contrôleur ne peut pas distinguer une conformité d'une reprise.
+   */
+  static origineTaux(overtimeSettings) {
+    const d = overtimeSettings && overtimeSettings.__defauts
+    if (!d) return { origine: 'inconnue', source: null, pays: null }
+    return {
+      origine: d.plancher_applique ? 'plancher_pays' : 'defaut_produit',
+      source: d.source || null,
+      pays: d.pays || null,
+    }
+  }
+
+  /**
+   * Ce que la période doit au titre de l'article 147 — en francs.
+   *
+   * ⚠️ SÉPARÉ DE `calculateOvertimePay`, ET PAS UN DOUBLON.
+   *    `calculateOvertimePay` répond à « combien ajouter au brut » pour le
+   *    mode historique. Celle-ci répond à « quel est l'ÉCART entre le payé et
+   *    le dû », pour le recalcul : un bulletin déjà remis a ses montants
+   *    figés, et il faut pouvoir dire de combien il s'écarte.
+   */
+  static calculerHeuresSuppLegales(enCheckData, baseSalary, settings) {
+    const legal = enCheckData?.remunerationLegale
+    if (!legal || !legal.payable) return null
+    const hourlyDivisor = this.safeNumber(settings?.hourly_divisor) || 173.33
+    const hourlyRate = this.safeNumber(baseSalary) / hourlyDivisor
+    if (!(hourlyRate > 0)) return null
+
+    const lignes = legal.lignes.map((l) => ({
+      code: l.code,
+      heures: l.heures,
+      taux: l.taux,
+      montant: Math.round(hourlyRate * l.equivalentHeures),
+      article: l.article || legal.bareme?.article || null,
+    }))
+
+    return {
+      lignes,
+      total: lignes.reduce((a, l) => a + l.montant, 0),
+      heuresSupp: legal.heuresSupp,
+      heuresDejaPayees: legal.heuresDejaPayees,
+      parSemaine: legal.parSemaine,
+      bareme: legal.bareme,
+    }
+  }
+
   static calculateOvertimePay(enCheckData, baseSalary, settings, overtimeSettings) {
+    const { origine } = this.origineTaux(overtimeSettings)
     const hourlyDivisor = this.safeNumber(settings.hourly_divisor) || 173.33
     const hourlyRate = baseSalary / hourlyDivisor
+
+    //  ⚖️ ROUND 178 — LA VOIE LÉGALE, QUAND LE PAYS DÉCOMPTE À LA SEMAINE.
+    //
+    //  ⚠️ ELLE PASSE AVANT TOUT LE RESTE, ET ELLE RETOURNE.
+    //     Si l'on continuait ensuite dans le calcul à deux taux fixes, on
+    //     ajouterait les heures supplémentaires « au jour » aux heures légales
+    //     déjà comptées — exactement le double paiement que ce round corrige.
+    const legal = enCheckData?.remunerationLegale
+    if (legal && legal.payable && Array.isArray(legal.lignes) && legal.lignes.length > 0) {
+      const lignes = legal.lignes.map((l) => ({
+        code: l.code,
+        label: `${l.libelle} — ${l.heures} h × ${this.formatMoney(hourlyRate * (1 + l.taux / 100))}`,
+        amount: Math.round(hourlyRate * l.equivalentHeures),
+        hours: l.heures,
+        rate: l.taux,
+        source: 'encheck',
+        source_taux: {
+          origine: 'plancher_pays',
+          source: legal.bareme?.source || null,
+          article: l.article || legal.bareme?.article || null,
+        },
+      }))
+      return { lines: lignes, totalPay: lignes.reduce((a, l) => a + l.amount, 0) }
+    }
+
+    //  ⚠️ Une période sans heure supplémentaire légale ne doit RIEN verser.
+    //     Sans ce retour, on tomberait dans le calcul au jour ci-dessous, qui
+    //     a encore ses minutes à zéro — mais un futur appelant qui les
+    //     remplirait ferait réapparaître un paiement qu'on vient d'écarter.
+    if (legal && legal.payable) {
+      return { lines: [], totalPay: 0 }
+    }
 
     const rateNormal = (overtimeSettings?.rate_normal ?? 25) / 100
     const rateMajor = (overtimeSettings?.rate_major ?? 50) / 100
@@ -1052,6 +1262,7 @@ class PayrollService {
         hours: overtimeNormalHours,
         rate: overtimeSettings?.rate_normal ?? 25,
         source: 'encheck',
+        source_taux: origine,
       })
     }
 
@@ -1063,6 +1274,7 @@ class PayrollService {
         hours: overtimeMajorHours,
         rate: overtimeSettings?.rate_major ?? 50,
         source: 'encheck',
+        source_taux: origine,
       })
     }
 
@@ -1074,6 +1286,7 @@ class PayrollService {
         hours: sundayHours,
         rate: overtimeSettings?.rate_sunday ?? 100,
         source: 'encheck',
+        source_taux: origine,
       })
     }
 
@@ -1085,6 +1298,7 @@ class PayrollService {
         hours: holidayHours,
         rate: overtimeSettings?.rate_holiday ?? 100,
         source: 'encheck',
+        source_taux: origine,
       })
     }
 

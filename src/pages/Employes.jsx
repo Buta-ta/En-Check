@@ -31,6 +31,7 @@ import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import EmployesLoadingScreen from '../components/EmployesLoadingScreen'
 import { grouperAbsences } from '../utils/barresSemaine'
 import CurrencyService from '../services/currencyService'
+import { texteGenreObligatoire } from '../lib/eligibilitePays'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import CarteEmploye from '../components/equipes/CarteEmploye'
 import PancarteEnseigne from '../components/parcours/PancarteEnseigne'
@@ -379,6 +380,16 @@ export default function Employes() {
   //  personne : sans cela, on perdait son fuseau et sa devise — et la
   //  semaine comme le coût se calculaient avec les réglages d'une autre.
   const [entreprises, setEntreprises] = useState([])
+  /**
+   * LE PAYS DE L'ENTREPRISE — et pas « le Bénin ».
+   *
+   * ⚠️ L'écran écrivait les articles du code béninois en dur dans son
+   *    message d'erreur. Le jour où une entreprise est congolaise, ce texte
+   *    devient faux : il cite des articles qui ne la régissent pas.
+   *    `eligibilite()` lit la fiche du pays et rend le bon texte — ou dit
+   *    qu'il n'y a pas de règle.
+   */
+  const codePays = entreprises?.[0]?.country_code || null
   const [plannings, setPlannings] = useState([])
   // Le bouton du titre déclenche la création dans la vue affichée.
   const [signalCreationEquipe, setSignalCreationEquipe] = useState(0)
@@ -693,7 +704,7 @@ export default function Employes() {
       if (isSuperAdmin) {
         const { data: entreprisesData } = await supabase
           .from('enterprises')
-          .select('id, name, code, logo_url, primary_color, is_active')
+          .select('id, name, code, logo_url, primary_color, is_active, country_code')
           .eq('is_active', true)
           .order('name')
         setEntreprises(entreprisesData || [])
@@ -979,6 +990,34 @@ export default function Employes() {
   const handleSave = async () => {
     try {
       if (!formData.first_name || !formData.last_name) { toast.error('Le prénom et le nom sont obligatoires'); return }
+      /*  ⚠️ LE GENRE EST OBLIGATOIRE À LA CRÉATION — et c'est une décision de
+       *     droit, pas une préférence de formulaire.
+       *
+       *     Le code du travail béninois interdit de prendre en compte « le
+       *     sexe » SAUF pour les textes qui protègent les femmes (art. 4). Le
+       *     congé de maternité (art. 170-173) est dans cette exception : sans
+       *     genre, il ne s'applique à personne, et avec un genre supposé, il
+       *     s'applique au hasard.
+       *
+       *     ⚠️ On ne l'exige QUE s'il manque : un salarié déjà enregistré sans
+       *     genre (9 sur 12 chez En-Nous) doit rester modifiable. Bloquer une
+       *     correction de numéro de téléphone parce que le genre de 2019
+       *     manque, c'est punir l'utilisateur pour un défaut du produit. */
+      if (!editingEmployee || !editingEmployee.gender) {
+        if (!formData.gender) {
+          //  ⚠️ LE MESSAGE VIENT DU PAYS, PLUS DE L'ÉCRAN (round 168).
+          //     L'écran écrivait « art. 170 à 173 » en dur : le jour où un
+          //     autre pays protège la maternité par d'autres articles, ou
+          //     n'en protège aucune, ce texte devenait faux sans que
+          //     personne ne le voie. `eligibilitePays` lit la fiche.
+          //  Le domaine est nommé par l'APPELANT : le module ne suppose rien.
+          toast.error(
+            texteGenreObligatoire(codePays, 'femmes_enceintes'),
+            { duration: 8000 },
+          )
+          return
+        }
+      }
       if (!editingEmployee && !formData.pin) { toast.error('Le code PIN est obligatoire pour un nouvel employé'); return }
       if (formData.pin && formData.pin.length !== 4) { toast.error('Le code PIN doit contenir 4 chiffres'); return }
 

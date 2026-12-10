@@ -1,0 +1,2163 @@
+/**
+ * LE BÉNIN — sa fiche, ses formes, ses textes
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ CE FICHIER EST DE LA DONNÉE, PAS DE LA LOGIQUE.
+ *
+ *   Il ne calcule rien. Il DÉCLARE ce que le Bénin exige, sous quelle forme,
+ *   d'après quel texte, et avec quel niveau de preuve. Le socle
+ *   (`src/lib/socleJuridique.js`) sait quoi faire de ces déclarations.
+ *
+ *   Conséquence directe : ajouter le Congo ne demandera pas de toucher à ce
+ *   fichier, ni d'en copier un autre. Ce sera un `cg.js` à côté.
+ *
+ * ⚠️ CE QUI EST PROPRE AU BÉNIN, ET QUI NE SE TRANSPOSE PAS
+ *
+ *   · La déclaration sociale s'appelle CNSS et a 5 + 13 colonnes.
+ *     Au Congo les cotisations s'appellent PVID, PF, AT_MP, CAMU — et le
+ *     format sera autre. C'est pour cela que le format est ICI, pas dans le
+ *     code.
+ *
+ *   · L'accident se déclare en 48 heures, à DEUX destinataires (l'inspecteur
+ *     du travail ET la Caisse). Ce n'est pas une constante universelle.
+ *
+ *   · Le registre d'employeur a trois fascicules. C'est un arrêté béninois.
+ */
+
+import {
+  PREUVE, NATURE, ETAT_PAYS, FORME_DECLARATION, PERIODICITE,
+  DECLENCHEUR, TYPES_CHAMP,
+} from '../../lib/socleJuridique'
+
+/** Le pays. Ces quatre champs suffisent à interpréter tous les montants. */
+export const BJ = Object.freeze({
+  pays: 'BJ',
+  nom: 'Bénin',
+  devise: 'XOF',
+  langue: 'fr',
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LES SOURCES — chaque texte avec ce qu'on en a RÉELLEMENT fait
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const SOURCES_BJ = Object.freeze([
+  {
+    cle: 'code_travail',
+    nature: NATURE.LOI,
+    reference: 'Loi n° 98-004 du 27 janvier 1998 portant Code du travail en République du Bénin',
+    preuve: PREUVE.LU,
+    //  ⚠️ ROUND 172 — LE PDF DU MINISTÈRE S'ARRÊTE À L'ARTICLE 132.
+    //     Il ne contient pas les articles 141-173, pourtant déclarés lus.
+    //     La source qui porte réellement le texte complet est celle-ci.
+    url: 'https://anssfd.bj/wp-content/uploads/2023/12/Benin-Code-du-travail.pdf',
+    url_secours: 'https://preprodmtfp.gouv.bj/pprod-sitewebapi/storage/docs/2411050055-881pdf.pdf',
+    editeur: 'Ministère du Travail et de la Fonction publique (Bénin)',
+    lu:
+      'Articles 1 à 180, dont 141 à 173 cités VERBATIM dans le PDF anssfd.bj : '
+      + 'durée du travail (141-152), travail de nuit (153-155), repos hebdomadaire '
+      + 'et jours fériés (156-157), congés payés (158-165), femmes et enfants '
+      + '(166-173).',
+    ne_dit_pas: [
+      "L'article 167 ne relève pas du droit béninois : c'est le comité de sécurité et "
+        + "d'hygiène du code de la RDC. Le registre d'employeur est à l'article 285.",
+      "L'affichage des horaires n'est pas à l'article 142 mais à l'article 141.",
+      'Aucune durée maximale journalière pour les jeunes : elle renvoie à des décrets.',
+      "L'article 157 renvoie les JOURS FÉRIÉS à « une loi spécifique » : le code du "
+        + 'travail ne les fixe pas, et ce produit ne les déduit pas de lui.',
+      //  ⚠️ Deux erreurs de sources secondaires, corrigées par le texte.
+      "Les majorations d'ancienneté des congés sont de 2 / 4 / 6 jours après 20, 25 "
+        + 'et 30 ans (art. 158, al. 3). Plusieurs sites annoncent « 15 / 20 / 25 ans » : '
+        + "c'est faux, et un calcul de solde bâti dessus serait faux de cinq ans.",
+      "Le supplément « mères de famille » n'est PAS réservé aux moins de 21 ans dans "
+        + "sa seconde branche : au-delà de 21 ans il s'applique « à compter du "
+        + 'quatrième enfant à charge » (art. 158, al. 4).',
+      //  ⚠️ ROUND 172 — CONTRADICTION NON ARBITRÉE SUR LE DÉCOMPTE DES HS.
+      //     La règle `decompte: 'hebdomadaire'` de la fiche 147 repose sur
+      //     l'article 147 TEL QUE RECOPIÉ par nos sources secondaires
+      //     (AfricaPaieRH, CCT art. 66, blogs paie). Une de ces recopies
+      //     contient une phrase qui CHANGERAIT la règle :
+      //         « Les heures supplémentaires sont décomptées à la semaine
+      //           OU LE JOUR. »
+      //     Si cette phrase est dans le texte, le décompte au jour n'est pas
+      //     un écart à la loi : c'est une des deux bases légales possibles.
+      //     Nous ne l'avons PAS lue dans un texte officiel : le PDF du
+      //     ministère s'arrête à l'art. 132, et NATLEX a migré son webtext.
+      //     Tant que ce n'est pas tranché, `decompteConforme()` compare à
+      //     'hebdomadaire' — donc la fiche NE DOIT PAS être présentée comme
+      //     un fait établi, mais comme la lecture majoritaire, à confirmer.
+      //  ⚠️ ROUND 172 — TRANCHÉ PAR LA LECTURE, PAS PAR LE DOUTE.
+      //     Plusieurs sites attribuent à l'article 147 la phrase « Les heures
+      //     supplémentaires sont décomptées à la semaine OU LE JOUR ». ELLE
+      //     N'Y EST PAS. L'article 147 se lit, dans le PDF ci-dessus :
+      //
+      //        « a) Heures supplémentaires de jour : 12 % du taux horaire de
+      //          la 41e à la 48e heure ; 35 % du taux horaire au-delà de la
+      //          48e heure ; 50 % du taux horaire les dimanches et jours
+      //          fériés. b) Heures supplémentaires de nuit : 50 % du taux
+      //          horaire en semaine ; 100 % les dimanches et jours fériés. »
+      //
+      //     La phrase « à la semaine ou le jour » est un copier-coller : elle
+      //     apparaît MOT POUR MOT sur les pages d'autres pays du même site
+      //     (Guinée notamment). C'est une recopie inter-pays, pas du droit
+      //     béninois.
+      //
+      //     Reste que l'article 147 ne dit pas lui-même « à la semaine » : le
+      //     décompte hebdomadaire se DÉDUIT de l'article 142 (durée légale
+      //     PAR SEMAINE) dont la numérotation 41e-48e suit les paliers.
+      'Vérifié au texte (round 172) : l’article 147 ne porte pas la phrase '
+        + '« décomptées à la semaine ou le jour » que plusieurs sites lui '
+        + 'attribuent. Cette phrase est une recopie inter-pays du même éditeur '
+        + '(elle apparaît mot pour mot sur sa fiche Guinée).',
+      'Le décompte hebdomadaire n’est pas écrit dans l’article 147 : il se '
+        + 'déduit de l’article 142, qui fixe la durée légale PAR SEMAINE, que '
+        + 'la numérotation « 41e à 48e heure » vient découper.',
+      //  ⚠️ MANQUE TROUVÉ EN LISANT L'ARTICLE 145 EN ENTIER.
+      'L’article 145, alinéa 1, PRORATISE le contingent de 240 h : « Pour les '
+        + 'salariés employés à durée déterminée une partie de l’année '
+        + 'seulement, ce nombre est réduit proportionnellement à leur temps de '
+        + 'présence dans l’entreprise. » La fiche ne porte pas encore cette '
+        + 'règle : un CDD de six mois n’a pas 240 h de contingent, il en a 120.',
+    ],
+  },
+  {
+    cle: 'registre_employeur_2004',
+    nature: NATURE.ARRETE,
+    reference:
+      "Arrêté n° 470/MFPTRA/DC/SGM/DGT/DNT/SRT du 31 décembre 2004 fixant le modèle "
+      + "et le contenu du registre d'employeur",
+    preuve: PREUVE.RESUME_SEULEMENT,
+    url: 'https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=78902',
+    editeur: 'OIT — NATLEX (BEN-2004-R-78902)',
+    lu: 'Résumé NATLEX : trois fascicules. Articles 1 à 4 reproduits par le PGMO (octobre 2025).',
+    ne_dit_pas: [
+      "Le contenu détaillé de chaque fascicule n'est pas confirmé : les analogues "
+        + 'camerounais et sénégalais ne sont pas béninois.',
+      "La conservation de cinq ans et l'obligation de faire coter et parapher le "
+        + 'registre ne sont PAS confirmées pour le Bénin.',
+    ],
+  },
+  {
+    cle: 'bulletin_paie_2003',
+    nature: NATURE.ARRETE,
+    reference:
+      'Arrêté n° 155/MFPTRA/DC/SGM/DGT/DNT/SRT du 12 juin 2003 fixant la contexture '
+      + 'du bulletin de paie individuel',
+    preuve: PREUVE.LU,
+    url: 'https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=78886',
+    editeur: 'Direction Générale du Travail — Code social et jurisprudence (2012)',
+    lu:
+      'L\'arrêté entier : articles 1er à 6, et les quinze indications de l\'article 3. '
+      + 'Lu le 24/10/2026 dans le recueil de la Direction Générale du Travail.',
+    ne_dit_pas: [
+      "L'arrêté ne fixe AUCUN modèle graphique : il énumère des indications, pas "
+        + 'un formulaire. Le produit peut donc établir un bulletin conforme sans '
+        + 'reproduire un imprimé officiel — il n\'y en a pas.',
+      "L'arrêté ne prévoit PAS de mention du genre ni de la situation de famille "
+        + 'au-delà de la « situation matrimoniale » (art. 3). Une donnée de santé '
+        + 'ou de grossesse n\'a rien à faire sur un bulletin de paie.',
+      "L'arrêté ne dit rien de la DURÉE de conservation du bulletin ni de sa "
+        + 'remise dématérialisée : le texte de 2003 suppose un support papier '
+        + 'émargé (art. 4).',
+    ],
+  },
+  {
+    cle: 'decret_98_368',
+    nature: NATURE.DECRET,
+    reference:
+      'Décret n° 98-368 du 4 septembre 1998 fixant les heures d\'équivalence dans '
+      + 'les entreprises régies par le Code du travail',
+    preuve: PREUVE.LU,
+    url: 'https://sgg.gouv.bj/doc/decret-1998-368/',
+    //  ⚠️ ROUND 173 — L'URL PRÉCÉDENTE ÉTAIT CELLE D'UN AUTRE TEXTE.
+    //     Elle pointait vers natlex p3_isn=78886, la MÊME adresse que
+    //     `bulletin_paie_2003` et `arrete_travaux_interdits_2000`. Trois
+    //     textes différents ne peuvent pas avoir une seule fiche pour
+    //     source : au moins deux des trois étaient faux.
+    //     Le Secrétariat général du Gouvernement publie le décret lui-même.
+    editeur: 'Direction Générale du Travail — Code social et jurisprudence (2012)',
+    lu:
+      'Le décret entier : articles 1er à 8, et le tableau des sept secteurs '
+      + 'd\'équivalence. Lu le 24/10/2026 dans le recueil de la Direction '
+      + 'Générale du Travail.',
+    ne_dit_pas: [
+      "L'équivalence n'est PAS une dérogation à 40 heures : elle définit ce que "
+        + 'vaut UNE HEURE dans un métier où le travail est intermittent. Travailler '
+        + '48 heures en hôtellerie ne fait pas 8 heures supplémentaires.',
+      "Le décret ne règle PAS l'amplitude journalière : il plafonne la durée "
+        + 'EFFECTIVE (art. 7), il ne dit pas sur quelle plage horaire elle se '
+        + 'répartit. L\'amplitude reste non fixée.',
+      "L'article 4 protège l'avantage acquis : une entreprise qui pratique MIEUX "
+        + "que l'équivalence ne peut pas s'aligner sur elle. C'est un plancher "
+        + 'dans les deux sens.',
+    ],
+  },
+  {
+    cle: 'arrete_travaux_interdits_2000',
+    nature: NATURE.ARRETE,
+    reference:
+      'Arrêté interministériel n° 132/MFPTRA/MSP/DC/SGM/DT/SST du 7 novembre 2000 '
+      + 'fixant la nature des travaux et les catégories d\'entreprises interdites '
+      + 'aux femmes, aux femmes enceintes et aux jeunes gens, et l\'âge limite '
+      + 'auquel s\'applique l\'interdiction',
+    preuve: PREUVE.LU,
+    url: 'https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=78886',
+    editeur: 'Direction Générale du Travail — Code social et jurisprudence (2012)',
+    lu:
+      'Les articles 1er à 11 : charges maximales (art. 4), travaux interdits aux '
+      + 'femmes (art. 5-6), produits interdits aux femmes enceintes (art. 7), '
+      + 'produits interdits aux femmes enceintes et allaitantes (art. 8), '
+      + 'rayonnements ionisants (art. 9), milieu hyperbare (art. 10), jeunes '
+      + 'travailleurs (art. 11). Lu le 24/10/2026.',
+    /**
+     * ⚠️⚠️ CE TEXTE EST ABROGÉ EN ENTIER — ET LE TEXTE QUI L'ABROGE LE DIT.
+     *
+     *     L'arrêté 2021-096 a été LU au round 160, en PDF natif, sur le site du
+     *     ministère de l'Économie et des Finances. Son article 24 est sans
+     *     ambiguïté :
+     *
+     *       « abroge toutes dispositions antérieures contraires notamment
+     *         celles de l'Arrêté N°132/… du 07 novembre 2000 »
+     *
+     *     Ce n'est donc PAS une abrogation partielle des articles 4 à 6, comme
+     *     on l'avait d'abord déduit d'un résumé de la Banque mondiale. Ce résumé
+     *     ne citait que 4, 5 et 6 parce que ce sont les articles qui posaient
+     *     problème ; l'acte, lui, emporte le texte entier.
+     *
+     *     Conséquence : plus AUCUNE règle ne peut être fondée sur ce texte. Il
+     *     reste enregistré — pour que la fiche sache ce qui a été remplacé et
+     *     par quoi — mais il ne cite plus rien.
+     */
+    abroge_par: {
+      cle: 'arrete_travaux_interdits_2021',
+      reference:
+        'Arrêté interministériel n° 2021-096/MPMEPE/MTFP/MS/DC/SGM/DGT/DSSMST/DPEE/SA/'
+        + '012 SGG21 du 26 août 2021',
+      preuve: PREUVE.LU,
+      articles_remplaces: 'TOUS',
+      article_abrogatif: 'art. 24',
+    },
+    ne_dit_pas: [
+      "⚠️ CE TEXTE EST ENTIÈREMENT ABROGÉ par l'arrêté 2021-096 (art. 24). "
+        + 'Aucune de ses règles ne peut plus être invoquée comme du droit en '
+        + 'vigueur : ni les charges maximales (art. 4), ni les travaux interdits '
+        + 'aux femmes (art. 5).',
+      "Ce qui a DISPARU en 2021 : les charges maximales différentes par sexe "
+        + '(25 kg pour le personnel féminin de 18 ans et plus) et l\'interdiction '
+        + 'faite à TOUTES les femmes de certains travaux. Le titre de l\'arrêté de '
+        + '2021 ne parle plus que de femmes ENCEINTES et ALLAITANTES.',
+      "⚠️ La fiche garde ce texte pour MÉMOIRE, pas pour usage : savoir ce qui a "
+        + "été remplacé évite de le reciter par inadvertance. Un texte abrogé "
+        + "s'enregistre, il ne se cite pas.",
+    ],
+  },
+  {
+    cle: 'arrete_travaux_interdits_2021',
+    nature: NATURE.ARRETE,
+    reference:
+      'Arrêté interministériel n° 2021-096/MPMEPE/MTFP/MS/DC/SGM/DGT/DSSMST/DPEE/SA/'
+      + '012 SGG21 du 26 août 2021 fixant la nature des travaux et les catégories '
+      + "d'entreprises interdites aux femmes enceintes, aux femmes allaitantes et "
+      + "aux jeunes gens et l'âge limite auquel s'applique l'interdiction",
+    preuve: PREUVE.LU,
+    url:
+      'https://finances.bj/wp-content/uploads/2021/09/'
+      + 'Arrete-interministeriel-fixant-la-nature-des-travaux-interdites-aux-femmes-1.pdf',
+    editeur: "Ministère de l'Économie et des Finances (Bénin) — PDF public",
+    lu:
+      "L'arrêté entier : 24 articles, les trois chapitres, et l'article 24 "
+      + 'abrogatif. Lu le 24/10/2026 en PDF natif (texte non océrisé).',
+    ne_dit_pas: [
+      "⚠️ LES FEMMES EN SONT SORTIES. Le chapitre II s'intitule « Travaux "
+        + 'interdits aux femmes enceintes et aux femmes allaitantes » : il n\'y a '
+        + 'plus aucune interdiction fondée sur le seul sexe. Le Bénin a aligné '
+        + "son droit sur la convention 111 de l'OIT.",
+      "L'article 4 ne fixe PLUS de charges maximales : il pose un principe — "
+        + '« les jeunes travailleurs, les femmes enceintes et les femmes '
+        + 'allaitantes ne peuvent être affectés qu\'à des travaux qui ne sont pas '
+        + "susceptibles de porter préjudice à leur sécurité, leur santé, leur "
+        + 'développement et leur progéniture ». Aucun kilogramme.',
+      'Le texte couvre aussi les SERVICES PUBLICS (art. 1er), pas seulement les '
+        + "entreprises privées : c'est plus large que le code du travail seul.",
+      "⚠️ Un seuil chiffré, et un seul : l'exposition aux rayonnements ionisants "
+        + "d'une femme enceinte doit rester SOUS 1 mSv pendant la grossesse "
+        + '(art. 6). Pour une femme allaitante, le retrait est exigé dès qu\'il '
+        + "existe un risque d'exposition INTERNE.",
+      "L'article 8 impose l'immunité pour la rubéole et la toxoplasmose : à "
+        + "défaut, l'affectation est interdite. Le produit ne connaît pas le "
+        + 'statut immunitaire — il ne peut donc pas contrôler cette règle, '
+        + 'seulement la décrire.',
+      "L'arrêté a été pris après avis de la Commission Nationale de Sécurité et "
+        + 'de Santé au Travail en sa session du 08 octobre 2012 — neuf ans avant '
+        + "sa signature. Ce délai n'est pas une erreur de lecture.",
+    ],
+  },
+  {
+    cle: 'code_securite_sociale',
+    nature: NATURE.LOI,
+    reference:
+      'Loi n° 98-019 du 21 mars 2003 portant Code de sécurité sociale en République du Bénin',
+    preuve: PREUVE.LU_PARTIELLEMENT,
+    url: 'https://cnss.bj/wp-content/uploads/2019/11/Benin-Code-securite-sociale-2003-MAJ-2007.pdf',
+    editeur: 'CNSS Bénin (version à jour 2007)',
+    lu: 'Articles 20, 22, 23, 24, 25, 26, 27, 28, 57, 59.',
+    ne_dit_pas: [
+      "L'article 28 n'impose pas l'imprimé de la Caisse : il autorise « des documents "
+        + 'produits par le cotisant ».',
+      "Les taux ne sont pas dans la loi : l'article 24 renvoie à un décret non lu.",
+    ],
+  },
+  {
+    cle: 'cct_2005',
+    nature: NATURE.CONVENTION,
+    reference:
+      'Convention collective générale du travail du 30 décembre 2005 (privé et para-public)',
+    preuve: PREUVE.LU_PARTIELLEMENT,
+    url: 'https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=73371',
+    editeur: 'OIT — NATLEX (BEN-2005-CA-73371)',
+    lu: 'Articles 50, 63, 66. L\'article 66 recopie l\'article 147 du code à l\'identique.',
+    ne_dit_pas: [
+      "AUCUN arrêté d'extension n'a été trouvé : son application à une entreprise non "
+        + "signataire n'est pas démontrée.",
+      'Elle ne peut pas déroger aux dispositions d\'ordre public (art. 122 du code).',
+    ],
+  },
+  {
+    cle: 'cnss_listes_nominatives',
+    nature: NATURE.PRATIQUE_ORGANISME,
+    reference: 'CNSS Bénin — « Les listes nominatives » (format officiel de fichier)',
+    preuve: PREUVE.LU,
+    url: 'https://cnss.bj/les-listes-nominatives/',
+    editeur: 'Caisse nationale de sécurité sociale du Bénin',
+    lu: 'Format : 5 colonnes d\'en-tête, puis 13 colonnes (A à M) par travailleur.',
+    ne_dit_pas: [
+      "Ce n'est pas un texte réglementaire : c'est le format demandé par la Caisse. "
+        + 'Il peut changer sans décret.',
+    ],
+  },
+  {
+    cle: 'cnss_declaration_paiement',
+    nature: NATURE.PRATIQUE_ORGANISME,
+    reference: 'CNSS Bénin — « Déclaration et paiement »',
+    preuve: PREUVE.LU,
+    url: 'https://cnss.bj/declaration-et-paiement/',
+    editeur: 'Caisse nationale de sécurité sociale du Bénin',
+    lu:
+      'Mensuel pour ≥ 20 salariés, trimestriel en dessous. Cotisations dans les '
+      + '15 jours suivant la période. Majoration de 1,50 % par mois de retard.',
+    ne_dit_pas: [
+      'Le délai diffère selon les pages de la CNSS elle-même (15 jours / 10 du mois '
+        + 'suivant) : divergence signalée, non tranchée.',
+    ],
+  },
+  {
+    cle: 'taux_cnss',
+    nature: NATURE.PRATIQUE_ORGANISME,
+    reference:
+      'Taux de cotisation publiés par la Caisse Nationale de Sécurité Sociale du '
+      + "Bénin, en application de l'article 24 de la loi n° 98-019 du 21 mars 2003",
+    preuve: PREUVE.LU,
+    url: 'https://cnss.bj/procedure-de-recouvrement-des-cotisations/',
+    editeur: 'CNSS Bénin — site officiel, rubrique Recouvrement',
+    lu:
+      'La page « Procédure de recouvrement des cotisations », section « Taux de '
+      + 'cotisation » : 9 % · 1 à 4 % · 10 % dont 6,4 % et 3,6 %. Lue le '
+      + '24/10/2026.',
+    /**
+     * ⚠️ CE N'EST PAS UN DÉCRET, ET C'EST LA DIFFÉRENCE QUI COMPTE.
+     *
+     *    L'article 24 de la loi 98-019 dit : « les taux de cotisations sont
+     *    fixés par DÉCRET pris en conseil des ministres après avis du conseil
+     *    d'administration ». Ce décret n'a pas été trouvé.
+     *
+     *    Mais la Caisse elle-même publie ses taux sur son site officiel. Ce
+     *    n'est pas la même chose : un organisme qui APPLIQUE un taux n'est pas
+     *    le texte qui le FIXE. La preuve passe de NON_LU à LU — on a lu quelque
+     *    chose d'officiel — et la NATURE devient PRATIQUE_ORGANISME : l'autorité
+     *    n'est plus celle d'un décret, c'est celle de la Caisse.
+     *
+     *    ⚠️ Conséquence directe : ces taux ne peuvent pas être présentés comme
+     *       « fixés par décret » dans un bulletin ou une déclaration. Ils sont
+     *       ceux qu'applique la Caisse, ce qui suffit pour CALCULER — pas pour
+     *       affirmer un fondement réglementaire.
+     */
+    ce_qui_manque:
+      "Le décret d'application de l'article 24 n'a pas été trouvé. Les taux sont "
+      + "ceux publiés par la Caisse, pas ceux d'un texte réglementaire lu.",
+    /**
+     * ⚠️ ROUND 167 — UNE PISTE, PAS UNE PREUVE. LA DIFFÉRENCE EST TOUT.
+     *
+     *    En cherchant le décret, on est tombé sur un « décret n° 96-488 du
+     *    30 octobre 1996 PORTANT TRANSMISSION à l'Assemblée nationale du
+     *    PROJET de code de sécurité sociale ». Dans le texte du projet
+     *    transmis figurent EXACTEMENT les trois taux publiés aujourd'hui par
+     *    la Caisse : 9 % de prestations familiales, 1 à 4 % de risques
+     *    professionnels, 10 % de pensions dont 3,60 % salarié et 6,40 %
+     *    employeur.
+     *
+     *    ⚠️ CE QUE CELA NE PROUVE PAS. Un projet de loi transmis en 1996 n'est
+     *       pas un décret d'application pris en 2026. Le fait que les mêmes
+     *       chiffres réapparaissent vingt ans plus tard ne dit pas si un décret
+     *       les a repris, ou si la Caisse applique toujours la grille du projet
+     *       initial. On ne peut pas trancher sans le décret.
+     *
+     *    ⚠️ CE QUE CELA PROUVE QUAND MÊME : la grille n'est pas sortie de nulle
+     *       part, elle a un ancêtre écrit et daté. Et cela renforce la règle
+     *       déjà posée — ne jamais écrire « taux fixé par décret » tant que le
+     *       décret n'est pas lu.
+     */
+    piste_documentaire:
+      "Les mêmes taux figurent dans le projet de code de sécurité sociale "
+      + 'transmis par le décret n° 96-488 du 30 octobre 1996 '
+      + '(sgg.gouv.bj/doc/decret-1996-488/download). Piste à instruire, pas une '
+      + "preuve : un projet de 1996 n'est pas un décret d'application.",
+    taux: [
+      {
+        branche: 'Prestations familiales',
+        taux: 9,
+        unite: '% des rémunérations',
+        a_charge_de: 'employeur',
+        note: "comprend les prestations en espèces de l'assurance maternité",
+      },
+      {
+        branche: 'Risques professionnels',
+        taux_min: 1,
+        taux_max: 4,
+        unite: '% des rémunérations',
+        a_charge_de: 'employeur',
+        //  ⚠️ Le taux exact dépend de la nomenclature d'activité de
+        //     l'entreprise. Un chiffre unique par pays est forcément faux pour
+        //     au moins une entreprise : c'est pour cela que la FOURCHETTE est
+        //     déclarée, jamais une moyenne.
+        note: "le taux varie selon la nature de l'activité de l'entreprise",
+      },
+      {
+        branche: 'Pensions (vieillesse, invalidité, survivants)',
+        taux: 10,
+        unite: '% des rémunérations',
+        repartition: [
+          { a_charge_de: 'employeur', taux: 6.4 },
+          { a_charge_de: 'salarie', taux: 3.6 },
+        ],
+      },
+    ],
+    total_maximum: 23,
+    ne_dit_pas: [
+      '⚠️ Ces taux sont publiés par la CAISSE, pas fixés par un décret lu. '
+        + "L'article 24 de la loi 98-019 exige un décret : il n'a pas été "
+        + 'trouvé. La nature de la source est donc PRATIQUE_ORGANISME, pas '
+        + 'DECRET — et le produit ne doit pas écrire « taux fixé par décret ».',
+      "Le taux « risques professionnels » dépend de la nomenclature d'activité : "
+        + 'un chiffre unique par pays est forcément faux pour une entreprise au '
+        + "moins. C'est une fourchette de 1 à 4 %, jamais un taux moyen.",
+      "La Caisse ne publie AUCUN plafond d'assiette sur cette page. Les sources "
+        + 'secondaires annoncent 600 000 FCFA : ce chiffre n\'est adossé à aucun '
+        + 'texte lu, et il ne doit pas servir à plafonner un calcul.',
+      'La loi 98-019 (art. 25) met les prestations familiales et les risques '
+        + "professionnels à la charge EXCLUSIVE de l'employeur. Ce n'est pas une "
+        + "pratique de paie : c'est le texte.",
+    ],
+  },
+
+  // ═════════════════════════════════════════════════════════════════════════
+  //  L'ORDRE SUPRANATIONAL — ce qui vient d'ailleurs et s'impose au Bénin
+  // ═════════════════════════════════════════════════════════════════════════
+  //
+  //  ⚠️ POURQUOI CES TROIS SOURCES ARRIVENT MAINTENANT (round 164).
+  //
+  //     L'OHADA n'est pas une organisation de droit du travail : elle a reçu
+  //     mandat sur le droit des AFFAIRES. Elle ne dit rien de l'embauche, des
+  //     congés, du SMIG ni des heures supplémentaires — et il ne faut pas lui
+  //     faire dire ce qu'elle ne dit pas.
+  //
+  //     Mais elle dit deux choses qui TOUCHENT le salaire, et qui manquaient :
+  //       1. COMMENT on saisit une rémunération (procédure, obligations de
+  //          l'employeur tiers saisi) — la fiche Bénin parlait de « retenues
+  //          pour cessions ou saisies-arrêts » sans jamais dire de quel régime
+  //          il s'agit ;
+  //       2. CE QUE DEVIENT LA CRÉANCE DE SALAIRE quand l'employeur est en
+  //          procédure collective — un super-privilège, mais un super-privilège
+  //          dont le MONTANT renvoie au droit national, qui n'a pas été lu.
+  //
+  //     ⚠️ ET UN PIÈGE DE VERSION, qui explique pourquoi ces sources arrivent
+  //        si tard : l'AUPSRVE a été RÉVISÉ le 17 octobre 2023, en vigueur le
+  //        16 février 2024. Tout ce qu'on lit couramment sur « l'article 177 »
+  //        décrit le texte ABROGÉ de 1998. Les références ci-dessous sont
+  //        celles de la version 2023, vérifiées une par une.
+  {
+    cle: 'aupsrve_2023',
+    nature: NATURE.SUPRANATIONAL,
+    reference:
+      'Acte uniforme portant organisation des procédures simplifiées de '
+      + "recouvrement et des voies d'exécution (AUPSRVE), révisé, adopté à "
+      + 'Kinshasa le 17 octobre 2023',
+    preuve: PREUVE.LU,
+    url: 'https://www.ohada.com/textes-ohada/actes-uniformes.html',
+    editeur: 'OHADA — Secrétariat Permanent',
+    lu:
+      "Articles 174 et 188 dans la version révisée de 2023, en vigueur depuis "
+      + 'le 16 février 2024 (art. 338 ; art. 9 du Traité OHADA). Lus le '
+      + '24/10/2026.',
+    /**
+     * ⚠️ LE TEXTE OFFICIEL DU SECRÉTARIAT PERMANENT EST DERRIÈRE UNE
+     *    AUTHENTIFICATION. Les deux articles ont donc été lus dans une base
+     *    qui reproduit la version 2023 et date chaque article (« en vigueur
+     *    depuis le 16 février 2024 »), avec la mention expresse qu'elle n'a
+     *    pas valeur officielle. C'est un cran en dessous du Journal officiel,
+     *    et ce cran est déclaré ici plutôt que tu.
+     */
+    source_secondaire:
+      "Reproduction de la version 2023 dans la base LexCI : le PDF du "
+      + "Secrétariat Permanent exige une authentification.",
+    portee:
+      "S'applique de plein droit au Bénin, État partie, nonobstant toute "
+      + "disposition contraire de droit interne, antérieure ou postérieure "
+      + "(art. 10 du Traité OHADA).",
+    ne_dit_pas: [
+      "QUELLE FRACTION DU SALAIRE EST SAISISSABLE. L'article 174 pose la "
+        + 'procédure, pas le montant : la proportion est renvoyée aux lois et '
+        + "règlements de chaque État partie. L'OHADA ne fixe aucun taux.",
+      "Le montant de la quotité béninoise : l'article 218 du code du travail "
+        + "renvoie à un décret pris en conseil des ministres, qui n'a pas été lu.",
+      "Rien sur l'embauche, le contrat, la durée du travail, les congés, le "
+        + "SMIG ni les heures supplémentaires : ce n'est pas le domaine de "
+        + "l'OHADA.",
+    ],
+    articles: [
+      {
+        article: 'art. 174',
+        dit:
+          "La saisie des sommes dues à titre de rémunération, quel qu'en soit "
+          + "le montant, ne peut être pratiquée qu'après une tentative de "
+          + 'conciliation devant le président de la juridiction compétente du '
+          + 'domicile du débiteur ou le juge délégué par lui.',
+      },
+      {
+        article: 'art. 188',
+        dit:
+          "L'employeur, tiers saisi, adresse tous les mois au greffe le montant "
+          + 'des sommes retenues sur la rémunération du saisi, sans excéder la '
+          + 'portion saisissable, et joint à chaque versement une note '
+          + 'indiquant les noms des parties, le montant versé, la date et les '
+          + "références de l'acte de saisie.",
+      },
+    ],
+  },
+
+  {
+    cle: 'aupcap_2015',
+    nature: NATURE.SUPRANATIONAL,
+    reference:
+      "Acte uniforme portant organisation des procédures collectives "
+      + "d'apurement du passif (AUPCAP), révisé, adopté à Grand-Bassam le "
+      + '10 septembre 2015',
+    preuve: PREUVE.LU,
+    url:
+      'https://asso.alternaweb.org/cjlpbenin/wp-content/uploads/sites/291/2018/05/'
+      + 'AUPCAP-REVISE-OHADA-fr.pdf',
+    editeur: 'OHADA — texte intégral reproduit (fac-similé du Journal officiel)',
+    lu:
+      "Articles 9, 15, 96 et 166-167 lus le 24/10/2026 dans le texte révisé de "
+      + '2015, en vigueur depuis le 24 décembre 2015.',
+    portee:
+      "S'applique au Bénin, État partie. Ne s'applique qu'aux entreprises en "
+      + 'procédure collective : conciliation, règlement préventif, redressement '
+      + 'judiciaire, liquidation des biens.',
+    ne_dit_pas: [
+      'LE MONTANT DU SUPER-PRIVILÈGE. Il est plafonné « à la fraction '
+        + 'insaisissable définie par les lois et règlements de chaque État '
+        + 'partie » : sans le décret béninois, le plafond reste inconnu.',
+      "Ce qui se passe si l'employeur disparaît sans procédure collective : "
+        + "l'AUPCAP ne s'applique que s'il y a une procédure.",
+      'Rien sur la relation de travail elle-même : le contrat, le salaire dû, '
+        + 'les congés restent régis par le droit béninois.',
+    ],
+    articles: [
+      {
+        article: 'art. 9',
+        dit:
+          "La décision d'ouverture du règlement préventif suspend ou interdit "
+          + "les poursuites individuelles, « à l'exception des créances de "
+          + "salaires et d'aliments ».",
+        consequence:
+          'Un salarié peut poursuivre son employeur en règlement préventif '
+          + 'alors que les autres créanciers sont arrêtés.',
+      },
+      {
+        article: 'art. 15',
+        dit:
+          'Les créanciers de salaires ne peuvent consentir aucune remise, ni '
+          + "se voir imposer un délai qu'ils n'ont pas consenti eux-mêmes ; "
+          + "les délais homologués n'excèdent pas un an pour eux.",
+        consequence:
+          "Le concordat ne peut pas étaler la dette de salaire contre l'avis "
+          + 'du salarié.',
+      },
+      {
+        article: 'art. 96',
+        dit:
+          "Au plus tard dans les dix jours qui suivent la décision d'ouverture, "
+          + 'le syndic paie toutes les créances super privilégiées des '
+          + 'travailleurs, sous déduction des acomptes déjà perçus.',
+        consequence: 'Ce délai de dix jours est un droit, pas une faveur.',
+      },
+      {
+        article: 'art. 166 et 167',
+        dit:
+          'Dans la distribution du prix des immeubles comme des meubles, les '
+          + 'salaires super privilégiés passent avant les créanciers '
+          + 'hypothécaires, gagistes et chirographaires — après les frais de '
+          + 'justice.',
+        consequence:
+          'Un salaire impayé prime une banque garantie par hypothèque, dans la '
+          + 'limite de la fraction insaisissable et des douze derniers mois.',
+      },
+    ],
+  },
+
+  {
+    /**
+     * ⚠️ CE N'EST PAS UNE SOURCE DE DROIT, ET ELLE EXISTE QUAND MÊME.
+     *
+     *    La question du round 164 était : « regarde du côté de l'UEMOA ». La
+     *    réponse est non, et une réponse négative doit être PROUVÉE, sinon le
+     *    prochain round la repose.
+     *
+     *    L'UEMOA a un pouvoir normatif — ses règlements sont directement
+     *    applicables — mais ce pouvoir ne couvre pas le contrat de travail.
+     *    Ses textes sociaux portent sur les mutuelles sociales et la
+     *    protection sociale, et sa stratégie 2026-2035 est une stratégie, pas
+     *    un acte obligatoire. Aucun de ces textes ne dit combien on paie, quand
+     *    on embauche, ni combien d'heures on travaille.
+     */
+    cle: 'uemoa_absent_du_droit_du_travail',
+    nature: NATURE.SUPRANATIONAL,
+    reference:
+      "Droit dérivé de l'UEMOA — règlements et directives sociaux examinés "
+      + 'pour la période 2009-2026',
+    preuve: PREUVE.NON_LU,
+    url: 'https://www.uemoa.int',
+    editeur: 'UEMOA',
+    lu: '',
+    ce_qui_manque:
+      "Aucun acte de l'UEMOA n'a été trouvé qui fixe une règle de contrat de "
+      + "travail, de salaire, de durée du travail, de congé ou de rupture. "
+      + "Cette absence est le résultat de la recherche, pas un oubli.",
+    portee:
+      "Ne fonde rien. Elle est enregistrée pour que l'absence soit vérifiable "
+      + "et ne soit pas rejouée à chaque round.",
+    ne_dit_pas: [
+      "Ne fixe à peu près aucune règle de contrat de travail, de salaire, de "
+        + 'durée du travail ou de congé.',
+      'La libre circulation des ressortissants de la zone relève du protocole '
+        + "de la CEDEAO, pas du droit du travail de l'UEMOA.",
+      'Le règlement n° 07/2009/CM/UEMOA sur la mutualité sociale est un texte '
+        + 'de protection sociale complémentaire : il ne touche pas au contrat.',
+      'La stratégie régionale de protection sociale 2026-2035 est une '
+        + 'stratégie, sans effet obligatoire.',
+    ],
+    pourquoi_quand_meme:
+      "Parce qu'une absence prouvée vaut mieux qu'une question rouverte : si "
+      + "un acte de l'UEMOA touche un jour le contrat de travail, il se "
+      + "déclare ici, avec sa nature — et la fiche n'a pas à être réécrite.",
+  },
+
+  // ═════════════════════════════════════════════════════════════════════════
+  //  LA LOI 2017-05 — LE TEXTE QUI DÉPLACE LE DROIT DU LICENCIEMENT
+  // ═════════════════════════════════════════════════════════════════════════
+  //
+  //  ⚠️ ROUND 165. Le fondateur a déposé le PDF. Il est SCANNÉ : aucune couche
+  //     de texte, pas d'OCR disponible ici. Le texte a donc été lu dans la
+  //     reproduction intégrale du ministère, et CHAQUE chiffre a été recoupé
+  //     sur deux sources indépendantes :
+  //       - le texte reproduit en ligne ;
+  //       - une revue à comité de lecture (Bulletin de droit comparé du
+  //         travail et de la sécurité sociale, n° 3/2017) ;
+  //       - un commentaire article par article (BEC/UAC).
+  //     La preuve est LU_PARTIELLEMENT — et pas LU — parce que le PDF déposé
+  //     n'a pas pu être ouvert.
+  //
+  //  ⚠️ ET SURTOUT : L'ARTICLE FINAL ABROGE LA LOI 90-004 DU 15 MAI 1990.
+  //     La fiche ne la citait pas — vérifié, aucune occurrence. Mais c'est le
+  //     genre de texte qui réapparaît dans un commentaire, et il ne fonde plus
+  //     rien depuis le 29 août 2017.
+  {
+    cle: 'loi_2017_05',
+    nature: NATURE.LOI,
+    reference:
+      "Loi n° 2017-05 du 29 août 2017 fixant les conditions et la procédure "
+      + "d'embauche, de placement de la main-d'œuvre et de résiliation du "
+      + 'contrat de travail en République du Bénin',
+    preuve: PREUVE.LU,
+    url: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+    editeur:
+      "Assemblée nationale du Bénin (PDF officiel, texte natif, servi aussi "
+      + 'par sgg.gouv.bj)',
+    lu:
+      'Les 64 articles, lus intégralement le 24/10/2026 dans le PDF officiel '
+      + "de l'Assemblée nationale, qui porte une couche de texte. Contrôle "
+      + 'fait sur la première et la dernière page (en-tête, date de '
+      + 'promulgation, signatures, article 64 abrogatif).',
+    /**
+     * ⚠️ CE QUI A CHANGÉ AU ROUND 166, ET POURQUOI.
+     *
+     *    Le PDF du Drive reste un scan illisible — cela n'a pas changé. Ce
+     *    qui a changé, c'est qu'il existe un AUTRE fichier : le PDF officiel
+     *    de l'Assemblée nationale, à la même référence, avec une couche de
+     *    texte. Il a été ouvert article par article. La preuve passe donc de
+     *    LU_PARTIELLEMENT à LU — sur ce fichier-là, pas sur celui du Drive.
+     *
+     *    ⚠️ PIÈGE ÉCARTÉ EN CHEMIN : le premier résultat de recherche sur la
+     *       quotité cessible donnait un « décret n° 2014-370 du 18 juin
+     *       2014 » aux taux très précis (33 % saisissable, 35 à 57 % par
+     *       tranches). Il est IVOIRIEN — il se termine par « publié au
+     *       Journal officiel de la République de Côte d'Ivoire ». Ces taux
+     *       n'entrent PAS dans la fiche béninoise.
+     */
+    source_secondaire:
+      "Le PDF du Drive (« L.2017-05.pdf ») reste un scan image, sans couche "
+      + 'de texte. Il n\'a pas resservi : la lecture intégrale vient du PDF '
+      + "officiel de l'Assemblée nationale (documentation-anbenin.org, "
+      + 'média 281), dont le texte est natif.',
+    portee:
+      "Régit les relations entre employeurs et travailleurs exerçant au Bénin. "
+      + "Abroge « toutes dispositions antérieures contraires, notamment celles "
+      + "de l'article 56 de la loi portant organisation judiciaire et la loi "
+      + "n° 90-004 du 15 mai 1990 ». Ce dernier texte ne fonde donc plus rien.",
+    ne_dit_pas: [
+      'Ne fixe NI le SMIG, NI les congés. Elle REPREND, en revanche, la durée '
+        + 'du travail à son article 39 (40 h/semaine, 8 h/jour, 2 400 h/an '
+        + 'dans les exploitations agricoles) — mais avec les chiffres exacts '
+        + 'des articles 142 et 143 du code du travail, sans en changer un '
+        + 'seul. La version antérieure de cette fiche affirmait le contraire : '
+        + 'elle était fausse, et la lecture intégrale l\'a montré.',
+      'Ne dit rien du bulletin de paie ni des cotisations sociales.',
+      'Ne prévoit aucune sanction pénale : les litiges passent par la '
+        + 'conciliation préalable puis la juridiction du travail.',
+    ],
+    articles: [
+      {
+        article: 'art. 13',
+        dit:
+          'Le contrat à durée déterminée « peut être renouvelé indéfiniment ». '
+          + 'Mais à partir du QUATRIÈME terme, toute décision de non-'
+          + "renouvellement est précédée d'un préavis.",
+        consequence:
+          'Une entreprise qui enchaîne les CDD sans préavis au quatrième terme '
+          + 'est en infraction, même si aucun texte ne limite le nombre de '
+          + 'renouvellements.',
+      },
+      {
+        article: 'art. 24',
+        dit:
+          "La modification du contrat est notifiée par écrit ; l'autre partie "
+          + 'dispose de huit jours francs pour réfléchir.',
+        consequence:
+          'Aucune modification ne peut être imposée du jour au lendemain. Huit '
+          + 'jours francs : le délai se compte sans le jour de la notification '
+          + 'ni le dernier jour.',
+      },
+      {
+        article: 'art. 28',
+        dit:
+          'Le licenciement ne peut intervenir que pour un motif légitime. Il '
+          + "est notifié par écrit avec indication du motif. Aucune décision ne "
+          + "peut être prise sans que le travailleur ait pu s'exprimer — SAUF "
+          + 'licenciement collectif pour motif économique.',
+        consequence:
+          "C'est l'ordre des trois actes qui compte : entendre, écrire, "
+          + 'motiver. Un licenciement notifié sans que le salarié ait été '
+          + 'entendu est irrégulier même si le motif est bon.',
+      },
+      {
+        article: 'art. 29',
+        dit:
+          'Le licenciement motivé mais irrégulier en la forme « ne peut être '
+          + 'considéré comme abusif ». Le juge alloue une indemnité qui ne peut '
+          + "excéder DEUX MOIS de salaire brut, et qui n'est due qu'à compter "
+          + "d'UN AN de travail effectif.",
+        consequence:
+          "Deux conséquences pratiques : un salarié de moins d'un an ne touche "
+          + 'rien pour un vice de forme ; et un employeur qui se trompe de '
+          + "forme ne bascule pas dans l'abusif — le plafond est de deux mois.",
+      },
+      {
+        article: 'art. 30 et 31',
+        dit:
+          'Tout licenciement abusif ouvre réparation. La charge de la preuve du '
+          + "motif légitime incombe à l'EMPLOYEUR. La réparation est comprise "
+          + 'entre TROIS et NEUF mois de salaire brut, calculés sur la moyenne '
+          + 'des douze derniers mois.',
+        consequence:
+          'Un plancher de trois mois n\'est pas une fourchette indicative : '
+          + "c'est un minimum que le juge ne peut pas descendre. Cette "
+          + "réparation ne se confond ni avec l'indemnité de préavis, ni avec "
+          + 'celle de licenciement.',
+      },
+      {
+        article: 'art. 34',
+        dit:
+          "La fermeture de l'entreprise, sauf force majeure, ne libère pas "
+          + "l'employeur de l'obligation de respecter le préavis et de verser "
+          + "l'indemnité de licenciement.",
+        consequence:
+          "Fermer n'efface pas la dette de rupture. Une fermeture « pour "
+          + 'raisons économiques » ne dispense de rien.',
+      },
+    ],
+    /**
+     * ⚠️ DEUX CONTRADICTIONS AVEC LE CODE DE 1998, ET ELLES SE RÈGLENT
+     *    PAR LA DATE.
+     *
+     *    La loi est postérieure au code du travail de dix-neuf ans. Son
+     *    article 64 abroge « toutes dispositions antérieures contraires ».
+     *    Quand les deux textes disent autre chose, c'est donc la loi de 2017
+     *    qui s'applique — sans qu'aucune des deux phrases ne disparaisse.
+     */
+    avertissements: [
+      "⚠️ CONTRADICTION SUR LA DURÉE DU CDD. Le code du travail (art. 13) "
+        + 'plafonne le CDD à « deux ans renouvelables une fois » ; la loi '
+        + "2017-05 (art. 13) dit qu'il « peut être renouvelé indéfiniment ». "
+        + 'Les deux textes sont lus, et ils ne disent pas la même chose. La '
+        + 'loi étant postérieure et son article 64 abrogeant les dispositions '
+        + 'antérieures contraires, c\'est le renouvellement illimité qui '
+        + "s'applique. En-Check n'applique AUCUNE des deux limites : le "
+        + 'nombre de renouvellements ne conditionne aucune règle du produit.',
+      "⚠️ LA LOI TOUCHE À LA DURÉE DU TRAVAIL, contrairement à ce que la "
+        + 'fiche a écrit pendant un round. Son article 39 fixe 40 heures par '
+        + 'semaine et 8 heures par jour, 2 400 heures par an dans les '
+        + 'exploitations agricoles. Mais il ne donne AUCUN chiffre nouveau : '
+        + 'ce sont exactement ceux des articles 142 et 143 du code du '
+        + 'travail. Aucune règle de la fiche n\'est donc modifiée.',
+      "L'article 39 ouvre aussi une dérogation à la journée de 8 heures par "
+        + '« décret pris en Conseil des ministres ou par les conventions '
+        + 'collectives ». Cette dérogation n\'est pas lue : le produit ne '
+        + "s'en sert pas et n'affirme pas que les 8 heures sont absolues.",
+    ],
+  },
+
+  {
+    cle: 'decret_2020_454_syndicats',
+    nature: NATURE.DECRET,
+    reference:
+      "Décret n° 2020-454 du 23 septembre 2020 portant différentes formes "
+      + "d'organisations syndicales de travailleurs et critères de leur "
+      + 'représentativité en République du Bénin',
+    preuve: PREUVE.LU,
+    url: 'https://drive.google.com/drive/folders/1SI_yFQICvyZ2SH-THEuhKoH-7ycYFOlo',
+    editeur: 'Présidence de la République du Bénin (PDF déposé par le fondateur)',
+    lu:
+      'Les 13 articles, lus intégralement dans le PDF déposé le 24/10/2026. '
+      + 'Texte natif, pas un scan.',
+    /**
+     * ⚠️ LE FICHIER S'APPELLE « ARRETE ANNEE 2020-024 ». IL N'EST PAS CET
+     *    ARRÊTÉ-LÀ.
+     *
+     *    La liste du ministère désigne un « ARRETE ANNEE 2020-024 » du
+     *    09 juin 2020 sur les services de santé au travail. Le fichier déposé
+     *    sous ce nom contient un DÉCRET du 23 septembre 2020 sur les
+     *    organisations syndicales. Deux textes différents, à trois mois et
+     *    demi d'écart.
+     *
+     *    ⚠️ On n'enregistre QUE ce qui a été lu. Le décret 2020-454 entre ici
+     *       sous son vrai nom ; l'arrêté 2020-024 reste non lu, et la
+     *       recherche reste ouverte.
+     */
+    portee:
+      "S'applique aux organisations syndicales de travailleurs. Abroge le "
+      + 'décret n° 2013-552 du 30 décembre 2013 et toutes dispositions '
+      + 'antérieures contraires.',
+    ne_dit_pas: [
+      'Ne dit RIEN du contrat de travail individuel : ni salaire, ni congé, ni '
+        + 'licenciement. Son objet est la représentation collective.',
+      "Ne traite ni des délégués du personnel, ni du comité d'entreprise, ni de "
+        + 'la convention collective : c\'est le code du travail qui les porte.',
+      'La représentativité ne vaut que pour le secteur où elle est mesurée : '
+        + 'les scrutins des secteurs public et privé sont séparés (art. 7).',
+    ],
+    articles: [
+      {
+        article: 'art. 5',
+        dit:
+          'Pour être représentatif, un syndicat de base doit obtenir au moins '
+          + '20 % des suffrages exprimés aux élections professionnelles. Idem '
+          + 'pour les centrales et confédérations.',
+        consequence:
+          "C'est un seuil, pas une présomption : en dessous de 20 %, le "
+          + "syndicat existe mais n'est pas représentatif.",
+      },
+      {
+        article: 'art. 6',
+        dit:
+          'Le syndicat majoritaire est celui qui obtient le plus grand nombre '
+          + 'de voix des votants.',
+        consequence:
+          '« Majoritaire » et « représentatif » ne sont pas synonymes : on peut '
+          + 'être représentatif à 20 % et minoritaire.',
+      },
+      {
+        article: 'art. 11',
+        dit:
+          "Seul le caractère représentatif ouvre droit à l'appui financier de "
+          + "l'État, de l'entreprise ou de l'établissement.",
+        consequence:
+          'Une entreprise qui subventionne un syndicat non représentatif sort '
+          + 'du cadre prévu par ce décret.',
+      },
+    ],
+  },
+])
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LES OBLIGATIONS — ce que le Bénin exige, et sous quelle forme
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * ⚠️ CHAQUE OBLIGATION PORTE SA FORME. C'est le point de l'architecture :
+ *    le socle ne présuppose aucun format. `champs` décrit la forme béninoise.
+ *    Le Congo déclarera la sienne, et les deux cohabiteront sans se connaître.
+ */
+// ═══════════════════════════════════════════════════════════════════════════
+//  LES QUATRE DOMAINES AJOUTÉS AU ROUND 156 — lus verbatim, pas résumés
+// ═══════════════════════════════════════════════════════════════════════════
+//
+//  ⚠️ CES QUATRE OBLIGATIONS EXISTAIENT DÉJÀ DANS LE DROIT BÉNINOIS. Elles
+//     n'existaient pas dans la FICHE — et une règle qu'on ne déclare pas ne
+//     protège personne. Le produit savait calculer une heure supplémentaire
+//     (`reglesPays.js` porte l'art. 147 depuis le round 148) mais ne savait
+//     pas dire à l'employeur QUE la loi l'impose, ni depuis quand.
+//
+//  ⚠️ TOUS LES ARTICLES CI-DESSOUS ONT ÉTÉ LUS DANS LE PDF anssfd.bj, qui
+//     porte le texte jusqu'à l'article 180. Les renvois sont verbatim.
+
+const OBLIGATIONS_CONDITIONS_BJ = [
+  // ── La durée du travail ──────────────────────────────────────────────────
+  {
+    cle: 'temps_travail_bj',
+    domaine: 'temps_travail',
+    libelle: 'Durée légale du travail et durée maximale',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    //  ⚠️ `decret_98_368` est cité ICI : c'est lui qui fixe les heures
+    //     d'équivalence, et sans lui le plafond de 40 h est faux pour sept
+    //     secteurs entiers (hôtellerie 48 h, gardiennage 56 h, coiffure 50 h).
+    sources: ['code_travail', 'decret_98_368'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'duree_hebdomadaire', libelle: 'Durée légale hebdomadaire',
+          valeur: 40, unite: 'heures', article: 'art. 142',
+          portee: 'tous établissements sauf agricoles',
+          /**
+           * ⚠️ DEUX TEXTES, ET ILS SONT D'ACCORD — ce qui est rare.
+           *
+           *    La loi 2017-05 (art. 39) redit le chiffre du code du travail
+           *    (art. 142) : 40 heures par semaine, 8 heures par jour, 2 400
+           *    heures par an en agriculture. Elle y ajoute même la journée de
+           *    8 heures, que le code ne donnait que par déduction.
+           *
+           *    ⚠️ Elle ouvre en revanche une dérogation par « décret pris en
+           *       Conseil des ministres ou par les conventions collectives ».
+           *       Cette dérogation n'est pas lue : le produit affiche le
+           *       plancher, et ne prétend pas qu'il est infranchissable.
+           */
+          confirme_par: 'loi 2017-05, art. 39 (mêmes chiffres, texte postérieur)',
+        },
+        {
+          cle: 'duree_annuelle_agricole', libelle: 'Durée légale annuelle (établissements agricoles)',
+          valeur: 2400, unite: 'heures', article: 'art. 143',
+        },
+        {
+          cle: 'heures_equivalence', libelle: 'Heures d’équivalence par secteur',
+          //  ⚠️ CE N'EST PAS UNE DÉROGATION, ET C'EST LE PIÈGE DE CALCUL LE PLUS
+          //     COÛTEUX DE LA FICHE. L'équivalence définit ce que vaut UNE HEURE
+          //     dans un métier au travail intermittent : 48 heures d'hôtellerie
+          //     valent 40 heures payées, elles ne font PAS 8 heures
+          //     supplémentaires. Les payer en heures sup', c'est payer deux fois.
+          //
+          //     Et l'article 4 du décret protège l'inverse : une entreprise qui
+          //     pratique MIEUX que l'équivalence ne peut pas s'aligner dessus.
+          valeur: 'barème de sept secteurs', unite: 'heures par semaine valant 40 heures',
+          article: 'décret n° 98-368 du 4 septembre 1998, art. 3',
+          nature: 'equivalence_et_non_derogation',
+          secteurs: [
+            { secteur: 'Hôtels, restaurants et débits de boissons — personnel autre que cuisiniers', heures: 48 },
+            { secteur: 'Hôtels et restaurants — personnel cuisinier', heures: 45 },
+            { secteur: 'Commerce — personnel affecté à la vente', heures: 42 },
+            { secteur: 'Boulangeries — personnel affecté à la vente', heures: 46 },
+            { secteur: 'Pharmacies — personnel affecté à la vente', heures: 46 },
+            { secteur: 'Hôpitaux et établissements assimilés — personnel paramédical', heures: 45 },
+            { secteur: 'Salons de coiffure, instituts de beauté et assimilés', heures: 50 },
+            { secteur: 'Gardiens autres que gardiens de domicile', heures: 56 },
+          ],
+          au_dela:
+            'les heures effectuées au-delà de l’équivalence sont des heures '
+            + 'supplémentaires, majorées comme telles (décret art. 5)',
+          avantage_acquis:
+            'une durée de présence INFÉRIEURE déjà pratiquée reste acquise '
+            + '(décret art. 4) : l’équivalence est un plafond, pas un objectif',
+        },
+        {
+          cle: 'plafond_journalier', libelle: "Durée effective maximale d'une journée",
+          valeur: 12, unite: 'heures', article: 'art. 146',
+          //  ⚠️ C'est un PLAFOND D'HEURES SUPPLÉMENTAIRES COMPRISES, pas une
+          //     durée normale. Confondre les deux paie 12 h au tarif normal.
+          nature: 'plafond_heures_sup_comprises',
+        },
+        {
+          cle: 'plafond_hebdomadaire', libelle: 'Durée effective maximale sur une semaine',
+          valeur: 60, unite: 'heures', article: 'art. 146',
+        },
+        {
+          cle: 'repos_hebdomadaire', libelle: 'Repos hebdomadaire minimum',
+          valeur: 24, unite: 'heures', article: 'art. 156',
+          note: 'consécutives, en principe le dimanche',
+        },
+      ],
+      /**
+       * ⚠️ CE QUE LA LOI NE FIXE PAS, ET QUE LE PRODUIT NE DOIT PAS INVENTER.
+       *
+       *    L'art. 142 renvoie à des DÉCRETS « les modalités de la répartition
+       *    de la durée du travail sur les différents jours de la semaine ainsi
+       *    que l'amplitude maximale journalière du travail ».
+       *
+       *    ⚠️ LE DÉCRET D'APPLICATION EST TROUVÉ, ET IL EST LU — mais il ne
+       *       comble QUE la répartition, pas l'amplitude. L'article 6 du décret
+       *       98-368 laisse « la répartition des 40 heures sur la semaine à
+       *       l'appréciation du chef d'entreprise », et l'article 7 plafonne la
+       *       durée EFFECTIVE (12 h/jour, 60 h/semaine) sans jamais dire sur
+       *       quelle PLAGE horaire elle se répartit.
+       *
+       *       La répartition est donc fixée par l'employeur, ce qui est une
+       *       réponse — pas un vide. L'amplitude, elle, reste sans réponse :
+       *       commencer à 5 h et finir à 20 h n'est interdit par aucun texte lu.
+       */
+      non_fixe_par_la_loi: [
+        {
+          cle: 'amplitude_journaliere',
+          libelle: 'Amplitude maximale de la journée de travail',
+          motif:
+            "L'arrêté du 24 juin 1998 fixe les modalités du repos hebdomadaire et "
+            + 'le décret 98-368 la répartition, mais AUCUN texte lu ne fixe '
+            + "l'amplitude. Le décret 98-368 plafonne la durée EFFECTIVE (12 h) et "
+            + "laisse la répartition « à l'appréciation du chef d'entreprise » "
+            + '(art. 6) : il ne dit pas à quelle heure la journée peut commencer. '
+            + "Une journée qui court de 5 h à 20 h pour 8 heures de travail n'est "
+            + "interdite par aucun texte LU — le produit ne l'inventera pas.",
+        },
+        {
+          cle: 'repartition_hebdomadaire',
+          libelle: 'Répartition des 40 heures sur la semaine',
+          motif:
+            'Même renvoi. La loi donne un volume hebdomadaire, pas un horaire. '
+            + "C'est l'employeur qui le fixe (art. 141), dans ce volume.",
+        },
+      ],
+    },
+    delai: null,
+    destinataires: [],
+    avertissements: [
+      "L'article 141 met l'affichage de la durée et de l'horaire À LA CHARGE DE "
+        + "L'EMPLOYEUR, sur les lieux de travail ET à l'inspecteur du travail. "
+        + "C'est une obligation qui se prouve par une trace, pas par un calcul : "
+        + "le produit ne peut aujourd'hui que la RAPPELER, pas la vérifier.",
+      "L'article 144 pose qu'en l'absence de texte réglementaire sur les "
+        + 'équivalences, toute heure de présence au poste est heure de travail '
+        + "effectif. C'est la règle de repli, et elle est favorable au salarié.",
+      "Les majorations de l'article 147 sont un PLANCHER : la convention "
+        + 'collective peut les élever, jamais les abaisser.',
+    ],
+  },
+
+  // ── Les heures supplémentaires ───────────────────────────────────────────
+  {
+    cle: 'heures_supplementaires_bj',
+    domaine: 'heures_supplementaires',
+    libelle: 'Heures supplémentaires — contingent, plafonds et majorations',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    sources: ['code_travail', 'cct_2005'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'contingent_annuel', libelle: 'Contingent annuel sans autorisation',
+          valeur: 240, unite: 'heures par année civile et par salarié', article: 'art. 145',
+          //  ⚠️ CE N'EST PAS UN PLAFOND. Au-delà, la loi n'interdit pas : elle
+          //     exige l'autorisation préalable de l'inspecteur du travail.
+          nature: 'contingent_pas_plafond',
+        },
+        {
+          cle: 'decompte', libelle: 'Base de décompte des heures supplémentaires',
+          valeur: 'hebdomadaire', article: 'art. 147',
+          note:
+            '« 12 % de la 41e à la 48e heure » : le décompte part de la SEMAINE. '
+            + "Aucun seuil journalier de déclenchement n'est fixé par la loi.",
+        },
+        {
+          cle: 'majoration_41_48', libelle: 'Majoration de la 41e à la 48e heure (jour)',
+          valeur: 12, unite: 'pour cent minimum', article: 'art. 147',
+        },
+        {
+          cle: 'majoration_au_dela_48', libelle: 'Majoration au-delà de la 48e heure (jour)',
+          valeur: 35, unite: 'pour cent minimum', article: 'art. 147',
+        },
+        {
+          cle: 'majoration_dimanche_ferie_jour', libelle: 'Majoration dimanche et jour férié (jour)',
+          valeur: 50, unite: 'pour cent minimum', article: 'art. 147',
+        },
+        {
+          cle: 'majoration_nuit_semaine', libelle: 'Majoration de nuit en semaine',
+          valeur: 50, unite: 'pour cent minimum', article: 'art. 147',
+        },
+        {
+          cle: 'majoration_nuit_dimanche_ferie', libelle: 'Majoration de nuit dimanche et jour férié',
+          valeur: 100, unite: 'pour cent minimum', article: 'art. 147',
+        },
+      ],
+      non_fixe_par_la_loi: [
+        {
+          cle: 'cumul_nuit_et_majoration',
+          libelle: 'Cumul de la majoration de nuit avec une autre majoration',
+          motif:
+            'Le code ne tranche pas la combinaison « nuit + dimanche » ni « nuit + '
+            + 'supplémentaire » au-delà des 100 % du dimanche de nuit. Certains droits '
+            + "voisins appliquent la majoration sur le montant déjà majoré : ce n'est "
+            + 'PAS écrit ici. Le produit refuse de cumuler plutôt que de deviner.',
+        },
+        {
+          cle: 'repos_compensateur',
+          libelle: 'Repos compensateur en lieu et place du paiement',
+          motif:
+            'Le code ne prévoit pas de repos compensateur obligatoire. Il parle de '
+            + 'RÉCUPÉRATION (art. 148), qui est un autre mécanisme : les heures '
+            + 'récupérées ne sont pas des heures supplémentaires.',
+        },
+      ],
+    },
+    delai: null,
+    destinataires: [],
+    avertissements: [
+      '⚠️ Les « 15 heures par semaine » et « 75 heures par trimestre » que '
+        + 'plusieurs sources citent pour le Bénin sont IVOIRIENNES (décret 96-203, '
+        + 'abrogé). Le droit béninois pose 240 h/an avec autorisation au-delà.',
+      "Le contingent de 240 h ne s'applique pas aux salariés employés une partie "
+        + "de l'année seulement : il est réduit proportionnellement (art. 145, al. 1).",
+      "La CCT 2005 recopie le plancher de l'article 147 à l'identique (art. 66) : "
+        + "elle ne l'élève pas. Sans convention plus favorable, c'est ce plancher "
+        + "qui s'applique.",
+    ],
+  },
+
+  // ── Le travail de nuit ───────────────────────────────────────────────────
+  {
+    cle: 'travail_nuit_bj',
+    domaine: 'travail_nuit',
+    libelle: 'Travail de nuit — plage horaire et interdictions',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    sources: ['code_travail'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'plage_nuit', libelle: 'Plage du travail de nuit',
+          valeur: '21 h → 5 h', article: 'art. 154',
+          note:
+            '« Toutefois, les heures de commencement et de fin de nuit peuvent '
+            + 'varier selon les saisons » : la plage est un principe, pas un '
+            + 'horaire figé. Le produit ne déplace pas la borne de lui-même.',
+        },
+        {
+          cle: 'interdiction_mineurs', libelle: 'Interdiction aux jeunes de moins de 18 ans',
+          valeur: true, article: 'art. 153',
+          note: 'Dérogations possibles par décret en conseil des ministres.',
+        },
+        {
+          cle: 'repos_quotidien_jeunes', libelle: 'Repos quotidien des moins de 18 ans',
+          valeur: 12, unite: 'heures consécutives', article: 'art. 155',
+          note: 'comprenant la période de nuit',
+        },
+      ],
+      non_fixe_par_la_loi: [
+        {
+          cle: 'contrepartie_nuit',
+          libelle: 'Repos compensateur ou contrepartie en temps pour le travail de nuit',
+          motif:
+            'Le code béninois ne prévoit PAS de contrepartie en repos pour le travail '
+            + 'de nuit des adultes : il prévoit une MAJORATION SALARIALE (art. 147). '
+            + "Aucune durée maximale de nuit n'est fixée non plus. C'est une "
+            + "différence avec le droit français, et le produit ne l'importe pas.",
+        },
+        {
+          cle: 'travail_nuit_femmes',
+          libelle: 'Interdiction du travail de nuit pour les femmes',
+          motif:
+            'Le code ne pose AUCUNE interdiction générale du travail de nuit des '
+            + "femmes. L'article 168 renvoie à un arrêté conjoint la nature des "
+            + 'travaux interdits « aux femmes, aux femmes enceintes et aux jeunes '
+            + "gens » : cet arrêté n'a pas été lu. Le produit n'applique donc "
+            + "aucune interdiction qu'il ne peut pas citer.",
+        },
+      ],
+    },
+    delai: null,
+    destinataires: [],
+    avertissements: [
+      "La plage 21 h → 5 h est celle de l'article 154. Elle coïncide avec celle "
+        + "de l'article 147 pour la majoration, mais ce sont DEUX articles : l'un "
+        + "définit le travail de nuit, l'autre le paie.",
+    ],
+  },
+
+  // ── Les congés payés ─────────────────────────────────────────────────────
+  {
+    cle: 'conges_payes_bj',
+    domaine: 'conges',
+    libelle: 'Congés payés annuels',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    sources: ['code_travail', 'cct_2005'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'acquisition_mensuelle', libelle: 'Acquisition par mois de service effectif',
+          valeur: 2, unite: 'jours ouvrables', article: 'art. 158',
+          //  ⚠️ « jours ouvrables » a un sens précis ici, donné par le texte :
+          //     tous les jours SAUF le repos hebdomadaire et les jours fériés.
+          //     Ce n'est ni 2 jours calendaires, ni 2 jours ouvrés.
+          nature: 'jours_ouvrables_definition_legale',
+        },
+        {
+          cle: 'acquisition_annuelle', libelle: 'Droit annuel de référence',
+          valeur: 24, unite: 'jours ouvrables pour 12 mois', article: 'art. 158',
+        },
+        {
+          cle: 'periode_reference', libelle: 'Période de référence avant jouissance',
+          valeur: 1, unite: 'an de service effectif', article: 'art. 160',
+        },
+        {
+          cle: 'plafond_total', libelle: 'Plafond du congé exigible',
+          valeur: 30, unite: 'jours ouvrables pour 12 mois', article: 'art. 158',
+          note: "suppléments d'ancienneté et pour enfants compris",
+        },
+        {
+          cle: 'prise_effective', libelle: 'Délai de prise effective',
+          valeur: 12, unite: 'mois suivant la période de référence', article: 'art. 161',
+        },
+        {
+          cle: 'fractionnement_repos_minimum', libelle: 'Repos minimal en cas de fractionnement',
+          valeur: 14, unite: 'jours consécutifs', article: 'art. 162',
+          note: 'jours de repos hebdomadaire et jours fériés compris',
+        },
+        {
+          cle: 'allocation', libelle: 'Allocation de congé',
+          valeur: '1/12', unite: 'des salaires et indemnités des 12 mois précédents',
+          article: 'art. 165',
+          exclusions: [
+            'primes de rendement',
+            'indemnités de remboursement de frais professionnels',
+            'indemnité de sujétion particulière versée aux expatriés',
+          ],
+        },
+        {
+          cle: 'prescription', libelle: 'Prescription du droit au congé',
+          valeur: 3, unite: 'ans', article: 'art. 163',
+          note: 'à compter de la cessation du travail',
+        },
+      ],
+      /**
+       * ⚠️ LES MAJORATIONS D'ANCIENNETÉ — texte verbatim, et deux corrections.
+       *
+       *    « augmentée à raison de deux jours ouvrables après vingt ans de
+       *      service continus ou non dans la même entreprise, quatre jours
+       *      après vingt-cinq ans et de six jours après trente ans »
+       *
+       *    Plusieurs sites annoncent 15 / 20 / 25 ans. C'est FAUX. Un calcul
+       *    de solde bâti sur ces seuils accorderait deux jours dix ans trop
+       *    tôt. Le texte tranche, et c'est lui qui est enregistré.
+       */
+      majorations_anciennete: [
+        { apres_annees: 20, jours: 2, article: 'art. 158' },
+        { apres_annees: 25, jours: 4, article: 'art. 158' },
+        { apres_annees: 30, jours: 6, article: 'art. 158' },
+      ],
+      majorations_enfants: {
+        article: 'art. 158',
+        moins_de_21_ans: { jours_par_enfant: 2, a_partir_du: 1 },
+        plus_de_21_ans: { jours_par_enfant: 2, a_partir_du: 4 },
+        enfant_a_charge: "enregistré à l'état civil, moins de 15 ans",
+        reduction: "réduit à un jour si le congé normal n'excède pas six jours",
+      },
+      jeunes: [
+        { age: 'moins de 18 ans', jours: 30, article: 'art. 158', sur_demande: true },
+        { age: '18 à 21 ans', jours: 24, article: 'art. 158', sur_demande: true },
+      ],
+      non_fixe_par_la_loi: [
+        {
+          cle: 'report_du_conge',
+          libelle: "Report du congé non pris d'une année sur l'autre",
+          motif:
+            "L'article 161 dit que le congé « doit être effectivement pris dans les "
+            + "douze mois suivants », et l'article 164 interdit l'indemnité "
+            + "compensatrice hors rupture. Aucun texte lu ne dit que le congé non "
+            + "pris est PERDU : le produit ne l'efface donc pas, il le signale.",
+        },
+        {
+          cle: 'ordre_des_departs',
+          libelle: 'Ordre et dates de départ en congé',
+          motif:
+            "Fixés par l'employeur selon les nécessités de service (art. 161). "
+            + "La loi impose seulement d'informer le salarié 15 jours à l'avance : "
+            + 'aucun texte ne fixe de tour de rôle.',
+        },
+      ],
+    },
+    delai: null,
+    destinataires: [],
+    avertissements: [
+      "⚠️ « Jours ouvrables » n'est pas « jours ouvrés ». L'article 158 le "
+        + 'définit : tous les jours sauf le repos hebdomadaire et les jours '
+        + 'fériés. Compter en jours ouvrés (5 par semaine) minore le droit.',
+      "L'article 159 protège jusqu'à 10 jours par an de permissions pour "
+        + "événements familiaux et 15 jours d'autorisations non rémunérées : ils "
+        + 'ne se déduisent PAS du congé.',
+      "L'article 158 exclut du décompte les absences pour accident du travail, "
+        + "maladie professionnelle, repos de couches (art. 170) et maladie "
+        + 'constatée dans la limite de six mois.',
+    ],
+  },
+]
+
+export const OBLIGATIONS_BJ = Object.freeze([
+  // ── Le registre d'employeur ───────────────────────────────────────────────
+  {
+    cle: 'registre_employeur_bj',
+    domaine: 'registre_employeur',
+    libelle: "Registre d'employeur",
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.ARRETE,
+    sources: ['code_travail', 'registre_employeur_2004'],
+    /**
+     * ⚠️ SPÉCIFICITÉ BÉNINOISE : trois fascicules distincts.
+     *    Le socle n'impose pas « trois ». Il reçoit un nombre et des libellés.
+     */
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      fascicules: [
+        { cle: 'contrat', libelle: 'Contrat de travail et identité du travailleur' },
+        { cle: 'salaire', libelle: 'Salaire, congés, cautionnement, travail effectué' },
+        { cle: 'visas', libelle: "Visas et observations de l'inspecteur du travail" },
+      ],
+    },
+    /** Conditions d'existence : qui est concerné, à partir de quand. */
+    assujettissement: {
+      description: "Toute personne employant une main-d'œuvre salariée.",
+      seuil_effectif: 0,
+      source_seuil: 'registre_employeur_2004',
+    },
+    avertissements: [
+      "Le contenu détaillé de chaque fascicule n'est pas confirmé : l'arrêté 470 n'a "
+        + "été lu qu'en résumé NATLEX.",
+    ],
+  },
+
+  // ── La déclaration sociale périodique ────────────────────────────────────
+  {
+    cle: 'declaration_sociale_bj',
+    domaine: 'declaration_sociale',
+    libelle: 'Déclaration nominative des salaires — CNSS',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    sources: ['code_securite_sociale', 'cnss_listes_nominatives', 'cnss_declaration_paiement'],
+    /**
+     * ⚠️ C'EST ICI QUE SE JOUE L'ARCHITECTURE.
+     *
+     *    Le format béninois est un FICHIER TABULAIRE de 5 + 13 colonnes.
+     *    Ce n'est pas une règle universelle : c'est une forme locale.
+     *    Le Congo pourra déclarer un FORMULAIRE de 8 champs, et le socle
+     *    n'aura pas à changer d'une ligne.
+     */
+    forme: {
+      type: FORME_DECLARATION.FICHIER_TABULAIRE,
+      separateur: ';',
+      entete: [
+        { colonne: 'A', cle: 'numero_employeur', libelle: "Numéro de l'employeur", type: TYPES_CHAMP.TEXTE, requis: true, source: 'employeur.cnss_employer_number' },
+        { colonne: 'B', cle: 'mois', libelle: 'Mois payé', type: TYPES_CHAMP.NOMBRE, requis: true, min: 1, max: 12, source: 'periode.mois' },
+        { colonne: 'C', cle: 'annee', libelle: 'Année payée', type: TYPES_CHAMP.NOMBRE, requis: true, source: 'periode.annee' },
+        { colonne: 'D', cle: 'nombre_travailleurs', libelle: 'Nombre de travailleurs payés', type: TYPES_CHAMP.NOMBRE, requis: true, source: 'calcule.nombre_lignes' },
+        { colonne: 'E', cle: 'masse_salariale', libelle: 'Masse salariale globale', type: TYPES_CHAMP.MONTANT, requis: true, source: 'calcule.somme_brut' },
+      ],
+      lignes: [
+        { colonne: 'A', cle: 'ordre', libelle: "Numéro d'ordre", type: TYPES_CHAMP.NOMBRE, requis: true, source: 'calcule.ordre' },
+        { colonne: 'B', cle: 'numero_assurance', libelle: "Numéro d'assurance du travailleur", type: TYPES_CHAMP.TEXTE, requis: true, source: 'salarie.cnps_number' },
+        { colonne: 'C', cle: 'nom', libelle: 'Nom du travailleur', type: TYPES_CHAMP.TEXTE, requis: true, source: 'salarie.last_name' },
+        { colonne: 'D', cle: 'prenoms', libelle: 'Prénoms du travailleur', type: TYPES_CHAMP.TEXTE, requis: true, source: 'salarie.first_name' },
+        { colonne: 'E', cle: 'date_embauche', libelle: 'Date embauche', type: TYPES_CHAMP.DATE, requis: true, source: 'salarie.hire_date' },
+        { colonne: 'F', cle: 'date_debauchage', libelle: 'Date de débauchage', type: TYPES_CHAMP.DATE, requis: false, source: 'salarie.contract_end_date' },
+        { colonne: 'G', cle: 'jours_ou_heures', libelle: 'Jours ou heures travaillés', type: TYPES_CHAMP.NOMBRE, requis: true, source: 'variante.quantite' },
+        { colonne: 'H', cle: 'salaire_brut', libelle: 'Salaire brut du mois', type: TYPES_CHAMP.MONTANT, requis: true, source: 'bulletin.gross_salary' },
+        { colonne: 'I', cle: 'rappel_salaire', libelle: 'Rappel salaire', type: TYPES_CHAMP.MONTANT, requis: false, source: 'bulletin.rappel_salaire' },
+        { colonne: 'J', cle: 'periode_rappel', libelle: 'Période de rappel', type: TYPES_CHAMP.TEXTE, requis: false, source: null },
+        { colonne: 'K', cle: 'idr', libelle: 'Indemnité de départ à la retraite', type: TYPES_CHAMP.MONTANT, requis: false, source: null },
+        { colonne: 'L', cle: 'indemnite_licenciement', libelle: 'Indemnité de licenciement', type: TYPES_CHAMP.MONTANT, requis: false, source: null },
+        { colonne: 'M', cle: 'autres_primes', libelle: 'Autres primes et indemnités', type: TYPES_CHAMP.MONTANT, requis: false, source: 'bulletin.bonuses_total' },
+      ],
+      /**
+       * ⚠️ SPÉCIFICITÉ BÉNINOISE : deux fichiers distincts selon la paie.
+       *    Au mois → la colonne G porte des JOURS (1 à 30).
+       *    À l'heure → la colonne G porte des HEURES.
+       *    Les mélanger n'est pas prévu par le format.
+       */
+      variantes: [
+        {
+          cle: 'mois', libelle: 'Travailleurs payés au mois',
+          colonne_quantite: 'jours_ou_heures', unite: 'jours',
+          source_quantite: 'bulletin.worked_days',
+        },
+        {
+          cle: 'heure', libelle: 'Travailleurs payés à l\'heure',
+          colonne_quantite: 'jours_ou_heures', unite: 'heures',
+          source_quantite: 'bulletin.worked_hours',
+        },
+      ],
+    },
+    periodicite: PERIODICITE.TRIMESTRIEL,
+    /** ⚠️ Le seuil n'est pas universel : 20 salariés est une règle béninoise. */
+    seuils: [
+      { effectif_min: 20, periodicite: PERIODICITE.MENSUEL, source: 'cnss_declaration_paiement' },
+      { effectif_min: 0, periodicite: PERIODICITE.TRIMESTRIEL, source: 'cnss_declaration_paiement' },
+    ],
+    destinataires: [
+      { cle: 'cnss', libelle: 'Caisse nationale de sécurité sociale' },
+    ],
+    delai: { valeur: 15, unite: 'jours', depuis: DECLENCHEUR.PERIODE_ECOULEE },
+    /** Les branches, avec leur taux CONSTATÉ et non prouvé. */
+    branches: [
+      { cle: 'prestations_familiales', libelle: 'Prestations familiales', taux_employeur: 9.0, taux_salarie: 0, preuve: PREUVE.NON_LU },
+      { cle: 'risques_professionnels', libelle: 'Risques professionnels', taux_employeur_min: 1.0, taux_employeur_max: 4.0, taux_salarie: 0, preuve: PREUVE.NON_LU },
+      { cle: 'vieillesse', libelle: 'Vieillesse', taux_employeur: 6.4, taux_salarie: 3.6, preuve: PREUVE.NON_LU },
+    ],
+    avertissements: [
+      'Le délai de versement diverge selon les pages de la CNSS (15 jours ou le 10 du '
+      + 'mois suivant) : divergence non tranchée.',
+      'Les taux reposent sur trois sources secondaires concordantes. Aucun décret lu.',
+    ],
+  },
+
+  // ── L'accident du travail ────────────────────────────────────────────────
+  {
+    cle: 'accident_travail_bj',
+    domaine: 'accident_travail',
+    libelle: 'Déclaration d\'accident du travail',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    sources: ['code_securite_sociale'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      /**
+       * ⚠️ La forme officielle renvoie à un arrêté (art. 59) qui n'a pas été lu.
+       *    Le produit produit donc un ÉTAT DES FAITS, pas un formulaire officiel.
+       */
+      officiel_non_lu: true,
+      champs: [
+        { cle: 'survenu_le', libelle: "Date et heure de l'accident", type: TYPES_CHAMP.DATE_HEURE, requis: true },
+        { cle: 'informe_le', libelle: "Date et heure de l'information de l'employeur", type: TYPES_CHAMP.DATE_HEURE, requis: true },
+        { cle: 'nature', libelle: 'Nature de la lésion', type: TYPES_CHAMP.TEXTE, requis: true },
+        { cle: 'circonstances', libelle: 'Circonstances', type: TYPES_CHAMP.TEXTE, requis: false },
+        { cle: 'gravite', libelle: 'Gravité', type: TYPES_CHAMP.CHOIX, requis: true },
+        { cle: 'arret_jours', libelle: "Durée de l'arrêt (jours)", type: TYPES_CHAMP.NOMBRE, requis: false },
+      ],
+    },
+    /**
+     * ⚠️ SPÉCIFICITÉ BÉNINOISE, ET ELLE EST DÉCISIVE :
+     *    48 heures, à PARTIR DE L'INFORMATION de l'employeur — pas de l'accident.
+     *    Et DEUX destinataires, pas un.
+     */
+    delai: { valeur: 48, unite: 'heures', depuis: DECLENCHEUR.EVENEMENT, evenement: 'information_employeur' },
+    destinataires: [
+      { cle: 'inspection_travail', libelle: 'Inspecteur du travail du ressort', simultane: true },
+      { cle: 'cnss', libelle: 'Caisse nationale de sécurité sociale', simultane: true },
+    ],
+    avertissements: [
+      "L'article 59 renvoie à un arrêté fixant la forme de la déclaration. Cet arrêté "
+      + "n'a pas été lu : le document produit est un état des faits, pas un formulaire officiel.",
+    ],
+  },
+
+  // ── Le bulletin de paie ──────────────────────────────────────────────────
+  {
+    cle: 'bulletin_paie_bj',
+    domaine: 'bulletin_paie',
+    libelle: 'Bulletin de paie individuel',
+    etat: ETAT_PAYS.PROUVE,
+    autorite: NATURE.ARRETE,
+    sources: ['bulletin_paie_2003', 'code_travail', 'cct_2005'],
+    forme: {
+      //  ⚠️ L'ARRÊTÉ NE FIXE AUCUN MODÈLE, IL ÉNUMÈRE DES INDICATIONS.
+      //     Une « fiche » (art. 3) dont la contexture est une LISTE : le produit
+      //     peut donc produire un bulletin conforme sans reproduire un imprimé
+      //     officiel, parce qu'il n'y en a pas.
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      base_legale: 'art. 224 du code du travail : la contexture est fixée par arrêté',
+      /**
+       * ⚠️ ON DISTINGUE LA PROVENANCE DE CHAQUE MENTION — c'est la demande du
+       *    round 152 : « dire la différence quand il s'agit d'une convention ».
+       *    Un bulletin peut être conforme à la convention et non à l'arrêté.
+       *    L'utilisateur a le droit de savoir laquelle des deux le lui impose.
+       */
+      mentions: [
+        // ── Les quinze indications de l'arrêté 155 (art. 3) ────────────────
+        { cle: 'identite_employeur', libelle: "Nom, prénoms et adresse de l'employeur (ou timbre de l'entreprise)", autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'immatriculation_obss', libelle: "Numéro d'immatriculation de l'entreprise à l'Office Béninois de Sécurité Sociale", autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'identite_travailleur', libelle: 'Nom, prénoms, adresse et numéro matricule du travailleur', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'situation_matrimoniale', libelle: 'Situation matrimoniale du travailleur', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'date_et_periode', libelle: 'Date du paiement et période de travail correspondante', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'emploi_et_classification', libelle: 'Emploi et classification professionnelle', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'salaire_especes_et_nature', libelle: 'Salaire en espèces et, s’il y a lieu, en nature (nourri, logé, cessions art. 211)', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'primes', libelle: 'Primes', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'indemnites', libelle: 'Indemnités', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'heures_supplementaires', libelle: 'Heures supplémentaires', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'avance_sur_salaire', libelle: 'Avance sur salaire', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'retenues_cessions_saisies', libelle: 'Retenues pour cessions ou saisies-arrêts', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'ipts', libelle: "Retenue d'Impôt Progressif sur les Traitements et Salaires (IPTS)", autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'cotisation_sociale', libelle: 'Retenue de cotisation sociale à verser à la caisse de sécurité sociale', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+        { cle: 'remuneration_nette', libelle: 'Total de la rémunération nette', autorite: NATURE.ARRETE, source: 'bulletin_paie_2003', article: 'art. 3' },
+
+        // ── Ce que la CONVENTION ajoute, et qui ne vient pas de l'arrêté ───
+        {
+          cle: 'elements_remuneration', libelle: 'Détail des éléments de rémunération',
+          autorite: NATURE.CONVENTION, source: 'cct_2005', article: 'art. 63',
+          note: 'plus détaillé que « primes » et « indemnités » de l’arrêté',
+        },
+        {
+          cle: 'categorie_professionnelle', libelle: 'Catégorie professionnelle',
+          autorite: NATURE.CONVENTION, source: 'cct_2005', article: 'art. 63',
+          note: 'l’arrêté dit « classification professionnelle » : recouvrement partiel',
+        },
+        {
+          cle: 'nature_emploi', libelle: "Nature exacte de l'emploi occupé",
+          autorite: NATURE.CONVENTION, source: 'cct_2005', article: 'art. 63',
+        },
+        {
+          cle: 'mode_reglement_heures_sup',
+          libelle: 'Heures supplémentaires et leur mode de règlement',
+          autorite: NATURE.CONVENTION, source: 'cct_2005', article: 'art. 66',
+          note: 'l’arrêté exige le montant, la convention exige le MODE',
+        },
+      ],
+      formalites: [
+        {
+          cle: 'emargement',
+          libelle: 'Le bulletin est émargé par le travailleur à chaque paie',
+          article: 'arrêté 155, art. 4',
+          //  ⚠️ Ce n'est pas une mention, c'est un GESTE. Le produit doit
+          //     pouvoir prouver l'émargement, sinon l'article 226 renverse la
+          //     charge de la preuve du paiement contre l'employeur.
+          nature: 'acte_a_tracer',
+        },
+        {
+          cle: 'sanction',
+          libelle: "L'infraction est punie des peines de l'article 298 du code du travail",
+          article: 'arrêté 155, art. 5',
+        },
+      ],
+    },
+    jurisprudence: [
+      {
+        cle: 'acceptation_du_bulletin',
+        //  ⚠️ C'est une LOI, pas une jurisprudence — mais elle vit ici parce
+        //     qu'elle gouverne ce que le salarié peut opposer au bulletin.
+        reference: 'Article 226 du code du travail',
+        portee:
+          "L'acceptation SANS PROTESTATION NI RÉSERVE d'un bulletin de paie ne "
+          + 'vaut pas renonciation au salaire, aux indemnités et accessoires dus. '
+          + 'Elle ne suspend pas la prescription et n’empêche pas la révision du '
+          + 'compte de salaire.',
+        charge_de_la_preuve:
+          "En cas de contestation, le NON-PAIEMENT est présumé de manière "
+          + 'IRRÉFRAGABLE si l’employeur ne peut produire ni le registre de '
+          + 'paiement émargé, ni le double du bulletin émargé. Un bulletin non '
+          + 'émargé ne prouve donc pas le paiement.',
+      },
+    ],
+    avertissements: [
+      "⚠️ « Conforme à l'arrêté » ne veut pas dire « conforme à la convention ». "
+        + "Quinze indications viennent de l'arrêté 155 du 12 juin 2003 ; quatre "
+        + 'viennent de la CCT 2005 et sont PLUS exigeantes sur le détail. Un '
+        + "bulletin peut satisfaire l'un et pas l'autre.",
+      "L'arrêté ne fixe AUCUN modèle graphique : il énumère des indications. Le "
+        + "produit ne peut donc pas dire qu'il « reproduit l'imprimé officiel » — "
+        + 'il n’en existe pas.',
+      "L'arrêté suppose un support PAPIER émargé (art. 4). Rien n'est prévu pour "
+        + 'la remise dématérialisée : un bulletin PDF sans traçabilité de '
+        + "l'émargement laisse l'employeur sans preuve au sens de l'article 226.",
+      "⚠️ La « situation matrimoniale » est exigée par l'arrêté. Elle n'a rien à "
+        + 'voir avec le GENRE ni avec une grossesse : aucune donnée de santé ne '
+        + 'doit figurer sur un bulletin de paie.',
+      "Aucun arrêté d'extension de la CCT 2005 n'a été trouvé : ses mentions "
+        + "s'imposent aux entreprises dans son champ, pas à toutes.",
+    ],
+  },
+
+  // ── Les jeunes travailleurs ──────────────────────────────────────────────
+  {
+    cle: 'jeunes_travailleurs_bj',
+    domaine: 'jeunes_travailleurs',
+    libelle: 'Protection des jeunes travailleurs de moins de 18 ans',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    sources: ['code_travail'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        { cle: 'nuit_interdite', libelle: 'Travail de nuit interdit', seuil_age: 18, article: 'art. 153' },
+        { cle: 'repos_minimum', libelle: 'Repos quotidien minimum', valeur: 12, unite: 'heures', article: 'art. 155' },
+      ],
+    },
+    /** ⚠️ Pas de délai : ce sont des règles de calcul, pas des échéances. */
+    delai: null,
+    destinataires: [],
+    avertissements: [
+      'Aucune durée maximale journalière pour les jeunes : le code renvoie à des '
+      + "décrets (art. 142) qui n'ont pas été lus.",
+    ],
+  },
+
+  // ── Les femmes enceintes et allaitantes ───────────────────────────────────
+  {
+    cle: 'femmes_enceintes_bj',
+    domaine: 'femmes_enceintes',
+    libelle: 'Protection des femmes enceintes et allaitantes',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    //  ⚠️ L'ARRÊTÉ DE 2021, PAS CELUI DE 2000. Le premier est abrogé (art. 24) ;
+    //     c'est le seul des deux qui soit du droit en vigueur. Citer 2000 ferait
+    //     interdire à une femme un travail que la loi l'autorise depuis 2021.
+    sources: ['code_travail', 'arrete_travaux_interdits_2021'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'conges_maternite_avant', libelle: 'Congé avant la date présumée',
+          valeur: 6, unite: 'semaines', article: 'art. 170',
+          //  ⚠️ « commence obligatoirement » : ce n'est pas un droit que la
+          //     salariée prend quand elle veut, c'est une date imposée.
+          nature: 'obligatoire_pour_la_salariee',
+        },
+        {
+          cle: 'conges_maternite_apres', libelle: 'Congé après l’accouchement',
+          valeur: 8, unite: 'semaines', article: 'art. 170',
+        },
+        {
+          cle: 'conges_maternite_total', libelle: 'Durée totale du congé de maternité',
+          valeur: 14, unite: 'semaines', article: 'art. 170',
+          //  ⚠️ Le total n'est pas seulement 6 + 8 : le texte prévoit que si
+          //     l'accouchement survient avant la date présumée, le repos est
+          //     prorogé jusqu'à 14 semaines ACCOMPLIES. Ce cas est écrit plus bas.
+          nature: 'plancher_absolu_quel_que_soit_le_calendrier',
+        },
+        {
+          cle: 'conge_prenatal_si_accouchement_tardif', libelle: 'Reprise après un accouchement tardif',
+          valeur: 8, unite: 'semaines après l’accouchement', article: 'art. 170',
+          note:
+            "si l'accouchement a lieu APRÈS la date présumée, la salariée ne reprend "
+            + 'son travail qu’après huit semaines suivant l’accouchement — même si '
+            + 'elle a déjà pris plus de six semaines avant',
+        },
+        {
+          cle: 'prorogation', libelle: 'Prorogation pour maladie constatée',
+          valeur: 4, unite: 'semaines', article: 'art. 170',
+          condition:
+            'maladie dûment constatée résultant soit de la grossesse, soit des couches',
+          cumul_avec_total: false,
+        },
+        {
+          cle: 'salaire_pendant_le_conge', libelle: 'Salaire pendant le congé',
+          valeur: 'totalité', unite: 'du salaire perçu au moment de la suspension du travail',
+          article: 'art. 170',
+          //  ⚠️ À NE PAS IMPUTER AU SEUL EMPLOYEUR : le texte précise que le
+          //     paiement s'effectue « selon les modalités en vigueur à la caisse
+          //     de sécurité sociale ». Le produit ne peut pas facturer la totalité
+          //     au bulletin sans dire que la CNSS intervient.
+          modalite: 'selon les modalités en vigueur à la caisse de sécurité sociale',
+          avantages_maintenus: 'soins gratuits et prestations en nature',
+        },
+        {
+          cle: 'rupture_sans_preavis', libelle: 'Droit de rompre sans préavis',
+          valeur: 'sans préavis',
+          unite: 'sans indemnité de rupture (art. 55) et sans dommages et intérêts',
+          article: 'art. 170',
+          condition: 'état de grossesse constaté médicalement',
+          beneficiaire: 'la salariée',
+        },
+        {
+          cle: 'licenciement_interdit_motif', libelle: 'Licenciement interdit hors deux cas',
+          valeur: 'interdiction',
+          unite:
+            'sauf faute lourde NON LIÉE à la grossesse, ou impossibilité de maintenir le contrat',
+          article: 'art. 171',
+          //  ⚠️ « non liée à la grossesse » n'est pas une formule de style : une
+          //     faute lourde causée PAR la grossesse (absences pour examens,
+          //     fatigue) ne justifie pas le licenciement.
+          precision: 'la faute lourde doit être ÉTRANGÈRE à la grossesse',
+        },
+        {
+          cle: 'delai_justification_grossesse', libelle: 'Délai pour justifier de son état',
+          valeur: 15, unite: 'jours', article: 'art. 171',
+          condition: 'licenciement prononcé dans l’ignorance de la grossesse',
+          effet: 'licenciement annulé, sauf si l’un des deux motifs ci-dessus le fonde',
+        },
+        {
+          cle: 'licenciement_interdit_pendant_suspension',
+          libelle: 'Licenciement interdit pendant les périodes de suspension',
+          valeur: 'interdiction absolue', unite: 'périodes de suspension des alinéas 2 et 3 de l’art. 170',
+          article: 'art. 171',
+        },
+        {
+          cle: 'preavis_suspendu', libelle: 'Sort du préavis en cours',
+          valeur: 'suspendu', unite: 'pendant les périodes de suspension du contrat',
+          article: 'art. 171',
+          condition: 'licenciement notifié antérieurement',
+        },
+        {
+          cle: 'dommages_interets_minimum', libelle: 'Indemnité minimale pour licenciement irrégulier',
+          valeur: 12, unite: 'mois de salaire, au minimum', article: 'art. 172',
+          cumul:
+            'sans préjudice des autres indemnités ou dommages et intérêts dus pour la rupture',
+        },
+        {
+          cle: 'allaitement_duree', libelle: 'Repos pour allaitement',
+          valeur: 1, unite: 'heure par journée de travail, au maximum', article: 'art. 173',
+        },
+        {
+          cle: 'allaitement_periode', libelle: 'Période pendant laquelle l’allaitement est dû',
+          valeur: 15, unite: 'mois à compter de la reprise du travail', article: 'art. 173',
+        },
+        {
+          cle: 'rupture_pendant_allaitement', libelle: 'Droit de quitter l’entreprise sans préavis',
+          valeur: 'sans préavis',
+          unite: 'sans indemnité de rupture',
+          article: 'art. 173',
+          condition: 'pendant la période de quinze mois suivant la reprise',
+          beneficiaire: 'la mère',
+        },
+      ],
+      non_fixe_par_la_loi: [
+        {
+          cle: 'travaux_interdits',
+          libelle: 'Nature des travaux interdits aux femmes enceintes',
+          motif:
+            "L'article 168 renvoie à un arrêté du ministre chargé de la santé, pris "
+            + "après avis du conseil national du travail, le soin de fixer « la nature "
+            + "des travaux et les catégories d'entreprises interdites aux femmes, aux "
+            + "femmes enceintes et aux jeunes gens ». Cet arrêté n'a PAS été lu : le "
+            + 'produit sait qu’une liste existe, il ne peut pas la citer.',
+        },
+        {
+          cle: 'report_du_conge_de_maternite',
+          libelle: 'Report du congé de maternité',
+          motif:
+            "Aucun article lu ne prévoit de report du congé de maternité d'une année "
+            + "sur l'autre. Le texte impose un calendrier (six semaines avant, huit "
+            + 'après) : il ne laisse pas de choix de dates à négocier.',
+        },
+        {
+          cle: 'visite_medicale_obligatoire',
+          libelle: 'Périodicité des examens médicaux de la femme enceinte',
+          motif:
+            "L'article 170 exige une « constatation médicale » mais ne fixe ni la "
+            + 'périodicité des examens ni leur nombre. Le produit ne peut donc pas '
+            + 'réclamer un justificatif à date fixe.',
+        },
+      ],
+    },
+    /**
+     * ⚠️ LA JURISPRUDENCE N'EST PAS UNE SOURCE, ET C'EST UNE DÉCISION.
+     *
+     *    `sources` FONDE l'obligation : il y faut un texte qui l'impose. Un
+     *    arrêt dit comment un texte s'applique, il ne crée pas l'obligation.
+     *    Le mettre dans `sources` lui donnerait un RANG dans `AUTORITE`, et une
+     *    obligation pourrait alors être « prouvée » par une décision de
+     *    justice — ce qui est faux. Elle vit donc ici, avec sa portée exacte.
+     */
+    /**
+     * ⚠️ LE GENRE N'EST PAS UNE DONNÉE DE CONFORT : C'EST UNE CONDITION
+     *    D'APPLICATION DE CETTE OBLIGATION, ET LE CODE LE DIT.
+     *
+     *    L'article 4 interdit à l'employeur de prendre en compte « le sexe »
+     *    pour décider de l'embauchage, de la répartition du travail, de la
+     *    rémunération ou de la rupture — SAUF « les dispositions expresses du
+     *    présent code, ou de tout texte de nature législative ou réglementaire
+     *    PROTÉGEANT LES FEMMES ET LES ENFANTS ».
+     *
+     *    L'obligation de maternité est exactement dans cette exception. Le
+     *    produit ne peut donc pas l'appliquer sans savoir de qui il parle :
+     *    · sans le genre, il ne sait pas si l'article 170 s'applique ;
+     *    · avec un genre deviné, il applique une protection au hasard ;
+     *    · appliqué à un homme, il produit une erreur de droit.
+     *
+     *    Et la réciproque compte : l'arrêté du 7 novembre 2000 fixe des
+     *    charges maximales DIFFÉRENTES par sexe (art. 4) et interdit certains
+     *    travaux à toutes les femmes (art. 5). Ces règles-là n'ont de sens que
+     *    si le sexe est connu — et elles sont elles-mêmes une exception
+     *    autorisée par l'article 4.
+     */
+    condition_application: [
+      {
+        cle: 'genre',
+        libelle: 'Genre du salarié',
+        obligatoire: true,
+        source: 'code_travail',
+        article: 'art. 4',
+        motif:
+          "L'article 4 du code interdit de prendre en compte le sexe, SAUF pour "
+          + 'les textes protégeant les femmes. Le congé de maternité (art. 170), '
+          + "l'interdiction de licenciement (art. 171) et l'allaitement (art. 173) "
+          + "sont de ceux-là : ils ne s'appliquent qu'à une salariée.",
+        sans_donnee:
+          "Sans le genre, AUCUNE règle de cette obligation n'est applicable. Le "
+          + 'produit ne suppose pas « femme par défaut » : il le dit.',
+        donnee_sensible: false,
+        //  ⚠️ LE GENRE N'EST PAS UNE DONNÉE DE SANTÉ, et les confondre serait
+        //     une faute. La GROSSESSE en est une. Le genre se demande ; la
+        //     grossesse ne se stocke pas sans décision explicite.
+      },
+      {
+        cle: 'grossesse',
+        libelle: 'État de grossesse',
+        obligatoire: false,
+        source: null,
+        article: null,
+        motif:
+          "Aucun texte lu n'impose à la salariée de DÉCLARER sa grossesse à son "
+          + "employeur. L'article 170 exige une « constatation médicale », pas une "
+          + 'déclaration à l\'employeur ; l\'article 171 protège même la salariée '
+          + 'dont la grossesse est ignorée (délai de quinze jours pour justifier).',
+        sans_donnee:
+          "Sans déclaration, la protection de l'article 171 joue quand même : "
+          + 'c\'est l\'employeur qui supporte le risque de ne pas savoir. Le '
+          + 'produit ne peut donc PAS exiger cette donnée — il peut seulement '
+          + 'l\'exploiter si elle est déclarée volontairement.',
+        donnee_sensible: true,
+        traitement:
+          "Donnée de SANTÉ. Son stockage n'est pas tranché : tant qu'il ne l'est "
+          + 'pas, le produit décrit le droit sans le contrôler. C\'est un choix de '
+          + 'conception, pas un oubli.',
+      },
+    ],
+    jurisprudence: [
+      {
+        cle: 'protection_maternite_1993',
+        reference: "Cour d'appel de Cotonou, 11 mars 1993, « Protection de la maternité »",
+        portee:
+          "La salariée enceinte DONT L'ÉTAT EST CONNU de l'employeur ne peut pas "
+          + 'être licenciée en raison des absences fréquentes liées à sa grossesse. '
+          + 'La protection joue donc AVANT le congé de maternité, pendant la '
+          + 'grossesse : les malaises et absences des débuts ne sont pas un motif.',
+        limite:
+          "L'arrêt juge un licenciement de 1989 sous le code de 1983 (loi 83-002). "
+          + 'Le principe demeure ; les articles qu\'il cite ne sont pas ceux de la '
+          + 'fiche.',
+        ne_chiffre_pas:
+          'Aucun montant : la Cour confirme le caractère abusif, elle ne fixe pas '
+          + "de dommages et intérêts. Le plancher de douze mois vient de l'article "
+          + '172, pas de cet arrêt.',
+      },
+    ],
+    //  ⚠️ PAS DE DÉLAI ICI, ET C'EST VOLONTAIRE. Un congé de maternité n'est pas
+    //     une déclaration à déposer : il n'a ni destinataire ni échéance
+    //     administrative. Lui coller un délai de 15 jours (celui de la
+    //     justification de grossesse) ferait croire à une formalité.
+    delai: null,
+    destinataires: [],
+    avertissements: [
+      "L'article 170 prévoit 14 semaines au total, mais le congé n'est pas "
+        + "« six avant, huit après » dans tous les cas : si l'accouchement survient "
+        + 'avant la date présumée, le repos est prorogé jusqu’à 14 semaines '
+        + 'accomplies ; s’il survient après, la reprise n’a lieu qu’après huit '
+        + 'semaines suivant l’accouchement. Un calcul qui fait toujours 6 + 8 se '
+        + 'trompe dans les deux cas.',
+      "La « totalité du salaire » pendant le congé est versée « selon les "
+        + 'modalités en vigueur à la caisse de sécurité sociale » (art. 170) : la '
+        + "part respective de l'employeur et de la CNSS n'est PAS lue. Le bulletin "
+        + 'ne doit pas présenter la totalité comme une charge de l’employeur.',
+      "La prorogation de quatre semaines (art. 170) exige une maladie CONSTATÉE "
+        + 'liée à la grossesse ou aux couches. Elle ne se confond pas avec un congé '
+        + 'maladie ordinaire, qui court selon ses propres règles.',
+      "La nature des travaux interdits est renvoyée à un arrêté (art. 168) dont le "
+        + "contenu n'a PAS été lu : le produit ne peut pas affirmer qu'une tâche "
+        + 'précise est interdite à une femme enceinte.',
+      "L'article 171 n'interdit pas tout licenciement : la faute lourde ÉTRANGÈRE "
+        + 'à la grossesse et l’impossibilité de maintenir le contrat restent des '
+        + 'motifs. Présenter la protection comme absolue exposerait à une '
+        + 'requalification.',
+      "En-Check n'enregistre pas l'état de grossesse, et c'est un choix à trancher : "
+        + "ces règles ne peuvent pas être APPLIQUÉES sans cette donnée, qui est une "
+        + 'donnée de santé. Tant que ce choix n’est pas fait, l’obligation décrit '
+        + 'le droit sans le contrôler.',
+    ],
+  },
+
+  // ── Les retenues sur salaire (saisie, cession) ───────────────────────────
+  {
+    cle: 'retenue_sur_salaire_bj',
+    domaine: 'retenue_sur_salaire',
+    libelle: 'Retenues sur salaire : saisie et cession de rémunération',
+    /**
+     * ⚠️ `A_CONFIRMER`, ET PAS `PROUVE`. Le texte qui donne la PROCÉDURE est
+     *    lu (OHADA) ; celui qui donne le MONTANT ne l'est pas (décret béninois).
+     *    Déclarer `PROUVE` ici ferait croire qu'En-Check sait calculer une
+     *    quotité saisissable. Il ne le sait pas.
+     */
+    etat: ETAT_PAYS.A_CONFIRMER,
+    autorite: NATURE.SUPRANATIONAL,
+    sources: ['aupsrve_2023', 'aupcap_2015'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'procedure_saisie',
+          libelle: "Condition de la saisie sur rémunération",
+          valeur: 'tentative de conciliation préalable',
+          article: 'AUPSRVE art. 174',
+          portee:
+            "quelle que soit la somme due, et quel que soit l'employeur : "
+            + "aucune saisie sur salaire n'est régulière sans cette tentative.",
+        },
+        {
+          cle: 'obligation_de_l_employeur',
+          libelle: "Ce que l'employeur doit faire, comme tiers saisi",
+          valeur: 'versement mensuel au greffe + note de versement',
+          article: 'AUPSRVE art. 188',
+          portee:
+            "le versement ne peut excéder la portion saisissable, et une note "
+            + 'accompagne chaque versement.',
+        },
+        {
+          cle: 'quotite_saisissable',
+          libelle: 'Fraction saisissable de la rémunération',
+          valeur: 'fixée par décret pris en conseil des ministres',
+          article: 'code du travail, art. 218',
+          /**
+           * ⚠️ C'EST LE TROU, ET IL FAUT LE DIRE AVEC PRÉCISION.
+           *
+           *    Le code béninois (art. 218) et l'OHADA (art. 174) renvoient tous
+           *    les deux au même endroit : un décret national. Ce décret n'a pas
+           *    été lu. Le produit ne peut donc pas calculer la retenue — il
+           *    peut seulement vérifier que la procédure a été suivie.
+           */
+          valeur_inconnue: true,
+          ce_qui_manque:
+            "Le décret pris en conseil des ministres après avis du Conseil "
+            + "national du travail, qui fixe les portions de salaire soumises à "
+            + "prélèvements et les taux (code du travail, art. 218).",
+        },
+        {
+          cle: 'super_privilege',
+          libelle: 'Créance de salaire en cas de procédure collective',
+          valeur: 'super-privilège, plafonné à la fraction insaisissable',
+          article: 'AUPCAP art. 96, 166, 167',
+          portee:
+            "paiement par le syndic dans les dix jours de l'ouverture, avant "
+            + 'les créanciers hypothécaires et chirographaires.',
+        },
+      ],
+    },
+    avertissements: [
+      "Le MONTANT de la quotité saisissable béninoise n'est pas connu : le "
+        + "décret auquel renvoie l'article 218 du code du travail n'a pas été "
+        + 'lu. En-Check vérifie la procédure, jamais le montant retenu.',
+      "L'OHADA ne fixe aucun taux de saisie : elle renvoie expressément aux "
+        + 'lois de chaque État. Citer un pourcentage « OHADA » serait faux.',
+      "Le super-privilège de l'AUPCAP est lui aussi plafonné par la fraction "
+        + 'insaisissable nationale : sans le décret, son montant reste inconnu '
+        + '— mais son RANG, lui, est certain.',
+      "Une saisie sur salaire n'est pas une sanction disciplinaire : la "
+        + "confondre avec une retenue pour faute expose à un rappel de salaire.",
+    ],
+  },
+
+  // ── La rupture du contrat ────────────────────────────────────────────────
+  {
+    cle: 'rupture_contrat_bj',
+    domaine: 'rupture_contrat',
+    libelle: 'Licenciement, démission et fin de contrat à durée déterminée',
+    etat: ETAT_PAYS.PROUVE,
+    autorite: NATURE.LOI,
+    sources: ['loi_2017_05'],
+    /**
+     * ⚠️ CE DOMAINE N'EXISTAIT PAS, ET C'ÉTAIT LE TROU LE PLUS COÛTEUX.
+     *
+     *    Le produit gère des embauches et des fins de contrat. Il savait quel
+     *    préavis appliquer (code du travail, art. 53) mais pas QUAND un
+     *    licenciement est régulier, ni COMBIEN coûte un licenciement abusif.
+     *    La loi 2017-05 le dit, avec des planchers et des plafonds.
+     *
+     *    ⚠️ Le montant de l'indemnité n'est PAS calculé par En-Check : il est
+     *    fixé par le juge entre trois et neuf mois. Le produit affiche la
+     *    FOURCHETTE et le salaire de référence, jamais un montant unique.
+     */
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'motif_legitime',
+          libelle: 'Condition de fond du licenciement',
+          valeur: 'motif légitime, notifié par écrit et motivé',
+          article: 'loi 2017-05, art. 28',
+          portee:
+            "trois actes dans cet ordre : entendre le travailleur, notifier par "
+            + 'écrit, indiquer le motif. Seul le licenciement collectif pour '
+            + 'motif économique échappe à l\'entretien préalable.',
+        },
+        {
+          cle: 'indemnite_irregulier_forme',
+          libelle: 'Licenciement motivé mais irrégulier en la forme',
+          valeur: 2, unite: 'mois de salaire brut, au maximum',
+          article: 'loi 2017-05, art. 29',
+          condition: 'à compter de un an de travail effectif',
+          /**
+           * ⚠️ CE N'EST PAS UNE INDEMNITÉ AUTOMATIQUE, ET LE DIRE COMPTE.
+           *    En dessous d'un an d'ancienneté, elle n'est PAS due. Un produit
+           *    qui la calculerait pour tout le monde créerait un droit qui
+           *    n'existe pas.
+           */
+          minimum_anciennete_mois: 12,
+        },
+        {
+          cle: 'indemnite_licenciement_abusif',
+          libelle: 'Licenciement abusif',
+          valeur_min: 3, valeur_max: 9, unite: 'mois de salaire brut',
+          article: 'loi 2017-05, art. 30 et 31',
+          assiette: 'salaire mensuel brut moyen des douze derniers mois',
+          charge_de_la_preuve: 'employeur',
+          /**
+           * ⚠️ LE PLANCHER DE TROIS MOIS EST UN MINIMUM JUDICIAIRE.
+           *    Il ne se confond ni avec l'indemnité de préavis, ni avec
+           *    l'indemnité de licenciement : les trois se cumulent.
+           */
+          cumulable_avec: 'préavis et indemnité de licenciement',
+        },
+        {
+          cle: 'delai_de_reflexion_modification',
+          libelle: 'Modification du contrat de travail',
+          valeur: 8, unite: 'jours francs',
+          article: 'loi 2017-05, art. 24',
+          portee:
+            'la proposition est notifiée par écrit ; le refus du travailleur '
+            + 'ne peut pas être présumé.',
+        },
+        {
+          cle: 'renouvellement_cdd',
+          libelle: 'Renouvellement du contrat à durée déterminée',
+          valeur: 'illimité, avec préavis au quatrième terme',
+          article: 'loi 2017-05, art. 13',
+          /**
+           * ⚠️ CONTRADICTION RÉELLE ENTRE DEUX TEXTES LUS, ET IL FAUT LA VOIR.
+           *
+           *    Code du travail, art. 13 : « ne peut excéder deux ans
+           *    renouvelables une fois ». Loi 2017-05, art. 13 : « peut être
+           *    renouvelé indéfiniment ». Dix-neuf ans les séparent, et
+           *    l'article 64 de la loi abroge les dispositions antérieures
+           *    contraires.
+           *
+           *    ⚠️ Le produit n'arbitre pas à la place du juge : il n'applique
+           *       AUCUNE des deux limites. Il ne dira jamais « ce 4e
+           *       renouvellement est irrégulier » — il ne peut pas le savoir
+           *       sans le texte d'application, et le texte de 1998 est
+           *       contredit par un texte postérieur.
+           */
+          contradiction: {
+            avec: 'code du travail, art. 13 (deux ans renouvelables une fois)',
+            tranchee_par: 'la date — la loi de 2017 est postérieure et abroge '
+              + 'les dispositions antérieures contraires (art. 64)',
+            position_du_produit: 'aucune limite de renouvellement appliquée',
+          },
+        },
+        {
+          cle: 'fermeture_entreprise',
+          libelle: "Fermeture de l'entreprise",
+          valeur: 'ne dispense ni du préavis ni de l\'indemnité',
+          article: 'loi 2017-05, art. 34',
+          exception: 'force majeure',
+        },
+      ],
+    },
+    avertissements: [
+      "Le préavis, lui, reste fixé par l'article 53 du code du travail (15 "
+        + 'jours, un mois, trois mois) : la loi 2017-05 en organise le point de '
+        + 'départ, pas la durée.',
+      "L'indemnité pour irrégularité de forme n'est due qu'à partir d'un an "
+        + "d'ancienneté : la calculer avant serait créer un droit inexistant.",
+      "Le montant de la réparation pour licenciement abusif est judiciaire : "
+        + 'En-Check affiche la fourchette légale, jamais un montant décidé.',
+      'Un licenciement irrégulier en la forme ne peut PAS être qualifié '
+        + "d'abusif (art. 29) : les deux régimes ne se cumulent pas.",
+    ],
+  },
+
+  // ── La représentation syndicale ──────────────────────────────────────────
+  {
+    cle: 'representation_syndicale_bj',
+    domaine: 'representation_syndicale',
+    libelle: 'Représentativité des organisations syndicales',
+    etat: ETAT_PAYS.PROUVE,
+    autorite: NATURE.DECRET,
+    sources: ['decret_2020_454_syndicats'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'seuil_representativite',
+          libelle: 'Seuil de représentativité',
+          valeur: 20, unite: '% des suffrages exprimés',
+          article: 'décret 2020-454, art. 5',
+          portee:
+            "s'applique au syndicat de base comme aux centrales et "
+            + 'confédérations.',
+          assiette: 'élections professionnelles, liste des travailleurs déclarés',
+        },
+        {
+          cle: 'syndicat_majoritaire',
+          libelle: 'Syndicat majoritaire',
+          valeur: 'le plus grand nombre de voix des votants',
+          article: 'décret 2020-454, art. 6',
+        },
+        {
+          cle: 'separation_des_secteurs',
+          libelle: 'Mesure de la représentativité',
+          valeur: 'secteurs public et privé mesurés séparément',
+          article: 'décret 2020-454, art. 7',
+          portee: 'le secteur para-public ou mixte est assimilé au privé.',
+        },
+        {
+          cle: 'appui_financier',
+          libelle: "Appui financier de l'État ou de l'entreprise",
+          valeur: 'réservé aux organisations représentatives',
+          article: 'décret 2020-454, art. 11',
+        },
+      ],
+    },
+    avertissements: [
+      '« Majoritaire » et « représentatif » ne sont pas synonymes : un syndicat '
+        + 'peut être représentatif à 20 % et minoritaire.',
+      'La liste des organisations représentatives est constatée par arrêté du '
+        + "ministre du Travail (art. 10) : c'est cet arrêté qui fait foi, pas "
+        + 'le résultat brut du scrutin.',
+    ],
+  },
+
+  ...OBLIGATIONS_CONDITIONS_BJ,
+])
+
+
+/** La fiche complète. C'est cet objet que le socle consomme. */
+export const FICHE_BJ = Object.freeze({
+  ...BJ,
+  obligations: OBLIGATIONS_BJ,
+  sources: SOURCES_BJ,
+})

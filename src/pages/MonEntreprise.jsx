@@ -37,6 +37,7 @@ import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useTheme } from '../contexts/ThemeContext'
 import * as Regles from '../services/reglesTempsTravail'
+import CouverturePays from '../components/CouverturePays'
 import {
   MODELES_HEBDO,
   REGLES_AFFICHEES,
@@ -451,6 +452,12 @@ export default function MonEntreprise() {
         </header>
 
         {erreur && <p className="me-erreur" role="alert">{erreur}</p>}
+
+        {/*  ⚠️ CE QUE LE PRODUIT SAIT VÉRIFIER POUR CE PAYS — ET CE QU'IL NE
+             SAIT PAS. `couverturePays()` existait, testée, et ne s'affichait
+             nulle part : l'utilisateur voyait des écrans qui « marchaient »
+             sans savoir que 1 domaine sur 13, au Bénin, n'est pas vérifié. */}
+        <CouverturePays pays={entreprise?.country_code || null} />
 
         {/* ── Identité : lecture seule, et on dit pourquoi ─────────── */}
         <section className="me-carte me-carte--identite" aria-label="Identité de l’entreprise">

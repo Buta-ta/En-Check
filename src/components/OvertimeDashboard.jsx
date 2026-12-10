@@ -19,6 +19,8 @@ import {
   Settings,
 } from 'lucide-react'
 import { overtimeEmployees, overtimeChart } from '../utils/overtimePresentation'
+import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
+import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
@@ -98,6 +100,20 @@ export default function OvertimeDashboard({
   onExport,
 }) {
   const [search, setSearch] = useState('')
+
+  //  ⚖️ ROUND 176 — L'ÉCRAN LIT ENFIN LA FICHE PAYS.
+  //
+  //  ⚠️ CE QUI ÉTAIT FAUX : ce tableau de bord parlait de taux sans jamais
+  //     dire de QUEL pays ils venaient. Une entreprise béninoise y lisait
+  //     « 25 % / 50 % » — les valeurs par défaut du produit — comme si
+  //     c'étaient les siennes.
+  //
+  //  ⚠️ `enterprises` est déjà passé par la page : pas de requête de plus.
+  //     Le pays vient de l'entreprise sélectionnée, pas d'une constante.
+  const paysCourant = enterprises?.find((e) => e.id === enterpriseId)?.country_code || null
+  const baremePays = paysCourant
+    ? baremeHebdomadaire(reglesPays(paysCourant, DOMAINE_HS))
+    : null
   /*  UN AVIS, PAS UN MESSAGE D'ERREUR. Deux boutons de cet écran savaient déjà
         se rendre indisponibles (`disabled`) et c'est exactement ce que le
         fondateur a signalé le 27/11 : « les boutons Exporter CSV et Règles de
@@ -376,7 +392,7 @@ export default function OvertimeDashboard({
                 </div>
               )}
             </section>
-            <OvertimeCalculationGuide />
+            <OvertimeCalculationGuide bareme={baremePays} pays={paysCourant} />
           </div>
           <section className="ot-panel ot-list">
             <div className="ot-list-heading">
