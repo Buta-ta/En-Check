@@ -37,6 +37,7 @@ import {
   agregerParSemaine,
   evaluerSeuilsHebdo,
   messageDepassement,
+  semainesDeLaPeriode,
 } from './plafondHebdomadaire'
 import { evaluerReposQuotidien, messageRepos } from './reposQuotidien'
 import { activationAlerte as encheckActivationAlerte, resoudre as resoudreRegleTemps } from './reglesTempsTravail'
@@ -215,7 +216,6 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
   const lundisAResoudre = lundisDeLaPeriode({
     debutSemaines,
     finSemaines,
-    timezone: enterprise.timezone || null,
     lundiReference: lundiDeLaSemaine(todayKey, enterprise.timezone || null),
   })
   const contextOT = await loadOvertimeContext(employee.enterprise_id)
@@ -2050,15 +2050,32 @@ async function loadOvertimeContext(enterpriseId) {
  * ⚠️ C'est CETTE liste qui rend la lecture datée possible. Avant, le calcul
  * demandait les règles AVANT de savoir quelles semaines il allait juger : il
  * ne pouvait donc poser aucune date, et la RPC rendait toujours « aucune ».
+ *
+ * ⚠️ MÊME SOURCE QUE LES SEMAINES JUGÉES (constat : carte « Contrôle
+ * hebdomadaire » en décembre 2026, semaine du 28/12 au 3/01).
+ *
+ * La liste était construite à part, en repartant de `debutSemaines` de sept
+ * jours en sept jours. Or ces clés `AAAA-MM-JJ` sont des ÉTIQUETTES de
+ * calendrier, pas des instants : `new Date('2026-11-30T00:00:00')` (sans `Z`)
+ * est minuit LOCAL, et `.toISOString()` le relit en UTC. Au Bénin (UTC+1),
+ * minuit le 30/11 devient 23 h UTC le 29/11 — un DIMANCHE — et
+ * `lundiDeLaSemaine` rendait le lundi 23/11. Chaque pas reculait donc d'une
+ * semaine : la dernière semaine de la fenêtre n'était jamais demandée à la
+ * base, et se retrouvait « sans règle résolue » alors que le seuil existait
+ * (60 h pour l'employé). En UTC — la CI — le décalage n'existait pas : c'est
+ * pourquoi aucun test ne l'avait vu.
+ *
+ * On dérive désormais la liste des MÊMES semaines que `agregerParSemaine`
+ * juge : les deux ne peuvent plus diverger. `timezone` n'a plus de rôle ici —
+ * il ne sert qu'à convertir un horodatage de pointage en clé, jamais une clé
+ * en elle-même.
  */
-function lundisDeLaPeriode({ debutSemaines, finSemaines, timezone = null, lundiReference = null }) {
+function lundisDeLaPeriode({ debutSemaines, finSemaines, lundiReference = null }) {
   const lundis = new Set()
   if (lundiReference) lundis.add(lundiReference)
   if (!debutSemaines || !finSemaines) return [...lundis].sort()
-  const fin = new Date(`${finSemaines}T00:00:00`)
-  for (let d = new Date(`${debutSemaines}T00:00:00`); d <= fin; d.setDate(d.getDate() + 7)) {
-    const lundi = lundiDeLaSemaine(d.toISOString().slice(0, 10), timezone)
-    if (lundi) lundis.add(lundi)
+  for (const semaine of semainesDeLaPeriode(debutSemaines, finSemaines)) {
+    lundis.add(semaine.debut)
   }
   return [...lundis].sort()
 }
@@ -3296,6 +3313,11 @@ export const __internal = {
   chargerReglesAlerte,
   seuilsAlerteHebdo,
   fenetreDeLecture,
+  //  🧭 La liste des lundis interrogés : elle doit couvrir TOUTES les semaines
+  //  de la fenêtre, dernier lundi compris. Exportée pour être figée par un test
+  //  qui tourne dans le fuseau de l'entreprise (Africa/Porto-Novo) — le défaut
+  //  corrigé ne se reproduisait qu'en UTC+1.
+  lundisDeLaPeriode,
   computeDayStrict,
   computeVirtualAutoCloseOut,
   calculerSortieAutoClose,

@@ -894,7 +894,13 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(planningSrc).toContain('collaborateur${scopedEmployees.length > 1 ? "s" : ""}')
     // le numéro de semaine est ISO : le jeudi au milieu, l\u2019année qui le porte
     expect(planningSrc).toContain('getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3')
-    const nombre = Number(new Date(2026, 10, 16).toISOString().slice(0, 10) === '2026-11-16')
+    //  ⚠️ MÊME PIÈGE QUE LE DÉFAUT DE `lundisDeLaPeriode` — et il se refermait
+    //  ici aussi : `new Date(2026, 10, 16)` construit MINUIT LOCAL, que
+    //  `.toISOString()` relit en UTC. En UTC+1 (Bénin), la clé devenait
+    //  « 2026-11-15 » et ce repère tombait à 0 : le test échouait pour une
+    //  raison de fuseau, pas de contenu. La date est désormais lue comme une
+    //  étiquette UTC, ce que la clé `AAAA-MM-JJ` est toujours.
+    const nombre = Number(new Date(Date.UTC(2026, 10, 16)).toISOString().slice(0, 10) === '2026-11-16')
     expect(nombre).toBe(1) // repère du fondateur : la semaine du 16 au 22 nov. 2026
   })
 
