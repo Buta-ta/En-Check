@@ -245,8 +245,9 @@ describe('les onglets de la page Employés', () => {
 
   it('ne montre pas une porte qui ne mène nulle part quand l’option est éteinte', () => {
     expect(EMPLOYES).toContain("const vueAutorisee = moduleTaches || admin?.role === 'super_admin'")
-    // les vues ne sont passées à la sidebar que si l'option est allumée
-    expect(EMPLOYES).toMatch(/vues=\{vueAutorisee \? \[/)
+    // L'organigramme reste disponible ; seules Équipes et Tâches dépendent du module.
+    expect(EMPLOYES).toContain("const vuesDisponibles = ['organigramme', ...(vueAutorisee ? ['equipes', 'taches'] : [])]")
+    expect(EMPLOYES).toContain("{ id: 'organigramme', label: 'Organigramme', icon: Network }")
   })
 
   it('rabat sur la liste quand on re-clique l’onglet actif, et reste sur la liste avec une adresse inconnue', () => {
@@ -1415,7 +1416,7 @@ describe('la page Employés', () => {
     expect(i).toBeGreaterThan(-1)
     const parcours = EMPLOYES.slice(i, EMPLOYES.indexOf('</main>', i))
     expect(parcours).toContain('empv3-pancarte')
-    expect(parcours).toContain('size={96}' === 'size={96}' ? 'PancarteEnseigne taille={96}' : '')
+    expect(parcours).toContain('PancarteEnseigne taille={96}')
     // et le chemin touche le bas de ce parcours
     const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
     expect(CSS_EMP).toMatch(/\.chemin-empreintes \{[\s\S]{0,200}position: absolute/)
@@ -1749,9 +1750,9 @@ describe('la page Employés', () => {
     expect(hote.querySelector('.nav3-haut')).toBeNull()
     expect(hote.querySelectorAll('.nav3-pastille')).toHaveLength(0)
 
-    // les deux vues de la page vivent dans le rail, sous un filet
+    // Les vues intégrées, dont l’organigramme toujours disponible, vivent dans le rail.
     const vues = [...rail.querySelectorAll('.sb-rail-sous')].map((b) => b.getAttribute('aria-label'))
-    expect(vues).toEqual(['Vue Équipes', 'Vue Tâches'])
+    expect(vues).toEqual(['Vue Équipes', 'Vue Tâches', 'Vue Organigramme'])
   })
 
   it('pose le bouton clair / sombre dans le rail, et une seule fois', async () => {
@@ -1829,7 +1830,7 @@ describe('la page Employés', () => {
     // et la fiche employé reprend exactement la même coque
     const FICHE = readFileSync('src/pages/Employee360.jsx', 'utf8')
     expect(FICHE).toContain('<SidebarUnique')
-    expect(FICHE).toContain('<main className=\"empv2-main\"')
+    expect(FICHE).toMatch(/<main className="empv2-main"/)
   })
 })
 

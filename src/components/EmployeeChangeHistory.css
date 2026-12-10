@@ -1,0 +1,116 @@
+.e360-historique-titre {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.e360-historique-actualiser,
+.e360-historique-plus {
+  border: 1px solid var(--rg-hair);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--rg-cuivre-texte);
+  font: inherit;
+  cursor: pointer;
+}
+
+.e360-historique-actualiser {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+}
+
+.e360-historique-actualiser:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.e360-historique-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.e360-historique-entree {
+  padding: 10px 0;
+  border-top: 1px solid var(--rg-hair);
+}
+
+.e360-historique-entree:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.e360-historique-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.e360-historique-meta strong {
+  color: var(--rg-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.e360-historique-meta time {
+  color: var(--rg-faint);
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.e360-historique-auteur {
+  margin: 3px 0 6px;
+  color: var(--rg-faint);
+  font-size: 11px;
+}
+
+.e360-historique-champs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.e360-historique-champs li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 10px;
+  color: var(--rg-soft);
+  font-size: 11px;
+}
+
+.e360-historique-champs li > span:first-child {
+  color: var(--rg-ink);
+  font-weight: 600;
+}
+
+.e360-historique-transition {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.e360-historique-plus {
+  margin-top: 8px;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.e360-historique-plus:hover,
+.e360-historique-actualiser:hover:not(:disabled) {
+  background: var(--rg-voile);
+}
+
+.e360-historique-erreur {
+  margin: 0;
+  color: var(--rg-corail);
+  font-size: 12px;
+  line-height: 1.5;
+}

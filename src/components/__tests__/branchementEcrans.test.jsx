@@ -82,15 +82,29 @@ describe('3. L’écran des salariés ne cite plus les articles béninois en dur
   })
 
   it('il demande le texte au module, avec le pays ET le domaine', () => {
-    expect(page).toContain('texteGenreObligatoire')
-    expect(page).toContain("texteGenreObligatoire(codePays, 'femmes_enceintes')")
+    //  ⚠️ LE CONTRÔLE A DÉMÉNAGÉ AVEC LE FORMULAIRE.
+    //     Le formulaire de création/édition vivait dans `pages/Employes.jsx` ;
+    //     il vit désormais dans `FicheEmployeModal.jsx`. La règle, elle, était
+    //     restée en arrière sous forme d'import orphelin : le contrôle
+    //     n'existait plus nulle part, silencieusement. On vise donc le NOUVEAU
+    //     foyer — un test qui viserait encore l'ancien passerait au vert sur un
+    //     écran qui n'applique plus rien.
+    const modale = lire('components/FicheEmployeModal.jsx')
+    expect(modale).toContain('texteGenreObligatoire')
+    expect(modale).toContain("texteGenreObligatoire(codePaysModal, 'femmes_enceintes')")
+    //  Et l'ancien foyer ne garde pas un import mort qui ferait croire le
+    //  contraire.
+    expect(page).not.toContain('texteGenreObligatoire')
   })
 
   it('⚠️ il lit `country_code` sur les entreprises qu’il charge', () => {
-    //  ⚠️ `codePays` valait `null` en silence tant que le `select` ne
-    //     ramenait pas la colonne : le message serait retombé sur le repli
-    //     générique sans que personne ne s'en aperçoive.
+    //  ⚠️ Un `select` qui ne ramène pas la colonne rend le pays NUL EN
+    //     SILENCE : le message retombe sur le repli générique et personne ne
+    //     le voit. L'écran doit demander la colonne, et la modale — qui
+    //     applique la règle — doit la lire.
     expect(page).toMatch(/select\('[^']*country_code[^']*'\)/)
+    const modale = lire('components/FicheEmployeModal.jsx')
+    expect(modale).toContain('country_code')
   })
 })
 

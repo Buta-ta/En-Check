@@ -17,6 +17,7 @@ import {
   Layers,
   Mail,
   MapPin,
+  Network,
   Phone,
   QrCode,
   Radio,
@@ -29,12 +30,26 @@ import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
+import { texteGenreObligatoire } from '../lib/eligibilitePays'
 import '../pages/PointagesAfroTech.css'
 /* La modale est redevinée en post-it (21/11) : elle hérite des classes
    `fiche-v2-*` de la peau partagée, puis les reprend à son compte sous
    `.fiche-v2--postit`. Les motifs culturels du bandeau et du filigrane sont
    tombés avec la refonte — la feuille de papier fait l'objet, rien derrière. */
 import './FicheEmployeModal.css'
+
+const DEPARTEMENTS_SUGGERES = [
+  'Administration', 'Commercial', 'Comptabilité', 'Direction générale', 'Finance',
+  'Informatique', 'Juridique', 'Logistique', 'Marketing', 'Opérations',
+  'Production', 'Qualité', 'Ressources humaines', 'Ventes',
+]
+const CATEGORIES_PROFESSIONNELLES_SUGGEREES = [
+  'A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4',
+]
+const ECHELONS_SUGGERES = [
+  ...Array.from({ length: 12 }, (_, index) => String(index + 1)),
+  'A', 'B', 'C', 'D', 'E',
+]
 
 async function hasherPinEmploye(pin) {
   const sel = 'EnCheck_2024_Secure'
@@ -54,10 +69,24 @@ export default function FicheEmployeModal({
   defaultEnterpriseId = '',
   isSuperAdmin = false,
   canEdit = true,
+  /**  🗣️ Le mot renommé par le client (« Collaborateurs »), ou `null`.
+   *   Fourni par la page Employés ; absent ailleurs (Pointages, Pauses), où
+   *   la fiche garde alors ses mots d'origine. */
+  vocabulaire = null,
   onClose,
   onSaved,
+  onOpenOrganigramme,
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
+  //  ⚠️ LE PAYS DE L'ENTREPRISE DU SALARIÉ, pas « le Bénin ».
+  //     Un pays inconnu laisse le module répondre « aucune règle » — ce qui
+  //     est vrai, et vaut mieux qu'un article béninois cité hors du Bénin.
+  const codePaysModal =
+    (entreprises || []).find((e) => e.id === formData.enterprise_id)?.country_code ||
+    employee?.enterprises?.country_code ||
+    (entreprises || [])[0]?.country_code ||
+    null
+
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
@@ -68,6 +97,7 @@ export default function FicheEmployeModal({
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [enterpriseList, setEnterpriseList] = useState(entreprises)
   const [enterpriseMeta, setEnterpriseMeta] = useState(employee?.enterprises || null)
+  const [departmentSuggestions, setDepartmentSuggestions] = useState([])
 
   // D-020 : la modale se ferme au clavier. Le badge QR a SON propre écouteur
   // d'Échap (BadgeEmploye) : quand il est ouvert, on ne fait rien, sinon une
@@ -145,6 +175,23 @@ export default function FicheEmployeModal({
       cancelled = true
     }
   }, [entreprises])
+
+  // Les services déjà utilisés dans l’entreprise deviennent des suggestions
+  // déroulantes, sans empêcher la saisie d’un intitulé personnalisé.
+  useEffect(() => {
+    if (!formData.enterprise_id) { setDepartmentSuggestions([]); return undefined }
+    let cancelled = false
+    supabase.from('employees')
+      .select('department')
+      .eq('enterprise_id', formData.enterprise_id)
+      .eq('is_active', true)
+      .then(({ data, error }) => {
+        if (cancelled || error || !Array.isArray(data)) return
+        setDepartmentSuggestions([...new Set(data.map((row) => row.department?.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')))
+      })
+      .catch(() => null)
+    return () => { cancelled = true }
+  }, [formData.enterprise_id])
 
   // Charge la fiche complète depuis Supabase si l'objet passé est partiel (ex: depuis Pauses)
   useEffect(() => {
@@ -269,7 +316,7 @@ export default function FicheEmployeModal({
 
   const fullNameDisplay =
     `${formData.first_name || ''} ${formData.last_name || ''}`.trim() ||
-    (isCreate ? 'Nouvel employé' : 'Employé')
+    (isCreate ? (vocabulaire ? 'Nouvelle personne' : 'Nouvel employé') : (vocabulaire ? 'Personne' : 'Employé'))
   const initials =
     `${formData.first_name?.[0] || ''}${formData.last_name?.[0] || ''}`.toUpperCase() ||
     'EC'
@@ -281,9 +328,9 @@ export default function FicheEmployeModal({
     null
   const enterpriseName = resolvedEnterprise?.name || 'Entreprise En-Check'
 
-  const handleSave = async (event) => {
+  const handleSave = async (event, options = {}) => {
     if (event) event.preventDefault()
-    if (!effectiveCanEdit) return
+    if (!effectiveCanEdit) return false
 
     if (!formData.first_name.trim() || !formData.last_name.trim()) {
       toast.error('Le prénom et le nom sont obligatoires')
@@ -291,12 +338,35 @@ export default function FicheEmployeModal({
       return
     }
     if (isCreate && !formData.pin.trim()) {
-      toast.error('Le code PIN (4 chiffres) est obligatoire pour un nouvel employé')
+      toast.error(vocabulaire
+        ? 'Le code PIN (4 chiffres) est obligatoire pour une nouvelle fiche'
+        : 'Le code PIN (4 chiffres) est obligatoire pour un nouvel employé')
       setActiveTab('identite')
       return
     }
     if (formData.pin && formData.pin.length !== 4) {
       toast.error('Le code PIN doit contenir exactement 4 chiffres')
+      setActiveTab('identite')
+      return
+    }
+
+    //  ⚖️ LE GENRE — UNE RÈGLE DE CONFORMITÉ, PAS UN CHAMP DÉCORATIF.
+    //
+    //  ⚠️ CE QUE DIT LA LOI. Le code du travail béninois interdit de prendre
+    //     en compte « le sexe », SAUF pour les textes qui protègent les femmes
+    //     (art. 4). Le congé de maternité (art. 170-173) est dans cette
+    //     exception : sans genre, il ne s'applique à personne ; avec un genre
+    //     supposé, il s'applique au hasard.
+    //
+    //  ⚠️ ON NE L'EXIGE QUE S'IL MANQUE. Un salarié déjà enregistré sans genre
+    //     doit rester modifiable : bloquer la correction d'un numéro de
+    //     téléphone parce que le genre de 2019 manque punirait l'utilisateur
+    //     pour un défaut du produit.
+    if (!employee?.gender && !formData.gender) {
+      toast.error(
+        texteGenreObligatoire(codePaysModal, 'femmes_enceintes'),
+        { duration: 8000 },
+      )
       setActiveTab('identite')
       return
     }
@@ -352,7 +422,7 @@ export default function FicheEmployeModal({
           .single()
         if (insertErr) throw insertErr
         targetEmployeeId = created?.id || null
-        toast.success('Nouvel employé enregistré avec succès')
+        toast.success(vocabulaire ? 'Nouvelle fiche enregistrée' : 'Nouvel employé enregistré avec succès')
       } else {
         const updatePayload = { ...commonPayload }
         if (pinHash) updatePayload.pin_hash = pinHash
@@ -361,7 +431,7 @@ export default function FicheEmployeModal({
           .update(updatePayload)
           .eq('id', employee.id)
         if (updateErr) throw updateErr
-        toast.success('Fiche employé mise à jour')
+        toast.success(vocabulaire ? 'Fiche mise à jour' : 'Fiche employé mise à jour')
       }
 
       // Synchronisation du numéro sur la pointeuse via la RPC dédiée
@@ -383,7 +453,7 @@ export default function FicheEmployeModal({
           )
         } else if (resPin?.ok === false && resPin.reason === 'numero_deja_pris') {
           toast.error(
-            'Numéro de pointeuse refusé : déjà attribué à un autre employé de cette entreprise.',
+            (vocabulaire ? 'Numéro de pointeuse refusé : déjà attribué à une autre personne de cette entreprise.' : 'Numéro de pointeuse refusé : déjà attribué à un autre employé de cette entreprise.'),
             { duration: 7000 }
           )
         }
@@ -391,8 +461,11 @@ export default function FicheEmployeModal({
 
       if (onSaved) await onSaved()
       onClose()
+      options.afterSave?.(targetEmployeeId)
+      return true
     } catch (err) {
       toast.error(err.message || 'Erreur lors de la sauvegarde')
+      return false
     } finally {
       setSaving(false)
     }
@@ -412,8 +485,8 @@ export default function FicheEmployeModal({
           aria-modal="true"
           aria-label={
             isCreate
-              ? 'Nouvel employé'
-              : `Fiche de l'employé ${fullNameDisplay}`
+              ? (vocabulaire ? 'Nouvelle personne' : 'Nouvel employé')
+              : (vocabulaire ? `Fiche de ${fullNameDisplay}` : `Fiche de l'employé ${fullNameDisplay}`)
           }
           onClick={(event) => event.stopPropagation()}
         >
@@ -430,8 +503,8 @@ export default function FicheEmployeModal({
               <div className="fiche-v2-header-title">
                 <h2>
                   {isCreate
-                    ? '+ Nouvel Employé'
-                    : `Fiche Employé · ${fullNameDisplay}`}
+                    ? (vocabulaire ? '+ Nouvelle personne' : '+ Nouvel Employé')
+                    : (vocabulaire ? `Fiche · ${fullNameDisplay}` : `Fiche Employé · ${fullNameDisplay}`)}
                 </h2>
                 <span>
                   {isCreate
@@ -441,14 +514,27 @@ export default function FicheEmployeModal({
               </div>
             </div>
 
-            <button
-              type="button"
-              className="fiche-v2-close-btn"
-              onClick={onClose}
-              aria-label="Fermer la fiche employé"
-            >
-              <X size={18} />
-            </button>
+            <div className="fiche-v2-header-actions">
+              {onOpenOrganigramme && (
+                <button
+                  type="button"
+                  className="fiche-v2-org-btn"
+                  onClick={() => onOpenOrganigramme(employee?.enterprise_id || formData.enterprise_id, employee?.id || '')}
+                  aria-label="Ouvrir l’organigramme"
+                  title="Ouvrir l’organigramme"
+                >
+                  <Network size={18} aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                className="fiche-v2-close-btn"
+                onClick={onClose}
+                aria-label={vocabulaire ? 'Fermer la fiche' : 'Fermer la fiche employé'}
+              >
+                <X size={18} />
+              </button>
+            </div>
           </header>
 
           {/* Corps en 2 colonnes : Carte Passeport à gauche + Onglets à droite */}
@@ -543,7 +629,7 @@ export default function FicheEmployeModal({
 
               {/* COLONNE DROITE : ONGLETS HORIZONTAUX + CHAMPS */}
               <div className="fiche-v2-form-col">
-                <div className="fiche-v2-tabs" role="tablist" aria-label="Sections de la fiche employé">
+                <div className="fiche-v2-tabs" role="tablist" aria-label={vocabulaire ? 'Sections de la fiche' : 'Sections de la fiche employé'}>
                   <button
                     type="button"
                     role="tab"
@@ -707,11 +793,27 @@ export default function FicheEmployeModal({
                         type="text"
                         disabled={!effectiveCanEdit}
                         value={formData.position}
+                        list="fiche-v2-suggestions-poste"
                         onChange={(e) =>
                           setFormData({ ...formData, position: e.target.value })
                         }
-                        placeholder="Ex: Analyste, Comptable, Pharmacien..."
+                        placeholder="Ex: Responsable de secteur, Chef de service…"
                       />
+                      <datalist id="fiche-v2-suggestions-poste">
+                        <option value="Directeur général" />
+                        <option value="Directeur général adjoint" />
+                        <option value="Directeur des opérations" />
+                        <option value="Responsable de secteur" />
+                        <option value="Chef de département" />
+                        <option value="Chef de service" />
+                        <option value="Chef d’équipe" />
+                        <option value="Responsable des ressources humaines" />
+                        <option value="Responsable administratif et financier" />
+                        <option value="Responsable commercial" />
+                        <option value="Responsable informatique" />
+                        <option value="Responsable de site" />
+                      </datalist>
+                      <small>Suggestions facultatives : vous pouvez saisir tout intitulé personnalisé.</small>
                     </div>
 
                     <div className="fiche-v2-field">
@@ -720,14 +822,23 @@ export default function FicheEmployeModal({
                       </label>
                       <input
                         type="text"
+                        list="fiche-v2-suggestions-departement"
                         disabled={!effectiveCanEdit}
                         value={formData.department}
                         onChange={(e) =>
                           setFormData({ ...formData, department: e.target.value })
                         }
-                        placeholder="Ex: Opérations, BI & Data, RH..."
+                        placeholder="Choisir ou saisir un service…"
                       />
+                      <datalist id="fiche-v2-suggestions-departement">
+                        {[...new Set([...departmentSuggestions, ...DEPARTEMENTS_SUGGERES])]
+                          .sort((a, b) => a.localeCompare(b, 'fr'))
+                          .map((department) => <option key={department} value={department} />)}
+                      </datalist>
+                      <small>Choisissez un service existant ou saisissez un intitulé personnalisé.</small>
                     </div>
+
+
                   </div>
                 )}
 
@@ -802,12 +913,16 @@ export default function FicheEmployeModal({
                         }
                       >
                         <option value="">Non précisé</option>
+                        {formData.classification && !['cadre', 'agent_maitrise', 'employe', 'ouvrier', 'stagiaire'].includes(formData.classification) && (
+                          <option value={formData.classification}>{formData.classification}</option>
+                        )}
                         <option value="cadre">Cadre</option>
                         <option value="agent_maitrise">Agent de maîtrise</option>
                         <option value="employe">Employé</option>
                         <option value="ouvrier">Ouvrier</option>
                         <option value="stagiaire">Stagiaire</option>
                       </select>
+                      <small>Choisissez une valeur dans la liste déroulante.</small>
                     </div>
 
                     <div className="fiche-v2-field">
@@ -816,6 +931,7 @@ export default function FicheEmployeModal({
                       </label>
                       <input
                         type="text"
+                        list="fiche-v2-suggestions-categorie-pro"
                         disabled={!effectiveCanEdit}
                         value={formData.professional_category}
                         onChange={(e) =>
@@ -824,8 +940,12 @@ export default function FicheEmployeModal({
                             professional_category: e.target.value,
                           })
                         }
-                        placeholder="Ex: A1, B2, C3..."
+                        placeholder="Choisir ou saisir une catégorie…"
                       />
+                      <datalist id="fiche-v2-suggestions-categorie-pro">
+                        {CATEGORIES_PROFESSIONNELLES_SUGGEREES.map((category) => <option key={category} value={category} />)}
+                      </datalist>
+                      <small>Suggestions indicatives : toute catégorie personnalisée reste possible.</small>
                     </div>
 
                     <div className="fiche-v2-field is-full">
@@ -834,13 +954,18 @@ export default function FicheEmployeModal({
                       </label>
                       <input
                         type="text"
+                        list="fiche-v2-suggestions-echelon"
                         disabled={!effectiveCanEdit}
                         value={formData.echelon}
                         onChange={(e) =>
                           setFormData({ ...formData, echelon: e.target.value })
                         }
-                        placeholder="Ex: 1, 2, 3 ou A, B, C..."
+                        placeholder="Choisir ou saisir un échelon…"
                       />
+                      <datalist id="fiche-v2-suggestions-echelon">
+                        {ECHELONS_SUGGERES.map((echelon) => <option key={echelon} value={echelon} />)}
+                      </datalist>
+                      <small>Choisissez une valeur proposée ou saisissez celle de votre convention.</small>
                     </div>
                   </div>
                 )}
@@ -1016,8 +1141,8 @@ export default function FicheEmployeModal({
                     {saving
                       ? 'Enregistrement…'
                       : isCreate
-                        ? 'Enregistrer l’employé'
-                        : 'Enregistrer l’employé'}
+                        ? (vocabulaire ? 'Enregistrer' : 'Enregistrer l’employé')
+                        : (vocabulaire ? 'Enregistrer' : 'Enregistrer l’employé')}
                   </span>
                 </button>
               )}
@@ -1032,6 +1157,7 @@ export default function FicheEmployeModal({
           entrepriseName={enterpriseName}
           entrepriseLogo={resolvedEnterprise?.logo_url}
           primaryColor={resolvedEnterprise?.primary_color ?? '#D4AF37'}
+          vocabulaire={vocabulaire}
           onClose={() => setShowBadgeModal(false)}
         />
       )}

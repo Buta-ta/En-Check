@@ -354,9 +354,9 @@
          `clip-path` : `clip-path` rognerait la `box-shadow`, et le feutre
          double disparaîtrait avec le coin.
        • la bande de colle est une COUCHE DE FOND, pas un pseudo-élément : elle
-         doit rester sous le texte, et les deux cartes teintées (`.e360-carte--sable`,
-         `.e360-carte-promo`) doivent garder le droit de changer la couleur du
-         papier sans effacer la bande — d'où `background-color` chez elles. */
+         doit rester sous le texte, et la carte teintée (`.e360-carte--sable`)
+         doit garder le droit de changer la couleur du papier sans effacer la
+         bande — d'où son `background-color`. */
   position: relative;
   background-color: var(--charte-surface);
   background-image: linear-gradient(
@@ -416,17 +416,6 @@
     color-mix(in srgb, var(--charte-blanc) 60%, var(--charte-surface)) 50%
   );
   pointer-events: none;
-}
-
-/* sur la note d'identité, le dos de la feuille n'est pas crème : il reprend
-   l'argile, sinon le pli se lit comme une tache */
-.e360-carte-promo::after {
-  background: linear-gradient(
-    to top left,
-    transparent 0 44%,
-    var(--charte-encre) 44% 50%,
-    color-mix(in srgb, var(--charte-blanc) 22%, var(--charte-aplat)) 50%
-  );
 }
 
 .e360-carte-titre {
@@ -1362,29 +1351,6 @@
   margin-top: 2px;
 }
 
-/* ── carte promo kente ────────────────────────────────────── */
-
-.e360-carte-promo {
-  position: relative;
-  /* `overflow: hidden` datait du motif tissé qui remplissait la note avant ; il
-     ne reste dedans qu'un seul <p>, rien à rogner. Et tant qu'il est là, il
-     rogne le coin découpé du post-it, qui déborde de 5 px hors de la carte pour
-     couper aussi l'ombre. Retiré pour ça. */
-  padding: 26px 18px;
-  text-align: center;
-}
-
-
-.e360-promo-texte {
-  position: relative;
-  margin: 0;
-  font-family: var(--charte-police);
-  font-size: 19px;
-  line-height: 1.35;
-  font-weight: 600;
-  color: var(--rg-ink);
-}
-
 /* ── états : erreur, vide ───────────────────────────────────
    Le chargement, lui, est passé sur la scène de l'annuaire
    (EmployesLoadingScreen) : plus de point pulsant ici. */
@@ -1526,25 +1492,6 @@
 .e360-carte--sable,
 .e360-stat {
   background-color: var(--charte-surface2);
-}
-
-/* la note d'identité, en argile pleine : `--charte-aplat`, la seule surface
-   remplie que la charte admet. Plus de motif tissé derrière, plus de Georgia
-   sur la phrase. */
-.e360-carte-promo {
-  background-color: var(--charte-aplat);
-  border-color: var(--charte-encre);
-  text-align: left;
-  padding: var(--charte-espace-4);
-}
-
-.e360-promo-texte {
-  margin: 0;
-  font-family: var(--charte-police);
-  font-size: var(--charte-taille-corps);
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--charte-blanc);
 }
 
 /* la photo, puis le sur-titre, puis le nom, puis la ligne du matricule :
