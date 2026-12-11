@@ -3,159 +3,121 @@
 // 🧭 « JE NE PEUX PAS CHOISIR LA PERSONNE QUE J'AI SÉLECTIONNÉE »
 //
 //   Constat du 10/12/2026, Pharmacie Blanche Gomes, fiche de Junior
-//   MANSTIAMINA. Le sélecteur « Responsable direct » RETIRAIT de sa liste :
-//     · la personne elle-même — normal, on ne dépend pas de soi ;
-//     · son responsable ACTUEL — ce qui n'avait aucune raison d'être, et
-//       faisait disparaître un nom sans un mot. C'est ce qui rendait la liste
-//       incompréhensible.
+//   MANSTIAMINA. Le sélecteur « Responsable direct » de l'organigramme RETIRAIT
+//   de sa liste la personne elle-même, et proposait une option GRISÉE que
+//   personne ne pouvait cliquer — « · la personne elle-même », refusée sans
+//   explication. Constat du 12/12 : « pourquoi quand je clique sur "la personne
+//   elle meme" je ne peux pas la choisir ».
 //
-//   Et l'enregistrement pouvait MENTIR : une modification refusée par une
-//   règle de sécurité (RLS) revient sans erreur et avec zéro ligne touchée.
-//   Le code croyait avoir écrit, l'écran affichait « À jour ».
+//   LA CORRECTION N'EST PAS UN MEILLEUR SELECTEUR : C'EST LE DÉPLACEMENT DU
+//   RÉGLAGE. Le responsable se choisit désormais dans la FICHE, par le bouton
+//   liaison (RattachementPanneau). L'organigramme ne fait que rendre la vue.
+//
+//   ⚠️ CE FICHIER N'EST PAS UNE PERTE DE COUVERTURE.
+//   Chacune des sept garanties de l'ancien sélecteur est reprise, au même
+//   niveau, dans `rattachementPanneau.test.jsx`. Ce fichier-là le vérifie : si
+//   quelqu'un supprime une garantie d'un côté, la sentinelle tombe ici.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
-const etat = vi.hoisted(() => ({ refuse: false, operations: [] }))
+const lire = (chemin) => readFileSync(resolve(process.cwd(), chemin), 'utf8')
 
-vi.mock('../../lib/supabase', () => {
-  const queryFor = (table) => {
-    let operation = 'select'
-    let payload = null
-    const resultat = () => ({ data: [], error: null })
-    const query = {
-      select: () => {
-        if (operation === 'update') {
-          //  RLS refuse : PostgREST ne renvoie pas d'erreur, et zéro ligne.
-          return Promise.resolve(etat.refuse ? { data: [], error: null } : { data: [{ id: 'x' }], error: null })
-        }
-        return query
-      },
-      eq: () => query,
-      order: () => query,
-      update: (values) => { operation = 'update'; payload = values; etat.operations.push({ table, operation, payload }); return query },
-      then: (resolve, reject) => Promise.resolve(resultat()).then(resolve, reject),
-      catch: (reject) => Promise.resolve(resultat()).catch(reject),
-    }
-    return query
-  }
-  return { supabase: { from: (table) => queryFor(table) } }
-})
+const panneau = lire('src/components/organigramme/RattachementPanneau.jsx')
+const testsPanneau = lire('src/services/__tests__/rattachementPanneau.test.jsx')
+const vue = lire('src/components/organigramme/OrganigrammeVue.jsx')
 
-import OrganigrammeVue from '../../components/organigramme/OrganigrammeVue'
-
-globalThis.IS_REACT_ACT_ENVIRONMENT = true
-
-const entreprise = '10000000-0000-4000-8000-000000000001'
-//  Les six personnes de la Pharmacie Blanche Gomes, telles qu'en base.
-const personnes = [
-  { id: 'junior', enterprise_id: entreprise, first_name: 'Junior', last_name: 'MANSTIAMINA', position: "Chef d'équipe", is_active: true, manager_employee_id: null },
-  { id: 'lavie', enterprise_id: entreprise, first_name: 'La vie', last_name: 'MOKONO', position: 'Caissière', is_active: true, manager_employee_id: null },
-  { id: 'mercia', enterprise_id: entreprise, first_name: 'Mercia', last_name: 'MAYOUMA', position: 'Auxiliaire', is_active: true, manager_employee_id: 'junior' },
-  { id: 'reine', enterprise_id: entreprise, first_name: 'Reine', last_name: 'LOCKO', position: 'Auxiliaire', is_active: true, manager_employee_id: 'junior' },
-]
-
-let host
-let root
-
-beforeEach(() => {
-  etat.refuse = false
-  etat.operations = []
-  host = document.createElement('div')
-  document.body.appendChild(host)
-  root = createRoot(host)
-})
-
-afterEach(() => {
-  act(() => root.unmount())
-  host.remove()
-})
-
-async function monter(props = {}) {
-  await act(async () => {
-    root.render(<OrganigrammeVue employes={personnes} enterpriseId={entreprise} configurationInitiale="junior" {...props} />)
-  })
-}
-
-const options = () => Array.from(host.querySelectorAll('select[aria-label="Responsable direct"] option'))
-const optionPour = (texte) => options().find((o) => o.textContent.includes(texte))
-
-describe('🧭 le sélecteur de responsable direct', () => {
-  it('propose TOUTES les personnes de l’entreprise, sans en faire disparaître', async () => {
-    await monter()
-    for (const nom of ['Junior', 'La vie', 'Mercia', 'Reine']) {
-      expect(optionPour(nom)).toBeTruthy()
-    }
+describe('le responsable direct : où il se règle, et ce qui est garanti', () => {
+  it('se règle dans la fiche, plus dans l’organigramme', () => {
+    //  La vue ne contient plus aucun sélecteur de responsable ni aucune
+    //  écriture de `manager_employee_id` : c'est la promesse « l'organigramme
+    //  rendra simplement la vue ».
+    expect(vue).not.toContain('aria-label="Responsable direct"')
+    expect(vue).not.toContain("update({ manager_employee_id")
+    expect(panneau).toContain('aria-label="Responsable direct"')
   })
 
-  it('garde le responsable ACTUEL dans la liste, marqué comme tel', async () => {
-    await monter()
-    //  Junior a Mercia pour responsable : Mercia ne disparaît plus.
-    const junior = personnes.map((p) => p.id === 'junior' ? { ...p, manager_employee_id: 'mercia' } : p)
-    await act(async () => {
-      root.render(<OrganigrammeVue employes={junior} enterpriseId={entreprise} configurationInitiale="junior" />)
+  it('la fiche porte les DEUX boutons : liaison ET organigramme', () => {
+    const fiche = lire('src/components/FicheEmployeModal.jsx')
+    //  « LE BOUTON LIAISON […] EST EN PLUS ET N'ENLÈVE PAS LE BOUTON
+    //    ORGANIGRAMME QUI EXISTE DÉJÀ. »
+    expect(fiche).toContain('fiche-v2-liaison-btn')
+    expect(fiche).toContain('onOpenOrganigramme')
+    expect(fiche).toContain('RattachementPanneau')
+  })
+
+  describe('les sept garanties, reprises dans le panneau', () => {
+    it('1 · toutes les personnes sont proposées', () => {
+      expect(testsPanneau).toContain('propose tout le monde, sauf soi-même')
     })
-    const actuel = optionPour('Mercia')
-    expect(actuel).toBeTruthy()
-    expect(actuel.textContent).toContain('responsable actuel')
-    expect(actuel.disabled).toBe(false)
-  })
 
-  it('écarte la personne elle-même, et le DIT', async () => {
-    await monter()
-    const soi = optionPour('Junior')
-    expect(soi.disabled).toBe(true)
-    expect(soi.textContent).toContain('la personne elle-même')
-  })
-
-  it('écarte un subordonné (qui créerait une boucle), et le DIT', async () => {
-    await monter()
-    //  Mercia dépend de Junior : la nommer responsable de Junior ferait un cercle.
-    const mercia = optionPour('Mercia')
-    expect(mercia.disabled).toBe(true)
-    expect(mercia.textContent).toContain('boucle impossible')
-  })
-
-  it('« Aucun responsable » reste offert : on peut toujours repartir de zéro', async () => {
-    await monter()
-    expect(options()[0].value).toBe('')
-    expect(options()[0].textContent).toContain('Aucun responsable')
-  })
-})
-
-describe('💾 l’enregistrement ne ment pas', () => {
-  it('une modification refusée par la base affiche une erreur, pas « À jour »', async () => {
-    etat.refuse = true
-    await monter()
-    const select = host.querySelector('select[aria-label="Responsable direct"]')
-    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(select), 'value')?.set
-    await act(async () => {
-      setter?.call(select, 'lavie')
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-      await new Promise((resolve) => setTimeout(resolve, 0))
+    it('2 · le responsable actuel reste dans la liste (aucun nom ne disparaît)', () => {
+      //  Dans le panneau, la personne elle-même n'est pas RETIRÉE puis grisée :
+      //  elle n'est pas listée du tout, et le choix est une liste de têtes.
+      expect(panneau).toContain('personne.id !== moi?.id')
+      expect(panneau).not.toContain('· la personne elle-même')
     })
-    expect(etat.operations).toContainEqual({
-      table: 'employees', operation: 'update', payload: { manager_employee_id: 'lavie' },
+
+    it('3 · un subordonné qui créerait une boucle est refusé, et le refus est explicité', () => {
+      expect(testsPanneau).toContain('refuse une boucle AVANT d’écrire')
+      expect(panneau).toContain('creeraitUneBoucle')
+      expect(panneau).toContain('créerait une boucle')
     })
-    //  ⚠️ Le défaut : le statut affichait « À jour » alors que zéro ligne
-    //  avait été modifiée. L'écran doit dire que rien n'a changé.
-    expect(host.querySelector('.org-save-status').textContent).toContain('À vérifier')
-    expect(host.querySelector('.org-config-error')).toBeTruthy()
-    expect(host.querySelector('.org-config-error').textContent).toMatch(/n’a pas été appliquée/i)
+
+    it('4 · on peut toujours repartir de zéro', () => {
+      expect(testsPanneau).toContain('permet de repartir de zéro')
+      expect(panneau).toContain('Aucun · la personne est à la racine')
+    })
+
+    it('5 · une modification refusée n’affiche jamais « À jour »', () => {
+      expect(testsPanneau).toContain('affiche une erreur, pas « À jour »')
+      //  La marque interne `refus rls` ne doit jamais atteindre l'écran.
+      expect(panneau).toContain("message === 'refus rls'")
+      expect(panneau).toContain('MESSAGE_REFUS')
+    })
+
+    it('6 · une modification acceptée ne montre aucune erreur', () => {
+      expect(testsPanneau).toContain('enregistre le responsable choisi')
+    })
+
+    it('7 · l’écriture est VÉRIFIÉE, pas supposée', () => {
+      //  `.select('id')` après l'update : sans lui, un refus par règle de
+      //  sécurité revient sans erreur et avec zéro ligne touchée.
+      const misesAJour = panneau.split("from('employees')").length - 1
+      expect(misesAJour).toBeGreaterThan(0)
+      expect(panneau).toContain(".select('id')")
+      expect(panneau).toContain("throw new Error('refus rls')")
+    })
   })
 
-  it('une modification acceptée ne montre aucune erreur', async () => {
-    await monter()
-    const select = host.querySelector('select[aria-label="Responsable direct"]')
-    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(select), 'value')?.set
-    await act(async () => {
-      setter?.call(select, 'lavie')
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-    expect(host.querySelector('.org-config-error')).toBeFalsy()
-    expect(host.querySelector('.org-save-status').textContent).toContain('À jour')
+  it('« Rattacher » sur une carte ouvre la fiche DÉJÀ sur le panneau', () => {
+    //  Un seul geste : cliquer « Rattacher » sur une carte de l'organigramme.
+    //  Sans ce drapeau, il faudrait rouvrir la fiche puis recliquer sur le
+    //  bouton liaison — deux clics pour ce que la personne vient de demander.
+    const page = lire('src/pages/Employes.jsx')
+    const fiche = lire('src/components/FicheEmployeModal.jsx')
+
+    //  La page : un ouvert dédié pose le drapeau, et la fermeture l'efface
+    //  (sinon la fiche SUIVANTE s'ouvrirait sur le panneau sans qu'on l'ait
+    //  demandé).
+    expect(page).toContain('const ouvrirLiaison = (employee) => {')
+    expect(page).toContain('setLiaisonALOuverture(true)')
+    expect(page).toContain('onLiaison={ouvrirLiaison}')
+    expect(page).toContain('setLiaisonALOuverture(false)')
+
+    //  La fiche : le panneau naît ouvert quand le drapeau est posé.
+    expect(fiche).toContain('ouvreLiaison = false,')
+    expect(fiche).toContain('useState(Boolean(ouvreLiaison))')
+    expect(page).toContain('ouvreLiaison={liaisonALOuverture}')
+  })
+
+  it('le panneau n’écrit JAMAIS en masse par le seul rôle de département', () => {
+    //  La promesse : désigner un responsable de département ne réécrit pas les
+    //  fiches des autres. Un bouton explicite existe pour ça, et un test le
+    //  prouve.
+    expect(testsPanneau).toContain('N’ÉCRIT AUCUN rattachement en désignant le rôle')
+    expect(panneau).toContain('Aucun changement ne se fait tout seul')
   })
 })

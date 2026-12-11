@@ -401,6 +401,8 @@ export default function Employes() {
 
 
   const [showModal, setShowModal] = useState(false)
+  //  Même état que `showModal`, mais il dit COMMENT la fiche s'est ouverte.
+  const [liaisonALOuverture, setLiaisonALOuverture] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showBadge, setShowBadge] = useState(false)
   const [showScheduleModal, setShowScheduleModal] = useState(false)
@@ -829,6 +831,16 @@ export default function Employes() {
 
   const handleEdit = (employee) => {
     setEditingEmployee(employee)
+    setShowModal(true)
+  }
+
+  /*  « Rattacher » depuis une carte de l'organigramme : on ouvre la fiche
+     DÉJÀ sur le panneau. Sans ce drapeau, la personne devrait rouvrir la
+     fiche puis recliquer sur le bouton liaison — deux clics pour un geste
+     qu'elle vient de demander. */
+  const ouvrirLiaison = (employee) => {
+    setEditingEmployee(employee)
+    setLiaisonALOuverture(true)
     setShowModal(true)
   }
 
@@ -2342,9 +2354,11 @@ export default function Employes() {
             onClose={() => {
               setShowModal(false)
               setEditingEmployee(null)
+              setLiaisonALOuverture(false)
             }}
             onSaved={() => loadData(admin)}
             onOpenOrganigramme={ouvrirOrganigramme}
+            ouvreLiaison={liaisonALOuverture}
           />
         )}
 
@@ -2355,6 +2369,11 @@ export default function Employes() {
             initialEmployeeId={organigrammeModal.initialEmployeeId}
             onClose={fermerOrganigramme}
             onEdit={handleEdit}
+            /*  Le bouton liaison d'une carte ouvre la FICHE de la personne,
+               directement sur le panneau : c'est là que le rattachement se
+               règle, avec le bouton organigramme à côté. Une seule maison
+               pour régler, une seule pour voir. */
+            onLiaison={ouvrirLiaison}
             onChanged={() => loadData(admin)}
           />
         )}

@@ -441,3 +441,19 @@
   .fiche-v2--postit .fiche-v2-header-actions { gap: 5px; }
   .fiche-v2--postit .fiche-v2-org-btn { width: 38px; height: 38px; }
 }
+
+/* ── LE BOUTON LIAISON (12/12/2026) ─────────────────────────────────────────
+   « LE BOUTON LIAISON DANS LA FICHE EST EN PLUS ET N'ENLÈVE PAS LE BOUTON
+     ORGANIGRAMME QUI EXISTE DÉJÀ. » — la demande, telle quelle.
+   Il hérite de la forme du bouton organigramme (42 px, contour 2 px, ombre
+   dure) : deux voisins de même taille, deux métiers différents. Il se
+   distingue par sa teinte d'encre d'aplat, pas par une taille de plus. */
+.fiche-v2--postit .fiche-v2-liaison-btn {
+  color: var(--charte-surface);
+  background: var(--charte-aplat);
+}
+
+.fiche-v2--postit .fiche-v2-liaison-btn:hover {
+  color: var(--charte-aplat);
+  background: var(--charte-surface);
+}
