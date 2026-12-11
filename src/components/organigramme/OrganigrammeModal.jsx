@@ -1,47 +1,27 @@
-import { useEffect, useMemo, useState } from 'react'
 import OrganigrammeVue from './OrganigrammeVue'
 
-const LISTE_VIDE = []
-
-/** Une seule modale, dont le contenu bascule entre consultation et organisation. */
+/** L'organigramme, dans une modale. Il ne fait que MONTRER (12/12/2026) :
+ *  le rattachement se règle dans la fiche employé, par le bouton liaison.
+ *  Il garde donc le nom du service et rien d'autre — plus de mode
+ *  « Organiser », plus de colonne de formulaire. */
 export default function OrganigrammeModal({
   enterpriseId,
-  employes = LISTE_VIDE,
+  employes = [],
   initialEmployeeId = '',
   onClose,
   onEdit,
+  onLiaison,
   onChanged,
 }) {
-  const [configurationInitiale, setConfigurationInitiale] = useState(null)
-  const employees = useMemo(() => employes.filter((person) =>
-    person.enterprise_id === enterpriseId && person.is_active !== false), [employes, enterpriseId])
-
-  useEffect(() => {
-    const closeOnEscape = (event) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      onClose?.()
-    }
-    // Capture avant la fiche située dessous : une touche Échap ne ferme qu’une couche.
-    document.addEventListener('keydown', closeOnEscape, true)
-    return () => document.removeEventListener('keydown', closeOnEscape, true)
-  }, [onClose])
-
-  const ouvrirConfiguration = (employeeId = '') => {
-    setConfigurationInitiale(employeeId || initialEmployeeId || 'true')
-  }
-
   return (
     <OrganigrammeVue
       modal
       enterpriseId={enterpriseId}
-      employes={employees}
+      employes={employes}
       initialEmployeeId={initialEmployeeId}
-      configurationInitiale={configurationInitiale}
-      onConfigure={ouvrirConfiguration}
-      onCloseConfiguration={() => setConfigurationInitiale(null)}
-      onChanged={onChanged}
       onEdit={onEdit}
+      onLiaison={onLiaison}
+      onChanged={onChanged}
       onClose={onClose}
     />
   )

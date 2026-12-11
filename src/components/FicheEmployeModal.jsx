@@ -15,6 +15,7 @@ import {
   Hash,
   Heart,
   Layers,
+  Link2,
   Mail,
   MapPin,
   Network,
@@ -30,6 +31,7 @@ import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
+import RattachementPanneau from './organigramme/RattachementPanneau'
 import { texteGenreObligatoire } from '../lib/eligibilitePays'
 import '../pages/PointagesAfroTech.css'
 /* La modale est redevinée en post-it (21/11) : elle hérite des classes
@@ -66,6 +68,10 @@ export default function FicheEmployeModal({
   mode,
   scheduleInfo = null,
   entreprises = [],
+  /*  La liste des collègues, quand la page la tient déjà. Le panneau de
+     rattachement s'en sert pour s'afficher TOUT DE SUITE ; il relit la base
+     ensuite, car cette liste peut être filtrée par la recherche de la page. */
+  employes = [],
   defaultEnterpriseId = '',
   isSuperAdmin = false,
   canEdit = true,
@@ -76,6 +82,13 @@ export default function FicheEmployeModal({
   onClose,
   onSaved,
   onOpenOrganigramme,
+  /*  📎 LE BOUTON LIAISON (12/12/2026) — « en plus du bouton organigramme, qui
+      reste ». Il ouvre le panneau de rattachement : au-dessus (le responsable),
+      à côté (les pairs et leur ordre), en dessous (les subordonnés). */
+  onOpenRattachement,
+  /*  La fiche peut s'ouvrir DÉJÀ sur le panneau (clic « Rattacher » d'une
+     carte de l'organigramme). Le drapeau ne vaut qu'à l'ouverture. */
+  ouvreLiaison = false,
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
   //  ⚠️ LE PAYS DE L'ENTREPRISE DU SALARIÉ, pas « le Bénin ».
@@ -95,6 +108,7 @@ export default function FicheEmployeModal({
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
   const [showBadgeModal, setShowBadgeModal] = useState(false)
+  const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
   const [enterpriseList, setEnterpriseList] = useState(entreprises)
   const [enterpriseMeta, setEnterpriseMeta] = useState(employee?.enterprises || null)
   const [departmentSuggestions, setDepartmentSuggestions] = useState([])
@@ -104,12 +118,12 @@ export default function FicheEmployeModal({
   // seule touche fermerait les deux couches d'un coup.
   useEffect(() => {
     const surTouche = (evenement) => {
-      if (evenement.key !== 'Escape' || showBadgeModal) return
+      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement) return
       onClose?.()
     }
     document.addEventListener('keydown', surTouche)
     return () => document.removeEventListener('keydown', surTouche)
-  }, [onClose, showBadgeModal])
+  }, [onClose, showBadgeModal, showRattachement])
 
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
@@ -515,6 +529,21 @@ export default function FicheEmployeModal({
             </div>
 
             <div className="fiche-v2-header-actions">
+              {/*  Deux boutons, deux métiers : la liaison RÈGLE le rattachement
+                  de cette personne ; l'organigramme MONTRE l'entreprise. Le
+                  second existait déjà et reste tel quel — la demande du
+                  12/12 était « en plus », pas « à la place ». */}
+              {!isCreate && employee?.id && (
+                <button
+                  type="button"
+                  className="fiche-v2-org-btn fiche-v2-liaison-btn"
+                  onClick={() => setShowRattachement(true)}
+                  aria-label="Rattacher cette personne"
+                  title="Rattachement : au-dessus, à côté, en dessous"
+                >
+                  <Link2 size={18} aria-hidden="true" />
+                </button>
+              )}
               {onOpenOrganigramme && (
                 <button
                   type="button"
@@ -1159,6 +1188,19 @@ export default function FicheEmployeModal({
           primaryColor={resolvedEnterprise?.primary_color ?? '#D4AF37'}
           vocabulaire={vocabulaire}
           onClose={() => setShowBadgeModal(false)}
+        />
+      )}
+
+      {showRattachement && employee?.id && (
+        <RattachementPanneau
+          employee={{ ...employee, ...formData }}
+          employes={employes}
+          onClose={() => setShowRattachement(false)}
+          onChanged={() => { onSaved?.() }}
+          onVoirOrganigramme={() => {
+            setShowRattachement(false)
+            onOpenOrganigramme?.(employee?.enterprise_id || formData.enterprise_id, employee?.id || '')
+          }}
         />
       )}
     </>
