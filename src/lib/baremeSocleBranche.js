@@ -29,6 +29,11 @@
 
 import { baremeHebdomadaire } from './decompteHebdomadaire'
 import { valeurQuiSApplique, ETATS } from './valeurQuiSApplique'
+//  ⚖️ ROUND 192 (R7) — L'ÂGE DE LA PREUVE ACCOMPAGNE LE CALCUL.
+//  ⚠️ Sans lui, un barème fondé sur un texte lu il y a deux ans se présente
+//     exactement comme un barème vérifié hier. Le chiffre est le même ; ce
+//     qu'on en sait ne l'est pas.
+import { fraicheurDesSources } from './fraicheurDeLaPreuve'
 
 /** Les clés du barème hebdomadaire, et le domaine du socle qui les porte. */
 export const CLES_BAREME = Object.freeze([
@@ -103,6 +108,20 @@ export function baremeAvecSocle({
 
   const bareme = baremeHebdomadaire(reglesAppliquees)
 
+  /*  ⚖️ ROUND 192 (R7) — QUELLES SOURCES ONT VRAIMENT SERVI.
+      ⚠️ On ne prend QUE les comparaios dont la valeur retenue vient du socle :
+         une règle de la fiche pays n'a pas de date de lecture, et l'inclure
+         rendrait toute fraîcheur « inconnue » — donc inutile.
+      ⚠️ Une clé du socle qui a été ÉCARTÉE (source non lue, abrogée) ne
+         compte pas non plus : elle n'a pas fondé le chiffre affiché. */
+  const sourcesRetenues = comparaisons
+    .filter((c) => c.origine === 'socle')
+    .map((c) => {
+      const s = sourcesParCle instanceof Map ? sourcesParCle.get(c.cle) : sourcesParCle?.[c.cle]
+      return { dateLecture: s?.lu_le || null, reference: s?.reference || null }
+    })
+  const fraicheur = fraicheurDesSources(sourcesRetenues)
+
   return {
     ...bareme,
     //  ⚠️ `source` RESTE CE QUE LE BARÈME SAIT DIRE : « pays ». Le socle est
@@ -116,6 +135,12 @@ export function baremeAvecSocle({
     nonLus: comparaisons.filter((c) => c.etat === ETATS.NON_LU),
     /** Vrai si un calcul DOIT signaler que la base n'a pas pu être lue. */
     socleIllisible: lectureSocle === 'erreur',
+    /*  ⚖️ ROUND 192 (R7) — L'ÂGE DES PREUVES QUI ONT FONDU CE BARÈME.
+        ⚠️ `ton: 'aucune'` quand aucune règle du socle n'a servi : ce n'est pas
+           « frais », c'est « il n'y a rien à dater ». Le confondre avec le
+           frais ferait afficher un barème de fiche pays comme vérifié en base. */
+    fraicheur,
+    fraicheurTexte: fraicheur.phrase,
     phrase: phraseDuBareme({ comparaisons, lectureSocle, motifLecture }),
   }
 }

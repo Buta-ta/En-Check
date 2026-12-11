@@ -40,6 +40,8 @@
 
 import { db } from '../lib/db'
 import PayrollService from './payrollService'
+import { tauxPourPeriode } from './tauxHeuresComplementairesService'
+import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import { perimetrePays, appliquerRecalcul } from './recalculPays'
 import { rectifierBulletin } from './rectificationBulletins'
 
@@ -96,6 +98,17 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
   const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
   const profiles = await PayrollService.getEmployeePayrollProfiles(enterpriseId)
 
+  /*  ⚖️ ROUND 192 — LE TAUX, LU UNE FOIS POUR TOUTE LA PÉRIODE.
+      ⚠️ Même lecture que la page Fiches de paie (`tauxPourPeriode`), pour
+         que les deux chemins appliquent le même taux au même mois. */
+  let tauxHeuresComplementaires = null
+  try {
+    const lu = await tauxPourPeriode({ entrepriseId, debut: periodStart, fin: periodEnd })
+    if (lu.ok) tauxHeuresComplementaires = lu.taux || null
+  } catch (errTaux) {
+    console.warn('Taux des heures complémentaires illisible — aucune valorisation.', errTaux)
+  }
+
   const lignes = []
   const echecs = []
 
@@ -104,11 +117,28 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
       const profile = (profiles || []).find((p) => p.employee_id === emp.id)
         || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
 
+      /*  ⚖️ ROUND 192 — LE RECALCUL PAIE COMME LA PAIE.
+          ⚠️ Ce chemin produit de vrais bulletins (rectification d'un mois
+             déjà remis). S'il ne recevait pas la durée contractuelle et le
+             taux, il paierait ZÉRO heure complémentaire là où la paie
+             ordinaire les paie — deux bulletins, deux vérités, sur le même
+             salarié et le même mois. C'est exactement le défaut que le round
+             178 avait corrigé pour le pays.
+          ⚠️ Le taux est lu une fois pour l'entreprise, avant la boucle. */
       const enCheckData = PayrollService.getEmployeeEnCheckData(
         emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings,
         sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
         periodStart, periodEnd,
-        { countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage || null },
+        {
+          countryCode: sourceData.countryCode,
+          seuils: sourceData.seuilsPointage || null,
+          //  ⚠️ La colonne est MENSUELLE en base : la convertir, jamais la
+          //     passer telle quelle (86,67 h/mois ne sont pas 86,67 h/semaine).
+          heuresContractuelles: heuresHebdomadairesDepuisMensuel(
+            profile?.contract_hours_per_month,
+          ),
+          tauxHeuresComplementaires,
+        },
       )
 
       const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([

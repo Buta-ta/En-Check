@@ -56,6 +56,15 @@ async function chargerSources() {
       cle: s.cle,
       reference: s.reference,
       preuve: s.preuve,
+      /*  ⚖️ ROUND 192 (R7) — LA DATE DE LECTURE EST GARDÉE, PAS JETÉE.
+          ⚠️ Elle était lue (`lu_le` dans le select) puis abandonnée ici : le
+             barème savait qu'une règle était fondée, jamais depuis quand sa
+             source avait été vue pour la dernière fois. Un chiffre entré dans
+             un calcul sans son âge est un chiffre qu'on croit frais.
+          ⚠️ `null` quand la colonne est vide — et `null` n'est pas « zéro
+             jour ». Une source sans date de lecture n'est pas une source
+             relue ce matin : c'est une source dont on ignore l'âge. */
+      lu_le: s.lu_le || null,
       //  ⚠️ Deux formes d'abrogation, et les deux comptent : un texte abrogé
       //     ne fonde rien (voir `sourceFondeRegle`).
       ...(s.abroge_par ? { abroge_par: s.abroge_par } : {}),

@@ -52,6 +52,7 @@ const SOURCE = {
   preuve: 'LU',
   abroge_par: null,
   articles_remplaces: null,
+  lu_le: '2026-09-01',
 }
 
 function ligne(cle, valeur, surcharge = {}) {
@@ -156,5 +157,42 @@ describe('4. Le repli par défaut du produit n’est pas une règle lue', () => 
     //  fixe cette frontière, qui protège le formulaire d'un pays muet.
     const b = baremeHebdomadaire([])
     expect(b.source).not.toBe('pays')
+  })
+})
+
+describe('5. ⚖️ R7 — l’âge de la preuve arrive AVEC le barème', () => {
+  it('une source lue récemment rend un barème frais', async () => {
+    socle.lignes = [ligne('majoration_41_48', 25)]
+    const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
+    expect(b.fraicheur.ton).toBe('frais')
+    expect(b.fraicheurTexte).toBeNull()
+  })
+
+  it('🔴 une source lue il y a deux ans est SIGNALÉE, sans retirer la règle', async () => {
+    socle.sources = [{ ...SOURCE, lu_le: '2024-01-01' }]
+    socle.lignes = [ligne('majoration_41_48', 30)]
+    const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
+
+    //  ⚠️ La règle s'applique TOUJOURS : le droit ne périme pas en un an.
+    expect(b.tauxPalier1).toBe(30)
+    //  ⚠️ Mais l'écran peut dire depuis quand personne ne l'a relue.
+    expect(b.fraicheur.ton).toBe('ancien')
+    expect(b.fraicheurTexte).toContain('plus d’un an')
+  })
+
+  it('⚠️ une source sans date de lecture rend la fraîcheur INCONNUE, pas fraîche', async () => {
+    socle.sources = [{ ...SOURCE, lu_le: null }]
+    socle.lignes = [ligne('majoration_41_48', 30)]
+    const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
+    expect(b.fraicheur.ton).toBe('inconnu')
+    expect(b.tauxPalier1).toBe(30)
+  })
+
+  it('⚠️ un barème sans aucune règle du socle ne se prétend pas daté', async () => {
+    //  `aucune` ≠ `frais`. C'est une fiche pays : elle n'a pas de date de
+    //  lecture, parce que ce n'est pas une preuve lue, c'est du code.
+    const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
+    expect(b.fraicheur.ton).toBe('aucune')
+    expect(b.fraicheurTexte).toBeNull()
   })
 })

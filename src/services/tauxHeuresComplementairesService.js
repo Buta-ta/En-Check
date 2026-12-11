@@ -71,4 +71,60 @@ export async function enregistrerTaux({ entrepriseId, saisie } = {}) {
   return { ok: true, id: data }
 }
 
-export default { tauxALaDate, enregistrerTaux }
+/**
+ * Le taux applicable à une PÉRIODE de paie.
+ *
+ * ⚠️ UNE PÉRIODE N'EST PAS UN JOUR.
+ *    La paie établit un bulletin du 1er au 31. Un taux qui entre en vigueur
+ *    le 20 ne s'applique pas rétroactivement aux heures du 3 — mais il ne
+ *    disparaît pas non plus. On lit donc le taux à la FIN de la période, et
+ *    on signale s'il n'était pas en vigueur dès le début : le bulletin porte
+ *    alors la date d'effet, et un humain voit qu'il y a deux régimes.
+ *
+ *    ⚠️ ON NE DÉCOUPE PAS LA PÉRIODE EN DEUX MONTANTS. Ce serait juste, et
+ *       c'est ce qu'il faudra faire le jour où une entreprise changera de
+ *       convention en cours de mois. Aujourd'hui, découper sans le dire
+ *       produirait deux lignes dont personne ne pourrait expliquer la
+ *       seconde. On paie au taux de fin de période et on le dit.
+ *
+ * @returns {Promise<{ok: boolean, taux: object|null, motif: string|null,
+ *                    partiel: boolean}>}
+ */
+export async function tauxPourPeriode({ entrepriseId, debut = null, fin = null } = {}) {
+  if (!fin) return { ok: false, taux: null, motif: 'aucune fin de période', partiel: false }
+
+  const aLaFin = await tauxALaDate({ entrepriseId, date: fin })
+  if (!aLaFin.ok) return { ...aLaFin, partiel: false }
+  if (!aLaFin.taux) return { ok: true, taux: null, motif: null, partiel: false }
+
+  const dateEffet = String(aLaFin.taux.date_effet || '').slice(0, 10)
+  const partiel = Boolean(debut && dateEffet && dateEffet > String(debut).slice(0, 10))
+
+  return { ok: true, taux: aLaFin.taux, motif: null, partiel }
+}
+
+/**
+ * Le contexte d'heures complémentaires d'un LOT de bulletins.
+ *
+ * ⚠️ CETTE FONCTION EXISTE POUR SORTIR DE LA PAGE, PAS POUR L'ORNER.
+ *    La page des fiches de paie a un plafond de 2 000 lignes, et il a une
+ *    raison : au-delà, la logique doit être ailleurs. Cette lecture-là —
+ *    une période, un échec toléré, un résultat nullable — est de la logique.
+ *
+ * ⚠️ ELLE NE LÈVE JAMAIS, pour la même raison que `tauxALaDate` : une table
+ *    de taux indisponible ne doit pas priver trente salariés de leur bulletin.
+ *    Elle rend `null` et la valorisation refusera en disant pourquoi.
+ *
+ * @returns {Promise<{taux: object|null, motif: string|null, partiel: boolean}>}
+ */
+export async function contexteHeuresComplementaires({ entrepriseId, debut, fin } = {}) {
+  try {
+    const lu = await tauxPourPeriode({ entrepriseId, debut, fin })
+    if (!lu.ok) return { taux: null, motif: lu.motif || 'lecture impossible', partiel: false }
+    return { taux: lu.taux || null, motif: null, partiel: lu.partiel === true }
+  } catch (e) {
+    return { taux: null, motif: e?.message || 'lecture impossible', partiel: false }
+  }
+}
+
+export default { tauxALaDate, enregistrerTaux, tauxPourPeriode, contexteHeuresComplementaires }

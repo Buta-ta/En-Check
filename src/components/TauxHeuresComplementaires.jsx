@@ -51,6 +51,15 @@ export default function TauxHeuresComplementaires({
   desactive = false,
 }) {
   const [saisie, setSaisie] = useState(VIDE)
+  /*  ⚖️ ROUND 192 (R7) — LA DATE DE LECTURE DU TEXTE.
+      ⚠️ Elle n'est PAS décorative : c'est elle qui permet de dire, dans deux
+         ans, que ce taux repose sur un texte que personne n'a rouvert. Sans
+         elle, `source_lu_le` reste vide, et la valorisation répondra
+         « âge inconnu » sur CHAQUE bulletin — un aveu, mais un aveu qu'on
+         pouvait éviter en demandant la date une fois.
+      ⚠️ Par défaut : le jour même. L'employeur qui saisit un taux vient de
+         lire le texte — c'est le cas ordinaire. Il peut la changer. */
+  const [luLe, setLuLe] = useState(() => new Date().toISOString().slice(0, 10))
   const [ouvert, setOuvert] = useState(false)
   const [envoi, setEnvoi] = useState(false)
   const [message, setMessage] = useState('')
@@ -88,6 +97,7 @@ export default function TauxHeuresComplementaires({
         article_cite: saisie.article,
         motif: saisie.motif || null,
         date_effet: saisie.dateEffet,
+        source_lu_le: luLe || null,
       })
       setMessage('Taux enregistré. Il s’appliquera à partir de la date indiquée.')
       setSaisie(VIDE)
@@ -215,6 +225,24 @@ export default function TauxHeuresComplementaires({
                 <option value="NON_LU">Non lu (refusé)</option>
               </select>
             </div>
+          </div>
+
+          <div className="ot-champ">
+            <label className="ot-etiquette" htmlFor="ot-hc-lu-le">
+              Texte lu le
+            </label>
+            <input
+              id="ot-hc-lu-le"
+              className="ot-champ-cadre"
+              type="date"
+              disabled={desactive || envoi}
+              value={luLe}
+              onChange={(e) => setLuLe(e.target.value)}
+            />
+            <span className="ot-aide">
+              La date à laquelle ce texte a été lu. Elle permet de dire, plus
+              tard, depuis quand personne ne l’a relu.
+            </span>
           </div>
 
           <div className="ot-champ">

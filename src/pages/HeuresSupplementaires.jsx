@@ -1134,6 +1134,16 @@ export default function HeuresSupplementaires() {
                   </p>
                 )}
                 <p className="ot-aide">{decompteHebdoPays.phrase}</p>
+                {/*  ⚖️ ROUND 192 (R7) — L'ÂGE DES TEXTES QUI ONT FONDU CE BARÈME.
+                    ⚠️ Rien n'est affiché quand aucune règle du socle n'a servi
+                       (`ton: 'aucune'`) : la fiche pays n'est pas une preuve
+                       lue, et lui coller une date serait un mensonge de plus. */}
+                {decompteHebdoPays.fraicheurTexte && (
+                  <p className="ot-aide">
+                    <strong>Âge de la preuve :</strong>{' '}
+                    {decompteHebdoPays.fraicheurTexte}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="ot-rules-section">
