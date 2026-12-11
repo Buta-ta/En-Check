@@ -346,3 +346,25 @@ comment on column public.encheck_taux_heures_complementaires.article_cite is
   'L''article de la convention, OBLIGATOIRE pour une nature conventionnelle. '
   'NULL pour une décision d''entreprise fondée sur un motif : il n''existe '
   'alors aucun article à citer, et exiger un texte pousserait à l''inventer.';
+
+-- ── 9. `source_reference` devient nullable — la troisième et dernière ─────
+--
+--  ⚠️ TROISIÈME FOIS QUE LA MÊME ERREUR SE PRÉSENTE DANS CE LOT.
+--     Assouplir une contrainte ne sert à rien tant que la COLONNE est
+--     `NOT NULL` : Postgres refuse la valeur avant d'évaluer la contrainte.
+--     Sont tombées dans le piège, dans l'ordre : `source_nature`,
+--     `article_cite`, et maintenant `source_reference`.
+--
+--     La leçon est écrite ici pour la troisième fois parce qu'elle se
+--     reproduira : quand on relâche une exigence, il faut regarder la
+--     CONTRAINTE **et** la COLONNE, et le faire pour CHAQUE colonne concernée.
+--
+--  ⚠️ LA GARANTIE RESTE : `encheck_taux_source_reference_selon_nature` exige
+--     une référence non vide POUR LA CONVENTION. Rien n'est perdu pour elle.
+alter table public.encheck_taux_heures_complementaires
+  alter column source_reference drop not null;
+
+comment on column public.encheck_taux_heures_complementaires.source_reference is
+  'La convention qui fonde un taux CONVENTIONNEL (obligatoire). NULL pour une '
+  'décision d''entreprise sans texte : elle est fondée par son motif, sa date '
+  'et son auteur, et nommer une source inexistante serait une preuve inventée.';
