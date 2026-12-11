@@ -26,6 +26,7 @@ import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import EmployeeChangeHistory from '../components/EmployeeChangeHistory'
 import EmployeeDocumentsSection from '../components/EmployeeDocumentsSection'
+import EmployeeProfileCorrectionAdminSection from '../components/EmployeeProfileCorrectionAdminSection'
 import BadgeEmploye from '../components/BadgeEmploye'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
@@ -1385,6 +1386,8 @@ suivre('taches',
                 timezone={entreprise?.timezone}
                 refreshKey={historiqueRevision}
               />
+
+              <EmployeeProfileCorrectionAdminSection employeeId={employee?.id} />
 
               <EmployeeDocumentsSection
                 employeeId={employee?.id}
