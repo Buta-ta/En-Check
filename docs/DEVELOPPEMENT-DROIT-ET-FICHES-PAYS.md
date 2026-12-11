@@ -181,6 +181,96 @@ que tu n'as pas lu.** Une PR juridique sans source n'est pas relue.
 
 ---
 
+## 6. Le socle versionné — quand le droit change sans qu'on touche au code
+
+> Demande du fondateur (round 189) : « un socle solide + mise à jour du socle
+> par un superadmin quand la loi évolue, SANS toucher au code ».
+
+### Ce qui se versionne, et ce qui reste dans la fiche
+
+| Nature | Où elle vit | Qui l'écrit |
+|---|---|---|
+| **Une valeur numérique** (`40`, `12`, `1/5`) | `encheck_socle_regles` — **datée, sourcée** | super-admin, par l'écran `/socle-juridique` |
+| **Une absence** (« le code ne tranche pas le cumul nuit + majoration ») | `non_fixe_par_la_loi` de la fiche pays | **personne** : une absence se documente, elle ne se versionne pas |
+| **Une nuance** (« la CCT n'a pas d'arrêté d'extension ») | `ne_dit_pas` / `portee` de la fiche | personne |
+| **Un raisonnement** (« l'art. 9 renvoie à la convention ») | commentaire de la fiche | personne |
+
+⚠️ **C'est la règle la plus importante de cette section.** Une phrase ne se met
+pas dans une colonne `numeric`. Vouloir tout versionner obligerait à jeter la
+partie qui explique — et c'est précisément cette partie qui évite la troisième
+erreur juridique.
+
+### Les quatre preuves, sans lesquelles rien ne s'écrit
+
+1. la **valeur** (jamais zéro : zéro supprimerait le contrôle) ;
+2. la **date d'effet** (depuis quand) ;
+3. la **source** — enregistrée, **lue** (`NON_LU` refusé), du bon pays ;
+4. le **motif** (10 caractères au moins).
+
+Plus : l'**article** doit se nommer comme un article (`art. 147`).
+
+### 🔴 Le piège que j'ai posé moi-même
+
+J'ai voulu vérifier que l'article cité **apparaissait dans la référence** du
+texte. Aucune référence réelle ne contient ses propres numéros d'articles :
+le contrôle refusait **toutes** les règles béninoises. **Un garde-fou qui
+refuse tout est une panne.**
+
+Ce qui reste vérifiable, et ce qui ne l'est pas :
+
+| Vérifié par la machine | Vérifié par un humain — obligatoirement |
+|---|---|
+| l'article est bien un article | que l'article **dit** ce qu'on prétend |
+| la source existe et a été **lue** | que la lecture est complète |
+| la source concerne **ce pays** | que le texte est toujours en vigueur |
+| une date de lecture **ne recule pas** | — |
+
+### 🔴 Deux autres pièges, tous deux déjà payés ailleurs
+
+1. **La RLS ne donne pas le droit de lire.** Une politique dit *quelles lignes*
+   sont visibles, pas *si* on peut interroger la table. Sans `grant select`,
+   même un super-admin reçoit `permission denied`. C'est le 403 du 12/12/2026.
+2. **Le banc de test doit avoir les droits de la production.** Des fonctions
+   factices non `security definer` font échouer une politique pour une raison
+   qui n'existe pas en base réelle.
+
+### Comment on détecte que le code et la base ont divergé
+
+`src/lib/socleVersionne.js` compare `bj.js` et la base, et rend **cinq états**.
+Il ne corrige **jamais** :
+
+| État | Ce qu'il faut faire |
+|---|---|
+| `identique` | rien |
+| `code_seul` | la règle est dans le code, pas en base → l'enregistrer |
+| `base_seule` | en base seulement → **décider** : ajout en base, ou suppression dans le code ? |
+| `divergent` | un humain tranche, avec la source |
+| **`unite_differente`** | ⚠️ **40 h/semaine ≠ 40 h/mois.** Même chiffre, sens différent — jamais « identique » |
+
+### L'âge de la preuve
+
+`ageDeLaPreuve(jours)` dit « relue il y a 4 mois » ou « non revérifiée depuis
+1 an et 2 mois ». **Aucun concurrent n'affiche ce chiffre** : Silae a une équipe
+légale, nous avons ce calcul. Rendre le doute visible vaut mieux que laisser
+croire qu'une règle est fraîche.
+
+⚠️ Une date de lecture **inconnue** n'est pas « zéro jour ». `null` ≠ `0`.
+
+### Avant de proposer une fusion (lot socle)
+
+```bash
+npx vitest run src/services/__tests__/socleJuridiqueSql.test.js \
+               src/lib/__tests__/socleVersionne.test.js
+npx eslint src/pages/SocleJuridique.jsx src/services/socleJuridique.js \
+           src/lib/socleVersionne.js
+node scripts/charte-check.mjs   # aucun FAIL nouveau sur TES fichiers
+```
+
+Et dans la PR : **ce que tu n'as pas pu faire** (capture, accès base…) plutôt
+qu'un silence.
+
+---
+
 ## Où regarder
 
 | Chemin | Contenu |
@@ -191,9 +281,13 @@ que tu n'as pas lu.** Une PR juridique sans source n'est pas relue.
 | `src/lib/conformiteTempsTravail.js` | `reglesPays`, `baremePays` |
 | `src/lib/eligibilitePays.js` | qui est concerné par une obligation |
 | `src/lib/moteurObligations.js` | échéances, gabarits, couverture |
+| **`src/lib/socleVersionne.js`** | **compare le code et la base, ne corrige rien** |
+| **`src/services/socleJuridique.js`** | **le traducteur des RPC du socle versionné** |
+| **`src/pages/SocleJuridique.jsx`** | **l'écran super-admin (round 189)** |
+| **`supabase/migrations/20261215090000_socle_juridique_versionne.sql`** | **les tables, les RPC, les quatre preuves** |
 | `docs/ARCHITECTURE-ET-BRANCHE-BENIN.md` | l'inventaire complet |
 | `docs/RAPPORT-*.md` | ce qui a été fait, round par round |
 
 ---
 
-*Dernière mise à jour : round 188, branche `arena/fedaac3a-en-check`.*
+*Dernière mise à jour : round 189 (socle versionné), branche `arena/fedaac3a-en-check`.*

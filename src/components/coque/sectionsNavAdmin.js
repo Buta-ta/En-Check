@@ -42,6 +42,7 @@ import {
   Shield,
   ShieldCheck,
   HardDriveDownload,
+  Scale,
   Sparkles,
   Timer,
   TrendingUp,
@@ -140,6 +141,11 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         //  empreintes de mots de passe, donc il vaut la base entiere. Un
         //  administrateur d'entreprise n'a rien a y faire.
         { label: 'Export de sauvegarde', icon: HardDriveDownload, path: '/export-sauvegarde', show: true },
+        //  LE SOCLE JURIDIQUE — la loi versionnée, mise à jour sans code.
+        //  Interne pour deux raisons : c'est l'éditeur du produit qui change
+        //  la loi (aucun concurrent ne laisse un client le faire), et une
+        //  écriture engage la conformité de TOUS les clients du pays.
+        { label: 'Socle juridique', icon: Scale, path: '/socle-juridique', show: true },
       ],
     }] : []),
   ]

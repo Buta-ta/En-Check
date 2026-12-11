@@ -1,0 +1,531 @@
+/* src/pages/SocleJuridique.css
+   ─────────────────────────────────────────────────────────────────────────
+   Feuille du socle juridique. Aucune couleur en dur (C1) : uniquement les
+   jetons de `src/styles/tokens.css`. Rayons dans {6, 8, 11, 12, 999} (C10).
+   Ombres dures, flou nul (C9). L'état ne se lit jamais par la couleur seule :
+   chaque tampon porte son mot (C7).
+
+   Mesures : titre 20/700, corps 14/400, micro 11/400 (D-013) ;
+   champs h40 rayon 6 ; tableau lignes 34 px, une action par ligne ;
+   panneau 560 px, deux boutons au plus (D-020).
+   ───────────────────────────────────────────────────────────────────────── */
+
+.socle-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--charte-espace-6) var(--charte-espace-4) var(--charte-espace-7);
+  font-family: var(--charte-police);
+  color: var(--charte-encre);
+}
+
+.socle-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ═══ L'EN-TÊTE ═══════════════════════════════════════════════════════ */
+
+.socle-entete {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--charte-espace-3);
+  align-items: flex-start;
+  margin-bottom: var(--charte-espace-4);
+}
+
+.socle-retour,
+.socle-fermer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+  transition: background-color var(--charte-duree) var(--charte-easing);
+}
+
+.socle-retour:hover,
+.socle-fermer:hover {
+  background: var(--charte-surface2);
+}
+
+.socle-eyebrow {
+  margin: 0 0 2px;
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.socle-titre {
+  margin: 0;
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.socle-titre span {
+  color: var(--charte-aplat);
+}
+
+.socle-sous-titre {
+  margin: var(--charte-espace-1) 0 0;
+  font-size: var(--charte-taille-corps);
+  color: var(--charte-douce);
+}
+
+.socle-portee {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  padding: var(--charte-espace-1) var(--charte-espace-2);
+  border: 1px solid color-mix(in srgb, var(--charte-encre) 32%, transparent);
+  border-radius: var(--charte-rayon-badge);
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+  white-space: nowrap;
+}
+
+/* ═══ L'AVERTISSEMENT — ce que la page ne fait pas ═══════════════════ */
+
+.socle-avertissement {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-4);
+  padding: var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: color-mix(in srgb, var(--charte-alerte) 8%, var(--charte-surface));
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+/* ═══ LE SEUIL — pays et comptes ═════════════════════════════════════ */
+
+.socle-seuil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-4);
+  padding: var(--charte-espace-3);
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+}
+
+.socle-seuil-champ {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.socle-seuil-champ select,
+.socle-champs input,
+.socle-champs select,
+.socle-champs textarea {
+  height: 40px;
+  padding: 0 var(--charte-espace-2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-family: var(--charte-police);
+  font-size: var(--charte-taille-corps);
+}
+
+.socle-champs textarea {
+  height: auto;
+  padding: var(--charte-espace-2);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.socle-seuil-champ select:focus,
+.socle-champs input:focus,
+.socle-champs select:focus,
+.socle-champs textarea:focus {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+.socle-compte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.socle-compte strong {
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-corps);
+  color: var(--charte-encre);
+}
+
+.socle-compte li[data-ton='attention'] strong {
+  color: var(--charte-alerte);
+}
+
+/* ═══ LES MESSAGES ═══════════════════════════════════════════════════ */
+
+.socle-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-3);
+  padding: var(--charte-espace-3);
+  border-radius: var(--charte-rayon-carte);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.socle-message--erreur {
+  border: var(--charte-trait) solid var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+}
+
+.socle-message--succes {
+  border: var(--charte-trait) solid var(--charte-succes);
+  background: color-mix(in srgb, var(--charte-succes) 8%, var(--charte-surface));
+}
+
+.socle-vide {
+  padding: var(--charte-espace-5);
+  border: 1px dashed var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-corps);
+}
+
+.socle-vide-aide {
+  margin: var(--charte-espace-2) 0 0;
+  font-size: var(--charte-taille-micro);
+}
+
+/* ═══ LE TABLEAU ═════════════════════════════════════════════════════ */
+
+.socle-tableau-cadre {
+  overflow-x: auto;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.socle-tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--charte-taille-micro);
+}
+
+.socle-legende {
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  text-align: left;
+  font-family: var(--charte-mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+  border-bottom: 1px solid var(--charte-bordure);
+}
+
+.socle-tableau thead th {
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  text-align: left;
+  font-family: var(--charte-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+  border-bottom: 1px solid var(--charte-bordure);
+  white-space: nowrap;
+}
+
+.socle-tableau tbody tr {
+  border-bottom: 1px solid var(--charte-bordure);
+}
+
+.socle-tableau tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.socle-tableau td,
+.socle-tableau tbody th {
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  vertical-align: top;
+  text-align: left;
+  font-weight: 400;
+}
+
+.socle-regle {
+  min-width: 200px;
+}
+
+.socle-regle-cle,
+.socle-regle-libelle,
+.socle-regle-domaine {
+  display: block;
+}
+
+.socle-regle-cle {
+  font-family: var(--charte-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.socle-regle-libelle {
+  margin-top: 1px;
+  color: var(--charte-encre);
+}
+
+.socle-regle-domaine {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--charte-douce);
+}
+
+.socle-chiffre {
+  font-family: var(--charte-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.socle-article {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--charte-police);
+  font-size: 10px;
+  color: var(--charte-douce);
+  white-space: normal;
+}
+
+.socle-source {
+  max-width: 260px;
+  color: var(--charte-douce);
+  line-height: 1.45;
+}
+
+.socle-age {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--charte-mono);
+  font-size: 10px;
+}
+
+.socle-age[data-ton='attention'] {
+  color: var(--charte-alerte);
+  font-weight: 700;
+}
+
+.socle-age[data-ton='inconnu'] {
+  font-style: italic;
+}
+
+.socle-absence {
+  font-style: italic;
+}
+
+.socle-tampon {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--charte-encre) 30%, transparent);
+  border-radius: var(--charte-rayon-champ);
+  font-family: var(--charte-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.socle-tampon[data-etat='identique'] {
+  background: color-mix(in srgb, var(--charte-succes) 12%, transparent);
+}
+
+.socle-tampon[data-etat='divergent'],
+.socle-tampon[data-etat='unite_differente'] {
+  background: color-mix(in srgb, var(--charte-erreur) 10%, transparent);
+}
+
+.socle-tampon[data-etat='code_seul'],
+.socle-tampon[data-etat='base_seule'] {
+  background: color-mix(in srgb, var(--charte-alerte) 12%, transparent);
+}
+
+.socle-action-cellule {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.socle-action,
+.socle-principal {
+  padding: 5px 9px;
+  border-radius: var(--charte-rayon-champ);
+  font-family: var(--charte-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color var(--charte-duree) var(--charte-easing);
+}
+
+.socle-action {
+  border: 1px solid color-mix(in srgb, var(--charte-encre) 40%, transparent);
+  background: transparent;
+  color: var(--charte-btn-lien);
+}
+
+.socle-action:hover {
+  background: var(--charte-surface2);
+}
+
+.socle-principal {
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+}
+
+.socle-principal:hover:not(:disabled) {
+  background: var(--charte-btn-survol);
+}
+
+.socle-principal:disabled {
+  background: var(--charte-btn-desactive);
+  color: var(--charte-btn-desactive-texte);
+  cursor: not-allowed;
+}
+
+/* ═══ LE PANNEAU D'ÉCRITURE (D-020) ══════════════════════════════════ */
+
+.socle-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--charte-espace-6) var(--charte-espace-4) var(--charte-espace-4);
+  overflow-y: auto;
+  background: var(--charte-modale-voile);
+}
+
+.socle-panneau {
+  width: 100%;
+  max-width: var(--charte-modale-moyenne);
+  padding: var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.socle-panneau-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-3);
+}
+
+.socle-panneau-titre {
+  margin: 0;
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.socle-impact {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-4);
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border-left: 3px solid var(--charte-aplat);
+  background: var(--charte-surface2);
+  border-radius: var(--charte-rayon-champ);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.socle-champs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--charte-espace-3);
+}
+
+.socle-champs label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.socle-champs label small {
+  font-family: var(--charte-mono);
+  font-size: 10px;
+}
+
+.socle-champ-large {
+  grid-column: 1 / -1;
+}
+
+.socle-champs input[aria-invalid='true'] {
+  border-color: var(--charte-erreur);
+}
+
+.socle-manques {
+  margin: var(--charte-espace-3) 0 0;
+  padding-left: var(--charte-espace-4);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.6;
+  color: var(--charte-erreur);
+}
+
+.socle-panneau-pied {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--charte-espace-2);
+  margin-top: var(--charte-espace-4);
+}
+
+/* ═══ ÉCRAN ÉTROIT ═══════════════════════════════════════════════════ */
+
+@media (max-width: 820px) {
+  .socle-entete {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .socle-portee {
+    grid-column: 1 / -1;
+  }
+
+  .socle-champs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .socle-panneau {
+    padding: var(--charte-espace-4);
+  }
+}

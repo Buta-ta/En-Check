@@ -59,6 +59,7 @@ import PostePointage from './pages/PostePointage'
 import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
+import SocleJuridique from './pages/SocleJuridique'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
@@ -324,6 +325,16 @@ function App() {
           <Route path="/export-sauvegarde" element={
             <AdminRoute requireSuperAdmin>
               <ExportSauvegarde />
+            </AdminRoute>
+          } />
+          {/* LE SOCLE JURIDIQUE — la loi versionnée, mise à jour sans code.
+              ⚠️ Réservé au super-admin, et pas seulement par ce routeur : les
+              RPC refusent tout autre rôle (`encheck_est_super_admin`). Une page
+              qui ne serait plus gardée ici resterait inutilisable là-bas.
+              Round 189 : R1 (le socle) + R2 (cet éditeur). */}
+          <Route path="/socle-juridique" element={
+            <AdminRoute requireSuperAdmin>
+              <SocleJuridique />
             </AdminRoute>
           } />
           <Route path="/planning" element={
