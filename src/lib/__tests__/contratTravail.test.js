@@ -23,6 +23,7 @@ import {
   seuilPourCeSalarie,
   echeanceCDD,
   heuresHebdomadairesDepuisMensuel,
+  categorieEssaiDepuisClassification,
 } from '../contratTravail'
 
 /*  ═══════════════════════════════════════════════════════════════════════════
@@ -296,5 +297,83 @@ describe('heuresHebdomadairesDepuisMensuel — l’unité du contrat', () => {
 
   it('accepte une chaîne numérique — la base rend parfois du texte', () => {
     expect(heuresHebdomadairesDepuisMensuel('173.33')).toBe(40)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUGE 4 — LE PONT ENTRE LA FICHE ET LA CCT
+// ═══════════════════════════════════════════════════════════════════════════
+// La fiche enregistre cinq classifications ; la CCT raisonne en trois
+// catégories d'essai. Aucun code ne faisait le pont : tout contrôle d'essai
+// lancé depuis un vrai salarié tombait sur « catégorie non renseignée » et ne
+// vérifiait donc RIEN. Ces tests fixent la traduction et ses refus.
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('categorieEssaiDepuisClassification — le vocabulaire de la fiche', () => {
+  it('employé et ouvrier suivent l’art. 21 : un mois, donc 30 jours', () => {
+    expect(categorieEssaiDepuisClassification('employe')).toBe('execution')
+    expect(categorieEssaiDepuisClassification('ouvrier')).toBe('execution')
+  })
+
+  it('cadre et agent de maîtrise : trois mois, donc 90 jours', () => {
+    expect(categorieEssaiDepuisClassification('cadre')).toBe('maitrise')
+    expect(categorieEssaiDepuisClassification('agent_maitrise')).toBe('maitrise')
+  })
+
+  it('accepte les libellés de la CCT tels quels — un import peut les porter', () => {
+    expect(categorieEssaiDepuisClassification('execution')).toBe('execution')
+    expect(categorieEssaiDepuisClassification('occasionnel')).toBe('occasionnel')
+  })
+
+  it('tolère la casse et les espaces', () => {
+    expect(categorieEssaiDepuisClassification('  CADRE ')).toBe('maitrise')
+  })
+
+  it('⚠️ un stagiaire n’a pas d’essai au sens de la CCT : null, pas une catégorie inventée', () => {
+    expect(categorieEssaiDepuisClassification('stagiaire')).toBeNull()
+  })
+
+  it('un échelon de convention (A1) ne devient pas une catégorie d’essai', () => {
+    for (const v of ['A1', 'B2', 'C4', '', null, undefined, 'inconnu']) {
+      expect(categorieEssaiDepuisClassification(v)).toBeNull()
+    }
+  })
+})
+
+describe('controlerContrat branche enfin l’essai sur la fiche', () => {
+  it('120 jours pour un employé classé « employe » : dépassement nommé', () => {
+    const r = controlerContrat({
+      codePays: 'BJ',
+      contrat: { contract_type: 'CDI', essai_jours: 120, classification: 'employe' },
+    })
+    expect(r.manques.length).toBeGreaterThan(0)
+    const essai = r.manques.find((m) => m.champ === 'essai_jours')
+    expect(essai).toBeTruthy()
+    expect(essai.texte).toMatch(/jours de trop/)
+  })
+
+  it('un stagiaire classé « stagiaire » reste NON VÉRIFIÉ, pas conforme', () => {
+    const r = controlerContrat({
+      codePays: 'BJ',
+      contrat: { contract_type: 'Stage', essai_jours: 90, classification: 'stagiaire' },
+    })
+    //  ⚠️ Le contrôle ne peut pas choisir une limite qui ne le concerne pas :
+    //     il le dit (`conforme: null` → alerte « inconnu »).
+    expect(r.manques.find((m) => m.champ === 'essai_jours')).toBeUndefined()
+    expect(r.alertes.some((a) => a.niveau === 'inconnu')).toBe(true)
+  })
+
+  it('une `categorie` explicite reste prioritaire sur la classification', () => {
+    const r = controlerContrat({
+      codePays: 'BJ',
+      contrat: {
+        contract_type: 'CDI', essai_jours: 90,
+        classification: 'employe', categorie: 'maitrise',
+      },
+    })
+    //  90 jours sont légaux pour un cadre, pas pour un employé : c'est la
+    //  catégorie explicite qui doit gagner, sinon l'appelant ne peut plus rien
+    //  contrôler finement.
+    expect(r.manques.find((m) => m.champ === 'essai_jours')).toBeUndefined()
   })
 })

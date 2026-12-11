@@ -1,0 +1,98 @@
+/* src/components/VerificationContrat.css
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚖️ ROUGE 4 — LA VÉRIFICATION DU CONTRAT, HABILLÉE AVEC LES TOKENS
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Aucune valeur en dur : ni couleur, ni ombre, ni rayon inventé. Les
+      rayons viennent de `--charte-rayon-champ` (6 px, dans la liste), les
+      espaces de l'échelle, la taille de `--charte-taille-micro`. La charte
+      mesure déjà 320 rayons hors liste dans le dépôt : en ajouter serait
+      ajouter au problème qu'on documente.
+   ⚠️ Les niveaux ne sont PAS dits par la couleur seule (D-009) : chaque
+      ligne porte son mot (« À corriger », « Hors limite »…).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.vc-bloc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+}
+
+.vc-titre {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--charte-encre);
+}
+
+.vc-soustitre,
+.vc-rien,
+.vc-type {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  color: var(--charte-encre);
+}
+
+.vc-rien {
+  font-style: italic;
+}
+
+.vc-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+}
+
+.vc-liste li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: var(--charte-espace-2);
+  /* Le trait de gauche dit la gravité SANS couleur seule : il est toujours là,
+     et c'est la pastille qui nomme. */
+  border-left: var(--charte-trait) solid var(--charte-encre);
+}
+
+.vc-pastille {
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.vc-texte {
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.vc-champ {
+  font-size: var(--charte-taille-micro);
+  font-family: monospace;
+  opacity: 0.75;
+}
+
+.vc-article {
+  font-size: var(--charte-taille-micro);
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.vc-manque .vc-pastille,
+.vc-depassement .vc-pastille {
+  /* La couleur souligne ; le mot porte le sens. */
+  color: var(--charte-alerte);
+}
+
+.vc-inconnu .vc-pastille,
+.vc-a-calculer .vc-pastille {
+  font-style: italic;
+}

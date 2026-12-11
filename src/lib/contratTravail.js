@@ -205,6 +205,52 @@ export function qualifierTempsPartiel({ heuresSemaine, dureeLegale = 40 } = {}) 
  * @param {boolean} [options.renouvele]   l'essai a-t-il été renouvelé ?
  * @returns {object}
  */
+/**
+ * La classification de la fiche salarié, traduite dans le vocabulaire de la CCT.
+ *
+ * ⚠️ POURQUOI CETTE TABLE EXISTE — C'EST UN VRAI TROU, PAS UNE ÉLÉGANCE.
+ *    La fiche enregistre `employees.classification` avec cinq valeurs choisies
+ *    dans une liste : `cadre`, `agent_maitrise`, `employe`, `ouvrier`,
+ *    `stagiaire`. `controlerEssai` raisonne, lui, dans les trois catégories de
+ *    la CCT 2005 (art. 9) : `occasionnel` (15 j), `execution` (30 j),
+ *    `maitrise` (90 j). Aucun code ne faisait le pont.
+ *
+ *    Conséquence mesurée : tout contrôle d'essai lancé depuis la fiche tombait
+ *    sur « catégorie non renseignée », `conforme: null` — donc aucune
+ *    vérification, pour TOUS les salariés, quel que soit le contrat. Un
+ *    contrôle qui ne s'exécute jamais n'est pas un contrôle.
+ *
+ * ⚠️ ET LE PONT EST UNE DÉCISION DE DROIT, PAS UN `switch` COMMODE.
+ *    Le Code (art. 21) distingue trois durées d'essai : 15 jours pour les
+ *    occasionnels, 1 mois pour les employés et ouvriers, 3 mois pour les
+ *    cadres et agents de maîtrise. La table suit ce texte, pas l'ordre
+ *    alphabétique des libellés de l'écran.
+ *
+ * ⚠️ `stagiaire` N'A PAS DE RÉPONSE ICI, ET C'EST VOLONTAIRE : un stagiaire
+ *    n'a pas de période d'essai au sens de la CCT. Rendre une catégorie
+ *    inventée ferait vérifier son « essai » contre une règle qui ne le
+ *    concerne pas. On rend `null`, et le contrôle dira qu'il ne sait pas.
+ *
+ * @returns {'occasionnel'|'execution'|'maitrise'|null}
+ */
+export function categorieEssaiDepuisClassification(classification) {
+  const cle = String(classification ?? '').trim().toLowerCase()
+  const table = {
+    //  Art. 21 : 1 mois pour les employés et ouvriers.
+    employe: 'execution',
+    ouvrier: 'execution',
+    //  Art. 21 : 3 mois pour les cadres et agents de maîtrise.
+    cadre: 'maitrise',
+    agent_maitrise: 'maitrise',
+    //  Les libellés de la CCT restent acceptés tels quels : une fiche remplie
+    //  par un import ou une API peut déjà les porter.
+    occasionnel: 'occasionnel',
+    execution: 'execution',
+    maitrise: 'maitrise',
+  }
+  return table[cle] ?? null
+}
+
 export function controlerEssai({ type, categorie, dureeJours, renouvele = false } = {}) {
   const jours = Number(dureeJours)
   if (!Number.isFinite(jours) || jours <= 0) {
@@ -317,10 +363,16 @@ export function controlerContrat({ codePays = 'BJ', contrat = {} } = {}) {
   }
 
   //  ── 2. L'essai ───────────────────────────────────────────────────────────
+  /*  ⚠️ La fiche enregistre `classification` ; la CCT parle `categorie`. On
+      traduit ICI, à l'entrée du contrôle, pour que l'appelant n'ait pas à
+      connaître les deux vocabulaires. `categorie` explicite reste prioritaire :
+      un appelant qui sait déjà ce qu'il fait n'est pas écrasé. */
+  const categorieEssai = contrat.categorie
+    ?? categorieEssaiDepuisClassification(contrat.classification)
   const essai = contrat.essai_jours
     ? controlerEssai({
       type: contrat.contract_type,
-      categorie: contrat.categorie,
+      categorie: categorieEssai,
       dureeJours: contrat.essai_jours,
       renouvele: contrat.essai_renouvele === true,
     })
