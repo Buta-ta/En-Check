@@ -178,6 +178,93 @@ export const SOURCES_BJ = Object.freeze([
     ],
   },
   {
+    /**
+     * ⚠️ LE TEXTE QUE LA FICHE IGNORAIT — trouvé au round 190.
+     *
+     *    Pendant deux rounds, `non_fixe_par_la_loi` disait : « la loi 2017-05 ne
+     *    dit RIEN du taux de majoration des heures complémentaires ». C'est
+     *    exact — de la LOI. Ce n'est pas exact du DROIT : cet arrêté organise
+     *    le travail à temps partiel, et son article 5 pose un plafond.
+     *
+     *    ⚠️ PREUVE = RESUME_SEULEMENT, et pas autre chose. L'arrêté lui-même
+     *       n'a pas été ouvert : il est reproduit article par article dans le
+     *       tableau des textes applicables du PGMO du ministère du Numérique
+     *       (octobre 2025), et son existence est confirmée par NATLEX
+     *       (BEN-2004-R-78901). Faire monter la preuve à LU sans ouvrir le
+     *       texte serait exactement la faute que ce dépôt interdit.
+     */
+    cle: 'arrete_temps_partiel_2004',
+    nature: NATURE.ARRETE,
+    reference:
+      'Arrêté n° 469/MFPTRA/DC/SGM/DGT/DNT/SRT du 31 décembre 2004 fixant les '
+      + 'dispositions relatives au travail à temps partiel',
+    preuve: PREUVE.RESUME_SEULEMENT,
+    url: 'https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=78901',
+    editeur: 'OIT — NATLEX (BEN-2004-R-78901) ; article 5 reproduit par le PGMO du ministère du Numérique (octobre 2025)',
+    lu:
+      "Résumé NATLEX et article 5 reproduit INTÉGRALEMENT par le PGMO (version "
+      + "d'octobre 2025, tableau IX des principaux textes du travail). Les "
+      + "articles 1 à 4 et 6 à dernier ne sont PAS lus.",
+    ne_dit_pas: [
+      "⚠️ Il ne fixe AUCUN taux de majoration des heures complémentaires. Il "
+        + "plafonne leur nombre, il ne dit pas ce qu'elles valent. Le taux "
+        + "relève de la convention collective de branche — c'est un paramètre "
+        + "d'ENTREPRISE, jamais une règle nationale.",
+      "Le délai de prévenance de sept jours (art. 5) concerne la MODIFICATION "
+        + "DE LA RÉPARTITION des horaires, pas la demande d'heures "
+        + 'complémentaires elle-même. Ne pas confondre les deux.',
+      "Aucune sanction n'est lue dans ce que nous avons : le texte pose des "
+        + 'limites, il ne dit pas ce qui arrive quand elles sont franchies.',
+    ],
+    articles: [
+      {
+        article: 'art. 5',
+        dit:
+          "Le contrat à temps partiel est constaté par écrit ; à défaut d'écrit, "
+          + 'il est réputé à temps plein et à durée indéterminée. Il détermine '
+          + "les limites dans lesquelles peuvent être effectuées des heures "
+          + 'complémentaires.',
+        consequence:
+          "🔴 LA SANCTION EST DANS LA NATURE DU CONTRAT. Une entreprise qui "
+          + "n'écrit pas le contrat ne peut pas se plaindre qu'il soit requalifié "
+          + "en temps plein : le texte le dit d'avance. Le produit doit donc "
+          + "savoir si l'écrit existe — ce qu'il ne stocke pas encore.",
+      },
+      {
+        article: 'art. 5',
+        dit:
+          "Le nombre d'heures complémentaires d'une même semaine ou d'un même "
+          + 'mois ne peut être supérieur au dixième de la durée hebdomadaire ou '
+          + 'mensuelle prévue au contrat.',
+        consequence:
+          'Le plafond est le DIXIÈME de la durée contractuelle, pas un nombre '
+          + "d'heures fixe : 2 h pour un contrat de 20 h, 3 h pour 30 h. Un "
+          + 'plafond calculé, jamais un plafond saisi.',
+      },
+      {
+        article: 'art. 5',
+        dit:
+          'Les heures complémentaires ne peuvent avoir pour effet de porter la '
+          + 'durée du travail au niveau de la durée légale ou de la durée fixée '
+          + 'conventionnellement.',
+        consequence:
+          'La durée légale de 40 h est un MUR, pas seulement un seuil de '
+          + "déclenchement : un temps partiel ne doit jamais l'atteindre par "
+          + "accumulation d'heures complémentaires.",
+      },
+      {
+        article: 'art. 5',
+        dit:
+          "Le refus d'effectuer les heures complémentaires proposées au-delà des "
+          + 'limites fixées par le contrat ne constitue pas une faute ou un motif '
+          + 'de licenciement.',
+        consequence:
+          'Le produit ne doit jamais présenter ces heures comme dues. Elles se '
+          + 'proposent, elles ne se somment pas.',
+      },
+    ],
+  },
+  {
     cle: 'bulletin_paie_2003',
     nature: NATURE.ARRETE,
     reference:
@@ -1678,6 +1765,92 @@ export const OBLIGATIONS_BJ = Object.freeze([
             'Le travailleur à temps partiel est rémunéré proportionnellement à '
             + 'son temps de travail. [Il] bénéficie des droits reconnus aux '
             + 'travailleurs à temps complet.',
+        },
+
+        /*  ── 3 bis. LES HEURES COMPLÉMENTAIRES — L'ARRÊTÉ 469 ─────────────
+         *
+         *  ⚠️ CE BLOC CORRIGE UNE ABSENCE, pas une imprécision. La fiche
+         *     disait « la loi ne dit rien du taux ». C'était vrai de la loi et
+         *     faux du droit : l'arrêté 469 du 31 décembre 2004 pose le plafond
+         *     et interdit de franchir la durée légale. Ce qu'il ne dit
+         *     TOUJOURS PAS, c'est le taux — et cette absence doit rester
+         *     visible, sinon quelqu'un finira par l'inventer.
+         */
+        {
+          cle: 'heures_complementaires_plafond',
+          libelle: 'Plafond des heures complémentaires (temps partiel)',
+          valeur: 1 / 10,
+          unite: 'fraction de la durée contractuelle, AU PLUS',
+          article: 'arrêté 469 du 31/12/2004, art. 5',
+          nature: 'plafond',
+          /**
+           * ⚠️ POURQUOI 1/10 ET NON UN NOMBRE D'HEURES.
+           *
+           *    Le plafond suit le contrat : 2 h pour 20 h/semaine, 3 h pour
+           *    30 h. Une entreprise qui saisirait « 4 heures » comme plafond
+           *    aurait raison pour un contrat de 40 h et tort pour tous les
+           *    autres. Le produit calcule, il ne stocke pas de plafond fixe.
+           */
+          texte:
+            "Le nombre d'heures complémentaires effectuées par un travailleur "
+            + "à temps partiel au cours d'une même semaine ou d'un même mois ne "
+            + "peut être supérieur au dixième de la durée hebdomadaire ou "
+            + 'mensuelle de travail prévue au contrat.',
+          consequence:
+            "Au-delà du dixième, l'employeur sort du cadre fixé par le "
+            + "contrat : le salarié peut refuser ces heures, et ce refus n'est "
+            + 'pas une faute (même article).',
+        },
+        {
+          cle: 'heures_complementaires_plafond_absolu',
+          libelle: 'Les heures complémentaires ne peuvent atteindre la durée légale',
+          valeur: 'duree_legale',
+          unite: 'mur à ne pas franchir',
+          article: 'arrêté 469 du 31/12/2004, art. 5',
+          nature: 'plafond_absolu',
+          /**
+           * 🔴 C'EST LE PLAFOND LE PLUS GRAVE DES DEUX, et il est distinct du
+           *    précédent : le dixième limite ce qu'on peut AJOUTER, celui-ci
+           *    limite ce qu'on peut ATTEINDRE. Un contrat de 38 h respecte le
+           *    dixième avec 3 h de plus — et franchit pourtant le mur en
+           *    passant à 41 h.
+           */
+          texte:
+            'Les heures complémentaires ne peuvent avoir pour effet de porter '
+            + 'la durée du travail effectué par un travailleur au niveau de la '
+            + 'durée légale du travail ou la durée fixée conventionnellement.',
+          consequence:
+            'La durée légale de 40 h (art. 142) est un MUR pour un temps '
+            + "partiel : le dépassement n'est pas une heure supplémentaire à "
+            + "payer, c'est une situation irrégulière à corriger par avenant.",
+        },
+        {
+          cle: 'heures_complementaires_taux',
+          libelle: 'Taux de majoration des heures complémentaires',
+          valeur: 'non_fixe_par_la_loi',
+          unite: null,
+          article: 'arrêté 469 du 31/12/2004 (silence) ; CCT 2005 (silence lu)',
+          nature: 'renvoi_a_la_convention',
+          /**
+           * ⚠️ NE JAMAIS REMPLIR CE TROU. C'est exactement le genre de case
+           *    qu'une IA pressée remplit avec « 10 % et 25 % » — les taux
+           *    français (code du travail français, art. L3123-29). Ils n'ont
+           *    rien à faire dans une fiche béninoise.
+           *
+           *    En droit béninois, le taux relève de la convention collective
+           *    de branche. C'est donc un paramètre d'ENTREPRISE, que le
+           *    produit doit demander — jamais une règle nationale qu'il
+           *    pourrait appliquer à tout le monde.
+           */
+          texte:
+            "Ni l'arrêté 469, ni la loi 2017-05, ni la CCT 2005 que nous avons "
+            + 'lue ne fixent le taux de majoration des heures complémentaires.',
+          consequence:
+            "Le taux est un PARAMÈTRE D'ENTREPRISE, fondé sur la convention "
+            + 'collective du client. Sans ce paramètre, le produit COMPTE les '
+            + "heures complémentaires et DIT qu'il ne peut pas les valoriser. "
+            + 'Il ne propose aucun taux par défaut : un défaut deviendrait un '
+            + 'montant payé, donc un contentieux.',
         },
 
         /*  ── 4. LES AUTRES FORMES ───────────────────────────────────────── */

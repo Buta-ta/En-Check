@@ -99,6 +99,108 @@ export function baremeHebdomadaire(reglesHS = []) {
 }
 
 /**
+ * Découpe une semaine en TROIS tranches, pour un salarié à durée contractuelle.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * 🔴 POURQUOI CETTE FONCTION EXISTE — ET CE QU'ELLE CHANGE
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ *   Avant elle, `tranchesLegales` appliquait le seuil légal de 40 h à TOUT LE
+ *   MONDE. Un salarié à 20 h/semaine qui travaillait 30 h voyait 30 h
+ *   « normales » : ses 10 heures au-delà du contrat n'existaient nulle part.
+ *   Et à 42 h, il lui était compté 2 heures supplémentaires alors que 22 h
+ *   séparaient sa semaine de son contrat.
+ *
+ *   Le droit béninois distingue pourtant deux choses (arrêté n° 469 du
+ *   31/12/2004, art. 5) :
+ *     · les heures COMPLÉMENTAIRES, entre la durée contractuelle et la durée
+ *       légale — plafonnées au dixième du contrat ;
+ *     · les heures SUPPLÉMENTAIRES, au-delà de la durée légale (art. 142).
+ *
+ *   ⚠️ CE QUE CETTE FONCTION NE FAIT PAS : elle ne valorise RIEN. Le taux des
+ *      heures complémentaires n'est fixé par aucun texte national — il relève
+ *      de la convention collective de branche, donc d'un paramètre
+ *      d'entreprise. Elle rend les heures, jamais un montant.
+ *
+ * @param {object} options
+ * @param {number} options.heuresTravaillees  total de la semaine, en heures
+ * @param {number|null} options.heuresContractuelles  durée du contrat, en h/semaine
+ *        `null` ou absent = contrat à temps plein → aucune heure complémentaire
+ * @param {object} options.bareme  sortie de `baremeHebdomadaire` (pour le légal)
+ * @returns {object}
+ */
+export function tranchesContractuelles({
+  heuresTravaillees = 0,
+  heuresContractuelles = null,
+  bareme = null,
+} = {}) {
+  const b = { ...BAREME_REPLI, ...(bareme || {}) }
+  const legal = Number(b.seuilHebdo)
+  const total = Number.isFinite(Number(heuresTravaillees))
+    ? Math.max(0, Number(heuresTravaillees))
+    : 0
+  const contrat = Number(heuresContractuelles)
+
+  //  ── Pas de durée contractuelle connue : on ne devine pas. ─────────────
+  //  ⚠️ `null` n'est pas `0`. Traiter l'absence comme un temps partiel de
+  //     zéro heure ferait de TOUTE la semaine des heures complémentaires.
+  const contratConnu = Number.isFinite(contrat) && contrat > 0
+  //  ⚠️ « INFÉRIEURE D'UN CINQUIÈME AU MOINS » (loi 2017-05, art. 14) : sur une
+  //     base de 40 h, cela veut dire 32 h ou MOINS. Un contrat de 35 h n'est
+  //     donc pas un temps partiel, et le seuil de 40 h continue de s'y
+  //     appliquer. Écrire `contrat < legal` aurait fait de 39 h un temps
+  //     partiel — c'est l'erreur que le module contratTravail documente déjà,
+  //     et je l'ai refaite ici avant que le banc ne la rattrape.
+  const estTempsPartiel = contratConnu && contrat <= legal * (4 / 5)
+
+  //  ⚠️ Le seuil des heures supplémentaires est TOUJOURS la durée légale —
+  //     y compris pour un temps partiel. Ce qui change pour lui, c'est
+  //     qu'une tranche COMPLÉMENTAIRE s'intercale entre son contrat et ce
+  //     seuil. Un contrat déclaré au-delà du légal n'y change rien.
+  const supplementaires = Math.max(0, total - legal)
+  const complementaires = estTempsPartiel
+    //  Entre le contrat et le mur légal. Le mur n'est jamais franchi par
+    //  cette tranche : ce qui le dépasse est supplémentaire.
+    ? Math.max(0, Math.min(total, legal) - contrat)
+    : 0
+
+  //  ── Le plafond du dixième (arrêté 469, art. 5) ────────────────────────
+  const plafondDixieme = estTempsPartiel
+    ? Math.round(contrat * 0.1 * 100) / 100
+    : null
+  const depassementDixieme = plafondDixieme === null
+    ? 0
+    : Math.max(0, Math.round((complementaires - plafondDixieme) * 100) / 100)
+
+  //  ── Le mur : les heures complémentaires ne peuvent ATTEINDRE le légal ──
+  const murAtteint = estTempsPartiel && total >= legal
+
+  return {
+    total,
+    heuresContractuelles: contratConnu ? contrat : null,
+    heuresContractuellesConnues: contratConnu,
+    estTempsPartiel,
+    normales: estTempsPartiel
+      ? Math.min(total, contrat)
+      : Math.min(total, legal),
+    complementaires: Math.round(complementaires * 100) / 100,
+    supplementaires: Math.round(supplementaires * 100) / 100,
+    plafondDixieme,
+    depassementDixieme,
+    murAtteint,
+    /**
+     * ⚠️ `true` quand la durée contractuelle manque. L'écran doit alors DIRE
+     *    qu'il applique la durée légale faute de mieux — pas laisser croire
+     *    que le contrat est à temps plein.
+     */
+    contratManquant: !contratConnu,
+    /** Le taux des heures complémentaires n'est pas une donnée nationale. */
+    tauxComplementairesFixeParLaLoi: false,
+    sourceComplementaires: 'arrêté 469 du 31/12/2004, art. 5',
+  }
+}
+
+/**
  * Découpe un volume hebdomadaire en tranches légales.
  *
  * @param {number} heuresTravaillees  total de la semaine, en heures
@@ -149,7 +251,11 @@ export function tranchesLegales(heuresTravaillees, bareme) {
  * @param {object} options.bareme           sortie de `baremeHebdomadaire`
  * @returns {object} constat par semaine + total
  */
-export function controlerSemaines({ jours = [], bareme = null } = {}) {
+export function controlerSemaines({
+  jours = [],
+  bareme = null,
+  heuresContractuelles = null,
+} = {}) {
   const b = { ...BAREME_REPLI, ...(bareme || {}) }
 
   //  Regroupement par semaine lundi → dimanche, via la primitive existante.
@@ -168,6 +274,10 @@ export function controlerSemaines({ jours = [], bareme = null } = {}) {
   let totalSupp = 0
   let totalPalier1 = 0
   let totalPalier2 = 0
+  let totalComplementaires = 0
+  let totalDepassementDixieme = 0
+  let semainesAuMur = 0
+  let semainesHorsPlafond = 0
 
   //  Ordre chronologique : un constat qui saute d'une semaine à l'autre est
   //  illisible, et le tri d'un Map dépend de l'ordre d'insertion.
@@ -177,9 +287,21 @@ export function controlerSemaines({ jours = [], bareme = null } = {}) {
     const s = parSemaine.get(lundi)
     const heures = s.secondes / 3600
     const t = tranchesLegales(heures, b)
+    //  ⚖️ La découpe contractuelle, à côté de la découpe légale — jamais à sa
+    //  place : `t` continue d'alimenter la paie telle qu'elle est calculée
+    //  aujourd'hui, `c` dit ce que le CONTRAT change à la lecture.
+    const c = tranchesContractuelles({
+      heuresTravaillees: heures,
+      heuresContractuelles,
+      bareme: b,
+    })
     totalSupp += t.heuresSupp
     totalPalier1 += t.palier1
     totalPalier2 += t.palier2
+    totalComplementaires += c.complementaires
+    totalDepassementDixieme += c.depassementDixieme
+    if (c.murAtteint) semainesAuMur += 1
+    if (c.depassementDixieme > 0) semainesHorsPlafond += 1
     semaines.push({
       lundi,
       heuresTravaillees: heures,
@@ -189,6 +311,8 @@ export function controlerSemaines({ jours = [], bareme = null } = {}) {
       palier2: t.palier2,
       heuresSupp: t.heuresSupp,
       tauxParTranche: t.tauxParTranche,
+      //  ── ce que le contrat ajoute au constat ──
+      contractuel: c,
     })
   }
 
@@ -199,6 +323,21 @@ export function controlerSemaines({ jours = [], bareme = null } = {}) {
       heuresSupp: totalSupp,
       palier1: totalPalier1,
       palier2: totalPalier2,
+      //  ⚠️ Ces trois-là ne sont PAS de la paie : ils comptent des heures que
+      //     le produit ne sait pas valoriser, et un franchissement de plafond
+      //     qui engage la responsabilité de l'employeur.
+      heuresComplementaires: Math.round(totalComplementaires * 100) / 100,
+      depassementDixieme: Math.round(totalDepassementDixieme * 100) / 100,
+      semainesHorsPlafond,
+      semainesAuMur,
+    },
+    contrat: {
+      heuresContractuelles: heuresContractuelles ?? null,
+      connu: Number.isFinite(Number(heuresContractuelles)) && Number(heuresContractuelles) > 0,
+      tempsPartiel: semaines.some((s) => s.contractuel?.estTempsPartiel),
+      //  Le taux des heures complémentaires n'est pas dans la loi.
+      tauxComplementairesConnu: false,
+      source: 'arrêté 469 du 31/12/2004, art. 5',
     },
   }
 }

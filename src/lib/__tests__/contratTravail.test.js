@@ -22,6 +22,7 @@ import {
   controlerContrat,
   seuilPourCeSalarie,
   echeanceCDD,
+  heuresHebdomadairesDepuisMensuel,
 } from '../contratTravail'
 
 /*  ═══════════════════════════════════════════════════════════════════════════
@@ -254,5 +255,46 @@ describe('la liste des types reste alignée sur l’écran', () => {
     for (const t of ['CDI', 'CDD', 'Stage', 'Interim', 'Apprentissage', 'Freelance']) {
       expect(TYPES_CONTRAT[t], `type ${t} absent`).toBeTruthy()
     }
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUND 190 — LA CONVERSION MENSUEL → HEBDO, EN UN SEUL ENDROIT
+// ═══════════════════════════════════════════════════════════════════════════
+// Cette fonction était recopiée à quatre endroits. Ces tests existent pour
+// qu'elle reste unique et pour fixer ce qu'elle REFUSE : ce n'est pas une
+// division, c'est la porte par laquelle une erreur d'unité deviendrait une
+// erreur de droit.
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('heuresHebdomadairesDepuisMensuel — l’unité du contrat', () => {
+  it('la semaine légale de 40 h fait 173,33 h par mois', () => {
+    expect(heuresHebdomadairesDepuisMensuel(173.33)).toBe(40)
+  })
+
+  it('un mi-temps de 20 h fait 86,67 h par mois', () => {
+    expect(heuresHebdomadairesDepuisMensuel(86.67)).toBe(20)
+  })
+
+  it('arrondit au centième, jamais au-delà', () => {
+    const h = heuresHebdomadairesDepuisMensuel(100)
+    expect(h).toBe(23.08)
+    expect(String(h).split('.')[1].length).toBeLessThanOrEqual(2)
+  })
+
+  it('⚠️ zéro n’est PAS un temps plein : c’est une absence de durée', () => {
+    //  0 h par mois = null. Rendre 0 ferait dire au produit « 0 h de contrat »
+    //  et rendrait toute heure complémentaire — un contresens.
+    expect(heuresHebdomadairesDepuisMensuel(0)).toBeNull()
+  })
+
+  it('null, undefined, NaN, chaîne vide et négatif valent null', () => {
+    for (const v of [null, undefined, NaN, '', 'abc', -10]) {
+      expect(heuresHebdomadairesDepuisMensuel(v)).toBeNull()
+    }
+  })
+
+  it('accepte une chaîne numérique — la base rend parfois du texte', () => {
+    expect(heuresHebdomadairesDepuisMensuel('173.33')).toBe(40)
   })
 })

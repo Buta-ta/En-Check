@@ -28,6 +28,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import OvertimeDashboard, {
   OvertimeRulesDrawer,
 } from '../components/OvertimeDashboard'
+import ConstatHeuresComplementaires from '../components/ConstatHeuresComplementaires'
 import {
   overtimePeriod,
   csvCell,
@@ -37,6 +38,8 @@ import {
 import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
+import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaires'
+import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
 import PageHeader from '../components/PageHeader'
 import ConformiteTempsTravail from '../components/ConformiteTempsTravail'
@@ -129,6 +132,15 @@ export default function HeuresSupplementaires() {
 
   // Data
   const [overtimeData, setOvertimeData] = useState([])
+  /*  ⚖️ ROUND 190 — LA DURÉE DU CONTRAT, PAR SALARIÉ.
+      Sans elle, le seuil de 40 h s'applique à un salarié qui a signé pour
+      20 h. `employeeId → heures par semaine`, lu dans
+      `employee_payroll_profiles` (la colonne est MENSUELLE là-bas).
+      Un salarié absent de cette table n'est pas « à temps plein » : il est
+      inconnu, et le constat le dit. */
+  const [heuresContractuellesParEmploye, setHeuresContractuellesParEmploye] = useState(
+    () => new Map(),
+  )
 
   const dates = overtimePeriod(selectedDate, viewMode)
 
@@ -289,6 +301,30 @@ export default function HeuresSupplementaires() {
 
       const employees = await loadOvertimeRows(employeesQuery)
 
+      /*  ⚖️ ROUND 190 — LES DURÉES CONTRACTUELLES, EN UNE REQUÊTE.
+          ⚠️ Une erreur ici ne doit PAS vider l'écran : les heures sup restent
+             calculables, seule la tranche « complémentaires » devient
+             inconnue. On signale et on continue. */
+      const contrats = new Map()
+      const idsEmployes = (employees || []).map((e) => e.id).filter(Boolean)
+      if (idsEmployes.length) {
+        const { data: profils, error: profilsErr } = await supabase
+          .from('employee_payroll_profiles')
+          .select('employee_id, contract_hours_per_month, is_active')
+          .in('employee_id', idsEmployes)
+          .eq('is_active', true)
+        if (!profilsErr) {
+          for (const profil of profils || []) {
+            //  ⚠️ La conversion n'est pas réécrite ici : elle vit dans
+            //     `contratTravail.heuresHebdomadairesDepuisMensuel`, avec les
+            //     deux autres endroits qui en avaient besoin. Quatre copies
+            //     d'un même 52/12 finissent par diverger.
+            const heures = heuresHebdomadairesDepuisMensuel(profil.contract_hours_per_month)
+            if (heures) contrats.set(profil.employee_id, heures)
+          }
+        }
+      }
+
       const startOfDay = new Date(`${dates[0]}T00:00:00Z`)
       const endOfNextDay = new Date(`${dates.at(-1)}T00:00:00Z`)
       endOfNextDay.setUTCDate(endOfNextDay.getUTCDate() + 1)
@@ -436,7 +472,10 @@ export default function HeuresSupplementaires() {
               (a.overtime.totalOvertimeSeconds || 0),
           ) || []
 
-      if (request === requestId.current) setOvertimeData(results)
+      if (request === requestId.current) {
+        setOvertimeData(results)
+        setHeuresContractuellesParEmploye(contrats)
+      }
     } catch (error) {
       console.error('Erreur chargement heures sup:', error)
       if (request === requestId.current)
@@ -709,6 +748,25 @@ export default function HeuresSupplementaires() {
     setShowSettingsModal(false)
   }
 
+  /*  ⚖️ LE CONSTAT DES HEURES COMPLÉMENTAIRES (round 190).
+      ⚠️ Il se calcule à partir des lignes DÉJÀ rendues par le moteur : cet
+         écran ne reconstruit aucune semaine, il relit un total de secondes.
+         Le calcul vit dans `constatHeuresComplementaires` — un écran ne
+         décide pas du droit, il l'affiche.
+      ⚠️ `useMemo` ET PAS une affectation nue : recalculer ce regroupement à
+         chaque rendu (il y en a beaucoup, cette page est animée) ferait
+         clignoter le tri par gravité. */
+  const constatComplementaires = useMemo(
+    () => constatHeuresComplementaires({
+      lignes: overtimeData,
+      paysParEntreprise: new Map(
+        (entreprises || []).map((e) => [e.id, e.country_code || null]),
+      ),
+      heuresContractuellesParEmploye,
+    }),
+    [overtimeData, entreprises, heuresContractuellesParEmploye],
+  )
+
   return (
     <CoqueAdmin
       sidebar={
@@ -781,6 +839,13 @@ export default function HeuresSupplementaires() {
                 })}
               />
             )}
+            {/*  ⚖️ ROUND 190 — CE QUE LE CONTRAT CHANGE AU CONSTAT.
+                 Le constat est rendu par un composant à part : il se teste
+                 sur ses vraies données, sans monter les cinq lectures de
+                 cette page. Un écran qui ne peut pas être testé finit par ne
+                 plus être vérifié du tout. */}
+            <ConstatHeuresComplementaires constat={constatComplementaires} />
+
             <OvertimeDashboard
               rows={overtimeData}
               dates={dates}

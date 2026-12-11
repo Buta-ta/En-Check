@@ -141,6 +141,30 @@ export function qualifierTypeDeContrat(type) {
  * @param {number} [options.dureeLegale]  défaut : la fiche du pays, sinon 40
  * @returns {object}
  */
+/**
+ * La durée MENSUELLE du contrat, convertie en heures par semaine.
+ *
+ * ⚠️ POURQUOI CETTE FONCTION EXISTE, ET POURQUOI ELLE EST ICI.
+ *    La colonne en base s'appelle `contract_hours_per_month` : elle est
+ *    MENSUELLE. Tout le droit du travail, lui, raisonne à la SEMAINE (40 h,
+ *    art. 142 ; le cinquième, art. 14). La conversion est donc le point où
+ *    une erreur d'unité devient une erreur de droit.
+ *
+ *    Elle était recopiée à quatre endroits : deux fois dans ce module, une
+ *    fois dans `hoursCalculator`, une fois dans l'écran des heures
+ *    supplémentaires. Quatre copies d'un même 52/12 finissent par diverger —
+ *    et celle qui diverge est toujours celle qu'on ne relit pas.
+ *
+ * @returns {number|null} heures par semaine, ou `null` si la valeur n'est pas
+ *          un nombre strictement positif. `null` ≠ 0 : 0 h voudrait dire « ne
+ *          travaille pas », et c'est une autre affirmation.
+ */
+export function heuresHebdomadairesDepuisMensuel(heuresParMois) {
+  const mois = Number(heuresParMois)
+  if (!Number.isFinite(mois) || mois <= 0) return null
+  return Math.round((mois / (52 / 12)) * 100) / 100
+}
+
 export function qualifierTempsPartiel({ heuresSemaine, dureeLegale = 40 } = {}) {
   const heures = Number(heuresSemaine)
   const legale = Number(dureeLegale)
@@ -311,7 +335,7 @@ export function controlerContrat({ codePays = 'BJ', contrat = {} } = {}) {
   const dureeLegale = Number(reglePays(codePays, 'temps_travail', 'duree_hebdomadaire')?.valeur) || 40
   let tempsPartiel = null
   if (contrat.contract_hours_per_month) {
-    const heuresSemaine = Number(contrat.contract_hours_per_month) / (52 / 12)
+    const heuresSemaine = heuresHebdomadairesDepuisMensuel(contrat.contract_hours_per_month)
     tempsPartiel = qualifierTempsPartiel({ heuresSemaine, dureeLegale })
     if (tempsPartiel.tempsPartiel === true) {
       //  🔴 LE SIGNAL LE PLUS IMPORTANT DE CE MODULE.
@@ -362,7 +386,7 @@ export function seuilPourCeSalarie({ codePays = 'BJ', contrat = {} } = {}) {
         + 'situation conforme.',
     }
   }
-  const heuresSemaine = Number(contrat.contract_hours_per_month) / (52 / 12)
+  const heuresSemaine = heuresHebdomadairesDepuisMensuel(contrat.contract_hours_per_month)
   const tp = qualifierTempsPartiel({ heuresSemaine, dureeLegale })
   if (tp.tempsPartiel === true) {
     return {
