@@ -421,6 +421,19 @@ describe('3. le formulaire', () => {
     await monter()
     await cliquer(host.querySelector('.en-entete-actions .en-bouton'))
 
+    //  🌍 LE PAYS EST OBLIGATOIRE (round 148). Créer une entreprise sans
+    //  pays est désormais refusé : de lui découlent le barème, la devise,
+    //  les majorations et les jours fériés.
+    const pays = host.querySelector('#en-pays')
+    await act(async () => {
+      const setterPays = Object.getOwnPropertyDescriptor(
+        window.HTMLSelectElement.prototype,
+        'value',
+      ).set
+      setterPays.call(pays, 'BJ')
+      pays.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+
     const nom = host.querySelector('#en-nom')
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(

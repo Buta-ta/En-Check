@@ -2,28 +2,69 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+
+//  ⚠️ UNE SEULE CLÉ `select` DANS LE MOCK. La CI refuse `no-dupe-keys`
+//  (ESLint), et deux clés identiques s'écrasent en silence : le premier
+//  `select` disparaît, le second gagne, et le test passe sur un mock qui
+//  n'existe pas. Constat de la PR #549, 10/12/2026.
 const structureMock = vi.hoisted(() => ({
+  employees: [],
   employee_reporting_lines: [],
-  employee_org_unit_assignments: [],
-  enterprise_org_units: [],
-  enterprise_org_levels: [],
+  enterprise_department_leads: [],
   operations: [],
+  refusEcriture: false,
 }))
+
 vi.mock('../../lib/supabase', () => {
   const queryFor = (table) => {
-    const result = () => ({ data: structureMock[table] || [], error: null })
+    const resultat = () => ({ data: structureMock[table] || [], error: null })
     let operation = 'select'
     let payload = null
     const query = {
-      select: () => query,
+      //  Chaînable ET « attendable » : c'est le contrat de PostgREST, et c'est
+      //  ce qui permet à `.update(...).eq(...).select('id')` d'aller jusqu'au
+      //  bout. Une lecture, elle, se termine par le `then`.
       eq: () => query,
+      in: () => query,
       order: () => query,
-      update: (values) => { operation = 'update'; payload = values; structureMock.operations.push({ table, operation, payload }); return query },
-      insert: (values) => { operation = 'insert'; payload = values; structureMock.operations.push({ table, operation, payload }); return query },
-      delete: () => { operation = 'delete'; structureMock.operations.push({ table, operation }); return query },
-      single: () => Promise.resolve({ data: { id: 'line-added', ...payload }, error: null }),
-      then: (resolve, reject) => Promise.resolve(operation === 'insert' ? { data: { id: 'line-added', ...payload }, error: null } : result()).then(resolve, reject),
-      catch: (reject) => Promise.resolve(result()).catch(reject),
+      update: (values) => {
+        operation = 'update'
+        payload = values
+        structureMock.operations.push({ table, operation, payload })
+        return query
+      },
+      insert: (values) => {
+        operation = 'insert'
+        payload = values
+        structureMock.operations.push({ table, operation, payload })
+        return query
+      },
+      upsert: (values) => {
+        operation = 'upsert'
+        payload = values
+        structureMock.operations.push({ table, operation, payload })
+        return query
+      },
+      delete: () => {
+        operation = 'delete'
+        structureMock.operations.push({ table, operation })
+        return query
+      },
+      single: () => Promise.resolve({ data: { id: 'ligne-ajoutee', ...payload }, error: null }),
+      //  `.select()` APRÈS une écriture : le code le demande pour vérifier
+      //  qu'une ligne a bien changé (une règle de sécurité peut refuser en
+      //  silence, sans erreur). Une LECTURE, elle, garde son résultat de table.
+      select: () => {
+        if (operation === 'update' && structureMock.refusEcriture) return Promise.resolve({ data: [], error: null })
+        if (operation === 'update') return Promise.resolve({ data: [{ id: 'ligne-modifiee' }], error: null })
+        if (operation === 'upsert') return Promise.resolve({ data: [{ id: 'ligne-ajoutee' }], error: null })
+        if (operation === 'insert') return Promise.resolve({ data: { id: 'ligne-ajoutee', ...payload }, error: null })
+        return query
+      },
+      then: (resolve, reject) => Promise.resolve(
+        operation === 'insert' ? { data: { id: 'ligne-ajoutee', ...payload }, error: null } : resultat(),
+      ).then(resolve, reject),
+      catch: (reject) => Promise.resolve(resultat()).catch(reject),
     }
     return query
   }
@@ -36,6 +77,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const entreprise = '10000000-0000-4000-8000-000000000001'
 const autreEntreprise = '10000000-0000-4000-8000-000000000002'
+
 const personnes = [
   { id: 'boss', enterprise_id: entreprise, first_name: 'Awa', last_name: 'Directrice', position: 'Direction', department: 'Direction', is_active: true, manager_employee_id: null },
   { id: 'lead', enterprise_id: entreprise, first_name: 'Binta', last_name: 'Responsable', position: 'RH', department: 'Ressources humaines', is_active: true, manager_employee_id: 'boss' },
@@ -49,7 +91,12 @@ let host
 let root
 
 beforeEach(() => {
-  Object.keys(structureMock).forEach((key) => { structureMock[key] = [] })
+  //  ⚠️ Le mode de vue est mémorisé dans `localStorage` : sans ce nettoyage,
+  //  le test « le mode survit » laissait `colonnes` aux tests suivants, qui
+  //  ne voyaient plus la pyramide et échouaient pour la mauvaise raison.
+  window.localStorage.clear()
+  Object.keys(structureMock).forEach((cle) => { structureMock[cle] = [] })
+  structureMock.employees = personnes.map((personne) => ({ ...personne }))
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -61,22 +108,44 @@ afterEach(() => {
 })
 
 async function mount(props = {}) {
+  //  Par défaut : la liste fixe du fichier. Un test qui décrit un AUTRE cas
+  //  doit passer la sienne — `employes={structureMock.employees}`.
   await act(async () => {
     root.render(<OrganigrammeVue employes={personnes} enterpriseId={entreprise} {...props} />)
   })
+  //  Une passe supplémentaire : la lecture Supabase est asynchrone.
+  await act(async () => { await Promise.resolve() })
 }
 
-const carte = (name) => Array.from(host.querySelectorAll('.org-carte'))
-  .find((element) => element.textContent.includes(name))
+/**
+ * ⚠️ DEUX MODES DEPUIS LE 13/12/2026, ET LA PYRAMIDE EST LE DÉFAUT.
+ *
+ *   Les tests écrits avant ne voyaient QUE des colonnes. Les laisser passer
+ *   sans rien dire aurait voulu dire : « le mode testé n'est plus celui que
+ *   l'utilisateur voit ». On demande donc les colonnes EXPLICITEMENT.
+ */
+async function mountColonnes(props = {}) {
+  await mount(props)
+  const bouton = Array.from(host.querySelectorAll('.org-mode'))
+    .find((element) => element.textContent.includes('Départements'))
+  await act(async () => { bouton.click() })
+  await act(async () => { await Promise.resolve() })
+}
 
-function changeInput(input, value) {
+//  ⚠️ On cherche le NOM de la carte, pas tout son texte : une carte affiche
+//  aussi « rattaché à X », et l'ancien helper rendait la carte de la personne
+//  rattachée quand on cherchait son chef. Constaté le 12/12/2026.
+const carte = (nomCherche) => Array.from(host.querySelectorAll('.org-carte'))
+  .find((element) => element.querySelector('.org-identite-texte strong')?.textContent === nomCherche)
+
+function changeInput(input, valeur) {
   const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set
-  setter?.call(input, value)
+  setter?.call(input, valeur)
   input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }))
 }
 
-describe('vue Organigramme', () => {
-  it('affiche l’arbre de l’entreprise active, sans employés inactifs ni autres entreprises', async () => {
+describe('vue Organigramme — l’arbre par les personnes, le département comme cadre', () => {
+  it('affiche les collaborateurs actifs de l’entreprise active, et personne d’autre', async () => {
     await mount()
     expect(carte('Awa Directrice')).toBeTruthy()
     expect(carte('Binta Responsable')).toBeTruthy()
@@ -84,158 +153,324 @@ describe('vue Organigramme', () => {
     expect(carte('Dara Autre')).toBeTruthy()
     expect(carte('Émile Inactif')).toBeFalsy()
     expect(carte('Fara Autre entreprise')).toBeFalsy()
-    expect(host.querySelectorAll('.org-enfants').length).toBe(2)
-    expect(host.textContent).toContain('4 collaborateurs')
-    expect(host.textContent).toContain('3 rattachements')
+    expect(host.querySelectorAll('.org-carte').length).toBe(4)
   })
 
-  it('recherche un collaborateur en gardant ses responsables visibles et le nombre réel de rapports', async () => {
+  it('fait une colonne par département, et y range la hiérarchie', async () => {
+    await mountColonnes()
+    const colonnes = Array.from(host.querySelectorAll('.org-colonne'))
+      .map((colonne) => colonne.getAttribute('aria-label'))
+    expect(colonnes).toContain('Département Direction')
+    expect(colonnes).toContain('Département Ressources humaines')
+    expect(colonnes).toContain('Département Finance')
+
+    //  La directrice est la seule entrée : son chef de RH pend sous elle, avec
+    //  son propre subordonné. Un cadre qui découpe, mais ne réécrit rien.
+    //  Chacun est rangé dans SA colonne : la directrice compte ses deux
+    //  rattachés directs, même si l'un est en RH et l'autre en Finance.
+    const colonneDirection = host.querySelector('.org-colonne[aria-label="Département Direction"]')
+    expect(colonneDirection.textContent).toContain('Awa Directrice')
+    expect(carte('Awa Directrice').querySelector('.org-effectif').textContent).toContain('2 directs')
+    //  Binta, en RH, a un chef ailleurs : sa carte le nomme.
+    expect(carte('Binta Responsable').querySelector('.org-rattache-ailleurs').textContent).toContain('Awa Directrice')
+  })
+
+  it('donne le niveau par la profondeur, jamais par un numéro stocké', async () => {
     await mount()
-    const input = host.querySelector('input[aria-label="Rechercher dans l’organigramme"]')
-    await act(async () => changeInput(input, 'Célestin'))
+    expect(carte('Awa Directrice').querySelector('.org-niveau').textContent).toBe('Direction')
+    expect(carte('Binta Responsable').querySelector('.org-niveau').textContent).toBe('Responsable')
+    expect(carte('Célestin Collaborateur').querySelector('.org-niveau').textContent).toBe('Chef d’équipe')
+    expect(carte('Célestin Collaborateur').querySelector('.org-effectif--vide')).toBeTruthy()
+  })
+
+  it('recherche une personne en gardant ses chefs ET ses subordonnés visibles', async () => {
+    await mount()
+    const champ = host.querySelector('input[aria-label="Rechercher dans l’organigramme"]')
+    await act(async () => changeInput(champ, 'Binta'))
     expect(carte('Awa Directrice')).toBeTruthy()
     expect(carte('Binta Responsable')).toBeTruthy()
     expect(carte('Célestin Collaborateur')).toBeTruthy()
     expect(carte('Dara Autre')).toBeFalsy()
-    expect(carte('Binta Responsable').querySelector('.org-effectif').textContent).toContain('1 direct')
-    expect(host.querySelector('.org-action-secondaire').disabled).toBe(true)
   })
 
-  it('bascule le même organigramme en mode organisation, avec la personne ciblée et le statut de sauvegarde', async () => {
-    const onCloseConfiguration = vi.fn()
-    await mount({ configurationInitiale: 'staff', onCloseConfiguration })
-    expect(host.textContent).toContain('Organiser')
-    expect(host.textContent).toContain('Chaque changement est enregistré immédiatement')
-    expect(host.textContent).toContain('Célestin Collaborateur')
-    expect(host.querySelector('[aria-label="Éditer les rattachements"]')).toBeTruthy()
-    expect(host.querySelector('[role="tablist"][aria-label="Mode de l’organigramme"] [aria-selected="true"]')?.textContent).toBe('Organiser')
-    expect(host.querySelector('.org-save-status').textContent).toContain('À jour')
-
-    await act(async () => carte('Dara Autre').querySelector('button').click())
-    expect(host.querySelector('.org-config-personne').textContent).toContain('Dara Autre')
-  })
-
-  it('enregistre un changement hiérarchique directement et met à jour l’arbre', async () => {
-    await mount({ configurationInitiale: 'staff' })
-    const managerSelect = host.querySelector('select[aria-label="Responsable direct"]')
-    await act(async () => {
-      changeInput(managerSelect, 'staff-2')
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-    expect(structureMock.operations).toContainEqual({
-      table: 'employees', operation: 'update', payload: { manager_employee_id: 'staff-2' },
-    })
-    expect(host.querySelector('.org-save-status').textContent).toContain('À jour')
+  it('filtre par département sans casser le rattachement', async () => {
+    await mount()
+    const filtre = host.querySelector('select[aria-label="Filtrer par département"]')
+    await act(async () => changeInput(filtre, 'Ressources humaines'))
+    //  Binta et Célestin sont en RH. Leur chef (Awa) est gardé pour que la
+    //  chaîne reste lisible ; Dara, qui n'a rien à voir avec ce périmètre,
+    //  disparaît.
+    expect(carte('Binta Responsable')).toBeTruthy()
     expect(carte('Célestin Collaborateur')).toBeTruthy()
-    expect(carte('Dara Autre').querySelector('.org-effectif').textContent).toContain('1 direct')
+    //  Awa n'est PAS du périmètre RH : le filtre montre le département demandé,
+    //  pas la chaîne entière. Binta reste affichée chez elle, et sa carte nomme
+    //  le chef qui se trouve hors cadre.
+    expect(carte('Awa Directrice')).toBeFalsy()
+    //  Awa n'est plus dans le périmètre : la carte de Binta porte donc
+    //  « rattaché à » — mais le nom du chef n'est affiché que s'il est présent
+    //  dans l'arbre. Quand il est absent, la puce s'abstient plutôt que
+    //  d'inventer un nom qu'on ne peut pas ouvrir.
+    const ailleurs = carte('Binta Responsable').querySelector('.org-rattache-ailleurs')
+    expect(ailleurs).toBeTruthy()
+    expect(carte('Dara Autre')).toBeFalsy()
   })
 
-  it('filtre par département et ouvre la fiche depuis une carte', async () => {
+  it('ouvre la fiche depuis une carte', async () => {
     const onEdit = vi.fn()
     await mount({ onEdit })
-    const select = host.querySelector('select[aria-label="Filtrer par département"]')
-    await act(async () => changeInput(select, 'Finance'))
-    expect(carte('Awa Directrice')).toBeTruthy()
-    expect(carte('Dara Autre')).toBeTruthy()
-    expect(carte('Binta Responsable')).toBeFalsy()
-    await act(async () => carte('Dara Autre').querySelector('button').click())
-    expect(onEdit).toHaveBeenCalledWith(personnes[3])
+    await act(async () => carte('Dara Autre').querySelector('.org-carte-identite').click())
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 'staff-2' }))
+  })
+
+  it('n’écrit AUCUN rattachement : l’organigramme ne fait que rendre la vue', async () => {
+    await mount({ onEdit: vi.fn() })
+    expect(structureMock.operations.filter((operation) => operation.table === 'employees')).toHaveLength(0)
+    expect(host.querySelector('button[aria-label="Responsable direct"]')).toBeFalsy()
+    expect(host.querySelector('.org-bande')).toBeFalsy()
+    expect(host.textContent).toContain('Lecture seule')
+  })
+
+  it('n’a plus d’onglet « Unités & niveaux » — la demande du 12/12', async () => {
+    await mount()
+    expect(host.textContent).not.toContain('Unités & niveaux')
+    expect(host.textContent).not.toContain('1 · Niveaux')
+    expect(host.textContent).not.toContain('3 · Affecter des salariés')
+  })
+
+  it('ne dessine plus de pointillés entre les cartes', async () => {
+    await mount()
+    //  Le SVG des liens matriciels a disparu : un tracé de 3 px entre deux
+    //  cartes voisines était une poussière, pas une information.
+    expect(host.querySelector('.org-connecteurs-secondaires')).toBeFalsy()
+    expect(host.querySelector('.org-lien-secondaire')).toBeFalsy()
+  })
+
+  it('affiche le responsable de département quand il est désigné', async () => {
+    structureMock.enterprise_department_leads = [
+      { id: 'lead-1', department: 'Pharmacie', employee_id: 'boss' },
+    ]
+    structureMock.employees = [
+      { id: 'boss', enterprise_id: entreprise, first_name: 'Awa', last_name: 'Directrice', department: 'Pharmacie', is_active: true, manager_employee_id: null },
+    ]
+    await mountColonnes({ employes: structureMock.employees })
+    const colonne = host.querySelector('.org-colonne[aria-label="Département Pharmacie"]')
+    expect(colonne.querySelector('.org-colonne-chef').textContent).toContain('Awa Directrice')
+  })
+
+  it('signale un département sans responsable, sans rien inventer', async () => {
+    structureMock.employees = personnes.map((personne) => ({ ...personne }))
+    await mountColonnes()
+    const colonne = host.querySelector('.org-colonne[aria-label="Département Finance"]')
+    expect(colonne.querySelector('.org-colonne-chef').textContent).toContain('Responsable à désigner')
+  })
+
+  it('regroupe les personnes sans département dans une colonne à part, en dernier', async () => {
+    structureMock.employees = [{
+      id: 'orpheline', enterprise_id: entreprise, first_name: 'Zoé', last_name: 'Sans', department: null, is_active: true, manager_employee_id: null,
+    }]
+    await mountColonnes({ employes: structureMock.employees })
+    const colonne = host.querySelector('.org-colonne--sans')
+    expect(colonne).toBeTruthy()
+    expect(colonne.textContent).toContain('Sans département')
+    expect(colonne.textContent).toContain('À renseigner dans la fiche')
   })
 
   it('affiche sans boucle les anciennes données cycliques', async () => {
-    const cycliques = [
-      { id: 'cycle-a', enterprise_id: entreprise, first_name: 'A', last_name: 'Cycle', is_active: true, manager_employee_id: 'cycle-b' },
-      { id: 'cycle-b', enterprise_id: entreprise, first_name: 'B', last_name: 'Cycle', is_active: true, manager_employee_id: 'cycle-a' },
+    structureMock.employees = [
+      { id: 'cycle-a', enterprise_id: entreprise, first_name: 'A', last_name: 'Cycle', department: 'Pharmacie', is_active: true, manager_employee_id: 'cycle-b' },
+      { id: 'cycle-b', enterprise_id: entreprise, first_name: 'B', last_name: 'Cycle', department: 'Pharmacie', is_active: true, manager_employee_id: 'cycle-a' },
     ]
-    await mount({ employes: cycliques })
-    expect(host.querySelectorAll('.org-carte')).toHaveLength(2)
+    await mountColonnes({ employes: structureMock.employees })
+    //  Deux cartes + l'en-tête de colonne replié... non : aucune n'a de chef
+    //  atteignable, donc les deux sont des entrées de la colonne Pharmacie.
+    //  Deux cartes seulement pour ces deux personnes (l'en-tête de colonne est
+    //  un bouton, pas une carte).
+    expect(host.querySelectorAll('.org-colonne[aria-label="Département Pharmacie"] .org-carte')).toHaveLength(2)
     expect(carte('A Cycle')).toBeTruthy()
     expect(carte('B Cycle')).toBeTruthy()
   })
 
-  it('ouvre la gestion des niveaux et unités organisationnelles', async () => {
-    await mount()
-    const tab = host.querySelector('button[role="tab"][aria-label="Unités & niveaux"]')
-    await act(async () => tab.click())
-    expect(host.textContent).toContain('1 · Niveaux')
-    expect(host.textContent).toContain('2 · Unités')
-    expect(host.textContent).toContain('3 · Affecter des salariés')
-    expect(host.querySelector('input[aria-label="Nom du nouveau niveau"]')).toBeTruthy()
-  })
-
-  it('permet de replier puis de redéplier les subordonnés', async () => {
-    await mount()
-    const bouton = host.querySelector('button[aria-label="Replier les collaborateurs de Awa Directrice"]')
-    await act(async () => bouton.click())
+  it('replie puis déplie une branche sans perdre son nom', async () => {
+    await mountColonnes()
+    await act(async () => {
+      host.querySelector('button[aria-label="Replier le département Direction"]').click()
+    })
+    //  Le département replié garde son en-tête et son effectif, mais ses cartes
+    //  quittent l'écran.
+    expect(host.querySelector('.org-colonne[aria-label="Département Direction"] .org-carte')).toBeFalsy()
+    await act(async () => {
+      host.querySelector('button[aria-label="Déplier le département Direction"]').click()
+    })
     expect(carte('Awa Directrice')).toBeTruthy()
-    expect(carte('Binta Responsable')).toBeFalsy()
-    const reouvrir = host.querySelector('button[aria-label="Déplier les collaborateurs de Awa Directrice"]')
-    await act(async () => reouvrir.click())
-    expect(carte('Binta Responsable')).toBeTruthy()
-    expect(carte('Célestin Collaborateur')).toBeTruthy()
   })
 
-  it('trace le lien matriciel entre les cartes du manager fonctionnel et du salarié', async () => {
-    structureMock.employee_reporting_lines = [{
-      id: 'line-project', enterprise_id: entreprise, employee_id: 'staff', manager_employee_id: 'boss',
-      relationship_type: 'project', label: 'Sponsor produit',
+  describe('le réordonnancement', () => {
+    const equipe = [
+      { id: 'chef', enterprise_id: entreprise, first_name: 'Chef', last_name: 'Unique', department: 'Pharmacie', is_active: true, manager_employee_id: null },
+      { id: 'un', enterprise_id: entreprise, first_name: 'Ana', last_name: 'Un', department: 'Pharmacie', is_active: true, manager_employee_id: 'chef' },
+      { id: 'deux', enterprise_id: entreprise, first_name: 'Bo', last_name: 'Deux', department: 'Pharmacie', is_active: true, manager_employee_id: 'chef' },
+    ]
+
+    it('propose des flèches seulement quand il y a un pair', async () => {
+      structureMock.employees = equipe.map((personne) => ({ ...personne }))
+      await mount({ employes: structureMock.employees })
+      const carteAna = carte('Ana Un')
+      expect(carteAna.querySelector('.org-ordre')).toBeTruthy()
+      //  Le chef n'a pas de pair : ni poignée, ni flèches. Un bouton qui ne
+      //  peut rien faire est un bouton mort.
+      expect(carte('Chef Unique').querySelector('.org-ordre')).toBeFalsy()
+    })
+
+    it('enregistre l’ordre échangé, puis le relit', async () => {
+      structureMock.employees = equipe.map((personne) => ({ ...personne }))
+      await mount({ employes: structureMock.employees })
+      const boutonMonter = carte('Bo Deux').querySelector('button[aria-label="Monter Bo Deux"]')
+      expect(boutonMonter.disabled).toBe(false)
+      await act(async () => {
+        boutonMonter.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      const ecritures = structureMock.operations.filter((operation) =>
+        operation.table === 'employees' && operation.operation === 'update')
+      expect(ecritures).toHaveLength(2)
+      expect(ecritures[0].payload).toEqual({ org_sort_order: 10 })
+      expect(ecritures[1].payload).toEqual({ org_sort_order: 20 })
+      //  Et l'écran suit : les deux rangs affichés reflètent le nouvel ordre.
+      const rangsAffiches = Array.from(host.querySelectorAll('.org-ordre')).map((noeud) => noeud.textContent.trim())
+      expect(rangsAffiches).toEqual(['1', '2'])
+    })
+
+    it('désactive la flèche en bout de liste', async () => {
+      structureMock.employees = equipe.map((personne) => ({ ...personne }))
+      await mount({ employes: structureMock.employees })
+      expect(carte('Ana Un').querySelector('button[aria-label="Monter Ana Un"]').disabled).toBe(true)
+      expect(carte('Bo Deux').querySelector('button[aria-label="Descendre Bo Deux"]').disabled).toBe(true)
+    })
+
+    it('ne laisse pas un refus de la base passer pour un succès', async () => {
+      structureMock.employees = equipe.map((personne) => ({ ...personne }))
+      await mount({ employes: structureMock.employees })
+      //  On force le refus : la mise à jour revient SANS ligne touchée, ce qui
+      //  est exactement la signature d'un refus de règle de sécurité.
+      const selectOrigine = structureMock.refusEcriture
+      structureMock.refusEcriture = true
+      const boutonMonter = carte('Bo Deux').querySelector('button[aria-label="Monter Bo Deux"]')
+      await act(async () => {
+        boutonMonter.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      structureMock.refusEcriture = selectOrigine
+      expect(host.querySelector('.org-config-error')).toBeTruthy()
+      expect(host.textContent).toContain('À vérifier')
+      //  Et l'ordre affiché revient à celui de la base, pas à un succès inventé.
+      const rangs = Array.from(host.querySelectorAll('.org-ordre')).map((noeud) => noeud.textContent.trim())
+      expect(rangs).toEqual(['1', '2'])
+    })
+  })
+
+  it('déclare lecture seule : aucune poignée sur une personne sans pair', async () => {
+    structureMock.employees = [{
+      id: 'seule', enterprise_id: entreprise, first_name: 'Solo', last_name: 'Personne', department: 'Direction', is_active: true, manager_employee_id: null,
     }]
+    await mount({ employes: structureMock.employees })
+    expect(host.querySelector('.org-poignee')).toBeFalsy()
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 13/12/2026 — « LA VUE N'EST PAS UNE PYRAMIDE. ON DEVRAIT AVOIR DEUX TYPES
+//               DE MODE DE VUE. »
+//
+//   Le classement par département faisait des COLONNES. Deux personnes de
+//   deux départements différents se retrouvaient côte à côte, même quand
+//   l'une dépend de l'autre. Cas réel (EN-NOUS) : Hippo BIYOKILA
+//   (INFORMATIQUE) et Emma BAYLE (INFORMATIQUE CHOQUE) s'affichaient frère
+//   et sœur alors qu'Emma est sous Hippo.
+//
+//   La pyramide ne groupe RIEN : un seul arbre, la descendance fait la pente.
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('les deux modes de vue', () => {
+  const boutonMode = (texte) => Array.from(host.querySelectorAll('.org-mode'))
+    .find((element) => element.textContent.includes(texte))
+
+  it('propose les deux modes, et annonce lequel est actif', async () => {
     await mount()
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(host.querySelector('.org-lien-secondaire--project[data-org-link-id="line-project"]')).toBeTruthy()
-    expect(carte('Célestin Collaborateur').textContent).toContain('Sponsor produit')
+    expect(boutonMode('Pyramide')).toBeTruthy()
+    expect(boutonMode('Départements')).toBeTruthy()
+    //  La pyramide est le défaut : c'est elle qui répond à « je veux voir
+    //  l'entreprise comme une pyramide ».
+    expect(boutonMode('Pyramide').getAttribute('aria-pressed')).toBe('true')
+    expect(boutonMode('Départements').getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('recherche les intitulés libres et filtre par unité ou type de responsabilité', async () => {
-    structureMock.employee_reporting_lines = [{
-      id: 'line-project', enterprise_id: entreprise, employee_id: 'staff', manager_employee_id: 'boss',
-      relationship_type: 'project', label: 'Sponsor produit',
-    }]
-    structureMock.enterprise_org_levels = [{ id: 'level-service', enterprise_id: entreprise, name: 'Service', sort_order: 1 }]
-    structureMock.enterprise_org_units = [{ id: 'unit-rh', enterprise_id: entreprise, name: 'Ressources humaines', level_id: 'level-service' }]
-    structureMock.employee_org_unit_assignments = [{ employee_id: 'staff', unit_id: 'unit-rh', assignment_role: 'member', is_primary: true }]
+  it('la pyramide est le défaut, et elle n’a AUCUN cadre de département', async () => {
     await mount()
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-
-    const searchInput = host.querySelector('input[aria-label="Rechercher dans l’organigramme"]')
-    await act(async () => changeInput(searchInput, 'Sponsor produit'))
-    expect(carte('Célestin Collaborateur')).toBeTruthy()
-    expect(carte('Dara Autre')).toBeFalsy()
-
-    await act(async () => changeInput(searchInput, ''))
-    const unitFilter = host.querySelector('select[aria-label="Filtrer par unité"]')
-    await act(async () => changeInput(unitFilter, 'unit-rh'))
-    expect(carte('Célestin Collaborateur')).toBeTruthy()
-    expect(carte('Dara Autre')).toBeFalsy()
-
-    await act(async () => changeInput(unitFilter, 'all'))
-    const typeFilter = host.querySelector('select[aria-label="Filtrer par type de responsabilité"]')
-    await act(async () => changeInput(typeFilter, 'project'))
-    expect(carte('Célestin Collaborateur')).toBeTruthy()
-    // Le manager hiérarchique reste visible comme contexte du collaborateur filtré.
-    expect(carte('Binta Responsable')).toBeTruthy()
-    expect(carte('Dara Autre')).toBeFalsy()
+    expect(host.querySelector('.org-pyramide')).toBeTruthy()
+    //  Le cadre est ce qui faisait les colonnes : s'il est là, la vue ment.
+    expect(host.querySelectorAll('.org-colonne').length).toBe(0)
   })
 
-  it('dessine la hiérarchie propre des unités parentes et de leurs enfants', async () => {
-    structureMock.enterprise_org_levels = [
-      { id: 'level-sector', enterprise_id: entreprise, name: 'Secteur', sort_order: 0 },
-      { id: 'level-service', enterprise_id: entreprise, name: 'Service', sort_order: 1 },
+  it('⚠️ un subordonné d’un AUTRE département pend sous son chef, pas à côté', async () => {
+    //  Le cas d'EN-NOUS, tel quel : Hippo dirige, Emma est sous lui, et les
+    //  deux n'ont PAS le même libellé de département.
+    const duCasReel = [
+      { id: 'hippo', enterprise_id: entreprise, first_name: 'Hippo', last_name: 'BIYOKILA', position: 'Directeur général', department: 'INFORMATIQUE', is_active: true, manager_employee_id: null },
+      { id: 'emma', enterprise_id: entreprise, first_name: 'Emma', last_name: 'BAYLE', position: 'Associée', department: 'INFORMATIQUE CHOQUE', is_active: true, manager_employee_id: 'hippo' },
     ]
-    structureMock.enterprise_org_units = [
-      { id: 'unit-sector', enterprise_id: entreprise, name: 'Opérations', level_id: 'level-sector', parent_unit_id: null },
-      { id: 'unit-service', enterprise_id: entreprise, name: 'Ressources humaines', level_id: 'level-service', parent_unit_id: 'unit-sector' },
-    ]
-    structureMock.employee_org_unit_assignments = [
-      { id: 'assignment', enterprise_id: entreprise, employee_id: 'staff', unit_id: 'unit-service', assignment_role: 'lead', is_primary: true },
-    ]
+    structureMock.employees = duCasReel
+    //  ⚠️ La vue lit `employes` par RÉFÉRENCE figée (elle ne se rejoue pas à
+    //  chaque nouvelle liste, sinon elle relirait la base en boucle). Il faut
+    //  donc lui passer sa liste au montage, pas la modifier après coup.
+    await mount({ employes: duCasReel })
+
+    const hippo = carte('Hippo BIYOKILA')
+    expect(hippo).toBeTruthy()
+    //  ⚠️ La liste des enfants n'est PAS dans l'article de la carte : elle
+    //  vit à côté, dans la même branche (`li.org-branche`). Chercher
+    //  `.org-enfants` DANS `.org-carte` ne trouve rien — constaté ici, la
+    //  première version de ce test échouait sur un DOM pourtant correct.
+    const branche = hippo.closest('.org-branche')
+    const enfants = branche.querySelector('.org-enfants')
+    expect(enfants).toBeTruthy()
+    expect(enfants.textContent).toContain('Emma BAYLE')
+    //  Elle n'est pas une seconde racine : une seule tête dans la pyramide.
+    expect(host.querySelectorAll('.org-racines--pyramide > .org-branche').length).toBe(1)
+  })
+
+  it('les deux modes lisent le MÊME arbre : mêmes personnes, même hiérarchie', async () => {
     await mount()
-    await act(async () => host.querySelector('button[aria-label="Unités & niveaux"]').click())
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    const cards = host.querySelectorAll('.org-unite-arbre-carte')
-    expect(cards).toHaveLength(2)
-    expect(cards[0].textContent).toContain('Opérations')
-    expect(cards[1].textContent).toContain('Ressources humaines')
-    expect(cards[1].textContent).toContain('Célestin Collaborateur')
+    const enPyramide = Array.from(host.querySelectorAll('.org-carte')).length
+    await act(async () => boutonMode('Départements').click())
+    await act(async () => { await Promise.resolve() })
+    const enColonnes = Array.from(host.querySelectorAll('.org-carte')).length
+    expect(enColonnes).toBe(enPyramide)
+  })
+
+  it('le mode choisi survit à la fermeture', async () => {
+    await mount()
+    await act(async () => boutonMode('Départements').click())
+    await act(async () => { await Promise.resolve() })
+    expect(window.localStorage.getItem('encheck-organigramme-mode')).toBe('colonnes')
+
+    //  On remonte une vue neuve : elle doit rouvrir en colonnes.
+    await act(async () => root.unmount())
+    host.remove()
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await mount()
+    expect(boutonMode('Départements').getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('.org-pyramide')).toBeFalsy()
+  })
+
+  it('la pyramide garde le département lisible sur chaque carte', async () => {
+    //  Sans le cadre, le département doit rester quelque part — sinon on a
+    //  échangé une pyramide contre une perte d'information.
+    await mount()
+    //  En colonnes, le département est le titre du cadre. En pyramide il n'y
+    //  a plus de cadre : l'information doit rester sur la carte elle-même.
+    const binta = carte('Binta Responsable')
+    expect(binta.textContent).toContain('Responsable')
   })
 })

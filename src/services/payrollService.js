@@ -1,12 +1,21 @@
 // src/services/payrollService.js
 import { db } from '../lib/db'
 import FeatureService from './featureService'
+import {
+  baremeHebdomadaire,
+  calculerRemunerationLegale,
+} from '../lib/decompteHebdomadaire'
+import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import HolidayService from './holidayService'
 import TaxationService from './taxationService'
 import CurrencyService from './currencyService'
 import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
-import { SEUILS_PAR_DEFAUT, filtrerPointagesPayables } from './seuilsPointage'
+import { minutesTravailleesParJour } from './minuteJournee'
+import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
+//  🚧 ROUND 185 — le plafond journalier n'est PAS recalculé ici : il vient du
+//  moteur (`featureService.calculateOvertimeForEmployeeDay`), qui lit le pays.
+//  Une seule règle, un seul endroit — c'est la leçon du round 184.
 import jsPDF from 'jspdf'
 import { texteImprimable } from '../utils/textePdf'
 import autoTable from 'jspdf-autotable'
@@ -800,16 +809,71 @@ class PayrollService {
           .gte('end_date', periodStart)
           .eq('status', 'approuve'),
 
-        FeatureService.getOvertimeSettings(enterpriseId),
+        //  ⚠️ Round 168 : les réglages effectifs par entreprise, avec le
+        //     plancher du pays comme défaut. `getOvertimeSettings` seul
+        //     renvoyait le défaut d'usine (25/50) au lieu du taux légal.
+        FeatureService.getOvertimeSettingsParEntreprise(
+          [enterpriseId],
+        ).then(m => m[enterpriseId] || null),
         FeatureService.loadSchedules(enterpriseId),
         HolidayService.getHolidaysForRange(enterpriseId, periodStart, periodEnd),
       ])
+
+      //  ⚖️ ROUND 178 — LE PAYS DE L'ENTREPRISE, POUR QUE LA PAIE LE LISE.
+      //  ⚠️ `country_code` est obligatoire depuis la migration
+      //     `pays_obligatoire_entreprise` ; s'il manque, on rend `null` et la
+      //     paie reste au jour. On ne devine pas un pays.
+      const { data: ent } = await db()
+        .from('enterprises')
+        .select('country_code')
+        .eq('id', enterpriseId)
+        .maybeSingle()
+
+      //  ⚖️ LES SEUILS DE POINTAGE, CEUX QUE LA PAGE POINTAGE APPLIQUE DÉJÀ.
+      //
+      //  ⚠️ LE DÉFAUT, CONSTATÉ LE 24/10/2026 SUR LES DONNÉES RÉELLES.
+      //     En-Nous avait posé en base, le 16/10, un réglage motivé noir sur
+      //     blanc :
+      //
+      //       appariement_heures = 20
+      //       « gardes réelles au-delà de 16 h (sortie après minuit).
+      //         Cas déclencheur : ENN-0002 — 15/10 08:54:39 → 16/10 01:14
+      //         = 16 h 19. »
+      //
+      //     La page Pointages lit ce réglage (`chargerSeuilsPointage`) et
+      //     affichait donc 16 h 53 pour la journée du 10/12. La PAIE, elle,
+      //     n'en savait rien : `calculateWorkedMinutesByDay` était appelé sans
+      //     seuils, donc avec le défaut de 16 h — et cette même journée valait
+      //     ZÉRO minute au bulletin.
+      //
+      //     Un salarié, un jour, deux vérités : l'écran disait 16 h 53, le
+      //     bulletin payait 0. Le réglage existait, il n'était pas lu par la
+      //     seule chose qui écrit de l'argent.
+      //
+      //  ⚠️ Un échec de lecture ne bloque pas la paie : on garde les seuils
+      //     par défaut, et le calcul se fait comme avant. Le risque inverse —
+      //     refuser d'établir un bulletin parce qu'une table de réglages est
+      //     indisponible — serait pire que le défaut qu'on corrige.
+      let seuilsPointage = null
+      try {
+        const { chargerSeuilsPointage } = await import('./seuilsPointage')
+        seuilsPointage = await chargerSeuilsPointage(enterpriseId)
+      } catch (errSeuils) {
+        console.warn(
+          'Seuils de pointage illisibles pour', enterpriseId,
+          '— calcul avec les seuils par défaut.', errSeuils,
+        )
+      }
 
       return {
         employees: employeesRes.data || [],
         attendances: attendancesRes.data || [],
         absences: absencesRes.data || [],
         overtimeSettings,
+        countryCode: ent?.country_code || null,
+        //  Les seuils lus ci-dessus, transmis à la paie. `null` = valeurs par
+        //  défaut de `calculateWorkedMinutesByDay`, jamais « pas de seuil ».
+        seuilsPointage,
         schedules: schedules || [],
         holidays: holidays || [],
         holidaySet: HolidayService.buildHolidaySet(holidays || []),
@@ -822,6 +886,7 @@ class PayrollService {
         attendances: [],
         absences: [],
         overtimeSettings: FeatureService.getDefaultOvertimeSettings(),
+        countryCode: null, // ⚖️ pays inconnu → la paie reste au jour
         schedules: [],
         holidays: [],
         holidaySet: new Set(),
@@ -833,68 +898,21 @@ class PayrollService {
   //  options.seuils : seuils de pointage (`encheck_reglages_pointage`). Aucun seuil
   //  n'est plus écrit en dur ici — voir src/services/seuilsPointage.js.
   static calculateWorkedMinutesByDay(employeeId, allAttendances, options = {}) {
-    const APPARIEMENT_H =
-      Number(options?.seuils?.appariementHeures) || SEUILS_PAR_DEFAUT.appariementHeures
-
-    const empAttendances = filtrerPointagesPayables(allAttendances || [])
-      .filter(a => a.employee_id === employeeId)
-      // ═══ doctrine arbitrage n°1 §4.1 : « on invente, on marque, on n'encaisse pas »
-      // Une sortie ESTIMÉE (`is_auto_closed`) n'est pas un badge : elle ne doit
-      // entrer dans un bulletin que validée par un humain (`estimation_validee_le`).
-      // Une estimation remplacée par un vrai pointage, et un pointage neutralisé
-      // comme double scan QR, sortent aussi du calcul.
-      // AVANT : la clôture automatique payait jusqu'à 14 h par nuit oubliée, sans
-      // qu'aucun humain ait jamais regardé la ligne.
-      .sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
-
-    const dateSet = new Set(empAttendances.map(a => a.check_time.split('T')[0]))
-    const dailyMinutes = {}
-
-    dateSet.forEach(dateStr => {
-      const startOfDay = new Date(`${dateStr}T00:00:00Z`)
-      const endOfNextDay = new Date(startOfDay)
-      endOfNextDay.setUTCDate(endOfNextDay.getUTCDate() + 1)
-      endOfNextDay.setUTCHours(14, 0, 0, 0)
-
-      const relevantAttendances = empAttendances.filter(att => {
-        const t = new Date(att.check_time)
-        return t >= startOfDay && t <= endOfNextDay
-      })
-
-      let totalSeconds = 0
-      let currentIn = null
-      let validPairs = []
-
-      for (let i = 0; i < relevantAttendances.length; i++) {
-        const pt = relevantAttendances[i]
-        const ptDate = new Date(pt.check_time)
-        const pointageDateStr = pt.check_time.split('T')[0]
-
-        if (pt.check_type === 'in') {
-          let isValidIn = false
-          if (pointageDateStr === dateStr) {
-            isValidIn = true
-          } else if (validPairs.length > 0) {
-            const lastOutTime = new Date(validPairs[validPairs.length - 1].out.check_time)
-            const diffHours = (ptDate - lastOutTime) / (1000 * 60 * 60)
-            if (diffHours < 8) isValidIn = true
-          }
-          currentIn = isValidIn ? pt : null
-        } else if (pt.check_type === 'out' && currentIn) {
-          const inDate = new Date(currentIn.check_time)
-          const diffHours = (ptDate - inDate) / (1000 * 60 * 60)
-          if (diffHours <= APPARIEMENT_H) {
-            totalSeconds += (ptDate - inDate) / 1000
-            validPairs.push({ in: currentIn, out: pt })
-            currentIn = null
-          }
-        }
-      }
-
-      dailyMinutes[dateStr] = Math.round(totalSeconds / 60)
+    //  ⚖️ ROUND 184 — CE CALCUL N'EST PLUS ÉCRIT ICI.
+    //
+    //  ⚠️ Il était recopié à l'identique dans `Rapports.jsx`, avec la même
+    //     constante « <= 16 » en dur. Deux copies, un seul défaut à corriger —
+    //     et c'est le genre d'oubli qui revient. Le calcul vit désormais dans
+    //     `services/minuteJournee.js`, et les quatre endroits l'appellent.
+    //
+    //  ⚠️ `options.seuils` porte `appariementHeures` lu en base
+    //     (`encheck_reglages_pointage`). Quand il manque, le défaut de
+    //     `SEUILS_PAR_DEFAUT` s'applique — jamais « aucun seuil ».
+    return minutesTravailleesParJour({
+      attendances: allAttendances,
+      employeeId,
+      seuils: options?.seuils || null,
     })
-
-    return dailyMinutes
   }
 
   static getEmployeeEnCheckData(
@@ -906,16 +924,41 @@ class PayrollService {
     holidaySet,
     holidayMap,
     periodStart,
-    periodEnd
+    periodEnd,
+    //  ⚖️ ROUND 178 — LE PAYS ENTRE DANS LE CALCUL DE LA PAIE.
+    //  ⚠️ Avant : `construireSemaine` produisait un `constat_legal`, mais il
+    //     partait dans l'écran de l'employé et la paie ne l'a jamais lu. Une
+    //     entreprise béninoise voyait donc son constat légal à l'écran et se
+    //     faisait payer au jour. Deux vérités, un seul bulletin.
+    //
+    //  ⚖️ LES SEUILS DE POINTAGE AUSSI (round 184).
+    //  ⚠️ `seuils` vient de `encheck_reglages_pointage`, la MÊME source que la
+    //     page Pointages. Sans lui, une journée à sortie après minuit valait
+    //     16 h 53 à l'écran et zéro au bulletin (voir le commentaire dans
+    //     `loadPayrollSourceData`). Absent, on retombe sur les défauts —
+    //     jamais sur « aucun seuil ».
+    { countryCode = null, seuils = null } = {}
   ) {
     const employeeId = employee.id
     const enterpriseId = employee.enterprise_id
-    const workedMinutesByDay = this.calculateWorkedMinutesByDay(employeeId, attendances)
+    const workedMinutesByDay = this.calculateWorkedMinutesByDay(
+      employeeId,
+      attendances,
+      seuils ? { seuils } : {},
+    )
     const allDaysWorked = Object.entries(workedMinutesByDay)
 
     let totalWorkedMinutes = 0
     let totalOvertimeNormalMinutes = 0
     let totalOvertimeMajorMinutes = 0
+    /*  🚧 ROUND 185 — LES JOURNÉES HORS CADRE LÉGAL.
+        ⚠️ `calculateOvertimeForEmployeeDay` rend déjà `depassementPlafond`
+           depuis le round 185, mais la paie ne lui transmettait pas le pays :
+           le constat naissait nul. On le collecte ici pour qu'il remonte
+           jusqu'au bulletin — une journée de 16 h 53 au Bénin n'est pas
+           « 8 h 53 d'heures sup », c'est 4 h 53 au-delà du plafond de 12 h
+           (art. 146), et un bulletin muet là-dessus laisse croire le contraire. */
+    const depassementsPlafond = []
     let workedDays = 0
     let workedHolidayDays = 0
     let absencesDays = 0
@@ -928,6 +971,23 @@ class PayrollService {
 
     const empAttendances = (attendances || []).filter(a => a.employee_id === employeeId)
     const empAbsences = (absences || []).filter(a => a.employee_id === employeeId)
+
+    //  ⚖️ LE BARÈME LÉGAL DU PAYS, LU UNE SEULE FOIS.
+    //
+    //  ⚠️ `decompteHebdoLegal` ne vaut true QUE si la fiche pays déclare ses
+    //     majorations ET que le pays déclare un décompte hebdomadaire. Trois
+    //     cas restent donc au calcul au jour, et c'est voulu :
+    //       · pays inconnu          → on ne sait pas, on ne change rien ;
+    //       · fiche incomplète      → le barème de repli n'est pas la loi ;
+    //       · décompte journalier   → le pays l'a écrit, on le respecte.
+    const baremePays = countryCode
+      ? baremeHebdomadaire(reglesPays(countryCode, DOMAINE_HS))
+      : null
+    const decompteHebdoLegal = Boolean(baremePays && baremePays.source === 'pays')
+    //  ⚠️ Les jours du décompte, avec leur nature. Un dimanche ou un férié
+    //     n'est PAS une heure supplémentaire ordinaire : il a sa majoration
+    //     propre, et le compter ici le paierait deux fois.
+    const joursPourLegal = []
 
     allDaysWorked.forEach(([dateStr, jourMinutes]) => {
       if (jourMinutes <= 0) return
@@ -956,10 +1016,52 @@ class PayrollService {
         allSchedules: schedules,
         overtimeSettings,
         holiday,
+        //  ⚖️ ROUND 185 — le pays porte le plafond journalier (12 h au Bénin).
+        countryCode,
+        plafondJourEntreprise: overtimeSettings?.plafond_journalier_heures ?? null,
       })
 
-      totalOvertimeNormalMinutes += Math.round((overtimeResult.overtimeSeconds || 0) / 60)
-      totalOvertimeMajorMinutes += Math.round((overtimeResult.overtimeMajorSeconds || 0) / 60)
+      //  ⚠️ On garde le constat avec sa date : « dépassement » sans le jour
+      //     concerné n'est pas vérifiable par un contrôleur.
+      if (overtimeResult?.depassementPlafond) {
+        depassementsPlafond.push({
+          dateStr,
+          ...overtimeResult.depassementPlafond,
+        })
+      }
+
+      //  ⚖️ ROUND 178 — ON NE COMPTE PLUS AU JOUR QUAND LA LOI DÉCOMPTE À LA SEMAINE.
+      //
+      //  ⚠️ CE QUI SE PASSAIT AVANT. Cette boucle payait « au-delà de 8 h par
+      //     jour ». Une semaine de 4 × 10 h produisait donc 8 h supplémentaires
+      //     alors que la semaine ne dépasse pas 40 h : un trop-payé, silencieux,
+      //     sur chaque bulletin. Une semaine de 5 × 7 h 30 n'en produisait
+      //     aucune alors qu'elle dépasse de 5 h : un sous-payé.
+      //
+      //  ⚠️ CE QUI SE PASSE MAINTENANT. Les heures supplémentaires ne sont plus
+      //     accumulées ici : elles sont calculées UNE FOIS, à la semaine, par
+      //     `calculerRemunerationLegale` (plus bas), sur le volume réel de la
+      //     semaine — y compris quand elle traverse la fin du mois.
+      //
+      //  ⚠️ LA BRANCHE « AU JOUR » RESTE, ET ELLE DOIT RESTER. Un pays sans
+      //     fiche, ou une entreprise qui n'a pas de barème, garde exactement le
+      //     comportement d'avant. Basculer tout le monde d'un coup changerait
+      //     des bulletins de pays dont on n'a pas lu la loi — c'est interdit.
+      if (!decompteHebdoLegal) {
+        totalOvertimeNormalMinutes += Math.round((overtimeResult.overtimeSeconds || 0) / 60)
+        totalOvertimeMajorMinutes += Math.round((overtimeResult.overtimeMajorSeconds || 0) / 60)
+      }
+
+      //  ⚖️ On garde le jour pour le décompte hebdomadaire, avec sa NATURE.
+      //  ⚠️ `decompteHebdoLegal` est connu ici : le test est fait une fois.
+      if (decompteHebdoLegal) {
+        joursPourLegal.push({
+          dateStr,
+          totalSeconds: jourMinutes * 60,
+          estDimanche: isSunday,
+          estFerie: isHoliday,
+        })
+      }
     })
 
     empAbsences.forEach(abs => {
@@ -999,13 +1101,61 @@ class PayrollService {
       }
     })
 
+    //  ⚖️ LA RÉMUNÉRATION LÉGALE — calculée à la semaine, sur la période entière.
+    //
+    //  ⚠️ Le taux horaire vient du salaire de base, qui est ici le seul chiffre
+    //     dont dispose cette fonction. `buildPayrollSlip` a le profil complet ;
+    //     c'est lui qui valorise (voir `calculateOvertimePay`). On prépare donc
+    //     les HEURES et les PALIERS, pas les francs — sauf pour l'écran, où le
+    //     taux horaire est transmis par l'appelant quand il le connaît.
+    //
+    //  ⚠️ Quand le pays décompte à la semaine, la rémunération légale REMPLACE
+    //     les minutes accumulées au jour. Les deux comptabilités ne coexistent
+    //     pas : garder les deux ferait payer les mêmes heures deux fois.
+    let remunerationLegale = null
+    if (decompteHebdoLegal) {
+      remunerationLegale = calculerRemunerationLegale({
+        jours: joursPourLegal,
+        bareme: baremePays,
+        tauxHoraire: 1, // les francs sont calculés par `buildPayrollSlip`
+      })
+      //  ⚠️ `tauxHoraire: 1` rend des lignes à « heures × (1 + taux/100) »,
+      //     c'est-à-dire des ÉQUIVALENTS-HEURES, pas des francs. On les
+      //     reconvertit en heures pures pour que l'appelant multiplie lui-même
+      //     par le vrai taux, une seule fois.
+      if (remunerationLegale?.payable) {
+        for (const l of remunerationLegale.lignes) {
+          l.equivalentHeures = Math.round(l.heures * (1 + l.taux / 100) * 10000) / 10000
+          l.montant = 0
+        }
+        remunerationLegale.total = 0
+      }
+    }
+
+    //  ⚖️ LES SOURCES SONT EXCLUSIVES — l'une OU l'autre, jamais les deux.
+    //
+    //  ⚠️ UNE PREMIÈRE VERSION LES AVAIT MISES EN CONCURRENCE : un `...{...}`
+    //     conditionnel suivi des propriétés historiques. Le spread était donc
+    //     ÉCRASÉ par la ligne suivante, et les minutes légales valaient zéro.
+    //     Le test l'a attrapé (« expected +0 to be 480 »). Les deux sources se
+    //     calculent maintenant dans des variables distinctes, et une seule
+    //     alimente les totaux.
+    const minutesLegalesP1 = Math.round(
+      (remunerationLegale?.parSemaine || []).reduce((a, s) => a + s.palier1, 0) * 60,
+    )
+    const minutesLegalesP2 = Math.round(
+      (remunerationLegale?.parSemaine || []).reduce((a, s) => a + s.palier2, 0) * 60,
+    )
+    const minutesSuppP1 = decompteHebdoLegal ? minutesLegalesP1 : totalOvertimeNormalMinutes
+    const minutesSuppP2 = decompteHebdoLegal ? minutesLegalesP2 : totalOvertimeMajorMinutes
+
     return {
       workedDays,
       workedHolidayDays,
       totalWorkedMinutes,
-      totalOvertimeNormalMinutes,
-      totalOvertimeMajorMinutes,
-      totalOvertimeAllMinutes: totalOvertimeNormalMinutes + totalOvertimeMajorMinutes,
+      totalOvertimeNormalMinutes: minutesSuppP1,
+      totalOvertimeMajorMinutes: minutesSuppP2,
+      totalOvertimeAllMinutes: minutesSuppP1 + minutesSuppP2,
       sundayMinutes,
       holidayMinutes,
       absencesDays,
@@ -1013,6 +1163,21 @@ class PayrollService {
       maladieDays,
       retardsCount,
       retardsMinutes,
+      //  ⚖️ Le détail payable, pour le bulletin ET pour la rectification.
+      remunerationLegale,
+      /*  🚧 ROUND 187 — LES JOURS DU DÉCOMPTE, POUR L'ÉTAT DE CLÔTURE.
+          ⚠️ Cette liste existait déjà (`joursPourLegal`) mais ne sortait pas de
+             la fonction : le calcul des semaines à cheval lisait donc une liste
+             vide et déclarait tous les bulletins « complets ». Un champ qu'on
+             ne transmet pas est un champ qui n'existe pas — c'est exactement le
+             défaut du `countryCode` au round 185. */
+      joursPourLegal,
+      /*  🚧 ROUND 185 — les journées au-delà du plafond légal.
+          ⚠️ Tableau VIDE quand tout est dans le cadre — pas `null` : un
+             consommateur qui teste la longueur n'a pas à gérer deux absences.
+          ⚠️ Ces journées RESTENT payées : le constat informe, il n'ampute
+             rien. Voir le rapport 185, section 2.2. */
+      depassementsPlafond,
       appliedRates: {
         rate_normal: overtimeSettings?.rate_normal ?? 25,
         rate_major: overtimeSettings?.rate_major ?? 50,
@@ -1023,9 +1188,94 @@ class PayrollService {
     }
   }
 
+  /**
+   * D'OÙ VIENNENT LES TAUX DE CETTE PAIE.
+   *
+   * ⚠️ Un taux de 12 % parce que la loi le dit et un taux de 25 % parce que
+   *    c'est le défaut d'usine ne s'affichent pas de la même façon. Le
+   *    bulletin doit pouvoir répondre à « pourquoi 12 ? » — sinon un
+   *    contrôleur ne peut pas distinguer une conformité d'une reprise.
+   */
+  static origineTaux(overtimeSettings) {
+    const d = overtimeSettings && overtimeSettings.__defauts
+    if (!d) return { origine: 'inconnue', source: null, pays: null }
+    return {
+      origine: d.plancher_applique ? 'plancher_pays' : 'defaut_produit',
+      source: d.source || null,
+      pays: d.pays || null,
+    }
+  }
+
+  /**
+   * Ce que la période doit au titre de l'article 147 — en francs.
+   *
+   * ⚠️ SÉPARÉ DE `calculateOvertimePay`, ET PAS UN DOUBLON.
+   *    `calculateOvertimePay` répond à « combien ajouter au brut » pour le
+   *    mode historique. Celle-ci répond à « quel est l'ÉCART entre le payé et
+   *    le dû », pour le recalcul : un bulletin déjà remis a ses montants
+   *    figés, et il faut pouvoir dire de combien il s'écarte.
+   */
+  static calculerHeuresSuppLegales(enCheckData, baseSalary, settings) {
+    const legal = enCheckData?.remunerationLegale
+    if (!legal || !legal.payable) return null
+    const hourlyDivisor = this.safeNumber(settings?.hourly_divisor) || 173.33
+    const hourlyRate = this.safeNumber(baseSalary) / hourlyDivisor
+    if (!(hourlyRate > 0)) return null
+
+    const lignes = legal.lignes.map((l) => ({
+      code: l.code,
+      heures: l.heures,
+      taux: l.taux,
+      montant: Math.round(hourlyRate * l.equivalentHeures),
+      article: l.article || legal.bareme?.article || null,
+    }))
+
+    return {
+      lignes,
+      total: lignes.reduce((a, l) => a + l.montant, 0),
+      heuresSupp: legal.heuresSupp,
+      heuresDejaPayees: legal.heuresDejaPayees,
+      parSemaine: legal.parSemaine,
+      bareme: legal.bareme,
+    }
+  }
+
   static calculateOvertimePay(enCheckData, baseSalary, settings, overtimeSettings) {
+    const { origine } = this.origineTaux(overtimeSettings)
     const hourlyDivisor = this.safeNumber(settings.hourly_divisor) || 173.33
     const hourlyRate = baseSalary / hourlyDivisor
+
+    //  ⚖️ ROUND 178 — LA VOIE LÉGALE, QUAND LE PAYS DÉCOMPTE À LA SEMAINE.
+    //
+    //  ⚠️ ELLE PASSE AVANT TOUT LE RESTE, ET ELLE RETOURNE.
+    //     Si l'on continuait ensuite dans le calcul à deux taux fixes, on
+    //     ajouterait les heures supplémentaires « au jour » aux heures légales
+    //     déjà comptées — exactement le double paiement que ce round corrige.
+    const legal = enCheckData?.remunerationLegale
+    if (legal && legal.payable && Array.isArray(legal.lignes) && legal.lignes.length > 0) {
+      const lignes = legal.lignes.map((l) => ({
+        code: l.code,
+        label: `${l.libelle} — ${l.heures} h × ${this.formatMoney(hourlyRate * (1 + l.taux / 100))}`,
+        amount: Math.round(hourlyRate * l.equivalentHeures),
+        hours: l.heures,
+        rate: l.taux,
+        source: 'encheck',
+        source_taux: {
+          origine: 'plancher_pays',
+          source: legal.bareme?.source || null,
+          article: l.article || legal.bareme?.article || null,
+        },
+      }))
+      return { lines: lignes, totalPay: lignes.reduce((a, l) => a + l.amount, 0) }
+    }
+
+    //  ⚠️ Une période sans heure supplémentaire légale ne doit RIEN verser.
+    //     Sans ce retour, on tomberait dans le calcul au jour ci-dessous, qui
+    //     a encore ses minutes à zéro — mais un futur appelant qui les
+    //     remplirait ferait réapparaître un paiement qu'on vient d'écarter.
+    if (legal && legal.payable) {
+      return { lines: [], totalPay: 0 }
+    }
 
     const rateNormal = (overtimeSettings?.rate_normal ?? 25) / 100
     const rateMajor = (overtimeSettings?.rate_major ?? 50) / 100
@@ -1052,6 +1302,7 @@ class PayrollService {
         hours: overtimeNormalHours,
         rate: overtimeSettings?.rate_normal ?? 25,
         source: 'encheck',
+        source_taux: origine,
       })
     }
 
@@ -1063,6 +1314,7 @@ class PayrollService {
         hours: overtimeMajorHours,
         rate: overtimeSettings?.rate_major ?? 50,
         source: 'encheck',
+        source_taux: origine,
       })
     }
 
@@ -1074,6 +1326,7 @@ class PayrollService {
         hours: sundayHours,
         rate: overtimeSettings?.rate_sunday ?? 100,
         source: 'encheck',
+        source_taux: origine,
       })
     }
 
@@ -1085,6 +1338,7 @@ class PayrollService {
         hours: holidayHours,
         rate: overtimeSettings?.rate_holiday ?? 100,
         source: 'encheck',
+        source_taux: origine,
       })
     }
 
@@ -1237,6 +1491,21 @@ class PayrollService {
     periodBonuses = [],
     recurringDeductions = [],
     periodDeductions = [],
+    /*  🚧 ROUND 187 — LE RAPPEL DE LA PÉRIODE PRÉCÉDENTE.
+        ⚠️ `soldeSemainePrecedente` porte ce que le bulletin du mois dernier
+           n'a pas pu trancher : les heures sup d'une semaine à cheval. Il est
+           calculé par `calculerRappel` (src/lib/rappelCloturePaie.js) et
+           transmis ici en HEURES SUPPLÉMENTAIRES, jamais en francs : le taux
+           horaire de ce mois-ci n'est pas celui du mois dernier.
+        ⚠️ Absent (`undefined`), aucun rappel n'est écrit. Ce n'est PAS un
+           rappel de zéro : c'est l'absence de décision, et un bulletin ne
+           doit pas afficher « 0 F de rappel » sur une entreprise dont la paie
+           n'a jamais été clôturée. */
+    soldeSemainePrecedente = null,
+    /*  ⚠️ L'état de clôture du mois PRÉCÉDENT, tel qu'il avait été établi.
+        Il sert à vérifier qu'on ne solde pas une semaine qui n'avait pas été
+        marquée provisoire — une double clôture est un double paiement. */
+    cloturePrecedente = null,
   }) {
     try {
       const salaryType = profile?.salary_type || 'monthly'
@@ -1373,6 +1642,92 @@ class PayrollService {
         })
       }
 
+      /*  ═══════════════════════════════════════════════════════════════════
+          🚧 ROUND 187 — LE RAPPEL DE LA PÉRIODE PRÉCÉDENTE
+
+          ⚠️ POURQUOI CETTE LIGNE EXISTE.
+             Une semaine qui commence le 29 juin finit le 5 juillet. Le 30 au
+             soir, on ne peut pas savoir si elle dépassera 40 h — et l'article
+             222 interdit d'attendre pour payer juin. Le bulletin de juin paie
+             donc les jours, et celui de juillet verse la DIFFÉRENCE.
+
+          ⚠️ CE QU'ELLE N'EST PAS.
+             · Ce n'est pas un salaire : c'est une RÉGULARISATION, et l'ordre
+               du bulletin doit le montrer.
+             · Ce n'est pas une avance : la somme est DUE, pas prêtée.
+             · Ce n'est pas un report de paiement au sens de l'article 222 :
+               ce qui était exigible en juin a été payé en juin.
+
+          ⚠️ LE CALCUL SE FAIT EN HEURES, JAMAIS EN FRANCS.
+             `soldeSemainePrecedente` porte des heures supplémentaires ; la
+             valorisation utilise le taux horaire de CE bulletin. Réutiliser le
+             montant du mois dernier réintroduirait un taux qui n'est plus le
+             bon depuis la dernière augmentation.
+
+          ⚠️ UNE DIFFÉRENCE NÉGATIVE EST UNE RETENUE, ET ELLE EST MARQUÉE.
+             Si la semaine à cheval a produit MOINS d'heures sup que le
+             provisoire n'en avait payées, il faut reprendre. Ce n'est pas un
+             rappel : le code de la ligne le dit (`overtime_rappel_negative`),
+             pour qu'un contrôleur ne confonde pas les deux.
+          ═══════════════════════════════════════════════════════════════════ */
+      let rappelPeriodePrecedente = null
+      /*  ⚠️ GARDE-FOU CONTRE LA DOUBLE CLÔTURE.
+             Si le bulletin précédent s'était déjà déclaré `complet`, la semaine
+             qu'on prétend solder aujourd'hui a déjà été soldée : verser un
+             rappel la paierait deux fois. On refuse, et on le dit — c'est le
+             seul cas où ce module empêche quelque chose. */
+      const dejaCloturee = cloturePrecedente?.etat === 'complet'
+        && soldeSemainePrecedente
+        && Number(soldeSemainePrecedente.difference) !== 0
+      if (dejaCloturee) {
+        console.warn(
+          'Rappel refusé : le bulletin précédent était déjà complet.',
+          soldeSemainePrecedente,
+        )
+      }
+      if (!dejaCloturee
+        && soldeSemainePrecedente
+        && Number.isFinite(Number(soldeSemainePrecedente.difference))) {
+        const heuresDiff = Number(soldeSemainePrecedente.difference)
+        //  ⚠️ On ne valorise QUE si un taux est disponible. Sans lui, on écrit
+        //     la ligne à zéro en le DISANT, plutôt que d'inventer un montant.
+        const tauxBase = salaryType === 'monthly'
+          ? baseSalaryForCalculations / (this.safeNumber(settings.hourly_divisor) || 173.33)
+          : 0
+        const montant = Math.round(Math.abs(heuresDiff) * tauxBase)
+
+        if (heuresDiff !== 0) {
+          const positive = heuresDiff > 0
+          earnings.push({
+            code: positive ? 'overtime_rappel' : 'overtime_rappel_negative',
+            label: positive
+              ? `Rappel heures sup — semaine du ${soldeSemainePrecedente.semaineDu || '—'}`
+              : `Reprise heures sup — semaine du ${soldeSemainePrecedente.semaineDu || '—'}`,
+            amount: positive ? montant : -montant,
+            source: 'rappel_cloture',
+            details: {
+              heures: Math.abs(heuresDiff),
+              heuresSuppComplete: soldeSemainePrecedente.heuresSuppComplete,
+              dejaPaye: soldeSemainePrecedente.dejaPaye,
+              semaineDu: soldeSemainePrecedente.semaineDu || null,
+              semaineAu: soldeSemainePrecedente.semaineAu || null,
+              //  ⚠️ La mention est portée PAR LA LIGNE, pas seulement par le
+              //     rapport du produit : un bulletin contrôlé dans deux ans
+              //     doit pouvoir se défendre tout seul.
+              nature: 'interpretation',
+              interpretation: soldeSemainePrecedente.interpretation || null,
+              valorise: tauxBase > 0,
+            },
+          })
+        }
+
+        rappelPeriodePrecedente = {
+          ...soldeSemainePrecedente,
+          montant: montant * (heuresDiff > 0 ? 1 : -1),
+          valorise: tauxBase > 0,
+        }
+      }
+
       const totalEarnings = earnings.reduce((sum, e) => sum + e.amount, 0)
 
       // ⭐ LE MOIS DE PAIE EST TRANSMIS AU CALCUL FISCAL.
@@ -1503,6 +1858,44 @@ class PayrollService {
       })
 
       const totalDeductions = deductions.reduce((sum, d) => sum + d.amount, 0)
+
+      /*  🚧 ROUND 187 — L'ÉTAT DE CLÔTURE DU BULLETIN.
+          ⚠️ Un bulletin n'est pas seulement un montant : c'est un montant
+             DÉFINITIF ou PROVISOIRE. Tant qu'une semaine déborde du mois, le
+             total peut encore bouger, et un bulletin muet là-dessus laisse
+             croire à un solde définitif.
+          ⚠️ Le découpage a besoin de la longueur des semaines : on lui donne
+             les jours déjà pointés, et `calculerSemaine` reste le barème de la
+             paie — ce module ne calcule aucune heure lui-même. */
+      let etatCloture = null
+      try {
+        const decoupage = decouperLeMois({
+          jours: (enCheckData?.joursPourLegal || []).map((j) => ({
+            dateStr: j.dateStr,
+            totalSeconds: j.totalSeconds,
+          })),
+          mois: String(periodStart || '').slice(0, 7),
+          calculerSemaine: ({ jours: joursSemaine }) => ({
+            heuresSupp: joursSemaine.reduce((a, j) => a + (j.totalSeconds || 0), 0) / 3600,
+          }),
+        })
+        etatCloture = decoupage ? etatDeCloture({ decoupage }) : null
+        //  ⚠️ On garde aussi les semaines elles-mêmes : c'est d'elles que le
+        //     mois prochain tirera le rappel.
+        if (etatCloture) {
+          etatCloture = { ...etatCloture, mois: decoupage.mois, fin: decoupage.fin }
+        }
+      } catch (errCloture) {
+        //  ⚠️ Un état de clôture illisible ne bloque pas le bulletin : il le
+        //     rend NON DATE, et le dit. Refuser d'établir une paie parce qu'une
+        //     borne de semaine est incalculable serait pire que le défaut.
+        console.warn('État de clôture indisponible:', errCloture)
+        etatCloture = {
+          etat: 'inconnu',
+          motif: 'L’état de clôture n’a pas pu être établi : le bulletin est émis sans cette information.',
+          semainesEnAttente: [],
+        }
+      }
       const netSalary = Math.max(0, grossSalary - totalDeductions)
       const employerContributions = taxCalculation.contributions?.totalEmployer || 0
 
@@ -1612,6 +2005,15 @@ class PayrollService {
         periodStart,
         periodEnd,
         generatedAt: new Date().toISOString(),
+
+        /*  🚧 ROUND 187 — CE QUE LE BULLETIN DOIT POUVOIR DIRE DE LUI-MÊME.
+            ⚠️ `etat_cloture` répond à « ce bulletin est-il définitif ? ». Sans
+               lui, un bulletin provisoire ne se distingue pas d'un solde.
+            ⚠️ `rappel_periode_precedente` porte la régularisation ET sa
+               provenance : heures, semaine, déjà payé, et la mention que
+               c'est une interprétation (voir src/lib/rappelCloturePaie.js). */
+        etat_cloture: etatCloture,
+        rappel_periode_precedente: rappelPeriodePrecedente,
       }
     } catch (error) {
       console.error('Erreur buildPayrollSlip:', error)

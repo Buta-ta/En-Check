@@ -379,6 +379,15 @@ export default function Employes() {
   //  personne : sans cela, on perdait son fuseau et sa devise — et la
   //  semaine comme le coût se calculaient avec les réglages d'une autre.
   const [entreprises, setEntreprises] = useState([])
+  /**
+   * LE PAYS DE L'ENTREPRISE — et pas « le Bénin ».
+   *
+   * ⚠️ L'écran écrivait les articles du code béninois en dur dans son
+   *    message d'erreur. Le jour où une entreprise est congolaise, ce texte
+   *    devient faux : il cite des articles qui ne la régissent pas.
+   *    `eligibilite()` lit la fiche du pays et rend le bon texte — ou dit
+   *    qu'il n'y a pas de règle.
+   */
   const [plannings, setPlannings] = useState([])
   // Le bouton du titre déclenche la création dans la vue affichée.
   const [signalCreationEquipe, setSignalCreationEquipe] = useState(0)
@@ -401,6 +410,8 @@ export default function Employes() {
 
 
   const [showModal, setShowModal] = useState(false)
+  //  Même état que `showModal`, mais il dit COMMENT la fiche s'est ouverte.
+  const [liaisonALOuverture, setLiaisonALOuverture] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showBadge, setShowBadge] = useState(false)
   const [showScheduleModal, setShowScheduleModal] = useState(false)
@@ -656,7 +667,7 @@ export default function Employes() {
       if (isSuperAdmin) {
         const { data: entreprisesData } = await supabase
           .from('enterprises')
-          .select('id, name, code, logo_url, primary_color, is_active')
+          .select('id, name, code, logo_url, primary_color, is_active, country_code')
           .eq('is_active', true)
           .order('name')
         setEntreprises(entreprisesData || [])
@@ -829,6 +840,16 @@ export default function Employes() {
 
   const handleEdit = (employee) => {
     setEditingEmployee(employee)
+    setShowModal(true)
+  }
+
+  /*  « Rattacher » depuis une carte de l'organigramme : on ouvre la fiche
+     DÉJÀ sur le panneau. Sans ce drapeau, la personne devrait rouvrir la
+     fiche puis recliquer sur le bouton liaison — deux clics pour un geste
+     qu'elle vient de demander. */
+  const ouvrirLiaison = (employee) => {
+    setEditingEmployee(employee)
+    setLiaisonALOuverture(true)
     setShowModal(true)
   }
 
@@ -2342,9 +2363,11 @@ export default function Employes() {
             onClose={() => {
               setShowModal(false)
               setEditingEmployee(null)
+              setLiaisonALOuverture(false)
             }}
             onSaved={() => loadData(admin)}
             onOpenOrganigramme={ouvrirOrganigramme}
+            ouvreLiaison={liaisonALOuverture}
           />
         )}
 
@@ -2355,6 +2378,11 @@ export default function Employes() {
             initialEmployeeId={organigrammeModal.initialEmployeeId}
             onClose={fermerOrganigramme}
             onEdit={handleEdit}
+            /*  Le bouton liaison d'une carte ouvre la FICHE de la personne,
+               directement sur le panneau : c'est là que le rattachement se
+               règle, avec le bouton organigramme à côté. Une seule maison
+               pour régler, une seule pour voir. */
+            onLiaison={ouvrirLiaison}
             onChanged={() => loadData(admin)}
           />
         )}
@@ -2366,6 +2394,7 @@ export default function Employes() {
             entrepriseName={badgeEmployee.enterprises?.name || 'En-Check'}
             entrepriseLogo={badgeEmployee.enterprises?.logo_url}
             primaryColor={badgeEmployee.enterprises?.primary_color ?? '#D4AF37'}
+            vocabulaire={vocabulaire}
             onClose={() => setShowBadge(false)}
           />
         )}

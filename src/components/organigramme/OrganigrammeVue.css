@@ -1,307 +1,879 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   L'ORGANIGRAMME — « l'arbre par les personnes, le département comme cadre »
+   (12/12/2026)
+
+   LA DEMANDE, TELLE QUELLE.
+     « Désormais chaque poste va être rattaché seulement à un département […]
+       Ainsi l'organigramme rendra simplement la vue. »
+     « On doit pouvoir déplacer chaque collaborateur […] échanger l'ordre d'un
+       à l'autre. »
+     « enlève moi cette partie, on ne comprend rien » → onglet Unités & niveaux.
+     « on ne voit jamais, les liens se dessinent mal » → pointillés supprimés.
+
+   LA LOI DE LA PEAU (docs/HEURES-SUPPLEMENTAIRES-CORRECTION-CHARTE.md).
+     · contour d'encre de 2 px — jamais 1 : un filet d'un pixel ne se voit pas
+       sur un papier ivoire ;
+     · ombre dure `--charte-ombre-dure` (3px 3px 0 0), FLOU À ZÉRO — C9 refuse
+       le flou ;
+     · LE DOUBLE FEUTRE = deux passes : le contour, puis la seconde ombre dure ;
+     · aucune couleur en dur : les jetons `--charte-*` seulement ;
+     · quatre tailles (titre 20 · corps 14 · micro 11 · bouton 9,5) ;
+     · rayons : champ 6 · carte 8 · badge 11 · tuile 12 · pilule 999.
+
+   CE QUI A DISPARU ICI : la bande d'identité du mode « Organiser », la barre
+   des autres rattachements, les onglets de mode, le SVG des liens matriciels
+   et le tracé des sous-nœuds. L'organigramme ne règle plus rien — il montre.
+   Le réglage se fait dans la fiche (RattachementPanneau).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
 .org-vue {
   --org-ink: var(--charte-encre);
   --org-muted: var(--charte-douce);
   --org-paper: var(--charte-surface);
   --org-line: color-mix(in srgb, var(--charte-texte) 32%, transparent);
-  color: var(--org-ink);
-  padding: clamp(16px, 2.2vw, 30px);
-  background: var(--org-paper);
-  border: 1px solid color-mix(in srgb, var(--charte-texte) 23%, transparent);
-  border-radius: 11px 6px 11px 6px;
-  box-shadow: 3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 14%, transparent);
+  /*  Le trait plein : les séparations qui doivent se voir. Le filet fin ne
+      sert plus qu'aux liens de l'arbre, où il est un dessin, pas un contour. */
+  --org-regle: 3px;
+  --org-trait: var(--charte-trait);
+
+  display: flex;
+  flex-direction: column;
   min-height: 420px;
+  padding: clamp(16px, 2.2vw, 30px);
   overflow: hidden;
+  color: var(--org-ink);
+  background: var(--charte-sable);
+  border: var(--org-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-tuile);
+  box-shadow: var(--charte-ombre-dure);
 }
-.org-entete { display: flex; justify-content: space-between; align-items: flex-end; gap: 22px; padding-bottom: 20px; border-bottom: 1px solid var(--org-line); }
-.org-titre-bloc { min-width: 0; }
-.org-sur-titre { display: flex; align-items: center; gap: 7px; color: var(--charte-texte); font-size: var(--charte-taille-micro); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.org-titre-bloc h2 { margin: 7px 0 3px; font-family: var(--charte-police); font-size: var(--charte-taille-titre); line-height: 1.08; letter-spacing: -.035em; }
-.org-titre-bloc p { margin: 0; color: var(--org-muted); font-size: var(--charte-taille-micro); }
-.org-compteurs { display: flex; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
-.org-compteurs span { display: flex; gap: 6px; align-items: baseline; padding: 8px 11px; background: color-mix(in srgb, var(--charte-texte) 8%, var(--org-paper)); border: 1px solid var(--org-line); border-radius: 6px 11px 6px 11px; color: var(--org-muted); font-size: 11px; white-space: nowrap; }
-.org-compteurs strong { color: var(--org-ink); font: 700 var(--charte-taille-corps)/1 var(--charte-mono); }
-.org-outils { display: flex; align-items: center; gap: 10px; margin: 17px 0 20px; }
-.org-recherche { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 190px; padding: 0 12px; height: 39px; color: var(--org-muted); border: 1px solid var(--org-line); border-radius: 6px 11px 6px 11px; background: color-mix(in srgb, var(--org-paper) 80%, var(--charte-blanc)); }
-.org-recherche:focus-within { outline: 2px solid color-mix(in srgb, var(--charte-texte) 35%, transparent); outline-offset: 1px; }
-.org-recherche input { width: 100%; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--org-ink); font: inherit; font-size: var(--charte-taille-micro); }
-.org-recherche input::placeholder { color: var(--org-muted); opacity: .8; }
-.org-filtre { display: flex; gap: 8px; align-items: center; color: var(--org-muted); font-size: 11px; white-space: nowrap; }
-.org-filtre select { max-width: 190px; height: 38px; padding: 0 28px 0 10px; color: var(--org-ink); background: var(--org-paper); border: 1px solid var(--org-line); border-radius: 6px 11px 6px 11px; font: inherit; }
-.org-action-secondaire { min-height: 37px; padding: 0 12px; color: var(--org-ink); background: transparent; border: 1px solid var(--org-line); border-radius: 11px 6px 11px 6px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.org-action-secondaire:hover:not(:disabled) { background: color-mix(in srgb, var(--charte-texte) 9%, var(--org-paper)); }
-.org-action-secondaire:disabled { cursor: not-allowed; opacity: .6; }
-.org-canevas { overflow: auto; padding: 20px 8px 26px; background-image: radial-gradient(color-mix(in srgb, var(--charte-texte) 15%, transparent) .8px, transparent .8px); background-size: 18px 18px; border-radius: var(--charte-rayon-tuile); }
-.org-racines, .org-enfants { display: flex; justify-content: center; align-items: flex-start; list-style: none; padding: 0; margin: 0; }
-.org-racines { gap: 26px; min-width: max-content; }
-.org-branche { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 22px; }
-.org-racines > .org-branche { padding-top: 0; }
-.org-noeud { position: relative; z-index: 1; display: flex; align-items: center; gap: 5px; }
-.org-carte { position: relative; width: 224px; padding: 11px 12px 9px; background: var(--org-paper); border: 1px solid color-mix(in srgb, var(--charte-texte) 27%, transparent); border-left: 3px solid var(--charte-texte); border-radius: 6px 11px 6px 11px; box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--charte-encre) 12%, transparent); transition: transform .16s ease, box-shadow .16s ease; }
-.org-carte--parent::after { position: absolute; bottom: -20px; left: 50%; height: 20px; border-left: 1px solid var(--org-line); content: ''; }
-.org-carte:hover { transform: translateY(-2px); box-shadow: 3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent); }
-.org-carte-identite { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; text-align: left; color: inherit; border: 0; background: transparent; cursor: pointer; }
-.org-carte-identite:focus-visible, .org-replier:focus-visible, .org-action-secondaire:focus-visible, .org-filtre select:focus-visible { outline: var(--charte-trait) solid var(--charte-encre); outline-offset: 2px; }
-.org-replier:focus-visible { outline-offset: 2px; }
-.org-avatar { display: grid; place-items: center; flex: 0 0 37px; width: 37px; height: 37px; overflow: hidden; color: var(--charte-texte); background: color-mix(in srgb, var(--charte-texte) 11%, var(--org-paper)); border: 1px solid var(--org-line); border-radius: 50% 50% 46% 54%; font-size: var(--charte-taille-micro); font-weight: 800; }
-.org-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.org-identite-texte { display: grid; gap: 3px; min-width: 0; }
-.org-identite-texte strong { overflow: hidden; color: var(--org-ink); font-size: var(--charte-taille-micro); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.org-identite-texte > span { overflow: hidden; color: var(--org-muted); font-size: var(--charte-taille-micro); text-overflow: ellipsis; white-space: nowrap; }
-.org-carte-bas { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--org-line); }
-.org-departement { overflow: hidden; color: var(--charte-texte); font-size: var(--charte-taille-micro); font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-.org-effectif { display: inline-flex; align-items: center; gap: 4px; color: var(--org-muted); font: var(--charte-taille-micro) var(--charte-mono); white-space: nowrap; }
-.org-replier { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; color: var(--org-muted); background: var(--org-paper); border: 1px solid var(--org-line); border-radius: 50%; cursor: pointer; }
-.org-enfants { position: relative; gap: 16px; margin-top: 19px; padding-top: 1px; }
-.org-enfants::before { position: absolute; top: 0; left: 50%; width: calc(100% - 224px); min-width: 0; height: 1px; background: var(--org-line); content: ''; transform: translateX(-50%); }
-.org-enfants > .org-branche::after { position: absolute; top: 0; left: 50%; height: 22px; border-left: 1px solid var(--org-line); content: ''; }
-.org-racines > .org-branche::before, .org-racines > .org-branche::after { display: none; }
-.org-vide { display: grid; justify-items: center; gap: 8px; padding: 60px 20px; color: var(--org-muted); text-align: center; }
-.org-vide > svg { color: var(--charte-texte); }
-.org-vide h3 { margin: 0; color: var(--org-ink); font: 700 19px Georgia, serif; }
-.org-vide p { margin: 0; font-size: var(--charte-taille-micro); }
-.org-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 13px; color: var(--org-muted); font-size: 11px; line-height: 1.5; }
-.org-note span { color: var(--charte-texte); }
-@media (max-width: 720px) {
-  .org-vue { padding: 16px 12px; }
-  .org-entete { align-items: flex-start; flex-direction: column; }
-  .org-compteurs { justify-content: flex-start; }
-  .org-outils { align-items: stretch; flex-wrap: wrap; }
-  .org-recherche { flex-basis: 100%; }
-  .org-filtre { flex: 1; justify-content: space-between; }
-  .org-filtre select { flex: 1; }
-  .org-action-secondaire { margin-left: auto; }
-  .org-racines { justify-content: flex-start; }
+
+/* ═══ L'EN-TÊTE — un seul rang ══════════════════════════════════════════════ */
+.org-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-4);
+  padding-bottom: var(--charte-espace-3);
+  border-bottom: var(--org-regle) solid var(--charte-encre);
 }
-@media (prefers-reduced-motion: reduce) { .org-carte { transition: none; } }
 
-/* Les lignes matricielles relient les cartes concernées sans remplacer
-   la hiérarchie primaire (traits continus du CSS de l’arbre). */
-.org-canevas { position: relative; }
-.org-connecteurs-secondaires { position: absolute; z-index: 0; inset: 0 auto auto 0; overflow: visible; pointer-events: none; }
-.org-lien-secondaire { fill: none; stroke-width: 1.8; stroke-dasharray: 5 5; opacity: .72; vector-effect: non-scaling-stroke; }
-.org-lien-secondaire--functional { stroke: #277b72; }
-.org-lien-secondaire--project { stroke: #7254a1; stroke-dasharray: 2 4; }
-.org-lien-secondaire--temporary { stroke: #b47a22; stroke-dasharray: 7 4 2 4; }
-.org-lien-secondaire--other { stroke: #68778b; stroke-dasharray: 3 5; }
+.org-titre-court {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  color: var(--org-ink);
+  font: 700 var(--charte-taille-titre) / 1.1 var(--charte-police);
+  letter-spacing: -0.02em;
+}
 
-/* Éditeur distinct de l’organigramme : le canevas reste lisible, le panneau
-   latéral porte les changements immédiats et leur état de sauvegarde. */
-.org-entete-actions, .org-config-entete-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
-.org-action-principal { min-height: 40px; padding: 0 18px; color: var(--charte-surface); background: var(--charte-encre); border: 1px solid var(--charte-encre); border-radius: 7px 12px 7px 12px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
-.org-action-principal:hover { filter: brightness(1.12); }
-.org-save-status { display: inline-flex; align-items: center; gap: 6px; color: #32715a; font-size: 12px; font-weight: 750; white-space: nowrap; }
-.org-save-status--error { color: #a33c2a; }
+.org-titre-court svg {
+  flex: 0 0 auto;
+  color: var(--charte-texte);
+}
+
+.org-entete-droite {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+}
+
+.org-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--charte-succes);
+  font: 700 var(--charte-taille-micro) / 1 var(--charte-police);
+  white-space: nowrap;
+}
+
+.org-save-status--error { color: var(--charte-erreur); }
 .org-save-status--saving { color: var(--org-muted); }
-.org-spin { animation: org-rotation .9s linear infinite; }
-@keyframes org-rotation { to { transform: rotate(360deg); } }
-.org-carte--selected { outline: 2px solid var(--charte-aplat); outline-offset: 2px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--charte-aplat) 13%, transparent); }
-.org-config-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 355px); align-items: start; gap: 18px; margin-top: 18px; }
-.org-config-canvas-column { min-width: 0; }
-.org-config-search { margin: 0 0 12px; }
-.org-config-canevas { min-height: 340px; max-height: min(68vh, 720px); }
-.org-config-hint { margin: 10px 2px 0; color: var(--org-muted); font-size: 11px; line-height: 1.5; }
-.org-config-panel { display: grid; gap: 17px; padding: 18px; color: var(--org-ink); background: color-mix(in srgb, var(--org-paper) 72%, var(--charte-sable)); border: 1px solid var(--org-line); border-radius: 8px 14px 8px 14px; box-shadow: 2px 2px 0 color-mix(in srgb, var(--charte-encre) 10%, transparent); }
-.org-config-personne { display: flex; align-items: center; gap: 11px; padding-bottom: 14px; border-bottom: 1px solid var(--org-line); }
-.org-config-personne > span:last-child { display: grid; gap: 4px; min-width: 0; }
-.org-config-personne strong { color: var(--org-ink); font-size: 14px; }
-.org-config-personne small, .org-config-label small, .org-config-section-title small { color: var(--org-muted); font-size: 11px; line-height: 1.45; }
-.org-config-label { display: grid; gap: 8px; color: var(--org-ink); font-size: 12px; font-weight: 800; }
-.org-config-label select, .org-config-lien select, .org-config-ajout select { width: 100%; min-width: 0; min-height: 40px; padding: 0 10px; color: var(--org-ink); background: var(--org-paper); border: 1px solid var(--org-line); border-radius: 7px 11px 7px 11px; font: inherit; font-size: 12px; }
-.org-config-label select:focus-visible, .org-config-lien select:focus-visible, .org-config-ajout select:focus-visible, .org-action-principal:focus-visible, .org-icon-action:focus-visible, .org-ajouter-lien:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 2px; }
-.org-config-secondaires { display: grid; gap: 10px; }
-.org-config-section-title { display: grid; gap: 3px; margin-bottom: 1px; }
-.org-config-section-title strong { color: var(--org-ink); font-size: 13px; }
-.org-config-lien { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(100px, .8fr) 34px; gap: 6px; align-items: center; }
-.org-config-lien select { min-height: 37px; padding-inline: 8px; font-size: 11px; }
-.org-icon-action { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--org-muted); background: transparent; border: 1px solid var(--org-line); border-radius: 50%; cursor: pointer; }
-.org-icon-action:hover:not(:disabled) { color: #a33c2a; border-color: #a33c2a; }
-.org-icon-action:disabled { cursor: wait; opacity: .55; }
-.org-config-empty { margin: 0; color: var(--org-muted); font-size: 11px; }
-.org-config-ajout { display: grid; gap: 7px; padding-top: 10px; border-top: 1px dashed var(--org-line); }
-.org-ajouter-lien { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 37px; padding: 0 12px; color: var(--org-ink); background: color-mix(in srgb, var(--charte-texte) 9%, var(--org-paper)); border: 1px solid var(--org-line); border-radius: 7px 11px 7px 11px; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
-.org-ajouter-lien:disabled { cursor: not-allowed; opacity: .5; }
-.org-config-error { margin: 0; padding: 9px 10px; color: #8d2d20; background: #fce9e4; border: 1px solid #e9b8ab; border-radius: 7px; font-size: 11px; line-height: 1.45; }
-.org-config-panel-vide { display: grid; justify-items: center; gap: 8px; padding: 38px 12px; color: var(--org-muted); text-align: center; }
-.org-config-panel-vide svg { color: var(--charte-texte); }
-.org-config-panel-vide strong { color: var(--org-ink); font-size: 14px; }
-.org-config-panel-vide span { max-width: 220px; font-size: 11px; line-height: 1.5; }
-@media (max-width: 900px) {
-  .org-config-layout { grid-template-columns: minmax(0, 1fr); }
-  .org-config-panel { order: -1; }
-  .org-config-canevas { max-height: 58vh; }
-}
-@media (max-width: 560px) {
-  .org-entete-actions, .org-config-entete-actions { width: 100%; justify-content: flex-start; }
-  .org-entete-actions { flex-direction: column; align-items: flex-start; }
-  .org-config-panel { padding: 14px; }
-  .org-config-lien { grid-template-columns: minmax(0, 1fr) minmax(96px, .85fr) 32px; gap: 5px; }
-}
-.org-config-launch { min-height: 37px; padding: 0 12px; color: var(--org-ink); background: transparent; border: 1px solid var(--org-line); border-radius: 11px 6px 11px 6px; font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; white-space: nowrap; }
-.org-config-launch:hover { background: color-mix(in srgb, var(--charte-texte) 9%, var(--org-paper)); }
-.org-config-launch:focus-visible { outline: var(--charte-trait) solid var(--charte-encre); outline-offset: 2px; }
-.org-config-lien { grid-template-columns: minmax(0, 1fr) minmax(92px, .78fr) minmax(100px, .9fr) 34px; }
-.org-config-lien input, .org-config-ajout input { width: 100%; min-width: 0; min-height: 37px; padding: 0 9px; color: var(--org-ink); background: var(--org-paper); border: 1px solid var(--org-line); border-radius: 7px 11px 7px 11px; font: inherit; font-size: 11px; }
-.org-config-lien input::placeholder, .org-config-ajout input::placeholder { color: var(--org-muted); opacity: .8; }
-.org-config-lien input:focus-visible, .org-config-ajout input:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 2px; }
-@media (max-width: 560px) {
-  .org-config-lien { grid-template-columns: minmax(0, 1fr) minmax(85px, .8fr) minmax(92px, .9fr) 32px; }
+
+.org-spin { animation: org-rotation 0.9s linear infinite; }
+
+@keyframes org-rotation {
+  to { transform: rotate(360deg); }
 }
 
-/* Organigramme En-Check — une fenêtre unique pour consulter ET organiser. */
+.org-modal-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--charte-texte);
+  background: var(--charte-surface);
+  border: var(--org-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  cursor: pointer;
+}
+
+.org-modal-close:hover {
+  color: var(--charte-surface);
+  background: var(--charte-encre);
+}
+
+/* ═══ LA BARRE D'OUTILS ═════════════════════════════════════════════════════ */
+.org-outils {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  margin: var(--charte-espace-4) 0 var(--charte-espace-2);
+}
+
+.org-recherche {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--charte-espace-2);
+  min-width: 190px;
+  height: 38px;
+  padding: 0 var(--charte-espace-3);
+  color: var(--org-muted);
+  background: var(--charte-surface);
+  border: var(--org-trait) solid var(--org-line);
+  border-radius: var(--charte-rayon-champ);
+}
+
+.org-recherche:focus-within { border-color: var(--charte-encre); }
+
+.org-recherche input {
+  width: 100%;
+  min-width: 0;
+  color: var(--org-ink);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: 400 var(--charte-taille-micro) / 1.3 var(--charte-police);
+}
+
+.org-recherche input::placeholder {
+  color: var(--org-muted);
+  opacity: 0.8;
+}
+
+.org-filtre {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  color: var(--org-muted);
+  font: 400 var(--charte-taille-micro) / 1 var(--charte-police);
+  white-space: nowrap;
+}
+
+.org-filtre select {
+  max-width: 190px;
+  height: 38px;
+  padding: 0 26px 0 9px;
+  color: var(--org-ink);
+  background: var(--charte-surface);
+  border: var(--org-trait) solid var(--org-line);
+  border-radius: var(--charte-rayon-champ);
+  font: 400 var(--charte-taille-micro) / 1.3 var(--charte-police);
+}
+
+.org-action-secondaire {
+  min-height: 38px;
+  padding: 0 var(--charte-espace-3);
+  color: var(--org-ink);
+  background: transparent;
+  border: var(--org-trait) solid var(--org-line);
+  border-radius: var(--charte-rayon-champ);
+  font: 700 var(--charte-taille-micro) / 1 var(--charte-police);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.org-action-secondaire:hover:not(:disabled) {
+  border-color: var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.org-action-secondaire:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/*  La phrase qui dit ce que l'écran ne fait pas. Une ligne, pas un bandeau :
+      c'est une règle d'usage, pas un avertissement. */
+.org-note-lecture {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-3);
+  color: var(--org-muted);
+  font: 400 var(--charte-taille-micro) / 1.5 var(--charte-police);
+}
+
+.org-note-lecture svg {
+  flex: 0 0 auto;
+  color: var(--charte-texte);
+}
+
+.org-config-error {
+  margin: 0 0 var(--charte-espace-3);
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  color: var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+  border: var(--org-trait) solid var(--charte-erreur);
+  border-radius: var(--charte-rayon-champ);
+  font: 400 var(--charte-taille-micro) / 1.4 var(--charte-police);
+}
+
+/* ═══ LES COLONNES — une par département ════════════════════════════════════
+   Le département ne trace aucun trait : il fait la colonne. À l'intérieur, la
+   hiérarchie se lit de haut en bas, comme avant — mais une colonne tient dans
+   l'écran, alors que six racines côte à côte obligeaient à défiler en largeur. */
+.org-colonnes {
+  display: flex;
+  align-items: flex-start;
+  flex: 1 1 auto;
+  gap: var(--charte-espace-4);
+  min-height: 0;
+  padding: var(--charte-espace-1) var(--charte-espace-1) var(--charte-espace-5);
+  overflow: auto;
+}
+
+.org-colonne {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  min-width: 240px;
+  padding: var(--charte-espace-3);
+  background: color-mix(in srgb, var(--charte-surface) 55%, transparent);
+  border: var(--org-trait) solid var(--org-line);
+  border-radius: var(--charte-rayon-carte);
+}
+
+.org-colonne-tete {
+  display: grid;
+  gap: var(--charte-espace-1);
+  width: 100%;
+  padding-bottom: var(--charte-espace-2);
+  border-bottom: 1.5px solid var(--org-line);
+}
+
+.org-colonne-plier {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  width: 100%;
+  padding: 0;
+  color: var(--org-ink);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: 700 var(--charte-taille-micro) / 1.2 var(--charte-police);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.org-colonne-plier strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-colonne-plier svg { flex: 0 0 auto; color: var(--charte-texte); }
+.org-colonne-plier svg.is-ferme { transform: rotate(-90deg); }
+
+.org-colonne-effectif {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 5px;
+  color: var(--charte-surface);
+  background: var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  font: 700 var(--charte-taille-bouton) / 1 var(--charte-police);
+}
+
+.org-colonne-chef {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--charte-texte);
+  font: 400 var(--charte-taille-micro) / 1.2 var(--charte-police);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-colonne-chef.is-avertissement {
+  color: var(--org-muted);
+  font-style: italic;
+}
+
+.org-colonne--sans {
+  background: transparent;
+  border-style: dashed;
+}
+
+/* ═══ L'ARBRE ═══════════════════════════════════════════════════════════════
+   Une carte HORIZONTALE (photo 52 px à gauche, nom à droite) : c'est ce qui
+   fait tenir quatre niveaux là où l'avatar de 116 px n'en laissait voir qu'un
+   et demi. */
+.org-racines,
+.org-enfants {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-racines {
+  flex-direction: column;
+  gap: var(--charte-espace-4);
+  width: 100%;
+}
+
+.org-branche {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 18px;
+}
+
+.org-racines > .org-branche { padding-top: 0; }
+
+.org-noeud {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.org-carte {
+  position: relative;
+  width: 208px;
+  padding: 9px 10px 8px;
+  background: var(--charte-surface);
+  border: var(--org-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: var(--charte-ombre-dure);
+  transition: transform var(--charte-duree) var(--charte-easing);
+}
+
+.org-carte:hover { transform: translateY(-2px); }
+
+/*  ⚠️ PAS de contour de 2 px ET d'ombre dure sur le même objet : c'est le
+   « double cerclage » que la double feutre interdit. */
+
+/*  La cible d'un glisser : le contour change de couleur, pas d'épaisseur, et
+   une bande sable passe derrière. On ne dessine pas une troisième feuille. */
+.org-noeud.is-cible .org-carte {
+  border-color: var(--charte-texte);
+}
+
+.org-noeud.is-survol .org-carte {
+  background: color-mix(in srgb, var(--charte-aplat) 14%, var(--charte-surface));
+  border-style: dashed;
+}
+
+.org-poignee {
+  flex: 0 0 auto;
+  color: var(--org-muted);
+  cursor: grab;
+}
+
+/*  Le trait qui descend : le lien de l'arbre, un dessin, pas un contour. */
+.org-carte--parent::after {
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  height: 18px;
+  border-left: 1.5px solid var(--org-line);
+  content: '';
+}
+
+.org-carte-identite {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.org-carte-identite:focus-visible,
+.org-replier:focus-visible,
+.org-ordre button:focus-visible,
+.org-carte-liaison:focus-visible {
+  outline: var(--org-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+.org-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  color: var(--charte-texte);
+  background: color-mix(in srgb, var(--charte-texte) 9%, var(--charte-surface));
+  border: 1.5px solid var(--charte-texte);
+  border-radius: var(--charte-rayon-pilule);
+  font: 700 var(--charte-taille-micro) / 1 var(--charte-police);
+}
+
+.org-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.org-identite-texte {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.org-identite-texte strong {
+  overflow: hidden;
+  color: var(--org-ink);
+  font: 700 var(--charte-taille-corps) / 1.15 var(--charte-police);
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-identite-texte > span {
+  overflow: hidden;
+  color: var(--org-muted);
+  font: 400 var(--charte-taille-micro) / 1.25 var(--charte-police);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-carte-bas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-2);
+  margin-top: var(--charte-espace-2);
+  padding-top: 6px;
+  border-top: 1.5px solid var(--org-line);
+}
+
+.org-niveau {
+  overflow: hidden;
+  color: var(--charte-texte);
+  font: 700 var(--charte-taille-bouton) / 1 var(--charte-police);
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.org-effectif {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--org-muted);
+  font: 400 var(--charte-taille-micro) / 1 var(--charte-police);
+  white-space: nowrap;
+}
+
+.org-effectif--vide { opacity: 0.7; }
+
+/*  L'ordre entre pairs. Deux flèches et un rang : le geste tactile et clavier
+   que le glisser ne sait pas faire. Un groupe d'un seul n'affiche rien. */
+.org-ordre {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1.5px solid var(--org-line);
+}
+
+.org-ordre button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  color: var(--charte-texte);
+  background: var(--charte-surface);
+  border: 1.5px solid var(--org-line);
+  border-radius: var(--charte-rayon-champ);
+  cursor: pointer;
+}
+
+.org-ordre button:hover:not(:disabled) {
+  color: var(--charte-surface);
+  background: var(--charte-encre);
+  border-color: var(--charte-encre);
+}
+
+.org-ordre button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.org-ordre > span {
+  min-width: 18px;
+  color: var(--org-muted);
+  font: 700 var(--charte-taille-bouton) / 1 var(--charte-police);
+  text-align: center;
+}
+
+/*  Le bouton liaison de la carte : il ouvre le même panneau que celui de la
+   fiche, pour ne pas obliger à ouvrir la fiche quand on est déjà dans l'arbre. */
+.org-carte-liaison {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--charte-texte);
+  background: var(--charte-surface);
+  border: 1.5px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--charte-duree) var(--charte-easing);
+}
+
+.org-carte:hover .org-carte-liaison,
+.org-carte-liaison:focus-visible {
+  opacity: 1;
+}
+
+.org-carte-liaison:hover {
+  color: var(--charte-surface);
+  background: var(--charte-encre);
+}
+
+.org-replier {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  color: var(--org-muted);
+  background: var(--charte-surface);
+  border: var(--org-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  cursor: pointer;
+}
+
+.org-replier:hover {
+  color: var(--charte-texte);
+  border-color: var(--charte-texte);
+}
+
+.org-carte--repliee {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  width: 208px;
+}
+
+.org-carte--repliee .org-carte-identite { flex: 1 1 auto; }
+
+/*  Les liens de l'arbre : un dessin à l'encre claire. Il garde 1,5 px parce
+   qu'il n'est pas un contour d'objet — la règle des 2 px vise les cadres. */
+.org-enfants {
+  position: relative;
+  align-items: flex-start;
+  gap: var(--charte-espace-4);
+  padding-top: 18px;
+}
+
+.org-enfants::before {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(100% - 208px);
+  min-width: 0;
+  height: 1.5px;
+  background: var(--org-line);
+  content: '';
+  transform: translateX(-50%);
+}
+
+.org-enfants > .org-branche::after {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 18px;
+  border-left: 1.5px solid var(--org-line);
+  content: '';
+}
+
+.org-racines > .org-branche::before,
+.org-racines > .org-branche::after {
+  display: none;
+}
+
+/* ═══ VIDES ET PIED ═════════════════════════════════════════════════════════ */
+.org-vide {
+  display: grid;
+  justify-items: center;
+  gap: var(--charte-espace-2);
+  padding: 56px var(--charte-espace-5);
+  color: var(--org-muted);
+  text-align: center;
+}
+
+.org-vide > svg { color: var(--charte-texte); }
+
+.org-vide h3 {
+  margin: 0;
+  color: var(--org-ink);
+  font: 700 var(--charte-taille-titre) / 1.15 var(--charte-police);
+}
+
+.org-vide p {
+  margin: 0;
+  font: 400 var(--charte-taille-micro) / 1.5 var(--charte-police);
+}
+
+.org-pied {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+  margin-top: var(--charte-espace-3);
+  padding-top: var(--charte-espace-2);
+  color: var(--org-muted);
+  border-top: 1.5px solid var(--org-line);
+  font: 400 var(--charte-taille-micro) / 1.3 var(--charte-police);
+}
+
+.org-pied-aide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* ═══ LA MODALE ════════════════════════════════════════════════════════════
+   Le voile est un aplat, pas un flou : `backdrop-filter` coûte un recalcul de
+   toute la page à chaque peinture, et C9 le refuse.
+
+   ⚠️ 1020 px et non 1180 (12/12/2026) : la capture montrait une modale qui
+   débordait de l'écran, avec un menu déroulant coupé à droite. */
 .org-modal-backdrop {
   position: fixed;
   z-index: 1800;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: clamp(10px, 2.5vw, 34px);
-  background: rgba(34, 30, 25, .58);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  padding: clamp(10px, 2.5vw, 30px);
+  background: var(--charte-modale-voile);
 }
+
 .org-vue--modal {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(1160px, calc(100vw - 32px));
-  height: min(900px, calc(100dvh - 32px));
+  width: min(1020px, calc(100vw - 28px));
+  height: min(880px, calc(100dvh - 28px));
   min-height: 0;
-  padding: clamp(18px, 2.2vw, 30px);
-  overflow: hidden;
-  background: #f5f0e2;
-  border: 1px solid #463a30;
-  border-radius: 12px 7px 12px 7px;
-  box-shadow: 7px 7px 0 rgba(64, 48, 36, .24), 0 26px 75px rgba(24, 18, 13, .4);
+  padding: clamp(14px, 1.8vw, 22px);
+  /*  Le double feutre de la modale : la seconde feuille, 4 px plus bas et à
+      droite. Une seule ombre, décalée — pas de flou, pas de halo. */
+  box-shadow: 4px 4px 0 0 var(--charte-encre);
 }
-.org-vue--modal .org-entete--unified {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr;
-  justify-items: center;
+
+.org-vue--modal .org-colonnes { flex: 1 1 auto; }
+
+/* ═══ PETITS ÉCRANS ════════════════════════════════════════════════════════ */
+@media (max-width: 900px) {
+  .org-vue--modal {
+    width: calc(100vw - 20px);
+    height: calc(100dvh - 20px);
+  }
+}
+
+@media (max-width: 720px) {
+  .org-vue { padding: var(--charte-espace-4) var(--charte-espace-3); }
+
+  .org-entete {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--charte-espace-2);
+  }
+
+  .org-outils {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .org-recherche { flex-basis: 100%; }
+
+  .org-filtre {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  /*  Sur un téléphone, une colonne à la fois : deux colonnes de cartes de
+      208 px ne tiennent pas, et le défilement en largeur est ce que la
+      maquette B a supprimé. */
+  .org-colonnes {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .org-colonne {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .org-carte { width: 100%; }
+  .org-enfants { flex-direction: column; align-items: stretch; gap: var(--charte-espace-3); }
+  .org-enfants::before { display: none; }
+  .org-enfants > .org-branche::after { display: none; }
+  .org-carte--parent::after { display: none; }
+  .org-carte--repliee { width: 100%; }
+
+  /*  Le bouton liaison reste visible au doigt : le survol n'existe pas. */
+  .org-carte-liaison { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .org-carte,
+  .org-carte-liaison { transition: none; }
+
+  .org-spin { animation: none; }
+}
+
+/*  « Rattaché à X » : le chef est dans un autre département. La carte le dit
+    en clair plutôt que de laisser croire à une racine. Une ligne, pas un
+    badge : l'information est contextuelle, pas un statut. */
+.org-rattache-ailleurs {
+  display: flex;
   align-items: center;
-  gap: 12px;
-  flex: 0 0 auto;
-  padding: 4px 54px 18px;
-  text-align: center;
-  border-bottom-color: rgba(80, 62, 45, .18);
-}
-.org-vue--modal .org-titre-bloc { text-align: center; }
-.org-vue--modal .org-sur-titre { display: none; }
-.org-vue--modal .org-titre-bloc h2 { margin: 1px 0 0; color: #241f1a; font: 700 clamp(25px, 3vw, 36px)/1.1 Georgia, 'Times New Roman', serif; letter-spacing: -.03em; }
-.org-vue--modal .org-titre-bloc p { display: none; }
-.org-vue--modal .org-header-tools { position: absolute; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: flex-end; min-height: 40px; }
-.org-vue--modal .org-compteurs { display: none; }
-.org-vue--modal .org-save-status { margin: 8px 54px 0 0; }
-.org-modal-close {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  color: #312820;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  cursor: pointer;
-}
-.org-modal-close:hover { color: #8d4c30; background: rgba(130, 82, 48, .08); border-color: rgba(97, 65, 43, .2); }
-.org-modal-close:focus-visible { outline: 2px solid #a95c39; outline-offset: 2px; }
-.org-mode-switch {
-  display: inline-flex;
-  justify-content: center;
   gap: 4px;
-  width: max-content;
-  padding: 4px;
-  background: #fffdf5;
-  border: 1px solid rgba(74, 58, 43, .28);
-  border-radius: 999px;
-  box-shadow: 0 2px 0 rgba(68, 49, 34, .08);
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--charte-texte);
+  font: 400 var(--charte-taille-micro) / 1.2 var(--charte-police);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.org-mode-switch button {
-  min-width: 118px;
-  min-height: 40px;
-  padding: 0 18px;
-  color: #55483d;
+
+.org-rattache-ailleurs svg {
+  flex: 0 0 auto;
+  opacity: 0.8;
+}
+
+/* ═══ LES DEUX MODES DE VUE (13/12/2026) ═══════════════════════════════════
+   « ON DEVRAIT AVOIR DEUX TYPES DE MODE DE VUE. » Le classement par
+   département fait des colonnes ; la pyramide fait un seul arbre.
+
+   ⚠️ Deux boutons et non un menu : le choix est binaire, il doit se lire
+   sans être ouvert. L'actif se marque par un aplat d'encre, pas par un
+   contour plus épais — la double feutre réserve les 2 px aux objets, pas
+   aux états. */
+.org-modes {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--charte-texte) 7%, var(--charte-surface));
+  border: 1.5px solid var(--org-line);
+  border-radius: var(--charte-rayon-carte);
+}
+
+.org-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  color: var(--org-ink);
+  font: 600 var(--charte-taille-micro) / 1 var(--charte-police);
+  white-space: nowrap;
   background: transparent;
   border: 0;
-  border-radius: 999px;
-  font: inherit; font-size: 14px; font-weight: 700; line-height: 1;
+  border-radius: calc(var(--charte-rayon-carte) - 3px);
   cursor: pointer;
-  transition: color .16s ease, background .16s ease, box-shadow .16s ease;
+  transition: background var(--charte-duree) var(--charte-easing),
+              color var(--charte-duree) var(--charte-easing);
 }
-.org-mode-switch button.is-active { color: #fffaf0; background: #272b2e; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
-.org-mode-switch button[aria-selected="true"]:where(:not(:first-child)) { background: #a95735; }
-.org-mode-switch button:focus-visible { outline: 2px solid #a95735; outline-offset: 2px; }
-.org-vue--modal > .org-modes { display: flex; flex: 0 0 auto; justify-content: center; gap: 3px; margin: 12px 0 0; padding: 3px; background: rgba(255, 253, 245, .62); border: 1px solid rgba(74, 58, 43, .17); border-radius: 999px; }
-.org-vue--modal > .org-modes button { padding: 7px 13px; color: #76675a; border-radius: 999px; font-size: 11px; }
-.org-vue--modal > .org-modes button.is-active { color: #42362e; background: #e7dccb; }
-.org-vue--modal > .org-canevas { flex: 1 1 auto; min-height: 0; margin-top: 10px; padding: 30px 22px 38px; background-color: #f1ecdd; background-image: radial-gradient(rgba(111, 91, 67, .17) .7px, transparent .7px); background-size: 17px 17px; border: 1px solid rgba(100, 75, 49, .12); }
-.org-vue--modal .org-racines { gap: 24px; }
-.org-vue--modal .org-carte {
-  width: 210px;
-  padding: 12px 13px 11px;
-  background: #fffdf7;
-  border: 1px solid #96704f;
-  border-left: 1px solid #96704f;
-  border-radius: 16px 9px 16px 9px;
-  box-shadow: 0 3px 0 rgba(111, 75, 48, .12);
+
+.org-mode:hover { background: color-mix(in srgb, var(--charte-texte) 10%, transparent); }
+
+.org-mode.is-actif {
+  color: var(--charte-surface);
+  background: var(--charte-encre);
 }
-.org-vue--modal .org-carte-identite { flex-direction: column; gap: 9px; text-align: center; }
-.org-vue--modal .org-avatar {
-  flex-basis: 116px;
-  width: 116px;
-  height: 116px;
-  color: #664631;
-  background: #e9dfcb;
-  border: 3px solid #a85d3c;
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px rgba(168, 93, 60, .11);
-  font-size: 20px;
+
+.org-mode:focus-visible {
+  outline: var(--org-trait) solid var(--charte-encre);
+  outline-offset: 1px;
 }
-.org-vue--modal .org-identite-texte { justify-items: center; width: 100%; }
-.org-vue--modal .org-identite-texte strong { max-width: 100%; font: 700 16px/1.2 Georgia, 'Times New Roman', serif; }
-.org-vue--modal .org-identite-texte > span { max-width: 100%; font-size: 12px; }
-.org-vue--modal .org-carte-bas { justify-content: center; margin-top: 7px; padding-top: 7px; }
-.org-vue--modal .org-effectif { display: none; }
-.org-vue--modal .org-departement { max-width: 100%; padding: 4px 8px; color: #8a5135; background: #f4e8d9; border-radius: 999px; font-size: 10px; }
-.org-vue--modal .org-carte--parent::after { bottom: -22px; height: 22px; border-color: #a86644; }
-.org-vue--modal .org-enfants { gap: 18px; margin-top: 22px; }
-.org-vue--modal .org-enfants::before { background: #a86644; }
-.org-vue--modal .org-enfants > .org-branche::after { height: 22px; border-color: #a86644; }
-.org-vue--modal .org-note { flex: 0 0 auto; margin-top: 10px; }
-.org-vue--modal .org-config-layout { flex: 1 1 auto; min-height: 0; overflow: auto; margin-top: 15px; }
-.org-vue--modal .org-config-canevas { max-height: min(54vh, 580px); }
-.org-vue--modal .org-config-canevas .org-carte { width: 176px; }
-.org-vue--modal .org-config-canevas .org-avatar { flex-basis: 72px; width: 72px; height: 72px; }
-.org-vue--modal .org-config-panel { background: #fffdf7; border-color: rgba(100, 75, 49, .28); }
-@media (max-width: 760px) {
-  .org-modal-backdrop { padding: 7px; }
-  .org-vue--modal { width: calc(100vw - 14px); height: calc(100dvh - 14px); padding: 14px 11px; }
-  .org-vue--modal .org-entete--unified { padding: 3px 42px 13px; }
-  .org-vue--modal .org-mode-switch button { min-width: 96px; }
-  .org-vue--modal > .org-canevas { padding: 20px 10px 30px; }
-  .org-vue--modal .org-racines { justify-content: flex-start; }
-  .org-vue--modal .org-carte { width: 190px; }
-  .org-vue--modal .org-avatar { flex-basis: 102px; width: 102px; height: 102px; }
-  .org-vue--modal .org-config-layout { grid-template-columns: minmax(0, 1fr); }
-  .org-vue--modal .org-config-panel { order: -1; }
+
+/* ═══ LA PYRAMIDE ══════════════════════════════════════════════════════════
+   Un seul arbre. `org-racines--pyramide` garde la colonne verticale des
+   racines (plusieurs têtes = plusieurs sommets), et `org-enfants` étale
+   déjà la descendance en largeur : c'est ce qui dessine la pente.
+
+   Le seul ajout est l'air : en pyramide la largeur est libre, on peut donc
+   espacer davantage qu'en colonne, où la place est comptée. */
+.org-pyramide {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--charte-espace-4) var(--charte-espace-2) var(--charte-espace-5);
+  overflow: auto;
 }
-@media (prefers-reduced-motion: reduce) { .org-mode-switch button { transition: none; } }
-.org-vue--modal .org-carte-configure {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  color: #fffaf0;
-  background: #a95735;
-  border: 1px solid #a95735;
-  border-radius: 8px 5px 8px 5px;
-  cursor: pointer;
+
+.org-racines--pyramide {
+  flex: 0 0 auto;
+  align-items: center;
+  width: auto;
+  min-width: min-content;
+  gap: var(--charte-espace-5);
 }
-.org-vue--modal .org-carte-configure:hover { background: #83462e; }
-.org-vue--modal .org-carte-configure:focus-visible { outline: 2px solid #a95735; outline-offset: 2px; }
+
+/*  En pyramide, une branche s'aligne au centre de son parent : c'est ce qui
+   donne l'axe. En colonne elle s'aligne à gauche, dans un cadre étroit.
+   La barre des enfants (`.org-enfants::before`) est déjà juste : elle part du
+   centre d'une carte et va au centre de la dernière — vérifié par le calcul
+   `calc(100% - 208px)` avec `left: 50%`, qui vaut pour 2 comme pour 5. */
+.org-racines--pyramide > .org-branche { align-items: center; }
+
+/*  L'étiquette de département en bas de carte : c'est elle qui, en
+   pyramide, rappelle à quel service la personne appartient, maintenant que
+   le cadre ne le dit plus. */
+.org-pyramide .org-niveau {
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 720px) {
+  /*  Sur un téléphone, la pyramide s'effondre : on garde l'axe mais les
+     cartes passent pleine largeur, comme en colonne. */
+  .org-pyramide {
+    justify-content: stretch;
+    padding: var(--charte-espace-3) 0 var(--charte-espace-4);
+    overflow: visible;
+  }
+
+  .org-racines--pyramide {
+    width: 100%;
+    gap: var(--charte-espace-4);
+  }
+
+  .org-pyramide .org-carte { width: 100%; }
+}

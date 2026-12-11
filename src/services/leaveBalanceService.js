@@ -1,10 +1,25 @@
 // src/services/leaveBalanceService.js
 import { db } from '../lib/db'
 import HolidayService from './holidayService'
+import { reglePays, DOMAINE_CONGES } from '../lib/conformiteTempsTravail'
 
 function normalizeLeaveConfig(data) {
   return {
     leave_days_per_month: parseFloat(data?.leave_days_per_month) || 1.75,
+    //  ⚖️ ROUND 176 — D'OÙ VIENT LE 1,75 PAR DÉFAUT ?
+    //
+    //  ⚠️ DE NULLE PART DE LÉGAL. C'est 21 jours par an : un chiffre de
+    //     convention, pas le droit béninois. L'article 158 du Code du travail
+    //     donne 2 jours ouvrables par mois, soit 24 jours pour 12 mois.
+    //
+    //     L'écart est de 3 jours par salarié et par an sur le seul taux de
+    //     base — et jusqu'à 9 jours si l'entreprise croyait être à 30.
+    //
+    //  ⚠️ Ce module ne CHANGE pas le réglage enregistré : une entreprise qui a
+    //     choisi 1,75 l'a peut-être fait exprès (convention plus favorable au
+    //     repos ? non — moins favorable au salarié). Le défaut ne doit donc
+    //     pas être écrasé en silence. Il est SIGNALÉ, et la fiche pays dit ce
+    //     que la loi demande.
     annual_leave_cap: parseInt(data?.annual_leave_cap) || 30,
     leave_carry_over: !!data?.leave_carry_over,
     leave_reference_date: data?.leave_reference_date || 'hire_date',
@@ -284,3 +299,86 @@ class LeaveBalanceService {
 }
 
 export default new LeaveBalanceService()
+// ═══════════════════════════════════════════════════════════════════════════
+//  ⚖️ ROUND 176 — CE QUE L'ENTREPRISE RÈGLE, FACE À CE QUE LA LOI EXIGE
+// ═══════════════════════════════════════════════════════════════════════════
+//
+//  ⚠️ CE N'EST PAS UN CONTRÔLE DE PLUS. C'est la réponse à une question que
+//     personne ne posait : « 1,75 jour par mois, c'est légal au Bénin ? »
+//     Non. L'article 158 donne 2 jours ouvrables, et la convention collective
+//     ne peut pas descendre en dessous d'un plancher légal.
+//
+//  ⚠️ ET LE VERDICT N'EST PAS « CONFORME / NON CONFORME ». Trois états, comme
+//     partout dans ce dépôt : au-dessus du plancher (favorable, donc légal),
+//     au plancher (le minimum), en dessous (infraction).
+//
+//  ⚠️ AUCUN RÉGLAGE N'EST MODIFIÉ ICI. Un module de lecture qui écrirait un
+//     réglage changerait des soldes de congés sans que personne ne l'ait
+//     demandé — et une entreprise pourrait se retrouver avec un droit
+//     augmenté qu'elle n'a pas les moyens de payer.
+export function confronterCongesAuPlancher(codePays, config = {}) {
+  if (!codePays) {
+    return {
+      connu: false,
+      texte: "Le pays de l'entreprise n'est pas renseigné : aucune comparaison.",
+    }
+  }
+
+  const regleMensuelle = reglePays(codePays, DOMAINE_CONGES, 'acquisition_mensuelle')
+  const reglePlafond = reglePays(codePays, DOMAINE_CONGES, 'plafond_total')
+
+  if (!regleMensuelle) {
+    return {
+      connu: false,
+      texte: `La fiche ${codePays} ne déclare pas de taux d'acquisition : aucune comparaison.`,
+    }
+  }
+
+  const plancherMensuel = Number(regleMensuelle.valeur)
+  const applique = parseFloat(config.leave_days_per_month)
+  const appliqueEffectif = Number.isFinite(applique) ? applique : null
+
+  //  ⚠️ PAS DE RÉGLAGE D'ENTREPRISE ≠ RÉGLAGE À ZÉRO.
+  //     Sans réglage, l'écart porte sur le DÉFAUT DU PRODUIT (1,75), et le
+  //     texte doit le dire — sinon l'écran accuse une entreprise qui n'a
+  //     simplement rien saisi.
+  const regleAppliquee = appliqueEffectif === null ? 1.75 : appliqueEffectif
+  const estLeDefautProduit = appliqueEffectif === null
+
+  const annuelApplique = regleAppliquee * 12
+  const annuelPlancher = plancherMensuel * 12
+  const ecartAnnuel = annuelApplique - annuelPlancher
+
+  const sens = ecartAnnuel < 0 ? 'INFRACTION' : ecartAnnuel > 0 ? 'FAVORABLE' : 'PLANCHER'
+
+  const plafond = reglePlafond && Number.isFinite(Number(reglePlafond.valeur))
+    ? Number(reglePlafond.valeur)
+    : null
+
+  return {
+    connu: true,
+    pays: codePays,
+    plancherMensuel,
+    plancherAnnuel: annuelPlancher,
+    article: regleMensuelle.article || null,
+    appliqueMensuel: regleAppliquee,
+    appliqueAnnuel: annuelApplique,
+    estLeDefautProduit,
+    plafondLegal: plafond,
+    ecartAnnuel,
+    sens,
+    texte: estLeDefautProduit
+      ? `Aucun réglage d'entreprise : le produit applique son défaut de `
+        + `${regleAppliquee} j/mois, soit ${annuelApplique} j par an. `
+        + `La loi (${regleMensuelle.article || 'art. 158'}) en donne ${plancherMensuel}, `
+        + `soit ${annuelPlancher} j. Écart : ${ecartAnnuel > 0 ? '+' : ''}${ecartAnnuel} j.`
+      : sens === 'INFRACTION'
+        ? `${regleAppliquee} j/mois (${annuelApplique} j/an) est EN DESSOUS du plancher `
+          + `légal de ${plancherMensuel} j/mois (${annuelPlancher} j/an) — `
+          + `${regleMensuelle.article || 'art. 158'}. Écart : ${ecartAnnuel} j par salarié et par an.`
+        : sens === 'FAVORABLE'
+          ? `${regleAppliquee} j/mois (${annuelApplique} j/an) est au-dessus du plancher de `
+            + `${plancherMensuel} j/mois : c'est plus favorable, donc légal.`
+          : `${regleAppliquee} j/mois : exactement le plancher légal.`,
+  }
+}

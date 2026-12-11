@@ -10,6 +10,8 @@ import HolidayService from '../../services/holidayService'
 import EmployeeLayout from '../../components/EmployeeLayout'
 import MesPausesSection from '../../components/employee/MesPausesSection'
 import { formaterHeureLocaleShort } from '../../utils/timezoneUtils'
+import { chargerSeuilsPointage } from '../../services/seuilsPointage'
+import { minutesTravailleesParJour } from '../../services/minuteJournee'
 import './EmployeeHeures.css'
 
 // ═══════════════════════════════════════════════════════════
@@ -88,9 +90,13 @@ export default function EmployeeHeures() {
         .maybeSingle()
       if (scheduleError) throw scheduleError
 
-      const [settings, loadedSchedules] = await Promise.all([
+      //  ⚖️ ROUND 184 — le seuil d'appariement vient de la base, comme sur la
+      //  page Pointages et comme en paie. Le « <= 16 » qui vivait ici était une
+      //  quatrième valeur pour la même règle.
+      const [settings, loadedSchedules, seuilsPointage] = await Promise.all([
         FeatureService.getOvertimeSettings(emp.enterprise_id, { strict: true }),
         FeatureService.loadSchedules(emp.enterprise_id, { strict: true }),
+        chargerSeuilsPointage(emp.enterprise_id).catch(() => null),
       ])
 
       const { start, end } = getMonthBoundsUTC(month)
@@ -112,7 +118,11 @@ export default function EmployeeHeures() {
 
       const holidayMap = HolidayService.buildHolidayMap(holidays)
 
-      const allAttendances = attendancesResult.data || []
+      //  ⚠️ La requête ne ramène que `check_time` et `check_type`. Le module
+      //  partagé filtre par personne : on remet l'identité, sans quoi il ne
+      //  verrait aucun pointage.
+      const allAttendances = (attendancesResult.data || [])
+        .map(a => ({ ...a, employee_id: emp.id }))
 
       const daily = []
       const year = month.getUTCFullYear()
@@ -134,52 +144,38 @@ export default function EmployeeHeures() {
 
         if (relevantAttendances.length === 0) continue
 
-        let totalSeconds = 0
-        let currentIn = null
-        let validPairs = []
-        let firstCheckIn = null
-        let lastCheckOut = null
+        /*  ⚖️ ROUND 184 — LA DURÉE DU JOUR VIENT DU MODULE PARTAGÉ.
+            ⚠️ Avant : une boucle d'appariement recopiée ici, avec « <= 16 » en
+               dur. Une 4e valeur pour la même règle, et la même garde de nuit
+               (16 h 53 le 10/12) valait zéro ici comme au bulletin.
 
-        for (let i = 0; i < relevantAttendances.length; i++) {
-          const pt = relevantAttendances[i]
-          const ptDate = new Date(pt.check_time)
-          const pointageDateStr = pt.check_time.split('T')[0]
+            ⚠️ Ce qui reste sur place ne calcule RIEN : ce sont les heures
+               affichées à l'écran (entrée / sortie), lues sur les badges. */
+        const totalSeconds = (minutesTravailleesParJour({
+          attendances: allAttendances,
+          employeeId: emp.id,
+          seuils: seuilsPointage,
+          jourSeulement: dateStr,
+        })[dateStr] || 0) * 60
 
-          if (pt.check_type === 'in') {
-            let isValidIn = false
+        const premierIn = relevantAttendances.find(att => att.check_type === 'in')
+        const dernierOut = [...relevantAttendances].reverse().find(att => att.check_type === 'out')
+        const firstCheckIn = premierIn ? new Date(premierIn.check_time) : null
+        const lastCheckOut = dernierOut ? new Date(dernierOut.check_time) : null
 
-            if (pointageDateStr === dateStr) {
-              isValidIn = true
-            } else {
-              if (validPairs.length > 0) {
-                const lastOutTime = new Date(validPairs[validPairs.length - 1].out.check_time)
-                const diffHours = (ptDate - lastOutTime) / (1000 * 60 * 60)
-                if (diffHours < 8) {
-                  isValidIn = true
-                }
-              }
-            }
-
-            if (isValidIn) {
-              currentIn = pt
-              if (!firstCheckIn) firstCheckIn = new Date(pt.check_time)
-            } else {
-              currentIn = null
-            }
-          } else if (pt.check_type === 'out' && currentIn) {
-            const inDate = new Date(currentIn.check_time)
-            const diffHours = (ptDate - inDate) / (1000 * 60 * 60)
-
-            if (diffHours <= 16) {
-              totalSeconds += (ptDate - inDate) / 1000
-              validPairs.push({ in: currentIn, out: pt })
-              lastCheckOut = ptDate
-              currentIn = null
-            }
-          }
-        }
-
-        if (totalSeconds <= 0 && !firstCheckIn) continue
+        //  ⚠️ LE 1er NOVEMBRE N'EST PAS UNE JOURNÉE TRAVAILLÉE.
+        //
+        //  ⚠️ Sans cette garde, la fenêtre de lecture de la veille (J-1 → J+1
+        //     14:00 UTC) ramenait l'entrée du 02/11 dans la journée du 01/11 :
+        //     le module répondait « 0 minute » et l'écran affichait pourtant
+        //     une ligne « 0h00 / 8h00 prévu » — un jour fantôme, avec un
+        //     horaire prévu et aucun travail.
+        //
+        //  ⚠️ `firstCheckIn` ne suffit pas à prouver le travail : c'est un
+        //     badge VU DANS LA FENÊTRE, pas un badge du jour. Seule la durée
+        //     compte. Un jour férié réellement pointé garde ses minutes et
+        //     reste affiché ; un jour sans minute n'existe pas.
+        if (totalSeconds <= 0) continue
 
         const holiday = holidayMap.get(dateStr) || null
         const isHoliday = !!holiday

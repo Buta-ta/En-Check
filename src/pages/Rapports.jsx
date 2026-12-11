@@ -49,7 +49,8 @@ import {
 import toast from 'react-hot-toast'
 import FeatureService from '../services/featureService'
 import HolidayService from '../services/holidayService'
-import { filtrerPointagesPayables } from '../services/seuilsPointage'
+import { filtrerPointagesPayables, chargerSeuilsPointage } from '../services/seuilsPointage'
+import { minutesTravailleesParJour } from '../services/minuteJournee'
 import { texteImprimable } from '../utils/textePdf'
 
 // ═══════════════════════════════════════════════════════════
@@ -473,6 +474,11 @@ export default function Rapports() {
   const [hasAbsencesFeature, setHasAbsencesFeature] = useState(false)
   const [hasBulletinsFeature, setHasBulletinsFeature] = useState(false)
 
+  /*  ⚖️ ROUND 184 — les seuils de pointage lus en base, pas un 16 en dur.
+      ⚠️ `null` au premier rendu : le calcul retombe alors sur
+         `SEUILS_PAR_DEFAUT` et l'écran n'invente jamais un seuil à lui. */
+  const [seuilsPointage, setSeuilsPointage] = useState(null)
+
   const [previewData, setPreviewData] = useState(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
   const demandeApercu = useRef(0)
@@ -505,6 +511,21 @@ export default function Rapports() {
       if (activeId) loadEntreprises(activeId)
     }
   }, [navigate])
+
+  /*  ⚖️ ROUND 184 — seuils de pointage de l'entreprise affichée.
+      ⚠️ Cet écran recopiait le calcul de la paie avec « <= 16 » en dur. Il lit
+         maintenant le MÊME réglage que la paie : une seule règle, un seul
+         chiffre — et il suit tout seul quand l'entreprise change le sien. */
+  useEffect(() => {
+    const idEntreprise = admin?.role === 'super_admin'
+      ? (selectedEntrepriseId !== 'all' ? selectedEntrepriseId : null)
+      : (admin?.selectedEnterprise?.id || admin?.enterprise_id || null)
+    let annule = false
+    chargerSeuilsPointage(idEntreprise)
+      .then(s => { if (!annule) setSeuilsPointage(s) })
+      .catch(() => { if (!annule) setSeuilsPointage(null) })
+    return () => { annule = true }
+  }, [selectedEntrepriseId, admin])
 
   useEffect(() => {
     checkFeatures()
@@ -858,80 +879,22 @@ export default function Rapports() {
     }
   }
 
-  // ═══ CALCUL HEURES PAR JOUR AVEC NUIT ═══
-  //  ⚠️ DETTE SIGNALÉE À L'IA ARBITRE : ceci est une COPIE conforme de
-  //  `PayrollService.calculateWorkedMinutesByDay`. Deux copies = deux endroits à
-  //  corriger ensemble (c'est fait, même filtre au même endroit) ; la vraie
-  //  correction est de supprimer le doublon et d'appeler le service. À arbitrer
-  //  séparément — hors périmètre de cette PR, pour ne pas mélanger un nettoyage
-  //  de 600 lignes avec un correctif de paie.
-  const calculateWorkedMinutesByDay = (employeeId, allAttendances) => {
-    const empAttendances = filtrerPointagesPayables(allAttendances || [])
-      .filter(a => a.employee_id === employeeId)
-      //  Même doctrine que la paie (§4.1) : une sortie estimée et non validée par
-      //  un humain ne doit pas gonfler un rapport, un graphique, ni un cumul.
-      .sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
+  /*  ═══════════════════════════════════════════════════════════════════════
+      ⚖️ ROUND 184 — LE DOUBLON EST SUPPRIMÉ, PAS SEULEMENT SIGNALÉ.
+      ═══════════════════════════════════════════════════════════════════════
+      ⚠️ La dette était écrite ici même : « ceci est une COPIE conforme de
+         `PayrollService.calculateWorkedMinutesByDay` ». Deux copies, et une
+         constante « <= 16 » en dur dans chacune.
 
-    const dateSet = new Set(empAttendances.map(a => a.check_time.split('T')[0]))
-    const dailyMinutes = {}
+         Effet sur les vraies données : la journée du 10/12 d'Hippo
+         (16 h 53, sortie après minuit) valait 16 h 53 à la page Pointages et
+         ZÉRO ici — exactement comme au bulletin.
 
-    dateSet.forEach(dateStr => {
-      const startOfDay = new Date(`${dateStr}T00:00:00Z`)
-      const endOfNextDay = new Date(startOfDay)
-      endOfNextDay.setUTCDate(endOfNextDay.getUTCDate() + 1)
-      endOfNextDay.setUTCHours(14, 0, 0, 0)
-
-      const relevantAttendances = empAttendances.filter(att => {
-        const t = new Date(att.check_time)
-        return t >= startOfDay && t <= endOfNextDay
-      })
-
-      let totalSeconds = 0
-      let currentIn = null
-      let validPairs = []
-
-      for (let i = 0; i < relevantAttendances.length; i++) {
-        const pt = relevantAttendances[i]
-        const ptDate = new Date(pt.check_time)
-        const pointageDateStr = pt.check_time.split('T')[0]
-
-        if (pt.check_type === 'in') {
-          let isValidIn = false
-
-          if (pointageDateStr === dateStr) {
-            isValidIn = true
-          } else {
-            if (validPairs.length > 0) {
-              const lastOutTime = new Date(validPairs[validPairs.length - 1].out.check_time)
-              const diffHours = (ptDate - lastOutTime) / (1000 * 60 * 60)
-              if (diffHours < 8) {
-                isValidIn = true
-              }
-            }
-          }
-
-          if (isValidIn) {
-            currentIn = pt
-          } else {
-            currentIn = null
-          }
-        } else if (pt.check_type === 'out' && currentIn) {
-          const inDate = new Date(currentIn.check_time)
-          const diffHours = (ptDate - inDate) / (1000 * 60 * 60)
-
-          if (diffHours <= 16) {
-            totalSeconds += (ptDate - inDate) / 1000
-            validPairs.push({ in: currentIn, out: pt })
-            currentIn = null
-          }
-        }
-      }
-
-      dailyMinutes[dateStr] = Math.round(totalSeconds / 60)
-    })
-
-    return dailyMinutes
-  }
+      ⚠️ Le calcul vit désormais dans UN module (`services/minuteJournee.js`),
+         avec le seuil d'appariement lu en base. Rapport, paie et pointage ne
+         peuvent plus diverger : ils appellent la même fonction. */
+  const calculateWorkedMinutesByDay = (employeeId, allAttendances, seuils = null) =>
+    minutesTravailleesParJour({ attendances: allAttendances, employeeId, seuils })
 
   // ═══ CALCULS EMPLOYÉ — ALIGNÉ SUR EmployeeHeures.jsx ═══
   const calculateEmployeeStats = (
@@ -1020,7 +983,7 @@ export default function Rapports() {
       parJour[jour].push(att)
     })
 
-    const workedMinutesByDay = calculateWorkedMinutesByDay(employeeId, attendances)
+    const workedMinutesByDay = calculateWorkedMinutesByDay(employeeId, attendances, seuilsPointage)
 
     let totalMinutes = 0
     let joursPresent = 0
@@ -1273,7 +1236,7 @@ export default function Rapports() {
 
   // ═══ LE REGISTRE D'UN SEUL EMPLOYÉ — jour par jour ═══
   const construireJourneesEmploye = (ligne, donnees) => {
-    const minutesParJour = calculateWorkedMinutesByDay(ligne.emp.id, donnees.attendances || [])
+    const minutesParJour = calculateWorkedMinutesByDay(ligne.emp.id, donnees.attendances || [], seuilsPointage)
     return construireJournees({
       attendances: ligne.badges,
       employeeId: ligne.emp.id,
@@ -1651,7 +1614,7 @@ export default function Rapports() {
 
       employeesData.forEach(({ emp }) => {
         const empAttendances = attendances.filter(a => a.employee_id === emp.id)
-        const dailyMinutes = calculateWorkedMinutesByDay(emp.id, empAttendances)
+        const dailyMinutes = calculateWorkedMinutesByDay(emp.id, empAttendances, seuilsPointage)
 
         Object.entries(dailyMinutes).forEach(([dateStr, minutes]) => {
           const date = new Date(dateStr + 'T12:00:00Z')

@@ -88,14 +88,54 @@ export function pourquoiControleIndisponible(plafond) {
     const nonEvalues = enCours.filter((s) => s.depasse !== true)
     const nommer = (s) => (s.debut && s.fin ? `du ${jourCourt(s.debut)} au ${jourCourt(s.fin)}` : null)
 
-    if (nonEvalues.some((s) => s.a_venir === true)) {
-      const aVenir = nonEvalues.filter((s) => s.a_venir === true)
-      const ou = aVenir.map(nommer).filter(Boolean)
+    //  ⚠️ DEUX SITUATIONS, DEUX PHRASES — les confondre fait douter de tout
+    //  (constat du 10/12/2026, fiche de Hippo, décembre 2026).
+    //
+    //  La fiche affichait : « La semaine du 14 déc. au 20 déc. et du 21 déc. au
+    //  27 déc. et du 28 déc. au 3 janv. n’a pas encore commencé », alors que
+    //  nous étions le 10 décembre. Deux fautes dans une phrase :
+    //
+    //   1. trois semaines collées sous un « La semaine » au singulier : on ne
+    //      sait plus combien il y en a, ni de laquelle on parle ;
+    //   2. TOUTES n'étaient pas « à venir » : celle du 14 avait commencé le 7.
+    //
+    //  Et ces deux cas ne disent pas la même chose au lecteur :
+    //   · pas commencée  → il n'y a rien à regarder ;
+    //   · commencée, pas finie → il y a des heures, le verdict viendra.
+    //  On les sépare, et on nomme chaque semaine pour ce qu'elle est.
+    const periodes = (liste) => liste.map(nommer).filter(Boolean)
+    const joindre = (morceaux) => (morceaux.length <= 1
+      ? (morceaux[0] || '')
+      : `${morceaux.slice(0, -1).join(', ')} et ${morceaux[morceaux.length - 1]}`)
+
+    const aVenir = nonEvalues.filter((s) => s.a_venir === true)
+    const commencees = nonEvalues.filter((s) => s.a_venir !== true)
+
+    if (aVenir.length > 0) {
+      const noms = periodes(aVenir)
+      if (noms.length === 0) {
+        return { etiquette: ETIQUETTE_INDISPONIBLE, raison: RAISONS_INDISPONIBLE.semaine_a_venir }
+      }
+      //  Une seule semaine : « La semaine du 21 déc. au 27 déc. n'a pas… »
+      //  Plusieurs : « Les semaines du 21 déc. au 27 déc. et du 28 déc. au
+      //  3 janv. n'ont pas… ». Le « du » est porté par chaque période.
+      const sujet = noms.length === 1
+        ? `La semaine ${noms[0]}`
+        : `Les semaines ${joindre(noms)}`
+      const verbe = noms.length === 1 ? 'n’a pas' : 'n’ont pas'
+
+      //  Si une autre semaine a commencé sans être finie, elle mérite sa
+      //  phrase : le lecteur qui voit des heures sur cette semaine-là ne doit
+      //  pas croire qu'elles ont été contrôlées.
+      const autres = periodes(commencees)
+      const une = autres.length === 1
+      const suite = autres.length > 0
+        ? ` ${une ? 'L’autre semaine' : 'Les autres semaines'}, ${joindre(autres)}, ${une ? 'a' : 'ont'} commencé mais n’${une ? 'est' : 'ont'} pas encore finie${une ? '' : 's'} : ${une ? 'son' : 'leur'} verdict viendra à la fin de la semaine.`
+        : ''
+
       return {
         etiquette: ETIQUETTE_INDISPONIBLE,
-        raison: ou.length
-          ? `La semaine ${ou.join(' et ')} n’a pas encore commencé : il n’y a rien à contrôler de ce côté-là.`
-          : RAISONS_INDISPONIBLE.semaine_a_venir,
+        raison: `${sujet} ${verbe} encore commencé : il n’y a rien à contrôler de ce côté-là.${suite}`,
       }
     }
 

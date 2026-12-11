@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award,
   Baby,
@@ -15,6 +15,7 @@ import {
   Hash,
   Heart,
   Layers,
+  Link2,
   Mail,
   MapPin,
   Network,
@@ -30,6 +31,9 @@ import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
+import RattachementPanneau from './organigramme/RattachementPanneau'
+import OrganigrammeModal from './organigramme/OrganigrammeModal'
+import { texteGenreObligatoire } from '../lib/eligibilitePays'
 import '../pages/PointagesAfroTech.css'
 /* La modale est redevinée en post-it (21/11) : elle hérite des classes
    `fiche-v2-*` de la peau partagée, puis les reprend à son compte sous
@@ -65,6 +69,10 @@ export default function FicheEmployeModal({
   mode,
   scheduleInfo = null,
   entreprises = [],
+  /*  La liste des collègues, quand la page la tient déjà. Le panneau de
+     rattachement s'en sert pour s'afficher TOUT DE SUITE ; il relit la base
+     ensuite, car cette liste peut être filtrée par la recherche de la page. */
+  employes = [],
   defaultEnterpriseId = '',
   isSuperAdmin = false,
   canEdit = true,
@@ -75,8 +83,16 @@ export default function FicheEmployeModal({
   onClose,
   onSaved,
   onOpenOrganigramme,
+  /*  📎 LE BOUTON LIAISON (12/12/2026) — « en plus du bouton organigramme, qui
+      reste ». Il ouvre le panneau de rattachement : au-dessus (le responsable),
+      à côté (les pairs et leur ordre), en dessous (les subordonnés). */
+  onOpenRattachement,
+  /*  La fiche peut s'ouvrir DÉJÀ sur le panneau (clic « Rattacher » d'une
+     carte de l'organigramme). Le drapeau ne vaut qu'à l'ouverture. */
+  ouvreLiaison = false,
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
+
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
@@ -85,6 +101,15 @@ export default function FicheEmployeModal({
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
   const [showBadgeModal, setShowBadgeModal] = useState(false)
+  const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
+  //  ⚠️ LE BOUTON ORGANIGRAMME NE DOIT JAMAIS DISPARAÎTRE.
+  //  Trois pages sur quatre (Pointages, Pauses, fiche 360°) n'ouvrent pas
+  //  l'organigramme : elles ne passent pas `onOpenOrganigramme`. Le bouton
+  //  était alors simplement absent de l'en-tête — « on ne le voit pas quand
+  //  il s'agit d'un employé qui existe », constat du 12/12/2026.
+  //  La fiche sait ouvrir cette modale elle-même : elle le fait quand la page
+  //  ne le fait pas, et délègue quand la page le fait.
+  const [organigrammeLocal, setOrganigrammeLocal] = useState(null)
   const [enterpriseList, setEnterpriseList] = useState(entreprises)
   const [enterpriseMeta, setEnterpriseMeta] = useState(employee?.enterprises || null)
   const [departmentSuggestions, setDepartmentSuggestions] = useState([])
@@ -94,12 +119,12 @@ export default function FicheEmployeModal({
   // seule touche fermerait les deux couches d'un coup.
   useEffect(() => {
     const surTouche = (evenement) => {
-      if (evenement.key !== 'Escape' || showBadgeModal) return
+      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement) return
       onClose?.()
     }
     document.addEventListener('keydown', surTouche)
     return () => document.removeEventListener('keydown', surTouche)
-  }, [onClose, showBadgeModal])
+  }, [onClose, showBadgeModal, showRattachement])
 
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
@@ -142,6 +167,22 @@ export default function FicheEmployeModal({
     cnps_number: employee?.cnps_number || '',
     tax_id_number: employee?.tax_id_number || '',
   }))
+
+  //  ⚠️ LE PAYS DE L'ENTREPRISE DU SALARIÉ, pas « le Bénin ».
+  //     Un pays inconnu laisse le module répondre « aucune règle » — ce qui
+  //     est vrai, et vaut mieux qu'un article béninois cité hors du Bénin.
+  //     ⚠️ CE CALCUL LIT `formData` : IL NE PEUT PAS VIVRE PLUS HAUT.
+  //     Posé avant la déclaration, il jetait « Cannot access 'formData'
+  //     before initialization » et la fiche s'ouvrait BLANCHE. Le pays se
+  //     dérive donc du formulaire, après lui.
+  const codePaysModal = useMemo(
+    () =>
+      (entreprises || []).find((e) => e.id === formData.enterprise_id)?.country_code ||
+      employee?.enterprises?.country_code ||
+      (entreprises || [])[0]?.country_code ||
+      null,
+    [entreprises, formData.enterprise_id, employee?.enterprises?.country_code],
+  )
 
   // Charge la liste des entreprises si nécessaire (mode création Super Admin)
   useEffect(() => {
@@ -318,6 +359,18 @@ export default function FicheEmployeModal({
     null
   const enterpriseName = resolvedEnterprise?.name || 'Entreprise En-Check'
 
+  /*  L'organigramme : la page le fait quand elle sait, la fiche s'en charge
+      sinon. Un seul point d'entrée, deux implémentations — jamais zéro. */
+  const ouvrirOrganigramme = () => {
+    const enterpriseId = employee?.enterprise_id || formData.enterprise_id
+    if (onOpenOrganigramme) {
+      onOpenOrganigramme(enterpriseId, employee?.id || '')
+      return
+    }
+    if (!enterpriseId) return
+    setOrganigrammeLocal({ enterpriseId, employeeId: employee?.id || '' })
+  }
+
   const handleSave = async (event, options = {}) => {
     if (event) event.preventDefault()
     if (!effectiveCanEdit) return false
@@ -336,6 +389,27 @@ export default function FicheEmployeModal({
     }
     if (formData.pin && formData.pin.length !== 4) {
       toast.error('Le code PIN doit contenir exactement 4 chiffres')
+      setActiveTab('identite')
+      return
+    }
+
+    //  ⚖️ LE GENRE — UNE RÈGLE DE CONFORMITÉ, PAS UN CHAMP DÉCORATIF.
+    //
+    //  ⚠️ CE QUE DIT LA LOI. Le code du travail béninois interdit de prendre
+    //     en compte « le sexe », SAUF pour les textes qui protègent les femmes
+    //     (art. 4). Le congé de maternité (art. 170-173) est dans cette
+    //     exception : sans genre, il ne s'applique à personne ; avec un genre
+    //     supposé, il s'applique au hasard.
+    //
+    //  ⚠️ ON NE L'EXIGE QUE S'IL MANQUE. Un salarié déjà enregistré sans genre
+    //     doit rester modifiable : bloquer la correction d'un numéro de
+    //     téléphone parce que le genre de 2019 manque punirait l'utilisateur
+    //     pour un défaut du produit.
+    if (!employee?.gender && !formData.gender) {
+      toast.error(
+        texteGenreObligatoire(codePaysModal, 'femmes_enceintes'),
+        { duration: 8000 },
+      )
       setActiveTab('identite')
       return
     }
@@ -484,11 +558,26 @@ export default function FicheEmployeModal({
             </div>
 
             <div className="fiche-v2-header-actions">
-              {onOpenOrganigramme && (
+              {/*  Deux boutons, deux métiers : la liaison RÈGLE le rattachement
+                  de cette personne ; l'organigramme MONTRE l'entreprise. Le
+                  second existait déjà et reste tel quel — la demande du
+                  12/12 était « en plus », pas « à la place ». */}
+              {!isCreate && employee?.id && (
+                <button
+                  type="button"
+                  className="fiche-v2-org-btn fiche-v2-liaison-btn"
+                  onClick={() => setShowRattachement(true)}
+                  aria-label="Rattacher cette personne"
+                  title="Rattachement : au-dessus, à côté, en dessous"
+                >
+                  <Link2 size={18} aria-hidden="true" />
+                </button>
+              )}
+              {!isCreate && employee?.id && (
                 <button
                   type="button"
                   className="fiche-v2-org-btn"
-                  onClick={() => onOpenOrganigramme(employee?.enterprise_id || formData.enterprise_id, employee?.id || '')}
+                  onClick={() => ouvrirOrganigramme()}
                   aria-label="Ouvrir l’organigramme"
                   title="Ouvrir l’organigramme"
                 >
@@ -1126,7 +1215,35 @@ export default function FicheEmployeModal({
           entrepriseName={enterpriseName}
           entrepriseLogo={resolvedEnterprise?.logo_url}
           primaryColor={resolvedEnterprise?.primary_color ?? '#D4AF37'}
+          vocabulaire={vocabulaire}
           onClose={() => setShowBadgeModal(false)}
+        />
+      )}
+
+      {organigrammeLocal && (
+        <OrganigrammeModal
+          enterpriseId={organigrammeLocal.enterpriseId}
+          employes={employes}
+          initialEmployeeId={organigrammeLocal.employeeId}
+          onClose={() => setOrganigrammeLocal(null)}
+          onEdit={(personne) => {
+            setOrganigrammeLocal(null)
+            onOpenRattachement?.(personne)
+          }}
+          onChanged={() => onSaved?.()}
+        />
+      )}
+
+      {showRattachement && employee?.id && (
+        <RattachementPanneau
+          employee={{ ...employee, ...formData }}
+          employes={employes}
+          onClose={() => setShowRattachement(false)}
+          onChanged={() => { onSaved?.() }}
+          onVoirOrganigramme={() => {
+            setShowRattachement(false)
+            ouvrirOrganigramme()
+          }}
         />
       )}
     </>

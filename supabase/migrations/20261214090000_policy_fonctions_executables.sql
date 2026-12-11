@@ -1,0 +1,38 @@
+-- ═══════════════════════════════════════════════════════════════════════════
+-- UNE POLICY QUI APPELLE UNE FONCTION INTERDITE VAUT UN 403 GARANTI
+--
+--   Constat du 12/12/2026, en production :
+--     GET  /enterprise_department_leads  → 403 Forbidden
+--     POST /enterprise_department_leads  → 403 Forbidden
+--
+--   CAUSE. Six policies RLS appellent `encheck_custom_has_permission(...)`
+--   dans leur USING ou leur WITH CHECK :
+--     · enterprise_department_leads_read  / _write
+--     · employee_hr_documents_select / _admin_insert / _admin_update / _admin_delete
+--
+--   Or `20261025000010_admin_custom_permissions.sql` (ligne 227) fait :
+--
+--       revoke all on function public.encheck_custom_has_permission(...)
+--         from public, anon, authenticated;
+--
+--   Personne ne peut donc l'exécuter — sauf le propriétaire. Et comme ces
+--   deux tables ne sont protégées par AUCUNE autre policy permissive pour
+--   ces commandes, chaque lecture est refusée. Le 403 est total, pas partiel.
+--
+--   POURQUOI CE N'ÉTAIT PAS VISIBLE AVANT. Le revoke date d'octobre ; les
+--   policies qui l'appellent datent de décembre. La fonction était donc
+--   simplement inutilisable — aucune policy ne s'en servait encore.
+--
+--   CE QUE LA FONCTION FAIT : lecture seule. Elle interroge
+--   `admin_permission_roles` et rend un booléen. Elle n'écrit rien et ne
+--   révèle rien d'autre que « ce rôle a-t-il cette action sur ce module ».
+--   L'accorder n'ouvre donc pas de brèche : c'est la condition pour que les
+--   policies qui l'appellent PUISSENT rendre leur verdict.
+--
+--   Les autres gardes (`encheck_custom_row_allowed`, `encheck_custom_role_id`)
+--   restent comme elles sont : elles sont exécutables par `authenticated` et
+--   leurs policies fonctionnent. Seule celle-ci manquait.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+grant execute on function public.encheck_custom_has_permission(text, text, uuid)
+  to authenticated;

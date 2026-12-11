@@ -37,14 +37,15 @@ import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useTheme } from '../contexts/ThemeContext'
 import * as Regles from '../services/reglesTempsTravail'
+import { reglesPays, DOMAINE_TEMPS } from '../lib/conformiteTempsTravail'
+import CouverturePays from '../components/CouverturePays'
 import {
-  MODELES_HEBDO,
   REGLES_AFFICHEES,
   accesAutorise,
   cibleRetour,
   formaterHeures,
   libelleStatutModele,
-  modelePropose,
+  propositionsAlerte,
   statutModele,
 } from '../lib/monEntreprise'
 import { dateEffetCourte } from '../lib/reglesPersonnelles'
@@ -156,6 +157,10 @@ export default function MonEntreprise() {
   //  valeur. Un écran qui écrase sans montrer ce qu'il remplace n'informe pas.
   const [edition, setEdition] = useState(null)
   const [confirmationModele, setConfirmationModele] = useState(false)
+  /*  🚧 ROUND 185 — le modèle que l'utilisateur a cliqué.
+      ⚠️ Avec trois propositions, « le modèle » n'est plus unique : confirmer
+         doit appliquer CELUI QU'ON A CHOISI, pas le premier de la liste. */
+  const [modeleChoisi, setModeleChoisi] = useState(null)
   //  Aperçu d'impact (protection (a) du §3.3) : chargé AVANT l'écriture.
   const [impact, setImpact] = useState(null)
 
@@ -311,7 +316,27 @@ export default function MonEntreprise() {
     }
   }
 
-  const modele = modelePropose(entreprise?.country_code)
+  /*  🚧 ROUND 185 — LE MODÈLE SUIT LE PAYS, ET IL DIT CE QU'IL EST.
+      ⚠️ Ce que cette section fait : elle propose un SEUIL D'ALERTE. Il ne
+         change aucun montant, ne bloque rien, ne paie rien — c'est un
+         confort de pilotage. L'écrire ici évite qu'on le confonde avec un
+         seuil légal, ce que l'ancien libellé (« défaut du produit »)
+         entretenait.
+      ⚠️ Les propositions sont décalées sur la durée légale du pays : 40/44/48
+         au Bénin, 35/39/43 pour un pays à 35 h. Le pays s'affiche à côté
+         pour qu'on sache d'où sortent ces chiffres. */
+  const semaineLegalePays = useMemo(() => {
+    const code = entreprise?.country_code
+    if (!code) return null
+    const regle = reglesPays(code, DOMAINE_TEMPS).find((r) => r.cle === 'duree_hebdomadaire')
+    const h = Number(regle?.valeur)
+    return Number.isFinite(h) && h > 0 ? h : null
+  }, [entreprise?.country_code])
+  const propositions = useMemo(
+    () => propositionsAlerte(semaineLegalePays),
+    [semaineLegalePays],
+  )
+  const modele = propositions.propositions[0]
   const etatDuModele = statutModele({
     valeurRegle: regles.alerte_hebdo_heures?.valeur ?? null,
     modele,
@@ -451,6 +476,12 @@ export default function MonEntreprise() {
         </header>
 
         {erreur && <p className="me-erreur" role="alert">{erreur}</p>}
+
+        {/*  ⚠️ CE QUE LE PRODUIT SAIT VÉRIFIER POUR CE PAYS — ET CE QU'IL NE
+             SAIT PAS. `couverturePays()` existait, testée, et ne s'affichait
+             nulle part : l'utilisateur voyait des écrans qui « marchaient »
+             sans savoir que 1 domaine sur 13, au Bénin, n'est pas vérifié. */}
+        <CouverturePays pays={entreprise?.country_code || null} />
 
         {/* ── Identité : lecture seule, et on dit pourquoi ─────────── */}
         <section className="me-carte me-carte--identite" aria-label="Identité de l’entreprise">
@@ -701,7 +732,7 @@ export default function MonEntreprise() {
 
         {/* ── Modèle proposé (G4b) ─────────────────────────────────── */}
         <section className="me-carte me-carte--modele" aria-label="Modèle proposé">
-          <h2 className="me-carte-titre">Modèle proposé</h2>
+          <h2 className="me-carte-titre">Seuil d’alerte hebdomadaire</h2>
 
           <div className="me-modele-corps">
             <p className="me-modele-grand">{formaterHeures(etatDuModele.valeur)}</p>
@@ -710,24 +741,49 @@ export default function MonEntreprise() {
               <p className={`me-statut me-statut--${etatDuModele.statut_source}`}>
                 {libelleStatutModele(etatDuModele.statut_source)}
               </p>
+              {/*  🚧 CE QUE CETTE SECTION EST, ET CE QU'ELLE N'EST PAS.
+                      ⚠️ Elle proposait « 48 h / 50 h — défaut du produit », deux
+                         chiffres qui ne viennent d'aucun texte béninois. Elle
+                         propose maintenant des paliers décalés sur la semaine
+                         légale du pays, et elle dit à quoi ils servent : une
+                         ALERTE, pas un seuil de déclenchement. */}
               <p className="me-note">
-                <Info size={14} aria-hidden="true" /> Le produit propose un point
-                de départ ; il ne l’applique jamais tout seul, et aucun modèle
-                n’est rattaché à un pays tant qu’aucune source n’a été vérifiée.
+                <Info size={14} aria-hidden="true" /> Un <strong>seuil d’alerte</strong> :
+                au-delà, une semaine est signalée dans la fiche employé. Il ne change
+                aucun montant et ne bloque rien. Les heures supplémentaires, elles, se
+                décomptent sur la semaine légale du pays.
               </p>
+              <p className="me-note">
+                <Info size={14} aria-hidden="true" /> Pays :{' '}
+                <strong>{entreprise?.country_code || 'non renseigné'}</strong>
+                {semaineLegalePays
+                  ? ` — semaine légale de ${semaineLegalePays} h. Les propositions partent de là.`
+                  : ' — ce pays ne déclare pas sa durée hebdomadaire dans sa fiche. Les propositions ci-dessous sont celles du produit, pas les siennes.'}
+              </p>
+              <div className="me-modele-liste">
+                {propositions.propositions.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`me-bouton ${i === 0 ? '' : 'me-bouton--discret'}`}
+                    disabled={enCours}
+                    onClick={() => {
+                      setConfirmationModele(true)
+                      setModeleChoisi(p)
+                    }}
+                  >
+                    Utiliser le modèle {p.heures} h
+                  </button>
+                ))}
+              </div>
 
-              {!confirmationModele && etatDuModele.statut_source !== 'applique' && (
-                <button type="button" className="me-bouton" onClick={() => setConfirmationModele(true)}>
-                  Utiliser le modèle {modele.heures} h
-                </button>
-              )}
             </div>
           </div>
 
           {confirmationModele && (
             <div className="me-confirmation">
               <p>
-                Appliquer <strong>{modele.heures} h</strong> au seuil d’alerte
+                Appliquer <strong>{(modeleChoisi || modele).heures} h</strong> au seuil d’alerte
                 hebdomadaire, à partir du <strong>{dateEffetCourte(dateEffetModele) || '—'}</strong>. Un
                 changement d’avis est possible : chaque version reste dans
                 l’historique.
@@ -736,7 +792,7 @@ export default function MonEntreprise() {
                 <button
                   type="button"
                   className="me-bouton me-bouton--discret"
-                  onClick={() => setConfirmationModele(false)}
+                  onClick={() => { setConfirmationModele(false); setModeleChoisi(null) }}
                   disabled={enCours}
                 >
                   Annuler
@@ -748,7 +804,7 @@ export default function MonEntreprise() {
                   onClick={() =>
                     appliquer({
                       cle: 'alerte_hebdo_heures',
-                      valeur: modele.heures,
+                      valeur: (modeleChoisi || modele).heures,
                       dateEffet: dateEffetModele,
                     })
                   }
@@ -766,14 +822,6 @@ export default function MonEntreprise() {
             </p>
           )}
 
-          <ul className="me-modeles">
-            {MODELES_HEBDO.map((m) => (
-              <li key={m.id} className={m.heures === modele.heures ? 'is-propose' : ''}>
-                {m.libelle}
-                {m.heures === modele.heures && <span className="me-puce">proposé</span>}
-              </li>
-            ))}
-          </ul>
         </section>
 
 <footer className="me-pied">

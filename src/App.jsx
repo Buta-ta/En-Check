@@ -64,6 +64,8 @@ import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
 import ConfigurationFiscale from './pages/ConfigurationFiscale'
 import PaieFiscalite from './pages/PaieFiscalite'
+import DeclarationSociale from './pages/DeclarationSociale'
+import AccidentsTravail from './pages/AccidentsTravail'
 import AnalyticsSite from './pages/AnalyticsSite'
 import EmployeeTasks from './pages/employee/EmployeeTasks'
 import EmployeeInformations from './pages/employee/EmployeeInformations'
@@ -381,6 +383,24 @@ function App() {
             </AdminRoute>
           } />
           <Route path="/configuration-fiscale" element={<Navigate to="/paie" replace />} />
+          {/* LA DÉCLARATION PÉRIODIQUE — l'imprimé de la caisse.
+              ⚠️ L'écran ne connaît aucun pays : il lit la forme dans la fiche.
+              Une adresse à part, et non un onglet de la paie, parce qu'elle
+              s'adresse aussi à l'employeur qui déclare sans calculer la paie
+              ici (les bulletins sont lus, pas saisis). */}
+          <Route path="/declaration-sociale" element={
+            <AdminRoute>
+              <DeclarationSociale />
+            </AdminRoute>
+          } />
+          {/* LE REGISTRE DES ACCIDENTS DU TRAVAIL — le délai court à partir du
+              moment où l'employeur APPREND l'accident. Un écran à part de la
+              déclaration périodique : l'un est mensuel, l'autre a 48 heures. */}
+          <Route path="/accidents-travail" element={
+            <AdminRoute>
+              <AccidentsTravail />
+            </AdminRoute>
+          } />
           {/* Le plateau et les zones ne font plus qu'un écran : « Géopointage ».
               Les deux anciennes adresses restent vivantes pour les liens
               déjà partagés — elles ouvrent la page commune. */}
