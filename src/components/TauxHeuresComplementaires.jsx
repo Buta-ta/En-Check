@@ -25,6 +25,12 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Check, Info } from 'lucide-react'
 import { validerTauxComplementaires, NATURES_TAUX } from '../lib/tauxHeuresComplementaires'
+import {
+  REPONSE_CONVENTION,
+  PREMIERE_QUESTION,
+  CE_QUE_DIT_LA_LOI,
+  parcoursDeSaisie,
+} from '../lib/guideSaisieTaux'
 
 const VIDE = {
   valeur: '',
@@ -63,6 +69,22 @@ export default function TauxHeuresComplementaires({
   const [ouvert, setOuvert] = useState(false)
   const [envoi, setEnvoi] = useState(false)
   const [message, setMessage] = useState('')
+  /*  🧭 ROUND 197 — LA MARCHE, AVANT LE CHIFFRE.
+      ⚠️ `null` au départ, donc l'écran s'ouvre sur la QUESTION, pas sur le
+         champ « Majoration (%) ». C'est tout l'objet du round : un champ
+         numérique vide reçoit toujours un chiffre ; une question sur la
+         convention reçoit une réponse, et cette réponse oriente la saisie. */
+  const [reponseConvention, setReponseConvention] = useState(null)
+  const [conventionConnue, setConventionConnue] = useState(false)
+
+  const guide = useMemo(
+    () => parcoursDeSaisie({ reponseConvention, conventionConnue }),
+    [reponseConvention, conventionConnue],
+  )
+  /*  ⚠️ TANT QUE LA MARCHE N'EST PAS NOMMÉE, LE CHAMP RESTE FERMÉ.
+      Ce n'est pas une politesse d'ergonomie : c'est la seule façon d'empêcher
+      qu'un chiffre entre sans qu'on sache d'où il vient. */
+  const marcheNommee = reponseConvention !== null && guide.peutSaisirUnTaux
 
   const maj = (champ, valeur) => setSaisie((s) => ({ ...s, [champ]: valeur }))
 
@@ -125,14 +147,15 @@ export default function TauxHeuresComplementaires({
           {tauxActuel.date_effet ? ` (depuis le ${String(tauxActuel.date_effet).slice(0, 10)})` : ''}.
         </p>
       ) : (
-        /*  🔴 LA PHRASE QUI EMPÊCHE DE CROIRE À UN OUBLI. */
+        /*  🔴 LA PHRASE QUI EMPÊCHE DE CROIRE À UN OUBLI.
+            ⚠️ ROUND 197 — FORMULATION CORRIGÉE. On n'écrit plus « aucun texte
+               national ne fixe ce taux » : c'est trop dire. La loi renvoie à un
+               arrêté, et le même renvoi existe en Côte d'Ivoire (art. 21.2) et
+               au Togo (art. 58). On dit ce qu'on a lu, et ce qu'on n'a pas lu. */
         <p className="ot-aide">
-          <Info size={13} aria-hidden="true" /> Aucun taux n’est fixé : les heures
-          complémentaires sont <strong>comptées et non valorisées</strong>. Aucun
-          texte national béninois ne fixe leur majoration — elle relève de votre
-          convention collective de branche, ou à défaut d’une décision de votre
-          part. Le champ ci-dessous reste vide tant que personne ne l’a rempli :
-          un taux pré-rempli serait un chiffre inventé.
+          <Info size={13} aria-hidden="true" /> {CE_QUE_DIT_LA_LOI.taux} Les heures
+          complémentaires sont <strong>comptées et non valorisées</strong> tant que
+          le taux n’est pas saisi.
         </p>
       )}
 
@@ -149,6 +172,59 @@ export default function TauxHeuresComplementaires({
         </p>
       ) : (
         <>
+          {/*  🧭 ROUND 197 — MARCHE ① : LA CONVENTION, AVANT LE CHIFFRE. */}
+          <fieldset className="ot-champ" disabled={desactive || envoi}>
+            <legend className="ot-etiquette">{PREMIERE_QUESTION.intitule}</legend>
+            <span className="ot-aide">{PREMIERE_QUESTION.aide}</span>
+            {PREMIERE_QUESTION.reponses.map((r) => (
+              <label key={r.code} className="ot-aide" style={{ display: 'block' }}>
+                <input
+                  type="radio"
+                  name="ot-hc-convention"
+                  value={r.code}
+                  checked={reponseConvention === r.code}
+                  onChange={() => {
+                    setReponseConvention(r.code)
+                    /*  ⚠️ La nature de la donnée suit la réponse, et elle n'est
+                        plus librement modifiable ensuite : choisir « décision
+                        d'entreprise » après avoir dit « aucune convention » est
+                        cohérent ; le proposer après « une convention s'applique »
+                        permettrait d'enregistrer une convention comme un choix
+                        interne, donc de lui retirer sa force. */
+                    maj('nature', r.code === REPONSE_CONVENTION.OUI
+                      ? NATURES_TAUX.CONVENTION
+                      : NATURES_TAUX.ENTREPRISE)
+                  }}
+                />{' '}
+                {r.libelle}
+              </label>
+            ))}
+          </fieldset>
+
+          {reponseConvention && (
+            <p className="ot-aide">{guide.avertissement || PREMIERE_QUESTION.reponses
+              .find((r) => r.code === reponseConvention)?.suite}</p>
+          )}
+
+          {/*  ⚠️ « OUI » SANS LA CONVENTION SOUS LA MAIN : LA QUESTION QUI ÉVITE
+              LE 10 % « EN ATTENDANT ». */}
+          {reponseConvention === REPONSE_CONVENTION.OUI && (
+            <div className="ot-champ">
+              <label className="ot-aide" htmlFor="ot-hc-convention-connue">
+                <input
+                  id="ot-hc-convention-connue"
+                  type="checkbox"
+                  checked={conventionConnue}
+                  onChange={(e) => setConventionConnue(e.target.checked)}
+                />{' '}
+                J’ai la convention sous les yeux, avec son article
+              </label>
+            </div>
+          )}
+
+          {/*  🧭 MARCHE ② : LE CHIFFRE — ET SEULEMENT MAINTENANT. */}
+          {marcheNommee ? (
+            <>
           <div className="ot-rang">
             <div className="ot-champ">
               <label className="ot-etiquette" htmlFor="ot-hc-taux">Majoration (%)</label>
@@ -268,6 +344,12 @@ export default function TauxHeuresComplementaires({
                 onChange={(e) => maj('motif', e.target.value)}
                 placeholder="pourquoi ce taux s’applique ici"
               />
+              {/*  ⚠️ REPÈRE, PAS BARÈME : on donne la longueur attendue, jamais
+                  un taux. Un exemple chiffré ici redeviendrait un défaut. */}
+              <span className="ot-aide">
+                Une décision sans motif est indistinguable d’une faute de frappe :
+                10 caractères minimum.
+              </span>
             </div>
           )}
 
@@ -281,21 +363,41 @@ export default function TauxHeuresComplementaires({
               <AlertTriangle size={13} aria-hidden="true" /> {decision.motif}
             </p>
           )}
+            </>
+          ) : (
+            /*  ⚠️ PAS DE CHAMP TANT QUE LA MARCHE N'EST PAS NOMMÉE — ET ON DIT
+                POURQUOI, SINON L'ÉCRAN SEMBLE CASSÉ. */
+            <p className="ot-aide">
+              <Info size={13} aria-hidden="true" /> Les heures complémentaires
+              restent comptées et dues ; elles ne sont simplement pas valorisées.
+              Le champ de saisie s’ouvrira dès que la convention sera éclaircie.
+            </p>
+          )}
 
           <p className="ot-aide">
-            <button
-              type="button"
-              className="contrat-action"
-              disabled={!decision.ok || envoi || desactive || !onEnregistrer}
-              onClick={enregistrer}
-            >
-              {envoi ? 'Enregistrement…' : 'Enregistrer le taux'}
-            </button>{' '}
+            {marcheNommee && (
+              <>
+                <button
+                  type="button"
+                  className="contrat-action"
+                  disabled={!decision.ok || envoi || desactive || !onEnregistrer}
+                  onClick={enregistrer}
+                >
+                  {envoi ? 'Enregistrement…' : 'Enregistrer le taux'}
+                </button>{' '}
+              </>
+            )}
             <button
               type="button"
               className="contrat-action"
               disabled={envoi}
-              onClick={() => { setOuvert(false); setSaisie(VIDE); setMessage('') }}
+              onClick={() => {
+                setOuvert(false)
+                setSaisie(VIDE)
+                setMessage('')
+                setReponseConvention(null)
+                setConventionConnue(false)
+              }}
             >
               Annuler
             </button>
