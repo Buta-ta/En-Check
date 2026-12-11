@@ -777,3 +777,103 @@
   flex: 0 0 auto;
   opacity: 0.8;
 }
+
+/* ═══ LES DEUX MODES DE VUE (13/12/2026) ═══════════════════════════════════
+   « ON DEVRAIT AVOIR DEUX TYPES DE MODE DE VUE. » Le classement par
+   département fait des colonnes ; la pyramide fait un seul arbre.
+
+   ⚠️ Deux boutons et non un menu : le choix est binaire, il doit se lire
+   sans être ouvert. L'actif se marque par un aplat d'encre, pas par un
+   contour plus épais — la double feutre réserve les 2 px aux objets, pas
+   aux états. */
+.org-modes {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--charte-texte) 7%, var(--charte-surface));
+  border: 1.5px solid var(--org-line);
+  border-radius: var(--charte-rayon-carte);
+}
+
+.org-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  color: var(--org-ink);
+  font: 600 var(--charte-taille-micro) / 1 var(--charte-police);
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--charte-rayon-carte) - 3px);
+  cursor: pointer;
+  transition: background var(--charte-duree) var(--charte-easing),
+              color var(--charte-duree) var(--charte-easing);
+}
+
+.org-mode:hover { background: color-mix(in srgb, var(--charte-texte) 10%, transparent); }
+
+.org-mode.is-actif {
+  color: var(--charte-surface);
+  background: var(--charte-encre);
+}
+
+.org-mode:focus-visible {
+  outline: var(--org-trait) solid var(--charte-encre);
+  outline-offset: 1px;
+}
+
+/* ═══ LA PYRAMIDE ══════════════════════════════════════════════════════════
+   Un seul arbre. `org-racines--pyramide` garde la colonne verticale des
+   racines (plusieurs têtes = plusieurs sommets), et `org-enfants` étale
+   déjà la descendance en largeur : c'est ce qui dessine la pente.
+
+   Le seul ajout est l'air : en pyramide la largeur est libre, on peut donc
+   espacer davantage qu'en colonne, où la place est comptée. */
+.org-pyramide {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--charte-espace-4) var(--charte-espace-2) var(--charte-espace-5);
+  overflow: auto;
+}
+
+.org-racines--pyramide {
+  flex: 0 0 auto;
+  align-items: center;
+  width: auto;
+  min-width: min-content;
+  gap: var(--charte-espace-5);
+}
+
+/*  En pyramide, une branche s'aligne au centre de son parent : c'est ce qui
+   donne l'axe. En colonne elle s'aligne à gauche, dans un cadre étroit.
+   La barre des enfants (`.org-enfants::before`) est déjà juste : elle part du
+   centre d'une carte et va au centre de la dernière — vérifié par le calcul
+   `calc(100% - 208px)` avec `left: 50%`, qui vaut pour 2 comme pour 5. */
+.org-racines--pyramide > .org-branche { align-items: center; }
+
+/*  L'étiquette de département en bas de carte : c'est elle qui, en
+   pyramide, rappelle à quel service la personne appartient, maintenant que
+   le cadre ne le dit plus. */
+.org-pyramide .org-niveau {
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 720px) {
+  /*  Sur un téléphone, la pyramide s'effondre : on garde l'axe mais les
+     cartes passent pleine largeur, comme en colonne. */
+  .org-pyramide {
+    justify-content: stretch;
+    padding: var(--charte-espace-3) 0 var(--charte-espace-4);
+    overflow: visible;
+  }
+
+  .org-racines--pyramide {
+    width: 100%;
+    gap: var(--charte-espace-4);
+  }
+
+  .org-pyramide .org-carte { width: 100%; }
+}
