@@ -333,6 +333,15 @@
 
 .org-racines {
   flex-direction: column;
+  /*  ⚠️ LE CENTRAGE VERTICAL EST UNE TRAPPE DANS UN CONTENEUR QUI DÉFILE.
+      `.org-racines` hérite `align-items: flex-start` — inoffensif. Mais dès
+      qu'un ancêtre est en colonne avec `justify-content: center`, le
+      dépassement sort des DEUX côtés : la moitié haute de l'arbre se
+      retrouve à coordonnée négative, hors de la zone défilante. On scrolle
+      alors jusqu'à 0 et les noms restent coupés, sans que rien ne signale
+      qu'il manque du contenu (constaté en modale, 13/12/2026).
+      Un arbre se lit du HAUT : on cale en haut, jamais au milieu. */
+  justify-content: flex-start;
   gap: var(--charte-espace-4);
   width: 100%;
 }
@@ -841,6 +850,10 @@
 
 .org-racines--pyramide {
   flex: 0 0 auto;
+  /*  Le même piège que sur `.org-racines` : la colonne ne doit pas se
+      centrer verticalement quand elle dépasse. On le redit ici parce que
+      cette règle est plus spécifique et écraserait la précédente. */
+  justify-content: flex-start;
   align-items: center;
   width: auto;
   min-width: min-content;

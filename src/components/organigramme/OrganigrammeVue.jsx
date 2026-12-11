@@ -9,6 +9,7 @@ import {
   GitBranch,
   GripVertical,
   Info,
+  Download,
   Link2,
   LoaderCircle,
   Network,
@@ -30,6 +31,7 @@ import {
   libelleNiveau,
   nomComplet as nom,
 } from '../../lib/organigrammeArbre'
+import { ecrireOrganigrammePdf, nomFichierOrganigramme } from '../../lib/organigrammePdf'
 import './OrganigrammeVue.css'
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -176,6 +178,9 @@ function Carte({
 export default function OrganigrammeVue({
   employes = [],
   enterpriseId,
+  /*  Le nom part dans l'en-tête du PDF et dans le nom du fichier. Facultatif :
+      sans lui, l'organigramme reste lisible, il n'est juste plus daté. */
+  nomEntreprise = '',
   onEdit,
   onLiaison,
   modal = false,
@@ -358,6 +363,36 @@ export default function OrganigrammeVue({
     () => construireArbre(perimetreFiltre, { grouperParDepartement: false }).arbre,
     [perimetreFiltre],
   )
+
+  /*  ═══ LE PDF ══════════════════════════════════════════════════════════════
+   *  `arbreGlobal` est l'arbre COMPLET, filtres appliqués : c'est celui de la
+   *  pyramide. En mode colonnes, le bouton exporte donc la pyramide — le même
+   *  contenu, sous la forme qui se lit sur une feuille. Le dire dans le titre
+   *  du bouton vaut mieux que laisser croire à une capture de l'écran.
+   *
+   *  ⚠️ LE RENDU EST SYNCHRONE, ET C'EST VOLONTAIRE. jsPDF dessine en
+   *  quelques millisecondes sur une entreprise de trente personnes ; passer
+   *  par un `import()` dynamique ajouterait un état « préparation » que rien
+   *  ne justifie, et un test de plus à écrire. Le drapeau ci-dessous n'existe
+   *  que pour empêcher le double clic. */
+  const [exportEnCours, setExportEnCours] = useState(false)
+  const telechargerPdf = () => {
+    if (!arbreGlobal.length) return
+    setExportEnCours(true)
+    try {
+      const doc = ecrireOrganigrammePdf(arbreGlobal, {
+        entreprise: nomEntreprise,
+        editeLe: new Date().toLocaleDateString('fr-FR'),
+        filtre: departement === 'all' ? '' : `Departement : ${departement}`,
+      })
+      doc.save(nomFichierOrganigramme(nomEntreprise))
+    } catch (erreurPdf) {
+      //  Un PDF qui échoue en silence laisserait croire à un clic perdu.
+      setErreur(`Le PDF n’a pas pu être produit : ${erreurPdf.message}`)
+    } finally {
+      setExportEnCours(false)
+    }
+  }
 
   const total = personnes.length
   const rattaches = personnes.filter((personne) => Boolean(
@@ -616,6 +651,18 @@ export default function OrganigrammeVue({
           </div>
           <button type="button" className="org-action-secondaire" disabled={!idsNoeuds.length} onClick={() => setCollapsedIds(toutReplie ? new Set() : new Set(idsNoeuds))}>
             {toutReplie ? 'Tout déplier' : 'Tout replier'}
+          </button>
+          {/*  Le PDF ne photographie pas la fenêtre : il redessine l'arbre
+              ENTIER, replié ou non. Un organigramme qui part en réunion ne
+              doit pas dépendre d'un clic ni de la taille de l'écran. */}
+          <button
+            type="button"
+            className="org-action-secondaire"
+            disabled={!arbreGlobal.length}
+            onClick={telechargerPdf}
+            title="Télécharger l’organigramme en PDF, arbre complet"
+          >
+            <Download size={13} aria-hidden="true" /> {exportEnCours ? 'Préparation…' : 'PDF'}
           </button>
         </div>
 

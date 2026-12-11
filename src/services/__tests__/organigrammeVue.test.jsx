@@ -71,6 +71,19 @@ vi.mock('../../lib/supabase', () => {
   return { supabase: { from: (table) => queryFor(table) } }
 })
 
+//  ⚠️ LE MODULE PDF EST MOCKÉ, PAS TESTÉ ICI. Ce qu'on vérifie est le
+//  CÂBLAGE : le bouton existe, il est actif, et il confie l'arbre ENTIER au
+//  rendu. La mise en page du PDF a son propre fichier
+//  (`organigrammePdf.test.js`) — jsdom ne sait rien du papier.
+const pdfRecu = vi.hoisted(() => ({ appels: [], fichiers: [] }))
+vi.mock('../../lib/organigrammePdf', () => ({
+  ecrireOrganigrammePdf: (arbre, contexte) => {
+    pdfRecu.appels.push({ arbre, contexte })
+    return { save: (nom) => pdfRecu.fichiers.push(nom) }
+  },
+  nomFichierOrganigramme: (entreprise) => `organigramme-${entreprise || 'sans-nom'}.pdf`,
+}))
+
 import OrganigrammeVue from '../../components/organigramme/OrganigrammeVue'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -480,5 +493,51 @@ describe('les deux modes de vue', () => {
     //  a plus de cadre : l'information doit rester sur la carte elle-même.
     const binta = carte('Binta Responsable')
     expect(binta.textContent).toContain('Responsable')
+  })
+
+  it('⚠️ le PDF emporte l’arbre ENTIER, y compris ce que l’écran a replié', async () => {
+    //  Le défaut d'origine était des noms qu'on ne voyait pas. Le papier ne
+    //  doit pas répéter ça : on replie tout dans l'écran, puis on exporte.
+    await mount()
+    pdfRecu.appels.length = 0
+    pdfRecu.fichiers.length = 0
+
+    const replier = Array.from(host.querySelectorAll('button'))
+      .find((b) => b.textContent.includes('Tout replier'))
+    await act(async () => replier.click())
+    await act(async () => { await Promise.resolve() })
+    //  L'écran est bien replié : plus aucune carte de subordonné visible.
+    const apresRepli = Array.from(host.querySelectorAll('.org-carte')).length
+
+    const bouton = Array.from(host.querySelectorAll('button'))
+      .find((b) => b.textContent.trim() === 'PDF')
+    expect(bouton).toBeTruthy()
+    expect(bouton.disabled).toBe(false)
+    await act(async () => bouton.click())
+    await act(async () => { await Promise.resolve() })
+
+    expect(pdfRecu.appels).toHaveLength(1)
+    const { arbre } = pdfRecu.appels[0]
+    const tousLesNoms = JSON.stringify(arbre)
+    //  Awa est le sommet ; Binta sous elle, Célestin sous Binta. Les trois
+    //  doivent être là — y compris celui que l'écran replié ne montre plus.
+    expect(tousLesNoms).toContain('Awa')
+    expect(tousLesNoms).toContain('Binta')
+    expect(tousLesNoms).toContain('Célestin')
+    //  Et le replay a bien laissé l'écran replié : le PDF n'a rien déplié.
+    expect(Array.from(host.querySelectorAll('.org-carte')).length).toBe(apresRepli)
+  })
+
+  it('le PDF porte le nom de l’entreprise et un fichier daté', async () => {
+    await mount({ nomEntreprise: 'EN-NOUS' })
+    pdfRecu.appels.length = 0
+    pdfRecu.fichiers.length = 0
+    const bouton = Array.from(host.querySelectorAll('button'))
+      .find((b) => b.textContent.trim() === 'PDF')
+    await act(async () => bouton.click())
+    await act(async () => { await Promise.resolve() })
+
+    expect(pdfRecu.appels[0].contexte.entreprise).toBe('EN-NOUS')
+    expect(pdfRecu.fichiers).toEqual(['organigramme-EN-NOUS.pdf'])
   })
 })
