@@ -53,11 +53,36 @@ export const SOURCES_BJ = Object.freeze([
     url: 'https://anssfd.bj/wp-content/uploads/2023/12/Benin-Code-du-travail.pdf',
     url_secours: 'https://preprodmtfp.gouv.bj/pprod-sitewebapi/storage/docs/2411050055-881pdf.pdf',
     editeur: 'Ministère du Travail et de la Fonction publique (Bénin)',
+    /*  🚧 ROUND 187 — LA LECTURE VA JUSQU'À L'ARTICLE 222, PAS 180.
+
+        ⚠️ CE QUI MANQUAIT, ET CE QUE ÇA COÛTAIT.
+           La fiche déclarait avoir lu « articles 1 à 180 ». Les articles 221
+           et 222 — la PÉRIODICITÉ DE PAIEMENT et le DÉLAI DE HUIT JOURS —
+           sont au-delà. Ils n'étaient donc nulle part dans le produit, et
+           une entreprise qui paie le 15 du mois suivant violait la loi sans
+           qu'aucun écran ne le lui dise. C'est le même défaut que le plafond
+           journalier du round 185 : une règle qui existe, que le produit
+           ignore, et que personne ne signale.
+
+        ⚠️ DEUX PDF, DEUX MOITIÉS DU TEXTE, ET C'EST DIT.
+           Le PDF anssfd.bj porte 141-173 verbatim mais s'arrête avant la fin.
+           Le PDF déposé à l'Assemblée nationale (legibenin) porte 1 à 222 en
+           entier. Les deux ont été lus ; là où ils se recouvrent, ils sont
+           d'accord — ce qui est rare et vaut d'être noté.
+
+        ⚠️ DEUX ARTICLES DU TITRE 5 CHANGENT UNE DÉCISION DE PRODUIT.
+           L'article 222 interdit de reporter au mois suivant le paiement de
+           ce qui est exigible au titre du mois. La solution « on décale la
+           période de paie » est donc ILLÉGALE, et elle a été écartée. Voir
+           src/lib/rappelCloturePaie.js, qui porte l'interprétation retenue. */
     lu:
-      'Articles 1 à 180, dont 141 à 173 cités VERBATIM dans le PDF anssfd.bj : '
-      + 'durée du travail (141-152), travail de nuit (153-155), repos hebdomadaire '
-      + 'et jours fériés (156-157), congés payés (158-165), femmes et enfants '
-      + '(166-173).',
+      'Articles 1 à 222. Les articles 141 à 173 sont cités VERBATIM dans le PDF '
+      + 'anssfd.bj : durée du travail (141-152), travail de nuit (153-155), repos '
+      + 'hebdomadaire et jours fériés (156-157), congés payés (158-165), femmes et '
+      + 'enfants (166-173). Les articles 207 à 222 (titre 5, « Du salaire ») sont '
+      + 'lus dans le PDF déposé à l’Assemblée nationale : détermination du salaire '
+      + '(207-214), retenues (215-219), PAIEMENT DU SALAIRE (220-222).',
+    url_texte_complet: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf',
     ne_dit_pas: [
       "L'article 167 ne relève pas du droit béninois : c'est le comité de sécurité et "
         + "d'hygiène du code de la RDC. Le registre d'employeur est à l'article 285.",
@@ -112,6 +137,21 @@ export const SOURCES_BJ = Object.freeze([
       'Le décompte hebdomadaire n’est pas écrit dans l’article 147 : il se '
         + 'déduit de l’article 142, qui fixe la durée légale PAR SEMAINE, que '
         + 'la numérotation « 41e à 48e heure » vient découper.',
+      //  🚧 ROUND 187 — CE QUE LA LOI NE TRANCHE PAS, ET QU'IL NE FAUT PAS INVENTER.
+      "Aucun article ne règle la SEMAINE À CHEVAL sur deux mois. L'article 147 "
+        + "compte à la semaine, l'article 222 exige le paiement dans les huit "
+        + 'jours du mois travaillé : quand une semaine traverse la fin du mois, '
+        + 'les deux ne peuvent pas être satisfaits ensemble. Le produit retient '
+        + 'un provisoire puis un solde, et le PRÉSENTE COMME UNE INTERPRÉTATION '
+        + '(src/lib/rappelCloturePaie.js) — jamais comme un texte.',
+      "L'article 222 fixe un DÉLAI (huit jours), pas une DATE. Une entreprise "
+        + 'qui paie le 28 du mois travaillé est en avance ; une entreprise qui '
+        + 'paie le 5 du mois suivant est dans les délais ; le 15 du mois suivant '
+        + 'est hors délai. Le produit doit calculer, pas supposer.',
+      "L'article 221 réserve des « usages établis » de périodicité différente, "
+        + '« déterminés par arrêté du ministre chargé du travail ». Cet arrêté '
+        + "n'a pas été lu : le produit applique la règle générale (un mois) et "
+        + "ne prétend pas qu'aucune dérogation n'existe.",
       //  ⚠️ MANQUE TROUVÉ EN LISANT L'ARTICLE 145 EN ENTIER.
       'L’article 145, alinéa 1, PRORATISE le contingent de 240 h : « Pour les '
         + 'salariés employés à durée déterminée une partie de l’année '
@@ -1328,6 +1368,131 @@ const OBLIGATIONS_CONDITIONS_BJ = [
       "L'article 158 exclut du décompte les absences pour accident du travail, "
         + "maladie professionnelle, repos de couches (art. 170) et maladie "
         + 'constatée dans la limite de six mois.',
+    ],
+  },
+
+  /*  🚧 ROUND 187 — LE DOMAINE QUI MANQUAIT : LE PAIEMENT DU SALAIRE.
+      ⚠️ CE DOMAINE N'EXISTAIT PAS, ET C'ÉTAIT UN TROU COÛTEUX.
+         Le produit savait calculer un bulletin, un taux, une retenue. Il ne
+         savait pas dire QUAND la loi exige de payer — alors qu'il stocke un
+         `preferred_payment_day` par salarié, à 28 par défaut. Une entreprise
+         qui choisit « le 15 du mois suivant » viole l'article 222 de sept
+         jours, et rien ne le lui disait.
+      ⚠️ LES ARTICLES 220 À 222 SONT LUS VERBATIM dans le PDF de l'Assemblée
+         nationale. Ce sont les seuls du titre 5 qui portent une OBLIGATION de
+         calendrier ; le reste du titre 5 règle la détermination du salaire et
+         les retenues, déjà couvertes par `retenue_sur_salaire`. */
+  {
+    cle: 'paiement_salaire_bj',
+    domaine: 'paiement_salaire',
+    libelle: 'Périodicité et délai de paiement du salaire',
+    etat: ETAT_PAYS.PLANCHER_LEGAL,
+    autorite: NATURE.LOI,
+    sources: ['code_travail'],
+    forme: {
+      type: FORME_DECLARATION.DOCUMENT_LIBRE,
+      regles: [
+        {
+          cle: 'periodicite_mensuelle',
+          libelle: 'Périodicité maximale de paiement',
+          valeur: 1,
+          unite: 'mois',
+          article: 'art. 221',
+          //  ⚠️ Le texte dit « à intervalles réguliers ne pouvant excéder […]
+          //     un mois ». Ce n'est pas « une fois par mois à date fixe » :
+          //     c'est un INTERVALLE MAXIMAL. Un employeur qui paie le 2 puis le
+          //     28 respecte les deux délais et viole la régularité.
+          portee:
+            'travailleurs rémunérés au mois — les travailleurs payés à l’heure '
+            + 'relèvent de quinze jours',
+          texte:
+            'le salaire doit être payé à intervalles réguliers ne pouvant excéder '
+            + 'quinze jours pour les travailleurs dont la rémunération est stipulée '
+            + 'à l’heure, et un mois pour les travailleurs dont la rémunération est '
+            + 'stipulée au mois',
+        },
+        {
+          cle: 'periodicite_horaire',
+          libelle: 'Périodicité maximale — rémunération à l’heure',
+          valeur: 15,
+          unite: 'jours',
+          article: 'art. 221',
+        },
+        {
+          cle: 'delai_apres_fin_de_mois',
+          libelle: 'Délai de paiement après la fin du mois travaillé',
+          valeur: 8,
+          unite: 'jours',
+          article: 'art. 222',
+          //  ⚠️ C'EST LA RÈGLE QUI A CHANGÉ LA DÉCISION DU ROUND 186.
+          //     Le décalage de période de paie (« juin ne paie que les semaines
+          //     finies ») reportait au mois suivant des sommes exigibles au
+          //     titre de juin : sept jours de retard au minimum, un mois en
+          //     pratique. L'article 222 l'interdit. Voir
+          //     src/lib/rappelCloturePaie.js.
+          texte:
+            'Les paiements mensuels doivent être effectués au plus tard huit jours '
+            + 'après la fin du mois de travail qui donne droit au salaire.',
+        },
+        {
+          cle: 'acompte_sur_demande',
+          libelle: 'Acompte à la demande du salarié, au bout de quinze jours',
+          valeur: 50,
+          unite: 'pour cent de la quotité mensuelle de base',
+          article: 'art. 221',
+          nature: 'droit_du_salarie',
+          //  ⚠️ Ce n'est pas une tolérance de l'employeur : c'est un droit du
+          //     salarié qui en fait la demande, et la situation doit être
+          //     « apurée lors du paiement immédiatement consécutif ».
+          texte:
+            'Ces derniers peuvent toutefois recevoir sur leur demande, au bout de '
+            + 'quinze jours, un acompte portant au plus sur la moitié de la quotité '
+            + 'mensuelle de leur rémunération de base',
+        },
+      ],
+      /*  ⚠️ CE QUE LE TEXTE NE DIT PAS, ET QU'UN ÉCRAN NE DOIT PAS INVENTER. */
+      non_fixe_par_la_loi: [
+        {
+          cle: 'semaine_a_cheval',
+          libelle: 'Le sort des heures sup d’une semaine à cheval sur deux mois',
+          motif:
+            "Aucun article ne le règle. L'article 147 compte à la semaine, "
+            + "l'article 222 exige le paiement dans les huit jours : les deux ne "
+            + 'peuvent pas être satisfaits ensemble quand une semaine traverse la '
+            + 'fin du mois. Le produit retient un provisoire puis un solde, et le '
+            + 'présente comme une INTERPRÉTATION (src/lib/rappelCloturePaie.js).',
+        },
+        {
+          cle: 'date_de_paie',
+          libelle: 'La date de paie dans le mois',
+          motif:
+            "L'article 222 fixe un DÉLAI, pas une date. Le 28 du mois travaillé, "
+            + "le 5 du mois suivant : les deux sont conformes. C'est l'intervalle "
+            + 'entre deux paies qui est contraint, pas le quantième.',
+        },
+        {
+          cle: 'usages_derogatoires',
+          libelle: 'Périodicités dérogatoires par usage',
+          motif:
+            "L'article 221 réserve des « usages établis » de périodicité "
+            + 'différente, « déterminés par arrêté du ministre chargé du travail ». '
+            + "Cet arrêté n'a pas été lu : le produit applique la règle générale "
+            + "et ne prétend pas qu'aucune dérogation n'existe.",
+        },
+      ],
+    },
+    delai: null,
+    destinataires: [],
+    avertissements: [
+      '⚠️ Un bulletin REMIS n’est pas un bulletin PAYÉ. Le produit distingue '
+        + '`sent_at` (remise) et `paid_at` (paiement) depuis le round 155 : '
+        + "c'est `paid_at` qui répond de l'article 222, pas `sent_at`.",
+      '⚠️ Le délai de huit jours court après la fin du MOIS TRAVAILLÉ, pas '
+        + 'après la date d’émission du bulletin. Un bulletin édité le 3 et payé '
+        + 'le 20 est hors délai, même s’il a été édité dans les temps.',
+      '⚠️ Une paie le 31 dans un mois qui compte 30 jours n’existe pas : le '
+        + 'produit ramène le jour au dernier du mois et le DIT, il ne refuse pas '
+        + 'la saisie et ne décale pas silencieusement.',
     ],
   },
 ]

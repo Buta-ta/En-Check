@@ -22,6 +22,10 @@ import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
 import CouvertureAmoEnMasse from '../components/CouvertureAmoEnMasse'
 import DeclarationAmo from '../components/DeclarationAmo'; import RegistrePersonnel from '../components/RegistrePersonnel'; import EncartTrousPaie from '../components/EncartTrousPaie'; import { reglagesPourTrous } from '../lib/listeTrousPaie'; import { fabriquerChargeurSoldes } from '../lib/soldesConges'
+import AlerteJourDePaiement from '../components/paie/AlerteJourDePaiement'
+import ExplicationRappelPaie from '../components/paie/ExplicationRappelPaie'
+import EtatClotureBulletin from '../components/paie/EtatClotureBulletin'
+import PanneauFiscalBulletin from '../components/paie/PanneauFiscalBulletin'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import * as XLSX from 'xlsx'
 import LeaveBalanceService from '../services/leaveBalanceService'
@@ -1577,7 +1581,15 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                         <option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle</option><option value="weekly">Hebdomadaire</option>
                       </select>
                     </div>
-                    <div style={S.formGroup}><FormLabel help="Jour souhaité du mois, de 1 à 31. Enregistrer le profil ne déclenche aucun transfert d’argent.">Jour de paiement</FormLabel><input type="number" min="1" max="31" value={profileForm.preferred_payment_day} onChange={e => setProfileForm(p => ({ ...p, preferred_payment_day: e.target.value }))} style={S.input} /></div>
+                    {/* ⚠️ 187 — ce champ n'était confronté à RIEN. Art. 222. */}
+                    <div style={S.formGroup}>
+                      <FormLabel help="Jour souhaité du mois, de 1 à 31. Enregistrer le profil ne déclenche aucun transfert d’argent.">Jour de paiement</FormLabel>
+                      <input type="number" min="1" max="31" value={profileForm.preferred_payment_day} onChange={e => setProfileForm(p => ({ ...p, preferred_payment_day: e.target.value }))} style={S.input} />
+                      <AlerteJourDePaiement
+                        jourDuMois={profileForm.preferred_payment_day}
+                        mois={periodStart ? periodStart.slice(0, 7) : null}
+                      />
+                    </div>
                   </div>
 
                   {profileForm.payment_method === 'mobile_money' && (
@@ -1821,47 +1833,13 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                             <div style={S.earningsDetail}><p style={S.detailTitle}>Gains ({row.earnings.length})</p><div style={S.detailGrid}>{row.earnings.map((e, ei) => (<div key={ei} style={S.detailLine}><span style={{ color: P.texteDoux, fontSize: 11 }}>{e.label}</span><span style={{ color: P.vert, fontSize: 11, fontWeight: 700 }}>{fmt(e.amount)}</span></div>))}</div></div>
                           )}
 
-                          {row.taxation && (
-                            <div style={S.taxBlock}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                                <Shield size={15} color={P.violet} />
-                                <span style={{ color: P.violetClair, fontSize: 13, fontWeight: 700 }}>Fiscalité & Cotisations</span>
-                                {(row.impot_a_verifier || row.taxation?.impot_a_verifier) && (
-                                  <span style={{
-                                    marginLeft: 'auto',
-                                    padding: '3px 8px',
-                                    borderRadius: 6,
-                                    background: P.ambre12,
-                                    border: `1px solid ${P.ambre14}`,
-                                    color: P.ambre,
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                  }}>
-                                    ⚠️ Simulation provisoire — Barème à vérifier
-                                  </span>
-                                )}
-                              </div>
-                              {(row.avertissement || row.taxation?.avertissement) && (
-                                <div style={{
-                                  display: 'flex',
-                                  alignItems: 'flex-start',
-                                  gap: 8,
-                                  padding: '10px 12px',
-                                  marginBottom: 10,
-                                  borderRadius: 10,
-                                  background: P.ambre2,
-                                  border: `1px solid ${P.ambre13}`,
-                                  color: P.ambreClair,
-                                  fontSize: 12,
-                                  lineHeight: 1.45,
-                                }}>
-                                  <AlertTriangle size={15} color={P.ambre} style={{ flexShrink: 0, marginTop: 2 }} />
-                                  <span>{row.avertissement || row.taxation?.avertissement}</span>
-                                </div>
-                              )}
-                              <BlocFiscalBulletin row={row} S={S} />
-                            </div>
-                          )}
+                          <PanneauFiscalBulletin row={row} S={S} P={P} />
+
+                          {/* ⚠️ 187 — provisoire ou définitif, le bulletin doit le dire. */}
+                          <EtatClotureBulletin etatCloture={row.etat_cloture} />
+
+                          {/* ⚠️ 187 — le rappel, expliqué (ne rend rien s'il n'y en a pas). */}
+                          <ExplicationRappelPaie rappel={row.rappel_periode_precedente} />
 
                           {/* Cumuls annuels */}
                           {empCumul && empCumul.slipCount > 0 && (
