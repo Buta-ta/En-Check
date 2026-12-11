@@ -59,7 +59,7 @@ const MESSAGE_REFUS = 'La modification n’a pas été appliquée : vos droits s
 const MESSAGE_ECHEC = 'La modification n’a pas pu être enregistrée. Rien n’a changé — réessayez.'
 const MESSAGE_RESEAU = 'La base n’a pas répondu. Vérifiez votre connexion, puis réessayez : rien n’a changé.'
 
-const texteErreur = (error, repli = MESSAGE_ECHEC) => {
+const texteErreur = (error, repli = MESSAGE_ECHEC, chaineFautive = '') => {
   const message = String(error?.message || '')
 
   //  ⚠️ « VOS DROITS NE LE PERMETTENT PAS » EST UNE ACCUSATION.
@@ -71,13 +71,21 @@ const texteErreur = (error, repli = MESSAGE_ECHEC) => {
     return MESSAGE_REFUS
   }
 
-  //  Un déclencheur qui refuse une valeur : sa phrase est déjà en français et
-  //  dit exactement ce qui cloche. On la garde, sans l'habiller.
+  //  ⚠️ « CETTE RELATION CRÉERAIT UNE BOUCLE » NE DIT PAS QUI BLOQUE.
+  //  Constaté le 13/12/2026 : le refus tombait sur un rattachement légitime,
+  //  et rien à l'écran ne permettait de savoir QUELLE chaîne formait le
+  //  cycle. La personne n'avait aucun moyen de réparer elle-même. On nomme
+  //  donc la chaîne fautive quand le déclencheur la donne ; sinon on renvoie
+  //  vers le panneau « AU-DESSUS », où elle se lit.
+  const boucle = /créerait une boucle dans les responsabilités/i.test(message)
+  if (boucle && chaineFautive) {
+    return `${chaineFautive} est déjà au-dessus de cette personne : la rattacher fermerait la boucle. Rien n’a changé.`
+  }
   if (/appartiennent à la même entreprise|créerait une boucle|ne peut pas être son propre responsable|réaffectez les responsables/i.test(message)) {
     return `${message} Rien n’a changé.`
   }
   if (/boucle|cycle/i.test(message)) {
-    return 'Cette personne dépend déjà de vous : la rattacher créerait une boucle. Rien n’a changé.'
+    return 'Cette relation fermerait une boucle : l’une des deux personnes est déjà au-dessus de l’autre. Vérifiez la section « AU-DESSUS » avant de réessayer. Rien n’a changé.'
   }
 
   //  Le réseau n'a pas de message : ce n'est pas un refus de droits.
@@ -243,6 +251,29 @@ export default function RattachementPanneau({
     onChanged?.()
   }, [employee?.id, onChanged])
 
+  /*  ⚠️ NOMMER LA CHAÎNE QUI FERME LA BOUCLE.
+   *
+   *  Un refus « créerait une boucle » sans nom oblige à deviner. Ici on
+   *  parcourt la chaîne réelle au-dessus la personne visée, et on rend le
+   *  premier nom qui appartient aussi au chemin de l'autre — c'est-à-dire
+   *  celui par lequel le cycle se ferme. Si le parcours ne trouve rien (la
+   *  boucle vient d'une donnée qu'on ne voit pas, par exemple une ligne
+   *  fonctionnelle), on ne nomme personne : mieux vaut pas de nom qu'un nom
+   *  faux, qui enverrait réparer au mauvais endroit.
+   */
+  const chaineFautiveProposee = () => {
+    const cible = index.parId.get(moi?.id)
+    if (!cible) return ''
+    const vus = new Set()
+    let courant = index.parId.get(cible.manager_employee_id)
+    while (courant && !vus.has(courant.id)) {
+      vus.add(courant.id)
+      if (courant.id === moi.id) return nomComplet(courant)
+      courant = index.parId.get(courant.manager_employee_id)
+    }
+    return ''
+  }
+
   const enregistrer = async (operation, { succes } = {}) => {
     setEtat('saving')
     setErreur('')
@@ -254,7 +285,7 @@ export default function RattachementPanneau({
       return resultat
     } catch (error) {
       setEtat('error')
-      setErreur(texteErreur(error, 'Impossible d’enregistrer cette modification.'))
+      setErreur(texteErreur(error, 'Impossible d’enregistrer cette modification.', chaineFautiveProposee()))
       return null
     }
   }

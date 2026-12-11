@@ -48,6 +48,37 @@ const largeurDe = (noeud) => {
   return Math.max(LARGEUR_CARTE, enfants + ECART_H * (noeud.enfants.length - 1))
 }
 
+/**
+ *  ⚠️ LA LARGEUR DU DESSIN N'EST PAS CELLE DE LA RACINE.
+ *
+ *  `largeurDe(racine)` vaut au moins `LARGEUR_CARTE`, mais un enfant unique
+ *  plus large que son parent ÉTEND le dessin de part et d'autre : les cartes
+ *  enfants sont centrées sous le parent, donc la moitié de l'écart dépasse à
+ *  gauche. C'est exactement ce qui produisait la carte « BALANDILA » rognée,
+ *  et un rectangle à x = -123 mm dans le test. On mesure donc les bornes
+ *  réelles avant de choisir la feuille.
+ */
+const bornesHorizontales = (noeud, centre, acc = { min: Infinity, max: -Infinity }) => {
+  acc.min = Math.min(acc.min, centre - LARGEUR_CARTE / 2)
+  acc.max = Math.max(acc.max, centre + LARGEUR_CARTE / 2)
+  const enfants = noeud.enfants || []
+  if (enfants.length === 0) return acc
+  const largeurEnfants = enfants.reduce((somme, enfant) => somme + largeurDe(enfant), 0)
+    + ECART_H * (enfants.length - 1)
+  let curseur = centre - largeurEnfants / 2
+  for (const enfant of enfants) {
+    const largeur = largeurDe(enfant)
+    bornesHorizontales(enfant, curseur + largeur / 2, acc)
+    curseur += largeur + ECART_H
+  }
+  return acc
+}
+
+const largeurDessinDe = (noeud) => {
+  const { min, max } = bornesHorizontales(noeud, 0)
+  return max - min
+}
+
 /**  Hauteur totale de la descendance : ce qui décide du saut de page. */
 const hauteurDe = (noeud) => {
   if (!noeud.enfants || noeud.enfants.length === 0) return HAUTEUR_CARTE
@@ -125,7 +156,11 @@ const dessinerCarte = (doc, noeud, x, y) => {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(4.9)
   doc.setTextColor(...ARGILE)
-  doc.text(texte(libelleNiveau(noeud.profondeur)).toUpperCase(), x + 2.6, bas - 2.6)
+  //  ⚠️ LE MÊME TITRE QUE L'ÉCRAN. Sans cette ligne, le PDF envoyé en
+  //  réunion porterait « Chef d'équipe » pendant que la carte afficherait
+  //  « Responsable de site » : deux vérités pour un même document.
+  const titre = texte(personne.org_title || libelleNiveau(noeud.profondeur)).toUpperCase()
+  doc.text(titre, x + 2.6, bas - 2.6)
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(4.9)
@@ -189,18 +224,43 @@ export function ecrireOrganigrammePdf(arbreGlobal = [], contexte = {}, { jsPDFCt
   const racines = Array.isArray(arbreGlobal) ? arbreGlobal : []
   //  Le sens de la feuille suit l'arbre : une pyramide est plus large que
   //  haute, une entreprise d'une seule personne n'a pas besoin d'un paysage.
-  const largeurArbre = racines.reduce((somme, r) => somme + largeurDe(r), 0)
-    + ECART_H * Math.max(0, racines.length - 1)
-  const paysage = largeurArbre > 150
+  const largeurArbre = Math.max(
+    ...racines.map(largeurDessinDe),
+    0,
+  )
+  const hauteurArbre = racines.reduce((somme, r) => somme + hauteurDe(r), 0)
+    + (ECART_V + 6) * Math.max(0, racines.length - 1)
 
+  /*  ⚠️ LE FORMAT DOIT CONTENIR L'ARBRE, SINON IL LE COUPE.
+   *  La première version choisissait le sens sur la MÊME largeur A4 et
+   *  posait le dessin à `max(MARGE, centrage)` : un arbre plus large que la
+   *  page sortait par la gauche (carte rognée) et par la droite, sans que
+   *  rien ne le signale — constaté sur la capture du 13/12/2026, où
+   *  « BALANDILA » arrivait tronqué. On calcule donc la taille de feuille
+   *  nécessaire, avec un minimum A4 : un organigramme doit tenir entier sur
+   *  une feuille imprimable, pas déborder du papier. */
+  const largeurA4 = 210
+  const hauteurA4 = 297
+  //  ⚠️ LA MARGE EST COMPTÉE DEUX FOIS, PAS UNE. Le dessin est centré sur la
+  //  page : il occupe `[centre - largeur/2 ; centre + largeur/2]`, donc il
+  //  laisse la même marge à gauche qu'à droite. Majorer d'une seule marge
+  //  laissait 17 mm de débordement à droite (mesuré par le test).
+  const largeurFeuille = Math.max(largeurA4, largeurArbre + MARGE * 3)
+  const hauteurFeuille = Math.max(hauteurA4, hauteurArbre + 50)
+
+  /*  ⚠️ `format: [largeur, hauteur]` SE COMBINE AVEC `orientation` : quand
+   *  `landscape` est demandé, jsPDF prend la plus grande des deux valeurs
+   *  comme largeur. Une feuille de 380 x 297 déclarée « paysage » devient
+   *  donc 380 de large — mais un vrai jsPDF la retourne en 380 x 297 et le
+   *  dessin, calculé pour 380, déborde. On reste en portrait : c'est la
+   *  largeur demandée qui compte, et elle est déjà la bonne. */
   const doc = new jsPDFCtor({
     unit: 'mm',
-    format: 'a4',
-    orientation: paysage ? 'landscape' : 'portrait',
+    format: [largeurFeuille, hauteurFeuille],
+    orientation: 'portrait',
   })
   const largeurPage = doc.internal.pageSize.getWidth()
   const hauteurPage = doc.internal.pageSize.getHeight()
-  const utile = largeurPage - MARGE * 2
 
   const entete = () => {
     doc.setFont('helvetica', 'bold')
@@ -246,8 +306,29 @@ export function ecrireOrganigrammePdf(arbreGlobal = [], contexte = {}, { jsPDFCt
       entete()
       y = 32
     }
-    const largeur = largeurDe(racine)
-    const x = Math.max(MARGE, (largeurPage - largeur) / 2)
+    //  ⚠️ ON DESSINE DEPUIS LA CARTE, MAIS ON CENTRE LE DESSIN ENTIER.
+    //  `largeurDe` ignore ce qui déborde d'un enfant plus large que son
+    //  parent. On décale donc l'origine de la carte de ce débordement à
+    //  gauche, sinon la branche de gauche sort de la feuille.
+    /*  ⚠️ CE QU'ON CENTRE EST LE DESSIN, AUTOUR DU CENTRE DE LA CARTE.
+     *
+     *  `bornesHorizontales` mesure les bords RELATIVEMENT AU CENTRE de la
+     *  carte de tête (les enfants sont centrés sous leur parent, donc un
+     *  enfant plus large que lui déborde des deux côtés). Confondre ce
+     *  centre avec le bord gauche de la carte poussait tout le dessin de
+     *  `LARGEUR_CARTE / 2` vers la droite : la dernière carte sortait à
+     *  390 mm sur une feuille de 380, donc rognée à l'impression —
+     *  exactement le « BALANDILA » coupé de la capture du 13/12/2026.
+     *
+     *  On cherche donc d'abord le CENTRE `c` qui laisse la marge à gauche,
+     *  puis on en déduit le bord gauche de la carte. */
+    const bornes = bornesHorizontales(racine, 0)
+    const largeurDessin = bornes.max - bornes.min
+    const centre = Math.max(
+      MARGE - bornes.min,
+      largeurPage / 2 - (bornes.min + bornes.max) / 2,
+    )
+    const x = centre - LARGEUR_CARTE / 2
     dessinerBranche(doc, racine, x, y)
     y += hauteur + ECART_V + 6
   }
