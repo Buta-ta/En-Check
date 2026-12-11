@@ -434,6 +434,14 @@ describe('les deux modes de vue', () => {
     const enfants = branche.querySelector('.org-enfants')
     expect(enfants).toBeTruthy()
     expect(enfants.textContent).toContain('Emma BAYLE')
+    //  ⚠️ LE DÉFAUT DE #556, vu ici (13/12/2026) : `querySelector` trouvait
+    //  les enfants même quand ils étaient NICHEÉS dans `.org-noeud`, ce div
+    //  étant un flex EN LIGNE (carte + bouton rattachement). Résultat dans le
+    //  navigateur : Emma à CÔTÉ d'Hippo, en décalage de 30 px — une rangée,
+    //  pas une pyramide. jsdom ne calcule aucune mise en page, donc seul le
+    //  PARENT DIRECT peut témoigner de l'axe vertical.
+    expect(enfants.parentElement).toBe(branche)
+    expect(enfants.closest('.org-noeud')).toBeNull()
     //  Elle n'est pas une seconde racine : une seule tête dans la pyramide.
     expect(host.querySelectorAll('.org-racines--pyramide > .org-branche').length).toBe(1)
   })
