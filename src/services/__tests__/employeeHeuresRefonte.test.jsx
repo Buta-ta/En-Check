@@ -22,6 +22,20 @@ vi.mock('../../lib/db', () => ({ db:() => ({
     return q
   },
 }) }))
+//  ⚖️ ROUND 184 — l'écran lit désormais le seuil d'appariement en base
+//  (`chargerSeuilsPointage`), qui importe `lib/supabase` dynamiquement. Sans ce
+//  mock, la lecture partait sur un vrai client et l'écran restait sur
+//  « Chargement… ». On sert la même table que le `db` simulé ci-dessus.
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    from: table => ({
+      select: () => ({
+        or: async () => ({ data: table === 'encheck_reglages_pointage' ? [] : [], error: null }),
+        is: async () => ({ data: [], error: null }),
+      }),
+    }),
+  },
+}))
 vi.mock('../../services/featureService', async importOriginal => {
   const original = (await importOriginal()).default
   return { default: {

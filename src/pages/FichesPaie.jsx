@@ -580,7 +580,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       const rows = await Promise.all(
         sourceData.employees.map(async (emp) => {
           const profile = profiles.find(p => p.employee_id === emp.id) || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
-          const enCheckData = PayrollService.getEmployeeEnCheckData(emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings, sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap, periodStart, periodEnd, { countryCode: sourceData.countryCode })
+          const enCheckData = PayrollService.getEmployeeEnCheckData(emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings, sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap, periodStart, periodEnd, { countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage })
           const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([
             PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
             PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd),

@@ -107,7 +107,8 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
       const enCheckData = PayrollService.getEmployeeEnCheckData(
         emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings,
         sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
-        periodStart, periodEnd, { countryCode: sourceData.countryCode },
+        periodStart, periodEnd,
+        { countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage || null },
       )
 
       const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([

@@ -667,24 +667,21 @@ export default function OvertimeDashboard({
                           ? ` · ${day.holidayName || 'Jour férié'}`
                           : ''}
                       </h3>
-                      {/*  ⚖️ LE REFUS SE LIT AVANT LES CHIFFRES.
-                              Un jour dont le planning ne permet pas de
-                              calculer n'a pas « 0 heure sup. » : il n'a pas
-                              de seuil. Afficher quatre lignes de zéros
-                              laisserait croire à une journée sans dépassement
-                              alors qu'aucun calcul n'a eu lieu. */}
-                      {day.overtime.refus ? (
+                      {/*  ⚖️ LE SEUIL RÉSOLU SE DIT AVANT LES CHIFFRES.
+                              Quand le planning est incomplet, le calcul ne
+                              s'arrête plus : il applique le seuil de
+                              l'entreprise et on DIT d'où il vient. Un chiffre
+                              juste sans sa provenance reste un chiffre qu'on
+                              ne peut pas corriger. */}
+                      {day.overtime.resolution ? (
                         <p className="ot-refus" role="status">
-                          <strong>Calcul refusé — {day.overtime.refus.motif}</strong>
-                          {day.totalSecondes > 0 && (
-                            <span>
-                              {' '}Temps pointé sur la journée :{' '}
-                              {duration(day.totalSecondes)}. Il n'est ni payé
-                              ni majoré tant que le planning n'est pas complet.
-                            </span>
-                          )}
+                          <strong>
+                            Seuil de{' '}
+                            {day.overtime.resolution.seuilAppliqueHeures} h
+                            appliqué — {day.overtime.resolution.motif}
+                          </strong>
                         </p>
-                      ) : (
+                      ) : null}
                       <dl>
                         <div>
                           <dt>Travaillé</dt>
@@ -708,7 +705,6 @@ export default function OvertimeDashboard({
                           <dd>{duration(day.overtime.overtimeMajorSeconds)}</dd>
                         </div>
                       </dl>
-                      )}
                     </article>
                   ))}
                 </div>
