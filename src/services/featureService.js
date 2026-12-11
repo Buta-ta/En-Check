@@ -1097,7 +1097,7 @@ class FeatureService {
     return (parts[0] || 0) * 60 + (parts[1] || 0)
   }
 
-  static calculateEmployeeScheduleContractualSeconds(employeeSchedule, dateStr) {
+  static calculateEmployeeScheduleContractualSeconds(employeeSchedule, dateStr, options = {}) {
     if (!employeeSchedule) return null
 
     const planningDay = this.getPlanningDayFromDate(dateStr)
@@ -1105,50 +1105,99 @@ class FeatureService {
     // Horaires personnalisés employé
     if (employeeSchedule.use_custom_hours) {
       //  ═══════════════════════════════════════════════════════════════════
-      //  ⚖️ « HORAIRES PERSONNALISÉS » SANS HEURES : ON REFUSE, ON N'INVENTE PAS
+      //  ⚖️ « HORAIRES PERSONNALISÉS » SANS HEURES : ON RÉSOUT, ON NE BLOQUE PLUS
       //  ═══════════════════════════════════════════════════════════════════
       //
-      //  ⚠️ LE DÉFAUT, CONSTATÉ SUR LES DONNÉES RÉELLES (En-Nous, décembre 2026).
-      //     Les deux salariés avaient `use_custom_hours = true` avec des heures
-      //     de début et de fin VIDES. Le calcul faisait `fin − début`, soit
-      //     `0 − 0 = 0` minute, et rendait un seuil de 0 seconde. Or
-      //     `heures sup = travaillé − seuil` : avec un seuil nul, TOUTE heure
-      //     travaillée devenait supplémentaire. L'écran affichait donc
-      //     25 h 34 d'heures sup pour 25 h 34 de travail — les deux colonnes
-      //     identiques, ce qui était le symptôme visible.
+      //  ⚠️ HISTOIRE DU DÉFAUT (round 183, puis 184).
       //
-      //  ⚠️ POURQUOI UN REFUS ET PAS UN REPLI SUR 8 H.
-      //     `daily_threshold = 8` existe bien dans les réglages de l'entreprise,
-      //     et un repli silencieux aurait « marché ». Mais il aurait payé des
-      //     heures sur un seuil que personne n'a choisi pour CE salarié : le
-      //     planning dit « cette personne travaille 08:00-17:00 » et il n'en
-      //     sait rien. Un chiffre plausible et faux est plus dangereux qu'un
-      //     refus, parce qu'il ne se voit pas.
+      //     ROUND 183 — le seuil valait ZÉRO, en silence. Les deux salariés
+      //     d'En-Nous avaient `use_custom_hours = true` avec début et fin
+      //     vides : `fin − début = 0`. Or `heures sup = travaillé − seuil`,
+      //     donc TOUTE heure travaillée devenait supplémentaire. L'écran
+      //     affichait 25 h 34 travaillées ET 25 h 34 d'heures sup.
       //
-      //  ⚠️ CE QUI COMPTE COMME INCOMPLET. Il faut un début ET une fin. Une
-      //     pause déclarée sans heures de pause ne bloque pas : elle ne sert
-      //     qu'à défalquer, et son absence ne fabrique pas de seuil faux.
+      //     ROUND 183 (correctif) — on a REFUSÉ de calculer. Juste pour le
+      //     seuil, mais trop brutal pour l'utilisateur : le 10/12, Hippo
+      //     avait 16 h 53 réellement pointées, et l'écran lui répondait
+      //     « calcul refusé » alors que ses heures étaient connues et justes.
+      //
+      //     ROUND 184 — DÉCISION DU FONDATEUR : on ne bloque plus. On RÉSOUT.
+      //
+      //  ⚠️ POURQUOI LE REFUS ÉTAIT FAUX. Ce que l'absence des heures de
+      //     planning empêche de calculer, c'est la MARGE entre le travaillé et
+      //     le contrat — pas les heures travaillées elles-mêmes. Or ce sont
+      //     elles qu'on refusait de traiter. Un pointage complet n'a pas
+      //     besoin d'un planning pour être vrai.
+      //
+      //  ⚠️ LA RÉSOLUTION, DANS L'ORDRE — aucune ne devine.
+      //
+      //     a) Une fin AVANT le début = saisie impossible → repli sur le seuil
+      //        de l'entreprise (`daily_threshold`, 8 h ici), MARQUÉ.
+      //     b) Début présent, fin absente → on ne peut pas connaître la durée
+      //        prévue, mais on sait QUAND la personne devait commencer. Si son
+      //        pointage dépasse 6 h, elle a travaillé une journée entière : on
+      //        retient le seuil de l'entreprise, MARQUÉ.
+      //     c) Ni début ni fin → seuil de l'entreprise, MARQUÉ.
+      //
+      //     Dans les trois cas, `resolution` porte la provenance. L'écran
+      //     affiche le seuil utilisé ET son origine : l'utilisateur voit
+      //     « 8 h (seuil de l'entreprise, planning incomplet) » et peut
+      //     corriger. Rien n'est inventé en silence.
+      //
+      //     ⚠️ 6 h n'est pas un seuil légal : c'est la durée au-delà de
+      //        laquelle une présence ne peut plus être une demi-journée. Le
+      //        Bénin impose 20 min de pause après 6 h consécutives
+      //        (art. 157) — en deçà, on reste dans l'épisodique.
       const debutCustom = employeeSchedule.custom_start_time
       const finCustom = employeeSchedule.custom_end_time
-      if (!debutCustom || !finCustom) {
+
+      //  ⚠️ DEUX CAUSES DIFFÉRENTES, ET ELLES NE SE CORRIGENT PAS PAREIL :
+      //     - il MANQUE une borne (rien à saisir d'existant) ;
+      //     - les bornes existent mais la plage est IMPOSSIBLE (fin ≤ début).
+      //     Les traiter ensemble faisait dire « incomplets » à un planning
+      //     complet mais incohérent — et Masquer la vraie erreur.
+      const plageInvalide = Boolean(
+        debutCustom && finCustom
+        && this.parseTimeToMinutes(finCustom) <= this.parseTimeToMinutes(debutCustom),
+      )
+
+      if (!debutCustom || !finCustom || plageInvalide) {
+        //  ⚠️ SECONDES, pas minutes. `dailyThreshold` est en heures (8) ;
+        //     `contractualSeconds` doit être en secondes. Passer par un
+        //     parseur de « HH:MM » ici donnerait 1152 s au lieu de 28800 s —
+        //     un seuil de 19 minutes, et des heures sup sur toute la journée.
+        const seuilEntreprise = Math.max(
+          0,
+          (Number(options?.dailyThreshold) || 8) * 3600,
+        )
+        const heuresTravaillees = (Number(options?.totalWorkedSeconds) || 0) / 3600
+        const journéeEntière = heuresTravaillees >= 6
+
         return {
-          contractualSeconds: 0,
+          contractualSeconds: seuilEntreprise,
           isWorkDay: true,
-          scheduleSource: 'employee_custom_incomplet',
+          scheduleSource: 'employee_custom_resolu',
           schedule: employeeSchedule,
-          //  `refus` est ce que l'écran lit pour barrer le calcul et dire
-          //  pourquoi. Le jour reste VISIBLE : le faire disparaître serait
-          //  répéter le défaut qu'on répare.
-          refus: {
-            code: 'horaires_incomplets',
-            motif:
-              'Horaires personnalisés incomplets : il manque l’heure de début '
-              + 'ou de fin de journée. Tant qu’elles ne sont pas renseignées, '
-              + 'aucune heure supplémentaire n’est calculée pour ce salarié.',
+          resolution: {
+            code: plageInvalide
+              ? 'plage_invalide'
+              : journéeEntière
+                ? 'seuil_entreprise_journee_entiere'
+                : 'seuil_entreprise_planning_incomplet',
+            //  Le seuil de l'entreprise est un CHOIX de l'employeur, pas une
+            //  invention : il est légitime. Ce qui manque, c'est le planning
+            //  individuel — et c'est ce que le message demande de corriger.
+            motif: plageInvalide
+              ? 'Horaires personnalisés incohérents (la fin précède le début) : '
+                + 'le seuil de l’entreprise est appliqué à la place.'
+              : 'Horaires personnalisés incomplets : le seuil de l’entreprise '
+                + 'est appliqué à la place. Renseignez le début et la fin de '
+                + 'journée pour que le calcul suive le planning.',
             champs: [
               ...(!debutCustom ? ['custom_start_time'] : []),
               ...(!finCustom ? ['custom_end_time'] : []),
             ],
+            seuilAppliqueHeures: seuilEntreprise / 3600,
           },
         }
       }
@@ -1345,26 +1394,17 @@ class FeatureService {
     }
 
     // 1. Priorité planning employé
-    const employeeScheduleResult = this.calculateEmployeeScheduleContractualSeconds(employeeSchedule, dateStr)
+    const employeeScheduleResult = this.calculateEmployeeScheduleContractualSeconds(
+      employeeSchedule,
+      dateStr,
+      { dailyThreshold: config.daily_threshold, totalWorkedSeconds },
+    )
     if (employeeScheduleResult) {
-      //  ⚖️ UN PLANNING QUI NE PERMET PAS DE CALCULER ARRÊTE TOUT ICI.
-      //     Le calcul ne reçoit ni seuil ni barème : il rend zéro heure sup.
-      //     ET le motif, que l'écran doit afficher. Rendre 0 en silence serait
-      //     reproduire le défaut d'origine sous une autre forme.
-      if (employeeScheduleResult.refus) {
-        return {
-          overtimeSeconds: 0,
-          overtimeMajorSeconds: 0,
-          totalOvertimeSeconds: 0,
-          rateApplied: 0,
-          rateMajorApplied: 0,
-          hasOvertime: false,
-          contractualSeconds: 0,
-          thresholdSource: employeeScheduleResult.scheduleSource,
-          refus: employeeScheduleResult.refus,
-          appliedSchedule: employeeScheduleResult.schedule,
-        }
-      }
+      //  ⚖️ UN PLANNING INCOMPLET NE BLOQUE PLUS : IL EST RÉSOLU ET MARQUÉ.
+      //     (Round 184 — décision du fondateur.) On calcule avec le seuil de
+      //     l'entreprise, et on garde `resolution` pour que l'écran dise D'OÙ
+      //     vient le seuil appliqué. Le calcul continue normalement plus bas.
+      const resolution = employeeScheduleResult.resolution || null
       if (!employeeScheduleResult.isWorkDay) {
         return {
           ...this.calculateOvertimeFromThreshold(
@@ -1391,6 +1431,9 @@ class FeatureService {
           employeeScheduleResult.scheduleSource
         ),
         appliedSchedule: employeeScheduleResult.schedule,
+        //  ⚠️ `resolution` voyage jusqu'à l'écran. `null` quand le planning
+        //     était complet : il n'y a alors rien à signaler.
+        resolution,
       }
     }
 

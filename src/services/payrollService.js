@@ -11,7 +11,7 @@ import TaxationService from './taxationService'
 import CurrencyService from './currencyService'
 import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
-import { SEUILS_PAR_DEFAUT, filtrerPointagesPayables } from './seuilsPointage'
+import { minutesTravailleesParJour } from './minuteJournee'
 import jsPDF from 'jspdf'
 import { texteImprimable } from '../utils/textePdf'
 import autoTable from 'jspdf-autotable'
@@ -825,12 +825,51 @@ class PayrollService {
         .eq('id', enterpriseId)
         .maybeSingle()
 
+      //  ⚖️ LES SEUILS DE POINTAGE, CEUX QUE LA PAGE POINTAGE APPLIQUE DÉJÀ.
+      //
+      //  ⚠️ LE DÉFAUT, CONSTATÉ LE 24/10/2026 SUR LES DONNÉES RÉELLES.
+      //     En-Nous avait posé en base, le 16/10, un réglage motivé noir sur
+      //     blanc :
+      //
+      //       appariement_heures = 20
+      //       « gardes réelles au-delà de 16 h (sortie après minuit).
+      //         Cas déclencheur : ENN-0002 — 15/10 08:54:39 → 16/10 01:14
+      //         = 16 h 19. »
+      //
+      //     La page Pointages lit ce réglage (`chargerSeuilsPointage`) et
+      //     affichait donc 16 h 53 pour la journée du 10/12. La PAIE, elle,
+      //     n'en savait rien : `calculateWorkedMinutesByDay` était appelé sans
+      //     seuils, donc avec le défaut de 16 h — et cette même journée valait
+      //     ZÉRO minute au bulletin.
+      //
+      //     Un salarié, un jour, deux vérités : l'écran disait 16 h 53, le
+      //     bulletin payait 0. Le réglage existait, il n'était pas lu par la
+      //     seule chose qui écrit de l'argent.
+      //
+      //  ⚠️ Un échec de lecture ne bloque pas la paie : on garde les seuils
+      //     par défaut, et le calcul se fait comme avant. Le risque inverse —
+      //     refuser d'établir un bulletin parce qu'une table de réglages est
+      //     indisponible — serait pire que le défaut qu'on corrige.
+      let seuilsPointage = null
+      try {
+        const { chargerSeuilsPointage } = await import('./seuilsPointage')
+        seuilsPointage = await chargerSeuilsPointage(enterpriseId)
+      } catch (errSeuils) {
+        console.warn(
+          'Seuils de pointage illisibles pour', enterpriseId,
+          '— calcul avec les seuils par défaut.', errSeuils,
+        )
+      }
+
       return {
         employees: employeesRes.data || [],
         attendances: attendancesRes.data || [],
         absences: absencesRes.data || [],
         overtimeSettings,
         countryCode: ent?.country_code || null,
+        //  Les seuils lus ci-dessus, transmis à la paie. `null` = valeurs par
+        //  défaut de `calculateWorkedMinutesByDay`, jamais « pas de seuil ».
+        seuilsPointage,
         schedules: schedules || [],
         holidays: holidays || [],
         holidaySet: HolidayService.buildHolidaySet(holidays || []),
@@ -855,68 +894,21 @@ class PayrollService {
   //  options.seuils : seuils de pointage (`encheck_reglages_pointage`). Aucun seuil
   //  n'est plus écrit en dur ici — voir src/services/seuilsPointage.js.
   static calculateWorkedMinutesByDay(employeeId, allAttendances, options = {}) {
-    const APPARIEMENT_H =
-      Number(options?.seuils?.appariementHeures) || SEUILS_PAR_DEFAUT.appariementHeures
-
-    const empAttendances = filtrerPointagesPayables(allAttendances || [])
-      .filter(a => a.employee_id === employeeId)
-      // ═══ doctrine arbitrage n°1 §4.1 : « on invente, on marque, on n'encaisse pas »
-      // Une sortie ESTIMÉE (`is_auto_closed`) n'est pas un badge : elle ne doit
-      // entrer dans un bulletin que validée par un humain (`estimation_validee_le`).
-      // Une estimation remplacée par un vrai pointage, et un pointage neutralisé
-      // comme double scan QR, sortent aussi du calcul.
-      // AVANT : la clôture automatique payait jusqu'à 14 h par nuit oubliée, sans
-      // qu'aucun humain ait jamais regardé la ligne.
-      .sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
-
-    const dateSet = new Set(empAttendances.map(a => a.check_time.split('T')[0]))
-    const dailyMinutes = {}
-
-    dateSet.forEach(dateStr => {
-      const startOfDay = new Date(`${dateStr}T00:00:00Z`)
-      const endOfNextDay = new Date(startOfDay)
-      endOfNextDay.setUTCDate(endOfNextDay.getUTCDate() + 1)
-      endOfNextDay.setUTCHours(14, 0, 0, 0)
-
-      const relevantAttendances = empAttendances.filter(att => {
-        const t = new Date(att.check_time)
-        return t >= startOfDay && t <= endOfNextDay
-      })
-
-      let totalSeconds = 0
-      let currentIn = null
-      let validPairs = []
-
-      for (let i = 0; i < relevantAttendances.length; i++) {
-        const pt = relevantAttendances[i]
-        const ptDate = new Date(pt.check_time)
-        const pointageDateStr = pt.check_time.split('T')[0]
-
-        if (pt.check_type === 'in') {
-          let isValidIn = false
-          if (pointageDateStr === dateStr) {
-            isValidIn = true
-          } else if (validPairs.length > 0) {
-            const lastOutTime = new Date(validPairs[validPairs.length - 1].out.check_time)
-            const diffHours = (ptDate - lastOutTime) / (1000 * 60 * 60)
-            if (diffHours < 8) isValidIn = true
-          }
-          currentIn = isValidIn ? pt : null
-        } else if (pt.check_type === 'out' && currentIn) {
-          const inDate = new Date(currentIn.check_time)
-          const diffHours = (ptDate - inDate) / (1000 * 60 * 60)
-          if (diffHours <= APPARIEMENT_H) {
-            totalSeconds += (ptDate - inDate) / 1000
-            validPairs.push({ in: currentIn, out: pt })
-            currentIn = null
-          }
-        }
-      }
-
-      dailyMinutes[dateStr] = Math.round(totalSeconds / 60)
+    //  ⚖️ ROUND 184 — CE CALCUL N'EST PLUS ÉCRIT ICI.
+    //
+    //  ⚠️ Il était recopié à l'identique dans `Rapports.jsx`, avec la même
+    //     constante « <= 16 » en dur. Deux copies, un seul défaut à corriger —
+    //     et c'est le genre d'oubli qui revient. Le calcul vit désormais dans
+    //     `services/minuteJournee.js`, et les quatre endroits l'appellent.
+    //
+    //  ⚠️ `options.seuils` porte `appariementHeures` lu en base
+    //     (`encheck_reglages_pointage`). Quand il manque, le défaut de
+    //     `SEUILS_PAR_DEFAUT` s'applique — jamais « aucun seuil ».
+    return minutesTravailleesParJour({
+      attendances: allAttendances,
+      employeeId,
+      seuils: options?.seuils || null,
     })
-
-    return dailyMinutes
   }
 
   static getEmployeeEnCheckData(
@@ -934,11 +926,22 @@ class PayrollService {
     //     partait dans l'écran de l'employé et la paie ne l'a jamais lu. Une
     //     entreprise béninoise voyait donc son constat légal à l'écran et se
     //     faisait payer au jour. Deux vérités, un seul bulletin.
-    { countryCode = null } = {}
+    //
+    //  ⚖️ LES SEUILS DE POINTAGE AUSSI (round 184).
+    //  ⚠️ `seuils` vient de `encheck_reglages_pointage`, la MÊME source que la
+    //     page Pointages. Sans lui, une journée à sortie après minuit valait
+    //     16 h 53 à l'écran et zéro au bulletin (voir le commentaire dans
+    //     `loadPayrollSourceData`). Absent, on retombe sur les défauts —
+    //     jamais sur « aucun seuil ».
+    { countryCode = null, seuils = null } = {}
   ) {
     const employeeId = employee.id
     const enterpriseId = employee.enterprise_id
-    const workedMinutesByDay = this.calculateWorkedMinutesByDay(employeeId, attendances)
+    const workedMinutesByDay = this.calculateWorkedMinutesByDay(
+      employeeId,
+      attendances,
+      seuils ? { seuils } : {},
+    )
     const allDaysWorked = Object.entries(workedMinutesByDay)
 
     let totalWorkedMinutes = 0
