@@ -1104,6 +1104,55 @@ class FeatureService {
 
     // Horaires personnalisés employé
     if (employeeSchedule.use_custom_hours) {
+      //  ═══════════════════════════════════════════════════════════════════
+      //  ⚖️ « HORAIRES PERSONNALISÉS » SANS HEURES : ON REFUSE, ON N'INVENTE PAS
+      //  ═══════════════════════════════════════════════════════════════════
+      //
+      //  ⚠️ LE DÉFAUT, CONSTATÉ SUR LES DONNÉES RÉELLES (En-Nous, décembre 2026).
+      //     Les deux salariés avaient `use_custom_hours = true` avec des heures
+      //     de début et de fin VIDES. Le calcul faisait `fin − début`, soit
+      //     `0 − 0 = 0` minute, et rendait un seuil de 0 seconde. Or
+      //     `heures sup = travaillé − seuil` : avec un seuil nul, TOUTE heure
+      //     travaillée devenait supplémentaire. L'écran affichait donc
+      //     25 h 34 d'heures sup pour 25 h 34 de travail — les deux colonnes
+      //     identiques, ce qui était le symptôme visible.
+      //
+      //  ⚠️ POURQUOI UN REFUS ET PAS UN REPLI SUR 8 H.
+      //     `daily_threshold = 8` existe bien dans les réglages de l'entreprise,
+      //     et un repli silencieux aurait « marché ». Mais il aurait payé des
+      //     heures sur un seuil que personne n'a choisi pour CE salarié : le
+      //     planning dit « cette personne travaille 08:00-17:00 » et il n'en
+      //     sait rien. Un chiffre plausible et faux est plus dangereux qu'un
+      //     refus, parce qu'il ne se voit pas.
+      //
+      //  ⚠️ CE QUI COMPTE COMME INCOMPLET. Il faut un début ET une fin. Une
+      //     pause déclarée sans heures de pause ne bloque pas : elle ne sert
+      //     qu'à défalquer, et son absence ne fabrique pas de seuil faux.
+      const debutCustom = employeeSchedule.custom_start_time
+      const finCustom = employeeSchedule.custom_end_time
+      if (!debutCustom || !finCustom) {
+        return {
+          contractualSeconds: 0,
+          isWorkDay: true,
+          scheduleSource: 'employee_custom_incomplet',
+          schedule: employeeSchedule,
+          //  `refus` est ce que l'écran lit pour barrer le calcul et dire
+          //  pourquoi. Le jour reste VISIBLE : le faire disparaître serait
+          //  répéter le défaut qu'on répare.
+          refus: {
+            code: 'horaires_incomplets',
+            motif:
+              'Horaires personnalisés incomplets : il manque l’heure de début '
+              + 'ou de fin de journée. Tant qu’elles ne sont pas renseignées, '
+              + 'aucune heure supplémentaire n’est calculée pour ce salarié.',
+            champs: [
+              ...(!debutCustom ? ['custom_start_time'] : []),
+              ...(!finCustom ? ['custom_end_time'] : []),
+            ],
+          },
+        }
+      }
+
       const workDays = employeeSchedule.custom_work_days || []
       if (!workDays.includes(planningDay)) {
         return {
@@ -1114,15 +1163,25 @@ class FeatureService {
         }
       }
 
-      const startMinutes = this.parseTimeToMinutes(employeeSchedule.custom_start_time)
-      const endMinutes = this.parseTimeToMinutes(employeeSchedule.custom_end_time)
+      const startMinutes = this.parseTimeToMinutes(debutCustom)
+      const endMinutes = this.parseTimeToMinutes(finCustom)
 
       if (endMinutes <= startMinutes) {
+        //  ⚠️ Une fin AVANT le début (ou égale) n'est pas « zéro minute de
+        //     travail » : c'est une saisie qui ne veut rien dire. Même refus.
         return {
           contractualSeconds: 0,
           isWorkDay: true,
-          scheduleSource: 'employee_custom',
+          scheduleSource: 'employee_custom_invalide',
           schedule: employeeSchedule,
+          refus: {
+            code: 'horaires_invalides',
+            motif:
+              'Horaires personnalisés incohérents : l’heure de fin précède '
+              + 'l’heure de début. Aucune heure supplémentaire n’est calculée '
+              + 'tant que la plage n’est pas corrigée.',
+            champs: ['custom_start_time', 'custom_end_time'],
+          },
         }
       }
 
@@ -1288,6 +1347,24 @@ class FeatureService {
     // 1. Priorité planning employé
     const employeeScheduleResult = this.calculateEmployeeScheduleContractualSeconds(employeeSchedule, dateStr)
     if (employeeScheduleResult) {
+      //  ⚖️ UN PLANNING QUI NE PERMET PAS DE CALCULER ARRÊTE TOUT ICI.
+      //     Le calcul ne reçoit ni seuil ni barème : il rend zéro heure sup.
+      //     ET le motif, que l'écran doit afficher. Rendre 0 en silence serait
+      //     reproduire le défaut d'origine sous une autre forme.
+      if (employeeScheduleResult.refus) {
+        return {
+          overtimeSeconds: 0,
+          overtimeMajorSeconds: 0,
+          totalOvertimeSeconds: 0,
+          rateApplied: 0,
+          rateMajorApplied: 0,
+          hasOvertime: false,
+          contractualSeconds: 0,
+          thresholdSource: employeeScheduleResult.scheduleSource,
+          refus: employeeScheduleResult.refus,
+          appliedSchedule: employeeScheduleResult.schedule,
+        }
+      }
       if (!employeeScheduleResult.isWorkDay) {
         return {
           ...this.calculateOvertimeFromThreshold(

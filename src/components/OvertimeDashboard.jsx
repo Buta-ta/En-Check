@@ -20,10 +20,31 @@ import {
 } from 'lucide-react'
 import { overtimeEmployees, overtimeChart } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
-import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
+import { baremeHebdomadaire, controlerSemaines } from '../lib/decompteHebdomadaire'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
+
+/*  ⚠️ DEUX FORMATS, DEUX USAGES — et les confondre ferait mentir l'écran.
+      `duration` reçoit des SECONDES (la table journalière en produit).
+      `heuresEtMinutes` reçoit des HEURES décimales (le constat hebdomadaire
+      en rend : 12,467 h). Passer 12,467 à `duration` afficherait « 12sec ». */
+const heuresEtMinutes = (heures) => {
+  const total = Math.round((Number(heures) || 0) * 60)
+  if (total <= 0) return '0 h'
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
+}
+
+/*  Un lundi `AAAA-MM-JJ` est une ÉTIQUETTE de calendrier, pas un instant :
+      `new Date('2026-12-07')` la lit en UTC, et l'afficher dans le fuseau du
+      navigateur peut reculer d'un jour. On formate donc en UTC, en clair. */
+const formaterDateCourte = (iso) => {
+  if (typeof iso !== 'string' || iso.length < 10) return '—'
+  const [annee, mois, jour] = iso.slice(0, 10).split('-')
+  return `${jour}/${mois}/${annee}`
+}
 
 /*  Le tiroir ne connaît plus le thème : il ne PEUT pas le connaître. Sa feuille
     est la feuille de la page, qui lit les jetons de la maison, et `[data-theme]`
@@ -166,6 +187,30 @@ export default function OvertimeDashboard({
       .toLocaleLowerCase('fr')
       .includes(search.toLocaleLowerCase('fr')),
   )
+  /*  ═══════════════════════════════════════════════════════════════════════
+      ⚖️ LE DÉCOMPTE HEBDOMADAIRE — LA RÈGLE QUE LE FONDATEUR A CHOISIE
+      ═══════════════════════════════════════════════════════════════════════
+      ⚠️ CE BLOC EXISTE PARCE QUE L'ÉCRAN DISAIT LE CONTRAIRE DE LA LOI.
+         Tout ce tableau est calculé AU JOUR (`calculation_mode = daily`,
+         seuil 8 h). Or la décision du 24/10/2026 est le décompte à la
+         SEMAINE, et c'est ce que fait le bulletin (art. 147 : 12 % de la
+         41e à la 48e heure, 35 % au-delà).
+
+         Les deux lectures ne disent pas la même chose, et l'écart est
+         spectaculaire sur les vraies données : deux journées de 12 h 27 et
+         1 h 25 font 13 h 53 « au jour » — donc 13 h 53 d'heures sup — et
+         ZÉRO à la semaine, sous le seuil de 40 h.
+
+      ⚠️ ON N'EFFACE PAS LE JOURNALIER. Il reste juste et utile (article 146 :
+         plafond de 12 h par jour, repos quotidien). On met le constat légal
+         À CÔTÉ, jamais à sa place : c'est la même doctrine que le round 178.
+      ═══════════════════════════════════════════════════════════════════════ */
+  const constatHebdo = baremePays
+    ? controlerSemaines({
+      jours: rows.map((r) => ({ dateStr: r.dateStr, totalSeconds: r.totalSecondes })),
+      bareme: baremePays,
+    })
+    : null
   const chart = overtimeChart(rows, dates, mode)
   const max = Math.max(1, ...chart.map((r) => r.seconds))
   const totalWorked = employees.reduce((sum, r) => sum + r.worked, 0)
@@ -393,6 +438,110 @@ export default function OvertimeDashboard({
               )}
             </section>
             <OvertimeCalculationGuide bareme={baremePays} pays={paysCourant} />
+
+            {/*  ⚖️ LE CONSTAT HEBDOMADAIRE, À CÔTÉ DU JOURNALIER.
+                    Le tableau du dessous calcule au jour ; la loi et le
+                    bulletin comptent à la semaine. Les deux ne peuvent pas
+                    donner le même chiffre, et c'est normal — mais il faut le
+                    DIRE, sinon l'écart passe pour une erreur de l'un ou de
+                    l'autre. */}
+            {constatHebdo && (
+              <section className="ot-panel ot-hebdo" aria-labelledby="ot-hebdo-titre">
+                <h2 id="ot-hebdo-titre">
+                  Décompte hebdomadaire <small>(la règle appliquée en paie)</small>
+                </h2>
+                <p className="ot-muted">
+                  La table ci-dessous compte <strong>au jour</strong>, selon les
+                  réglages de l’entreprise. Le bulletin compte{' '}
+                  <strong>à la semaine</strong> (art. 147) : c’est ce constat-ci
+                  qui est payé. Seuil légal :{' '}
+                  <strong>{baremePays.seuilHebdo} h</strong> par semaine,
+                  puis {baremePays.tauxPalier1} % et {baremePays.tauxPalier2} %.
+                </p>
+                {constatHebdo.semaines.length === 0 ? (
+                  <p className="ot-muted">
+                    Aucune journée pointée sur la période : il n’y a pas de
+                    semaine à examiner.
+                  </p>
+                ) : (
+                  <table className="ot-hebdo-table">
+                    <caption className="ot-muted">
+                      Semaine du lundi au dimanche · heures supplémentaires au
+                      sens de l’article 147
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Semaine</th>
+                        <th scope="col">Travaillé</th>
+                        <th scope="col">Heures sup.</th>
+                        <th scope="col">
+                          dont {baremePays.tauxPalier1} % /{' '}
+                          {baremePays.tauxPalier2} %
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {constatHebdo.semaines.map((semaine) => (
+                        <tr key={semaine.lundi}>
+                          <th scope="row">
+                            {formaterDateCourte(semaine.lundi)}
+                          </th>
+                          <td>{heuresEtMinutes(semaine.heuresTravaillees)}</td>
+                          <td>
+                            <strong>{heuresEtMinutes(semaine.heuresSupp)}</strong>
+                          </td>
+                          <td>
+                            {heuresEtMinutes(semaine.palier1)} /{' '}
+                            {heuresEtMinutes(semaine.palier2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <th scope="row">Total</th>
+                        <td>
+                          {heuresEtMinutes(
+                            constatHebdo.semaines.reduce(
+                              (somme, s) => somme + s.heuresTravaillees,
+                              0,
+                            ),
+                          )}
+                        </td>
+                        <td>
+                          <strong>
+                            {heuresEtMinutes(constatHebdo.total.heuresSupp)}
+                          </strong>
+                        </td>
+                        <td>
+                          {heuresEtMinutes(constatHebdo.total.palier1)} /{' '}
+                          {heuresEtMinutes(constatHebdo.total.palier2)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                )}
+                <p className="ot-hebdo-ecart" role="status">
+                  {totalOvertime > 0 || constatHebdo.total.heuresSupp > 0 ? (
+                    <>
+                      Écart entre les deux lectures :{' '}
+                      <strong>
+                        {heuresEtMinutes(constatHebdo.total.heuresSupp)}{' '}
+                        à la semaine
+                      </strong>{' '}
+                      contre{' '}
+                      <strong>{duration(totalOvertime)} au jour</strong>. Ce
+                      n’est pas une erreur : quatre journées de 9 h ne
+                      déclenchent rien à la semaine (36 h), alors qu’elles
+                      donnent 4 h « au jour ». C’est la lecture hebdomadaire qui
+                      est payée.
+                    </>
+                  ) : (
+                    <>Aucune heure supplémentaire dans les deux lectures.</>
+                  )}
+                </p>
+              </section>
+            )}
           </div>
           <section className="ot-panel ot-list">
             <div className="ot-list-heading">
@@ -518,6 +667,24 @@ export default function OvertimeDashboard({
                           ? ` · ${day.holidayName || 'Jour férié'}`
                           : ''}
                       </h3>
+                      {/*  ⚖️ LE REFUS SE LIT AVANT LES CHIFFRES.
+                              Un jour dont le planning ne permet pas de
+                              calculer n'a pas « 0 heure sup. » : il n'a pas
+                              de seuil. Afficher quatre lignes de zéros
+                              laisserait croire à une journée sans dépassement
+                              alors qu'aucun calcul n'a eu lieu. */}
+                      {day.overtime.refus ? (
+                        <p className="ot-refus" role="status">
+                          <strong>Calcul refusé — {day.overtime.refus.motif}</strong>
+                          {day.totalSecondes > 0 && (
+                            <span>
+                              {' '}Temps pointé sur la journée :{' '}
+                              {duration(day.totalSecondes)}. Il n'est ni payé
+                              ni majoré tant que le planning n'est pas complet.
+                            </span>
+                          )}
+                        </p>
+                      ) : (
                       <dl>
                         <div>
                           <dt>Travaillé</dt>
@@ -541,6 +708,7 @@ export default function OvertimeDashboard({
                           <dd>{duration(day.overtime.overtimeMajorSeconds)}</dd>
                         </div>
                       </dl>
+                      )}
                     </article>
                   ))}
                 </div>
