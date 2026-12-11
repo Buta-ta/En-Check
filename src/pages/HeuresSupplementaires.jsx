@@ -374,7 +374,10 @@ export default function HeuresSupplementaires() {
               }
             }),
           )
-          .filter((r) => r.totalSecondes > 0)
+          //  ⚠️ Un jour REFUSÉ reste visible même s'il n'a pas d'heures
+          //     calculables : le faire disparaître cacherait justement ce que
+          //     l'utilisateur doit corriger.
+          .filter((r) => r.totalSecondes > 0 || r.overtime?.refus)
           .sort(
             (a, b) =>
               (b.overtime.totalOvertimeSeconds || 0) -
