@@ -7,25 +7,20 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Footprints, LayoutDashboard, Calendar, Clock, CalendarDays,
-  LogOut, User, ChevronRight, Menu, X, ClipboardList, Eye, ShieldCheck
+  LogOut, User, ChevronRight, Menu, X, ClipboardList, Eye, ShieldCheck, History, FileText
 } from 'lucide-react'
 import EmployeeAuthService from '../services/employeeAuthService'
 import EmployeeDashboardLayout from './employee/EmployeeDashboardLayout'
 
 export default function EmployeeLayout({ children, tableau = false, employeeTableau = null }) {
-  const [employee, setEmployee] = useState(null)
+  const [employee] = useState(() => EmployeeAuthService.getEmployee())
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
 
   useEffect(() => {
-    const emp = EmployeeAuthService.getEmployee()
-    if (!emp) {
-      navigate('/employee/login')
-      return
-    }
-    setEmployee(emp)
-  }, [navigate])
+    if (!employee) navigate('/employee/login')
+  }, [employee, navigate])
 
   const handleLogout = () => {
     EmployeeAuthService.logout()
@@ -73,6 +68,18 @@ export default function EmployeeLayout({ children, tableau = false, employeeTabl
       path: '/employee/informations',
       icon: Eye,
       label: 'Mes informations',
+      always: true,
+    },
+    {
+      path: '/employee/historique',
+      icon: History,
+      label: 'Historique de mon dossier',
+      always: true,
+    },
+    {
+      path: '/employee/documents',
+      icon: FileText,
+      label: 'Mes documents',
       always: true,
     },
       {

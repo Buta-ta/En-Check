@@ -6,6 +6,7 @@ import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { signedPrivateDocumentUrl, supprimerDocumentPrive } from '../services/privateDocumentStorage'
 import { useNavigate } from 'react-router-dom'
 // Absences, 27/11/2026 (3e passage) : le fondateur a choisi la figure du transat
 // (`maquettes/absences-haut-E-cremaillere.png`) et posé trois règles pour toutes les
@@ -42,19 +43,6 @@ import toast from 'react-hot-toast'
 // ═══════════════════════════════════════════════════════════
 // UTILITAIRES
 // ═══════════════════════════════════════════════════════════
-function calcBusinessDays(startStr, endStr) {
-  const start = new Date(startStr)
-  const end = new Date(endStr)
-  let count = 0
-  const d = new Date(start)
-  while (d <= end) {
-    const day = d.getDay()
-    if (day !== 0 && day !== 6) count++
-    d.setDate(d.getDate() + 1)
-  }
-  return count || 1
-}
-
 function countCalendarDays(startStr, endStr) {
   const diff = Math.ceil((new Date(endStr) - new Date(startStr)) / (1000 * 60 * 60 * 24)) + 1
   return diff > 0 ? diff : 0
@@ -526,8 +514,6 @@ export default function Absences() {
      second `loading` — la page se montre quand LES DONNÉES sont là, l'écran ne
      fait que réclamer son droit de regard sur la première peinture. */
   const { minLoadingDone, skipLoading } = useLoadingMinimum()
-  const today = new Date().toISOString().split('T')[0]
-
   const [formData, setFormData] = useState({
     employee_id: '',
     start_date: new Date().toISOString().split('T')[0],
@@ -541,49 +527,8 @@ export default function Absences() {
     count_holidays_as_leave: false,
   })
 
-  useEffect(() => {
-    const adminData = localStorage.getItem('admin')
-    if (!adminData) { navigate('/login'); return }
-    const parsed = JSON.parse(adminData)
-    setAdmin(parsed)
-    checkAccess(parsed)
-  }, [navigate])
-
-  const checkAccess = async (parsedAdmin) => {
-    if (parsedAdmin.role === 'super_admin') {
-      setAccessChecked(true)
-      loadEntreprises()
-      return
-    }
-    const enterpriseId = parsedAdmin.selectedEnterprise?.id || parsedAdmin.enterprise_id
-    if (!enterpriseId) { toast.error('Accès non autorisé'); navigate('/dashboard'); return }
-    try {
-      const { data: entreprise } = await supabase.from('enterprises').select('module_conges').eq('id', enterpriseId).single()
-      if (!entreprise?.module_conges) { toast.error('Le module Absences & Congés n\'est pas activé pour votre entreprise'); navigate('/dashboard'); return }
-      setSelectedEntrepriseId(enterpriseId)
-      await loadEntreprises(enterpriseId)
-      setAccessChecked(true)
-    } catch {
-      toast.error('Erreur de vérification des accès')
-      navigate('/dashboard')
-    }
-  }
-  useEffect(() => {
-    if (admin && accessChecked) {
-      loadData()
-      loadLeaveRequests()
-      loadLeaveConfig()
-      loadLeaveBalancesPreview()
-    }
-  }, [admin, accessChecked, selectedEntrepriseId])
-
-  useEffect(() => { setCurrentPage(1) }, [searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, sortBy])
-
-  const getHolidaySet = useCallback((enterpriseId) => holidaysByEnterprise[enterpriseId] || new Set(), [holidaysByEnterprise])
-  const getHolidayMap = useCallback((enterpriseId) => holidayMapsByEnterprise[enterpriseId] || new Map(), [holidayMapsByEnterprise])
-
   // ─── CHARGEMENT ───────────────────────────────────────
-  const loadEntreprises = async (own = null) => {
+  const loadEntreprises = useCallback(async (own = null) => {
     /* own : la liste à charger quand l'admin n'est pas super_admin. Le rail a
        besoin de l'entreprise ACTIVE — sa pastille d'image, son nom — alors
        qu'avant cette requête ne tournait que pour le super_admin et que le
@@ -596,9 +541,42 @@ export default function Absences() {
       : requete.eq('is_active', true).order('name')
     const { data } = await requete
     setEntreprises(own ? (data ? [data] : []) : (data || []))
-  }
+  }, [])
 
-  const loadData = async () => {
+  const checkAccess = useCallback(async (parsedAdmin) => {
+    if (parsedAdmin.role === 'super_admin') {
+      setAccessChecked(true)
+      loadEntreprises()
+      return
+    }
+    const enterpriseId = parsedAdmin.selectedEnterprise?.id || parsedAdmin.enterprise_id
+    if (!enterpriseId) { toast.error('Accès non autorisé'); navigate('/dashboard'); return }
+    try {
+      const { data: entreprise } = await supabase.from('enterprises').select('module_conges').eq('id', enterpriseId).single()
+      if (!entreprise?.module_conges) { toast.error("Le module Absences & Congés n'est pas activé pour votre entreprise"); navigate('/dashboard'); return }
+      setSelectedEntrepriseId(enterpriseId)
+      await loadEntreprises(enterpriseId)
+      setAccessChecked(true)
+    } catch {
+      toast.error('Erreur de vérification des accès')
+      navigate('/dashboard')
+    }
+  }, [loadEntreprises, navigate])
+
+  useEffect(() => {
+    const adminData = localStorage.getItem('admin')
+    if (!adminData) { navigate('/login'); return }
+    const parsed = JSON.parse(adminData)
+    setAdmin(parsed)
+    checkAccess(parsed)
+  }, [checkAccess, navigate])
+
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, sortBy])
+
+  const getHolidaySet = useCallback((enterpriseId) => holidaysByEnterprise[enterpriseId] || new Set(), [holidaysByEnterprise])
+  const getHolidayMap = useCallback((enterpriseId) => holidayMapsByEnterprise[enterpriseId] || new Map(), [holidayMapsByEnterprise])
+
+  const loadData = useCallback(async () => {
     setLoading(true)
     try {
       let targetId = selectedEntrepriseId
@@ -655,9 +633,9 @@ export default function Absences() {
       toast.error('Erreur lors du chargement')
     }
     setLoading(false)
-  }
+  }, [selectedEntrepriseId, admin, calendarDate])
 
-  const loadLeaveRequests = async () => {
+  const loadLeaveRequests = useCallback(async () => {
     setLoadingRequests(true)
     try {
       let targetId = selectedEntrepriseId
@@ -678,11 +656,9 @@ export default function Absences() {
       toast.error('Erreur lors du chargement des demandes')
     }
     setLoadingRequests(false)
-  }
+  }, [selectedEntrepriseId, admin])
 
-
-
-    const loadLeaveConfig = async () => {
+  const loadLeaveConfig = useCallback(async () => {
     try {
       let targetId = selectedEntrepriseId
       if (admin?.role !== 'super_admin') {
@@ -709,9 +685,9 @@ export default function Absences() {
       console.error('Erreur chargement config congés:', err)
       toast.error('Erreur lors du chargement de la configuration des congés')
     }
-  }
+  }, [selectedEntrepriseId, admin])
 
-  const loadLeaveBalancesPreview = async () => {
+  const loadLeaveBalancesPreview = useCallback(async () => {
     try {
       let targetId = selectedEntrepriseId
       if (admin?.role !== 'super_admin') {
@@ -734,7 +710,15 @@ export default function Absences() {
       toast.error('Erreur lors du chargement des soldes de congés')
     }
     setLoadingLeaveBalancesPreview(false)
-  }
+  }, [selectedEntrepriseId, admin])
+
+  useEffect(() => {
+    if (!admin || !accessChecked) return
+    loadData()
+    loadLeaveRequests()
+    loadLeaveConfig()
+    loadLeaveBalancesPreview()
+  }, [admin, accessChecked, loadData, loadLeaveRequests, loadLeaveConfig, loadLeaveBalancesPreview])
 
   /*  RAFRAÎCHIR LES SOLDES APRÈS UN GESTE QUI LES CHANGE.
       Rien en base ne le fait : les trois triggers des absences, des demandes et des
@@ -760,7 +744,7 @@ export default function Absences() {
       console.error('Erreur rafraîchissement des soldes:', err)
       toast.error("Le geste est enregistré, mais les soldes n'ont pas pu être recalculés")
     }
-  }, [])
+  }, [loadLeaveBalancesPreview])
 
 
     const handleSaveLeaveConfig = async () => {
@@ -826,27 +810,18 @@ export default function Absences() {
     setRecalculatingBalances(false)
   }
 
-  const uploadDocument = async (file, folder = 'absences') => {
+  const uploadDocument = async (file, folder = 'absences', enterpriseId = null) => {
+    if (!enterpriseId) throw new Error('Entreprise du document introuvable.')
     const ext = file.name.split('.').pop().toLowerCase()
-    const randomId = Math.random().toString(36).substring(7)
-    const fileName = `${folder}/${Date.now()}_${randomId}.${ext}`
+    const fileName = `${folder}/${enterpriseId}/${crypto.randomUUID()}.${ext}`
     const { error } = await supabase.storage.from('documents').upload(fileName, file, { contentType: file.type })
     if (error) throw error
-    const { data: urlData } = supabase.storage.from('documents').getPublicUrl(fileName)
-    return urlData.publicUrl
+    return fileName
   }
 
-  const deleteDocument = async (url) => {
-    if (!url) return
-    try {
-      const parts = url.split('/documents/')
-      if (parts.length > 1) {
-        const filePath = parts[1].split('?')[0]
-        await supabase.storage.from('documents').remove([filePath])
-      }
-    } catch (error) {
-      console.error('Erreur suppression document:', error)
-    }
+  const deleteDocument = async (reference) => {
+    if (!reference) return
+    await supprimerDocumentPrive(reference, 'documents')
   }
 
   const openReviewModal = (request, action) => {
@@ -947,7 +922,7 @@ export default function Absences() {
     setRequestToDelete(null)
   }
 
-  const getConflictForAbsence = (absenceId) => conflicts.find(c => c.absence_id === absenceId) || null
+  const getConflictForAbsence = useCallback((absenceId) => conflicts.find(c => c.absence_id === absenceId) || null, [conflicts])
 
   // Conflits de pointage indexés par absence (pour le calendrier)
   const conflitParAbsence = useMemo(() => {
@@ -1139,7 +1114,7 @@ export default function Absences() {
       }
     })
     return result
-  }, [absences, searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, customDateFrom, customDateTo, sortBy, conflicts, getHolidaySet])
+  }, [absences, searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, customDateFrom, customDateTo, sortBy, getConflictForAbsence, getHolidaySet])
 
   const anneeSoldes = new Date().getFullYear()
 
@@ -1375,7 +1350,7 @@ export default function Absences() {
       let documentUrl = formData.existing_document_url
       if (formData.document_file) {
         if (formData.existing_document_url) await deleteDocument(formData.existing_document_url)
-        documentUrl = await uploadDocument(formData.document_file, 'absences')
+        documentUrl = await uploadDocument(formData.document_file, 'absences', empDetails.enterprise_id)
         toast.success('Document uploadé ✅')
       } else if (formData.remove_document && formData.existing_document_url) {
         await deleteDocument(formData.existing_document_url)
@@ -1470,21 +1445,32 @@ export default function Absences() {
     setUploading(false)
   }
 
-  const handleViewDocument = (absence) => {
-    setViewingDocument({
-      url: absence.document_url,
-      employeeName: `${absence.employees?.first_name} ${absence.employees?.last_name}`,
-      absenceInfo: `${getMotifConfig(absence.reason).emoji} ${getMotifConfig(absence.reason).label} • ${formatDateFr(absence.start_date)} → ${formatDateFr(absence.end_date)}`
-    })
+  const handleViewDocument = async (absence) => {
+    try {
+      const url = await signedPrivateDocumentUrl(absence.document_url)
+      const motif = getMotifConfig(absence.reason)
+      setViewingDocument({
+        url,
+        employeeName: `${absence.employees?.first_name} ${absence.employees?.last_name}`,
+        absenceInfo: `${motif.emoji} ${motif.label} • ${formatDateFr(absence.start_date)} → ${formatDateFr(absence.end_date)}`
+      })
+    } catch (error) {
+      toast.error(error.message)
+    }
   }
 
-  const handleViewRequestDocument = (request) => {
-    const leaveType = LEAVE_TYPES[request.leave_type] || LEAVE_TYPES.autre
-    setViewingDocument({
-      url: request.document_url,
-      employeeName: `${request.employees?.first_name} ${request.employees?.last_name}`,
-      absenceInfo: `${leaveType.emoji} ${leaveType.label} • ${formatDateFr(request.start_date)} → ${formatDateFr(request.end_date)}`
-    })
+  const handleViewRequestDocument = async (request) => {
+    try {
+      const url = await signedPrivateDocumentUrl(request.document_url)
+      const leaveType = LEAVE_TYPES[request.leave_type] || LEAVE_TYPES.autre
+      setViewingDocument({
+        url,
+        employeeName: `${request.employees?.first_name} ${request.employees?.last_name}`,
+        absenceInfo: `${leaveType.emoji} ${leaveType.label} • ${formatDateFr(request.start_date)} → ${formatDateFr(request.end_date)}`
+      })
+    } catch (error) {
+      toast.error(error.message)
+    }
   }
 
   const handleExportCSV = () => {
@@ -1497,7 +1483,6 @@ export default function Absences() {
         ? countCalendarDays(a.start_date, a.end_date)
         : HolidayService.countWorkingDays(a.start_date, a.end_date, hSet, true)
       const joursCalendaires = countCalendarDays(a.start_date, a.end_date)
-      const feriesCount = [...hSet].filter(d => d >= a.start_date && d <= a.end_date).length
       return [
         `${a.employees?.first_name || ''} ${a.employees?.last_name || ''}`,
         a.employees?.matricule || '',
