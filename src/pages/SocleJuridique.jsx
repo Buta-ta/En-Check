@@ -1,0 +1,490 @@
+// src/pages/SocleJuridique.jsx
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ SOCLE JURIDIQUE — mettre la loi à jour sans toucher au code
+//
+// LA DEMANDE (round 189, arbitrage du fondateur)
+//   « il nous faudra un socle solide + mise à jour du socle par un superadmin
+//     quand la loi évolue, SANS toucher au code. »
+//
+// POURQUOI CETTE PAGE EST INTERNE, ET POURQUOI ELLE NE S'OUVRE PAS AU CLIENT
+//   Aucun concurrent ne laisse un client changer le socle : Silae pousse 900
+//   conventions depuis son équipe légale, PaySpace pousse la législation
+//   centralement. Ici, l'éditeur du produit, c'est En-Check. Cette page est
+//   donc notre CMS juridique — pas un réglage client. Elle vit dans
+//   « En-Check interne » et la base le vérifie de son côté
+//   (`encheck_est_super_admin()`), pas seulement ce routeur.
+//
+// CE QUE LA PAGE MONTRE, ET CE QU'ELLE REFUSE DE MONTRER
+//   · montre la valeur, son unité, son ARTICLE, sa source, et l'ÂGE de sa
+//     preuve — « non revérifiée depuis 14 mois » plutôt qu'une coche verte ;
+//   · montre l'écart entre la fiche pays du CODE et la base, sans jamais le
+//     corriger : cinq états, en mots (C7) ;
+//   · refuse d'écrire sans les quatre preuves : valeur, date d'effet, source,
+//     motif. Le refus est dit AVANT l'aller-retour.
+//
+// ⚠️ CE QUE LA PAGE NE FAIT PAS, ET QUI EST ÉCRIT À L'ÉCRAN
+//   Le socle n'est pas encore branché aux calculs. Enregistrer une valeur ici
+//   ne change AUCUN bulletin : le branchement est un lot distinct. Laisser
+//   croire le contraire serait la faute la plus grave que cette page puisse
+//   commettre.
+//
+// Maquette : aucune. La charte s'applique telle quelle (D-013, D-016, D-020) :
+// trois tailles de texte, rayons {6, 8, 11, 12, 999}, ombre dure à flou zéro,
+// aucune couleur en dur, aucune décision par la couleur seule.
+// ═══════════════════════════════════════════════════════════════════════════
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  AlertTriangle, ArrowLeft, Check, Clock4, Info, Lock, X,
+} from 'lucide-react'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import PageCulturalBand from '../components/PageCulturalBand'
+import { useTheme } from '../contexts/ThemeContext'
+import * as Socle from '../services/socleJuridique'
+import {
+  ageDeLaPreuve, comparerSocle, LIBELLE_ETAT, phraseImpact, reglesNumeriques, verifierEcriture,
+} from '../lib/socleVersionne'
+import { fichePays, codesPays } from '../data/pays'
+import './SocleJuridique.css'
+
+/**
+ * Les pays qui ont une fiche, lus à la source.
+ *
+ * ⚠️ AUCUNE LISTE RECOPIÉE ICI. `codesPays()` est la seule vérité ; une liste
+ *    écrite à la main finirait par proposer un pays que le produit ne connaît
+ *    pas — c'est exactement l'écart qu'on mesure plus bas.
+ */
+function paysDisponibles() {
+  try {
+    const codes = typeof codesPays === 'function' ? codesPays() : []
+    return (Array.isArray(codes) ? codes : []).map((code) => {
+      const fiche = fichePays(code)
+      return { code, nom: fiche?.pays?.nom || fiche?.nom || code }
+    })
+  } catch {
+    return []
+  }
+}
+
+/** L'administration courante, lue là où les autres pages la lisent. */
+function lireAdmin() {
+  try {
+    return JSON.parse(localStorage.getItem('admin') || 'null')
+  } catch {
+    return null
+  }
+}
+
+/** Une date ISO en clair. Rend la chaîne vide, jamais « Invalid Date ». */
+function jourLisible(valeur) {
+  if (!valeur) return ''
+  const d = new Date(valeur)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+export default function SocleJuridique() {
+  const navigate = useNavigate()
+  const { darkMode, toggleTheme } = useTheme()
+
+  const [admin, setAdmin] = useState(null)
+  const [pays, setPays] = useState('BJ')
+  const [lignesBase, setLignesBase] = useState([])
+  const [chargement, setChargement] = useState(true)
+  const [erreur, setErreur] = useState('')
+
+  //  L'écriture : une règle visée, quatre preuves, deux gestes.
+  const [cible, setCible] = useState(null)
+  const [saisie, setSaisie] = useState({ valeur: '', article: '', sourceId: '', motif: '', dateEffet: '' })
+  const [message, setMessage] = useState('')
+  const [enCours, setEnCours] = useState(false)
+  const champValeur = useRef(null)
+
+  const listePays = useMemo(paysDisponibles, [])
+
+  useEffect(() => {
+    const courant = lireAdmin()
+    if (!courant) {
+      navigate('/login')
+      return
+    }
+    setAdmin(courant)
+  }, [navigate])
+
+  //  ── La lecture du socle ───────────────────────────────────────
+  const charger = useCallback(async (codePays) => {
+    setChargement(true)
+    setErreur('')
+    try {
+      const donnees = await Socle.lignes({ pays: codePays })
+      setLignesBase(donnees)
+    } catch (e) {
+      setLignesBase([])
+      setErreur(e?.message || 'Le socle n’a pas pu être lu.')
+    } finally {
+      setChargement(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!admin) return
+    charger(pays)
+  }, [admin, pays, charger])
+
+  //  ── La comparaison code ↔ base ────────────────────────────────
+  //  ⚠️ On ne compare QUE pour un pays dont on a la fiche. Sans fiche, il n'y
+  //  a rien à confronter — et prétendre le contraire inventerait un écart.
+  const comparaison = useMemo(() => {
+    let duCode = []
+    try {
+      const fiche = fichePays(pays)
+      duCode = fiche?.obligations ? reglesNumeriques(fiche.obligations) : []
+    } catch {
+      duCode = []
+    }
+    return comparerSocle({ duCode, deLaBase: lignesBase })
+  }, [pays, lignesBase])
+
+  const ouvrir = (ligne) => {
+    setCible(ligne)
+    setMessage('')
+    setSaisie({
+      valeur: ligne?.valeur !== null && ligne?.valeur !== undefined ? String(ligne.valeur) : '',
+      article: ligne?.articleBase || ligne?.article || '',
+      sourceId: ligne?.sourceId || '',
+      motif: '',
+      dateEffet: '',
+    })
+    //  Le champ principal prend le focus : ouvrir un panneau sans y entrer,
+    //  c'est obliger à cliquer deux fois pour la même intention.
+    setTimeout(() => champValeur.current?.focus(), 0)
+  }
+
+  const fermer = () => {
+    setCible(null)
+    setMessage('')
+  }
+
+  const verif = useMemo(
+    () => verifierEcriture({
+      valeur: saisie.valeur === '' ? null : saisie.valeur,
+      article: saisie.article,
+      sourceId: saisie.sourceId,
+      motif: saisie.motif,
+      dateEffet: saisie.dateEffet,
+    }),
+    [saisie],
+  )
+
+  const enregistrer = async () => {
+    if (!verif.ok || !cible) return
+    setEnCours(true)
+    setMessage('')
+    try {
+      await Socle.ecrireRegle({
+        pays,
+        domaine: cible.domaine,
+        cle: cible.cle,
+        valeur: Number(saisie.valeur),
+        unite: cible.unite || cible.uniteBase || null,
+        article: saisie.article,
+        sourceId: saisie.sourceId,
+        motif: saisie.motif,
+        dateEffet: saisie.dateEffet,
+        libelle: cible.libelle,
+      })
+      setMessage('Version enregistrée. Aucun bulletin n’a changé : le socle n’est pas encore branché aux calculs.')
+      setCible(null)
+      await charger(pays)
+    } catch (e) {
+      setMessage(e?.message || 'L’écriture a été refusée.')
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  //  ── La coque ──────────────────────────────────────────────────
+  const nomAdmin = [admin?.first_name, admin?.last_name].filter(Boolean).join(' ') || admin?.email || 'Administrateur'
+  const rail = admin ? (
+    <SidebarUnique
+      admin={admin}
+      sections={sectionsNavAdmin({ admin, moduleActif: () => admin?.role === 'super_admin' })}
+      nomAdmin={nomAdmin}
+      initialeAdmin={nomAdmin.charAt(0).toUpperCase()}
+      darkMode={darkMode}
+      surTheme={toggleTheme}
+      surDeconnexion={() => {
+        try { localStorage.removeItem('admin'); localStorage.removeItem('last_enterprise_id') } catch { /* sans stockage, la sortie marche encore */ }
+        navigate('/login')
+      }}
+    />
+  ) : null
+
+  const nonRevérifiees = comparaison.lignes.filter(
+    (l) => ageDeLaPreuve(l.joursDepuisLecture).ton === 'attention',
+  ).length
+
+  return (
+    <CoqueAdmin sidebar={rail}>
+      <main className="socle-page">
+        <PageCulturalBand pathname="/socle-juridique" />
+
+        <header className="socle-entete">
+          <button
+            type="button"
+            className="socle-retour"
+            onClick={() => navigate('/dashboard')}
+            aria-label="Revenir au tableau de bord"
+            title="Tableau de bord"
+          >
+            <ArrowLeft size={16} />
+          </button>
+
+          <div className="socle-titre-bloc">
+            <p className="socle-eyebrow">En-Check interne · le droit, versionné</p>
+            <h1 className="socle-titre">Socle juridique<span>.</span></h1>
+            <p className="socle-sous-titre">
+              La valeur qui s’applique, l’article qui la fonde, et depuis quand on ne l’a pas relue.
+            </p>
+          </div>
+
+          <div className="socle-portee">
+            <Lock size={14} aria-hidden="true" />
+            <span>Super-administrateur · la base le vérifie aussi</span>
+          </div>
+        </header>
+
+        {/* ⚠️ LA PHRASE QUI PROTÈGE. Sans elle, un super-admin croirait changer
+            la paie en changeant une valeur. Voir l'en-tête du fichier. */}
+        <p className="socle-avertissement" role="note">
+          <Info size={15} aria-hidden="true" />
+          <span>
+            Ce socle est <strong>enregistré et prouvé</strong>, mais <strong>pas encore branché</strong> aux
+            calculs. Une valeur modifiée ici ne change aucun bulletin avant le lot de branchement.
+          </span>
+        </p>
+
+        <div className="socle-seuil">
+          <label className="socle-seuil-champ">
+            <span>Pays</span>
+            <select value={pays} onChange={(e) => setPays(e.target.value)}>
+              {listePays.map((p) => (
+                <option key={p.code} value={p.code}>{p.code} — {p.nom}</option>
+              ))}
+            </select>
+          </label>
+
+          <ul className="socle-compte" aria-label="État du socle">
+            <li><strong>{comparaison.resume.total}</strong> règles</li>
+            <li><strong>{comparaison.resume.identique}</strong> identiques à la fiche</li>
+            <li><strong>{comparaison.resume.aReprendre}</strong> à reprendre</li>
+            <li data-ton={nonRevérifiees > 0 ? 'attention' : 'ok'}>
+              <strong>{nonRevérifiees}</strong> non revérifiées depuis plus d’un an
+            </li>
+          </ul>
+        </div>
+
+        {erreur && (
+          <div className="socle-message socle-message--erreur" role="alert">
+            <AlertTriangle size={15} aria-hidden="true" />
+            <span>{erreur}</span>
+          </div>
+        )}
+
+        {message && (
+          <div className="socle-message socle-message--succes" role="status">
+            <Check size={15} aria-hidden="true" />
+            <span>{message}</span>
+          </div>
+        )}
+
+        {chargement ? (
+          <p className="socle-vide">Lecture du socle…</p>
+        ) : comparaison.lignes.length === 0 ? (
+          <div className="socle-vide">
+            <p>Aucune règle enregistrée pour ce pays.</p>
+            <p className="socle-vide-aide">
+              La fiche pays du code en porte peut-être : le tableau les montrerait en
+              « absente de la base ». Une base vide n’est pas une absence de règles.
+            </p>
+          </div>
+        ) : (
+          <div className="socle-tableau-cadre">
+            <table className="socle-tableau">
+              <caption className="socle-legende">
+                {comparaison.lignes.length} règles · la fiche du code et la base, côte à côte
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Règle</th>
+                  <th scope="col">Fiche</th>
+                  <th scope="col">Base</th>
+                  <th scope="col">Source et preuve</th>
+                  <th scope="col">État</th>
+                  <th scope="col"><span className="socle-sr">Action</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {comparaison.lignes.map((ligne) => {
+                  const age = ageDeLaPreuve(ligne.joursDepuisLecture)
+                  const id = `${ligne.domaine}::${ligne.cle}`
+                  return (
+                    <tr key={id}>
+                      <th scope="row" className="socle-regle">
+                        <span className="socle-regle-cle">{ligne.cle}</span>
+                        <span className="socle-regle-libelle">{ligne.libelle}</span>
+                        <span className="socle-regle-domaine">{ligne.domaine}</span>
+                      </th>
+                      <td className="socle-chiffre">
+                        {ligne.valeur === null ? '—' : `${ligne.valeur} ${ligne.unite || ''}`}
+                        {ligne.article && <span className="socle-article">{ligne.article}</span>}
+                      </td>
+                      <td className="socle-chiffre">
+                        {ligne.valeurBase === null ? '—' : `${ligne.valeurBase} ${ligne.uniteBase || ''}`}
+                        {ligne.dateEffetBase && (
+                          <span className="socle-article">depuis le {jourLisible(ligne.dateEffetBase)}</span>
+                        )}
+                      </td>
+                      <td className="socle-source">
+                        {ligne.sourceBase || ligne.sources?.[0] ? (
+                          <>
+                            <span>{ligne.sourceBase || ligne.sources[0]}</span>
+                            <span className="socle-age" data-ton={age.ton}>{age.texte}</span>
+                          </>
+                        ) : (
+                          <span className="socle-absence">aucune source enregistrée</span>
+                        )}
+                      </td>
+                      <td>
+                        <span className="socle-tampon" data-etat={ligne.etat}>{LIBELLE_ETAT[ligne.etat]}</span>
+                      </td>
+                      <td className="socle-action-cellule">
+                        <button type="button" className="socle-action" onClick={() => ouvrir(ligne)}>
+                          Nouvelle version
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* ── Le panneau d'écriture (D-020 : 560 px, deux boutons) ── */}
+        {cible && (
+          <div className="socle-voile" role="dialog" aria-modal="true" aria-labelledby="socle-panneau-titre">
+            <div className="socle-panneau">
+              <header className="socle-panneau-entete">
+                <div>
+                  <p className="socle-eyebrow">{cible.domaine}</p>
+                  <h2 id="socle-panneau-titre" className="socle-panneau-titre">{cible.libelle}</h2>
+                </div>
+                <button type="button" className="socle-fermer" onClick={fermer} aria-label="Fermer">
+                  <X size={16} />
+                </button>
+              </header>
+
+              <p className="socle-impact">
+                <Clock4 size={14} aria-hidden="true" />
+                <span>
+                  {phraseImpact({
+                    regle: cible,
+                    valeur: saisie.valeur === '' ? '…' : saisie.valeur,
+                    dateEffet: saisie.dateEffet || 'la date choisie',
+                  })}
+                </span>
+              </p>
+
+              <div className="socle-champs">
+                <label>
+                  <span>Valeur</span>
+                  <input
+                    ref={champValeur}
+                    type="number"
+                    step="any"
+                    value={saisie.valeur}
+                    onChange={(e) => setSaisie((s) => ({ ...s, valeur: e.target.value }))}
+                    aria-invalid={!verif.ok && verif.manques.some((m) => m.champ === 'valeur')}
+                  />
+                  {cible.unite && <small>{cible.unite}</small>}
+                </label>
+
+                <label>
+                  <span>Date d’effet</span>
+                  <input
+                    type="date"
+                    value={saisie.dateEffet}
+                    onChange={(e) => setSaisie((s) => ({ ...s, dateEffet: e.target.value }))}
+                  />
+                </label>
+
+                <label>
+                  <span>Article</span>
+                  <input
+                    type="text"
+                    value={saisie.article}
+                    onChange={(e) => setSaisie((s) => ({ ...s, article: e.target.value }))}
+                    placeholder="art. 147"
+                  />
+                </label>
+
+                {/*  ⚠️ LA SOURCE SE CHOISIT PARMI CELLES DÉJÀ ENREGISTRÉES.
+                    Un champ libre permettrait de citer un texte que personne
+                    n'a lu — et c'est exactement ce que la RPC refuserait. */}
+                <label>
+                  <span>Source</span>
+                  <select
+                    value={saisie.sourceId}
+                    onChange={(e) => setSaisie((s) => ({ ...s, sourceId: e.target.value }))}
+                  >
+                    <option value="">— choisir une source enregistrée —</option>
+                    {(cible.sources || []).map((cle) => (
+                      <option key={cle} value={cle}>{cle}</option>
+                    ))}
+                    {cible.sourceId && !(cible.sources || []).includes(cible.sourceId) && (
+                      <option value={cible.sourceId}>{cible.sourceBase || cible.sourceId}</option>
+                    )}
+                  </select>
+                </label>
+
+                <label className="socle-champ-large">
+                  <span>Motif du changement</span>
+                  <textarea
+                    rows={3}
+                    value={saisie.motif}
+                    onChange={(e) => setSaisie((s) => ({ ...s, motif: e.target.value }))}
+                    placeholder="Ce qui a changé dans le texte, et ce que vous avez lu."
+                  />
+                </label>
+              </div>
+
+              {!verif.ok && (
+                <ul className="socle-manques">
+                  {verif.manques.map((m) => (
+                    <li key={m.champ}>{m.texte}</li>
+                  ))}
+                </ul>
+              )}
+
+              <footer className="socle-panneau-pied">
+                <button type="button" className="socle-action" onClick={fermer}>Annuler</button>
+                <button
+                  type="button"
+                  className="socle-principal"
+                  onClick={enregistrer}
+                  disabled={!verif.ok || enCours}
+                >
+                  {enCours ? 'Enregistrement…' : 'Enregistrer une version'}
+                </button>
+              </footer>
+            </div>
+          </div>
+        )}
+      </main>
+    </CoqueAdmin>
+  )
+}

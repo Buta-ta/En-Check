@@ -229,6 +229,29 @@ export const DOMAINES_OBLIGATION = Object.freeze([
   'femmes_enceintes',
   'rupture_contrat',
   'representation_syndicale',
+  /*  🚧 ROUND 188 — LE DOMAINE AJOUTÉ AU ROUND 187, ET QU'ON AVAIT OUBLIÉ ICI.
+      ⚠️ `paiement_salaire` a été déclaré dans `bj.js` sans être inscrit au
+         socle. Conséquence silencieuse : `domainesManquants` ne le voyait pas,
+         `comparerPays` l'ignorait, et `couverturePays` comptait « 13 domaines »
+         pour une fiche qui en porte 14. Un domaine hors socle n'est pas un
+         domaine en plus : c'est un domaine que l'architecture ne surveille pas.
+      ⚠️ L'ordre suit celui du Code du travail : après le salaire vient sa
+         retenue, le contrat, puis la représentation. */
+  'paiement_salaire',
+  /*  🚧 ROUND 188 — LE CONTRAT DE TRAVAIL, PAR EMPLOYÉ.
+      ⚠️ POURQUOI CE DOMAINE ENTRE MAINTENANT.
+         Le produit stockait déjà `contract_type` (CDI/CDD/Stage/Intérim/
+         Apprentissage/Freelance), `hire_date` et `contract_end_date` — sans
+         AUCUNE règle derrière. Même défaut que `preferred_payment_day` avant
+         le round 187 et que `daily_threshold` avant le 185 : une donnée qu'on
+         saisit et que rien ne confronte au droit.
+      ⚠️ C'EST LE DOMAINE DONT DÉPEND LE SEUIL HEURES SUP.
+         Un temps partiel à 20 h/semaine ne produit pas d'heures
+         supplémentaires à 20 h : il produit des heures COMPLÉMENTAIRES. Sans
+         le contrat, le produit applique 40 h à tout le monde et se tait.
+      ⚠️ Il précède `rupture_contrat` dans l'ordre : on ne rompt pas ce qui
+         n'a pas été conclu. */
+  'contrat_travail',
 ])
 
 // ═══════════════════════════════════════════════════════════════════════════

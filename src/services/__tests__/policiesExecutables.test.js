@@ -47,13 +47,22 @@ const TOUT = fichiers.map(lire).join('\n')
 const SQL = TOUT.replace(/--[^\n]*/g, '')
 
 /**
- * 📜 LE DROIT PAR DÉFAUT DE POSTGRESQL, ET C'EST LUI QUI TROMPE.
+ * 📜 LE DROIT PAR DÉFAUT DE POSTGRESQL, ET CE QUI LE RETIRE VRAIMENT.
  *
  *    Une fonction créée SANS `revoke` est exécutable par `PUBLIC` — donc par
  *    `authenticated`. Un `grant … to authenticated` n'ajoute donc rien.
  *
- *    Ce qui retire le droit, c'est un `revoke` visant `authenticated`,
- *    `anon` **ou** `public` (le pseudo-rôle PUBLIC couvre tout le monde).
+ *    Ce qui retire le droit, c'est un `revoke` qui vise `authenticated`
+ *    LUI-MÊME, ou `PUBLIC` (le pseudo-rôle qui couvre tout le monde).
+ *
+ *    ⚠️ `revoke … from anon` NE RETIRE RIEN À `authenticated`. Ce sont deux
+ *       rôles distincts, et c'est exactement le correctif qu'a apporté
+ *       `20261203000001_informations_revoquer_anon.sql` : la fonction était
+ *       ouverte au rôle ANONYME (un visiteur non connecté), pas au rôle
+ *       authentifié. Traiter ce `revoke` comme un retrait total faisait
+ *       accuser une policy parfaitement saine — et rendait rouge une `main`
+ *       saine (`encheck_employe_courant`, mesuré le 11/12/2026).
+ *
  *    L'ordre des fichiers compte : le dernier mot gagne.
  */
 const etatDesPrivileges = (nomFonction) => {
@@ -81,11 +90,19 @@ const etatDesPrivileges = (nomFonction) => {
       if (/\bauthenticated\b/i.test(instruction)) autorise = true
       continue
     }
-    //  Un revoke sans destinataire nommé retire à tout le monde sauf au
-    //  propriétaire. `revoke … from public` couvre `authenticated`.
-    const viseAuth = /\bauthenticated\b/i.test(instruction)
-    const visePub = /\b(public|anon)\b/i.test(instruction)
-    if (viseAuth || visePub) autorise = false
+    //  ⚠️ ON NE LIT QUE LE DESTINATAIRE, PAS TOUTE L'INSTRUCTION.
+    //  La liste des FONCTIONS citées peut contenir n'importe quel mot : c'est
+    //  la clause `from …` qui dit à QUI l'on retire. Chercher « public » dans
+    //  l'instruction entière confond `on function public.x()` (le SCHÉMA) avec
+    //  `from public` (le pseudo-rôle) — la confusion qui a produit un faux
+    //  rouge sur `main`.
+    const destinataire = instruction.match(/\bfrom\s+([\s\S]*)$/i)
+    const vise = destinataire ? destinataire[1] : ''
+    const viseAuth = /\bauthenticated\b/i.test(vise)
+    //  `public` ici est le pseudo-rôle : un revoke `from public` couvre
+    //  `authenticated`. `anon` seul, en revanche, ne le couvre pas.
+    const visePublic = /\bpublic\b/i.test(vise)
+    if (viseAuth || visePublic) autorise = false
   }
   return autorise
 }
@@ -120,6 +137,23 @@ describe('toute fonction appelée par une policy est exécutable par authenticat
     //  Le nom exact dans le message : on veut savoir LAQUELLE, pas juste
     //  « une fonction est révoquée ».
     expect(fautives).toEqual([])
+  })
+
+  it('⚠️ un revoke visant seulement `anon` ne retire rien à `authenticated`', () => {
+    //  Régression du 11/12/2026 : `20261203000001_informations_revoquer_anon.sql`
+    //  ferme la fonction au rôle ANONYME — un visiteur non connecté — sans
+    //  toucher au rôle authentifié. Compter ce `revoke` comme un retrait
+    //  total faisait échouer la CI sur une base parfaitement saine, et
+    //  accusait à tort la policy `employee_hr_documents_select`.
+    //  Ce test fige la distinction : `anon` ≠ `authenticated`.
+    const source = readFileSync(
+      join(process.cwd(), 'supabase', 'migrations', '20261203000001_informations_revoquer_anon.sql'),
+      'utf8',
+    )
+    expect(source).toMatch(/revoke\s+execute\s+on\s+function\s+public\.encheck_employe_courant\(\)\s+from\s+anon/i)
+    //  Et le droit reste bien accordé à `authenticated` plus haut : si un jour
+    //  on fermait la fonction aux deux rôles, la policy deviendrait un 403.
+    expect(etatDesPrivileges('encheck_employe_courant')).toBe(true)
   })
 
   it('la réparation du 12/12 est dans le dépôt, pas seulement en base', () => {

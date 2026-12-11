@@ -1,0 +1,258 @@
+// src/lib/__tests__/contratTravail.test.js
+// ═══════════════════════════════════════════════════════════════════════════
+// 🚧 ROUND 188 — LE CONTRAT DE TRAVAIL, PAR EMPLOYÉ
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// ⚠️ CE QUE CES TESTS PROUVENT.
+//
+//    Le produit stockait `contract_type` depuis toujours et ne le confrontait à
+//    rien. Ces tests fixent ce que la loi 2017-05 et la CCT 2005 permettent
+//    d'en dire — et surtout ce qu'elles NE permettent PAS d'en dire.
+//
+//    Le cas le plus important est le temps partiel : c'est lui qui décide si le
+//    seuil de 40 h s'applique, donc si les heures sup sont payées ou non.
+// ═══════════════════════════════════════════════════════════════════════════
+
+import { describe, it, expect } from 'vitest'
+import {
+  TYPES_CONTRAT,
+  qualifierTypeDeContrat,
+  qualifierTempsPartiel,
+  controlerEssai,
+  controlerContrat,
+  seuilPourCeSalarie,
+  echeanceCDD,
+} from '../contratTravail'
+
+/*  ═══════════════════════════════════════════════════════════════════════════
+    LE TEMPS PARTIEL — art. 14 : « inférieure d'un cinquième au moins »
+    Sur 40 h : 40 × 4/5 = 32 h. À 32 h ou moins, c'est un temps partiel.
+    ═══════════════════════════════════════════════════════════════════════════ */
+describe('qualifierTempsPartiel — le seuil qui commande tout', () => {
+  it('20 h/semaine est un temps partiel', () => {
+    const q = qualifierTempsPartiel({ heuresSemaine: 20 })
+    expect(q.tempsPartiel).toBe(true)
+    expect(q.seuilTempsPartiel).toBe(32)
+    expect(q.article).toBe('loi 2017-05, art. 14')
+  })
+
+  it('32 h est encore un temps partiel — c’est la limite exacte', () => {
+    expect(qualifierTempsPartiel({ heuresSemaine: 32 }).tempsPartiel).toBe(true)
+  })
+
+  it('33 h n’en est plus un', () => {
+    expect(qualifierTempsPartiel({ heuresSemaine: 33 }).tempsPartiel).toBe(false)
+  })
+
+  it('39 h n’est PAS un temps partiel — et le motif le dit', () => {
+    //  ⚠️ Le piège : « moins de 40 h » se lit souvent comme du temps partiel.
+    //     La loi dit « un cinquième de moins au moins », soit 32 h.
+    const q = qualifierTempsPartiel({ heuresSemaine: 39 })
+    expect(q.tempsPartiel).toBe(false)
+    expect(q.motif).toContain('32')
+    expect(q.motif).toContain('seuil légal de 40 h s’y applique')
+  })
+
+  it('sans durée renseignée, le produit ne devine pas', () => {
+    const q = qualifierTempsPartiel({ heuresSemaine: null })
+    expect(q.tempsPartiel).toBeNull()
+  })
+
+  it('le seuil suit la durée légale du pays, pas un 40 écrit en dur', () => {
+    //  ⚠️ Sur une base de 35 h, le seuil est 28 h (35 × 4/5) — pas 32.
+    expect(qualifierTempsPartiel({ heuresSemaine: 28, dureeLegale: 35 }).seuilTempsPartiel).toBe(28)
+    expect(qualifierTempsPartiel({ heuresSemaine: 28, dureeLegale: 35 }).tempsPartiel).toBe(true)
+    //  ⚠️ Et 30 h sur 35 h n'en est PAS : 30/35 = 86 %, il manque 5 points.
+    //     Mon premier test affirmait le contraire ; le code avait raison.
+    expect(qualifierTempsPartiel({ heuresSemaine: 30, dureeLegale: 35 }).tempsPartiel).toBe(false)
+  })
+})
+
+describe('seuilPourCeSalarie — le lien avec les heures sup', () => {
+  it('un temps partiel n’a AUCUN seuil d’heures sup — null, pas 40', () => {
+    //  🔴 LE CŒUR DU ROUND. Un 20 h à qui on applique 40 h ne déclenche
+    //     jamais rien : ses 6 heures au-delà du contrat ne sont pas vues.
+    const s = seuilPourCeSalarie({
+      codePays: 'BJ',
+      contrat: { contract_hours_per_month: Math.round(20 * 52 / 12 * 100) / 100 },
+    })
+    expect(s.seuil).toBeNull()
+    expect(s.regime).toBe('temps_partiel')
+    expect(s.motif).toContain('heures complémentaires')
+  })
+
+  it('un contrat à temps plein applique la durée légale', () => {
+    const s = seuilPourCeSalarie({ codePays: 'BJ', contrat: { contract_hours_per_month: 173.33 } })
+    expect(s.seuil).toBe(40)
+    expect(s.regime).toBe('duree_legale')
+  })
+
+  it('sans durée contractuelle, le produit dit que c’est un défaut de donnée', () => {
+    const s = seuilPourCeSalarie({ codePays: 'BJ', contrat: {} })
+    expect(s.seuil).toBe(40)
+    expect(s.motif).toContain('DÉFAUT DE DONNÉE')
+  })
+})
+
+/*  ═══════════════════════════════════════════════════════════════════════════
+    LE TYPE DE CONTRAT — dont deux qui ne sont pas des contrats de travail
+    ═══════════════════════════════════════════════════════════════════════════ */
+describe('qualifierTypeDeContrat', () => {
+  it('CDI et CDD sont des contrats de travail', () => {
+    expect(qualifierTypeDeContrat('CDI').contractuel).toBe(true)
+    expect(qualifierTypeDeContrat('CDD').contractuel).toBe(true)
+  })
+
+  it('Freelance N’EST PAS un contrat de travail', () => {
+    //  ⚠️ Un freelance est un prestataire : pas de lien de subordination, donc
+    //     pas de contrat de travail (art. 6). Le compter comme salarié fausse
+    //     l'effectif, les congés et la déclaration CNSS.
+    const q = qualifierTypeDeContrat('Freelance')
+    expect(q.contractuel).toBe(false)
+    expect(q.motif).toContain('subordination')
+  })
+
+  it('Stage n’est pas couvert par la loi 2017-05', () => {
+    expect(qualifierTypeDeContrat('Stage').contractuel).toBe(false)
+  })
+
+  it('Intérim est marqué double contrat, et hors effectif de l’utilisatrice', () => {
+    const q = qualifierTypeDeContrat('Interim')
+    expect(q.fiche.doubleContrat).toBe(true)
+    expect(q.fiche.horsEffectifUtilisatrice).toBe(true)
+  })
+
+  it('un type vide n’est pas une erreur : le verbal vaut CDI', () => {
+    const q = qualifierTypeDeContrat('')
+    expect(q.connu).toBe(false)
+    expect(q.motif).toContain('CCT 2005, art. 7')
+  })
+})
+
+/*  ═══════════════════════════════════════════════════════════════════════════
+    L'ESSAI — les durées viennent de la CCT, jamais de la loi
+    ═══════════════════════════════════════════════════════════════════════════ */
+describe('controlerEssai', () => {
+  it('15 jours pour un occasionnel : conforme', () => {
+    expect(controlerEssai({ type: 'CDD', categorie: 'occasionnel', dureeJours: 15 }).conforme).toBe(true)
+  })
+
+  it('16 jours pour un occasionnel : un jour de trop', () => {
+    const c = controlerEssai({ type: 'CDD', categorie: 'occasionnel', dureeJours: 16 })
+    expect(c.conforme).toBe(false)
+    expect(c.depassement).toBe(1)
+  })
+
+  it('3 mois pour un cadre : conforme (90 jours)', () => {
+    expect(controlerEssai({ type: 'CDI', categorie: 'maitrise', dureeJours: 90 }).conforme).toBe(true)
+  })
+
+  it('6 mois pour un agent d’exécution : refusé', () => {
+    const c = controlerEssai({ type: 'CDI', categorie: 'execution', dureeJours: 180 })
+    expect(c.conforme).toBe(false)
+    expect(c.limiteJours).toBe(30)
+  })
+
+  it('un essai renouvelé sur un CDD est irrégulier, MÊME court', () => {
+    //  ⚠️ C'est la règle la plus violée en pratique. 10 jours renouvelés font
+    //     20 jours, sous la limite d'un mois — et pourtant c'est illégal.
+    const c = controlerEssai({ type: 'CDD', categorie: 'execution', dureeJours: 10, renouvele: true })
+    expect(c.conforme).toBe(false)
+    expect(c.motif).toContain('PAS renouvelable')
+  })
+
+  it('un essai renouvelé sur un CDI reste permis', () => {
+    expect(controlerEssai({ type: 'CDI', categorie: 'execution', dureeJours: 20, renouvele: true }).conforme)
+      .toBe(true)
+  })
+
+  it('sans catégorie, le produit refuse de choisir', () => {
+    const c = controlerEssai({ type: 'CDI', categorie: null, dureeJours: 45 })
+    expect(c.conforme).toBeNull()
+    expect(c.motif).toContain('ne peut pas choisir')
+  })
+
+  it('la source est la CCT, et elle est nommée', () => {
+    expect(controlerEssai({ type: 'CDI', categorie: 'execution', dureeJours: 30 }).source)
+      .toBe('convention_collective')
+  })
+})
+
+/*  ═══════════════════════════════════════════════════════════════════════════
+    LE CONTRÔLE COMPLET
+    ═══════════════════════════════════════════════════════════════════════════ */
+describe('controlerContrat', () => {
+  it('un CDD sans terme est signalé, avec son article', () => {
+    const c = controlerContrat({ codePays: 'BJ', contrat: { contract_type: 'CDD' } })
+    const manque = c.manques.find((m) => m.champ === 'contract_end_date')
+    expect(manque).toBeTruthy()
+    expect(manque.texte).toContain('art. 12')
+  })
+
+  it('un CDI n’exige pas de terme', () => {
+    const c = controlerContrat({ codePays: 'BJ', contrat: { contract_type: 'CDI' } })
+    expect(c.manques.find((m) => m.champ === 'contract_end_date')).toBeUndefined()
+  })
+
+  it('un temps partiel déclenche l’alerte « heures complémentaires »', () => {
+    const c = controlerContrat({
+      codePays: 'BJ',
+      contrat: { contract_type: 'CDI', contract_hours_per_month: 86.67 },
+    })
+    const alerte = c.alertes.find((a) => a.niveau === 'a_calculer')
+    expect(alerte).toBeTruthy()
+    expect(alerte.texte).toContain('COMPLÉMENTAIRES')
+    expect(alerte.texte).toContain('ne les paie pas')
+  })
+
+  it('un temps plein ne déclenche PAS cette alerte', () => {
+    const c = controlerContrat({
+      codePays: 'BJ',
+      contrat: { contract_type: 'CDI', contract_hours_per_month: 173.33 },
+    })
+    expect(c.alertes.find((a) => a.niveau === 'a_calculer')).toBeUndefined()
+  })
+
+  it('le CDD signale que l’écrit n’est pas vérifiable', () => {
+    //  ⚠️ Le produit ne stocke pas l'existence du document. Le dire est le seul
+    //     comportement honnête ; faire comme si l'écrit était acquis, non.
+    const c = controlerContrat({ codePays: 'BJ', contrat: { contract_type: 'CDD' } })
+    const alerte = c.alertes.find((a) => a.texte.includes('pas encore'))
+    expect(alerte).toBeTruthy()
+  })
+
+  it('un pays sans règle rend « je ne sais pas », jamais « conforme »', () => {
+    const c = controlerContrat({ codePays: 'CG', contrat: { contract_type: 'CDD' } })
+    expect(c.sourceLue).toBe(false)
+    expect(c.alertes[0].niveau).toBe('inconnu')
+    expect(c.alertes[0].texte).toContain('Ce n’est pas une conformité')
+  })
+})
+
+describe('echeanceCDD', () => {
+  it('compte les jours restants', () => {
+    const e = echeanceCDD({ contract_end_date: '2026-12-31', aujourdhui: '2026-12-01' })
+    expect(e.joursRestants).toBe(30)
+    expect(e.proche).toBe(true)
+    expect(e.echu).toBe(false)
+  })
+
+  it('un terme dépassé est signalé échu', () => {
+    const e = echeanceCDD({ contract_end_date: '2026-12-01', aujourdhui: '2026-12-11' })
+    expect(e.joursRestants).toBe(-10)
+    expect(e.echu).toBe(true)
+  })
+
+  it('sans terme, rien à dire', () => {
+    expect(echeanceCDD({ contract_end_date: null })).toBeNull()
+  })
+})
+
+describe('la liste des types reste alignée sur l’écran', () => {
+  it('les six types proposés par FicheEmployeModal sont connus', () => {
+    //  ⚠️ Si l'écran ajoute un type sans l'ajouter ici, ce test le dit.
+    for (const t of ['CDI', 'CDD', 'Stage', 'Interim', 'Apprentissage', 'Freelance']) {
+      expect(TYPES_CONTRAT[t], `type ${t} absent`).toBeTruthy()
+    }
+  })
+})
