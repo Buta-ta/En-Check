@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
@@ -1016,6 +1017,29 @@ export default function FicheEmployeModal({
                         <option value="oui">Oui</option>
                       </select>
                     </div>
+
+                    {/*  ⚖️ ROUGE 3 — LA PORTE VERS LA PAGE CONTRAT.
+                        Le contrôle de cet onglet porte sur ce qui est SAISI ;
+                        la page Contrat réunit en plus la durée de paie (qui
+                        vit dans un autre écran) et l'échéance du terme. Deux
+                        vues, une seule vérité : la fiche salarié. */}
+                    {employee?.id && (
+                      <p className="fiche-v2-field is-full">
+                        {/*  ⚠️ UN LIEN, PAS UN `navigate()`.
+                            Un `useNavigate()` en haut du composant lève
+                            « may be used only in the context of a <Router> »
+                            dès que la fiche est montée seule — ce que font
+                            deux bancs existants. Un lien ne dépend pas du
+                            routeur pour se rendre, et il s'ouvre dans un
+                            nouvel onglet si on le demande. */}
+                        <Link
+                          className="fiche-v2-btn-save"
+                          to={`/contrat/${employee.id}`}
+                        >
+                          Voir le contrat complet
+                        </Link>
+                      </p>
+                    )}
 
                     {/*  ⚖️ ROUGE 4 — LA VÉRIFICATION, DANS L'ONGLET.
                         Elle est placée APRÈS les champs qu'elle confronte, et

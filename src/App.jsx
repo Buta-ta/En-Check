@@ -60,6 +60,7 @@ import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
 import SocleJuridique from './pages/SocleJuridique'
+import Contrat from './pages/Contrat'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
@@ -293,6 +294,18 @@ function App() {
           <Route path="/employes/:id" element={
             <AdminRoute>
               <Employee360 />
+            </AdminRoute>
+          } />
+          {/*  ⚖️ ROUGE 3 — LA PAGE CONTRAT UNIQUE.
+               ⚠️ Elle ne crée aucune donnée : elle lit la fiche salarié et
+                  son profil de paie, et les confronte ensemble à la fiche
+                  pays. C'est la première page qui réunit le type, le terme,
+                  l'essai et la durée — trois écrans qui ne se parlaient pas.
+               ⚠️ Ouverte à l'admin d'entreprise comme au super-admin : c'est
+                  une page de constat, pas un réglage. */}
+          <Route path="/contrat/:id" element={
+            <AdminRoute>
+              <Contrat />
             </AdminRoute>
           } />
           <Route path="/pointages" element={
