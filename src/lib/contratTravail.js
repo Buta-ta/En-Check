@@ -396,9 +396,23 @@ export function controlerContrat({ codePays = 'BJ', contrat = {} } = {}) {
         texte:
           `Ce salarié est à temps partiel (${Math.round(heuresSemaine * 100) / 100} h/semaine). `
           + `Le seuil de ${dureeLegale} h ne s’applique donc PAS à lui : ses `
+          /*  ⚠️ ROUND 191 — CETTE PHRASE A CHANGÉ, ET PAS SEULEMENT DE STYLE.
+                 Elle disait « le taux n'est pas dans la fiche, le produit ne
+                 les paie pas ». C'était vrai tant que rien ne lisait de taux.
+                 Depuis, un taux peut être SAISI avec sa source, son article et
+                 sa date (table `encheck_taux_heures_complementaires`), et la
+                 page des heures le lit. Le nier ici ferait dire au produit deux
+                 choses contraires à deux écrans de distance.
+              ⚠️ CE QUI RESTE VRAI, ET QUI EST LE FOND : aucun texte national ne
+                 fixe ce taux. Tant que personne ne l'a saisi avec sa preuve,
+                 les heures sont comptées et NON valorisées. C'est ce cas-là que
+                 cette phrase décrit — sans prétendre que le taux n'existe nulle
+                 part. */
           + 'heures au-delà du contrat et en deçà de la durée légale sont des '
-          + 'heures COMPLÉMENTAIRES, dont le taux de majoration n’est pas dans '
-          + 'la fiche. Le produit ne les paie pas — il les compte et le dit.',
+          + 'heures COMPLÉMENTAIRES. Aucun texte national ne fixe leur majoration : '
+          + 'elle doit venir d’une convention de branche ou d’une décision de '
+          + 'l’entreprise, saisie avec sa source et son article. Tant que ce taux '
+          + 'n’est pas renseigné, le produit les compte sans les valoriser et le dit.',
         article: 'loi 2017-05, art. 14',
       })
     }

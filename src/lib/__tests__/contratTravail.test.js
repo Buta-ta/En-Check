@@ -204,7 +204,16 @@ describe('controlerContrat', () => {
     const alerte = c.alertes.find((a) => a.niveau === 'a_calculer')
     expect(alerte).toBeTruthy()
     expect(alerte.texte).toContain('COMPLÉMENTAIRES')
-    expect(alerte.texte).toContain('ne les paie pas')
+    /*  🔴 ROUND 191 — CE TEST FIGEAIT UNE PHRASE DEVENUE FAUSSE.
+        Il exigeait « ne les paie pas ». Depuis que le taux peut être saisi
+        avec sa source et son article, le produit PEUT les valoriser — et il
+        le fait quand le taux existe. Ce qui reste vrai, c'est le DÉFAUT : sans
+        taux renseigné, les heures sont comptées sans être valorisées.
+        ⚠️ On vérifie donc le fait, pas la formule : ni l'un ni l'autre ne
+        doit prétendre qu'aucun taux n'existe quelque part. */
+    expect(alerte.texte).toContain('Aucun texte national ne fixe leur majoration')
+    expect(alerte.texte).toContain('les compte sans les valoriser')
+    expect(alerte.texte).not.toContain('n’est pas dans la fiche')
   })
 
   it('un temps plein ne déclenche PAS cette alerte', () => {

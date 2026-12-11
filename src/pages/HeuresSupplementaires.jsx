@@ -29,6 +29,11 @@ import OvertimeDashboard, {
   OvertimeRulesDrawer,
 } from '../components/OvertimeDashboard'
 import ConstatHeuresComplementaires from '../components/ConstatHeuresComplementaires'
+import TauxHeuresComplementaires from '../components/TauxHeuresComplementaires'
+import {
+  tauxALaDate,
+  enregistrerTaux,
+} from '../services/tauxHeuresComplementairesService'
 import {
   overtimePeriod,
   csvCell,
@@ -38,6 +43,7 @@ import {
 import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
+import { baremeDuSocle } from '../services/baremeDuSocle'
 import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaires'
 import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
@@ -116,13 +122,85 @@ export default function HeuresSupplementaires() {
          preuve qui autorise à retirer les champs du formulaire. Un pays muet
          garde son formulaire complet — on ne lui retire pas un réglage au nom
          d'une règle qu'on n'a pas lue. */
-  const decompteHebdoPays = (() => {
+  const dates = overtimePeriod(selectedDate, viewMode)
+
+  /*  ⚖️ ROUND 191 — LE SOCLE JURIDIQUE EST MAINTENANT BRANCHÉ ICI.
+      ⚠️ CE QUI ÉTAIT ÉCRIT AVANT, ET QUI ÉTAIT FAUX : le barème venait
+         uniquement de `reglesPays`, c'est-à-dire de la fiche pays embarquée
+         dans le code. Le socle versionné — celui qui porte la source, la
+         preuve et l'article — n'était lu NULLE PART par un calcul. L'écran
+         du socle disait « non branché », et c'était vrai.
+      ⚠️ POURQUOI UN `useState` ET UN `useEffect`, PAS UN APPEL DIRECT :
+         `construireSemaine` est SYNCHRONE (hoursCalculator l.2369) et ne peut
+         pas attendre une RPC. On lit donc le socle AVANT le calcul et on lui
+         passe le résultat. Un `await` glissé dans le calculateur aurait rendu
+         une promesse à la place d'un barème, et la paie aurait compté zéro.
+      ⚠️ ET SI LA LECTURE ÉCHOUE, LE BARÈME DE LA FICHE RESTE, MAIS LE
+         RÉSULTAT PORTE `socleIllisible` : le calcul continue, l'écran le dit.
+         Un repli muet ferait croire que le socle a parlé alors qu'il n'a pas
+         répondu — c'est exactement ce que la maison s'interdit. */
+  /*  ⚖️ ROUND 191 — LE TAUX DES HEURES COMPLÉMENTAIRES, LU POUR DE VRAI.
+      ⚠️ `null` AU DÉPART N'EST PAS « 0 % ». C'est « on ne sait pas encore »,
+         puis « aucun taux fixé » quand la lecture a répondu zéro ligne. Les
+         trois états sont distincts et l'écran les distingue : un taux à 0 %
+         affiché par défaut ferait payer zéro une heure qui vaut quelque chose.
+      ⚠️ UNE LECTURE RATÉE N'EST PAS « PAS DE TAUX ». On garde `tauxErreur`
+         pour que l'écran le dise au lieu de proposer une saisie comme si de
+         rien n'était — sinon un admin remplirait un champ déjà rempli. */
+  const [tauxActuel, setTauxActuel] = useState(null)
+  const [tauxErreur, setTauxErreur] = useState(null)
+
+  const [socleBareme, setSocleBareme] = useState(null)
+  const entrepriseActiveId = (() => {
     const id = admin?.role === 'super_admin'
       ? selectedEntrepriseId
       : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
-    const ent = (entreprises || []).find((e) => e.id === id)
-    if (!ent?.country_code) return null
-    const bareme = baremeHebdomadaire(reglesPays(ent.country_code, DOMAINE_HS))
+    return id || null
+  })()
+  const paysActif = (entreprises || [])
+    .find((e) => e.id === entrepriseActiveId)?.country_code || null
+
+  useEffect(() => {
+    if (!entrepriseActiveId) { setTauxActuel(null); setTauxErreur(null); return undefined }
+    let actif = true
+    tauxALaDate({ entrepriseId: entrepriseActiveId })
+      .then((r) => {
+        if (!actif) return
+        if (r.ok) { setTauxActuel(r.taux); setTauxErreur(null) }
+        else { setTauxActuel(null); setTauxErreur(r.motif) }
+      })
+      .catch((e) => {
+        if (!actif) return
+        setTauxActuel(null)
+        setTauxErreur(e?.message || 'lecture du taux impossible')
+      })
+    return () => { actif = false }
+  }, [entrepriseActiveId])
+
+  useEffect(() => {
+    if (!paysActif) { setSocleBareme(null); return undefined }
+    let actif = true
+    baremeDuSocle({
+      pays: paysActif,
+      reglesPays: reglesPays(paysActif, DOMAINE_HS),
+      date: dates?.debut || null,
+    })
+      .then((b) => { if (actif) setSocleBareme(b) })
+      .catch(() => { if (actif) setSocleBareme(null) })
+    return () => { actif = false }
+  }, [paysActif, dates?.debut])
+
+  const decompteHebdoPays = (() => {
+    if (!paysActif) return null
+    /*  ⚠️ LE BARÈME EST CELUI QUI VIENT DU SOCLE DÈS QU'IL EXISTE, même quand
+        il est en désaccord avec la fiche : `baremeAvecSocle` a déjà tranché
+        (`valeurQuiSApplique`) et porte `desaccords`. Reprendre la fiche ici
+        écraserait silencieusement cette décision.
+        ⚠️ MAIS LA CONDITION `source === 'pays'` RESTE : elle dit que le pays
+        déclare VRAIMENT ses taux. Un pays muet garde son formulaire complet —
+        on ne lui retire pas un réglage au nom d'une règle qu'on n'a pas lue. */
+    const bareme = socleBareme
+      || baremeHebdomadaire(reglesPays(paysActif, DOMAINE_HS))
     return bareme.source === 'pays' ? bareme : null
   })()
   const [savingSettings, setSavingSettings] = useState(false)
@@ -141,8 +219,6 @@ export default function HeuresSupplementaires() {
   const [heuresContractuellesParEmploye, setHeuresContractuellesParEmploye] = useState(
     () => new Map(),
   )
-
-  const dates = overtimePeriod(selectedDate, viewMode)
 
   const navigate = useNavigate()
 
@@ -846,6 +922,36 @@ export default function HeuresSupplementaires() {
                  plus être vérifié du tout. */}
             <ConstatHeuresComplementaires constat={constatComplementaires} />
 
+            {/*  ⚖️ ROUND 191 — LE TAUX SE SAISIT LÀ OÙ IL SE LIT.
+                 ⚠️ Ce bloc existait dans le round 191 sous forme de module
+                    testé, mais AUCUN écran ne le montait : c'est exactement la
+                    dette qu'on vient de payer (une règle déclarée et jamais
+                    branchée). Il est donc monté ici, à côté du constat qu'il
+                    explique — pas dans un écran qui ne le calcule pas. */}
+            {tauxErreur ? (
+              <p className="ot-aide" role="status">
+                Le taux des heures complémentaires n’a pas pu être lu
+                ({tauxErreur}) : il n’est pas prouvé qu’aucun taux n’existe.
+              </p>
+            ) : admin?.role === 'super_admin' || entrepriseActiveId ? (
+              <TauxHeuresComplementaires
+                tauxActuel={tauxActuel}
+                desactive={Boolean(tauxErreur)}
+                onEnregistrer={async (saisie) => {
+                  const r = await enregistrerTaux({
+                    entrepriseId: entrepriseActiveId,
+                    saisie,
+                  })
+                  //  ⚠️ Un refus de la base doit REMONTER au composant, qui
+                  //     l'affiche tel quel : l'avaler ici ferait croire à un
+                  //     enregistrement réussi.
+                  if (!r.ok) throw new Error(r.motif)
+                  const relu = await tauxALaDate({ entrepriseId: entrepriseActiveId })
+                  if (relu.ok) setTauxActuel(relu.taux)
+                }}
+              />
+            ) : null}
+
             <OvertimeDashboard
               rows={overtimeData}
               dates={dates}
@@ -1006,6 +1112,28 @@ export default function HeuresSupplementaires() {
                   pas le seuil de la semaine. C'est la paie qui a raison, et
                   c'est elle qui est payée.
                 </p>
+                {/*  ⚖️ ROUND 191 — D'OÙ VIENT CE BARÈME, ET CE QU'ON N'A PAS PU LIRE.
+                    ⚠️ Un chiffre sans provenance est un chiffre qu'on croit
+                       tombé du ciel. Ici, deux provenances coexistent : la
+                       fiche pays (dans le code) et le socle versionné (en
+                       base). Dire laquelle a parlé évite qu'un lecteur
+                       attribue à la loi ce qu'un fichier de code a écrit.
+                    ⚠️ ET QUAND LA BASE N'A PAS RÉPONDU, ON LE DIT. Un
+                       `socleIllisible` silencieux ferait passer le barème de
+                       la fiche pour un barème vérifié. */}
+                {/*  ⚠️ `phrase` EST DÉJÀ ÉCRITE PAR `baremeSocleBranche`. On ne
+                    la réécrit pas ici : deux formulations finiraient par ne plus
+                    dire la même chose, et c'est celle du module qui est testée. */}
+                {decompteHebdoPays.origineSocle > 0 && (
+                  <p className="ot-aide">
+                    <strong>Provenance :</strong>{' '}
+                    {decompteHebdoPays.origineSocle > 1
+                      ? `${decompteHebdoPays.origineSocle} règles viennent du socle versionné`
+                      : 'une règle vient du socle versionné'}
+                    , avec sa source et sa date de lecture en base.
+                  </p>
+                )}
+                <p className="ot-aide">{decompteHebdoPays.phrase}</p>
               </div>
             ) : (
               <div className="ot-rules-section">
