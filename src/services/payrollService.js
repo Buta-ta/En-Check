@@ -12,6 +12,10 @@ import CurrencyService from './currencyService'
 import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { minutesTravailleesParJour } from './minuteJournee'
+import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
+//  🚧 ROUND 185 — le plafond journalier n'est PAS recalculé ici : il vient du
+//  moteur (`featureService.calculateOvertimeForEmployeeDay`), qui lit le pays.
+//  Une seule règle, un seul endroit — c'est la leçon du round 184.
 import jsPDF from 'jspdf'
 import { texteImprimable } from '../utils/textePdf'
 import autoTable from 'jspdf-autotable'
@@ -947,6 +951,14 @@ class PayrollService {
     let totalWorkedMinutes = 0
     let totalOvertimeNormalMinutes = 0
     let totalOvertimeMajorMinutes = 0
+    /*  🚧 ROUND 185 — LES JOURNÉES HORS CADRE LÉGAL.
+        ⚠️ `calculateOvertimeForEmployeeDay` rend déjà `depassementPlafond`
+           depuis le round 185, mais la paie ne lui transmettait pas le pays :
+           le constat naissait nul. On le collecte ici pour qu'il remonte
+           jusqu'au bulletin — une journée de 16 h 53 au Bénin n'est pas
+           « 8 h 53 d'heures sup », c'est 4 h 53 au-delà du plafond de 12 h
+           (art. 146), et un bulletin muet là-dessus laisse croire le contraire. */
+    const depassementsPlafond = []
     let workedDays = 0
     let workedHolidayDays = 0
     let absencesDays = 0
@@ -1004,7 +1016,19 @@ class PayrollService {
         allSchedules: schedules,
         overtimeSettings,
         holiday,
+        //  ⚖️ ROUND 185 — le pays porte le plafond journalier (12 h au Bénin).
+        countryCode,
+        plafondJourEntreprise: overtimeSettings?.plafond_journalier_heures ?? null,
       })
+
+      //  ⚠️ On garde le constat avec sa date : « dépassement » sans le jour
+      //     concerné n'est pas vérifiable par un contrôleur.
+      if (overtimeResult?.depassementPlafond) {
+        depassementsPlafond.push({
+          dateStr,
+          ...overtimeResult.depassementPlafond,
+        })
+      }
 
       //  ⚖️ ROUND 178 — ON NE COMPTE PLUS AU JOUR QUAND LA LOI DÉCOMPTE À LA SEMAINE.
       //
@@ -1141,6 +1165,19 @@ class PayrollService {
       retardsMinutes,
       //  ⚖️ Le détail payable, pour le bulletin ET pour la rectification.
       remunerationLegale,
+      /*  🚧 ROUND 187 — LES JOURS DU DÉCOMPTE, POUR L'ÉTAT DE CLÔTURE.
+          ⚠️ Cette liste existait déjà (`joursPourLegal`) mais ne sortait pas de
+             la fonction : le calcul des semaines à cheval lisait donc une liste
+             vide et déclarait tous les bulletins « complets ». Un champ qu'on
+             ne transmet pas est un champ qui n'existe pas — c'est exactement le
+             défaut du `countryCode` au round 185. */
+      joursPourLegal,
+      /*  🚧 ROUND 185 — les journées au-delà du plafond légal.
+          ⚠️ Tableau VIDE quand tout est dans le cadre — pas `null` : un
+             consommateur qui teste la longueur n'a pas à gérer deux absences.
+          ⚠️ Ces journées RESTENT payées : le constat informe, il n'ampute
+             rien. Voir le rapport 185, section 2.2. */
+      depassementsPlafond,
       appliedRates: {
         rate_normal: overtimeSettings?.rate_normal ?? 25,
         rate_major: overtimeSettings?.rate_major ?? 50,
@@ -1454,6 +1491,21 @@ class PayrollService {
     periodBonuses = [],
     recurringDeductions = [],
     periodDeductions = [],
+    /*  🚧 ROUND 187 — LE RAPPEL DE LA PÉRIODE PRÉCÉDENTE.
+        ⚠️ `soldeSemainePrecedente` porte ce que le bulletin du mois dernier
+           n'a pas pu trancher : les heures sup d'une semaine à cheval. Il est
+           calculé par `calculerRappel` (src/lib/rappelCloturePaie.js) et
+           transmis ici en HEURES SUPPLÉMENTAIRES, jamais en francs : le taux
+           horaire de ce mois-ci n'est pas celui du mois dernier.
+        ⚠️ Absent (`undefined`), aucun rappel n'est écrit. Ce n'est PAS un
+           rappel de zéro : c'est l'absence de décision, et un bulletin ne
+           doit pas afficher « 0 F de rappel » sur une entreprise dont la paie
+           n'a jamais été clôturée. */
+    soldeSemainePrecedente = null,
+    /*  ⚠️ L'état de clôture du mois PRÉCÉDENT, tel qu'il avait été établi.
+        Il sert à vérifier qu'on ne solde pas une semaine qui n'avait pas été
+        marquée provisoire — une double clôture est un double paiement. */
+    cloturePrecedente = null,
   }) {
     try {
       const salaryType = profile?.salary_type || 'monthly'
@@ -1590,6 +1642,92 @@ class PayrollService {
         })
       }
 
+      /*  ═══════════════════════════════════════════════════════════════════
+          🚧 ROUND 187 — LE RAPPEL DE LA PÉRIODE PRÉCÉDENTE
+
+          ⚠️ POURQUOI CETTE LIGNE EXISTE.
+             Une semaine qui commence le 29 juin finit le 5 juillet. Le 30 au
+             soir, on ne peut pas savoir si elle dépassera 40 h — et l'article
+             222 interdit d'attendre pour payer juin. Le bulletin de juin paie
+             donc les jours, et celui de juillet verse la DIFFÉRENCE.
+
+          ⚠️ CE QU'ELLE N'EST PAS.
+             · Ce n'est pas un salaire : c'est une RÉGULARISATION, et l'ordre
+               du bulletin doit le montrer.
+             · Ce n'est pas une avance : la somme est DUE, pas prêtée.
+             · Ce n'est pas un report de paiement au sens de l'article 222 :
+               ce qui était exigible en juin a été payé en juin.
+
+          ⚠️ LE CALCUL SE FAIT EN HEURES, JAMAIS EN FRANCS.
+             `soldeSemainePrecedente` porte des heures supplémentaires ; la
+             valorisation utilise le taux horaire de CE bulletin. Réutiliser le
+             montant du mois dernier réintroduirait un taux qui n'est plus le
+             bon depuis la dernière augmentation.
+
+          ⚠️ UNE DIFFÉRENCE NÉGATIVE EST UNE RETENUE, ET ELLE EST MARQUÉE.
+             Si la semaine à cheval a produit MOINS d'heures sup que le
+             provisoire n'en avait payées, il faut reprendre. Ce n'est pas un
+             rappel : le code de la ligne le dit (`overtime_rappel_negative`),
+             pour qu'un contrôleur ne confonde pas les deux.
+          ═══════════════════════════════════════════════════════════════════ */
+      let rappelPeriodePrecedente = null
+      /*  ⚠️ GARDE-FOU CONTRE LA DOUBLE CLÔTURE.
+             Si le bulletin précédent s'était déjà déclaré `complet`, la semaine
+             qu'on prétend solder aujourd'hui a déjà été soldée : verser un
+             rappel la paierait deux fois. On refuse, et on le dit — c'est le
+             seul cas où ce module empêche quelque chose. */
+      const dejaCloturee = cloturePrecedente?.etat === 'complet'
+        && soldeSemainePrecedente
+        && Number(soldeSemainePrecedente.difference) !== 0
+      if (dejaCloturee) {
+        console.warn(
+          'Rappel refusé : le bulletin précédent était déjà complet.',
+          soldeSemainePrecedente,
+        )
+      }
+      if (!dejaCloturee
+        && soldeSemainePrecedente
+        && Number.isFinite(Number(soldeSemainePrecedente.difference))) {
+        const heuresDiff = Number(soldeSemainePrecedente.difference)
+        //  ⚠️ On ne valorise QUE si un taux est disponible. Sans lui, on écrit
+        //     la ligne à zéro en le DISANT, plutôt que d'inventer un montant.
+        const tauxBase = salaryType === 'monthly'
+          ? baseSalaryForCalculations / (this.safeNumber(settings.hourly_divisor) || 173.33)
+          : 0
+        const montant = Math.round(Math.abs(heuresDiff) * tauxBase)
+
+        if (heuresDiff !== 0) {
+          const positive = heuresDiff > 0
+          earnings.push({
+            code: positive ? 'overtime_rappel' : 'overtime_rappel_negative',
+            label: positive
+              ? `Rappel heures sup — semaine du ${soldeSemainePrecedente.semaineDu || '—'}`
+              : `Reprise heures sup — semaine du ${soldeSemainePrecedente.semaineDu || '—'}`,
+            amount: positive ? montant : -montant,
+            source: 'rappel_cloture',
+            details: {
+              heures: Math.abs(heuresDiff),
+              heuresSuppComplete: soldeSemainePrecedente.heuresSuppComplete,
+              dejaPaye: soldeSemainePrecedente.dejaPaye,
+              semaineDu: soldeSemainePrecedente.semaineDu || null,
+              semaineAu: soldeSemainePrecedente.semaineAu || null,
+              //  ⚠️ La mention est portée PAR LA LIGNE, pas seulement par le
+              //     rapport du produit : un bulletin contrôlé dans deux ans
+              //     doit pouvoir se défendre tout seul.
+              nature: 'interpretation',
+              interpretation: soldeSemainePrecedente.interpretation || null,
+              valorise: tauxBase > 0,
+            },
+          })
+        }
+
+        rappelPeriodePrecedente = {
+          ...soldeSemainePrecedente,
+          montant: montant * (heuresDiff > 0 ? 1 : -1),
+          valorise: tauxBase > 0,
+        }
+      }
+
       const totalEarnings = earnings.reduce((sum, e) => sum + e.amount, 0)
 
       // ⭐ LE MOIS DE PAIE EST TRANSMIS AU CALCUL FISCAL.
@@ -1720,6 +1858,44 @@ class PayrollService {
       })
 
       const totalDeductions = deductions.reduce((sum, d) => sum + d.amount, 0)
+
+      /*  🚧 ROUND 187 — L'ÉTAT DE CLÔTURE DU BULLETIN.
+          ⚠️ Un bulletin n'est pas seulement un montant : c'est un montant
+             DÉFINITIF ou PROVISOIRE. Tant qu'une semaine déborde du mois, le
+             total peut encore bouger, et un bulletin muet là-dessus laisse
+             croire à un solde définitif.
+          ⚠️ Le découpage a besoin de la longueur des semaines : on lui donne
+             les jours déjà pointés, et `calculerSemaine` reste le barème de la
+             paie — ce module ne calcule aucune heure lui-même. */
+      let etatCloture = null
+      try {
+        const decoupage = decouperLeMois({
+          jours: (enCheckData?.joursPourLegal || []).map((j) => ({
+            dateStr: j.dateStr,
+            totalSeconds: j.totalSeconds,
+          })),
+          mois: String(periodStart || '').slice(0, 7),
+          calculerSemaine: ({ jours: joursSemaine }) => ({
+            heuresSupp: joursSemaine.reduce((a, j) => a + (j.totalSeconds || 0), 0) / 3600,
+          }),
+        })
+        etatCloture = decoupage ? etatDeCloture({ decoupage }) : null
+        //  ⚠️ On garde aussi les semaines elles-mêmes : c'est d'elles que le
+        //     mois prochain tirera le rappel.
+        if (etatCloture) {
+          etatCloture = { ...etatCloture, mois: decoupage.mois, fin: decoupage.fin }
+        }
+      } catch (errCloture) {
+        //  ⚠️ Un état de clôture illisible ne bloque pas le bulletin : il le
+        //     rend NON DATE, et le dit. Refuser d'établir une paie parce qu'une
+        //     borne de semaine est incalculable serait pire que le défaut.
+        console.warn('État de clôture indisponible:', errCloture)
+        etatCloture = {
+          etat: 'inconnu',
+          motif: 'L’état de clôture n’a pas pu être établi : le bulletin est émis sans cette information.',
+          semainesEnAttente: [],
+        }
+      }
       const netSalary = Math.max(0, grossSalary - totalDeductions)
       const employerContributions = taxCalculation.contributions?.totalEmployer || 0
 
@@ -1829,6 +2005,15 @@ class PayrollService {
         periodStart,
         periodEnd,
         generatedAt: new Date().toISOString(),
+
+        /*  🚧 ROUND 187 — CE QUE LE BULLETIN DOIT POUVOIR DIRE DE LUI-MÊME.
+            ⚠️ `etat_cloture` répond à « ce bulletin est-il définitif ? ». Sans
+               lui, un bulletin provisoire ne se distingue pas d'un solde.
+            ⚠️ `rappel_periode_precedente` porte la régularisation ET sa
+               provenance : heures, semaine, déjà payé, et la mention que
+               c'est une interprétation (voir src/lib/rappelCloturePaie.js). */
+        etat_cloture: etatCloture,
+        rappel_periode_precedente: rappelPeriodePrecedente,
       }
     } catch (error) {
       console.error('Erreur buildPayrollSlip:', error)

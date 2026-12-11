@@ -8,6 +8,14 @@ import {
   planchersDuPays,
   verifierConformiteMajorations,
 } from '../lib/conformiteMajorations'
+//  ⚖️ ROUND 185 — LE PLAFOND JOURNALIER VIENT DU PAYS (art. 146, 12 h au Bénin)
+//  ⚠️ Il était absent du calcul : une journée de 16 h 53 était facturée en
+//     « heures supplémentaires » sans jamais dire qu'elle dépassait un plafond
+//     légal. Voir `services/plafondJournalierPays.js`.
+import {
+  resoudrePlafondJournalier,
+  controlerPlafondJournee,
+} from './plafondJournalierPays'
 
 export const FEATURES = {
   MODIFICATION_POINTAGES: 'modification_pointages',
@@ -656,8 +664,6 @@ class FeatureService {
     const dataToSave = {
       enterprise_id: enterpriseId,
       calculation_mode: settings.calculation_mode || 'daily',
-      daily_threshold: parseFloat(settings.daily_threshold) || 8,
-      daily_threshold_major: parseFloat(settings.daily_threshold_major) || 10,
       overtime_major_after_hours: parseFloat(settings.overtime_major_after_hours) || 2,
       rate_normal: parseFloat(settings.rate_normal) || 25,
       rate_major: parseFloat(settings.rate_major) || 50,
@@ -669,11 +675,60 @@ class FeatureService {
       updated_at: maintenant.toISOString(),
     }
 
+    /*  🚧 ROUND 186 — LE `|| 8` EST PARTI.
+
+        ⚠️ CE QU'IL FAISAIT. `parseFloat(settings.daily_threshold) || 8`
+           écrivait 8 à CHAQUE sauvegarde, y compris quand le formulaire ne
+           contenait pas le champ. Un seuil qu'on croit avoir choisi revenait à
+           8 sans que personne ne l'ait touché, et il devenait impossible de
+           distinguer une décision d'un défaut du produit.
+
+        ⚠️ POURQUOI ON N'ÉCRIT PAS `null` NON PLUS. La colonne est
+           `numeric NOT NULL DEFAULT 8.00` : y écrire `null` fait échouer la
+           sauvegarde entière — donc perdre aussi les taux et le plafond
+           enregistrés dans le même geste. Un nettoyage qui casse l'écran n'est
+           pas un nettoyage.
+
+        ⚠️ LA RÈGLE, MAINTENANT : `daily_threshold` et `daily_threshold_major`
+           ne s'écrivent QUE si le formulaire les porte. Absents, la ligne en
+           base garde sa valeur — celle qu'un humain a saisie ou que la
+           migration a posée. L'écran, lui, n'affiche plus ces seuils pour un
+           pays qui décompte à la semaine (voir HeuresSupplementaires.jsx) :
+           le champ a quitté le formulaire, la valeur ne bouge plus.
+
+        ⚠️ Un champ transmis VIDE (`''`) est une décision d'effacement, et elle
+           ne peut pas aboutir sur une colonne NOT NULL : on refuse de l'écrire
+           et on laisse la valeur. Le prochain écran qui voudra un vrai
+           effacement devra d'abord rendre la colonne nullable, avec une
+           migration — pas en douce depuis un formulaire. */
+    for (const cle of ['daily_threshold', 'daily_threshold_major']) {
+      if (settings[cle] === undefined || settings[cle] === null || settings[cle] === '') continue
+      const valeur = Number(settings[cle])
+      if (Number.isFinite(valeur) && valeur > 0) dataToSave[cle] = valeur
+    }
+
     //  La case d'alerte suit la même règle : elle ne s'écrit que si l'écran
     //  l'a transmise comme un booléen. Absente du formulaire = non écrite.
     //  Aucun `|| false` déguisé : un `false` explicite est une décision.
     if (typeof settings.alerte_hebdo_activee === 'boolean') {
       dataToSave.alerte_hebdo_activee = settings.alerte_hebdo_activee
+    }
+
+    /*  🚧 ROUND 185 — LE PLAFOND JOURNALIER DE L'ENTREPRISE.
+        ⚠️ Même règle que les seuils hebdomadaires : il ne s'écrit que sur
+           décision EXPLICITE. `null` explicite = on efface (l'entreprise
+           revient au plafond du pays) ; absent du formulaire = on n'écrit pas.
+           C'est exactement ce qui manquait au `daily_threshold` : un champ
+           jamais transmis, réécrit à 8 par un `|| 8` invisible. */
+    if (settings.plafond_journalier_heures === null) {
+      dataToSave.plafond_journalier_heures = null
+    } else if (
+      settings.plafond_journalier_heures !== undefined
+      && settings.plafond_journalier_heures !== ''
+      && Number.isFinite(Number(settings.plafond_journalier_heures))
+      && Number(settings.plafond_journalier_heures) > 0
+    ) {
+      dataToSave.plafond_journalier_heures = Number(settings.plafond_journalier_heures)
     }
 
     //  Les seuils hebdomadaires ne s'écrivent que sur décision explicite.
@@ -1373,9 +1428,26 @@ class FeatureService {
     allSchedules = [],
     overtimeSettings = null,
     holiday = null,
+    countryCode = null,
+    //  ⚖️ ROUND 185 — le plafond journalier de l'ENTREPRISE, s'il en a fixé
+    //  un. Il ne peut que BAISSER celui du pays (voir plafondJournalierPays.js).
+    plafondJourEntreprise = null,
   }) {
     const config = { ...this.getDefaultOvertimeSettings(), ...(overtimeSettings || {}) }
     const isHoliday = !!holiday
+
+    /*  🚧 LE CONTRÔLE DU PLAFOND JOURNALIER — AVANT TOUT CALCUL DE MAJORATION.
+        ⚠️ Pourquoi ici, et pas dans chaque écran : quatre endroits appellent
+           cette fonction (heures sup salarié, page Pointages, paie, rapports).
+           Un contrôle écrit quatre fois est un contrôle qui divergera — c'est
+           exactement ce qui vient d'arriver avec le seuil de 8 h.
+
+        ⚠️ Ce contrôle n'AMPUTE RIEN. Une journée réellement pointée reste
+           réellement pointée : on ajoute le constat, on ne retire pas d'heures.
+           Le temps est un fait ; le plafond est une limite, et c'est à
+           l'employeur de traiter le dépassement. */
+    const plafond = resoudrePlafondJournalier(countryCode, plafondJourEntreprise)
+    const depassementPlafond = controlerPlafondJournee(totalWorkedSeconds, plafond)
 
     // Jour férié non travaillé : tout temps travaillé = heures sup
     if (isHoliday && holiday && !holiday.is_worked) {
@@ -1390,6 +1462,8 @@ class FeatureService {
         contractualSeconds: 0,
         thresholdSource: 'holiday',
         appliedSchedule: null,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
@@ -1415,6 +1489,8 @@ class FeatureService {
             'employee_non_work_day'
           ),
           appliedSchedule: employeeScheduleResult.schedule,
+          plafondJournalier: plafond,
+          depassementPlafond,
         }
       }
 
@@ -1434,6 +1510,8 @@ class FeatureService {
         //  ⚠️ `resolution` voyage jusqu'à l'écran. `null` quand le planning
         //     était complet : il n'y a alors rien à signaler.
         resolution,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
@@ -1452,6 +1530,8 @@ class FeatureService {
           new Date(dateStr + 'T12:00:00Z')
         ),
         appliedSchedule: enterpriseSchedule,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
@@ -1466,6 +1546,8 @@ class FeatureService {
         'settings_default'
       ),
       appliedSchedule: null,
+      plafondJournalier: plafond,
+      depassementPlafond,
     }
   }
 
