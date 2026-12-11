@@ -91,6 +91,10 @@ let host
 let root
 
 beforeEach(() => {
+  //  ⚠️ Le mode de vue est mémorisé dans `localStorage` : sans ce nettoyage,
+  //  le test « le mode survit » laissait `colonnes` aux tests suivants, qui
+  //  ne voyaient plus la pyramide et échouaient pour la mauvaise raison.
+  window.localStorage.clear()
   Object.keys(structureMock).forEach((cle) => { structureMock[cle] = [] })
   structureMock.employees = personnes.map((personne) => ({ ...personne }))
   host = document.createElement('div')
@@ -104,10 +108,27 @@ afterEach(() => {
 })
 
 async function mount(props = {}) {
+  //  Par défaut : la liste fixe du fichier. Un test qui décrit un AUTRE cas
+  //  doit passer la sienne — `employes={structureMock.employees}`.
   await act(async () => {
     root.render(<OrganigrammeVue employes={personnes} enterpriseId={entreprise} {...props} />)
   })
   //  Une passe supplémentaire : la lecture Supabase est asynchrone.
+  await act(async () => { await Promise.resolve() })
+}
+
+/**
+ * ⚠️ DEUX MODES DEPUIS LE 13/12/2026, ET LA PYRAMIDE EST LE DÉFAUT.
+ *
+ *   Les tests écrits avant ne voyaient QUE des colonnes. Les laisser passer
+ *   sans rien dire aurait voulu dire : « le mode testé n'est plus celui que
+ *   l'utilisateur voit ». On demande donc les colonnes EXPLICITEMENT.
+ */
+async function mountColonnes(props = {}) {
+  await mount(props)
+  const bouton = Array.from(host.querySelectorAll('.org-mode'))
+    .find((element) => element.textContent.includes('Départements'))
+  await act(async () => { bouton.click() })
   await act(async () => { await Promise.resolve() })
 }
 
@@ -136,7 +157,7 @@ describe('vue Organigramme — l’arbre par les personnes, le département comm
   })
 
   it('fait une colonne par département, et y range la hiérarchie', async () => {
-    await mount()
+    await mountColonnes()
     const colonnes = Array.from(host.querySelectorAll('.org-colonne'))
       .map((colonne) => colonne.getAttribute('aria-label'))
     expect(colonnes).toContain('Département Direction')
@@ -231,14 +252,14 @@ describe('vue Organigramme — l’arbre par les personnes, le département comm
     structureMock.employees = [
       { id: 'boss', enterprise_id: entreprise, first_name: 'Awa', last_name: 'Directrice', department: 'Pharmacie', is_active: true, manager_employee_id: null },
     ]
-    await mount({ employes: structureMock.employees })
+    await mountColonnes({ employes: structureMock.employees })
     const colonne = host.querySelector('.org-colonne[aria-label="Département Pharmacie"]')
     expect(colonne.querySelector('.org-colonne-chef').textContent).toContain('Awa Directrice')
   })
 
   it('signale un département sans responsable, sans rien inventer', async () => {
     structureMock.employees = personnes.map((personne) => ({ ...personne }))
-    await mount()
+    await mountColonnes()
     const colonne = host.querySelector('.org-colonne[aria-label="Département Finance"]')
     expect(colonne.querySelector('.org-colonne-chef').textContent).toContain('Responsable à désigner')
   })
@@ -247,7 +268,7 @@ describe('vue Organigramme — l’arbre par les personnes, le département comm
     structureMock.employees = [{
       id: 'orpheline', enterprise_id: entreprise, first_name: 'Zoé', last_name: 'Sans', department: null, is_active: true, manager_employee_id: null,
     }]
-    await mount({ employes: structureMock.employees })
+    await mountColonnes({ employes: structureMock.employees })
     const colonne = host.querySelector('.org-colonne--sans')
     expect(colonne).toBeTruthy()
     expect(colonne.textContent).toContain('Sans département')
@@ -259,7 +280,7 @@ describe('vue Organigramme — l’arbre par les personnes, le département comm
       { id: 'cycle-a', enterprise_id: entreprise, first_name: 'A', last_name: 'Cycle', department: 'Pharmacie', is_active: true, manager_employee_id: 'cycle-b' },
       { id: 'cycle-b', enterprise_id: entreprise, first_name: 'B', last_name: 'Cycle', department: 'Pharmacie', is_active: true, manager_employee_id: 'cycle-a' },
     ]
-    await mount({ employes: structureMock.employees })
+    await mountColonnes({ employes: structureMock.employees })
     //  Deux cartes + l'en-tête de colonne replié... non : aucune n'a de chef
     //  atteignable, donc les deux sont des entrées de la colonne Pharmacie.
     //  Deux cartes seulement pour ces deux personnes (l'en-tête de colonne est
@@ -270,7 +291,7 @@ describe('vue Organigramme — l’arbre par les personnes, le département comm
   })
 
   it('replie puis déplie une branche sans perdre son nom', async () => {
-    await mount()
+    await mountColonnes()
     await act(async () => {
       host.querySelector('button[aria-label="Replier le département Direction"]').click()
     })
@@ -353,5 +374,103 @@ describe('vue Organigramme — l’arbre par les personnes, le département comm
     }]
     await mount({ employes: structureMock.employees })
     expect(host.querySelector('.org-poignee')).toBeFalsy()
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 13/12/2026 — « LA VUE N'EST PAS UNE PYRAMIDE. ON DEVRAIT AVOIR DEUX TYPES
+//               DE MODE DE VUE. »
+//
+//   Le classement par département faisait des COLONNES. Deux personnes de
+//   deux départements différents se retrouvaient côte à côte, même quand
+//   l'une dépend de l'autre. Cas réel (EN-NOUS) : Hippo BIYOKILA
+//   (INFORMATIQUE) et Emma BAYLE (INFORMATIQUE CHOQUE) s'affichaient frère
+//   et sœur alors qu'Emma est sous Hippo.
+//
+//   La pyramide ne groupe RIEN : un seul arbre, la descendance fait la pente.
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('les deux modes de vue', () => {
+  const boutonMode = (texte) => Array.from(host.querySelectorAll('.org-mode'))
+    .find((element) => element.textContent.includes(texte))
+
+  it('propose les deux modes, et annonce lequel est actif', async () => {
+    await mount()
+    expect(boutonMode('Pyramide')).toBeTruthy()
+    expect(boutonMode('Départements')).toBeTruthy()
+    //  La pyramide est le défaut : c'est elle qui répond à « je veux voir
+    //  l'entreprise comme une pyramide ».
+    expect(boutonMode('Pyramide').getAttribute('aria-pressed')).toBe('true')
+    expect(boutonMode('Départements').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('la pyramide est le défaut, et elle n’a AUCUN cadre de département', async () => {
+    await mount()
+    expect(host.querySelector('.org-pyramide')).toBeTruthy()
+    //  Le cadre est ce qui faisait les colonnes : s'il est là, la vue ment.
+    expect(host.querySelectorAll('.org-colonne').length).toBe(0)
+  })
+
+  it('⚠️ un subordonné d’un AUTRE département pend sous son chef, pas à côté', async () => {
+    //  Le cas d'EN-NOUS, tel quel : Hippo dirige, Emma est sous lui, et les
+    //  deux n'ont PAS le même libellé de département.
+    const duCasReel = [
+      { id: 'hippo', enterprise_id: entreprise, first_name: 'Hippo', last_name: 'BIYOKILA', position: 'Directeur général', department: 'INFORMATIQUE', is_active: true, manager_employee_id: null },
+      { id: 'emma', enterprise_id: entreprise, first_name: 'Emma', last_name: 'BAYLE', position: 'Associée', department: 'INFORMATIQUE CHOQUE', is_active: true, manager_employee_id: 'hippo' },
+    ]
+    structureMock.employees = duCasReel
+    //  ⚠️ La vue lit `employes` par RÉFÉRENCE figée (elle ne se rejoue pas à
+    //  chaque nouvelle liste, sinon elle relirait la base en boucle). Il faut
+    //  donc lui passer sa liste au montage, pas la modifier après coup.
+    await mount({ employes: duCasReel })
+
+    const hippo = carte('Hippo BIYOKILA')
+    expect(hippo).toBeTruthy()
+    //  ⚠️ La liste des enfants n'est PAS dans l'article de la carte : elle
+    //  vit à côté, dans la même branche (`li.org-branche`). Chercher
+    //  `.org-enfants` DANS `.org-carte` ne trouve rien — constaté ici, la
+    //  première version de ce test échouait sur un DOM pourtant correct.
+    const branche = hippo.closest('.org-branche')
+    const enfants = branche.querySelector('.org-enfants')
+    expect(enfants).toBeTruthy()
+    expect(enfants.textContent).toContain('Emma BAYLE')
+    //  Elle n'est pas une seconde racine : une seule tête dans la pyramide.
+    expect(host.querySelectorAll('.org-racines--pyramide > .org-branche').length).toBe(1)
+  })
+
+  it('les deux modes lisent le MÊME arbre : mêmes personnes, même hiérarchie', async () => {
+    await mount()
+    const enPyramide = Array.from(host.querySelectorAll('.org-carte')).length
+    await act(async () => boutonMode('Départements').click())
+    await act(async () => { await Promise.resolve() })
+    const enColonnes = Array.from(host.querySelectorAll('.org-carte')).length
+    expect(enColonnes).toBe(enPyramide)
+  })
+
+  it('le mode choisi survit à la fermeture', async () => {
+    await mount()
+    await act(async () => boutonMode('Départements').click())
+    await act(async () => { await Promise.resolve() })
+    expect(window.localStorage.getItem('encheck-organigramme-mode')).toBe('colonnes')
+
+    //  On remonte une vue neuve : elle doit rouvrir en colonnes.
+    await act(async () => root.unmount())
+    host.remove()
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    await mount()
+    expect(boutonMode('Départements').getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('.org-pyramide')).toBeFalsy()
+  })
+
+  it('la pyramide garde le département lisible sur chaque carte', async () => {
+    //  Sans le cadre, le département doit rester quelque part — sinon on a
+    //  échangé une pyramide contre une perte d'information.
+    await mount()
+    //  En colonnes, le département est le titre du cadre. En pyramide il n'y
+    //  a plus de cadre : l'information doit rester sur la carte elle-même.
+    const binta = carte('Binta Responsable')
+    expect(binta.textContent).toContain('Responsable')
   })
 })

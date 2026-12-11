@@ -13,6 +13,7 @@ import {
   LoaderCircle,
   Network,
   Pencil,
+  Rows3,
   Search,
   UserRound,
   Users,
@@ -178,6 +179,23 @@ export default function OrganigrammeVue({
 }) {
   const [search, setSearch] = useState('')
   const [departement, setDepartement] = useState('all')
+  /*  Deux façons de lire la même organisation (13/12/2026) :
+   *    · 'pyramide' — un seul arbre, tous départements mêlés (le défaut) ;
+   *    · 'colonnes' — une colonne par département, comme avant.
+   *  Le choix survit à la fermeture : on ne veut pas le refaire à chaque
+   *  ouverture. `localStorage` peut manquer (mode privé), d'où le try. */
+  const [modeVue, setModeVue] = useState(() => {
+    try {
+      return window.localStorage.getItem('encheck-organigramme-mode') === 'colonnes' ? 'colonnes' : 'pyramide'
+    } catch {
+      return 'pyramide'
+    }
+  })
+
+  const choisirMode = (mode) => {
+    setModeVue(mode)
+    try { window.localStorage.setItem('encheck-organigramme-mode', mode) } catch { /* mode privé */ }
+  }
   const [collapsedIds, setCollapsedIds] = useState(() => new Set())
   const [sectionsRepliees, setSectionsRepliees] = useState(() => new Set())
   const [survolId, setSurvolId] = useState('')
@@ -307,6 +325,32 @@ export default function OrganigrammeVue({
   const sectionsVisibles = useMemo(
     () => sections.filter((section) => section.noeuds.length > 0),
     [sections],
+  )
+
+  /*  ═══ LA PYRAMIDE (13/12/2026) ═════════════════════════════════════════
+   *
+   *  « LA VUE N'EST PAS UNE PYRAMIDE. »
+   *
+   *  Le classement par département fait des COLONNES : deux personnes de
+   *  deux départements différents se retrouvent côte à côte, même quand
+   *  l'une dépend de l'autre. Hippo (INFORMATIQUE) et Emma (INFORMATIQUE
+   *  CHOQUE) s'affichaient ainsi frère et sœur alors qu'Emma est sous Hippo.
+   *
+   *  La pyramide ne groupe RIEN : elle plante un seul arbre, toutes
+   *  personnes mêlées, et la descendance fait la pente. Le département
+   *  reste sur la carte (l'étiquette en bas) — il continue de décrire la
+   *  personne, il ne découpe plus l'écran.
+   *
+   *  ⚠️ Les deux vues lisent le MÊME modèle (`construireArbre`), avec
+   *  seulement `grouperParDepartement: false`. Aucune règle de hiérarchie
+   *  n'est dupliquée : une correction dans le modèle vaut pour les deux.
+   */
+  //  ⚠️ L'index doit porter sur LA MÊME LISTE que l'arbre. Passer l'index de
+  //  tout le monde ferait croire qu'une personne filtrée a encore son chef,
+  //  et la carte dirait « rattaché à X » pour un X absent de l'écran.
+  const arbreGlobal = useMemo(
+    () => construireArbre(perimetreFiltre, { grouperParDepartement: false }).arbre,
+    [perimetreFiltre],
   )
 
   const total = personnes.length
@@ -542,6 +586,28 @@ export default function OrganigrammeVue({
               {departements.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
+          {/*  Deux modes de vue. Deux boutons, pas un menu : le choix est
+              binaire et se voit d'un coup d'œil. */}
+          <div className="org-modes" role="group" aria-label="Mode de vue de l’organigramme">
+            <button
+              type="button"
+              className={`org-mode${modeVue === 'pyramide' ? ' is-actif' : ''}`}
+              onClick={() => choisirMode('pyramide')}
+              aria-pressed={modeVue === 'pyramide'}
+              title="Pyramide : un seul arbre, tous les départements mêlés"
+            >
+              <Network size={13} aria-hidden="true" /> Pyramide
+            </button>
+            <button
+              type="button"
+              className={`org-mode${modeVue === 'colonnes' ? ' is-actif' : ''}`}
+              onClick={() => choisirMode('colonnes')}
+              aria-pressed={modeVue === 'colonnes'}
+              title="Colonnes : un cadre par département"
+            >
+              <Rows3 size={13} aria-hidden="true" /> Départements
+            </button>
+          </div>
           <button type="button" className="org-action-secondaire" disabled={!idsNoeuds.length} onClick={() => setCollapsedIds(toutReplie ? new Set() : new Set(idsNoeuds))}>
             {toutReplie ? 'Tout déplier' : 'Tout replier'}
           </button>
@@ -566,6 +632,31 @@ export default function OrganigrammeVue({
           <div className="org-vide"><Network size={25} /><h3>Aucun collaborateur à afficher</h3><p>Les collaborateurs actifs de cette entreprise apparaîtront ici.</p></div>
         ) : perimetreFiltre.length === 0 ? (
           <div className="org-vide"><Search size={23} /><h3>Aucun résultat</h3><p>Essayez un autre nom, ou retirez le filtre de département.</p></div>
+        ) : modeVue === 'pyramide' ? (
+          /*  ═══ LA PYRAMIDE ═══════════════════════════════════════════════
+           *  Un seul arbre : le sommet en haut, la descendance en dessous.
+           *  Pas de cadre de département — il collait deux inconnus côte à
+           *  côte et séparait un chef de son subordonné quand ils étaient
+           *  dans deux départements. La colonne reste disponible par le
+           *  bouton « Départements », juste au-dessus. */
+          <div className="org-pyramide">
+            <ul className="org-racines org-racines--pyramide">
+              {arbreGlobal.map((noeud) => (
+                <Carte
+                  key={noeud.personne.id}
+                  noeud={noeud}
+                  chefAilleurs={noeud.rattacheAilleurs ? index.parId.get(noeud.personne.manager_employee_id) : null}
+                  onOuvrir={onEdit}
+                  onLiaison={onLiaison}
+                  onDeplacer={deplacer}
+                  optionsPour={optionsPour}
+                  glisser={glisser}
+                  idsCibles={idsCibles}
+                  personneGlissee={personneGlissee}
+                />
+              ))}
+            </ul>
+          </div>
         ) : (
           <div className="org-colonnes">
             {sectionsVisibles.map((section) => rendreColonne(section))}
