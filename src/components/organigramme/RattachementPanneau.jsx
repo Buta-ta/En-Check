@@ -56,17 +56,37 @@ const TYPES_RELATION = {
 }
 
 const MESSAGE_REFUS = 'La modification n’a pas été appliquée : vos droits sur cette entreprise ne la permettent pas. Rien n’a changé.'
+const MESSAGE_ECHEC = 'La modification n’a pas pu être enregistrée. Rien n’a changé — réessayez.'
+const MESSAGE_RESEAU = 'La base n’a pas répondu. Vérifiez votre connexion, puis réessayez : rien n’a changé.'
 
-const texteErreur = (error, repli) => {
+const texteErreur = (error, repli = MESSAGE_ECHEC) => {
   const message = String(error?.message || '')
-  //  ⚠️ Un refus se signale de DEUX façons : une erreur explicite, ou zéro
-  //  ligne renvoyée après `.select('id')`. On lance alors `refus rls`, une
-  //  marque interne — elle ne doit jamais atteindre l'écran.
-  if (!message || message === 'refus rls' || /row-level security|policy|permission denied|rls/i.test(message)) {
+
+  //  ⚠️ « VOS DROITS NE LE PERMETTENT PAS » EST UNE ACCUSATION.
+  //  Le dire à tort envoie la personne chercher une autorisation qu'elle a
+  //  peut-être déjà, pendant que la vraie cause (un déclencheur, un champ
+  //  refusé, le réseau) reste invisible. On ne l'affirme donc QUE sur un
+  //  refus caractérisé.
+  if (message === 'refus rls' || /row-level security|violates row-level|permission denied/i.test(message)) {
     return MESSAGE_REFUS
   }
-  if (/boucle|cycle/i.test(message)) return 'Cette personne dépend déjà de vous : la rattacher créerait une boucle.'
-  return message || repli
+
+  //  Un déclencheur qui refuse une valeur : sa phrase est déjà en français et
+  //  dit exactement ce qui cloche. On la garde, sans l'habiller.
+  if (/appartiennent à la même entreprise|créerait une boucle|ne peut pas être son propre responsable|réaffectez les responsables/i.test(message)) {
+    return `${message} Rien n’a changé.`
+  }
+  if (/boucle|cycle/i.test(message)) {
+    return 'Cette personne dépend déjà de vous : la rattacher créerait une boucle. Rien n’a changé.'
+  }
+
+  //  Le réseau n'a pas de message : ce n'est pas un refus de droits.
+  if (/failed to fetch|networkerror|network request failed|timeout|aborted/i.test(message) || !message) {
+    return error ? MESSAGE_RESEAU : MESSAGE_ECHEC
+  }
+
+  //  Tout le reste garde sa phrase — c'est elle qui aidera à réparer.
+  return `${message} Rien n’a changé.` || repli
 }
 
 function Avatar({ personne, taille = 42 }) {

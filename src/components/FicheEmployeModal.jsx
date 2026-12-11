@@ -32,6 +32,7 @@ import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
 import RattachementPanneau from './organigramme/RattachementPanneau'
+import OrganigrammeModal from './organigramme/OrganigrammeModal'
 import { texteGenreObligatoire } from '../lib/eligibilitePays'
 import '../pages/PointagesAfroTech.css'
 /* La modale est redevinée en post-it (21/11) : elle hérite des classes
@@ -101,6 +102,14 @@ export default function FicheEmployeModal({
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
+  //  ⚠️ LE BOUTON ORGANIGRAMME NE DOIT JAMAIS DISPARAÎTRE.
+  //  Trois pages sur quatre (Pointages, Pauses, fiche 360°) n'ouvrent pas
+  //  l'organigramme : elles ne passent pas `onOpenOrganigramme`. Le bouton
+  //  était alors simplement absent de l'en-tête — « on ne le voit pas quand
+  //  il s'agit d'un employé qui existe », constat du 12/12/2026.
+  //  La fiche sait ouvrir cette modale elle-même : elle le fait quand la page
+  //  ne le fait pas, et délègue quand la page le fait.
+  const [organigrammeLocal, setOrganigrammeLocal] = useState(null)
   const [enterpriseList, setEnterpriseList] = useState(entreprises)
   const [enterpriseMeta, setEnterpriseMeta] = useState(employee?.enterprises || null)
   const [departmentSuggestions, setDepartmentSuggestions] = useState([])
@@ -350,6 +359,18 @@ export default function FicheEmployeModal({
     null
   const enterpriseName = resolvedEnterprise?.name || 'Entreprise En-Check'
 
+  /*  L'organigramme : la page le fait quand elle sait, la fiche s'en charge
+      sinon. Un seul point d'entrée, deux implémentations — jamais zéro. */
+  const ouvrirOrganigramme = () => {
+    const enterpriseId = employee?.enterprise_id || formData.enterprise_id
+    if (onOpenOrganigramme) {
+      onOpenOrganigramme(enterpriseId, employee?.id || '')
+      return
+    }
+    if (!enterpriseId) return
+    setOrganigrammeLocal({ enterpriseId, employeeId: employee?.id || '' })
+  }
+
   const handleSave = async (event, options = {}) => {
     if (event) event.preventDefault()
     if (!effectiveCanEdit) return false
@@ -552,11 +573,11 @@ export default function FicheEmployeModal({
                   <Link2 size={18} aria-hidden="true" />
                 </button>
               )}
-              {onOpenOrganigramme && (
+              {!isCreate && employee?.id && (
                 <button
                   type="button"
                   className="fiche-v2-org-btn"
-                  onClick={() => onOpenOrganigramme(employee?.enterprise_id || formData.enterprise_id, employee?.id || '')}
+                  onClick={() => ouvrirOrganigramme()}
                   aria-label="Ouvrir l’organigramme"
                   title="Ouvrir l’organigramme"
                 >
@@ -1199,6 +1220,20 @@ export default function FicheEmployeModal({
         />
       )}
 
+      {organigrammeLocal && (
+        <OrganigrammeModal
+          enterpriseId={organigrammeLocal.enterpriseId}
+          employes={employes}
+          initialEmployeeId={organigrammeLocal.employeeId}
+          onClose={() => setOrganigrammeLocal(null)}
+          onEdit={(personne) => {
+            setOrganigrammeLocal(null)
+            onOpenRattachement?.(personne)
+          }}
+          onChanged={() => onSaved?.()}
+        />
+      )}
+
       {showRattachement && employee?.id && (
         <RattachementPanneau
           employee={{ ...employee, ...formData }}
@@ -1207,7 +1242,7 @@ export default function FicheEmployeModal({
           onChanged={() => { onSaved?.() }}
           onVoirOrganigramme={() => {
             setShowRattachement(false)
-            onOpenOrganigramme?.(employee?.enterprise_id || formData.enterprise_id, employee?.id || '')
+            ouvrirOrganigramme()
           }}
         />
       )}
