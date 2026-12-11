@@ -171,7 +171,9 @@ jamais à temps, elle sonne quand l'infraction est commise.
 | `plafondBranche.test.js` | **12/12** | le calcul rend le constat ; les écrans transmettent le pays ; le constat n'ampute aucune heure |
 | `monEntreprise.test.js` | **16/16** | réécrit : les propositions suivent la semaine légale du pays |
 | `overtimePage.test.jsx` | **12/12** | 5 sections de règles, plafond en premier, champ présent |
-| **Suite complète** | **5 343 / 0** | |
+| `paieSignalePlafond.test.js` | **10/10** | la paie rend `depassementsPlafond`, le constat n'ampute rien |
+| `minuteJournee.test.js` | **22/22** | dont la semaine réelle du 7/12 : 662 / 236 / 636 / 1013 |
+| **Suite complète** | **5 353 / 0** | 378 fichiers (après `41b83ca`) |
 
 **Lint** : A/B par `git stash`. Une erreur préexistante dans
 `featureService.js:339` (`no-useless-escape`, hors périmètre). Les fichiers
@@ -192,17 +194,59 @@ c'est le but :
 ## 6. Ce qui n'est pas fait, et qui reste ouvert
 
 - **L'écran heures sup décompte toujours au jour.** La paie est à la semaine ;
-  l'écran ne l'est pas. C'est la divergence la plus visible qui reste.
-- **La paie n'affiche pas le constat de dépassement.** Le contrôle est branché
-  dans `calculateOvertimeForEmployeeDay`, que la paie appelle — mais
-  `getEmployeeEnCheckData` ne transmet pas encore `countryCode` à cet appel. Le
-  constat existe dans l'objet rendu, il n'est pas encore imprimé sur un bulletin.
-  À faire avant de prétendre que la paie signale les journées hors cadre.
+  l'écran ne l'est pas. C'est la divergence la plus visible qui reste. La
+  brancher sur la semaine demande une décision produit : une semaine à cheval
+  sur deux mois n'appartient à aucun bulletin.
 - **`daily_threshold` reste à 8** en base. Il n'est plus utilisé comme plafond,
   mais il reste le seuil du calcul au jour de l'écran. Sa suppression demande de
   basculer d'abord cet écran sur la semaine.
 - **`hoursCalculator.js`** a sa propre notion de plafond, non branchée sur ce
   module.
+
+---
+
+### 6 bis. Ce qui a été fait après la première version de ce rapport
+
+Deux chantiers, tous deux poussés dans le commit `41b83ca`.
+
+**1. La paie signale désormais les journées hors cadre.** `payrollService.js`
+transmet `countryCode` et `plafond_journalier_heures` à
+`calculateOvertimeForEmployeeDay`, puis collecte le constat dans
+`depassementsPlafond` — un tableau, vide quand tout va bien, jamais `null`.
+Chaque entrée porte `dateStr`, `plafondHeures`, `depassementHeures`, `article`
+et `phrase`. Le constat **n'ampute aucune minute** : c'est un test, à pays égal,
+qui compare une journée de 12 h et la même à plafond 10 h — les deux rendent le
+même salaire, seule la ligne de constat apparaît.
+
+**2. Un bug réel de `minuteJournee.js`, trouvé en écrivant ce test.** L'ancienne
+version découpait par jour puis relisait une fenêtre « J → J+1 14:00 » en
+absorbant les entrées du lendemain « à moins de 8 h de la dernière sortie ».
+Sur la semaine d'Hippo BIYOKILA :
+
+| | Avant | Après | Réel |
+|---|---|---|---|
+| 08/12 | 14 h 32 | 3 h 56 | 2 sessions du soir : 3 h 36 + 20 min |
+| 10/12 | 0 min | 16 h 53 | 06:51 → 23:44 UTC |
+| **Semaine** | **53 h → 8 h d'HS** | **42 h 27 → 2 h 27** | |
+
+La matinée du 09/12 était comptée une seconde fois sur le 08/12 parce qu'elle
+suivait une sortie de moins de 8 h. Et 16 h 53 dépassait le seuil d'appariement
+par défaut de 16 h, donc la journée disparaissait — alors que l'entreprise avait
+écrit `appariement_heures = 20` en base le 16/10, avec un motif documenté. La
+paie ne lisait pas ce réglage ; elle le lit maintenant, comme la page Pointages.
+
+Désormais, on apparie d'abord les badges en **sessions**, puis chaque session est
+rattachée au **jour de son entrée**. C'est ce que documentent les bornes de
+pointage, et cela rend inutile la règle de « reprise à moins de 8 h » — qui
+n'existait que pour réparer ce que le découpage par jour cassait.
+
+**Ce qui n'a pas changé, volontairement** : une entrée jamais refermée vaut
+0 minute ; une sortie au-delà du seuil d'appariement aussi. On ne fabrique pas de
+durée à partir d'un badge douteux.
+
+**Tests** : `paieSignalePlafond.test.js` 10/10, `minuteJournee.test.js` 22/22
+(dont 5 nouveaux sur la semaine réelle, horodatages UTC d'origine).
+Suite complète **5 353/5 353** sur 378 fichiers, build OK, porte de lint 0 erreur.
 
 ---
 
