@@ -67,6 +67,11 @@ export async function enregistrerTaux({ entrepriseId, saisie } = {}) {
     p_motif: saisie.motif ?? null,
     p_source_url: saisie.source_url ?? null,
     p_source_lu_le: saisie.source_lu_le ?? null,
+    /*  ⚖️ ROUND 195 (A + C) — la trace d'une valeur inspirée du marché.
+        ⚠️ `null` par défaut, et jamais une chaîne vide : la colonne doit
+           distinguer « aucune origine » (NULL) de « origine vide » saisie par
+           inadvertance. */
+    p_origine: saisie.origine?.trim() ? saisie.origine.trim() : null,
   })
   if (error) return { ok: false, motif: error.message || 'enregistrement impossible' }
   return { ok: true, id: data }

@@ -20,6 +20,10 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
 const MIGRATION = 'supabase/migrations/20261217100000_taux_heures_complementaires.sql'
+/*  ⚖️ ROUND 195 (A + C) — la marche 5 devient réelle. On charge la migration
+    qui assouplit l'article et la source POUR LA SEULE nature `entreprise`,
+    et qui ajoute la colonne `origine`. */
+const MIGRATION_MARCHE5 = 'supabase/migrations/20261218000002_marche5_article_facultatif_et_origine.sql'
 
 const SUPER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const ADMIN_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -47,15 +51,21 @@ const CONVENTION = {
   article: 'art. 66',
   date: '2026-01-01',
 }
+/*  ⚖️ ROUND 195 — les clés RÉELLES que lit `ecrire`.
+    ⚠️ Le helper lisait `o.source_ref`, `o.sourceNature`, `o.date` : des noms
+       qui n'existaient nulle part avant ce round. Les écrire ici évite de
+       croire qu'on teste la nature `entreprise` alors qu'on teste la valeur
+       par défaut de `CONVENTION`. */
+CONVENTION.source_ref = CONVENTION.ref
 
 async function ecrire(over = {}) {
   const o = { ...CONVENTION, ...over }
   const { rows } = await db.query(
-    `select public.encheck_taux_hc_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) as id`,
+    `select public.encheck_taux_hc_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) as id`,
     [
       o.ent ?? ENT_A, o.taux ?? 10, o.natureTaux ?? 'convention',
       o.ref, o.nature, o.preuve, o.article, o.date,
-      o.motif ?? null, o.url ?? null, o.luLe ?? '2026-02-01',
+      o.motif ?? null, o.url ?? null, o.luLe ?? '2026-02-01', o.origine ?? null,
     ],
   )
   return rows[0].id
@@ -108,6 +118,7 @@ beforeAll(async () => {
       ('${ADMIN_A}', '${ENT_A}'), ('${ADMIN_B}', '${ENT_B}');
   `)
   await db.exec(readFileSync(MIGRATION, 'utf8'))
+  await db.exec(readFileSync(MIGRATION_MARCHE5, 'utf8'))
 })
 
 afterAll(async () => {
@@ -272,8 +283,16 @@ describe('5. L’historique se chaîne, il ne se réécrit pas', () => {
 
 describe('6. La migration est rejouable', () => {
   it('l’appliquer deux fois ne lève pas', async () => {
+    //  ⚠️ LES DEUX MIGRATIONS, ET DANS L'ORDRE. Depuis le round 195, la
+    //     migration 191 n'est plus la dernière : elle crée la fonction à
+    //     11 paramètres, et `20261218000002` la remplace par la version à
+    //     12. Rejouer la 191 seule recréerait une fonction que la 2026 a
+    //     supprimée — un déploiement ne fait jamais ça, mais un test qui
+    //     rejoue les migrations doit rejouer la chaîne entière.
     await db.exec('reset role')
-    await expect(db.exec(readFileSync(MIGRATION, 'utf8'))).resolves.toBeDefined()
+    await expect(
+      db.exec(readFileSync(MIGRATION, 'utf8') + '\n' + readFileSync(MIGRATION_MARCHE5, 'utf8')),
+    ).resolves.toBeDefined()
   })
 })
 
@@ -345,5 +364,127 @@ describe('8. 🔴 L’historique n’est pas plus ouvert que la lecture datée',
       [ENT_A],
     )
     expect(rows[0].n).toBeGreaterThan(0)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUND 195 (A + C) — LA BASE TIENT LA MARCHE 5
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚠️ CE QUE CES TESTS PROUVENT, ET QUE LE JS NE PEUT PAS PROUVER.
+//    Un client peut appeler PostgREST directement, sans passer par l'écran.
+//    Ce qui n'existe que dans le validateur JS n'existe pas.
+// ⚠️ ET ILS PROUVENT QUE LES DEUX DISENT LA MÊME CHOSE — le dépôt a déjà payé
+//    une divergence JS/SQL au round 191 (l'écran acceptait « voir la
+//    convention » que Postgres refusait).
+describe('7. Une décision d’entreprise s’enregistre sans article', () => {
+  const ENTREPRISE = {
+    natureTaux: 'entreprise',
+    source_ref: null,
+    nature: null,
+    preuve: null,
+    article: null,
+    motif: 'Aucune convention de branche applicable : taux retenu par l’employeur.',
+    date: '2026-01-01',
+  }
+
+  it('🔴 la marche 5 existe enfin en base', async () => {
+    await endosser(ADMIN_A)
+    const id = await ecrire({ ...ENTREPRISE, taux: 12 })
+    expect(id).toBeTruthy()
+  })
+
+  it('le motif reste obligatoire', async () => {
+    await endosser(ADMIN_A)
+    await expect(ecrire({ ...ENTREPRISE, taux: 12, motif: 'court' })).rejects.toThrow()
+  })
+
+  it('la date reste obligatoire', async () => {
+    await endosser(ADMIN_A)
+    await expect(ecrire({ ...ENTREPRISE, taux: 12, date: null })).rejects.toThrow()
+  })
+
+  it('NON_LU reste interdit : une décision ne prétend pas avoir lu', async () => {
+    await endosser(ADMIN_A)
+    await expect(ecrire({ ...ENTREPRISE, taux: 12, preuve: 'NON_LU' })).rejects.toThrow()
+  })
+
+  it('🔴 une convention SANS article reste refusée', async () => {
+    //  ⚠️ L'assouplissement ne vaut QUE pour la nature entreprise. Céder ici
+    //     ouvrirait la porte qu'on vient de fermer.
+    await endosser(ADMIN_A)
+    await expect(ecrire({ taux: 15, article: null, natureTaux: 'convention' })).rejects.toThrow()
+  })
+
+  it('🔴 une convention SANS source lue reste refusée', async () => {
+    await endosser(ADMIN_A)
+    await expect(ecrire({ taux: 15, preuve: 'RESUME_SEULEMENT' })).rejects.toThrow()
+  })
+})
+
+describe('8. L’origine est une trace, jamais une autorité', () => {
+  const ENTREPRISE = {
+    natureTaux: 'entreprise',
+    source_ref: null,
+    nature: null,
+    preuve: null,
+    article: null,
+    motif: 'Aucune loi ni convention : valeur retenue par l’employeur.',
+    date: '2026-01-01',
+    taux: 10,
+  }
+
+  it('une valeur inspirée s’enregistre avec son origine', async () => {
+    await endosser(ADMIN_A)
+    const id = await ecrire({ ...ENTREPRISE, origine: 'pratique française : 10 %' })
+    const { rows } = await db.query(
+      'select origine from public.encheck_taux_heures_complementaires where id = $1', [id],
+    )
+    expect(rows[0].origine).toContain('pratique française')
+  })
+
+  it('🔴 une origine ne peut PAS accompagner une convention', async () => {
+    await endosser(ADMIN_A)
+    await expect(
+      ecrire({ ...CONVENTION, natureTaux: 'convention', origine: 'pratique française' }),
+    ).rejects.toThrow()
+  })
+
+  it('🔴 ni une source de nature légale', async () => {
+    //  ⚠️ C'est la garde-fou du principe : sans elle, « inspiré du marché »
+    //     pourrait se coller à une ligne qui prétend citer une loi.
+    await endosser(ADMIN_A)
+    await expect(
+      ecrire({ ...ENTREPRISE, nature: 'LOI', origine: 'pratique française' }),
+    ).rejects.toThrow()
+  })
+
+  it('sans origine, une décision d’entreprise reste valable', async () => {
+    await endosser(ADMIN_A)
+    const id = await ecrire({ ...ENTREPRISE })
+    expect(id).toBeTruthy()
+  })
+})
+
+describe('9. ⚠️ La contrainte SQL dit la même chose que le validateur JS', () => {
+  it('les deux refusent « voir la convention » comme article', async () => {
+    //  ⚠️ Le cas exact du round 191 : l'écran acceptait, Postgres refusait.
+    const { validerTauxComplementaires } = await import('../../lib/tauxHeuresComplementaires')
+    const js = validerTauxComplementaires({
+      valeur: 15,
+      nature: 'entreprise',
+      article: 'voir la convention',
+      motif: 'Une décision d’entreprise quelconque, motivée.',
+      dateEffet: '2026-01-01',
+    })
+    expect(js.ok).toBe(false)
+
+    await endosser(ADMIN_A)
+    await expect(
+      ecrire({
+        natureTaux: 'entreprise', taux: 15, article: 'voir la convention',
+        source_ref: null, nature: null, preuve: null,
+        motif: 'Une décision d’entreprise quelconque, motivée.', date: '2026-01-01',
+      }),
+    ).rejects.toThrow()
   })
 })

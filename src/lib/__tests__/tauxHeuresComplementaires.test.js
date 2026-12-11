@@ -205,3 +205,132 @@ describe('7. La convention est la voie normale — l’entreprise est le repli',
     expect(Object.values(NATURES_TAUX).sort()).toEqual(['convention', 'entreprise'])
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUND 195 (A + C) — LA MARCHE 5 DEVIENT RÉELLE
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚠️ CE QUI ÉTAIT FAUX : le produit promettait « l'entreprise fixe sa règle »
+//    et exigeait d'elle un article — qu'il n'existe pas quand il n'y a ni loi
+//    ni convention. L'entreprise inventait donc un article, et le produit
+//    enregistrait une preuve fausse.
+// ⚠️ CE QUI NE CHANGE PAS : la convention garde TOUTES ses exigences.
+describe('8. Une décision d’entreprise n’a pas d’article à inventer', () => {
+  const ENTREPRISE = {
+    valeur: 12,
+    nature: 'entreprise',
+    article: null,
+    source: null,
+    motif: 'Aucune convention de branche applicable : taux retenu par l’employeur.',
+    dateEffet: '2026-01-01',
+  }
+
+  it('🔴 elle s’enregistre SANS article et SANS source', () => {
+    const r = validerTauxComplementaires(ENTREPRISE)
+    expect(r.ok).toBe(true)
+    expect(r.valeur).toBe(12)
+  })
+
+  it('⚠️ le motif reste exigé — c’est lui qui la distingue d’une faute de frappe', () => {
+    const r = validerTauxComplementaires({ ...ENTREPRISE, motif: 'court' })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.MOTIF_ABSENT)
+  })
+
+  it('⚠️ la date reste exigée — sans elle, aucun recalcul n’est justifiable', () => {
+    const r = validerTauxComplementaires({ ...ENTREPRISE, dateEffet: null })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.DATE_ABSENTE)
+  })
+
+  it('⚠️ elle ne peut PAS prétendre n’avoir rien lu', () => {
+    const r = validerTauxComplementaires({
+      ...ENTREPRISE, source: { reference: 'x', preuve: 'NON_LU' },
+    })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.SOURCE_NON_LUE)
+  })
+
+  it('un article fourni quand même doit nommer un article', () => {
+    const r = validerTauxComplementaires({ ...ENTREPRISE, article: 'voir la convention' })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.ARTICLE_ABSENT)
+  })
+})
+
+describe('9. 🔴 La convention ne cède RIEN', () => {
+  const CONVENTION = {
+    valeur: 15,
+    nature: 'convention',
+    source: { reference: 'Convention de branche X', preuve: 'LU', nature: 'CONVENTION' },
+    article: 'art. 12',
+    dateEffet: '2026-01-01',
+  }
+
+  it('sans article, une convention est refusée', () => {
+    const r = validerTauxComplementaires({ ...CONVENTION, article: null })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.ARTICLE_ABSENT)
+  })
+
+  it('sans source, une convention est refusée', () => {
+    const r = validerTauxComplementaires({ ...CONVENTION, source: null })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.SOURCE_ABSENTE)
+  })
+
+  it('une source non lue ne fonde pas une convention', () => {
+    const r = validerTauxComplementaires({
+      ...CONVENTION, source: { ...CONVENTION.source, preuve: 'RESUME_SEULEMENT' },
+    })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.SOURCE_NON_LUE)
+  })
+})
+
+describe('10. 🔴 L’origine est une trace de marché, jamais une autorité', () => {
+  const BASE = {
+    valeur: 10,
+    nature: 'entreprise',
+    motif: 'Aucune loi ni convention : valeur retenue par l’employeur.',
+    dateEffet: '2026-01-01',
+  }
+
+  it('une valeur inspirée s’enregistre, et DIT d’où elle vient', () => {
+    const r = validerTauxComplementaires({
+      ...BASE, origine: 'pratique française : 10 % de majoration',
+    })
+    expect(r.ok).toBe(true)
+    expect(r.motif).toContain('inspiré de')
+    expect(r.motif).toContain('non opposable')
+  })
+
+  it('🔴 une origine ne peut pas accompagner une convention', () => {
+    const r = validerTauxComplementaires({
+      ...BASE,
+      nature: 'convention',
+      article: 'art. 12',
+      source: { reference: 'Convention X', preuve: 'LU', nature: 'CONVENTION' },
+      origine: 'pratique française',
+    })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.ORIGINE_NON_ENTREPRISE)
+  })
+
+  it('🔴 ni une source de nature légale, même portée par une entreprise', () => {
+    //  ⚠️ Sinon « inspiré de la pratique française » pourrait se coller à une
+    //     ligne qui prétend citer une loi — la règle fictive déguisée.
+    const r = validerTauxComplementaires({
+      ...BASE,
+      source: { reference: 'loi 98-004', preuve: 'LU', nature: 'LOI' },
+      origine: 'pratique française',
+    })
+    expect(r.ok).toBe(false)
+    expect(r.refus).toBe(REFUS_TAUX.ORIGINE_NON_ENTREPRISE)
+  })
+
+  it('une origine vide ne déclenche rien', () => {
+    const r = validerTauxComplementaires({ ...BASE, origine: '   ' })
+    expect(r.ok).toBe(true)
+    expect(r.motif).not.toContain('inspiré de')
+  })
+})

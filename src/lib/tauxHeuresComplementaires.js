@@ -51,6 +51,8 @@ export const REFUS_TAUX = Object.freeze({
   MOTIF_ABSENT: 'motif_absent',
   VALEUR_HORS_BORNES: 'valeur_hors_bornes',
   DATE_ABSENTE: 'date_absente',
+  /*  ⚖️ ROUND 195 — une origine de marché n'est pas une source de droit. */
+  ORIGINE_NON_ENTREPRISE: 'origine_non_entreprise',
 })
 
 /**
@@ -73,6 +75,10 @@ export function validerTauxComplementaires({
   article = null,
   motif = null,
   dateEffet = null,
+  /*  ⚖️ ROUND 195 (A + C) — d'où vient une valeur INSPIRÉE du marché.
+      ⚠️ Une trace, jamais une autorité : elle ne peut accompagner qu'une
+         décision d'entreprise, et ne se cite pas comme un article. */
+  origine = null,
 } = {}) {
   const refus = (code, phrase) => ({ ok: false, refus: code, motif: phrase, valeur: null })
 
@@ -120,30 +126,57 @@ export function validerTauxComplementaires({
     )
   }
 
+  /*  ⚖️ ROUND 195 (A + C) — LA MARCHE 5 DEVIENT RÉELLE.
+      ⚠️ CE QUI ÉTAIT FAUX, ET QU'ON RÉPARE. Le produit affirme depuis le
+         round 152 : « aucun texte ne fixe cette règle, l'entreprise fixe la
+         sienne ». Et ce validateur exigeait d'elle une source LUE et un
+         ARTICLE — quand il n'existe ni loi ni convention, donc aucun article.
+         L'entreprise n'avait que deux issues : ne pas enregistrer sa règle,
+         ou inventer un article. La seconde arrive en pratique, et c'est la
+         plus grave : le produit enregistre une preuve fausse.
+      ⚠️ ON N'ASSOUPLIT RIEN POUR LA CONVENTION. Elle garde l'article, la
+         source lue et la référence. C'est le cas où céder ouvrirait la porte
+         qu'on vient de fermer.
+      ⚠️ ET LA GARANTIE D'UNE DÉCISION D'ENTREPRISE EST AILLEURS : son motif,
+         sa date, son auteur. Elle se prouve par qui l'a prise et quand, pas
+         par une référence bibliographique. */
+  const estEntreprise = nature === NATURES_TAUX.ENTREPRISE
+
   //  ── ④ La source ────────────────────────────────────────────────────────
-  if (!source || !source.reference) {
-    return refus(
-      REFUS_TAUX.SOURCE_ABSENTE,
-      'Un taux sans source est une opinion. Indiquez la convention collective '
-      + '(ou, à défaut, la décision d’entreprise) qui le fixe : référence, date, '
-      + 'et le niveau de preuve de sa lecture.',
-    )
-  }
-  if (!PREUVES_UTILISABLES.includes(source.preuve)) {
+  if (!estEntreprise) {
+    if (!source || !source.reference) {
+      return refus(
+        REFUS_TAUX.SOURCE_ABSENTE,
+        'Un taux sans source est une opinion. Indiquez la convention collective '
+        + 'qui le fixe : référence, date, et le niveau de preuve de sa lecture.',
+      )
+    }
+    if (!PREUVES_UTILISABLES.includes(source.preuve)) {
+      return refus(
+        REFUS_TAUX.SOURCE_NON_LUE,
+        `La source « ${source.reference} » n’a pas été lue (niveau : ${source.preuve || 'inconnu'}). `
+        + 'Elle peut être signalée à l’utilisateur, jamais invoquer un taux.',
+      )
+    }
+  } else if (source && source.preuve === 'NON_LU') {
+    /*  ⚠️ « NON_LU » affirme qu'on n'a rien lu. Une décision d'entreprise ne
+        peut pas s'en réclamer : elle n'essaie pas de fonder un droit. */
     return refus(
       REFUS_TAUX.SOURCE_NON_LUE,
-      `La source « ${source.reference} » n’a pas été lue (niveau : ${source.preuve || 'inconnu'}). `
-      + 'Elle peut être signalée à l’utilisateur, jamais invoquer un taux.',
+      'NON_LU signifie « rien n’a été lu » : une décision d’entreprise ne peut '
+      + 'pas s’en réclamer. Ne renseignez pas de source si vous n’en avez pas.',
     )
   }
 
-  //  ── ⑤ L'article ────────────────────────────────────────────────────────
-  if (!article || String(article).trim() === '') {
-    return refus(
-      REFUS_TAUX.ARTICLE_ABSENT,
-      'Citez l’article de la convention qui fixe ce taux. Une valeur sans '
-      + 'article n’est pas opposable à un contrôle.',
-    )
+  //  ── ⑤ L'article — obligatoire POUR LA CONVENTION SEULE ────────────────
+  if (!estEntreprise) {
+    if (!article || String(article).trim() === '') {
+      return refus(
+        REFUS_TAUX.ARTICLE_ABSENT,
+        'Citez l’article de la convention qui fixe ce taux. Une valeur sans '
+        + 'article n’est pas opposable à un contrôle.',
+      )
+    }
   }
 
   //  🔴 ROUND 191 — « voir la convention » N'EST PAS UN ARTICLE.
@@ -158,7 +191,11 @@ export function validerTauxComplementaires({
   //  ⚠️ LA FORME SEULE N'EST PAS LE FOND, mais elle attrape le cas courant :
   //     une référence qui ne nomme aucun numéro d'article. Le regex est celui
   //     de la contrainte SQL, pour que les deux ne divergent pas.
-  if (!/art(icle|\.)?\s*\d/i.test(String(article))) {
+  /*  ⚠️ SI un article est fourni, il doit NOMMER un article — y compris pour
+      une décision d'entreprise qui choisirait d'en citer un. La forme est
+      contrôlée dès qu'il y a un texte ; l'obligation d'en fournir un, elle,
+      ne concerne que la convention. */
+  if (article && String(article).trim() !== '' && !/art(icle|\.)?\s*\d/i.test(String(article))) {
     return refus(
       REFUS_TAUX.ARTICLE_ABSENT,
       'L’article doit être cité par son numéro (« art. 66 », « article 12 »). '
@@ -183,6 +220,32 @@ export function validerTauxComplementaires({
     }
   }
 
+  //  ── ⑥ bis L'origine d'une inspiration ──────────────────────────────────
+  /*  ⚖️ ROUND 195 — L'ORIGINE EST UNE TRACE DE MARCHÉ, PAS UNE AUTORITÉ.
+      ⚠️ Deux refus, et ils sont la garde-fou du principe :
+         · elle ne peut accompagner qu'une décision d'entreprise — sinon une
+           pratique de marché serait collée à une ligne qui prétend citer une
+           loi ;
+         · elle ne peut pas accompagner une source de nature légale, même
+           portée par une décision d'entreprise. */
+  if (origine && String(origine).trim() !== '') {
+    if (!estEntreprise) {
+      return refus(
+        REFUS_TAUX.ORIGINE_NON_ENTREPRISE,
+        'Une origine de marché ne peut accompagner qu’une décision d’entreprise. '
+        + 'Une convention se cite par son article, pas par la pratique d’un concurrent.',
+      )
+    }
+    const natureSource = String(source?.nature || '').toUpperCase()
+    if (['LOI', 'DECRET', 'ARRETE', 'CONVENTION', 'SUPRANATIONAL'].includes(natureSource)) {
+      return refus(
+        REFUS_TAUX.ORIGINE_NON_ENTREPRISE,
+        'Une origine de marché ne peut pas accompagner une source de droit (' + natureSource + ') : '
+        + 'c’est une trace, pas une autorité.',
+      )
+    }
+  }
+
   //  ── ⑦ La date d'effet ──────────────────────────────────────────────────
   //  ⚠️ UN TAUX SANS DATE EST UN TAUX QU'ON NE PEUT PAS DATER. Recalculer un
   //     bulletin de mars avec le taux de septembre produirait un montant que
@@ -202,7 +265,12 @@ export function validerTauxComplementaires({
     motif:
       nature === NATURES_TAUX.CONVENTION
         ? `Taux de ${brut} % fixé par « ${source.reference} », ${article}.`
-        : `Taux de ${brut} % fixé par l’entreprise : ${String(motif).trim()}`,
+        : `Taux de ${brut} % fixé par l’entreprise : ${String(motif).trim()}`
+          /*  ⚠️ L'origine s'ajoute au motif, mais APRÈS la décision : elle
+              l'éclaire, elle ne la fonde pas. */
+          + (origine && String(origine).trim() !== ''
+            ? ` (inspiré de : ${String(origine).trim()} — décision d’entreprise, non opposable)`
+            : ''),
   }
 }
 

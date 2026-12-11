@@ -141,6 +141,34 @@ grant select on public.encheck_taux_heures_complementaires to authenticated;
 --  L'ÉCRITURE — une nouvelle version, jamais une réécriture
 -- ─────────────────────────────────────────────────────────────────────────────
 
+--  ⚠️ LE `drop` EST LÀ POUR QUE CETTE MIGRATION RESTE REJOUABLE.
+--     Depuis le round 195, `20261218000002` crée une SECONDE surcharge de cette
+--     fonction (12 paramètres, avec `origine`) après avoir supprimé celle-ci.
+--     Sans ce `drop`, rejouer la 191 après la 195 laisserait deux surcharges
+--     dont les 11 premiers paramètres sont identiques : Postgres refuserait
+--     alors d'appeler la fonction, avec « function name is not unique ».
+--     Une migration ne doit jamais dépendre de l'ordre dans lequel on la rejoue.
+--  ⚠️ ON SUPPRIME TOUTES LES SURCHARGES, pas seulement la signature à onze
+--     paramètres. Depuis la 195, c'est la version à DOZE qui est en place ; un
+--     `drop` ciblé sur onze ne supprime rien, et la recréation qui suit se
+--     heurte à l'ambiguïté (« function name is not unique »). Une boucle sur
+--     `pg_proc` règle le cas sans connaître le nombre de surcharges à venir.
+do $$
+declare
+  v_sig regprocedure;
+begin
+  for v_sig in
+    select p.oid::regprocedure
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname = 'encheck_taux_hc_ecrire'
+  loop
+    execute format('drop function %s', v_sig);
+  end loop;
+end
+$$;
+
 create or replace function public.encheck_taux_hc_ecrire(
   p_enterprise uuid,
   p_taux numeric,
