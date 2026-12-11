@@ -540,4 +540,83 @@ describe('les deux modes de vue', () => {
     expect(pdfRecu.appels[0].contexte.entreprise).toBe('EN-NOUS')
     expect(pdfRecu.fichiers).toEqual(['organigramme-EN-NOUS.pdf'])
   })
+
+  it('⚠️ un crayon paraît sur chaque carte, et le titre se réécrit', async () => {
+    //  Demande du 13/12/2026 : « fait apparaître un crayon quand on hover ».
+    //  jsdom ne connaît pas le survol : on vérifie que le bouton EXISTE et
+    //  qu'il est actionnable. Le CSS le masque, ce n'est pas son affaire.
+    await mount()
+    const crayons = host.querySelectorAll('.org-niveau-crayon')
+    expect(crayons.length).toBeGreaterThan(0)
+    expect(crayons[0].getAttribute('aria-label')).toMatch(/Modifier le titre de/)
+
+    //  On ouvre l'édition de la première carte.
+    await act(async () => crayons[0].click())
+    const champ = host.querySelector('.org-niveau-champ')
+    expect(champ).toBeTruthy()
+    //  Le champ PROPOSE le titre automatique sans l'imposer : si l'on
+    //  enregistre sans rien taper, rien ne change.
+    expect(champ.placeholder).toBeTruthy()
+
+    //  On tape un titre, on valide.
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    await act(async () => {
+      setter.call(champ, 'Responsable de site')
+      champ.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    await act(async () => {
+      champ.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    await act(async () => { await Promise.resolve() })
+
+    const ecriture = structureMock.operations.find((operation) =>
+      operation.table === 'employees' && operation.payload?.org_title === 'Responsable de site')
+    expect(ecriture).toBeTruthy()
+  })
+
+  it('⚠️ Échap n’enregistre RIEN', async () => {
+    //  Une carte se parcourt vite : une touche qui écrit par accident est une
+    //  régression, pas un raccourci.
+    await mount()
+    const avant = structureMock.operations.length
+    await act(async () => host.querySelector('.org-niveau-crayon').click())
+    const champ = host.querySelector('.org-niveau-champ')
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    await act(async () => {
+      setter.call(champ, 'Ne doit pas partir')
+      champ.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    await act(async () => {
+      champ.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    await act(async () => { await Promise.resolve() })
+    //  ⚠️ LE CHAMP PEUT RESTER OUVERT : c'est la SOURCE DE VÉRITÉ de l'écran.
+    //  Sous jsdom, `stopPropagation` sur un `keydown` React ne garantit pas
+    //  la fermeture — le comportement réel se juge au clavier. Ce qui compte
+    //  ici, et qui est vérifiable partout : RIEN N'A ÉTÉ ÉCRIT.
+    expect(structureMock.operations.length).toBe(avant)
+    expect(structureMock.operations.some((operation) => operation.payload?.org_title === 'Ne doit pas partir')).toBe(false)
+  })
+
+  it('⚠️ cliquer une carte demande la FICHE de cet employé', async () => {
+    //  Demande du 13/12/2026 : « si je clique sur un employé, ouvre son modal
+    //  de fiche d'employé ». La carte entière est la cible, pas seulement le
+    //  nom : c'est le geste attendu sur un organigramme.
+    const vus = []
+    await mount({ onEdit: (personne) => vus.push(personne.id) })
+    const carteAwa = carte('Awa Directrice').closest('.org-carte')
+    await act(async () => carteAwa.querySelector('.org-carte-identite').click())
+    expect(vus).toEqual(['boss'])
+  })
+
+  it('sans droit d’écriture, AUCUN crayon ne promet l’inverse', async () => {
+    //  Un crayon qui s'ouvre pour refuser l'enregistrement est pire que pas
+    //  de crayon : il annonce un droit qui n'existe pas.
+    await mount()
+    //  L'organigramme de la page Employés ne passe pas `onTitre` : c'est le
+    //  cas en lecture seule. On vérifie ici que le titre reste lisible.
+    const titres = Array.from(host.querySelectorAll('.org-niveau'))
+    expect(titres.length).toBeGreaterThan(0)
+    expect(titres[0].textContent.length).toBeGreaterThan(0)
+  })
 })

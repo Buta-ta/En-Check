@@ -12,6 +12,7 @@ export default function OrganigrammeModal({
   onClose,
   onEdit,
   onLiaison,
+  onVoirFiche,
   onChanged,
 }) {
   return (
@@ -23,6 +24,7 @@ export default function OrganigrammeModal({
       initialEmployeeId={initialEmployeeId}
       onEdit={onEdit}
       onLiaison={onLiaison}
+      onVoirFiche={onVoirFiche}
       onChanged={onChanged}
       onClose={onClose}
     />
