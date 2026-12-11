@@ -21,6 +21,8 @@ import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
 import {
   valoriserHeuresComplementaires,
   ligneBulletinHeuresComplementaires,
+  valoriserSemaineParSemaine,
+  lignesBulletinHeuresComplementaires,
   verifierTauxPayable,
 } from '../lib/valorisationHeuresComplementaires'
 import { chargerTauxHeuresComplementaires } from './tauxHeuresComplementairesService'
@@ -962,6 +964,15 @@ class PayrollService {
       //     versé. Ce n'est pas un défaut à combler ici : le module de
       //     valorisation refuse, avec son motif.
       tauxHeuresComplementaires = null,
+      /*  ⚖️ ROUND 193 — TOUTES LES VERSIONS DU TAUX, POUR DÉCOUPER LA PÉRIODE.
+          ⚠️ `tauxHeuresComplementaires` seul ne suffit plus : il porte le taux
+             de la FIN de la période. Une semaine de mars régie par un taux de
+             janvier ne se paie pas au taux de mars — c'est la règle de date
+             d'effet que la maison applique partout ailleurs.
+          ⚠️ Absent (`null`), on retombe sur le seul taux connu : le
+             comportement d'avant, sans découpage. On ne casse pas un appelant
+             qui n'a pas encore migré. */
+      historiqueTauxHeuresComplementaires = null,
     } = {}
   ) {
     const employeeId = employee.id
@@ -1224,6 +1235,19 @@ class PayrollService {
                On demande donc seulement la recevabilité, et le montant en
                francs se calcule dans `buildPayrollSlip`, qui a le salaire. */
         recevable: verifierTauxPayable(tauxHeuresComplementaires),
+        /*  ⚖️ ROUND 193 — LE DÉTAIL PAR SEMAINE, QUAND LE MOIS CHANGE DE TAUX.
+            ⚠️ Il est calculé ICI mais valorisé PLUS LOIN, dans `buildPayrollSlip`,
+               parce que le taux horaire n'existe pas dans cette fonction : elle
+               ne reçoit pas le profil de paie. On prépare donc les heures et
+               leurs semaines ; le franc se calcule là où le salaire vit. */
+        /*  ⚠️ NOM DISTINCT DE `semaines` CI-DESSUS. La première liste porte le
+            CONSTAT de chaque semaine (heures, plafond, mur) ; celle-ci ne
+            porte que ce qui se paie. Deux formes différentes sous le même nom
+            s'écraseraient — et la seconde, plus pauvre, ferait perdre le mur
+            et le plafond que l'écran affiche. */
+        semainesPayables: contrat.semaines
+          .filter((sq) => (sq.contractuel?.complementaires ?? 0) > 0)
+          .map((sq) => ({ lundi: sq.lundi, complementaires: sq.contractuel.complementaires })),
       }
     }
 
@@ -1250,6 +1274,10 @@ class PayrollService {
              qui sort avec sa raison. Un contrôleur doit pouvoir distinguer
              « pas de taux » de « taux non lu ». */
       tauxHeuresComplementaires: tauxHeuresComplementaires || null,
+      /*  ⚖️ ROUND 193 — les versions successives, pour le découpage par semaine.
+          ⚠️ `null` quand l'appelant ne les fournit pas : la paie applique alors
+             le seul taux connu à toute la période, comme avant. */
+      historiqueTauxHeuresComplementaires: historiqueTauxHeuresComplementaires || null,
       /*  🚧 ROUND 187 — LES JOURS DU DÉCOMPTE, POUR L'ÉTAT DE CLÔTURE.
           ⚠️ Cette liste existait déjà (`joursPourLegal`) mais ne sortait pas de
              la fonction : le calcul des semaines à cheval lisait donc une liste
@@ -1682,18 +1710,49 @@ class PayrollService {
                ne fait pas semblant d'avoir regardé. */
         if (settings.include_overtime_in_payroll) {
           const hc = enCheckData?.heuresComplementaires
+          const devise = CurrencyService.resolveCurrency({ settings })?.code || 'XOF'
+          const historique = enCheckData?.historiqueTauxHeuresComplementaires
+
+          /*  ⚖️ ROUND 193 — DEUX CHEMINS, ET LE PLUS JUSTE PASSE D'ABORD.
+              ⚠️ AVEC L'HISTORIQUE : la période est découpée semaine par
+                 semaine, chaque semaine au taux qui la régissait. Un taux qui
+                 entre en vigueur le 20 ne paie plus les heures du 3.
+              ⚠️ SANS LUI : on retombe sur le seul taux connu appliqué à toute
+                 la période — le comportement du round 192, intact. Un appelant
+                 qui n'a pas encore migré ne voit aucune différence. */
           const valorisation = hc && hc.heures > 0
-            ? valoriserHeuresComplementaires({
-              heures: hc.heures,
-              tauxHoraire: hourlyRateForComplementaires,
-              taux: enCheckData?.tauxHeuresComplementaires || null,
-              devise: CurrencyService.resolveCurrency({ settings })?.code || 'XOF',
-            })
+            ? (Array.isArray(historique) && historique.length > 0
+              ? valoriserSemaineParSemaine({
+                semaines: hc.semainesPayables || [],
+                tauxHoraire: hourlyRateForComplementaires,
+                historique,
+                devise,
+              })
+              : {
+                ...valoriserHeuresComplementaires({
+                  heures: hc.heures,
+                  tauxHoraire: hourlyRateForComplementaires,
+                  taux: enCheckData?.tauxHeuresComplementaires || null,
+                  devise,
+                }),
+                tranches: null,
+                semainesNonVersees: [],
+              })
             : null
-          const ligne = ligneBulletinHeuresComplementaires(valorisation)
-          if (ligne) {
-            earnings.push(ligne)
-            grossSalary += ligne.amount
+
+          /*  ⚠️ LES LIGNES SONT LUES DANS LA VALORISATION, PAS RECALCULÉES.
+                 Les deux chemins n'ont pas la même forme (`ligne` contre
+                 `lignes`) : c'est le seul endroit où l'écart est visible, et il
+                 vaut mieux le traiter ici que dans deux `if` dispersés. */
+          const lignes = valorisation
+            ? (Array.isArray(valorisation.tranches) && valorisation.tranches.length > 0
+              ? lignesBulletinHeuresComplementaires(valorisation)
+              : [ligneBulletinHeuresComplementaires(valorisation)].filter(Boolean))
+            : []
+
+          if (lignes.length > 0) {
+            earnings.push(...lignes)
+            grossSalary += lignes.reduce((a, l) => a + l.amount, 0)
           }
           valorisationHeuresComplementairesResultat = valorisation
         }
@@ -2164,6 +2223,20 @@ class PayrollService {
             raison: valorisationHeuresComplementairesResultat.raison,
             motif: valorisationHeuresComplementairesResultat.motif,
             source: valorisationHeuresComplementairesResultat.source,
+            /*  ⚖️ ROUND 193 — LE DÉTAIL PAR TAUX, QUAND LE MOIS EN COMPTE DEUX.
+                ⚠️ Vide sur le chemin sans historique : un bulletin ne doit pas
+                   afficher « 0 tranche » là où il n'a simplement pas découpé. */
+            tranches: (valorisationHeuresComplementairesResultat.tranches || []).map((t) => ({
+              taux: t.taux,
+              heures: t.heures,
+              montant: t.montant,
+              semaines: t.semaines,
+              article: t.source?.article || null,
+              reference: t.source?.reference || null,
+              date_effet: t.source?.dateEffet || null,
+            })),
+            heures_non_versees: valorisationHeuresComplementairesResultat.heuresNonVersees ?? 0,
+            semaines_non_versees: valorisationHeuresComplementairesResultat.semainesNonVersees || [],
             //  ⚖️ ROUND 192 (R7) — l'âge du texte qui fonde ce montant. Un
             //  bulletin doit pouvoir dire que sa majoration repose sur une
             //  convention relue il y a deux ans, ou dont on ignore la date.

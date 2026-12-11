@@ -19,6 +19,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { db } from '../lib/db'
+import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 
 /**
  * Le taux applicable à une date, pour une entreprise.
@@ -118,13 +119,102 @@ export async function tauxPourPeriode({ entrepriseId, debut = null, fin = null }
  * @returns {Promise<{taux: object|null, motif: string|null, partiel: boolean}>}
  */
 export async function contexteHeuresComplementaires({ entrepriseId, debut, fin } = {}) {
+  /*  ⚖️ ROUND 193 — L'HISTORIQUE EST LU AVEC LE TAUX, PAS APRÈS.
+      ⚠️ Une seule fonction pour le lot : la page n'a pas à savoir qu'il faut
+         deux appels, ni dans quel ordre. Et si l'historique manque, on rend
+         quand même le taux — le découpage se fera sans lui, comme avant. */
+  const historique = await historiqueDesTaux({ entrepriseId })
   try {
     const lu = await tauxPourPeriode({ entrepriseId, debut, fin })
-    if (!lu.ok) return { taux: null, motif: lu.motif || 'lecture impossible', partiel: false }
-    return { taux: lu.taux || null, motif: null, partiel: lu.partiel === true }
+    if (!lu.ok) {
+      return {
+        taux: null,
+        historique: historique.ok ? historique.lignes : [],
+        motif: lu.motif || 'lecture impossible',
+        partiel: false,
+      }
+    }
+    return {
+      taux: lu.taux || null,
+      historique: historique.ok ? historique.lignes : [],
+      motif: null,
+      partiel: lu.partiel === true,
+    }
   } catch (e) {
-    return { taux: null, motif: e?.message || 'lecture impossible', partiel: false }
+    return {
+      taux: null,
+      historique: historique.ok ? historique.lignes : [],
+      motif: e?.message || 'lecture impossible',
+      partiel: false,
+    }
   }
 }
 
-export default { tauxALaDate, enregistrerTaux, tauxPourPeriode, contexteHeuresComplementaires }
+/**
+ * TOUT l'historique d'un taux d'entreprise.
+ *
+ * ⚠️ POURQUOI L'HISTORIQUE ENTIER, ET PAS SEULEMENT LES VERSIONS DE LA PÉRIODE.
+ *    Une semaine de mars peut être régie par un taux de janvier. Filtrer côté
+ *    base sur la période ferait manquer ce taux-là, et la semaine serait
+ *    déclarée « non couverte » — donc non payée. C'est l'appelant qui sait
+ *    quelle date compte (le lundi de chaque semaine) ; la base, non.
+ *
+ * ⚠️ ELLE NE LÈVE JAMAIS, comme les autres lectures de ce service.
+ *
+ * @returns {Promise<{ok: boolean, lignes: Array, motif: string|null}>}
+ */
+export async function historiqueDesTaux({ entrepriseId } = {}) {
+  if (!entrepriseId) return { ok: false, lignes: [], motif: 'aucune entreprise' }
+  try {
+    const { data, error } = await db().rpc('encheck_taux_hc_historique', {
+      p_enterprise: entrepriseId,
+    })
+    if (error) return { ok: false, lignes: [], motif: error.message || 'lecture impossible' }
+    return { ok: true, lignes: Array.isArray(data) ? data : [], motif: null }
+  } catch (e) {
+    return { ok: false, lignes: [], motif: e?.message || 'lecture impossible' }
+  }
+}
+
+/**
+ * Les options d'heures complémentaires à transmettre à la paie, pour un salarié.
+ *
+ * ⚠️ CETTE FONCTION EXISTE POUR LA MÊME RAISON QUE LE CONTEXTE DU LOT :
+ *    la page des fiches de paie a un plafond de lignes, et au-delà la logique
+ *    doit sortir. Ici, la conversion mensuel → hebdomadaire et le nom des clés
+ *    attendues par le moteur sont de la logique : un appelant qui se tromperait
+ *    de nom ne recevrait aucune erreur, il recevrait zéro heure payée.
+ *
+ * @param {object} options
+ * @param {number|null} options.heuresParMois  `contract_hours_per_month`
+ * @param {object|null} options.taux
+ * @param {Array|null} options.historique
+ * @param {string|null} options.countryCode
+ * @param {object|null} options.seuils
+ */
+export function optionsHeuresComplementaires({
+  heuresParMois = null,
+  taux = null,
+  historique = null,
+  countryCode = null,
+  seuils = null,
+} = {}) {
+  return {
+    countryCode,
+    seuils,
+    //  ⚠️ La colonne est MENSUELLE en base : passer 86,67 h/mois pour une durée
+    //     hebdomadaire ferait d'un temps partiel un temps plein.
+    heuresContractuelles: heuresHebdomadairesDepuisMensuel(heuresParMois),
+    tauxHeuresComplementaires: taux,
+    historiqueTauxHeuresComplementaires: historique,
+  }
+}
+
+export default {
+  tauxALaDate,
+  enregistrerTaux,
+  tauxPourPeriode,
+  contexteHeuresComplementaires,
+  historiqueDesTaux,
+  optionsHeuresComplementaires,
+}

@@ -263,3 +263,68 @@ $$;
 
 revoke all on function public.encheck_taux_hc_a_la_date(uuid, date) from public;
 grant execute on function public.encheck_taux_hc_a_la_date(uuid, date) to authenticated;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  L'HISTORIQUE — toutes les versions d'un taux, pour découper une période
+-- ─────────────────────────────────────────────────────────────────────────────
+--
+--  ⚠️ POURQUOI CETTE SECONDE LECTURE EXISTE.
+--     `encheck_taux_hc_a_la_date` rend UNE ligne : le taux applicable un jour
+--     donné. C'était suffisant tant que la paie prenait le taux de la fin du
+--     mois et l'appliquait à tout. Depuis le round 193, une période qui
+--     traverse une révision est découpée semaine par semaine : chaque semaine
+--     a besoin de savoir quel taux la régissait, et il en faut donc plusieurs.
+--
+--  ⚠️ MÊMES GARDE-FOUS D'ACCÈS QUE LA LECTURE À LA DATE.
+--     L'historique révèle les mêmes références qu'une lecture datée ; le
+--     laisser ouvert plus largement serait une faille par une porte de
+--     derrière.
+--
+--  ⚠️ ELLE N'EST PAS FILTRÉE PAR DATE. L'appelant décide de ce que chaque
+--     semaine retient ; filtrer ici l'empêcherait de dire « aucune règle ne
+--     couvrait cette semaine-là ».
+
+create or replace function public.encheck_taux_hc_historique(
+  p_enterprise uuid
+)
+returns table (
+  id uuid,
+  taux numeric,
+  nature text,
+  source_reference text,
+  source_preuve text,
+  article_cite text,
+  motif text,
+  date_effet date,
+  source_lu_le date,
+  jours_depuis_lecture integer
+)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  if not (public.encheck_est_super_admin() or public.admin_has_access_to_enterprise(p_enterprise)) then
+    raise exception 'le taux de cette entreprise ne vous est pas accessible'
+      using errcode = '42501';
+  end if;
+
+  --  ⚠️ ORDRE CROISSANT, ET DATES D'ÉGALITÉ DÉPARTAGÉES PAR LA SAISIE.
+  --     Deux versions à la même date d'effet se départagent par leur ordre
+  --     d'écriture (`maj_le`) : sans ce second critère, l'ordre dépendrait du
+  --     plan d'exécution, et une semaine pourrait changer de taux d'un
+  --     bulletin à l'autre sans que rien n'ait bougé.
+  return query
+    select t.id, t.taux, t.nature, t.source_reference, t.source_preuve,
+           t.article_cite, t.motif, t.date_effet, t.source_lu_le,
+           case when t.source_lu_le is null then null
+                else (current_date - t.source_lu_le)::integer end
+    from public.encheck_taux_heures_complementaires t
+    where t.enterprise_id = p_enterprise
+    order by t.date_effet asc, t.maj_le asc;
+end;
+$$;
+
+revoke all on function public.encheck_taux_hc_historique(uuid) from public;
+grant execute on function public.encheck_taux_hc_historique(uuid) to authenticated;

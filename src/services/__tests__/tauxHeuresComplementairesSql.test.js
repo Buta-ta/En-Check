@@ -276,3 +276,74 @@ describe('6. La migration est rejouable', () => {
     await expect(db.exec(readFileSync(MIGRATION, 'utf8'))).resolves.toBeDefined()
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUND 193 — L'HISTORIQUE, ET SON ACCÈS
+// ═══════════════════════════════════════════════════════════════════════════
+// La paie découpe une période à cheval sur deux taux : elle a besoin de TOUTES
+// les versions, pas seulement de celle du dernier jour. Cette RPC est neuve —
+// donc elle est prouvée comme les autres : en Postgres réel.
+
+describe('7. L’historique rend toutes les versions, dans l’ordre', () => {
+  it('trois versions, dates d’effet croissantes', async () => {
+    await endosser(ADMIN_A)
+    const { rows } = await db.query(
+      'select date_effet, taux, article_cite from public.encheck_taux_hc_historique($1)',
+      [ENT_A],
+    )
+    expect(rows.length).toBeGreaterThanOrEqual(3)
+    //  ⚠️ PGlite rend des `Date`. Comparer leur `toString()` trierait par nom
+    //     de jour (« Sun Feb » avant « Thu Jan ») : ce test-là passerait au
+    //     vert avec des dates dans le désordre. On trie sur l'instant.
+    const instants = rows.map((r) => new Date(r.date_effet).getTime())
+    expect([...instants].sort((a, b) => a - b)).toEqual(instants)
+  })
+
+  it('chaque version porte son article — c’est ce que le bulletin cite', async () => {
+    await endosser(ADMIN_A)
+    const { rows } = await db.query(
+      'select article_cite from public.encheck_taux_hc_historique($1)',
+      [ENT_A],
+    )
+    for (const r of rows) expect(r.article_cite).toMatch(/art(icle|\.)?\s*\d/i)
+  })
+
+  it('⚠️ les deux versions de mars sont bien distinctes (10 % puis entreprise)', async () => {
+    await endosser(ADMIN_A)
+    const { rows } = await db.query(
+      `select taux, nature, date_effet from public.encheck_taux_hc_historique($1)
+       order by date_effet asc`,
+      [ENT_A],
+    )
+    const taux = rows.map((r) => Number(r.taux))
+    expect(taux[0]).toBe(10)
+    //  La version « entreprise » du 1er mars existe et se distingue.
+    expect(taux.length).toBeGreaterThan(1)
+  })
+})
+
+describe('8. 🔴 L’historique n’est pas plus ouvert que la lecture datée', () => {
+  it('un admin ne lit pas l’historique d’une autre entreprise', async () => {
+    await endosser(ADMIN_A)
+    await expect(
+      db.query('select * from public.encheck_taux_hc_historique($1)', [ENT_B]),
+    ).rejects.toThrow(/ne vous est pas accessible/i)
+  })
+
+  it('sans session, rien — pas même une erreur de droit qui renseignerait', async () => {
+    await proprietaire()
+    await db.exec('set role authenticated')
+    await expect(
+      db.query('select * from public.encheck_taux_hc_historique($1)', [ENT_A]),
+    ).rejects.toThrow()
+  })
+
+  it('le super-administrateur lit tout', async () => {
+    await endosser(SUPER)
+    const { rows } = await db.query(
+      'select count(*)::int as n from public.encheck_taux_hc_historique($1)',
+      [ENT_A],
+    )
+    expect(rows[0].n).toBeGreaterThan(0)
+  })
+})

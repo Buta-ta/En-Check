@@ -109,7 +109,7 @@ export function baremeAvecSocle({
   const bareme = baremeHebdomadaire(reglesAppliquees)
 
   /*  ⚖️ ROUND 192 (R7) — QUELLES SOURCES ONT VRAIMENT SERVI.
-      ⚠️ On ne prend QUE les comparaios dont la valeur retenue vient du socle :
+      ⚠️ On ne prend QUE les comparaisons dont la valeur retenue vient du socle :
          une règle de la fiche pays n'a pas de date de lecture, et l'inclure
          rendrait toute fraîcheur « inconnue » — donc inutile.
       ⚠️ Une clé du socle qui a été ÉCARTÉE (source non lue, abrogée) ne

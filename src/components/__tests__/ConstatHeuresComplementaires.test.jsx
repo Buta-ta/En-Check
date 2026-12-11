@@ -141,3 +141,71 @@ describe('3. Rien à dire → rien à l’écran', () => {
     expect(host.textContent).toBe('')
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUND 193 — L'ENCADRÉ NE DIT PLUS LE CONTRAIRE DU BULLETIN
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚠️ CE QUI ÉTAIT ÉCRIT EN DUR, ET QUI ÉTAIT DEVENU FAUX :
+//    « le produit les compte et ne les valorise pas », et plus bas « le
+//    produit ne calcule aucun montant pour ces heures ». Depuis le round 192,
+//    un taux saisi et fondé est payé sur le bulletin. Sur le même écran,
+//    l'encadré disait « non valorisées » et la paie versait des francs.
+//
+// Ces trois cas figent le fait — et le quatrième vérifie qu'on n'a pas
+// remplacé un mensonge par un autre.
+
+/** Un vrai constat, produit par le vrai module — pas un objet à la main. */
+function rendreAvec(taux) {
+  const constat = constatHeuresComplementaires({
+    lignes: [ligne(salarie('e1', 'Dossou', 'AGOSSOU'), '2026-03-16', 30)],
+    paysParEntreprise: pays,
+    heuresContractuellesParEmploye: new Map([['e1', 20]]),
+    tauxHeuresComplementaires: taux,
+  })
+  //  eslint-disable-next-line no-unused-expressions
+  return (async () => { await rendre(constat); return texte() })()
+}
+
+const TAUX_FONDE = {
+  taux: 10,
+  nature: 'convention',
+  source_reference: 'Convention collective du 17 mai 2005',
+  source_preuve: 'LU',
+  article_cite: 'art. 66',
+  motif: null,
+  date_effet: '2026-01-01',
+  source_lu_le: '2026-09-01',
+}
+
+describe('ROUND 193 — le taux dans l’encadré', () => {
+  it('🔴 aucun taux : « comptées et non valorisées » — le cas d’origine reste', async () => {
+    const t = await rendreAvec(null)
+    expect(t).toContain('non valorisées')
+    expect(t).toContain('aucun montant')
+  })
+
+  it('🔴 taux fondé : « comptées et payées », avec son taux et son article', async () => {
+    const t = await rendreAvec(TAUX_FONDE)
+    expect(t).toContain('payées')
+    expect(t).toContain('10')
+    expect(t).toContain('art. 66')
+    expect(t).not.toContain('non valorisées')
+  })
+
+  it('⚠️ un taux enregistré mais non fondé se DISTINGUE de « rien n’est fixé »', async () => {
+    const t = await rendreAvec({ ...TAUX_FONDE, source_preuve: 'NON_LU' })
+    expect(t).toContain('Un taux est enregistré, mais il n’est pas payé')
+    expect(t).toContain('n’a pas été lue')
+  })
+
+  it('⚠️ un texte ancien est signalé, et le taux reste annoncé comme payé', async () => {
+    const t = await rendreAvec({ ...TAUX_FONDE, source_lu_le: '2020-01-01' })
+    expect(t).toContain('Âge de la preuve')
+    expect(t).toContain('payées')
+  })
+
+  it('un texte récent n’affiche PAS de ligne d’âge inutile', async () => {
+    const t = await rendreAvec({ ...TAUX_FONDE, source_lu_le: new Date().toISOString().slice(0, 10) })
+    expect(t).not.toContain('Âge de la preuve')
+  })
+})

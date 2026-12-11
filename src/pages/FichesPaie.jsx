@@ -14,7 +14,10 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import FeatureService, { FEATURES } from '../services/featureService'
 import PayrollService from '../services/payrollService'
-import { contexteHeuresComplementaires } from '../services/tauxHeuresComplementairesService'
+import {
+  contexteHeuresComplementaires as contexteHC,
+  optionsHeuresComplementaires as optionsHC,
+} from '../services/tauxHeuresComplementairesService'
 import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import CurrencyService from '../services/currencyService'
 import { publishPayrollBatch, PayrollDeliveryBlocked, PayrollTaxReviewRequired } from '../services/payrollDelivery'
@@ -583,31 +586,25 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
       const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
 
-      //  ⚖️ ROUND 192 — le taux des heures complémentaires, lu UNE fois pour le
-      //  lot (c'est une donnée d'entreprise). La lecture vit dans le service :
-      //  elle ne lève jamais, et une table indisponible ne prive personne de
-      //  son bulletin — la valorisation refusera, en disant pourquoi.
-      const { taux: tauxHC } = await contexteHeuresComplementaires({
+      //  ⚖️ ROUNDS 192-193 — le taux et son historique, lus UNE fois pour le lot
+      //  (donnée d'entreprise). La lecture vit dans le service : elle ne lève
+      //  jamais, et une table indisponible ne prive personne de son bulletin.
+      const { taux: tauxHC, historique: historiqueHC } = await contexteHC({
         entrepriseId, debut: periodStart, fin: periodEnd,
       })
 
       const rows = await Promise.all(
         sourceData.employees.map(async (emp) => {
           const profile = profiles.find(p => p.employee_id === emp.id) || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
-          //  ⚖️ ROUND 192 — la colonne est MENSUELLE : on la convertit (une
-          //  seule fonction, une seule unité). `null` = durée inconnue, jamais
-          //  « temps plein » par défaut.
-          const heuresContratSemaine = heuresHebdomadairesDepuisMensuel(
-            profile?.contract_hours_per_month,
-          )
           const enCheckData = PayrollService.getEmployeeEnCheckData(
             emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings,
             sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
             periodStart, periodEnd,
-            {
+            optionsHC({
+              heuresParMois: profile?.contract_hours_per_month,
+              taux: tauxHC, historique: historiqueHC,
               countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage,
-              heuresContractuelles: heuresContratSemaine, tauxHeuresComplementaires: tauxHC,
-            },
+            }),
           )
           const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([
             PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd),

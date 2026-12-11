@@ -22,6 +22,8 @@
 
 import { controlerSemaines, baremeHebdomadaire } from './decompteHebdomadaire'
 import { reglesPays, DOMAINE_HS } from './conformiteTempsTravail'
+import { verifierTauxPayable } from './valorisationHeuresComplementaires'
+import { fraicheurDUneSource } from './fraicheurDeLaPreuve'
 
 /**
  * Le constat par salarié, à partir des lignes déjà calculées de l'écran.
@@ -37,6 +39,18 @@ export function constatHeuresComplementaires({
   lignes = [],
   paysParEntreprise = new Map(),
   heuresContractuellesParEmploye = new Map(),
+  /*  ⚖️ ROUND 193 — LE CONSTAT DOIT SAVOIR SI UN TAUX EXISTE.
+      ⚠️ CE QU'IL DISAIT AVANT, ET QUI N'EST PLUS VRAI : « le produit ne calcule
+         aucun montant pour ces heures ». Depuis le round 192, il en calcule un
+         — quand un taux fondé existe. Laisser cette phrase ferait dire à un
+         encadré le contraire du bulletin, sur le même écran.
+      ⚠️ `null` = aucun taux fixé. Ce n'est PAS « taux de 0 % » : le premier
+         veut dire « rien n'est décidé », le second « la convention ne majore
+         rien ». Le libellé change entre les deux.
+      ⚠️ Le constat ne calcule toujours AUCUN montant. Il dit seulement si un
+         taux existe et de quand date sa source. Le franc vit dans la paie. */
+  tauxHeuresComplementaires = null,
+  dateReference = null,
 } = {}) {
   //  ── 1. Regrouper les jours par salarié ─────────────────────────────────
   //  ⚠️ La clé est l'EMPLOYÉ, pas l'entreprise : deux salariés de la même
@@ -61,6 +75,16 @@ export function constatHeuresComplementaires({
       totalSeconds: Math.max(0, Number(ligne.totalSecondes) || 0),
     })
   }
+
+  /*  ⚖️ ROUND 193 — LA MÊME FONCTION QUE LA PAIE JUGE LA MÊME PREUVE.
+      ⚠️ Deux jugements écrits séparément finiraient par diverger : l'écran
+         dirait « sera payé » et le bulletin ne paierait pas. On appelle donc
+         `verifierTauxPayable`, celle qui garde le versement. */
+  const recevabiliteTaux = verifierTauxPayable(tauxHeuresComplementaires)
+  const tauxFixe = Boolean(tauxHeuresComplementaires)
+    && tauxHeuresComplementaires.taux !== null
+    && tauxHeuresComplementaires.taux !== undefined
+    && tauxHeuresComplementaires.taux !== ''
 
   const lignesRendues = []
   const total = {
@@ -111,8 +135,11 @@ export function constatHeuresComplementaires({
       depassementDixieme: Math.round(depassementDixieme * 100) / 100,
       semainesHorsPlafond: constat.total.semainesHorsPlafond || 0,
       semainesAuMur: constat.total.semainesAuMur || 0,
-      /** ⚠️ Toujours `false`. Le taux n'est pas une donnée nationale. */
-      tauxConnu: false,
+      /*  ⚖️ ROUND 193 — ce n'est plus « toujours false » : c'est le verdict
+          du taux de l'entreprise, appliqué à cette ligne. Le taux n'est
+          toujours PAS une donnée nationale — il vient d'une convention ou
+          d'une décision motivée, et c'est justement pour ça qu'il est daté. */
+      tauxConnu: recevabiliteTaux.ok,
       phrases: phrasesDuSalarie({
         nom: [employee?.first_name, employee?.last_name].filter(Boolean).join(' '),
         heuresComplementaires,
@@ -145,7 +172,43 @@ export function constatHeuresComplementaires({
      *    L'écran doit l'écrire. Un « taux par défaut » deviendrait un montant
      *    payé, donc un contentieux.
      */
-    tauxComplementairesConnu: false,
+    /*  ⚖️ ROUND 193 — `tauxComplementairesConnu` DEVIENT UN FAIT, PLUS UNE CONSTANTE.
+        ⚠️ Il valait `false` en dur. C'était vrai tant qu'aucun taux ne pouvait
+           être saisi ; ce n'est plus le cas depuis le round 191, et il est
+           maintenant payé depuis le round 192. Un `false` figé aurait fait
+           dire « taux inconnu » à un écran dont le bulletin paie le taux.
+        ⚠️ `true` veut dire « un taux existe ET sa preuve est recevable » — pas
+           « un montant est calculé ici ». Le montant reste dans la paie. */
+    tauxComplementairesConnu: recevabiliteTaux.ok,
+    taux: tauxFixe
+      ? {
+        valeur: Number(tauxHeuresComplementaires.taux),
+        nature: tauxHeuresComplementaires.nature || null,
+        reference: tauxHeuresComplementaires.source_reference || null,
+        article: tauxHeuresComplementaires.article_cite || null,
+        dateEffet: String(tauxHeuresComplementaires.date_effet || '').slice(0, 10) || null,
+        /*  ⚠️ L'ÂGE DE LA PREUVE, ICI AUSSI (R7). Un taux fondé sur une
+               convention relue en 2019 se paie, mais l'écran qui l'annonce
+               doit pouvoir dire depuis quand personne ne l'a rouverte. */
+        fraicheur: fraicheurDUneSource({
+          dateLecture: tauxHeuresComplementaires.source_lu_le || null,
+          dateReference,
+        }),
+      }
+      : null,
+    /*  ⚠️ POURQUOI LE TAUX N'EST PAS VERSÉ, QUAND IL NE L'EST PAS.
+           `null` quand tout va bien ; sinon la raison et le motif, en clair.
+           Un encadré qui dirait seulement « pas de montant » sans dire lequel
+           des deux cas s'applique ferait chercher au mauvais endroit. */
+    refusTaux: recevabiliteTaux.ok
+      ? null
+      : {
+        raison: recevabiliteTaux.raison,
+        motif: recevabiliteTaux.motif,
+        //  Un taux SAISI mais refusé se montre : l'écran doit pouvoir dire
+        //  « la convention est enregistrée, mais son texte n'a pas été lu ».
+        saisi: tauxFixe,
+      },
     source: 'arrêté 469 du 31/12/2004, art. 5',
   }
 }

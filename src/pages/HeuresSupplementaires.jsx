@@ -839,8 +839,14 @@ export default function HeuresSupplementaires() {
         (entreprises || []).map((e) => [e.id, e.country_code || null]),
       ),
       heuresContractuellesParEmploye,
+      /*  ⚖️ ROUND 193 — LE CONSTAT REÇOIT LE TAUX POUR NE PAS MENTIR.
+          ⚠️ Sans lui, l'encadré affirmait « comptées et non valorisées »
+             pendant que le bulletin payait le taux. Le constat ne calcule
+             toujours aucun montant : il dit seulement si un taux existe, sur
+             quoi il repose, et depuis quand personne n'a relu le texte. */
+      tauxHeuresComplementaires: tauxActuel,
     }),
-    [overtimeData, entreprises, heuresContractuellesParEmploye],
+    [overtimeData, entreprises, heuresContractuellesParEmploye, tauxActuel],
   )
 
   return (
