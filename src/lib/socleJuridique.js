@@ -229,6 +229,15 @@ export const DOMAINES_OBLIGATION = Object.freeze([
   'femmes_enceintes',
   'rupture_contrat',
   'representation_syndicale',
+  /*  🚧 ROUND 188 — LE DOMAINE AJOUTÉ AU ROUND 187, ET QU'ON AVAIT OUBLIÉ ICI.
+      ⚠️ `paiement_salaire` a été déclaré dans `bj.js` sans être inscrit au
+         socle. Conséquence silencieuse : `domainesManquants` ne le voyait pas,
+         `comparerPays` l'ignorait, et `couverturePays` comptait « 13 domaines »
+         pour une fiche qui en porte 14. Un domaine hors socle n'est pas un
+         domaine en plus : c'est un domaine que l'architecture ne surveille pas.
+      ⚠️ L'ordre suit celui du Code du travail : après le salaire vient sa
+         retenue, le contrat, puis la représentation. */
+  'paiement_salaire',
 ])
 
 // ═══════════════════════════════════════════════════════════════════════════
