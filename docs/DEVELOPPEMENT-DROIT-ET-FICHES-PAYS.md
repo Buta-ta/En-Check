@@ -285,9 +285,27 @@ qu'un silence.
 | **`src/services/socleJuridique.js`** | **le traducteur des RPC du socle versionné** |
 | **`src/pages/SocleJuridique.jsx`** | **l'écran super-admin (round 189)** |
 | **`supabase/migrations/20261215090000_socle_juridique_versionne.sql`** | **les tables, les RPC, les quatre preuves** |
+| **`src/lib/contratTravail.js`** | **qualifier, contrôler, convertir : `controlerContrat`, `seuilPourCeSalarie`, `categorieEssaiDepuisClassification`** |
+| **`src/lib/echeancesContrat.js`** | **le terme du CDD et la fin d'essai, en quatre états (round 190)** |
+| **`src/lib/constatHeuresComplementaires.js`** | **les heures complémentaires d'un temps partiel — comptées, jamais valorisées** |
+| **`src/components/VerificationContrat.jsx`** | **vérifier la saisie, ne jamais générer de contrat** |
+| **`src/pages/Contrat.jsx`** | **`/contrat/:id` et `/contrats` (round 190)** |
+| **`supabase/migrations/20261216090000_essai_contrat_colonnes.sql`** | **la période d'essai, enfin enregistrable** |
 | `docs/ARCHITECTURE-ET-BRANCHE-BENIN.md` | l'inventaire complet |
 | `docs/RAPPORT-*.md` | ce qui a été fait, round par round |
 
 ---
 
-*Dernière mise à jour : round 189 (socle versionné), branche `arena/fedaac3a-en-check`.*
+## Le contrat, en un coup d'œil (round 190)
+
+| Question | Où la réponse est calculée | Ce que le produit refuse de faire |
+|---|---|---|
+| Ce contrat est-il régulier ? | `contratTravail.controlerContrat` | le certifier : il ne lit pas le document signé |
+| Cet essai tient-il dans la CCT ? | `contratTravail.controlerEssai` + `categorieEssaiDepuisClassification` | choisir une catégorie à votre place (un stagiaire reste « non vérifié ») |
+| Ce salarié est-il à temps partiel ? | `contratTravail.qualifierTempsPartiel` | appliquer le seuil de 40 h à un contrat de 20 h |
+| Combien d'heures complémentaires ? | `decompteHebdomadaire.tranchesContractuelles` | les **valoriser** : aucun texte national ne fixe leur taux |
+| Quand tombe le terme ? | `echeancesContrat` | dire s'il faut renouveler, requalifier ou confirmer |
+
+---
+
+*Dernière mise à jour : round 190 (contrat vérifié), branche `arena/723c0479-en-check`.*
