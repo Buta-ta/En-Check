@@ -138,31 +138,37 @@ function Carte({
               <button type="button" onClick={() => onDeplacer(personne, 1)} disabled={!options.descend} aria-label={`Descendre ${nom(personne)}`}><ArrowRight size={12} /></button>
             </span>
           )}
+
         </article>
-        {noeud.enfants.length > 0 && (
-          <ul className="org-enfants">
-            {noeud.enfants.map((enfant) => (
-              <Carte
-                key={enfant.personne.id}
-                noeud={enfant}
-                chefAilleurs={null}
-                onOuvrir={onOuvrir}
-                onLiaison={onLiaison}
-                onDeplacer={onDeplacer}
-                optionsPour={optionsPour}
-                glisser={glisser}
-                idsCibles={idsCibles}
-                personneGlissee={personneGlissee}
-              />
-            ))}
-          </ul>
-        )}
         {onLiaison && (
           <button type="button" className="org-carte-liaison" onClick={() => onLiaison(personne)} aria-label={`Rattacher ${nom(personne)}`} title="Rattachement">
             <Link2 size={12} aria-hidden="true" />
           </button>
         )}
+        {/*  ⚠️ Ici se ferme `.org-noeud`, AVANT les enfants. Ce div est un
+            flex en ligne (carte + bouton liaison) : si la liste des enfants
+            restait dedans, la descendance se poserait À CÔTÉ de la carte au
+            lieu de dessous, et la pyramide redeviendrait une rangée. La
+            branche (`.org-branche`, en colonne) porte les deux. */}
       </div>
+      {noeud.enfants.length > 0 && (
+        <ul className="org-enfants">
+          {noeud.enfants.map((enfant) => (
+            <Carte
+              key={enfant.personne.id}
+              noeud={enfant}
+              chefAilleurs={null}
+              onOuvrir={onOuvrir}
+              onLiaison={onLiaison}
+              onDeplacer={onDeplacer}
+              optionsPour={optionsPour}
+              glisser={glisser}
+              idsCibles={idsCibles}
+              personneGlissee={personneGlissee}
+            />
+          ))}
+        </ul>
+      )}
     </li>
   )
 }
