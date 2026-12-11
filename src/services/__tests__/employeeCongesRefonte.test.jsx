@@ -28,14 +28,17 @@ vi.mock('../../lib/db', () => ({ db: () => ({
     q.then = (resolve, reject) => Promise.resolve({ data: null, error: null, action }).then(resolve, reject)
     return q
   },
+  auth: { getSession: async () => ({ data: { session: { access_token: 'test' } }, error: null }) },
   storage: { from: bucket => ({
     upload: async (name, file, options) => { mock.calls.push([bucket, 'upload', file, options]); return { error: mock.uploadError } },
+    createSignedUrl: async name => ({ data: { signedUrl: `https://example.org/signed/${name}` }, error: null }),
     getPublicUrl: name => ({ data: { publicUrl: `https://example.org/documents/${name}` } }),
     remove: async paths => { mock.calls.push([bucket, 'remove', paths]); return { error: null } },
   }) },
 }) }))
 let host, root, path
-function Observer() { path = useLocation().pathname; return null }
+const recordPath = value => { path = value }
+function Observer() { recordPath(useLocation().pathname); return null }
 async function render() { await act(async () => root.render(<ThemeProvider><MemoryRouter initialEntries={['/employee/conges']}><Observer /><EmployeeConges /></MemoryRouter></ThemeProvider>)) }
 const button = (label, area = host) => [...area.querySelectorAll('button')].find(b => b.textContent.trim() === label)
 const click = async b => act(async () => b.click())
@@ -53,7 +56,7 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi
 
 describe('Mes congés — refonte employé', () => {
   it('affiche soldes et données authentiques, navigation conditionnelle, filtres et pièces', async () => {
-    mock.requests = [request('a', 'en_attente', { document_url: 'https://example.org/documents/proof.pdf' }), request('b', 'approuve', { review_comment: 'Bon congé' }), request('c', 'refuse', { review_comment: 'À revoir' })]
+    mock.requests = [request('a', 'en_attente', { document_url: 'https://example.org/storage/v1/object/public/documents/leave_requests/e1/proof.pdf' }), request('b', 'approuve', { review_comment: 'Bon congé' }), request('c', 'refuse', { review_comment: 'À revoir' })]
     await render()
     expect(mock.calculate).toHaveBeenCalledWith('e1', new Date().getFullYear(), { employeeReadOnly: true })
     expect(host.querySelector('[aria-current="page"]').textContent).toContain('Mes congés')
@@ -96,7 +99,7 @@ describe('Mes congés — refonte employé', () => {
     await act(async () => dialog.querySelector('form').dispatchEvent(new Event('submit', { bubbles:true, cancelable:true })))
     const insert = mock.calls.find(c => c[0] === 'leave_requests' && c[1] === 'insert')
     expect(insert[2]).toMatchObject({ employee_id:'e1', enterprise_id:'ent1', start_date:'2099-01-01', end_date:'2099-01-03', status:'en_attente' })
-    expect(insert[2].document_url).toContain('/documents/leave_requests/')
+    expect(insert[2].document_url).toContain('leave_requests/e1/')
     expect(mock.calls.find(c => c[0] === 'documents' && c[1] === 'upload')[2]).toBe(file)
     expect(mock.calls.find(c => c[0] === 'notifications' && c[1] === 'insert')[2]).toMatchObject({ related_id:'new-request', type:'leave_request' })
     expect(host.querySelector('[role="dialog"]')).toBeNull()
@@ -113,7 +116,7 @@ describe('Mes congés — refonte employé', () => {
     expect(host.querySelector('[role="dialog"]')).toBeNull()
   })
   it('visualise les justificatifs et confirme seulement les annulations en attente', async () => {
-    mock.requests = [request('a', 'en_attente', {document_url:'https://example.org/documents/proof.pdf'}),request('b','approuve')]
+    mock.requests = [request('a', 'en_attente', {document_url:'https://example.org/storage/v1/object/public/documents/leave_requests/e1/proof.pdf'}),request('b','approuve')]
     await render(); await click(button('Voir le justificatif'))
     expect(host.querySelector('iframe').title).toBe('Justificatif PDF')
     expect(host.querySelector('[role="dialog"] a[download]').href).toContain('proof.pdf')

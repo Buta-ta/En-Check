@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import AbsencesCulturalBand from '../../components/AbsencesCulturalBand'
 import AbsenceFormulaire from '../../components/AbsenceFormulaire'
 import AbsenceTiroir from '../../components/AbsenceTiroir'
+import AbsenceUploadZone from '../../components/AbsenceUploadZone'
 const css = readFileSync('src/pages/AbsencesAfroTech.css','utf8')
 let root, host
 beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; host = document.createElement('div'); document.body.append(host); root = createRoot(host) })
@@ -13,6 +14,10 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 // Absences, 24/11/2026 : « utilise le bogolan comme motif, remplace l'autre ».
 // Le nom du fichier a suivi l'image — un verrou qui s'appelle « Ndebele » pendant
 // que la page est peinte en bogolan est un mensonge de plus dans la repo.
+it('affiche le dépôt de justificatif neuf sans URL existante', async () => {
+  await act(async () => root.render(<AbsenceUploadZone onFileSelect={() => {}} onRemove={() => {}} />))
+  expect(host.querySelector('[data-testid="abs-upload-zone"]')).not.toBeNull()
+})
 it('bandeaux décoratifs distincts en haut, en bas et dans les tiroirs', async () => {
   await act(async () => root.render(<><AbsencesCulturalBand/><AbsencesCulturalBand position="bottom"/><AbsencesCulturalBand drawer/></>))
   expect(host.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3)

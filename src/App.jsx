@@ -71,6 +71,8 @@ import AnalyticsSite from './pages/AnalyticsSite'
 import EmployeeTasks from './pages/employee/EmployeeTasks'
 import EmployeeInformations from './pages/employee/EmployeeInformations'
 import EmployeeAmo from './pages/employee/EmployeeAmo'
+import EmployeeHistorique from './pages/employee/EmployeeHistorique'
+import EmployeeDocuments from './pages/employee/EmployeeDocuments'
 import Predictions from './pages/Predictions'
 import AiConnectionTest from './pages/AiConnectionTest'
 import AssistantDock from './components/AssistantDock'
@@ -526,6 +528,20 @@ function App() {
           <Route path="/employee/informations" element={
             <EmployeeRoute>
               <EmployeeInformations />
+            </EmployeeRoute>
+          } />
+
+          {/* Historique personnel en lecture seule : la RPC déduit la fiche
+              depuis la session et ne renvoie qu'une liste blanche de champs. */}
+          <Route path="/employee/historique" element={
+            <EmployeeRoute>
+              <EmployeeHistorique />
+            </EmployeeRoute>
+          } />
+
+          <Route path="/employee/documents" element={
+            <EmployeeRoute>
+              <EmployeeDocuments />
             </EmployeeRoute>
           } />
 
