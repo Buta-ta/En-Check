@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award,
   Baby,
@@ -91,14 +91,6 @@ export default function FicheEmployeModal({
   ouvreLiaison = false,
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
-  //  ⚠️ LE PAYS DE L'ENTREPRISE DU SALARIÉ, pas « le Bénin ».
-  //     Un pays inconnu laisse le module répondre « aucune règle » — ce qui
-  //     est vrai, et vaut mieux qu'un article béninois cité hors du Bénin.
-  const codePaysModal =
-    (entreprises || []).find((e) => e.id === formData.enterprise_id)?.country_code ||
-    employee?.enterprises?.country_code ||
-    (entreprises || [])[0]?.country_code ||
-    null
 
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
@@ -166,6 +158,22 @@ export default function FicheEmployeModal({
     cnps_number: employee?.cnps_number || '',
     tax_id_number: employee?.tax_id_number || '',
   }))
+
+  //  ⚠️ LE PAYS DE L'ENTREPRISE DU SALARIÉ, pas « le Bénin ».
+  //     Un pays inconnu laisse le module répondre « aucune règle » — ce qui
+  //     est vrai, et vaut mieux qu'un article béninois cité hors du Bénin.
+  //     ⚠️ CE CALCUL LIT `formData` : IL NE PEUT PAS VIVRE PLUS HAUT.
+  //     Posé avant la déclaration, il jetait « Cannot access 'formData'
+  //     before initialization » et la fiche s'ouvrait BLANCHE. Le pays se
+  //     dérive donc du formulaire, après lui.
+  const codePaysModal = useMemo(
+    () =>
+      (entreprises || []).find((e) => e.id === formData.enterprise_id)?.country_code ||
+      employee?.enterprises?.country_code ||
+      (entreprises || [])[0]?.country_code ||
+      null,
+    [entreprises, formData.enterprise_id, employee?.enterprises?.country_code],
+  )
 
   // Charge la liste des entreprises si nécessaire (mode création Super Admin)
   useEffect(() => {
