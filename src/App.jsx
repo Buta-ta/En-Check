@@ -1,3 +1,4 @@
+import Signaux from './pages/Signaux'
 import AdminMfaRequired from './pages/AdminMfaRequired'
 import { redirectForMfaObligation } from './services/adminMfaObligation'
 import { adminPasswordChangeRequired } from './services/adminPasswordCheckpoint'
@@ -406,6 +407,15 @@ function App() {
           {/* Les fiches de paie vivent dans la coque « Paie & fiscalité » :
               l’ancienne adresse reste utilisable, elle ouvre le bon onglet. */}
           <Route path="/fiches-paie" element={<Navigate to="/paie?onglet=fiches" replace />} />
+
+          {/*  🛡️ ROUND 194 — R1-fin : la page des signaux, en LECTURE SEULE.
+               ⚠️ Sans elle, sept détecteurs produisent des signaux que personne
+               ne lit — une bouteille à la mer mieux remplie. */}
+          <Route path="/signaux" element={
+            <AdminRoute>
+              <Signaux />
+            </AdminRoute>
+          } />
           {/* La paie et la fiscalité ne font plus qu'une page.
               L'ancienne route reste vivante pour les liens déjà partagés. */}
           <Route path="/paie" element={

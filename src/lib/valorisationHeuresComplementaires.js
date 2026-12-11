@@ -33,6 +33,7 @@
 
 import { PREUVES_UTILISABLES } from './socleJuridique'
 import { tauxApplicable } from './tauxHeuresComplementaires'
+import { repartirParJour } from './repartitionComplementaires'
 //  ⚖️ ROUND 192 (R7) — L'ÂGE DE LA PREUVE DU TAUX AUSSI.
 //  ⚠️ Une majoration fixée par une convention lue en 2019 se paie — mais le
 //     bulletin ne doit pas la présenter comme vérifiée hier. Le montant est
@@ -317,6 +318,20 @@ export function valoriserSemaineParSemaine({
   devise = 'XOF',
   dateReference = null,
 } = {}) {
+  /*  ⚖️ ROUND 194 — LE GRAIN PASSE DE LA SEMAINE AU JOUR.
+      ⚠️ CE QUI ÉTAIT FAIT AVANT, ET QUI ÉTAIT APPROXIMATIF. Une semaine vivait
+         entièrement sous le taux de son LUNDI. Un avenant qui prenait effet le
+         mercredi ne régissait donc qu'à partir du lundi suivant : les heures
+         du mercredi au vendredi étaient payées à l'ancien taux, alors que le
+         texte nouveau était déjà en vigueur.
+      ⚠️ UNE SEMAINE SANS DÉTAIL RESTE POSSIBLE. Un appelant qui n'a que le
+         total (`complementaires`) garde le comportement du round 193 : le
+         taux de son lundi. On ne casse pas un appelant qui n'a pas migré, et
+         on le fait sans que le calcul cesse d'être juste — simplement, il est
+         moins précis.
+      ⚠️ QUAND LE DÉTAIL EXISTE, on attribue d'abord, PAR JOUR, la part de
+         chaque journée qui tombe entre le contrat et le mur légal (voir
+         `repartirParJour`). Le taux est ensuite cherché à la date du JOUR. */
   const liste = (Array.isArray(semaines) ? semaines : [])
     .filter((s) => s && s.lundi && Number(s.complementaires) > 0)
 
@@ -346,16 +361,40 @@ export function valoriserSemaineParSemaine({
   const tauxHoraireUtilisable = Number.isFinite(th) && th > 0
 
   for (const s of liste) {
-    const heures = Math.max(0, Number(s.complementaires) || 0)
+    /*  ⚠️ LE DÉTAIL PAR JOUR, S'IL EXISTE. `jours` porte les heures travaillées
+        de chaque journée de la semaine ; on en tire la part complémentaire de
+        chacune, dans l'ordre du temps. */
+    const unites = Array.isArray(s.jours) && s.jours.length > 0
+      ? repartirParJour({
+        jours: s.jours,
+        heuresContractuelles: s.heuresContractuelles ?? null,
+        dureeLegale: s.dureeLegale ?? 40,
+      }).parJour
+        .filter((j) => j.complementaires > 0)
+        .map((j) => ({ date: j.dateStr, heures: j.complementaires }))
+      : null
+
+    //  ⚠️ Sans détail : la semaine entière, datée par son lundi.
+    const aTraiter = unites ?? [{ date: s.lundi, heures: Math.max(0, Number(s.complementaires) || 0) }]
+
+    for (const u of aTraiter) {
+    const heures = Math.max(0, Number(u.heures) || 0)
+    if (heures <= 0) continue
     totalHeures += heures
 
-    //  ⚠️ Le taux applicable au LUNDI de la semaine, pas à la fin du mois.
-    const retenu = tauxApplicable({ historique: historiqueNormalise, date: s.lundi })
+    //  ⚠️ Le taux applicable à LA DATE DE L'UNITÉ : le jour quand on l'a,
+    //     le lundi de la semaine sinon.
+    const dateUnite = u.date
+    const retenu = tauxApplicable({ historique: historiqueNormalise, date: dateUnite })
 
     if (!retenu.ligne) {
       nonVersees += heures
       semainesNonVersees.push({
+        //  ⚠️ La date de l'UNITÉ : avec le grain fin, une semaine peut avoir
+        //     des journées couvertes et d'autres non. Annoncer « le lundi »
+        //     ferait chercher le problème au mauvais endroit.
         lundi: s.lundi,
+        date: dateUnite,
         heures: arrondi(heures),
         raison: RAISONS_HC.AUCUN_TAUX,
         motif: retenu.motif,
@@ -372,6 +411,7 @@ export function valoriserSemaineParSemaine({
       nonVersees += heures
       semainesNonVersees.push({
         lundi: s.lundi,
+        date: dateUnite,
         heures: arrondi(heures),
         raison: recevabilite.raison,
         motif: recevabilite.motif,
@@ -383,6 +423,7 @@ export function valoriserSemaineParSemaine({
       nonVersees += heures
       semainesNonVersees.push({
         lundi: s.lundi,
+        date: dateUnite,
         heures: arrondi(heures),
         raison: RAISONS_HC.TAUX_HORAIRE_INCONNU,
         motif: 'Le taux horaire du salarié est inconnu : le montant n’est pas inventé.',
@@ -401,7 +442,8 @@ export function valoriserSemaineParSemaine({
     }
     const groupe = parTaux.get(cle)
     groupe.heures += heures
-    groupe.semaines.push(s.lundi)
+    groupe.semaines.push(dateUnite)
+    }
   }
 
   //  Ordre chronologique : un bulletin se lit du plus ancien au plus récent.

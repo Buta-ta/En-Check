@@ -6,6 +6,7 @@ import {
   calculerRemunerationLegale,
   controlerSemaines,
 } from '../lib/decompteHebdomadaire'
+import { lundiDe } from './plafondHebdomadaire'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import HolidayService from './holidayService'
 import TaxationService from './taxationService'
@@ -1245,9 +1246,24 @@ class PayrollService {
             porte que ce qui se paie. Deux formes différentes sous le même nom
             s'écraseraient — et la seconde, plus pauvre, ferait perdre le mur
             et le plafond que l'écran affiche. */
+        /*  ⚖️ ROUND 194 — CHAQUE SEMAINE PORTE SES JOURNÉES.
+            ⚠️ C'est ce détail qui permet de payer les heures complémentaires au
+               taux du JOUR où elles sont faites, et non au taux du lundi. Une
+               semaine qui traverse un avenant se règle alors correctement.
+            ⚠️ On ne transmet QUE les semaines qui ont des heures
+               complémentaires, et pour celles-là les journées qui en portent.
+               Les autres n'ont rien à valoriser. */
         semainesPayables: contrat.semaines
           .filter((sq) => (sq.contractuel?.complementaires ?? 0) > 0)
-          .map((sq) => ({ lundi: sq.lundi, complementaires: sq.contractuel.complementaires })),
+          .map((sq) => ({
+            lundi: sq.lundi,
+            complementaires: sq.contractuel.complementaires,
+            heuresContractuelles: contrat.contrat.heuresContractuelles ?? null,
+            dureeLegale: contrat.bareme?.seuilHebdo ?? 40,
+            jours: joursPourLegal
+              .filter((j) => lundiDe(j.dateStr) === sq.lundi)
+              .map((j) => ({ dateStr: j.dateStr, heures: j.totalSeconds / 3600 })),
+          })),
       }
     }
 

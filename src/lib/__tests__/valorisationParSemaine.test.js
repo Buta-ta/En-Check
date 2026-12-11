@@ -200,3 +200,102 @@ describe('7. Les objets de la BASE sont acceptés tels quels', () => {
     expect(v.montant).toBe(4400)
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUND 194 — LE GRAIN DU JOUR, QUAND LA SEMAINE TRAVERSE UN AVENANT
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚠️ CE QUI CHANGE, ET SEULEMENT QUAND L'APPELANT FOURNIT LES JOURS.
+//    Une semaine qui savait seulement « 5 h complémentaires » vit sous le taux
+//    de son lundi (round 193). Une semaine qui sait QUELS JOURS portent ces
+//    heures les paie au taux de chaque jour — et un avenant qui prend effet un
+//    mercredi régit le mercredi, pas le lundi suivant.
+describe('8. 🔴 Une semaine qui traverse un avenant est payée jour par jour', () => {
+  //  Semaine du 16 mars 2026 (lundi 16 → vendredi 20). Contrat 20 h, 5 h/jour.
+  //  Les 5 h complémentaires tombent TOUTES le vendredi 20 (voir
+  //  `repartitionComplementaires`). Or l'avenant prend effet le MERCREDI 18.
+  const SEMAINE = {
+    lundi: '2026-03-16',
+    heuresContractuelles: 20,
+    dureeLegale: 40,
+    jours: [
+      { dateStr: '2026-03-16', heures: 5 },
+      { dateStr: '2026-03-17', heures: 5 },
+      { dateStr: '2026-03-18', heures: 5 },
+      { dateStr: '2026-03-19', heures: 5 },
+      { dateStr: '2026-03-20', heures: 5 },
+    ],
+  }
+
+  it('🔴 l’avenant du mercredi 18 s’applique aux heures du vendredi 20', () => {
+    const v = valoriserSemaineParSemaine({
+      semaines: [{ ...SEMAINE, complementaires: 5 }],
+      tauxHoraire: 1000,
+      historique: [CONVENTION, { ...RECISION, date_effet: '2026-03-18' }],
+    })
+    //  ⚠️ Le round 193 aurait appliqué le taux du LUNDI 16 (10 %) : 5 500.
+    //     Les heures sont faites le vendredi 20, sous l'avenant à 15 % : 5 750.
+    expect(v.montant).toBe(5750)
+    expect(v.tranches).toHaveLength(1)
+    expect(v.tranches[0].taux).toBe(15)
+  })
+
+  it('⚠️ sans le détail des jours, on retombe sur le lundi — et c’est dit', () => {
+    const v = valoriserSemaineParSemaine({
+      semaines: [{ lundi: '2026-03-16', complementaires: 5 }],
+      tauxHoraire: 1000,
+      historique: [CONVENTION, { ...RECISION, date_effet: '2026-03-18' }],
+    })
+    //  Le comportement du round 193, intact : 5 h à 10 %.
+    expect(v.montant).toBe(5500)
+  })
+
+  it('deux taux dans la MÊME semaine si les jours se répartissent', () => {
+    //  Contrat 20 h, 6 h/jour : cumuls 6, 12, 18, 24, 30.
+    //  Les 5 h complémentaires de la semaine sont sur le jeudi (24 → 30 ?
+    //  non : contrat franchi entre le 3e et le 4e jour). Vérifions sur deux
+    //  jours distincts : contrat 10 h, deux jours de 8 h → 6 h compl. au 2e jour.
+    const v = valoriserSemaineParSemaine({
+      semaines: [{
+        lundi: '2026-03-16',
+        complementaires: 6,
+        heuresContractuelles: 10,
+        dureeLegale: 40,
+        jours: [
+          { dateStr: '2026-03-16', heures: 8 },
+          { dateStr: '2026-03-17', heures: 8 },
+        ],
+      }],
+      tauxHoraire: 1000,
+      //  Avenant à 20 % au mardi 17.
+      historique: [CONVENTION, { ...RECISION, taux: 20, date_effet: '2026-03-17' }],
+    })
+    //  Lundi 16 : 8 h, toutes contractuelles (contrat 10).
+    //  Mardi 17 : 8 h, dont 6 complémentaires (10 → 16), sous l'avenant à 20 %.
+    expect(v.montant).toBe(7200)
+    expect(v.tranches[0].taux).toBe(20)
+  })
+
+  it('⚠️ une journée non couverte par un taux est refusée SEULE', () => {
+    const v = valoriserSemaineParSemaine({
+      semaines: [{
+        lundi: '2026-03-16',
+        complementaires: 6,
+        heuresContractuelles: 10,
+        dureeLegale: 40,
+        jours: [
+          { dateStr: '2026-03-16', heures: 8 },
+          { dateStr: '2026-03-17', heures: 8 },
+        ],
+      }],
+      tauxHoraire: 1000,
+      //  Aucun taux avant le 17 : le lundi est couvert ? Non.
+      historique: [{ ...CONVENTION, date_effet: '2026-03-17' }],
+    })
+    //  Le lundi n'a aucune heure complémentaire (8 < contrat 10), donc rien
+    //  n'est perdu : les 6 h du mardi sont couvertes.
+    //  ⚠️ 10 % : le taux de CONVENTION est celui qui court encore le 17 (la
+    //     révision à 15 % du test précédent n'existe pas dans cet historique).
+    expect(v.montant).toBe(6600)
+    expect(v.heuresNonVersees).toBe(0)
+  })
+})

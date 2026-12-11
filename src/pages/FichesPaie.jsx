@@ -30,6 +30,7 @@ import DeclarationAmo from '../components/DeclarationAmo'; import RegistrePerson
 import AlerteJourDePaiement from '../components/paie/AlerteJourDePaiement'
 import ExplicationRappelPaie from '../components/paie/ExplicationRappelPaie'
 import EtatClotureBulletin from '../components/paie/EtatClotureBulletin'
+import DetailSemainesComplementaires from '../components/paie/DetailSemainesComplementaires'
 import PanneauFiscalBulletin from '../components/paie/PanneauFiscalBulletin'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import * as XLSX from 'xlsx'
@@ -1860,6 +1861,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                           <EtatClotureBulletin etatCloture={row.etat_cloture} />
 
                           {/* ⚠️ 187 — le rappel, expliqué (ne rend rien s'il n'y en a pas). */}
+                          {/* ⚠️ 194 — les heures complémentaires, dépliées (ne rend rien s'il n'y en a pas). */}
+                          <DetailSemainesComplementaires heuresComplementaires={row.heures_complementaires} />
                           <ExplicationRappelPaie rappel={row.rappel_periode_precedente} />
 
                           {/* Cumuls annuels */}
