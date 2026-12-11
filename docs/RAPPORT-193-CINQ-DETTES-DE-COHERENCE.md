@@ -107,8 +107,19 @@ pas lui.
 
 ### Un exemple
 
-Mars 2026, 8 h complémentaires : 2 h par semaine, lundis 2, 9, 16, 23. Taux à
+> ⚠️ **EXEMPLE ARITHMÉTIQUE — AUCUN TAUX D'HEURES COMPLÉMENTAIRES N'EST FIXÉ PAR LA
+> LOI BÉNINOISE.** Les 10 % et 20 % ci-dessous ne viennent d'aucun texte : ils servent
+> à montrer qu'un taux qui change au milieu du mois produit deux lignes au lieu d'une.
+> Ce qui est démontré est le **mécanisme**, pas les nombres. Voir
+> `docs/HEURES-COMPLEMENTAIRES-DEUX-OBJETS-DEUX-QUESTIONS.md`.
+
+Mars 2026, 8 h complémentaires : 2 h par semaine, lundis 2, 9, 16, 23. Taux (fictif) à
 10 % jusqu'au 9, **révision à 20 % au 16**.
+
+> **Pourquoi pas 12 % / 35 % (les vrais taux béninois) ?** Parce que ce sont les
+> majorations des heures **supplémentaires** (art. 147), un **autre objet**. Les
+> substituer aurait donné à ces nombres l'air d'avoir une source, et la source aurait
+> parlé d'autre chose — une erreur plus grave qu'un exemple avoué.
 
 | | Round 192 | Round 193 |
 |---|---|---|

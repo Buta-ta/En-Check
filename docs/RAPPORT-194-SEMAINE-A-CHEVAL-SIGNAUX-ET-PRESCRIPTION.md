@@ -51,8 +51,19 @@ n'est pas cassé, il est simplement moins précis.
 
 ### L'exemple chiffré, avec deux taux dans le même mois
 
+> ⚠️ **EXEMPLE ARITHMÉTIQUE — AUCUN DE CES TAUX N'EST FIXÉ PAR LA LOI BÉNINOISE.**
+> Les 10 %, 15 % et 20 % ci-dessous ne viennent d'aucun texte. Ils montrent qu'un taux
+> qui change au milieu du mois — ou d'une semaine — produit plusieurs lignes au lieu
+> d'une seule. Ce qui est démontré est le **mécanisme**, pas les nombres.
+>
+> **Pourquoi pas 12 % / 35 % (les vrais taux béninois) ?** Parce que ce sont les
+> majorations des heures **supplémentaires** (art. 147) : un **autre objet**. Les
+> substituer aurait donné à ces nombres l'air d'avoir une source, et cette source
+> aurait traité d'autre chose. Une erreur plus grave qu'un exemple avoué — voir
+> `docs/HEURES-COMPLEMENTAIRES-DEUX-OBJETS-DEUX-QUESTIONS.md`.
+
 Mars 2026, 2 h complémentaires par semaine (lundis 2, 9, 16, 23), taux horaire 1 000 F.
-La convention passe de **10 % à 20 % le 16 mars**.
+La convention (fictive) passe de **10 % à 20 % le 16 mars**.
 
 | | Heures | Calcul | Montant |
 |---|---|---|---|
@@ -62,7 +73,7 @@ La convention passe de **10 % à 20 % le 16 mars**.
 Et le cas que le round 193 ratait :
 
 ```
-Semaine du 16 mars, 5 h/jour, contrat 20 h, avenant à 15 % au MERCREDI 18
+Semaine du 16 mars, 5 h/jour, contrat 20 h, avenant (fictif) à 15 % au MERCREDI 18
   les 5 h complémentaires tombent le VENDREDI 20
   round 193 : taux du lundi 16 (10 %) → 5 500 F
   round 194 : taux du vendredi 20 (15 %) → 5 750 F
