@@ -75,17 +75,36 @@ const etatDesPrivileges = (nomFonction) => {
     //  Le nom doit apparaître comme fonction publique, pas comme fragment.
     if (!new RegExp(`public\\.${nomEchappe}\\s*\\(`, 'i').test(instruction)) continue
 
+    //  ⚠️ LE DROIT SE LIT PAR DESTINATAIRE, JAMAIS SUR TOUTE LA PHRASE.
+    //  Deux pièges constatés le 13/12/2026, tous deux dus au même raccourci :
+    //
+    //   1. `public.encheck_employe_courant()` contient le mot `public` — le
+    //      SCHÉMA. Le prendre pour le pseudo-rôle PUBLIC faisait croire que
+    //      tout revoke retirait le droit à tout le monde.
+    //   2. `revoke … from anon` ne dit RIEN de `authenticated`. Or
+    //      `20261203000001_informations_revoquer_anon.sql` fait exactement
+    //      ça, APRÈS le `grant execute … to authenticated` de
+    //      `20261124000003` : le droit de `authenticated` reste acquis.
+    //      Le lire comme un retrait faisait échouer ce test sur une base
+    //      pourtant correcte (rouge en CI sur main dès la #556).
+    //
+    //  On ne regarde donc que la liste des rôles, c'est-à-dire ce qui suit
+    //  le dernier `from` / `to` de l'instruction.
+    const minuscule = instruction.toLowerCase()
+    const coupure = Math.max(minuscule.lastIndexOf(' from '), minuscule.lastIndexOf(' to '))
+    const destinataires = coupure >= 0 ? minuscule.slice(coupure) : ''
+    const viseAuth = /\bauthenticated\b/.test(destinataires)
+    const visePublic = /\bpublic\b/.test(destinataires)
+
     if (/^\s*grant\b/i.test(instruction)) {
       //  Un grant nomme toujours son destinataire : on ne rend le droit que
-      //  s'il vise `authenticated` (le seul rôle qui lit et écrit).
-      if (/\bauthenticated\b/i.test(instruction)) autorise = true
+      //  s'il vise `authenticated` ou PUBLIC (qui le couvre).
+      if (viseAuth || visePublic) autorise = true
       continue
     }
-    //  Un revoke sans destinataire nommé retire à tout le monde sauf au
-    //  propriétaire. `revoke … from public` couvre `authenticated`.
-    const viseAuth = /\bauthenticated\b/i.test(instruction)
-    const visePub = /\b(public|anon)\b/i.test(instruction)
-    if (viseAuth || visePub) autorise = false
+    //  Revoke : seuls `authenticated` et PUBLIC le retirent. `from anon`
+    //  laisse `authenticated` intact — c'est le cas réel ci-dessus.
+    if (viseAuth || visePublic) autorise = false
   }
   return autorise
 }
