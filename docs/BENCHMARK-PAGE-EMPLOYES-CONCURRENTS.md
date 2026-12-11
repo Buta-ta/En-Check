@@ -34,7 +34,7 @@ L’analyse part de parcours En-Check existants et recommande de les prolonger, 
 4. Consultation par le salarié des informations renseignées dans sa fiche employé.
 5. Parcours d’arrivée et de départ réutilisant les tâches existantes.
 
-Le lot de parité initial proposé est : organigramme consultable, documents privés avec échéances, historique de changements, consultation du dossier salarié dans l’espace employé, puis checklists d’arrivée/de départ. Une demande de correction soumise par le salarié et approuvée par l’administration est une fonctionnalité distincte, non retenue comme prochaine étape sans cadrage dédié.
+Le lot de parité initial proposé est : organigramme consultable, documents privés avec échéances, historique de changements, consultation du dossier salarié dans l’espace employé, puis checklists d’arrivée/de départ. Une demande de correction soumise par le salarié et approuvée par l’administration est une fonctionnalité distincte; elle est maintenant explicitement demandée et implémentée sur la branche active, sans modifier le registre « Mes informations ».
 
 ## État vérifié depuis cette analyse
 
@@ -43,7 +43,8 @@ Le lot de parité initial proposé est : organigramme consultable, documents pri
 | Organigramme | **Livré** — PR #548 fusionnée | Une modale unique Vue/Organiser, photos de profil, entrée depuis la fiche Employé. Cela clôt la capacité de consultation/configuration de base, pas automatiquement « Mon équipe ». |
 | Coffre de documents RH | **Livré le 27 novembre 2026** | L’audit initial trouvait seulement des justificatifs épars. Depuis, un coffre par salarié avec catégories, échéances facultatives et visibilité explicite est déployé; voir « Relevé d’exécution » et le benchmark concurrentiel sourcé plus bas. |
 | Historique du dossier | **Journal admin livré ; lecture salarié livrée dans ce lot** | Le trigger DB couvre les changements de `employees`; avant/après sensibles sont masqués. La nouvelle RPC salarié est liée à la session et filtre sur une liste blanche de champs. |
-| Consultation du dossier salarié côté employé | **Implémentée localement — migration non déployée** | La section « Mon dossier salarié » est placée dans « Mes informations » immédiatement avant « Registre des informations ». Elle affiche en lecture seule les champs RH de sa propre fiche via une RPC sans identifiant fourni par le navigateur; mots de passe, hachages, PIN, jeton QR et détails de connexion sont exclus. Tests UI et SQL locaux ajoutés. |
+| Consultation du dossier salarié côté employé | **Livrée et fusionnée — PR #559** | La section « Mon dossier salarié » est placée dans « Mes informations » immédiatement avant « Registre des informations ». Elle affiche en lecture seule les champs RH de sa propre fiche via une RPC sans identifiant fourni par le navigateur; mots de passe, hachages, PIN, jeton QR et détails de connexion sont exclus. La RPC est déployée et ses droits ont été vérifiés. |
+| Demande de correction du dossier par le salarié | **Implémentée sur la branche active — non déployée** | Le salarié propose des changements sur une liste blanche de champs depuis « Mes informations »; la demande reste en attente jusqu’à décision d’un admin autorisé. L’approbation applique les valeurs atomiquement, refuse les demandes obsolètes et déclenche l’historique existant. Migration, RPC, interfaces salarié/admin et tests sont locaux; migration et recette réelle restent à faire. |
 | Arrivée / départ | Partiel / à construire | « Mes tâches » existe ; les modèles et le contexte de parcours RH restent à vérifier. |
 | « Mon équipe » côté employé | À explorer | Explicitement facultatif dans l’analyse initiale. |
 
@@ -93,7 +94,7 @@ Cette section distingue l’état du dépôt de l’état du projet Supabase dis
 
 ### Résultat et prochain manque confirmé
 
-Le journal RH admin était déjà livré; sa couverture d’écriture en DB est vérifiée. Dans ce lot, un historique salarié restreint est ajouté plutôt qu’un second journal. Le bucket historique et le coffre RH ont été déployés, et les parcours ciblés ont des tests verts. Le benchmark comprend maintenant deux produits nommés et des preuves datées de consultation (Factorial et BambooHR); il reste à élargir l’inventaire et à arbitrer les pistes, sans transformer les observations en engagements produit automatiques.
+Le journal RH admin était déjà livré; sa couverture d’écriture en DB est vérifiée. L’historique salarié, le coffre RH et « Mon dossier salarié » sont livrés (cette dernière fonctionnalité est fusionnée dans la PR #559); les policies et parcours ciblés ont des tests verts. La demande de correction du dossier est maintenant implémentée sur la branche active, mais sa migration n’est pas déployée. Parmi les capacités RH ciblées qui restent ensuite à construire, la prochaine est **l’arrivée et le départ** : vérifier les tâches et modèles existants, puis ajouter des checklists de parcours intégrées aux tâches, sans créer un second système. « Mon équipe » côté salarié reste facultatif et à explorer. Le benchmark comprend deux produits nommés (Factorial et BambooHR), mais l’inventaire concurrentiel reste partiel; les options documentaires avancées (dossiers configurables, champs personnalisés, actions groupées, signatures) sont différées jusqu’à validation d’un besoin client.
 
 ## Recette manuelle authentifiée à réaliser avant clôture
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, UserRound } from 'lucide-react'
 import { monDossierEmploye } from '../services/employeeOwnProfile'
+import EmployeeProfileCorrectionForm from './EmployeeProfileCorrectionForm'
 
 const GROUPES = [
   {
@@ -90,21 +91,24 @@ export default function EmployeeOwnProfileSection({ employee }) {
 
       {loading && <p className="einfo-dossier-state" role="status">Chargement de votre dossier…</p>}
       {!loading && error && <div className="einfo-dossier-error" role="alert"><p>{error}</p><button type="button" className="einfo-recharger" onClick={load}>Réessayer</button></div>}
-      {!loading && !error && profile && <div className="einfo-dossier-groups">
-        {GROUPES.map((group) => (
-          <section className="einfo-dossier-group" key={group.titre} aria-label={group.titre}>
-            <h3>{group.titre}</h3>
-            <dl>
-              {group.champs.map(([key, label, format]) => (
-                <div className="einfo-dossier-field" key={key}>
-                  <dt>{label}</dt>
-                  <dd>{afficherValeur(profile[key], format)}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ))}
-      </div>}
+      {!loading && !error && profile && <>
+        <div className="einfo-dossier-groups">
+          {GROUPES.map((group) => (
+            <section className="einfo-dossier-group" key={group.titre} aria-label={group.titre}>
+              <h3>{group.titre}</h3>
+              <dl>
+                {group.champs.map(([key, label, format]) => (
+                  <div className="einfo-dossier-field" key={key}>
+                    <dt>{label}</dt>
+                    <dd>{afficherValeur(profile[key], format)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+        <EmployeeProfileCorrectionForm profile={profile} />
+      </>}
     </section>
   )
 }

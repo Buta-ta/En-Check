@@ -1,0 +1,27 @@
+.epcr { margin: 16px 0; padding: 16px; border: 1px solid var(--charte-bordure, #d4c9b7); border-radius: 14px; background: var(--charte-surface, #fffdf8); color: var(--charte-encre, #242018); }
+.epcr > details > summary { cursor: pointer; font-weight: 750; }
+.epcr-content { display: grid; gap: 12px; padding-top: 12px; }
+.epcr-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.epcr-heading p { margin: 0; color: var(--charte-douce, #665f53); }
+.epcr-heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; background: transparent; border: 1px solid currentColor; border-radius: 8px; color: inherit; cursor: pointer; }
+.epcr-request { padding: 14px; border: 1px solid var(--charte-bordure, #d4c9b7); border-radius: 12px; }
+.epcr-request-head { display: flex; justify-content: space-between; gap: 10px; }
+.epcr-request-head h4 { margin: 0; }
+.epcr-request-head time, .epcr-reviewed { color: var(--charte-douce, #665f53); font-size: 12px; }
+.epcr-pending { padding: 4px 8px; border-radius: 99px; background: #fff0d0; color: #714b06; font-size: 12px; font-weight: 700; }
+.epcr-changes { display: grid; gap: 6px; margin: 12px 0; }
+.epcr-changes > div { display: grid; grid-template-columns: minmax(120px, .55fr) minmax(0, 1.45fr); gap: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--charte-bordure, #d4c9b7); }
+.epcr-changes dt { color: var(--charte-douce, #665f53); }
+.epcr-changes dd { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; overflow-wrap: anywhere; }
+.epcr-changes dd > span { color: var(--charte-douce, #665f53); }
+.epcr-review-note { display: grid; gap: 5px; max-width: 680px; font-size: 13px; }
+.epcr-review-note textarea { width: 100%; padding: 8px; border: 1px solid var(--charte-bordure, #d4c9b7); border-radius: 8px; color: inherit; background: var(--charte-surface, #fffdf8); font: inherit; }
+.epcr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.epcr-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+.epcr-actions button:disabled { opacity: .6; cursor: wait; }
+.epcr-approve { background: #176a45; }
+.epcr-reject { background: #983c32; }
+.epcr-note { margin: 8px 0; }
+.epcr-error { color: #a52d22; }
+.epcr-feedback { color: #176a45; }
+@media (max-width: 640px) { .epcr-heading { align-items: flex-start; flex-direction: column; } .epcr-changes > div { grid-template-columns: 1fr; gap: 2px; } }

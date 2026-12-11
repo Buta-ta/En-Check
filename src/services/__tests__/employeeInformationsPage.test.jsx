@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   mesInformations: vi.fn(),
   marquerConsultee: vi.fn(),
   monDossierEmploye: vi.fn(),
+  demanderCorrectionDossier: vi.fn(),
+  mesDemandesCorrectionDossier: vi.fn(),
 }))
 
 vi.mock('../mesInformations', () => ({
@@ -32,6 +34,14 @@ vi.mock('../mesInformations', () => ({
 }))
 vi.mock('../employeeOwnProfile', () => ({
   monDossierEmploye: (...args) => mocks.monDossierEmploye(...args),
+}))
+vi.mock('../employeeProfileCorrections', () => ({
+  CHAMPS_CORRECTION_DOSSIER: {
+    first_name: { label: 'Prénom', type: 'text', required: true },
+    email: { label: 'Adresse e-mail', type: 'email' },
+  },
+  demanderCorrectionDossier: (...args) => mocks.demanderCorrectionDossier(...args),
+  mesDemandesCorrectionDossier: (...args) => mocks.mesDemandesCorrectionDossier(...args),
 }))
 
 vi.mock('../../components/AdresseResumeEmploye', () => ({ default: () => <div data-testid="adresse-resume" /> }))
@@ -78,6 +88,8 @@ beforeEach(() => {
     email: 'hippo@example.test', phone: '+22900000000', date_of_birth: '1990-02-03',
     gender: 'F', contract_type: 'CDI', national_id_number: 'ID-123',
   })
+  mocks.demanderCorrectionDossier.mockReset().mockResolvedValue('request-1')
+  mocks.mesDemandesCorrectionDossier.mockReset().mockResolvedValue([])
 
   host = document.createElement('div')
   document.body.append(host)
@@ -114,6 +126,32 @@ it('affiche Mon dossier avant le Registre et montre les valeurs de la fiche', as
   expect(host.textContent).toContain('hippo@example.test')
   expect(host.textContent).toContain('N° de pièce d’identité')
   expect(host.textContent).toContain('CDI')
+  expect(mocks.monDossierEmploye).toHaveBeenCalledTimes(1)
+})
+
+it('permet de proposer une correction sans modifier directement la fiche', async () => {
+  await monter()
+  const details = host.querySelector('.ecorr-details')
+  expect(details).toBeTruthy()
+  await act(async () => { details.querySelector('summary').click(); await Promise.resolve() })
+
+  const champ = host.querySelector('.ecorr-add-row select')
+  await act(async () => {
+    champ.value = 'email'
+    champ.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  const input = host.querySelector('.ecorr-value-field input')
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    setValue.call(input, 'nouveau@example.test')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => host.querySelector('.ecorr-add').click())
+  expect(host.textContent).toContain('hippo@example.test → nouveau@example.test')
+  await act(async () => host.querySelector('.ecorr-submit').click())
+
+  expect(mocks.demanderCorrectionDossier).toHaveBeenCalledWith({ email: 'nouveau@example.test' }, '')
+  expect(host.textContent).toContain('Votre demande a été transmise à l’administration')
   expect(mocks.monDossierEmploye).toHaveBeenCalledTimes(1)
 })
 
