@@ -12,6 +12,9 @@ import CurrencyService from './currencyService'
 import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { minutesTravailleesParJour } from './minuteJournee'
+//  🚧 ROUND 185 — le plafond journalier n'est PAS recalculé ici : il vient du
+//  moteur (`featureService.calculateOvertimeForEmployeeDay`), qui lit le pays.
+//  Une seule règle, un seul endroit — c'est la leçon du round 184.
 import jsPDF from 'jspdf'
 import { texteImprimable } from '../utils/textePdf'
 import autoTable from 'jspdf-autotable'
@@ -947,6 +950,14 @@ class PayrollService {
     let totalWorkedMinutes = 0
     let totalOvertimeNormalMinutes = 0
     let totalOvertimeMajorMinutes = 0
+    /*  🚧 ROUND 185 — LES JOURNÉES HORS CADRE LÉGAL.
+        ⚠️ `calculateOvertimeForEmployeeDay` rend déjà `depassementPlafond`
+           depuis le round 185, mais la paie ne lui transmettait pas le pays :
+           le constat naissait nul. On le collecte ici pour qu'il remonte
+           jusqu'au bulletin — une journée de 16 h 53 au Bénin n'est pas
+           « 8 h 53 d'heures sup », c'est 4 h 53 au-delà du plafond de 12 h
+           (art. 146), et un bulletin muet là-dessus laisse croire le contraire. */
+    const depassementsPlafond = []
     let workedDays = 0
     let workedHolidayDays = 0
     let absencesDays = 0
@@ -1004,7 +1015,19 @@ class PayrollService {
         allSchedules: schedules,
         overtimeSettings,
         holiday,
+        //  ⚖️ ROUND 185 — le pays porte le plafond journalier (12 h au Bénin).
+        countryCode,
+        plafondJourEntreprise: overtimeSettings?.plafond_journalier_heures ?? null,
       })
+
+      //  ⚠️ On garde le constat avec sa date : « dépassement » sans le jour
+      //     concerné n'est pas vérifiable par un contrôleur.
+      if (overtimeResult?.depassementPlafond) {
+        depassementsPlafond.push({
+          dateStr,
+          ...overtimeResult.depassementPlafond,
+        })
+      }
 
       //  ⚖️ ROUND 178 — ON NE COMPTE PLUS AU JOUR QUAND LA LOI DÉCOMPTE À LA SEMAINE.
       //
@@ -1141,6 +1164,12 @@ class PayrollService {
       retardsMinutes,
       //  ⚖️ Le détail payable, pour le bulletin ET pour la rectification.
       remunerationLegale,
+      /*  🚧 ROUND 185 — les journées au-delà du plafond légal.
+          ⚠️ Tableau VIDE quand tout est dans le cadre — pas `null` : un
+             consommateur qui teste la longueur n'a pas à gérer deux absences.
+          ⚠️ Ces journées RESTENT payées : le constat informe, il n'ampute
+             rien. Voir le rapport 185, section 2.2. */
+      depassementsPlafond,
       appliedRates: {
         rate_normal: overtimeSettings?.rate_normal ?? 25,
         rate_major: overtimeSettings?.rate_major ?? 50,
