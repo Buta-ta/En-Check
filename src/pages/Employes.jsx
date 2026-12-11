@@ -2374,6 +2374,7 @@ export default function Employes() {
         {organigrammeModal && (
           <OrganigrammeModal
             enterpriseId={organigrammeModal.enterpriseId}
+            nomEntreprise={(entreprises.find((e) => e.id === organigrammeModal.enterpriseId) || {}).name || ''}
             employes={employes}
             initialEmployeeId={organigrammeModal.initialEmployeeId}
             onClose={fermerOrganigramme}

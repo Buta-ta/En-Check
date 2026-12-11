@@ -1223,6 +1223,7 @@ export default function FicheEmployeModal({
       {organigrammeLocal && (
         <OrganigrammeModal
           enterpriseId={organigrammeLocal.enterpriseId}
+          nomEntreprise={(enterpriseList.find((e) => e.id === organigrammeLocal.enterpriseId) || {}).name || ''}
           employes={employes}
           initialEmployeeId={organigrammeLocal.employeeId}
           onClose={() => setOrganigrammeLocal(null)}
