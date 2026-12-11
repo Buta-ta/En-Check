@@ -8,6 +8,14 @@ import {
   planchersDuPays,
   verifierConformiteMajorations,
 } from '../lib/conformiteMajorations'
+//  ⚖️ ROUND 185 — LE PLAFOND JOURNALIER VIENT DU PAYS (art. 146, 12 h au Bénin)
+//  ⚠️ Il était absent du calcul : une journée de 16 h 53 était facturée en
+//     « heures supplémentaires » sans jamais dire qu'elle dépassait un plafond
+//     légal. Voir `services/plafondJournalierPays.js`.
+import {
+  resoudrePlafondJournalier,
+  controlerPlafondJournee,
+} from './plafondJournalierPays'
 
 export const FEATURES = {
   MODIFICATION_POINTAGES: 'modification_pointages',
@@ -674,6 +682,23 @@ class FeatureService {
     //  Aucun `|| false` déguisé : un `false` explicite est une décision.
     if (typeof settings.alerte_hebdo_activee === 'boolean') {
       dataToSave.alerte_hebdo_activee = settings.alerte_hebdo_activee
+    }
+
+    /*  🚧 ROUND 185 — LE PLAFOND JOURNALIER DE L'ENTREPRISE.
+        ⚠️ Même règle que les seuils hebdomadaires : il ne s'écrit que sur
+           décision EXPLICITE. `null` explicite = on efface (l'entreprise
+           revient au plafond du pays) ; absent du formulaire = on n'écrit pas.
+           C'est exactement ce qui manquait au `daily_threshold` : un champ
+           jamais transmis, réécrit à 8 par un `|| 8` invisible. */
+    if (settings.plafond_journalier_heures === null) {
+      dataToSave.plafond_journalier_heures = null
+    } else if (
+      settings.plafond_journalier_heures !== undefined
+      && settings.plafond_journalier_heures !== ''
+      && Number.isFinite(Number(settings.plafond_journalier_heures))
+      && Number(settings.plafond_journalier_heures) > 0
+    ) {
+      dataToSave.plafond_journalier_heures = Number(settings.plafond_journalier_heures)
     }
 
     //  Les seuils hebdomadaires ne s'écrivent que sur décision explicite.
@@ -1373,9 +1398,26 @@ class FeatureService {
     allSchedules = [],
     overtimeSettings = null,
     holiday = null,
+    countryCode = null,
+    //  ⚖️ ROUND 185 — le plafond journalier de l'ENTREPRISE, s'il en a fixé
+    //  un. Il ne peut que BAISSER celui du pays (voir plafondJournalierPays.js).
+    plafondJourEntreprise = null,
   }) {
     const config = { ...this.getDefaultOvertimeSettings(), ...(overtimeSettings || {}) }
     const isHoliday = !!holiday
+
+    /*  🚧 LE CONTRÔLE DU PLAFOND JOURNALIER — AVANT TOUT CALCUL DE MAJORATION.
+        ⚠️ Pourquoi ici, et pas dans chaque écran : quatre endroits appellent
+           cette fonction (heures sup salarié, page Pointages, paie, rapports).
+           Un contrôle écrit quatre fois est un contrôle qui divergera — c'est
+           exactement ce qui vient d'arriver avec le seuil de 8 h.
+
+        ⚠️ Ce contrôle n'AMPUTE RIEN. Une journée réellement pointée reste
+           réellement pointée : on ajoute le constat, on ne retire pas d'heures.
+           Le temps est un fait ; le plafond est une limite, et c'est à
+           l'employeur de traiter le dépassement. */
+    const plafond = resoudrePlafondJournalier(countryCode, plafondJourEntreprise)
+    const depassementPlafond = controlerPlafondJournee(totalWorkedSeconds, plafond)
 
     // Jour férié non travaillé : tout temps travaillé = heures sup
     if (isHoliday && holiday && !holiday.is_worked) {
@@ -1390,6 +1432,8 @@ class FeatureService {
         contractualSeconds: 0,
         thresholdSource: 'holiday',
         appliedSchedule: null,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
@@ -1415,6 +1459,8 @@ class FeatureService {
             'employee_non_work_day'
           ),
           appliedSchedule: employeeScheduleResult.schedule,
+          plafondJournalier: plafond,
+          depassementPlafond,
         }
       }
 
@@ -1434,6 +1480,8 @@ class FeatureService {
         //  ⚠️ `resolution` voyage jusqu'à l'écran. `null` quand le planning
         //     était complet : il n'y a alors rien à signaler.
         resolution,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
@@ -1452,6 +1500,8 @@ class FeatureService {
           new Date(dateStr + 'T12:00:00Z')
         ),
         appliedSchedule: enterpriseSchedule,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
@@ -1466,6 +1516,8 @@ class FeatureService {
         'settings_default'
       ),
       appliedSchedule: null,
+      plafondJournalier: plafond,
+      depassementPlafond,
     }
   }
 

@@ -682,6 +682,18 @@ export default function OvertimeDashboard({
                           </strong>
                         </p>
                       ) : null}
+                      {/*  🚧 LE DÉPASSEMENT DU PLAFOND LÉGAL SE DIT AVANT LES TAUX.
+                              ⚠️ Une journée de 16 h 53 au Bénin n'est pas
+                                 « 8 h 53 d'heures sup » : elle dépasse de
+                                 4 h 53 le plafond de 12 h de l'article 146.
+                                 L'afficher comme une majoration ferait croire
+                                 que la loi prévoit de la payer. */}
+                      {day.overtime.depassementPlafond ? (
+                        <p className="ot-refus" role="alert">
+                          <strong>Plafond légal dépassé</strong>{' '}
+                          {day.overtime.depassementPlafond.texte}
+                        </p>
+                      ) : null}
                       <dl>
                         <div>
                           <dt>Travaillé</dt>

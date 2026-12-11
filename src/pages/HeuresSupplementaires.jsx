@@ -34,6 +34,7 @@ import {
   loadOvertimeRows,
   overtimeWorkedSeconds,
 } from '../utils/overtimePresentation'
+import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
 import './HeuresSupplementaires.css'
 import PageHeader from '../components/PageHeader'
 import ConformiteTempsTravail from '../components/ConformiteTempsTravail'
@@ -89,6 +90,16 @@ export default function HeuresSupplementaires() {
   const [overtimeSettings, setOvertimeSettings] = useState(null)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [settingsForm, setSettingsForm] = useState({})
+  /*  🚧 ROUND 185 — le plafond journalier du PAYS de l'entreprise affichée.
+      ⚠️ `null` = ce pays n'en déclare pas : l'écran le dit au lieu d'inventer.
+         Jamais un 8 ou un 12 de repli (voir services/plafondJournalierPays.js). */
+  const plafondPays = (() => {
+    const id = admin?.role === 'super_admin'
+      ? selectedEntrepriseId
+      : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+    const ent = (entreprises || []).find((e) => e.id === id)
+    return plafondJournalierPays(ent?.country_code || null)
+  })()
   const [savingSettings, setSavingSettings] = useState(false)
   //  D'où vient le seuil ? `provenance.origine` ∈ entreprise | defaut_produit |
   //  historique_incertain | inconnue. G7 : l'écran doit le dire, pas le deviner.
@@ -329,6 +340,22 @@ export default function HeuresSupplementaires() {
         employeeScheduleMap.set(es.employee_id, es)
       })
 
+      /*  🚧 ROUND 185 — LE PLAFOND JOURNALIER VIENT DU PAYS (art. 146).
+          ⚠️ Le calcul appliquait un seuil de 8 h qu'AUCUN texte béninois ne
+             prévoit, et facturait « 8 h 52 d'heures sup » une journée de
+             16 h 53 alors que la loi plafonne à 12 h. Le plafond se lit
+             maintenant dans la fiche pays, par entreprise — jamais une
+             constante du produit. */
+      const paysParEntreprise = new Map()
+      const plafondParEntreprise = new Map()
+      ;(entreprises || []).forEach((e) => {
+        paysParEntreprise.set(e.id, e.country_code || null)
+        plafondParEntreprise.set(
+          e.id,
+          resoudrePlafondJournalier(e.country_code, settingsByEnterprise.get(e.id)?.plafond_journalier_heures ?? null),
+        )
+      })
+
       // ══════════════════════════════════════════════════════════
 
       const results =
@@ -360,6 +387,9 @@ export default function HeuresSupplementaires() {
                   employee.enterprise_id,
                 ),
                 holiday,
+                //  ⚖️ Le pays de CETTE entreprise, pas celui de l'écran.
+                countryCode: paysParEntreprise.get(employee.enterprise_id) || null,
+                plafondJourEntreprise: plafondParEntreprise.get(employee.enterprise_id)?.valeur ?? null,
               })
 
               return {
@@ -429,6 +459,26 @@ export default function HeuresSupplementaires() {
       )
       return
     }
+    /*  🚧 LE PLAFOND JOURNALIER — validé AVANT d'atteindre la base.
+        ⚠️ Une valeur au-dessus du plafond légal n'est PAS une erreur de
+           saisie : c'est un refus de principe. On laisse passer la sauvegarde
+           (l'entreprise peut aussi choisir de baisser), mais on prévient que
+           la valeur du pays sera appliquée à la place. La règle vit dans
+           `resoudrePlafondJournalier`, pas ici — un écran ne décide pas du droit. */
+    if (settingsForm.plafond_journalier_heures !== undefined
+        && settingsForm.plafond_journalier_heures !== '') {
+      const demande = Number(settingsForm.plafond_journalier_heures)
+      if (!Number.isFinite(demande) || demande <= 0) {
+        toast.error('Le plafond journalier doit être un nombre d’heures strictement positif.')
+        return
+      }
+      const resolu = resoudrePlafondJournalier(
+        plafondPays ? (entreprises.find((e) => e.id === enterpriseId)?.country_code || null) : null,
+        demande,
+      )
+      if (resolu.refus) toast.error(resolu.refus.motif)
+    }
+
     //  Une case cochée sans seuil valide produirait une alerte fantôme : on
     //  refuse la sauvegarde plutôt que d'enregistrer un réglage inopérant.
     if (settingsForm.alerte_hebdo_activee === true) {
@@ -762,6 +812,63 @@ export default function HeuresSupplementaires() {
                 </div>
               </div>
             </details>
+            {/*  🚧 ROUND 185 — LE PLAFOND JOURNALIER, SÉPARÉ DU DÉCLENCHEMENT.
+                ⚠️ Deux notions que le produit confondait :
+                   · le DÉCLENCHEMENT (ci-dessous) décide quand une heure
+                     devient supplémentaire ;
+                   · le PLAFOND (ici) dit jusqu'où la loi autorise à aller.
+                   Une journée au-delà du plafond n'est pas « plus d'heures
+                   sup » : c'est une journée hors cadre légal. */}
+            <div className="ot-rules-section">
+              <h3>Plafond journalier</h3>
+              {plafondPays ? (
+                <>
+                  <p className="ot-aide">
+                    <strong>{plafondPays.valeur} h par jour</strong>
+                    {plafondPays.article ? ` — ${plafondPays.article}` : ''}.
+                    C'est un <strong>maximum</strong> : vous pouvez le baisser, jamais
+                    le relever. Ce n'est pas un seuil de déclenchement — les
+                    heures supplémentaires se décomptent à la semaine.
+                  </p>
+                  <div className="ot-champ">
+                    <label className="ot-etiquette" htmlFor="ot-plafond_journalier_heures">
+                      Votre plafond (heures) — laisser vide pour {plafondPays.valeur} h
+                    </label>
+                    <input
+                      id="ot-plafond_journalier_heures"
+                      disabled={savingSettings}
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      max={plafondPays.valeur}
+                      placeholder={String(plafondPays.valeur)}
+                      value={settingsForm.plafond_journalier_heures ?? ''}
+                      onChange={(e) =>
+                        setSettingsForm({
+                          ...settingsForm,
+                          plafond_journalier_heures:
+                            e.target.value === '' ? '' : Number(e.target.value),
+                        })
+                      }
+                      className="ot-champ-cadre"
+                    />
+                    <span className="ot-aide">
+                      {settingsForm.plafond_journalier_heures
+                        && Number(settingsForm.plafond_journalier_heures) > plafondPays.valeur
+                        ? `⚠️ ${settingsForm.plafond_journalier_heures} h dépasse le plafond légal de ${plafondPays.valeur} h : ${plafondPays.valeur} h sera appliqué et le dépassement signalé.`
+                        : `Au-delà de cette durée, la journée est signalée comme dépassement — elle n'est pas majorée davantage.`}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <p className="ot-aide">
+                  Ce pays ne déclare pas de plafond journalier dans sa fiche. Le
+                  produit n'en invente pas : aucun dépassement ne sera signalé,
+                  et c'est une <strong>ignorance</strong>, pas une conformité.
+                </p>
+              )}
+            </div>
+
             <div className="ot-rules-section">
               <h3>Déclenchement</h3>
               <div className="ot-champ">
