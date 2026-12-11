@@ -1777,3 +1777,39 @@
 .e360-controle-indisponible-raison {
   flex: 1 1 14ch;
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ⏰ ROUGE 6 — LES ÉCHÉANCES DU CONTRAT
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ La teinte DOUBLE le mot, elle ne le remplace pas (D-009). Le libellé de
+      l'état est toujours écrit dans la ligne (« Passée », « Proche »…).
+   ⚠️ Aucune valeur en dur : les couleurs viennent des tokens.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.e360-echeances li[data-ton='manque'] .e360-echeance-etat,
+.e360-echeances li[data-ton='manque'] .e360-echeance-article {
+  color: var(--charte-erreur);
+}
+
+.e360-echeances li[data-ton='attention'] .e360-echeance-etat {
+  color: var(--charte-alerte);
+}
+
+.e360-echeance-etat {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.e360-echeance-texte {
+  display: block;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.e360-echeance-article {
+  display: block;
+  font-size: var(--charte-taille-micro);
+  font-style: italic;
+  opacity: 0.8;
+}

@@ -30,19 +30,20 @@ import {
   Coffee,
   Cpu,
   CreditCard,
+  FileSignature,
   FileSpreadsheet,
-  HeartPulse,
   FileText,
+  HardDriveDownload,
+  HeartPulse,
   LayoutDashboard,
   MapPin,
   Megaphone,
   Router,
+  Scale,
   ScanFace,
   Settings,
   Shield,
   ShieldCheck,
-  HardDriveDownload,
-  Scale,
   Sparkles,
   Timer,
   TrendingUp,
@@ -68,6 +69,11 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
       icon: Users,
       items: [
         { label: 'Employés', icon: Users, path: '/employes', show: true },
+        //  ⏰ ROUGE 6 — les échéances de contrat ont leur entrée : c'est une
+        //  question de RH, pas de paie. Sans entrée, la page n'aurait pas de
+        //  porte d'entrée, et une échéance se décide depuis une liste, pas
+        //  depuis un bulletin.
+        { label: 'Contrats', icon: FileSignature, path: '/contrats', show: true },
         { label: 'Planning', icon: Calendar, path: '/planning', show: moduleActif('module_planning') },
         { label: 'Absences', icon: CalendarOff, path: '/absences', show: moduleActif('module_conges') },
       ],

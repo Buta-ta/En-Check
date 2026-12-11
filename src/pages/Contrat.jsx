@@ -37,8 +37,10 @@ import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import PageCulturalBand from '../components/PageCulturalBand'
 import VerificationContrat from '../components/VerificationContrat'
+import BandeauEcheances from '../components/BandeauEcheances'
 import { supabase } from '../lib/supabase'
 import { controlerContrat, echeanceCDD, heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
+import { echeancesDuContrat } from '../lib/echeancesContrat'
 import './Contrat.css'
 
 /** Le nom lisible d'un salarié, ou un tiret — jamais une chaîne vide. */
@@ -69,6 +71,13 @@ export default function Contrat() {
   const [profilPaie, setProfilPaie] = useState(null)
   const [pays, setPays] = useState(null)
   const [rechargement, setRechargement] = useState(0)
+  /*  ⏰ ROUGE 6 — LA VUE D'ENSEMBLE.
+      `null` = pas encore calculée. C'est ce qui distingue « on n'a pas
+      regardé » de « on a regardé, il n'y a rien » — et le bandeau le dit
+      différemment. Un tableau vide par défaut aurait dit « aucune échéance »
+      pendant tout le chargement. */
+  const [lignesEcheances, setLignesEcheances] = useState(null)
+  const [chargementEcheances, setChargementEcheances] = useState(false)
 
   //  ── La lecture ──────────────────────────────────────────────────────────
   //  Trois requêtes, dans cet ordre parce que la deuxième a besoin de la
@@ -79,7 +88,11 @@ export default function Contrat() {
       setChargement(true)
       setErreur('')
       if (!employeId) {
-        setErreur('Aucun salarié demandé.')
+        /*  ⏰ `/contrats` — LA VUE D'ENSEMBLE, SANS SALARIÉ.
+            ⚠️ Pas une erreur : une adresse sans identifiant n'est pas une
+               adresse cassée, c'est la liste. Le bandeau des échéances EST la
+               page dans ce cas ; le reste (la fiche d'un salarié) n'a pas de
+               sens sans lui. */
         setChargement(false)
         return
       }
@@ -119,6 +132,67 @@ export default function Contrat() {
     lire()
     return () => { vivant = false }
   }, [employeId, rechargement])
+
+  //  ⚠️ L'entreprise du salarié, sans dépendre de l'objet entier : l'effet de
+  //     liste ne doit pas se relancer à chaque nouveau champ lu sur la fiche.
+  const employeRef = useMemo(
+    () => ({ enterprise_id: employe?.enterprise_id || null }),
+    [employe?.enterprise_id],
+  )
+
+  //  ── La liste des échéances de l'entreprise ───────────────────────────────
+  //  ⚠️ Elle tourne MÊME quand un salarié est demandé : le bandeau reste en
+  //     haut de la fiche, pour qu'on voie qui d'autre arrive au terme sans
+  //     revenir en arrière.
+  useEffect(() => {
+    let vivant = true
+    const lireEcheances = async () => {
+      setChargementEcheances(true)
+      try {
+        let requete = supabase
+          .from('employees')
+          .select('id, first_name, last_name, contract_type, contract_end_date, essai_jours, hire_date, enterprise_id, enterprises(id, name, country_code)')
+          .eq('is_active', true)
+        //  ⚠️ La fiche 360 d'un salarié d'une AUTRE entreprise ne doit rien
+        //     laisser filtrer : on borne à la sienne quand on la connaît.
+        if (employeRef?.enterprise_id) requete = requete.eq('enterprise_id', employeRef.enterprise_id)
+        const { data, error } = await requete
+        if (!vivant) return
+        if (error) { setLignesEcheances(null); return }
+
+        const lignes = []
+        for (const e of data || []) {
+          const nom = [e.first_name, e.last_name].filter(Boolean).join(' ') || 'Salarié sans nom'
+          const { echeances } = echeancesDuContrat({
+            contract_type: e.contract_type,
+            contract_end_date: e.contract_end_date,
+            essai_jours: e.essai_jours,
+            hire_date: e.hire_date,
+          })
+          for (const ech of echeances) {
+            //  ⚠️ On ne garde que ce qui demande une décision DANS LA FENÊTRE
+            //     ou qui est DÉJÀ passé / non calculable. Une échéance dans
+            //     deux ans n'a rien à faire dans un bandeau « proches ».
+            if (ech.etat === 'a_venir' && ech.joursRestants > 120) continue
+            lignes.push({ ...ech, employeeId: e.id, nom })
+          }
+        }
+        //  Le plus urgent d'abord, et à égalité le nom pour un ordre stable.
+        const ordre = { passee: 0, proche: 1, inconnue: 2, a_venir: 3 }
+        lignes.sort((a, b) => (ordre[a.etat] ?? 9) - (ordre[b.etat] ?? 9) || a.nom.localeCompare(b.nom))
+        setLignesEcheances(lignes)
+      } catch {
+        //  ⚠️ Une panne ici ne casse pas la page : elle éteint le bandeau
+        //     (`null`), qui ne prétendra ni qu'il y a des échéances, ni qu'il
+        //     n'y en a pas.
+        if (vivant) setLignesEcheances(null)
+      } finally {
+        if (vivant) setChargementEcheances(false)
+      }
+    }
+    lireEcheances()
+    return () => { vivant = false }
+  }, [employeRef?.enterprise_id, rechargement])
 
   //  ── Le contrôle ─────────────────────────────────────────────────────────
   const heuresParMois = profilPaie?.contract_hours_per_month ?? null
@@ -178,6 +252,14 @@ export default function Contrat() {
 
         {chargement ? (
           <p className="contrat-vide">Lecture du contrat…</p>
+        ) : !employeId ? (
+          <>
+            <p className="contrat-sous-titre">
+              Tous les contrats de l’entreprise, et les échéances qui arrivent.
+            </p>
+            {chargementEcheances && <p className="contrat-vide">Lecture des contrats…</p>}
+            <BandeauEcheances lignes={lignesEcheances} />
+          </>
         ) : erreur ? (
           <div className="contrat-message contrat-message--erreur" role="alert">
             <AlertTriangle size={15} aria-hidden="true" />
@@ -192,6 +274,12 @@ export default function Contrat() {
           </div>
         ) : (
           <>
+            {/*  ⏰ ROUGE 6 — QUI D'AUTRE ARRIVE AU TERME.
+                ⚠️ `lignesEcheances` vaut `null` tant que la liste n'a pas été
+                   calculée : le bandeau ne s'affiche alors pas du tout. Il ne
+                   dira jamais « aucune échéance » avant d'avoir regardé. */}
+            <BandeauEcheances lignes={lignesEcheances} />
+
             {/*  ── L'identité du contrat ── */}
             <section className="contrat-fiche" aria-labelledby="contrat-salarie">
               <h2 id="contrat-salarie" className="contrat-fiche-nom">{nomComplet(employe)}</h2>

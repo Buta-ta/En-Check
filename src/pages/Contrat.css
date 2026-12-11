@@ -211,3 +211,116 @@
 .contrat-action:hover {
   background: var(--charte-surface2);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ⏰ ROUGE 6 — LE BANDEAU DES ÉCHÉANCES
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ L'état porte toujours son mot ; `data-ton` ne fait que doubler.
+   ⚠️ Aucune valeur en dur.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.contrat-bandeau {
+  margin-bottom: var(--charte-espace-3);
+  padding: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+}
+
+.contrat-bandeau-entete {
+  margin-bottom: var(--charte-espace-3);
+}
+
+.contrat-bandeau-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+}
+
+.contrat-bandeau-compte {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--charte-espace-1);
+  border-radius: 999px;
+  background: var(--charte-encre);
+  color: var(--charte-surface);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+}
+
+.contrat-bandeau-aide,
+.contrat-bandeau-vide {
+  margin: var(--charte-espace-1) 0 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
+
+.contrat-bandeau-vide {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0;
+}
+
+.contrat-bandeau-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contrat-bandeau-liste li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--charte-espace-2);
+  align-items: start;
+  padding-left: var(--charte-espace-2);
+  border-left: var(--charte-trait) solid var(--charte-bordure);
+}
+
+.contrat-bandeau-liste li[data-ton='manque'] {
+  border-left-color: var(--charte-erreur);
+}
+
+.contrat-bandeau-liste li[data-ton='attention'] {
+  border-left-color: var(--charte-alerte);
+}
+
+.contrat-bandeau-etat {
+  font-weight: 700;
+}
+
+.contrat-bandeau-ligne,
+.contrat-bandeau-texte {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.contrat-bandeau-texte {
+  color: var(--charte-douce);
+}
+
+.contrat-bandeau-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  color: var(--charte-encre);
+  text-decoration: none;
+  border-bottom: var(--charte-trait) solid transparent;
+}
+
+.contrat-bandeau-lien:hover {
+  border-bottom-color: var(--charte-encre);
+}

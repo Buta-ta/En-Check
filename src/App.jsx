@@ -308,6 +308,13 @@ function App() {
               <Contrat />
             </AdminRoute>
           } />
+          {/*  ⏰ ROUGE 6 — LA LISTE DES ÉCHÉANCES.
+               Même page, sans identifiant : le bandeau devient le contenu. */}
+          <Route path="/contrats" element={
+            <AdminRoute>
+              <Contrat />
+            </AdminRoute>
+          } />
           <Route path="/pointages" element={
             <AdminRoute>
               <Pointages />
