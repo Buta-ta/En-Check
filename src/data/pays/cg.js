@@ -158,7 +158,7 @@ export const OBLIGATIONS_CG = Object.freeze([
   //     Le Congo ne l'omet pas : il le déclare INCONNU, comme les autres. Un
   //     domaine absent de la fiche serait un défaut de fiche ; un domaine
   //     déclaré INCONNU est une information sur le droit congolais.
-  ...['bulletin_paie', 'retenue_sur_salaire', 'rupture_contrat', 'representation_syndicale', 'jeunes_travailleurs', 'travail_nuit', 'femmes_enceintes', 'conges', 'heures_supplementaires', 'temps_travail', 'paiement_salaire']
+  ...['bulletin_paie', 'retenue_sur_salaire', 'rupture_contrat', 'representation_syndicale', 'jeunes_travailleurs', 'travail_nuit', 'femmes_enceintes', 'conges', 'heures_supplementaires', 'temps_travail', 'paiement_salaire', 'contrat_travail']
     .map(domaine => ({
       cle: `${domaine}_cg`,
       domaine,

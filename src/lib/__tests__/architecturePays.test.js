@@ -121,10 +121,16 @@ describe('1. Le socle ne connaît aucun pays', () => {
     //         round, le produit a porté un domaine que l'architecture ne
     //         surveillait pas (ni `domainesManquants`, ni `comparerPays`).
     //
+    //       · `contrat_travail` (loi 2017-05 ; CCT 2005 art. 9) — le produit
+    //         stockait `contract_type`, `hire_date` et `contract_end_date`
+    //         sans qu'aucune règle ne les confronte. Et c'est ce domaine qui
+    //         décide si le seuil de 40 h s'applique : un temps partiel à 20 h
+    //         ne produit pas d'heures supplémentaires.
+    //
     //     ⚠️ Ce nombre est FIGÉ volontairement : il oblige à écrire ici
     //        pourquoi un domaine entre. Le test `domainesHorsSocle.test.js`
     //        interdit, lui, qu'une fiche déclare un domaine absent de la liste.
-    expect(DOMAINES_OBLIGATION.length).toBe(14)
+    expect(DOMAINES_OBLIGATION.length).toBe(15)
   })
 })
 

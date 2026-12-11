@@ -238,6 +238,20 @@ export const DOMAINES_OBLIGATION = Object.freeze([
       ⚠️ L'ordre suit celui du Code du travail : après le salaire vient sa
          retenue, le contrat, puis la représentation. */
   'paiement_salaire',
+  /*  🚧 ROUND 188 — LE CONTRAT DE TRAVAIL, PAR EMPLOYÉ.
+      ⚠️ POURQUOI CE DOMAINE ENTRE MAINTENANT.
+         Le produit stockait déjà `contract_type` (CDI/CDD/Stage/Intérim/
+         Apprentissage/Freelance), `hire_date` et `contract_end_date` — sans
+         AUCUNE règle derrière. Même défaut que `preferred_payment_day` avant
+         le round 187 et que `daily_threshold` avant le 185 : une donnée qu'on
+         saisit et que rien ne confronte au droit.
+      ⚠️ C'EST LE DOMAINE DONT DÉPEND LE SEUIL HEURES SUP.
+         Un temps partiel à 20 h/semaine ne produit pas d'heures
+         supplémentaires à 20 h : il produit des heures COMPLÉMENTAIRES. Sans
+         le contrat, le produit applique 40 h à tout le monde et se tait.
+      ⚠️ Il précède `rupture_contrat` dans l'ordre : on ne rompt pas ce qui
+         n'a pas été conclu. */
+  'contrat_travail',
 ])
 
 // ═══════════════════════════════════════════════════════════════════════════
