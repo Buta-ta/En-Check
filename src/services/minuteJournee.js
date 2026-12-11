@@ -78,61 +78,91 @@ export function minutesTravailleesParJour({
 } = {}) {
   const APPARIEMENT_H = seuilAppariementHeures(seuils)
 
-  const empAttendances = filtrerPointagesPayables(attendances)
+  const points = filtrerPointagesPayables(attendances)
     .filter((a) => a.employee_id === employeeId)
     .sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
 
-  const dates = jourSeulement
-    ? [jourSeulement]
-    : [...new Set(empAttendances.map((a) => a.check_time.split('T')[0]))]
+  /*  ═══════════════════════════════════════════════════════════════════════
+      🚧 ROUND 185 — LA JOURNÉE APPARTIENT AU JOUR DE SON ENTRÉE.
+
+      ⚠️ CE QUI ÉTAIT FAUX, ET QUI SE VOYAIT SUR LES VRAIES DONNÉES.
+         L'ancienne version découpait par jour, puis relisait une fenêtre
+         J → J+1 14:00 en absorbant les entrées du lendemain « à moins de
+         8 h de la dernière sortie ». Sur la semaine du 7/12 d'Hippo :
+
+           08/12 : 3 h 36 réellement travaillées → le module rendait 14 h 32
+           10/12 : 16 h 53 réellement travaillées → le module rendait 0 min
+
+         La première ligne vient de l'absorption : la sortie de 23 h 04 était
+         suivie d'une entrée à 23 h 47, puis — le lendemain — d'une entrée à
+         00 h 26 (19 min plus tard), puis 10 h 48, puis 12 h 47. Chacune était
+         « à moins de 8 h de la dernière sortie », donc toute la matinée du
+         09/12 était comptée une seconde fois sur le 08/12.
+
+         La seconde ligne vient du seuil d'appariement : 16 h 53 dépasse le
+         contrat par défaut de 16 h, donc la journée disparaissait.
+
+      ⚠️ LA RÈGLE, MAINTENANT, ET ELLE EST CELLE DU MARCHÉ.
+         On apparie d'abord les badges en SESSIONS (une entrée, une sortie),
+         puis chaque session est rattachée au JOUR DE SON ENTRÉE. C'est ce que
+         documentent les bornes de pointage : « la présence est enregistrée à
+         la date d'entrée ». Une garde de nuit appartient donc à la journée qui
+         l'a ouverte, et la matinée suivante appartient à son propre jour.
+
+      ⚠️ CE QUI DISPARAÎT AVEC L'ANCIENNE FENÊTRE : la règle de « reprise à
+         moins de 8 h ». Elle n'existait que pour rattraper des sessions que
+         le découpage par jour avait cassées — elle créait le bug qu'elle
+         devait corriger. Le rattachement par jour d'entrée la rend inutile.
+
+      ⚠️ CE QUI EST CONSERVÉ, À LA LETTRE :
+         · une entrée jamais refermée ne produit AUCUNE minute ;
+         · une sortie au-delà du seuil d'appariement ne produit rien non plus
+           (on ne fabrique pas une durée de 3 jours à partir d'un badge) ;
+         · les pointages estimés et non validés restent écartés en amont.
+
+      ⚠️ LE CALCUL SE FAIT EN SECONDES, ARRONDI À LA FIN. Arrondir session par
+         session ferait perdre une minute par session sur une journée découpée
+         en quatre — et un bulletin ne se rattrape pas tout seul.
+      ═══════════════════════════════════════════════════════════════════════ */
+  const secondesParJour = {}
+  let entreeOuverte = null
+
+  for (const pt of points) {
+    if (pt.check_type === 'in') {
+      //  Une nouvelle entrée remplace une entrée jamais refermée : on ne
+      //  fabrique pas de durée à partir d'un badge incomplet.
+      entreeOuverte = pt
+    } else if (pt.check_type === 'out' && entreeOuverte) {
+      const debut = new Date(entreeOuverte.check_time)
+      const fin = new Date(pt.check_time)
+      const ecartH = (fin - debut) / (1000 * 60 * 60)
+
+      if (ecartH >= 0 && ecartH <= APPARIEMENT_H) {
+        const jour = entreeOuverte.check_time.split('T')[0]
+        secondesParJour[jour] = (secondesParJour[jour] || 0) + (fin - debut) / 1000
+      }
+      //  Hors tolérance, la session est abandonnée — dans les deux cas,
+      //  l'entrée est consommée : elle ne peut pas resservir pour la suivante.
+      entreeOuverte = null
+    }
+  }
+
+  /*  ⚠️ Chaque jour PORTANT UN BADGE apparaît, même à zéro.
+         Un jour avec une entrée jamais refermée doit se voir (`0`), pas
+         disparaître : c'est justement la ligne que l'employeur doit corriger.
+         Et c'est le contrat que les écrans lisent depuis le round 184. */
+  const jours = new Set([
+    ...points.map((a) => a.check_time.split('T')[0]),
+    ...Object.keys(secondesParJour),
+  ])
 
   const minutes = {}
+  for (const jour of jours) {
+    minutes[jour] = Math.round((secondesParJour[jour] || 0) / 60)
+  }
 
-  for (const dateStr of dates) {
-    const startOfDay = new Date(`${dateStr}T00:00:00Z`)
-    const endOfNextDay = new Date(startOfDay)
-    endOfNextDay.setUTCDate(endOfNextDay.getUTCDate() + 1)
-    //  ⚠️ 14 h le lendemain : une garde de nuit qui se termine à 00:44 est
-    //     largement couverte ; au-delà de 14 h après minuit, ce n'est plus la
-    //     même journée de travail. Cette BORNE DE LECTURE est distincte du
-    //     seuil d'appariement : elle délimite ce qu'on regarde, pas ce qu'on
-    //     accepte.
-    endOfNextDay.setUTCHours(14, 0, 0, 0)
-
-    const duJour = empAttendances.filter((att) => {
-      const t = new Date(att.check_time)
-      return t >= startOfDay && t <= endOfNextDay
-    })
-
-    let totalSecondes = 0
-    let currentIn = null
-    let lastOut = null
-
-    for (const pt of duJour) {
-      const ptDate = new Date(pt.check_time)
-      const pointageDateStr = pt.check_time.split('T')[0]
-
-      if (pt.check_type === 'in') {
-        let valide = pointageDateStr === dateStr
-        //  Une entrée du lendemain matin (moins de 8 h après la dernière
-        //  sortie) prolonge la même journée : c'est une reprise après une
-        //  coupure courte, pas une nouvelle journée.
-        if (!valide && lastOut) {
-          const ecart = (ptDate - lastOut) / (1000 * 60 * 60)
-          if (ecart >= 0 && ecart < 8) valide = true
-        }
-        currentIn = valide ? pt : null
-      } else if (pt.check_type === 'out' && currentIn) {
-        const ecart = (ptDate - new Date(currentIn.check_time)) / (1000 * 60 * 60)
-        if (ecart >= 0 && ecart <= APPARIEMENT_H) {
-          totalSecondes += (ptDate - new Date(currentIn.check_time)) / 1000
-          lastOut = ptDate
-          currentIn = null
-        }
-      }
-    }
-
-    minutes[dateStr] = Math.round(totalSecondes / 60)
+  if (jourSeulement) {
+    return { [jourSeulement]: minutes[jourSeulement] || 0 }
   }
 
   return minutes

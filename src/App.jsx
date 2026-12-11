@@ -59,6 +59,7 @@ import PostePointage from './pages/PostePointage'
 import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
+import SocleJuridique from './pages/SocleJuridique'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
@@ -70,6 +71,8 @@ import AnalyticsSite from './pages/AnalyticsSite'
 import EmployeeTasks from './pages/employee/EmployeeTasks'
 import EmployeeInformations from './pages/employee/EmployeeInformations'
 import EmployeeAmo from './pages/employee/EmployeeAmo'
+import EmployeeHistorique from './pages/employee/EmployeeHistorique'
+import EmployeeDocuments from './pages/employee/EmployeeDocuments'
 import Predictions from './pages/Predictions'
 import AiConnectionTest from './pages/AiConnectionTest'
 import AssistantDock from './components/AssistantDock'
@@ -326,6 +329,16 @@ function App() {
               <ExportSauvegarde />
             </AdminRoute>
           } />
+          {/* LE SOCLE JURIDIQUE — la loi versionnée, mise à jour sans code.
+              ⚠️ Réservé au super-admin, et pas seulement par ce routeur : les
+              RPC refusent tout autre rôle (`encheck_est_super_admin`). Une page
+              qui ne serait plus gardée ici resterait inutilisable là-bas.
+              Round 189 : R1 (le socle) + R2 (cet éditeur). */}
+          <Route path="/socle-juridique" element={
+            <AdminRoute requireSuperAdmin>
+              <SocleJuridique />
+            </AdminRoute>
+          } />
           <Route path="/planning" element={
             <AdminRoute>
               <Planning />
@@ -515,6 +528,20 @@ function App() {
           <Route path="/employee/informations" element={
             <EmployeeRoute>
               <EmployeeInformations />
+            </EmployeeRoute>
+          } />
+
+          {/* Historique personnel en lecture seule : la RPC déduit la fiche
+              depuis la session et ne renvoie qu'une liste blanche de champs. */}
+          <Route path="/employee/historique" element={
+            <EmployeeRoute>
+              <EmployeeHistorique />
+            </EmployeeRoute>
+          } />
+
+          <Route path="/employee/documents" element={
+            <EmployeeRoute>
+              <EmployeeDocuments />
             </EmployeeRoute>
           } />
 

@@ -757,6 +757,34 @@
   display: none;
 }
 
+/*  ───────────  LE CUMUL DE LA SEMAINE, SOUS CHAQUE JOUR  ───────────
+    🚧 Round 186. La journée reste la maille du détail ; le cumul de SA semaine
+    vient juste dessous, en second plan.
+
+    ⚠️ POURQUOI CE N'EST PAS UN BADGE COLORÉ. Le cumul n'est ni une alerte ni une
+       conformité : c'est un repère de lecture. Une pastille le ferait passer pour
+       un verdict, et l'écran en porte déjà trois (« plafond dépassé », « seuil
+       résolu », « contrôle indisponible »). Une ligne de texte, en retrait, dit
+       l'essentiel sans ajouter un quatrième signal. */
+.ot-cumul-semaine {
+  margin: 0 0 var(--charte-espace-3);
+  padding-left: var(--charte-espace-2);
+  border-left: var(--ot-trait) solid var(--ot-border);
+  font-size: var(--charte-taille-micro);
+  color: var(--ot-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ot-cumul-semaine strong {
+  color: var(--ot-encre);
+  font-family: var(--charte-mono);
+  font-weight: 700;
+}
+.ot-cumul-partiel {
+  /*  ⚠️ La semaine incomplète se dit, mais ne crie pas : elle n'est pas une
+      faute de l'employeur, c'est une limite de la période affichée. */
+  font-style: italic;
+}
+
 /* ───────────  LES ÉTATS  ─────────── */
 /* Un état est un BLOC de la page, pas un paragraphe nu centré dans le vide :
    il prend le cerclage, l'ombre dure et le bouton du kit. */

@@ -108,13 +108,29 @@ describe('1. Le socle ne connaît aucun pays', () => {
     expect(Object.keys(NATURE)).toHaveLength(6)
     expect(Object.keys(ETAT_PAYS)).toHaveLength(5)
     expect(Object.keys(FORME_DECLARATION)).toHaveLength(3)
-    //  ⚠️ 13 DEPUIS LE ROUND 165. Deux domaines sont entrés :
-    //       `retenue_sur_salaire` (art. 218 du code, art. 174 AUPSRVE) ;
-    //       `rupture_contrat` et `representation_syndicale` (loi 2017-05,
-    //       décret 2020-454).
-    //     Le produit gérait des embauches et des fins de contrat sans savoir
-    //     QUAND un licenciement est régulier, ni COMBIEN il coûte.
-    expect(DOMAINES_OBLIGATION.length).toBe(13)
+    //  ⚠️ 14 DEPUIS LE ROUND 188. L'histoire de cette liste EST l'histoire des
+    //     trous du produit, et c'est pour ça qu'elle est écrite ici :
+    //
+    //       · 10 domaines d'origine ;
+    //       · `retenue_sur_salaire` (art. 218, art. 174 AUPSRVE) ;
+    //       · `rupture_contrat` et `representation_syndicale` (loi 2017-05,
+    //         décret 2020-454) — le produit gérait des licenciements sans
+    //         savoir quand ils sont réguliers, ni combien ils coûtent ;
+    //       · `paiement_salaire` (art. 221-222) — ajouté au round 187 dans la
+    //         fiche BJ, et OUBLIÉ ICI. Le round 188 le rattrape : pendant un
+    //         round, le produit a porté un domaine que l'architecture ne
+    //         surveillait pas (ni `domainesManquants`, ni `comparerPays`).
+    //
+    //       · `contrat_travail` (loi 2017-05 ; CCT 2005 art. 9) — le produit
+    //         stockait `contract_type`, `hire_date` et `contract_end_date`
+    //         sans qu'aucune règle ne les confronte. Et c'est ce domaine qui
+    //         décide si le seuil de 40 h s'applique : un temps partiel à 20 h
+    //         ne produit pas d'heures supplémentaires.
+    //
+    //     ⚠️ Ce nombre est FIGÉ volontairement : il oblige à écrire ici
+    //        pourquoi un domaine entre. Le test `domainesHorsSocle.test.js`
+    //        interdit, lui, qu'une fiche déclare un domaine absent de la liste.
+    expect(DOMAINES_OBLIGATION.length).toBe(15)
   })
 })
 
@@ -300,7 +316,10 @@ describe('9. Aucune fiche ne peut mentir sur sa complétude', () => {
   })
 
   it('une fiche vide signale ses domaines manquants au lieu de les taire', () => {
-    expect(domainesManquants({ obligations: [] })).toHaveLength(13)
+    //  ⚠️ On compte CONTRE LE SOCLE, pas contre un nombre recopié : un domaine
+    //     ajouté au socle doit apparaître ici sans qu'on retouche ce test.
+    expect(domainesManquants({ obligations: [] })).toHaveLength(DOMAINES_OBLIGATION.length)
+    expect(domainesManquants({ obligations: [] })).toContain('paiement_salaire')
   })
 
   it('les deux fiches sont structurellement valides', () => {

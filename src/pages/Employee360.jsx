@@ -25,6 +25,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import EmployeeChangeHistory from '../components/EmployeeChangeHistory'
+import EmployeeDocumentsSection from '../components/EmployeeDocumentsSection'
 import BadgeEmploye from '../components/BadgeEmploye'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
@@ -37,6 +38,7 @@ import {
   formaterHeureLocaleShort, heureLocaleVersUTC, jourLocal,
 } from '../utils/timezoneUtils'
 import { initialesDe } from '../utils/initiales'
+import { ETAPES_CHARGEMENT_FICHE } from '../constants/employee360LoadingSteps'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import AlerteHebdoCard from '../components/AlerteHebdoCard'
 import ControleIndisponible from '../components/ControleIndisponible'
@@ -167,27 +169,6 @@ function GrapheBarres({ colonnes, echelle, libelleGraduation, ariaLabel, fine = 
     </div>
   )
 }
-
-// Les quatre groupes de requêtes de la fiche, dans l'ordre où ils rentrent.
-// Export volontaire : les tests vérifient que la progression reflète les requêtes réelles.
-export const ETAPES_CHARGEMENT_FICHE = [
-  { id: 1, court: 'Identité', detail: 'Lecture du dossier du collaborateur…', requetes: ['fiche'], pct: 8 },
-  { id: 2, court: 'Entreprise', detail: 'Repère de l’entreprise et des collègues…', requetes: ['entreprise', 'carrousel'], pct: 22 },
-  {
-    id: 3,
-    court: 'Présence',
-    detail: 'Pointages, absences, pauses, plannings et règles…',
-    requetes: ['pointages', 'absences', 'pauses', 'horaires', 'plannings', 'feries', 'seuils'],
-    pct: 60,
-  },
-  {
-    id: 4,
-    court: 'Paie et tâches',
-    detail: 'Heures supplémentaires, bulletins et tâches…',
-    requetes: ['heuresSup', 'bulletins', 'taches'],
-    pct: 88,
-  },
-]
 
 const NOMBRE_REQUETES_FICHE = ETAPES_CHARGEMENT_FICHE.reduce((n, g) => n + g.requetes.length, 0)
 
@@ -633,7 +614,7 @@ suivre('taches',
         dejaVueRef.current = true
       }
     }
-  }, [])
+  }, [suivre])
 
   // ── fiche + entreprise + carrousel ─────────────────────────
   useEffect(() => {
@@ -1403,6 +1384,12 @@ suivre('taches',
                 employeeId={employee?.id}
                 timezone={entreprise?.timezone}
                 refreshKey={historiqueRevision}
+              />
+
+              <EmployeeDocumentsSection
+                employeeId={employee?.id}
+                enterpriseId={employee?.enterprise_id}
+                adminId={admin?.id}
               />
 
               {d.modules.taches && (

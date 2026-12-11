@@ -79,7 +79,7 @@ describe('le pays d’une entreprise devient obligatoire', () => {
       `insert into public.enterprises(name) values ('Sans pays') returning id`,
     ).catch((e) => e)
     expect(refus).toBeInstanceOf(Error)
-  }, 30000)
+  })
 
   it('supprime le défaut « CMR » : une entreprise ne naît plus camerounaise', async () => {
     db = await base()
@@ -103,7 +103,7 @@ describe('le pays d’une entreprise devient obligatoire', () => {
           and column_name='country_code'`,
     )
     expect(avant.rows[0].column_default).toContain('CMR')
-  }, 30000)
+  })
 
   it('refuse un pays absent du référentiel (clé étrangère)', async () => {
     db = await base()
@@ -120,7 +120,7 @@ describe('le pays d’une entreprise devient obligatoire', () => {
       `insert into public.enterprises(name, country_code) values ('Vraie', 'BJ') returning country_code`,
     )
     expect(ok.rows[0].country_code).toBe('BJ')
-  }, 30000)
+  })
 
   it('reprend la devise du pays quand elle manque — sans écraser un choix explicite', async () => {
     db = await base()
@@ -138,7 +138,7 @@ describe('le pays d’une entreprise devient obligatoire', () => {
     expect(parNom['Sans devise']).toBe('XOF')
     //  Dollarisation : c'est un choix, la migration n'y touche pas.
     expect(parNom['Devise choisie']).toBe('USD')
-  }, 30000)
+  })
 
   it('ÉCHOUE en nommant les entreprises sans pays, plutôt que d’en inventer un', async () => {
     db = await base()
@@ -173,7 +173,7 @@ describe('le pays d’une entreprise devient obligatoire', () => {
       `select count(*)::int as n from public.enterprises where country_code = ''`,
     )
     expect(vide.rows[0].n).toBe(1)
-  }, 30000)
+  })
 
   it('les cinq entreprises réelles de la production passent sans retouche', async () => {
     db = await base()
@@ -198,5 +198,5 @@ describe('le pays d’une entreprise devient obligatoire', () => {
       `select count(*)::int as n from public.enterprises where country_code is null`,
     )
     expect(rows[0].n).toBe(0)
-  }, 30000)
+  })
 })

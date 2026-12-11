@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ClipboardList, Clock, Calendar, CheckCircle2, Play, Pause, RotateCcw,
   MessageSquare, AlertTriangle, Camera, FileText, Users, User, RefreshCw,
@@ -7,6 +7,7 @@ import {
 import toast from 'react-hot-toast'
 import EmployeeLayout from '../../components/EmployeeLayout'
 import EmployeeAuthService from '../../services/employeeAuthService'
+import StorageDocumentLink from '../../components/StorageDocumentLink'
 import {
   getEmployeeTasks, markTaskAsSeen, startTask, pauseTask, resumeTask,
   completeTask, addTaskAttachment, uploadTaskAttachmentFile, formatDuration,
@@ -18,7 +19,7 @@ function SelectedFileChip({ icon, name, onRemove }) {
   return <div className="et-fichier-selectionne">{icon}<span>{name}</span><button type="button" onClick={onRemove} aria-label={`Retirer ${name}`}><X size={15} /></button></div>
 }
 
-function CompleteTaskModal({ open, onClose, task, onConfirm, loading }) {
+function CompleteTaskModal({ onClose, task, onConfirm, loading }) {
   const [comment, setComment] = useState('')
   const [documentFile, setDocumentFile] = useState(null)
   const [imageFile, setImageFile] = useState(null)
@@ -29,17 +30,12 @@ function CompleteTaskModal({ open, onClose, task, onConfirm, loading }) {
   const commentRef = useRef(null)
 
   useEffect(() => {
-    if (!open) return undefined
-    setComment('')
-    setDocumentFile(null)
-    setImageFile(null)
-    setCameraFile(null)
     const precedent = document.activeElement
     commentRef.current?.focus()
     return () => { if (precedent && typeof precedent.focus === 'function') precedent.focus() }
-  }, [open])
+  }, [])
   useEffect(() => {
-    if (!open || loading) return undefined
+    if (loading) return undefined
     const echap = (event) => {
       if (event.key === 'Escape') onClose()
       if (event.key === 'Tab') {
@@ -51,9 +47,9 @@ function CompleteTaskModal({ open, onClose, task, onConfirm, loading }) {
     }
     document.addEventListener('keydown', echap)
     return () => document.removeEventListener('keydown', echap)
-  }, [open, loading, onClose])
+  }, [loading, onClose])
 
-  if (!open || !task) return null
+  if (!task) return null
   const handleSubmit = (event) => {
     event.preventDefault()
     if (!loading) onConfirm({ comment: comment.trim() || null, documentFile, imageFile, cameraFile })
@@ -94,20 +90,7 @@ export default function EmployeeTasks() {
   const [selectedTask, setSelectedTask] = useState(null)
   const [showCompleteModal, setShowCompleteModal] = useState(false)
 
-  useEffect(() => {
-    const initPage = async () => {
-      const emp = EmployeeAuthService.getEmployee()
-      if (!emp) return
-
-      setEmployee(emp)
-      await loadTasks(emp.id)
-      setInitialLoading(false)
-    }
-
-    initPage()
-  }, [])
-
-  const loadTasks = async (employeeId = employee?.id) => {
+  const loadTasks = useCallback(async (employeeId) => {
     if (!employeeId) return
 
     setLoading(true)
@@ -127,7 +110,20 @@ export default function EmployeeTasks() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    const initPage = async () => {
+      const emp = EmployeeAuthService.getEmployee()
+      if (!emp) return
+
+      setEmployee(emp)
+      await loadTasks(emp.id)
+      setInitialLoading(false)
+    }
+
+    initPage()
+  }, [loadTasks])
 
   const [, setTicker] = useState(0)
 
@@ -151,7 +147,7 @@ export default function EmployeeTasks() {
     try {
       const { error } = await markTaskAsSeen(task.id, employee.id)
       if (error) throw error
-      await loadTasks()
+      await loadTasks(employee.id)
     } catch (error) {
       console.error(error)
       toast.error(error.message || 'Impossible de marquer la tâche comme vue')
@@ -172,7 +168,7 @@ export default function EmployeeTasks() {
       if (error) throw error
 
       toast.success('Tâche démarrée')
-      await loadTasks()
+      await loadTasks(employee.id)
     } catch (error) {
       console.error(error)
       toast.error(error.message || 'Impossible de démarrer')
@@ -188,7 +184,7 @@ export default function EmployeeTasks() {
       if (error) throw error
 
       toast.success('Tâche mise en pause')
-      await loadTasks()
+      await loadTasks(employee.id)
     } catch (error) {
       console.error(error)
       toast.error(error.message || 'Impossible de mettre en pause')
@@ -204,7 +200,7 @@ export default function EmployeeTasks() {
       if (error) throw error
 
       toast.success('Tâche reprise')
-      await loadTasks()
+      await loadTasks(employee.id)
     } catch (error) {
       console.error(error)
       toast.error(error.message || 'Impossible de reprendre')
@@ -251,7 +247,7 @@ export default function EmployeeTasks() {
       toast.success('Tâche terminée')
       setShowCompleteModal(false)
       setSelectedTask(null)
-      await loadTasks()
+      await loadTasks(employee.id)
     } catch (error) {
       console.error(error)
       toast.error(error.message || 'Impossible de terminer la tâche')
@@ -277,7 +273,7 @@ export default function EmployeeTasks() {
   return (
     <EmployeeLayout tableau employeeTableau={employee}>
       <div className="et-page">
-        <header className="et-entete"><div className="et-entete-papier"><div><p className="et-surtitre">Espace employé</p><h1>Mes tâches</h1></div><div className="et-entete-actions">{!loading && !loadError && <span>{filteredTasks.length} tâche{filteredTasks.length > 1 ? 's' : ''}</span>}<button type="button" className="et-bouton" onClick={() => loadTasks()} disabled={loading || actionLoading}><RefreshCw size={16} /> Rafraîchir</button></div></div></header>
+        <header className="et-entete"><div className="et-entete-papier"><div><p className="et-surtitre">Espace employé</p><h1>Mes tâches</h1></div><div className="et-entete-actions">{!loading && !loadError && <span>{filteredTasks.length} tâche{filteredTasks.length > 1 ? 's' : ''}</span>}<button type="button" className="et-bouton" onClick={() => loadTasks(employee?.id)} disabled={loading || actionLoading}><RefreshCw size={16} /> Rafraîchir</button></div></div></header>
         <div className="et-filtres"><label htmlFor="et-filtre">Filtrer par statut</label><select id="et-filtre" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
           <option value="">Tous les statuts</option><option value="assigned">Assignée</option><option value="seen">Vue</option><option value="in_progress">En cours</option><option value="paused">En pause</option><option value="completed">Terminée</option><option value="validated">Validée</option><option value="rejected">Rejetée</option><option value="cancelled">Annulée</option>
         </select></div>
@@ -292,7 +288,7 @@ export default function EmployeeTasks() {
               <div className="et-corps"><h2>{task.title}</h2>{task.description && <p className="et-description">{task.description}</p>}
                 {(task.requires_proof || task.requires_comment || task.allow_document || task.allow_camera_photo || task.allow_image) && <div className="et-exigences">{task.requires_proof && <span><Paperclip size={14} /> Preuve requise</span>}{task.requires_comment && <span><MessageSquare size={14} /> Commentaire requis</span>}{task.allow_document && <span><FileText size={14} /> Document autorisé</span>}{task.allow_image && <span><ImageIcon size={14} /> Image autorisée</span>}{task.allow_camera_photo && <span><Camera size={14} /> Caméra autorisée</span>}</div>}
                 {comments.length > 0 && <div className="et-infos"><h3><MessageSquare size={15} /> Commentaires</h3>{comments.map((comment) => <div key={comment.id} className="et-commentaire"><span>{comment.author_type === 'admin' ? 'Admin' : 'Employé'} · {new Date(comment.created_at).toLocaleString('fr-FR')}</span><p>{comment.comment}</p></div>)}</div>}
-                {attachments.length > 0 && <div className="et-infos"><h3><Paperclip size={15} /> Mes preuves envoyées</h3><ul className="et-pieces">{attachments.map((file) => <li key={file.id}><a href={file.file_url} target="_blank" rel="noreferrer"><FileText size={15} /><span>{file.file_name || 'Fichier'}<small>{new Date(file.uploaded_at).toLocaleString('fr-FR')}</small></span><Download size={15} /></a></li>)}</ul></div>}
+                {attachments.length > 0 && <div className="et-infos"><h3><Paperclip size={15} /> Mes preuves envoyées</h3><ul className="et-pieces">{attachments.map((file) => <li key={file.id}><StorageDocumentLink className="et-piece-link" reference={file.file_path || file.file_url} bucket={file.storage_bucket || (file.file_type === 'document' ? 'documents' : 'photos')}><FileText size={15} /><span>{file.file_name || 'Fichier'}<small>{new Date(file.uploaded_at).toLocaleString('fr-FR')}</small></span><Download size={15} /></StorageDocumentLink></li>)}</ul></div>}
               </div>
               <div className="et-actions">
                 {!task.seen_at && task.status === 'assigned' && <button type="button" className="et-bouton" onClick={() => handleSeen(task)} disabled={actionLoading}><Eye size={15} /> Marquer vue</button>}
@@ -305,7 +301,7 @@ export default function EmployeeTasks() {
           })}</div>
         )}
       </div>
-      <CompleteTaskModal open={showCompleteModal} onClose={() => { setShowCompleteModal(false); setSelectedTask(null) }} task={selectedTask} onConfirm={handleComplete} loading={actionLoading} />
+      {showCompleteModal && selectedTask && <CompleteTaskModal key={selectedTask.id} onClose={() => { setShowCompleteModal(false); setSelectedTask(null) }} task={selectedTask} onConfirm={handleComplete} loading={actionLoading} />}
     </EmployeeLayout>
   )
 }
