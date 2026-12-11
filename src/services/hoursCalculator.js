@@ -8,6 +8,8 @@
 // ═══════════════════════════════════════════════════════════
 
 import { supabase } from '../lib/supabase'
+import { controlerSemaines, baremeHebdomadaire } from '../lib/decompteHebdomadaire'
+import { reglesPays, DOMAINE_HS as DOMAINE_HEURES_SUPPLEMENTAIRES } from '../lib/conformiteTempsTravail'
 import FeatureService, { FEATURES } from './featureService'
 import HolidayService from './holidayService'
 import {
@@ -304,6 +306,14 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
     planningActif: !!(hasOvertimeFeature && overtimeSettings),
     seuils: enterpriseCfg.seuils,
     attendus: weekAttendus,
+    //  ⚖️ ROUND 175 — le barème légal vient de la FICHE PAYS, pas des réglages
+    //     d'entreprise. `enterpriseCfg.pays` est déjà normalisé plus haut ; s'il
+    //     est inconnu, la liste est vide et le module le DIT (`source:
+    //     'defaut_produit'`) au lieu de faire passer 25/50 % pour du droit
+    //     béninois.
+    reglesPaysHS: enterpriseCfg.pays
+      ? reglesPays(enterpriseCfg.pays, DOMAINE_HEURES_SUPPLEMENTAIRES)
+      : [],
   })
   weekData.period = `${formatDateShortFR(weekPeriod.startDate)} - ${formatDateShortFR(weekPeriod.endDate)}`
 
@@ -2331,6 +2341,11 @@ export function construireSemaine({
   overtimeSettings = null,
   planningActif = false,
   attendus = null,
+  //  ⚠️ ROUND 175 — DÉCISION DU FONDATEUR : décompte à la SEMAINE.
+  //     `reglesPaysHS` porte le barème légal (12 % puis 35 % pour le Bénin).
+  //     Absent, le module retombe sur son barème de repli ET LE DIT : il ne
+  //     présente jamais 25/50 % comme un taux légal béninois.
+  reglesPaysHS = [],
 } = {}) {
   //  ⚠️ `totalWorkedSeconds` — c'est la clé que lit le service. Écrire
   //  `totalSeconds` ici ne provoque AUCUNE erreur : le calcul reçoit des
@@ -2350,6 +2365,25 @@ export function construireSemaine({
     ? FeatureService.calculateOvertimeForEmployeeWeek({
       jours,
       overtimeSettings,
+    })
+    : null
+
+  //  ⚖️ LE CONSTAT LÉGAL — à côté du calcul, jamais à sa place.
+  //
+  //  ⚠️ CE BLOC N'ÉCRIT DANS AUCUN BULLETIN. Il rend ce que la loi demande,
+  //     semaine par semaine, pour que l'écart soit VISIBLE. Basculer le payé
+  //     sur ce constat est une décision séparée (voir
+  //     docs/AVANTAGES-DECOMPTE-SEMAINE-vs-JOUR.md §5, étape 3).
+  //
+  //  ⚠️ Et il n'est calculé QUE si la paie est autorisée : un constat affiché
+  //     sur une entreprise sans module paie ferait croire à une dette.
+  const constatLegal = (planningActif && overtimeSettings)
+    ? controlerSemaines({
+      jours: jours.map((j) => ({
+        dateStr: j.dateStr,
+        totalSeconds: j.totalWorkedSeconds,
+      })),
+      bareme: baremeHebdomadaire(reglesPaysHS),
     })
     : null
 
@@ -2397,6 +2431,31 @@ export function construireSemaine({
         supplementairesJournalieres: formatDurationSeconds(supplementaires.heuresSuppJournalieres),
         supplementairesHebdo: formatDurationSeconds(supplementaires.heuresSuppHebdo),
         supplementairesTotales: formatDurationSeconds(supplementaires.heuresSuppTotales),
+      }
+      : null,
+    //  ⚖️ Le constat légal, formaté pour un écran. `null` quand la paie n'est
+    //     pas autorisée — pas « 0 h », qui voudrait dire « rien à payer ».
+    constat_legal: constatLegal
+      ? {
+        source: constatLegal.bareme.source,
+        article: constatLegal.bareme.article,
+        seuilHebdo: constatLegal.bareme.seuilHebdo,
+        tauxPalier1: constatLegal.bareme.tauxPalier1,
+        tauxPalier2: constatLegal.bareme.tauxPalier2,
+        totalHeuresSupp: constatLegal.total.heuresSupp,
+        totalPalier1: constatLegal.total.palier1,
+        totalPalier2: constatLegal.total.palier2,
+        totalHeuresSuppTexte: formatDurationSeconds(
+          Math.round(constatLegal.total.heuresSupp * 3600),
+        ),
+        semaines: constatLegal.semaines.map((sem) => ({
+          lundi: sem.lundi,
+          heuresTravaillees: Math.round(sem.heuresTravaillees * 100) / 100,
+          heuresSupp: Math.round(sem.heuresSupp * 100) / 100,
+          palier1: Math.round(sem.palier1 * 100) / 100,
+          palier2: Math.round(sem.palier2 * 100) / 100,
+          tauxParTranche: sem.tauxParTranche,
+        })),
       }
       : null,
   }

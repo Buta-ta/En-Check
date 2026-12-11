@@ -36,6 +36,14 @@ import {
 } from '../utils/overtimePresentation'
 import './HeuresSupplementaires.css'
 import PageHeader from '../components/PageHeader'
+import ConformiteTempsTravail from '../components/ConformiteTempsTravail'
+import RecalculBenin from '../components/RecalculBenin'
+import {
+  recalculerEntreprisesBenin,
+  construireChampsRectification,
+} from '../services/recalculEntreprisesBjn'
+import { appliquerRecalcul } from '../services/recalculPays'
+import { rectifierBulletin } from '../services/rectificationBulletins'
 import BlocAccesRefuse from '../components/BlocAccesRefuse'
 import FeatureService, { FEATURES } from '../services/featureService'
 import HolidayService from '../services/holidayService'
@@ -366,7 +374,10 @@ export default function HeuresSupplementaires() {
               }
             }),
           )
-          .filter((r) => r.totalSecondes > 0)
+          //  ⚠️ Un jour REFUSÉ reste visible même s'il n'a pas d'heures
+          //     calculables : le faire disparaître cacherait justement ce que
+          //     l'utilisateur doit corriger.
+          .filter((r) => r.totalSecondes > 0 || r.overtime?.refus)
           .sort(
             (a, b) =>
               (b.overtime.totalOvertimeSeconds || 0) -
@@ -432,11 +443,24 @@ export default function HeuresSupplementaires() {
     if (savingSettings) return
     setSavingSettings(true)
     try {
-      const success = await FeatureService.saveOvertimeSettings(
+      const resultat = await FeatureService.saveOvertimeSettings(
         enterpriseId,
         settingsForm,
       )
-      if (!success) throw new Error('save failed')
+
+      //  ⚖️ LE PLANCHER LÉGAL PARLE AVANT LE « OK » (round 149).
+      //  Un refus n'est pas une panne : c'est le pays qui impose un minimum.
+      //  On affiche le chiffre saisi, le plancher, et la source — jamais
+      //  « erreur lors de la sauvegarde », qui ferait croire à un bug.
+      if (resultat && resultat.ok === false) {
+        if (resultat.motif === 'sous_plancher_legal') {
+          toast.error(resultat.message, { duration: 9000 })
+        } else {
+          toast.error(resultat.message || 'Sauvegarde refusée.')
+        }
+        return
+      }
+
       toast.success('Paramètres sauvegardés')
       setOvertimeSettings({ ...settingsForm })
       setShowSettingsModal(false)
@@ -634,6 +658,39 @@ export default function HeuresSupplementaires() {
                 <strong className="ot-controle-mot">{etatControle.etiquette}</strong>
                 <span>{etatControle.raison}</span>
               </p>
+            )}
+            {/*  ⚠️ CE QUE LE PAYS EXIGE, FACE À CE QUE L'ENTREPRISE A RÉGLÉ.
+                 Le module existait avec 601 lignes de tests et aucun écran :
+                 une règle qui ne s'affiche pas ne protège personne. */}
+            {entrepriseActive?.country_code && overtimeSettings && (
+              <ConformiteTempsTravail
+                pays={entrepriseActive.country_code}
+                config={overtimeSettings}
+              />
+            )}
+            {/*  ⚖️ LE RECALCUL — RÉSERVÉ AU SUPER_ADMIN.
+                 ⚠️ Il réécrit la paie de TOUTES les entreprises béninoises :
+                    ce n'est pas une action d'entreprise, c'est une action de
+                    plateforme. Un administrateur d'entreprise ne voit même pas
+                    le bouton — et le service, lui, ne dépend pas de l'écran. */}
+            {admin?.role === 'super_admin' && (
+              <RecalculBenin
+                preparer={async () => {
+                  //  ⚠️ Aucune entreprise n'est passée : le périmètre vient du
+                  //     pays, pas de l'écran. C'est là que « ne concerne que
+                  //     les entreprises enregistrées au Bénin » est appliqué.
+                  return recalculerEntreprisesBenin()
+                }}
+                appliquer={(lignes) => appliquerRecalcul({
+                  lignes,
+                  rectifier: rectifierBulletin,
+                  regulariserBaisse: true,
+                  construireChamps: (l) => construireChampsRectification(l, {
+                    original: l.originalComplet || {},
+                    enterprise: entreprises.find((e) => e.id === l.enterpriseId) || {},
+                  }),
+                })}
+              />
             )}
             <OvertimeDashboard
               rows={overtimeData}

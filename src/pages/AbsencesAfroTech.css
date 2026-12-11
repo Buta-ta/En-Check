@@ -4058,3 +4058,41 @@ img.abs-pli-figure { border: 0 }
   .abs-motifs-suggestion { min-height: 44px; min-width: 44px }
   .abs-motifs-form-rang { grid-template-columns: minmax(0, 1fr) }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ⚖️ ROUND 176 — LE PLANCHER LÉGAL, SOUS LE TAUX D'ACQUISITION
+   ⚠️ Deux états seulement, et ils ne diffèrent que par la couleur : la
+      structure ne change pas, sinon l'écran saute quand on change un chiffre.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.abs-config-plancher {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  margin: 4px 0 2px;
+  border-left: 3px solid var(--abs-amber);
+  background: var(--abs-bg-soft);
+  border-radius: 0 8px 8px 0;
+}
+
+.abs-config-plancher--alerte {
+  border-left-color: var(--abs-coral);
+  background: var(--abs-bg-soft);
+}
+
+.abs-config-plancher-titre {
+  font-size: var(--charte-taille-micro);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.abs-config-plancher p {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.abs-config-plancher-source {
+  color: var(--abs-text-faint);
+  font-variant-numeric: tabular-nums;
+}

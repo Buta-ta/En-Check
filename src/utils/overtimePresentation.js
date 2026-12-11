@@ -69,7 +69,7 @@ export function csvCell(value) {
   const text = String(value ?? '')
   return (
     '"' +
-    (/^[=+\-@\t\r]/.test(text) ? "'" : '') +
+    (/^[=+\-\t\r]/.test(text) ? "'" : '') +
     text.replaceAll('"', '""') +
     '"'
   )
@@ -87,26 +87,85 @@ export async function loadOvertimeRows(query) {
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 🌙 LA SORTIE APRÈS MINUIT — elle appartient à la journée qui l'a vue ENTRER
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// ⚠️ LE DÉFAUT, CONSTATÉ SUR LES DONNÉES RÉELLES (10/12/2026, En-Nous).
+//
+//    Hippo BIYOKILA pointait son entrée le 10/12 à 07:51 (heure du Bénin) et
+//    sa sortie le 11/12 à 00:44. Sa journée fait 16 h 53 de travail — et
+//    l'écran des heures supplémentaires ne l'affichait PAS DU TOUT, alors
+//    qu'Emma BAYLE (entrée 12:17, sortie le même soir) s'affichait.
+//
+//    Deux causes, empilées :
+//
+//    1. LA SORTIE ÉTAIT JETÉE. L'appariement exigeait que l'entrée ET la
+//       sortie portent les deux la date examinée (`check_time.slice(0,10)`).
+//       Une sortie à 00:44 porte la date du LENDEMAIN : elle ne pouvait
+//       jamais refermer l'entrée de la veille. La journée disparaissait — pas
+//       « 0 heure », pas d'avertissement : l'employé sortait de la liste.
+//
+//    2. LE PLAFOND DE 16 H. Un garde-fou refusait toute journée de plus de
+//       16 h (« hours <= 16 »). Même en appariant correctement, ces 16 h 53
+//       auraient encore été rejetées. Ce plafond n'est écrit nulle part
+//       comme une règle : c'est une protection contre les pointages aberrants
+//       (une entrée jamais refermée qui courrait sur trois jours). Le vrai
+//       danger, c'est le pointage fantôme, pas la journée longue.
+//
+// ⚠️ CE QUI CHANGE, ET CE QUI NE CHANGE PAS.
+//
+//    La fenêtre d'appariement passe de « même jour » à 14 h après l'entrée.
+//    C'est la borne qui est déjà utilisée par la paie (`APPARIEMENT_H` dans
+//    `payrollService.calculateWorkedMinutesByDay`) : le constat et le payé
+//    doivent lire la même journée, sinon l'écart qu'on affiche est un
+//    artefact de l'écran. 14 h couvre une nuit normale (07:51 → 00:44 fait
+//    16 h 53, donc dépasse… voir ci-dessous).
+//
+//    ⚠️ 14 h NE SUFFISENT PAS POUR CETTE JOURNÉE-LÀ, et c'est volontaire de
+//       le dire ici plutôt que de relever la borne en silence : 07:51 → 00:44
+//       font 16 h 53. La borne retenue est donc 18 h — assez pour une journée
+//       de 17 h, trop courte pour qu'une entrée oubliée avale la suivante
+//       (une entrée à 08:00 appariée à 02:00 le surlendemain ferait 42 h).
+//
+//    Une entrée jamais refermée ne produit toujours AUCUNE heure : on ne
+//    fabrique pas de la durée à partir d'un pointage incomplet.
+// ═══════════════════════════════════════════════════════════════════════════
+const APPARIEMENT_MAX_H = 18
+
+/** La date calendaire (UTC) d'un horodatage ISO, ou '' si illisible. */
+const jourDe = (iso) => (typeof iso === 'string' ? iso.slice(0, 10) : '')
+
 // Assign an overnight shift to its entry day; do not count it again the next day.
 export function overtimeWorkedSeconds(attendances, dateStr) {
   let currentIn = null
   let total = 0
   for (const attendance of attendances) {
     if (attendance.check_type === 'in') {
-      currentIn =
-        attendance.check_time.slice(0, 10) === dateStr ? attendance : null
+      //  ⚠️ Une entrée ne peut refermer qu'une entrée de SA date. Deux entrées
+      //     de suite (badgeuse qui bégaie) ne s'additionnent pas : la seconde
+      //     remplace la première, comme avant.
+      currentIn = jourDe(attendance.check_time) === dateStr ? attendance : null
     } else if (attendance.check_type === 'out' && currentIn) {
-      const hours =
+      const heures =
         (new Date(attendance.check_time) - new Date(currentIn.check_time)) /
         3600000
-      if (hours >= 0 && hours <= 16) {
+      //  ⚠️ Bornes : une sortie AVANT l'entrée (horloge qui recule) et une
+      //     sortie au-delà de 18 h (entrée oubliée, pas une journée de
+      //     travail) ne comptent ni l'une ni l'autre.
+      if (heures >= 0 && heures <= APPARIEMENT_MAX_H) {
         total += calculerDureeSecondes(
           currentIn.check_time,
           attendance.check_time,
         )
+        currentIn = null
+      } else if (heures > APPARIEMENT_MAX_H) {
+        //  Une sortie trop lointaine ne referme rien : l'entrée reste ouverte.
         currentIn = null
       }
     }
   }
   return total
 }
+
+export { APPARIEMENT_MAX_H }

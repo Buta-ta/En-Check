@@ -33,22 +33,38 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  CITATIONS_BJ,
   ETATS,
+  LIMITES_BJ,
   MOTIFS_REFUS,
   REGIMES,
   REGLES,
   bilanParEtat,
+  comparerMontants,
+  manquesParPays,
   messageRefus,
   peutFinaliserBulletin,
   regleApplicable,
+  regleApplicableAvecHierarchie,
   reglesDuPays,
 } from '../../lib/reglesPays'
 
 // ───────────────────────────────────────────────────────────────────────────
-describe('aucun pays n’est validé — donc aucun calcul ne passe', () => {
-  it('le bilan ne compte AUCUN pays VERIFIE', () => {
+describe('un pays n’est exploitable que s’il est prouvé — jamais par défaut', () => {
+  it('le bilan ne compte VERIFIE que les pays dont le texte a été LU', () => {
+    //  ⚠️ Round 149 : le Bénin est passé de « rien d'utilisable » à deux
+    //  règles prouvées — la convention de 2005 (art. 66 lu intégralement,
+    //  donc `VERIFIE`) et le plancher légal de l'art. 147 (`PLANCHE_LEGAL`).
+    //  Le reste des 22 pays reste refusé : rien n'a été déverrouillé en bloc.
     const bilan = bilanParEtat()
-    expect(bilan.VERIFIE).toBe(0)
+    //  Un pays est compté dans son MEILLEUR état : le Bénin a une règle
+    //  VERIFIE (convention 2005) et une PLANCHE_LEGAL (art. 147) — il ne
+    //  compte donc QU'UNE fois, à VERIFIE.
+    expect(bilan.VERIFIE).toBe(1)
+    expect(bilan.PLANCHE_LEGAL).toBe(0)
+    expect(bilan.exploitables).toBe(1)
+    //  Et les 21 autres pays sont TOUJOURS refusés.
+    expect(bilan.total - bilan.exploitables).toBe(21)
   })
 
   it('les 22 pays de la page paie sont tous représentés', () => {
@@ -62,23 +78,35 @@ describe('aucun pays n’est validé — donc aucun calcul ne passe', () => {
     expect(pays.has('BEN')).toBe(false)
   })
 
-  it('le Bénin ne produit aucun calcul, ni 0 % ni 35 %', () => {
+  it('LE BÉNIN PRODUIT SES VRAIS TAUX — le plancher légal, pas un chiffre inventé', () => {
+    //  ⚠️ Round 149 — l'ancien test affirmait l'inverse. Il vérifiait
+    //  « aucun calcul, ni 0 % ni 35 % ». Or l'art. 147 du Code du travail
+    //  FIXE ce 35 % comme plancher : refuser de le payer, c'était refuser
+    //  d'appliquer la loi. Ce qui reste interdit, c'est d'INVENTER un taux.
     const { regle, motif } = regleApplicable({
       pays: 'BJ',
       date: '2026-10-24',
     })
-    expect(regle).toBeNull()
-    expect(motif).toBe(MOTIFS_REFUS.NON_VALIDEE)
+    expect(motif).toBeNull()
+    expect(regle).toBeTruthy()
+    expect(regle.montant.paliers).toEqual([
+      { jusqu_a_h: 48, majoration_pct: 12 },
+      { jusqu_a_h: null, majoration_pct: 35 },
+    ])
   })
 
-  it('un bulletin béninois ne peut pas être finalisé', () => {
-    expect(peutFinaliserBulletin({ pays: 'BJ', date: '2026-10-24' })).toBe(false)
+  it('un bulletin béninois peut être finalisé — sur le plancher légal', () => {
+    expect(peutFinaliserBulletin({ pays: 'BJ', date: '2026-10-24' })).toBe(true)
   })
 
-  it('aucun pays de la page paie ne peut être finalisé', () => {
+  it('les 21 pays non prouvés restent refusés — aucun n’a été débloqué en bloc', () => {
+    const refus = []
     for (const pays of new Set(REGLES.map((r) => r.pays))) {
-      expect(peutFinaliserBulletin({ pays, date: '2026-10-24' })).toBe(false)
+      if (pays === 'BJ') continue
+      const ok = peutFinaliserBulletin({ pays, date: '2026-10-24' })
+      if (!ok) refus.push(pays)
     }
+    expect(refus).toHaveLength(21)
   })
 })
 
@@ -95,8 +123,10 @@ describe('les refus disent POURQUOI', () => {
     expect(motif).toBe(MOTIFS_REFUS.PAYS_VIDE)
   })
 
-  it('une règle en conflit est signalée AMBIGUE ou NON_VALIDEE, jamais utilisée', () => {
-    const { regle, motif } = regleApplicable({ pays: 'BJ', date: '2026-10-24' })
+  it('une règle non prouvée est signalée NON_VALIDEE, jamais utilisée', () => {
+    //  Le Cameroun est `A_CONFIRMER` : ses chiffres sont des candidats,
+    //  pas des preuves. Il doit refuser, et dire lequel des deux motifs.
+    const { regle, motif } = regleApplicable({ pays: 'CM', date: '2026-10-24' })
     expect(regle).toBeNull()
     expect([MOTIFS_REFUS.NON_VALIDEE, MOTIFS_REFUS.AMBIGUE]).toContain(motif)
   })
@@ -243,7 +273,7 @@ describe('Côte d’Ivoire : le décret de 1996 est abrogé', () => {
 })
 
 // ───────────────────────────────────────────────────────────────────────────
-describe('Bénin : le code est tranché, le taux ne l’est pas', () => {
+describe('Bénin : le taux EST tranché, et le 30 % est écarté sur preuve', () => {
   const bene = reglesDuPays('BJ')
 
   it('les deux régimes existent séparément', () => {
@@ -253,22 +283,124 @@ describe('Bénin : le code est tranché, le taux ne l’est pas', () => {
     expect(convention).toBeTruthy()
   })
 
-  it('la règle légale est en CONFLIT, pas en A_CONFIRMER', () => {
+  it('la règle légale porte le PLANCHER LÉGAL, pas un conflit', () => {
+    //  Art. 147 : le Code ne fixe pas un tarif, il fixe un minimum et
+    //  délègue le taux à la convention. Sans convention, il s'applique seul.
     const legal = bene.find((r) => r.regime === REGIMES.LEGAL)
-    expect(legal.etat).toBe(ETATS.CONFLIT)
+    expect(legal.etat).toBe(ETATS.PLANCHE_LEGAL)
   })
 
-  it('les trois lectures du +35 % sont conservées, aucune n’est effacée', () => {
+  it('la convention de 2005 est VERIFIEE : son art. 66 a été lu', () => {
+    const convention = bene.find(
+      (r) =>
+        r.regime === REGIMES.CONVENTIONNEL &&
+        r.champ === 'temps_plein_non_agricole',
+    )
+    expect(convention.etat).toBe(ETATS.VERIFIE)
+    expect(convention.source_article).toContain('art. 66')
+    expect(convention.date_texte).toBe('2005-12-30')
+  })
+
+  it('les quatre lectures sont conservées, et le 30 % est marqué ÉCARTÉ', () => {
     const legal = bene.find((r) => r.regime === REGIMES.LEGAL)
-    expect(legal.variantes.length).toBeGreaterThanOrEqual(3)
     const taux = legal.variantes.map((v) => v.au_dela_de_48_h_pct)
     expect(taux).toContain(35)
+    //  On ne supprime pas la source qui a dit 30 % : on dit pourquoi elle
+    //  est écartée. Une variante effacée ne se vérifie plus.
     expect(taux).toContain(30)
+    const rejetee = legal.variantes.find((v) => v.au_dela_de_48_h_pct === 30)
+    expect(rejetee.retenue).toBe(false)
+    //  Les trois textes primaires disent 35 %.
+    const retenues = legal.variantes.filter((v) => v.retenue === true)
+    expect(retenues).toHaveLength(3)
+    expect(retenues.every((v) => v.au_dela_de_48_h_pct === 35)).toBe(true)
   })
 
-  it('le conflit est visible dans le commentaire, pas caché', () => {
+  it('le commentaire dit pourquoi 35 %, pas « refus de calcul »', () => {
     const legal = bene.find((r) => r.regime === REGIMES.LEGAL)
-    expect(legal.commentaire).toContain('Refus de calcul')
+    expect(legal.commentaire).toContain('PLANCHER LÉGAL')
+    expect(legal.commentaire).not.toContain('Refus de calcul')
+  })
+
+  it('les taux nuit / dimanche / férié suivent l’art. 147, pas une inversion', () => {
+    //  L'ancienne fiche portait dimanche = null et ferie = 100 %.
+    //  L'art. 147 : jour du dimanche ou d'un férié = 50 %, NUIT = 100 %.
+    const legal = bene.find((r) => r.regime === REGIMES.LEGAL)
+    expect(legal.montant.nuit_pct).toBe(50)
+    expect(legal.montant.dimanche_pct).toBe(50)
+    expect(legal.montant.ferie_pct).toBe(50)
+    expect(legal.montant.nuit_ferie_pct).toBe(100)
+  })
+})
+
+// ───────────────────────────────────────────────────────────────────────────
+describe('les branches : l’exception décale le SEUIL, jamais le taux', () => {
+  it('les employés de maison déclenchent à la 51e heure, pas à la 41e', () => {
+    //  Arrêté 026/MFPTRA du 14/04/1998 : 200 h/mois pour 173,33 h effectives,
+    //  soit 50 h/semaine par équivalence.
+    const maison = reglesDuPays('BJ').find((r) => r.champ === 'employes_de_maison')
+    expect(maison).toBeTruthy()
+    expect(maison.declenchement.seuil_hebdo_h).toBe(50)
+    //  Pas de seuil journalier dans l'arrêté : `null`, jamais 8.
+    expect(maison.declenchement.seuil_jour_h).toBeNull()
+  })
+
+  it('la branche ne baisse AUCUN taux par rapport au plancher légal', () => {
+    const maison = reglesDuPays('BJ').find((r) => r.champ === 'employes_de_maison')
+    const legal = reglesDuPays('BJ').find((r) => r.regime === REGIMES.LEGAL)
+    expect(maison.montant.paliers.at(-1).majoration_pct).toBe(35)
+    expect(maison.montant.nuit_pct).toBe(legal.montant.nuit_pct)
+    expect(maison.montant.nuit_ferie_pct).toBe(legal.montant.nuit_ferie_pct)
+  })
+
+  it('la branche n’est PAS utilisée pour le champ général', () => {
+    //  Deux champs différents ne doivent pas se confondre : un salarié
+    //  ordinaire ne relève pas de l'arrêté domestique.
+    const general = regleApplicable({
+      pays: 'BJ',
+      date: '2026-10-24',
+      champ: 'temps_plein_non_agricole',
+    })
+    expect(general.regle.declenchement.seuil_hebdo_h).toBe(40)
+  })
+})
+
+// ───────────────────────────────────────────────────────────────────────────
+describe('la hiérarchie des normes : le légal est un plancher', () => {
+  it('la loi et la convention béninoises donnent le MÊME taux', () => {
+    //  C'est le point qui rendait le « conflit » stérile : la convention de
+    //  2005 recopie l'art. 147. La question « y a-t-il une convention ? »
+    //  ne change donc rien au montant.
+    const { regle, surcharge } = regleApplicableAvecHierarchie({
+      pays: 'BJ',
+      date: '2026-10-24',
+    })
+    expect(regle.montant.paliers.at(-1).majoration_pct).toBe(35)
+    expect(regle.montant.nuit_ferie_pct).toBe(100)
+    //  À égalité, la convention l'emporte : elle est plus spécifique.
+    expect(surcharge).toBe(true)
+  })
+
+  it('un pays sans règle utilisable refuse, même en hiérarchie', () => {
+    const { regle } = regleApplicableAvecHierarchie({ pays: 'CM', date: '2026-10-24' })
+    expect(regle).toBeNull()
+  })
+
+  it('comparerMontants ne confond pas null et 0', () => {
+    //  « non établi » n'est pas « ne paie rien ». Si ce n'était pas le cas,
+    //  une convention muette sur la nuit passerait pour plus favorable.
+    expect(comparerMontants({ nuit_pct: null }, { nuit_pct: 0 })).toBe(-1)
+    expect(comparerMontants({ nuit_pct: 0 }, { nuit_pct: null })).toBe(1)
+    expect(comparerMontants({ nuit_pct: 50 }, { nuit_pct: 50 })).toBe(0)
+    expect(comparerMontants({ nuit_pct: 60 }, { nuit_pct: 50 })).toBe(1)
+  })
+
+  it('une convention plus favorable est retenue, une moins favorable écartée', () => {
+    const plancher = { paliers: [{ jusqu_a_h: null, majoration_pct: 35 }], nuit_pct: 50 }
+    const mieux = { paliers: [{ jusqu_a_h: null, majoration_pct: 50 }], nuit_pct: 50 }
+    const moins = { paliers: [{ jusqu_a_h: null, majoration_pct: 20 }], nuit_pct: 50 }
+    expect(comparerMontants(mieux, plancher)).toBe(1)
+    expect(comparerMontants(moins, plancher)).toBe(-1)
   })
 })
 
@@ -335,5 +467,58 @@ describe('le catalogue ne se modifie pas par accident', () => {
         expect(r.commentaire.length).toBeGreaterThan(0)
       }
     }
+  })
+})
+
+// ───────────────────────────────────────────────────────────────────────────
+describe('les textes sont cités, pas résumés', () => {
+  it('chaque taux de la règle béninoise a son article cité', () => {
+    const legal = reglesDuPays('BJ').find((r) => r.regime === REGIMES.LEGAL)
+    expect(legal.citations).toContain('art. 147')
+    for (const cle of legal.citations) {
+      expect(CITATIONS_BJ[cle]).toBeTruthy()
+      expect(CITATIONS_BJ[cle].texte.length).toBeGreaterThan(80)
+    }
+  })
+
+  it('l’art. 147 est cité VERBATIM, pas paraphrasé', () => {
+    //  La phrase qui fonde l'état `PLANCHE_LEGAL` : la loi ne fixe pas un
+    //  tarif, elle fixe un minimum et délègue le taux à la convention.
+    const t147 = CITATIONS_BJ['art. 147'].texte
+    expect(t147).toContain('ne peut être inférieur')
+    expect(t147).toContain('fixé par voie de convention')
+    expect(t147).toContain('41e à la 48e heure')
+    expect(t147).toContain('35 pour cent')
+    expect(t147).toContain('21 heures et 5 heures')
+  })
+
+  it('les plafonds viennent des art. 145 et 146, et en disent le sens', () => {
+    expect(CITATIONS_BJ['art. 146'].texte).toContain('soixante heures par semaine')
+    expect(CITATIONS_BJ['art. 146'].texte).toContain('douze heures par jour')
+    //  ⚠️ 240 h n'est PAS une interdiction : l'art. 145 subordonne le
+    //  dépassement à une autorisation de l'inspecteur.
+    expect(CITATIONS_BJ['art. 145'].texte).toContain('autorisation préalable')
+  })
+
+  it('LE BARÈME IVOIRIEN N’ENTRE PAS AU BÉNIN', () => {
+    //  15 % / 50 % / 60 % et « 75 h par trimestre » ont été publiés pour le
+    //  Bénin par deux sources secondaires. C'est le décret ivoirien 2024-898.
+    //  Ce test est la garde : si quelqu'un « met à jour » nos taux avec ces
+    //  chiffres, il échoue.
+    const legal = reglesDuPays('BJ').find((r) => r.regime === REGIMES.LEGAL)
+    const taux = legal.montant.paliers.map((p) => p.majoration_pct)
+    expect(taux).not.toContain(15)
+    expect(taux).not.toContain(50)
+    expect(taux).toEqual([12, 35])
+    expect(legal.montant.nuit_pct).not.toBe(60)
+    expect(legal.montant.dimanche_pct).not.toBe(60)
+  })
+
+  it('ce que la loi NE dit PAS reste null — jamais inventé', () => {
+    expect(LIMITES_BJ.seuil_journalier_legal).toBeNull()
+    expect(LIMITES_BJ.limite_hebdo_heures_sup).toBeNull()
+    expect(LIMITES_BJ.decompte_legal).toBe('hebdomadaire')
+    //  Et le fichier dit d'où viennent les chiffres qui traînent.
+    expect(LIMITES_BJ.source_des_chiffres_ivoiriens).toContain('2024-898')
   })
 })

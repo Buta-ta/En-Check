@@ -1399,3 +1399,61 @@
 .ot-bandeau-bogolan--bottom {
   margin-top: var(--charte-espace-5);
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ⚖️ LE CONSTAT HEBDOMADAIRE — la règle payée, à côté du journalier
+   ══════════════════════════════════════════════════════════════════════════
+   Il vit dans la colonne de gauche, sous le guide de calcul. Sa bordure
+   gauche rappelle qu'il tranche : c'est lui que le bulletin applique, pas
+   la table journalière du dessous. */
+.ot-hebdo {
+  margin-top: var(--charte-espace-4);
+  border-left: var(--charte-trait) solid var(--ot-accent, var(--charte-indigo));
+}
+.ot-hebdo h2 { margin-top: 0; }
+.ot-hebdo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--charte-taille-corps);
+  margin-bottom: var(--charte-espace-3);
+}
+.ot-hebdo-table th,
+.ot-hebdo-table td {
+  text-align: right;
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border-bottom: var(--charte-trait) solid var(--ot-bordure, var(--charte-bordure));
+  font-variant-numeric: tabular-nums;
+}
+.ot-hebdo-table thead th,
+.ot-hebdo-table tbody th,
+.ot-hebdo-table tfoot th { text-align: left; }
+.ot-hebdo-table thead th {
+  font-size: var(--charte-taille-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ot-muted);
+}
+.ot-hebdo-table tfoot th,
+.ot-hebdo-table tfoot td {
+  border-top: var(--charte-trait) solid var(--ot-encre, var(--charte-encre));
+  border-bottom: none;
+  font-weight: 600;
+}
+.ot-hebdo-ecart {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  color: var(--ot-muted);
+}
+.ot-hebdo-ecart strong { color: var(--ot-encre, var(--charte-encre)); }
+
+/* ⚖️ Un jour dont le planning ne permet pas de calculer : le motif passe
+   AVANT les chiffres, et il porte sa propre couleur. */
+.ot-refus {
+  margin: var(--charte-espace-2) 0 0;
+  padding: var(--charte-espace-3);
+  border-left: var(--charte-trait) solid var(--charte-alerte);
+  background: color-mix(in srgb, var(--charte-alerte) 8%, transparent);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
+}
+.ot-refus strong { display: block; }
