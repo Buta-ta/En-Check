@@ -45,3 +45,23 @@
 .einfo-adresse label { font-weight: 700; }
 .einfo-adresse input { width: 100%; min-height: 40px; padding: var(--charte-espace-2); background: var(--charte-surface); color: var(--charte-encre); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); font: inherit; }
 .einfo-adresse-actions { display: flex; flex-wrap: wrap; gap: var(--charte-espace-2); }
+
+/* Fiche personnelle en lecture seule, placée avant le registre de communications. */
+.einfo-dossier { min-width: 0; padding: var(--charte-espace-5); background: var(--charte-surface); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-carte); box-shadow: var(--charte-ombre-dure); }
+.einfo-dossier-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--charte-espace-3); margin-bottom: var(--charte-espace-4); }
+.einfo-dossier-title-wrap { display: flex; align-items: flex-start; gap: var(--charte-espace-3); }
+.einfo-dossier-title-wrap > svg { flex: 0 0 auto; margin-top: 3px; }
+.einfo-dossier-head h2 { margin: 0; font-size: var(--charte-taille-titre); }
+.einfo-dossier-head p { margin: var(--charte-espace-1) 0 0; color: var(--charte-douce); }
+.einfo-dossier-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--charte-espace-4); }
+.einfo-dossier-group { min-width: 0; padding: var(--charte-espace-4); border: var(--charte-bande-bordure) solid var(--charte-bordure); border-radius: var(--charte-rayon-carte); }
+.einfo-dossier-group h3 { margin: 0 0 var(--charte-espace-3); font-size: var(--charte-taille-corps); font-weight: 700; }
+.einfo-dossier-group dl { display: grid; gap: var(--charte-espace-2); margin: 0; }
+.einfo-dossier-field { display: grid; grid-template-columns: minmax(120px, .85fr) minmax(0, 1.15fr); gap: var(--charte-espace-3); padding-bottom: var(--charte-espace-2); border-bottom: var(--charte-bande-bordure) solid var(--charte-bordure); }
+.einfo-dossier-field:last-child { padding-bottom: 0; border-bottom: 0; }
+.einfo-dossier-field dt { color: var(--charte-douce); }
+.einfo-dossier-field dd { min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.einfo-dossier-state { padding: var(--charte-espace-4) 0; color: var(--charte-douce); }
+.einfo-dossier-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--charte-espace-3); padding: var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-erreur); border-radius: var(--charte-rayon-carte); }
+.einfo-dossier-error p { flex: 1 1 320px; margin: 0; }
+@media (max-width: 760px) { .einfo-dossier { padding: var(--charte-espace-4); } .einfo-dossier-groups { grid-template-columns: 1fr; } .einfo-dossier-group { padding: var(--charte-espace-3); } .einfo-dossier-field { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--charte-espace-2); } }

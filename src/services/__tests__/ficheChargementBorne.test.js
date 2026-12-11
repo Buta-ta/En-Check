@@ -6,14 +6,11 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 
 const page = readFileSync('src/pages/Employee360.jsx', 'utf8')
+const etapes = readFileSync('src/constants/employee360LoadingSteps.js', 'utf8')
 const ecran = readFileSync('src/components/EmployesLoadingScreen.jsx', 'utf8')
 
 const nomsSuivis = [...page.matchAll(/suivre\(\s*'([a-zA-Z]+)'/g)].map((m) => m[1])
-const blocGroupes = page.slice(
-  page.indexOf('export const ETAPES_CHARGEMENT_FICHE'),
-  page.indexOf('const NOMBRE_REQUETES_FICHE'),
-)
-const nomsGroupes = [...blocGroupes.matchAll(/requetes: \[([^\]]+)\]/g)]
+const nomsGroupes = [...etapes.matchAll(/requetes: \[([^\]]+)\]/g)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean))
 
 describe('Fiche employé — cohérence des données des cartes', () => {
