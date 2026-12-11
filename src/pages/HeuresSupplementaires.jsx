@@ -35,6 +35,8 @@ import {
   overtimeWorkedSeconds,
 } from '../utils/overtimePresentation'
 import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
+import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
+import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import './HeuresSupplementaires.css'
 import PageHeader from '../components/PageHeader'
 import ConformiteTempsTravail from '../components/ConformiteTempsTravail'
@@ -99,6 +101,26 @@ export default function HeuresSupplementaires() {
       : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
     const ent = (entreprises || []).find((e) => e.id === id)
     return plafondJournalierPays(ent?.country_code || null)
+  })()
+  /*  🚧 ROUND 186 — CE PAYS DÉCOMPTE-T-IL À LA SEMAINE ?
+      ⚠️ Quand oui, `daily_threshold` et `daily_threshold_major` n'ont plus
+         rien à déclencher : la paie compte à la semaine (art. 147), et laisser
+         ces deux champs dans le formulaire, c'est laisser croire qu'ils
+         changent quelque chose. Ils ne changent rien — et le `|| 8` de la
+         sauvegarde les réécrivait en plus à chaque enregistrement.
+      ⚠️ Le barème vient de la fiche pays, comme la paie. `baremePays.source`
+         vaut 'pays' quand le pays déclare vraiment ses taux : c'est la seule
+         preuve qui autorise à retirer les champs du formulaire. Un pays muet
+         garde son formulaire complet — on ne lui retire pas un réglage au nom
+         d'une règle qu'on n'a pas lue. */
+  const decompteHebdoPays = (() => {
+    const id = admin?.role === 'super_admin'
+      ? selectedEntrepriseId
+      : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+    const ent = (entreprises || []).find((e) => e.id === id)
+    if (!ent?.country_code) return null
+    const bareme = baremeHebdomadaire(reglesPays(ent.country_code, DOMAINE_HS))
+    return bareme.source === 'pays' ? bareme : null
   })()
   const [savingSettings, setSavingSettings] = useState(false)
   //  D'où vient le seuil ? `provenance.origine` ∈ entreprise | defaut_produit |
@@ -493,9 +515,26 @@ export default function HeuresSupplementaires() {
     if (savingSettings) return
     setSavingSettings(true)
     try {
+      /*  🚧 ROUND 186 — CE QUE L'ÉCRAN N'AFFICHE PAS NE S'ÉCRIT PAS.
+          ⚠️ `settingsForm` contient TOUJOURS `daily_threshold` : la lecture le
+             remplit avec les défauts fusionnés, même quand le champ a disparu
+             de l'écran parce que le pays décompte à la semaine. Le transmettre
+             tel quel aurait suffi à réécrire 8 en base à chaque sauvegarde —
+             le `|| 8` serait revenu par la porte du formulaire.
+          ⚠️ On retire donc explicitement les clés que cet écran ne montre pas
+             dans ce cas. Retirées du payload, elles ne sont pas écrites, et la
+             ligne en base garde la valeur qu'un humain a posée. */
+      const chargeUtile = decompteHebdoPays
+        ? Object.fromEntries(
+          Object.entries(settingsForm).filter(
+            ([cle]) => cle !== 'daily_threshold' && cle !== 'daily_threshold_major',
+          ),
+        )
+        : settingsForm
+
       const resultat = await FeatureService.saveOvertimeSettings(
         enterpriseId,
-        settingsForm,
+        chargeUtile,
       )
 
       //  ⚖️ LE PLANCHER LÉGAL PARLE AVANT LE « OK » (round 149).
@@ -869,55 +908,119 @@ export default function HeuresSupplementaires() {
               )}
             </div>
 
-            <div className="ot-rules-section">
-              <h3>Déclenchement</h3>
-              <div className="ot-champ">
-                <label className="ot-etiquette" htmlFor="ot-overtime_major_after_hours">
-                  Après combien d'heures sup (heures)
-                </label>
-                <input
-                  id="ot-overtime_major_after_hours"
-                  disabled={savingSettings}
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  max="8"
-                  value={settingsForm.overtime_major_after_hours ?? 2}
-                  onChange={(e) =>
-                    setSettingsForm({
-                      ...settingsForm,
-                      overtime_major_after_hours:
-                        e.target.value === '' ? '' : Number(e.target.value),
-                    })
-                  }
-                  className="ot-champ-cadre"
-                />
-                <span className="ot-aide">
-                  Ex: 2 → les 2 premières heures sup à taux normal, le reste à
-                  taux majoré
-                </span>
-              </div>
+            {decompteHebdoPays ? (
+              /*  🚧 ROUND 186 — UN PAYS QUI DÉCOMPTE À LA SEMAINE N'A RIEN À
+                  DÉCLENCHER AU JOUR.
 
-              <details>
-                <summary>Exemple de répartition par palier</summary>
-                <div className="ot-palier">
-                  <p className="ot-palier-titre">
-                    Aperçu du calcul (planning 08h-17h, 1h pause)
-                  </p>
-                  <p>0h → 8h = temps contractuel (pas de majoration)</p>
-                  <p className="ot-palier-nombre">
-                    8h → {8 + (settingsForm.overtime_major_after_hours ?? 2)}h =
-                    +{settingsForm.overtime_major_after_hours ?? 2}h à{' '}
-                    {settingsForm.rate_normal ?? 25}% (taux normal)
-                  </p>
-                  <p className="ot-palier-nombre">
-                    Au-delà de{' '}
-                    {8 + (settingsForm.overtime_major_after_hours ?? 2)}h = taux
-                    majoré {settingsForm.rate_major ?? 50}%
-                  </p>
+                  ⚠️ CE QUI ÉTAIT AFFICHÉ ICI. Un champ « après combien d'heures
+                     sup » et un exemple qui posait 8 h de travail contractuel
+                     EN DUR : « 0h → 8h = temps contractuel ». Au Bénin, la
+                     semaine légale est de 40 h (art. 142) et le décompte se fait
+                     sur la semaine (art. 147) : ce champ ne déclenchait rien du
+                     tout, et l'exemple décrivait une règle qui n'existe pas.
+                  ⚠️ Le champ n'est pas seulement masqué : il QUITTE le
+                     formulaire. Une valeur absente ne s'écrit pas, donc la ligne
+                     en base garde celle qu'un humain a posée — c'est la moitié
+                     du nettoyage du `|| 8`. */
+              <div className="ot-rules-section">
+                <h3>Déclenchement</h3>
+                <p className="ot-aide">
+                  Ce pays décompte les heures supplémentaires{' '}
+                  <strong>à la semaine</strong> : le déclenchement est le seuil
+                  hebdomadaire de {decompteHebdoPays.seuilHebdo} h
+                  {decompteHebdoPays.article ? ` (${decompteHebdoPays.article})` : ''},
+                  puis {decompteHebdoPays.tauxPalier1} % jusqu'à{' '}
+                  {decompteHebdoPays.palier1Jusqua} h et{' '}
+                  {decompteHebdoPays.tauxPalier2} % au-delà. Il n'y a pas de
+                  seuil journalier de déclenchement à régler : la journée n'est
+                  là que pour le plafond du dessus.
+                </p>
+                <p className="ot-aide">
+                  Une journée de 12 h dans une semaine de 36 h ne produit{' '}
+                  <strong>aucune heure supplémentaire</strong> : elle n'atteint
+                  pas le seuil de la semaine. C'est la paie qui a raison, et
+                  c'est elle qui est payée.
+                </p>
+              </div>
+            ) : (
+              <div className="ot-rules-section">
+                <h3>Déclenchement</h3>
+                <div className="ot-champ">
+                  <label className="ot-etiquette" htmlFor="ot-overtime_major_after_hours">
+                    Après combien d'heures sup (heures)
+                  </label>
+                  <input
+                    id="ot-overtime_major_after_hours"
+                    disabled={savingSettings}
+                    type="number"
+                    step="0.5"
+                    min="0.5"
+                    max="8"
+                    value={settingsForm.overtime_major_after_hours ?? 2}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        overtime_major_after_hours:
+                          e.target.value === '' ? '' : Number(e.target.value),
+                      })
+                    }
+                    className="ot-champ-cadre"
+                  />
+                  <span className="ot-aide">
+                    Ex: 2 → les 2 premières heures sup à taux normal, le reste à
+                    taux majoré
+                  </span>
                 </div>
-              </details>
-            </div>
+
+                {/*  ⚠️ L'EXEMPLE NE CODE PLUS « 8 h » EN DUR.
+                        Il lisait 8 h de travail contractuel alors que le seuil
+                        de l'entreprise est un réglage : un pays à 10 h voyait un
+                        exemple faux. On lit le seuil réellement enregistré, et
+                        quand il n'est pas connu, on le DIT au lieu d'inventer. */}
+                <details>
+                  <summary>Exemple de répartition par palier</summary>
+                  {(() => {
+                    const seuilJour = Number(settingsForm.daily_threshold)
+                    const majorApres = Number(
+                      settingsForm.overtime_major_after_hours ?? 2,
+                    )
+                    if (!Number.isFinite(seuilJour) || seuilJour <= 0) {
+                      return (
+                        <div className="ot-palier">
+                          <p className="ot-palier-titre">
+                            Aperçu indisponible
+                          </p>
+                          <p className="ot-aide">
+                            Aucun seuil journalier n'est enregistré pour cette
+                            entreprise : l'aperçu ne peut pas poser ses bornes
+                            sans les inventer.
+                          </p>
+                        </div>
+                      )
+                    }
+                    return (
+                      <div className="ot-palier">
+                        <p className="ot-palier-titre">
+                          Aperçu du calcul (seuil enregistré : {seuilJour} h)
+                        </p>
+                        <p>
+                          0h → {seuilJour}h = temps contractuel (pas de
+                          majoration)
+                        </p>
+                        <p className="ot-palier-nombre">
+                          {seuilJour}h → {seuilJour + majorApres}h = +{majorApres}h
+                          à {settingsForm.rate_normal ?? 25}% (taux normal)
+                        </p>
+                        <p className="ot-palier-nombre">
+                          Au-delà de {seuilJour + majorApres}h = taux majoré{' '}
+                          {settingsForm.rate_major ?? 50}%
+                        </p>
+                      </div>
+                    )
+                  })()}
+                </details>
+              </div>
+            )}
 
             <div className="ot-rules-section">
               <h3>Majorations</h3>

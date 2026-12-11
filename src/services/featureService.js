@@ -664,8 +664,6 @@ class FeatureService {
     const dataToSave = {
       enterprise_id: enterpriseId,
       calculation_mode: settings.calculation_mode || 'daily',
-      daily_threshold: parseFloat(settings.daily_threshold) || 8,
-      daily_threshold_major: parseFloat(settings.daily_threshold_major) || 10,
       overtime_major_after_hours: parseFloat(settings.overtime_major_after_hours) || 2,
       rate_normal: parseFloat(settings.rate_normal) || 25,
       rate_major: parseFloat(settings.rate_major) || 50,
@@ -675,6 +673,38 @@ class FeatureService {
       auto_calculate: settings.auto_calculate ?? true,
       require_approval: settings.require_approval ?? false,
       updated_at: maintenant.toISOString(),
+    }
+
+    /*  🚧 ROUND 186 — LE `|| 8` EST PARTI.
+
+        ⚠️ CE QU'IL FAISAIT. `parseFloat(settings.daily_threshold) || 8`
+           écrivait 8 à CHAQUE sauvegarde, y compris quand le formulaire ne
+           contenait pas le champ. Un seuil qu'on croit avoir choisi revenait à
+           8 sans que personne ne l'ait touché, et il devenait impossible de
+           distinguer une décision d'un défaut du produit.
+
+        ⚠️ POURQUOI ON N'ÉCRIT PAS `null` NON PLUS. La colonne est
+           `numeric NOT NULL DEFAULT 8.00` : y écrire `null` fait échouer la
+           sauvegarde entière — donc perdre aussi les taux et le plafond
+           enregistrés dans le même geste. Un nettoyage qui casse l'écran n'est
+           pas un nettoyage.
+
+        ⚠️ LA RÈGLE, MAINTENANT : `daily_threshold` et `daily_threshold_major`
+           ne s'écrivent QUE si le formulaire les porte. Absents, la ligne en
+           base garde sa valeur — celle qu'un humain a saisie ou que la
+           migration a posée. L'écran, lui, n'affiche plus ces seuils pour un
+           pays qui décompte à la semaine (voir HeuresSupplementaires.jsx) :
+           le champ a quitté le formulaire, la valeur ne bouge plus.
+
+        ⚠️ Un champ transmis VIDE (`''`) est une décision d'effacement, et elle
+           ne peut pas aboutir sur une colonne NOT NULL : on refuse de l'écrire
+           et on laisse la valeur. Le prochain écran qui voudra un vrai
+           effacement devra d'abord rendre la colonne nullable, avec une
+           migration — pas en douce depuis un formulaire. */
+    for (const cle of ['daily_threshold', 'daily_threshold_major']) {
+      if (settings[cle] === undefined || settings[cle] === null || settings[cle] === '') continue
+      const valeur = Number(settings[cle])
+      if (Number.isFinite(valeur) && valeur > 0) dataToSave[cle] = valeur
     }
 
     //  La case d'alerte suit la même règle : elle ne s'écrit que si l'écran

@@ -21,6 +21,7 @@ import {
 import { overtimeEmployees, overtimeChart } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire, controlerSemaines } from '../lib/decompteHebdomadaire'
+import { cumulSemaineParJour } from '../lib/cumulSemaineParJour'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
@@ -182,6 +183,19 @@ export default function OvertimeDashboard({
     onSettings()
   }
   const employees = overtimeEmployees(rows)
+
+  /*  🚧 ROUND 186 — « CE JOUR-LÀ, DANS SA SEMAINE ».
+      ⚠️ Le tableau du dessous liste des JOURNÉES. Une journée de 16 h 53 y
+         paraissait porter « 8 h 53 d'heures sup » alors que la semaine entière
+         n'en paie que 2 h 27. Le chiffre n'était pas faux au jour près : il
+         était faux comme réponse à la question qu'on se pose devant un
+         bulletin. Chaque journée porte donc maintenant le cumul de SA semaine.
+      ⚠️ Le cumul se lit sur TOUTES les lignes chargées, pas sur l'employé
+         filtré : une semaine compte ce qu'elle a porté, pas ce qu'on regarde. */
+  const cumuls = cumulSemaineParJour(
+    rows.map((r) => ({ dateStr: r.dateStr, totalSecondes: r.totalSecondes })),
+  )
+
   const visible = employees.filter(({ employee: e }) =>
     `${e.first_name} ${e.last_name} ${e.matricule || ''}`
       .toLocaleLowerCase('fr')
@@ -667,6 +681,36 @@ export default function OvertimeDashboard({
                           ? ` · ${day.holidayName || 'Jour férié'}`
                           : ''}
                       </h3>
+                      {/*  🚧 ROUND 186 — LE CUMUL DE LA SEMAINE, SUR CHAQUE JOUR.
+                              ⚠️ Sans cette ligne, une journée de 16 h 53 affiche
+                                 « 8 h 53 d'heures sup » et l'employeur croit
+                                 devoir 8 h 53 : la paie en paie 2 h 27, parce
+                                 qu'elle compte à la semaine.
+                              ⚠️ On ne remplace PAS le détail par le total : la
+                                 journée hors plafond doit rester visible. */}
+                      {(() => {
+                        const cumul = cumuls.parJour.get(day.dateStr)
+                        if (!cumul) return null
+                        return (
+                          <p className="ot-cumul-semaine">
+                            <span className="ot-cumul-libelle">Semaine du</span>{' '}
+                            <strong>{formaterDateCourte(cumul.debut)}</strong>
+                            {' '}au{' '}
+                            <strong>{formaterDateCourte(cumul.fin)}</strong>
+                            {' · '}
+                            <strong>{duration(cumul.cumulSemaine)}</strong>
+                            {' '}travaillées
+                            {cumul.partiel ? (
+                              <span className="ot-cumul-partiel">
+                                {' '}— semaine incomplète : {cumul.joursFournis} jour
+                                {cumul.joursFournis > 1 ? 's' : ''} chargé
+                                {cumul.joursFournis > 1 ? 's' : ''} sur 7. Le
+                                décompte porte sur la semaine entière en paie.
+                              </span>
+                            ) : null}
+                          </p>
+                        )
+                      })()}
                       {/*  ⚖️ LE SEUIL RÉSOLU SE DIT AVANT LES CHIFFRES.
                               Quand le planning est incomplet, le calcul ne
                               s'arrête plus : il applique le seuil de
