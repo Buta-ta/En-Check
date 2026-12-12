@@ -131,11 +131,30 @@ describe('4. ⚠️ Rien à signaler n’est PAS une attestation de conformité'
 })
 
 describe('5. Aucune génération de document — la ligne rouge de R4', () => {
-  it('aucun bouton, aucun lien de téléchargement, aucun modèle', async () => {
+  /*  ⚠️ CE TEST EXIGEAIT « AUCUN `<a>` », ET C'ÉTAIT UN RACCOURCI.
+      L'intention de R4 n'est pas « pas de lien » : c'est « aucun document
+      produit, aucun modèle à imprimer, rien à télécharger ». Le round 199 a
+      ajouté un lien vers la page de DOCUMENTATION — un lien interne, qui ne
+      produit aucun fichier. Interdire tout `<a>` aurait fait échouer ce test
+      pour une raison qui n'a rien à voir avec sa ligne rouge, et la tentation
+      aurait été de le supprimer. On le rend donc PRÉCIS au lieu de l'élargir
+      ou de le jeter : chaque lien doit mener à la documentation, et aucun ne
+      doit télécharger quoi que ce soit. */
+  it('aucun bouton, aucun téléchargement, aucun modèle', async () => {
     await rendre({ codePays: 'BJ', contrat: { contract_type: 'CDD' } })
     expect(host.querySelectorAll('button').length).toBe(0)
-    expect(host.querySelectorAll('a').length).toBe(0)
     expect(texte()).not.toMatch(/télécharger|imprimer|générer|modèle/i)
+  })
+
+  it('⚠️ les seuls liens mènent à la documentation — aucun ne produit un fichier', async () => {
+    await rendre({ codePays: 'BJ', contrat: { contract_type: 'CDD' } })
+    const liens = [...host.querySelectorAll('a')]
+    expect(liens.length).toBeGreaterThan(0)
+    for (const lien of liens) {
+      expect(lien.getAttribute('href')).toMatch(/^\/documentation/)
+      expect(lien.hasAttribute('download')).toBe(false)
+      expect(lien.getAttribute('target')).not.toBe('_blank')
+    }
   })
 })
 

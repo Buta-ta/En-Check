@@ -1,4 +1,5 @@
 import Signaux from './pages/Signaux'
+import Documentation from './pages/Documentation'
 import AdminMfaRequired from './pages/AdminMfaRequired'
 import { redirectForMfaObligation } from './services/adminMfaObligation'
 import { adminPasswordChangeRequired } from './services/adminPasswordCheckpoint'
@@ -420,6 +421,16 @@ function App() {
           <Route path="/signaux" element={
             <AdminRoute>
               <Signaux />
+          {/*  📚 LA PAGE DE DOCUMENTATION.
+               ⚠️ Accessible à tout compte connecté : c'est une explication du
+               produit, pas une donnée d'entreprise. La garder derrière un rôle
+               obligerait un administrateur à demander la réponse à quelqu'un
+               d'autre pour comprendre son propre écran. */}
+          <Route path="/documentation" element={
+            <AdminRoute>
+              <Documentation />
+            </AdminRoute>
+          } />
             </AdminRoute>
           } />
           {/* La paie et la fiscalité ne font plus qu'une page.

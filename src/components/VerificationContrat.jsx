@@ -22,6 +22,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { controlerContrat, TYPES_CONTRAT } from '../lib/contratTravail'
+import EnSavoirPlusDoc from './EnSavoirPlusDoc'
+import { AIDE } from '../data/aide'
 import './VerificationContrat.css'
 
 const NIVEAUX = {
@@ -64,10 +66,15 @@ export default function VerificationContrat({
         Vérification du contrat
       </h4>
 
-      <p className="vc-soustitre">
-        Le produit ne rédige pas de contrat : il confronte ce que vous avez
-        saisi aux textes, et cite l’article quand il parle.
-      </p>
+      {/*  📚 La phrase de l'écran et la note de documentation sortent du MÊME
+          objet (`AIDE.CONTRAT_VERIFICATION`) : elles ne peuvent pas se
+          contredire. Le détail a quitté cet écran pour `/documentation`. */}
+      <EnSavoirPlusDoc
+        entree={AIDE.CONTRAT_VERIFICATION}
+        quand="toujours"
+        titre="Ce que la vérification ne couvre pas"
+        className="vc-soustitre"
+      />
 
       {type?.libelle && (
         <p className="vc-type">
@@ -107,18 +114,28 @@ export default function VerificationContrat({
          * pas dans le produit), et il ne connaît pas les clauses. Écrire
          * « aucun point relevé » est vrai ; écrire « conforme » ne l'est pas.
          */
-        <p className="vc-rien">
-          Aucun point relevé sur les champs saisis. Ce n’est pas une
-          attestation de conformité du contrat : le produit ne lit pas le
-          document signé, il ne vérifie que les données de cette fiche.
-        </p>
+        /*  🔴 LA PHRASE LA PLUS IMPORTANTE DE CE COMPOSANT — ET ELLE EST
+            MAINTENANT COUPÉE EN DEUX, VOLONTAIREMENT.
+            · la phrase courte reste visible : « aucun point relevé » ;
+            · la portée (« ce n'est pas une attestation ») est repliée juste
+              dessous, et elle n'est jamais absente ;
+            · la note complète est à `/documentation?article=contrat.verification`.
+            ⚠️ Le mot « attestation » n'a pas bougé : un test le vérifie. */
+        <EnSavoirPlusDoc
+          entree={AIDE.CONTRAT_VERIFICATION}
+          quand="aucun_point"
+          titre="Pourquoi ce n’est pas une attestation"
+          className="vc-rien"
+        />
       )}
 
       {resultat.sourceLue === false && (
-        <p className="vc-inconnu">
-          Aucune règle de contrat n’est connue pour ce pays : le produit ne
-          contrôle rien. C’est une ignorance, pas une autorisation.
-        </p>
+        <EnSavoirPlusDoc
+          entree={AIDE.CONTRAT_VERIFICATION}
+          quand="sans_regle"
+          titre="Ce que « non lue » veut dire"
+          className="vc-inconnu"
+        />
       )}
     </section>
   )

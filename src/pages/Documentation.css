@@ -1,0 +1,263 @@
+/* src/pages/Documentation.css
+   ═══════════════════════════════════════════════════════════════════════════
+   📚 LA PAGE DE DOCUMENTATION
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Le registre du produit : papier ivoire, encre, filets, aucune ombre
+      portée. Une page de référence se lit, elle ne se parcourt pas — d'où une
+      colonne étroite et une mesure de ligne bornée à 68 caractères.
+   ⚠️ Aucune couleur en dur : les valeurs viennent des jetons `--charte-*`
+      quand ils existent, avec le repli de la charte en second. */
+
+.doc-page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  color: var(--charte-encre, #1a1a1a);
+  line-height: 1.6;
+}
+
+.doc-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 2px solid var(--charte-encre, #1a1a1a);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.doc-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.2px;
+}
+
+.doc-sous-titre {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 62ch;
+}
+
+.doc-retour {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--charte-encre, #1a1a1a);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.doc-retour:hover,
+.doc-retour:focus-visible {
+  background: var(--charte-encre, #1a1a1a);
+  color: var(--charte-surface, #fbf4e9);
+}
+
+/* ⚠️ La portée de la page n'est pas une note de bas de page : elle est en
+   haut, avant les sujets. Un lecteur doit savoir ce qu'il ne trouvera pas
+   AVANT de le chercher. */
+.doc-avertissement {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--charte-douce, #8a8a8a);
+  background: var(--charte-surface-2, #f5efe4);
+  font-size: 12.5px;
+}
+
+.doc-avertissement svg { flex: none; margin-top: 3px; }
+
+.doc-filtre {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+
+.doc-filtre label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--charte-douce, #5b5b5b);
+}
+
+.doc-filtre input {
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--charte-encre, #1a1a1a);
+  background: transparent;
+  color: inherit;
+  max-width: 380px;
+}
+
+.doc-domaine { margin-bottom: 28px; }
+
+.doc-domaine-titre {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--charte-encre, #1a1a1a);
+  padding-bottom: 5px;
+}
+
+.doc-article {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--charte-trait, #d8d0c4);
+  background: var(--charte-surface, #fbf4e9);
+  /*  ⚠️ La cible de défilement laisse respirer le titre sous l'en-tête fixe. */
+  scroll-margin-top: 72px;
+}
+
+.doc-article-ouverte {
+  border-left: 3px solid var(--charte-encre, #1a1a1a);
+}
+
+.doc-article-titre { margin: 0 0 6px; font-size: 15px; }
+
+.doc-article-bouton {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+}
+
+.doc-article-bouton:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+.doc-chevron { flex: none; transition: transform 120ms ease; }
+.doc-chevron-ouvert { transform: rotate(90deg); }
+
+.doc-resume {
+  margin: 0 0 10px 20px;
+  font-size: 13px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 68ch;
+}
+
+.doc-constats { margin: 0 0 0 20px; }
+
+.doc-constat { margin-bottom: 8px; }
+
+.doc-constat dt {
+  font-size: 12.5px;
+  font-weight: 600;
+  max-width: 68ch;
+}
+
+/*  ⚠️ LA PORTÉE SE DISTINGUE DU CONSTAT, PAS DE LA MÊME VOIX.
+   Elle dit ce que le produit NE fait PAS ; la mettre au même poids visuel que
+   le constat ferait hésiter sur ce qui est promis et ce qui ne l'est pas. */
+.doc-constat dd {
+  margin: 2px 0 0 14px;
+  padding-left: 10px;
+  border-left: 2px solid var(--charte-trait, #d8d0c4);
+  font-size: 12px;
+  font-style: italic;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 64ch;
+}
+
+.doc-detail { margin: 12px 0 0 20px; }
+
+.doc-detail h4,
+.doc-sources h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--charte-douce, #5b5b5b);
+}
+
+.doc-detail p {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  max-width: 68ch;
+}
+
+.doc-sources { margin: 12px 0 0 20px; }
+
+.doc-sources ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12.5px;
+  max-width: 68ch;
+}
+
+.doc-sources li { margin-bottom: 6px; }
+
+.doc-source-ref { color: var(--charte-douce, #5b5b5b); font-style: italic; }
+
+.doc-sources-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 64ch;
+}
+
+.doc-verifie {
+  margin: 12px 0 0 20px;
+  font-size: 11.5px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 64ch;
+}
+
+.doc-verifie-titre { font-weight: 600; }
+
+.doc-vide {
+  font-size: 13px;
+  color: var(--charte-douce, #5b5b5b);
+}
+
+.doc-lien {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  color: inherit;
+}
+
+.doc-pied {
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 1px solid var(--charte-trait, #d8d0c4);
+  font-size: 11.5px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 68ch;
+}
+
+@media (max-width: 640px) {
+  .doc-entete { flex-direction: column; }
+  .doc-resume,
+  .doc-constats,
+  .doc-detail,
+  .doc-sources,
+  .doc-verifie { margin-left: 0; }
+}
