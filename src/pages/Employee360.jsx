@@ -25,14 +25,14 @@ import { useTheme } from '../contexts/ThemeContext'
 import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import EmployeeChangeHistory from '../components/EmployeeChangeHistory'
-import EmployeeDocumentsSection from '../components/EmployeeDocumentsSection'
+import EmployeeDocumentsModal from '../components/EmployeeDocumentsModal'
 import EmployeeProfileCorrectionAdminSection from '../components/EmployeeProfileCorrectionAdminSection'
 import BadgeEmploye from '../components/BadgeEmploye'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import {
   AlertTriangle, ArrowLeft, CalendarRange, ChevronLeft, ChevronRight,
-  Clock, Coffee, Globe, IdCard, LogIn, LogOut, Mail, Phone, QrCode,
+  Clock, Coffee, FolderOpen, Globe, IdCard, LogIn, LogOut, Mail, Phone, QrCode,
   Timer, UserCog, UserRound,
 } from 'lucide-react'
 import {
@@ -243,6 +243,8 @@ export default function Employee360() {
   const [parametres] = useSearchParams()
   const [modalFiche, setModalFiche] = useState(() => parametres.get('completer') === '1')
   const [historiqueRevision, setHistoriqueRevision] = useState(0)
+  const [documentsRhOuvert, setDocumentsRhOuvert] = useState(false)
+  const fermerDocumentsRh = useCallback(() => setDocumentsRhOuvert(false), [])
   const [badgeOuvert, setBadgeOuvert] = useState(false)
   const [periode, setPeriode] = useState('mois') // « mois » | « annee » — le sélecteur de l'activité
   const rechargementRef = useRef(0)
@@ -976,6 +978,16 @@ suivre('taches',
             <button type="button" className="e360-bouton" onClick={() => setModalFiche(true)}>
               <UserCog size={14} /> Modifier
             </button>
+            <button
+              type="button"
+              className="e360-bouton"
+              onClick={() => setDocumentsRhOuvert(true)}
+              aria-haspopup="dialog"
+              aria-expanded={documentsRhOuvert}
+              disabled={!employee}
+            >
+              <FolderOpen size={14} /> Documents RH
+            </button>
             {employee?.qr_token && (
               <button type="button" className="e360-bouton is-primaire" onClick={() => setBadgeOuvert(true)}>
                 <QrCode size={14} /> Badge QR
@@ -1402,13 +1414,6 @@ suivre('taches',
 
               <EmployeeProfileCorrectionAdminSection employeeId={employee?.id} />
 
-              <EmployeeDocumentsSection
-                employeeId={employee?.id}
-                enterpriseId={employee?.enterprise_id}
-                adminId={admin?.id}
-                enterpriseCountryCode={entreprise?.country_code}
-              />
-
               {d.modules.taches && (
                 <section className="e360-carte e360-carte--sable" aria-label="Tâches">
                   <h3 className="e360-carte-titre">
@@ -1473,6 +1478,16 @@ suivre('taches',
             setHistoriqueRevision((value) => value + 1)
             if (entreprise) charger(employee, entreprise)
           }}
+        />
+      )}
+
+      {documentsRhOuvert && employee && (
+        <EmployeeDocumentsModal
+          employeeId={employee.id}
+          enterpriseId={employee.enterprise_id}
+          adminId={admin?.id}
+          enterpriseCountryCode={entreprise?.country_code}
+          onClose={fermerDocumentsRh}
         />
       )}
 

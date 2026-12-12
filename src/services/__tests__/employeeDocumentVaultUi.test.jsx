@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import EmployeeDocuments from '../../pages/employee/EmployeeDocuments'
 import EmployeeDocumentsSection from '../../components/EmployeeDocumentsSection'
+import EmployeeDocumentsModal from '../../components/EmployeeDocumentsModal'
 
 const mocks = vi.hoisted(() => ({
   getEmployee: vi.fn(),
@@ -94,6 +95,21 @@ const changerValeur = (element, property, value) => {
 }
 
 describe('coffre RH — interface administration', () => {
+  it('ouvre le coffre dans une modale accessible et la ferme avec Échap', async () => {
+    const onClose = vi.fn()
+    await render(<EmployeeDocumentsModal employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" enterpriseCountryCode="BJ" onClose={onClose} />)
+    const dialog = document.body.querySelector('[role="dialog"][aria-modal="true"]')
+    expect(dialog).toBeTruthy()
+    expect(dialog.getAttribute('aria-labelledby')).toBe('ehr-documents-title')
+    expect(dialog.textContent).toContain('Coffre privé du dossier salarié · dossiers configurables')
+    expect(dialog.querySelector('.ehr-folder-manager').open).toBe(true)
+    expect(dialog.textContent).toContain('Configurer les dossiers')
+    expect(dialog.querySelector('[data-ehr-modal-close]')).toBeTruthy()
+
+    await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
   it('dépose un document avec catégorie, échéance et visibilité explicitement choisies', async () => {
     await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" enterpriseCountryCode="BJ" />)
     const input = host.querySelector('input[type="file"]')

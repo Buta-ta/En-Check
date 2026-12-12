@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Archive, CalendarClock, Eye, FileText, FolderOpen, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { Archive, CalendarClock, Eye, FileText, FolderOpen, RefreshCw, Trash2, Upload, X } from 'lucide-react'
 import StorageDocumentLink from './StorageDocumentLink'
 import {
   HR_DOCUMENT_CATEGORIES,
@@ -43,7 +43,7 @@ function CarteContexteJuridique({ contexte }) {
   )
 }
 
-export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adminId, enterpriseCountryCode }) {
+export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adminId, enterpriseCountryCode, onClose, foldersOpenInitially = false }) {
   const [documents, setDocuments] = useState([])
   const [folders, setFolders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -249,9 +249,12 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
       <header className="ehr-documents-head">
         <div className="ehr-documents-icon"><FileText size={18} /></div>
         <div><h3 id="ehr-documents-title">Documents RH</h3><p>Coffre privé du dossier salarié · dossiers configurables</p></div>
-        <button type="button" className="ehr-refresh" onClick={load} disabled={loading || saving || bulkBusy} aria-label="Actualiser les documents RH">
-          <RefreshCw size={15} />
-        </button>
+        <div className="ehr-documents-head-actions">
+          <button type="button" className="ehr-refresh" onClick={load} disabled={loading || saving || bulkBusy} aria-label="Actualiser les documents RH">
+            <RefreshCw size={15} />
+          </button>
+          {onClose && <button type="button" className="ehr-modal-fermer" onClick={onClose} aria-label="Fermer les documents RH" data-ehr-modal-close><X size={18} /></button>}
+        </div>
       </header>
 
       {error && <p className="ehr-error" role="alert">{error}</p>}
@@ -276,7 +279,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
         <button className="ehr-submit" type="submit" disabled={!file || saving || !activeFolders.length}><Upload size={15} />{saving ? 'Dépôt privé…' : 'Ajouter au dossier'}</button>
       </form>
 
-      <details className="ehr-folder-manager">
+      <details className="ehr-folder-manager" open={foldersOpenInitially || undefined}>
         <summary><FolderOpen size={15} /> Configurer les dossiers</summary>
         <p>Créez des dossiers et sous-dossiers (un niveau), fixez une visibilité par défaut et, si nécessaire, imposez une échéance configurée par l’entreprise. Ces réglages ne sont pas déduits du droit du pays; une échéance n’entraîne aucune suppression automatique.</p>
         <form className="ehr-folder-form" onSubmit={createFolder}>
