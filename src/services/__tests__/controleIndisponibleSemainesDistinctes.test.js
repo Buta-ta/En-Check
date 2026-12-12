@@ -49,8 +49,17 @@ describe('🗓️ semaines à venir et semaine commencée ne se mélangent pas',
 
   it('la semaine COMMENCÉE n’est jamais dite « pas encore commencée »', () => {
     //  Elle est nommée, et son sort est le bon : commencée, pas finie.
+    //
+    //  ⚠️ LA FORMULATION A CHANGÉ (13/12/2026). « L'autre semaine, du 7 déc. au
+    //  13 déc., a commencé mais n'est pas encore finie » obligeait le lecteur à
+    //  comprendre un enchaînement (« l'autre ») avant de savoir de quoi on
+    //  parlait. Désormais la phrase se suffit : « La semaine du 7 déc. au
+    //  13 déc. n'est pas encore terminée. » L'assertion vérifie donc le SENS
+    //  (nommée + non terminée + jamais « pas encore commencée ») et non les
+    //  mots d'hier.
     expect(etat.raison).toMatch(/du 7 déc\. au 13 déc\./)
-    expect(etat.raison).toMatch(/a commencé mais n’est pas encore finie/)
+    expect(etat.raison).toMatch(/n’est pas encore terminée/)
+    expect(etat.raison).not.toMatch(/du 7 déc\. au 13 déc\. n’a pas encore commencé/)
     //  Le défaut : « la semaine du 14 ... et du 7 ... » fondues ensemble.
     expect(etat.raison).not.toMatch(/du 14 déc\. au 20 déc\.,? et du 7 déc\./)
   })

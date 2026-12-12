@@ -853,6 +853,26 @@ export default function Employes() {
     setShowModal(true)
   }
 
+  /*  ⚠️ CLIQUER UNE AUTRE PERSONNE DANS L'ORGANIGRAMME NE DOIT PAS FERMER
+      LE PANNEAU DE RATTACHEMENT.
+   *
+   *  Le geste naturel, quand on rattache X, est de vouloir vérifier qui est Y
+   *  avant de le choisir : on clique sa carte. La première version appelait
+   *  `ouvrirLiaison`, qui remet le drapeau à `true` et ouvre la fiche
+   *  ailleurs — on perdait le travail commencé, et l'organigramme se
+   *  refermait (constat du 13/12/2026).
+   *
+   *  Ici on change UNIQUEMENT la personne affichée : la fiche reste ouverte,
+   *  l'organigramme se referme (il a fait son office), et le panneau de
+   *  rattachement reste celui qu'on avait ouvert. */
+  const changerFicheDepuisOrganigramme = (employee) => {
+    setEditingEmployee(employee)
+    setShowModal(true)
+    //  On ne touche pas à `liaisonALOuverture` : c'est lui qui porte l'état
+    //  du panneau. Le remettre à `false` refermerait le rattachement.
+    setOrganigrammeModal(null)
+  }
+
   const handleShowBadge = (employee) => { setBadgeEmployee(employee); setShowBadge(true) }
 
   const initiateDelete = (employee) => { setEmployeeToDelete(employee); setShowDeleteModal(true) }
@@ -2367,6 +2387,10 @@ export default function Employes() {
             }}
             onSaved={() => loadData(admin)}
             onOpenOrganigramme={ouvrirOrganigramme}
+            /*  Un clic sur une carte de l'organigramme (ouvert DEPUIS la
+               fiche) change la fiche affichée sans refermer le panneau de
+               rattachement en cours. */
+            onVoirFiche={changerFicheDepuisOrganigramme}
             ouvreLiaison={liaisonALOuverture}
           />
         )}
@@ -2374,6 +2398,7 @@ export default function Employes() {
         {organigrammeModal && (
           <OrganigrammeModal
             enterpriseId={organigrammeModal.enterpriseId}
+            nomEntreprise={(entreprises.find((e) => e.id === organigrammeModal.enterpriseId) || {}).name || ''}
             employes={employes}
             initialEmployeeId={organigrammeModal.initialEmployeeId}
             onClose={fermerOrganigramme}
@@ -2383,6 +2408,7 @@ export default function Employes() {
                règle, avec le bouton organigramme à côté. Une seule maison
                pour régler, une seule pour voir. */
             onLiaison={ouvrirLiaison}
+            onVoirFiche={changerFicheDepuisOrganigramme}
             onChanged={() => loadData(admin)}
           />
         )}

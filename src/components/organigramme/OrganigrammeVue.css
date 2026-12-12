@@ -333,6 +333,15 @@
 
 .org-racines {
   flex-direction: column;
+  /*  ⚠️ LE CENTRAGE VERTICAL EST UNE TRAPPE DANS UN CONTENEUR QUI DÉFILE.
+      `.org-racines` hérite `align-items: flex-start` — inoffensif. Mais dès
+      qu'un ancêtre est en colonne avec `justify-content: center`, le
+      dépassement sort des DEUX côtés : la moitié haute de l'arbre se
+      retrouve à coordonnée négative, hors de la zone défilante. On scrolle
+      alors jusqu'à 0 et les noms restent coupés, sans que rien ne signale
+      qu'il manque du contenu (constaté en modale, 13/12/2026).
+      Un arbre se lit du HAUT : on cale en haut, jamais au milieu. */
+  justify-content: flex-start;
   gap: var(--charte-espace-4);
   width: 100%;
 }
@@ -481,6 +490,101 @@
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+/*  ═══ LE TITRE SE RÉÉCRIT SUR PLACE ══════════════════════════════════════
+    Le crayon n'apparaît qu'au survol ET au clavier : sur un écran tactile il
+    n'y a pas de survol, donc il reste visible en permanence sous 720 px
+    (voir la requête média plus bas). Un bouton qui n'existe qu'au survol est
+    un bouton qu'on ne trouve pas. */
+.org-niveau-lecture {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.org-niveau-crayon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: var(--org-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--charte-rayon-pilule);
+  cursor: pointer;
+  /*  Invisible mais TOUJOURS dans le flux : le faire disparaître ferait
+      sauter le texte d'un pixel au survol. */
+  opacity: 0;
+  transition: opacity var(--charte-duree) var(--charte-easing);
+}
+
+.org-carte:hover .org-niveau-crayon,
+.org-niveau-crayon:focus-visible {
+  opacity: 1;
+}
+
+.org-niveau-crayon:hover {
+  color: var(--charte-encre);
+  background: color-mix(in srgb, var(--charte-aplat) 14%, transparent);
+}
+
+.org-niveau-edition {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.org-niveau-champ {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  color: var(--charte-texte);
+  background: var(--charte-surface);
+  border: 1.5px solid var(--charte-encre);
+  border-radius: 4px;
+  font: 700 var(--charte-taille-bouton) / 1.2 var(--charte-police);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.org-niveau-bouton {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--charte-texte);
+  background: var(--charte-surface);
+  border: 1px solid var(--org-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.org-niveau-bouton:hover:not(:disabled) {
+  color: var(--charte-surface);
+  background: var(--charte-aplat);
+  border-color: var(--charte-aplat);
+}
+
+/*  Un libellé lu par un lecteur d'écran, invisible à l'œil. */
+.org-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .org-effectif {
@@ -709,6 +813,10 @@
 @media (max-width: 720px) {
   .org-vue { padding: var(--charte-espace-4) var(--charte-espace-3); }
 
+  /*  Pas de survol au doigt : un crayon qui n'apparaît qu'au survol est un
+      crayon introuvable sur téléphone. */
+  .org-niveau-crayon { opacity: 1; }
+
   .org-entete {
     align-items: flex-start;
     flex-direction: column;
@@ -841,6 +949,10 @@
 
 .org-racines--pyramide {
   flex: 0 0 auto;
+  /*  Le même piège que sur `.org-racines` : la colonne ne doit pas se
+      centrer verticalement quand elle dépasse. On le redit ici parce que
+      cette règle est plus spécifique et écraserait la précédente. */
+  justify-content: flex-start;
   align-items: center;
   width: auto;
   min-width: min-content;

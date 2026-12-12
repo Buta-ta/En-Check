@@ -6,21 +6,25 @@ import OrganigrammeVue from './OrganigrammeVue'
  *  « Organiser », plus de colonne de formulaire. */
 export default function OrganigrammeModal({
   enterpriseId,
+  nomEntreprise = '',
   employes = [],
   initialEmployeeId = '',
   onClose,
   onEdit,
   onLiaison,
+  onVoirFiche,
   onChanged,
 }) {
   return (
     <OrganigrammeVue
       modal
       enterpriseId={enterpriseId}
+      nomEntreprise={nomEntreprise}
       employes={employes}
       initialEmployeeId={initialEmployeeId}
       onEdit={onEdit}
       onLiaison={onLiaison}
+      onVoirFiche={onVoirFiche}
       onChanged={onChanged}
       onClose={onClose}
     />

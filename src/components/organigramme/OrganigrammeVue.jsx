@@ -9,6 +9,7 @@ import {
   GitBranch,
   GripVertical,
   Info,
+  Download,
   Link2,
   LoaderCircle,
   Network,
@@ -30,6 +31,8 @@ import {
   libelleNiveau,
   nomComplet as nom,
 } from '../../lib/organigrammeArbre'
+import { ecrireOrganigrammePdf, nomFichierOrganigramme } from '../../lib/organigrammePdf'
+import TitreEditable from './TitreEditable'
 import './OrganigrammeVue.css'
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -75,6 +78,7 @@ function Carte({
   glisser,
   idsCibles,
   personneGlissee,
+  onTitre,
 }) {
   const personne = noeud.personne
   const options = optionsPour(personne)
@@ -125,7 +129,13 @@ function Carte({
           )}
 
           <div className="org-carte-bas">
-            <span className="org-niveau">{libelleNiveau(noeud.profondeur)}</span>
+            <TitreEditable
+              valeur={personne.org_title}
+              automatique={libelleNiveau(noeud.profondeur)}
+              peutModifier={Boolean(onTitre)}
+              onEnregistrer={onTitre ? (titre) => onTitre(personne, titre) : undefined}
+              nom={nom(personne)}
+            />
             {(noeud.nbEnfants ?? noeud.enfants.length) > 0
               ? <span className="org-effectif"><Users size={12} aria-hidden="true" /> {noeud.nbEnfants ?? noeud.enfants.length} direct{(noeud.nbEnfants ?? noeud.enfants.length) > 1 ? 's' : ''}</span>
               : <span className="org-effectif org-effectif--vide">Sans subordonné</span>}
@@ -138,31 +148,38 @@ function Carte({
               <button type="button" onClick={() => onDeplacer(personne, 1)} disabled={!options.descend} aria-label={`Descendre ${nom(personne)}`}><ArrowRight size={12} /></button>
             </span>
           )}
+
         </article>
-        {noeud.enfants.length > 0 && (
-          <ul className="org-enfants">
-            {noeud.enfants.map((enfant) => (
-              <Carte
-                key={enfant.personne.id}
-                noeud={enfant}
-                chefAilleurs={null}
-                onOuvrir={onOuvrir}
-                onLiaison={onLiaison}
-                onDeplacer={onDeplacer}
-                optionsPour={optionsPour}
-                glisser={glisser}
-                idsCibles={idsCibles}
-                personneGlissee={personneGlissee}
-              />
-            ))}
-          </ul>
-        )}
         {onLiaison && (
           <button type="button" className="org-carte-liaison" onClick={() => onLiaison(personne)} aria-label={`Rattacher ${nom(personne)}`} title="Rattachement">
             <Link2 size={12} aria-hidden="true" />
           </button>
         )}
+        {/*  ⚠️ Ici se ferme `.org-noeud`, AVANT les enfants. Ce div est un
+            flex en ligne (carte + bouton liaison) : si la liste des enfants
+            restait dedans, la descendance se poserait À CÔTÉ de la carte au
+            lieu de dessous, et la pyramide redeviendrait une rangée. La
+            branche (`.org-branche`, en colonne) porte les deux. */}
       </div>
+      {noeud.enfants.length > 0 && (
+        <ul className="org-enfants">
+          {noeud.enfants.map((enfant) => (
+            <Carte
+              key={enfant.personne.id}
+              noeud={enfant}
+              chefAilleurs={null}
+              onOuvrir={onOuvrir}
+              onLiaison={onLiaison}
+              onDeplacer={onDeplacer}
+              optionsPour={optionsPour}
+              glisser={glisser}
+              idsCibles={idsCibles}
+              personneGlissee={personneGlissee}
+              onTitre={onTitre}
+            />
+          ))}
+        </ul>
+      )}
     </li>
   )
 }
@@ -170,6 +187,9 @@ function Carte({
 export default function OrganigrammeVue({
   employes = [],
   enterpriseId,
+  /*  Le nom part dans l'en-tête du PDF et dans le nom du fichier. Facultatif :
+      sans lui, l'organigramme reste lisible, il n'est juste plus daté. */
+  nomEntreprise = '',
   onEdit,
   onLiaison,
   modal = false,
@@ -237,7 +257,7 @@ export default function OrganigrammeVue({
     ;(async () => {
       const [employesResultat, lignesResultat, chefsResultat] = await Promise.all([
         supabase.from('employees')
-          .select('id, first_name, last_name, position, department, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active')
+          .select('id, first_name, last_name, position, department, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
           .eq('enterprise_id', enterpriseId),
         supabase.from('employee_reporting_lines')
           .select('id, employee_id, manager_employee_id, relationship_type, label')
@@ -353,6 +373,76 @@ export default function OrganigrammeVue({
     [perimetreFiltre],
   )
 
+  /*  ═══ LE PDF ══════════════════════════════════════════════════════════════
+   *  `arbreGlobal` est l'arbre COMPLET, filtres appliqués : c'est celui de la
+   *  pyramide. En mode colonnes, le bouton exporte donc la pyramide — le même
+   *  contenu, sous la forme qui se lit sur une feuille. Le dire dans le titre
+   *  du bouton vaut mieux que laisser croire à une capture de l'écran.
+   *
+   *  ⚠️ LE RENDU EST SYNCHRONE, ET C'EST VOLONTAIRE. jsPDF dessine en
+   *  quelques millisecondes sur une entreprise de trente personnes ; passer
+   *  par un `import()` dynamique ajouterait un état « préparation » que rien
+   *  ne justifie, et un test de plus à écrire. Le drapeau ci-dessous n'existe
+   *  que pour empêcher le double clic. */
+  const [exportEnCours, setExportEnCours] = useState(false)
+  /*  ⚠️ LE TITRE S'ÉCRIT DANS `employees`, PAS DANS UN ÉTAT LOCAL.
+   *  Il part dans le PDF et dans la fiche : un titre qui ne vivrait que
+   *  dans la session serait perdu à la fermeture, et le document envoyé en
+   *  réunion porterait l'ancien libellé.
+   *
+   *  `.select('id')` n'est pas décoratif : une modification refusée par une
+   *  règle de sécurité revient SANS erreur et avec ZÉRO ligne touchée. On
+   *  rend donc le refus visible plutôt que d'afficher un titre qui n'existe
+   *  pas en base (constat du 10/12/2026, réutilisé ici).
+   */
+  const enregistrerTitre = async (personne, titre) => {
+    const valeur = titre ? String(titre).trim().slice(0, 60) : null
+    const precedente = personnes.find((item) => item.id === personne.id)?.org_title ?? null
+    //  Rien à écrire : on rend « vrai » pour que le champ se referme.
+    if (valeur === precedente) return true
+
+    const { data, error } = await supabase.from('employees')
+      .update({ org_title: valeur })
+      .eq('id', personne.id)
+      .eq('enterprise_id', enterpriseId)
+      .select('id')
+    if (error) {
+      setErreur(`Le titre n’a pas été enregistré : ${error.message}. Rien n’a changé.`)
+      return false
+    }
+    if (!data?.length) {
+      setErreur('Le titre n’a pas été enregistré : vos droits sur cette entreprise ne le permettent pas. Rien n’a changé.')
+      return false
+    }
+    //  L'état s'appelle `donnees` : `personnes` n'est qu'une vue triée.
+    setDonnees((courant) => (courant ? {
+      ...courant,
+      personnes: courant.personnes.map((item) =>
+        item.id === personne.id ? { ...item, org_title: valeur } : item),
+    } : courant))
+    setErreur('')
+    onChanged?.()
+    return true
+  }
+
+  const telechargerPdf = () => {
+    if (!arbreGlobal.length) return
+    setExportEnCours(true)
+    try {
+      const doc = ecrireOrganigrammePdf(arbreGlobal, {
+        entreprise: nomEntreprise,
+        editeLe: new Date().toLocaleDateString('fr-FR'),
+        filtre: departement === 'all' ? '' : `Departement : ${departement}`,
+      })
+      doc.save(nomFichierOrganigramme(nomEntreprise))
+    } catch (erreurPdf) {
+      //  Un PDF qui échoue en silence laisserait croire à un clic perdu.
+      setErreur(`Le PDF n’a pas pu être produit : ${erreurPdf.message}`)
+    } finally {
+      setExportEnCours(false)
+    }
+  }
+
   const total = personnes.length
   const rattaches = personnes.filter((personne) => Boolean(
     personne.manager_employee_id && index.parId.has(personne.manager_employee_id),
@@ -399,7 +489,7 @@ export default function OrganigrammeVue({
     //  On relit la base au lieu de « défaire » à la main : une écriture a pu
     //  passer et une autre non, et seule la base dit la vérité.
     const { data } = await supabase.from('employees')
-      .select('id, first_name, last_name, position, department, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active')
+      .select('id, first_name, last_name, position, department, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
       .eq('enterprise_id', enterpriseId)
     if (Array.isArray(data) && data.length) {
       setDonnees((courant) => courant ? { ...courant, personnes: data.filter((personne) => personne.is_active !== false) } : courant)
@@ -492,6 +582,7 @@ export default function OrganigrammeVue({
           glisser={glisser}
           idsCibles={idsCibles}
           personneGlissee={personneGlissee}
+          onTitre={enregistrerTitre}
         />
       )
     }
@@ -611,6 +702,18 @@ export default function OrganigrammeVue({
           <button type="button" className="org-action-secondaire" disabled={!idsNoeuds.length} onClick={() => setCollapsedIds(toutReplie ? new Set() : new Set(idsNoeuds))}>
             {toutReplie ? 'Tout déplier' : 'Tout replier'}
           </button>
+          {/*  Le PDF ne photographie pas la fenêtre : il redessine l'arbre
+              ENTIER, replié ou non. Un organigramme qui part en réunion ne
+              doit pas dépendre d'un clic ni de la taille de l'écran. */}
+          <button
+            type="button"
+            className="org-action-secondaire"
+            disabled={!arbreGlobal.length}
+            onClick={telechargerPdf}
+            title="Télécharger l’organigramme en PDF, arbre complet"
+          >
+            <Download size={13} aria-hidden="true" /> {exportEnCours ? 'Préparation…' : 'PDF'}
+          </button>
         </div>
 
         {erreur && <p className="org-config-error" role="alert">{erreur}</p>}
@@ -653,6 +756,7 @@ export default function OrganigrammeVue({
                   glisser={glisser}
                   idsCibles={idsCibles}
                   personneGlissee={personneGlissee}
+                  onTitre={enregistrerTitre}
                 />
               ))}
             </ul>

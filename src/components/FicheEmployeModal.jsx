@@ -86,6 +86,10 @@ export default function FicheEmployeModal({
   onClose,
   onSaved,
   onOpenOrganigramme,
+  /*  Ouvrir la fiche d'une AUTRE personne depuis l'organigramme. La page
+      décide quoi faire du panneau de rattachement en cours : ici on ne fait
+      que demander, pour ne pas refermer un travail commencé. */
+  onVoirFiche,
   /*  📎 LE BOUTON LIAISON (12/12/2026) — « en plus du bouton organigramme, qui
       reste ». Il ouvre le panneau de rattachement : au-dessus (le responsable),
       à côté (les pairs et leur ordre), en dessous (les subordonnés). */
@@ -1327,12 +1331,22 @@ export default function FicheEmployeModal({
       {organigrammeLocal && (
         <OrganigrammeModal
           enterpriseId={organigrammeLocal.enterpriseId}
+          nomEntreprise={(enterpriseList.find((e) => e.id === organigrammeLocal.enterpriseId) || {}).name || ''}
           employes={employes}
           initialEmployeeId={organigrammeLocal.employeeId}
           onClose={() => setOrganigrammeLocal(null)}
+          /*  ⚠️ UN CLIC SUR UNE CARTE OUVRE LA FICHE, SANS FERMER LE
+              RATTACHEMENT. La première version fermait l'organigramme, puis
+              ouvrait la fiche AILLEURS — et si l'on était en train de
+              rattacher quelqu'un, `setShowRattachement(false)` dans
+              `onOpenRattachement` refermait le panneau. On perdait donc le
+              travail en cours pour un simple clic de curiosité (constat du
+              13/12/2026). Ici l'organigramme se ferme, mais la fiche
+              s'ouvre SUR PLACE, en gardant le panneau de rattachement. */
           onEdit={(personne) => {
             setOrganigrammeLocal(null)
-            onOpenRattachement?.(personne)
+            if (onVoirFiche) onVoirFiche(personne)
+            else onOpenRattachement?.(personne)
           }}
           onChanged={() => onSaved?.()}
         />
