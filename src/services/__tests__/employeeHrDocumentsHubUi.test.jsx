@@ -2,7 +2,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 import EmployeeHrDocumentsHub from '../../pages/EmployeeHrDocumentsHub'
 
@@ -38,9 +38,43 @@ afterEach(async () => {
   host.remove()
 })
 
-const render = async () => act(async () => root.render(<EntrepriseActiveProvider><MemoryRouter><EmployeeHrDocumentsHub /></MemoryRouter></EntrepriseActiveProvider>))
+const render = async () => act(async () => root.render(
+  <EntrepriseActiveProvider>
+    <MemoryRouter initialEntries={['/employes/coffre-rh']}>
+      <Routes>
+        <Route path="/employes" element={<><p>Employés en arrière-plan</p><Outlet /></>}>
+          <Route path="coffre-rh" element={<EmployeeHrDocumentsHub />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  </EntrepriseActiveProvider>,
+))
 
 describe('coffre RH de l’entreprise', () => {
+  it('s’ouvre comme une modale sur Employés et affiche un état vide compact', async () => {
+    mocks.listEnterprise.mockResolvedValue([])
+    await render()
+    expect(host.textContent).toContain('Employés en arrière-plan')
+    const dialog = host.querySelector('[role="dialog"][aria-modal="true"]')
+    expect(dialog).toBeTruthy()
+    expect(dialog.getAttribute('aria-labelledby')).toBe('ehr-hub-title')
+    expect(dialog.textContent).toContain('Coffre RH de l’entreprise')
+    expect(dialog.textContent).toContain('Recherche et actions groupées sur les documents de plusieurs salariés.')
+    expect(dialog.textContent).toContain('Actualiser')
+    expect(dialog.textContent).toContain('Aucun document ne correspond à cette recherche.')
+    await act(async () => host.querySelector('[aria-label="Fermer le coffre RH"]').click())
+    expect(host.querySelector('[role="dialog"]')).toBeNull()
+    expect(host.textContent).toContain('Employés en arrière-plan')
+  })
+
+  it('ferme avec Échap et rend le défilement à la page Employés', async () => {
+    await render()
+    expect(document.body.style.overflow).toBe('hidden')
+    await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(host.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+  })
+
   it('regroupe tous les salariés, distingue les documents privés et exécute un lot multi-salariés', async () => {
     await render()
     expect(mocks.listEnterprise).toHaveBeenCalledWith('ent-1')

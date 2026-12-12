@@ -293,12 +293,9 @@ function App() {
             <AdminRoute>
               <Employes />
             </AdminRoute>
-          } />
-          <Route path="/employes/coffre-rh" element={
-            <AdminRoute>
-              <EmployeeHrDocumentsHub />
-            </AdminRoute>
-          } />
+          }>
+            <Route path="coffre-rh" element={<EmployeeHrDocumentsHub />} />
+          </Route>
           <Route path="/employes/:id" element={
             <AdminRoute>
               <Employee360 />
