@@ -22,6 +22,7 @@
 // aucune place pour écrire un nom.
 import {
   Bell,
+  BookOpen,
   Building2,
   Calendar,
   CalendarDays,
@@ -114,6 +115,26 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
       items: [
         { label: 'Rapports', icon: FileText, path: '/rapports', show: true },
         { label: 'Prédictions', icon: Sparkles, path: '/predictions', show: moduleActif('module_predictions') },
+      ],
+    },
+    //  📚 LA DOCUMENTATION COMME LIEU, PAS SEULEMENT COMME RÉPONSE.
+    //
+    //  ⚠️ ELLE A SA PROPRE RUBRIQUE, ET PAS UN ONGLET DANS « RÉGLAGES ».
+    //     Un onglet de réglages se lit « quelque chose à configurer ». La
+    //     documentation n'a rien à configurer : elle explique ce que le
+    //     produit fait. La ranger là aurait dit le contraire de son rôle.
+    //
+    //  ⚠️ TOUJOURS VISIBLE, JAMAIS DERRIÈRE UN MODULE.
+    //     Une explication qu'on ne peut pas lire sans avoir acheté l'écran
+    //     qu'elle explique est une explication qui ne sert à personne. Et un
+    //     administrateur d'entreprise doit pouvoir comprendre un constat de
+    //     paie même si le module de paie est coupé.
+    {
+      id: 'aide',
+      label: 'Aide',
+      icon: BookOpen,
+      items: [
+        { label: 'Documentation', icon: BookOpen, path: '/documentation', show: true },
       ],
     },
     {
