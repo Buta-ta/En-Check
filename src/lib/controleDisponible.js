@@ -40,43 +40,11 @@ export const RAISONS_INDISPONIBLE = {
   semaine_partielle: 'La semaine n’est couverte que partiellement : « aucun dépassement » ne s’y prononce pas.',
 }
 
-/*  ═══════════════════════════════════════════════════════════════════════════
- *  « CONTRÔLE INDISPONIBLE » NE DIT PAS DE QUOI IL PARLE (constat 13/12/2026)
- *
- *  Retour du responsable : « Contrôle indisponible, je ne comprends même pas
- *  de quoi il s'agit. Le titre ne me parle pas. »
- *
- *  Il a raison, et c'est mesurable : un titre doit dire SUR QUOI porte
- *  l'information. « Contrôle » est un mot de l'intérieur ; un responsable
- *  n'a pas de « contrôle », il a des heures supplémentaires à surveiller.
- *  On nomme donc l'objet : le dépassement des heures de la semaine.
- *
- *  ⚠️ POURQUOI PAS « Contrôle non calculé ».
- *     Le contrôle n'est pas EN PANNE : il n'a pas encore de matière. Dire
- *     « non calculé » fait chercher une panne là où il faut seulement
- *     attendre. « Pas encore vérifié » dit l'attente sans accuser personne.
- *  ═══════════════════════════════════════════════════════════════════════════ */
-export const ETIQUETTE_INDISPONIBLE = 'Dépassement pas encore vérifié'
+// Le titre nomme l'objet, même quand aucune règle n'est choisie.
+// La règle applicable et l'état figurent dans le corps de la carte.
+export const ETIQUETTE_INDISPONIBLE = 'Heures supplémentaires'
 
-/**
- * ⚠️ POURQUOI `ETIQUETTE_INDISPONIBLE` EST AUSSI COURTE.
- *
- *    Elle coiffe DEUX situations différentes, et les mots doivent donc
- *    rester justes dans les deux :
- *      · les semaines n'ont pas eu lieu → il n'y a rien à vérifier ;
- *      · le seuil n'est pas choisi  → il y a de la matière, mais pas de règle.
- *    Un titre plus précis (« X semaines à venir ») mentirait dans le second
- *    cas. C'est le DÉTAIL qui distingue ; le titre dit seulement l'état.
- */
-
-/**
- *  LE CONSTAT COURT — une phrase, pour un responsable pressé.
- *
- *  ⚠️ UNE SEULE PHRASE, ET LE NOMBRE EN PREMIER.
- *    « 3 semaines pas encore commencées, 1 en cours » se lit d'un coup d'œil,
- *    là où la phrase d'origine demandait de compter trois dates avant de
- *    comprendre qu'il n'y avait rien à faire.
- */
+/** Résumé métier ; les autres semaines restent dans le détail replié. */
 export function resumeControleIndisponible(plafond) {
   const etat = pourquoiControleIndisponible(plafond)
   if (!etat) return null
@@ -142,13 +110,8 @@ export function pourquoiControleIndisponible(plafond) {
     //   · pas commencée  → il n'y a rien à regarder ;
     //   · commencée, pas finie → il y a des heures, le verdict viendra.
     //  On les sépare, et on nomme chaque semaine pour ce qu'elle est.
-    //  ⚠️ TROIS POPULATIONS, PAS DEUX. Une semaine peut être :
-    //   · à venir                     → il n'y a rien à regarder ;
-    //   · commencée, pas finie        → il y a des heures, le verdict viendra ;
-    //   · PASSÉE mais mal couverte    → elle ne sera jamais complète.
-    //  La troisième est celle qui piège : une semaine d'octobre vue le 20
-    //  octobre n'est pas « en cours ». La dire telle quelle ferait attendre
-    //  un verdict qui ne viendra jamais.
+    // La semaine contenant aujourd'hui passe avant les semaines futures ou
+    // anciennes. Sans date de référence, ne pas inventer une semaine en cours.
     const aujourdHui = plafond.aujourd_hui || null
     const contientAujourdHui = (s) =>
       Boolean(aujourdHui) && s.debut && s.fin && s.debut <= aujourdHui && aujourdHui <= s.fin
@@ -158,26 +121,6 @@ export function pourquoiControleIndisponible(plafond) {
     const semainesEnCours = commencees.filter((s) => Number(s.joursEchues) < 7 && contientAujourdHui(s))
     const partielles = commencees.filter((s) => !semainesEnCours.includes(s))
 
-    /*  ═══════════════════════════════════════════════════════════════════════
-     *  DEUX TEXTES, DEUX USAGES (constat 13/12/2026)
-     *
-     *  Le message d'origine était UN SEUL paragraphe de six lignes, qui
-     *  nommait chaque semaine. Un responsable qui ouvre cet écran entre deux
-     *  rendez-vous n'y lisait rien : trois dates étalées, deux cas différents,
-     *  et la seule information utile (« rien à faire pour l'instant »)
-     *  arrivait en dernier.
-     *
-     *  On sépare donc :
-     *    · `resume` — ce qu'il faut retenir, en une phrase, avec des NOMBRES.
-     *      Il reste visible en permanence.
-     *    · `detail` — les dates exactes, semaine par semaine. Il vit derrière
-     *      « En savoir plus » : celui qui vérifie une paie y va, celui qui
-     *      passe y va aussi en un clic, et personne ne subit le paragraphe.
-     *
-     *  ⚠️ LE RÉSUMÉ NE DOIT JAMAIS MENTIR PAR RACCOURCI. « 3 semaines » sans
-     *  dire qu'une autre a commencé laisserait croire qu'aucun chiffre
-     *  n'existe. On nomme les populations dès qu'elles coexistent.
-     *  ═══════════════════════════════════════════════════════════════════════ */
     const nommer = (s) => (s.debut && s.fin ? `du ${jourCourt(s.debut)} au ${jourCourt(s.fin)}` : null)
     const periodes = (liste) => liste.map(nommer).filter(Boolean)
     const joindre = (morceaux) => (morceaux.length <= 1
@@ -190,52 +133,41 @@ export function pourquoiControleIndisponible(plafond) {
     const nomsEnCours = periodes(semainesEnCours)
     const nomsPartielles = periodes(partielles)
 
-    //  ── Résumé : le nombre d'abord, le cas ensuite ───────────────────────
-    //
-    //  ⚠️ « RIEN À VÉRIFIER » N'EST VRAI QUE POUR UNE SEMAINE QUI N'A PAS EU
-    //  LIEU. Une semaine commencée contient déjà des heures : dire « rien à
-    //  vérifier » laisserait croire qu'elles sont propres. Pour celles-là, la
-    //  seule information honnête est l'ÉCHÉANCE.
-    const morceaux = []
-    if (aVenir.length > 0) {
-      morceaux.push(`${pluriel(aVenir.length, 'semaine')} pas encore commencée${accord(aVenir.length)}`)
-    }
-    if (semainesEnCours.length > 0) {
-      morceaux.push(`${pluriel(semainesEnCours.length, 'semaine')} en cours`)
-    }
-    if (partielles.length > 0) {
-      morceaux.push(`${pluriel(partielles.length, 'semaine')} incomplète${accord(partielles.length)}`)
-    }
-    /*  ⚠️ LE RÉSUMÉ N'EST PAS UNE RÉDUCTION DU DÉTAIL : C'EST UNE RÉPONSE.
+    /*  ── L'ÉCHÉANCE ────────────────────────────────────────────────────────
+     *  « Rien à vérifier » sans date oblige à revenir voir. On donne la
+     *  première date où quelque chose sera jugeable.
      *
-     *  La première version finissait par « le verdict de la semaine en cours
-     *  viendra à la fin de la semaine ». Vrai, mais ce n'est pas la question
-     *  qu'on se pose. La question, devant des heures supplémentaires, est
-     *  UNIQUE : « est-ce que j'ai quelque chose à faire, moi, maintenant ? »
-     *
-     *  On répond donc par l'ACTION, pas par le mécanisme :
-     *    · rien     → « rien à vérifier pour l’instant. »   (on peut passer)
-     *    · en cours → « vérification en fin de semaine. »    (on attend)
-     *    · incomplet→ « vérification impossible sur la période. » (on sait)
-     *  La mécanique — dates, causes, échéance — vit dans le détail.
+     *  ⚠️ SEULEMENT DANS LE FUTUR. Une semaine passée mal couverte a une fin
+     *  antérieure à aujourd'hui : annoncer son lendemain comme « prochain
+     *  verdict » donnerait une date déjà écoulée — le genre de détail qui
+     *  détruit la confiance dans tout le reste du message.
      */
-    const action = semainesEnCours.length > 0
-      ? 'vérification en fin de semaine.'
-      : (partielles.length > 0
-        ? 'vérification impossible sur cette période.'
-        : 'rien à vérifier pour l’instant.')
-    const resume = morceaux.length > 0
-      ? `${morceaux.join(', ')} — ${action}`
-      : RAISONS_INDISPONIBLE.semaine_a_venir
+    const aCloturer = [...aVenir, ...semainesEnCours]
+      .filter((s) => s.fin && (!aujourdHui || String(s.fin) >= aujourdHui))
+      .map((s) => [String(s.fin), String(s.debut || '')])
+      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    const jourVerdict = aCloturer.length > 0 ? jourCourt(jourSuivant(aCloturer[0][0])) : null
 
-    //  ── Détail : les dates, semaine par semaine ───────────────────────────
-    const phrases = []
-    if (nomsAVenir.length > 0) {
-      const sujet = nomsAVenir.length === 1
-        ? `La semaine ${nomsAVenir[0]}`
-        : `Les semaines ${joindre(nomsAVenir)}`
-      phrases.push(`${sujet} ${nomsAVenir.length === 1 ? 'n’a' : 'n’ont'} pas encore commencé : il n’y a rien à vérifier de ce côté-là.`)
+    let resume
+    let periode = null
+    let seuil = null
+    if (semainesEnCours.length === 1) {
+      const semaine = semainesEnCours[0]
+      periode = `Cette semaine${nommer(semaine) ? ` — ${nommer(semaine)}` : ''}`
+      seuil = semaine.seuil_applique ?? plafond.seuil ?? null
+      resume = 'Vérification en fin de semaine.'
+    } else if (semainesEnCours.length > 1) {
+      resume = 'Semaines en cours : vérification en fin de semaine.'
+    } else if (partielles.length > 0) {
+      resume = `${pluriel(partielles.length, 'semaine')} incomplète${accord(partielles.length)} : vérification impossible sur cette période.`
+    } else if (aVenir.length > 0) {
+      resume = 'Aucune semaine en cours sur cette période : rien à vérifier pour l’instant.'
+    } else {
+      resume = RAISONS_INDISPONIBLE.semaine_a_venir
     }
+
+    // Les autres périodes et l'échéance sont réservées au repli.
+    const phrases = []
     if (nomsEnCours.length > 0) {
       const une = nomsEnCours.length === 1
       phrases.push(`${une ? 'La semaine' : 'Les semaines'} ${joindre(nomsEnCours)} `
@@ -248,33 +180,26 @@ export function pourquoiControleIndisponible(plafond) {
         + `${une ? 'n’est' : 'ne sont'} couverte${accord(nomsPartielles.length)} que partiellement : `
         + `« aucun dépassement » ne peut pas s’y prononcer.`)
     }
+    if (nomsAVenir.length > 0) {
+      const sujet = nomsAVenir.length === 1
+        ? `La semaine ${nomsAVenir[0]}`
+        : `Les semaines ${joindre(nomsAVenir)}`
+      phrases.push(`${sujet} ${nomsAVenir.length === 1 ? 'n’a' : 'n’ont'} pas encore commencé : `
+        + `il n’y a rien à vérifier de ce côté-là.`)
+    }
     const detail = phrases.join(' ')
 
-    //  ── QUAND le verdict tombera (le manque le plus coûteux) ──────────────
-    //  « Rien à vérifier » sans échéance oblige à revenir voir. On donne la
-    //  première date où quelque chose sera jugeable.
-    //
-    //  ⚠️ SEULEMENT DANS LE FUTUR. Une semaine passée mal couverte a une fin
-    //  antérieure à aujourd'hui : annoncer son lendemain comme « prochain
-    //  verdict » donnerait une date déjà écoulée — le genre de détail qui
-    //  détruit la confiance dans tout le reste du message.
-    const aCloturer = [...aVenir, ...semainesEnCours]
-      .filter((s) => s.fin && (!aujourdHui || String(s.fin) >= aujourdHui))
-      .map((s) => [String(s.fin), String(s.debut || '')])
-      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     //  ⚠️ PAS DE DOUBLE POINT. `jourCourt` rend déjà « 21 déc. » ; ajouter une
-    //  phrase derrière produisait « du 14 déc. au 20 déc.. » — le genre de
-    //  détail qui fait douter du reste du message.
+    //  phrase derrière produisait « du 14 déc. au 20 déc.. ».
     const prochaine = aCloturer.length > 0
-      ? `Prochain verdict : le ${jourCourt(jourSuivant(aCloturer[0][0]))}`
+      ? `Prochain verdict : le ${jourVerdict}`
         + ` (semaine du ${jourCourt(aCloturer[0][1])} au ${jourCourt(aCloturer[0][0])})`
       : null
 
     //  `raison` est conservé comme ALIAS du détail : `HeuresSupplementaires`
     //  et les tests lisent encore `raison`, et une rupture silencieuse de ce
     //  champ ferait disparaître le texte d'un écran voisin.
-    return { etiquette: ETIQUETTE_INDISPONIBLE, resume, detail, prochaine, raison: detail }
-
+    return { etiquette: ETIQUETTE_INDISPONIBLE, resume, periode, seuil, detail, prochaine, raison: detail }
   }
 
   //  Aucun objet du tout : le calcul n'a pas été produit (période vide, panne).

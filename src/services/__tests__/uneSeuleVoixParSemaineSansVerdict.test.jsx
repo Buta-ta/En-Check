@@ -126,7 +126,7 @@ describe('Les autres silences restent à la ligne', () => {
       ],
     }
     //  Nouveau titre du 13/12/2026 : il nomme l'objet, pas l'outil.
-    expect(ligne(plafond)).toContain('Dépassement pas encore vérifié')
+    expect(ligne(plafond)).toContain('Heures supplémentaires')
     expect(ligne(plafond)).toMatch(/pas encore terminée|partiellement/i)
   })
 

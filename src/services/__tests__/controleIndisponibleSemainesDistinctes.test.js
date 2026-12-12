@@ -43,7 +43,7 @@ describe('🗓️ semaines à venir et semaine commencée ne se mélangent pas',
   })
 
   it('les semaines pas commencées sont au PLURIEL et nommées', () => {
-    expect(etat.raison).toMatch(/^Les semaines du 14 déc\. au 20 déc\. et du 21 déc\. au 27 déc\./)
+    expect(etat.raison).toMatch(/Les semaines du 14 déc\. au 20 déc\. et du 21 déc\. au 27 déc\./)
     expect(etat.raison).toMatch(/n’ont pas encore commencé/)
   })
 
