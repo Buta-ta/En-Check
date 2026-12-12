@@ -357,7 +357,7 @@ it('dit que le contrôle n’est pas fait quand aucun seuil n’est choisi', asy
     expect(ligne).toBeTruthy()
     //  Le titre nomme l'objet depuis le 13/12/2026 (retour du responsable :
     //  « contrôle indisponible », on ne comprend pas de quoi il s'agit).
-    expect(ligne.textContent).toContain('Dépassement pas encore vérifié')
+    expect(ligne.textContent).toContain('Heures supplémentaires')
     expect(ligne.textContent).toMatch(/Aucun seuil hebdomadaire choisi/)
     //  Et ce n'est PAS une alerte au sens des lecteurs d'écran.
     expect(ligne.getAttribute('role')).toBe('status')

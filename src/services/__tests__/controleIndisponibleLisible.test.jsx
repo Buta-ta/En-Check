@@ -1,25 +1,5 @@
-// src/services/__tests__/controleIndisponibleLisible.test.jsx
-// ═══════════════════════════════════════════════════════════════════════════
-// 🗣️ « LE TITRE NE ME PARLE PAS » — le retour du 13/12/2026, mis en test
-//
-//   Reproche exact du responsable, devant la fiche :
-//     « Déjà “contrôle indisponible”, je ne comprends même pas de quoi il
-//       s’agit, le titre ne me parle pas. »
-//   Et la consigne qui en découle :
-//     « Il faut qu’on apprenne à mettre des détails dans “en savoir plus”. »
-//
-//   Ces tests ne vérifient pas des goûts : ils vérifient trois propriétés
-//   mesurables, chacune liée à un défaut constaté.
-//
-//     1. le titre NOMME L'OBJET (un dépassement d'heures), pas l'outil ;
-//     2. la phrase visible RÉPOND en une ligne à « ai-je quelque chose à
-//        faire ? » — et ne déroule pas les quatre semaines ;
-//     3. tout le détail est DERRIÈRE un `<details>`, replié par défaut.
-//
-//   ⚠️ Le troisième point est celui qui casse le plus facilement : il suffit
-//      qu'un futur correctif remette le paragraphe dans la phrase visible
-//      pour que le défaut revienne sans qu'aucun autre test ne rougisse.
-// ═══════════════════════════════════════════════════════════════════════════
+// Régression du retour responsable : objet nommé, règle rappelée,
+// semaine en cours seule au premier plan et détails repliés par défaut.
 
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -46,44 +26,60 @@ const rendu = (plafond) => renderToStaticMarkup(<ControleIndisponible plafond={p
 //  survolant le bloc sans l'ouvrir.
 const texteVisible = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
-describe('🗣️ Le titre parle de quelque chose', () => {
-  it('nomme le dépassement, pas le « contrôle »', () => {
+// Deuxième retour : nommer les heures ET rappeler le seuil ; ne montrer
+// que la semaine en cours avant le repli. La carte partage le cadre des autres.
+describe('Un objet et une règle immédiatement identifiables', () => {
+  it('nomme les heures supplémentaires dans son titre', () => {
     const html = rendu(casDeLaCapture)
-    expect(html).toContain('Dépassement pas encore vérifié')
-    //  Le mot d'hier, celui qui ne parlait pas, ne doit plus être le titre.
-    expect(html).not.toMatch(/<span class="e360-controle-indisponible-mot">Contrôle indisponible</)
+    expect(html).toMatch(/<h3[^>]*>.*Heures supplémentaires/)
+    expect(html).toContain('Seuil d’alerte : <strong>60 h / semaine</strong>')
   })
 
   it('ne promet pas une vérification faite', () => {
-    //  « Pas encore » est le cœur du titre : sans lui, on annonce un contrôle
-    //  qui n'a pas eu lieu comme s'il avait eu lieu.
     const html = rendu(casDeLaCapture)
-    expect(html).toContain('pas encore vérifié')
+    expect(html).toContain('Non vérifié')
     expect(html.toLowerCase()).not.toContain('conforme')
+  })
+
+  it('reprend le cadre post-it et le titre des cartes voisines', () => {
+    const html = rendu(casDeLaCapture)
+    expect(html).toContain('class="e360-carte e360-controle-indisponible"')
+    expect(html).toContain('<h3 class="e360-carte-titre">')
+    expect(html).toContain('class="e360-controle-badge"')
   })
 })
 
-describe('📏 La phrase visible tient en une ligne', () => {
-  it('répond par l’action, avec des nombres', () => {
-    const texte = texteVisible(rendu(casDeLaCapture))
-    expect(texte).toMatch(/3 semaines pas encore commencées/)
-    expect(texte).toMatch(/1 semaine en cours/)
-    expect(texte).toMatch(/vérification en fin de semaine/)
+describe('La semaine en cours seule avant le repli', () => {
+  it('nomme cette semaine et annonce la vérification', () => {
+    const texte = texteVisible(rendu(casDeLaCapture).split('<details')[0])
+    expect(texte).toContain('Cette semaine — du 7 déc. au 13 déc.')
+    expect(texte).toContain('Vérification en fin de semaine.')
   })
 
-  it('ne déroule AUCUNE date dans la partie visible', () => {
-    //  C'est le défaut d'origine : quatre dates dans un paragraphe qu'on ne
-    //  lit pas. Les dates existent, mais dans le repli (test suivant).
-    const html = rendu(casDeLaCapture)
-    const avantLeRepli = html.split('<details')[0]
-    expect(avantLeRepli).not.toMatch(/\d+ (déc|janv)\./)
+  it('ne montre ni les semaines futures ni leur décompte', () => {
+    const avantLeRepli = rendu(casDeLaCapture).split('<details')[0]
+    expect(avantLeRepli).not.toMatch(/3 semaines|pas encore commencées|14 déc|21 déc|28 déc|janv/)
   })
 
-  it('reste court — moins de 120 caractères lisibles', () => {
-    //  Une limite chiffrée plutôt qu'un « ça me paraît court » : c'est ce qui
-    //  empêche le retour progressif du paragraphe, un mot à la fois.
+  it('reste court, même avec le seuil et les dates — moins de 160 caractères', () => {
     const avantLeRepli = texteVisible(rendu(casDeLaCapture).split('<details')[0])
-    expect(avantLeRepli.length).toBeLessThan(120)
+    expect(avantLeRepli.length).toBeLessThan(160)
+  })
+
+  it('rappelle le seuil de cette semaine, pas celui des semaines suivantes', () => {
+    const plafond = {
+      ...casDeLaCapture,
+      semaines: casDeLaCapture.semaines.map((s, i) => ({ ...s, seuil_applique: i === 0 ? 45 : 70 })),
+    }
+    const avantLeRepli = rendu(plafond).split('<details')[0]
+    expect(avantLeRepli).toContain('45 h / semaine')
+    expect(avantLeRepli).not.toMatch(/60 h|70 h/)
+  })
+
+  it('ne prétend pas à une semaine en cours dans une période future', () => {
+    const html = rendu({ ...casDeLaCapture, semaines: casDeLaCapture.semaines.slice(1) })
+    expect(html).toContain('Aucune semaine en cours sur cette période')
+    expect(html).not.toContain('Cette semaine —')
   })
 })
 

@@ -1747,41 +1747,58 @@
   color: var(--charte-douce);
 }
 
-/*  🧭 « Contrôle indisponible » (G7 / V-B3) — une ligne, pas une alerte.
-    Elle remplace le silence de la carte d'alerte quand aucun seuil n'a été
-    choisi, pour que ce silence ne se lise pas comme une conformité.
-    Aucune couleur d'alerte ici : ce n'est pas un incident, c'est un état de
-    connaissance. Le mot est écrit en toutes lettres (`en mots, jamais la
-    couleur seule`). */
+/* Même contour, coin plié et ombre que les cartes voisines (.e360-carte).
+   Le badge décrit une connaissance, pas une urgence. */
 .e360-controle-indisponible {
-  display: flex;
-  align-items: baseline;
+  min-width: 0;
+  color: var(--charte-encre);
+  line-height: 1.5;
+}
+
+.e360-controle-indisponible .e360-carte-titre {
   flex-wrap: wrap;
   gap: var(--charte-espace-2);
-  margin: 0 0 var(--charte-espace-3);
-  padding: var(--charte-espace-2) var(--charte-espace-3);
-  border: 1px dashed var(--charte-bordure);
-  border-radius: var(--charte-rayon-champ);
-  color: var(--charte-douce);
-  font-size: var(--charte-taille-micro);
-  line-height: 1.45;
 }
 
 .e360-controle-indisponible-mot {
-  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+}
+
+.e360-controle-indisponible-mot svg { flex: none; }
+
+.e360-controle-badge {
+  border: 1px solid var(--charte-encre);
+  padding: 2px 6px;
   color: var(--charte-encre);
+  font-size: 10px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.e360-controle-regle {
+  margin: 0 0 var(--charte-espace-3);
+  font-size: 12px;
+}
+
+.e360-controle-situation {
+  border-left: 3px solid var(--charte-encre);
+  padding-left: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-3);
+}
+
+.e360-controle-periode {
+  margin: 0 0 var(--charte-espace-1);
+  font-size: 13px;
   font-weight: 700;
 }
 
-.e360-controle-indisponible .e360-controle-icone {
-  flex: none;
-  align-self: center;
-  color: var(--charte-douce);
+.e360-controle-indisponible-resume {
+  margin: 0;
+  font-size: 13px;
 }
 
-.e360-controle-indisponible-resume {
-  flex: 1 1 14ch;
-}
 
 
 
@@ -1820,11 +1837,8 @@
   opacity: 0.8;
 }
 
-/*  L'échéance est la seule ligne qui donne un rendez-vous : elle se distingue
-    sans crier (pas de gras, pas de couleur d'alerte). */
-.e360-controle-echeance {
-  color: var(--charte-encre);
-}
+.e360-controle-echeance { color: var(--charte-encre); }
+
 
 /* ──────────────────────────────────────────────────────────────────────────
  * 🔎 « EN SAVOIR PLUS » — le repli générique
