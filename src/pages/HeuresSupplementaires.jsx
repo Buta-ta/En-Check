@@ -32,17 +32,20 @@ import ConstatHeuresComplementaires from '../components/ConstatHeuresComplementa
 import TauxHeuresComplementaires from '../components/TauxHeuresComplementaires'
 import ChangementFondement from '../components/ChangementFondement'
 import BandeauNotifications from '../components/BandeauNotifications'
+import TraceNotifications from '../components/TraceNotifications'
 import {
   tauxALaDate,
   enregistrerTaux,
 } from '../services/tauxHeuresComplementairesService'
 import {
+  alerterHeuresEnAttente,
   demanderChangementFondement,
   actesDeChangementFondement,
   appliquerEtNotifier,
   confirmerEtNotifier,
   notificationsNonLues,
   marquerNotificationLue,
+  notificationsPourSuperadmin,
 } from '../services/notificationsEntrepriseService'
 import {
   overtimePeriod,
@@ -165,6 +168,13 @@ export default function HeuresSupplementaires() {
          (`notifiee_le` vide), et c'est précisément ce que l'écran doit dire. */
   const [actesFondement, setActesFondement] = useState([])
   const [notifications, setNotifications] = useState([])
+  /*  🔔 ROUND 199 — LA TRACE DU SUPERADMINISTRATEUR.
+      ⚠️ Il en a besoin pour suivre ce qu'il dépose : sans elle, il envoie des
+         informations sans jamais savoir si elles sont arrivées. La base rend
+         zéro ligne à un administrateur d'entreprise — c'est l'écran qui, en
+         plus, le lui explique. */
+  const [traceNotifications, setTraceNotifications] = useState([])
+  const [traceErreur, setTraceErreur] = useState(null)
 
   const [socleBareme, setSocleBareme] = useState(null)
   const entrepriseActiveId = (() => {
@@ -218,6 +228,28 @@ export default function HeuresSupplementaires() {
     }).catch(() => { /* on n'invente rien : les deux listes restent vides */ })
     return () => { actif = false }
   }, [entrepriseActiveId])
+
+  /*  🔔 ROUND 199 — LA TRACE, LUE SEULEMENT PAR QUI PEUT LA VOIR.
+      ⚠️ On ne l'appelle que pour un superadministrateur : la base refuserait
+         de toute façon (la fonction rend zéro ligne), mais l'appeler pour un
+         administrateur d'entreprise reviendrait à sonder une porte qu'on sait
+         fermée. */
+  useEffect(() => {
+    if (admin?.role !== 'super_admin') { setTraceNotifications([]); setTraceErreur(null); return undefined }
+    let actif = true
+    notificationsPourSuperadmin({ entrepriseId: entrepriseActiveId || null })
+      .then((r) => {
+        if (!actif) return
+        if (r.ok) { setTraceNotifications(r.notifications); setTraceErreur(null) }
+        else { setTraceNotifications([]); setTraceErreur(r.motif) }
+      })
+      .catch((e) => {
+        if (!actif) return
+        setTraceNotifications([])
+        setTraceErreur(e?.message || 'lecture impossible')
+      })
+    return () => { actif = false }
+  }, [admin?.role, entrepriseActiveId])
 
   useEffect(() => {
     if (!paysActif) { setSocleBareme(null); return undefined }
@@ -891,6 +923,38 @@ export default function HeuresSupplementaires() {
     [overtimeData, entreprises, heuresContractuellesParEmploye, tauxActuel],
   )
 
+  /*  🔔 ROUND 199 — L'ALERTE « HEURES EN ATTENTE » A ENFIN UN ÉMETTEUR.
+      ⚠️ AVANT CE BLOC, le type `heures_complementaires_en_attente` existait en
+         base sans que personne ne le produise : la dette était visible sur le
+         bulletin du salarié et dans l'encadré, mais l'employeur n'en était
+         prévenu nulle part. Une dette qu'on ne découvre qu'en cherchant n'est
+         pas signalée, elle est disponible.
+
+      ⚠️ PLACÉ APRÈS LE `useMemo` DU CONSTAT, ET C'EST UN DÉFAUT CORRIGÉ.
+         Une première version le mettait plus haut dans le fichier : l'effet
+         s'exécutait au rendu, avant que la constante qu'il lit n'existe, et
+         la page levait une erreur de portée. Le hoisting ne s'applique pas
+         aux `const` de bloc.
+
+      ⚠️ LA DÉCISION N'EST PAS PRISE ICI. `alerterHeuresEnAttente` porte les
+         trois garde-fous (seuil, mémoire, empreinte). Cet effet se déclenche à
+         chaque rendu : c'est bien la décision qui empêche le bruit, pas le
+         fait qu'on l'appelle rarement.
+
+      ⚠️ ON NE BLOQUE PAS L'ÉCRAN SUR CET ENVOI : un échec d'alerte ne doit
+         pas empêcher de consulter ses heures. */
+  useEffect(() => {
+    if (!entrepriseActiveId) return
+    const heures = constatComplementaires?.total?.heuresComplementaires || 0
+    if (!(heures > 0)) return
+    alerterHeuresEnAttente({
+      entrepriseId: entrepriseActiveId,
+      heures,
+      periode: dates?.[0] ? String(dates[0]).slice(0, 7) : null,
+      notificationsExistantes: notifications,
+    }).catch(() => { /* une alerte qui échoue ne casse pas l'écran */ })
+  }, [entrepriseActiveId, constatComplementaires, notifications, dates])
+
   return (
     <CoqueAdmin
       sidebar={
@@ -1059,7 +1123,42 @@ export default function HeuresSupplementaires() {
                   if (relus.ok) setActesFondement(relus.actes)
                   const reluTaux = await tauxALaDate({ entrepriseId: entrepriseActiveId })
                   if (reluTaux.ok) setTauxActuel(reluTaux.taux)
+                  /*  ⚠️ ET LA TRACE SE RELIT APRÈS L'APPLICATION : c'est à cet
+                      instant qu'une notification vient d'être déposée pour
+                      l'entreprise. La laisser en arrière-plan afficherait
+                      « aucune notification » juste après en avoir déposé une.
+                      ⚠️ ON NE DÉPEND PAS D'UN RAFRAÎCHISSEMENT POUR L'AFFICHER :
+                      l'acte qu'on vient d'appliquer EST la notification
+                      déposée. On la montre avec ses zéros de lecture — « personne
+                      ne l'a encore lue » est exact à cette seconde-là — puis on
+                      recharge pour laisser la base dire le reste. */
+                  const idLocal = `acte-${acte.id}`
+                  setTraceNotifications((avant) => [{
+                    id: idLocal,
+                    entreprise_nom: entreprises.find((e) => e.id === entrepriseActiveId)?.name || null,
+                    gravite: 'information',
+                    titre: 'Le fondement de la règle de paie a changé après application de votre décision',
+                    creee_le: new Date().toISOString(),
+                    lue_par: 0, administrateurs: 0, lu_par_tous: false,
+                  }, ...(avant || []).filter((n) => String(n.id) !== idLocal)])
+                  const reluTrace = await notificationsPourSuperadmin({
+                    entrepriseId: entrepriseActiveId || null,
+                  })
+                  if (reluTrace.ok && reluTrace.notifications.length) {
+                    setTraceNotifications(reluTrace.notifications)
+                  }
                 }}
+              />
+            ) : null}
+
+            {/*  🔔 ROUND 199 — CE QUE LE SUPERADMINISTRATEUR PEUT VÉRIFIER.
+                ⚠️ Monté juste après l'acte : c'est la suite logique — on
+                   applique, puis on regarde si l'entreprise l'a appris. */}
+            {admin?.role === 'super_admin' ? (
+              <TraceNotifications
+                notifications={traceNotifications}
+                estSuperAdmin
+                erreur={traceErreur}
               />
             ) : null}
 

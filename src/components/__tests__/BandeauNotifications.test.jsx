@@ -108,6 +108,18 @@ describe('4. ⚠️ « J’ai lu » vaut pour MOI, et le dit', () => {
     expect(b).toBeUndefined()
   })
 
+  it('⚠️ l’échec de marquage est DIT, pas avalé', async () => {
+    //  Round 199 : ce test manquait. Le `finally` sans `catch` laissait la
+    //  promesse rejetée en rejet non géré et l'écran ne disait rien.
+    const onMarquerLue = vi.fn().mockRejectedValue(new Error('réseau'))
+    await rendre({ notifications: [CRITIQUE], onMarquerLue })
+    try { await cliquer('J’ai lu') } catch { /* l'écran gère */ }
+    expect(texte()).toMatch(/n’a pas été enregistrée/i)
+    expect(texte()).toMatch(/reste à lire/i)
+    //  Et la notification est toujours là.
+    expect(texte()).toContain(CRITIQUE.titre)
+  })
+
   it('⚠️ un échec de marquage ne retire PAS la notification', async () => {
     //  Le retrait optimiste ferait disparaître une information non enregistrée.
     const onMarquerLue = vi.fn().mockRejectedValue(new Error('réseau'))

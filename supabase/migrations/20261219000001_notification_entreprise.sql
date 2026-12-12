@@ -454,3 +454,100 @@ create trigger encheck_cf_notifiee
   for each row
   when (new.acte_id is not null)
   execute function public.encheck_cf_marquer_notifiee();
+
+-- ── 10. La vue superadministrateur : ce qui a été déposé, et ce qui est lu ──
+/*  ⚠️ LA QUESTION DU SUPERADMINISTRATEUR N'EST PAS « QU'A-T-ELLE REÇU ? »
+    MAIS « A-T-ELLE LU ? ». Le round 198 a posé une notification par ligne et
+    une lecture par administrateur ; sans cette vue, il dépose des
+    notifications qu'il ne peut pas suivre.
+
+    ⚠️ `lu_par_tous` EST LE CHAMP QUI COMPTE. Une notification lue par un seul
+    administrateur n'a pas atteint l'entreprise : elle a atteint quelqu'un. */
+create or replace function public.encheck_notifications_pour_superadmin(
+  p_enterprise uuid default null,
+  p_limite integer default 100
+)
+returns table (
+  id uuid,
+  entreprise_id uuid,
+  entreprise_nom text,
+  type text,
+  titre text,
+  gravite text,
+  acte_id uuid,
+  creee_le timestamptz,
+  --  Combien d'administrateurs actifs de l'entreprise l'ont lue, et sur combien.
+  lue_par integer,
+  administrateurs integer,
+  lu_par_tous boolean
+)
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+  select
+    n.id,
+    n.enterprise_id,
+    e.name,
+    n.type,
+    n.titre,
+    n.gravite,
+    n.acte_id,
+    n.creee_le,
+    (select count(distinct l.admin_id)
+       from public.encheck_notifications_lues l
+      where l.notification_id = n.id)::integer as lue_par,
+    (select count(*)
+       from public.admins a
+       join public.admin_entreprises ae on ae.admin_id = a.id
+      where ae.enterprise_id = n.enterprise_id
+        and ae.is_active is true
+        and a.is_active is true)::integer as administrateurs,
+    /*  ⚠️ `ET > 0` N'EST PAS UNE PRÉCAUTION DE STYLE.
+        Sans elle, une entreprise SANS administrateur actif vérifie
+        « 0 lecture >= 0 administrateur » et sort `lu_par_tous = true` : la vue
+        annoncerait « lue par tous » sur une entreprise où personne ne peut
+        lire. Zéro destinataire n'est pas un succès, c'est un problème. */
+    coalesce(
+      (select count(distinct l.admin_id)
+         from public.encheck_notifications_lues l
+        where l.notification_id = n.id) > 0
+      and
+      (select count(distinct l.admin_id)
+         from public.encheck_notifications_lues l
+        where l.notification_id = n.id)
+      >= (select count(*)
+            from public.admins a
+            join public.admin_entreprises ae on ae.admin_id = a.id
+           where ae.enterprise_id = n.enterprise_id
+             and ae.is_active is true
+             and a.is_active is true),
+      false
+    ) as lu_par_tous
+  from public.encheck_notifications_entreprise n
+  join public.enterprises e on e.id = n.enterprise_id
+  where public.encheck_est_super_admin()
+    and (p_enterprise is null or n.enterprise_id = p_enterprise)
+  order by n.creee_le desc
+  limit coalesce(nullif(p_limite, 0), 100);
+$$;
+
+revoke all on function public.encheck_notifications_pour_superadmin(uuid, integer) from public;
+grant execute on function public.encheck_notifications_pour_superadmin(uuid, integer) to authenticated;
+
+comment on function public.encheck_notifications_pour_superadmin(uuid, integer) is
+  'Ce que le superadministrateur doit voir : chaque notification deposee, et '
+  'combien d''administrateurs de l''entreprise l''ont lue. Une notification lue '
+  'par un seul administrateur n''a pas atteint l''entreprise : elle a atteint '
+  'quelqu''un.';
+
+/*  ⚠️ UNE GARDE, PAS UNE POLITIQUE.
+    La fonction est `security definer` et lit `public.enterprises` ainsi que
+    `public.admins` sans passer par la RLS. La condition
+    `where public.encheck_est_super_admin()` est donc la SEULE chose qui
+    empêche un administrateur d'entreprise de lire les notifications de ses
+    voisines. Elle est dans le `where`, pas dans un `if` : la requête rend zéro
+    ligne plutôt qu'une erreur, ce qui évite de révéler l'existence de la vue.
+    ⚠️ Et si elle est retirée un jour, il n'y a plus de garde du tout.
+*/

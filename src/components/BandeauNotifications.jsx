@@ -49,6 +49,15 @@ export default function BandeauNotifications({
 }) {
   const [enCours, setEnCours] = useState(null)
   const [ouvertes, setOuvertes] = useState(() => new Set())
+  /*  ⚠️ UN ÉCHEC DE MARQUAGE DOIT SE VOIR.
+      Il y avait ici un `try/finally` sans `catch` : quand la lecture échouait,
+      la promesse rejetée remontait en rejet non géré (le test le signalait
+      depuis le round 198) et, à l'écran, le bouton reprenait simplement son
+      libellé — comme si le clic n'avait rien fait. Or c'est le pire cas :
+      l'administrateur CROIT avoir lu, la notification reste non lue pour
+      l'entreprise, et le superadministrateur voit « personne ne l'a lue ».
+      On dit donc l'échec, à côté de la notification concernée. */
+  const [echec, setEchec] = useState(null)
 
   /*  ⚠️ L'ORDRE EST CELUI DE LA GRAVITÉ, PAS CELUI DE LA DATE.
       Une règle imposée il y a trois jours compte plus qu'une information
@@ -69,6 +78,7 @@ export default function BandeauNotifications({
   const lire = async (n) => {
     if (!onMarquerLue || enCours) return
     setEnCours(n.id)
+    setEchec(null)
     try {
       await onMarquerLue(n)
       setOuvertes((s) => {
@@ -76,6 +86,11 @@ export default function BandeauNotifications({
         copie.delete(n.id)
         return copie
       })
+    } catch (e) {
+      /*  ⚠️ ON NE RETIRE PAS LA NOTIFICATION, ET ON NE LA DIT PAS LUE.
+          Le retrait optimiste ferait disparaître une information qui n'est
+          pas enregistrée. */
+      setEchec({ id: n.id, motif: e?.message || 'enregistrement impossible' })
     } finally {
       setEnCours(null)
     }
@@ -134,6 +149,13 @@ export default function BandeauNotifications({
                   </>
                 )}
               </p>
+              {echec?.id === n.id && (
+                <p className="ot-aide" role="status" style={{ margin: '4px 0 0 18px' }}>
+                  <AlertTriangle size={12} aria-hidden="true" />{' '}
+                  La lecture n’a pas été enregistrée ({echec.motif}) : cette
+                  notification reste à lire pour votre entreprise. Réessayez.
+                </p>
+              )}
               {ouverte && (
                 <p style={{ margin: '4px 0 0 18px' }}>{n.corps}</p>
               )}
