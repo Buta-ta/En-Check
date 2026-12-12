@@ -1393,6 +1393,7 @@ suivre('taches',
                 employeeId={employee?.id}
                 enterpriseId={employee?.enterprise_id}
                 adminId={admin?.id}
+                enterpriseCountryCode={entreprise?.country_code}
               />
 
               {d.modules.taches && (

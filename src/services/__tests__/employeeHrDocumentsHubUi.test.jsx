@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
+import EmployeeHrDocumentsHub from '../../pages/EmployeeHrDocumentsHub'
+
+const mocks = vi.hoisted(() => ({ listEnterprise: vi.fn(), listFolders: vi.fn(), bulkUpdate: vi.fn(), remove: vi.fn() }))
+vi.mock('../../services/employeeHrDocuments', () => ({
+  listerDocumentsRhEntreprise: mocks.listEnterprise,
+  listerDossiersRh: mocks.listFolders,
+  mettreAJourDocumentsRh: mocks.bulkUpdate,
+  supprimerDocumentRh: mocks.remove,
+}))
+vi.mock('../../components/StorageDocumentLink', () => ({ default: ({ children }) => <a>{children}</a> }))
+
+let host
+let root
+const documents = [
+  { id: 'd-1', enterprise_id: 'ent-1', employee_id: 'emp-1', employee_name: 'Awa Test', matricule: 'E-01', file_name: 'Contrat.pdf', file_path: 'hr-documents/ent-1/emp-1/d-1/Contrat.pdf', folder_id: 'f-1', employee_visible: false, is_archived: false, expires_on: null },
+  { id: 'd-2', enterprise_id: 'ent-1', employee_id: 'emp-2', employee_name: 'Komi Test', matricule: 'E-02', file_name: 'Attestation.pdf', file_path: 'hr-documents/ent-1/emp-2/d-2/Attestation.pdf', folder_id: null, employee_visible: true, is_archived: true, expires_on: '2027-02-01' },
+]
+
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  localStorage.setItem('last_enterprise_id', 'ent-1')
+  mocks.listEnterprise.mockReset().mockResolvedValue(documents)
+  mocks.listFolders.mockReset().mockResolvedValue([{ id: 'f-1', name: 'Contrats', parent_id: null, is_active: true }])
+  mocks.bulkUpdate.mockReset().mockResolvedValue(2)
+  mocks.remove.mockReset().mockResolvedValue(undefined)
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+})
+
+const render = async () => act(async () => root.render(<EntrepriseActiveProvider><MemoryRouter><EmployeeHrDocumentsHub /></MemoryRouter></EntrepriseActiveProvider>))
+
+describe('coffre RH de l’entreprise', () => {
+  it('regroupe tous les salariés, distingue les documents privés et exécute un lot multi-salariés', async () => {
+    await render()
+    expect(mocks.listEnterprise).toHaveBeenCalledWith('ent-1')
+    expect(host.textContent).toContain('Awa Test')
+    expect(host.textContent).toContain('Komi Test')
+    expect(host.textContent).toContain('Privé')
+    expect(host.textContent).toContain('Archivé')
+    const checks = host.querySelectorAll('.ehr-hub-doc input[type="checkbox"]')
+    await act(async () => { checks[0].click(); checks[1].click() })
+    const shareButton = [...host.querySelectorAll('.ehr-hub-actions button')].find((button) => button.textContent.includes('Partager'))
+    await act(async () => shareButton.click())
+    expect(mocks.bulkUpdate).toHaveBeenCalledWith(['d-1', 'd-2'], { employee_visible: true })
+  })
+
+  it('filtre par salarié et confirme avant une suppression groupée', async () => {
+    await render()
+    const search = host.querySelector('.ehr-hub-search input')
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(search), 'value').set
+    await act(async () => { setter.call(search, 'Komi'); search.dispatchEvent(new Event('input', { bubbles: true })); search.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(host.textContent).toContain('Komi Test')
+    expect(host.textContent).not.toContain('Awa Test')
+    await act(async () => host.querySelector('.ehr-hub-doc input[type="checkbox"]').click())
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await act(async () => [...host.querySelectorAll('.ehr-hub-actions button')].find((button) => button.textContent.includes('Supprimer')).click())
+    expect(confirm).toHaveBeenCalled()
+    expect(mocks.remove).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+})
