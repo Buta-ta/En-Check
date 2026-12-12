@@ -103,7 +103,20 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
          que les deux chemins appliquent le même taux au même mois. */
   let tauxHeuresComplementaires = null
   try {
-    const lu = await tauxPourPeriode({ entrepriseId, debut: periodStart, fin: periodEnd })
+    /*  ⚠️ MÊME DÉFAUT QUE DANS `FichesPaie.jsx`, ET C'ÉTAIT LE PIRE ENDROIT POUR
+        LE COMMETTRE. Le paramètre de cette fonction s'écrit à l'anglaise
+        (`enterpriseId`), la clé attendue par `tauxPourPeriode` à la française
+        (`entrepriseId`). Le shorthand `{ entrepriseId }` cherchait donc une
+        variable qui n'existe pas : c'était un `ReferenceError` AVALÉ par le
+        `try/catch` juste en dessous, qui se contentait d'un
+        « Taux illisible — aucune valorisation ».
+        ⚠️ Le recalcul aurait donc payé ZÉRO heure complémentaire, en silence,
+        sur des bulletins de rectification — alors que la paie ordinaire les
+        paie. Deux bulletins, deux vérités, sur le même salarié et le même
+        mois : exactement le défaut que ce module existe pour éviter.
+        Un `try/catch` autour d'une faute de frappe ne protège de rien : il la
+        rend invisible. */
+    const lu = await tauxPourPeriode({ entrepriseId: enterpriseId, debut: periodStart, fin: periodEnd })
     if (lu.ok) tauxHeuresComplementaires = lu.taux || null
   } catch (errTaux) {
     console.warn('Taux des heures complémentaires illisible — aucune valorisation.', errTaux)

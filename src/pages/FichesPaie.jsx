@@ -587,11 +587,11 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
       const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
 
-      //  ⚖️ ROUNDS 192-193 — le taux et son historique, lus UNE fois pour le lot
-      //  (donnée d'entreprise). La lecture vit dans le service : elle ne lève
-      //  jamais, et une table indisponible ne prive personne de son bulletin.
+      //  ⚖️ ROUNDS 192-193 — le taux et son historique, lus UNE fois pour le lot.
       const { taux: tauxHC, historique: historiqueHC } = await contexteHC({
-        entrepriseId, debut: periodStart, fin: periodEnd,
+        //  ⚠️ clé FRANÇAISE du service sur variable ANGLAISE de la page — le 192
+        //  écrivait `entrepriseId` nu : variable inexistante, la paie levait.
+        entrepriseId: enterpriseId, debut: periodStart, fin: periodEnd,
       })
 
       const rows = await Promise.all(
