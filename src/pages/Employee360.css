@@ -1768,12 +1768,79 @@
 }
 
 .e360-controle-indisponible-mot {
+  flex: 0 1 auto;
   color: var(--charte-encre);
   font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
 }
 
-.e360-controle-indisponible-raison {
+.e360-controle-indisponible .e360-controle-icone {
+  flex: none;
+  align-self: center;
+  color: var(--charte-douce);
+}
+
+.e360-controle-indisponible-resume {
   flex: 1 1 14ch;
+}
+
+/*  L'échéance est la seule ligne qui donne un rendez-vous : elle se distingue
+    sans crier (pas de gras, pas de couleur d'alerte). */
+.e360-controle-echeance {
+  color: var(--charte-encre);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * 🔎 « EN SAVOIR PLUS » — le repli générique
+ *
+ * Le détail passe dessous, aligné sur le texte qu'il complète. La puce
+ * triangulaire (chevron) tourne à l'ouverture : c'est le seul mouvement,
+ * et il sert à dire que quelque chose s'est ouvert sous le curseur.
+ * ────────────────────────────────────────────────────────────────────────── */
+.sav-plus {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.sav-plus-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  list-style: none;
+  cursor: pointer;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+
+.sav-plus-resume::-webkit-details-marker { display: none; }
+
+.sav-plus-resume:hover,
+.sav-plus-resume:focus-visible { color: var(--charte-encre); }
+
+.sav-plus-chevron {
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.sav-plus[open] > .sav-plus-resume .sav-plus-chevron {
+  transform: rotate(180deg);
+}
+
+.sav-plus-texte {
+  display: grid;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-2) 0 0;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.sav-plus-texte p { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sav-plus-chevron { transition: none; }
 }

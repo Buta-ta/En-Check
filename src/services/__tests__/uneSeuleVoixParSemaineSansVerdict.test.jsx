@@ -125,8 +125,9 @@ describe('Les autres silences restent à la ligne', () => {
         { debut: '2026-12-07', fin: '2026-12-13', heures: 12, depasse: false, partielle: true, joursEchues: 3, a_venir: false, regle_resolue: true },
       ],
     }
-    expect(ligne(plafond)).toContain('Contrôle indisponible')
-    expect(ligne(plafond)).toMatch(/pas terminée|partiellement/i)
+    //  Nouveau titre du 13/12/2026 : il nomme l'objet, pas l'outil.
+    expect(ligne(plafond)).toContain('Dépassement pas encore vérifié')
+    expect(ligne(plafond)).toMatch(/pas encore terminée|partiellement/i)
   })
 
   it('dépassement prouvé : la carte parle, la ligne se tait', () => {

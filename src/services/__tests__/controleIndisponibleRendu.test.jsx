@@ -44,7 +44,11 @@ describe('La ligne « contrôle indisponible »', () => {
 
   it('s’affiche quand aucun seuil n’a été choisi, avec sa raison', () => {
     const html = renduLigne(silenceAucunSeuil)
-    expect(html).toContain('Contrôle indisponible')
+    //  ⚠️ LE TITRE A CHANGÉ LE 13/12/2026. « Contrôle indisponible » est un
+    //  mot de l'intérieur : le responsable ne savait pas de quoi on parlait.
+    //  Le titre nomme désormais l'objet — le dépassement — et l'état.
+    expect(html).toContain('Dépassement pas encore vérifié')
+    expect(html).not.toContain('Contrôle indisponible')
     expect(html).toContain('Aucun seuil hebdomadaire choisi')
   })
 
@@ -61,7 +65,7 @@ describe('La ligne « contrôle indisponible »', () => {
   it('se tait aussi quand le plafond manque… en le disant', () => {
     //  `null` = le calcul n'a pas été produit. Ce n'est pas « rien à signaler ».
     const html = renduLigne(null)
-    expect(html).toContain('Contrôle indisponible')
+    expect(html).toContain('Dépassement pas encore vérifié')
     expect(html).toContain('pas disponible pour cette période')
   })
 })
