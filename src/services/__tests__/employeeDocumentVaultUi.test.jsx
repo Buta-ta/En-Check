@@ -123,11 +123,15 @@ describe('coffre RH — interface administration', () => {
     await act(async () => changerValeur(date, 'value', '2027-02-01'))
     const typeSelect = host.querySelector('.ehr-legal-type select')
     await act(async () => changerValeur(typeSelect, 'value', 'cdd'))
-    expect(host.textContent).toContain('Repère juridique · Bénin · CDD')
+    expect(host.textContent).toContain('Repère · Bénin · CDD')
     expect(host.textContent).toContain('loi 2017-05, art. 12')
     expect(host.textContent).toContain('circuit papier')
-    const checkbox = host.querySelector('input[type="checkbox"]')
-    await act(async () => checkbox.click())
+    const visibleLegalNote = host.querySelector('.ehr-legal-note')
+    expect(visibleLegalNote.querySelector('.ehr-legal-qualification').textContent).toContain('le document et sa signature ne sont pas vérifiés')
+    expect(visibleLegalNote.querySelector('.ehr-legal-more').open).toBe(false)
+    const visibilitySwitch = host.querySelector('[role="switch"][aria-label="Visible dans « Mes documents » côté salarié"]')
+    expect(visibilitySwitch.getAttribute('aria-checked')).toBe('false')
+    await act(async () => visibilitySwitch.click())
 
     await act(async () => host.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
     expect(mocks.add).toHaveBeenCalledWith({
@@ -151,8 +155,8 @@ describe('coffre RH — interface administration', () => {
     await act(async () => changerValeur(input, 'value', 'Avenants'))
     const parent = manager.querySelector('.ehr-folder-form select')
     await act(async () => changerValeur(parent, 'value', folderTest.id))
-    const checks = manager.querySelectorAll('.ehr-folder-form input[type="checkbox"]')
-    await act(async () => checks[1].click())
+    const expirySwitch = manager.querySelector('[role="switch"][aria-label="Échéance obligatoire"]')
+    await act(async () => expirySwitch.click())
     await act(async () => manager.querySelector('.ehr-folder-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
     expect(mocks.createFolder).toHaveBeenCalledWith(expect.objectContaining({
       enterpriseId: 'enterprise-1', adminId: 'admin-1', name: 'Avenants',
@@ -176,13 +180,13 @@ describe('coffre RH — interface administration', () => {
   it('montre le guide CDD uniquement après une qualification explicite et permet de la modifier', async () => {
     mocks.list.mockResolvedValue([{ ...documentTest, legal_document_type: 'cdd' }])
     await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" enterpriseCountryCode="BJ" />)
-    expect(host.textContent).toContain('Repère juridique · Bénin · CDD')
+    expect(host.textContent).toContain('Repère · Bénin · CDD')
     expect(host.textContent).toContain('Source lue')
     expect(host.textContent).toContain('ne vérifie ni le contenu du fichier')
     const select = host.querySelector('.ehr-doc-legal-type select')
     await act(async () => changerValeur(select, 'value', 'cdi'))
     expect(mocks.qualify).toHaveBeenCalledWith('document-1', 'cdi')
-    expect(host.textContent).not.toContain('Repère juridique · Bénin · CDD')
+    expect(host.textContent).not.toContain('Repère · Bénin · CDD')
   })
 
   it('ne cite pas une règle béninoise quand le pays de l’entreprise manque', async () => {

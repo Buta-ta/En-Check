@@ -13,6 +13,7 @@ import {
   supprimerDocumentRh,
 } from '../services/employeeHrDocuments'
 import { contexteJuridiqueDocument, TYPES_DOCUMENTS_JURIDIQUES } from '../lib/qualificationJuridiqueDocument'
+import EnSavoirPlus from './EnSavoirPlus'
 import './EmployeeDocumentsSection.css'
 
 function dateLisible(value) {
@@ -27,18 +28,70 @@ function cheminDossier(folder, byId) {
   return parent ? `${parent.name} › ${folder.name}` : folder.name
 }
 
+function libelleIndisponibilite(contexte) {
+  switch (contexte?.etat) {
+    case 'pays_manquant': return 'Pays de l’entreprise manquant'
+    case 'pays_non_couvert': return 'Pays non couvert par ce guide'
+    case 'hors_perimetre': return 'Type hors périmètre du guide'
+    case 'preuve_insuffisante': return 'Source à confirmer'
+    default: return 'Règle non attribuée'
+  }
+}
+
+function InterrupteurRH({ label, checked, onChange, disabled = false }) {
+  return (
+    <div className="ehr-switch-row">
+      <span>{label}</span>
+      <button
+        type="button"
+        className="ehr-switch"
+        role="switch"
+        aria-label={label}
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        disabled={disabled}
+      >
+        <span className="ehr-switch-track" aria-hidden="true"><span /></span>
+        <span className="ehr-switch-state">{checked ? 'Activé' : 'Désactivé'}</span>
+      </button>
+    </div>
+  )
+}
+
 function CarteContexteJuridique({ contexte }) {
   if (!contexte || contexte.etat === 'non_qualifie') return null
   if (contexte.etat !== 'regle_disponible') {
-    return <aside className="ehr-legal-note ehr-legal-note--pending" aria-label="Contexte juridique à confirmer"><strong>Guide juridique non disponible</strong><p>{contexte.message}</p><small>La qualification est une déclaration administrative; le contenu du fichier n’est pas analysé.</small></aside>
+    return (
+      <aside className="ehr-legal-note ehr-legal-note--pending" aria-label="Contexte juridique à confirmer">
+        <div className="ehr-legal-note-head">
+          <strong>Aucun repère juridique attribué</strong>
+          <span>{libelleIndisponibilite(contexte)}</span>
+        </div>
+        <EnSavoirPlus titre="Pourquoi ce guide n’est pas affiché ?" className="ehr-legal-more">
+          <p>{contexte.message}</p>
+          <p>La qualification est une déclaration administrative; le contenu du fichier n’est pas analysé.</p>
+        </EnSavoirPlus>
+      </aside>
+    )
   }
   return (
     <aside className="ehr-legal-note" aria-label="Repère juridique contextuel">
-      <div className="ehr-legal-note-head"><strong>Repère juridique · Bénin · CDD</strong><span>Source lue</span></div>
-      <p>{contexte.regle.texte}</p>
-      <div className="ehr-legal-source"><span>{contexte.regle.article} · {contexte.statutPreuve}</span><a href={contexte.source.url} target="_blank" rel="noreferrer">{contexte.source.reference} ↗</a></div>
-      <p className="ehr-legal-action">{contexte.action}</p>
-      <small>{contexte.avertissement} La qualification du type a été saisie par l’administration et ne constitue pas une vérification juridique du document.</small>
+      <div className="ehr-legal-note-head">
+        <strong>Repère · Bénin · CDD</strong>
+        <span>Source lue</span>
+      </div>
+      <p className="ehr-legal-summary">Le CDD doit être écrit · {contexte.regle.article}</p>
+      <p className="ehr-legal-qualification">Qualification déclarative · le document et sa signature ne sont pas vérifiés.</p>
+      <div className="ehr-legal-source">
+        <span>{contexte.statutPreuve}</span>
+        <a href={contexte.source.url} target="_blank" rel="noreferrer">Voir la loi ↗</a>
+      </div>
+      <EnSavoirPlus titre="Détail et précautions" className="ehr-legal-more">
+        <p>{contexte.regle.texte}</p>
+        <p>{contexte.regle.article} · preuve de la source : {contexte.statutPreuve}.</p>
+        <p>{contexte.action}</p>
+        <p>{contexte.avertissement} La qualification a été saisie par l’administration; elle ne vérifie pas le document.</p>
+      </EnSavoirPlus>
     </aside>
   )
 }
@@ -273,21 +326,21 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
           </select></label>
           <label className="ehr-field"><span>Échéance{selectedFolder?.require_expiry ? ' (obligatoire)' : ' (facultative)'}</span><input type="date" value={expiresOn} required={Boolean(selectedFolder?.require_expiry)} onChange={(event) => setExpiresOn(event.target.value)} disabled={saving} /></label>
         </div>
-        <label className="ehr-field ehr-legal-type"><span>Nature juridique déclarée (facultatif)</span><select value={legalDocumentType} onChange={(event) => setLegalDocumentType(event.target.value)} disabled={saving}><option value="">Non qualifiée — aucune règle associée</option>{TYPES_DOCUMENTS_JURIDIQUES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select><small>Choisie manuellement par l’administration; la famille « Contrat » et le nom du fichier ne servent pas à la déduire.</small></label>
+        <div className="ehr-field ehr-legal-type"><label htmlFor="ehr-legal-type">Nature juridique déclarée (facultatif)</label><select id="ehr-legal-type" value={legalDocumentType} onChange={(event) => setLegalDocumentType(event.target.value)} disabled={saving}><option value="">Non qualifiée — aucune règle associée</option>{TYPES_DOCUMENTS_JURIDIQUES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select><EnSavoirPlus titre="Comment choisir ce type ?" className="ehr-field-more"><p>La qualification est choisie par l’administration. Elle n’est pas déduite de la famille « Contrat » ni du nom du fichier.</p></EnSavoirPlus></div>
         <CarteContexteJuridique contexte={uploadLegalContext} />
-        <label className="ehr-visible"><input type="checkbox" checked={employeeVisible} onChange={(event) => setEmployeeVisible(event.target.checked)} disabled={saving} /> Visible dans « Mes documents » côté salarié</label>
+        <InterrupteurRH label="Visible dans « Mes documents » côté salarié" checked={employeeVisible} onChange={setEmployeeVisible} disabled={saving} />
         <button className="ehr-submit" type="submit" disabled={!file || saving || !activeFolders.length}><Upload size={15} />{saving ? 'Dépôt privé…' : 'Ajouter au dossier'}</button>
       </form>
 
       <details className="ehr-folder-manager" open={foldersOpenInitially || undefined}>
         <summary><FolderOpen size={15} /> Configurer les dossiers</summary>
-        <p>Créez des dossiers et sous-dossiers (un niveau), fixez une visibilité par défaut et, si nécessaire, imposez une échéance configurée par l’entreprise. Ces réglages ne sont pas déduits du droit du pays; une échéance n’entraîne aucune suppression automatique.</p>
+        <EnSavoirPlus titre="À propos de ces réglages" className="ehr-folder-help"><p>Créez des dossiers et sous-dossiers (un niveau), fixez une visibilité par défaut et, si nécessaire, imposez une échéance configurée par l’entreprise. Ces réglages ne sont pas déduits du droit du pays; une échéance n’entraîne aucune suppression automatique.</p></EnSavoirPlus>
         <form className="ehr-folder-form" onSubmit={createFolder}>
           <label className="ehr-field"><span>Nom du dossier</span><input value={newFolderName} maxLength={80} onChange={(event) => setNewFolderName(event.target.value)} placeholder="Ex. Avenants" required /></label>
           <label className="ehr-field"><span>Emplacement</span><select value={newFolderParent} onChange={(event) => setNewFolderParent(event.target.value)}><option value="">Dossier racine</option>{roots.map((item) => <option value={item.id} key={item.id}>Sous « {item.name} »</option>)}</select></label>
           <label className="ehr-field"><span>Famille documentaire</span><select value={newFolderCategory} onChange={(event) => setNewFolderCategory(event.target.value)}>{HR_DOCUMENT_CATEGORIES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
-          <label className="ehr-visible"><input type="checkbox" checked={newFolderVisible} onChange={(event) => setNewFolderVisible(event.target.checked)} /> Visibilité salarié par défaut</label>
-          <label className="ehr-visible"><input type="checkbox" checked={newFolderRequireExpiry} onChange={(event) => setNewFolderRequireExpiry(event.target.checked)} /> Échéance obligatoire pour les nouveaux documents</label>
+          <InterrupteurRH label="Visibilité salarié par défaut" checked={newFolderVisible} onChange={setNewFolderVisible} />
+          <InterrupteurRH label="Échéance obligatoire" checked={newFolderRequireExpiry} onChange={setNewFolderRequireExpiry} />
           <button className="ehr-submit" type="submit" disabled={folderSaving}>{folderSaving ? 'Création…' : 'Créer le dossier'}</button>
         </form>
         <ul className="ehr-folder-list">{folders.map((folder) => <li key={folder.id} className={!folder.is_active ? 'is-inactive' : ''}><span><strong>{cheminDossier(folder, foldersById)}</strong><small>{folder.default_employee_visible ? 'Visible par défaut' : 'Privé par défaut'}{folder.require_expiry ? ' · échéance obligatoire' : ''}{!folder.is_active ? ' · désactivé' : ''}</small></span><button type="button" onClick={() => toggleFolderActive(folder)}>{folder.is_active ? 'Désactiver' : 'Réactiver'}</button></li>)}</ul>

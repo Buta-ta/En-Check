@@ -15,8 +15,8 @@
 
   position: relative;
   display: flex;
-  width: min(1080px, 100%);
-  max-height: min(92dvh, 940px);
+  width: min(740px, 100%);
+  max-height: min(82dvh, 720px);
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
@@ -129,8 +129,8 @@
 .ehr-upload {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 13px 16px;
-  padding: 20px 22px;
+  gap: 10px 12px;
+  padding: 15px 17px;
   border-bottom: 1px solid var(--charte-bordure);
   background: color-mix(in srgb, var(--charte-surface2) 42%, var(--charte-surface));
 }
@@ -144,16 +144,17 @@
   font-weight: 650;
 }
 
-.ehr-field > span {
+.ehr-field > span,
+.ehr-field > label {
   line-height: 1.35;
 }
 
 .ehr-field input,
 .ehr-field select {
   width: 100%;
-  min-height: 40px;
+  min-height: 36px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 7px 9px;
   border: 1px solid var(--charte-bordure);
   border-radius: var(--charte-rayon-champ);
   background: var(--charte-surface);
@@ -178,32 +179,94 @@
 
 .ehr-upload > .ehr-legal-type,
 .ehr-upload > .ehr-legal-note,
-.ehr-upload > .ehr-visible,
+.ehr-upload > .ehr-switch-row,
 .ehr-upload > .ehr-submit {
   grid-column: 1 / -1;
 }
 
-.ehr-legal-type small {
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.45;
+.ehr-field-more {
+  margin-top: 1px;
 }
 
-.ehr-visible {
+.ehr-field-more .sav-plus-resume {
+  font-size: 11px;
+}
+
+.ehr-switch-row {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 9px;
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
   color: var(--charte-encre);
   font-size: var(--charte-taille-micro);
-  line-height: 1.45;
 }
 
-.ehr-visible input {
-  width: 17px;
-  height: 17px;
+.ehr-switch {
+  display: inline-flex;
+  min-height: 30px;
   flex: none;
-  margin: 1px 0 0;
-  accent-color: var(--charte-aplat);
+  align-items: center;
+  gap: 7px;
+  padding: 3px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--charte-douce);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ehr-switch:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.ehr-switch-track {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-surface2);
+  transition: background-color var(--charte-duree) var(--charte-easing), border-color var(--charte-duree) var(--charte-easing);
+}
+
+.ehr-switch-track > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-encre);
+  transition: transform var(--charte-duree) var(--charte-easing), background-color var(--charte-duree) var(--charte-easing);
+}
+
+.ehr-switch[aria-checked='true'] {
+  color: var(--charte-encre);
+}
+
+.ehr-switch[aria-checked='true'] .ehr-switch-track {
+  border-color: var(--charte-statut-present);
+  background: var(--charte-statut-present);
+}
+
+.ehr-switch[aria-checked='true'] .ehr-switch-track > span {
+  transform: translateX(14px);
+  background: var(--charte-blanc);
+}
+
+.ehr-switch:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-aplat);
+  outline-offset: 2px;
 }
 
 .ehr-submit {
@@ -253,11 +316,8 @@
   font-weight: 750;
 }
 
-.ehr-folder-manager > p {
-  margin: 8px 0 13px;
-  color: var(--charte-douce);
-  font-size: var(--charte-taille-micro);
-  line-height: 1.5;
+.ehr-folder-help {
+  margin: 6px 0 11px;
 }
 
 .ehr-folder-form {
@@ -270,9 +330,11 @@
   background: var(--charte-surface2);
 }
 
-.ehr-folder-form .ehr-visible {
+.ehr-folder-form .ehr-switch-row {
+  min-height: 36px;
   align-self: center;
-  min-height: 40px;
+  padding: 4px 6px;
+  font-size: 11px;
 }
 
 .ehr-folder-form .ehr-submit {
@@ -603,6 +665,13 @@
   color: var(--charte-encre);
   font-weight: 700;
   text-decoration: underline;
+}
+
+.ehr-legal-qualification {
+  margin: 4px 0;
+  color: var(--charte-douce);
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .ehr-legal-action {
