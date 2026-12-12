@@ -338,6 +338,81 @@ export const AIDE = Object.freeze({
   },
 
   /* ─────────────────────────────────────────────────────────────────────── */
+  ROLE_HEURES_SUPPLEMENTAIRES: {
+    id: 'page.heures-supplementaires',
+    titre: 'L’écran des heures supplémentaires',
+    domaine: 'pages',
+    resume: 'Ce que cet écran règle, ce qu’il constate, et ce qu’il ne décide pas.',
+    constats: [
+      {
+        quand: 'role',
+        resume: 'Régler les seuils et les taux, et constater ce que le contrat change au décompte.',
+        portee:
+          'Il ne paie rien : le franc vit dans la paie. Ce que cet écran montre, '
+          + 'c’est ce qui sera payé, et sur quoi.',
+      },
+      {
+        quand: 'limite',
+        resume: 'Il ne lit pas vos conventions collectives : c’est vous qui saisissez le taux et sa source.',
+        portee: 'Sans taux fondé, les heures sont comptées et dues, jamais valorisées.',
+      },
+    ],
+    detail: [
+      'Cet écran porte trois choses différentes, et les confondre est la source '
+      + 'des contestations : le RÉGLAGE (seuils, plafonds, taux), le CONSTAT (ce '
+      + 'que les pointages produisent sous ces règles) et la DETTE (ce qui est dû '
+      + 'et n’est pas encore chiffré).',
+
+      'Le déclenchement est hebdomadaire. Une journée longue ne produit rien à '
+      + 'elle seule : c’est la semaine qui décide. Le plafond journalier ne '
+      + 'déclenche aucune majoration — il signale une journée anormale.',
+
+      'Un temps partiel n’a pas le seuil de 40 h. Ses heures au-delà de son '
+      + 'contrat sont complémentaires, avec leur propre plafond et leur propre '
+      + 'droit de refus.',
+    ],
+    sources: [
+      { texte: 'Le déclenchement des heures supplémentaires est hebdomadaire.', source: 'Article 147' },
+      { texte: 'Les heures complémentaires du temps partiel ont un régime propre.', source: 'Arrêté n° 469 du 31/12/2004, art. 5' },
+    ],
+    pages: ['/heures-supplementaires'],
+  },
+
+  ROLE_PAIE_FISCALITE: {
+    id: 'page.paie-fiscalite',
+    titre: 'L’écran Paie & fiscalité',
+    domaine: 'pages',
+    resume: 'L’écran qui produit les bulletins, à partir des règles réglées ailleurs.',
+    constats: [
+      {
+        quand: 'role',
+        resume: 'Calculer et produire les bulletins sur une période, à partir du réglage et des pointages.',
+        portee:
+          'Il n’invente aucune règle : un taux non saisi ne produit pas un taux par '
+          + 'défaut, il produit une dette visible.',
+      },
+      {
+        quand: 'limite',
+        resume: 'Ce qui n’est pas chiffré reste dû, et le bulletin ne se dit pas définitif.',
+        portee: 'C’est une décision assumée : une paie complète qui cache une dette est pire qu’une paie incomplète qui la montre.',
+      },
+    ],
+    detail: [
+      'Cet écran lit les règles réglées dans « Heures supplémentaires » et dans '
+      + '« Mon entreprise ». Il ne les modifie pas : une valeur qui se règle à '
+      + 'deux endroits finit par diverger, et c’est la paie qui paie l’écart.',
+
+      'Un bulletin porte une mention qui dit s’il est définitif. Tant qu’une '
+      + 'dette de chiffrage existe sur la période, il ne l’est pas — et la ligne '
+      + 'd’attente est visible sur le bulletin, avec ses heures et sans montant.',
+    ],
+    sources: [
+      { texte: 'Le bulletin doit permettre de vérifier le calcul de la rémunération.', source: 'Code du travail béninois — mention et contenu du bulletin' },
+    ],
+    pages: ['/paie'],
+  },
+
+  /* ─────────────────────────────────────────────────────────────────────── */
   NOTIFICATIONS_LECTURE: {
     id: 'notifications.lecture',
     titre: 'Déposée n’est pas reçue',

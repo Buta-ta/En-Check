@@ -151,3 +151,75 @@ npx vite build                                   → vert
 
 Nouveaux fichiers de test : `aide.test.js` (20), `Documentation.test.jsx` (14),
 `navDocumentation.test.js` (7).
+
+---
+
+## 10. Suite : les deux points laissés ouverts, traités
+
+### 10.1 `BandeauNotifications` et `TraceNotifications`
+
+J'avais jugé, au round précédent, que leur portée était déjà courte. En
+relisant, j'avais **raison sur l'un et tort sur l'autre**.
+
+**`BandeauNotifications`** — la phrase « « J'ai lu » est enregistré pour votre
+compte uniquement » **reste visible**. Elle répond à l'hésitation qui précède le
+clic (« est-ce que je ferme le sujet pour tout le monde ? ») : une réponse qu'il
+faut déplier ne répond pas au moment où la question se pose. Seul le *pourquoi*
+du décompte rejoint le repli.
+
+**`TraceNotifications`** — j'avais classé « le décompte porte sur les
+administrateurs actifs » comme de la méthode, et voulu le plier. **Un test a
+dit non, et il avait raison.** Ce n'est pas une explication du produit, c'est la
+correction d'un **piège de lecture** : un superadministrateur qui ignore que le
+décompte exclut les comptes désactivés peut lire « 2 sur 2 » et croire
+l'entreprise prévenue alors qu'un administrateur actif n'a rien vu.
+
+> Une phrase qui empêche une mauvaise décision ne se déplie pas.
+
+C'est la règle qui manquait à mon classement. Elle est maintenant écrite dans le
+code, à l'endroit où la décision se prend.
+
+### 10.2 Les 18 fiches `identite/pages/` — un TROISIÈME document
+
+Elles ne pouvaient pas rejoindre `/documentation`. Leur contenu est un **contrat
+de charte** : route, motif, position du bandeau, mesures exactes, notation. Le
+seul « pourquoi » qu'elles contiennent parle de **forme** (« pourquoi cette page
+et pas un quatrième onglet »), pas de droit du travail.
+
+Les fusionner aurait produit un document que personne ne lit : un utilisateur
+n'a pas besoin de connaître la taille des rayons, un designer n'a pas besoin
+d'apprendre le droit du travail.
+
+**Trois documents, trois lecteurs, trois questions :**
+
+| Document | Question | Lecteur |
+|---|---|---|
+| `/documentation` | ce que le PRODUIT vérifie, et sur quoi | l'employeur, le RH |
+| `src/data/aide/ecrans.js` | ce que cet ÉCRAN traite, et ce qu'il laisse | l'employeur, l'équipe |
+| `identite/pages/*.md` | quelles FORMES cette page a le droit d'employer | le designer, le développeur |
+
+`src/data/aide/ecrans.js` nomme, pour **11 écrans**, ce qu'il fait et ce qu'il
+**ne fait pas**. C'est la seconde moitié qui compte : presque tous les défauts de
+ce dépôt venaient d'un écran qui faisait, un peu, le travail d'un autre — la page
+qui recalculait un seuil, l'encadré qui disait le contraire du bulletin.
+
+⚠️ **`routes` EST VÉRIFIÉ CONTRE `App.jsx` PAR UN TEST.** Une table de routes
+écrite à la main dérive au premier renommage, et personne ne s'en aperçoit avant
+qu'un utilisateur clique sur un lien mort. Le test lit `App.jsx` et refuse une
+route qui n'y existe plus.
+
+⚠️ **Et un test interdit deux écrans de CALCUL.** La paie se calcule à un seul
+endroit : deux chemins qui recalculent la même période finissent par diverger, et
+c'est le salarié qui porte l'écart.
+
+### 10.3 États vérifiés (suite)
+
+```
+Test Files  454 passed (454)
+     Tests  6551 passed (6551)
+lint        0 erreur
+build       vert
+```
+
+Nouveaux tests : `ecrans.test.js` (13), quatre tests de plus dans
+`Documentation.test.jsx`.

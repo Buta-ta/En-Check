@@ -33,13 +33,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BookOpen, ChevronRight, FileText, Info } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronRight, FileText, Info, Map } from 'lucide-react'
 import {
   AIDE,
   constatAide,
   domainesAide,
   entreesAide,
 } from '../data/aide'
+import { ECRANS, LIBELLE_ROLE } from '../data/aide/ecrans'
 import './Documentation.css'
 
 /** Le nom lisible d'un domaine. Un domaine sans nom tombe sur sa clé : on
@@ -49,6 +50,7 @@ const NOM_DOMAINE = {
   'heures-complementaires': 'Heures complémentaires',
   notifications: 'Notifications',
   paie: 'Règles de paie',
+  pages: 'Rôle de chaque écran',
 }
 
 const nomDomaine = (d) => NOM_DOMAINE[d] || d
@@ -121,6 +123,43 @@ export default function Documentation() {
           placeholder="contrat, heures complémentaires, notification…"
         />
       </div>
+
+      {/*  🗺️ LE PARTAGE DES RESPONSABILITÉS.
+          ⚠️ Il est en HAUT, avant les sujets, et il n'est pas replié.
+          C'est la question qu'on se pose AVANT de chercher une explication :
+          « est-ce que c'est bien cet écran ? ». Y répondre en bas serait
+          répondre après coup. */}
+      {!filtre && (
+        <section className="doc-ecrans" aria-labelledby="doc-ecrans-titre">
+          <h2 id="doc-ecrans-titre" className="doc-domaine-titre">
+            <Map size={15} aria-hidden="true" /> À quoi sert chaque écran
+          </h2>
+          <p className="doc-ecrans-intro">
+            Chaque écran traite une chose et laisse les autres aux écrans
+            voisins. Ce qui suit n’est pas une liste de fonctions : c’est le
+            partage, et surtout ce que chaque écran <strong>ne fait pas</strong>.
+          </p>
+          <ul className="doc-ecrans-liste">
+            {ECRANS.map((e) => (
+              <li key={e.route} className="doc-ecran">
+                <div className="doc-ecran-tete">
+                  <strong>{e.nom}</strong>
+                  <span className={`doc-role doc-role-${e.role}`}>
+                    {LIBELLE_ROLE[e.role]}
+                  </span>
+                </div>
+                <p className="doc-ecran-traite">{e.traite}</p>
+                <ul className="doc-ecran-laisse">
+                  {e.laisse.map((l, i) => (
+                    //  ⚠️ Index stable : cette liste est figée, ni triée ni filtrée.
+                    <li key={i}>{l}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {filtrees.length === 0 ? (
         <p className="doc-vide" role="status">

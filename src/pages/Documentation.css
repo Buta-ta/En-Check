@@ -261,3 +261,84 @@
   .doc-sources,
   .doc-verifie { margin-left: 0; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   🗺️ À QUOI SERT CHAQUE ÉCRAN — le partage des responsabilités
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Ce bloc se lit en DEUX temps et c'est volontaire : ce que l'écran fait
+      (une ligne, en clair), puis ce qu'il ne fait pas (une liste, plus
+      discrète mais toujours visible). Une limite qu'on replie n'est pas lue
+      au moment où elle compte. */
+
+.doc-ecrans {
+  margin: 0 0 28px;
+  padding: 14px 16px;
+  border: 1px solid var(--charte-trait, #d8d0c4);
+  background: var(--charte-surface-2, #f5efe4);
+}
+
+.doc-ecrans-intro {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 66ch;
+}
+
+.doc-ecrans-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.doc-ecran {
+  padding: 10px 12px;
+  border-left: 2px solid var(--charte-encre, #1a1a1a);
+  background: var(--charte-surface, #fbf4e9);
+}
+
+.doc-ecran-tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.doc-ecran-tete strong { font-size: 13px; }
+
+/*  ⚠️ Le rôle est une ÉTIQUETTE, pas une couleur de statut : on ne hiérarchise
+   pas les écrans, on les situe. Aucune teinte d'alerte ici. */
+.doc-role {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 5px;
+  border: 1px solid var(--charte-douce, #8a8a8a);
+  color: var(--charte-douce, #5b5b5b);
+  white-space: nowrap;
+}
+
+.doc-ecran-traite {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.doc-ecran-laisse {
+  margin: 0;
+  padding-left: 14px;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--charte-douce, #5b5b5b);
+}
+
+.doc-ecran-laisse li { margin-bottom: 3px; }
+
+@media (max-width: 640px) {
+  .doc-ecrans-liste { grid-template-columns: 1fr; }
+}

@@ -21,6 +21,8 @@
 
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Bell, Check, Info } from 'lucide-react'
+import EnSavoirPlusDoc from './EnSavoirPlusDoc'
+import { AIDE } from '../data/aide'
 
 const ICONE = {
   critique: AlertTriangle,
@@ -168,9 +170,21 @@ export default function BandeauNotifications({
           Une entreprise a plusieurs administrateurs : marquer lu pour soi ne
           prive pas les autres de l'information. Le dire évite qu'on hésite à
           cliquer, ou qu'on croie avoir « fermé » un sujet pour tout le monde. */}
+      {/*  ⚠️ CETTE PHRASE RESTE VISIBLE, ET CE N'EST PAS DE LA PARESSE.
+          Elle répond à l'hésitation qui précède le clic : « est-ce que je
+          ferme le sujet pour tout le monde ? ». Une réponse qu'il faut déplier
+          ne répond pas au moment où la question se pose.
+          Ce qui rejoint la documentation, c'est le POURQUOI du décompte — la
+          distinction « déposée / reçue » qui décide d'une relance. */}
       <p className="ot-aide">
         « J’ai lu » est enregistré pour votre compte uniquement : vos autres
-        administrateurs verront encore cette information.
+        administrateurs verront encore cette information.{' '}
+        <EnSavoirPlusDoc
+          entree={AIDE.NOTIFICATIONS_LECTURE}
+          quand="partiel"
+          titre="Pourquoi cela compte pour votre entreprise"
+          documentation={false}
+        />
       </p>
     </div>
   )

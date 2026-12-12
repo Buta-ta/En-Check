@@ -26,6 +26,8 @@
 
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Bell, Check, Clock, Info } from 'lucide-react'
+import EnSavoirPlusDoc from './EnSavoirPlusDoc'
+import { AIDE } from '../data/aide'
 
 const ICONE = { critique: AlertTriangle, attention: Bell, information: Info }
 
@@ -194,10 +196,24 @@ export default function TraceNotifications({
           Il ne compte pas les lectures individuelles : il compte les
           administrateurs ACTIFS de l'entreprise. Un administrateur désactivé
           ne doit pas empêcher une notification d'être « lue par tous ». */}
+      {/*  ⚠️ CE PARAGRAPHE RESTE VISIBLE, ET J'AVAIS TORT DE VOULOIR LE PLIER.
+          Je l'avais classé « méthode » : qui compte-t-on dans le décompte ?
+          Un test a dit non, et il a raison. Ce n'est pas une explication du
+          produit, c'est la CORRECTION D'UN PIÈGE DE LECTURE : un
+          superadministrateur qui ignore que le décompte exclut les comptes
+          désactivés peut lire « 2 sur 2 » et croire l'entreprise prévenue
+          alors qu'un administrateur actif n'a rien vu.
+          Une phrase qui empêche une mauvaise décision ne se déplie pas. */}
       <p className="ot-aide">
         Le décompte porte sur les administrateurs actifs de l’entreprise. Un
         administrateur désactivé n’empêche pas une notification d’être considérée
-        comme reçue.
+        comme reçue.{' '}
+        <EnSavoirPlusDoc
+          entree={AIDE.NOTIFICATIONS_LECTURE}
+          quand="partiel"
+          titre="Ce que « reçue » veut dire ici"
+          documentation={false}
+        />
       </p>
     </div>
   )

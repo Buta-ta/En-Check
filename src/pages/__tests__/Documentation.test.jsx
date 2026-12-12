@@ -131,6 +131,41 @@ describe('4. Le filtre', () => {
   })
 })
 
+describe('5. 🗺️ À quoi sert chaque écran — et ce qu’il ne fait pas', () => {
+  it('la section est visible sans cliquer ni chercher', async () => {
+    await rendre()
+    expect(texte()).toContain('À quoi sert chaque écran')
+    expect(texte()).toMatch(/ne fait pas/i)
+  })
+
+  it('⚠️ chaque écran affiche AU MOINS une limite', async () => {
+    //  C'est la partie utile : ce qu'un écran laisse aux autres. Un partage
+    //  qui ne nommerait que ce que chacun fait ne prévient aucun doublon.
+    await rendre()
+    const limitees = host.querySelectorAll('.doc-ecran-laisse')
+    expect(limitees.length).toBeGreaterThan(5)
+    for (const u of limitees) expect(N(u.textContent).trim().length).toBeGreaterThan(10)
+  })
+
+  it('⚠️ la page de documentation est elle-même décrite, et dit sa limite', async () => {
+    await rendre()
+    const t = texte()
+    expect(t).toContain('Documentation')
+    expect(t).toMatch(/ne remplace ni un texte de loi/i)
+  })
+
+  it('la section disparaît quand on filtre — elle n’encombre pas une recherche', async () => {
+    await rendre()
+    const champ = host.querySelector('#doc-recherche')
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+      set.call(champ, 'contrat')
+      champ.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(texte()).not.toContain('À quoi sert chaque écran')
+  })
+})
+
 describe('5. ⚠️ Aucune affirmation sans source affichée comme une preuve', () => {
   it('la note du contrat cite son texte de référence', async () => {
     await rendre(`/documentation?article=${AIDE.CONTRAT_VERIFICATION.id}`)
