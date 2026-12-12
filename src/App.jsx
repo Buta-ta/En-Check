@@ -418,6 +418,8 @@ function App() {
           <Route path="/signaux" element={
             <AdminRoute>
               <Signaux />
+            </AdminRoute>
+          } />
           {/*  📚 LA PAGE DE DOCUMENTATION.
                ⚠️ Accessible à tout compte connecté : c'est une explication du
                produit, pas une donnée d'entreprise. La garder derrière un rôle
@@ -426,8 +428,6 @@ function App() {
           <Route path="/documentation" element={
             <AdminRoute>
               <Documentation />
-            </AdminRoute>
-          } />
             </AdminRoute>
           } />
           {/* La paie et la fiscalité ne font plus qu'une page.

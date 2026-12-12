@@ -48,6 +48,11 @@ import './Documentation.css'
 const NOM_DOMAINE = {
   contrat: 'Contrat de travail',
   'heures-complementaires': 'Heures complémentaires',
+  //  ⚠️ Ajouté APRÈS coup : le domaine existait dans le référentiel mais pas
+  //     ici, donc l'intertitre affichait la clé brute « heures-supplementaires »,
+  //     tirets compris. Un domaine sans nom doit être une erreur de test, pas
+  //     un mot technique montré à un employeur.
+  'heures-supplementaires': 'Heures supplémentaires',
   notifications: 'Notifications',
   paie: 'Règles de paie',
   pages: 'Rôle de chaque écran',
