@@ -40,6 +40,27 @@ export async function listerDocumentsRhEntreprise(enterpriseId) {
   return Array.isArray(data) ? data : []
 }
 
+export async function listerEmployesEtPaysRh(enterpriseId) {
+  if (!enterpriseId) return { employees: [], countryCode: null }
+  const client = db()
+  const [employeesResult, enterpriseResult] = await Promise.all([
+    client.from('employees')
+      .select('id, first_name, last_name, matricule, enterprise_id, is_active')
+      .eq('enterprise_id', enterpriseId)
+      .order('last_name', { ascending: true })
+      .order('first_name', { ascending: true }),
+    client.from('enterprises')
+      .select('id, country_code')
+      .eq('id', enterpriseId)
+      .maybeSingle(),
+  ])
+  if (employeesResult.error) throw new Error('Impossible de charger la liste des salariés de cette entreprise.')
+  return {
+    employees: Array.isArray(employeesResult.data) ? employeesResult.data : [],
+    countryCode: enterpriseResult.error ? null : enterpriseResult.data?.country_code || null,
+  }
+}
+
 export async function qualifierDocumentJuridiqueRh(documentId, typeDocument) {
   const type = typeDocument || null
   if (type && !TYPES_DOCUMENTS_JURIDIQUES.some((item) => item.value === type)) {

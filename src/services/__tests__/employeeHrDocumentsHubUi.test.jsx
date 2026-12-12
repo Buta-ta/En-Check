@@ -6,12 +6,28 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 import EmployeeHrDocumentsHub from '../../pages/EmployeeHrDocumentsHub'
 
-const mocks = vi.hoisted(() => ({ listEnterprise: vi.fn(), listFolders: vi.fn(), bulkUpdate: vi.fn(), remove: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  listEnterprise: vi.fn(), listEmployees: vi.fn(), listFolders: vi.fn(), listEmployeeDocs: vi.fn(),
+  bulkUpdate: vi.fn(), remove: vi.fn(), add: vi.fn(), createFolder: vi.fn(), toggleFolder: vi.fn(),
+  qualify: vi.fn(), listCorrections: vi.fn(), decideCorrection: vi.fn(),
+}))
 vi.mock('../../services/employeeHrDocuments', () => ({
+  HR_DOCUMENT_CATEGORIES: [{ value: 'other', label: 'Autre' }],
   listerDocumentsRhEntreprise: mocks.listEnterprise,
+  listerEmployesEtPaysRh: mocks.listEmployees,
+  listerDocumentsRh: mocks.listEmployeeDocs,
   listerDossiersRh: mocks.listFolders,
   mettreAJourDocumentsRh: mocks.bulkUpdate,
   supprimerDocumentRh: mocks.remove,
+  ajouterDocumentRh: mocks.add,
+  creerDossierRh: mocks.createFolder,
+  definirDossierRhActif: mocks.toggleFolder,
+  qualifierDocumentJuridiqueRh: mocks.qualify,
+}))
+vi.mock('../../services/employeeProfileCorrections', () => ({
+  CHAMPS_CORRECTION_DOSSIER: { first_name: { label: 'Prénom' } },
+  demandesCorrectionDossierAdmin: mocks.listCorrections,
+  traiterDemandeCorrectionDossier: mocks.decideCorrection,
 }))
 vi.mock('../../components/StorageDocumentLink', () => ({ default: ({ children }) => <a>{children}</a> }))
 
@@ -26,9 +42,23 @@ beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   localStorage.setItem('last_enterprise_id', 'ent-1')
   mocks.listEnterprise.mockReset().mockResolvedValue(documents)
+  mocks.listEmployees.mockReset().mockResolvedValue({
+    employees: [
+      { id: 'emp-1', enterprise_id: 'ent-1', first_name: 'Awa', last_name: 'Test', matricule: 'E-01', is_active: true },
+      { id: 'emp-2', enterprise_id: 'ent-1', first_name: 'Komi', last_name: 'Test', matricule: 'E-02', is_active: true },
+    ],
+    countryCode: 'BJ',
+  })
+  mocks.listEmployeeDocs.mockReset().mockResolvedValue([])
   mocks.listFolders.mockReset().mockResolvedValue([{ id: 'f-1', name: 'Contrats', parent_id: null, is_active: true }])
   mocks.bulkUpdate.mockReset().mockResolvedValue(2)
   mocks.remove.mockReset().mockResolvedValue(undefined)
+  mocks.add.mockReset().mockResolvedValue(undefined)
+  mocks.createFolder.mockReset().mockResolvedValue(undefined)
+  mocks.toggleFolder.mockReset().mockResolvedValue(undefined)
+  mocks.qualify.mockReset().mockResolvedValue(undefined)
+  mocks.listCorrections.mockReset().mockResolvedValue([])
+  mocks.decideCorrection.mockReset().mockResolvedValue(undefined)
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -38,12 +68,12 @@ afterEach(async () => {
   host.remove()
 })
 
-const render = async () => act(async () => root.render(
+const render = async (hubProps = {}) => act(async () => root.render(
   <EntrepriseActiveProvider>
     <MemoryRouter initialEntries={['/employes/coffre-rh']}>
       <Routes>
         <Route path="/employes" element={<><p>Employés en arrière-plan</p><Outlet /></>}>
-          <Route path="coffre-rh" element={<EmployeeHrDocumentsHub />} />
+          <Route path="coffre-rh" element={<EmployeeHrDocumentsHub {...hubProps} />} />
         </Route>
       </Routes>
     </MemoryRouter>
@@ -51,6 +81,38 @@ const render = async () => act(async () => root.render(
 ))
 
 describe('coffre RH de l’entreprise', () => {
+  it('réunit le coffre, les documents du salarié et ses demandes dans une seule modale', async () => {
+    await render()
+    const dialog = host.querySelector('[role="dialog"][aria-modal="true"]')
+    const tabs = [...dialog.querySelectorAll('[role="tab"]')]
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Coffre de l’entreprise', 'Documents RH', 'Demandes de correction'])
+
+    await act(async () => tabs[1].click())
+    const picker = dialog.querySelector('#ehr-hub-employee')
+    const selectValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set
+    await act(async () => {
+      selectValue.call(picker, 'emp-1')
+      picker.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(mocks.listEmployeeDocs).toHaveBeenCalledWith('emp-1')
+    expect(dialog.textContent).toContain('Documents RH')
+
+    await act(async () => tabs[2].click())
+    expect(mocks.listCorrections).toHaveBeenCalledWith('emp-1')
+    expect(dialog.textContent).toContain('Les propositions ne modifient la fiche qu’après approbation.')
+    expect(dialog.textContent).toContain('Actualiser')
+    expect(dialog.textContent).toContain('Aucune demande de correction reçue pour cette fiche.')
+    expect(host.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+  })
+
+  it('depuis une fiche, ouvre le même modal sur le salarié et l’onglet Documents RH', async () => {
+    await render({ enterpriseId: 'ent-1', initialEmployeeId: 'emp-2', initialTab: 'documents', adminId: 'admin-1', enterpriseCountryCode: 'BJ' })
+    expect(mocks.listEmployeeDocs).toHaveBeenCalledWith('emp-2')
+    expect(host.querySelector('#ehr-hub-employee').value).toBe('emp-2')
+    expect(host.querySelector('#ehr-tab-documents').getAttribute('aria-selected')).toBe('true')
+    expect(host.querySelector('[role="dialog"]')).toBeTruthy()
+  })
+
   it('s’ouvre comme une modale sur Employés et affiche un état vide compact', async () => {
     mocks.listEnterprise.mockResolvedValue([])
     await render()

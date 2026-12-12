@@ -25,8 +25,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import EmployeeChangeHistory from '../components/EmployeeChangeHistory'
-import EmployeeDocumentsModal from '../components/EmployeeDocumentsModal'
-import EmployeeProfileCorrectionAdminSection from '../components/EmployeeProfileCorrectionAdminSection'
+import EmployeeHrDocumentsHub from './EmployeeHrDocumentsHub'
 import BadgeEmploye from '../components/BadgeEmploye'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
@@ -1412,8 +1411,6 @@ suivre('taches',
                 refreshKey={historiqueRevision}
               />
 
-              <EmployeeProfileCorrectionAdminSection employeeId={employee?.id} />
-
               {d.modules.taches && (
                 <section className="e360-carte e360-carte--sable" aria-label="Tâches">
                   <h3 className="e360-carte-titre">
@@ -1482,9 +1479,11 @@ suivre('taches',
       )}
 
       {documentsRhOuvert && employee && (
-        <EmployeeDocumentsModal
-          employeeId={employee.id}
+        <EmployeeHrDocumentsHub
+          key={employee.id}
           enterpriseId={employee.enterprise_id}
+          initialEmployeeId={employee.id}
+          initialTab="documents"
           adminId={admin?.id}
           enterpriseCountryCode={entreprise?.country_code}
           onClose={fermerDocumentsRh}
