@@ -25,6 +25,8 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Check, Info } from 'lucide-react'
 import { validerTauxComplementaires, NATURES_TAUX } from '../lib/tauxHeuresComplementaires'
+import EnSavoirPlusDoc from './EnSavoirPlusDoc'
+import { AIDE } from '../data/aide'
 import {
   REPONSE_CONVENTION,
   PREMIERE_QUESTION,
@@ -152,12 +154,32 @@ export default function TauxHeuresComplementaires({
                national ne fixe ce taux » : c'est trop dire. La loi renvoie à un
                arrêté, et le même renvoi existe en Côte d'Ivoire (art. 21.2) et
                au Togo (art. 58). On dit ce qu'on a lu, et ce qu'on n'a pas lu. */
+        /*  📚 LA PHRASE RESTE, LA DÉMONSTRATION PART.
+            « La loi renvoie à un arrêté » est le fait qui empêche de croire à un
+            oubli : il tient en une ligne. Ce qui part à la documentation, c'est
+            le renvoi identique en Côte d'Ivoire et au Togo, et pourquoi on refuse
+            d'écrire « la loi ne dit rien ».
+            ⚠️ `CE_QUE_DIT_LA_LOI.taux` N'EST PAS SUPPRIMÉ : il est déplacé dans
+            le résumé ci-dessous, dans les mêmes mots. Deux formulations
+            finiraient par ne plus dire la même chose. */
         <p className="ot-aide">
           <Info size={13} aria-hidden="true" /> {CE_QUE_DIT_LA_LOI.taux} Les heures
           complémentaires sont <strong>comptées et non valorisées</strong> tant que
           le taux n’est pas saisi.
         </p>
       )}
+
+      {/*  📚 LA DÉMONSTRATION PART, LE FAIT RESTE.
+          « La loi renvoie à un arrêté » tient en une ligne et empêche de croire à
+          un oubli : il reste ci-dessus. Ce qui part à la documentation, c'est le
+          renvoi identique en Côte d'Ivoire et au Togo, et pourquoi on refuse
+          d'écrire « la loi ne dit rien ». */}
+      <EnSavoirPlusDoc
+        entree={AIDE.HEURES_COMPLEMENTAIRES_TAUX}
+        quand="loi_muette"
+        titre="Ce qu’on a lu, et ce qu’on n’a pas lu"
+        className="ot-aide"
+      />
 
       {!ouvert ? (
         <p className="ot-aide">
@@ -406,6 +428,16 @@ export default function TauxHeuresComplementaires({
       )}
 
       {message && <p className="ot-aide" role="status">{message}</p>}
+
+      {/*  📚 LE POINT DE SORTIE DE L'ÉCRAN — une seule fois, en bas.
+          Le détail de la marche (convention d'abord, pourquoi, et ce qu'on a
+          cherché chez les voisins) vit à `/documentation`. */}
+      <EnSavoirPlusDoc
+        entree={AIDE.HEURES_COMPLEMENTAIRES_TAUX}
+        quand={renseigne ? 'taux_saisi' : 'taux_absent'}
+        titre="Ce que cette saisie engage"
+        className="ot-aide"
+      />
     </div>
   )
 }
