@@ -116,6 +116,65 @@
   opacity: 0.55;
 }
 
+.ehr-hub-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--charte-bordure, #d8d0c4);
+  background: var(--charte-surface, #fff);
+}
+
+.ehr-hub-tabs button {
+  position: relative;
+  min-height: 43px;
+  padding: 0 13px;
+  border: 0;
+  background: transparent;
+  color: var(--charte-douce, #70685d);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ehr-hub-tabs button[aria-selected='true'] {
+  color: var(--charte-encre, #211f1a);
+}
+
+.ehr-hub-tabs button[aria-selected='true']::after {
+  position: absolute;
+  right: 12px;
+  bottom: -1px;
+  left: 12px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--charte-aplat, #305d49);
+  content: '';
+}
+
+.ehr-hub-employee-picker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  color: var(--charte-douce, #70685d);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ehr-hub-employee-picker select {
+  min-height: 39px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--charte-bordure, #d8d0c4);
+  border-radius: 9px;
+  background: var(--charte-surface, #fff);
+  color: var(--charte-encre, #211f1a);
+  font: inherit;
+  font-weight: 450;
+}
+
 .ehr-hub-content {
   min-height: 0;
   overflow: auto;
@@ -508,6 +567,23 @@
 
   .ehr-hub-refresh svg {
     flex: none;
+  }
+
+  .ehr-hub-tabs {
+    gap: 0;
+    overflow-x: auto;
+    padding: 0 8px;
+  }
+
+  .ehr-hub-tabs button {
+    min-width: max-content;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .ehr-hub-employee-picker {
+    grid-template-columns: 1fr;
+    gap: 5px;
   }
 
   .ehr-hub-content {

@@ -2,14 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Archive, FileSearch, FileText, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import StorageDocumentLink from '../components/StorageDocumentLink'
+import EmployeeDocumentsSection from '../components/EmployeeDocumentsSection'
+import EmployeeProfileCorrectionAdminSection from '../components/EmployeeProfileCorrectionAdminSection'
 import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import { TYPES_DOCUMENTS_JURIDIQUES } from '../lib/qualificationJuridiqueDocument'
 import {
   listerDocumentsRhEntreprise,
+  listerEmployesEtPaysRh,
   listerDossiersRh,
   mettreAJourDocumentsRh,
   supprimerDocumentRh,
 } from '../services/employeeHrDocuments'
+import '../components/EmployeeDocumentsModal.css'
 import './EmployeeHrDocumentsHub.css'
 
 function dateLisible(value) {
@@ -18,11 +22,24 @@ function dateLisible(value) {
   return Number.isNaN(date.getTime()) ? 'Échéance invalide' : new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(date)
 }
 
-export default function EmployeeHrDocumentsHub() {
+export default function EmployeeHrDocumentsHub({
+  enterpriseId: enterpriseIdProp = null,
+  initialEmployeeId = '',
+  initialTab = null,
+  adminId: adminIdProp = null,
+  enterpriseCountryCode: countryCodeProp = null,
+  onClose: onCloseProp = null,
+} = {}) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { entrepriseId: activeEnterpriseId } = useEntrepriseActiveOptionnel()
-  const enterpriseId = searchParams.get('entreprise') || activeEnterpriseId
+  const enterpriseId = enterpriseIdProp || searchParams.get('entreprise') || activeEnterpriseId
+  const selectedEmployeeInitial = initialEmployeeId || searchParams.get('employee') || ''
+  const tabInitial = initialTab || searchParams.get('onglet') || 'company'
+  const [activeTab, setActiveTab] = useState(tabInitial)
+  const [employees, setEmployees] = useState([])
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(selectedEmployeeInitial)
+  const [enterpriseCountryCode, setEnterpriseCountryCode] = useState(countryCodeProp)
   const [documents, setDocuments] = useState([])
   const [folders, setFolders] = useState([])
   const [selected, setSelected] = useState(() => new Set())
@@ -32,10 +49,31 @@ export default function EmployeeHrDocumentsHub() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [employeeLoadError, setEmployeeLoadError] = useState('')
   const [notice, setNotice] = useState('')
   const dialogRef = useRef(null)
   const closeButtonRef = useRef(null)
-  const close = useCallback(() => navigate('/employes', { replace: true }), [navigate])
+  const adminId = adminIdProp || (() => {
+    if (typeof window === 'undefined') return null
+    try { return JSON.parse(window.localStorage.getItem('admin') || '{}')?.id || null } catch { return null }
+  })()
+  const close = useCallback(() => {
+    if (onCloseProp) onCloseProp()
+    else navigate('/employes', { replace: true })
+  }, [navigate, onCloseProp])
+  const naviguerOngletAuClavier = (event) => {
+    const ordre = ['company', 'documents', 'corrections']
+    const current = ordre.indexOf(event.currentTarget.id.replace('ehr-tab-', ''))
+    let next = current
+    if (event.key === 'ArrowRight') next = (current + 1) % ordre.length
+    else if (event.key === 'ArrowLeft') next = (current - 1 + ordre.length) % ordre.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = ordre.length - 1
+    else return
+    event.preventDefault()
+    setActiveTab(ordre[next])
+    dialogRef.current?.querySelector(`#ehr-tab-${ordre[next]}`)?.focus()
+  }
 
   useEffect(() => {
     const focusPrecedent = document.activeElement
@@ -86,6 +124,7 @@ export default function EmployeeHrDocumentsHub() {
     }
     setLoading(true)
     setError('')
+    setEmployeeLoadError('')
     try {
       const [rows, configuredFolders] = await Promise.all([
         listerDocumentsRhEntreprise(enterpriseId),
@@ -94,12 +133,24 @@ export default function EmployeeHrDocumentsHub() {
       setDocuments(rows)
       setFolders(configuredFolders)
       setSelected(new Set())
+      try {
+        const employeeContext = await listerEmployesEtPaysRh(enterpriseId)
+        setEmployees(employeeContext.employees)
+        setEnterpriseCountryCode(countryCodeProp || employeeContext.countryCode)
+        if (selectedEmployeeInitial && employeeContext.employees.some((employee) => employee.id === selectedEmployeeInitial)) {
+          setSelectedEmployeeId(selectedEmployeeInitial)
+        }
+      } catch (employeeError) {
+        setEmployees([])
+        setEnterpriseCountryCode(countryCodeProp || null)
+        setEmployeeLoadError(employeeError.message)
+      }
     } catch (err) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
-  }, [enterpriseId])
+  }, [countryCodeProp, enterpriseId, selectedEmployeeInitial])
 
   useEffect(() => { load() }, [load])
 
@@ -120,6 +171,7 @@ export default function EmployeeHrDocumentsHub() {
     }
     return [...groups.entries()].map(([id, rows]) => [id, rows])
   }, [filtered])
+  const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId) || null
 
   const folderLabel = (doc) => {
     const folder = folderMap.get(doc.folder_id)
@@ -225,10 +277,28 @@ export default function EmployeeHrDocumentsHub() {
           </div>
         </header>
 
+        <div className="ehr-hub-tabs" role="tablist" aria-label="Espace du coffre RH">
+          <button id="ehr-tab-company" type="button" role="tab" aria-controls="ehr-panel-company" aria-selected={activeTab === 'company'} onClick={() => setActiveTab('company')} onKeyDown={naviguerOngletAuClavier}>Coffre de l’entreprise</button>
+          <button id="ehr-tab-documents" type="button" role="tab" aria-controls="ehr-panel-documents" aria-selected={activeTab === 'documents'} onClick={() => setActiveTab('documents')} onKeyDown={naviguerOngletAuClavier}>Documents RH</button>
+          <button id="ehr-tab-corrections" type="button" role="tab" aria-controls="ehr-panel-corrections" aria-selected={activeTab === 'corrections'} onClick={() => setActiveTab('corrections')} onKeyDown={naviguerOngletAuClavier}>Demandes de correction</button>
+        </div>
+
         <div className="ehr-hub-content">
           {error && <p className="ehr-hub-error" role="alert">{error}</p>}
           {notice && <p className="ehr-hub-notice" role="status">{notice}</p>}
+          {employeeLoadError && activeTab !== 'company' && <p className="ehr-hub-error" role="alert">{employeeLoadError}</p>}
 
+          {activeTab !== 'company' && <div className="ehr-hub-employee-picker">
+            <label htmlFor="ehr-hub-employee">Salarié</label>
+            <select id="ehr-hub-employee" value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)} disabled={loading}>
+              <option value="">Choisir un salarié…</option>
+              {employees.map((employee) => <option value={employee.id} key={employee.id}>
+                {[employee.first_name, employee.last_name].filter(Boolean).join(' ') || 'Salarié sans nom'}{employee.matricule ? ` · ${employee.matricule}` : ''}
+              </option>)}
+            </select>
+          </div>}
+
+          {activeTab === 'company' && <section id="ehr-panel-company" role="tabpanel" aria-labelledby="ehr-tab-company" tabIndex={0}>
           <label className="ehr-hub-search">
             <Search size={17} aria-hidden="true" />
             <input
@@ -268,7 +338,7 @@ export default function EmployeeHrDocumentsHub() {
               : <section className="ehr-hub-groups" aria-label="Documents RH par salarié">
                 <label className="ehr-hub-select-all"><input type="checkbox" checked={filtered.length > 0 && filtered.every((doc) => selected.has(doc.id))} onChange={toggleVisible} /> Sélectionner les {filtered.length} document(s) affichés</label>
                 {employeeGroups.map(([employeeId, rows]) => <section className="ehr-hub-employee" key={employeeId}>
-                  <header><label><input type="checkbox" checked={rows.every((doc) => selected.has(doc.id))} onChange={() => toggleEmployee(rows)} /><strong>{rows[0].employee_name || 'Salarié sans nom'}</strong></label><span>{rows[0].matricule || 'Sans matricule'} · {rows.length} document(s)</span><button type="button" onClick={() => navigate(`/employes/${employeeId}`)}>Ouvrir la fiche</button></header>
+                  <header><label><input type="checkbox" checked={rows.every((doc) => selected.has(doc.id))} onChange={() => toggleEmployee(rows)} /><strong>{rows[0].employee_name || 'Salarié sans nom'}</strong></label><span>{rows[0].matricule || 'Sans matricule'} · {rows.length} document(s)</span><button type="button" onClick={() => { setSelectedEmployeeId(employeeId); setActiveTab('documents') }}>Gérer les documents</button></header>
                   <div className="ehr-hub-docs">{rows.map((doc) => <article className={`ehr-hub-doc${doc.is_archived ? ' is-archived' : ''}`} key={doc.id}>
                     <label><input type="checkbox" checked={selected.has(doc.id)} onChange={() => toggleDoc(doc.id)} aria-label={`Sélectionner ${doc.file_name}`} /></label>
                     <div><strong>{doc.file_name}</strong><small>{folderLabel(doc)} · {doc.is_archived ? 'Archivé' : doc.employee_visible ? 'Partagé au salarié' : 'Privé'} · {dateLisible(doc.expires_on)} · {doc.legal_document_type ? `Type déclaré : ${TYPES_DOCUMENTS_JURIDIQUES.find((item) => item.value === doc.legal_document_type)?.label || 'Autre'}` : 'Type juridique non qualifié'}</small></div>
@@ -276,6 +346,31 @@ export default function EmployeeHrDocumentsHub() {
                   </article>)}</div>
                 </section>)}
               </section>}
+          </section>}
+
+          {activeTab === 'documents' && <section id="ehr-panel-documents" role="tabpanel" aria-labelledby="ehr-tab-documents" tabIndex={0}>
+            {selectedEmployee ? (
+              <EmployeeDocumentsSection
+                key={selectedEmployee.id}
+                employeeId={selectedEmployee.id}
+                enterpriseId={selectedEmployee.enterprise_id || enterpriseId}
+                adminId={adminId}
+                enterpriseCountryCode={enterpriseCountryCode}
+              />
+            ) : <div className="ehr-hub-empty">
+              <span><FileText size={26} aria-hidden="true" /></span>
+              <p>{loading ? 'Chargement des salariés…' : 'Sélectionnez un salarié pour gérer ses documents RH.'}</p>
+            </div>}
+          </section>}
+
+          {activeTab === 'corrections' && <section id="ehr-panel-corrections" role="tabpanel" aria-labelledby="ehr-tab-corrections" tabIndex={0}>
+            {selectedEmployee ? (
+              <EmployeeProfileCorrectionAdminSection employeeId={selectedEmployee.id} />
+            ) : <div className="ehr-hub-empty">
+              <span><FileText size={26} aria-hidden="true" /></span>
+              <p>{loading ? 'Chargement des salariés…' : 'Sélectionnez un salarié pour consulter ses demandes de correction.'}</p>
+            </div>}
+          </section>}
         </div>
       </section>
     </div>

@@ -1,8 +1,8 @@
-.epcr { margin: 16px 0; padding: 16px; border: 1px solid var(--charte-bordure, #d4c9b7); border-radius: 14px; background: var(--charte-surface, #fffdf8); color: var(--charte-encre, #242018); }
-.epcr > details > summary { cursor: pointer; font-weight: 750; }
-.epcr-content { display: grid; gap: 12px; padding-top: 12px; }
+.epcr { display: grid; gap: 12px; margin: 0; padding: 16px; border: 1px solid var(--charte-bordure, #d4c9b7); border-radius: 14px; background: var(--charte-surface, #fffdf8); color: var(--charte-encre, #242018); }
 .epcr-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.epcr-heading p { margin: 0; color: var(--charte-douce, #665f53); }
+.epcr-heading h3 { margin: 0 0 4px; font-size: 16px; }
+.epcr-heading p { margin: 0; color: var(--charte-douce, #665f53); font-size: 13px; line-height: 1.45; }
+.epcr-empty { margin: 0; padding: 18px; border-radius: 10px; background: var(--charte-surface2, #f5f1e8); color: var(--charte-douce, #665f53); text-align: center; font-size: 13px; }
 .epcr-heading button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; background: transparent; border: 1px solid currentColor; border-radius: 8px; color: inherit; cursor: pointer; }
 .epcr-request { padding: 14px; border: 1px solid var(--charte-bordure, #d4c9b7); border-radius: 12px; }
 .epcr-request-head { display: flex; justify-content: space-between; gap: 10px; }
