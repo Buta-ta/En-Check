@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Documentation — deux partis pris</title>
+<style>
+  body { margin:0; background:#F3E9DA; color:#2A1708;
+         font:15px/1.55 "Inter", system-ui, sans-serif; }
+  header { padding:28px 32px 20px; border-bottom:2px solid #2A1708; }
+  h1 { margin:0 0 6px; font-size:22px; letter-spacing:-.3px; }
+  p.sous { margin:0; color:#6B4A32; max-width:70ch; font-size:13.5px; }
+  .grille { display:grid; grid-template-columns:1fr 1fr; gap:0; }
+  .col { border-right:1px solid #D8C6AC; }
+  .col:last-child { border-right:0; }
+  .col h2 { margin:0; padding:16px 24px 4px; font-size:15px; }
+  .col .dit { margin:0; padding:0 24px 14px; color:#6B4A32; font-size:12.5px;
+              max-width:56ch; min-height:63px; }
+  .col img { width:100%; display:block; border-top:1px solid #D8C6AC;
+             border-bottom:1px solid #D8C6AC; cursor:zoom-in; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  th, td { text-align:left; padding:8px 24px; border-bottom:1px solid #D8C6AC;
+           vertical-align:top; }
+  th { font-size:10px; text-transform:uppercase; letter-spacing:.06em;
+       color:#A26537; }
+  td:first-child { width:26%; color:#6B4A32; }
+  .pied { padding:20px 32px 40px; color:#6B4A32; font-size:12.5px;
+          max-width:90ch; }
+  .zoom { position:fixed; inset:0; background:rgba(42,23,8,.94); display:none;
+          overflow:auto; padding:24px; z-index:9; }
+  .zoom img { width:auto; max-width:none; border:0; cursor:zoom-out; }
+  .zoom.on { display:block; }
+</style></head><body>
+<header>
+  <h1>Documentation — deux partis pris</h1>
+  <p class="sous">Même contenu, même charte, deux façons de le présenter. Ce ne sont pas deux
+  variantes du même écran : ce sont deux réponses différentes à « comment lit-on une page
+  de référence ? ». Cliquez une image pour l'agrandir.</p>
+</header>
+
+<div class="grille">
+  <div class="col">
+    <h2>A — Le sommaire vivant</h2>
+    <p class="dit">Une colonne de lecture étroite (560 px) et un sommaire collant à droite.
+    On sait toujours où l’on est. Les 11 écrans forment un tableau qu’on balaie du regard,
+    avec ce que chacun <em>laisse</em> aux voisins.</p>
+    <img src="documentation-A-sommaire-vivant.png" alt="Maquette A" data-zoom>
+  </div>
+  <div class="col">
+    <h2>B — La fiche pleine largeur</h2>
+    <p class="dit">Un bandeau bogolan, trois chiffres qui disent la taille de la page,
+    les sujets en fiches à deux colonnes, les écrans en accordéon fermé. La page annonce
+    d’abord ce qu’elle contient, puis se déplie.</p>
+    <img src="documentation-B-fiche-pleine-largeur.png" alt="Maquette B" data-zoom>
+  </div>
+</div>
+
+<table>
+  <tr><th></th><th>A — sommaire vivant</th><th>B — fiche pleine largeur</th></tr>
+  <tr><td>La question à laquelle<br>la page répond</td>
+      <td>« Où est le sujet que je cherche ? » — le sommaire répond avant le contenu.</td>
+      <td>« Qu’est-ce que je vais trouver ici ? » — les chiffres et les fiches répondent avant le détail.</td></tr>
+  <tr><td>Ce qui est visible<br>dès l’arrivée</td>
+      <td>Les 5 premiers écrans avec leur « laisse » en clair, puis les sujets.</td>
+      <td>Les 6 titres de sujets avec leur résumé, puis les écrans repliés.</td></tr>
+  <tr><td>Ce qui demande<br>un geste</td>
+      <td>Ouvrir un sujet pour lire le détail.</td>
+      <td>Ouvrir un écran pour lire ce qu’il laisse ; ouvrir un sujet pour le détail.</td></tr>
+  <tr><td>Le partage des<br>responsabilités</td>
+      <td>En tableau, en haut — impossible à manquer.</td>
+      <td>En accordéon — présent, mais discret.</td></tr>
+  <tr><td>Lecture longue</td>
+      <td>Bonne : une colonne, 68 caractères par ligne.</td>
+      <td>Moins bonne sur les fiches à deux colonnes, meilleure pour comparer.</td></tr>
+  <tr><td>Impression</td>
+      <td>Défile ; le sommaire se répète en tête de chaque page si on l’ajoute.</td>
+      <td>Un vrai « Imprimer » : la page est faite comme un document.</td></tr>
+  <tr><td>Risque</td>
+      <td>La colonne de droite se vide quand le contenu est court ; sur un écran étroit
+          elle doit passer dessous, sinon elle prend la moitié de la largeur.</td>
+      <td>Les accordéons fermés cachent le « laisse », qui est justement l’information
+          la plus utile.</td></tr>
+</table>
+
+<div class="pied">
+  <strong>Mon avis, si vous le voulez :</strong> A, avec le bandeau et les trois chiffres de B.
+  La raison n’est pas esthétique — c’est que « ce que cet écran ne fait pas » est la seule
+  information de cette page qu’on ne trouve nulle part ailleurs. Dans B, elle est repliée ;
+  dans A, elle est en haut et se lit sans geste. Mais B imprime mieux, et une page de
+  référence finit toujours par être imprimée ou envoyée à un comptable.
+</div>
+
+<div class="zoom" id="z"><img id="zi" alt=""></div>
+<script>
+  const z = document.getElementById('z'), zi = document.getElementById('zi')
+  document.querySelectorAll('[data-zoom]').forEach((i) => i.addEventListener('click', () => {
+    zi.src = i.src; z.classList.add('on')
+  }))
+  z.addEventListener('click', () => z.classList.remove('on'))
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') z.classList.remove('on') })
+</script>
+</body></html>
