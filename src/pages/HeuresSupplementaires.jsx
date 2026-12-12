@@ -33,6 +33,8 @@ import TauxHeuresComplementaires from '../components/TauxHeuresComplementaires'
 import ChangementFondement from '../components/ChangementFondement'
 import BandeauNotifications from '../components/BandeauNotifications'
 import TraceNotifications from '../components/TraceNotifications'
+import EnSavoirPlusDoc from '../components/EnSavoirPlusDoc'
+import { AIDE } from '../data/aide'
 import {
   tauxALaDate,
   enregistrerTaux,
@@ -1281,11 +1283,12 @@ export default function HeuresSupplementaires() {
                   </div>
                 </>
               ) : (
-                <p className="ot-aide">
-                  Ce pays ne déclare pas de plafond journalier dans sa fiche. Le
-                  produit n'en invente pas : aucun dépassement ne sera signalé,
-                  et c'est une <strong>ignorance</strong>, pas une conformité.
-                </p>
+                <EnSavoirPlusDoc
+                  entree={AIDE.HEURES_SUPPLEMENTAIRES_PLAFOND}
+                  quand="pays_muet"
+                  titre="Pourquoi le produit n’invente pas de plafond"
+                  className="ot-aide"
+                />
               )}
             </div>
 
@@ -1316,12 +1319,12 @@ export default function HeuresSupplementaires() {
                   seuil journalier de déclenchement à régler : la journée n'est
                   là que pour le plafond du dessus.
                 </p>
-                <p className="ot-aide">
-                  Une journée de 12 h dans une semaine de 36 h ne produit{' '}
-                  <strong>aucune heure supplémentaire</strong> : elle n'atteint
-                  pas le seuil de la semaine. C'est la paie qui a raison, et
-                  c'est elle qui est payée.
-                </p>
+                <EnSavoirPlusDoc
+                  entree={AIDE.HEURES_SUPPLEMENTAIRES_DECOMPTE}
+                  quand="pays_decompte_semaine"
+                  titre="Pourquoi une journée longue ne déclenche rien"
+                  className="ot-aide"
+                />
                 {/*  ⚖️ ROUND 191 — D'OÙ VIENT CE BARÈME, ET CE QU'ON N'A PAS PU LIRE.
                     ⚠️ Un chiffre sans provenance est un chiffre qu'on croit
                        tombé du ciel. Ici, deux provenances coexistent : la

@@ -31,6 +31,9 @@
 //    exactement ce qu'un humain lit — donc il se teste pour de vrai.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import EnSavoirPlusDoc from './EnSavoirPlusDoc'
+import { AIDE } from '../data/aide'
+
 export default function ConstatHeuresComplementaires({ constat }) {
   if (!constat?.aQuelqueChose) return null
 
@@ -47,24 +50,38 @@ export default function ConstatHeuresComplementaires({ constat }) {
         Heures complémentaires (temps partiel)
       </h3>
 
+      {/*  📚 Le régime (temps partiel ≠ seuil de 40 h) reste ICI : c'est lui qui
+          explique pourquoi cette section existe. Ce qui part à la documentation,
+          c'est le pourquoi du pourquoi — plafond, mur, avenant. */}
+      <EnSavoirPlusDoc
+        entree={AIDE.CONTRAT_TEMPS_PARTIEL}
+        quand="temps_partiel"
+        titre="Pourquoi un temps partiel n’a pas le seuil de 40 h"
+        className="ot-aide"
+      />
+
+      {/*  ⚠️ LE VERDICT SUR LE TAUX — court, et il reste à l'écran.
+          Il porte le chiffre quand il y en a un : c'est la phrase qu'on vient
+          lire. Sa justification est dans la note, pas sous les yeux. */}
       <p className="ot-aide">
-        Un salarié à temps partiel ne relève pas du seuil de 40&nbsp;h de la
-        même façon qu’un temps plein : les heures faites au-delà de SON contrat
-        et en deçà de la durée légale sont des heures{' '}
-        <strong>complémentaires</strong>, pas des heures supplémentaires
-        (arrêté n°&nbsp;469 du 31/12/2004, art.&nbsp;5).{' '}
         {constat.tauxComplementairesConnu ? (
           <>
             Un taux de majoration de{' '}
             <strong>{constat.taux?.valeur}&nbsp;%</strong> s’applique
             {constat.taux?.article ? ` (${constat.taux.article})` : ''} : ces
-            heures sont <strong>comptées et payées</strong> sur le bulletin.
+            heures sont <strong>comptées et payées</strong> sur le bulletin.{' '}
+            <EnSavoirPlusDoc
+              entree={AIDE.HEURES_COMPLEMENTAIRES_TAUX}
+              quand="taux_saisi"
+              titre="Ce que ce taux engage"
+              documentation
+            />
           </>
         ) : (
           <>
             Aucun taux de majoration n’est fixé : ces heures sont{' '}
             <strong>comptées et non valorisées</strong>. Leur taux relève de
-            votre convention collective de branche, et d’aucun texte national.
+            votre convention collective de branche, et d’aucun texte national.{' '}
           </>
         )}
       </p>
@@ -122,6 +139,10 @@ export default function ConstatHeuresComplementaires({ constat }) {
           ))}
       </ul>
 
+      {/*  ⚠️ LA SOURCE RESTE NOMMÉE À L'ÉCRAN, MÊME EN UNE LIGNE.
+          C'est elle qui distingue un constat d'une opinion. Ce qui part à la
+          documentation, c'est la MÉCANIQUE du calcul (base horaire, arrondis),
+          pas la référence du texte. */}
       <p className="ot-aide">
         Source : {constat.source}.{' '}
         {constat.tauxComplementairesConnu ? (
@@ -135,6 +156,13 @@ export default function ConstatHeuresComplementaires({ constat }) {
           <>Cet encadré ne calcule <strong>aucun montant</strong>.</>
         )}
       </p>
+
+      <EnSavoirPlusDoc
+        entree={AIDE.HEURES_COMPLEMENTAIRES_TAUX}
+        quand={constat.tauxComplementairesConnu ? 'taux_saisi' : 'taux_absent'}
+        titre="Ce que cela ne dit pas"
+        className="ot-aide"
+      />
 
       {/*  ⚖️ ROUND 193 (R7) — L'ÂGE DE LA PREUVE DU TAUX.
           ⚠️ Un taux fondé reste dû, même vieux : le droit ne périme pas en

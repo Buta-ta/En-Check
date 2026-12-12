@@ -35,6 +35,8 @@ import {
   motifDeLActe,
 } from '../lib/changementFondement'
 import { libelleDeLActe } from '../lib/notificationEntreprise'
+import EnSavoirPlusDoc from './EnSavoirPlusDoc'
+import { AIDE } from '../data/aide'
 
 const aujourdhui = () => new Date().toISOString().slice(0, 10)
 const demain = () => {
@@ -241,11 +243,12 @@ export default function ChangementFondement({
           la seule inquiétude qui compte ici — « est-ce que vous allez réécrire
           mes anciens bulletins ? ». */}
       {promouvable && (
-        <p className="ot-aide">
-          Changer de fondement ne réécrit <strong>aucun bulletin passé</strong> : la
-          règle d’entreprise reste enregistrée, avec sa date, pour toutes les paies
-          déjà établies sous elle.
-        </p>
+        <EnSavoirPlusDoc
+          entree={AIDE.CHANGEMENT_FONDEMENT}
+          quand="passee"
+          titre="Pourquoi aucun bulletin passé n’est réécrit"
+          className="ot-aide"
+        />
       )}
 
       {promouvable && !ouvert && (
@@ -482,6 +485,15 @@ export default function ChangementFondement({
       )}
 
       {message && <p className="ot-aide" role="status">{message}</p>}
+
+      {/*  📚 LE POINT DE SORTIE — ce qu'un acte de changement engage, et à
+          quelle condition il devient critique. */}
+      <EnSavoirPlusDoc
+        entree={AIDE.CHANGEMENT_FONDEMENT}
+        quand="sans_confirmation"
+        titre="Ce qu’un changement de fondement engage"
+        className="ot-aide"
+      />
     </div>
   )
 }

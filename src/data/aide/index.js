@@ -100,6 +100,128 @@ export const AIDE = Object.freeze({
   },
 
   /* ─────────────────────────────────────────────────────────────────────── */
+  CONTRAT_TEMPS_PARTIEL: {
+    id: 'contrat.temps-partiel',
+    titre: 'Temps partiel et seuil de 40 h',
+    domaine: 'contrat',
+    resume: 'Un temps partiel n’a pas le seuil de 40 h : ses heures au-delà de SON contrat sont des heures complémentaires.',
+    constats: [
+      {
+        quand: 'temps_partiel',
+        resume: 'Les heures au-delà de SON contrat et en deçà de la durée légale sont des heures complémentaires, pas des heures supplémentaires (arrêté n° 469 du 31/12/2004, art. 5).',
+        portee:
+          'Ce n’est pas la même règle, ni le même plafond : un salarié à 20 h n’a '
+          + 'pas 40 h à parcourir avant que ses heures changent de nature.',
+      },
+      {
+        quand: 'contrat_inconnu',
+        resume: 'Durée contractuelle inconnue : le seuil de 40 h ne lui est pas appliqué au hasard.',
+        portee: 'Le salarié est annoncé « inconnu », pas supposé à temps plein.',
+      },
+    ],
+    detail: [
+      'Le seuil de 40 h est celui du temps plein. L’appliquer à un salarié qui a '
+      + 'signé pour 20 h revient à ignorer toutes les heures qu’il fait au-delà de '
+      + 'son contrat — le travail réel devient invisible, et la paie le paie zéro.',
+
+      'Une journée de 12 h dans une semaine de 36 h ne produit aucune heure '
+      + 'supplémentaire : elle n’atteint pas le seuil de la semaine. C’est la paie '
+      + 'qui a raison, et c’est elle qui est payée.',
+
+      'Le déclenchement est hebdomadaire, jamais journalier. Le plafond journalier '
+      + 'du pays est un MAXIMUM : on peut le baisser, pas le relever, et il ne '
+      + 'déclenche aucune majoration.',
+    ],
+    sources: [
+      { texte: 'Les heures complémentaires du temps partiel ne sont pas des heures supplémentaires.', source: 'Arrêté n° 469 du 31/12/2004, art. 5' },
+      { texte: 'Le déclenchement des heures supplémentaires est hebdomadaire.', source: 'Article 147' },
+    ],
+  },
+
+  /* ─────────────────────────────────────────────────────────────────────── */
+  HEURES_SUPPLEMENTAIRES_PLAFOND: {
+    id: 'heures-supplementaires.plafond-journalier',
+    titre: 'Le plafond journalier',
+    domaine: 'heures-supplementaires',
+    resume: 'Le plafond journalier est un maximum : vous pouvez le baisser, jamais le relever. Il ne déclenche aucune majoration.',
+    constats: [
+      {
+        quand: 'pays_declare',
+        resume: 'Au-delà de cette durée, la journée est signalée comme dépassement — elle n’est pas majorée davantage.',
+      },
+      {
+        quand: 'pays_muet',
+        resume: 'Ce pays ne déclare pas de plafond journalier : le produit n’en invente pas.',
+        portee:
+          'Aucun dépassement ne sera signalé, et c’est une IGNORANCE, pas une '
+          + 'conformité.',
+      },
+      {
+        quand: 'saisie_depasse',
+        resume: 'Votre valeur dépasse le plafond légal : c’est le plafond qui sera appliqué, et le dépassement signalé.',
+      },
+    ],
+    detail: [
+      'Un plafond journalier et un seuil de déclenchement ne jouent pas le même '
+      + 'rôle. Le second dit à partir de quand les heures sont majorées ; le premier '
+      + 'dit à partir de quand la journée est anormale. Les confondre ferait croire '
+      + 'qu’un réglage à 8 h déclenche une majoration à 8 h — c’est faux.',
+
+      'Le plafond est celui du pays quand il l’a déclaré. Quand il ne l’a pas '
+      + 'déclaré, l’écran le dit et ne produit aucun dépassement : un produit qui '
+      + 'inventerait 8 h par défaut signalerait des dépassements au nom d’une règle '
+      + 'que personne n’a lue.',
+    ],
+    sources: [
+      { texte: 'La durée légale et ses plafonds relèvent du texte national du pays.', source: 'Fiche pays (règle lue et versionnée)' },
+    ],
+  },
+
+  /* ─────────────────────────────────────────────────────────────────────── */
+  HEURES_SUPPLEMENTAIRES_DECOMPTE: {
+    id: 'heures-supplementaires.decompte-semaine',
+    titre: 'Le décompte à la semaine',
+    domaine: 'heures-supplementaires',
+    resume: 'Le déclenchement est le seuil de la semaine, pas celui de la journée.',
+    constats: [
+      {
+        quand: 'pays_decompte_semaine',
+        resume: 'Le déclenchement est le seuil hebdomadaire, puis deux paliers de majoration.',
+        portee:
+          'Il n’y a pas de seuil journalier de déclenchement à régler : la journée '
+          + 'n’est là que pour le plafond.',
+      },
+      {
+        quand: 'provenance',
+        resume: 'Chaque règle du barème porte sa provenance : socle versionné, ou fiche pays.',
+        portee:
+          'Une règle de la fiche pays n’est pas une preuve lue : lui coller une date '
+          + 'de lecture serait un mensonge de plus.',
+      },
+      {
+        quand: 'socle_illisible',
+        resume: 'Le socle n’a pas répondu : le barème de la fiche n’est pas pour autant vérifié.',
+      },
+    ],
+    detail: [
+      'Une journée de 12 h dans une semaine de 36 h ne produit aucune heure '
+      + 'supplémentaire. Le réflexe « journée longue = heures sup » est faux dans un '
+      + 'décompte hebdomadaire, et il produit des paies contestées.',
+
+      'Le barème vient du socle versionné dès qu’il existe, et la fiche pays ne '
+      + 'l’écrase pas : c’est `baremeAvecSocle` qui tranche, et il porte les '
+      + 'désaccords. Reprendre la fiche ici écraserait silencieusement cette '
+      + 'décision.',
+
+      'Un pays qui ne déclare pas ses taux garde son formulaire complet. On ne '
+      + 'retire pas un réglage à quelqu’un au nom d’une règle qu’on n’a pas lue.',
+    ],
+    sources: [
+      { texte: 'Le déclenchement des heures supplémentaires est hebdomadaire.', source: 'Article 147' },
+    ],
+  },
+
+  /* ─────────────────────────────────────────────────────────────────────── */
   HEURES_COMPLEMENTAIRES_TAUX: {
     id: 'heures-complementaires.taux',
     titre: 'Le taux des heures complémentaires',
@@ -118,8 +240,22 @@ export const AIDE = Object.freeze({
           + 'de chiffrage, visible sur le bulletin et sur l’écran.',
       },
       {
+        quand: 'taux_non_fonde',
+        resume: 'Un taux est enregistré, mais il n’est pas payé.',
+        portee:
+          'Ce n’est pas le même cas que « rien n’est fixé » : ici il faut relire le '
+          + 'texte qui fonde le taux, pas en saisir un.',
+      },
+      {
+        quand: 'decisions',
+        resume: 'Le champ reste fermé tant que la convention n’a pas été éclaircie.',
+        portee:
+          'Les heures ne disparaissent pas : elles restent comptées et dues, '
+          + 'simplement non valorisées.',
+      },
+      {
         quand: 'loi_muette',
-        resume: 'Le produit n’écrit pas « la loi ne dit rien » : il dit ce qu’il a lu et ce qu’il n’a pas lu.',
+        resume: 'La loi renvoie à un arrêté : le produit dit ce qu’il a lu, et ce qu’il n’a pas lu.',
         portee:
           'La loi renvoie à un arrêté. Le même renvoi existe en Côte d’Ivoire (art. 21.2) '
           + 'et au Togo (art. 58) : ce n’est pas un vide, c’est un étage délégué.',
@@ -136,6 +272,11 @@ export const AIDE = Object.freeze({
       + 'suppose qu’il y a un taux à trouver. Or, dans la majorité des cas, la vraie '
       + 'question est « avez-vous une convention ? » — et la réponse change tout ce '
       + 'qui suit. Le guide pose donc cette question avant d’ouvrir le champ.',
+
+      'La première question de l’écran est « une convention collective de branche '
+      + 's’applique-t-elle à votre entreprise ? », et non « quel taux ? ». C’est '
+      + 'elle qui fixe le taux : s’il y a une convention, le taux se lit dedans, il '
+      + 'ne se choisit pas.',
 
       'Aucune valeur par défaut n’est suggérée. Le produit refuse de laisser saisir '
       + 'un chiffre tant que la marche n’est pas nommée : convention, décision '
@@ -255,6 +396,17 @@ export const AIDE = Object.freeze({
       {
         quand: 'applique',
         resume: 'Le changement que vous avez confirmé est appliqué.',
+      },
+      {
+        quand: 'passee',
+        resume: 'Changer de fondement ne réécrit aucun bulletin passé.',
+        portee:
+          'La règle d’entreprise reste enregistrée, avec sa date, pour toutes les '
+          + 'paies déjà établies sous elle.',
+      },
+      {
+        quand: 'rien_a_promouvoir',
+        resume: 'Il n’y a pas de fondement à retrouver : aucun taux, ou un taux déjà conventionnel.',
       },
     ],
     detail: [
