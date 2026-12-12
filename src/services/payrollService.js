@@ -4,7 +4,9 @@ import FeatureService from './featureService'
 import {
   baremeHebdomadaire,
   calculerRemunerationLegale,
+  controlerSemaines,
 } from '../lib/decompteHebdomadaire'
+import { lundiDe } from './plafondHebdomadaire'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import HolidayService from './holidayService'
 import TaxationService from './taxationService'
@@ -13,6 +15,19 @@ import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { minutesTravailleesParJour } from './minuteJournee'
 import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
+//  ⚖️ ROUND 192 — LE TAUX DES HEURES COMPLÉMENTAIRES ENTRE ENFIN DANS LE BULLETIN.
+//  ⚠️ La valorisation vit dans un module pur : elle se prouve sans paie, sans
+//     base et sans React. C'est la seule façon de vérifier qu'un taux sans
+//     preuve ne produit pas un franc.
+import {
+  valoriserHeuresComplementaires,
+  ligneBulletinHeuresComplementaires,
+  valoriserSemaineParSemaine,
+  lignesBulletinHeuresComplementaires,
+  verifierTauxPayable,
+} from '../lib/valorisationHeuresComplementaires'
+import { lignesAttenteHeuresComplementaires } from '../lib/detteEnAttente'
+import { chargerTauxHeuresComplementaires } from './tauxHeuresComplementairesService'
 //  🚧 ROUND 185 — le plafond journalier n'est PAS recalculé ici : il vient du
 //  moteur (`featureService.calculateOvertimeForEmployeeDay`), qui lit le pays.
 //  Une seule règle, un seul endroit — c'est la leçon du round 184.
@@ -937,7 +952,30 @@ class PayrollService {
     //     16 h 53 à l'écran et zéro au bulletin (voir le commentaire dans
     //     `loadPayrollSourceData`). Absent, on retombe sur les défauts —
     //     jamais sur « aucun seuil ».
-    { countryCode = null, seuils = null } = {}
+    {
+      countryCode = null,
+      seuils = null,
+      //  ⚖️ ROUND 192 — LA DURÉE CONTRACTUELLE ENTRE DANS LA PAIE.
+      //  ⚠️ Sans elle, la paie ne peut pas savoir qu'un salarié est à temps
+      //     partiel : `tranchesContractuelles` n'est jamais appelée, et les
+      //     heures complémentaires n'existent pour aucun bulletin. Le constat
+      //     de l'écran les comptait ; la paie ne les voyait pas.
+      heuresContractuelles = null,
+      //  ⚠️ LA LIGNE DE TAUX APPLICABLE À LA PÉRIODE, ou `null`.
+      //     `null` signifie « aucun taux fixé » — et dans ce cas rien n'est
+      //     versé. Ce n'est pas un défaut à combler ici : le module de
+      //     valorisation refuse, avec son motif.
+      tauxHeuresComplementaires = null,
+      /*  ⚖️ ROUND 193 — TOUTES LES VERSIONS DU TAUX, POUR DÉCOUPER LA PÉRIODE.
+          ⚠️ `tauxHeuresComplementaires` seul ne suffit plus : il porte le taux
+             de la FIN de la période. Une semaine de mars régie par un taux de
+             janvier ne se paie pas au taux de mars — c'est la règle de date
+             d'effet que la maison applique partout ailleurs.
+          ⚠️ Absent (`null`), on retombe sur le seul taux connu : le
+             comportement d'avant, sans découpage. On ne casse pas un appelant
+             qui n'a pas encore migré. */
+      historiqueTauxHeuresComplementaires = null,
+    } = {}
   ) {
     const employeeId = employee.id
     const enterpriseId = employee.enterprise_id
@@ -1149,10 +1187,92 @@ class PayrollService {
     const minutesSuppP1 = decompteHebdoLegal ? minutesLegalesP1 : totalOvertimeNormalMinutes
     const minutesSuppP2 = decompteHebdoLegal ? minutesLegalesP2 : totalOvertimeMajorMinutes
 
+    /*  ⚖️ ROUND 192 — LES HEURES COMPLÉMENTAIRES ENTRENT DANS LE BULLETIN.
+        ⚠️ ELLES SE CALCULENT ICI, ET PAS DANS `buildPayrollSlip`, PARCE QUE
+           C'EST ICI QUE VIT LA SEMAINE. `joursPourLegal` porte les journées
+           ordinaires avec leur nature ; `tranchesContractuelles` sait déjà
+           découper une semaine entre contrat, plafond du dixième et durée
+           légale. Recalculer cette découpe dans la paie ferait une troisième
+           copie d'une règle — exactement ce que la maison a arrêté de faire.
+        ⚠️ ELLES SONT INDÉPENDANTES DES HEURES SUPPLÉMENTAIRES. Le retour
+           anticipé de `calculateOvertimePay` sur la voie légale ne doit pas
+           les emporter : un temps partiel qui ne dépasse jamais 40 h n'a
+           AUCUNE heure supplémentaire, et pourtant ses heures complémentaires
+           sont dues. Les deux mécanismes se cumulent sur un bulletin, jamais
+           sur la même heure : `tranchesContractuelles` s'arrête au mur légal,
+           `tranchesLegales` commence à ce mur.
+        ⚠️ QUAND LE PAYS NE DÉCOMPTE PAS À LA SEMAINE, ON NE DEVINE RIEN. Un
+           pays sans fiche garde son comportement d'avant : ces heures ne sont
+           ni calculées ni payées, et `heuresComplementaires` porte alors la
+           raison. Basculer tout le monde d'un coup changerait des bulletins
+           de pays dont on n'a pas lu la loi. */
+    let heuresComplementaires = null
+    if (decompteHebdoLegal) {
+      const contrat = controlerSemaines({
+        jours: joursPourLegal,
+        bareme: baremePays,
+        heuresContractuelles,
+      })
+      const hc = contrat.total.heuresComplementaires || 0
+      heuresComplementaires = {
+        ...contrat.contrat,
+        heures: hc,
+        semaines: contrat.semaines.map((s) => ({
+          lundi: s.lundi,
+          heuresTravaillees: Math.round(s.heuresTravaillees * 100) / 100,
+          complementaires: s.contractuel?.complementaires ?? 0,
+          depassementDixieme: s.contractuel?.depassementDixieme ?? 0,
+          murAtteint: s.contractuel?.murAtteint === true,
+        })),
+        depassementDixieme: contrat.total.depassementDixieme || 0,
+        semainesHorsPlafond: contrat.total.semainesHorsPlafond || 0,
+        semainesAuMur: contrat.total.semainesAuMur || 0,
+        /*  ⚠️ ICI, ON JUGE LA PREUVE — PAS LE MONTANT.
+               `tauxHoraire` n'est pas connu dans cette fonction : elle ne
+               reçoit pas le profil de paie. Appeler la valorisation complète
+               avec un taux horaire nul rendrait `payable: false` pour la
+               MAUVAISE raison — « taux horaire inconnu » au lieu de « tout va
+               bien, le montant se calcule ailleurs ». Deux diagnostics
+               différents, et c'est le mauvais qu'un écran aurait affiché.
+               On demande donc seulement la recevabilité, et le montant en
+               francs se calcule dans `buildPayrollSlip`, qui a le salaire. */
+        recevable: verifierTauxPayable(tauxHeuresComplementaires),
+        /*  ⚖️ ROUND 193 — LE DÉTAIL PAR SEMAINE, QUAND LE MOIS CHANGE DE TAUX.
+            ⚠️ Il est calculé ICI mais valorisé PLUS LOIN, dans `buildPayrollSlip`,
+               parce que le taux horaire n'existe pas dans cette fonction : elle
+               ne reçoit pas le profil de paie. On prépare donc les heures et
+               leurs semaines ; le franc se calcule là où le salaire vit. */
+        /*  ⚠️ NOM DISTINCT DE `semaines` CI-DESSUS. La première liste porte le
+            CONSTAT de chaque semaine (heures, plafond, mur) ; celle-ci ne
+            porte que ce qui se paie. Deux formes différentes sous le même nom
+            s'écraseraient — et la seconde, plus pauvre, ferait perdre le mur
+            et le plafond que l'écran affiche. */
+        /*  ⚖️ ROUND 194 — CHAQUE SEMAINE PORTE SES JOURNÉES.
+            ⚠️ C'est ce détail qui permet de payer les heures complémentaires au
+               taux du JOUR où elles sont faites, et non au taux du lundi. Une
+               semaine qui traverse un avenant se règle alors correctement.
+            ⚠️ On ne transmet QUE les semaines qui ont des heures
+               complémentaires, et pour celles-là les journées qui en portent.
+               Les autres n'ont rien à valoriser. */
+        semainesPayables: contrat.semaines
+          .filter((sq) => (sq.contractuel?.complementaires ?? 0) > 0)
+          .map((sq) => ({
+            lundi: sq.lundi,
+            complementaires: sq.contractuel.complementaires,
+            heuresContractuelles: contrat.contrat.heuresContractuelles ?? null,
+            dureeLegale: contrat.bareme?.seuilHebdo ?? 40,
+            jours: joursPourLegal
+              .filter((j) => lundiDe(j.dateStr) === sq.lundi)
+              .map((j) => ({ dateStr: j.dateStr, heures: j.totalSeconds / 3600 })),
+          })),
+      }
+    }
+
     return {
       workedDays,
       workedHolidayDays,
       totalWorkedMinutes,
+      heuresComplementaires,
       totalOvertimeNormalMinutes: minutesSuppP1,
       totalOvertimeMajorMinutes: minutesSuppP2,
       totalOvertimeAllMinutes: minutesSuppP1 + minutesSuppP2,
@@ -1165,6 +1285,16 @@ class PayrollService {
       retardsMinutes,
       //  ⚖️ Le détail payable, pour le bulletin ET pour la rectification.
       remunerationLegale,
+      /*  🚧 ROUND 192 — LE TAUX QUI A SERVI, POUR QUE LE BULLETIN PUISSE RÉPONDRE.
+          ⚠️ `null` quand aucun taux n'a été transmis : la paie ne savait pas
+             qu'il en existait un. Ce n'est PAS la même chose qu'un taux refusé,
+             qui sort avec sa raison. Un contrôleur doit pouvoir distinguer
+             « pas de taux » de « taux non lu ». */
+      tauxHeuresComplementaires: tauxHeuresComplementaires || null,
+      /*  ⚖️ ROUND 193 — les versions successives, pour le découpage par semaine.
+          ⚠️ `null` quand l'appelant ne les fournit pas : la paie applique alors
+             le seul taux connu à toute la période, comme avant. */
+      historiqueTauxHeuresComplementaires: historiqueTauxHeuresComplementaires || null,
       /*  🚧 ROUND 187 — LES JOURS DU DÉCOMPTE, POUR L'ÉTAT DE CLÔTURE.
           ⚠️ Cette liste existait déjà (`joursPourLegal`) mais ne sortait pas de
              la fonction : le calcul des semaines à cheval lisait donc une liste
@@ -1513,6 +1643,41 @@ class PayrollService {
       const deductions = []
       let grossSalary = 0
 
+      /*  ⚖️ ROUND 192 — LE TAUX HORAIRE POUR LES HEURES COMPLÉMENTAIRES.
+          ⚠️ C'est le MÊME diviseur que celui des heures supplémentaires
+             (`hourly_divisor`, 173,33 par défaut) : deux diviseurs différents
+             paieraient deux fois différemment la même heure d'un même salarié.
+          ⚠️ On le calcule ici, avant le `if` sur le type de salaire, parce que
+             les heures complémentaires ne dépendent pas du mode de paie : un
+             temps partiel au mois comme à l'heure y a droit.
+          ⚠️ `null` quand le diviseur manque : le module de valorisation refuse
+             alors de calculer, plutôt que de diviser par un défaut inventé. */
+      const diviseurHC = this.safeNumber(settings?.hourly_divisor) || 173.33
+      const baseHC = salaryType === 'monthly'
+        ? this.safeNumber(profile?.base_salary)
+        : this.safeNumber(profile?.hourly_rate) || null
+      const hourlyRateForComplementaires = baseHC > 0 && diviseurHC > 0
+        ? baseHC / diviseurHC
+        : null
+      /** Ce qui a été décidé pour ces heures — versé ou non, avec le motif. */
+      let valorisationHeuresComplementairesResultat = null
+
+      /*  🔴 ROUND 198 — LES HEURES DUES ET NON CHIFFRÉES.
+          ⚠️ DÉCLARÉE AVANT LE BRANCHEMENT PAR TYPE DE SALAIRE.
+             Deux tentatives ont échoué avant celle-ci, et les deux erreurs se
+             ressemblaient :
+               · déclarée APRÈS son usage  → `ReferenceError` (zone morte) ;
+               · déclarée DANS la branche `monthly` → le calcul des heures
+                 complémentaires la voyait, mais `etatDeCloture`, plus bas et
+                 hors de la branche, ne la voyait plus.
+             Elle doit donc vivre à la portée de la FONCTION : le calcul de
+             paie l'écrit, la clôture la lit, et ce sont deux endroits séparés
+             par le branchement par type de contrat.
+          ⚠️ Et c'est la MÊME quantité pour les deux : deux variables
+             finiraient par diverger, et la clôture dirait « définitif » sur
+             une dette que la paie connaît. */
+      let heuresComplementairesEnAttente = 0
+
       if (salaryType === 'monthly') {
         const baseSalary = this.safeNumber(profile?.base_salary)
         grossSalary += baseSalary
@@ -1563,6 +1728,90 @@ class PayrollService {
           earnings.push(...lines)
           grossSalary += totalPay
         }
+
+        /*  ⚖️ ROUND 192 — LES HEURES COMPLÉMENTAIRES, PAYÉES QUAND ELLES SONT FONDÉES.
+            ⚠️ CE BLOC EST HORS DU `if` CI-DESSUS, ET C'EST TOUT LE POINT.
+               Un temps partiel qui ne dépasse jamais 40 h n'a AUCUNE heure
+               supplémentaire : `totalOvertimeAllMinutes` vaut zéro, et la
+               valorisation serait sautée. Ses heures complémentaires, elles,
+               sont dues — c'est l'arrêté 469 (art. 5) qui les prévoit.
+            ⚠️ `include_overtime_in_payroll` S'APPLIQUE AUSSI ICI. C'est le
+               même interrupteur : une entreprise qui refuse de payer les
+               heures au-delà du contrat ne doit pas en payer la moitié.
+            ⚠️ ET QUAND RIEN N'EST VERSÉ, RIEN N'EST AJOUTÉ AU BULLETIN.
+               Pas de ligne à zéro franc : le constat dit pourquoi, la paie
+               ne fait pas semblant d'avoir regardé. */
+        if (settings.include_overtime_in_payroll) {
+          const hc = enCheckData?.heuresComplementaires
+          const devise = CurrencyService.resolveCurrency({ settings })?.code || 'XOF'
+          const historique = enCheckData?.historiqueTauxHeuresComplementaires
+
+          /*  ⚖️ ROUND 193 — DEUX CHEMINS, ET LE PLUS JUSTE PASSE D'ABORD.
+              ⚠️ AVEC L'HISTORIQUE : la période est découpée semaine par
+                 semaine, chaque semaine au taux qui la régissait. Un taux qui
+                 entre en vigueur le 20 ne paie plus les heures du 3.
+              ⚠️ SANS LUI : on retombe sur le seul taux connu appliqué à toute
+                 la période — le comportement du round 192, intact. Un appelant
+                 qui n'a pas encore migré ne voit aucune différence. */
+          const valorisation = hc && hc.heures > 0
+            ? (Array.isArray(historique) && historique.length > 0
+              ? valoriserSemaineParSemaine({
+                semaines: hc.semainesPayables || [],
+                tauxHoraire: hourlyRateForComplementaires,
+                historique,
+                devise,
+              })
+              : {
+                ...valoriserHeuresComplementaires({
+                  heures: hc.heures,
+                  tauxHoraire: hourlyRateForComplementaires,
+                  taux: enCheckData?.tauxHeuresComplementaires || null,
+                  devise,
+                }),
+                tranches: null,
+                semainesNonVersees: [],
+              })
+            : null
+
+          /*  ⚠️ LES LIGNES SONT LUES DANS LA VALORISATION, PAS RECALCULÉES.
+                 Les deux chemins n'ont pas la même forme (`ligne` contre
+                 `lignes`) : c'est le seul endroit où l'écart est visible, et il
+                 vaut mieux le traiter ici que dans deux `if` dispersés. */
+          const lignes = valorisation
+            ? (Array.isArray(valorisation.tranches) && valorisation.tranches.length > 0
+              ? lignesBulletinHeuresComplementaires(valorisation)
+              : [ligneBulletinHeuresComplementaires(valorisation)].filter(Boolean))
+            : []
+
+          if (lignes.length > 0) {
+            earnings.push(...lignes)
+            grossSalary += lignes.reduce((a, l) => a + l.amount, 0)
+          }
+
+          /*  🔴 ROUND 198 — CE QUI RESTE DÛ DOIT SE VOIR.
+              ⚠️ AVANT CE BLOC : sans taux, `lignes` était vide, et le bulletin
+                 ne portait AUCUNE trace des heures travaillées. Le salarié ne
+                 pouvait pas savoir qu'on lui devait quelque chose, et le
+                 document qui aurait dû le prouver disait le contraire.
+              ⚠️ LA LIGNE N'AJOUTE RIEN AU BRUT (`amount: 0`) : elle atteste
+                 une dette, elle ne la paie pas. L'ajouter au brut ferait payer
+                 zéro franc en prétendant avoir payé.
+              ⚠️ ELLE N'EST POSÉE QUE S'IL RESTE DES HEURES NON VERSÉES : une
+                 ligne payée et une ligne en attente sur les mêmes heures
+                 feraient croire à un double dû. */
+          const attente = lignesAttenteHeuresComplementaires({
+            valorisation,
+            devise,
+          })
+          if (attente.aUneDette) {
+            earnings.push(...attente.lignes)
+          }
+          heuresComplementairesEnAttente = attente.heuresEnAttente
+
+          valorisationHeuresComplementairesResultat = valorisation
+        }
+
+
       } else if (salaryType === 'hourly') {
         const { earnings: hourlyEarnings, total: hourlyTotal } = this.calculateHourlySalary(profile, enCheckData, overtimeSettings)
         earnings.push(...hourlyEarnings)
@@ -1879,7 +2128,17 @@ class PayrollService {
             heuresSupp: joursSemaine.reduce((a, j) => a + (j.totalSeconds || 0), 0) / 3600,
           }),
         })
-        etatCloture = decoupage ? etatDeCloture({ decoupage }) : null
+        etatCloture = decoupage
+          ? etatDeCloture({
+            decoupage,
+            /*  ⚠️ La dette est transmise en HEURES, pas en valorisation : la
+                clôture n'a pas à savoir ce qu'est un taux. Elle a besoin de
+                savoir s'il reste quelque chose à payer. */
+            dette: heuresComplementairesEnAttente > 0
+              ? { heuresEnAttente: heuresComplementairesEnAttente }
+              : null,
+          })
+          : null
         //  ⚠️ On garde aussi les semaines elles-mêmes : c'est d'elles que le
         //     mois prochain tirera le rappel.
         if (etatCloture) {
@@ -2014,6 +2273,46 @@ class PayrollService {
                c'est une interprétation (voir src/lib/rappelCloturePaie.js). */
         etat_cloture: etatCloture,
         rappel_periode_precedente: rappelPeriodePrecedente,
+        /*  🚧 ROUND 192 — CE QUE LA PAIE A DÉCIDÉ DES HEURES COMPLÉMENTAIRES.
+            ⚠️ `null` quand il n'y en a pas (temps plein, ou pays sans décompte
+               hebdomadaire). Sinon : les heures, le montant s'il est versé, et
+               la raison s'il ne l'est pas. Le bulletin porte donc sa propre
+               justification, sans qu'il faille la reconstituer depuis l'écran. */
+        heures_complementaires: valorisationHeuresComplementairesResultat
+          ? {
+            heures: valorisationHeuresComplementairesResultat.heures,
+            /*  🔴 ROUND 198 — CE QUI RESTE DÛ APRÈS CE BULLETIN.
+                ⚠️ `payable: false` ne disait pas COMBIEN d'heures n'étaient
+                   pas payées quand la valorisation était partielle. Un
+                   contrôleur lisait « non payable » et ne pouvait pas savoir
+                   s'il s'agissait de 2 h ou de 30 h. */
+            heures_en_attente: heuresComplementairesEnAttente,
+            payable: valorisationHeuresComplementairesResultat.payable,
+            montant: valorisationHeuresComplementairesResultat.montant,
+            taux: valorisationHeuresComplementairesResultat.taux,
+            raison: valorisationHeuresComplementairesResultat.raison,
+            motif: valorisationHeuresComplementairesResultat.motif,
+            source: valorisationHeuresComplementairesResultat.source,
+            /*  ⚖️ ROUND 193 — LE DÉTAIL PAR TAUX, QUAND LE MOIS EN COMPTE DEUX.
+                ⚠️ Vide sur le chemin sans historique : un bulletin ne doit pas
+                   afficher « 0 tranche » là où il n'a simplement pas découpé. */
+            tranches: (valorisationHeuresComplementairesResultat.tranches || []).map((t) => ({
+              taux: t.taux,
+              heures: t.heures,
+              montant: t.montant,
+              semaines: t.semaines,
+              article: t.source?.article || null,
+              reference: t.source?.reference || null,
+              date_effet: t.source?.dateEffet || null,
+            })),
+            heures_non_versees: valorisationHeuresComplementairesResultat.heuresNonVersees ?? 0,
+            semaines_non_versees: valorisationHeuresComplementairesResultat.semainesNonVersees || [],
+            //  ⚖️ ROUND 192 (R7) — l'âge du texte qui fonde ce montant. Un
+            //  bulletin doit pouvoir dire que sa majoration repose sur une
+            //  convention relue il y a deux ans, ou dont on ignore la date.
+            fraicheur_preuve: valorisationHeuresComplementairesResultat.fraicheurPreuve || null,
+          }
+          : null,
       }
     } catch (error) {
       console.error('Erreur buildPayrollSlip:', error)

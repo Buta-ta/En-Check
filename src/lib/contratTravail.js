@@ -141,6 +141,30 @@ export function qualifierTypeDeContrat(type) {
  * @param {number} [options.dureeLegale]  défaut : la fiche du pays, sinon 40
  * @returns {object}
  */
+/**
+ * La durée MENSUELLE du contrat, convertie en heures par semaine.
+ *
+ * ⚠️ POURQUOI CETTE FONCTION EXISTE, ET POURQUOI ELLE EST ICI.
+ *    La colonne en base s'appelle `contract_hours_per_month` : elle est
+ *    MENSUELLE. Tout le droit du travail, lui, raisonne à la SEMAINE (40 h,
+ *    art. 142 ; le cinquième, art. 14). La conversion est donc le point où
+ *    une erreur d'unité devient une erreur de droit.
+ *
+ *    Elle était recopiée à quatre endroits : deux fois dans ce module, une
+ *    fois dans `hoursCalculator`, une fois dans l'écran des heures
+ *    supplémentaires. Quatre copies d'un même 52/12 finissent par diverger —
+ *    et celle qui diverge est toujours celle qu'on ne relit pas.
+ *
+ * @returns {number|null} heures par semaine, ou `null` si la valeur n'est pas
+ *          un nombre strictement positif. `null` ≠ 0 : 0 h voudrait dire « ne
+ *          travaille pas », et c'est une autre affirmation.
+ */
+export function heuresHebdomadairesDepuisMensuel(heuresParMois) {
+  const mois = Number(heuresParMois)
+  if (!Number.isFinite(mois) || mois <= 0) return null
+  return Math.round((mois / (52 / 12)) * 100) / 100
+}
+
 export function qualifierTempsPartiel({ heuresSemaine, dureeLegale = 40 } = {}) {
   const heures = Number(heuresSemaine)
   const legale = Number(dureeLegale)
@@ -181,6 +205,52 @@ export function qualifierTempsPartiel({ heuresSemaine, dureeLegale = 40 } = {}) 
  * @param {boolean} [options.renouvele]   l'essai a-t-il été renouvelé ?
  * @returns {object}
  */
+/**
+ * La classification de la fiche salarié, traduite dans le vocabulaire de la CCT.
+ *
+ * ⚠️ POURQUOI CETTE TABLE EXISTE — C'EST UN VRAI TROU, PAS UNE ÉLÉGANCE.
+ *    La fiche enregistre `employees.classification` avec cinq valeurs choisies
+ *    dans une liste : `cadre`, `agent_maitrise`, `employe`, `ouvrier`,
+ *    `stagiaire`. `controlerEssai` raisonne, lui, dans les trois catégories de
+ *    la CCT 2005 (art. 9) : `occasionnel` (15 j), `execution` (30 j),
+ *    `maitrise` (90 j). Aucun code ne faisait le pont.
+ *
+ *    Conséquence mesurée : tout contrôle d'essai lancé depuis la fiche tombait
+ *    sur « catégorie non renseignée », `conforme: null` — donc aucune
+ *    vérification, pour TOUS les salariés, quel que soit le contrat. Un
+ *    contrôle qui ne s'exécute jamais n'est pas un contrôle.
+ *
+ * ⚠️ ET LE PONT EST UNE DÉCISION DE DROIT, PAS UN `switch` COMMODE.
+ *    Le Code (art. 21) distingue trois durées d'essai : 15 jours pour les
+ *    occasionnels, 1 mois pour les employés et ouvriers, 3 mois pour les
+ *    cadres et agents de maîtrise. La table suit ce texte, pas l'ordre
+ *    alphabétique des libellés de l'écran.
+ *
+ * ⚠️ `stagiaire` N'A PAS DE RÉPONSE ICI, ET C'EST VOLONTAIRE : un stagiaire
+ *    n'a pas de période d'essai au sens de la CCT. Rendre une catégorie
+ *    inventée ferait vérifier son « essai » contre une règle qui ne le
+ *    concerne pas. On rend `null`, et le contrôle dira qu'il ne sait pas.
+ *
+ * @returns {'occasionnel'|'execution'|'maitrise'|null}
+ */
+export function categorieEssaiDepuisClassification(classification) {
+  const cle = String(classification ?? '').trim().toLowerCase()
+  const table = {
+    //  Art. 21 : 1 mois pour les employés et ouvriers.
+    employe: 'execution',
+    ouvrier: 'execution',
+    //  Art. 21 : 3 mois pour les cadres et agents de maîtrise.
+    cadre: 'maitrise',
+    agent_maitrise: 'maitrise',
+    //  Les libellés de la CCT restent acceptés tels quels : une fiche remplie
+    //  par un import ou une API peut déjà les porter.
+    occasionnel: 'occasionnel',
+    execution: 'execution',
+    maitrise: 'maitrise',
+  }
+  return table[cle] ?? null
+}
+
 export function controlerEssai({ type, categorie, dureeJours, renouvele = false } = {}) {
   const jours = Number(dureeJours)
   if (!Number.isFinite(jours) || jours <= 0) {
@@ -293,10 +363,16 @@ export function controlerContrat({ codePays = 'BJ', contrat = {} } = {}) {
   }
 
   //  ── 2. L'essai ───────────────────────────────────────────────────────────
+  /*  ⚠️ La fiche enregistre `classification` ; la CCT parle `categorie`. On
+      traduit ICI, à l'entrée du contrôle, pour que l'appelant n'ait pas à
+      connaître les deux vocabulaires. `categorie` explicite reste prioritaire :
+      un appelant qui sait déjà ce qu'il fait n'est pas écrasé. */
+  const categorieEssai = contrat.categorie
+    ?? categorieEssaiDepuisClassification(contrat.classification)
   const essai = contrat.essai_jours
     ? controlerEssai({
       type: contrat.contract_type,
-      categorie: contrat.categorie,
+      categorie: categorieEssai,
       dureeJours: contrat.essai_jours,
       renouvele: contrat.essai_renouvele === true,
     })
@@ -311,7 +387,7 @@ export function controlerContrat({ codePays = 'BJ', contrat = {} } = {}) {
   const dureeLegale = Number(reglePays(codePays, 'temps_travail', 'duree_hebdomadaire')?.valeur) || 40
   let tempsPartiel = null
   if (contrat.contract_hours_per_month) {
-    const heuresSemaine = Number(contrat.contract_hours_per_month) / (52 / 12)
+    const heuresSemaine = heuresHebdomadairesDepuisMensuel(contrat.contract_hours_per_month)
     tempsPartiel = qualifierTempsPartiel({ heuresSemaine, dureeLegale })
     if (tempsPartiel.tempsPartiel === true) {
       //  🔴 LE SIGNAL LE PLUS IMPORTANT DE CE MODULE.
@@ -320,9 +396,23 @@ export function controlerContrat({ codePays = 'BJ', contrat = {} } = {}) {
         texte:
           `Ce salarié est à temps partiel (${Math.round(heuresSemaine * 100) / 100} h/semaine). `
           + `Le seuil de ${dureeLegale} h ne s’applique donc PAS à lui : ses `
+          /*  ⚠️ ROUND 191 — CETTE PHRASE A CHANGÉ, ET PAS SEULEMENT DE STYLE.
+                 Elle disait « le taux n'est pas dans la fiche, le produit ne
+                 les paie pas ». C'était vrai tant que rien ne lisait de taux.
+                 Depuis, un taux peut être SAISI avec sa source, son article et
+                 sa date (table `encheck_taux_heures_complementaires`), et la
+                 page des heures le lit. Le nier ici ferait dire au produit deux
+                 choses contraires à deux écrans de distance.
+              ⚠️ CE QUI RESTE VRAI, ET QUI EST LE FOND : aucun texte national ne
+                 fixe ce taux. Tant que personne ne l'a saisi avec sa preuve,
+                 les heures sont comptées et NON valorisées. C'est ce cas-là que
+                 cette phrase décrit — sans prétendre que le taux n'existe nulle
+                 part. */
           + 'heures au-delà du contrat et en deçà de la durée légale sont des '
-          + 'heures COMPLÉMENTAIRES, dont le taux de majoration n’est pas dans '
-          + 'la fiche. Le produit ne les paie pas — il les compte et le dit.',
+          + 'heures COMPLÉMENTAIRES. Aucun texte national ne fixe leur majoration : '
+          + 'elle doit venir d’une convention de branche ou d’une décision de '
+          + 'l’entreprise, saisie avec sa source et son article. Tant que ce taux '
+          + 'n’est pas renseigné, le produit les compte sans les valoriser et le dit.',
         article: 'loi 2017-05, art. 14',
       })
     }
@@ -362,7 +452,7 @@ export function seuilPourCeSalarie({ codePays = 'BJ', contrat = {} } = {}) {
         + 'situation conforme.',
     }
   }
-  const heuresSemaine = Number(contrat.contract_hours_per_month) / (52 / 12)
+  const heuresSemaine = heuresHebdomadairesDepuisMensuel(contrat.contract_hours_per_month)
   const tp = qualifierTempsPartiel({ heuresSemaine, dureeLegale })
   if (tp.tempsPartiel === true) {
     return {

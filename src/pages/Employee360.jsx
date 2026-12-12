@@ -42,6 +42,8 @@ import { initialesDe } from '../utils/initiales'
 import { ETAPES_CHARGEMENT_FICHE } from '../constants/employee360LoadingSteps'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import AlerteHebdoCard from '../components/AlerteHebdoCard'
+import EcheancesContratCard from '../components/EcheancesContratCard'
+import { echeancesDuContrat } from '../lib/echeancesContrat'
 import ControleIndisponible from '../components/ControleIndisponible'
 import ReglesTempsTravail from '../components/ReglesTempsTravail'
 import { __internal, calculateEmployeeHours } from '../services/hoursCalculator'
@@ -1131,6 +1133,17 @@ suivre('taches',
                   Les deux ne s'affichent jamais ensemble : le composant rend
                   `null` dès que le contrôle a été évalué. */}
               <AlerteHebdoCard plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo} />
+              {/*  ⏰ ROUGE 6 — LE TERME ET L'ESSAI.
+                  ⚠️ La carte lit la fiche du salarié, pas le calcul de paie :
+                     une échéance ne dépend pas d'un bulletin. Et elle n'est
+                     rendue que si elle a quelque chose à dire — un CDI sans
+                     essai ne produit aucune carte. */}
+              <EcheancesContratCard {...echeancesDuContrat({
+                contract_type: employee?.contract_type,
+                contract_end_date: employee?.contract_end_date,
+                essai_jours: employee?.essai_jours,
+                hire_date: employee?.hire_date,
+              })} />
               <ControleIndisponible plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo} />
               <section className="e360-carte e360-carte--sable" aria-label="Activité sur la période">
                 <h3 className="e360-carte-titre">

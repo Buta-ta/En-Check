@@ -1,3 +1,4 @@
+import Signaux from './pages/Signaux'
 import AdminMfaRequired from './pages/AdminMfaRequired'
 import { redirectForMfaObligation } from './services/adminMfaObligation'
 import { adminPasswordChangeRequired } from './services/adminPasswordCheckpoint'
@@ -60,6 +61,7 @@ import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
 import SocleJuridique from './pages/SocleJuridique'
+import Contrat from './pages/Contrat'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
@@ -301,6 +303,25 @@ function App() {
               <Employee360 />
             </AdminRoute>
           } />
+          {/*  ⚖️ ROUGE 3 — LA PAGE CONTRAT UNIQUE.
+               ⚠️ Elle ne crée aucune donnée : elle lit la fiche salarié et
+                  son profil de paie, et les confronte ensemble à la fiche
+                  pays. C'est la première page qui réunit le type, le terme,
+                  l'essai et la durée — trois écrans qui ne se parlaient pas.
+               ⚠️ Ouverte à l'admin d'entreprise comme au super-admin : c'est
+                  une page de constat, pas un réglage. */}
+          <Route path="/contrat/:id" element={
+            <AdminRoute>
+              <Contrat />
+            </AdminRoute>
+          } />
+          {/*  ⏰ ROUGE 6 — LA LISTE DES ÉCHÉANCES.
+               Même page, sans identifiant : le bandeau devient le contenu. */}
+          <Route path="/contrats" element={
+            <AdminRoute>
+              <Contrat />
+            </AdminRoute>
+          } />
           <Route path="/pointages" element={
             <AdminRoute>
               <Pointages />
@@ -392,6 +413,15 @@ function App() {
           {/* Les fiches de paie vivent dans la coque « Paie & fiscalité » :
               l’ancienne adresse reste utilisable, elle ouvre le bon onglet. */}
           <Route path="/fiches-paie" element={<Navigate to="/paie?onglet=fiches" replace />} />
+
+          {/*  🛡️ ROUND 194 — R1-fin : la page des signaux, en LECTURE SEULE.
+               ⚠️ Sans elle, sept détecteurs produisent des signaux que personne
+               ne lit — une bouteille à la mer mieux remplie. */}
+          <Route path="/signaux" element={
+            <AdminRoute>
+              <Signaux />
+            </AdminRoute>
+          } />
           {/* La paie et la fiscalité ne font plus qu'une page.
               L'ancienne route reste vivante pour les liens déjà partagés. */}
           <Route path="/paie" element={

@@ -212,14 +212,40 @@ Ce qui a été construit (migration `20261012000001`) :
 
 Ce qui manque, vérifié :
 
-- **Aucune interface.** `radar_signals` n'apparaît dans aucun fichier de `src/` hors test.
+- ~~**Aucune interface.**~~ **RÉSOLU (round 194, R1-fin).** `src/pages/Signaux.jsx`
+  lit `radar_signals` : liste par famille et gravité, preuve dépliable, limite de
+  preuve rendue telle quelle, chaque ligne pointant vers son écran (R1-fin exige
+  ce lien : « sans ce lien, ce n'est pas un destinataire, c'est une destination »).
+  ⚠️ Toujours en **lecture seule** : ni feedback, ni résolution, ni déclenchement
+  de détecteur. Le pont vers la cloche et la boucle `useful`/`noise` restent
+  **R1-complet**, non commencé — et volontairement : régler le volume d'un
+  appareil dont on ne sait pas encore à qui il parle n'aide personne.
 - **Aucun pont.** Aucune fonction ne relie `radar_signals` à `encheck_alertes`, et donc
   à la cloche. Un signal Radar ne devient jamais une notification.
 - **Aucun retour.** Les colonnes `feedback` existent, aucun bouton n'écrit dedans.
   Le moteur ne peut donc pas apprendre ce qu'est du bruit.
+  *(Inchangé au round 194, et assumé : R1-fin est en lecture seule, le feedback
+  appartient à R1-complet, à livrer une à deux semaines après — quand on saura
+  quelles lignes sont réellement ouvertes.)*
 - **Des canaux fantômes.** `telegram`, `whatsapp`, `sms` sont déclarés dans le schéma ;
   aucun expéditeur n'existe dans `supabase/functions/` (seuls `send-push` et `send-email`).
-- **Un seul détecteur sur les neuf familles utiles** (voir §6, R2).
+  *(Inchangé au round 194 — R2 ne livre que des détecteurs, pas des canaux.)*
+- ~~**Un seul détecteur sur les neuf familles utiles**~~ **PARTIELLEMENT RÉSOLU
+  (round 194, R2).** Sept détecteurs sur les sept de l'audit, dont **six livrés** :
+  `repos_insuffisant`, `plafond_hebdomadaire`, `borne_muette`, `salarie_silencieux`,
+  `double_badge`, `echeance_paie` — plus `absence_non_declaree`, déjà présent.
+  ⚠️ **Le septième, « site muet », n'est PAS livré, et c'est délibéré** : l'audit
+  le décrit sur « `attendances` + `geofence` », or il n'existe dans ce dépôt
+  **aucune table `sites`, aucune colonne `site_id`, aucune table `geofence`**.
+  Rien ne rattache un pointage à un lieu. Écrire ce détecteur supposerait un
+  rattachement inexistant et produirait des signaux sans preuve. Ce qu'il
+  faudrait : une colonne de rattachement renseignée au pointage — alors, et
+  seulement alors, le détecteur aura une preuve. La migration
+  `20261218000001_radar_sept_detecteurs.sql` le dit à l'endroit exact où il
+  aurait dû être écrit, et un test le fige.
+  ⚠️ **D4 n'est toujours pas tranchée** : le budget de trois alertes par mois est
+  appliqué, marqué `statut: 'provisoire'` dans le `data` de chaque signal et
+  affiché comme provisoire sur la page Signaux.
 
 **Traduction :** le moteur d'anticipation est une bouteille à la mer. Il tourne toutes
 les cinq minutes et personne ne lit jamais ce qu'il produit.
@@ -542,6 +568,21 @@ niveau 3 avant de l'activer.
 Remplacer/compléter « le pic est à 8 h » par trois lignes actionnables :
 « 3 salariés sans badge · 1 borne muette depuis 26 h · échéance paie dans 6 jours ».
 Le calcul existe déjà ; c'est un choix de texte et de priorité.
+
+> **✅ LIVRÉ — round 194.** `src/lib/insightPrescriptif.js` construit les lignes,
+> `DashboardKenteAnalytics.jsx` les affiche à la place du texte descriptif quand
+> il y en a, et **retombe** sur lui sinon (un vide se lirait comme une panne).
+> Trois décisions prises en l'écrivant, et qui méritent d'être connues :
+>
+> 1. **L'ordre est celui de l'irréversibilité**, pas de la gravité affichée :
+>    salarié sans badge → borne muette → échéance → heures à valider. Le fait
+>    qui est en train de se perdre passe avant celui qui a une date.
+> 2. **Une donnée absente ne devient jamais un zéro.** `Number(null) === 0` :
+>    « 0 salarié sans badge » se lirait comme une bonne nouvelle alors que rien
+>    n'a été lu. La ligne disparaît et l'absence est dite (`manquantes`, `complet`).
+> 3. **L'échéance ne parle que si elle approche** (J-10 max). « Échéance dans
+>    27 jours » n'est pas une prescription, c'est du bruit quotidien qui apprend
+>    à ignorer la ligne.
 
 ---
 

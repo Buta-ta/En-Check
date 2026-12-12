@@ -4,6 +4,7 @@ import {
   tranchesLegales,
   controlerSemaines,
   etatContingent,
+  calculerRemunerationLegale,
 } from '../decompteHebdomadaire'
 import { reglesPays } from '../conformiteTempsTravail'
 
@@ -29,9 +30,39 @@ describe('le barème est LU dans la fiche pays, pas écrit en dur', () => {
     //  ⚠️ Un barème de repli présenté comme légal serait une invention.
     const b = baremeHebdomadaire([])
     expect(b.source).toBe('defaut_produit')
-    expect(b.tauxPalier1).toBe(25)
-    expect(b.tauxPalier2).toBe(50)
     expect(b.article).toBeNull()
+  })
+
+  it('🔴 ROUND 198 — le repli ne porte AUCUN taux', () => {
+    //  ⚠️ CE TEST A REMPLACÉ UN TEST QUI EXIGEAIT 25 / 50.
+    //     Ces deux valeurs ne venaient d'aucun texte du dépôt : l'article 147
+    //     dit 12 % puis 35 %. Les laisser en repli, c'était produire un nombre
+    //     crédible et faux pour tout pays sans fiche lue — et un chiffre faux
+    //     qui s'affiche finit par se citer.
+    const b = baremeHebdomadaire([])
+    expect(b.tauxPalier1).toBeNull()
+    expect(b.tauxPalier2).toBeNull()
+  })
+
+  it('le repli garde le SEUIL de 40 h — une frontière, pas un taux', () => {
+    //  ⚠️ 40 h reste utile : `tranchesLegales` en a besoin pour découper une
+    //     semaine. C'est la durée légale de l'article 142, et elle est vraie.
+    const b = baremeHebdomadaire([])
+    expect(b.seuilHebdo).toBe(40)
+  })
+
+  it('⚠️ un taux nul et une absence de taux ne se confondent pas', () => {
+    //  Zéro serait une règle (« la convention ne majore rien ») ; null dit
+    //  « rien n'est fixé ». Les confondre ferait payer au taux horaire nu.
+    const b = baremeHebdomadaire([])
+    expect(b.tauxPalier1).not.toBe(0)
+    expect(b.tauxPalier1).toBeNull()
+  })
+
+  it('le motif du repli explique l’absence, il ne s’excuse pas d’un chiffre', () => {
+    const b = baremeHebdomadaire([])
+    expect(b.motif).toMatch(/ne sont pas fixés/i)
+    expect(b.motif).not.toMatch(/25|50/)
   })
 })
 
@@ -169,5 +200,50 @@ describe('le contingent de l’article 145', () => {
   it('sans contingent déclaré, le module ne compare rien', () => {
     const e = etatContingent({ contingentAnnuel: null })
     expect(e.connu).toBe(false)
+  })
+})
+
+describe('🔴 ROUND 198 — le versement refuse un barème sans taux', () => {
+  it('un repli à taux nuls n’est JAMAIS versé', () => {
+    const r = calculerRemunerationLegale({
+      jours: [
+        { dateStr: '2026-06-01', totalSeconds: 9 * 3600 },
+        { dateStr: '2026-06-02', totalSeconds: 9 * 3600 },
+        { dateStr: '2026-06-03', totalSeconds: 9 * 3600 },
+        { dateStr: '2026-06-04', totalSeconds: 9 * 3600 },
+        { dateStr: '2026-06-05', totalSeconds: 9 * 3600 },
+      ],
+      bareme: baremeHebdomadaire([]),
+      tauxHoraire: 1000,
+    })
+    expect(r.payable).toBe(false)
+    expect(r.total).toBe(0)
+    expect(r.lignes).toEqual([])
+  })
+
+  it('le motif ne parle plus de « valeurs par défaut du produit »', () => {
+    //  ⚠️ Il n'y a plus de valeurs par défaut : s'excuser d'un chiffre qui
+    //     n'existe plus serait aussi faux que le chiffre.
+    const r = calculerRemunerationLegale({ jours: [], bareme: baremeHebdomadaire([]), tauxHoraire: 1000 })
+    expect(r.motif).not.toMatch(/25\s*\/\s*50/)
+    expect(r.motif).toMatch(/n’en invente pas|n'en invente pas/i)
+  })
+
+  it('avec un vrai barème pays, le calcul reste intact', () => {
+    const r = calculerRemunerationLegale({
+      jours: [
+        { dateStr: '2026-06-01', totalSeconds: 9 * 3600 },
+        { dateStr: '2026-06-02', totalSeconds: 9 * 3600 },
+        { dateStr: '2026-06-03', totalSeconds: 9 * 3600 },
+        { dateStr: '2026-06-04', totalSeconds: 9 * 3600 },
+        { dateStr: '2026-06-05', totalSeconds: 9 * 3600 },
+      ],
+      bareme: baremeHebdomadaire(REGLES_BJ),
+      tauxHoraire: 1000,
+    })
+    expect(r.payable).toBe(true)
+    expect(r.total).toBeGreaterThan(0)
+    //  ⚠️ Le motif de refus est `null` quand tout est versé — pas « absent ».
+    expect(r.motif).toBeNull()
   })
 })
