@@ -73,6 +73,7 @@ import EmployeeInformations from './pages/employee/EmployeeInformations'
 import EmployeeAmo from './pages/employee/EmployeeAmo'
 import EmployeeHistorique from './pages/employee/EmployeeHistorique'
 import EmployeeDocuments from './pages/employee/EmployeeDocuments'
+import EmployeeHrDocumentsHub from './pages/EmployeeHrDocumentsHub'
 import Predictions from './pages/Predictions'
 import AiConnectionTest from './pages/AiConnectionTest'
 import AssistantDock from './components/AssistantDock'
@@ -288,6 +289,11 @@ function App() {
           <Route path="/employes" element={
             <AdminRoute>
               <Employes />
+            </AdminRoute>
+          } />
+          <Route path="/employes/coffre-rh" element={
+            <AdminRoute>
+              <EmployeeHrDocumentsHub />
             </AdminRoute>
           } />
           <Route path="/employes/:id" element={

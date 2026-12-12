@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   add: vi.fn(),
   remove: vi.fn(),
+  listFolders: vi.fn(),
+  createFolder: vi.fn(),
+  setFolderActive: vi.fn(),
+  bulkUpdate: vi.fn(),
+  qualify: vi.fn(),
 }))
 
 vi.mock('../../services/employeeAuthService', () => ({
@@ -25,8 +30,13 @@ vi.mock('../../services/employeeHrDocuments', () => ({
     { value: 'other', label: 'Autre' },
   ],
   listerDocumentsRh: mocks.list,
+  listerDossiersRh: mocks.listFolders,
   ajouterDocumentRh: mocks.add,
   supprimerDocumentRh: mocks.remove,
+  creerDossierRh: mocks.createFolder,
+  definirDossierRhActif: mocks.setFolderActive,
+  mettreAJourDocumentsRh: mocks.bulkUpdate,
+  qualifierDocumentJuridiqueRh: mocks.qualify,
 }))
 vi.mock('../../components/EmployeeLayout', () => ({
   default: ({ children }) => <div data-testid="employee-layout">{children}</div>,
@@ -37,10 +47,18 @@ vi.mock('../../components/StorageDocumentLink', () => ({
 
 let host
 let root
+const folderTest = {
+  id: 'folder-contract', enterprise_id: 'enterprise-1', parent_id: null,
+  name: 'Contrats', legacy_category: 'contract', default_employee_visible: false,
+  require_expiry: false, is_active: true,
+}
 const documentTest = {
   id: 'document-1',
+  enterprise_id: 'enterprise-1',
   employee_id: 'employee-1',
   category: 'contract',
+  folder_id: 'folder-contract',
+  is_archived: false,
   file_name: 'contrat-test.pdf',
   file_path: 'hr-documents/enterprise-1/employee-1/document-1/contrat-test.pdf',
   expires_on: '2027-02-01',
@@ -53,6 +71,11 @@ beforeEach(() => {
   mocks.list.mockReset().mockResolvedValue([])
   mocks.add.mockReset().mockResolvedValue(documentTest)
   mocks.remove.mockReset().mockResolvedValue(undefined)
+  mocks.listFolders.mockReset().mockResolvedValue([folderTest])
+  mocks.createFolder.mockReset().mockResolvedValue({ ...folderTest, id: 'folder-new', name: 'Avenants' })
+  mocks.setFolderActive.mockReset().mockResolvedValue(undefined)
+  mocks.bulkUpdate.mockReset().mockResolvedValue(1)
+  mocks.qualify.mockReset().mockImplementation(async (_id, legal_document_type) => ({ id: 'document-1', legal_document_type }))
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -72,16 +95,21 @@ const changerValeur = (element, property, value) => {
 
 describe('coffre RH — interface administration', () => {
   it('dépose un document avec catégorie, échéance et visibilité explicitement choisies', async () => {
-    await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" />)
+    await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" enterpriseCountryCode="BJ" />)
     const input = host.querySelector('input[type="file"]')
     const file = new File(['contenu de test'], 'contrat-test.pdf', { type: 'application/pdf' })
     Object.defineProperty(input, 'files', { configurable: true, value: [file] })
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
 
     const select = host.querySelector('select')
-    await act(async () => changerValeur(select, 'value', 'contract'))
+    await act(async () => changerValeur(select, 'value', folderTest.id))
     const date = host.querySelector('input[type="date"]')
     await act(async () => changerValeur(date, 'value', '2027-02-01'))
+    const typeSelect = host.querySelector('.ehr-legal-type select')
+    await act(async () => changerValeur(typeSelect, 'value', 'cdd'))
+    expect(host.textContent).toContain('Repère juridique · Bénin · CDD')
+    expect(host.textContent).toContain('loi 2017-05, art. 12')
+    expect(host.textContent).toContain('circuit papier')
     const checkbox = host.querySelector('input[type="checkbox"]')
     await act(async () => checkbox.click())
 
@@ -91,17 +119,68 @@ describe('coffre RH — interface administration', () => {
       employeeId: 'employee-1',
       enterpriseId: 'enterprise-1',
       uploadedBy: 'admin-1',
+      folderId: folderTest.id,
       category: 'contract',
+      legalDocumentType: 'cdd',
       expiresOn: '2027-02-01',
       employeeVisible: true,
     })
   })
 
-  it('présente la visibilité et la catégorie des documents déjà déposés', async () => {
+  it('permet de créer un sous-dossier avec les règles par défaut', async () => {
+    await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" />)
+    const manager = host.querySelector('.ehr-folder-manager')
+    await act(async () => manager.querySelector('summary').click())
+    const input = manager.querySelector('.ehr-folder-form .ehr-field input')
+    await act(async () => changerValeur(input, 'value', 'Avenants'))
+    const parent = manager.querySelector('.ehr-folder-form select')
+    await act(async () => changerValeur(parent, 'value', folderTest.id))
+    const checks = manager.querySelectorAll('.ehr-folder-form input[type="checkbox"]')
+    await act(async () => checks[1].click())
+    await act(async () => manager.querySelector('.ehr-folder-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    expect(mocks.createFolder).toHaveBeenCalledWith(expect.objectContaining({
+      enterpriseId: 'enterprise-1', adminId: 'admin-1', name: 'Avenants',
+      parentId: folderTest.id, legacyCategory: 'other', requireExpiry: true,
+    }))
+  })
+
+  it('applique un partage groupé aux documents sélectionnés et ne supprime pas les fichiers', async () => {
+    const second = { ...documentTest, id: 'document-2', file_name: 'attestation.pdf', employee_visible: false }
+    mocks.list.mockResolvedValue([documentTest, second])
+    await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" />)
+    const checks = host.querySelectorAll('.ehr-select input[type="checkbox"]')
+    expect(checks).toHaveLength(2)
+    await act(async () => { checks[0].click(); checks[1].click() })
+    const share = [...host.querySelectorAll('.ehr-bulk-actions button')].find((button) => button.textContent.includes('Partager au salarié'))
+    await act(async () => share.click())
+    expect(mocks.bulkUpdate).toHaveBeenCalledWith(['document-1', 'document-2'], { employee_visible: true })
+    expect(mocks.remove).not.toHaveBeenCalled()
+  })
+
+  it('montre le guide CDD uniquement après une qualification explicite et permet de la modifier', async () => {
+    mocks.list.mockResolvedValue([{ ...documentTest, legal_document_type: 'cdd' }])
+    await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" enterpriseCountryCode="BJ" />)
+    expect(host.textContent).toContain('Repère juridique · Bénin · CDD')
+    expect(host.textContent).toContain('Source lue')
+    expect(host.textContent).toContain('ne vérifie ni le contenu du fichier')
+    const select = host.querySelector('.ehr-doc-legal-type select')
+    await act(async () => changerValeur(select, 'value', 'cdi'))
+    expect(mocks.qualify).toHaveBeenCalledWith('document-1', 'cdi')
+    expect(host.textContent).not.toContain('Repère juridique · Bénin · CDD')
+  })
+
+  it('ne cite pas une règle béninoise quand le pays de l’entreprise manque', async () => {
+    mocks.list.mockResolvedValue([{ ...documentTest, legal_document_type: 'cdd' }])
+    await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" />)
+    expect(host.textContent).toContain('Pays de l’entreprise non renseigné')
+    expect(host.textContent).not.toContain('loi 2017-05, art. 12')
+  })
+
+  it('présente la visibilité et le dossier des documents déjà déposés', async () => {
     mocks.list.mockResolvedValue([documentTest])
     await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" />)
     expect(await host.textContent).toContain('contrat-test.pdf')
-    expect(host.textContent).toContain('Contrat · Visible par le salarié')
+    expect(host.textContent).toContain('Contrats · Visible par le salarié')
     expect(host.textContent).toContain('1 févr. 2027')
   })
 })

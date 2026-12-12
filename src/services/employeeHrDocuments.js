@@ -1,4 +1,5 @@
 import { db } from '../lib/db'
+import { TYPES_DOCUMENTS_JURIDIQUES } from '../lib/qualificationJuridiqueDocument'
 
 export const HR_DOCUMENT_BUCKET = 'employee-hr-documents'
 export const HR_DOCUMENT_CATEGORIES = Object.freeze([
@@ -23,15 +24,86 @@ function nomSecurise(name = 'document') {
 export async function listerDocumentsRh(employeeId) {
   const { data, error } = await db()
     .from('employee_hr_documents')
-    .select('id, enterprise_id, employee_id, category, file_name, file_path, mime_type, size_bytes, expires_on, employee_visible, uploaded_by, created_at')
+    .select('id, enterprise_id, employee_id, category, folder_id, legal_document_type, file_name, file_path, mime_type, size_bytes, expires_on, employee_visible, is_archived, uploaded_by, created_at')
     .eq('employee_id', employeeId)
     .order('created_at', { ascending: false })
   if (error) throw new Error('Impossible de charger les documents RH.')
   return data || []
 }
 
-export async function ajouterDocumentRh({ file, enterpriseId, employeeId, uploadedBy, category, expiresOn, employeeVisible }) {
+export async function listerDocumentsRhEntreprise(enterpriseId) {
+  const { data, error } = await db().rpc('encheck_admin_list_employee_hr_documents', {
+    p_enterprise_id: enterpriseId,
+    p_limit: 1000,
+  })
+  if (error) throw new Error('Impossible de charger le coffre RH de cette entreprise.')
+  return Array.isArray(data) ? data : []
+}
+
+export async function qualifierDocumentJuridiqueRh(documentId, typeDocument) {
+  const type = typeDocument || null
+  if (type && !TYPES_DOCUMENTS_JURIDIQUES.some((item) => item.value === type)) {
+    throw new Error('Choisissez une qualification documentaire valide.')
+  }
+  if (!documentId) throw new Error('Document RH introuvable.')
+  const { data, error } = await db()
+    .from('employee_hr_documents')
+    .update({ legal_document_type: type })
+    .eq('id', documentId)
+    .select('id, legal_document_type')
+    .maybeSingle()
+  if (error || !data) throw new Error('Impossible d’enregistrer la qualification. Vérifiez vos droits puis actualisez le coffre.')
+  return data
+}
+
+export async function listerDossiersRh(enterpriseId) {
+  const { data, error } = await db()
+    .from('employee_hr_document_folders')
+    .select('id, enterprise_id, parent_id, name, legacy_category, default_employee_visible, require_expiry, is_active')
+    .eq('enterprise_id', enterpriseId)
+    .order('name', { ascending: true })
+  if (error) throw new Error('Impossible de charger les dossiers documentaires.')
+  return data || []
+}
+
+export async function creerDossierRh({ enterpriseId, adminId, name, parentId, legacyCategory, defaultEmployeeVisible, requireExpiry }) {
+  const cleanName = String(name || '').trim()
+  if (!enterpriseId || !adminId || !cleanName || cleanName.length > 80) throw new Error('Renseignez un nom de dossier (1 à 80 caractères).')
+  if (!HR_DOCUMENT_CATEGORIES.some((item) => item.value === legacyCategory)) throw new Error('Choisissez une famille documentaire valide.')
+  const { data, error } = await db().from('employee_hr_document_folders').insert({
+    enterprise_id: enterpriseId,
+    created_by: adminId,
+    name: cleanName,
+    parent_id: parentId || null,
+    legacy_category: legacyCategory,
+    default_employee_visible: Boolean(defaultEmployeeVisible),
+    require_expiry: Boolean(requireExpiry),
+  }).select('id, enterprise_id, parent_id, name, legacy_category, default_employee_visible, require_expiry, is_active').single()
+  if (error) throw new Error('Impossible de créer ce dossier. Vérifiez vos droits et le nom choisi.')
+  return data
+}
+
+export async function definirDossierRhActif(folderId, isActive) {
+  const { error } = await db().from('employee_hr_document_folders').update({ is_active: Boolean(isActive) }).eq('id', folderId)
+  if (error) throw new Error('Impossible de modifier ce dossier.')
+}
+
+export async function mettreAJourDocumentsRh(documentIds, changes) {
+  const { data, error } = await db().rpc('encheck_admin_bulk_update_employee_hr_documents', {
+    p_document_ids: documentIds,
+    p_changes: changes,
+  })
+  if (error) {
+    if (/ne peut pas mélanger plusieurs entreprises/i.test(error.message || '')) throw new Error('Les documents doivent appartenir à la même entreprise pour une action groupée.')
+    if (/exige une date d’échéance/i.test(error.message || '')) throw new Error('Le dossier choisi exige une date d’échéance.')
+    throw new Error('L’action groupée a été refusée. Actualisez la liste et vérifiez vos droits.')
+  }
+  return data
+}
+
+export async function ajouterDocumentRh({ file, enterpriseId, employeeId, uploadedBy, category, folderId, legalDocumentType, expiresOn, employeeVisible }) {
   if (!file) throw new Error('Choisissez un fichier.')
+  if (legalDocumentType && !TYPES_DOCUMENTS_JURIDIQUES.some((item) => item.value === legalDocumentType)) throw new Error('Choisissez une qualification documentaire valide.')
   if (file.size > MAX_BYTES) throw new Error('Le fichier dépasse la limite de 10 Mo.')
   if (!TYPES_ACCEPTES.has(file.type)) throw new Error('Format non accepté. Utilisez PDF, JPG, PNG, WebP ou DOCX.')
   if (!HR_DOCUMENT_CATEGORIES.some((item) => item.value === category)) throw new Error('Choisissez une catégorie valide.')
@@ -44,6 +116,8 @@ export async function ajouterDocumentRh({ file, enterpriseId, employeeId, upload
     enterprise_id: enterpriseId,
     employee_id: employeeId,
     category,
+    folder_id: folderId || null,
+    legal_document_type: legalDocumentType || null,
     file_name: file.name.slice(0, 255),
     file_path: filePath,
     mime_type: file.type,

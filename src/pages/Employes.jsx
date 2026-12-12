@@ -16,7 +16,7 @@ import {
   Coffee, CalendarX,
   Briefcase, Hash, Mail, Phone, Building2, Shield, ListChecks,
   Key, Lock, UserCheck, UserX, Calendar, Heart, Globe, CreditCard,
-  FileText, Award, User, MapPin, Flag, Baby, Layers, Radio, ClipboardList, Network,
+  FileText, Award, User, MapPin, Flag, Baby, Layers, Radio, ClipboardList, Network, FolderOpen,
   LayoutDashboard, CalendarDays, CalendarOff, Timer, Wallet, Sparkles, Settings,
   Cpu, TrendingUp, Megaphone, Router, ScanFace, ShieldCheck, Bell, LogOut,
   Moon, Sun, ChevronLeft, ChevronRight,
@@ -1561,9 +1561,14 @@ export default function Employes() {
                     </span>
                   )}
                   {vueActive === null && (
-                    <button type="button" className="ch-btn-contour" onClick={exporterCsv}>
-                      <FileText size={13} aria-hidden="true" /> Exporter
-                    </button>
+                    <>
+                      <button type="button" className="ch-btn-contour" onClick={exporterCsv}>
+                        <FileText size={13} aria-hidden="true" /> Exporter
+                      </button>
+                      <button type="button" className="ch-btn-contour" onClick={() => navigate(`/employes/coffre-rh${entrepriseActive?.id ? `?entreprise=${encodeURIComponent(entrepriseActive.id)}` : ''}`)}>
+                        <FolderOpen size={13} aria-hidden="true" /> Coffre RH
+                      </button>
+                    </>
                   )}
                 </div>
 
