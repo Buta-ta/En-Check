@@ -8,7 +8,7 @@ import useEmployeePayslipIndicators from '../hooks/useEmployeePayslipIndicators'
 
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Footprints, Users, Plus, ArrowLeft, Search, Edit, Trash2, X, Save,
   Eye, EyeOff, Camera, Upload, QrCode, Clock, Share2, AlertTriangle,
@@ -1168,15 +1168,18 @@ export default function Employes() {
 
   if (loading || !minLoadingDone) {
     return (
-      <EmployesLoadingScreen
-        darkMode={darkMode}
-        dataReady={!loading}
-        etape={etapeChargement}
-        progression={progressionChargement}
-        nomEntreprise={admin?.selectedEnterprise?.name || ''}
-        onIntroDone={() => setMinLoadingDone(true)}
-        onSkip={() => setMinLoadingDone(true)}
-      />
+      <>
+        <EmployesLoadingScreen
+          darkMode={darkMode}
+          dataReady={!loading}
+          etape={etapeChargement}
+          progression={progressionChargement}
+          nomEntreprise={admin?.selectedEnterprise?.name || ''}
+          onIntroDone={() => setMinLoadingDone(true)}
+          onSkip={() => setMinLoadingDone(true)}
+        />
+        <Outlet />
+      </>
     )
   }
 
@@ -2573,6 +2576,7 @@ export default function Employes() {
           />
         )}
       </div>
+      <Outlet />
     </>
   )
 }
