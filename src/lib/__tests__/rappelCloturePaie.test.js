@@ -343,3 +343,84 @@ describe('diagnosticJourDePaiement', () => {
     }
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔴 ROUND 198 — UNE DETTE NON CHIFFRÉE INTERDIT LE MOT « DÉFINITIF »
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚠️ Ces tests ne vérifient pas un calcul : ils vérifient qu'un bulletin ne
+//    peut plus se déclarer soldé en laissant derrière lui des heures dues.
+describe('etatDeCloture — la dette d’heures complémentaires', () => {
+  const MOIS_SIMPLE = {
+    jours: [{ dateStr: '2026-02-02', totalSeconds: 3600 }],
+    mois: '2026-02',
+    calculerSemaine: sommer,
+  }
+
+  it('⚠️ sans dette, le bulletin reste DÉFINITIF — le comportement d’avant est intact', () => {
+    const d = decouperLeMois(MOIS_SIMPLE)
+    expect(etatDeCloture({ decoupage: d }).etat).toBe('complet')
+    expect(etatDeCloture({ decoupage: d, dette: null }).etat).toBe('complet')
+  })
+
+  it('⚠️ avec une dette, il devient PROVISOIRE — même sans semaine à cheval', () => {
+    //  C'est LE défaut du round 197 : aucune semaine ne débordait, donc le
+    //  bulletin se disait « définitif » alors que des heures restaient dues.
+    const d = decouperLeMois(MOIS_SIMPLE)
+    const e = etatDeCloture({ decoupage: d, dette: { heuresEnAttente: 7 } })
+    expect(e.etat).toBe('provisoire')
+    expect(e.heuresEnAttente).toBe(7)
+  })
+
+  it('le motif dit combien d’heures restent, et qu’elles sont dues', () => {
+    const d = decouperLeMois(MOIS_SIMPLE)
+    const e = etatDeCloture({ decoupage: d, dette: { heuresEnAttente: 7 } })
+    expect(e.motif).toContain('7 h')
+    expect(e.motif).toMatch(/restent à valoriser/i)
+    expect(e.motif).toMatch(/dues/i)
+    expect(e.motif).toMatch(/pas un solde/i)
+  })
+
+  it('la cause est nommée : ce n’est pas une semaine à cheval', () => {
+    const d = decouperLeMois(MOIS_SIMPLE)
+    const e = etatDeCloture({ decoupage: d, dette: { heuresEnAttente: 7 } })
+    expect(e.causeProvisoire).toBe('heures_complementaires_non_valorisees')
+    expect(e.semainesEnAttente).toEqual([])
+  })
+
+  it('⚠️ le mot « définitif » disparaît du motif', () => {
+    const d = decouperLeMois(MOIS_SIMPLE)
+    const e = etatDeCloture({ decoupage: d, dette: { heuresEnAttente: 3 } })
+    expect(e.motif).not.toMatch(/définitif/i)
+  })
+
+  it('une valorisation `payable: false` est lue sans adaptation', () => {
+    //  ⚠️ On accepte les DEUX formes : les heures en clair, ou la valorisation.
+    //     L'appelant ne doit pas avoir à connaître le vocabulaire de la clôture.
+    const d = decouperLeMois(MOIS_SIMPLE)
+    const e = etatDeCloture({
+      decoupage: d,
+      dette: { payable: false, heures: 12 },
+    })
+    expect(e.etat).toBe('provisoire')
+    expect(e.heuresEnAttente).toBe(12)
+  })
+
+  it('une valorisation payable ne bloque rien', () => {
+    const d = decouperLeMois(MOIS_SIMPLE)
+    const e = etatDeCloture({ decoupage: d, dette: { payable: true, heures: 12 } })
+    expect(e.etat).toBe('complet')
+  })
+
+  it('⚠️ sans découpage ET avec une dette : INCONNU, mais la dette est dite', () => {
+    const e = etatDeCloture({ decoupage: null, dette: { heuresEnAttente: 5 } })
+    expect(e.etat).toBe('inconnu')
+    //  On ne prétend pas connaître l'état du mois, mais on ne cache pas la dette.
+    expect(e.motif).toContain('5 h')
+    expect(e.heuresEnAttente).toBe(5)
+  })
+
+  it('zéro heure en attente n’est PAS une dette', () => {
+    const d = decouperLeMois(MOIS_SIMPLE)
+    expect(etatDeCloture({ decoupage: d, dette: { heuresEnAttente: 0 } }).etat).toBe('complet')
+  })
+})

@@ -30,10 +30,20 @@ import OvertimeDashboard, {
 } from '../components/OvertimeDashboard'
 import ConstatHeuresComplementaires from '../components/ConstatHeuresComplementaires'
 import TauxHeuresComplementaires from '../components/TauxHeuresComplementaires'
+import ChangementFondement from '../components/ChangementFondement'
+import BandeauNotifications from '../components/BandeauNotifications'
 import {
   tauxALaDate,
   enregistrerTaux,
 } from '../services/tauxHeuresComplementairesService'
+import {
+  demanderChangementFondement,
+  actesDeChangementFondement,
+  appliquerEtNotifier,
+  confirmerEtNotifier,
+  notificationsNonLues,
+  marquerNotificationLue,
+} from '../services/notificationsEntrepriseService'
 import {
   overtimePeriod,
   csvCell,
@@ -149,6 +159,12 @@ export default function HeuresSupplementaires() {
          rien n'était — sinon un admin remplirait un champ déjà rempli. */
   const [tauxActuel, setTauxActuel] = useState(null)
   const [tauxErreur, setTauxErreur] = useState(null)
+  /*  ⚖️ ROUND 198 — LES ACTES DE CHANGEMENT DE FONDEMENT ET LES NOTIFICATIONS.
+      ⚠️ Deux états séparés, et ils ne se déduisent pas l'un de l'autre : un
+         acte peut être appliqué sans que l'entreprise ait été prévenue
+         (`notifiee_le` vide), et c'est précisément ce que l'écran doit dire. */
+  const [actesFondement, setActesFondement] = useState([])
+  const [notifications, setNotifications] = useState([])
 
   const [socleBareme, setSocleBareme] = useState(null)
   const entrepriseActiveId = (() => {
@@ -174,6 +190,32 @@ export default function HeuresSupplementaires() {
         setTauxActuel(null)
         setTauxErreur(e?.message || 'lecture du taux impossible')
       })
+    return () => { actif = false }
+  }, [entrepriseActiveId])
+
+  /*  ⚖️ ROUND 198 — LES ACTES ET LES NOTIFICATIONS, CHARGÉS ENSEMBLE.
+      ⚠️ UN SEUL EFFET POUR LES DEUX, et c'est volontaire : l'écran d'un acte
+         appliqué sans notification dit « l'entreprise n'a pas été prévenue »,
+         et cette phrase dépend des DEUX lectures. Deux effets séparés
+         produiraient un rendu intermédiaire où l'acte paraît muet alors qu'une
+         notification vient d'être déposée.
+      ⚠️ Une lecture qui échoue n'efface pas l'autre : on garde ce qu'on a et
+         on n'affiche pas de notification inventée. */
+  useEffect(() => {
+    if (!entrepriseActiveId) {
+      setActesFondement([])
+      setNotifications([])
+      return undefined
+    }
+    let actif = true
+    Promise.all([
+      actesDeChangementFondement({ entrepriseId: entrepriseActiveId }),
+      notificationsNonLues({ entrepriseId: entrepriseActiveId }),
+    ]).then(([rActes, rNotifs]) => {
+      if (!actif) return
+      if (rActes.ok) setActesFondement(rActes.actes)
+      if (rNotifs.ok) setNotifications(rNotifs.notifications)
+    }).catch(() => { /* on n'invente rien : les deux listes restent vides */ })
     return () => { actif = false }
   }, [entrepriseActiveId])
 
@@ -934,6 +976,22 @@ export default function HeuresSupplementaires() {
                     dette qu'on vient de payer (une règle déclarée et jamais
                     branchée). Il est donc monté ici, à côté du constat qu'il
                     explique — pas dans un écran qui ne le calcule pas. */}
+            {/*  🔔 ROUND 198 — CE QUE L'ENTREPRISE APPREND EN ARRIVANT.
+                ⚠️ AVANT l'écran du taux : une règle changée sans accord doit
+                   se voir avant qu'on lise le taux qu'elle a produit. */}
+            <BandeauNotifications
+              notifications={notifications}
+              onMarquerLue={async (n) => {
+                const r = await marquerNotificationLue({ notificationId: n.id })
+                if (!r.ok) return
+                /*  ⚠️ On retire de la liste APRÈS confirmation de la base. Le
+                    retrait optimiste ferait disparaître une information qui
+                    n'est pas enregistrée comme lue, et elle reviendrait au
+                    prochain chargement sans explication. */
+                setNotifications((liste) => liste.filter((x) => x.id !== n.id))
+              }}
+            />
+
             {tauxErreur ? (
               <p className="ot-aide" role="status">
                 Le taux des heures complémentaires n’a pas pu être lu
@@ -954,6 +1012,53 @@ export default function HeuresSupplementaires() {
                   if (!r.ok) throw new Error(r.motif)
                   const relu = await tauxALaDate({ entrepriseId: entrepriseActiveId })
                   if (relu.ok) setTauxActuel(relu.taux)
+                }}
+              />
+            ) : null}
+
+            {/*  ⚖️ ROUND 198 — L'ÉCRAN QUI MANQUAIT À L'ACTE.
+                ⚠️ Il est monté À CÔTÉ du taux, pas ailleurs : c'est le même
+                   objet (ce taux, ce fondement), et le séparer obligerait à
+                   se souvenir de deux écrans pour une seule décision. */}
+            {entrepriseActiveId || admin?.role === 'super_admin' ? (
+              <ChangementFondement
+                regle={tauxActuel}
+                actes={actesFondement}
+                role={admin?.role}
+                desactive={Boolean(tauxErreur)}
+                onDemander={async (saisie) => {
+                  const r = await demanderChangementFondement({
+                    entrepriseId: entrepriseActiveId,
+                    ...saisie,
+                  })
+                  if (!r.ok) throw new Error(r.motif)
+                  const relus = await actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+                  if (relus.ok) setActesFondement(relus.actes)
+                }}
+                onConfirmer={async (acte) => {
+                  const r = await confirmerEtNotifier({ acteId: acte.id, accepter: true })
+                  if (!r.ok) throw new Error(r.motif)
+                  const relus = await actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+                  if (relus.ok) setActesFondement(relus.actes)
+                }}
+                onRefuser={async (acte, { motif }) => {
+                  const r = await confirmerEtNotifier({ acteId: acte.id, accepter: false, motif })
+                  if (!r.ok) throw new Error(r.motif)
+                  const relus = await actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+                  if (relus.ok) setActesFondement(relus.actes)
+                }}
+                onAppliquer={async (acte, { sansConfirmation, motif }) => {
+                  /*  ⚠️ ON APPELLE LA VARIANTE NOTIFIANTE, JAMAIS `appliquer`
+                      seul : une application silencieuse est exactement le
+                      défaut que ce round ferme. */
+                  const r = await appliquerEtNotifier({
+                    acteId: acte.id, sansConfirmation, motif,
+                  })
+                  if (!r.ok) throw new Error(r.motif)
+                  const relus = await actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+                  if (relus.ok) setActesFondement(relus.actes)
+                  const reluTaux = await tauxALaDate({ entrepriseId: entrepriseActiveId })
+                  if (reluTaux.ok) setTauxActuel(reluTaux.taux)
                 }}
               />
             ) : null}

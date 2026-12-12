@@ -26,6 +26,7 @@ import {
   lignesBulletinHeuresComplementaires,
   verifierTauxPayable,
 } from '../lib/valorisationHeuresComplementaires'
+import { lignesAttenteHeuresComplementaires } from '../lib/detteEnAttente'
 import { chargerTauxHeuresComplementaires } from './tauxHeuresComplementairesService'
 //  🚧 ROUND 185 — le plafond journalier n'est PAS recalculé ici : il vient du
 //  moteur (`featureService.calculateOvertimeForEmployeeDay`), qui lit le pays.
@@ -1661,6 +1662,22 @@ class PayrollService {
       /** Ce qui a été décidé pour ces heures — versé ou non, avec le motif. */
       let valorisationHeuresComplementairesResultat = null
 
+      /*  🔴 ROUND 198 — LES HEURES DUES ET NON CHIFFRÉES.
+          ⚠️ DÉCLARÉE AVANT LE BRANCHEMENT PAR TYPE DE SALAIRE.
+             Deux tentatives ont échoué avant celle-ci, et les deux erreurs se
+             ressemblaient :
+               · déclarée APRÈS son usage  → `ReferenceError` (zone morte) ;
+               · déclarée DANS la branche `monthly` → le calcul des heures
+                 complémentaires la voyait, mais `etatDeCloture`, plus bas et
+                 hors de la branche, ne la voyait plus.
+             Elle doit donc vivre à la portée de la FONCTION : le calcul de
+             paie l'écrit, la clôture la lit, et ce sont deux endroits séparés
+             par le branchement par type de contrat.
+          ⚠️ Et c'est la MÊME quantité pour les deux : deux variables
+             finiraient par diverger, et la clôture dirait « définitif » sur
+             une dette que la paie connaît. */
+      let heuresComplementairesEnAttente = 0
+
       if (salaryType === 'monthly') {
         const baseSalary = this.safeNumber(profile?.base_salary)
         grossSalary += baseSalary
@@ -1770,6 +1787,27 @@ class PayrollService {
             earnings.push(...lignes)
             grossSalary += lignes.reduce((a, l) => a + l.amount, 0)
           }
+
+          /*  🔴 ROUND 198 — CE QUI RESTE DÛ DOIT SE VOIR.
+              ⚠️ AVANT CE BLOC : sans taux, `lignes` était vide, et le bulletin
+                 ne portait AUCUNE trace des heures travaillées. Le salarié ne
+                 pouvait pas savoir qu'on lui devait quelque chose, et le
+                 document qui aurait dû le prouver disait le contraire.
+              ⚠️ LA LIGNE N'AJOUTE RIEN AU BRUT (`amount: 0`) : elle atteste
+                 une dette, elle ne la paie pas. L'ajouter au brut ferait payer
+                 zéro franc en prétendant avoir payé.
+              ⚠️ ELLE N'EST POSÉE QUE S'IL RESTE DES HEURES NON VERSÉES : une
+                 ligne payée et une ligne en attente sur les mêmes heures
+                 feraient croire à un double dû. */
+          const attente = lignesAttenteHeuresComplementaires({
+            valorisation,
+            devise,
+          })
+          if (attente.aUneDette) {
+            earnings.push(...attente.lignes)
+          }
+          heuresComplementairesEnAttente = attente.heuresEnAttente
+
           valorisationHeuresComplementairesResultat = valorisation
         }
 
@@ -2090,7 +2128,17 @@ class PayrollService {
             heuresSupp: joursSemaine.reduce((a, j) => a + (j.totalSeconds || 0), 0) / 3600,
           }),
         })
-        etatCloture = decoupage ? etatDeCloture({ decoupage }) : null
+        etatCloture = decoupage
+          ? etatDeCloture({
+            decoupage,
+            /*  ⚠️ La dette est transmise en HEURES, pas en valorisation : la
+                clôture n'a pas à savoir ce qu'est un taux. Elle a besoin de
+                savoir s'il reste quelque chose à payer. */
+            dette: heuresComplementairesEnAttente > 0
+              ? { heuresEnAttente: heuresComplementairesEnAttente }
+              : null,
+          })
+          : null
         //  ⚠️ On garde aussi les semaines elles-mêmes : c'est d'elles que le
         //     mois prochain tirera le rappel.
         if (etatCloture) {
@@ -2233,6 +2281,12 @@ class PayrollService {
         heures_complementaires: valorisationHeuresComplementairesResultat
           ? {
             heures: valorisationHeuresComplementairesResultat.heures,
+            /*  🔴 ROUND 198 — CE QUI RESTE DÛ APRÈS CE BULLETIN.
+                ⚠️ `payable: false` ne disait pas COMBIEN d'heures n'étaient
+                   pas payées quand la valorisation était partielle. Un
+                   contrôleur lisait « non payable » et ne pouvait pas savoir
+                   s'il s'agissait de 2 h ou de 30 h. */
+            heures_en_attente: heuresComplementairesEnAttente,
             payable: valorisationHeuresComplementairesResultat.payable,
             montant: valorisationHeuresComplementairesResultat.montant,
             taux: valorisationHeuresComplementairesResultat.taux,

@@ -155,12 +155,19 @@ describe('3. Rien à dire → rien à l’écran', () => {
 // remplacé un mensonge par un autre.
 
 /** Un vrai constat, produit par le vrai module — pas un objet à la main. */
-function rendreAvec(taux) {
+function rendreAvec(taux, { dateReference = null } = {}) {
   const constat = constatHeuresComplementaires({
     lignes: [ligne(salarie('e1', 'Dossou', 'AGOSSOU'), '2026-03-16', 30)],
     paysParEntreprise: pays,
     heuresContractuellesParEmploye: new Map([['e1', 20]]),
     tauxHeuresComplementaires: taux,
+    /*  ⚠️ SANS DATE DE RÉFÉRENCE, L'ÂGE EST « INCONNU » — ET L'ENCADRÉ S'OUVRE.
+        C'est le comportement correct du module : une date inconnue n'est pas
+        une date récente. Mais le test « un texte récent n'affiche pas de ligne
+        d'âge » ne mesurait donc pas ce qu'il annonçait : il concluait sur une
+        absence due à une autre cause. On rend la référence injectable pour
+        qu'il puisse enfin dire ce qu'il veut dire. */
+    dateReference,
   })
   //  eslint-disable-next-line no-unused-expressions
   return (async () => { await rendre(constat); return texte() })()
@@ -199,13 +206,20 @@ describe('ROUND 193 — le taux dans l’encadré', () => {
   })
 
   it('⚠️ un texte ancien est signalé, et le taux reste annoncé comme payé', async () => {
-    const t = await rendreAvec({ ...TAUX_FONDE, source_lu_le: '2020-01-01' })
+    const t = await rendreAvec(
+      { ...TAUX_FONDE, source_lu_le: '2020-01-01' },
+      { dateReference: '2026-03-31' },
+    )
     expect(t).toContain('Âge de la preuve')
     expect(t).toContain('payées')
   })
 
   it('un texte récent n’affiche PAS de ligne d’âge inutile', async () => {
-    const t = await rendreAvec({ ...TAUX_FONDE, source_lu_le: new Date().toISOString().slice(0, 10) })
+    const aujourdhui = new Date().toISOString().slice(0, 10)
+    const t = await rendreAvec(
+      { ...TAUX_FONDE, source_lu_le: aujourdhui },
+      { dateReference: aujourdhui },
+    )
     expect(t).not.toContain('Âge de la preuve')
   })
 })

@@ -45,13 +45,52 @@
 
 import { lundiDe } from '../services/plafondHebdomadaire'
 
-/** Barème de repli quand le pays n'en déclare aucun — jamais présenté comme légal. */
+/**
+ * Barème de repli quand le pays n'en déclare aucun.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * 🔴 ROUND 198 — LES 25 % / 50 % ONT ÉTÉ RETIRÉS, ET VOICI POURQUOI
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ CE QU'ILS ÉTAIENT. Deux taux choisis en interne, affichés quand la fiche
+ *    pays ne disait rien. `source: 'defaut_produit'` les étiquetait, et
+ *    `calculerRemunerationLegale` refusait de les VERSER — la garde existait,
+ *    et elle est conservée.
+ *
+ * ⚠️ CE QU'ILS N'ÉTAIENT PAS. Un barème. Et le problème n'était pas leur
+ *    étiquette, c'était leur VALEUR :
+ *      · le droit béninois fixe **12 % de la 41e à la 48e heure** et **35 %**
+ *        au-delà (loi 98-004, art. 147). 25 puis 50 ne sont ni l'un ni l'autre ;
+ *      · ils ne venaient d'aucun texte du dépôt. Appliqués à un pays dont on
+ *        n'a pas lu la fiche, ils produisaient un nombre crédible et faux ;
+ *      · et un chiffre faux qui s'affiche finit par se citer. « Le logiciel
+ *        dit 25 % » est une phrase qu'on entend, même quand l'écran précise
+ *        « valeur par défaut ».
+ *
+ * ⚠️ LA DÉCISION : LE SEUIL RESTE, LES TAUX PARTENT.
+ *    `seuilHebdo: 40` est la durée légale béninoise, écrite à l'article 142,
+ *    et `tranchesLegales` en a besoin pour DÉCOUPER une semaine. Ce n'est pas
+ *    un taux : c'est une frontière, et elle est vraie. Les taux, eux, valent
+ *    `null` — et un `null` ne se verse pas par accident.
+ *
+ * ⚠️ CE QUI SE PASSE ALORS. `calculerRemunerationLegale` refuse de payer,
+ *    comme avant, mais pour une raison plus honnête : il n'y a plus de valeur
+ *    à confondre avec un droit. Et la mention « valeurs par défaut du produit,
+ *    pas un taux légal » disparaît : il n'y a plus de valeur par défaut.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
 const BAREME_REPLI = Object.freeze({
   seuilHebdo: 40,
   palier1Jusqua: 48,
-  tauxPalier1: 25,
-  tauxPalier2: 50,
+  /*  ⚠️ `null` N'EST PAS « 0 % ». Zéro serait une règle (« la convention ne
+      majore rien ») ; `null` dit « aucune valeur n'est fixée ». Les confondre
+      ferait payer les heures supplémentaires au taux horaire nu. */
+  tauxPalier1: null,
+  tauxPalier2: null,
   source: 'defaut_produit',
+  motif: 'Aucun barème lu pour ce pays : les taux de majoration ne sont pas fixés '
+    + 'par le produit. Rien n’est versé tant que la fiche pays (ou une décision '
+    + 'd’entreprise) n’en fixe pas.',
 })
 
 /**
@@ -463,8 +502,12 @@ export function calculerRemunerationLegale({ jours = [], bareme = null, tauxHora
   if (b.source !== 'pays') {
     return {
       payable: false,
-      motif: 'Aucun barème légal pour ce pays : les 25/50 % sont les valeurs par '
-        + 'défaut du produit, pas un taux légal. Rien n’est versé.',
+      /*  🔴 ROUND 198 — LA PHRASE A CHANGÉ PARCE QUE LE DÉFAUT A CHANGÉ.
+          ⚠️ Il n'y a plus de « valeurs par défaut » à dénoncer : il n'y en a
+             plus. Le motif dit donc l'état réel — rien n'est fixé — au lieu de
+             s'excuser d'un chiffre qui n'existe plus. */
+      motif: 'Aucun barème lu pour ce pays : les taux de majoration ne sont pas '
+        + 'fixés. Le produit n’en invente pas. Rien n’est versé.',
       bareme: b,
       lignes: [],
       total: 0,
