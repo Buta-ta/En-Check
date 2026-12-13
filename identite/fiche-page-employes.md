@@ -244,3 +244,28 @@ Captures clair/sombre à 1440 px et contrôles 1180/1024/390 px :
 `docs/captures/employes-entete-compact/`. Le README précise le montage isolé et
 les mesures avant/après. 28 tests ciblés verts, build réussi. Audit charte global
 toujours non conforme sur la dette historique, pas de nouvel écart couleur/flou/rayon.
+
+## 13. Reprise après rejet du compactage — 15/10/2026
+
+Le compactage précédent ne corrigeait pas la disposition : les deux règles
+1180 px remettaient la pancarte seule au-dessus. Elles sont supprimées.
+Le corps réserve trois colonnes équilibrées (titre / espace pancarte / actions),
+alignées sur le même centre vertical ; pancarte centrée dans l'en-tête et non
+plus accrochée sous celui-ci. Le titre suit la largeur disponible et les boutons
+gardent leur hauteur 36 px, avec padding horizontal réduit à 8 px. Sous 480 px
+utiles seulement, les actions passent sous titre/pancarte pour rester accessibles.
+
+Les contacts des cartes annulent explicitement leur ancienne direction colonne :
+liens de largeur intrinsèque, en rangée avec retour à la ligne, sans modifier les
+liens métier ni les colonnes de la grille. Pas de réduction globale du zoom.
+
+### Résultat
+
+Captures et mesures navigateur : `docs/captures/employes-alignement/`.
+Sept largeurs, colonne latérale simulée 224 px ; centres égaux et sans chevauchement
+pour les trois zones sur bureau/tablette, aucun débordement horizontal.
+À 1180 px : en-tête 356 → 188 px, carte test 347 → 279 px. À 1440 px : en-tête
+172 px inchangé mais trois zones désormais alignées. Montage sur données fictives,
+non validation d'une session authentifiée de production.
+149 tests ciblés verts, build réussi. Audit strict global toujours NON CONFORME ;
+ne pas annoncer de conformité globale ni de validation de production.

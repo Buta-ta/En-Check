@@ -1,0 +1,982 @@
+[
+  {
+    "width": 1568,
+    "before": true,
+    "header": {
+      "left": 248,
+      "right": 1536,
+      "top": 24,
+      "bottom": 197,
+      "width": 1288,
+      "height": 173,
+      "cy": 110.5
+    },
+    "title": {
+      "left": 272,
+      "right": 707.453125,
+      "top": 64,
+      "bottom": 157,
+      "width": 435.453125,
+      "height": 93,
+      "cy": 110.5
+    },
+    "sign": {
+      "left": 840,
+      "right": 944,
+      "top": 94,
+      "bottom": 221,
+      "width": 104,
+      "height": 127,
+      "cy": 157.5
+    },
+    "actions": {
+      "left": 912.90625,
+      "right": 1512,
+      "top": 64,
+      "bottom": 100,
+      "width": 599.09375,
+      "height": 36,
+      "cy": 82
+    },
+    "card": {
+      "left": 248,
+      "right": 559.5,
+      "top": 229,
+      "bottom": 606.0625,
+      "width": 311.5,
+      "height": 377.0625,
+      "cy": 417.53125
+    },
+    "contacts": {
+      "left": 346,
+      "right": 539.5,
+      "top": 378.0625,
+      "bottom": 516.0625,
+      "width": 193.5,
+      "height": 138,
+      "cy": 447.0625
+    },
+    "link": {
+      "left": 346,
+      "right": 539.5,
+      "top": 386.0625,
+      "bottom": 414.0625,
+      "width": 193.5,
+      "height": 28,
+      "cy": 400.0625
+    },
+    "overflow": false,
+    "contactDirection": "column",
+    "headerWidth": 1284
+  },
+  {
+    "width": 1568,
+    "before": false,
+    "header": {
+      "left": 248,
+      "right": 1536,
+      "top": 24,
+      "bottom": 196,
+      "width": 1288,
+      "height": 172,
+      "cy": 110
+    },
+    "title": {
+      "left": 266,
+      "right": 828,
+      "top": 73,
+      "bottom": 147,
+      "width": 562,
+      "height": 74,
+      "cy": 110
+    },
+    "sign": {
+      "left": 840,
+      "right": 944,
+      "top": 46.5,
+      "bottom": 173.5,
+      "width": 104,
+      "height": 127,
+      "cy": 110
+    },
+    "actions": {
+      "left": 956,
+      "right": 1518,
+      "top": 70,
+      "bottom": 150,
+      "width": 562,
+      "height": 80,
+      "cy": 110
+    },
+    "card": {
+      "left": 248,
+      "right": 559.5,
+      "top": 228,
+      "bottom": 571.0625,
+      "width": 311.5,
+      "height": 343.0625,
+      "cy": 399.53125
+    },
+    "contacts": {
+      "left": 346,
+      "right": 539.5,
+      "top": 377.0625,
+      "bottom": 481.0625,
+      "width": 193.5,
+      "height": 104,
+      "cy": 429.0625
+    },
+    "link": {
+      "left": 346,
+      "right": 501.765625,
+      "top": 385.0625,
+      "bottom": 413.0625,
+      "width": 155.765625,
+      "height": 28,
+      "cy": 399.0625
+    },
+    "overflow": false,
+    "contactDirection": "row",
+    "headerWidth": 1284
+  },
+  {
+    "width": 1440,
+    "before": true,
+    "header": {
+      "left": 248,
+      "right": 1408,
+      "top": 24,
+      "bottom": 196,
+      "width": 1160,
+      "height": 172,
+      "cy": 110
+    },
+    "title": {
+      "left": 272,
+      "right": 700.171875,
+      "top": 64,
+      "bottom": 156,
+      "width": 428.171875,
+      "height": 92,
+      "cy": 110
+    },
+    "sign": {
+      "left": 776,
+      "right": 880,
+      "top": 93,
+      "bottom": 220,
+      "width": 104,
+      "height": 127,
+      "cy": 156.5
+    },
+    "actions": {
+      "left": 784.90625,
+      "right": 1384,
+      "top": 64,
+      "bottom": 100,
+      "width": 599.09375,
+      "height": 36,
+      "cy": 82
+    },
+    "card": {
+      "left": 248,
+      "right": 527.5,
+      "top": 228,
+      "bottom": 635.0625,
+      "width": 279.5,
+      "height": 407.0625,
+      "cy": 431.53125
+    },
+    "contacts": {
+      "left": 346,
+      "right": 507.5,
+      "top": 407.0625,
+      "bottom": 545.0625,
+      "width": 161.5,
+      "height": 138,
+      "cy": 476.0625
+    },
+    "link": {
+      "left": 346,
+      "right": 507.5,
+      "top": 415.0625,
+      "bottom": 443.0625,
+      "width": 161.5,
+      "height": 28,
+      "cy": 429.0625
+    },
+    "overflow": false,
+    "contactDirection": "column",
+    "headerWidth": 1156
+  },
+  {
+    "width": 1440,
+    "before": false,
+    "header": {
+      "left": 248,
+      "right": 1408,
+      "top": 24,
+      "bottom": 196,
+      "width": 1160,
+      "height": 172,
+      "cy": 110
+    },
+    "title": {
+      "left": 266,
+      "right": 764,
+      "top": 75,
+      "bottom": 145,
+      "width": 498,
+      "height": 70,
+      "cy": 110
+    },
+    "sign": {
+      "left": 776,
+      "right": 880,
+      "top": 46.5,
+      "bottom": 173.5,
+      "width": 104,
+      "height": 127,
+      "cy": 110
+    },
+    "actions": {
+      "left": 892,
+      "right": 1390,
+      "top": 70,
+      "bottom": 150,
+      "width": 498,
+      "height": 80,
+      "cy": 110
+    },
+    "card": {
+      "left": 248,
+      "right": 527.5,
+      "top": 228,
+      "bottom": 601.0625,
+      "width": 279.5,
+      "height": 373.0625,
+      "cy": 414.53125
+    },
+    "contacts": {
+      "left": 346,
+      "right": 507.5,
+      "top": 407.0625,
+      "bottom": 511.0625,
+      "width": 161.5,
+      "height": 104,
+      "cy": 459.0625
+    },
+    "link": {
+      "left": 346,
+      "right": 501.765625,
+      "top": 415.0625,
+      "bottom": 443.0625,
+      "width": 155.765625,
+      "height": 28,
+      "cy": 429.0625
+    },
+    "overflow": false,
+    "contactDirection": "row",
+    "headerWidth": 1156
+  },
+  {
+    "width": 1180,
+    "before": true,
+    "header": {
+      "left": 248,
+      "right": 1148,
+      "top": 24,
+      "bottom": 380,
+      "width": 900,
+      "height": 356,
+      "cy": 202
+    },
+    "title": {
+      "left": 272,
+      "right": 638.6875,
+      "top": 201,
+      "bottom": 286,
+      "width": 366.6875,
+      "height": 85,
+      "cy": 243.5
+    },
+    "sign": {
+      "left": 250,
+      "right": 1146,
+      "top": 48,
+      "bottom": 175,
+      "width": 896,
+      "height": 127,
+      "cy": 111.5
+    },
+    "actions": {
+      "left": 272,
+      "right": 871.09375,
+      "top": 304,
+      "bottom": 340,
+      "width": 599.09375,
+      "height": 36,
+      "cy": 322
+    },
+    "card": {
+      "left": 248,
+      "right": 691,
+      "top": 412,
+      "bottom": 759.0625,
+      "width": 443,
+      "height": 347.0625,
+      "cy": 585.53125
+    },
+    "contacts": {
+      "left": 346,
+      "right": 671,
+      "top": 531.0625,
+      "bottom": 669.0625,
+      "width": 325,
+      "height": 138,
+      "cy": 600.0625
+    },
+    "link": {
+      "left": 346,
+      "right": 671,
+      "top": 539.0625,
+      "bottom": 567.0625,
+      "width": 325,
+      "height": 28,
+      "cy": 553.0625
+    },
+    "overflow": false,
+    "contactDirection": "column",
+    "headerWidth": 896
+  },
+  {
+    "width": 1180,
+    "before": false,
+    "header": {
+      "left": 248,
+      "right": 1148,
+      "top": 24,
+      "bottom": 212,
+      "width": 900,
+      "height": 188,
+      "cy": 118
+    },
+    "title": {
+      "left": 266,
+      "right": 634,
+      "top": 85.5,
+      "bottom": 150.5,
+      "width": 368,
+      "height": 65,
+      "cy": 118
+    },
+    "sign": {
+      "left": 646,
+      "right": 750,
+      "top": 54.5,
+      "bottom": 181.5,
+      "width": 104,
+      "height": 127,
+      "cy": 118
+    },
+    "actions": {
+      "left": 762,
+      "right": 1130,
+      "top": 56,
+      "bottom": 180,
+      "width": 368,
+      "height": 124,
+      "cy": 118
+    },
+    "card": {
+      "left": 248,
+      "right": 691,
+      "top": 244,
+      "bottom": 523.0625,
+      "width": 443,
+      "height": 279.0625,
+      "cy": 383.53125
+    },
+    "contacts": {
+      "left": 346,
+      "right": 671,
+      "top": 378,
+      "bottom": 448,
+      "width": 325,
+      "height": 70,
+      "cy": 413
+    },
+    "link": {
+      "left": 346,
+      "right": 501.765625,
+      "top": 386,
+      "bottom": 414,
+      "width": 155.765625,
+      "height": 28,
+      "cy": 400
+    },
+    "overflow": false,
+    "contactDirection": "row",
+    "headerWidth": 896
+  },
+  {
+    "width": 1024,
+    "before": true,
+    "header": {
+      "left": 248,
+      "right": 1008,
+      "top": 16,
+      "bottom": 364,
+      "width": 760,
+      "height": 348,
+      "cy": 190
+    },
+    "title": {
+      "left": 266,
+      "right": 631.9375,
+      "top": 189,
+      "bottom": 274,
+      "width": 365.9375,
+      "height": 85,
+      "cy": 231.5
+    },
+    "sign": {
+      "left": 250,
+      "right": 1006,
+      "top": 40,
+      "bottom": 167,
+      "width": 756,
+      "height": 127,
+      "cy": 103.5
+    },
+    "actions": {
+      "left": 266,
+      "right": 990,
+      "top": 292,
+      "bottom": 328,
+      "width": 724,
+      "height": 36,
+      "cy": 310
+    },
+    "card": {
+      "left": 248,
+      "right": 621,
+      "top": 396,
+      "bottom": 743.0625,
+      "width": 373,
+      "height": 347.0625,
+      "cy": 569.53125
+    },
+    "contacts": {
+      "left": 346,
+      "right": 601,
+      "top": 545.0625,
+      "bottom": 683.0625,
+      "width": 255,
+      "height": 138,
+      "cy": 614.0625
+    },
+    "link": {
+      "left": 346,
+      "right": 601,
+      "top": 553.0625,
+      "bottom": 581.0625,
+      "width": 255,
+      "height": 28,
+      "cy": 567.0625
+    },
+    "overflow": false,
+    "contactDirection": "column",
+    "headerWidth": 756
+  },
+  {
+    "width": 1024,
+    "before": false,
+    "header": {
+      "left": 248,
+      "right": 1008,
+      "top": 16,
+      "bottom": 212,
+      "width": 760,
+      "height": 196,
+      "cy": 114
+    },
+    "title": {
+      "left": 266,
+      "right": 564,
+      "top": 82,
+      "bottom": 146,
+      "width": 298,
+      "height": 64,
+      "cy": 114
+    },
+    "sign": {
+      "left": 576,
+      "right": 680,
+      "top": 50.5,
+      "bottom": 177.5,
+      "width": 104,
+      "height": 127,
+      "cy": 114
+    },
+    "actions": {
+      "left": 692,
+      "right": 990,
+      "top": 52,
+      "bottom": 176,
+      "width": 298,
+      "height": 124,
+      "cy": 114
+    },
+    "card": {
+      "left": 248,
+      "right": 621,
+      "top": 244,
+      "bottom": 557.0625,
+      "width": 373,
+      "height": 313.0625,
+      "cy": 400.53125
+    },
+    "contacts": {
+      "left": 346,
+      "right": 601,
+      "top": 393.0625,
+      "bottom": 497.0625,
+      "width": 255,
+      "height": 104,
+      "cy": 445.0625
+    },
+    "link": {
+      "left": 346,
+      "right": 501.765625,
+      "top": 401.0625,
+      "bottom": 429.0625,
+      "width": 155.765625,
+      "height": 28,
+      "cy": 415.0625
+    },
+    "overflow": false,
+    "contactDirection": "row",
+    "headerWidth": 756
+  },
+  {
+    "width": 820,
+    "before": true,
+    "header": {
+      "left": 12,
+      "right": 808,
+      "top": 12,
+      "bottom": 343,
+      "width": 796,
+      "height": 331,
+      "cy": 177.5
+    },
+    "title": {
+      "left": 28,
+      "right": 380.203125,
+      "top": 179,
+      "bottom": 263,
+      "width": 352.203125,
+      "height": 84,
+      "cy": 221
+    },
+    "sign": {
+      "left": 14,
+      "right": 806,
+      "top": 32,
+      "bottom": 159,
+      "width": 792,
+      "height": 127,
+      "cy": 95.5
+    },
+    "actions": {
+      "left": 28,
+      "right": 792,
+      "top": 277,
+      "bottom": 313,
+      "width": 764,
+      "height": 36,
+      "cy": 295
+    },
+    "card": {
+      "left": 12,
+      "right": 405,
+      "top": 375,
+      "bottom": 710.734375,
+      "width": 393,
+      "height": 335.734375,
+      "cy": 542.8671875
+    },
+    "contacts": {
+      "left": 92,
+      "right": 389,
+      "top": 486.734375,
+      "bottom": 624.734375,
+      "width": 297,
+      "height": 138,
+      "cy": 555.734375
+    },
+    "link": {
+      "left": 92,
+      "right": 389,
+      "top": 494.734375,
+      "bottom": 522.734375,
+      "width": 297,
+      "height": 28,
+      "cy": 508.734375
+    },
+    "overflow": false,
+    "contactDirection": "column",
+    "headerWidth": 792
+  },
+  {
+    "width": 820,
+    "before": false,
+    "header": {
+      "left": 12,
+      "right": 808,
+      "top": 12,
+      "bottom": 196,
+      "width": 796,
+      "height": 184,
+      "cy": 104
+    },
+    "title": {
+      "left": 28,
+      "right": 344,
+      "top": 72.5,
+      "bottom": 135.5,
+      "width": 316,
+      "height": 63,
+      "cy": 104
+    },
+    "sign": {
+      "left": 358,
+      "right": 462,
+      "top": 40.5,
+      "bottom": 167.5,
+      "width": 104,
+      "height": 127,
+      "cy": 104
+    },
+    "actions": {
+      "left": 476,
+      "right": 792,
+      "top": 42,
+      "bottom": 166,
+      "width": 316,
+      "height": 124,
+      "cy": 104
+    },
+    "card": {
+      "left": 12,
+      "right": 405,
+      "top": 228,
+      "bottom": 495.734375,
+      "width": 393,
+      "height": 267.734375,
+      "cy": 361.8671875
+    },
+    "contacts": {
+      "left": 92,
+      "right": 389,
+      "top": 346,
+      "bottom": 416,
+      "width": 297,
+      "height": 70,
+      "cy": 381
+    },
+    "link": {
+      "left": 92,
+      "right": 173.765625,
+      "top": 354,
+      "bottom": 382,
+      "width": 81.765625,
+      "height": 28,
+      "cy": 368
+    },
+    "overflow": false,
+    "contactDirection": "row",
+    "headerWidth": 792
+  },
+  {
+    "width": 768,
+    "before": true,
+    "header": {
+      "left": 12,
+      "right": 756,
+      "top": 12,
+      "bottom": 341,
+      "width": 744,
+      "height": 329,
+      "cy": 176.5
+    },
+    "title": {
+      "left": 28,
+      "right": 369.015625,
+      "top": 179,
+      "bottom": 261,
+      "width": 341.015625,
+      "height": 82,
+      "cy": 220
+    },
+    "sign": {
+      "left": 14,
+      "right": 754,
+      "top": 32,
+      "bottom": 159,
+      "width": 740,
+      "height": 127,
+      "cy": 95.5
+    },
+    "actions": {
+      "left": 28,
+      "right": 740,
+      "top": 275,
+      "bottom": 311,
+      "width": 712,
+      "height": 36,
+      "cy": 293
+    },
+    "card": {
+      "left": 12,
+      "right": 379,
+      "top": 373,
+      "bottom": 708.734375,
+      "width": 367,
+      "height": 335.734375,
+      "cy": 540.8671875
+    },
+    "contacts": {
+      "left": 92,
+      "right": 363,
+      "top": 512.734375,
+      "bottom": 650.734375,
+      "width": 271,
+      "height": 138,
+      "cy": 581.734375
+    },
+    "link": {
+      "left": 92,
+      "right": 363,
+      "top": 520.734375,
+      "bottom": 548.734375,
+      "width": 271,
+      "height": 28,
+      "cy": 534.734375
+    },
+    "overflow": false,
+    "contactDirection": "column",
+    "headerWidth": 740
+  },
+  {
+    "width": 768,
+    "before": false,
+    "header": {
+      "left": 12,
+      "right": 756,
+      "top": 12,
+      "bottom": 196,
+      "width": 744,
+      "height": 184,
+      "cy": 104
+    },
+    "title": {
+      "left": 28,
+      "right": 318,
+      "top": 72.5,
+      "bottom": 135.5,
+      "width": 290,
+      "height": 63,
+      "cy": 104
+    },
+    "sign": {
+      "left": 332,
+      "right": 436,
+      "top": 40.5,
+      "bottom": 167.5,
+      "width": 104,
+      "height": 127,
+      "cy": 104
+    },
+    "actions": {
+      "left": 450,
+      "right": 740,
+      "top": 42,
+      "bottom": 166,
+      "width": 290,
+      "height": 124,
+      "cy": 104
+    },
+    "card": {
+      "left": 12,
+      "right": 379,
+      "top": 228,
+      "bottom": 495.734375,
+      "width": 367,
+      "height": 267.734375,
+      "cy": 361.8671875
+    },
+    "contacts": {
+      "left": 92,
+      "right": 363,
+      "top": 367.734375,
+      "bottom": 437.734375,
+      "width": 271,
+      "height": 70,
+      "cy": 402.734375
+    },
+    "link": {
+      "left": 92,
+      "right": 173.765625,
+      "top": 375.734375,
+      "bottom": 403.734375,
+      "width": 81.765625,
+      "height": 28,
+      "cy": 389.734375
+    },
+    "overflow": false,
+    "contactDirection": "row",
+    "headerWidth": 740
+  },
+  {
+    "width": 390,
+    "before": true,
+    "header": {
+      "left": 10,
+      "right": 380,
+      "top": 10,
+      "bottom": 415,
+      "width": 370,
+      "height": 405,
+      "cy": 212.5
+    },
+    "title": {
+      "left": 26,
+      "right": 290.671875,
+      "top": 177,
+      "bottom": 247,
+      "width": 264.671875,
+      "height": 70,
+      "cy": 212
+    },
+    "sign": {
+      "left": 12,
+      "right": 378,
+      "top": 30,
+      "bottom": 157,
+      "width": 366,
+      "height": 127,
+      "cy": 93.5
+    },
+    "actions": {
+      "left": 26,
+      "right": 364,
+      "top": 261,
+      "bottom": 385,
+      "width": 338,
+      "height": 124,
+      "cy": 323
+    },
+    "card": {
+      "left": 10,
+      "right": 380,
+      "top": 447,
+      "bottom": 782.734375,
+      "width": 370,
+      "height": 335.734375,
+      "cy": 614.8671875
+    },
+    "contacts": {
+      "left": 82,
+      "right": 364,
+      "top": 586.734375,
+      "bottom": 724.734375,
+      "width": 282,
+      "height": 138,
+      "cy": 655.734375
+    },
+    "link": {
+      "left": 82,
+      "right": 364,
+      "top": 594.734375,
+      "bottom": 622.734375,
+      "width": 282,
+      "height": 28,
+      "cy": 608.734375
+    },
+    "overflow": false,
+    "contactDirection": "column",
+    "headerWidth": 366
+  },
+  {
+    "width": 390,
+    "before": false,
+    "header": {
+      "left": 10,
+      "right": 380,
+      "top": 10,
+      "bottom": 308,
+      "width": 370,
+      "height": 298,
+      "cy": 159
+    },
+    "title": {
+      "left": 26,
+      "right": 278,
+      "top": 58,
+      "bottom": 122,
+      "width": 252,
+      "height": 64,
+      "cy": 90
+    },
+    "sign": {
+      "left": 289.20001220703125,
+      "right": 362,
+      "top": 40,
+      "bottom": 128.89999389648438,
+      "width": 72.79998779296875,
+      "height": 88.89999389648438,
+      "cy": 84.44999694824219
+    },
+    "actions": {
+      "left": 26,
+      "right": 364,
+      "top": 154,
+      "bottom": 278,
+      "width": 338,
+      "height": 124,
+      "cy": 216
+    },
+    "card": {
+      "left": 10,
+      "right": 380,
+      "top": 340,
+      "bottom": 607.734375,
+      "width": 370,
+      "height": 267.734375,
+      "cy": 473.8671875
+    },
+    "contacts": {
+      "left": 82,
+      "right": 364,
+      "top": 479.734375,
+      "bottom": 549.734375,
+      "width": 282,
+      "height": 70,
+      "cy": 514.734375
+    },
+    "link": {
+      "left": 82,
+      "right": 163.765625,
+      "top": 487.734375,
+      "bottom": 515.734375,
+      "width": 81.765625,
+      "height": 28,
+      "cy": 501.734375
+    },
+    "overflow": false,
+    "contactDirection": "row",
+    "headerWidth": 366
+  }
+]
