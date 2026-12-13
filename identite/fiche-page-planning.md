@@ -34,3 +34,23 @@ Captures et mesures : `docs/captures/planning-modales-scroll/` : sept dimensions
 deux formulaires, captures clair/sombre 1440 px. Données fictives, vrai JSX et CSS,
 pas une session authentifiée. 60 tests ciblés verts, build réussi. Audit charte
 strict global NON CONFORME sur la dette existante ; pas de conformité globale annoncée.
+
+## Chargement — même carte géographique qu'Employés — 15/10/2026
+
+Demande : appliquer aussi au Planning le fond cartographique validé sur Employés.
+Activation de `carteGeographique` dans le composant partagé, sans duplication.
+Même animation panoramique des deux côtés et mêmes quatre pays confirmés :
+France, Bénin, Congo-Brazzaville (affiché Congo) et Sénégal. Les autres pages
+restent sans carte tant qu'elles ne l'activent pas explicitement.
+
+Illustration du Planning et cadrages existants conservés ; aucune modification
+des étapes, de la progression, des timers, des données ou du bouton Passer.
+Le panneau compact et le double contour viennent de la variante partagée.
+
+### Résultat
+
+`docs/captures/planning-chargement-carte/` : cinq formats, dont 1440 clair/sombre,
+mobile et paysage bas ; aucun débordement horizontal ni erreur JS détecté.
+Codes exacts FR/BJ/CG/SN, Passer cliquable, reduced-motion et état prêt vérifiés.
+Vrais composants et image, données de démonstration, pas une session authentifiée.
+86 tests ciblés verts, build réussi. Audit charte global toujours NON CONFORME.
