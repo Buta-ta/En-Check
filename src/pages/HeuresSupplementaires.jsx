@@ -168,7 +168,45 @@ export default function HeuresSupplementaires() {
     return { pays: ent.country_code, manquements: controle.manquements, plancher }
   })()
 
-  /*  ⚖️ LA PHRASE SOUS CHAQUE TAUX — elle dit la BORNE, pas la politesse.
+  /*  ⚖️ LE CHAMP LUI-MÊME REFUSE LA FRAPPE (13/12/2026).
+      ⚠️ DÉFAUT VU SUR LA CAPTURE : le champ portait `min="12"` et affichait
+         « 10 » pendant la frappe, stepper compris. `min` ne fait rien tant
+         qu'on n'envoie pas — et cet écran, lui, enregistre au clic. Un
+         formulaire qui laisse écrire ce qu'il refusera reproduit exactement
+         la plainte d'origine : « ça m'autorise de descendre en dessous ».
+      ⚠️ LA VALEUR EST RAMENÉE À LA BORNE, PAS EFFACÉE. Effacer le champ
+         pendant qu'on tape ferait perdre le fil à la personne ; la ramener au
+         plancher lui montre la limite, chiffre en main. C'est aussi ce que
+         fait le stepper : il ne descend pas plus bas.
+      ⚠️ LA BORNE EST LUE ICI, PAR LA MÊME FONCTION QUE LE `min` ET LA PHRASE :
+         un chiffre recopié à trois endroits finirait par diverger.
+      ⚠️ ON NE TOUCHE À RIEN SI LE CHAMP SE VIDE (`''`) : l'effacement est un
+         geste légitime, c'est l'enregistrement qui le refusera — et le dire
+         là, plutôt que d'empêcher de taper, laisse la personne finir sa
+         pensée. */
+  const saisirDansLePlancher = (champ, e) => {
+    const brut = e.target.value
+    const plancher = plancherDuChamp(champ)?.valeur
+    const valeur = brut === '' ? '' : Number(brut)
+    const corrigee = (
+      brut !== ''
+      && Number.isFinite(valeur)
+      && Number.isFinite(plancher)
+      && valeur < plancher
+    ) ? plancher : valeur
+    setSettingsFormEtEffacerAvis({ ...settingsForm, [champ]: corrigee })
+  }
+
+  /*  ⚖️ CE QUI EST DÉJÀ EN BASE SOUS LE PLANCHER (13/12/2026).
+      ⚠️ LE DÉFAUT SIGNALÉ, DANS SA SECONDE MOITIÉ : « tu l'enregistres quand
+         même et tu l'appliques quand même ». Une valeur illégale déjà écrite
+         (avant que ce contrôle existe) n'est plus payée — le moteur et la paie
+         la relèvent au plancher — mais l'ÉCRAN, lui, doit le DIRE. Sinon la
+         personne lit « 20 % » dans son champ, le produit paie 35 %, et elle
+         n'a aucun moyen de comprendre l'écart.
+      ⚠️ On ne réécrit pas son réglage en silence : c'est SA déclaration, elle
+         a le droit de la corriger elle-même. On lui montre le chiffre qui est
+         réellement appliqué, et on l'invite à enregistrer le bon. */  /*  ⚖️ LA PHRASE SOUS CHAQUE TAUX — elle dit la BORNE, pas la politesse.
       Avant : « Premières heures sup ». Elle ne disait pas ce qu'on ne peut pas
       franchir, donc l'écran laissait saisir 10 % et le service refusait après
       coup. Un refus qui arrive après la saisie n'apprend rien ; ici, la borne
@@ -189,6 +227,25 @@ export default function HeuresSupplementaires() {
 
   /*  Le plancher d'UN champ, pour le `min` de son input et pour sa phrase. */
   const plancherDuChamp = (champ) => planchersMajorations?.plancher(champ) || null
+
+  const tauxRelevesAffiches = (() => {
+    if (!planchersMajorations) return []
+    const releves = []
+    for (const { cle, champ, libelle } of [
+      { cle: 'rate_normal', champ: 'ot-rate_normal', libelle: 'taux normal' },
+      { cle: 'rate_major', champ: 'ot-rate_major', libelle: 'taux majoré' },
+      { cle: 'rate_sunday', champ: 'ot-rate_sunday', libelle: 'taux dimanche' },
+      { cle: 'rate_holiday', champ: 'ot-rate_holiday', libelle: 'taux jours fériés' },
+    ]) {
+      const plancher = plancherDuChamp(cle)
+      const stocke = Number(overtimeSettings?.[cle])
+      if (!plancher || !Number.isFinite(stocke)) continue
+      if (stocke < plancher.valeur) {
+        releves.push({ champ, libelle, stocke, plancher: plancher.valeur })
+      }
+    }
+    return releves
+  })()
 
   const plafondPays = (() => {
     const id = admin?.role === 'super_admin'
@@ -1588,6 +1645,40 @@ export default function HeuresSupplementaires() {
               </div>
             )}
 
+            {/*  ⚖️ L'ÉCART ENTRE CE QUI EST DÉCLARÉ ET CE QUI EST PAYÉ.
+                ⚠️ Placé AVANT les champs : si on l'écrivait dessous, la
+                   personne lirait « 20 % » d'abord et l'explication ensuite —
+                   c'est l'écart qui est l'information, pas le chiffre périmé.
+                ⚠️ Le produit applique le plancher, il ne refuse pas de payer :
+                   la phrase dit donc « c'est X % qui est appliqué », pas
+                   « erreur ». Un bulletin doit pouvoir être expliqué. */}
+            {tauxRelevesAffiches.length > 0 && (
+              <div className="ot-rules-section ot-releve">
+                <h3>Votre réglage passe sous la loi</h3>
+                <p className="ot-aide">
+                  {tauxRelevesAffiches.length === 1
+                    ? 'Un taux enregistré est inférieur au plancher légal de votre pays.'
+                    : `${tauxRelevesAffiches.length} taux enregistrés sont inférieurs au plancher légal de votre pays.`}{' '}
+                  Le produit <strong>ne les paie pas</strong> : c'est le plancher
+                  qui s'applique, parce qu'une paie ne descend pas sous la loi.
+                  Vos champs gardent votre valeur — c'est votre déclaration —
+                  mais le calcul, lui, est déjà corrigé.
+                </p>
+                <ul className="ot-releve-liste">
+                  {tauxRelevesAffiches.map((r) => (
+                    <li key={r.champ}>
+                      <strong>{r.libelle}</strong> : déclaré {r.stocke} %, appliqué{' '}
+                      <strong>{r.plancher} %</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className="ot-aide">
+                  Pour que votre déclaration dise la vérité, saisissez au moins
+                  le plancher puis enregistrez.
+                </p>
+              </div>
+            )}
+
             <div className="ot-rules-section">
               <h3>Majorations</h3>
               <div className="ot-rang">
@@ -1606,13 +1697,7 @@ export default function HeuresSupplementaires() {
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_normal ?? 25}
-                    onChange={(e) =>
-                      setSettingsFormEtEffacerAvis({
-                        ...settingsForm,
-                        rate_normal:
-                          e.target.value === '' ? '' : Number(e.target.value),
-                      })
-                    }
+                    onChange={(e) => saisirDansLePlancher('rate_normal', e)}
                     className="ot-champ-cadre"
                   />
                   <PlancherDuChamp plancher={plancherDuChamp('rate_normal')}
@@ -1633,13 +1718,7 @@ export default function HeuresSupplementaires() {
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_major ?? 50}
-                    onChange={(e) =>
-                      setSettingsFormEtEffacerAvis({
-                        ...settingsForm,
-                        rate_major:
-                          e.target.value === '' ? '' : Number(e.target.value),
-                      })
-                    }
+                    onChange={(e) => saisirDansLePlancher('rate_major', e)}
                     className="ot-champ-cadre"
                   />
                   <PlancherDuChamp plancher={plancherDuChamp('rate_major')}
@@ -1668,13 +1747,7 @@ export default function HeuresSupplementaires() {
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_sunday ?? 100}
-                    onChange={(e) =>
-                      setSettingsFormEtEffacerAvis({
-                        ...settingsForm,
-                        rate_sunday:
-                          e.target.value === '' ? '' : Number(e.target.value),
-                      })
-                    }
+                    onChange={(e) => saisirDansLePlancher('rate_sunday', e)}
                     className="ot-champ-cadre"
                   />
                   <PlancherDuChamp plancher={plancherDuChamp('rate_sunday')}
@@ -1695,13 +1768,7 @@ export default function HeuresSupplementaires() {
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_holiday ?? 100}
-                    onChange={(e) =>
-                      setSettingsFormEtEffacerAvis({
-                        ...settingsForm,
-                        rate_holiday:
-                          e.target.value === '' ? '' : Number(e.target.value),
-                      })
-                    }
+                    onChange={(e) => saisirDansLePlancher('rate_holiday', e)}
                     className="ot-champ-cadre"
                   />
                   <PlancherDuChamp plancher={plancherDuChamp('rate_holiday')}

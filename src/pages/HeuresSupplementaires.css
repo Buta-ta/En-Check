@@ -920,6 +920,9 @@
 }
 .ot-drawer > .ec-cultural-bottom {
   height: 12px;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+  background-position: left center;
 }
 /*  Les trois étages du tiroir portent maintenant leur propre garniture : la
     page leur collait un `style={pageStyles.…}` qui écrivait `padding: 20px 24px`
@@ -943,6 +946,25 @@
     destruction — c'est la loi. Le succès prend la sarcelle, le refus prend
     l'encre et son mot (« Rien n'a été enregistré »). Aucun état ne tient à la
     seule couleur. */
+/*  ═══ L'ÉCART ENTRE CE QUI EST DÉCLARÉ ET CE QUI EST PAYÉ ═══
+    Il vit AVANT les champs, dans sa propre section. ⚠️ Pas de rouge : la
+    charte le réserve à la destruction (C7), et un taux sous le plancher n'est
+    pas une destruction — c'est une déclaration périmée que le produit corrige
+    déjà. Le filet d'alerte suffit, et le mot porte le sens. */
+.ot-releve {
+  border-left: var(--ot-trait) solid var(--ot-action);
+  padding-left: var(--charte-espace-4);
+}
+.ot-releve-liste {
+  margin: var(--charte-espace-2) 0;
+  padding-left: var(--charte-espace-5);
+  font-size: var(--charte-taille-corps);
+  color: var(--ot-text);
+}
+.ot-releve-liste li {
+  margin-bottom: var(--charte-espace-1);
+}
+
 .ot-rules-avis {
   display: flex;
   flex-wrap: wrap;

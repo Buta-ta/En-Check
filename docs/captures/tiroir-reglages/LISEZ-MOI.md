@@ -59,6 +59,69 @@ mangerait deux champs dans une planche de 720 px. Liseré de 12 px en bas.
 ⚠️ La page garde son aso-oke : le motif est **forcé** pour ce tiroir, il ne
 change pas l'identité de l'écran.
 
+---
+
+# Deuxième passage — 13/12/2026, après la capture renvoyée
+
+## 5. « Tu dis rien n'a été enregistré… mais tu l'enregistres et tu l'appliques »
+
+**Ce qui a été vérifié, et ce qui ne l'a pas été.**
+
+- Le **refus d'écriture est réel**. Sonde sur `saveOvertimeSettings` avec
+  `{rate_normal: 10}` : `{ ok: false, motif: 'sous_plancher_legal' }`, et
+  **zéro** appel `update` / `insert`. Rien n'entre en base.
+- Mais une valeur illégale **peut déjà y être** — écrite avant que le contrôle
+  existe. Mesuré : EN-NOUS a porté 20 % au second palier, la Pharmacie Blanche
+  Gomes porte encore 20 % / 20 %.
+- Et le produit **l'appliquait telle quelle** : `rate_normal ?? 25`,
+  `rate_major ?? 50`, dans le moteur d'heures sup (`featureService`) **et** dans
+  la paie (`payrollService`). Un taux refusé à la saisie restait donc le taux
+  payé. C'est la moitié de la phrase qui était vraie : *« tu l'appliques quand
+  même »*.
+
+**Ce qui change — trois endroits, une seule règle.**
+
+| Endroit | Avant | Maintenant |
+| --- | --- | --- |
+| `calculateOvertimeForEmployeeDay` | `parseFloat(config.rate_normal)` | taux bornés par `reglagesEffectifsPourPays` |
+| `calculateOvertimePay` / `…HourlySalary` / `…DailySalary` | `overtimeSettings?.rate_normal ?? 25` | idem, avec le pays de l'entreprise |
+| Écran | rien à dire | « déclaré 10 %, appliqué 12 % » |
+
+`reglagesEffectifs` existait depuis le premier jour et **n'était appelé nulle
+part** hors de ses tests. C'est ce trou qui est fermé.
+
+⚠️ **Ce qui n'est pas fait, volontairement.** Le réglage en base **n'est pas
+réécrit**. Corriger un taux de paie n'est pas réécrire la déclaration d'un
+client : la ligne reste ce que l'entreprise a déclaré, le calcul refuse
+seulement de descendre sous la loi, et l'écran invite à corriger. Une donnée
+corrigée en silence est une donnée qu'on ne sait plus expliquer.
+
+⚠️ **Un pays dont la loi n'est pas établie ne reçoit aucun plancher inventé.**
+La République du Congo (`CG`) est dans ce cas : ses 20 % restent appliqués, et
+`plancherApplique` vaut `false` pour qu'aucun écran ne prétende que la loi a
+parlé.
+
+## 6. « Ça m'autorise » — le champ lui-même
+
+La capture montrait **« 10 » dans un champ qui porte `min="12"`**. `min` ne mord
+pas pendant la frappe : le formulaire laissait donc écrire ce qu'il refusera au
+clic. Les quatre champs sont maintenant ramenés à leur borne à la frappe
+(`saisirDansLePlancher`), avec le **même** plancher que le `min` et que la
+phrase — un chiffre recopié à trois endroits finit par diverger.
+
+## 7. Le pied du tiroir était encore en aso-oke
+
+La première pose n'avait réglé que la bande du **haut**. La règle générique
+`.ec-cultural-bottom` (32 px) reprenait la main en bas : un tiroir à deux
+maisons. Le pied prend maintenant le même bogolan, à 12 px.
+
+## 8. Le tiroir se ferme quand on clique dans le vide
+
+Demandé le 13/12/2026. `::backdrop` n'est pas un élément du DOM : un clic sur le
+voile atterrit sur le `<dialog>` lui-même, et c'est ce que teste le gestionnaire.
+⚠️ **Pas pendant une écriture** (`busy`) : c'est le seul moment où fermer
+retirerait le « Enregistré » que la personne attend.
+
 ## Les tests
 
 - `overtimePage.test.jsx` — ⚖️ les quatre `min` valent 12 / 35 / 50 / 50 et la
@@ -66,3 +129,12 @@ change pas l'identité de l'écran.
   `role="alert"` ; la réussite dit « Enregistré » et laisse le tiroir ouvert.
 - `plafondBranche.test.js` — le module refuse 10 % (manquement 10 < 12),
   accepte exactement 12/35/50/50, et l'écran ne recopie aucun chiffre en dur.
+- `tauxStockesSousLePlancher.test.js` — **le cœur du deuxième passage** :
+  les taux stockés sont relevés, un pays non établi n'est pas corrigé au
+  hasard, le moteur d'heures sup sort 12/35/50 au lieu de 10/20/0,01, et le
+  bulletin paie `2 h × taux × 1,12`.
+- `tiroirFermeAuClicExterieur.test.jsx` — voile / corps / pied, et le clic
+  ignoré pendant une écriture ; les deux bandeaux portent le bogolan.
+- `overtimePage.test.jsx` — une frappe de « 10 » ressort à « 12 », une frappe
+  de « 60 » passe ; le bloc « votre réglage passe sous la loi » nomme le
+  déclaré **et** l'appliqué.

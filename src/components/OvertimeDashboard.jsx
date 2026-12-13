@@ -71,6 +71,34 @@ export function OvertimeRulesDrawer({ children, onClose, busy }) {
       ref={ref}
       className="ot-page ot-drawer"
       aria-label="Règles de calcul des heures supplémentaires"
+      /*  ═══ UN CLIC DANS LE VIDE REFERME LE TIROIR (13/12/2026) ═══
+          Demande du fondateur : « je veux que le modal se ferme si je clique
+          dans le vide ». Vécu : il fallait viser la croix ou « Annuler »,
+          sinon la planche restait ouverte sur un formulaire qu'on avait fini
+          de lire.
+
+          ⚠️ POURQUOI `onClick` SUR LE `<dialog>` ET PAS SUR LE VOILE : le
+             `::backdrop` d'une modale n'est pas un élément du DOM, on ne peut
+             pas l'écouter. En revanche un clic sur le voile ATTERRIT sur le
+             `<dialog>` lui-même — le corps, lui, est un enfant. « La cible est
+             le dialogue » veut donc dire « on a cliqué dehors », et c'est
+             exactement le test ci-dessous.
+
+          ⚠️ ON NE FERME PAS PENDANT UNE ÉCRITURE (`busy`) : un enregistrement
+             en vol qui voit sa fenêtre disparaître laisse la personne sans le
+             `Enregistré` qu'elle attend. Le clic est alors ignoré, et le
+             formulaire reste là — c'est le seul moment où fermer serait
+             perdre quelque chose.
+
+          ⚠️ LE CLIC DANS LE TIROIR NE REMONTE PAS JUSQU'ICI : le corps et le
+             pied sont des enfants, leur `e.target` n'est jamais le `<dialog>`.
+             Aucun `stopPropagation` n'est nécessaire — en ajouter un sur chaque
+             étage ferait exactement le contraire, en masquant les clics sur le
+             fond du corps. */
+      onClick={(e) => {
+        if (busy) return
+        if (e.target === ref.current) onClose()
+      }}
       onKeyDown={(e) => {
         if (e.key !== 'Tab') return
         const items = [
