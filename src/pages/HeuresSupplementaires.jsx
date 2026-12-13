@@ -57,7 +57,11 @@ import {
 } from '../utils/overtimePresentation'
 import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
-import { verifierConformiteMajorations, messageNonConformite } from '../lib/conformiteMajorations'
+import {
+  verifierConformiteMajorations,
+  messageNonConformite,
+  planchersDuPays,
+} from '../lib/conformiteMajorations'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { baremeDuSocle } from '../services/baremeDuSocle'
 import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaires'
@@ -83,6 +87,13 @@ import { formaterDureeComplete } from '../utils/timezoneUtils'
     un code qu'un nom inventé. */
 const NOM_PAYS_COURT = {
   BJ: 'Bénin',
+  /*  ⚠️ CG EST LÀ, ET PAS PAR HASARD : « Pharmacie Blanche Gomes » y est
+      enregistrée (Congo-Brazzaville, loi 45-75). Sans cette ligne, l'écran
+      affichait « CG » — et un comptable lit « CG » comme un code interne, pas
+      comme un pays. `CD` = Congo-Kinshasa (RDC) : ne pas confondre, les deux
+      codes du travail ne portent pas les mêmes articles. */
+  CG: 'Congo-Brazzaville',
+  CD: 'Congo-Kinshasa (RDC)',
   CI: 'Côte d’Ivoire',
   SN: 'Sénégal',
   TG: 'Togo',
@@ -168,35 +179,19 @@ export default function HeuresSupplementaires() {
     return { pays: ent.country_code, manquements: controle.manquements, plancher }
   })()
 
-  /*  ⚖️ LE CHAMP LUI-MÊME REFUSE LA FRAPPE (13/12/2026).
-      ⚠️ DÉFAUT VU SUR LA CAPTURE : le champ portait `min="12"` et affichait
-         « 10 » pendant la frappe, stepper compris. `min` ne fait rien tant
-         qu'on n'envoie pas — et cet écran, lui, enregistre au clic. Un
-         formulaire qui laisse écrire ce qu'il refusera reproduit exactement
-         la plainte d'origine : « ça m'autorise de descendre en dessous ».
-      ⚠️ LA VALEUR EST RAMENÉE À LA BORNE, PAS EFFACÉE. Effacer le champ
-         pendant qu'on tape ferait perdre le fil à la personne ; la ramener au
-         plancher lui montre la limite, chiffre en main. C'est aussi ce que
-         fait le stepper : il ne descend pas plus bas.
-      ⚠️ LA BORNE EST LUE ICI, PAR LA MÊME FONCTION QUE LE `min` ET LA PHRASE :
-         un chiffre recopié à trois endroits finirait par diverger.
-      ⚠️ ON NE TOUCHE À RIEN SI LE CHAMP SE VIDE (`''`) : l'effacement est un
-         geste légitime, c'est l'enregistrement qui le refusera — et le dire
-         là, plutôt que d'empêcher de taper, laisse la personne finir sa
-         pensée. */
-  const saisirDansLePlancher = (champ, e) => {
-    const brut = e.target.value
-    const plancher = plancherDuChamp(champ)?.valeur
-    const valeur = brut === '' ? '' : Number(brut)
-    const corrigee = (
-      brut !== ''
-      && Number.isFinite(valeur)
-      && Number.isFinite(plancher)
-      && valeur < plancher
-    ) ? plancher : valeur
-    setSettingsFormEtEffacerAvis({ ...settingsForm, [champ]: corrigee })
-  }
-
+  /*  ⚖️ LA FRAPPE EST LIBRE, ET C'EST UN DÉFAUT QUE J'AVAIS INTRODUIT.
+      ⚠️ CE QUI SE PASSAIT : une fonction `saisirDansLePlancher` remplaçait la
+         valeur par le plancher À CHAQUE FRAPPE. Sélectionner « 25 » et taper
+         « 1 » donnait « 12 » ; le « 0 » suivant donnait « 120 ». Impossible
+         d'écrire 10 %, le curseur sautait — il ne restait que les flèches.
+      ⚠️ POURQUOI C'ÉTAIT FAUX, MÊME AVEC DE BONNES INTENTIONS : la personne
+         n'avait pas demandé un clavier verrouillé, elle avait demandé un
+         AVERTISSEMENT. Empêcher d'écrire et prévenir ne sont pas le même
+         geste ; le premier empêche de réfléchir, le second informe.
+      ⚠️ CE QUI RESTE : la borne native `min` du champ (elle ne retire rien au
+         clavier), la phrase du plancher sous le champ, et l'alerte rouge
+         ci-dessous. Le refus de l'ILLÉGAL appartient au moteur et à la paie —
+         pas au clavier de la personne qui constate un écart. */
   /*  ⚖️ CE QUI EST DÉJÀ EN BASE SOUS LE PLANCHER (13/12/2026).
       ⚠️ LE DÉFAUT SIGNALÉ, DANS SA SECONDE MOITIÉ : « tu l'enregistres quand
          même et tu l'appliques quand même ». Une valeur illégale déjà écrite
@@ -206,24 +201,78 @@ export default function HeuresSupplementaires() {
          n'a aucun moyen de comprendre l'écart.
       ⚠️ On ne réécrit pas son réglage en silence : c'est SA déclaration, elle
          a le droit de la corriger elle-même. On lui montre le chiffre qui est
-         réellement appliqué, et on l'invite à enregistrer le bon. */  /*  ⚖️ LA PHRASE SOUS CHAQUE TAUX — elle dit la BORNE, pas la politesse.
-      Avant : « Premières heures sup ». Elle ne disait pas ce qu'on ne peut pas
-      franchir, donc l'écran laissait saisir 10 % et le service refusait après
-      coup. Un refus qui arrive après la saisie n'apprend rien ; ici, la borne
-      est lisible à l'endroit où le chiffre se tape, avec son article. */
-  const PlancherDuChamp = ({ plancher, dit }) => (
-    <span className="ot-aide ot-plancher">
-      <span>{dit}</span>
-      {plancher ? (
-        <strong className="ot-plancher-borne">
-          · minimum légal {plancher.valeur} %{plancher.article ? ` (${plancher.article})` : ''}
-        </strong>
-      ) : (
-        /*  ⚠️ Un pays muet ne reçoit pas de plancher inventé : on le DIT. */
-        <span className="ot-plancher-absent">· ce pays ne fixe pas de taux</span>
-      )}
-    </span>
-  )
+         réellement appliqué, et on l'invite à enregistrer le bon. */  /*  ⚖️ LA PHRASE SOUS CHAQUE TAUX — et l'ALERTE quand la valeur passe dessous.
+      ⚠️ TROIS CAS, PAS DEUX (13/12/2026). « Ce pays ne fixe pas de taux » était
+         FAUX pour le Congo : la fiche `cg.js` ne dit pas que Brazzaville n'a
+         pas de majoration, elle dit qu'AUCUN TEXTE CONGOLAIS N'A ÉTÉ LU. Ce
+         sont deux affirmations différentes — la première est une opinion sur
+         la loi d'un pays, la seconde une honnêteté sur nos sources.
+           · plancher établi   → « minimum légal 12 % (art. 147) » ;
+           · fiche non lue     → « règles non établies pour ce pays » ;
+           · aucune fiche      → « aucun référentiel pour ce pays ».
+      ⚠️ L'ALERTE ROUGE NE S'AFFICHE QUE LÀ OÙ UN PLANCHER EST ÉTABLI. Au
+         Congo, on ne peut pas affirmer qu'un taux est « inférieur au minimum
+         légal » : on ne l'a pas lu. Colorer en rouge une valeur qu'on ne sait
+         pas juger serait exactement le mensonge que le module s'interdit. */
+  const PlancherDuChamp = ({ plancher, dit, valeur, nomPays }) => {
+    const sousLePlancher = (
+      plancher
+      && valeur !== '' && valeur !== null && valeur !== undefined
+      && Number.isFinite(Number(valeur))
+      && Number(valeur) < plancher.valeur
+    )
+    return (
+      <span className="ot-aide ot-plancher">
+        <span>{dit}</span>
+        {plancher ? (
+          <strong className="ot-plancher-borne">
+            · minimum légal {plancher.valeur} %{plancher.article ? ` (${plancher.article})` : ''}
+          </strong>
+        ) : (
+          <span className="ot-plancher-absent">
+            · {regimePays
+              ? `règles non établies pour ce pays (${regimePays}) : votre valeur est appliquée telle quelle`
+              : 'aucun référentiel pour ce pays : votre valeur est appliquée telle quelle'}
+          </span>
+        )}
+        {/*  ⚠️ L'ALERTE EST UNE PHRASE, pas une bordure : « 10 % est inférieur
+            au minimum légal de 12 % (art. 147) ». Le rouge la signale, le texte
+            la prouve — une couleur seule ne dit rien à qui ne la distingue pas. */}
+        {sousLePlancher && (
+          <span className="ot-plancher-alerte" role="alert">
+            <strong>{valeur} % est inférieur au minimum légal de {plancher.valeur} %</strong>
+            {plancher.article ? ` (${plancher.article})` : ''}
+            {nomPays ? ` — ${nomPays}` : ''}. Rien ne sera enregistré sous ce
+            seuil ; le calcul et la paie appliquent le minimum.
+          </span>
+        )}
+      </span>
+    )
+  }
+
+  /*  ⚖️ POURQUOI CE PAYS N'A PAS DE PLANCHER — deux raisons, deux phrases.
+      ⚠️ `planchersDuPays` rend un MOTIF (`NON_VALIDEE`, `ABSENTE`, …) : c'est
+         lui qui décide de la phrase, jamais un texte écrit d'avance. Un pays
+         dont la fiche n'est pas lue n'est pas un pays sans loi. */
+  const paysDeLEntreprise = (() => {
+    const id = admin?.role === 'super_admin'
+      ? selectedEntrepriseId
+      : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+    return (entreprises || []).find((e) => e.id === id) || null
+  })()
+  const nomPaysAffiche = NOM_PAYS_COURT[paysDeLEntreprise?.country_code]
+    || paysDeLEntreprise?.country_code || null
+  const regimePays = (() => {
+    const code = paysDeLEntreprise?.country_code
+    if (!code) return null
+    const base = planchersDuPays({ pays: code })
+    if (base.disponible) return null
+    /*  ⚠️ Le motif est traduit, pas recopié : « NON_VALIDEE » n'est pas une
+       phrase pour un comptable. */
+    if (base.motif === 'ABSENTE') return 'aucune fiche pour ce pays'
+    if (base.motif === 'NON_VALIDEE') return 'fiche non validée'
+    return 'référentiel non lu'
+  })()
 
   /*  Le plancher d'UN champ, pour le `min` de son input et pour sa phrase. */
   const plancherDuChamp = (champ) => planchersMajorations?.plancher(champ) || null
@@ -818,6 +867,13 @@ export default function HeuresSupplementaires() {
   }, [avisReglages])
 
   const handleSaveSettings = async () => {
+    /*  ⚠️ L'AVIS MEURT AU CLIC, PAS À LA FRAPPE SUIVANTE (13/12/2026).
+        Défaut signalé : « quand je clique sur sauvegarde tu dis tout le temps
+        rien n'a été enregistré ». Une partie du « tout le temps » venait de là :
+        le refus du clic précédent était ENCORE à l'écran, identique, si bien
+        qu'un second clic semblait produire le même message. L'effacer d'abord
+        garantit que ce qu'on lit vient du clic qu'on vient de faire. */
+    setAvisReglages(null)
     const enterpriseId =
       admin.role === 'super_admin'
         ? selectedEntrepriseId
@@ -826,8 +882,8 @@ export default function HeuresSupplementaires() {
     if (!enterpriseId || enterpriseId === 'all') {
       setAvisReglages({
         ton: 'refus',
-        titre: 'Rien n’a été enregistré',
-        raison: 'Aucune entreprise n’est sélectionnée : les réglages s’enregistrent entreprise par entreprise.',
+        titre: 'Rien n’a été enregistré — aucune entreprise sélectionnée',
+        raison: 'Les réglages s’enregistrent entreprise par entreprise : choisissez-en une dans le sélecteur.',
       })
       return
     }
@@ -839,20 +895,39 @@ export default function HeuresSupplementaires() {
       ['rate_sunday', 0.01, Infinity],
       ['rate_holiday', 0.01, Infinity],
     ]
-    if (
-      fields.some(
-        ([key, min, max]) =>
-          settingsForm[key] != null &&
-          (settingsForm[key] === '' ||
-            !Number.isFinite(settingsForm[key]) ||
-            settingsForm[key] < min ||
-            settingsForm[key] > max),
-      )
-    ) {
+    /*  ⚠️ NOMMER LE CHAMP, PAS « VÉRIFIEZ LES VALEURS » (13/12/2026).
+        Défaut signalé : « tu dis tout le temps rien n'a été enregistré, donc
+        on ne comprend pas ». Un message qui ne nomme pas la ligne fautive
+        oblige à relire sept champs. On regarde donc LESQUELS sont fautifs et
+        on les cite — et s'il y en a plusieurs, on les compte. */
+    const LIBELLES_CHAMPS = {
+      overtime_major_after_hours: 'Palier avant taux majoré (0,5 à 8 h)',
+      rate_normal: 'Taux normal',
+      rate_major: 'Taux majoré',
+      rate_sunday: 'Taux dimanche',
+      rate_holiday: 'Taux jours fériés',
+    }
+    const fautifs = fields
+      .filter(([key, min, max]) => (
+        settingsForm[key] != null
+        && (settingsForm[key] === ''
+          || !Number.isFinite(settingsForm[key])
+          || settingsForm[key] < min
+          || settingsForm[key] > max)
+      ))
+      .map(([key]) => LIBELLES_CHAMPS[key])
+    if (fautifs.length > 0) {
       setAvisReglages({
         ton: 'refus',
-        titre: 'Rien n’a été enregistré',
-        raison: 'Vérifiez les valeurs : les taux doivent être strictement positifs, et le palier compris entre 0,5 et 8 heures.',
+        titre: fautifs.length === 1
+          ? `Rien n’a été enregistré — ${fautifs[0]}`
+          : `Rien n’a été enregistré — ${fautifs.length} champs à corriger`,
+        raison: `${fautifs.join(', ')} : les taux doivent être strictement positifs, et le palier compris entre 0,5 et 8 heures.`,
+        champ: `ot-${fields.find(([k, min, max]) => (
+          settingsForm[k] != null
+          && (settingsForm[k] === '' || !Number.isFinite(settingsForm[k])
+            || settingsForm[k] < min || settingsForm[k] > max)
+        ))[0]}`,
       })
       return
     }
@@ -868,7 +943,7 @@ export default function HeuresSupplementaires() {
       if (!Number.isFinite(demande) || demande <= 0) {
         setAvisReglages({
           ton: 'refus',
-          titre: 'Rien n’a été enregistré',
+          titre: 'Rien n’a été enregistré — plafond journalier',
           raison: 'Le plafond journalier doit être un nombre d’heures strictement positif.',
           champ: 'ot-plafond_journalier_heures',
         })
@@ -881,7 +956,7 @@ export default function HeuresSupplementaires() {
       if (resolu.refus) {
         setAvisReglages({
           ton: 'refus',
-          titre: 'Rien n’a été enregistré',
+          titre: 'Rien n’a été enregistré — plafond au-dessus du maximum légal',
           raison: resolu.refus.motif,
           champ: 'ot-plafond_journalier_heures',
         })
@@ -896,8 +971,8 @@ export default function HeuresSupplementaires() {
       if (!Number.isFinite(seuil) || seuil <= 0 || seuil > 168) {
         setAvisReglages({
           ton: 'refus',
-          titre: 'Rien n’a été enregistré',
-          raison: 'Indiquez un seuil hebdomadaire entre 1 et 168 heures pour activer l’alerte.',
+          titre: 'Rien n’a été enregistré — seuil d’alerte hebdomadaire',
+          raison: 'Indiquez un seuil entre 1 et 168 heures pour activer l’alerte, ou décochez la case.',
           champ: 'ot-weekly_threshold',
         })
         return
@@ -933,13 +1008,39 @@ export default function HeuresSupplementaires() {
       //  On affiche le chiffre saisi, le plancher, et la source — jamais
       //  « erreur lors de la sauvegarde », qui ferait croire à un bug.
       if (resultat && resultat.ok === false) {
+        /*  ⚖️ LE REFUS NOMME LE TAUX ET SON CHIFFRE (13/12/2026).
+            ⚠️ Avant : le titre était « Rien n'a été enregistré », IDENTIQUE au
+               plafond vide et à la panne réseau, et le focus partait toujours
+               sur `ot-rate_normal` — même quand c'était le taux des jours
+               fériés que la loi refusait. On lit donc le manquement renvoyé par
+               le module et on écrit SON libellé, SON chiffre, SON plancher.
+            ⚠️ Plusieurs manquements = plusieurs lignes. Un refus qui n'en cite
+               qu'un oblige à trois allers-retours pour trouver les trois. */
+        const manquements = Array.isArray(resultat.manquements) ? resultat.manquements : []
+        const CHAMP_PAR_CLE = {
+          rate_normal: 'ot-rate_normal',
+          rate_major: 'ot-rate_major',
+          rate_sunday: 'ot-rate_sunday',
+          rate_holiday: 'ot-rate_holiday',
+        }
+        const premier = manquements[0]
+        const defaut = resultat.motif === 'pays_absent'
+          ? null
+          : (premier ? CHAMP_PAR_CLE[premier.cle] : null)
         setAvisReglages({
           ton: 'refus',
-          titre: 'Rien n’a été enregistré',
-          raison: resultat.message || 'La sauvegarde a été refusée.',
-          /*  ⚖️ Un refus de plancher renvoie au champ fautif, pas au tiroir
-              entier : la personne doit relire LA ligne que le pays refuse. */
-          champ: resultat.motif === 'sous_plancher_legal' ? 'ot-rate_normal' : null,
+          titre: manquements.length === 0
+            ? 'Rien n’a été enregistré — la sauvegarde a été refusée'
+            : (manquements.length === 1
+              ? `Rien n’a été enregistré — ${premier.libelle}`
+              : `Rien n’a été enregistré — ${manquements.length} taux sous le plancher`),
+          raison: (manquements.length > 0
+            ? manquements.map(messageNonConformite).join(' ')
+            : (resultat.message || 'La sauvegarde a été refusée.'))
+            + (manquements.length > 0
+              ? ` La loi du pays l’emporte : ce refus vient de ${paysDeLEntreprise?.country_code || 'la fiche pays'}, il ne vient pas du produit.`
+              : ''),
+          champ: defaut,
         })
         return
       }
@@ -949,10 +1050,19 @@ export default function HeuresSupplementaires() {
           et c'est LUI qu'on lit avant que la fenêtre ne parte. Le tiroir se
           ferme ensuite, une fois la phrase lue — un écran qui se referme
           instantanément réussit exactement comme il échoue : sans un mot. */
+      /*  ⚠️ LE SUCCÈS DIT CE QUI A ÉTÉ ÉCRIT (13/12/2026).
+          « Enregistré » seul ne permet pas de vérifier qu'on a écrit ce qu'on
+          croyait — surtout après des refus répétés. On cite donc les quatre
+          taux enregistrés et l'heure, et on distingue un taux relevé au
+          plancher d'un taux accepté tel quel. */
+      const releves = Array.isArray(resultat?.manquements) ? resultat.manquements : []
+      const enregistres = `Taux enregistrés : ${settingsForm.rate_normal ?? '—'} % / ${settingsForm.rate_major ?? '—'} % / ${settingsForm.rate_sunday ?? '—'} % / ${settingsForm.rate_holiday ?? '—'} %.`
       setAvisReglages({
         ton: 'succes',
-        titre: 'Enregistré',
-        raison: 'Les réglages de calcul sont enregistrés pour cette entreprise.',
+        titre: `Enregistré à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
+        raison: releves.length > 0
+          ? `${enregistres} ${releves.length} taux ont été relevés au plancher légal par le calcul.`
+          : `${enregistres} Le calcul et la paie les appliqueront aux prochains bulletins.`,
       })
       setOvertimeSettings({ ...settingsForm })
     } catch {
@@ -1697,11 +1807,17 @@ export default function HeuresSupplementaires() {
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_normal ?? 25}
-                    onChange={(e) => saisirDansLePlancher('rate_normal', e)}
+                    onChange={(e) =>
+                      setSettingsFormEtEffacerAvis({
+                        ...settingsForm,
+                        rate_normal:
+                          e.target.value === '' ? '' : Number(e.target.value),
+                      })
+                    }
                     className="ot-champ-cadre"
                   />
                   <PlancherDuChamp plancher={plancherDuChamp('rate_normal')}
-                    dit="Premières heures supplémentaires" />
+                    dit="Premières heures supplémentaires" valeur={settingsForm.rate_normal} nomPays={nomPaysAffiche} />
                 </div>
                 <div className="ot-champ">
                   <label className="ot-etiquette" htmlFor="ot-rate_major">
@@ -1718,11 +1834,18 @@ export default function HeuresSupplementaires() {
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_major ?? 50}
-                    onChange={(e) => saisirDansLePlancher('rate_major', e)}
+                    onChange={(e) =>
+                      setSettingsFormEtEffacerAvis({
+                        ...settingsForm,
+                        rate_major:
+                          e.target.value === '' ? '' : Number(e.target.value),
+                      })
+                    }
                     className="ot-champ-cadre"
                   />
                   <PlancherDuChamp plancher={plancherDuChamp('rate_major')}
-                    dit={`Après ${settingsForm.overtime_major_after_hours ?? 2} h sup`} />
+                    dit={`Après ${settingsForm.overtime_major_after_hours ?? 2} h sup`}
+                    valeur={settingsForm.rate_major} nomPays={nomPaysAffiche} />
                 </div>
               </div>
             </div>
@@ -1747,11 +1870,17 @@ export default function HeuresSupplementaires() {
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_sunday ?? 100}
-                    onChange={(e) => saisirDansLePlancher('rate_sunday', e)}
+                    onChange={(e) =>
+                      setSettingsFormEtEffacerAvis({
+                        ...settingsForm,
+                        rate_sunday:
+                          e.target.value === '' ? '' : Number(e.target.value),
+                      })
+                    }
                     className="ot-champ-cadre"
                   />
                   <PlancherDuChamp plancher={plancherDuChamp('rate_sunday')}
-                    dit="Dimanche" />
+                    dit="Dimanche" valeur={settingsForm.rate_sunday} nomPays={nomPaysAffiche} />
                 </div>
                 <div className="ot-champ">
                   <label className="ot-etiquette" htmlFor="ot-rate_holiday">
@@ -1768,11 +1897,17 @@ export default function HeuresSupplementaires() {
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_holiday ?? 100}
-                    onChange={(e) => saisirDansLePlancher('rate_holiday', e)}
+                    onChange={(e) =>
+                      setSettingsFormEtEffacerAvis({
+                        ...settingsForm,
+                        rate_holiday:
+                          e.target.value === '' ? '' : Number(e.target.value),
+                      })
+                    }
                     className="ot-champ-cadre"
                   />
                   <PlancherDuChamp plancher={plancherDuChamp('rate_holiday')}
-                    dit="Jour férié" />
+                    dit="Jour férié" valeur={settingsForm.rate_holiday} nomPays={nomPaysAffiche} />
                 </div>
               </div>
               <label className="ot-bascule">
