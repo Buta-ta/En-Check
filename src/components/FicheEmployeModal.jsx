@@ -193,7 +193,6 @@ export default function FicheEmployeModal({
        thématiques « Légal BJ » (10 champs, 2 colonnes de 5). NULL =
        « non renseigné » : le produit n'invente ni un salaire, ni un mode
        de paiement, ni un motif de CDD. */
-    adresse_postale: employee?.adresse_postale || '',
     lieu_travail: employee?.lieu_travail || '',
     salaire_base:
       employee?.salaire_base != null ? String(employee.salaire_base) : '',
@@ -324,7 +323,6 @@ export default function FicheEmployeModal({
           cnps_number: data.cnps_number || '',
           tax_id_number: data.tax_id_number || '',
           /* ⚖️ CHAMPS LÉGAUX BÉNIN (voir définition dans l'état initial) */
-          adresse_postale: data.adresse_postale || '',
           lieu_travail: data.lieu_travail || '',
           salaire_base:
             data.salaire_base != null ? String(data.salaire_base) : '',
@@ -530,7 +528,6 @@ export default function FicheEmployeModal({
         cnps_number: formData.cnps_number.trim() || null,
         tax_id_number: formData.tax_id_number.trim() || null,
         /* ⚖️ CHAMPS LÉGAUX BÉNIN (enregistrés quand country_code = 'BJ') */
-        adresse_postale: formData.adresse_postale.trim() || null,
         lieu_travail: formData.lieu_travail.trim() || null,
         salaire_base:
           formData.salaire_base === '' || formData.salaire_base == null
@@ -1428,7 +1425,7 @@ export default function FicheEmployeModal({
                     <div className="fiche-v2-section-grid">
                       <div className="fiche-v2-field">
                         <label>
-                          <MapPin size={13} strokeWidth={2} /> Lieu de travail
+                          <MapPin size={13} strokeWidth={2} /> Ville / Quartier
                         </label>
                         <input
                           type="text"
@@ -1440,27 +1437,10 @@ export default function FicheEmployeModal({
                               lieu_travail: e.target.value,
                             })
                           }
-                          placeholder="Ex: Cotonou, Parakou, site de l'usine…"
+                          placeholder="Ville / Quartier"
                         />
                       </div>
-                      <div className="fiche-v2-field">
-                        <label>
-                          <Building2 size={13} strokeWidth={2} /> Adresse du
-                          salarié
-                        </label>
-                        <input
-                          type="text"
-                          disabled={!effectiveCanEdit}
-                          value={formData.adresse_postale}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              adresse_postale: e.target.value,
-                            })
-                          }
-                          placeholder="Quartier, rue, numéro, ville…"
-                        />
-                      </div>
+
                       <div className="fiche-v2-field">
                         <label>
                           <FileText size={13} strokeWidth={2} /> Type de contrat
