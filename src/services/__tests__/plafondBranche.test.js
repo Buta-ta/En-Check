@@ -117,9 +117,25 @@ describe('Les écrans transmettent le pays — sinon le constat n’existe pas',
   })
 
   it('le tableau de bord affiche le dépassement', () => {
-    const src = lire('src/components/OvertimeDashboard.jsx')
-    expect(src).toContain('depassementPlafond')
-    expect(src).toContain('Plafond légal dépassé')
+    //  Le constat a quitté l'article par jour : il est désormais porté par la
+    //  ligne compacte (LigneJour) et par la bande de semaine. On vérifie donc
+    //  les trois maillons : le tableau de bord transmet le champ, la ligne
+    //  l'affiche en clair, et la modale de calcul le nomme.
+    const tableau = lire('src/components/OvertimeDashboard.jsx')
+    //  Le tableau de bord ne lit plus lui-même le champ : il monte la ligne
+    //  qui le porte, et lui transmet de quoi ouvrir la modale de droit.
+    expect(tableau).toContain('LigneJourHeuresSup')
+    expect(tableau).toContain('onDroit')
+    expect(tableau).toContain('ModaleCalculJour')
+
+    //  ⚠️ C7 : le mot reste lisible sans cliquer. Une pastille seule ne dirait
+    //  pas qu'une journée est hors cadre légal.
+    const ligne = lire('src/components/LigneJourHeuresSup.jsx')
+    expect(ligne).toContain('depassementPlafond')
+    expect(ligne).toContain('Plafond dépassé')
+
+    const modale = lire('src/components/ModaleCalculJour.jsx')
+    expect(modale).toContain('depassementPlafond')
   })
 
   it('le panneau de réglages permet de baisser le plafond, pas de le relever', () => {

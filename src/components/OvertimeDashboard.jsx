@@ -17,6 +17,8 @@ import {
 import { useState as useStateModale } from 'react'
 import ModaleCalculHeuresSup, { BoutonCalcul } from './ModaleCalculHeuresSup'
 import ModaleDecompteHebdo, { BoutonDecompteHebdo } from './ModaleDecompteHebdo'
+import LigneJourHeuresSup, { BandeSemaine } from './LigneJourHeuresSup'
+import ModaleCalculJour from './ModaleCalculJour'
 import { overtimeEmployees, overtimeChart } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire, controlerSemaines } from '../lib/decompteHebdomadaire'
@@ -147,6 +149,11 @@ export default function OvertimeDashboard({
       booléens permettraient de les empiler, et deux voiles superposés sont
       une chose qu'on ne sait plus fermer au clavier. */
   const [modale, setModale] = useStateModale(null)
+  /*  ⚠️ LE JOUR OUVERT, à part de `modale` : c'est la même fenêtre pour
+      cinquante journées. Un état par jour serait cinquante booléens.
+      Il porte aussi LA VUE : l'horloge ⏱️ ouvre le calcul, la balance ⚖️
+      ouvre le droit. Deux signes, deux contenus — un seul état suffit. */
+  const [jourOuvert, setJourOuvert] = useStateModale(null)
   const selecteur = (id) => document.getElementById(id)
   const viser = (id) => {
     selecteur(id)?.focus()
@@ -558,95 +565,21 @@ export default function OvertimeDashboard({
                   <span className="ot-see">Voir les taux et les jours</span>
                 </summary>
                 <div className="ot-days">
+                  {/*  ⚠️ LA BANDE DE LA SEMAINE, UNE SEULE FOIS (13/12/2026).
+                      Elle était recopiée sur chacune des cinq journées — 27
+                      mots × 5. Ce qu'elle dit est vrai pour les cinq : sa place
+                      est ici, pas dans chaque ligne. */}
+                  <BandeSemaine
+                    cumul={r.days.length ? cumuls.parJour.get(r.days[0].dateStr) : null}
+                    onOuvrir={() => setModale('hebdo')}
+                  />
                   {r.days.map((day) => (
-                    <article key={day.dateStr}>
-                      <h3>
-                        {day.dateStr}
-                        {day.isHoliday
-                          ? ` · ${day.holidayName || 'Jour férié'}`
-                          : ''}
-                      </h3>
-                      {/*  🚧 ROUND 186 — LE CUMUL DE LA SEMAINE, SUR CHAQUE JOUR.
-                              ⚠️ Sans cette ligne, une journée de 16 h 53 affiche
-                                 « 8 h 53 d'heures sup » et l'employeur croit
-                                 devoir 8 h 53 : la paie en paie 2 h 27, parce
-                                 qu'elle compte à la semaine.
-                              ⚠️ On ne remplace PAS le détail par le total : la
-                                 journée hors plafond doit rester visible. */}
-                      {(() => {
-                        const cumul = cumuls.parJour.get(day.dateStr)
-                        if (!cumul) return null
-                        return (
-                          <p className="ot-cumul-semaine">
-                            <span className="ot-cumul-libelle">Semaine du</span>{' '}
-                            <strong>{formaterDateCourte(cumul.debut)}</strong>
-                            {' '}au{' '}
-                            <strong>{formaterDateCourte(cumul.fin)}</strong>
-                            {' · '}
-                            <strong>{duration(cumul.cumulSemaine)}</strong>
-                            {' '}travaillées
-                            {cumul.partiel ? (
-                              <span className="ot-cumul-partiel">
-                                {' '}— semaine incomplète : {cumul.joursFournis} jour
-                                {cumul.joursFournis > 1 ? 's' : ''} chargé
-                                {cumul.joursFournis > 1 ? 's' : ''} sur 7. Le
-                                décompte porte sur la semaine entière en paie.
-                              </span>
-                            ) : null}
-                          </p>
-                        )
-                      })()}
-                      {/*  ⚖️ LE SEUIL RÉSOLU SE DIT AVANT LES CHIFFRES.
-                              Quand le planning est incomplet, le calcul ne
-                              s'arrête plus : il applique le seuil de
-                              l'entreprise et on DIT d'où il vient. Un chiffre
-                              juste sans sa provenance reste un chiffre qu'on
-                              ne peut pas corriger. */}
-                      {day.overtime.resolution ? (
-                        <p className="ot-refus" role="status">
-                          <strong>
-                            Seuil de{' '}
-                            {day.overtime.resolution.seuilAppliqueHeures} h
-                            appliqué — {day.overtime.resolution.motif}
-                          </strong>
-                        </p>
-                      ) : null}
-                      {/*  🚧 LE DÉPASSEMENT DU PLAFOND LÉGAL SE DIT AVANT LES TAUX.
-                              ⚠️ Une journée de 16 h 53 au Bénin n'est pas
-                                 « 8 h 53 d'heures sup » : elle dépasse de
-                                 4 h 53 le plafond de 12 h de l'article 146.
-                                 L'afficher comme une majoration ferait croire
-                                 que la loi prévoit de la payer. */}
-                      {day.overtime.depassementPlafond ? (
-                        <p className="ot-refus" role="alert">
-                          <strong>Plafond légal dépassé</strong>{' '}
-                          {day.overtime.depassementPlafond.texte}
-                        </p>
-                      ) : null}
-                      <dl>
-                        <div>
-                          <dt>Travaillé</dt>
-                          <dd>{duration(day.totalSecondes)}</dd>
-                        </div>
-                        <div>
-                          <dt>Seuil applicable</dt>
-                          <dd>{duration(day.overtime.contractualSeconds)}</dd>
-                        </div>
-                        <div>
-                          <dt>
-                            Heures sup. · {day.overtime.rateApplied ?? 0} %
-                          </dt>
-                          <dd>{duration(day.overtime.overtimeSeconds)}</dd>
-                        </div>
-                        <div>
-                          <dt>
-                            Palier majoré · {day.overtime.rateMajorApplied ?? 0}{' '}
-                            %
-                          </dt>
-                          <dd>{duration(day.overtime.overtimeMajorSeconds)}</dd>
-                        </div>
-                      </dl>
-                    </article>
+                    <LigneJourHeuresSup
+                      key={day.dateStr}
+                      jour={day}
+                      onCalcul={(j) => setJourOuvert({ jour: j, vue: 'calcul' })}
+                      onDroit={(j) => setJourOuvert({ jour: j, vue: 'droit' })}
+                    />
                   ))}
                 </div>
               </details>
@@ -664,6 +597,14 @@ export default function OvertimeDashboard({
           bareme={baremePays}
           pays={paysCourant}
           surFermer={() => setModale(null)}
+        />
+      )}
+      {jourOuvert && (
+        <ModaleCalculJour
+          jour={jourOuvert.jour}
+          vue={jourOuvert.vue}
+          pays={paysCourant}
+          surFermer={() => setJourOuvert(null)}
         />
       )}
       {modale === 'hebdo' && (

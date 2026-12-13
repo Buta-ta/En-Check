@@ -1,0 +1,164 @@
+// ═══════════════════════════════════════════════════════════════════════════
+//  🗓️ UNE LIGNE PAR JOUR — quatre chiffres, deux signes, aucun paragraphe
+//
+//  ⚠️ LE DÉFAUT QUE CE COMPOSANT FERME (13/12/2026).
+//
+//     La liste des jours répétait, sur CHAQUE journée, deux phrases qui ne
+//     parlent pas de la journée :
+//
+//        « Semaine du 07/12 au 13/12 · 66 h 46 travaillées — semaine
+//          incomplète : 5 jours chargés sur 7. »                      (27 mots)
+//        « Seuil de 8 h appliqué — Horaires personnalisés incomplets :
+//          … Renseignez le début et la fin de journée. »               (34 mots)
+//
+//     Mesuré sur les cinq jours collés par le responsable : 351 mots, dont
+//     244 (70 %) sont ces deux phrases recopiées. Elles parlent de la SEMAINE
+//     et de l'ENTREPRISE, pas du jour : leur place est dans une bande, une
+//     seule fois.
+//
+//  ⚠️ LE PRINCIPE : UN FAIT, UN ENDROIT.
+//     La semaine  → la bande au-dessus (`BandeSemaine`).
+//     Les horaires incomplets → un avertissement, une fois, avec le lien.
+//     Le calcul d'un jour → l'horloge ⏱️ de SA ligne.
+//     La règle de droit → la balance ⚖️, SEULEMENT si elle est en jeu.
+//
+//  ⚠️ CE QUI RESTE EN CLAIR, ET NE PASSE PAS DERRIÈRE UN SIGNE.
+//     « Plafond dépassé ». Un pictogramme ne dit pas qu'une journée est hors
+//     cadre légal — et la charte (C7) interdit de porter un état par la seule
+//     couleur. Le mot reste ; la balance explique.
+// ═══════════════════════════════════════════════════════════════════════════
+
+import { ArrowRight } from 'lucide-react'
+import { Horloge } from './MarqueurCalcul'
+import { Balance } from './MarqueurDroit'
+import './LigneJour.css'
+
+/**  « 2026-12-07 » → « 07/12/2026 ». Les bornes d'une semaine se lisent en
+ *  français, pas en ISO : la bande les écrit telles qu'un bulletin les porte. */
+export function jourCourt(iso) {
+  if (!iso) return '—'
+  const [a, m, j] = String(iso).slice(0, 10).split('-')
+  return j && m && a ? `${j}/${m}/${a}` : '—'
+}
+
+/** Les secondes, en « 16 h 52 » — la forme courte d'une ligne de tableau. */
+export function hhmm(secondes) {
+  const total = Math.max(0, Math.round(Number(secondes) || 0))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  if (h === 0 && m === 0) return '—'
+  return `${h} h ${String(m).padStart(2, '0')}`
+}
+
+export default function LigneJourHeuresSup({
+  jour,
+  onCalcul,
+  onDroit,
+}) {
+  const o = jour.overtime || {}
+  const depasse = Boolean(o.depassementPlafond)
+  const sup = Number(o.overtimeSeconds) || 0
+  const majore = Number(o.overtimeMajorSeconds) || 0
+
+  return (
+    <article className={`lj${depasse ? ' lj--hors-cadre' : ''}`}>
+      <h3 className="lj-date">
+        {/*  ⚠️ LA MÊME ÉCRITURE QUE LA BANDE. Le champ arrive en ISO
+            (« 2026-12-07 ») ; une liste qui écrit « 07/12/2026 » en haut et
+            « 2026-12-07 » en dessous oblige à convertir de tête. */}
+        {jourCourt(jour.dateStr)}
+        {jour.isHoliday && (
+          <span className="lj-ferie"> · {jour.holidayName || 'Jour férié'}</span>
+        )}
+      </h3>
+
+      <dl className="lj-chiffres">
+        <div>
+          <dt>Travaillé</dt>
+          <dd>{hhmm(jour.totalSecondes)}</dd>
+        </div>
+        <div>
+          <dt>Seuil</dt>
+          <dd>{hhmm(o.contractualSeconds)}</dd>
+        </div>
+        <div>
+          <dt>Sup. · {o.rateApplied ?? 0} %</dt>
+          <dd>{sup ? hhmm(sup) : '—'}</dd>
+        </div>
+        <div>
+          <dt>Majoré · {o.rateMajorApplied ?? 0} %</dt>
+          <dd>{majore ? hhmm(majore) : '—'}</dd>
+        </div>
+      </dl>
+
+      {/*  ⚠️ LE MOT RESTE. Le droit applicable à une infraction ne se met pas
+          derrière un pictogramme : on doit pouvoir lire « hors cadre » sans
+          cliquer. La balance explique POURQUOI. */}
+      {depasse && (
+        <p className="lj-alerte">
+          <strong>Plafond dépassé</strong>
+        </p>
+      )}
+
+      <div className="lj-signes">
+        {/*  ⏱️ Toujours là : chaque jour a un calcul à expliquer. */}
+        <button
+          type="button"
+          className="lj-signe"
+          onClick={() => onCalcul(jour)}
+          aria-label={`Comment le ${jourCourt(jour.dateStr)} est calculé`}
+          aria-haspopup="dialog"
+        >
+          <Horloge taille={15} epaisseur={2} />
+        </button>
+
+        {/*  ⚖️ SEULEMENT s'il y a une règle à montrer. Sur les cinq jours de la
+            capture, il n'y en a qu'un : le 10/12, hors plafond de l'article
+            146. Un signe sur les quatre autres serait du bruit. */}
+        {depasse && (
+          <button
+            type="button"
+            className="lj-signe lj-signe--droit"
+            onClick={() => onDroit(jour)}
+            aria-label={`La règle de droit appliquée au ${jourCourt(jour.dateStr)}`}
+            aria-haspopup="dialog"
+          >
+            <Balance taille={15} epaisseur={2} />
+          </button>
+        )}
+      </div>
+    </article>
+  )
+}
+
+/**
+ * La bande de la semaine — UNE fois, au-dessus de la liste.
+ *
+ * ⚠️ Elle ne dépend pas du jour : c'est justement pour cela qu'elle n'a rien à
+ * faire dans chaque ligne. Ce qu'elle dit est vrai pour les cinq.
+ */
+export function BandeSemaine({ cumul, onOuvrir }) {
+  if (!cumul) return null
+  return (
+    <div className="lj-bande">
+      <div className="lj-bande-corps">
+        <span className="lj-bande-titre">
+          Semaine du {jourCourt(cumul.debut)} au {jourCourt(cumul.fin)}
+        </span>
+        <strong className="lj-bande-total">{hhmm(cumul.cumulSemaine)}</strong>
+        <span className="lj-bande-note">
+          {cumul.partiel
+            ? `semaine incomplète · ${cumul.joursFournis} jour${cumul.joursFournis > 1 ? 's' : ''} chargé${cumul.joursFournis > 1 ? 's' : ''} sur 7`
+            : 'semaine complète'}
+        </span>
+      </div>
+      {/*  ⚠️ La mention « le décompte porte sur la semaine entière en paie »
+          n'est PAS supprimée : elle devient ce qu'elle a toujours été — une
+          explication de la règle, donc derrière la balance du décompte. */}
+      <button type="button" className="lj-bande-lien" onClick={onOuvrir}>
+        La règle appliquée en paie
+        <ArrowRight size={14} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}

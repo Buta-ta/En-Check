@@ -119,7 +119,13 @@ it('renders a real summary and collapsed daily detail, not demo numbers', () => 
   const html = renderToStaticMarkup(<OvertimeDashboard {...props} />)
   expect(html).toContain('Heures travaillées')
   expect(html).toContain('aria-pressed="true">Mois')
-  expect(html).toContain('Seuil applicable')
+  /*  ⚠️ « Seuil applicable » est devenu « Seuil » le 13/12/2026.
+   *
+   *     La ligne de jour tient quatre chiffres sur une seule rangée ; le mot
+   *     entier y prenait la place du chiffre. Il n'est pas perdu pour autant :
+   *     la modale de l'horloge écrit « Seuil applicable » en toutes lettres,
+   *     et c'est là qu'on va lire ce que le mot veut dire. */
+  expect(html).toContain('>Seuil<')
   expect(html).not.toContain('1 248')
   expect(html).not.toContain(' open=')
   expect(html).toContain('Voir les taux et les jours')
