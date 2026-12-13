@@ -14,6 +14,11 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import FeatureService, { FEATURES } from '../services/featureService'
 import PayrollService from '../services/payrollService'
+import {
+  contexteHeuresComplementaires as contexteHC,
+  optionsHeuresComplementaires as optionsHC,
+} from '../services/tauxHeuresComplementairesService'
+import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import CurrencyService from '../services/currencyService'
 import { publishPayrollBatch, PayrollDeliveryBlocked, PayrollTaxReviewRequired } from '../services/payrollDelivery'
 import PaieDeliveryControl from '../components/PaieDeliveryControl'
@@ -25,6 +30,7 @@ import DeclarationAmo from '../components/DeclarationAmo'; import RegistrePerson
 import AlerteJourDePaiement from '../components/paie/AlerteJourDePaiement'
 import ExplicationRappelPaie from '../components/paie/ExplicationRappelPaie'
 import EtatClotureBulletin from '../components/paie/EtatClotureBulletin'
+import DetailSemainesComplementaires from '../components/paie/DetailSemainesComplementaires'
 import PanneauFiscalBulletin from '../components/paie/PanneauFiscalBulletin'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import * as XLSX from 'xlsx'
@@ -581,10 +587,26 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
       const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
 
+      //  ⚖️ ROUNDS 192-193 — le taux et son historique, lus UNE fois pour le lot.
+      const { taux: tauxHC, historique: historiqueHC } = await contexteHC({
+        //  ⚠️ clé FRANÇAISE du service sur variable ANGLAISE de la page — le 192
+        //  écrivait `entrepriseId` nu : variable inexistante, la paie levait.
+        entrepriseId: enterpriseId, debut: periodStart, fin: periodEnd,
+      })
+
       const rows = await Promise.all(
         sourceData.employees.map(async (emp) => {
           const profile = profiles.find(p => p.employee_id === emp.id) || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
-          const enCheckData = PayrollService.getEmployeeEnCheckData(emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings, sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap, periodStart, periodEnd, { countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage })
+          const enCheckData = PayrollService.getEmployeeEnCheckData(
+            emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings,
+            sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
+            periodStart, periodEnd,
+            optionsHC({
+              heuresParMois: profile?.contract_hours_per_month,
+              taux: tauxHC, historique: historiqueHC,
+              countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage,
+            }),
+          )
           const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([
             PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
             PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
@@ -1839,6 +1861,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                           <EtatClotureBulletin etatCloture={row.etat_cloture} />
 
                           {/* ⚠️ 187 — le rappel, expliqué (ne rend rien s'il n'y en a pas). */}
+                          {/* ⚠️ 194 — les heures complémentaires, dépliées (ne rend rien s'il n'y en a pas). */}
+                          <DetailSemainesComplementaires heuresComplementaires={row.heures_complementaires} />
                           <ExplicationRappelPaie rappel={row.rappel_periode_precedente} />
 
                           {/* Cumuls annuels */}

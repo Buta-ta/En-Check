@@ -1,0 +1,326 @@
+/* src/pages/Contrat.css
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚖️ ROUGE 3 — LA PAGE CONTRAT
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Aucune valeur en dur. Toutes les couleurs, tailles, espacements et
+      rayons viennent des tokens de `src/styles/tokens.css`. Les rayons
+      employés (6, 8) sont dans la liste {6, 8, 11, 12, 999} de D-016.
+   ⚠️ Aucun statut dit par la couleur seule (D-009) : chaque bande porte son
+      mot, et la couleur ne fait que la doubler.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.contrat-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--charte-espace-6) var(--charte-espace-4) var(--charte-espace-7);
+  font-family: var(--charte-police);
+  color: var(--charte-encre);
+}
+
+/* ═══ L'EN-TÊTE ═══════════════════════════════════════════════════════ */
+
+.contrat-entete {
+  display: flex;
+  gap: var(--charte-espace-3);
+  align-items: flex-start;
+  margin-bottom: var(--charte-espace-4);
+}
+
+.contrat-retour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+  transition: background-color var(--charte-duree) var(--charte-easing);
+}
+
+.contrat-retour:hover {
+  background: var(--charte-surface2);
+}
+
+.contrat-eyebrow {
+  margin: 0 0 2px;
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrat-titre {
+  margin: 0;
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.contrat-titre span {
+  color: var(--charte-aplat);
+}
+
+.contrat-sous-titre {
+  margin: var(--charte-espace-1) 0 0;
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
+
+/* ═══ LA FICHE DU CONTRAT ═════════════════════════════════════════════ */
+
+.contrat-fiche {
+  padding: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  margin-bottom: var(--charte-espace-3);
+}
+
+.contrat-fiche-nom {
+  margin: 0;
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.contrat-fiche-aide {
+  margin: var(--charte-espace-1) 0 var(--charte-espace-3);
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.contrat-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--charte-espace-3);
+  margin: 0;
+}
+
+.contrat-liste > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.contrat-liste dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrat-liste dd {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+}
+
+/* ═══ L'ÉCHÉANCE ══════════════════════════════════════════════════════ */
+
+.contrat-echeance {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-3);
+  padding: var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+/*  ⚠️ La couleur double le mot, elle ne le remplace pas. La phrase dit
+    toujours « est passé », « tombe dans », « est fixé au ». */
+.contrat-echeance[data-ton='manque'] {
+  border-color: var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+}
+
+.contrat-echeance[data-ton='attention'] {
+  border-color: var(--charte-alerte);
+  background: color-mix(in srgb, var(--charte-alerte) 8%, var(--charte-surface));
+}
+
+/* ═══ MESSAGES ET AIDES ═══════════════════════════════════════════════ */
+
+.contrat-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-3);
+  padding: var(--charte-espace-3);
+  border-radius: var(--charte-rayon-carte);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.contrat-message--erreur {
+  border: var(--charte-trait) solid var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+}
+
+.contrat-vide {
+  padding: var(--charte-espace-5);
+  border: 1px dashed var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-corps);
+}
+
+.contrat-aide,
+.contrat-limite {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: var(--charte-espace-3) 0 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.55;
+  color: var(--charte-douce);
+}
+
+.contrat-limite {
+  font-style: italic;
+}
+
+.contrat-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  padding: var(--charte-espace-1) var(--charte-espace-2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-family: inherit;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.contrat-action:hover {
+  background: var(--charte-surface2);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ⏰ ROUGE 6 — LE BANDEAU DES ÉCHÉANCES
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ L'état porte toujours son mot ; `data-ton` ne fait que doubler.
+   ⚠️ Aucune valeur en dur.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.contrat-bandeau {
+  margin-bottom: var(--charte-espace-3);
+  padding: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+}
+
+.contrat-bandeau-entete {
+  margin-bottom: var(--charte-espace-3);
+}
+
+.contrat-bandeau-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+}
+
+.contrat-bandeau-compte {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--charte-espace-1);
+  border-radius: 999px;
+  background: var(--charte-encre);
+  color: var(--charte-surface);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+}
+
+.contrat-bandeau-aide,
+.contrat-bandeau-vide {
+  margin: var(--charte-espace-1) 0 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
+
+.contrat-bandeau-vide {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0;
+}
+
+.contrat-bandeau-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contrat-bandeau-liste li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--charte-espace-2);
+  align-items: start;
+  padding-left: var(--charte-espace-2);
+  border-left: var(--charte-trait) solid var(--charte-bordure);
+}
+
+.contrat-bandeau-liste li[data-ton='manque'] {
+  border-left-color: var(--charte-erreur);
+}
+
+.contrat-bandeau-liste li[data-ton='attention'] {
+  border-left-color: var(--charte-alerte);
+}
+
+.contrat-bandeau-etat {
+  font-weight: 700;
+}
+
+.contrat-bandeau-ligne,
+.contrat-bandeau-texte {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.contrat-bandeau-texte {
+  color: var(--charte-douce);
+}
+
+.contrat-bandeau-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  color: var(--charte-encre);
+  text-decoration: none;
+  border-bottom: var(--charte-trait) solid transparent;
+}
+
+.contrat-bandeau-lien:hover {
+  border-bottom-color: var(--charte-encre);
+}

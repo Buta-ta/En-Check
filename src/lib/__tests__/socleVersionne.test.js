@@ -3,7 +3,7 @@
 // ⚖️ LE SOCLE VERSIONNÉ — mesurer l'écart, ne jamais le corriger
 //
 // Ce que ces tests protègent :
-//   1. le module LIT la vraie fiche béninoise (41 règles numériques, mesurées) ;
+//   1. le module LIT la vraie fiche béninoise (42 règles numériques, mesurées) ;
 //   2. une différence d'UNITÉ n'est pas une différence de chiffre ;
 //   3. une règle absente d'un côté n'est pas une règle fausse ;
 //   4. l'âge de la preuve se dit en mots, et « inconnu » n'est pas « 0 » ;
@@ -18,9 +18,17 @@ import {
 import { OBLIGATIONS_BJ } from '../../data/pays/bj'
 
 describe('1. Le module lit la fiche réelle', () => {
-  it('il aplatit les 41 règles numériques du Bénin — mesurées, pas estimées', () => {
+  it('il aplatit les 42 règles numériques du Bénin — mesurées, pas estimées', () => {
+    //  ⚠️ 41 → 42 AU ROUND 190. La règle ajoutée est
+    //     `heures_complementaires_plafond` = 1/10 de la durée contractuelle
+    //     (arrêté n° 469 du 31/12/2004, art. 5). C'est la SEULE nouvelle
+    //     valeur numérique du lot : les deux autres règles du même arrêté
+    //     sont un renvoi à la convention (aucun taux) et un mur en heures
+    //     légales (pas un chiffre). Un compteur qui monte sans son histoire
+    //     ne dit rien ; celui-ci dit lequel, d'où, et pourquoi.
     const regles = reglesNumeriques(OBLIGATIONS_BJ)
-    expect(regles).toHaveLength(41)
+    expect(regles).toHaveLength(42)
+    expect(regles.some((r) => r.cle === 'heures_complementaires_plafond')).toBe(true)
   })
 
   it('chaque règle porte son domaine, sa clé, son unité et son article', () => {

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Documentation — deux rendus</title>
+<style>
+  body { margin:0; background:#F3E9DA; color:#2A1708;
+         font:15px/1.55 "Inter", system-ui, sans-serif; }
+  header { padding:28px 32px 20px; border-bottom:2px solid #2A1708; }
+  h1 { margin:0 0 6px; font-size:22px; letter-spacing:-.3px; }
+  p.sous { margin:0; color:#6B4A32; max-width:76ch; font-size:13.5px; }
+  .grille { display:grid; grid-template-columns:1fr 1fr; }
+  .col { border-right:1px solid #D8C6AC; }
+  .col:last-child { border-right:0; }
+  .col h2 { margin:0; padding:16px 24px 4px; font-size:15px; }
+  .col .dit { margin:0; padding:0 24px 14px; color:#6B4A32; font-size:12.5px;
+              max-width:58ch; min-height:80px; }
+  .col img { width:100%; display:block; border-top:1px solid #D8C6AC;
+             border-bottom:1px solid #D8C6AC; cursor:zoom-in; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  th, td { text-align:left; padding:8px 24px; border-bottom:1px solid #D8C6AC;
+           vertical-align:top; }
+  th { font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:#A26537; }
+  td:first-child { width:24%; color:#6B4A32; }
+  .alerte { margin:0; padding:16px 32px; background:#FBF4E9;
+            border-bottom:2px solid #2A1708; border-top:2px solid #2A1708; }
+  .alerte h3 { margin:0 0 6px; font-size:13px; text-transform:uppercase;
+               letter-spacing:.06em; color:#A26537; }
+  .alerte p { margin:0 0 8px; font-size:13px; max-width:92ch; }
+  .alerte code { background:#EADCC7; padding:1px 5px; border-radius:3px;
+                 font-size:12px; }
+  .pied { padding:20px 32px 40px; color:#6B4A32; font-size:12.5px; max-width:92ch; }
+  .zoom { position:fixed; inset:0; background:rgba(42,23,8,.95); display:none;
+          overflow:auto; padding:20px; z-index:9; }
+  .zoom img { width:auto; max-width:none; cursor:zoom-out; }
+  .zoom.on { display:block; }
+</style></head><body>
+<header>
+  <h1>Documentation — deux rendus, style « brut adouci »</h1>
+  <p class="sous">Générés avec la charte réelle : contour 2 px espresso, ombre dure sans
+  flou en deux passes (3 px puis 6 px), rayons 6 / 8 / 11 / pastille, boutons en capitales
+  700. Cliquez une image pour l’agrandir.</p>
+</header>
+
+<div class="alerte">
+  <h3>⚠️ Le texte des images est faux, et il faut le dire</h3>
+  <p>Les deux rendus sont fidèles à la charte et à la mise en page. <strong>Mais les mots
+  et les chiffres à l’intérieur ne viennent pas du produit</strong> : un modèle d’image ne
+  sait pas lire <code>src/data/aide</code>. Exemples relevés :</p>
+  <p>· Le rôle de « Contrats » est écrit « Fixe une règle » — le vrai est
+  <strong>« Montre un fait »</strong>. · « Heures supplémentaires » est donné « Suit
+  l’activité » ou « Produit un résultat » — le vrai est <strong>« Fixe une règle »</strong>.
+  · Le logo devient « RHBOX » / « RH SUITE » au lieu d’En-Check. · Les résumés parlent de
+  « CCN 2706 », de « 125 % / 150 % » et de « version 2024.09 » — rien de tout cela n’existe
+  dans le produit.</p>
+  <p>Ces images servent donc à choisir <strong>une mise en page</strong>, pas à servir de
+  capture. Une fois le rendu choisi, je le code en vrai : le texte viendra du référentiel,
+  et il sera juste par construction.</p>
+</div>
+
+<div class="grille">
+  <div class="col">
+    <h2>A — Le sommaire vivant</h2>
+    <p class="dit">Colonne de lecture étroite, sommaire collant à droite. Les écrans en
+    cartes empilées avec leur « laisse » en clair ; les sujets en filets fins. Le rôle de
+    chaque écran se lit sans un geste.</p>
+    <img src="generee-A-sommaire-vivant.png" alt="Rendu A" data-zoom>
+  </div>
+  <div class="col">
+    <h2>B — La fiche pleine largeur</h2>
+    <p class="dit">Bandeau bogolan, trois tuiles de chiffres, sujets en fiches à deux
+    colonnes, écrans en accordéon à droite. La page annonce sa taille avant son contenu.</p>
+    <img src="generee-B-fiche-pleine-largeur.png" alt="Rendu B" data-zoom>
+  </div>
+</div>
+
+<table>
+  <tr><th></th><th>A — sommaire vivant</th><th>B — fiche pleine largeur</th></tr>
+  <tr><td>Question posée<br>à l’arrivée</td>
+      <td>« Où est le sujet que je cherche ? »</td>
+      <td>« Qu’est-ce que je vais trouver ici ? »</td></tr>
+  <tr><td>Le « laisse »<br>(l’info unique)</td>
+      <td><strong>Visible sans geste</strong>, sous chaque nom d’écran.</td>
+      <td>Replié dans les accordéons — un clic de plus.</td></tr>
+  <tr><td>Lecture longue</td>
+      <td>Meilleure : une colonne, 68 caractères par ligne.</td>
+      <td>Fiches à deux colonnes : bonne pour comparer, moins pour lire.</td></tr>
+  <tr><td>Impression</td>
+      <td>Correcte, mais le sommaire se répète mal sur papier.</td>
+      <td>Faite comme un document : bouton Imprimer, hiérarchie nette.</td></tr>
+  <tr><td>Risque</td>
+      <td>La colonne de droite se vide si le contenu est court.</td>
+      <td>Les accordéons cachent justement ce que la page a d’unique.</td></tr>
+</table>
+
+<div class="pied">
+  <strong>Mon avis :</strong> A, en gardant de B le bandeau et les trois tuiles. La raison
+  n’est pas esthétique — « ce que cet écran ne fait pas » est la seule information de cette
+  page qu’on ne trouve nulle part ailleurs, et B la met derrière un clic. Mais B s’imprime
+  mieux, et une page de référence finit toujours par partir chez un comptable.
+</div>
+
+<div class="zoom" id="z"><img id="zi" alt=""></div>
+<script>
+  const z = document.getElementById('z'), zi = document.getElementById('zi')
+  document.querySelectorAll('[data-zoom]').forEach((i) => i.addEventListener('click', () => {
+    zi.src = i.src; z.classList.add('on')
+  }))
+  z.addEventListener('click', () => z.classList.remove('on'))
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') z.classList.remove('on') })
+</script>
+</body></html>

@@ -9,6 +9,7 @@
 
 import { supabase } from '../lib/supabase'
 import { controlerSemaines, baremeHebdomadaire } from '../lib/decompteHebdomadaire'
+import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import { reglesPays, DOMAINE_HS as DOMAINE_HEURES_SUPPLEMENTAIRES } from '../lib/conformiteTempsTravail'
 import FeatureService, { FEATURES } from './featureService'
 import HolidayService from './holidayService'
@@ -180,6 +181,34 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
 
   const absences = absencesRaw || []
 
+  // ── 4 bis) La durée contractuelle — pour les heures complémentaires ──────
+  //  ⚖️ ROUND 190. Sans elle, le seuil de 40 h s'applique à un salarié qui a
+  //     signé pour 20 h, et ses heures entre 20 h et 40 h n'existent pour
+  //     personne.
+  //
+  //  ⚠️ On lit `employee_payroll_profiles` et non `employees` : c'est de là
+  //     que viennent déjà les heures contractuelles (voir payrollService).
+  //     Un profil absent n'est PAS une erreur : c'est une donnée manquante,
+  //     et `heuresContractuelles = null` la fait dire par le constat
+  //     (`contratManquant`) au lieu de supposer un temps plein.
+  //
+  //  ⚠️ La colonne est MENSUELLE. La conversion vit dans `contratTravail`
+  //     (`heuresHebdomadairesDepuisMensuel`) : elle était recopiée ici, dans
+  //     `seuilPourCeSalarie` et dans l'écran des heures sup. Une seule fonction,
+  //     une seule unité.
+  const { data: profilPaie, error: profilErr } = await supabase
+    .from('employee_payroll_profiles')
+    .select('contract_hours_per_month, is_active')
+    .eq('employee_id', employeeId)
+    .eq('is_active', true)
+    .maybeSingle()
+
+  //  Une erreur ici ne doit pas casser tout le calcul des heures : on la
+  //  signale et on continue, la durée contractuelle sera simplement inconnue.
+  const heuresContractuelles = profilErr
+    ? null
+    : heuresHebdomadairesDepuisMensuel(profilPaie?.contract_hours_per_month)
+
   // ── 5) Planning ──────────────────────────────────────────────
   //  Les grilles horaires portent des dates d'effet : on ne charge plus « la »
   //  grille de l'employé, mais celles qui peuvent s'appliquer sur la période,
@@ -314,6 +343,7 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
     reglesPaysHS: enterpriseCfg.pays
       ? reglesPays(enterpriseCfg.pays, DOMAINE_HEURES_SUPPLEMENTAIRES)
       : [],
+    heuresContractuelles,
   })
   weekData.period = `${formatDateShortFR(weekPeriod.startDate)} - ${formatDateShortFR(weekPeriod.endDate)}`
 
@@ -2346,6 +2376,12 @@ export function construireSemaine({
   //     Absent, le module retombe sur son barème de repli ET LE DIT : il ne
   //     présente jamais 25/50 % comme un taux légal béninois.
   reglesPaysHS = [],
+  //  ⚖️ ROUND 190 — LA DURÉE DU CONTRAT, PAS SEULEMENT LA DURÉE LÉGALE.
+  //     Sans elle, un salarié à 20 h/semaine est jugé au seuil de 40 h : ses
+  //     heures entre 20 h et 40 h n'apparaissent nulle part. `null` = durée
+  //     inconnue, et le constat le DIT (`contratManquant`) au lieu de
+  //     supposer un temps plein.
+  heuresContractuelles = null,
 } = {}) {
   //  ⚠️ `totalWorkedSeconds` — c'est la clé que lit le service. Écrire
   //  `totalSeconds` ici ne provoque AUCUNE erreur : le calcul reçoit des
@@ -2384,6 +2420,7 @@ export function construireSemaine({
         totalSeconds: j.totalWorkedSeconds,
       })),
       bareme: baremeHebdomadaire(reglesPaysHS),
+      heuresContractuelles,
     })
     : null
 
@@ -2448,6 +2485,11 @@ export function construireSemaine({
         totalHeuresSuppTexte: formatDurationSeconds(
           Math.round(constatLegal.total.heuresSupp * 3600),
         ),
+        contrat: constatLegal.contrat,
+        heuresComplementaires: constatLegal.total.heuresComplementaires,
+        depassementDixieme: constatLegal.total.depassementDixieme,
+        semainesHorsPlafond: constatLegal.total.semainesHorsPlafond,
+        semainesAuMur: constatLegal.total.semainesAuMur,
         semaines: constatLegal.semaines.map((sem) => ({
           lundi: sem.lundi,
           heuresTravaillees: Math.round(sem.heuresTravaillees * 100) / 100,

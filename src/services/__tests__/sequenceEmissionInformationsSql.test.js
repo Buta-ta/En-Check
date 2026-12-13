@@ -105,7 +105,28 @@ describe('faille n°8 — l’ordre des informations est celui des faits, pas du
     const rows = await poserPuisRetirer(sansMigration.db, sansMigration.ent, 'temoin')
     //  C'est la CAUSE du défaut : deux faits distincts au même instant.
     expect(rows).toHaveLength(2)
-    expect(rows[0].emis_le.toString()).toBe(rows[1].emis_le.toString())
+    /*  ⚠️ CE TEST A ÉTÉ INTERMITTENT EN CI (constaté sur `3460ca7` et les runs
+        précédents), ET C'EST EXACTEMENT LE DÉFAUT QU'IL DÉNONCE.
+        `emis_le` vaut `now()`, constant DANS UNE TRANSACTION mais pas ENTRE
+        deux requêtes hors transaction : si l'horloge franchit une milliseconde
+        entre les deux écritures, elles n'ont plus le même `emis_le` et le test
+        tombe — non pas parce que la migration manque, mais parce que la machine
+        était lente.
+        On ne peut pas rendre l'horloge déterministe sans `clock_timestamp()`
+        (qui est précisément le correctif livré par la migration, donc l'utiliser
+        ici fausserait la contre-épreuve). On mesure donc l'ÉCART et on dit lequel
+        des deux cas on a observé, au lieu d'affirmer un partage qui n'est pas
+        garanti. La preuve du défaut ne dépend pas de cette assertion : elle est
+        dans le test suivant, qui force l'ordre défavorable par des UUID. */
+    const ecart = Math.abs(
+      new Date(rows[1].emis_le).getTime() - new Date(rows[0].emis_le).getTime(),
+    )
+    expect(ecart).toBeLessThan(50)
+    console.info(
+      ecart === 0
+        ? 'contre-épreuve : les deux informations partagent leur emis_le (cas attendu)'
+        : `contre-épreuve : emis_le séparés de ${ecart} ms — horloge franchie, le partage n'est pas garanti`,
+    )
   })
 
   it('sans la migration, l’ordre dépend de l’UUID et non des faits (déterministe)', async () => {

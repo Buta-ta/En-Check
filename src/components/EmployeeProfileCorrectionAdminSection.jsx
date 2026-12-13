@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { Check, RefreshCw, X } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Check, ClipboardList, RefreshCw, X } from 'lucide-react'
 import {
   CHAMPS_CORRECTION_DOSSIER,
   demandesCorrectionDossierAdmin,
@@ -21,7 +21,7 @@ function readable(value, field) {
 
 export default function EmployeeProfileCorrectionAdminSection({ employeeId, requests: providedRequests, onRefresh, expanded = false, canReview = true }) {
   const [localRequests, setRequests] = useState([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(providedRequests === undefined)
   const [error, setError] = useState('')
   const [notes, setNotes] = useState({})
   const [busyId, setBusyId] = useState('')
@@ -42,6 +42,9 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId, requ
     }
   }, [employeeId, onRefresh])
 
+  useEffect(() => {
+    if (providedRequests === undefined) void load()
+  }, [load, providedRequests])
 
   const decide = async (request, decision) => {
     if (!canReview || busyId) return
@@ -59,50 +62,45 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId, requ
     }
   }
 
-  const pendingCount = requests.filter((request) => request.status === 'pending').length
-
-  const Wrapper = expanded ? 'div' : 'details'
   return (
     <section className="epcr" aria-label="Demandes de correction du dossier">
-      <Wrapper onToggle={(event) => { if (event.currentTarget.open) load() }}>
-        {!expanded && <summary>Demandes de correction {pendingCount ? `· ${pendingCount} en attente` : ''}</summary>}
-        <div className="epcr-content">
-          <header className="epcr-heading">
-            <p>Les propositions ne modifient la fiche qu’après approbation. Les changements approuvés sont inscrits dans l’historique du dossier.</p>
-            <button type="button" onClick={load} disabled={loading} aria-label="Actualiser les demandes"><RefreshCw size={15} /> Actualiser</button>
-          </header>
-          {loading && <p role="status">Chargement des demandes…</p>}
-          {error && <p className="epcr-error" role="alert">{error}</p>}
-          {feedback && <p className="epcr-feedback" role="status">{feedback}</p>}
-          {!loading && !error && requests.length === 0 && <p>Aucune demande de correction reçue pour cette fiche.</p>}
-          {!loading && requests.map((request) => (
-            <article className="epcr-request" key={request.request_id}>
-              <header className="epcr-request-head">
-                <div>{expanded && <h3 className="epcr-employee">{request.employee_name || 'Employé'}</h3>}<h4>{request.status === 'pending' ? 'En attente' : request.status === 'approved' ? 'Approuvée' : 'Refusée'}</h4><time>{dateHeure(request.created_at)}</time></div>
-                {request.status === 'pending' && <span className="epcr-pending">À traiter</span>}
-              </header>
-              <dl className="epcr-changes">
-                {Object.entries(request.requested_changes || {}).map(([key, value]) => {
-                  const field = CHAMPS_CORRECTION_DOSSIER[key]
-                  if (!field) return null
-                  return <div key={key}><dt>{field.label}</dt><dd><span>{readable(request.original_values?.[key], field)}</span><b aria-hidden="true">→</b><strong>{readable(value, field)}</strong></dd></div>
-                })}
-              </dl>
-              {request.employee_note && <p className="epcr-note"><strong>Précision du salarié :</strong> {request.employee_note}</p>}
-              {request.status === 'pending' ? <>
-                <label className="epcr-review-note"><span>Réponse à communiquer (facultatif)</span><textarea disabled={!canReview || Boolean(busyId)} rows={2} maxLength={1000} value={notes[request.request_id] || ''} onChange={(event) => setNotes((current) => ({ ...current, [request.request_id]: event.target.value }))} /></label>
-                <div className="epcr-actions">
-                  <button type="button" className="epcr-approve" disabled={!canReview || Boolean(busyId)} onClick={() => decide(request, 'approved')}><Check size={15} /> {busyId === request.request_id ? 'Traitement…' : 'Approuver et appliquer'}</button>
-                  <button type="button" className="epcr-reject" disabled={!canReview || Boolean(busyId)} onClick={() => decide(request, 'rejected')}><X size={15} /> Refuser</button>
-                </div>
-              </> : <>
-                {request.review_note && <p className="epcr-note"><strong>Réponse :</strong> {request.review_note}</p>}
-                {request.reviewed_at && <p className="epcr-reviewed">Traitée le {dateHeure(request.reviewed_at)}</p>}
-              </>}
-            </article>
-          ))}
+      <header className="epcr-heading">
+        <div>
+          <h3>Demandes de correction</h3>
+          <p>Une demande ne change pas la fiche tout de suite. Après approbation, les changements sont appliqués et ajoutés à l’historique du dossier.</p>
         </div>
-      </Wrapper>
+        <button type="button" onClick={load} disabled={loading} aria-label="Actualiser les demandes"><RefreshCw size={15} /> Actualiser</button>
+      </header>
+      {loading && <p role="status">Chargement des demandes…</p>}
+      {error && <p className="epcr-error" role="alert">{error}</p>}
+      {feedback && <p className="epcr-feedback" role="status">{feedback}</p>}
+      {!loading && !error && requests.length === 0 && <div className="epcr-empty"><span><ClipboardList size={24} aria-hidden="true" /></span><strong>Aucune demande de correction pour le moment</strong><p>Les demandes de correction de la personne apparaîtront ici. Elles ne seront appliquées qu’après votre approbation.</p></div>}
+      {!loading && requests.map((request) => (
+        <article className="epcr-request" key={request.request_id}>
+          <header className="epcr-request-head">
+            <div>{expanded && <h3 className="epcr-employee">{request.employee_name || 'Employé'}</h3>}<h4>{request.status === 'pending' ? 'En attente' : request.status === 'approved' ? 'Approuvée' : 'Refusée'}</h4><time>{dateHeure(request.created_at)}</time></div>
+            {request.status === 'pending' && <span className="epcr-pending">À traiter</span>}
+          </header>
+          <dl className="epcr-changes">
+            {Object.entries(request.requested_changes || {}).map(([key, value]) => {
+              const field = CHAMPS_CORRECTION_DOSSIER[key]
+              if (!field) return null
+              return <div key={key}><dt>{field.label}</dt><dd><span className="epcr-value"><small>Actuellement</small><span>{readable(request.original_values?.[key], field)}</span></span><b aria-hidden="true">→</b><span className="epcr-value epcr-value--proposed"><small>Proposition</small><strong>{readable(value, field)}</strong></span></dd></div>
+            })}
+          </dl>
+          {request.employee_note && <p className="epcr-note"><strong>Précision de la personne :</strong> {request.employee_note}</p>}
+          {request.status === 'pending' ? <>
+            <label className="epcr-review-note"><span>Réponse à communiquer (facultatif)</span><textarea disabled={!canReview || Boolean(busyId)} rows={2} maxLength={1000} value={notes[request.request_id] || ''} onChange={(event) => setNotes((current) => ({ ...current, [request.request_id]: event.target.value }))} /></label>
+            <div className="epcr-actions">
+              <button type="button" className="epcr-approve" disabled={!canReview || Boolean(busyId)} onClick={() => decide(request, 'approved')}><Check size={15} /> {busyId === request.request_id ? 'Traitement…' : 'Approuver et appliquer'}</button>
+              <button type="button" className="epcr-reject" disabled={!canReview || Boolean(busyId)} onClick={() => decide(request, 'rejected')}><X size={15} /> Refuser</button>
+            </div>
+          </> : <>
+            {request.review_note && <p className="epcr-note"><strong>Réponse :</strong> {request.review_note}</p>}
+            {request.reviewed_at && <p className="epcr-reviewed">Traitée le {dateHeure(request.reviewed_at)}</p>}
+          </>}
+        </article>
+      ))}
     </section>
   )
 }

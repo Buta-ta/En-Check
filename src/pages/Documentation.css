@@ -1,0 +1,785 @@
+/* src/pages/Documentation.css
+   ═══════════════════════════════════════════════════════════════════════════
+   📚 LA PAGE DE DOCUMENTATION
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Le registre du produit : papier ivoire, encre, filets, aucune ombre
+      portée. Une page de référence se lit, elle ne se parcourt pas — d'où une
+      colonne étroite et une mesure de ligne bornée à 68 caractères.
+   ⚠️ Aucune couleur en dur : les valeurs viennent des jetons `--charte-*`
+      quand ils existent, avec le repli de la charte en second. */
+
+.doc-page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  color: var(--charte-encre, #1a1a1a);
+  line-height: 1.6;
+}
+
+.doc-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 2px solid var(--charte-encre, #1a1a1a);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.doc-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.2px;
+}
+
+.doc-sous-titre {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 62ch;
+}
+
+.doc-retour {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--charte-encre, #1a1a1a);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.doc-retour:hover,
+.doc-retour:focus-visible {
+  background: var(--charte-encre, #1a1a1a);
+  color: var(--charte-surface, #fbf4e9);
+}
+
+/* ⚠️ La portée de la page n'est pas une note de bas de page : elle est en
+   haut, avant les sujets. Un lecteur doit savoir ce qu'il ne trouvera pas
+   AVANT de le chercher. */
+.doc-avertissement {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--charte-douce, #8a8a8a);
+  background: var(--charte-surface-2, #f5efe4);
+  font-size: 12.5px;
+}
+
+.doc-avertissement svg { flex: none; margin-top: 3px; }
+
+.doc-filtre {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 24px;
+}
+
+.doc-filtre label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--charte-douce, #5b5b5b);
+}
+
+.doc-filtre input {
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--charte-encre, #1a1a1a);
+  background: transparent;
+  color: inherit;
+  max-width: 380px;
+}
+
+.doc-domaine { margin-bottom: 28px; }
+
+.doc-domaine-titre {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--charte-encre, #1a1a1a);
+  padding-bottom: 5px;
+}
+
+.doc-article {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--charte-trait, #d8d0c4);
+  background: var(--charte-surface, #fbf4e9);
+  /*  ⚠️ La cible de défilement laisse respirer le titre sous l'en-tête fixe. */
+  scroll-margin-top: 72px;
+}
+
+.doc-article-ouverte {
+  border-left: 3px solid var(--charte-encre, #1a1a1a);
+}
+
+.doc-article-titre { margin: 0 0 6px; font-size: 15px; }
+
+.doc-article-bouton {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+}
+
+.doc-article-bouton:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+.doc-chevron { flex: none; transition: transform 120ms ease; }
+.doc-chevron-ouvert { transform: rotate(90deg); }
+
+.doc-resume {
+  margin: 0 0 10px 20px;
+  font-size: 13px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 68ch;
+}
+
+.doc-constats { margin: 0 0 0 20px; }
+
+.doc-constat { margin-bottom: 8px; }
+
+.doc-constat dt {
+  font-size: 12.5px;
+  font-weight: 600;
+  max-width: 68ch;
+}
+
+/*  ⚠️ LA PORTÉE SE DISTINGUE DU CONSTAT, PAS DE LA MÊME VOIX.
+   Elle dit ce que le produit NE fait PAS ; la mettre au même poids visuel que
+   le constat ferait hésiter sur ce qui est promis et ce qui ne l'est pas. */
+.doc-constat dd {
+  margin: 2px 0 0 14px;
+  padding-left: 10px;
+  border-left: 2px solid var(--charte-trait, #d8d0c4);
+  font-size: 12px;
+  font-style: italic;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 64ch;
+}
+
+.doc-detail { margin: 12px 0 0 20px; }
+
+.doc-detail h4,
+.doc-sources h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--charte-douce, #5b5b5b);
+}
+
+.doc-detail p {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  max-width: 68ch;
+}
+
+.doc-sources { margin: 12px 0 0 20px; }
+
+.doc-sources ul {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12.5px;
+  max-width: 68ch;
+}
+
+.doc-sources li { margin-bottom: 6px; }
+
+.doc-source-ref { color: var(--charte-douce, #5b5b5b); font-style: italic; }
+
+.doc-sources-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 64ch;
+}
+
+.doc-verifie {
+  margin: 12px 0 0 20px;
+  font-size: 11.5px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 64ch;
+}
+
+.doc-verifie-titre { font-weight: 600; }
+
+.doc-vide {
+  font-size: 13px;
+  color: var(--charte-douce, #5b5b5b);
+}
+
+.doc-lien {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  color: inherit;
+}
+
+.doc-pied {
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 1px solid var(--charte-trait, #d8d0c4);
+  font-size: 11.5px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 68ch;
+}
+
+@media (max-width: 640px) {
+  .doc-entete { flex-direction: column; }
+  .doc-resume,
+  .doc-constats,
+  .doc-detail,
+  .doc-sources,
+  .doc-verifie { margin-left: 0; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   🗺️ À QUOI SERT CHAQUE ÉCRAN — le partage des responsabilités
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Ce bloc se lit en DEUX temps et c'est volontaire : ce que l'écran fait
+      (une ligne, en clair), puis ce qu'il ne fait pas (une liste, plus
+      discrète mais toujours visible). Une limite qu'on replie n'est pas lue
+      au moment où elle compte. */
+
+.doc-ecrans {
+  margin: 0 0 28px;
+  padding: 14px 16px;
+  border: 1px solid var(--charte-trait, #d8d0c4);
+  background: var(--charte-surface-2, #f5efe4);
+}
+
+.doc-ecrans-intro {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--charte-douce, #5b5b5b);
+  max-width: 66ch;
+}
+
+.doc-ecrans-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.doc-ecran {
+  padding: 10px 12px;
+  border-left: 2px solid var(--charte-encre, #1a1a1a);
+  background: var(--charte-surface, #fbf4e9);
+}
+
+.doc-ecran-tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.doc-ecran-tete strong { font-size: 13px; }
+
+/*  ⚠️ Le rôle est une ÉTIQUETTE, pas une couleur de statut : on ne hiérarchise
+   pas les écrans, on les situe. Aucune teinte d'alerte ici. */
+.doc-role {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 5px;
+  border: 1px solid var(--charte-douce, #8a8a8a);
+  color: var(--charte-douce, #5b5b5b);
+  white-space: nowrap;
+}
+
+.doc-ecran-traite {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.doc-ecran-laisse {
+  margin: 0;
+  padding-left: 14px;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--charte-douce, #5b5b5b);
+}
+
+.doc-ecran-laisse li { margin-bottom: 3px; }
+
+@media (max-width: 640px) {
+  .doc-ecrans-liste { grid-template-columns: 1fr; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LA PEAU — « brut adouci, double feutre » (D-016), et rien d'inventé.
+
+   ⚠️ CE QUE « DOUBLE FEUTRE » VEUT DIRE, PARCE QUE JE M'ÉTAIS TROMPÉ.
+   Ce n'est pas une ombre floue : c'est une ombre DURE, décalée, à zéro de
+   flou, en DEUX passes — 3 px d'encre, puis 6 px. L'objet se décolle comme
+   une feuille posée sur une autre. Sur une page de référence, on le réserve
+   aux objets qu'on POSE : la plaque de titre, les tuiles, les fiches de
+   sujet, le bloc collant. Un filet de texte n'en porte pas — sinon plus rien
+   ne se décolle.
+
+   ⚠️ LES CINQ NOMBRES (CHARTE §4), et je n'en ajoute aucun :
+     contour 2 px · ombre dure 3/6 px · rayons 6/8/11/999 · boutons en
+     capitales 700 / 9,5 px · deux densités seulement (argile pour agir,
+     espresso pour engager).
+
+   ⚠️ AUCUNE COULEUR EN DUR DANS CE BLOC, SAUF LE REPLI — le dépôt compte les
+   hexadécimaux (C1) et deux fois plus serait une dette pour rien.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. LA PLAQUE DE TITRE — l'objet qu'on pose en haut ─────────────────── */
+
+.doc-plaque {
+  position: relative;
+  margin: 0 0 var(--charte-espace-5, 32px);
+  padding: 22px 26px 24px;
+  background: var(--charte-surface, #FBF4E9);
+  border: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  border-radius: var(--charte-rayon-carte, 8px);
+  /*  LA SECONDE PASSE DE FEUTRE. La première vient de la bordure ; celle-ci
+      est l'assise : opaque, décalée, sans flou. */
+  box-shadow:
+    var(--charte-ombre-dure, 3px 3px 0 0 var(--charte-encre, #2A1708)),
+    7px 7px 0 0 var(--charte-encre, #2A1708);
+}
+
+/*  Le rabat du coin bas-droit : la feuille a un pli, pas une ombre de plus.
+    C'est la même marque que les notes du Planning — un objet de ce produit
+    se reconnaît à son coin, pas à sa couleur. */
+.doc-plaque::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 26px;
+  height: 26px;
+  background: linear-gradient(
+    135deg,
+    transparent 0 50%,
+    var(--charte-surface2, #EADCC7) 50% 100%
+  );
+  border-left: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  border-top: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  pointer-events: none;
+}
+
+.doc-plaque-haut {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--charte-espace-4, 16px);
+}
+
+.doc-surtitre {
+  margin: 0 0 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--charte-aplat, #A26537);
+}
+
+/*  LE TITRE ET SON DOUBLE TRAIT DE FEUTRE — 4 px d'argile, puis 2 px d'encre
+    décalés. La barre suit le MOT, pas la colonne : un trait qui traverse la
+    page sous un titre de deux mots est un soulignement de tableur. */
+.doc-plaque .doc-titre {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding-bottom: 8px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  line-height: 1.1;
+  color: var(--charte-encre, #2A1708);
+}
+
+.doc-plaque .doc-titre::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 22%;
+  bottom: 0;
+  height: 4px;
+  background: var(--charte-aplat, #A26537);
+  box-shadow: 2px 3px 0 0 var(--charte-encre, #2A1708);
+}
+
+.doc-plaque .doc-sous-titre {
+  margin: 10px 0 0;
+  max-width: 66ch;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--charte-douce, #6B4A32);
+}
+
+/* ── 2. LES TUILES DE CHIFFRES — trois, pas quatre ──────────────────────── */
+
+.doc-tuiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--charte-espace-4, 16px);
+  margin: 0 0 var(--charte-espace-5, 32px);
+  padding: 0;
+  list-style: none;
+}
+
+.doc-tuile {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 18px;
+  background: var(--charte-surface, #FBF4E9);
+  border: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  border-radius: var(--charte-rayon-carte, 8px);
+  box-shadow: var(--charte-ombre-dure, 3px 3px 0 0 var(--charte-encre, #2A1708));
+}
+
+.doc-tuile-chiffre {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--charte-aplat, #A26537);
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-tuile-mot {
+  font-size: 11.5px;
+  color: var(--charte-douce, #6B4A32);
+}
+
+/* ── 3. LE CHAMP DE RECHERCHE — un champ, pas une barre ─────────────────── */
+
+.doc-filtre {
+  position: relative;
+  margin: 0 0 var(--charte-espace-5, 32px);
+  max-width: 460px;
+}
+
+.doc-filtre label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--charte-douce, #6B4A32);
+}
+
+.doc-filtre .doc-filtre-loupe {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  color: var(--charte-douce, #6B4A32);
+  pointer-events: none;
+}
+
+.doc-filtre input {
+  width: 100%;
+  padding: 10px 12px 10px 36px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--charte-encre, #2A1708);
+  background: var(--charte-surface, #FBF4E9);
+  border: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  border-radius: var(--charte-rayon-champ, 6px);
+  box-shadow: var(--charte-ombre-dure, 3px 3px 0 0 var(--charte-encre, #2A1708));
+}
+
+.doc-filtre input:focus-visible {
+  outline: 2px solid var(--charte-aplat, #A26537);
+  outline-offset: 2px;
+}
+
+/* ── 4. LES FICHES D'ÉCRAN — une rangée par écran, posée ─────────────────── */
+
+.doc-ecrans {
+  margin: 0 0 var(--charte-espace-6, 48px);
+}
+
+.doc-ecrans-intro {
+  margin: 0 0 var(--charte-espace-4, 16px);
+  max-width: 70ch;
+  font-size: 12.5px;
+  color: var(--charte-douce, #6B4A32);
+}
+
+.doc-ecrans-liste {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-ecran {
+  position: relative;
+  padding: 12px 16px 12px 18px;
+  background: var(--charte-surface, #FBF4E9);
+  border: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  border-radius: var(--charte-rayon-champ, 6px);
+  box-shadow: var(--charte-ombre-dure, 3px 3px 0 0 var(--charte-encre, #2A1708));
+}
+
+/*  LE LISERÉ D'ARGILE À GAUCHE : c'est ce qui distingue d'un coup d'œil une
+    fiche d'un simple paragraphe encadré. Il est PEINT, pas ajouté au DOM. */
+.doc-ecran::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--charte-aplat, #A26537);
+  border-radius: var(--charte-rayon-champ, 6px) 0 0 var(--charte-rayon-champ, 6px);
+}
+
+.doc-ecran-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.doc-ecran-tete strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--charte-encre, #2A1708);
+}
+
+/*  LE RÔLE EN TAMPON — contour, jamais plein : un rôle n'agit pas. */
+.doc-role {
+  flex: none;
+  padding: 2px 9px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--charte-aplat, #A26537);
+  border: 1.5px solid var(--charte-aplat, #A26537);
+  border-radius: var(--charte-rayon-pilule, 999px);
+  white-space: nowrap;
+}
+
+/*  ⚠️ LE « LAISSE » SE DIT PAR UN MOT, PAS PAR UNE PUCE MYSTÉRIEUSE.
+    Un lecteur qui ne sait pas ce que « laisse » veut dire doit pouvoir
+    l'apprendre ici, dans la fiche : c'est le seul endroit de la page où ce
+    mot apparaît. */
+.doc-ecran-traite {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--charte-douce, #6B4A32);
+}
+
+.doc-ecran-laisse {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-ecran-laisse li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--charte-douce, #6B4A32);
+}
+
+.doc-ecran-laisse li::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  color: var(--charte-aplat, #A26537);
+}
+
+/* ── 5. LES SUJETS — une pile de fiches, pas un accordéon de texte ──────── */
+
+.doc-article {
+  position: relative;
+  margin: 0 0 10px;
+  padding: 14px 18px;
+  background: var(--charte-surface, #FBF4E9);
+  border: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+  border-radius: var(--charte-rayon-carte, 8px);
+  box-shadow: var(--charte-ombre-dure, 3px 3px 0 0 var(--charte-encre, #2A1708));
+  transition: box-shadow 200ms ease-out;
+}
+
+/*  Ouverte, la fiche s'éloigne d'une passe : c'est l'état, pas une animation
+    gratuite — le décalage dit « c'est celle-ci qui est dépliée ». */
+.doc-article-ouverte {
+  box-shadow:
+    var(--charte-ombre-dure, 3px 3px 0 0 var(--charte-encre, #2A1708)),
+    5px 5px 0 0 var(--charte-aplat, #A26537);
+}
+
+.doc-article-bouton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  color: var(--charte-encre, #2A1708);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.doc-article-bouton:focus-visible {
+  outline: 2px solid var(--charte-aplat, #A26537);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.doc-resume {
+  margin: 6px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--charte-douce, #6B4A32);
+}
+
+/* ── 6. LES CONSTATS — deux colonnes de papier, pas une définition ──────── */
+
+.doc-constats {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.doc-constat {
+  padding: 8px 12px;
+  background: var(--charte-surface2, #EADCC7);
+  border-left: 3px solid var(--charte-aplat, #A26537);
+  border-radius: 0 var(--charte-rayon-champ, 6px) var(--charte-rayon-champ, 6px) 0;
+}
+
+.doc-constat dt {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--charte-encre, #2A1708);
+}
+
+.doc-constat dd {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--charte-douce, #6B4A32);
+}
+
+/* ── 7. LE PIED DE PAGE ET LES ÉTATS ───────────────────────────────────── */
+
+.doc-avertissement {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 var(--charte-espace-4, 16px);
+  padding: 10px 14px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--charte-douce, #6B4A32);
+  background: var(--charte-surface2, #EADCC7);
+  border: 1.5px dashed var(--charte-bordure, #D8C6AC);
+  border-radius: var(--charte-rayon-champ, 6px);
+}
+
+.doc-vide {
+  padding: 16px;
+  font-size: 12.5px;
+  color: var(--charte-douce, #6B4A32);
+  border: 1.5px dashed var(--charte-bordure, #D8C6AC);
+  border-radius: var(--charte-rayon-champ, 6px);
+}
+
+.doc-pied {
+  margin: var(--charte-espace-6, 48px) 0 0;
+  padding: 14px 16px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--charte-douce, #6B4A32);
+  border-top: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+}
+
+/* ── 8. LA COLONNE DE LECTURE ───────────────────────────────────────────── */
+
+.doc-page {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 24px 24px 72px;
+  color: var(--charte-encre, #2A1708);
+  line-height: 1.6;
+}
+
+.doc-domaine-titre {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 var(--charte-espace-4, 16px);
+  padding-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--charte-encre, #2A1708);
+  border-bottom: var(--charte-trait, 2px) solid var(--charte-encre, #2A1708);
+}
+
+.doc-domaine { margin-bottom: var(--charte-espace-5, 32px); }
+
+/* ── 9. LE RESPONSIVE — la colonne de droite passe dessous ─────────────── */
+
+@media (max-width: 720px) {
+  .doc-page { padding: 16px 14px 56px; }
+  .doc-tuiles { grid-template-columns: 1fr; }
+  .doc-plaque { padding: 18px 16px 20px; }
+  .doc-plaque-haut { flex-direction: column; }
+  .doc-plaque .doc-titre { font-size: 21px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-article { transition: none; }
+  .doc-chevron { transition: none; }
+}

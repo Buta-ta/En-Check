@@ -12,6 +12,7 @@ import {
   EyeOff,
   FileText,
   Globe,
+  Clock,
   Hash,
   Heart,
   Layers,
@@ -28,6 +29,7 @@ import {
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
@@ -40,6 +42,7 @@ import '../pages/PointagesAfroTech.css'
    `.fiche-v2--postit`. Les motifs culturels du bandeau et du filigrane sont
    tombés avec la refonte — la feuille de papier fait l'objet, rien derrière. */
 import './FicheEmployeModal.css'
+import VerificationContrat from './VerificationContrat'
 
 const DEPARTEMENTS_SUGGERES = [
   'Administration', 'Commercial', 'Comptabilité', 'Direction générale', 'Finance',
@@ -165,6 +168,14 @@ export default function FicheEmployeModal({
       (isCreate ? new Date().toISOString().split('T')[0] : ''),
     contract_type: employee?.contract_type || (isCreate ? 'CDI' : ''),
     contract_end_date: employee?.contract_end_date || '',
+    /*  ⚖️ ROUGE 4 — L'ESSAI, ENFIN SAISISSABLE.
+        `controlerEssai` savait déjà confronter une durée d'essai à l'article
+        21 du Code (15 jours / 1 mois / 3 mois selon la catégorie), mais la
+        fiche n'enregistrait NI la durée NI le renouvellement : le contrôle
+        ne pouvait donc jamais s'exécuter sur une donnée réelle. Un contrôle
+        sans champ n'est pas un contrôle, c'est une fonction. */
+    essai_jours: employee?.essai_jours ?? '',
+    essai_renouvele: employee?.essai_renouvele === true,
     professional_category: employee?.professional_category || '',
     echelon: employee?.echelon || '',
     classification: employee?.classification || '',
@@ -267,6 +278,8 @@ export default function FicheEmployeModal({
           hire_date: data.hire_date || '',
           contract_type: data.contract_type || '',
           contract_end_date: data.contract_end_date || '',
+          essai_jours: data.essai_jours ?? '',
+          essai_renouvele: data.essai_renouvele === true,
           professional_category: data.professional_category || '',
           echelon: data.echelon || '',
           classification: data.classification || '',
@@ -445,6 +458,12 @@ export default function FicheEmployeModal({
         hire_date: formData.hire_date || null,
         contract_type: formData.contract_type || null,
         contract_end_date: formData.contract_end_date || null,
+        //  ⚠️ `parseInt` d'une chaîne vide donne NaN : on garde null, qui
+        //     veut dire « non renseigné » et non « zéro jour d'essai ».
+        essai_jours: formData.essai_jours === '' || formData.essai_jours === null
+          ? null
+          : parseInt(formData.essai_jours, 10) || null,
+        essai_renouvele: formData.essai_renouvele === true,
         professional_category: formData.professional_category.trim() || null,
         echelon: formData.echelon.trim() || null,
         classification: formData.classification || null,
@@ -962,6 +981,91 @@ export default function FicheEmployeModal({
                         }
                       />
                     </div>
+
+                    {/*  ⚖️ ROUGE 4 — L'ESSAI.
+                        La durée est confrontée à l'article 21 du Code et à
+                        l'article 9 de la CCT dès qu'elle est saisie ; renseigner
+                        le renouvellement est ce qui permet de dire si le
+                        plafond est doublé ou non. */}
+                    <div className="fiche-v2-field">
+                      <label>
+                        <Clock size={13} /> Essai (jours)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        disabled={!effectiveCanEdit}
+                        value={formData.essai_jours}
+                        onChange={(e) =>
+                          setFormData({ ...formData, essai_jours: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="fiche-v2-field">
+                      <label>
+                        <Clock size={13} /> Essai renouvelé
+                      </label>
+                      <select
+                        disabled={!effectiveCanEdit}
+                        value={formData.essai_renouvele ? 'oui' : 'non'}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            essai_renouvele: e.target.value === 'oui',
+                          })
+                        }
+                      >
+                        <option value="non">Non</option>
+                        <option value="oui">Oui</option>
+                      </select>
+                    </div>
+
+                    {/*  ⚖️ ROUGE 3 — LA PORTE VERS LA PAGE CONTRAT.
+                        Le contrôle de cet onglet porte sur ce qui est SAISI ;
+                        la page Contrat réunit en plus la durée de paie (qui
+                        vit dans un autre écran) et l'échéance du terme. Deux
+                        vues, une seule vérité : la fiche salarié. */}
+                    {employee?.id && (
+                      <p className="fiche-v2-field is-full">
+                        {/*  ⚠️ UN LIEN, PAS UN `navigate()`.
+                            Un `useNavigate()` en haut du composant lève
+                            « may be used only in the context of a <Router> »
+                            dès que la fiche est montée seule — ce que font
+                            deux bancs existants. Un lien ne dépend pas du
+                            routeur pour se rendre, et il s'ouvre dans un
+                            nouvel onglet si on le demande. */}
+                        <Link
+                          className="fiche-v2-btn-save"
+                          to={`/contrat/${employee.id}`}
+                        >
+                          Voir le contrat complet
+                        </Link>
+                      </p>
+                    )}
+
+                    {/*  ⚖️ ROUGE 4 — LA VÉRIFICATION, DANS L'ONGLET.
+                        Elle est placée APRÈS les champs qu'elle confronte, et
+                        elle se recalcule à chaque frappe : l'employeur voit le
+                        dépassement pendant qu'il saisit, pas après avoir
+                        enregistré. */}
+                    <VerificationContrat
+                      codePays={codePaysModal}
+                      contrat={{
+                        contract_type: formData.contract_type,
+                        contract_end_date: formData.contract_end_date,
+                        contract_hours_per_month: formData.contract_hours_per_month,
+                        essai_jours: formData.essai_jours,
+                        essai_renouvele: formData.essai_renouvele,
+                        //  ⚠️ C'est `classification` qui porte le vocabulaire de
+                        //     la CCT (cadre, agent_maitrise, employe, ouvrier).
+                        //     `professional_category` porte des échelons de
+                        //     convention (« A1 », « B2 ») : le donner au contrôle
+                        //     d'essai le rendait aveugle pour tout le monde.
+                        classification: formData.classification,
+                      }}
+                    />
 
                     <div className="fiche-v2-field">
                       <label>

@@ -32,7 +32,14 @@ describe('le barème béninois est celui de la fiche, pas le défaut produit', (
     })
     expect(r.payable).toBe(false)
     expect(r.total).toBe(0)
-    expect(r.motif).toContain('pas un taux légal')
+    /*  🔴 ROUND 198 — LA PHRASE A CHANGÉ AVEC LE DÉFAUT.
+        ⚠️ Il n'y a plus de « valeur par défaut » à dénoncer : les 25/50 % ont
+           été retirés du barème de repli. S'excuser d'un chiffre qui n'existe
+           plus serait aussi faux que le chiffre. Le motif dit maintenant
+           l'état réel — rien n'est fixé, et le produit n'invente pas. */
+    expect(r.motif).toMatch(/ne sont pas fixés/i)
+    expect(r.motif).toMatch(/n’en invente pas/i)
+    expect(r.motif).not.toMatch(/25\s*\/\s*50/)
   })
 
   it('⚠️ sans taux horaire, rien n’est payé non plus', () => {

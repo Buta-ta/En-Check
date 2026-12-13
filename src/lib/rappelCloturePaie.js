@@ -395,6 +395,11 @@ export function calculerRappel({ semaine, dejaPaye = 0 } = {}) {
   }
 }
 
+const arrondiHeures = (v) => {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0
+}
+
 /**
  * L'état de clôture d'un bulletin — ce que l'écran doit dire avant d'émettre.
  *
@@ -405,16 +410,55 @@ export function calculerRappel({ semaine, dejaPaye = 0 } = {}) {
  *    · `inconnu`   — le calcul n'a pas été possible (pas de barème, pas de
  *                    jours) : on ne prétend rien.
  *
+ * ───────────────────────────────────────────────────────────────────────────
+ * 🔴 ROUND 198 — UNE DETTE NON CHIFFRÉE INTERDIT LE MOT « DÉFINITIF »
+ * ───────────────────────────────────────────────────────────────────────────
+ *
+ *   ⚠️ LE DÉFAUT, ET IL ÉTAIT SILENCIEUX. Cette fonction ne regardait QUE les
+ *      semaines à cheval. Un bulletin dont toutes les semaines tenaient dans le
+ *      mois était donc déclaré « complet » — même si des heures
+ *      complémentaires avaient été travaillées, étaient dues, et n'étaient pas
+ *      payées faute de taux. Le document disait « définitif » sur une dette
+ *      qu'il ne comptait pas.
+ *
+ *   ⚠️ POURQUOI CE N'EST PAS UN DÉTAIL D'AFFICHAGE. « Complet » n'est pas une
+ *      étiquette : c'est ce qui autorise à clôturer. Une paie close sur une
+ *      dette non comptée ne se rouvre pas toute seule, et personne ne saura
+ *      plus tard qu'il fallait la rouvrir.
+ *
+ *   ⚠️ ET LE DÉFAUT N'EST PAS « ON A OUBLIÉ DE PAYER ». Il est « on a dit que
+ *      tout était réglé ». La ligne en attente (voir `detteEnAttente.js`) rend
+ *      la dette visible ; cet état refuse de la déclarer soldée. Les deux vont
+ *      ensemble : l'un sans l'autre laisserait le problème entier.
+ *
  * @param {object} options
  * @param {object} options.decoupage  le retour de `decouperLeMois`
- * @returns {{etat: string, motif: string, semainesEnAttente: Array}}
+ * @param {object|null} [options.dette]  la valorisation des heures
+ *        complémentaires, ou directement `{ heuresEnAttente, motif }`.
+ *        Absent = aucune dette connue (comportement d'avant, intact).
+ * @returns {{etat: string, motif: string, semainesEnAttente: Array,
+ *            heuresEnAttente: number}}
  */
-export function etatDeCloture({ decoupage } = {}) {
+export function etatDeCloture({ decoupage, dette = null } = {}) {
+  /*  ⚠️ LA DETTE EST LUE AVANT LE DÉCOUPAGE, ET ELLE PASSE DEVANT.
+      Un bulletin qui ne peut pas établir son découpage ET qui porte une dette
+      doit dire la dette : c'est la seule des deux qui a un montant d'heures
+      et une réparation connue. */
+  const heuresEnAttente = arrondiHeures(
+    dette?.heuresEnAttente
+    ?? (dette?.payable === false ? dette?.heures : 0)
+    ?? 0,
+  )
+
   if (!decoupage) {
     return {
       etat: 'inconnu',
-      motif: 'Aucun découpage disponible : l’état de clôture ne peut pas être établi.',
+      motif: 'Aucun découpage disponible : l’état de clôture ne peut pas être établi.'
+        + (heuresEnAttente > 0
+          ? ` ${heuresEnAttente} h d’heures complémentaires restent par ailleurs à valoriser.`
+          : ''),
       semainesEnAttente: [],
+      heuresEnAttente,
     }
   }
 
@@ -423,10 +467,33 @@ export function etatDeCloture({ decoupage } = {}) {
   const enAttente = decoupage.semainesACheval.filter((s) => !s.calculable)
 
   if (enAttente.length === 0) {
+    /*  🔴 ROUND 198 — LE REFUS QUI COMPTE.
+        ⚠️ Aucune semaine ne déborde, MAIS une dette reste ouverte : le
+           bulletin n'est pas un solde. On ne dit pas « presque complet » —
+           on dit `provisoire`, le même mot que pour une semaine à cheval,
+           parce que la conséquence est la même : la paie n'est pas close. */
+    if (heuresEnAttente > 0) {
+      return {
+        etat: 'provisoire',
+        motif:
+          `${heuresEnAttente} h d’heures complémentaires restent à valoriser : `
+          + 'ce bulletin n’est pas un solde. Ces heures sont dues et apparaissent '
+          + 'sur le bulletin ; elles seront payées dès qu’un taux fondé sera établi.',
+        semainesEnAttente: [],
+        heuresEnAttente,
+        /*  ⚠️ La cause est nommée : « provisoire » peut venir d'une semaine à
+            cheval ou d'une dette non chiffrée, et ce ne sont pas les mêmes
+            gens qui réparent. */
+        causeProvisoire: 'heures_complementaires_non_valorisees',
+        motifDette: dette?.motif || null,
+      }
+    }
     return {
       etat: 'complet',
-      motif: 'Aucune semaine ne déborde du mois : ce bulletin est définitif.',
+      motif: 'Aucune semaine ne déborde du mois et aucune heure complémentaire '
+        + 'ne reste à valoriser : ce bulletin est définitif.',
       semainesEnAttente: [],
+      heuresEnAttente: 0,
     }
   }
 

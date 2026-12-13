@@ -8,7 +8,7 @@ import useEmployeePayslipIndicators from '../hooks/useEmployeePayslipIndicators'
 
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Footprints, Users, Plus, ArrowLeft, Search, Edit, Trash2, X, Save,
   Eye, EyeOff, Camera, Upload, QrCode, Clock, Share2, AlertTriangle,
@@ -16,7 +16,7 @@ import {
   Coffee, CalendarX,
   Briefcase, Hash, Mail, Phone, Building2, Shield, ListChecks,
   Key, Lock, UserCheck, UserX, Calendar, Heart, Globe, CreditCard,
-  FileText, Award, User, MapPin, Flag, Baby, Layers, Radio, ClipboardList, Network,
+  FileText, Award, User, MapPin, Flag, Baby, Layers, Radio, ClipboardList, Network, FolderOpen,
   LayoutDashboard, CalendarDays, CalendarOff, Timer, Wallet, Sparkles, Settings,
   Cpu, TrendingUp, Megaphone, Router, ScanFace, ShieldCheck, Bell, LogOut,
   Moon, Sun, ChevronLeft, ChevronRight,
@@ -1170,15 +1170,18 @@ export default function Employes() {
 
   if (loading || !minLoadingDone) {
     return (
-      <EmployesLoadingScreen
-        darkMode={darkMode}
-        dataReady={!loading}
-        etape={etapeChargement}
-        progression={progressionChargement}
-        nomEntreprise={admin?.selectedEnterprise?.name || ''}
-        onIntroDone={() => setMinLoadingDone(true)}
-        onSkip={() => setMinLoadingDone(true)}
-      />
+      <>
+        <EmployesLoadingScreen
+          darkMode={darkMode}
+          dataReady={!loading}
+          etape={etapeChargement}
+          progression={progressionChargement}
+          nomEntreprise={admin?.selectedEnterprise?.name || ''}
+          onIntroDone={() => setMinLoadingDone(true)}
+          onSkip={() => setMinLoadingDone(true)}
+        />
+        <Outlet />
+      </>
     )
   }
 
@@ -1568,9 +1571,14 @@ export default function Employes() {
                     </button>
                   )}
                   {vueActive === null && (
-                    <button type="button" className="ch-btn-contour" onClick={exporterCsv}>
-                      <FileText size={13} aria-hidden="true" /> Exporter
-                    </button>
+                    <>
+                      <button type="button" className="ch-btn-contour" onClick={exporterCsv}>
+                        <FileText size={13} aria-hidden="true" /> Exporter
+                      </button>
+                      <button type="button" className="ch-btn-contour" onClick={() => navigate(`/employes/coffre-rh${entrepriseActive?.id ? `?entreprise=${encodeURIComponent(entrepriseActive.id)}` : ''}`)}>
+                        <FolderOpen size={13} aria-hidden="true" /> Gestion documentaire
+                      </button>
+                    </>
                   )}
                 </div>
 
@@ -2587,6 +2595,7 @@ export default function Employes() {
           />
         )}
       </div>
+      <Outlet />
     </>
   )
 }

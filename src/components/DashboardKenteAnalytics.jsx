@@ -21,6 +21,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { insightPrescriptif } from '../lib/insightPrescriptif'
 import {
   Area,
   AreaChart,
@@ -264,6 +265,9 @@ export default function DashboardKenteAnalytics({
   // La case de la heatmap survolée (lecture dynamique jour × heure).
   const [survolHeat, setSurvolHeat] = useState(null)
   const [donnees, setDonnees] = useState(null)
+  /*  🧭 ROUND 194 (R7) — les signaux ouverts, pour l'insight prescriptif.
+      ⚠️ `null` = PAS ENCORE LU (ou lecture échouée), et surtout pas 0. */
+  const [signauxOuverts, setSignauxOuverts] = useState(null)
   const [echec, setEchec] = useState(false)
   const [chargement, setChargement] = useState(true)
   const [partageOuvert, setPartageOuvert] = useState(false)
@@ -468,13 +472,61 @@ export default function DashboardKenteAnalytics({
   const entreesJour = serie.length ? serie[serie.length - 1].entrees : 0
   const moy7 = Math.round(moyenne(serie.slice(-7).map((p) => p.entrees)))
 
-  const insight = useMemo(
+  /*  🧭 ROUND 194 (R7) — LIRE LES SIGNAUX POUR PRESCRIRE.
+      ⚠️ LECTURE SEULE, et une seule fois : `radar_signals` est déjà alimenté
+         par le cron. L'écran ne déclenche aucun détecteur.
+      ⚠️ En cas d'erreur, on laisse `signauxOuverts` à `null` : l'insight
+         retombe alors sur le texte descriptif. Mettre `[]` ferait dire
+         « aucun signal » alors qu'on n'a rien lu. */
+  useEffect(() => {
+    const entrepriseId = admin?.selectedEnterprise?.id || admin?.enterprise_id || null
+    if (!entrepriseId) return undefined
+    let vivant = true
+    supabase
+      .from('radar_signals')
+      .select('signal_code, severity')
+      .eq('enterprise_id', entrepriseId)
+      .eq('status', 'open')
+      .then(({ data, error }) => {
+        if (!vivant) return
+        setSignauxOuverts(error ? null : (Array.isArray(data) ? data : []))
+      })
+      .catch(() => { if (vivant) setSignauxOuverts(null) })
+    return () => { vivant = false }
+  }, [admin])
+
+  /*  Les lignes prescriptives. ⚠️ On ne compte QUE ce qu'on sait :
+      un signal absent des données n'est pas un zéro. */
+  const prescriptif = useMemo(() => {
+    if (!signauxOuverts) return null
+    const compter = (code) => signauxOuverts.filter((s) => s.signal_code === code).length
+    return insightPrescriptif({
+      salariesSansBadge: compter('salarie_silencieux') + compter('absence_non_declaree'),
+      bornesMuettes: compter('borne_muette'),
+      //  ⚠️ L'échéance n'est pas un signal : elle se déduit du jour du mois.
+      joursAvantEcheance: (() => {
+        const auj = new Date()
+        const echeance = new Date(auj.getFullYear(), auj.getMonth(), 10)
+        if (echeance < auj) echeance.setMonth(echeance.getMonth() + 1)
+        return Math.round((echeance - new Date(auj.getFullYear(), auj.getMonth(), auj.getDate())) / 86400000)
+      })(),
+      //  ⚠️ Le nombre d'heures à valider n'est pas dans les signaux : on ne
+      //     l'invente pas, et la ligne disparaît de l'insight.
+      heuresAValider: null,
+    })
+  }, [signauxOuverts])
+
+  const descriptif = useMemo(
     () =>
       donnees
         ? choisirInsight({ serie, heatmap, tendance: tendances, stats })
         : null,
     [donnees, serie, heatmap, tendances, stats],
   )
+
+  /*  ⚠️ LE REPLI EST EXPLICITE. Quand rien de prescriptif n'est su, l'ancien
+      insight descriptif reste — un vide se lirait comme une panne. */
+  const insight = prescriptif && prescriptif.lignes.length > 0 ? null : descriptif
   const prevision = useMemo(() => notePrevision({ heatmap, jours }), [heatmap, jours])
   const santeNote = useMemo(() => noteSante({ sante, serie }), [sante, serie])
 
@@ -829,7 +881,31 @@ export default function DashboardKenteAnalytics({
               <Sparkles size={13} />
               Insight du jour
             </span>
-            <p className="dk-hero-texte">{insight}</p>
+            {prescriptif && prescriptif.lignes.length > 0 ? (
+              /*  🧭 R7 — trois lignes à FAIRE, chacune vers son écran.
+                  ⚠️ Pas de phrase descriptive au-dessus : elle diluerait la
+                     prescription. L'insight descriptif reste le repli. */
+              <ul style={{ listStyle: 'none', margin: '6px 0 0', padding: 0, display: 'grid', gap: 6 }}>
+                {prescriptif.lignes.map((l) => (
+                  <li key={l.code}>
+                    <button
+                      type="button"
+                      onClick={() => { window.location.assign(l.route) }}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+                        textAlign: 'left', background: 'transparent', border: 'none',
+                        borderLeft: `3px solid ${l.gravite === 'critique' ? '#b91c1c' : '#b45309'}`,
+                        padding: '4px 8px', cursor: 'pointer', font: 'inherit', color: 'inherit',
+                      }}
+                    >
+                      {l.texte}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="dk-hero-texte">{insight}</p>
+            )}
             <span className="dk-hero-fil" aria-hidden="true" />
           </div>
         ),

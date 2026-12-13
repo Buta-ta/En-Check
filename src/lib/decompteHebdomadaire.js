@@ -45,13 +45,52 @@
 
 import { lundiDe } from '../services/plafondHebdomadaire'
 
-/** Barème de repli quand le pays n'en déclare aucun — jamais présenté comme légal. */
+/**
+ * Barème de repli quand le pays n'en déclare aucun.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * 🔴 ROUND 198 — LES 25 % / 50 % ONT ÉTÉ RETIRÉS, ET VOICI POURQUOI
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ CE QU'ILS ÉTAIENT. Deux taux choisis en interne, affichés quand la fiche
+ *    pays ne disait rien. `source: 'defaut_produit'` les étiquetait, et
+ *    `calculerRemunerationLegale` refusait de les VERSER — la garde existait,
+ *    et elle est conservée.
+ *
+ * ⚠️ CE QU'ILS N'ÉTAIENT PAS. Un barème. Et le problème n'était pas leur
+ *    étiquette, c'était leur VALEUR :
+ *      · le droit béninois fixe **12 % de la 41e à la 48e heure** et **35 %**
+ *        au-delà (loi 98-004, art. 147). 25 puis 50 ne sont ni l'un ni l'autre ;
+ *      · ils ne venaient d'aucun texte du dépôt. Appliqués à un pays dont on
+ *        n'a pas lu la fiche, ils produisaient un nombre crédible et faux ;
+ *      · et un chiffre faux qui s'affiche finit par se citer. « Le logiciel
+ *        dit 25 % » est une phrase qu'on entend, même quand l'écran précise
+ *        « valeur par défaut ».
+ *
+ * ⚠️ LA DÉCISION : LE SEUIL RESTE, LES TAUX PARTENT.
+ *    `seuilHebdo: 40` est la durée légale béninoise, écrite à l'article 142,
+ *    et `tranchesLegales` en a besoin pour DÉCOUPER une semaine. Ce n'est pas
+ *    un taux : c'est une frontière, et elle est vraie. Les taux, eux, valent
+ *    `null` — et un `null` ne se verse pas par accident.
+ *
+ * ⚠️ CE QUI SE PASSE ALORS. `calculerRemunerationLegale` refuse de payer,
+ *    comme avant, mais pour une raison plus honnête : il n'y a plus de valeur
+ *    à confondre avec un droit. Et la mention « valeurs par défaut du produit,
+ *    pas un taux légal » disparaît : il n'y a plus de valeur par défaut.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
 const BAREME_REPLI = Object.freeze({
   seuilHebdo: 40,
   palier1Jusqua: 48,
-  tauxPalier1: 25,
-  tauxPalier2: 50,
+  /*  ⚠️ `null` N'EST PAS « 0 % ». Zéro serait une règle (« la convention ne
+      majore rien ») ; `null` dit « aucune valeur n'est fixée ». Les confondre
+      ferait payer les heures supplémentaires au taux horaire nu. */
+  tauxPalier1: null,
+  tauxPalier2: null,
   source: 'defaut_produit',
+  motif: 'Aucun barème lu pour ce pays : les taux de majoration ne sont pas fixés '
+    + 'par le produit. Rien n’est versé tant que la fiche pays (ou une décision '
+    + 'd’entreprise) n’en fixe pas.',
 })
 
 /**
@@ -95,6 +134,108 @@ export function baremeHebdomadaire(reglesHS = []) {
     tauxPalier2: Number(majoration2.valeur),
     source: 'pays',
     article: majoration1.article || null,
+  }
+}
+
+/**
+ * Découpe une semaine en TROIS tranches, pour un salarié à durée contractuelle.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * 🔴 POURQUOI CETTE FONCTION EXISTE — ET CE QU'ELLE CHANGE
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ *   Avant elle, `tranchesLegales` appliquait le seuil légal de 40 h à TOUT LE
+ *   MONDE. Un salarié à 20 h/semaine qui travaillait 30 h voyait 30 h
+ *   « normales » : ses 10 heures au-delà du contrat n'existaient nulle part.
+ *   Et à 42 h, il lui était compté 2 heures supplémentaires alors que 22 h
+ *   séparaient sa semaine de son contrat.
+ *
+ *   Le droit béninois distingue pourtant deux choses (arrêté n° 469 du
+ *   31/12/2004, art. 5) :
+ *     · les heures COMPLÉMENTAIRES, entre la durée contractuelle et la durée
+ *       légale — plafonnées au dixième du contrat ;
+ *     · les heures SUPPLÉMENTAIRES, au-delà de la durée légale (art. 142).
+ *
+ *   ⚠️ CE QUE CETTE FONCTION NE FAIT PAS : elle ne valorise RIEN. Le taux des
+ *      heures complémentaires n'est fixé par aucun texte national — il relève
+ *      de la convention collective de branche, donc d'un paramètre
+ *      d'entreprise. Elle rend les heures, jamais un montant.
+ *
+ * @param {object} options
+ * @param {number} options.heuresTravaillees  total de la semaine, en heures
+ * @param {number|null} options.heuresContractuelles  durée du contrat, en h/semaine
+ *        `null` ou absent = contrat à temps plein → aucune heure complémentaire
+ * @param {object} options.bareme  sortie de `baremeHebdomadaire` (pour le légal)
+ * @returns {object}
+ */
+export function tranchesContractuelles({
+  heuresTravaillees = 0,
+  heuresContractuelles = null,
+  bareme = null,
+} = {}) {
+  const b = { ...BAREME_REPLI, ...(bareme || {}) }
+  const legal = Number(b.seuilHebdo)
+  const total = Number.isFinite(Number(heuresTravaillees))
+    ? Math.max(0, Number(heuresTravaillees))
+    : 0
+  const contrat = Number(heuresContractuelles)
+
+  //  ── Pas de durée contractuelle connue : on ne devine pas. ─────────────
+  //  ⚠️ `null` n'est pas `0`. Traiter l'absence comme un temps partiel de
+  //     zéro heure ferait de TOUTE la semaine des heures complémentaires.
+  const contratConnu = Number.isFinite(contrat) && contrat > 0
+  //  ⚠️ « INFÉRIEURE D'UN CINQUIÈME AU MOINS » (loi 2017-05, art. 14) : sur une
+  //     base de 40 h, cela veut dire 32 h ou MOINS. Un contrat de 35 h n'est
+  //     donc pas un temps partiel, et le seuil de 40 h continue de s'y
+  //     appliquer. Écrire `contrat < legal` aurait fait de 39 h un temps
+  //     partiel — c'est l'erreur que le module contratTravail documente déjà,
+  //     et je l'ai refaite ici avant que le banc ne la rattrape.
+  const estTempsPartiel = contratConnu && contrat <= legal * (4 / 5)
+
+  //  ⚠️ Le seuil des heures supplémentaires est TOUJOURS la durée légale —
+  //     y compris pour un temps partiel. Ce qui change pour lui, c'est
+  //     qu'une tranche COMPLÉMENTAIRE s'intercale entre son contrat et ce
+  //     seuil. Un contrat déclaré au-delà du légal n'y change rien.
+  const supplementaires = Math.max(0, total - legal)
+  const complementaires = estTempsPartiel
+    //  Entre le contrat et le mur légal. Le mur n'est jamais franchi par
+    //  cette tranche : ce qui le dépasse est supplémentaire.
+    ? Math.max(0, Math.min(total, legal) - contrat)
+    : 0
+
+  //  ── Le plafond du dixième (arrêté 469, art. 5) ────────────────────────
+  const plafondDixieme = estTempsPartiel
+    ? Math.round(contrat * 0.1 * 100) / 100
+    : null
+  const depassementDixieme = plafondDixieme === null
+    ? 0
+    : Math.max(0, Math.round((complementaires - plafondDixieme) * 100) / 100)
+
+  //  ── Le mur : les heures complémentaires ne peuvent ATTEINDRE le légal ──
+  const murAtteint = estTempsPartiel && total >= legal
+
+  return {
+    total,
+    heuresContractuelles: contratConnu ? contrat : null,
+    heuresContractuellesConnues: contratConnu,
+    estTempsPartiel,
+    normales: estTempsPartiel
+      ? Math.min(total, contrat)
+      : Math.min(total, legal),
+    complementaires: Math.round(complementaires * 100) / 100,
+    supplementaires: Math.round(supplementaires * 100) / 100,
+    plafondDixieme,
+    depassementDixieme,
+    murAtteint,
+    /**
+     * ⚠️ `true` quand la durée contractuelle manque. L'écran doit alors DIRE
+     *    qu'il applique la durée légale faute de mieux — pas laisser croire
+     *    que le contrat est à temps plein.
+     */
+    contratManquant: !contratConnu,
+    /** Le taux des heures complémentaires n'est pas une donnée nationale. */
+    tauxComplementairesFixeParLaLoi: false,
+    sourceComplementaires: 'arrêté 469 du 31/12/2004, art. 5',
   }
 }
 
@@ -149,7 +290,11 @@ export function tranchesLegales(heuresTravaillees, bareme) {
  * @param {object} options.bareme           sortie de `baremeHebdomadaire`
  * @returns {object} constat par semaine + total
  */
-export function controlerSemaines({ jours = [], bareme = null } = {}) {
+export function controlerSemaines({
+  jours = [],
+  bareme = null,
+  heuresContractuelles = null,
+} = {}) {
   const b = { ...BAREME_REPLI, ...(bareme || {}) }
 
   //  Regroupement par semaine lundi → dimanche, via la primitive existante.
@@ -168,6 +313,10 @@ export function controlerSemaines({ jours = [], bareme = null } = {}) {
   let totalSupp = 0
   let totalPalier1 = 0
   let totalPalier2 = 0
+  let totalComplementaires = 0
+  let totalDepassementDixieme = 0
+  let semainesAuMur = 0
+  let semainesHorsPlafond = 0
 
   //  Ordre chronologique : un constat qui saute d'une semaine à l'autre est
   //  illisible, et le tri d'un Map dépend de l'ordre d'insertion.
@@ -177,9 +326,21 @@ export function controlerSemaines({ jours = [], bareme = null } = {}) {
     const s = parSemaine.get(lundi)
     const heures = s.secondes / 3600
     const t = tranchesLegales(heures, b)
+    //  ⚖️ La découpe contractuelle, à côté de la découpe légale — jamais à sa
+    //  place : `t` continue d'alimenter la paie telle qu'elle est calculée
+    //  aujourd'hui, `c` dit ce que le CONTRAT change à la lecture.
+    const c = tranchesContractuelles({
+      heuresTravaillees: heures,
+      heuresContractuelles,
+      bareme: b,
+    })
     totalSupp += t.heuresSupp
     totalPalier1 += t.palier1
     totalPalier2 += t.palier2
+    totalComplementaires += c.complementaires
+    totalDepassementDixieme += c.depassementDixieme
+    if (c.murAtteint) semainesAuMur += 1
+    if (c.depassementDixieme > 0) semainesHorsPlafond += 1
     semaines.push({
       lundi,
       heuresTravaillees: heures,
@@ -189,6 +350,8 @@ export function controlerSemaines({ jours = [], bareme = null } = {}) {
       palier2: t.palier2,
       heuresSupp: t.heuresSupp,
       tauxParTranche: t.tauxParTranche,
+      //  ── ce que le contrat ajoute au constat ──
+      contractuel: c,
     })
   }
 
@@ -199,6 +362,21 @@ export function controlerSemaines({ jours = [], bareme = null } = {}) {
       heuresSupp: totalSupp,
       palier1: totalPalier1,
       palier2: totalPalier2,
+      //  ⚠️ Ces trois-là ne sont PAS de la paie : ils comptent des heures que
+      //     le produit ne sait pas valoriser, et un franchissement de plafond
+      //     qui engage la responsabilité de l'employeur.
+      heuresComplementaires: Math.round(totalComplementaires * 100) / 100,
+      depassementDixieme: Math.round(totalDepassementDixieme * 100) / 100,
+      semainesHorsPlafond,
+      semainesAuMur,
+    },
+    contrat: {
+      heuresContractuelles: heuresContractuelles ?? null,
+      connu: Number.isFinite(Number(heuresContractuelles)) && Number(heuresContractuelles) > 0,
+      tempsPartiel: semaines.some((s) => s.contractuel?.estTempsPartiel),
+      //  Le taux des heures complémentaires n'est pas dans la loi.
+      tauxComplementairesConnu: false,
+      source: 'arrêté 469 du 31/12/2004, art. 5',
     },
   }
 }
@@ -324,8 +502,12 @@ export function calculerRemunerationLegale({ jours = [], bareme = null, tauxHora
   if (b.source !== 'pays') {
     return {
       payable: false,
-      motif: 'Aucun barème légal pour ce pays : les 25/50 % sont les valeurs par '
-        + 'défaut du produit, pas un taux légal. Rien n’est versé.',
+      /*  🔴 ROUND 198 — LA PHRASE A CHANGÉ PARCE QUE LE DÉFAUT A CHANGÉ.
+          ⚠️ Il n'y a plus de « valeurs par défaut » à dénoncer : il n'y en a
+             plus. Le motif dit donc l'état réel — rien n'est fixé — au lieu de
+             s'excuser d'un chiffre qui n'existe plus. */
+      motif: 'Aucun barème lu pour ce pays : les taux de majoration ne sont pas '
+        + 'fixés. Le produit n’en invente pas. Rien n’est versé.',
       bareme: b,
       lignes: [],
       total: 0,

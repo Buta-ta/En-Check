@@ -121,6 +121,64 @@ pourtant **11 heures**, valeur identique dans les 4 entreprises au même horodat
 comportement n'est pas de bloquer : c'est de dire « aucun texte béninois ne fixe cette
 règle — fixez la vôtre ».
 
+### Temps 6 bis — L'ÉCHELLE DES SOURCES, et sa marche que le droit n'avait pas
+
+**Décision fondatrice (24 octobre 2026).** Le principe de construction, désormais
+opposable pour **tout** ce qui se développe, quel que soit le pays :
+
+```
+1. LA LOI DU PAYS          → on cherche le texte national
+2. LES CONVENTIONS         → puis les conventions collectives
+3. NI L'UN NI L'AUTRE ?    → on regarde comment le marché a résolu le problème
+                             (France, Europe, Afrique)
+4. ON S'EN INSPIRE         → on retient une solution, on ne l'invente pas
+5. + LA FLEXIBILITÉ        → l'entreprise crée sa propre règle, tracée
+```
+
+Implémenté dans `src/lib/echelleDesSources.js` (17 tests).
+
+**⚠️ La distinction qui fait tenir l'échelle, et qu'il faut lire deux fois.**
+
+Les marches **1 et 2** produisent une **règle de droit** : opposable, citable à un
+contrôle, pourvue d'un article.
+
+Les marches **3, 4 et 5** ne produisent **jamais** une règle de droit. Elles produisent
+une **valeur de travail** — un point de départ raisonnable, choisi parce qu'il n'a pas
+été inventé dans le vide, et qui reste une décision d'entreprise.
+
+Si « le marché » devenait une nature de source au même rang que la loi, on aurait créé
+une **troisième autorité qui n'existe dans aucun système juridique**. Un contrôleur
+demanderait « de quel texte ? » et il n'y aurait pas de texte — seulement la pratique
+d'un concurrent. Ce serait exactement la règle fictive qu'on veut éviter, **avec en plus
+l'apparence du sérieux**. C'est pour cela que :
+
+- `PORTEE_MARCHE[MARCHE.MARCHE].fondementDroit === false` et `natureDonnee === null` ;
+- une valeur inspirée s'enregistre sous nature **`entreprise`**, jamais `marche` ;
+- son origine (quel pays, quel produit) est une **trace** dans le motif, pas une
+  autorité qu'on cite comme un article.
+
+**⚠️ Une inspiration sans origine nommée est refusée.** Sans elle, la valeur n'a aucun
+avantage sur un chiffre tiré au hasard — et elle prétend le contraire.
+
+**Le cas qui a motivé l'échelle, et qui montre où était le trou.** Le taux de majoration
+des heures complémentaires (Bénin) :
+
+| Marche | Résultat mesuré |
+| --- | --- |
+| 1. Loi | ❌ Aucun texte national ne le fixe — c'est **dit** par la fiche (`ne_dit_pas`) |
+| 2. Convention | ⚠️ Relève de la convention de branche — variable, à saisir |
+| 3-4. Marché | ✅ C'est ici que se place la recherche comparative, **et elle n'était pas faite** |
+| 5. Entreprise | ✅ Le taux est saisissable depuis le round 191 |
+
+Le produit savait donc faire les marches 1, 2 et 5 — et **sautait la 3 et la 4**. Quand
+une entreprise n'avait ni loi ni convention, elle n'avait aucun point de départ et
+devait saisir un chiffre au hasard, ou recopier ce qu'un concurrent lui dit. La marche 4
+comble ce vide — sans jamais se faire passer pour du droit.
+
+**⚠️ Ce que l'échelle ne fait pas.** Elle ne cherche pas les textes (travail humain, tracé
+ci-dessus) et ne juge pas la qualité d'une source (`socleJuridique.js`). Elle dit une
+seule chose : **à quelle marche on est, et donc ce que la règle a le droit de dire.**
+
 ---
 
 ## 3. Ce qui est VRAIMENT réutilisable, et où c'est

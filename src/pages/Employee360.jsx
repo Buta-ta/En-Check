@@ -24,15 +24,14 @@ import EmployesLoadingScreen, { EMPLOYES_INTRO_MS } from '../components/Employes
 import { useTheme } from '../contexts/ThemeContext'
 import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
-import EmployeeChangeHistory from '../components/EmployeeChangeHistory'
-import EmployeeDocumentsSection from '../components/EmployeeDocumentsSection'
-import EmployeeProfileCorrectionAdminSection from '../components/EmployeeProfileCorrectionAdminSection'
+import EmployeeChangeHistoryModal from '../components/EmployeeChangeHistoryModal'
+import EmployeeHrDocumentsHub from './EmployeeHrDocumentsHub'
 import BadgeEmploye from '../components/BadgeEmploye'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import {
   AlertTriangle, ArrowLeft, CalendarRange, ChevronLeft, ChevronRight,
-  Clock, Coffee, Globe, IdCard, LogIn, LogOut, Mail, Phone, QrCode,
+  Clock, Coffee, FolderOpen, Globe, IdCard, LogIn, LogOut, Mail, Phone, QrCode,
   Timer, UserCog, UserRound,
 } from 'lucide-react'
 import {
@@ -42,6 +41,8 @@ import { initialesDe } from '../utils/initiales'
 import { ETAPES_CHARGEMENT_FICHE } from '../constants/employee360LoadingSteps'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import AlerteHebdoCard from '../components/AlerteHebdoCard'
+import EcheancesContratCard from '../components/EcheancesContratCard'
+import { echeancesDuContrat } from '../lib/echeancesContrat'
 import ControleIndisponible from '../components/ControleIndisponible'
 import ReglesTempsTravail from '../components/ReglesTempsTravail'
 import { __internal, calculateEmployeeHours } from '../services/hoursCalculator'
@@ -241,6 +242,8 @@ export default function Employee360() {
   const [parametres] = useSearchParams()
   const [modalFiche, setModalFiche] = useState(() => parametres.get('completer') === '1')
   const [historiqueRevision, setHistoriqueRevision] = useState(0)
+  const [documentsRhOuvert, setDocumentsRhOuvert] = useState(false)
+  const fermerDocumentsRh = useCallback(() => setDocumentsRhOuvert(false), [])
   const [badgeOuvert, setBadgeOuvert] = useState(false)
   const [periode, setPeriode] = useState('mois') // « mois » | « annee » — le sélecteur de l'activité
   const rechargementRef = useRef(0)
@@ -974,6 +977,16 @@ suivre('taches',
             <button type="button" className="e360-bouton" onClick={() => setModalFiche(true)}>
               <UserCog size={14} /> Modifier
             </button>
+            <button
+              type="button"
+              className="e360-bouton"
+              onClick={() => setDocumentsRhOuvert(true)}
+              aria-haspopup="dialog"
+              aria-expanded={documentsRhOuvert}
+              disabled={!employee}
+            >
+              <FolderOpen size={14} /> Documents RH
+            </button>
             {employee?.qr_token && (
               <button type="button" className="e360-bouton is-primaire" onClick={() => setBadgeOuvert(true)}>
                 <QrCode size={14} /> Badge QR
@@ -1131,6 +1144,17 @@ suivre('taches',
                   Les deux ne s'affichent jamais ensemble : le composant rend
                   `null` dès que le contrôle a été évalué. */}
               <AlerteHebdoCard plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo} />
+              {/*  ⏰ ROUGE 6 — LE TERME ET L'ESSAI.
+                  ⚠️ La carte lit la fiche du salarié, pas le calcul de paie :
+                     une échéance ne dépend pas d'un bulletin. Et elle n'est
+                     rendue que si elle a quelque chose à dire — un CDI sans
+                     essai ne produit aucune carte. */}
+              <EcheancesContratCard {...echeancesDuContrat({
+                contract_type: employee?.contract_type,
+                contract_end_date: employee?.contract_end_date,
+                essai_jours: employee?.essai_jours,
+                hire_date: employee?.hire_date,
+              })} />
               <ControleIndisponible plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo} />
               <section className="e360-carte e360-carte--sable" aria-label="Activité sur la période">
                 <h3 className="e360-carte-titre">
@@ -1381,18 +1405,10 @@ suivre('taches',
                 )}
               </section>
 
-              <EmployeeChangeHistory
+              <EmployeeChangeHistoryModal
                 employeeId={employee?.id}
                 timezone={entreprise?.timezone}
                 refreshKey={historiqueRevision}
-              />
-
-              <EmployeeProfileCorrectionAdminSection employeeId={employee?.id} />
-
-              <EmployeeDocumentsSection
-                employeeId={employee?.id}
-                enterpriseId={employee?.enterprise_id}
-                adminId={admin?.id}
               />
 
               {d.modules.taches && (
@@ -1459,6 +1475,18 @@ suivre('taches',
             setHistoriqueRevision((value) => value + 1)
             if (entreprise) charger(employee, entreprise)
           }}
+        />
+      )}
+
+      {documentsRhOuvert && employee && (
+        <EmployeeHrDocumentsHub
+          key={employee.id}
+          enterpriseId={employee.enterprise_id}
+          initialEmployeeId={employee.id}
+          initialTab="documents"
+          adminId={admin?.id}
+          enterpriseCountryCode={entreprise?.country_code}
+          onClose={fermerDocumentsRh}
         />
       )}
 

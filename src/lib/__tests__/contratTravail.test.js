@@ -22,6 +22,8 @@ import {
   controlerContrat,
   seuilPourCeSalarie,
   echeanceCDD,
+  heuresHebdomadairesDepuisMensuel,
+  categorieEssaiDepuisClassification,
 } from '../contratTravail'
 
 /*  ═══════════════════════════════════════════════════════════════════════════
@@ -202,7 +204,16 @@ describe('controlerContrat', () => {
     const alerte = c.alertes.find((a) => a.niveau === 'a_calculer')
     expect(alerte).toBeTruthy()
     expect(alerte.texte).toContain('COMPLÉMENTAIRES')
-    expect(alerte.texte).toContain('ne les paie pas')
+    /*  🔴 ROUND 191 — CE TEST FIGEAIT UNE PHRASE DEVENUE FAUSSE.
+        Il exigeait « ne les paie pas ». Depuis que le taux peut être saisi
+        avec sa source et son article, le produit PEUT les valoriser — et il
+        le fait quand le taux existe. Ce qui reste vrai, c'est le DÉFAUT : sans
+        taux renseigné, les heures sont comptées sans être valorisées.
+        ⚠️ On vérifie donc le fait, pas la formule : ni l'un ni l'autre ne
+        doit prétendre qu'aucun taux n'existe quelque part. */
+    expect(alerte.texte).toContain('Aucun texte national ne fixe leur majoration')
+    expect(alerte.texte).toContain('les compte sans les valoriser')
+    expect(alerte.texte).not.toContain('n’est pas dans la fiche')
   })
 
   it('un temps plein ne déclenche PAS cette alerte', () => {
@@ -254,5 +265,124 @@ describe('la liste des types reste alignée sur l’écran', () => {
     for (const t of ['CDI', 'CDD', 'Stage', 'Interim', 'Apprentissage', 'Freelance']) {
       expect(TYPES_CONTRAT[t], `type ${t} absent`).toBeTruthy()
     }
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUND 190 — LA CONVERSION MENSUEL → HEBDO, EN UN SEUL ENDROIT
+// ═══════════════════════════════════════════════════════════════════════════
+// Cette fonction était recopiée à quatre endroits. Ces tests existent pour
+// qu'elle reste unique et pour fixer ce qu'elle REFUSE : ce n'est pas une
+// division, c'est la porte par laquelle une erreur d'unité deviendrait une
+// erreur de droit.
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('heuresHebdomadairesDepuisMensuel — l’unité du contrat', () => {
+  it('la semaine légale de 40 h fait 173,33 h par mois', () => {
+    expect(heuresHebdomadairesDepuisMensuel(173.33)).toBe(40)
+  })
+
+  it('un mi-temps de 20 h fait 86,67 h par mois', () => {
+    expect(heuresHebdomadairesDepuisMensuel(86.67)).toBe(20)
+  })
+
+  it('arrondit au centième, jamais au-delà', () => {
+    const h = heuresHebdomadairesDepuisMensuel(100)
+    expect(h).toBe(23.08)
+    expect(String(h).split('.')[1].length).toBeLessThanOrEqual(2)
+  })
+
+  it('⚠️ zéro n’est PAS un temps plein : c’est une absence de durée', () => {
+    //  0 h par mois = null. Rendre 0 ferait dire au produit « 0 h de contrat »
+    //  et rendrait toute heure complémentaire — un contresens.
+    expect(heuresHebdomadairesDepuisMensuel(0)).toBeNull()
+  })
+
+  it('null, undefined, NaN, chaîne vide et négatif valent null', () => {
+    for (const v of [null, undefined, NaN, '', 'abc', -10]) {
+      expect(heuresHebdomadairesDepuisMensuel(v)).toBeNull()
+    }
+  })
+
+  it('accepte une chaîne numérique — la base rend parfois du texte', () => {
+    expect(heuresHebdomadairesDepuisMensuel('173.33')).toBe(40)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ ROUGE 4 — LE PONT ENTRE LA FICHE ET LA CCT
+// ═══════════════════════════════════════════════════════════════════════════
+// La fiche enregistre cinq classifications ; la CCT raisonne en trois
+// catégories d'essai. Aucun code ne faisait le pont : tout contrôle d'essai
+// lancé depuis un vrai salarié tombait sur « catégorie non renseignée » et ne
+// vérifiait donc RIEN. Ces tests fixent la traduction et ses refus.
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('categorieEssaiDepuisClassification — le vocabulaire de la fiche', () => {
+  it('employé et ouvrier suivent l’art. 21 : un mois, donc 30 jours', () => {
+    expect(categorieEssaiDepuisClassification('employe')).toBe('execution')
+    expect(categorieEssaiDepuisClassification('ouvrier')).toBe('execution')
+  })
+
+  it('cadre et agent de maîtrise : trois mois, donc 90 jours', () => {
+    expect(categorieEssaiDepuisClassification('cadre')).toBe('maitrise')
+    expect(categorieEssaiDepuisClassification('agent_maitrise')).toBe('maitrise')
+  })
+
+  it('accepte les libellés de la CCT tels quels — un import peut les porter', () => {
+    expect(categorieEssaiDepuisClassification('execution')).toBe('execution')
+    expect(categorieEssaiDepuisClassification('occasionnel')).toBe('occasionnel')
+  })
+
+  it('tolère la casse et les espaces', () => {
+    expect(categorieEssaiDepuisClassification('  CADRE ')).toBe('maitrise')
+  })
+
+  it('⚠️ un stagiaire n’a pas d’essai au sens de la CCT : null, pas une catégorie inventée', () => {
+    expect(categorieEssaiDepuisClassification('stagiaire')).toBeNull()
+  })
+
+  it('un échelon de convention (A1) ne devient pas une catégorie d’essai', () => {
+    for (const v of ['A1', 'B2', 'C4', '', null, undefined, 'inconnu']) {
+      expect(categorieEssaiDepuisClassification(v)).toBeNull()
+    }
+  })
+})
+
+describe('controlerContrat branche enfin l’essai sur la fiche', () => {
+  it('120 jours pour un employé classé « employe » : dépassement nommé', () => {
+    const r = controlerContrat({
+      codePays: 'BJ',
+      contrat: { contract_type: 'CDI', essai_jours: 120, classification: 'employe' },
+    })
+    expect(r.manques.length).toBeGreaterThan(0)
+    const essai = r.manques.find((m) => m.champ === 'essai_jours')
+    expect(essai).toBeTruthy()
+    expect(essai.texte).toMatch(/jours de trop/)
+  })
+
+  it('un stagiaire classé « stagiaire » reste NON VÉRIFIÉ, pas conforme', () => {
+    const r = controlerContrat({
+      codePays: 'BJ',
+      contrat: { contract_type: 'Stage', essai_jours: 90, classification: 'stagiaire' },
+    })
+    //  ⚠️ Le contrôle ne peut pas choisir une limite qui ne le concerne pas :
+    //     il le dit (`conforme: null` → alerte « inconnu »).
+    expect(r.manques.find((m) => m.champ === 'essai_jours')).toBeUndefined()
+    expect(r.alertes.some((a) => a.niveau === 'inconnu')).toBe(true)
+  })
+
+  it('une `categorie` explicite reste prioritaire sur la classification', () => {
+    const r = controlerContrat({
+      codePays: 'BJ',
+      contrat: {
+        contract_type: 'CDI', essai_jours: 90,
+        classification: 'employe', categorie: 'maitrise',
+      },
+    })
+    //  90 jours sont légaux pour un cadre, pas pour un employé : c'est la
+    //  catégorie explicite qui doit gagner, sinon l'appelant ne peut plus rien
+    //  contrôler finement.
+    expect(r.manques.find((m) => m.champ === 'essai_jours')).toBeUndefined()
   })
 })

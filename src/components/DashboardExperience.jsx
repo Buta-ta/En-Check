@@ -355,6 +355,11 @@ export default function DashboardExperience({
       items: [
         { label: 'Rapports', icon: FileText, path: '/rapports', show: true },
         { label: 'Prédictions', icon: Sparkles, path: '/predictions', show: isSuperAdmin || modulePredictions, tabKey: 'PREDICTIONS' },
+        /*  🛡️ ROUND 194 — les signaux sont VISIBLES. L'audit relevait qu'aucune
+            page ne lisait `radar_signals` ; sept détecteurs écrivaient dans le
+            vide. ⚠️ Toujours visible : un signal qu'on ne peut pas trouver est
+            un signal qui n'existe pas. */
+        { label: 'Signaux', icon: Bell, path: '/signaux', show: true },
       ],
     },
     {

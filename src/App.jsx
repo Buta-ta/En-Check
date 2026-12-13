@@ -1,3 +1,5 @@
+import Signaux from './pages/Signaux'
+import Documentation from './pages/Documentation'
 import AdminMfaRequired from './pages/AdminMfaRequired'
 import { redirectForMfaObligation } from './services/adminMfaObligation'
 import { adminPasswordChangeRequired } from './services/adminPasswordCheckpoint'
@@ -60,6 +62,7 @@ import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
 import SocleJuridique from './pages/SocleJuridique'
+import Contrat from './pages/Contrat'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
@@ -73,6 +76,7 @@ import EmployeeInformations from './pages/employee/EmployeeInformations'
 import EmployeeAmo from './pages/employee/EmployeeAmo'
 import EmployeeHistorique from './pages/employee/EmployeeHistorique'
 import EmployeeDocuments from './pages/employee/EmployeeDocuments'
+import EmployeeHrDocumentsHub from './pages/EmployeeHrDocumentsHub'
 import Predictions from './pages/Predictions'
 import AiConnectionTest from './pages/AiConnectionTest'
 import AssistantDock from './components/AssistantDock'
@@ -289,10 +293,31 @@ function App() {
             <AdminRoute>
               <Employes />
             </AdminRoute>
-          } />
+          }>
+            <Route path="coffre-rh" element={<EmployeeHrDocumentsHub />} />
+          </Route>
           <Route path="/employes/:id" element={
             <AdminRoute>
               <Employee360 />
+            </AdminRoute>
+          } />
+          {/*  ⚖️ ROUGE 3 — LA PAGE CONTRAT UNIQUE.
+               ⚠️ Elle ne crée aucune donnée : elle lit la fiche salarié et
+                  son profil de paie, et les confronte ensemble à la fiche
+                  pays. C'est la première page qui réunit le type, le terme,
+                  l'essai et la durée — trois écrans qui ne se parlaient pas.
+               ⚠️ Ouverte à l'admin d'entreprise comme au super-admin : c'est
+                  une page de constat, pas un réglage. */}
+          <Route path="/contrat/:id" element={
+            <AdminRoute>
+              <Contrat />
+            </AdminRoute>
+          } />
+          {/*  ⏰ ROUGE 6 — LA LISTE DES ÉCHÉANCES.
+               Même page, sans identifiant : le bandeau devient le contenu. */}
+          <Route path="/contrats" element={
+            <AdminRoute>
+              <Contrat />
             </AdminRoute>
           } />
           <Route path="/pointages" element={
@@ -386,6 +411,25 @@ function App() {
           {/* Les fiches de paie vivent dans la coque « Paie & fiscalité » :
               l’ancienne adresse reste utilisable, elle ouvre le bon onglet. */}
           <Route path="/fiches-paie" element={<Navigate to="/paie?onglet=fiches" replace />} />
+
+          {/*  🛡️ ROUND 194 — R1-fin : la page des signaux, en LECTURE SEULE.
+               ⚠️ Sans elle, sept détecteurs produisent des signaux que personne
+               ne lit — une bouteille à la mer mieux remplie. */}
+          <Route path="/signaux" element={
+            <AdminRoute>
+              <Signaux />
+            </AdminRoute>
+          } />
+          {/*  📚 LA PAGE DE DOCUMENTATION.
+               ⚠️ Accessible à tout compte connecté : c'est une explication du
+               produit, pas une donnée d'entreprise. La garder derrière un rôle
+               obligerait un administrateur à demander la réponse à quelqu'un
+               d'autre pour comprendre son propre écran. */}
+          <Route path="/documentation" element={
+            <AdminRoute>
+              <Documentation />
+            </AdminRoute>
+          } />
           {/* La paie et la fiscalité ne font plus qu'une page.
               L'ancienne route reste vivante pour les liens déjà partagés. */}
           <Route path="/paie" element={
