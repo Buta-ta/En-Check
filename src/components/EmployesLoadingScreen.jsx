@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import EnCheckBrandMark from './EnCheckBrandMark'
+import CarteCouvertureChargement from './loading/CarteCouvertureChargement'
 import './EmployesLoadingScreen.css'
 
 // Durée plancher de la scène : le temps de la voir, pas plus.
@@ -46,6 +47,7 @@ export const ETAPES_CHARGEMENT_EMPLOYES = [
 
 export default function EmployesLoadingScreen({
   darkMode = false,
+  carteGeographique = false,
   onSkip,
   onIntroDone,
   dataReady = false,
@@ -152,13 +154,14 @@ export default function EmployesLoadingScreen({
 
   return (
     <section
-      className="emp-loading-shell"
+      className={`emp-loading-shell${carteGeographique ? ' emp-loading-shell--map' : ''}`}
       data-theme={darkMode ? 'dark' : 'light'}
       role="status"
       aria-live="polite"
       aria-busy={!dataReady}
       aria-label={legende}
     >
+      {carteGeographique && <CarteCouvertureChargement />}
       <div className="emp-loading-card">
         <header className="emp-loading-header">
           <div className="emp-loading-brand">

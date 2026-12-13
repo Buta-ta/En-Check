@@ -1,0 +1,93 @@
+/* Carte vivante validée : papier, encre douce, cuivre. Le décor ne capte
+   aucun geste et ne participe pas au calcul de la hauteur de chargement. */
+.emp-loading-map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.emp-loading-map-world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: translateX(32%) scale(1.4);
+  transform-origin: center;
+}
+.emp-loading-map-land {
+  color: var(--charte-douce);
+  opacity: 0.42;
+}
+.emp-loading-map-dot { fill: var(--charte-douce); }
+.emp-loading-map-dot--covered { fill: var(--charte-aplat); }
+.emp-loading-map-countries {
+  color: var(--charte-aplat);
+  animation: emp-carte-respiration 5s ease-in-out infinite;
+}
+.emp-loading-map-pin { fill: var(--charte-aplat); }
+.emp-loading-map-ring {
+  fill: none;
+  stroke: var(--charte-aplat);
+  stroke-width: 1;
+  opacity: 0.6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: emp-carte-ondes 5s ease-in-out infinite;
+}
+.emp-loading-map-ring--outer { opacity: 0.3; }
+.emp-loading-map text {
+  fill: var(--charte-texte);
+  font-family: var(--charte-police);
+  font-size: 12px;
+  font-weight: 600;
+}
+@keyframes emp-carte-respiration {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+@keyframes emp-carte-ondes {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.22); }
+}
+/* Variante locale : Planning, Pauses et les autres écrans qui empruntent
+   EmployesLoadingScreen ne changent pas d'apparence. */
+.emp-loading-shell.emp-loading-shell--map {
+  position: relative;
+  isolation: isolate;
+  padding: var(--charte-espace-6) var(--charte-espace-5);
+}
+.emp-loading-shell--map .emp-loading-card {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  outline: 1px solid var(--charte-encre);
+  outline-offset: 3px;
+  box-shadow: 8px 8px 0 var(--charte-encre);
+}
+.emp-loading-shell--map .emp-loading-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .emp-loading-shell.emp-loading-shell--map {
+    padding: var(--charte-espace-6) var(--charte-espace-4);
+  }
+  .emp-loading-map-world {
+    /* Le fond est recadré, jamais déformé ; la carte de chargement garde
+       tout l'espace utile et reste opaque devant les points. */
+    transform: translateX(12%);
+  }
+  .emp-loading-map text { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emp-loading-map-countries,
+  .emp-loading-map-ring {
+    animation: none;
+  }
+}
+
+/* En sombre le jeton blanc reste clair : l'encre s'inverse, pas le papier. */
+.emp-loading-shell--map[data-theme='dark'] .emp-loading-step.is-active {
+  color: var(--charte-sable);
+}

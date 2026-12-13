@@ -1172,6 +1172,7 @@ export default function Employes() {
     return (
       <>
         <EmployesLoadingScreen
+          carteGeographique
           darkMode={darkMode}
           dataReady={!loading}
           etape={etapeChargement}
