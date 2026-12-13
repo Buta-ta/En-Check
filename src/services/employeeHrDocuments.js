@@ -30,13 +30,35 @@ export async function listerDocumentsRh(employeeId) {
   return data || []
 }
 
-export async function ajouterDocumentRh({ file, enterpriseId, employeeId, uploadedBy, category, expiresOn, employeeVisible }) {
+export function validerFichierRh(file) {
   if (!file) throw new Error('Choisissez un fichier.')
   if (file.size > MAX_BYTES) throw new Error('Le fichier dépasse la limite de 10 Mo.')
   if (!TYPES_ACCEPTES.has(file.type)) throw new Error('Format non accepté. Utilisez PDF, JPG, PNG, WebP ou DOCX.')
+}
+
+/** RLS vérifie les droits d'administration ; jamais de lecture hors entreprise. */
+export async function listerDocumentsEntreprise(enterpriseId) {
+  if (!enterpriseId) throw new Error('Choisissez une entreprise.')
+  const documents = []
+  // PostgREST limite les réponses : parcourir toutes les pages, pas seulement
+  // les mille premiers documents d'une entreprise.
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db().from('employee_hr_documents')
+      .select('*').eq('enterprise_id', enterpriseId)
+      .order('created_at', { ascending: false }).order('id')
+      .range(offset, offset + 499)
+    if (error) throw new Error('Impossible de charger le coffre de l’entreprise.')
+    documents.push(...(data || []))
+    if (!data || data.length < 500) return documents
+  }
+}
+
+export async function ajouterDocumentRh({ file, enterpriseId, employeeId, uploadedBy, category, expiresOn, employeeVisible, folderName }) {
+  validerFichierRh(file)
   if (!HR_DOCUMENT_CATEGORIES.some((item) => item.value === category)) throw new Error('Choisissez une catégorie valide.')
   if (!enterpriseId || !employeeId || !uploadedBy) throw new Error('Les informations du dossier sont incomplètes.')
 
+  if (folderName && folderName.trim().length > 80) throw new Error('Le nom du dossier est limité à 80 caractères.')
   const id = crypto.randomUUID()
   const filePath = `hr-documents/${enterpriseId}/${employeeId}/${id}/${nomSecurise(file.name)}`
   const row = {
@@ -52,6 +74,8 @@ export async function ajouterDocumentRh({ file, enterpriseId, employeeId, upload
     employee_visible: Boolean(employeeVisible),
     uploaded_by: uploadedBy,
   }
+
+  if (folderName?.trim()) row.folder_name = folderName.trim()
 
   const { error: uploadError } = await db().storage.from(HR_DOCUMENT_BUCKET).upload(filePath, file, {
     contentType: file.type,

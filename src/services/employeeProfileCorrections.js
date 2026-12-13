@@ -62,3 +62,17 @@ export async function traiterDemandeCorrectionDossier(requestId, decision, note 
   })
   if (error) throw new Error(messageErreur(error, 'Impossible de traiter cette demande.'))
 }
+
+/** Toutes les demandes accessibles dans l'entreprise, sans filtre salarié. */
+export async function demandesCorrectionEntreprise(enterpriseId) {
+  if (!enterpriseId) throw new Error('Choisissez une entreprise.')
+  const requests = []
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await (await db()).rpc('encheck_admin_enterprise_profile_corrections', {
+      p_enterprise_id: enterpriseId,
+    }).range(offset, offset + 499)
+    if (error) throw new Error(messageErreur(error, 'Impossible de charger les demandes de correction de l’entreprise.'))
+    requests.push(...(Array.isArray(data) ? data : []))
+    if (!Array.isArray(data) || data.length < 500) return requests
+  }
+}

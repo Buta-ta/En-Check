@@ -62,6 +62,8 @@ beforeAll(async () => {
   `)
   await db.exec(historyMigration)
   await db.exec(migration)
+  await db.exec('create table public.employee_hr_documents (id uuid primary key)')
+  await db.exec(readFileSync(new URL('../../../supabase/migrations/20261216090000_enterprise_hr_vault.sql', import.meta.url), 'utf8'))
 }, 30000)
 
 afterAll(async () => { await db?.close() })
@@ -138,4 +140,54 @@ describe('demandes de correction du dossier salarié', () => {
     `)
     expect(rows[0]).toEqual({ table_read: false, anon_submit: false, employee_submit: true, rpc_only: true })
   })
+
+  it('liste globalement les demandes de plusieurs salariés, sans identifiant salarié', async () => {
+    await asUser(user1)
+    await db.query(`select public.encheck_employee_submit_profile_correction('{"nationality":"Nouvelle nationalité"}'::jsonb)`)
+    await asUser(user2)
+    await db.query(`select public.encheck_employee_submit_profile_correction('{"phone":"+2299999"}'::jsonb)`)
+    await asUser(adminUser)
+    const { rows } = await db.query(`select * from public.encheck_admin_enterprise_profile_corrections('${enterprise}')`)
+    expect(rows.filter((r) => r.status === 'pending').map((r) => r.employee_id).sort()).toEqual([emp1, emp2])
+    expect(rows.map((r) => r.employee_name)).toContain('Komi Test')
+  })
+
+  it('interdit la lecture globale à un salarié et hors entreprise, même avec un UUID connu', async () => {
+    await asUser(user1)
+    await expect(db.query(`select * from public.encheck_admin_enterprise_profile_corrections('${enterprise}')`)).rejects.toThrow('Accès refusé')
+    await asUser(adminUser)
+    await expect(db.query(`select * from public.encheck_admin_enterprise_profile_corrections('40000000-0000-4000-8000-000000000099')`)).rejects.toThrow('Accès refusé')
+    await expect(db.query('select * from public.encheck_admin_enterprise_profile_corrections(null)')).rejects.toThrow('Accès refusé')
+    await asUser(adminUser, null)
+    const { rows } = await db.query(`select has_function_privilege('anon', 'public.encheck_admin_enterprise_profile_corrections(uuid)', 'execute') as anon_read`)
+    expect(rows[0].anon_read).toBe(false)
+  })
+
+  it('n’inclut jamais les demandes d’une autre entreprise', async () => {
+    await asUser(adminUser, null)
+    const foreignEmployee = '20000000-0000-4000-8000-000000000099'
+    const foreignEnterprise = '40000000-0000-4000-8000-000000000099'
+    await db.exec(`insert into public.employees (id, enterprise_id, first_name, last_name) values ('${foreignEmployee}','${foreignEnterprise}','Hors','Périmètre');
+      insert into public.employee_profile_correction_requests (enterprise_id,employee_id,requested_by,requested_changes,original_values)
+      values ('${foreignEnterprise}','${foreignEmployee}','${user1}','{"phone":"000"}'::jsonb,'{}'::jsonb);`)
+    await asUser(adminUser)
+    const { rows } = await db.query(`select * from public.encheck_admin_enterprise_profile_corrections('${enterprise}')`)
+    expect(rows.map((r) => r.employee_id)).not.toContain(foreignEmployee)
+  })
+
+  it('enregistre un dossier facultatif borné à 80 caractères', async () => {
+    await asUser(adminUser, null)
+    await db.query(`insert into public.employee_hr_documents(id,folder_name) values ('80000000-0000-4000-8000-000000000001', 'Contrats')`)
+    await expect(db.query(`insert into public.employee_hr_documents(id,folder_name) values ('80000000-0000-4000-8000-000000000002', '   ')`)).rejects.toThrow('check constraint')
+    await expect(db.query(`insert into public.employee_hr_documents(id,folder_name) values ('80000000-0000-4000-8000-000000000003', repeat('x', 81))`)).rejects.toThrow('check constraint')
+  })
+
+  it('ne laisse pas un rôle personnalisé sans lecture consulter les demandes', async () => {
+    await asUser(adminUser, null)
+    await db.exec(`create or replace function public.encheck_custom_role_id() returns uuid language sql stable as $$ select '90000000-0000-4000-8000-000000000001'::uuid $$;
+      create or replace function public.encheck_custom_has_permission(text,text,uuid) returns boolean language sql stable as $$ select false $$;`)
+    await asUser(adminUser)
+    await expect(db.query(`select * from public.encheck_admin_enterprise_profile_corrections('${enterprise}')`)).rejects.toThrow('Votre rôle ne permet pas')
+  })
+
 })

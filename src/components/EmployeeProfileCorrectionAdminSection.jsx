@@ -19,15 +19,17 @@ function readable(value, field) {
   return String(value)
 }
 
-export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
-  const [requests, setRequests] = useState([])
+export default function EmployeeProfileCorrectionAdminSection({ employeeId, requests: providedRequests, onRefresh, expanded = false, canReview = true }) {
+  const [localRequests, setRequests] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notes, setNotes] = useState({})
   const [busyId, setBusyId] = useState('')
   const [feedback, setFeedback] = useState('')
+  const requests = providedRequests ?? localRequests
 
   const load = useCallback(async () => {
+    if (onRefresh) return onRefresh()
     if (!employeeId) return
     setLoading(true)
     setError('')
@@ -38,10 +40,11 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
     } finally {
       setLoading(false)
     }
-  }, [employeeId])
+  }, [employeeId, onRefresh])
 
 
   const decide = async (request, decision) => {
+    if (!canReview || busyId) return
     setBusyId(request.request_id)
     setError('')
     setFeedback('')
@@ -58,10 +61,11 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
 
   const pendingCount = requests.filter((request) => request.status === 'pending').length
 
+  const Wrapper = expanded ? 'div' : 'details'
   return (
     <section className="epcr" aria-label="Demandes de correction du dossier">
-      <details onToggle={(event) => { if (event.currentTarget.open) load() }}>
-        <summary>Demandes de correction {pendingCount ? `· ${pendingCount} en attente` : ''}</summary>
+      <Wrapper onToggle={(event) => { if (event.currentTarget.open) load() }}>
+        {!expanded && <summary>Demandes de correction {pendingCount ? `· ${pendingCount} en attente` : ''}</summary>}
         <div className="epcr-content">
           <header className="epcr-heading">
             <p>Les propositions ne modifient la fiche qu’après approbation. Les changements approuvés sont inscrits dans l’historique du dossier.</p>
@@ -74,7 +78,7 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
           {!loading && requests.map((request) => (
             <article className="epcr-request" key={request.request_id}>
               <header className="epcr-request-head">
-                <div><h4>{request.status === 'pending' ? 'En attente' : request.status === 'approved' ? 'Approuvée' : 'Refusée'}</h4><time>{dateHeure(request.created_at)}</time></div>
+                <div>{expanded && <h3 className="epcr-employee">{request.employee_name || 'Employé'}</h3>}<h4>{request.status === 'pending' ? 'En attente' : request.status === 'approved' ? 'Approuvée' : 'Refusée'}</h4><time>{dateHeure(request.created_at)}</time></div>
                 {request.status === 'pending' && <span className="epcr-pending">À traiter</span>}
               </header>
               <dl className="epcr-changes">
@@ -86,10 +90,10 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
               </dl>
               {request.employee_note && <p className="epcr-note"><strong>Précision du salarié :</strong> {request.employee_note}</p>}
               {request.status === 'pending' ? <>
-                <label className="epcr-review-note"><span>Réponse à communiquer (facultatif)</span><textarea rows={2} maxLength={1000} value={notes[request.request_id] || ''} onChange={(event) => setNotes((current) => ({ ...current, [request.request_id]: event.target.value }))} /></label>
+                <label className="epcr-review-note"><span>Réponse à communiquer (facultatif)</span><textarea disabled={!canReview || Boolean(busyId)} rows={2} maxLength={1000} value={notes[request.request_id] || ''} onChange={(event) => setNotes((current) => ({ ...current, [request.request_id]: event.target.value }))} /></label>
                 <div className="epcr-actions">
-                  <button type="button" className="epcr-approve" disabled={Boolean(busyId)} onClick={() => decide(request, 'approved')}><Check size={15} /> {busyId === request.request_id ? 'Traitement…' : 'Approuver et appliquer'}</button>
-                  <button type="button" className="epcr-reject" disabled={Boolean(busyId)} onClick={() => decide(request, 'rejected')}><X size={15} /> Refuser</button>
+                  <button type="button" className="epcr-approve" disabled={!canReview || Boolean(busyId)} onClick={() => decide(request, 'approved')}><Check size={15} /> {busyId === request.request_id ? 'Traitement…' : 'Approuver et appliquer'}</button>
+                  <button type="button" className="epcr-reject" disabled={!canReview || Boolean(busyId)} onClick={() => decide(request, 'rejected')}><X size={15} /> Refuser</button>
                 </div>
               </> : <>
                 {request.review_note && <p className="epcr-note"><strong>Réponse :</strong> {request.review_note}</p>}
@@ -98,7 +102,7 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
             </article>
           ))}
         </div>
-      </details>
+      </Wrapper>
     </section>
   )
 }

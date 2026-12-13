@@ -47,6 +47,7 @@ import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import { libellesEmploye, motAuPluriel } from '../services/vocabulaireEmploye'
 import TachesVue from '../components/taches/TachesVue'
 import OrganigrammeModal from '../components/organigramme/OrganigrammeModal'
+import EnterpriseHrVaultModal from '../components/EnterpriseHrVaultModal'
 import '../components/zoulou/zoulou.css'
 import '../pages/Dashboard.css'
 import './EmployesRefonte.css'
@@ -421,6 +422,7 @@ export default function Employes() {
   const [badgeEmployee, setBadgeEmployee] = useState(null)
   const [selectedEmployeeForSchedule, setSelectedEmployeeForSchedule] = useState(null)
   const [organigrammeModal, setOrganigrammeModal] = useState(null)
+  const [hrVaultOpen, setHrVaultOpen] = useState(false)
 
   const [moduleTaches, setModuleTaches] = useState(false)
   const [showPasswordModal, setShowPasswordModal] = useState(false)
@@ -1560,6 +1562,11 @@ export default function Employes() {
                       {jourEnClair}
                     </span>
                   )}
+                  {vueActive === null && entrepriseActive?.id && (
+                    <button type="button" className="ch-btn-contour" onClick={() => setHrVaultOpen(true)}>
+                      <FileText size={13} aria-hidden="true" /> Documents RH
+                    </button>
+                  )}
                   {vueActive === null && (
                     <button type="button" className="ch-btn-contour" onClick={exporterCsv}>
                       <FileText size={13} aria-hidden="true" /> Exporter
@@ -2392,6 +2399,18 @@ export default function Employes() {
                rattachement en cours. */
             onVoirFiche={changerFicheDepuisOrganigramme}
             ouvreLiaison={liaisonALOuverture}
+          />
+        )}
+
+        {hrVaultOpen && entrepriseActive?.id && (
+          <EnterpriseHrVaultModal
+            key={entrepriseActive.id}
+            enterpriseId={entrepriseActive.id}
+            enterpriseName={entrepriseActive.name}
+            employees={employes}
+            adminId={admin?.id}
+            canDelete={admin?.role === 'super_admin'}
+            onClose={() => { setHrVaultOpen(false); loadData(admin) }}
           />
         )}
 
