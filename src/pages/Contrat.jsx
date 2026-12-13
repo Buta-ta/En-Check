@@ -41,6 +41,7 @@ import BandeauEcheances from '../components/BandeauEcheances'
 import { supabase } from '../lib/supabase'
 import { controlerContrat, echeanceCDD, heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import { echeancesDuContrat } from '../lib/echeancesContrat'
+import { etatDesContrats, phraseDePortee } from '../lib/etatContrats'
 import './Contrat.css'
 
 /** Le nom lisible d'un salarié, ou un tiret — jamais une chaîne vide. */
@@ -91,6 +92,11 @@ export default function Contrat() {
       différemment. Un tableau vide par défaut aurait dit « aucune échéance »
       pendant tout le chargement. */
   const [lignesEcheances, setLignesEcheances] = useState(null)
+  /*  📊 L'ÉTAT DES CONTRATS.
+      ⚠️ On garde les LIGNES, pas les comptes : un compte ne se recalcule pas,
+      une ligne si. Si le module de comptage change demain, les chiffres de la
+      page suivent sans qu'on retouche la requête. */
+  const [salariesEntreprise, setSalariesEntreprise] = useState(null)
   const [chargementEcheances, setChargementEcheances] = useState(false)
 
   //  ── La lecture ──────────────────────────────────────────────────────────
@@ -165,7 +171,7 @@ export default function Contrat() {
       try {
         let requete = supabase
           .from('employees')
-          .select('id, first_name, last_name, contract_type, contract_end_date, essai_jours, hire_date, enterprise_id, enterprises(id, name, country_code)')
+          .select('id, first_name, last_name, contract_type, contract_end_date, essai_jours, essai_renouvele, hire_date, enterprise_id, enterprises(id, name, country_code)')
           .eq('is_active', true)
         //  ⚠️ La fiche 360 d'un salarié d'une AUTRE entreprise ne doit rien
         //     laisser filtrer : on borne à la sienne quand on la connaît.
@@ -195,6 +201,9 @@ export default function Contrat() {
         const ordre = { passee: 0, proche: 1, inconnue: 2, a_venir: 3 }
         lignes.sort((a, b) => (ordre[a.etat] ?? 9) - (ordre[b.etat] ?? 9) || a.nom.localeCompare(b.nom))
         setLignesEcheances(lignes)
+        /*  ⚠️ TOUTES les lignes lues, pas seulement celles qui ont une
+            échéance : les KPI comptent l'effectif entier. */
+        setSalariesEntreprise(data || [])
       } catch {
         //  ⚠️ Une panne ici ne casse pas la page : elle éteint le bandeau
         //     (`null`), qui ne prétendra ni qu'il y a des échéances, ni qu'il
@@ -233,6 +242,14 @@ export default function Contrat() {
 
   const aDesManques = (controle?.manques?.length || 0) > 0
 
+  /*  📊 LES COMPTES DE L'ENTREPRISE — calculés UNE fois, ici, par le module.
+      `null` = pas encore lu, et l'écran ne dira pas « zéro » avant d'avoir
+      regardé : c'est la même règle que le bandeau des échéances. */
+  const etat = useMemo(
+    () => (salariesEntreprise ? etatDesContrats(salariesEntreprise) : null),
+    [salariesEntreprise],
+  )
+
   return (
     <CoqueAdmin
       sidebar={
@@ -253,7 +270,23 @@ export default function Contrat() {
       }
     >
       <main className="contrat-page">
-        <PageCulturalBand pathname="/contrat" />
+        {/*  ═══ LE CADRE BOGOLAN ═══
+            ⚠️ LA BANDE AU-DESSUS A ÉTÉ RETIRÉE, PAS DOUBLÉE.
+            Le fondateur : « entoure le bloc d'en haut du bandeau motif
+            bogolan, enlève ton bandeau actuel ». Le motif ne se pose donc
+            plus AU-DESSUS de la feuille, il la TOURNE — c'est le placement
+            `cadre`, celui que la page Paie emploie déjà.
+
+            ⚠️ ET LE MOTIF DEVIENT UN FOND, PAS UN OBJET : il ne boit aucun
+            clic, ne prend rien au clavier, et ne porte AUCUN texte (D-004).
+            C'est la feuille posée par-dessus qui masque le centre de la
+            toile et écrit les mots.
+
+            ⚠️ UNE SEULE BANDE PAR PAGE (D-003). L'ancienne bande au sommet
+            de la page est supprimée dans le même geste — la garder aurait
+            mis deux fois le même motif sur le même écran. */}
+        <div className="contrat-cadre">
+          <PageCulturalBand pathname="/contrat" placement="cadre" />
 
         {/*  ═══ LA PLAQUE ═══
             Un objet POSÉ, pas un bandeau qui traverse la page : c'est le
@@ -304,7 +337,65 @@ export default function Contrat() {
             <p className="contrat-sous-titre">
               Tous les contrats de l’entreprise, et les échéances qui arrivent.
             </p>
+
+            {/*  ═══ LES KPI — QUI A UN CONTRAT, QUI EN MANQUE ═══
+                ⚠️ CE SONT DES COMPTES VÉRIFIABLES, PAS DES DÉCORATIONS.
+                Chaque chiffre sort de `etatDesContrats`, qui est testé à part :
+                la page ne recompte rien elle-même. Un KPI calculé dans le JSX
+                serait un KPI que personne ne peut contrôler.
+
+                ⚠️ ET LE VOCABULAIRE EST CHOISI : on dit « à renseigner », pas
+                « non conforme ». Un contrat verbal est valable et vaut CDI
+                (CCT 2005, art. 7) — un type absent est un TROU DE DONNÉE, pas
+                une faute de l'employeur. Accuser à tort ferait fermer l'écran. */}
             {chargementEcheances && <p className="contrat-vide">Lecture des contrats…</p>}
+
+            {etat && (
+              <section className="contrat-kpi" aria-labelledby="contrat-kpi-titre">
+                <h2 id="contrat-kpi-titre" className="contrat-kpi-titre">
+                  L’état des contrats
+                </h2>
+
+                <ul className="contrat-kpi-tuiles">
+                  <li className="contrat-kpi-tuile">
+                    <span className="contrat-kpi-chiffre">{etat.total}</span>
+                    <span className="contrat-kpi-mot">salariés actifs</span>
+                  </li>
+                  <li className="contrat-kpi-tuile" data-ton="ok">
+                    <span className="contrat-kpi-chiffre">{etat.avecContrat}</span>
+                    <span className="contrat-kpi-mot">avec un type de contrat</span>
+                  </li>
+                  <li className="contrat-kpi-tuile" data-ton={etat.sansType ? 'manque' : 'ok'}>
+                    <span className="contrat-kpi-chiffre">{etat.sansType}</span>
+                    <span className="contrat-kpi-mot">sans type — à renseigner</span>
+                  </li>
+                  <li className="contrat-kpi-tuile" data-ton={etat.incomplets ? 'attention' : 'ok'}>
+                    <span className="contrat-kpi-chiffre">{etat.incomplets}</span>
+                    <span className="contrat-kpi-mot">incomplets</span>
+                  </li>
+                </ul>
+
+                {/*  La répartition par type : elle répond à « qui a quoi »,
+                    et c'est la question qui suit toujours les comptes. */}
+                {Object.keys(etat.parType).length > 0 && (
+                  <p className="contrat-kpi-types">
+                    {Object.entries(etat.parType)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([type, n]) => `${n} ${type}`)
+                      .join(' · ')}
+                  </p>
+                )}
+
+                {/*  ⚠️ CE QUE LES CHIFFRES NE DISENT PAS. Sans cette phrase,
+                    « sans type » se lit « irrégulier », et le KPI devient une
+                    accusation au lieu d'une liste de travail. */}
+                <p className="contrat-kpi-portee">
+                  <Info size={13} aria-hidden="true" />
+                  <span>{phraseDePortee(etat)}</span>
+                </p>
+              </section>
+            )}
+
             <BandeauEcheances lignes={lignesEcheances} />
           </>
         ) : erreur ? (
@@ -420,6 +511,7 @@ export default function Contrat() {
             </p>
           </>
         )}
+        </div>
       </main>
     </CoqueAdmin>
   )

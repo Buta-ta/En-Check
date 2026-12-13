@@ -17,6 +17,54 @@
   color: var(--charte-encre);
 }
 
+/* ═══ LE CADRE BOGOLAN ══════════════════════════════════════════════════
+   ⚠️ LE MOTIF TOURNE LA SECTION, IL NE LA SURMONTE PLUS.
+   Le fondateur a demandé « entoure le bloc d'en haut du bandeau motif
+   bogolan, enlève ton bandeau actuel ». La bande du dessus est donc
+   supprimée, et ce cadre prend sa place.
+
+   ⚠️ TROIS CONDITIONS, ET ELLES VIENNENT DU CADRE DE LA PAIE — qui a déjà
+   payé pour les apprendre :
+     ① la toile est un CALQUE absolu (`inset: 0`), donc le conteneur est
+       `position: relative` ;
+     ② le conteneur a un FOND OPAQUE : sans lui, le motif passe DEVANT la
+       feuille, parce qu'un enfant positionné gagne contre un frère peint ;
+     ③ l'épaisseur vient d'une SEULE variable, qui sert à la fois de padding
+       au conteneur et de hauteur à la tuile — sinon le papier et la toile
+       ne se rejoignent plus. */
+.contrat-cadre {
+  --contrat-cadre-epaisseur: 22px;
+  --ec-cadre-epaisseur: var(--contrat-cadre-epaisseur);
+  position: relative;
+  padding: var(--contrat-cadre-epaisseur);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-page, var(--charte-sable));
+}
+
+.contrat-cadre > .ec-cultural-cadre {
+  border-radius: calc(var(--charte-rayon-carte) - 2px);
+  overflow: hidden;
+}
+
+/*  ⚠️ LA FEUILLE PASSE DEVANT LA TOILE, explicitement.
+      Sans ce `z-index`, la toile du cadre — enfant positionné — recouvre la
+      plaque, et l'on croit le motif perdu alors qu'il est simplement
+      au-dessus. C'est la panne du 08/12 sur la page Paie, mot pour mot. */
+.contrat-cadre > .contrat-plaque,
+.contrat-cadre > .contrat-kpi,
+.contrat-cadre > .contrat-fiche,
+.contrat-cadre > .contrat-bandeau,
+.contrat-cadre > .contrat-echeance,
+.contrat-cadre > .contrat-message,
+.contrat-cadre > .contrat-vide,
+.contrat-cadre > .contrat-aide,
+.contrat-cadre > .contrat-limite,
+.contrat-cadre > .contrat-sous-titre {
+  position: relative;
+  z-index: 1;
+}
+
 /* ═══ L'EN-TÊTE — LA PLAQUE POSÉE ═════════════════════════════════════
    ⚠️ CE QUI A CHANGÉ, ET POURQUOI.
    L'en-tête était un simple `div` en flex : un titre, un sous-titre, et
@@ -29,8 +77,13 @@
 
 .contrat-plaque {
   position: relative;
-  margin-bottom: var(--charte-espace-5);
-  padding: var(--charte-espace-5) var(--charte-espace-5) var(--charte-espace-4);
+  margin-bottom: var(--charte-espace-4);
+  /*  ⚠️ 20 px AU LIEU DE 24, ET 32 EN BAS AU LIEU DE 16.
+      Le fondateur : « ce bloc d'en haut est trop long, au bout c'est vide ».
+      La plaque n'a pas besoin de hauteur : elle a besoin d'être LUE. On
+      resserre le haut, on garde de l'air en bas pour que le rabat respire —
+      et le contenu de la page remonte de 12 px. */
+  padding: var(--charte-espace-5) var(--charte-espace-5) var(--charte-espace-6);
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-carte);
   background: var(--charte-surface);
@@ -432,4 +485,106 @@
 
 .contrat-bandeau-lien:hover {
   border-bottom-color: var(--charte-encre);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   📊 LES KPI — L'ÉTAT DES CONTRATS
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ QUATRE TUILES, PAS SIX. Au-delà de quatre chiffres côte à côte, on ne
+   lit plus : on balaie. Le chiffre qui commande le travail — « sans type » —
+   est le troisième, à sa place de lecture naturelle.
+
+   ⚠️ LE CHIFFRE PORTE LE TON, LA PHRASE PORTE LE FAIT (D-009). Une tuile
+   colorée sans son mot serait une alarme ; un mot sans sa tuile serait noyé.
+   Les deux ensemble disent « voilà combien, et voilà quoi faire ». */
+
+.contrat-kpi {
+  margin-bottom: var(--charte-espace-4);
+  padding: var(--charte-espace-4) var(--charte-espace-5) var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow:
+    3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent),
+    6px 6px 0 0 var(--charte-encre);
+}
+
+.contrat-kpi-titre {
+  margin: 0 0 var(--charte-espace-3);
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.contrat-kpi-tuiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--charte-espace-3);
+  margin: 0 0 var(--charte-espace-3);
+  padding: 0;
+  list-style: none;
+}
+
+.contrat-kpi-tuile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-page, var(--charte-sable));
+}
+
+/*  ⚠️ LE TON NE PASSE JAMAIS PAR LE SEUL FOND : le mot reste écrit sous le
+      chiffre, et c'est lui qui dit « à renseigner ». La bordure ne fait que
+      doubler, comme partout ailleurs dans ce produit. */
+.contrat-kpi-tuile[data-ton='manque'] {
+  border-color: var(--charte-erreur);
+}
+
+.contrat-kpi-tuile[data-ton='attention'] {
+  border-color: var(--charte-alerte);
+}
+
+.contrat-kpi-chiffre {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--charte-encre);
+}
+
+.contrat-kpi-tuile[data-ton='manque'] .contrat-kpi-chiffre { color: var(--charte-erreur); }
+.contrat-kpi-tuile[data-ton='attention'] .contrat-kpi-chiffre { color: var(--charte-alerte); }
+
+.contrat-kpi-mot {
+  font-size: var(--charte-taille-micro);
+  line-height: 1.4;
+  color: var(--charte-douce);
+}
+
+.contrat-kpi-types {
+  margin: 0 0 var(--charte-espace-2);
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.contrat-kpi-portee {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  padding-top: var(--charte-espace-2);
+  border-top: 1px dashed var(--charte-bordure);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.55;
+  color: var(--charte-douce);
+}
+
+.contrat-kpi-portee svg { flex: none; margin-top: 2px; }
+
+@media (max-width: 720px) {
+  .contrat-kpi-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contrat-cadre { --contrat-cadre-epaisseur: 14px; }
 }
