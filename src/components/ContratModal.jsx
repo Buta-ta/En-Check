@@ -13,6 +13,7 @@ import {
 import html2pdf from 'html2pdf.js'
 import { ajouterDocumentRh } from '../services/employeeHrDocuments'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
+import PageCulturalBand from './PageCulturalBand'
 
 function lireAdminLocal() {
   try {
@@ -300,7 +301,7 @@ export default function ContratModal({
           onClick={(e) => e.stopPropagation()}
         >
           <header className="contrat-modal-header">
-            <div className="contrat-modal-bandeau-bogolan" aria-hidden="true" />
+            <PageCulturalBand pathname="/contrat" placement="top" />
             <div className="contrat-modal-header-content">
               <h2 className="contrat-modal-titre">
                 Contrat de travail<span>.</span>

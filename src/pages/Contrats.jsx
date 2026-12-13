@@ -171,7 +171,7 @@ export default function Contrats() {
     let vivant = true
     try {
       const [resEnt, resEmp, resProf] = await Promise.all([
-        supabase.from('enterprises').select('id, name, devise').eq('id', entrepriseId).maybeSingle(),
+        supabase.from('enterprises').select('id, name, devise, country_code').eq('id', entrepriseId).maybeSingle(),
         supabase
           .from('employees')
           .select('id, matricule, first_name, last_name, photo_url, email, phone, department, position, contract_type, contract_end_date, hire_date, is_active')
@@ -366,7 +366,10 @@ export default function Contrats() {
 
   const handleSaved = () => {
     setModalOuverte(false)
-    setEmployeEdite(null)
+    /* employeEdite est conservé : quand la fiche est rouverte pour le même
+       salarié, FicheEmployeModal recharge les données à jour depuis Supabase
+       (son useEffect sur employee?.id). On ne le remet pas à null, sinon
+       l'utilisateur doit tout retaper à chaque réouverture. */
     setVersion((v) => v + 1)
   }
 

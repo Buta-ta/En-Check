@@ -41,27 +41,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Bandeau motif bogolan en haut du modal (remplace l'image zoulou) */
-.contrat-modal-bandeau-bogolan {
-  position: relative;
-  height: 72px;
-  border-bottom: var(--charte-trait) solid var(--charte-encre);
-  background:
-    linear-gradient(135deg,
-      color-mix(in srgb, var(--charte-encre) 12%, transparent) 0%,
-      color-mix(in srgb, var(--charte-encre) 6%, transparent) 50%,
-      color-mix(in srgb, var(--charte-encre) 12%, transparent) 100%
-    ),
-    repeating-linear-gradient(
-      45deg,
-      color-mix(in srgb, var(--charte-aplat) 18%, transparent),
-      color-mix(in srgb, var(--charte-aplat) 18%, transparent) 8px,
-      transparent 8px,
-      transparent 16px
-    );
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--charte-encre) 25%, transparent);
-}
-
 .contrat-modal-header {
   display: flex;
   flex-direction: column;
