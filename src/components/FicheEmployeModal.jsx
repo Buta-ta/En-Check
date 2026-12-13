@@ -575,6 +575,7 @@ export default function FicheEmployeModal({
         targetEmployeeId = created?.id || null
 
         /* Sauvegarde des champs légaux BJ séparément (colonne peut manquer en base) */
+        let beninOk = true
         if (targetEmployeeId) {
           try {
             await supabase
@@ -582,11 +583,18 @@ export default function FicheEmployeModal({
               .update(beninPayload)
               .eq('id', targetEmployeeId)
           } catch (beninErr) {
+            beninOk = false
             /* Colonne légale BJ absente en base — on ignore, les colonnes de base sont déjà sauvées */
             console.warn('Champs légaux BJ non persistés (colonne absente en base):', beninErr?.message)
           }
         }
-        toast.success(vocabulaire ? 'Nouvelle fiche enregistrée' : 'Nouvel employé enregistré avec succès')
+        if (beninOk) {
+          toast.success(vocabulaire ? 'Nouvelle fiche enregistrée' : 'Nouvel employé enregistré avec succès')
+        } else {
+          toast.error(
+            'Enregistrement partiel : les infos de base sont sauvées, mais les champs légaux Bénin n’ont pas pu être enregistrés (colonne absente en base de données). Appliquez la migration 20261219100000_champs_legaux_benin_employes.sql dans Supabase.'
+          )
+        }
       } else {
         /* Sauvegarde des colonnes de base (toujours présentes en base) */
         const baseUpdatePayload = { ...basePayload }
@@ -598,16 +606,24 @@ export default function FicheEmployeModal({
         if (updateErr) throw updateErr
 
         /* Sauvegarde des champs légaux BJ séparément (colonne peut manquer en base) */
+        let beninOk = true
         try {
           await supabase
             .from('employees')
             .update(beninPayload)
             .eq('id', employee.id)
         } catch (beninErr) {
+          beninOk = false
           /* Colonne légale BJ absente en base — on ignore, les colonnes de base sont déjà sauvées */
           console.warn('Champs légaux BJ non persistés (colonne absente en base):', beninErr?.message)
         }
-        toast.success(vocabulaire ? 'Fiche mise à jour' : 'Fiche employé mise à jour')
+        if (beninOk) {
+          toast.success(vocabulaire ? 'Fiche mise à jour' : 'Fiche employé mise à jour')
+        } else {
+          toast.error(
+            'Enregistrement partiel : les infos de base sont sauvées, mais les champs légaux Bénin n’ont pas pu être enregistrés (colonne absente en base de données). Appliquez la migration 20261219100000_champs_legaux_benin_employes.sql dans Supabase.'
+          )
+        }
       }
 
       // Synchronisation du numéro sur la pointeuse via la RPC dédiée
@@ -1180,12 +1196,10 @@ export default function FicheEmployeModal({
                           </button>
                         ) : null}
                         {/*  ⚠️ SANS `onViewContrat`, ON N'AFFICHE RIEN (13/12/2026).
-                            Le repli ci-dessus menait à `/contrat/:id`, supprimée
-                            en #615 : la route joker renvoyait à l'accueil. #617 a
-                            câblé `onViewContrat` depuis la liste des contrats et
-                            depuis l'écran Employés, mais d'autres montages de
-                            cette fiche ne le passent pas — ils gardaient donc un
-                            lien mort.
+                            Ce repli menait à `/contrat/:id`, supprimée en #615 :
+                            la route joker renvoyait à l'accueil. L'écran passe
+                            `onViewContrat`, mais d'autres montages de cette fiche
+                            ne le font pas — ils gardaient donc un lien mort.
                             ⚠️ On préfère l'absence au mensonge : un bouton qui
                             promet « le contrat complet » et ne mène nulle part
                             apprend à ne plus croire les boutons. */}

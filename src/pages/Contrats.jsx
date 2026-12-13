@@ -150,13 +150,13 @@ export default function Contrats() {
   const [contratEmployee, setContratEmployee] = useState(null)
   const [contratOuvert, setContratOuvert] = useState(false)
 
-  /*  ⚠️ LE LIEN PROFOND, PARCE QUE LE BANDEAU DES ÉCHÉANCES POINTAIT ENCORE VERS LA PAGE MORTE (13/12/2026).
-      Il ouvrait `/contrat/:id`, supprimée en #615. La route joker renvoyait
-      l'employeur à l'accueil — nulle part, et sans un mot. On lui donne une
-      adresse qui existe, et qui ouvre le modal sur le bon salarié.
-      ⚠️ On lit le paramètre, puis on le retire de l'URL : sans ce nettoyage,
-      un retour en arrière rouvrirait le modal, et une fermeture ne tiendrait
-      pas. ⚠️ Et si l'identifiant ne donne rien, le modal reste fermé : on ne
+  /*  ⚠️ LE LIEN PROFOND, PARCE QUE LE BANDEAU DES ÉCHÉANCES EN A BESOIN (13/12/2026).
+      Le bandeau ouvrait `/contrat/:id`, supprimée en #615. Il vise désormais
+      `/contrats?salarie=…` : sans cette lecture, le modal ne s'ouvrirait pas et
+      le lien ne mènerait qu'à une liste — mieux que l'accueil, pas la fiche.
+      ⚠️ On lit le paramètre, puis on le retire de l'URL : sans ce nettoyage, un
+      retour en arrière rouvrirait le modal, et une fermeture ne tiendrait pas.
+      ⚠️ Et si l'identifiant ne donne rien, le modal reste fermé : on ne
       fabrique pas une fiche vide pour honorer un lien. */
   const [paramsUrl, setParamsUrl] = useSearchParams()
   const salarieDemande = paramsUrl.get('salarie')

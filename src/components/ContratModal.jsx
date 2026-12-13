@@ -379,7 +379,7 @@ export default function ContratModal({
                   d'une part,<br /><br />
                   Et :<br />
                   <strong>{nom}</strong>, matricule <strong>{employee?.matricule || '—'}</strong>,
-                  demeurant <strong>{employee?.adresse_postale || '—'}</strong>,<br />
+                  demeurant <strong>{employee?.lieu_travail || '—'}</strong>,<br />
                   de nationalité <strong>{employee?.nationality || '—'}</strong>, né(e) le
                   <strong>{jourLisible(employee?.date_of_birth) || '—'}</strong> à
                   <strong>{employee?.place_of_birth || '—'}</strong>,<br />
