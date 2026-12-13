@@ -35,3 +35,28 @@ quatre pays exacts, pas de débordement horizontal ni erreur JS détecté ; acc�
 Montage sur vrais composants et images, données fictives, pas une session connectée.
 92 tests ciblés verts, build réussi, ESLint ciblé propre. Audit charte strict global
 NON CONFORME sur la dette existante ; pas de conformité globale annoncée.
+
+## Ajustement demandé — animation comme Employés
+
+La demande « animes cette image […] comme […] employés » remplace le seul
+micro-mouvement de fiche par trois silhouettes animées indépendamment, en
+conservant l'image choisie et le décor fixe. Découpe locale, pas de nouvelle
+illustration : collaborateur et fiche ensemble, collègue à gauche, responsable
+et dossier ensemble. Boucle décalée de 3,6 s ; pas de zoom ni d'action métier.
+Comme Employés, les calques ne remplacent l'image fixe que lorsqu'ils sont tous
+chargés. Échec d'un calque ou préférence de mouvement réduit : image fixe entière.
+
+### Résultat de l'ajustement
+
+Quatre WebP supplémentaires (environ 360 Kio), script de découpe reproductible,
+aucun changement du composant partagé. Bascule après décodage des quatre calques ;
+repli sur l'image fixe si un fichier échoue. Trois animations de personnages
+séparées, fiche/main solidaires, calendrier fixe. Pas de changement métier.
+
+Preuves : `docs/captures/absences-relais-animation/`, dont aperçu GIF de la vraie
+scène et sept captures clair/sombre/mobile/paysage. Chromium : trois transforms
+évoluent, décor fixe, aucun débordement horizontal ni erreur JS, reduced-motion,
+Passer, 100 % sur dataReady, échec de chacun des quatre calques vérifiés.
+Montage isolé, entreprise fictive, pas de session authentifiée.
+95 tests ciblés verts, build Vite/PWA réussi, ESLint décor/tests propre.
+Audit charte strict NON CONFORME, JSON identique à la base `9ea8b14` hors date.

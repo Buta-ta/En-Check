@@ -25,18 +25,63 @@ afterEach(async () => {
 const monter = (props = {}) => act(async () => root.render(<AbsencesLoadingScreen {...props} />))
 
 describe('Absences — scène validée du calendrier des relais', () => {
-  it('garde l’image entière, sa fiche et deux cases décoratives, sans coche dans la scène', async () => {
+  it('garde l’image entière et découpe trois silhouettes, sans coche dans la scène', async () => {
     await monter()
     const scene = host.querySelector('.abs-relais-scene')
     expect(scene).not.toBeNull()
     expect(scene.getAttribute('aria-hidden')).toBe('true')
     const images = scene.querySelectorAll('img')
-    expect(images).toHaveLength(2)
-    for (const image of images) expect(image.getAttribute('src')).toBe('/images/absences-loading-relais.webp')
+    expect(images).toHaveLength(5)
+    expect(images[0].getAttribute('src')).toBe('/images/absences-loading-relais.webp')
+    for (const nom of ['decor', 'collaborateur', 'collegue', 'responsable']) {
+      expect(scene.querySelector(`.abs-relais-${nom}`).getAttribute('src')).toBe(`/images/absences-relais-${nom}.webp`)
+    }
+    expect(scene.querySelector('.abs-relais-animation').dataset.ready).toBe('false')
     expect(scene.querySelectorAll('.abs-relais-jour')).toHaveLength(2)
     expect(scene.textContent).toBe('')
     expect(scene.querySelector('button')).toBeNull()
     expect(scene.querySelector('.emp-kiosk-screen')).toBeNull()
+  })
+
+  it('attend le décodage de tous les calques avant de basculer, même si load est répété', async () => {
+    await monter()
+    const calques = [...host.querySelectorAll('.abs-relais-calque')]
+    const decor = host.querySelector('.abs-relais-animation')
+    let finirDecodage
+    for (const image of calques) image.decode = vi.fn().mockResolvedValue()
+    calques[3].decode = vi.fn(() => new Promise((resolve) => { finirDecodage = resolve }))
+    for (const image of [...calques, calques[0]]) {
+      await act(async () => image.dispatchEvent(new Event('load')))
+    }
+    expect(decor.dataset.ready).toBe('false')
+    await act(async () => finirDecodage())
+    expect(decor.dataset.ready).toBe('true')
+    expect(host.querySelector('.emp-loading-approved')).not.toBeNull()
+  })
+
+  it('revient à l’image fixe si un calque échoue, sans bloquer Passer', async () => {
+    const onSkip = vi.fn()
+    await monter({ onSkip })
+    const images = host.querySelectorAll('.abs-relais-calque')
+    for (const image of images) {
+      image.decode = vi.fn().mockResolvedValue()
+      await act(async () => image.dispatchEvent(new Event('load')))
+    }
+    expect(host.querySelector('.abs-relais-animation').dataset.ready).toBe('true')
+    await act(async () => images[1].dispatchEvent(new Event('error')))
+    expect(host.querySelector('.abs-relais-animation').dataset.ready).toBe('false')
+    expect(host.querySelector('.emp-loading-approved')).not.toBeNull()
+    await act(async () => host.querySelector('.emp-loading-skip').click())
+    expect(onSkip).toHaveBeenCalledTimes(1)
+  })
+
+  it('reste sur l’image entière si le décodage échoue malgré load', async () => {
+    await monter()
+    for (const image of host.querySelectorAll('.abs-relais-calque')) {
+      image.decode = vi.fn().mockRejectedValue(new Error('decode'))
+      await act(async () => image.dispatchEvent(new Event('load')))
+    }
+    expect(host.querySelector('.abs-relais-animation').dataset.ready).toBe('false')
   })
 
   it('réutilise le fond des quatre pays, sans RD Congo', async () => {
@@ -86,6 +131,14 @@ describe('Absences — scène validée du calendrier des relais', () => {
     expect(readFileSync(file).subarray(8, 12).toString()).toBe('WEBP')
     expect(statSync(file).size).toBeLessThan(300 * 1024)
     const css = readFileSync('src/components/loading/AnimationCalendrierRelais.css', 'utf8')
+    for (const nom of ['decor', 'collaborateur', 'collegue', 'responsable']) {
+      const calque = readFileSync(`public/images/absences-relais-${nom}.webp`)
+      expect(calque.subarray(8, 12).toString()).toBe('WEBP')
+      expect(calque.byteLength).toBeLessThan(200 * 1024)
+    }
+    for (const mouvement of ['pose', 'ecoute', 'transmission']) {
+      expect(css).toContain(`@keyframes abs-relais-${mouvement}`)
+    }
     expect(css).toContain('transform: none;')
     expect(css).toContain('scale: 1;')
     expect(css).toContain('prefers-reduced-motion: reduce')

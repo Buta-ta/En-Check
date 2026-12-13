@@ -79,7 +79,7 @@ it('Absences : l’écran ne s’efface que sur la donnée réelle, et « Passer
 it('le calendrier des relais conserve l’image choisie et un repli sans mouvement', () => {
   expect(existsSync('public/images/absences-loading-relais.webp')).toBe(true)
   const css=readFileSync('src/components/loading/AnimationCalendrierRelais.css','utf8')
-  for (const name of ['abs-relais-fiche-pose','abs-relais-cases']) expect(css).toContain(`@keyframes ${name}`)
+  for (const name of ['abs-relais-pose','abs-relais-ecoute','abs-relais-transmission','abs-relais-cases']) expect(css).toContain(`@keyframes ${name}`)
   expect(css).toContain('prefers-reduced-motion: reduce')
   expect(css).toContain('.abs-relais-animation { display: none; }')
 })
