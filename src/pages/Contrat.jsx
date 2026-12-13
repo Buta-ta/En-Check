@@ -410,7 +410,7 @@ export default function Contrat() {
             clic, ne prend rien au clavier, et ne porte AUCUN texte (D-004).
             ⚠️ UNE SEULE BANDE PAR PAGE (D-003). */}
         <div className="contrat-cadre">
-          <PageCulturalBand pathname="/contrat" placement="cadre" />
+          <PageCulturalBand pathname="/contrat" placement="top" />
 
           {/*  ═══ LA PLAQUE ═══
               Un objet POSÉ, pas un bandeau qui traverse la page : c'est le
