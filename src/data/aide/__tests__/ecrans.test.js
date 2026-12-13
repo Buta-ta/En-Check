@@ -45,7 +45,9 @@ describe('1. ⚠️ Chaque écran documenté existe vraiment dans `App.jsx`', ()
         `${e.nom} → ${e.route} introuvable dans App.jsx.`
         + ` Mesures : ${APP.length} octets lus, ${ROUTES_DU_CODE.size} routes`
         + ` trouvées, la chaîne « ${e.route} » est`
-        + ` ${contient ? 'PRÉSENTE' : 'ABSENTE'} dans le fichier lu.`,
+        + ` ${contient ? 'PRÉSENTE' : 'ABSENTE'} dans le fichier lu.`
+        + ` URL=${import.meta.url} CWD=${process.cwd()}`
+        + ` TOTAL_Occurrences=${(APP.match(/<Route/g) || []).length}`,
       )
     }
   })
