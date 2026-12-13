@@ -39,6 +39,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import * as Regles from '../services/reglesTempsTravail'
 import { reglesPays, DOMAINE_TEMPS } from '../lib/conformiteTempsTravail'
 import CouverturePays from '../components/CouverturePays'
+import ErreurAffichee from '../components/ErreurAffichee'
 import FicheEmployeurModal from '../components/FicheEmployeurModal'
 import {
   REGLES_AFFICHEES,
@@ -488,7 +489,15 @@ export default function MonEntreprise() {
           </div>
         </header>
 
-        {erreur && <p className="me-erreur" role="alert">{erreur}</p>}
+        {erreur && (
+          <ErreurAffichee
+            titre={erreur}
+            surReessayer={() => {
+              setErreur('')
+              chargerRegles(entrepriseId, ++demandeRegles.current)
+            }}
+          />
+        )}
 
         {/*  ⚠️ CE QUE LE PRODUIT SAIT VÉRIFIER POUR CE PAYS — ET CE QU'IL NE
              SAIT PAS. `couverturePays()` existait, testée, et ne s'affichait
