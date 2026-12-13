@@ -13,16 +13,22 @@ import { Clock, FileClock, ArrowRight } from 'lucide-react'
  *    sans cette mention reviendrait à faire passer un défaut d'usine pour
  *    un taux légal.
  */
+/*  ⏱️ LE GUIDE NE S'OUVRE PLUS TOUT SEUL (13/12/2026).
+    Il occupait un panneau entier au-dessus des chiffres, avec ses deux
+    questions dépliées dessous. Il se replie maintenant derrière son titre :
+    le titre reste (on sait qu'il existe, et on le cherche), le contenu
+    attend qu'on le demande. Rien n'est supprimé. */
 export function OvertimeCalculationGuide({ bareme = null, pays = null }) {
   const aUnBaremePays = bareme && bareme.source === 'pays'
   return (
-    <section className="ot-panel ot-calculation-guide">
-      <div className="ot-guide-heading">
+    <details className="ot-panel ot-calculation-guide">
+      <summary className="ot-guide-heading">
         <span className="ot-coin">
           <FileClock size={22} />
         </span>
         <h2>Comment sont calculées les heures sup. ?</h2>
-      </div>
+      </summary>
+      <div className="ot-guide-corps">
       <ol className="ot-calculation-steps">
         <li>Temps travaillé</li>
         <li>Seuil du planning</li>
@@ -82,7 +88,8 @@ export function OvertimeCalculationGuide({ bareme = null, pays = null }) {
           affichées ne confirment pas un paiement.
         </p>
       </details>
-    </section>
+      </div>
+    </details>
   )
 }
 

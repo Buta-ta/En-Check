@@ -93,6 +93,11 @@ export default function PanneauDroit({
   explication,
   consequence,
   neDitPas,
+  /*  ⚠️ `sansSources` : le panneau du CALCUL n'a pas de texte de loi à citer.
+      Afficher les sources du domaine dans une explication de calcul ferait
+      croire que le calcul est prévu par la loi — il ne l'est pas : la loi fixe
+      des majorations, pas la mécanique de décompte du produit. */
+  sansSources = false,
   surFermer,
 }) {
   const { sources, introuvables } = useMemo(
@@ -128,7 +133,7 @@ export default function PanneauDroit({
         {explication && <p className="pd-explication">{explication}</p>}
         {consequence && <p className="pd-consequence">{consequence}</p>}
 
-        {sources.length > 0 && (
+        {!sansSources && sources.length > 0 && (
           <section className="pd-textes">
             <h3 className="pd-section-titre">
               Ce que disent les textes {pays ? `de ${nomDuPays(pays).toLowerCase() === 'bénin' ? 'du Bénin' : `du pays (${nomDuPays(pays)})`}` : ''}

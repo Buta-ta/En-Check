@@ -1485,3 +1485,66 @@
   line-height: 1.5;
 }
 .ot-refus strong { display: block; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LE DÉTAIL TECHNIQUE — replié, et il le reste
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Le 13/12, la page affichait « Could not find the function
+      public.encheck_taux_hc_a_la_date(p_enterprise) in the schema cache » en
+      pleine page, en anglais. Pour un dirigeant, ça ne dit pas « non
+      vérifié » : ça dit « le logiciel est cassé ». La phrase française reste
+      visible ; le message brut se demande.
+*/
+.ot-detail-technique {
+  margin-top: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+}
+
+.ot-detail-technique summary {
+  cursor: pointer;
+  color: var(--ot-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ot-detail-technique code {
+  display: block;
+  margin-top: 6px;
+  padding: var(--charte-espace-2);
+  border-left: 2px solid var(--ot-encre);
+  background: var(--ot-lavis);
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  color: var(--ot-muted);
+  overflow-wrap: anywhere;
+}
+
+/*  Le guide replié : le titre reste une cible, le corps attend. */
+.ot-calculation-guide > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.ot-calculation-guide > summary::-webkit-details-marker { display: none; }
+
+.ot-calculation-guide > summary h2 {
+  display: inline;
+  margin: 0;
+}
+
+/*  Un chevron dessiné, jamais une image : il suit la couleur du texte. */
+.ot-calculation-guide > summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: var(--charte-taille-titre);
+  font-weight: 600;
+  color: var(--ot-muted);
+}
+
+.ot-calculation-guide[open] > summary::after { content: '−'; }
+
+.ot-guide-corps {
+  padding-top: var(--charte-espace-3);
+}

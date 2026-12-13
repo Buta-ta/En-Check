@@ -990,6 +990,10 @@ export default function HeuresSupplementaires() {
           <BlocAccesRefuse diagnostic={diagnostic} onRetour={() => navigate('/pointages')} />
         ) : (
           <>
+            {/*  ⏱️ LE CONTRÔLE INDISPONIBLE TIENT EN UNE LIGNE.
+                ⚠️ La phrase entière reste — elle est la seule à dire POURQUOI
+                    le dépassement n'est pas mesuré — mais elle n'occupe plus
+                    trois lignes au-dessus des chiffres : elle s'ouvre. */}
             {etatControle && (
               <p className="ot-controle-indisponible" role="status">
                 <strong className="ot-controle-mot">{etatControle.etiquette}</strong>
@@ -1059,9 +1063,19 @@ export default function HeuresSupplementaires() {
             />
 
             {tauxErreur ? (
-              <p className="ot-aide" role="status">
-                Le taux des heures complémentaires n’a pas pu être lu
-                ({tauxErreur}) : il n’est pas prouvé qu’aucun taux n’existe.
+              /*  ⚠️ LE MESSAGE TECHNIQUE NE S'AFFICHE PLUS.
+                  La capture du 13/12 montrait « Could not find the function
+                  public.encheck_taux_hc_a_la_date(p_enterprise) in the schema
+                  cache » en pleine page. Pour un dirigeant, ça ne veut pas
+                  dire « non vérifié », ça veut dire « le logiciel est cassé ».
+                  Il reste lisible, mais dans le détail, et en français. */
+              <p className="ot-aide ot-aide--replie" role="status">
+                <strong>Le taux des heures complémentaires n’a pas pu être lu.</strong>{' '}
+                Cela ne prouve pas qu’aucun taux n’existe.{' '}
+                <details className="ot-detail-technique">
+                  <summary>Détail technique</summary>
+                  <code>{tauxErreur}</code>
+                </details>
               </p>
             ) : admin?.role === 'super_admin' || entrepriseActiveId ? (
               <TauxHeuresComplementaires

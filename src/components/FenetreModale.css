@@ -1,0 +1,114 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LA FENÊTRE — le cadre commun, avec SA feuille
+
+   ⚠️ POURQUOI CE FICHIER EXISTE (13/12/2026).
+      Ce composant empruntait ses styles à `pages/MessagesSysteme.css` : voile,
+      fond, largeur, tout. Tant qu'il n'était monté que là, personne ne le
+      voyait. Dès qu'il a servi au panneau de droit des heures supplémentaires,
+      la feuille n'était pas chargée : le voile n'assombrissait plus rien et la
+      fenêtre s'affichait TRANSPARENTE sur la page, sans fond ni bordure.
+
+      Une feuille de style n'est pas une dépendance qu'on suppose : elle est
+      importée par le composant qui s'en sert. C'est vrai depuis toujours.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.fm-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: var(--charte-espace-5);
+  /*  Le voile assoit la fenêtre sur la page. Sans lui, deux plans de même
+      couleur se confondent — c'est exactement ce qui s'est produit. */
+  background-color: rgba(26, 15, 6, 0.62);
+}
+
+.fm-fenetre {
+  width: 100%;
+  max-width: 540px;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
+  /*  Ombre DURE, flou = 0 (C9). */
+  box-shadow: 3px 3px 0 0 var(--charte-encre);
+}
+
+.fm-fenetre[data-taille='large'] {
+  max-width: 720px;
+}
+
+.fm-tete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border-bottom: 1px solid var(--charte-bordure);
+}
+
+.fm-eyebrow {
+  margin: 0 0 3px;
+  font-size: var(--charte-taille-micro);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.fm-titre {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.fm-fermer {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: transparent;
+  color: var(--charte-douce);
+  cursor: pointer;
+}
+
+.fm-fermer:hover {
+  border-color: var(--charte-encre);
+  color: var(--charte-encre);
+}
+
+.fm-fermer:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+.fm-corps {
+  padding: var(--charte-espace-4);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+}
+
+.fm-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border-top: 1px solid var(--charte-bordure);
+  background-color: var(--charte-sable);
+  border-radius: 0 0 var(--charte-rayon-champ) var(--charte-rayon-champ);
+}
+
+@media (max-width: 640px) {
+  .fm-voile { padding: var(--charte-espace-2); align-items: flex-end; }
+  .fm-fenetre { max-width: none; max-height: calc(100vh - 24px); }
+}
