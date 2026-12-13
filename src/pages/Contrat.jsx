@@ -65,6 +65,20 @@ export default function Contrat() {
   const { id: employeId } = useParams()
   const navigate = useNavigate()
 
+  /*  ⚠️ LE PROFIL LU UNE FOIS, PAS À CHAQUE RENDU.
+      `JSON.parse(localStorage.getItem('admin') || '{}')` était évalué
+      directement dans le JSX : il produisait un objet NEUF à chaque rendu,
+      donc une barre latérale considérée comme changée à chaque fois, et un
+      `JSON.parse` sur `''` à la criée. Le profil ne bouge pas pendant la vie
+      de la page : on le lit une fois. */
+  const [adminLocal] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('admin') || '{}')
+    } catch {
+      return {}
+    }
+  })
+
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState('')
   const [employe, setEmploye] = useState(null)
@@ -222,9 +236,19 @@ export default function Contrat() {
   return (
     <CoqueAdmin
       sidebar={
+        /*  ⚠️ `sectionsNavAdmin` EST UNE FONCTION, PAS UNE LISTE.
+            Passée telle quelle, la barre appelait `.filter` sur une fonction :
+            TypeError, et React démontait l'arbre entier — l'écran BLANC que le
+            fondateur a vu. Le dépôt n'avait qu'un seul endroit qui faisait
+            cette faute, et c'était ici.
+
+            On l'APPELLE, comme les onze autres pages. `moduleActif` renvoie
+            toujours vrai : c'est la règle posée par la page Absences — chaque
+            page est gardée par SA porte, le rail ne décide pas du droit
+            d'entrée. */
         <SidebarUnique
-            admin={JSON.parse(localStorage.getItem('admin') || '{}')}
-            sections={sectionsNavAdmin}
+            admin={adminLocal}
+            sections={sectionsNavAdmin({ admin: adminLocal, moduleActif: () => true })}
         />
       }
     >
