@@ -71,7 +71,7 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
       {loading && <p role="status">Chargement des demandes…</p>}
       {error && <p className="epcr-error" role="alert">{error}</p>}
       {feedback && <p className="epcr-feedback" role="status">{feedback}</p>}
-      {!loading && !error && requests.length === 0 && <div className="epcr-empty"><span><ClipboardList size={24} aria-hidden="true" /></span><strong>Aucune demande de correction pour le moment</strong><p>Les demandes envoyées par le salarié apparaîtront ici. Elles ne seront appliquées qu’après votre approbation.</p></div>}
+      {!loading && !error && requests.length === 0 && <div className="epcr-empty"><span><ClipboardList size={24} aria-hidden="true" /></span><strong>Aucune demande de correction pour le moment</strong><p>Les demandes de correction de la personne apparaîtront ici. Elles ne seront appliquées qu’après votre approbation.</p></div>}
       {!loading && requests.map((request) => (
         <article className="epcr-request" key={request.request_id}>
           <header className="epcr-request-head">
@@ -85,7 +85,7 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
               return <div key={key}><dt>{field.label}</dt><dd><span className="epcr-value"><small>Actuellement</small><span>{readable(request.original_values?.[key], field)}</span></span><b aria-hidden="true">→</b><span className="epcr-value epcr-value--proposed"><small>Proposition</small><strong>{readable(value, field)}</strong></span></dd></div>
             })}
           </dl>
-          {request.employee_note && <p className="epcr-note"><strong>Précision du salarié :</strong> {request.employee_note}</p>}
+          {request.employee_note && <p className="epcr-note"><strong>Précision de la personne :</strong> {request.employee_note}</p>}
           {request.status === 'pending' ? <>
             <label className="epcr-review-note"><span>Réponse à communiquer (facultatif)</span><textarea rows={2} maxLength={1000} value={notes[request.request_id] || ''} onChange={(event) => setNotes((current) => ({ ...current, [request.request_id]: event.target.value }))} /></label>
             <div className="epcr-actions">

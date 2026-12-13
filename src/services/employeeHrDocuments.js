@@ -54,7 +54,7 @@ export async function listerEmployesEtPaysRh(enterpriseId) {
       .eq('id', enterpriseId)
       .maybeSingle(),
   ])
-  if (employeesResult.error) throw new Error('Impossible de charger la liste des salariés de cette entreprise.')
+  if (employeesResult.error) throw new Error('Impossible de charger la liste des personnes de cette entreprise.')
   return {
     employees: Array.isArray(employeesResult.data) ? employeesResult.data : [],
     countryCode: enterpriseResult.error ? null : enterpriseResult.data?.country_code || null,

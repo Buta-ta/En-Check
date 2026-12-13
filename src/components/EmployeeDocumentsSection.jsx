@@ -301,7 +301,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
     <section className="ehr-documents" aria-labelledby="ehr-documents-title">
       <header className="ehr-documents-head">
         <div className="ehr-documents-icon"><FileText size={18} /></div>
-        <div><h3 id="ehr-documents-title">Documents RH</h3><p>Coffre privé du dossier salarié · dossiers configurables</p></div>
+        <div><h3 id="ehr-documents-title">Documents RH</h3><p>Documents privés de la personne · dossiers configurables</p></div>
         <div className="ehr-documents-head-actions">
           <button type="button" className="ehr-refresh" onClick={load} disabled={loading || saving || bulkBusy} aria-label="Actualiser les documents RH">
             <RefreshCw size={15} />
@@ -328,7 +328,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
         </div>
         <div className="ehr-field ehr-legal-type"><label htmlFor="ehr-legal-type">Type de document</label><select id="ehr-legal-type" value={legalDocumentType} onChange={(event) => setLegalDocumentType(event.target.value)} disabled={saving}><option value="">Choisir un type (facultatif)</option>{TYPES_DOCUMENTS_JURIDIQUES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select><EnSavoirPlus titre="À quoi sert ce choix ?" className="ehr-field-more"><p>Ce choix affiche des informations générales sur les règles qui peuvent s’appliquer. Il est fait par l’administration et n’est pas reconnu automatiquement à partir du nom du fichier.</p></EnSavoirPlus></div>
         <CarteContexteJuridique contexte={uploadLegalContext} />
-        <InterrupteurRH label="Visible dans « Mes documents » côté salarié" checked={employeeVisible} onChange={setEmployeeVisible} disabled={saving} />
+        <InterrupteurRH label="Visible par la personne dans « Mes documents »" checked={employeeVisible} onChange={setEmployeeVisible} disabled={saving} />
         <button className="ehr-submit" type="submit" disabled={!file || saving || !activeFolders.length}><Upload size={15} />{saving ? 'Dépôt privé…' : 'Ajouter au dossier'}</button>
       </form>
 
@@ -339,7 +339,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
           <label className="ehr-field"><span>Nom du dossier</span><input value={newFolderName} maxLength={80} onChange={(event) => setNewFolderName(event.target.value)} placeholder="Ex. Avenants" required /></label>
           <label className="ehr-field"><span>Emplacement</span><select value={newFolderParent} onChange={(event) => setNewFolderParent(event.target.value)}><option value="">Dossier racine</option>{roots.map((item) => <option value={item.id} key={item.id}>Sous « {item.name} »</option>)}</select></label>
           <label className="ehr-field"><span>Famille documentaire</span><select value={newFolderCategory} onChange={(event) => setNewFolderCategory(event.target.value)}>{HR_DOCUMENT_CATEGORIES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
-          <InterrupteurRH label="Visibilité salarié par défaut" checked={newFolderVisible} onChange={setNewFolderVisible} />
+          <InterrupteurRH label="Visibilité par défaut pour la personne" checked={newFolderVisible} onChange={setNewFolderVisible} />
           <InterrupteurRH label="Échéance obligatoire" checked={newFolderRequireExpiry} onChange={setNewFolderRequireExpiry} />
           <button className="ehr-submit" type="submit" disabled={folderSaving}>{folderSaving ? 'Création…' : 'Créer le dossier'}</button>
         </form>
@@ -349,7 +349,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
       {selectedDocuments.length > 0 && <div className="ehr-bulk" aria-label="Actions groupées">
         <div className="ehr-bulk-heading"><strong>{selectedDocuments.length} document(s) sélectionné(s)</strong><button type="button" onClick={() => setSelectedIds(new Set())}>Annuler la sélection</button></div>
         <div className="ehr-bulk-actions">
-          <button type="button" onClick={() => bulkUpdate({ employee_visible: true })} disabled={bulkBusy}>Partager au salarié</button>
+          <button type="button" onClick={() => bulkUpdate({ employee_visible: true })} disabled={bulkBusy}>Partager avec la personne</button>
           <button type="button" onClick={() => bulkUpdate({ employee_visible: false })} disabled={bulkBusy}>Retirer le partage</button>
           <label className="ehr-bulk-date"><span>Nouvelle échéance</span><input type="date" value={bulkExpiry} onChange={(event) => setBulkExpiry(event.target.value)} disabled={bulkBusy} /></label>
           <button type="button" onClick={() => bulkUpdate({ expires_on: bulkExpiry || null })} disabled={bulkBusy}>Appliquer / retirer l’échéance</button>
@@ -371,7 +371,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
               return (
                 <article className={`ehr-item${document.is_archived ? ' is-archived' : ''}`} key={document.id}>
                   <label className="ehr-select"><input type="checkbox" checked={selectedIds.has(document.id)} onChange={() => toggleSelected(document.id)} aria-label={`Sélectionner ${document.file_name}`} /></label>
-                  <div className="ehr-item-main"><FileText size={16} /><div><strong>{document.file_name}</strong><span>{cat} · {document.is_archived ? 'Archivé' : document.employee_visible ? 'Visible par le salarié' : 'Visible par l’administration'}</span><small><CalendarClock size={13} /> {dateLisible(document.expires_on)}</small></div></div>
+                  <div className="ehr-item-main"><FileText size={16} /><div><strong>{document.file_name}</strong><span>{cat} · {document.is_archived ? 'Archivé' : document.employee_visible ? 'Visible par la personne' : 'Visible par l’administration'}</span><small><CalendarClock size={13} /> {dateLisible(document.expires_on)}</small></div></div>
                   <label className="ehr-field ehr-doc-legal-type"><span>Type de document</span><select value={document.legal_document_type || ''} onChange={(event) => updateLegalType(document, event.target.value)} disabled={qualifyingDocumentId !== null}><option value="">Non précisé</option>{TYPES_DOCUMENTS_JURIDIQUES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
                   <CarteContexteJuridique contexte={contexteJuridiqueDocument({ codePays: enterpriseCountryCode, typeDocument: document.legal_document_type })} />
                   <div className="ehr-actions">
