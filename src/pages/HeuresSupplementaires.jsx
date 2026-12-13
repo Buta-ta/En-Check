@@ -1195,7 +1195,18 @@ export default function HeuresSupplementaires() {
                 setShowSettingsModal(false)
               }}
               isSuperAdmin={admin?.role === 'super_admin'}
-              canEdit={admin?.role === 'super_admin' || admin?.role === 'admin'}
+              /*  ⚠️ « RESPONSABLE » AUSSI — MESURÉ EN BASE LE 13/12/2026.
+                  La garde n'admettait que `super_admin` et `admin`. Or les deux
+                  comptes qui administrent réellement EN-NOUS et la Pharmacie
+                  Blanche Gomes portent le rôle `manager`, que la page des
+                  comptes affiche « Responsable » : ils voyaient les heures
+                  supplémentaires sans jamais pouvoir régler les seuils.
+                  La base ne bloquait rien de tel — `overtime_settings` est
+                  gardée par `admin_has_access_to_enterprise`, qui vérifie
+                  l'APPARTENANCE, pas le rôle. Cacher le bouton à qui la base
+                  laisse écrire n'est pas une protection, c'est une impasse.
+                  ⚠️ `viewer` reste dehors : aucune écriture ne lui est due. */
+              canEdit={['super_admin', 'admin', 'manager'].includes(admin?.role)}
               onSettings={() => setShowSettingsModal(true)}
               />
           </>

@@ -129,6 +129,39 @@ it('ouvre les règles quand la condition est réunie', async () => {
   expect(host.querySelector('.ot-avis')).toBeNull()
 })
 
+it('⚠️ le responsable d’entreprise voit les règles — son rôle s’écrit « manager »', async () => {
+  /*  ⚠️ LE DÉFAUT, MESURÉ SUR LA BASE LE 13/12/2026.
+   *
+   *     La page ne montrait les « Règles de calcul » qu'aux rôles
+   *     `super_admin` et `admin` (`HeuresSupplementaires.jsx`). Or les deux
+   *     comptes d'entreprise qui administrent réellement EN-NOUS et la
+   *     Pharmacie Blanche Gomes portent le rôle **`manager`** — que le produit
+   *     appelle « Responsable » dans la page des comptes. Ils voyaient la page
+   *     des heures supplémentaires, ses chiffres, son taux, ses actes… mais pas
+   *     les règles.
+   *
+   *     Le rôle qui donne le droit d'écrire un réglage est celui que la base
+   *     accepterait de toute façon d'écrire : `overtime_settings` est gardée
+   *     par `admin_has_access_to_entreprise`, qui ne regarde pas le rôle mais
+   *     l'appartenance. Refuser le bouton à un responsable n'était donc pas une
+   *     protection — seulement un écran qui cache une action permise.
+   *
+   *     Ce composant ne reçoit pas le rôle, il reçoit `canEdit`. Le test
+   *     verrouille donc les DEUX bouts : la page calcule `canEdit` pour les
+   *     trois rôles d'administration, et le composant obéit à `canEdit`. */
+  const p = props({ enterpriseId: 'ent', isSuperAdmin: false, canEdit: true })
+  await monter(p)
+  expect(parTexte(host, 'Règles de calcul'), 'un responsable doit le voir').toBeTruthy()
+  await toucher(parTexte(host, 'Règles de calcul'))
+  expect(p.onSettings).toHaveBeenCalledTimes(1)
+})
+
+it('et ne le voit pas s’il n’a pas le droit d’écrire', async () => {
+  const p = props({ enterpriseId: 'ent', isSuperAdmin: false, canEdit: false })
+  await monter(p)
+  expect(parTexte(host, 'Règles de calcul')).toBeUndefined()
+})
+
 it('enterrer l’avis avec la situation, pas avec un chronomètre', async () => {
   const p = props({})
   await monter(p)
