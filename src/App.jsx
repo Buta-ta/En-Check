@@ -63,6 +63,7 @@ import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
 import SocleJuridique from './pages/SocleJuridique'
 import Contrat from './pages/Contrat'
+import Contrats from './pages/Contrats'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
 import EmployeeFichesPaie from './pages/employee/EmployeeFichesPaie'
@@ -314,10 +315,12 @@ function App() {
             </AdminRoute>
           } />
           {/*  ⏰ ROUGE 6 — LA LISTE DES ÉCHÉANCES.
-               Même page, sans identifiant : le bandeau devient le contenu. */}
+               Page dédiée (pluriel), distincte de `/contrat/:id` (singulier,
+               inchangée). Liste des contrats de l'entreprise du compte
+               connecté, style post-it brut adouci. */}
           <Route path="/contrats" element={
             <AdminRoute>
-              <Contrat />
+              <Contrats />
             </AdminRoute>
           } />
           <Route path="/pointages" element={
