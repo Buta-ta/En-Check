@@ -59,6 +59,14 @@ const S = 'PlexSemi'  // 600
 const G = 'PlexGras'  // 700
 
 /* ── Petits outils de dessin ── */
+/*  Largeur approchée d'un texte Plex — pour placer un badge APRÈS un titre
+    au lieu de le lui tomber dessus. Les facteurs viennent de mesures sur
+    « Convention collective générale » et « Décompte des heures ».
+    Ce n'est pas un moteur de mise en page : c'est un garde-fou. */
+const larg = (t, s, f = R) => {
+  const k = f === G ? 0.58 : f === S ? 0.545 : 0.515
+  return String(t).length * s * k
+}
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const txt = (x, y, t, { f = R, s = 13, c = ENCRE, a = 'start', ls = 0, o = 1 } = {}) =>
   `<text x="${x}" y="${y}" font-family="${f}" font-size="${s}" fill="${c}"
@@ -307,6 +315,153 @@ b += txt(38, 690, 'La forme B est ma recommandation : elle répond à « pourquo
 return svg(W, 712, b)
 }
 
+
+/* ══════════════════════════════════════════════════════════════════
+   MAQUETTE C — LE PANNEAU RETENU (choix B), enrichi des textes du Bénin
+   ══════════════════════════════════════════════════════════════════ */
+const dessinerC = () => {
+  const W2 = 1240
+  const PX = 38
+  const PW = 700
+  let c = ''
+  let y = 0
+
+  c += entete('Le panneau retenu — avec les textes du Bénin',
+    'Le choix B, enrichi : l’explication d’abord, puis les deux textes qui gouvernent, chacun avec son niveau de preuve.')
+  c += rect(PX, 96, W2 - 76, 2, { f: BORDURE, o: .55 })
+
+  /* ── le panneau ── */
+  let py = 140
+  const interieur = PX + 18
+  const droite = PX + PW - 18
+
+  /* le corps se dessine d'abord pour connaître la hauteur, sur une copie */
+  let corps = ''
+  let yy = 0
+
+  /* 1. l'en-tête */
+  corps += rect(interieur, yy, 22, 22, { r: 6, f: APLAT })
+  corps += `<g transform="translate(${interieur + 3},${yy + 3}) scale(.58)">${balance(BLANC, 1, 2.4)}</g>`
+  corps += txt(interieur + 34, yy + 13, 'Décompte des heures supplémentaires', { f: G, s: 13.5 })
+  corps += txt(interieur + 34, yy + 29, 'Bénin · Code du travail, art. 147', { s: 11, c: DOUCE })
+  yy += 46
+  corps += ligne(PX, yy + 14, PX + PW, yy + 14, BORDURE)
+
+  /* 2. le verdict */
+  yy += 14
+  corps += rect(PX + 1, yy, PW - 2, 38, { f: SABLE })
+  corps += `<g transform="translate(${interieur},${yy + 9}) scale(.72)">${balance(ALERTE, 1, 2)}</g>`
+  corps += txt(interieur + 28, yy + 24, 'Ce n’est pas une faute — mais ce n’est pas la loi.', { f: S, s: 11.5, c: ALERTE })
+  yy += 38
+  corps += ligne(PX, yy, PX + PW, yy, BORDURE)
+
+  /* 3. l'explication */
+  yy += 30
+  corps += txt(interieur, yy, 'Vous décomptez à la journée. La loi décompte à la semaine.', { s: 13.5 })
+  yy += 24
+  corps += txt(interieur, yy, 'En clair : vous pouvez payer des heures que la loi ne considère pas', { s: 13 })
+  yy += 19
+  corps += txt(interieur, yy, 'comme supplémentaires. Ce n’est pas une infraction, mais cela mérite', { s: 13 })
+  yy += 19
+  corps += txt(interieur, yy, 'votre attention.', { s: 13 })
+
+  /* 4. les textes du Bénin */
+  yy += 32
+  corps += sectionTitre(interieur, yy, 'Ce que disent les textes du Bénin')
+  yy += 14
+
+  /* — carte 1 : le Code du travail — */
+  let cy = yy
+  corps += rect(interieur, cy, PW - 36, 104, { r: 6, f: SABLE, s: BORDURE })
+  corps += txt(interieur + 14, cy + 22, 'Code du travail', { f: S, s: 12 })
+  /* le niveau de preuve, en badge */
+  const badge = (x, y2, mot, fond, encre) => {
+    let d = rect(x, y2 - 12, mot.length * 5.1 + 16, 17, { r: 11, f: fond })
+    d += txt(x + (mot.length * 5.1 + 16) / 2, y2, mot, { f: S, s: 8.5, c: encre, a: 'middle', ls: .5 })
+    return d
+  }
+  corps += badge(interieur + 14 + larg('Code du travail', 12, S) + 10, cy + 22, 'TEXTE LU', SUCCES, BLANC)
+  corps += txt(droite, cy + 22, 'art. 147', { s: 11, c: DOUCE, a: 'end' })
+  corps += ligne(interieur, cy + 32, droite, cy + 32, BORDURE)
+  corps += txt(interieur + 14, cy + 52, '« Les heures effectuées au-delà de la durée légale hebdomadaire', { s: 12, c: DOUCE })
+  corps += txt(interieur + 14, cy + 69, 'ouvrent droit à une majoration de 12 % de la 41e à la 48e heure… »', { s: 12, c: DOUCE })
+  corps += ligne(interieur, cy + 80, droite, cy + 80, BORDURE)
+  corps += txt(interieur + 14, cy + 95, 'Loi n° 98-004 du 27 janvier 1998', { s: 10.5, c: DOUCE })
+  corps += txt(droite, cy + 95, 'Consulter le texte', { f: S, s: 10.5, c: APLAT, a: 'end' })
+
+  /* — carte 2 : la convention — */
+  cy += 114
+  corps += rect(interieur, cy, PW - 36, 104, { r: 6, f: SABLE, s: BORDURE })
+  corps += txt(interieur + 14, cy + 22, 'Convention collective', { f: S, s: 12 })
+  corps += badge(interieur + 14 + larg('Convention collective', 12, S) + 10, cy + 22, 'LU PARTIELLEMENT', SURFACE2, DOUCE)
+  corps += txt(droite, cy + 22, 'art. 66', { s: 11, c: DOUCE, a: 'end' })
+  corps += ligne(interieur, cy + 32, droite, cy + 32, BORDURE)
+  corps += txt(interieur + 14, cy + 52, 'Recopie l’article 147 du code à l’identique — elle n’ajoute', { s: 12, c: DOUCE })
+  corps += txt(interieur + 14, cy + 69, 'rien, et ne peut pas déroger à l’ordre public.', { s: 12, c: DOUCE })
+  corps += ligne(interieur, cy + 80, droite, cy + 80, BORDURE)
+  corps += txt(interieur + 14, cy + 95, 'Convention du 30 décembre 2005 (privé et para-public)', { s: 10.5, c: DOUCE })
+  corps += txt(droite, cy + 95, 'Consulter le texte', { f: S, s: 10.5, c: APLAT, a: 'end' })
+
+  /* — ce que les textes ne disent pas — */
+  cy += 142
+  corps += rect(interieur, cy - 13, 3, 40, { f: BORDURE })
+  corps += txt(interieur + 12, cy + 3, 'Aucun arrêté d’extension n’a été trouvé : son application à une', { s: 11.5, c: DOUCE })
+  corps += txt(interieur + 12, cy + 20, 'entreprise non signataire n’est pas démontrée.', { s: 11.5, c: DOUCE })
+  yy = cy + 44
+
+  /* 5. le pied */
+  yy += 8
+  corps += ligne(PX, yy, PX + PW, yy, BORDURE)
+  corps += txt(interieur, yy + 26, 'Ce point ne bloque rien', { s: 10.5, c: DOUCE })
+  corps += rect(droite - 130, yy + 14, 130, 30, { r: 6, f: APLAT })
+  corps += txt(droite - 65, yy + 34, 'J’AI COMPRIS', { f: G, s: 9.5, c: BLANC, a: 'middle', ls: .7 })
+  yy += 58
+
+  /* le cadre du panneau, posé sous le corps */
+  c += rect(PX + 3, py + 3, PW, yy, { r: 8, f: ENCRE, o: .9 })
+  c += rect(PX, py, PW, yy, { r: 8, f: SURFACE, s: ENCRE, sw: 2 })
+  c += `<g transform="translate(0,${py})">${corps}</g>`
+
+  /* ── les annotations, à droite ── */
+  const AX = PX + PW + 52
+  const notes = [
+    ['La balance, avant le titre', 'Elle dit de quoi on parle : du droit, pas d’un réglage.'],
+    ['Le verdict, en un mot et une icône', 'Jamais la couleur seule : le mot porte le sens (C7).'],
+    ['L’explication d’abord', 'Ce que ça change pour vous, avant tout article.'],
+    ['Les textes du Bénin', 'Le code et la convention, chacun avec son niveau de preuve.'],
+    ['Ce que les textes ne disent pas', 'L’absence de preuve est une information, pas un blanc.'],
+    ['Un seul bouton', 'Comprendre n’engage rien : il n’y a pas de second bouton.'],
+  ]
+  notes.forEach(([titre, texte], i) => {
+    const ny = 200 + i * 78
+    c += `<circle cx="${AX + 9}" cy="${ny - 4}" r="9" fill="${SURFACE}" stroke="${BORDURE}"/>`
+    c += txt(AX + 9, ny, String(i + 1), { f: G, s: 10, a: 'middle', c: DOUCE })
+    c += txt(AX + 26, ny - 1, titre, { f: S, s: 11.5 })
+    c += txt(AX + 26, ny + 16, texte, { s: 11, c: DOUCE })
+  })
+
+  /* ── la légende des niveaux de preuve ── */
+  const LY = 200 + notes.length * 78 + 12
+  c += sectionTitre(AX, LY, 'Les niveaux de preuve')
+  const preuves = [
+    ['TEXTE LU', SUCCES, BLANC, 'Le texte a été ouvert et lu en entier.'],
+    ['LU PARTIELLEMENT', SURFACE2, DOUCE, 'Certains articles seulement ont été ouverts.'],
+    ['RÉSUMÉ SEULEMENT', SURFACE2, DOUCE, 'Connu par un résumé officiel, pas par le texte.'],
+  ]
+  preuves.forEach(([mot, fond, encre, expl], i) => {
+    const py2 = LY + 22 + i * 44
+    c += badge(AX, py2, mot, fond, encre)
+    c += txt(AX, py2 + 20, expl, { s: 10.5, c: DOUCE })
+  })
+
+  /*  La planche doit contenir la plus BASSE des deux colonnes : la légende des
+      niveaux de preuve débordait sous le cadre du panneau. */
+  const basPanneau = py + yy
+  const basLegende = LY + 22 + preuves.length * 44 + 10
+  return svg(W2, Math.max(basPanneau, basLegende) + 46, c)
+}
+
+/* ── rendu ── */
 /* ── rendu, dans les deux thèmes ──
    Le dépôt interdit de livrer une maquette sans son pendant sombre : un
    marqueur qui disparaît sur espresso est un marqueur qui n'existe pas. */
@@ -329,4 +484,5 @@ for (const [sombre, suffixe] of [[false, ''], [true, '-sombre']]) {
   palette(sombre)
   rendre(dessinerA(), `A-marqueur-et-page-allegee${suffixe}.png`)
   rendre(dessinerB(), `B-panneau-deux-ecritures${suffixe}.png`)
+  rendre(dessinerC(), `C-panneau-retenu${suffixe}.png`)
 }

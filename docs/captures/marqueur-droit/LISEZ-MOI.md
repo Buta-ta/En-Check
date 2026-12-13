@@ -7,6 +7,7 @@ pictogramme.
 |---|---|
 | `A-marqueur-et-page-allegee.png` | Le marqueur à ses trois tailles, l'infobulle au survol, et la page des heures sup une fois allégée |
 | `B-panneau-deux-ecritures.png` | Le panneau qui s'ouvre au clic, en deux écritures : `A` l'explication seule, `B` l'explication puis le texte de loi |
+| **`C-panneau-retenu.png`** | **LE CHOIX RETENU** : la forme `B`, enrichie des textes du Bénin — Code du travail (texte lu) et Convention collective de 2005 (lue partiellement), chacun avec son niveau de preuve |
 | `essai-pictogramme.png` | La balance à 12, 15, 18, 24 et 32 px — quatre dessins comparés |
 | `*-sombre.png` | Les mêmes planches avec les jetons du thème sombre |
 
@@ -32,4 +33,20 @@ le code produira s'il suit les jetons.
     node docs/captures/marqueur-droit/capture.mjs
     node docs/captures/marqueur-droit/essai-pictogramme.mjs
 
-Aucune interface n'est codée à ce stade : la maquette attend d'être choisie.
+## Ce que la planche C ajoute, et d'où ça vient
+
+Les deux textes béninois ne sont pas inventés : ils sont lus dans
+`src/data/pays/bj.js`, dans les `sources` de l'obligation
+`heures_supplementaires` — le même fichier que le moteur de conformité lit
+déjà. Les deux cartes affichent le **niveau de preuve** que la fiche déclare :
+
+| Source | Niveau déclaré dans la fiche | Ce que ça veut dire à l'écran |
+|---|---|---|
+| Loi n° 98-004 du 27 janvier 1998 | `PREUVE.LU` | Le texte a été ouvert et lu en entier |
+| Convention collective du 30 décembre 2005 | `PREUVE.LU_PARTIELLEMENT` | Articles 50, 63 et 66 seulement |
+
+Et l'avertissement repris de la fiche : **aucun arrêté d'extension n'a été
+trouvé**, l'application de la convention à une entreprise non signataire n'est
+donc pas démontrée. Le produit ne le cache pas.
+
+Aucune interface n'est codée à ce stade : la maquette attend d'être validée.
