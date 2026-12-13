@@ -28,6 +28,15 @@
   background-image: url('/images/tiroir-regles-bogolan.webp');
   background-color: var(--charte-tissu);
 }
+/*  ⚠️ LA BANDE DU BAS AUSSI, ET C'EST UN DÉFAUT CORRIGÉ (13/12/2026).
+    Le fondateur a redemandé le bogolan le lendemain de la première pose : la
+    capture qu'il a envoyée montrait encore l'aso-oke EN BAS du tiroir. Il
+    avait raison — la règle générique `.ec-cultural-bottom` (32 px) et l'image
+    du motif `aso-oke` continuaient de s'appliquer au pied, parce que seule la
+    hauteur du HAUT avait été réglée. Un tiroir qui porte le bogolan en haut et
+    l'aso-oke en bas n'est pas « à moitié habillé » : il annonce deux maisons.
+    ⚠️ Même fichier que le haut, faute de variante « bas » : une bande de pied
+       qui inverserait le motif se lirait comme un second dessin. */
 
 /* Overtime: a finer vector band; other page identities keep their own sizes. */
 .ec-cultural-top[data-cultural-motif='aso-oke'] { height: 40px; }

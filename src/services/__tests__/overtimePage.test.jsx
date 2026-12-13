@@ -8,6 +8,11 @@ import HeuresSupplementaires from '../../pages/HeuresSupplementaires'
 const mocks = vi.hoisted(() => ({
   calculate: vi.fn(),
   save: vi.fn(),
+  /*  ⚖️ LES RÉGLAGES LUS, RÉGLABLES PAR TEST (13/12/2026).
+      Un mock figé à 25 / 50 ne pouvait pas décrire le cas signalé : un réglage
+      DÉJÀ EN BASE sous le plancher légal (10 %). C'est pourtant ce cas qui
+      laissait le produit « dire non et payer quand même ». */
+  settings: vi.fn(),
   toggleTheme: vi.fn(),
   fail: false,
   /*  LA LIGNE DE L'ENTREPRISE, telle que le rail la veut. Deux champs y sont
@@ -29,6 +34,11 @@ const mocks = vi.hoisted(() => ({
     module_heures_supplementaires: true,
   },
 }))
+mocks.settings.mockResolvedValue({
+  settings: { rate_normal: 25, rate_major: 50, overtime_major_after_hours: 2 },
+  provenance: { origine: 'entreprise', motif: 'test' },
+})
+
 vi.mock('../../contexts/ThemeContext', () => ({
   //  `toggleTheme` est lu par la page pour BRANCHER la commande de la barre :
   //  un mock qui ne rendrait que `darkMode` laisserait `surTheme` indéfini, et
@@ -53,14 +63,7 @@ vi.mock('../featureService', () => ({
     //  fusionne les défauts avec la ligne en base et perd le fait qu'un seuil
     //  ait été choisi. Le mock doit donc exposer le même contrat que le vrai
     //  service (settings + provenance), sinon la page ne reçoit rien.
-    getOvertimeSettingsAvecOrigine: async () => ({
-      settings: {
-        rate_normal: 25,
-        rate_major: 50,
-        overtime_major_after_hours: 2,
-      },
-      provenance: { origine: 'entreprise', motif: 'test' },
-    }),
+    getOvertimeSettingsAvecOrigine: () => mocks.settings(),
     loadSchedules: async () => [],
     calculateOvertimeForEmployeeDay: mocks.calculate,
     saveOvertimeSettings: mocks.save,
@@ -171,6 +174,12 @@ beforeEach(() => {
     rateApplied: 25,
   }))
   mocks.save.mockReset().mockResolvedValue(true)
+  /*  ⚠️ Remis à son état « conforme » avant chaque test : un test qui pose un
+      réglage illégal ne doit pas le laisser au suivant. */
+  mocks.settings.mockReset().mockResolvedValue({
+    settings: { rate_normal: 25, rate_major: 50, overtime_major_after_hours: 2 },
+    provenance: { origine: 'entreprise', motif: 'test' },
+  })
   localStorage.setItem(
     'admin',
     JSON.stringify({ role: 'admin', enterprise_id: 'ent' }),
@@ -528,4 +537,69 @@ it('garde les étages du tiroir en ordre : corps scrollable entre l’en-tête e
     'ot-rules-footer',
     'ec-cultural-band ec-cultural-bottom',
   ])
+})
+
+it('⚖️ un taux stocké sous la loi est ANNONCÉ dans le tiroir, avec le taux appliqué', async () => {
+  /*  ⚠️ LE DÉFAUT DU 13/12/2026, SA SECONDE MOITIÉ : « tu l'enregistres quand
+      même et tu l'appliques quand même ».
+      · Le refus d'écriture est prouvé ailleurs (aucun `update` sur 10 %).
+      · Le fait que le CALCUL ne descende plus sous le plancher est prouvé par
+        `tauxStockesSousLePlancher`.
+      · Ce qui manquait encore : le DIRE. La personne lisait « 20 % » dans son
+        champ, le produit payait 35 %, et rien n'expliquait l'écart.
+      ⚠️ On vérifie donc que le tiroir nomme le chiffre déclaré ET le chiffre
+      appliqué — pas seulement « c'est non conforme ». */
+  mocks.settings.mockResolvedValueOnce({
+    settings: { rate_normal: 10, rate_major: 20, rate_sunday: 60, rate_holiday: 60, daily_threshold: 8 },
+    provenance: { origine: 'entreprise', motif: 'test' },
+  })
+  await mount()
+  await click('Règles de calcul')
+  const bloc = host.querySelector('dialog .ot-releve')
+  expect(bloc, 'l’écart est écrit dans le tiroir').toBeTruthy()
+  const texte = bloc.textContent
+  expect(texte).toContain('Votre réglage passe sous la loi')
+  expect(texte).toContain('ne les paie pas')
+  expect(texte).toContain('déclaré 10 %')
+  expect(texte).toContain('appliqué 12 %')
+  expect(texte).toContain('déclaré 20 %')
+  expect(texte).toContain('appliqué 35 %')
+  /*  ⚠️ Et les taux DÉJÀ conformes ne sont pas listés : un avertissement qui
+      nomme aussi ce qui va bien dilue ce qui ne va pas. */
+  expect(texte).not.toContain('taux dimanche')
+})
+
+it('⚖️ le champ refuse la frappe sous le plancher — le champ, pas seulement le service', async () => {
+  /*  ⚠️ LA CAPTURE DU FONDATEUR MONTRAIT « 10 » DANS UN CHAMP QUI PORTE
+      `min="12"`. `min` ne mord pas pendant la frappe : un formulaire qui
+      laisse écrire ce qu'il refusera redit exactement la plainte d'origine
+      (« ça m'autorise de descendre en dessous »).
+      ⚠️ Ce test passe par le VRAI gestionnaire : on écrit « 10 » dans le
+      champ et on lit ce que React a gardé. Rien n'est simulé à la main. */
+  const { act } = await import('react')
+  await mount()
+  await click('Règles de calcul')
+  const champ = host.querySelector('#ot-rate_normal')
+  await act(async () => {
+    /*  React écoute `input` sur les champs contrôlés : on pose la valeur sur
+        l'élément puis on notifie, comme le ferait le navigateur. */
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype, 'value',
+    ).set
+    setter.call(champ, '10')
+    champ.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(champ.value, 'la frappe est ramenée au plancher').toBe('12')
+
+  /*  ⚠️ Et au-dessus du plancher, la frappe passe : on ne bloque pas la
+      saisie légitime. Sans cette moitié, le test passerait aussi avec un
+      champ figé à 12. */
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype, 'value',
+    ).set
+    setter.call(champ, '60')
+    champ.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(champ.value).toBe('60')
 })

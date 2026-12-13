@@ -178,6 +178,67 @@ export function reglagesEffectifs({
 }
 
 /**
+ * Les quatre taux EFFECTIVEMENT applicables à une entreprise — plancher compris.
+ *
+ * ⚠️ POURQUOI CETTE FONCTION EXISTE (13/12/2026). `reglagesEffectifs` existait
+ *    déjà, mais PERSONNE NE L'APPELLE hors de ses tests : le barème appliqué
+ *    était le réglage stocké, tel quel (`rate_normal ?? 25`,
+ *    `rate_major ?? 50`). Un taux refusé à la saisie restait donc le taux payé
+ *    dès lors qu'il était déjà en base — ce qui est le cas de deux entreprises
+ *    réelles, dont EN-NOUS (20 % au second palier) et la Pharmacie Blanche
+ *    Gomes (20 % / 20 %). « Le produit me dit que c'est interdit et l'applique
+ *    quand même » n'était pas une impression : c'était le comportement.
+ *
+ * ⚠️ ELLE NE ÉCRIT RIEN. Corriger le taux de paie n'est pas réécrire le réglage
+ *    du client : la ligne en base reste ce que l'entreprise a déclaré (elle a
+ *    donc toujours à corriger son réglage), et c'est le CALCUL qui refuse de
+ *    descendre sous la loi. Une donnée qu'on corrige en silence est une donnée
+ *    qu'on ne peut plus expliquer.
+ *
+ * ⚠️ PAYS NON ÉTABLI : on ne relève RIEN, et `disponible: false` le dit. On
+ *    ne peut pas affirmer que 20 % est illégal en République du Congo : la
+ *    fiche n'est pas validée. Relever au hasard serait inventer une loi.
+ *
+ * @returns {{ effectifs: object, disponible: boolean, motif: string|null,
+ *             releves: Array<{cle, de, vers}>, source: string|null }}
+ */
+export function reglagesEffectifsPourPays(pays, reglages = {}, { date = null, champ = 'temps_plein_non_agricole' } = {}) {
+  const { effectifs, disponible, motif, releves } = reglagesEffectifs({ pays, date, champ, reglages })
+  const base = planchersDuPays({ pays, date, champ })
+  return { effectifs, disponible, motif, releves, source: base.disponible ? base.source : null }
+}
+
+/**
+ * Le barème que le calcul doit appliquer, avec sa provenance.
+ *
+ * C'est LE point d'entrée pour un calcul (heures sup, paie, aperçu d'écran) :
+ * il rend des taux déjà bornés par la loi, et l'article qui les borne.
+ *
+ * @returns {{
+ *   source: 'pays'|'reglage'|'indisponible',
+ *   taux: object,          // les quatre clés, bornées quand c'est possible
+ *   article: string|null,
+ *   releves: Array, motif: string|null,
+ * }}
+ */
+export function baremeApplicable({ pays, date = null, champ = 'temps_plein_non_agricole', reglages = {} } = {}) {
+  const { effectifs, disponible, motif, releves, source } = reglagesEffectifsPourPays(
+    pays, reglages, { date, champ },
+  )
+  return {
+    /*  `pays` = le plancher a pu être lu ; `indisponible` = il n'a pas pu
+        l'être, et les taux sont ceux de l'entreprise SANS borne. La différence
+        est visible exprès : elle dit si le calcul est adossé à une loi ou à
+        une déclaration. */
+    source: disponible ? 'pays' : 'indisponible',
+    taux: effectifs,
+    article: source || null,
+    releves,
+    motif,
+  }
+}
+
+/**
  * Le message affiché quand un taux est refusé. Il dit le chiffre saisi, le
  * plancher, et d'où vient ce plancher — jamais « valeur invalide ».
  */

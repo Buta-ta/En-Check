@@ -28,6 +28,13 @@ import {
 } from '../lib/valorisationHeuresComplementaires'
 import { lignesAttenteHeuresComplementaires } from '../lib/detteEnAttente'
 import { chargerTauxHeuresComplementaires } from './tauxHeuresComplementairesService'
+/*  ⚖️ LE PLANCHER LÉGAL DANS LA PAIE (13/12/2026).
+    ⚠️ `calculateOvertimePay` lisait `overtimeSettings?.rate_normal ?? 25` —
+       c'est-à-dire le taux STOCKÉ, quel qu'il soit. Un réglage à 10 % refusé
+       à la saisie continuait donc d'être payé à 10 % : c'est la moitié du
+       défaut signalé (« tu l'appliques quand même »). Les taux passent
+       maintenant par le même module que l'écran et le moteur d'heures sup. */
+import { reglagesEffectifsPourPays } from '../lib/conformiteMajorations'
 //  🚧 ROUND 185 — le plafond journalier n'est PAS recalculé ici : il vient du
 //  moteur (`featureService.calculateOvertimeForEmployeeDay`), qui lit le pays.
 //  Une seule règle, un seul endroit — c'est la leçon du round 184.
@@ -1139,6 +1146,12 @@ class PayrollService {
       }
     })
 
+    /*  ⚖️ LES TAUX DU BULLETIN, BORNÉS PAR LE PAYS — une seule fois.
+        ⚠️ On les calcule AVANT la boucle des journées : `calculateOvertimeForEmployeeDay`
+           reçoit `overtimeSettings`, pas des taux ; c'est donc ici que le pays
+           de cette entreprise entre dans l'affaire. */
+    const tauxBareme = this.tauxApplicables(overtimeSettings, countryCode)
+
     //  ⚖️ LA RÉMUNÉRATION LÉGALE — calculée à la semaine, sur la période entière.
     //
     //  ⚠️ Le taux horaire vient du salaire de base, qui est ici le seul chiffre
@@ -1308,13 +1321,24 @@ class PayrollService {
           ⚠️ Ces journées RESTENT payées : le constat informe, il n'ampute
              rien. Voir le rapport 185, section 2.2. */
       depassementsPlafond,
+      /*  ⚖️ LES TAUX RÉELLEMENT APPLIQUÉS PAR CE CALCUL (13/12/2026).
+          ⚠️ `appliedRates` recopiait les taux STOCKÉS. Le jour où le moteur
+             borne par le plancher, ce champ serait devenu un mensonge de plus :
+             il annoncerait 10 % pendant que le calcul en utilise 12. Il sort
+             donc des taux bornés, avec le relevé et la source. */
       appliedRates: {
-        rate_normal: overtimeSettings?.rate_normal ?? 25,
-        rate_major: overtimeSettings?.rate_major ?? 50,
-        rate_sunday: overtimeSettings?.rate_sunday ?? 100,
-        rate_holiday: overtimeSettings?.rate_holiday ?? 100,
+        rate_normal: tauxBareme.taux.rate_normal,
+        rate_major: tauxBareme.taux.rate_major,
+        rate_sunday: tauxBareme.taux.rate_sunday,
+        rate_holiday: tauxBareme.taux.rate_holiday,
         overtime_major_after_hours: overtimeSettings?.overtime_major_after_hours ?? 2,
       },
+      plancherApplique: tauxBareme.plancher,
+      tauxReleves: tauxBareme.releves,
+      /*  ⚠️ Le pays voyage jusqu'à `calculateOvertimePay` par ici : le
+          bulletin doit borner avec le MÊME pays que les journées. Sans cette
+          ligne, la paie relirait le pays à sa façon, ou pas du tout. */
+      countryCode,
     }
   }
 
@@ -1370,8 +1394,54 @@ class PayrollService {
     }
   }
 
-  static calculateOvertimePay(enCheckData, baseSalary, settings, overtimeSettings) {
+  /**
+   * LES TAUX QUE LA PAIE PEUT RÉELLEMENT APPLIQUER, ET D'OÙ ILS VIENNENT.
+   *
+   * ⚠️ Même geste que dans `FeatureService.calculateOvertimeForEmployeeDay` :
+   *    on borne par le plancher du pays AVANT de calculer. La paie et l'écran
+   *    lisent donc la même loi, et un réglage illégal ne peut pas se glisser
+   *    dans un bulletin par le chemin qui aurait échappé au contrôle.
+   *
+   * ⚠️ Un pays dont la fiche n'est pas établie (ou dont la lecture échoue)
+   *    ne reçoit AUCUN plancher : les taux restent ceux de l'entreprise, et
+   *    `plancher.applique` vaut `false`. On ne corrige pas au hasard.
+   *
+   * @returns {{ taux: object, releves: Array, plancher: object }}
+   */
+  static tauxApplicables(overtimeSettings, countryCode = null) {
+    const taux = {
+      rate_normal: overtimeSettings?.rate_normal ?? 25,
+      rate_major: overtimeSettings?.rate_major ?? 50,
+      rate_sunday: overtimeSettings?.rate_sunday ?? 100,
+      rate_holiday: overtimeSettings?.rate_holiday ?? 100,
+    }
+    if (!countryCode) {
+      return { taux, releves: [], plancher: { applique: false, source: null, motif: null } }
+    }
+    const borne = reglagesEffectifsPourPays(countryCode, taux)
+    if (!borne.disponible) {
+      return {
+        taux,
+        releves: [],
+        plancher: { applique: false, source: null, motif: borne.motif },
+      }
+    }
+    return {
+      taux: borne.effectifs,
+      releves: borne.releves,
+      plancher: { applique: true, source: borne.source, motif: null },
+    }
+  }
+
+  static calculateOvertimePay(enCheckData, baseSalary, settings, overtimeSettings, countryCode = null) {
     const { origine } = this.origineTaux(overtimeSettings)
+    /*  ⚖️ LES TAUX BORNÉS PAR LA LOI, ET NON PLUS CEUX DE LA BASE.
+        ⚠️ `countryCode` est facultatif pour ne pas casser les appelants qui
+           n'ont pas le pays : dans ce cas, `tauxApplicables` rend les taux
+           stockés et `plancher.applique: false` — aucune conformité n'est
+           affirmée. Les deux appelants internes le transmettent. */
+    const { taux: tauxPayes, releves: tauxReleves, plancher: tauxPlancher } =
+      this.tauxApplicables(overtimeSettings, countryCode)
     const hourlyDivisor = this.safeNumber(settings.hourly_divisor) || 173.33
     const hourlyRate = baseSalary / hourlyDivisor
 
@@ -1407,10 +1477,10 @@ class PayrollService {
       return { lines: [], totalPay: 0 }
     }
 
-    const rateNormal = (overtimeSettings?.rate_normal ?? 25) / 100
-    const rateMajor = (overtimeSettings?.rate_major ?? 50) / 100
-    const rateSunday = (overtimeSettings?.rate_sunday ?? 100) / 100
-    const rateHoliday = (overtimeSettings?.rate_holiday ?? 100) / 100
+    const rateNormal = tauxPayes.rate_normal / 100
+    const rateMajor = tauxPayes.rate_major / 100
+    const rateSunday = tauxPayes.rate_sunday / 100
+    const rateHoliday = tauxPayes.rate_holiday / 100
 
     const overtimeNormalHours = (enCheckData.totalOvertimeNormalMinutes || 0) / 60
     const overtimeMajorHours = (enCheckData.totalOvertimeMajorMinutes || 0) / 60
@@ -1427,10 +1497,10 @@ class PayrollService {
     if (overtimeNormalPay > 0) {
       lines.push({
         code: 'overtime_normal',
-        label: `Heures sup. normales (${Math.floor(overtimeNormalHours)}h${Math.round((overtimeNormalHours % 1) * 60).toString().padStart(2, '0')} × +${overtimeSettings?.rate_normal ?? 25}%)`,
+        label: `Heures sup. normales (${Math.floor(overtimeNormalHours)}h${Math.round((overtimeNormalHours % 1) * 60).toString().padStart(2, '0')} × +${tauxPayes.rate_normal}%)`,
         amount: overtimeNormalPay,
         hours: overtimeNormalHours,
-        rate: overtimeSettings?.rate_normal ?? 25,
+        rate: tauxPayes.rate_normal,
         source: 'encheck',
         source_taux: origine,
       })
@@ -1439,10 +1509,10 @@ class PayrollService {
     if (overtimeMajorPay > 0) {
       lines.push({
         code: 'overtime_major',
-        label: `Heures sup. majorées (${Math.floor(overtimeMajorHours)}h${Math.round((overtimeMajorHours % 1) * 60).toString().padStart(2, '0')} × +${overtimeSettings?.rate_major ?? 50}%)`,
+        label: `Heures sup. majorées (${Math.floor(overtimeMajorHours)}h${Math.round((overtimeMajorHours % 1) * 60).toString().padStart(2, '0')} × +${tauxPayes.rate_major}%)`,
         amount: overtimeMajorPay,
         hours: overtimeMajorHours,
-        rate: overtimeSettings?.rate_major ?? 50,
+        rate: tauxPayes.rate_major,
         source: 'encheck',
         source_taux: origine,
       })
@@ -1451,10 +1521,10 @@ class PayrollService {
     if (sundayPay > 0) {
       lines.push({
         code: 'overtime_sunday',
-        label: `Travail dimanche (${Math.floor(sundayHours)}h${Math.round((sundayHours % 1) * 60).toString().padStart(2, '0')} × +${overtimeSettings?.rate_sunday ?? 100}%)`,
+        label: `Travail dimanche (${Math.floor(sundayHours)}h${Math.round((sundayHours % 1) * 60).toString().padStart(2, '0')} × +${tauxPayes.rate_sunday}%)`,
         amount: sundayPay,
         hours: sundayHours,
-        rate: overtimeSettings?.rate_sunday ?? 100,
+        rate: tauxPayes.rate_sunday,
         source: 'encheck',
         source_taux: origine,
       })
@@ -1463,10 +1533,10 @@ class PayrollService {
     if (holidayPay > 0) {
       lines.push({
         code: 'overtime_holiday',
-        label: `Travail jour férié (${Math.floor(holidayHours)}h${Math.round((holidayHours % 1) * 60).toString().padStart(2, '0')} × +${overtimeSettings?.rate_holiday ?? 100}%)`,
+        label: `Travail jour férié (${Math.floor(holidayHours)}h${Math.round((holidayHours % 1) * 60).toString().padStart(2, '0')} × +${tauxPayes.rate_holiday}%)`,
         amount: holidayPay,
         hours: holidayHours,
-        rate: overtimeSettings?.rate_holiday ?? 100,
+        rate: tauxPayes.rate_holiday,
         source: 'encheck',
         source_taux: origine,
       })
@@ -1476,14 +1546,17 @@ class PayrollService {
     return { lines, totalPay }
   }
 
-  static calculateHourlySalary(profile, enCheckData, overtimeSettings) {
+  static calculateHourlySalary(profile, enCheckData, overtimeSettings, countryCode = null) {
     const hourlyRate = this.safeNumber(profile.hourly_rate)
     if (hourlyRate <= 0) return { earnings: [], total: 0 }
 
-    const rateNormal = (overtimeSettings?.rate_normal ?? 25) / 100
-    const rateMajor = (overtimeSettings?.rate_major ?? 50) / 100
-    const rateSunday = (overtimeSettings?.rate_sunday ?? 100) / 100
-    const rateHoliday = (overtimeSettings?.rate_holiday ?? 100) / 100
+    /*  ⚖️ MÊME BORNE QUE LE RESTE (13/12/2026) : une paie à l'heure ne peut
+        pas payer 10 % quand la loi en exige 12. */
+    const { taux: tauxPayes } = this.tauxApplicables(overtimeSettings, countryCode)
+    const rateNormal = tauxPayes.rate_normal / 100
+    const rateMajor = tauxPayes.rate_major / 100
+    const rateSunday = tauxPayes.rate_sunday / 100
+    const rateHoliday = tauxPayes.rate_holiday / 100
 
     const regularHours = Math.max(0, (enCheckData.totalWorkedMinutes - enCheckData.totalOvertimeAllMinutes) / 60)
     const overtimeNormalHours = (enCheckData.totalOvertimeNormalMinutes || 0) / 60
@@ -1509,7 +1582,7 @@ class PayrollService {
     if (otNormalPay > 0) {
       earnings.push({
         code: 'overtime_normal_hours',
-        label: `Heures sup. (+${overtimeSettings?.rate_normal ?? 25}%) — ${Math.floor(overtimeNormalHours)}h${Math.round((overtimeNormalHours % 1) * 60).toString().padStart(2, '0')}`,
+        label: `Heures sup. (+${tauxPayes.rate_normal}%) — ${Math.floor(overtimeNormalHours)}h${Math.round((overtimeNormalHours % 1) * 60).toString().padStart(2, '0')}`,
         amount: otNormalPay,
         source: 'encheck',
       })
@@ -1520,7 +1593,7 @@ class PayrollService {
     if (otMajorPay > 0) {
       earnings.push({
         code: 'overtime_major_hours',
-        label: `Heures sup. majorées (+${overtimeSettings?.rate_major ?? 50}%) — ${Math.floor(overtimeMajorHours)}h${Math.round((overtimeMajorHours % 1) * 60).toString().padStart(2, '0')}`,
+        label: `Heures sup. majorées (+${tauxPayes.rate_major}%) — ${Math.floor(overtimeMajorHours)}h${Math.round((overtimeMajorHours % 1) * 60).toString().padStart(2, '0')}`,
         amount: otMajorPay,
         source: 'encheck',
       })
@@ -1531,7 +1604,7 @@ class PayrollService {
     if (sundayPay > 0) {
       earnings.push({
         code: 'sunday_hours',
-        label: `Heures dimanche (+${overtimeSettings?.rate_sunday ?? 100}%) — ${Math.floor(sundayHours)}h${Math.round((sundayHours % 1) * 60).toString().padStart(2, '0')}`,
+        label: `Heures dimanche (+${tauxPayes.rate_sunday}%) — ${Math.floor(sundayHours)}h${Math.round((sundayHours % 1) * 60).toString().padStart(2, '0')}`,
         amount: sundayPay,
         source: 'encheck',
       })
@@ -1542,7 +1615,7 @@ class PayrollService {
     if (holidayPay > 0) {
       earnings.push({
         code: 'holiday_hours',
-        label: `Heures jours fériés (+${overtimeSettings?.rate_holiday ?? 100}%) — ${Math.floor(holidayHours)}h${Math.round((holidayHours % 1) * 60).toString().padStart(2, '0')}`,
+        label: `Heures jours fériés (+${tauxPayes.rate_holiday}%) — ${Math.floor(holidayHours)}h${Math.round((holidayHours % 1) * 60).toString().padStart(2, '0')}`,
         amount: holidayPay,
         source: 'encheck',
       })
@@ -1552,11 +1625,13 @@ class PayrollService {
     return { earnings, total }
   }
 
-  static calculateDailySalary(profile, enCheckData, overtimeSettings, currency = null) {
+  static calculateDailySalary(profile, enCheckData, overtimeSettings, currency = null, countryCode = null) {
     const dailyRate = this.safeNumber(profile.daily_rate)
     if (dailyRate <= 0) return { earnings: [], total: 0 }
 
-    const rateHoliday = (overtimeSettings?.rate_holiday ?? 100) / 100
+    /*  ⚖️ Le jour férié travaillé suit la même borne que les autres taux. */
+    const { taux: tauxPayes } = this.tauxApplicables(overtimeSettings, countryCode)
+    const rateHoliday = tauxPayes.rate_holiday / 100
     const workedDays = enCheckData.workedDays || 0
     const workedHolidayDays = enCheckData.workedHolidayDays || 0
     const regularDays = Math.max(0, workedDays - workedHolidayDays)
@@ -1579,7 +1654,7 @@ class PayrollService {
     if (holidayDayPay > 0) {
       earnings.push({
         code: 'holiday_days',
-        label: `Jours fériés travaillés (+${overtimeSettings?.rate_holiday ?? 100}%) — ${workedHolidayDays} j`,
+        label: `Jours fériés travaillés (+${tauxPayes.rate_holiday}%) — ${workedHolidayDays} j`,
         amount: holidayDayPay,
         source: 'encheck',
       })
@@ -1724,7 +1799,8 @@ class PayrollService {
         }
 
         if (settings.include_overtime_in_payroll && enCheckData?.totalOvertimeAllMinutes > 0) {
-          const { lines, totalPay } = this.calculateOvertimePay(enCheckData, baseSalary, settings, overtimeSettings)
+          /*  ⚖️ LE PAYS DE L'ENTREPRISE, POUR BORNER LES TAUX DANS LE BULLETIN. */
+          const { lines, totalPay } = this.calculateOvertimePay(enCheckData, baseSalary, settings, overtimeSettings, enCheckData?.countryCode || null)
           earnings.push(...lines)
           grossSalary += totalPay
         }
@@ -1813,7 +1889,7 @@ class PayrollService {
 
 
       } else if (salaryType === 'hourly') {
-        const { earnings: hourlyEarnings, total: hourlyTotal } = this.calculateHourlySalary(profile, enCheckData, overtimeSettings)
+        const { earnings: hourlyEarnings, total: hourlyTotal } = this.calculateHourlySalary(profile, enCheckData, overtimeSettings, enCheckData?.countryCode || null)
         earnings.push(...hourlyEarnings)
         grossSalary += hourlyTotal
 
@@ -1829,7 +1905,7 @@ class PayrollService {
           grossSalary = minGuaranteed
         }
       } else if (salaryType === 'daily') {
-        const { earnings: dailyEarnings, total: dailyTotal } = this.calculateDailySalary(profile, enCheckData, overtimeSettings, CurrencyService.resolveCurrency({ settings }))
+        const { earnings: dailyEarnings, total: dailyTotal } = this.calculateDailySalary(profile, enCheckData, overtimeSettings, CurrencyService.resolveCurrency({ settings }), enCheckData?.countryCode || null)
         earnings.push(...dailyEarnings)
         grossSalary += dailyTotal
       }

@@ -201,6 +201,13 @@ describe('le plancher des majorations, lu par l’écran et par le service', () 
     const src = lire('src/pages/HeuresSupplementaires.jsx')
     expect(src).toContain("min={plancherDuChamp('rate_normal')")
     expect(src).toContain('verifierConformiteMajorations')
-    expect(src).not.toMatch(/min="12"/)
+    /*  ⚠️ ON LIT LE CODE, PAS LA PROSE. Le commentaire qui raconte le défaut
+        cite `min="12"` — c'est le défaut lui-même, et il doit pouvoir être
+        raconté. Le garde-fou porte donc sur le JSX : on retire les
+        commentaires avant de chercher un chiffre écrit en dur. */
+    const sansCommentaires = src
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '')
+    expect(sansCommentaires).not.toMatch(/min="12"/)
   })
 })

@@ -6,6 +6,7 @@ import { db } from '../lib/db'
 import {
   messageNonConformite,
   planchersDuPays,
+  reglagesEffectifsPourPays,
   verifierConformiteMajorations,
 } from '../lib/conformiteMajorations'
 //  ⚖️ ROUND 185 — LE PLAFOND JOURNALIER VIENT DU PAYS (art. 146, 12 h au Bénin)
@@ -1436,6 +1437,45 @@ class FeatureService {
     const config = { ...this.getDefaultOvertimeSettings(), ...(overtimeSettings || {}) }
     const isHoliday = !!holiday
 
+    /*  ⚖️ LE PLANCHER LÉGAL S'APPLIQUE AU CALCUL, PAS SEULEMENT À LA SAISIE
+        (13/12/2026).
+
+        ⚠️ LE DÉFAUT, TEL QU'IL A ÉTÉ SIGNALÉ : « tu dis rien n'a été
+           enregistré en dessous de 12 %, mais tu l'enregistres quand même et
+           tu l'appliques quand même. » La deuxième moitié de la phrase était
+           vraie. `saveOvertimeSettings` refuse bien d'ÉCRIRE un taux sous le
+           plancher — mais une valeur illégale déjà présente en base (écrite
+           avant que ce contrôle existe, ou posée par une migration) était
+           relue puis APPLIQUÉE telle quelle : `parseFloat(config.rate_normal)`
+           ici, `overtimeSettings?.rate_normal ?? 25` dans la paie. Le refus de
+           saisie ne protégeait donc que les réglages à venir.
+
+        ⚠️ POURQUOI ICI, ET PAS DANS CHAQUE ÉCRAN : cette fonction est le
+           passage obligé de quatre consommateurs (heures sup, pointages, paie,
+           rapports). Borner les taux à l'entrée du moteur borne les quatre
+           d'un coup — et un correctif écrit quatre fois finit par diverger.
+
+        ⚠️ LE PAYS EST CELUI DE L'ENTREPRISE DE L'EMPLOYÉ, pas celui de
+           l'écran : il est déjà transmis (`countryCode`), et c'est la même
+           variable que celle qui porte le plafond journalier. Un pays dont la
+           fiche n'est pas validée ne reçoit AUCUN plancher inventé — ses taux
+           restent les siens, et `plancherApplique: false` le dit.
+        ⚠️ ET SI LA FICHE DU PAYS N'A PAS PU ÊTRE LUE, `plancherLisible`
+           vaut `false` : l'écran peut alors écrire « taux de l'entreprise,
+           non confronté à la loi » plutôt que de laisser croire à une
+           conformité qu'on n'a pas vérifiée. */
+    const borne = countryCode
+      ? reglagesEffectifsPourPays(countryCode, config)
+      : { effectifs: config, disponible: false, releves: [], motif: null, source: null }
+    const effectif = borne.disponible ? borne.effectifs : config
+    const calculConfig = { ...config, ...effectif }
+    const plancherTaux = {
+      applique: borne.disponible,
+      source: borne.source,
+      releves: borne.releves,
+      motif: borne.motif,
+    }
+
     /*  🚧 LE CONTRÔLE DU PLAFOND JOURNALIER — AVANT TOUT CALCUL DE MAJORATION.
         ⚠️ Pourquoi ici, et pas dans chaque écran : quatre endroits appellent
            cette fonction (heures sup salarié, page Pointages, paie, rapports).
@@ -1451,13 +1491,22 @@ class FeatureService {
 
     // Jour férié non travaillé : tout temps travaillé = heures sup
     if (isHoliday && holiday && !holiday.is_worked) {
-      const rate = holiday.overtime_rate ?? 100
+      /*  ⚠️ LE TAUX DU JOUR FÉRIÉ VIENT DE L'AGENDA (`holiday.overtime_rate`),
+          pas du réglage : il peut donc, lui aussi, passer sous le plancher du
+          pays. On le borne comme les quatre autres — un jour férié payé
+          100 % là où la loi dit 50 % reste au-dessus, mais l'inverse se
+          corrige ici. */
+      const rate = Math.max(
+        parseFloat(holiday.overtime_rate ?? 100) || 100,
+        effectif.rate_holiday ?? 0,
+      )
       return {
         overtimeSeconds: totalWorkedSeconds,
         overtimeMajorSeconds: 0,
         totalOvertimeSeconds: totalWorkedSeconds,
         rateApplied: rate,
         rateMajorApplied: rate,
+        plancherTaux,
         hasOvertime: totalWorkedSeconds > 0,
         contractualSeconds: 0,
         thresholdSource: 'holiday',
@@ -1484,19 +1533,20 @@ class FeatureService {
           ...this.calculateOvertimeFromThreshold(
             totalWorkedSeconds,
             0,
-            config,
+            calculConfig,
             dateStr,
             'employee_non_work_day'
           ),
           appliedSchedule: employeeScheduleResult.schedule,
           plafondJournalier: plafond,
           depassementPlafond,
+          plancherTaux,
         }
       }
 
       const settingsWithHolidayRate = isHoliday && holiday?.is_worked
-        ? { ...config, rate_holiday: holiday.overtime_rate ?? 100 }
-        : config
+        ? { ...calculConfig, rate_holiday: Math.max(parseFloat(holiday.overtime_rate ?? 100) || 100, effectif.rate_holiday ?? 0) }
+        : calculConfig
 
       return {
         ...this.calculateOvertimeFromThreshold(
@@ -1506,6 +1556,7 @@ class FeatureService {
           dateStr,
           employeeScheduleResult.scheduleSource
         ),
+        plancherTaux,
         appliedSchedule: employeeScheduleResult.schedule,
         //  ⚠️ `resolution` voyage jusqu'à l'écran. `null` quand le planning
         //     était complet : il n'y a alors rien à signaler.
@@ -1519,8 +1570,8 @@ class FeatureService {
     const enterpriseSchedule = this.getApplicableSchedule(enterpriseId, dateStr, allSchedules)
     if (enterpriseSchedule) {
       const settingsWithHolidayRate = isHoliday && holiday?.is_worked
-        ? { ...config, rate_holiday: holiday.overtime_rate ?? 100 }
-        : config
+        ? { ...calculConfig, rate_holiday: Math.max(parseFloat(holiday.overtime_rate ?? 100) || 100, effectif.rate_holiday ?? 0) }
+        : calculConfig
 
       return {
         ...this.calculateOvertimeWithSchedule(
@@ -1529,6 +1580,7 @@ class FeatureService {
           settingsWithHolidayRate,
           new Date(dateStr + 'T12:00:00Z')
         ),
+        plancherTaux,
         appliedSchedule: enterpriseSchedule,
         plafondJournalier: plafond,
         depassementPlafond,
@@ -1541,10 +1593,11 @@ class FeatureService {
       ...this.calculateOvertimeFromThreshold(
         totalWorkedSeconds,
         fallbackThresholdSeconds,
-        config,
+        calculConfig,
         dateStr,
         'settings_default'
       ),
+      plancherTaux,
       appliedSchedule: null,
       plafondJournalier: plafond,
       depassementPlafond,
