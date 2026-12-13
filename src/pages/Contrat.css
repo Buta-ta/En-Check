@@ -52,15 +52,7 @@
       plaque, et l'on croit le motif perdu alors qu'il est simplement
       au-dessus. C'est la panne du 08/12 sur la page Paie, mot pour mot. */
 .contrat-cadre > .contrat-plaque,
-.contrat-cadre > .contrat-kpi,
-.contrat-cadre > .contrat-fiche,
-.contrat-cadre > .contrat-bandeau,
-.contrat-cadre > .contrat-echeance,
-.contrat-cadre > .contrat-message,
-.contrat-cadre > .contrat-vide,
-.contrat-cadre > .contrat-aide,
-.contrat-cadre > .contrat-limite,
-.contrat-cadre > .contrat-sous-titre {
+.contrat-cadre > * {
   position: relative;
   z-index: 1;
 }
@@ -185,575 +177,551 @@
 
 .contrat-plaque-limite svg { flex: none; margin-top: 2px; }
 
-/* ═══ LA FICHE DU CONTRAT ═════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════════════════════
+   🖼️ LA GRILLE DE LA MAQUETTE A — portefeuille · frise · fiche
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ CE QUI A CHANGÉ, ET POURQUOI.
+   La page empilait ses blocs à la verticale : une plaque, des KPI, un
+   bandeau, une fiche, un pied. Chaque bloc était juste, mais on ne pouvait
+   pas lire « combien · qui · lequel » sans faire défiler trois écrans.
 
-/*  ⚠️ LA FICHE EST UN OBJET, PAS UN ENCADRÉ.
-   Elle porte la même assise que la plaque — sans le rabat, qui reste la
-   marque d'UNE feuille par page. Deux rabats, et le rabat ne veut plus rien
-   dire. */
-.contrat-fiche {
-  position: relative;
-  padding: var(--charte-espace-5);
+   La maquette choisie met ces trois questions CÔTE À CÔTE. C'est une grille
+   à trois colonnes, comme l'image — mais elle se replie en une colonne sous
+   980 px, parce qu'une grille à trois colonnes sur un téléphone n'est pas une
+   densité, c'est un tas.
+
+   ⚠️ AUCUNE TAILLE, AUCUN RAYON, AUCUNE COULEUR EN DUR : tout vient des
+   jetons. Une maquette ne crée pas une taille de texte (CHARTE §6.1). */
+
+.contrat-grille {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 268px;
+  gap: var(--charte-espace-4);
+  align-items: start;
+  margin-bottom: var(--charte-espace-4);
+}
+
+/* ── LE PANNEAU, OBJET COMMUN AUX TROIS COLONNES ──────────────────────────
+   ⚠️ UN SEUL RAYON, UNE SEULE ASSISE. Trois colonnes qui auraient chacune
+   leur ombre donneraient trois objets flottants ; ici c'est la même feuille
+   découpée en trois pièces posées. */
+.contrat-panneau {
+  padding: var(--charte-espace-4);
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-carte);
   background: var(--charte-surface);
-  margin-bottom: var(--charte-espace-4);
   box-shadow:
     3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent),
     6px 6px 0 0 var(--charte-encre);
 }
 
-/*  La marque : l'initiale du salarié, posée comme un tampon d'archives.
-    Elle n'est pas décorative — elle donne à la fiche un propriétaire, ce qui
-    est le premier service d'un dossier. */
-.contrat-fiche-marque {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  margin-bottom: var(--charte-espace-2);
-  border: var(--charte-trait) solid var(--charte-encre);
-  border-radius: var(--charte-rayon-badge);
-  background: var(--charte-aplat);
-  color: var(--charte-blanc);
-  font-size: var(--charte-taille-corps);
-  font-weight: 700;
-  line-height: 1;
-}
-
-/*  ⚠️ LE NOM PORTE SON DOUBLE TRAIT DE FEUTRE, et la barre suit le MOT.
-   Un trait qui traverserait la fiche entière sous deux mots serait un
-   soulignement de tableur — c'est la règle écrite dans le CSS de la page
-   Planning, appliquée telle quelle. */
-.contrat-fiche-nom {
-  position: relative;
-  display: inline-block;
-  margin: 0 0 var(--charte-espace-2);
-  padding-bottom: var(--charte-espace-2);
-  font-size: var(--charte-taille-titre);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.contrat-fiche-nom::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 18%;
-  bottom: 0;
-  height: 4px;
-  background: var(--charte-aplat);
-  box-shadow: 2px 3px 0 0 var(--charte-encre);
-}
-
-.contrat-fiche-aide {
-  margin: var(--charte-espace-1) 0 var(--charte-espace-3);
-  font-size: var(--charte-taille-micro);
-  color: var(--charte-douce);
-}
-
-.contrat-liste {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--charte-espace-3);
+.contrat-panneau-titre {
   margin: 0;
-}
-
-.contrat-liste > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.contrat-liste dt {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--charte-espace-1);
   font-size: var(--charte-taille-micro);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--charte-douce);
 }
 
-.contrat-liste dd {
-  margin: 0;
-  font-size: var(--charte-taille-corps);
-  font-weight: 700;
-}
-
-/* ═══ L'ÉCHÉANCE ══════════════════════════════════════════════════════ */
-
-.contrat-echeance {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--charte-espace-2);
-  margin: 0 0 var(--charte-espace-3);
-  padding: var(--charte-espace-3);
-  border: var(--charte-trait) solid var(--charte-bordure);
-  border-radius: var(--charte-rayon-carte);
-  font-size: var(--charte-taille-micro);
-  line-height: 1.5;
-  /*  ⚠️ Le liseré porte le TON, et la phrase continue de dire le fait.
-      Une bande sans liseré se lit comme du texte courant ; un liseré seul
-      se lit comme une alarme. Les deux ensemble disent « à regarder », et
-      c'est la phrase qui dit ce qu'il y a à regarder. */
-  border-left-width: 4px;
-}
-
-/*  ⚠️ La couleur double le mot, elle ne le remplace pas. La phrase dit
-    toujours « est passé », « tombe dans », « est fixé au ». */
-.contrat-echeance[data-ton='manque'] {
-  border-color: var(--charte-erreur);
-  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
-}
-
-.contrat-echeance[data-ton='attention'] {
-  border-color: var(--charte-alerte);
-  background: color-mix(in srgb, var(--charte-alerte) 8%, var(--charte-surface));
-}
-
-/* ═══ MESSAGES ET AIDES ═══════════════════════════════════════════════ */
-
-.contrat-message {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--charte-espace-2);
-  margin: 0 0 var(--charte-espace-3);
-  padding: var(--charte-espace-3);
-  border-radius: var(--charte-rayon-carte);
-  font-size: var(--charte-taille-micro);
-  line-height: 1.5;
-}
-
-.contrat-message--erreur {
-  border: var(--charte-trait) solid var(--charte-erreur);
-  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
-}
-
-.contrat-vide {
-  padding: var(--charte-espace-5);
-  border: 1px dashed var(--charte-bordure);
-  border-radius: var(--charte-rayon-carte);
-  color: var(--charte-douce);
-  font-size: var(--charte-taille-corps);
-}
-
-.contrat-aide,
-.contrat-limite {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--charte-espace-2);
+.contrat-panneau-vide {
   margin: var(--charte-espace-3) 0 0;
   font-size: var(--charte-taille-micro);
   line-height: 1.55;
   color: var(--charte-douce);
 }
 
-.contrat-limite {
-  font-style: italic;
+.contrat-panneau-portee {
+  margin: var(--charte-espace-3) 0 0;
+  padding-top: var(--charte-espace-3);
+  border-top: 1px dashed var(--charte-bordure);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  color: var(--charte-douce);
 }
 
-.contrat-action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--charte-espace-1);
-  padding: var(--charte-espace-1) var(--charte-espace-2);
-  border: var(--charte-trait) solid var(--charte-encre);
-  border-radius: var(--charte-rayon-champ);
-  background: var(--charte-surface);
-  color: var(--charte-encre);
+.contrat-panneau-lien {
+  margin-top: var(--charte-espace-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--charte-aplat);
   font-family: inherit;
-  font-size: var(--charte-taille-micro);
+  font-size: var(--charte-taille-bouton);
   font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
-.contrat-action:hover {
-  background: var(--charte-surface2);
-}
+.contrat-panneau-lien:hover { text-decoration: underline; }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   ⏰ ROUGE 6 — LE BANDEAU DES ÉCHÉANCES
-   ═══════════════════════════════════════════════════════════════════════════
-   ⚠️ L'état porte toujours son mot ; `data-ton` ne fait que doubler.
-   ⚠️ Aucune valeur en dur.
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-.contrat-bandeau {
-  margin-bottom: var(--charte-espace-3);
-  padding: var(--charte-espace-4);
-  border: var(--charte-trait) solid var(--charte-encre);
-  border-radius: var(--charte-rayon-carte);
-  background: var(--charte-surface);
-}
-
-.contrat-bandeau-entete {
-  margin-bottom: var(--charte-espace-3);
-}
-
-.contrat-bandeau-titre {
+/* ── COLONNE 1 : LE PORTEFEUILLE ──────────────────────────────────────────
+   ⚠️ LE GRAND NOMBRE EST LE SEUL CHIFFRE GROS DE LA PAGE. Partout ailleurs le
+   chiffre est petit, en regard de son mot. Trois gros chiffres, et aucun ne
+   se distingue — c'est exactement le défaut des quatre tuiles d'avant. */
+.contrat-portefeuille-n {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--charte-espace-2);
-  margin: 0;
-  font-size: var(--charte-taille-corps);
-  font-weight: 700;
+  margin: var(--charte-espace-3) 0 var(--charte-espace-3);
 }
 
-.contrat-bandeau-compte {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 var(--charte-espace-1);
-  border-radius: 999px;
-  background: var(--charte-encre);
-  color: var(--charte-surface);
-  font-size: var(--charte-taille-micro);
-  font-weight: 700;
-}
-
-.contrat-bandeau-aide,
-.contrat-bandeau-vide {
-  margin: var(--charte-espace-1) 0 0;
-  font-size: var(--charte-taille-micro);
-  line-height: 1.5;
-  color: var(--charte-douce);
-}
-
-.contrat-bandeau-vide {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--charte-espace-2);
-  margin: 0;
-}
-
-.contrat-bandeau-liste {
-  display: flex;
-  flex-direction: column;
-  gap: var(--charte-espace-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.contrat-bandeau-liste li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--charte-espace-2);
-  align-items: start;
-  padding-left: var(--charte-espace-2);
-  border-left: var(--charte-trait) solid var(--charte-bordure);
-}
-
-.contrat-bandeau-liste li[data-ton='manque'] {
-  border-left-color: var(--charte-erreur);
-}
-
-.contrat-bandeau-liste li[data-ton='attention'] {
-  border-left-color: var(--charte-alerte);
-}
-
-.contrat-bandeau-etat {
-  font-weight: 700;
-}
-
-.contrat-bandeau-ligne,
-.contrat-bandeau-texte {
-  margin: 0;
-  font-size: var(--charte-taille-micro);
-  line-height: 1.5;
-}
-
-.contrat-bandeau-texte {
-  color: var(--charte-douce);
-}
-
-.contrat-bandeau-lien {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--charte-espace-1);
-  font-size: var(--charte-taille-micro);
-  font-weight: 700;
-  color: var(--charte-encre);
-  text-decoration: none;
-  border-bottom: var(--charte-trait) solid transparent;
-}
-
-.contrat-bandeau-lien:hover {
-  border-bottom-color: var(--charte-encre);
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   📊 L'ÉTAT DES CONTRATS — l'anneau, les lignes, les visages
-   ═══════════════════════════════════════════════════════════════════════════
-   ⚠️ CE QUI A CHANGÉ, ET POURQUOI.
-   La première version alignait quatre rectangles identiques. Le fondateur :
-   « tes kpi sont moches, tu utilises trop les formes rectangles ». Il avait
-   raison, et le défaut n'était pas l'esthétique : quatre boîtes de même
-   forme et de même poids disent la même chose QUATRE FOIS. L'œil ne sait pas
-   par où entrer, et aucune des quatre n'est plus importante qu'une autre.
-
-   Trois formes, trois rôles :
-     · L'ANNEAU — la seule information qui soit un RAPPORT (1 sur 10). Une
-       proportion se voit ; elle ne se lit pas.
-     · LES LIGNES — les trois comptes, en liste de travail. Un mot à gauche,
-       un chiffre à droite : la forme la plus simple qui se compare.
-     · LES VISAGES — qui, et pas seulement combien. C'est ce qui manquait.
-
-   ⚠️ AUCUNE COULEUR EN DUR, AUCUN RAYON HORS LISTE : les tuiles deviennent
-   des lignes, donc il n'y a plus de rayons à inventer. */
-
-.contrat-kpi {
-  margin-bottom: var(--charte-espace-4);
-  padding: var(--charte-espace-5);
-  border: var(--charte-trait) solid var(--charte-encre);
-  border-radius: var(--charte-rayon-carte);
-  background: var(--charte-surface);
-  box-shadow:
-    3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent),
-    6px 6px 0 0 var(--charte-encre);
-}
-
-.contrat-kpi-tete {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--charte-espace-5);
-  margin-bottom: var(--charte-espace-4);
-}
-
-.contrat-kpi-titre {
-  margin: 0;
-  font-size: var(--charte-taille-corps);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-/* ── L'ANNEAU ─────────────────────────────────────────────────────────────
-   ⚠️ Un conic-gradient, pas un SVG : une seule ligne, pas de composant à
-   maintenir, et il suit les jetons comme le reste. La part est passée par
-   `--part`, calculée en JS — le CSS ne devine aucun chiffre. */
-.contrat-anneau {
-  position: relative;
-  flex: none;
-  width: 92px;
-  height: 92px;
-  border-radius: 999px;
-  background: conic-gradient(
-    var(--charte-aplat) 0 var(--part, 0%),
-    color-mix(in srgb, var(--charte-encre) 12%, transparent) var(--part, 0%) 100%
-  );
-}
-
-/*  Le trou : la surface de la page, pas du blanc — sinon l'anneau flotte. */
-.contrat-anneau::after {
-  content: '';
-  position: absolute;
-  inset: 9px;
-  border-radius: 999px;
-  background: var(--charte-surface);
-  border: var(--charte-trait) solid color-mix(in srgb, var(--charte-encre) 12%, transparent);
-}
-
-.contrat-anneau-texte {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  line-height: 1.05;
-  color: var(--charte-encre);
-}
-
-.contrat-anneau-texte strong {
-  font-size: 22px;
+.contrat-portefeuille-n strong {
+  font-size: 28px;
   font-weight: 800;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.contrat-anneau-texte span {
-  font-size: 9.5px;
+.contrat-portefeuille-n span {
+  font-size: var(--charte-taille-micro);
   color: var(--charte-douce);
 }
 
-/* ── LES LIGNES ─────────────────────────────────────────────────────────── */
-
-.contrat-kpi-lignes {
+/*  ⚠️ DES PASTILLES, PAS DES CARTES. « tu utilises trop les formes
+   rectangles » : un état se donne par un point et un mot, pas par un
+   rectangle de plus. */
+.contrat-portefeuille-pastilles {
   display: flex;
-  flex-direction: column;
-  margin: 0 0 var(--charte-espace-4);
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.contrat-kpi-ligne {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) auto;
-  gap: var(--charte-espace-2);
-  align-items: center;
-  padding: var(--charte-espace-2) 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--charte-encre) 10%, transparent);
-}
-
-.contrat-kpi-ligne:last-child { border-bottom: 0; }
-
-/*  ⚠️ LE POINT, PAS UNE PASTILLE PLEINE : il marque l'état sans peindre une
-   deuxième fois le mot. Les lignes ne sont pas des boutons. */
-.contrat-kpi-point {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  border: 1.5px solid var(--charte-douce);
-}
-
-.contrat-kpi-ligne[data-ton='manque'] .contrat-kpi-point {
-  border-color: var(--charte-erreur);
-  background: var(--charte-erreur);
-}
-
-.contrat-kpi-ligne[data-ton='attention'] .contrat-kpi-point {
-  border-color: var(--charte-alerte);
-  background: var(--charte-alerte);
-}
-
-.contrat-kpi-ligne-mot {
-  font-size: var(--charte-taille-micro);
-  color: var(--charte-douce);
-}
-
-.contrat-kpi-ligne-n {
-  font-size: var(--charte-taille-corps);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.contrat-kpi-ligne[data-ton='manque'] .contrat-kpi-ligne-n { color: var(--charte-erreur); }
-
-/* ── LES VISAGES ────────────────────────────────────────────────────────── */
-
-.contrat-kpi-groupes {
-  display: grid;
-  gap: var(--charte-espace-4);
-  padding-top: var(--charte-espace-3);
-  border-top: 1px dashed var(--charte-bordure);
-}
-
-.contrat-kpi-groupe-titre {
-  display: flex;
-  align-items: center;
-  gap: var(--charte-espace-2);
-  margin: 0 0 var(--charte-espace-2);
-  font-size: var(--charte-taille-micro);
+.contrat-portefeuille-pastilles li {
+  padding: 2px var(--charte-espace-2);
+  border: 1.5px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-sable);
+  font-size: var(--charte-taille-bouton);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--charte-douce);
 }
 
-.contrat-kpi-groupe[data-ton='manque'] .contrat-kpi-groupe-titre { color: var(--charte-erreur); }
+.contrat-portefeuille-pastilles li[data-ton='manque'] {
+  border-color: var(--charte-erreur);
+  color: var(--charte-erreur);
+}
 
-.contrat-kpi-groupe-n {
+.contrat-portefeuille-pastilles li[data-ton='attention'] {
+  border-color: var(--charte-alerte);
+  color: var(--charte-alerte);
+}
+
+.contrat-portefeuille-types {
+  margin-top: var(--charte-espace-3);
+  padding-top: var(--charte-espace-3);
+  border-top: 1px dashed var(--charte-bordure);
+}
+
+.contrat-portefeuille-type {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 2px 0;
+  font-size: var(--charte-taille-micro);
+}
+
+.contrat-portefeuille-type-mot { color: var(--charte-douce); }
+
+.contrat-portefeuille-type-n {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── COLONNE 2 : LA FRISE ─────────────────────────────────────────────────
+   ⚠️ C'EST UN AXE, PAS UN DÉCOR. Les cinq graduations sont des dates réelles
+   (aujourd'hui + 0/30/60/90/120 j), calculées à l'affichage. Un axe sans
+   date ne se vérifie pas ; celui-ci se vérifie au calendrier. */
+.contrat-frise { min-width: 0; }
+
+.contrat-frise-tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-5);
+}
+
+.contrat-frise-fenetre {
+  margin: 0;
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+  font-variant-numeric: tabular-nums;
+}
+
+.contrat-axe {
+  position: relative;
+  height: 18px;
+  margin-bottom: var(--charte-espace-2);
+  border-bottom: 1.5px solid var(--charte-bordure);
+}
+
+.contrat-axe-grad {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 0 2px;
+}
+
+.contrat-axe-grad-mot {
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  color: var(--charte-douce);
+  font-variant-numeric: tabular-nums;
+}
+
+/*  ⚠️ LES PISTES. Une piste par sorte d'information — et la piste « sans
+   date » est aussi haute que l'autre, parce que sur notre base c'est elle
+   qui porte le constat. */
+.contrat-pistes { display: flex; flex-direction: column; gap: var(--charte-espace-4); }
+
+.contrat-piste-nom {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-2);
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrat-piste-nom span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--charte-rayon-pilule);
   background: color-mix(in srgb, var(--charte-encre) 10%, transparent);
   color: var(--charte-encre);
-  font-size: 9.5px;
+  font-size: var(--charte-taille-bouton);
 }
 
-.contrat-kpi-visages {
+.contrat-piste[data-ton='manque'] .contrat-piste-nom { color: var(--charte-erreur); }
+
+.contrat-piste-rail {
+  position: relative;
+  min-height: 34px;
+  border-bottom: 1px dashed var(--charte-bordure);
+}
+
+/*  ⚠️ LA BARRE — la forme de la maquette : un bloc d'encre, un nom dedans,
+   et une position sur l'axe. Rayon pilule : c'est une barre de temps, pas
+   une carte. */
+.contrat-barre {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  max-width: 190px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-encre);
+  color: var(--charte-surface);
+  font-family: inherit;
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.contrat-barre[data-ton='attention'] { background: var(--charte-alerte); }
+.contrat-barre[data-ton='manque'] { background: var(--charte-erreur); }
+
+.contrat-barre:hover { outline: 2px solid var(--charte-aplat); outline-offset: 2px; }
+
+/*  ⚠️ LES VISAGES DE LA PISTE SANS DATE. C'est le constat principal : neuf
+   personnes dont le contrat ne peut pas être surveillé. Elles ont un nom et
+   un visage, pas juste un compteur. */
+.contrat-visages {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--charte-espace-3);
+  gap: var(--charte-espace-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/*  ⚠️ LE VISAGE ET SON NOM SONT UN SEUL OBJET : une photo seule oblige à
-   survoler pour savoir qui c'est, et un nom seul ne se reconnaît pas dans
-   une entreprise de trente personnes. */
-.contrat-kpi-visage {
+.contrat-visage-bouton {
   display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 190px;
-}
-
-.contrat-kpi-visage .ec-profile-photo {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border: 1.5px solid var(--charte-encre);
-  border-radius: 999px;
-  font-size: 9.5px;
-  overflow: hidden;
-}
-
-.contrat-kpi-visage-nom {
-  font-size: var(--charte-taille-micro);
+  padding: 3px var(--charte-espace-2) 3px 3px;
+  border: 1.5px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-sable);
+  font-family: inherit;
   color: var(--charte-encre);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
-.contrat-kpi-visage--plus {
-  padding: 0 var(--charte-espace-2);
-  border: 1.5px dashed var(--charte-bordure);
-  border-radius: 999px;
+.contrat-visage-bouton:hover {
+  border-color: var(--charte-encre);
+  background: var(--charte-surface2);
+}
+
+.contrat-visage-bouton .ec-profile-photo {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  font-size: var(--charte-taille-bouton);
+  overflow: hidden;
+}
+
+.contrat-visage-nom {
   font-size: var(--charte-taille-micro);
+  white-space: nowrap;
+}
+
+/*  ═══ LA LECTURE — LE TABLEAU QUI DIT CE QUE LES CHIFFRES VEULENT DIRE ═══
+   ⚠️ Trois colonnes, aucun zébrage, aucune couleur de fond : des filets et
+   des mots. C'est un constat, pas un tableau de bord. */
+.contrat-lecture {
+  width: 100%;
+  margin-top: var(--charte-espace-5);
+  border-collapse: collapse;
+  font-size: var(--charte-taille-micro);
+}
+
+.contrat-lecture-legende {
+  padding-bottom: var(--charte-espace-2);
+  text-align: left;
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--charte-douce);
 }
 
-/* ── LA PORTÉE ──────────────────────────────────────────────────────────── */
+.contrat-lecture th,
+.contrat-lecture td {
+  padding: var(--charte-espace-2) var(--charte-espace-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--charte-encre) 12%, transparent);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: top;
+}
 
-.contrat-kpi-portee {
+.contrat-lecture thead th {
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+  border-bottom: 1.5px solid var(--charte-encre);
+}
+
+.contrat-lecture tbody th { font-weight: 700; }
+
+.contrat-lecture tbody td { color: var(--charte-douce); }
+
+.contrat-lecture-n {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--charte-encre);
+}
+
+.contrat-lecture tr[data-ton='manque'] .contrat-lecture-n { color: var(--charte-erreur); }
+.contrat-lecture tr[data-ton='manque'] th { color: var(--charte-erreur); }
+
+/* ── COLONNE 3 : LA FICHE ─────────────────────────────────────────────────
+   ⚠️ ELLE S'OUVRE SUR UNE PERSONNE. La correction du 13/12 : « tu n'affiches
+   pas le profil et photo de l'employé ». Visage, nom, matricule — ensuite les
+   champs. L'ordre est l'inverse de celui d'un formulaire, et c'est voulu. */
+.contrat-cote-personne {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  margin-top: var(--charte-espace-3);
+  padding-bottom: var(--charte-espace-3);
+  border-bottom: 1px dashed var(--charte-bordure);
+}
+
+.contrat-cote-personne .contrat-cote-photo {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  font-size: var(--charte-taille-corps);
+  overflow: hidden;
+}
+
+.contrat-cote-nom {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.contrat-cote-sous {
+  margin: 2px 0 0;
+  font-size: var(--charte-taille-bouton);
+  color: var(--charte-douce);
+  font-variant-numeric: tabular-nums;
+}
+
+.contrat-cote-liste {
+  margin: 0;
+  padding: var(--charte-espace-3) 0 0;
+}
+
+.contrat-cote-liste > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--charte-espace-2);
+  padding: 4px 0;
+}
+
+.contrat-cote-liste dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrat-cote-liste dd {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/*  ⚠️ UN TROU DE DONNÉE SE VOIT, MAIS NE CRIE PAS. Même couleur d'alerte que
+   dans le reste de la page ; jamais de rouge plein (D-009 : le statut porte
+   un mot, pas seulement une couleur). */
+.contrat-cote-liste dd[data-manque] { color: var(--charte-erreur); }
+
+.contrat-cote-echeance {
   display: flex;
   align-items: flex-start;
   gap: var(--charte-espace-2);
   margin: var(--charte-espace-3) 0 0;
+  padding: var(--charte-espace-2);
+  border: 1.5px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.45;
+}
+
+.contrat-cote-echeance[data-ton='attention'] { border-color: var(--charte-alerte); }
+.contrat-cote-echeance[data-ton='manque'] { border-color: var(--charte-erreur); }
+.contrat-cote-echeance svg { flex: none; margin-top: 1px; }
+
+.contrat-cote-bouton {
+  width: 100%;
+  margin-top: var(--charte-espace-3);
+  padding: var(--charte-espace-3);
+  border: 0;
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-encre);
+  color: var(--charte-surface);
+  font-family: inherit;
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.contrat-cote-bouton:hover {
+  background: var(--charte-aplat);
+  color: var(--charte-encre);
+}
+
+.contrat-cote-comptes {
+  margin-top: var(--charte-espace-3);
   padding-top: var(--charte-espace-3);
   border-top: 1px dashed var(--charte-bordure);
+}
+
+.contrat-cote-compte {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 2px 0;
+  font-size: var(--charte-taille-bouton);
+  letter-spacing: 0.02em;
+  color: var(--charte-douce);
+}
+
+.contrat-cote-compte strong {
+  font-size: var(--charte-taille-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--charte-encre);
+}
+
+.contrat-cote-compte[data-ton='manque'] strong { color: var(--charte-erreur); }
+
+/* ── LE JOURNAL ───────────────────────────────────────────────────────────
+   ⚠️ IL EST VIDE, ET IL LE DIT. La maquette montrait quatre lignes avec des
+   noms : c'étaient ceux du modèle d'image. Un journal inventé apprend à ne
+   plus croire l'écran. */
+.contrat-journal { margin-top: var(--charte-espace-4); }
+
+.contrat-journal-tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+}
+
+.contrat-journal-etat {
+  margin: 0;
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrat-journal-vide {
+  margin: var(--charte-espace-3) 0 0;
+  max-width: 74ch;
   font-size: var(--charte-taille-micro);
   line-height: 1.55;
   color: var(--charte-douce);
 }
 
-.contrat-kpi-portee svg { flex: none; position: relative; top: 2px; }
-
-/* ── LE BANDEAU CALME ───────────────────────────────────────────────────── */
-
-.contrat-bandeau--calme {
-  border-style: dashed;
-  border-color: var(--charte-bordure);
-  background: transparent;
-  box-shadow: none;
-}
-
-.contrat-bandeau-nuance {
-  margin: var(--charte-espace-2) 0 0;
-  padding-left: var(--charte-espace-5);
-  font-size: var(--charte-taille-micro);
-  line-height: 1.5;
-  color: var(--charte-douce);
+/* ═══ LE REPLI À UNE COLONNE ═════════════════════════════════════════════
+   ⚠️ SOUS 980 px, TROIS COLONNES DEVIENNENT UN TAS. On ne les comprime pas :
+   on les empile, dans l'ordre de lecture (compte → qui → lequel). */
+@media (max-width: 980px) {
+  .contrat-grille { grid-template-columns: minmax(0, 1fr); }
+  .contrat-portefeuille-n strong { font-size: var(--charte-taille-titre); }
 }
 
 @media (max-width: 720px) {
-  .contrat-kpi-tete { flex-direction: column; align-items: flex-start; gap: var(--charte-espace-3); }
   .contrat-cadre { --contrat-cadre-epaisseur: 14px; }
+  .contrat-frise-tete { flex-direction: column; gap: var(--charte-espace-1); }
+  .contrat-barre { max-width: 132px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .contrat-kpi, .contrat-anneau { transition: none; }
+  .contrat-panneau, .contrat-barre { transition: none; }
 }
