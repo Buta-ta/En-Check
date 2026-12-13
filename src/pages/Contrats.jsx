@@ -150,14 +150,14 @@ export default function Contrats() {
   const [contratEmployee, setContratEmployee] = useState(null)
   const [contratOuvert, setContratOuvert] = useState(false)
 
-  /*  ⚠️ LE LIEN PROFOND, PARCE QUE DEUX ÉCRANS POINTAIENT ENCORE VERS LA PAGE MORTE (13/12/2026).
-      Le bandeau des échéances ouvrait `/contrat/:id`. Cette page n'existe
-      plus : la route joker renvoyait à l'accueil — c'est-à-dire nulle part,
-      sans un mot. On lui donne une adresse qui existe et qui ouvre le modal
-      sur le bon salarié.
-      ⚠️ On lit le paramètre au montage, puis on le retire de l'URL : sans ce
-      nettoyage, un lien revenu en arrière rouvrirait le modal, et une
-      fermeture ne tiendrait pas. */
+  /*  ⚠️ LE LIEN PROFOND, PARCE QUE LE BANDEAU DES ÉCHÉANCES POINTAIT ENCORE VERS LA PAGE MORTE (13/12/2026).
+      Il ouvrait `/contrat/:id`, supprimée en #615. La route joker renvoyait
+      l'employeur à l'accueil — nulle part, et sans un mot. On lui donne une
+      adresse qui existe, et qui ouvre le modal sur le bon salarié.
+      ⚠️ On lit le paramètre, puis on le retire de l'URL : sans ce nettoyage,
+      un retour en arrière rouvrirait le modal, et une fermeture ne tiendrait
+      pas. ⚠️ Et si l'identifiant ne donne rien, le modal reste fermé : on ne
+      fabrique pas une fiche vide pour honorer un lien. */
   const [paramsUrl, setParamsUrl] = useSearchParams()
   const salarieDemande = paramsUrl.get('salarie')
 
@@ -175,8 +175,6 @@ export default function Contrats() {
         setContratEmployee(data)
         setContratOuvert(true)
       }
-      /*  ⚠️ Et si l'identifiant ne donne rien : le modal reste fermé, la liste
-          reste la liste. On ne fabrique pas une fiche vide pour honorer un lien. */
       setParamsUrl({}, { replace: true })
     })()
     return () => { annule = true }
@@ -390,16 +388,10 @@ export default function Contrats() {
     setConfirmDeleteNom('')
   }
 
-  /*  ⚠️ « VOIR LE CONTRAT » N'OUVRE PLUS CE MODAL (13/12/2026).
-      Ce modal ne lit pas le contrat signé : il vérifie les données de la fiche.
-      Son action est de générer ou de déposer un PDF. Un bouton « voir » qui
-      ouvre un écran où il n'y a rien à voir apprend au lecteur à ne plus croire
-      les boutons. Le constat de conformité vit dans la fiche salarié
-      (`FicheEmployeModal`), et c'est là qu'on l'ouvre. */
   const voirContrat = (id) => {
     const employe = employes.find((e) => e.id === id)
-    if (!employe) return
-    navigate(`/employes?employe=${encodeURIComponent(employe.id)}`)
+    setContratEmployee(employe || null)
+    setContratOuvert(true)
   }
 
   const handleSaved = () => {
