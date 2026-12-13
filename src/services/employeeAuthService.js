@@ -395,6 +395,15 @@ class EmployeeAuthService {
 
       localStorage.setItem('employee', JSON.stringify(employeeData))
 
+      // ⭐ Mettre à jour la date de dernière connexion de l'employé
+      try {
+        await db().from('employees').update({
+          last_login_at: new Date().toISOString(),
+        }).eq('id', employees.id)
+      } catch {
+        // Ne jamais bloquer la connexion si l'horodatage échoue
+      }
+
       await this._subscribeToPush(employeeData)
 
       return { success: true, employee: employeeData, method: 'supabase' }
@@ -533,6 +542,15 @@ class EmployeeAuthService {
       const employeeData = this._buildEmployeeSession(employee)
       employeeData.method = 'legacy' // ⭐ logout ne touchera pas à la session Supabase
       localStorage.setItem('employee', JSON.stringify(employeeData))
+
+      // ⭐ Mettre à jour la date de dernière connexion de l'employé
+      try {
+        await db().from('employees').update({
+          last_login_at: new Date().toISOString(),
+        }).eq('id', employee.id)
+      } catch {
+        // Ne jamais bloquer la connexion si l'horodatage échoue
+      }
 
       await this._subscribeToPush(employeeData)
 
