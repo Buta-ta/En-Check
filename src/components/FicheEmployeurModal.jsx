@@ -1,0 +1,799 @@
+import { useCallback, useMemo, useState } from 'react'
+import {
+  Award,
+  Building2,
+  Calendar,
+  Clock,
+  CreditCard,
+  FileText,
+  Globe,
+  Hash,
+  Link2,
+  Mail,
+  MapPin,
+  Phone,
+  Shield,
+  User,
+  X,
+} from 'lucide-react'
+import toast from 'react-hot-toast'
+import { supabase } from '../lib/supabase'
+import { useTheme } from '../contexts/ThemeContext'
+import BeninSvg from './BeninSvg'
+import './FicheEmployeurModal.css'
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MODALE « FICHE EMPLOYEUR » — même feuille post-it que FicheEmployeModal
+   (contour 2 px, double feutre, bande de colle, rabat, voile espresso),
+   mais pour l'employeur, ouverte depuis « Mon entreprise > Mes informations ».
+   Les sections s'affichent selon le pays de l'entreprise (country_code).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const DEVISES_SUGGEREES = ['XOF', 'XAF', 'EUR', 'USD', 'CAD', 'GNF', 'MGA', 'CDF']
+const FORMES_JURIDIQUES_SUGGEREES = [
+  'SARL', 'SA', 'SAS', 'EURL', 'SUCCURSALE', 'GIE', 'ENTREPRISE INDIVIDUELLE',
+]
+
+export default function FicheEmployeurModal({
+  entreprise = null,
+  mode = 'edit',
+  canEdit = true,
+  onClose,
+  onSaved,
+}) {
+  const { darkMode = true } = useTheme() || { darkMode: true }
+
+  const isCreate = mode === 'create' || !entreprise?.id
+
+  const [activeTab, setActiveTab] = useState('identite')
+  const [saving, setSaving] = useState(false)
+
+  /*  ⚖️ LE PAYS DE L'ENTREPRISE, pas « le Bénin » en dur. Les sections
+      spécifiques ne s'affichent que pour country_code = 'BJ'. */
+  const codePays = useMemo(
+    () =>
+      entreprise?.country_code || null,
+    [entreprise?.country_code],
+  )
+  const isBJ = codePays === 'BJ'
+
+  const [formData, setFormData] = useState(() => ({
+    id: entreprise?.id || '',
+    name: entreprise?.name || '',
+    code: entreprise?.code || '',
+    pays: entreprise?.country_code || '',
+    devise: entreprise?.devise || entreprise?.currency || '',
+    timezone: entreprise?.timezone || '',
+    forme_juridique: entreprise?.forme_juridique || '',
+    rcs: entreprise?.rcs || '',
+    ifu: entreprise?.ifu || '',
+    niu: entreprise?.niu || '',
+    cnps_employeur: entreprise?.cnps_employeur || '',
+    convention_collective: entreprise?.convention_collective || '',
+    date_creation: entreprise?.date_creation || '',
+    adresse_postale: entreprise?.adresse_postale || '',
+    code_postal: entreprise?.code_postal || '',
+    ville: entreprise?.ville || '',
+    telephone: entreprise?.telephone || '',
+    email: entreprise?.email || '',
+    site_web: entreprise?.site_web || '',
+    nombre_employes:
+      entreprise?.nombre_employes != null ? String(entreprise.nombre_employes) : '',
+    capital_social:
+      entreprise?.capital_social != null ? String(entreprise.capital_social) : '',
+    photo_url: entreprise?.photo_url || '',
+    logo_url: entreprise?.logo_url || '',
+  }))
+
+  const enterpriseName = formData.name || 'Entreprise En-Check'
+  const initials =
+    `${formData.name?.[0] || ''}`.toUpperCase() || 'EC'
+
+  const fullNameDisplay = enterpriseName
+
+  const chargerDepuisSupabase = useCallback(async () => {
+    if (isCreate || !entreprise?.id) return
+    const { data } = await supabase
+      .from('enterprises')
+      .select('*')
+      .eq('id', entreprise.id)
+      .maybeSingle()
+    if (data) {
+      setFormData({
+        id: data.id || '',
+        name: data.name || '',
+        code: data.code || '',
+        pays: data.country_code || '',
+        devise: data.devise || data.currency || '',
+        timezone: data.timezone || '',
+        forme_juridique: data.forme_juridique || '',
+        rcs: data.rcs || '',
+        ifu: data.ifu || '',
+        niu: data.niu || '',
+        cnps_employeur: data.cnps_employeur || '',
+        convention_collective: data.convention_collective || '',
+        date_creation: data.date_creation || '',
+        adresse_postale: data.adresse_postale || '',
+        code_postal: data.code_postal || '',
+        ville: data.ville || '',
+        telephone: data.telephone || '',
+        email: data.email || '',
+        site_web: data.site_web || '',
+        nombre_employes:
+          data.nombre_employes != null ? String(data.nombre_employes) : '',
+        capital_social:
+          data.capital_social != null ? String(data.capital_social) : '',
+        photo_url: data.photo_url || data.logo_url || '',
+        logo_url: data.logo_url || '',
+      })
+    }
+  }, [isCreate, entreprise?.id])
+
+  const handleSave = async (event) => {
+    if (event) event.preventDefault()
+    if (!canEdit) return false
+
+    if (!formData.name.trim()) {
+      toast.error('Le nom de l’entreprise est obligatoire')
+      setActiveTab('identite')
+      return
+    }
+
+    setSaving(true)
+    try {
+      const photoUrl = formData.photo_url || formData.logo_url || null
+
+      const payload = {
+        name: formData.name.trim() || null,
+        code: formData.code.trim() || null,
+        country_code: formData.pays.trim() || null,
+        currency: formData.devise.trim() || null,
+        timezone: formData.timezone.trim() || null,
+        logo_url: photoUrl,
+        photo_url: photoUrl,
+        matricule_prefix: formData.code.trim() || null,
+        /* ⚖️ CHAMPS DE L'EMPLOYEUR */
+        adresse_postale: formData.adresse_postale.trim() || null,
+        code_postal: formData.code_postal.trim() || null,
+        ville: formData.ville.trim() || null,
+        telephone: formData.telephone.trim() || null,
+        email: formData.email.trim() || null,
+        site_web: formData.site_web.trim() || null,
+        ifu: formData.ifu.trim() || null,
+        niu: formData.niu.trim() || null,
+        cnps_employeur: formData.cnps_employeur.trim() || null,
+        convention_collective: formData.convention_collective.trim() || null,
+        rcs: formData.rcs.trim() || null,
+        forme_juridique: formData.forme_juridique.trim() || null,
+        date_creation: formData.date_creation || null,
+        capital_social:
+          formData.capital_social === '' || formData.capital_social == null
+            ? null
+            : Number(formData.capital_social) || null,
+        nombre_employes:
+          formData.nombre_employes === '' || formData.nombre_employes == null
+            ? null
+            : parseInt(formData.nombre_employes, 10) || null,
+        updated_at: new Date().toISOString(),
+      }
+
+      if (isCreate) {
+        const { error } = await supabase
+          .from('enterprises')
+          .insert({ ...payload, is_active: true })
+        if (error) throw error
+        toast.success('Entreprise enregistrée')
+      } else {
+        const { error } = await supabase
+          .from('enterprises')
+          .update(payload)
+          .eq('id', entreprise.id)
+        if (error) throw error
+        toast.success('Fiche employeur mise à jour')
+      }
+
+      if (onSaved) await onSaved()
+      onClose()
+      return true
+    } catch (err) {
+      toast.error(err.message || 'Erreur lors de l’enregistrement')
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <div
+        className="fiche-v2-overlay fiche-v2--postit"
+        data-theme={darkMode ? 'dark' : 'light'}
+        role="presentation"
+        onClick={onClose}
+      >
+        <section
+          className="fiche-v2-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Fiche employeur · ${fullNameDisplay}`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {/* En-tête */}
+          <header className="fiche-v2-header">
+            <div className="fiche-v2-header-left">
+              <span className="fiche-v2-header-vignette" aria-hidden="true">
+                {formData.photo_url ? (
+                  <img src={formData.photo_url} alt="" />
+                ) : (
+                  initials
+                )}
+              </span>
+              <div className="fiche-v2-header-title">
+                <h2>{isCreate ? '+ Nouvelle entreprise' : `Fiche Employeur · ${fullNameDisplay}`}</h2>
+                <span>
+                  {isCreate
+                    ? 'Création du dossier employeur En-Check'
+                    : `Identité, contact et réglementation · ${codePays || 'pays non renseigné'}`}
+                </span>
+              </div>
+            </div>
+
+            <div className="fiche-v2-header-actions">
+              <button
+                type="button"
+                className="fiche-v2-close-btn"
+                onClick={onClose}
+                aria-label="Fermer la fiche employeur"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </header>
+
+          <form onSubmit={handleSave} style={{ display: 'contents' }}>
+            <div className="fiche-v2-layout">
+              {/* COLONNE GAUCHE : CARTE PASSEPORT EMPLOYEUR */}
+              <aside className="fiche-v2-passport-col">
+                <div className="fiche-v2-passport-card">
+                  <div
+                    className="fiche-v2-photo-ring"
+                    onClick={() => canEdit && null}
+                    title={fullNameDisplay}
+                  >
+                    <div className="fiche-v2-photo-inner">
+                      {formData.photo_url ? (
+                        <img src={formData.photo_url} alt={fullNameDisplay} />
+                      ) : (
+                        <User size={28} />
+                      )}
+                    </div>
+                  </div>
+
+                  <h3 className="fiche-v2-emp-name">{fullNameDisplay}</h3>
+
+                  <span className="fiche-v2-pill is-matricule">
+                    #{formData.code || 'ENT-AUTO'}
+                  </span>
+
+                  <span className="fiche-v2-pill is-enterprise">
+                    <Building2 size={13} />
+                    <span>{enterpriseName}</span>
+                  </span>
+
+                  <span className="fiche-v2-pill is-contract">
+                    <Globe size={12} />
+                    <span>{formData.pays || 'Pays non renseigné'}</span>
+                  </span>
+                </div>
+              </aside>
+
+              {/* COLONNE DROITE : ONGLETS + CHAMPS */}
+              <div className="fiche-v2-form-col">
+                <div className="fiche-v2-tabs" role="tablist" aria-label="Sections de la fiche employeur">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'identite'}
+                    className={`fiche-v2-tab-btn${activeTab === 'identite' ? ' is-active' : ''}`}
+                    onClick={() => setActiveTab('identite')}
+                  >
+                    1. Identité
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'contact'}
+                    className={`fiche-v2-tab-btn${activeTab === 'contact' ? ' is-active' : ''}`}
+                    onClick={() => setActiveTab('contact')}
+                  >
+                    2. Contact
+                  </button>
+                  {isBJ && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'legal_bj'}
+                      className={`fiche-v2-tab-btn${activeTab === 'legal_bj' ? ' is-active' : ''}`}
+                      onClick={() => setActiveTab('legal_bj')}
+                    >
+                      <BeninSvg hauteur={14} className="fiche-v2-tab-benin" aria-hidden="true" />
+                      3. Légal Bénin
+                    </button>
+                  )}
+                </div>
+
+                {/* ONGLET 1 : IDENTITÉ (10 champs, 2 colonnes de 5) */}
+                {activeTab === 'identite' && (
+                  <div className="fiche-v2-section-bj">
+                    <div className="fiche-v2-section-head">
+                      <div className="fiche-v2-section-titre">
+                        <span className="fiche-v2-section-icone">
+                          <Building2 size={20} strokeWidth={2} aria-hidden="true" />
+                        </span>
+                        <h3>Identité de l’employeur</h3>
+                        <p className="fiche-v2-section-sous">
+                          Nom, code, pays, forme juridique et identifiants
+                        </p>
+                      </div>
+                      <div className="fiche-v2-tampon-rubrique">
+                        RUBRIQUE · IDENTITÉ
+                      </div>
+                    </div>
+                    <div className="fiche-v2-section-grid">
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Building2 size={13} strokeWidth={2} /> Nom de l’entreprise *
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.name}
+                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          placeholder="Ex: SARL Baobab"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Hash size={13} strokeWidth={2} /> Code entreprise
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.code}
+                          onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                          placeholder="Ex: EMP-001"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Globe size={13} strokeWidth={2} /> Pays
+                        </label>
+                        <input
+                          type="text"
+                          disabled
+                          value={formData.pays || 'non renseigné'}
+                        />
+                        <small>
+                          Le pays conditionne les règles légales (fiscalité,
+                          devise, jours fériés, temps de travail).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <FileText size={13} strokeWidth={2} /> Forme juridique
+                        </label>
+                        <select
+                          disabled={!canEdit}
+                          value={formData.forme_juridique}
+                          onChange={(e) =>
+                            setFormData({ ...formData, forme_juridique: e.target.value })}
+                        >
+                          <option value="">Non précisé</option>
+                          {FORMES_JURIDIQUES_SUGGEREES.map((f) => (
+                            <option key={f} value={f}>{f}</option>
+                          ))}
+                        </select>
+                        <small>SARL, SA, SAS, EURL, GIE…</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Shield size={13} strokeWidth={2} /> RCS
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.rcs}
+                          onChange={(e) => setFormData({ ...formData, rcs: e.target.value })}
+                          placeholder="Registre du Commerce"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> IFU
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.ifu}
+                          onChange={(e) => setFormData({ ...formData, ifu: e.target.value })}
+                          placeholder="Identifiant Fiscal Unique"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> NIU
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.niu}
+                          onChange={(e) => setFormData({ ...formData, niu: e.target.value })}
+                          placeholder="Numéro d’Identification Unique"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Shield size={13} strokeWidth={2} /> CNPS employeur
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.cnps_employeur}
+                          onChange={(e) => setFormData({ ...formData, cnps_employeur: e.target.value })}
+                          placeholder="Immatriculation CNSS"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Calendar size={13} strokeWidth={2} /> Date de création
+                        </label>
+                        <input
+                          type="date"
+                          disabled={!canEdit}
+                          value={formData.date_creation}
+                          onChange={(e) => setFormData({ ...formData, date_creation: e.target.value })}
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> Devise
+                        </label>
+                        <select
+                          disabled={!canEdit}
+                          value={formData.devise}
+                          onChange={(e) => setFormData({ ...formData, devise: e.target.value })}
+                        >
+                          <option value="">Non précisé</option>
+                          {DEVISES_SUGGEREES.map((d) => (
+                            <option key={d} value={d}>{d}</option>
+                          ))}
+                        </select>
+                        <small>Devise de facturation et de paie.</small>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ONGLET 2 : CONTACT (10 champs, 2 colonnes de 5) */}
+                {activeTab === 'contact' && (
+                  <div className="fiche-v2-section-bj">
+                    <div className="fiche-v2-section-head">
+                      <div className="fiche-v2-section-titre">
+                        <span className="fiche-v2-section-icone">
+                          <MapPin size={20} strokeWidth={2} aria-hidden="true" />
+                        </span>
+                        <h3>Contact & localisation</h3>
+                        <p className="fiche-v2-section-sous">
+                          Adresse, téléphone, email, fuseau horaire, effectif
+                        </p>
+                      </div>
+                      <div className="fiche-v2-tampon-rubrique">
+                        RUBRIQUE · CONTACT
+                      </div>
+                    </div>
+                    <div className="fiche-v2-section-grid">
+                      <div className="fiche-v2-field">
+                        <label>
+                          <MapPin size={13} strokeWidth={2} /> Adresse postale
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.adresse_postale}
+                          onChange={(e) => setFormData({ ...formData, adresse_postale: e.target.value })}
+                          placeholder="Quartier, rue, numéro…"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> Code postal
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.code_postal}
+                          onChange={(e) => setFormData({ ...formData, code_postal: e.target.value })}
+                          placeholder="Ex: 12345"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <MapPin size={13} strokeWidth={2} /> Ville
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.ville}
+                          onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
+                          placeholder="Ex: Cotonou"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Phone size={13} strokeWidth={2} /> Téléphone
+                        </label>
+                        <input
+                          type="tel"
+                          disabled={!canEdit}
+                          value={formData.telephone}
+                          onChange={(e) => setFormData({ ...formData, telephone: e.target.value })}
+                          placeholder="+229 XX XX XX XX"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Mail size={13} strokeWidth={2} /> Email
+                        </label>
+                        <input
+                          type="email"
+                          disabled={!canEdit}
+                          value={formData.email}
+                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                          placeholder="contact@entreprise.com"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Globe size={13} strokeWidth={2} /> Site web
+                        </label>
+                        <input
+                          type="url"
+                          disabled={!canEdit}
+                          value={formData.site_web}
+                          onChange={(e) => setFormData({ ...formData, site_web: e.target.value })}
+                          placeholder="https://entreprise.com"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Clock size={13} strokeWidth={2} /> Fuseau horaire
+                        </label>
+                        <input
+                          type="text"
+                          disabled
+                          value={formData.timezone || 'non renseigné'}
+                        />
+                        <small>Fuseau de l’entreprise, utilisé pour les dates d’effet.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <User size={13} strokeWidth={2} /> Nombre d’employés
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          disabled={!canEdit}
+                          value={formData.nombre_employes}
+                          onChange={(e) => setFormData({ ...formData, nombre_employes: e.target.value })}
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> Capital social
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          disabled={!canEdit}
+                          value={formData.capital_social}
+                          onChange={(e) => setFormData({ ...formData, capital_social: e.target.value })}
+                          placeholder="En XOF"
+                        />
+                        <small>Capital social de l’entreprise.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <User size={13} strokeWidth={2} /> Logo / photo
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.photo_url}
+                          onChange={(e) => setFormData({ ...formData, photo_url: e.target.value })}
+                          placeholder="URL du logo"
+                        />
+                        <small>Affiché en tête de fiche.</small>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ONGLET 3 : LÉGAL BÉNIN (10 champs, 2 colonnes de 5) */}
+                {isBJ && activeTab === 'legal_bj' && (
+                  <div className="fiche-v2-section-bj">
+                    <div className="fiche-v2-section-head">
+                      <BeninSvg hauteur={16} className="fiche-v2-benin-icone" />
+                      <div className="fiche-v2-section-titre">
+                        <span className="fiche-v2-section-icone">
+                          <Award size={20} strokeWidth={2} aria-hidden="true" />
+                        </span>
+                        <h3>Réglementation — Bénin</h3>
+                        <p className="fiche-v2-section-sous">
+                          Mentions légales de l’employeur (Code du travail,
+                          CNSS, CCT 2005)
+                        </p>
+                      </div>
+                      <div className="fiche-v2-tampon-rubrique">
+                        RUBRIQUE · LÉGAL BÉNIN
+                      </div>
+                    </div>
+                    <div className="fiche-v2-section-grid">
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Shield size={13} strokeWidth={2} /> CNPS employeur
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.cnps_employeur}
+                          onChange={(e) => setFormData({ ...formData, cnps_employeur: e.target.value })}
+                          placeholder="Immatriculation CNSS"
+                        />
+                        <small>Déclaration sociale périodique (CNSS).</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <FileText size={13} strokeWidth={2} /> Convention collective
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.convention_collective || ''}
+                          onChange={(e) =>
+                            setFormData({ ...formData, convention_collective: e.target.value })}
+                          placeholder="CCT générale 2005 ou branche"
+                        />
+                        <small>CCT applicable à l’entreprise.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> IFU
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.ifu}
+                          onChange={(e) => setFormData({ ...formData, ifu: e.target.value })}
+                        />
+                        <small>Identifiant Fiscal Unique.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> NIU
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.niu}
+                          onChange={(e) => setFormData({ ...formData, niu: e.target.value })}
+                        />
+                        <small>Numéro d’Identification Unique.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Shield size={13} strokeWidth={2} /> RCS
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.rcs}
+                          onChange={(e) => setFormData({ ...formData, rcs: e.target.value })}
+                        />
+                        <small>Registre du Commerce et des Sociétés.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> Forme juridique
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!canEdit}
+                          value={formData.forme_juridique}
+                          onChange={(e) => setFormData({ ...formData, forme_juridique: e.target.value })}
+                        />
+                        <small>SARL, SA, SAS, EURL, GIE…</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Calendar size={13} strokeWidth={2} /> Date de création
+                        </label>
+                        <input
+                          type="date"
+                          disabled={!canEdit}
+                          value={formData.date_creation}
+                          onChange={(e) => setFormData({ ...formData, date_creation: e.target.value })}
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <User size={13} strokeWidth={2} /> Nombre d’employés
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          disabled={!canEdit}
+                          value={formData.nombre_employes}
+                          onChange={(e) => setFormData({ ...formData, nombre_employes: e.target.value })}
+                        />
+                        <small>Effectif de l’entreprise.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> Capital social
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          disabled={!canEdit}
+                          value={formData.capital_social}
+                          onChange={(e) => setFormData({ ...formData, capital_social: e.target.value })}
+                        />
+                        <small>En XOF.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <MapPin size={13} strokeWidth={2} /> Pays
+                        </label>
+                        <input
+                          type="text"
+                          disabled
+                          value={formData.pays || 'BJ'}
+                        />
+                        <small>Le pays conditionne les règles légales.</small>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+              </div>
+            </div>
+
+            {/* Pied de modale */}
+            <footer className="fiche-v2-footer">
+              <button
+                type="button"
+                className="fiche-v2-btn-cancel"
+                onClick={onClose}
+              >
+                Annuler
+              </button>
+              {canEdit && (
+                <button
+                  type="submit"
+                  className="fiche-v2-btn-save"
+                  disabled={saving}
+                >
+                  {saving ? 'Enregistrement…' : 'Enregistrer l’employeur'}
+                </button>
+              )}
+            </footer>
+          </form>
+        </section>
+      </div>
+    </>
+  )
+}

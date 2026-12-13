@@ -1,0 +1,13 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MODALE « FICHE EMPLOYEUR » — réutilise le style post-it de
+   FicheEmployeModal (contour 2 px, double feutre, bande de colle, rabat,
+   voile espresso). Aucun nouveau hexadécimal, aucun flou, rayons dans la
+   liste de la charte.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@import './FicheEmployeModal.css';
+
+/* Aucune surcharge nécessaire : les classes .fiche-v2--postit, .fiche-v2-modal,
+   .fiche-v2-header, .fiche-v2-tabs, .fiche-v2-section-bj, .fiche-v2-section-grid,
+   .fiche-v2-section-head, .fiche-v2-tampon-rubrique, .fiche-v2-btn-* sont déjà
+   définies par FicheEmployeModal.css et partagées entre les deux modales. */
