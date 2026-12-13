@@ -457,3 +457,100 @@
   color: var(--charte-aplat);
   background: var(--charte-surface);
 }
+
+/* ── SECTIONS LÉGALES BÉNIN (country_code = 'BJ') ───────────────────────────
+   Deux sections thématiques de 10 champs (2 colonnes de 5), affichées
+   uniquement pour les entreprises du Bénin. Chaque section porte le drapeau
+   du Bénin en SVG, une icône de section en feutre (trait épais) et une zone
+   « Rubrique » au trait d'encre épais avec ombre dure (aspect tampon).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.fiche-v2--postit .fiche-v2-section-bj {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: 0;
+  background-color: var(--charte-surface);
+  box-shadow: var(--charte-ombre-dure);
+  margin-top: var(--charte-espace-5);
+  overflow: hidden;
+}
+
+.fiche-v2--postit .fiche-v2-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border-bottom: var(--charte-trait) solid var(--charte-encre);
+  background-color: var(--charte-surface2);
+}
+
+.fiche-v2--postit .fiche-v2-benin-icone {
+  flex-shrink: 0;
+  width: 20px;
+  height: 12px;
+}
+
+.fiche-v2--postit .fiche-v2-section-titre {
+  flex: 1;
+  min-width: 0;
+}
+
+.fiche-v2--postit .fiche-v2-section-titre h3 {
+  margin: 0 0 var(--charte-espace-1) 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--charte-encre);
+}
+
+.fiche-v2--postit .fiche-v2-section-sous {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.fiche-v2--postit .fiche-v2-section-icone {
+  color: var(--charte-encre);
+  /* Icône de section en feutre : trait épais, pas d'icône fine par défaut */
+}
+
+.fiche-v2--postit .fiche-v2-tab-benin {
+  width: 14px;
+  height: 14px;
+  margin-right: var(--charte-espace-1);
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* Zone « Rubrique » — aspect tampon : contour épais d'encre, ombre dure,
+   texte en capitales, jamais de couleur seule pour porter l'information. */
+.fiche-v2--postit .fiche-v2-tampon-rubrique {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  border: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-micro);
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding: var(--charte-espace-1) var(--charte-espace-3);
+  white-space: nowrap;
+  border-radius: var(--charte-rayon-carte);
+}
+
+/* Grille 2 colonnes × 5 rangées = 10 champs par section */
+.fiche-v2--postit .fiche-v2-section-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--charte-espace-4) var(--charte-espace-5);
+  padding: var(--charte-espace-4);
+}
+
+/* Les onglets légaux BJ reprennent la forme des onglets existants, avec le
+   drapeau du Bénin à gauche du libellé. */
+.fiche-v2--postit .fiche-v2-tab-btn .fiche-v2-tab-benin {
+  display: inline-block;
+}

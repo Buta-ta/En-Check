@@ -44,6 +44,7 @@ import '../pages/PointagesAfroTech.css'
    tombés avec la refonte — la feuille de papier fait l'objet, rien derrière. */
 import './FicheEmployeModal.css'
 import VerificationContrat from './VerificationContrat'
+import BeninSvg from './BeninSvg'
 
 const DEPARTEMENTS_SUGGERES = [
   'Administration', 'Commercial', 'Comptabilité', 'Direction générale', 'Finance',
@@ -183,6 +184,32 @@ export default function FicheEmployeModal({
     classification: employee?.classification || '',
     cnps_number: employee?.cnps_number || '',
     tax_id_number: employee?.tax_id_number || '',
+    /* ⚖️ CHAMPS LÉGAUX BÉNIN — saisis quand l'entreprise du salarié est au
+       Bénin (country_code = 'BJ'), visibles dans les deux sections
+       thématiques « Légal BJ » (10 champs, 2 colonnes de 5). NULL =
+       « non renseigné » : le produit n'invente ni un salaire, ni un mode
+       de paiement, ni un motif de CDD. */
+    adresse_postale: employee?.adresse_postale || '',
+    lieu_travail: employee?.lieu_travail || '',
+    salaire_base:
+      employee?.salaire_base != null ? String(employee.salaire_base) : '',
+    primes_avantages: employee?.primes_avantages || '',
+    mode_paiement: employee?.mode_paiement || '',
+    date_paiement: employee?.date_paiement || '',
+    duree_hebdomadaire:
+      employee?.duree_hebdomadaire != null
+        ? String(employee.duree_hebdomadaire)
+        : '',
+    temps_partiel: employee?.temps_partiel === true,
+    delai_preavis: employee?.delai_preavis != null
+      ? String(employee.delai_preavis)
+      : '',
+    motif_cdd: employee?.motif_cdd || '',
+    renouvellement_cdd: employee?.renouvellement_cdd === true,
+    convention_collective: employee?.convention_collective || '',
+    date_signature: employee?.date_signature || '',
+    lieu_signature: employee?.lieu_signature || '',
+    statut_signature: employee?.statut_signature || '',
   }))
 
   //  ⚠️ LE PAYS DE L'ENTREPRISE DU SALARIÉ, pas « le Bénin ».
@@ -200,6 +227,11 @@ export default function FicheEmployeModal({
       null,
     [entreprises, formData.enterprise_id, employee?.enterprises?.country_code],
   )
+
+  /*  ⚖️ LES SECTIONS LÉGALES BÉNIN N'APPARAISENT QUE POUR LES ENTREPRISES
+      DU BÉNIN (country_code = 'BJ'). Un autre pays n'affiche pas ces
+      mentions — le code du travail béninois ne vaut pas ailleurs. */
+  const isBJ = codePaysModal === 'BJ'
 
   // Charge la liste des entreprises si nécessaire (mode création Super Admin)
   useEffect(() => {
@@ -287,6 +319,28 @@ export default function FicheEmployeModal({
           classification: data.classification || '',
           cnps_number: data.cnps_number || '',
           tax_id_number: data.tax_id_number || '',
+          /* ⚖️ CHAMPS LÉGAUX BÉNIN (voir définition dans l'état initial) */
+          adresse_postale: data.adresse_postale || '',
+          lieu_travail: data.lieu_travail || '',
+          salaire_base:
+            data.salaire_base != null ? String(data.salaire_base) : '',
+          primes_avantages: data.primes_avantages || '',
+          mode_paiement: data.mode_paiement || '',
+          date_paiement: data.date_paiement || '',
+          duree_hebdomadaire:
+            data.duree_hebdomadaire != null
+              ? String(data.duree_hebdomadaire)
+              : '',
+          temps_partiel: data.temps_partiel === true,
+          delai_preavis: data.delai_preavis != null
+            ? String(data.delai_preavis)
+            : '',
+          motif_cdd: data.motif_cdd || '',
+          renouvellement_cdd: data.renouvellement_cdd === true,
+          convention_collective: data.convention_collective || '',
+          date_signature: data.date_signature || '',
+          lieu_signature: data.lieu_signature || '',
+          statut_signature: data.statut_signature || '',
         }))
       })
       .catch(() => null)
@@ -471,6 +525,32 @@ export default function FicheEmployeModal({
         classification: formData.classification || null,
         cnps_number: formData.cnps_number.trim() || null,
         tax_id_number: formData.tax_id_number.trim() || null,
+        /* ⚖️ CHAMPS LÉGAUX BÉNIN (enregistrés quand country_code = 'BJ') */
+        adresse_postale: formData.adresse_postale.trim() || null,
+        lieu_travail: formData.lieu_travail.trim() || null,
+        salaire_base:
+          formData.salaire_base === '' || formData.salaire_base == null
+            ? null
+            : Number(formData.salaire_base) || null,
+        primes_avantages: formData.primes_avantages.trim() || null,
+        mode_paiement: formData.mode_paiement.trim() || null,
+        date_paiement: formData.date_paiement || null,
+        duree_hebdomadaire:
+          formData.duree_hebdomadaire === '' ||
+          formData.duree_hebdomadaire == null
+            ? null
+            : parseInt(formData.duree_hebdomadaire, 10) || null,
+        temps_partiel: formData.temps_partiel === true,
+        delai_preavis:
+          formData.delai_preavis === '' || formData.delai_preavis == null
+            ? null
+            : parseInt(formData.delai_preavis, 10) || null,
+        motif_cdd: formData.motif_cdd.trim() || null,
+        renouvellement_cdd: formData.renouvellement_cdd === true,
+        convention_collective: formData.convention_collective.trim() || null,
+        date_signature: formData.date_signature || null,
+        lieu_signature: formData.lieu_signature.trim() || null,
+        statut_signature: formData.statut_signature || null,
         updated_at: new Date().toISOString(),
       }
 
@@ -740,6 +820,30 @@ export default function FicheEmployeModal({
                   >
                     3. État civil & CNPS
                   </button>
+                  {isBJ && (
+                    <>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'legal_contrat'}
+                        className={`fiche-v2-tab-btn${activeTab === 'legal_contrat' ? ' is-active' : ''}`}
+                        onClick={() => setActiveTab('legal_contrat')}
+                      >
+                        <BeninSvg hauteur={14} className="fiche-v2-tab-benin" aria-hidden="true" />
+                        4. Légal BJ — Emploi & Contrat
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'legal_paye'}
+                        className={`fiche-v2-tab-btn${activeTab === 'legal_paye' ? ' is-active' : ''}`}
+                        onClick={() => setActiveTab('legal_paye')}
+                      >
+                        <BeninSvg hauteur={14} className="fiche-v2-tab-benin" aria-hidden="true" />
+                        5. Légal BJ — Rémunération & Signature
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 {/* ONGLET 1 : IDENTITÉ & ACCÈS */}
@@ -1286,6 +1390,461 @@ export default function FicheEmployeModal({
                     </div>
                   </div>
                 )}
+
+                {/* SECTIONS LÉGALES BÉNIN — 10 champs, 2 colonnes de 5,
+                     pays Bénin uniquement (country_code = 'BJ') */}
+                {isBJ && activeTab === 'legal_contrat' && (
+                  <div className="fiche-v2-section-bj">
+                    <div className="fiche-v2-section-head">
+                      <BeninSvg hauteur={16} className="fiche-v2-benin-icone" />
+                      <div className="fiche-v2-section-titre">
+                        <span className="fiche-v2-section-icone">
+                          <Briefcase size={20} strokeWidth={2} aria-hidden="true" />
+                        </span>
+                        <h3>Contrat & travail — Bénin</h3>
+                        <p className="fiche-v2-section-sous">
+                          Mentions obligatoires du contrat de travail (Code du
+                          travail, loi 2017-05, CCT 2005)
+                        </p>
+                      </div>
+                      <div className="fiche-v2-tampon-rubrique">
+                        RUBRIQUE · CONTRAT ET EMPLOI
+                      </div>
+                    </div>
+                    <div className="fiche-v2-section-grid">
+                      <div className="fiche-v2-field">
+                        <label>
+                          <MapPin size={13} strokeWidth={2} /> Lieu de travail
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!effectiveCanEdit}
+                          value={formData.lieu_travail}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              lieu_travail: e.target.value,
+                            })
+                          }
+                          placeholder="Ex: Cotonou, Parakou, site de l'usine…"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Building2 size={13} strokeWidth={2} /> Adresse du
+                          salarié
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!effectiveCanEdit}
+                          value={formData.adresse_postale}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              adresse_postale: e.target.value,
+                            })
+                          }
+                          placeholder="Quartier, rue, numéro, ville…"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <FileText size={13} strokeWidth={2} /> Type de contrat
+                        </label>
+                        <select
+                          disabled={!effectiveCanEdit}
+                          value={formData.contract_type}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              contract_type: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="">Non précisé</option>
+                          <option value="CDI">CDI</option>
+                          <option value="CDD">CDD</option>
+                          <option value="Stage">Stage</option>
+                          <option value="Interim">Intérim</option>
+                          <option value="Apprentissage">Apprentissage</option>
+                          <option value="Freelance">Freelance</option>
+                        </select>
+                        <small>
+                          Le CDD doit être écrit et comporter un terme certain
+                          (loi 2017-05, art. 12).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Calendar size={13} strokeWidth={2} /> Date
+                          d'embauche
+                        </label>
+                        <input
+                          type="date"
+                          disabled={!effectiveCanEdit}
+                          value={formData.hire_date}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              hire_date: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <FileText size={13} strokeWidth={2} /> Motif du CDD
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!effectiveCanEdit}
+                          value={formData.motif_cdd}
+                          onChange={(e) =>
+                            setFormData({ ...formData, motif_cdd: e.target.value })
+                          }
+                          placeholder="Remplacement, surcroît d'activité, saisonnier…"
+                        />
+                        <small>
+                          Obligatoire pour un CDD (loi 2017-05, art. 12).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Radio size={13} strokeWidth={2} /> Renouvellement
+                          CDD
+                        </label>
+                        <select
+                          disabled={!effectiveCanEdit}
+                          value={formData.renouvellement_cdd ? 'oui' : 'non'}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              renouvellement_cdd: e.target.value === 'oui',
+                            })
+                          }
+                        >
+                          <option value="non">Non</option>
+                          <option value="oui">Oui</option>
+                        </select>
+                        <small>
+                          Renouvellement illimité ; à partir du 4e terme, tout
+                          non-renouvellement est précédé d'un préavis (art. 13).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Clock size={13} strokeWidth={2} /> Durée
+                          hebdomadaire
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          disabled={!effectiveCanEdit}
+                          value={formData.duree_hebdomadaire}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              duree_hebdomadaire: e.target.value,
+                            })
+                          }
+                          placeholder="40"
+                        />
+                        <small>
+                          40 h légales (art. 142) ; 2 400 h/an en agriculture
+                          (art. 143).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <User size={13} strokeWidth={2} /> Temps plein /
+                          temps partiel
+                        </label>
+                        <select
+                          disabled={!effectiveCanEdit}
+                          value={formData.temps_partiel ? 'oui' : 'non'}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              temps_partiel: e.target.value === 'oui',
+                            })
+                          }
+                        >
+                          <option value="non">Temps plein</option>
+                          <option value="oui">Temps partiel</option>
+                        </select>
+                        <small>
+                          Au moins 1/5 de moins que la durée légale, écrit
+                          obligatoire (loi 2017-05, art. 14).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Clock size={13} strokeWidth={2} /> Délai de préavis
+                          (jours)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          disabled={!effectiveCanEdit}
+                          value={formData.delai_preavis}
+                          onChange={(e) =>
+                            setFormData({ ...formData, delai_preavis: e.target.value })
+                          }
+                        />
+                        <small>
+                          15 jours / 1 mois / 3 mois selon la catégorie (code du
+                          travail, art. 53).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Award size={13} strokeWidth={2} /> Convention
+                          collective
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!effectiveCanEdit}
+                          value={formData.convention_collective}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              convention_collective: e.target.value,
+                            })
+                          }
+                          placeholder="CCT générale 2005 ou branche…"
+                        />
+                        <small>
+                          Préciser « aucune » si la CCT ne s'applique pas à
+                          l'entreprise.
+                        </small>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {isBJ && activeTab === 'legal_paye' && (
+                  <div className="fiche-v2-section-bj">
+                    <div className="fiche-v2-section-head">
+                      <BeninSvg hauteur={16} className="fiche-v2-benin-icone" />
+                      <div className="fiche-v2-section-titre">
+                        <span className="fiche-v2-section-icone">
+                          <CreditCard size={20} strokeWidth={2} aria-hidden="true" />
+                        </span>
+                        <h3>Rémunération & signature — Bénin</h3>
+                        <p className="fiche-v2-section-sous">
+                          Salaire, primes, paiement et signature du contrat
+                        </p>
+                      </div>
+                      <div className="fiche-v2-tampon-rubrique">
+                        RUBRIQUE · RÉMUNÉRATION ET SIGNATURE
+                      </div>
+                    </div>
+                    <div className="fiche-v2-section-grid">
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> Salaire de
+                          base
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          disabled={!effectiveCanEdit}
+                          value={formData.salaire_base}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              salaire_base: e.target.value,
+                            })
+                          }
+                          placeholder="En XOF"
+                        />
+                        <small>Salaire de base mensuel brut.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Award size={13} strokeWidth={2} /> Primes et
+                          avantages
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!effectiveCanEdit}
+                          value={formData.primes_avantages}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              primes_avantages: e.target.value,
+                            })
+                          }
+                          placeholder="Prime de transport, logement, panier…"
+                        />
+                        <small>
+                          Mention « primes » et « indemnités » du bulletin
+                          (arrêté n° 155, art. 3).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <CreditCard size={13} strokeWidth={2} /> Mode de
+                          paiement
+                        </label>
+                        <select
+                          disabled={!effectiveCanEdit}
+                          value={formData.mode_paiement}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              mode_paiement: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="">Non précisé</option>
+                          <option value="virement">Virement bancaire</option>
+                          <option value="especes">Espèces</option>
+                          <option value="cheque">Chèque</option>
+                          <option value="mobile_money">Monnaie mobile</option>
+                        </select>
+                        <small>Mode de règlement du salaire.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Calendar size={13} strokeWidth={2} /> Date de
+                          paiement
+                        </label>
+                        <input
+                          type="date"
+                          disabled={!effectiveCanEdit}
+                          value={formData.date_paiement}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              date_paiement: e.target.value,
+                            })
+                          }
+                        />
+                        <small>
+                          Au plus tard 8 jours après la fin du mois travaillé
+                          (art. 222).
+                        </small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Calendar size={13} strokeWidth={2} /> Date de
+                          signature
+                        </label>
+                        <input
+                          type="date"
+                          disabled={!effectiveCanEdit}
+                          value={formData.date_signature}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              date_signature: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <MapPin size={13} strokeWidth={2} /> Lieu de
+                          signature
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!effectiveCanEdit}
+                          value={formData.lieu_signature}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              lieu_signature: e.target.value,
+                            })
+                          }
+                          placeholder="Ville de signature du contrat"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Shield size={13} strokeWidth={2} /> Statut de la
+                          signature
+                        </label>
+                        <select
+                          disabled={!effectiveCanEdit}
+                          value={formData.statut_signature}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              statut_signature: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="">Non précisé</option>
+                          <option value="signe">Signé</option>
+                          <option value="en_attente">En attente</option>
+                          <option value="non_signe">Non signé</option>
+                        </select>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Shield size={13} strokeWidth={2} /> N° CNPS
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!effectiveCanEdit}
+                          value={formData.cnps_number}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              cnps_number: e.target.value,
+                            })
+                          }
+                          placeholder="Ex: 123-456-789"
+                        />
+                        <small>Immatriculation CNSS du salarié.</small>
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <FileText size={13} strokeWidth={2} /> N° identifiant
+                          fiscal (IFU / NIU)
+                        </label>
+                        <input
+                          type="text"
+                          disabled={!effectiveCanEdit}
+                          value={formData.tax_id_number}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              tax_id_number: e.target.value,
+                            })
+                          }
+                          placeholder="Identifiant fiscal"
+                        />
+                      </div>
+                      <div className="fiche-v2-field">
+                        <label>
+                          <Clock size={13} strokeWidth={2} /> Période d'essai
+                          (jours)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          disabled={!effectiveCanEdit}
+                          value={formData.essai_jours}
+                          onChange={(e) =>
+                            setFormData({ ...formData, essai_jours: e.target.value })
+                          }
+                        />
+                        <small>
+                          15 j (occasionnel) / 1 mois (exécution) / 3 mois
+                          (cadre, maîtrise) — CCT 2005, art. 9.
+                        </small>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
               </div>
             </div>
 
