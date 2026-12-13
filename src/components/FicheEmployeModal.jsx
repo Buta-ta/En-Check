@@ -1128,28 +1128,17 @@ export default function FicheEmployeModal({
                       </select>
                     </div>
 
-                    {/*  ⚖️ ROUGE 3 — LA PORTE VERS LA PAGE CONTRAT.
-                        Le contrôle de cet onglet porte sur ce qui est SAISI ;
-                        la page Contrat réunit en plus la durée de paie (qui
-                        vit dans un autre écran) et l'échéance du terme. Deux
-                        vues, une seule vérité : la fiche salarié. */}
-                    {employee?.id && (
-                      <p className="fiche-v2-field is-full">
-                        {/*  ⚠️ UN LIEN, PAS UN `navigate()`.
-                            Un `useNavigate()` en haut du composant lève
-                            « may be used only in the context of a <Router> »
-                            dès que la fiche est montée seule — ce que font
-                            deux bancs existants. Un lien ne dépend pas du
-                            routeur pour se rendre, et il s'ouvre dans un
-                            nouvel onglet si on le demande. */}
-                        <Link
-                          className="fiche-v2-btn-save"
-                          to={`/contrat/${employee.id}`}
-                        >
-                          Voir le contrat complet
-                        </Link>
-                      </p>
-                    )}
+                    {/*  ⚠️ CETTE PORTE MÈNE AILLEURS DEPUIS LE 13/12/2026.
+                        `/contrat/:id` a été supprimée : ce bouton renvoyait à
+                        l'accueil par la route joker, sans un mot. Et il promettait
+                        « le contrat complet », que la page supprimée ne montrait
+                        pas non plus — elle ne lisait que les données de la fiche,
+                        celles qui sont DÉJÀ ici.
+                        ⚠️ Le constat de conformité, lui, n'est pas ici : il est
+                        à l'onglet suivant, qui le calcule à chaque frappe. On
+                        n'ajoute donc pas un second bouton vers la liste des
+                        contrats — il n'apprendrait rien à qui est déjà dans la
+                        fiche. Un bouton sans destination se supprime. */}
 
                     {/*  ⚖️ ROUGE 4 — LA VÉRIFICATION, DANS L'ONGLET.
                         Elle est placée APRÈS les champs qu'elle confronte, et

@@ -81,27 +81,29 @@ export const ECRANS = Object.freeze([
     ],
     aide: ['contrat.verification'],
   },
-  {
-    route: '/contrat/:id',
-    nom: 'Contrat',
-    role: ROLES.CONSTAT,
-    traite: 'Confronte le contrat saisi aux règles lues et cite l’article quand il parle.',
-    laisse: [
-      'il n’écrit rien : chaque correction renvoie à l’écran qui possède la donnée',
-      'il ne génère aucun contrat type — un document qui n’est pas le vôtre est pire qu’aucun',
-      'il ne lit pas le document signé : il ne vérifie que les données de la fiche',
-    ],
-    aide: ['contrat.verification'],
-  },
+  /*  ⚠️ LA PAGE `/contrat/:id` A ÉTÉ SUPPRIMÉE — ET CETTE TABLE NE L'A VU QU'EN CI (13/12/2026).
+      Le constat de conformité ne se lit plus sur une route à lui : il vit dans
+      le modal de contrat, ouvert depuis la liste `/contrats` (`ContratModal`,
+      `verifierConformiteBenin`). La ligne « Contrat » a donc été retirée et son
+      sujet rendu à `/contrats`, qui le porte réellement.
+      ⚠️ On aurait pu réécrire la ligne avec une autre route : ç'aurait été une
+      route inventée de plus. Une route qui n'existe pas ne s'ouvre pas.
+      ⚠️ ET LA LIMITE DU MODAL SE DIT, PARCE QU'IL L'A DÉJÀ FRANCHIE : la
+      vérification n'applique que la loi béninoise ; hors BJ, elle se tait et
+      l'écrit. Ce n'est pas une règle du produit, c'est un texte pas encore lu. */
   {
     route: '/contrats',
     nom: 'Contrats',
     role: ROLES.CONSTAT,
-    traite: 'Liste les échéances : CDD qui finit, essai qui s’achève.',
+    traite: 'Liste les échéances, et ouvre le contrat en modal — où la saisie est confrontée à la fiche pays.',
     laisse: [
       'il ne prolonge rien : une échéance se décide, elle ne s’exécute pas toute seule',
+      'le constat de conformité n’applique que la loi béninoise : hors Bénin, il se tait et le dit au lieu de conclure',
+      'il n’écrit rien depuis le constat : chaque correction renvoie à la fiche du salarié',
+      'il ne génère aucun contrat type — un document qui n’est pas le vôtre est pire qu’aucun',
+      'il ne lit pas le document signé : il ne vérifie que les données de la fiche',
     ],
-    aide: ['contrat.temps-partiel'],
+    aide: ['contrat.verification', 'contrat.temps-partiel'],
   },
   {
     route: '/heures-supplementaires',

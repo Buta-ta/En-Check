@@ -121,9 +121,13 @@ export default function BandeauEcheances({ lignes = null, portee = 'toutes', res
                 </p>
                 <p className="contrat-bandeau-texte">{l.texte}</p>
               </div>
+              {/*  ⚠️ CE LIEN MENAIT À UNE PAGE SUPPRIMÉE (13/12/2026).
+                  `/contrat/:id` n'existe plus : la route joker renvoyait ici à
+                  l'accueil, sans explication. Le contrat s'ouvre désormais dans
+                  le modal de la liste, sur le salarié concerné. */}
               <Link
                 className="contrat-bandeau-lien"
-                to={`/contrat/${l.employeeId}`}
+                to={`/contrats?salarie=${encodeURIComponent(l.employeeId)}`}
                 aria-label={`Voir le contrat de ${l.nom}`}
               >
                 Voir <ArrowRight size={13} aria-hidden="true" />

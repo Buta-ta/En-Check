@@ -30,24 +30,19 @@ const ROUTES_DU_CODE = new Set(
 describe('1. ⚠️ Chaque écran documenté existe vraiment dans `App.jsx`', () => {
   it('aucune route inventée', () => {
     for (const e of ECRANS) {
+      /*  ⚠️ QUAND LA ROUTE MANQUE, LE MESSAGE DIT OÙ ON A CHERCHÉ (13/12/2026).
+          La CI a rendu « Contrat → /contrat/:id » en échec alors que cette
+          branche, elle, avait la route : la CI teste le COMMIT DE FUSION avec
+          `main`, et `main` l'avait supprimée. Un message qui n'accuse que la
+          table ne permettait pas de trancher entre « la route a disparu » et
+          « le test a lu un autre fichier » — il a fallu trois passages pour le
+          savoir. Les trois chiffres ci-dessous l'auraient dit au premier. */
       if (ROUTES_DU_CODE.has(e.route)) continue
-      /*  ⚠️ QUAND LA ROUTE MANQUE, ON DIT OÙ ON A CHERCHÉ (13/12/2026).
-          La CI a rendu « Contrat → /contrat/:id » en échec sur trois exécutions
-          de suite, alors que le fichier livré contient bien cette route et que
-          le même test passe en local sous Node 20 comme sous Node 22. Un
-          message qui n'accuse que la table ne permet pas de trancher entre
-          « la route a disparu » et « le test a lu un autre fichier ».
-          ⚠️ On mesure donc la LECTURE : combien d'octets, combien de routes
-          trouvées, et si la chaîne est là. Trois chiffres valent mieux qu'une
-          hypothèse — et ils partent dans l'annotation de la CI. */
-      const contient = APP.includes(e.route)
       throw new Error(
         `${e.nom} → ${e.route} introuvable dans App.jsx.`
         + ` Mesures : ${APP.length} octets lus, ${ROUTES_DU_CODE.size} routes`
         + ` trouvées, la chaîne « ${e.route} » est`
-        + ` ${contient ? 'PRÉSENTE' : 'ABSENTE'} dans le fichier lu.`
-        + ` URL=${import.meta.url} CWD=${process.cwd()}`
-        + ` TOTAL_Occurrences=${(APP.match(/<Route/g) || []).length}`,
+        + ` ${APP.includes(e.route) ? 'PRÉSENTE' : 'ABSENTE'} dans le fichier lu.`,
       )
     }
   })

@@ -62,7 +62,6 @@ import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
 import SocleJuridique from './pages/SocleJuridique'
-import Contrat from './pages/Contrat'
 import Contrats from './pages/Contrats'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
@@ -307,13 +306,9 @@ function App() {
                   son profil de paie, et les confronte ensemble à la fiche
                   pays. C'est la première page qui réunit le type, le terme,
                   l'essai et la durée — trois écrans qui ne se parlaient pas.
-               ⚠️ Ouverte à l'admin d'entreprise comme au super-admin : c'est
-                  une page de constat, pas un réglage. */}
-          <Route path="/contrat/:id" element={
-            <AdminRoute>
-              <Contrat />
-            </AdminRoute>
-          } />
+               ⚠️ La page autonome `/contrat/:id` a été supprimée : le contrat
+                  s'ouvre désormais dans un modal depuis la liste `/contrats`
+                  ou depuis la fiche employé. */}
           {/*  ⏰ ROUGE 6 — LA LISTE DES ÉCHÉANCES.
                Page dédiée (pluriel), distincte de `/contrat/:id` (singulier,
                inchangée). Liste des contrats de l'entreprise du compte
