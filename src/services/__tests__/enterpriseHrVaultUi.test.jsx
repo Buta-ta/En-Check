@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import EnterpriseHrVaultModal from '../../components/EnterpriseHrVaultModal'
 
-const mocks = vi.hoisted(() => ({ documents: vi.fn(), corrections: vi.fn(), add: vi.fn(), remove: vi.fn(), review: vi.fn(), close: vi.fn() }))
+const mocks = vi.hoisted(() => ({ documents: vi.fn(), corrections: vi.fn(), add: vi.fn(), remove: vi.fn(), review: vi.fn(), close: vi.fn(), folders: vi.fn(), bulk: vi.fn(), createFolder: vi.fn(), toggleFolder: vi.fn(), qualify: vi.fn() }))
 vi.mock('../../services/employeeHrDocuments', () => ({
   HR_DOCUMENT_CATEGORIES: [{ value: 'other', label: 'Autre' }, { value: 'contract', label: 'Contrat' }],
+  listerDossiersRh: mocks.folders, mettreAJourDocumentsRh: mocks.bulk, creerDossierRh: mocks.createFolder, definirDossierRhActif: mocks.toggleFolder, qualifierDocumentJuridiqueRh: mocks.qualify,
   listerDocumentsEntreprise: mocks.documents, ajouterDocumentRh: mocks.add, supprimerDocumentRh: mocks.remove,
   validerFichierRh: (file) => { if (file.size > 10 * 1024 * 1024) throw new Error('Le fichier dépasse la limite de 10 Mo.') },
 }))
@@ -28,6 +29,7 @@ const requests = [
 ]
 let root, host, trigger
 const query = (selector) => document.querySelector(selector)
+const queryAll = (selector) => document.querySelectorAll(selector)
 const buttons = () => [...document.querySelectorAll('.hrv-modal button')]
 const button = (text) => buttons().find((node) => node.textContent.includes(text))
 const click = async (element) => act(async () => element.click())
@@ -36,7 +38,7 @@ const change = async (element, value) => act(async () => {
   element.dispatchEvent(new Event('input', { bubbles: true }))
   element.dispatchEvent(new Event('change', { bubbles: true }))
 })
-const render = async (props = {}) => act(async () => root.render(<EnterpriseHrVaultModal enterpriseId="ent1" employees={people} adminId="admin1" onClose={mocks.close} {...props} />))
+const render = async (props = {}) => act(async () => root.render(<EnterpriseHrVaultModal enterpriseId="ent1" employees={people} adminId="admin1" onClose={mocks.close} initialTab="documents" {...props} />))
 const addFile = async (name = 'contrat.pdf') => {
   const file = new File(['contrat'], name, { type: 'application/pdf' })
   const input = query('input[type="file"]')
@@ -44,12 +46,14 @@ const addFile = async (name = 'contrat.pdf') => {
   await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
   return file
 }
-const choosePerson = async (index = 0) => click(document.querySelectorAll('.hrv-person input')[index])
+const choosePerson = async (index = 0) => click(document.querySelectorAll('.hrv-person [role="switch"]')[index])
 const send = async () => act(async () => query('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   vi.clearAllMocks()
+  mocks.folders.mockReset().mockResolvedValue([{ id: 'contracts', name: 'Contrats', is_active: true, legacy_category: 'contract' }])
+  mocks.bulk.mockReset().mockResolvedValue(1)
   mocks.documents.mockReset().mockResolvedValue([])
   mocks.corrections.mockReset().mockResolvedValue(requests)
   mocks.add.mockReset().mockResolvedValue({})
@@ -85,7 +89,7 @@ describe('coffre RH — maquette retenue et demandes globales', () => {
     const panel = query('[role="tabpanel"]:not([hidden])')
     expect(panel.textContent).toContain('Buci Code')
     expect(panel.querySelector('details')).toBeNull()
-    expect(panel.querySelectorAll('.epcr-request')).toHaveLength(2)
+    expect(panel.querySelectorAll('.hrv-request-row')).toHaveLength(2)
   })
 
   it('retire la notification après traitement et recharge le compteur', async () => {
@@ -122,15 +126,15 @@ describe('coffre RH — maquette retenue et demandes globales', () => {
     const file = await addFile()
     await choosePerson(0)
     await choosePerson(1)
-    await change(query('.hrv-metadata input[list]'), 'Contrats')
-    await change(query('.hrv-metadata select'), 'contract')
+    await change(query('.hrv-metadata select'), 'contracts')
+    await change(queryAll('.hrv-metadata select')[1], 'cdd')
     await change(query('.hrv-metadata input[type="date"]'), '2027-02-01')
-    expect(query('.hrv-sharing input').checked).toBe(false)
-    await click(query('.hrv-sharing input'))
+    expect(query('.hrv-sharing [role="switch"]').getAttribute('aria-checked')).toBe('false')
+    await click(query('.hrv-sharing [role="switch"]'))
     expect(query('.hrv-footer p').textContent).toBe('1 document · 2 destinataires')
     await send()
     expect(mocks.add).toHaveBeenCalledTimes(2)
-    expect(mocks.add).toHaveBeenNthCalledWith(1, { file, employeeId: 'e1', enterpriseId: 'ent1', uploadedBy: 'admin1', folderName: 'Contrats', category: 'contract', expiresOn: '2027-02-01', employeeVisible: true })
+    expect(mocks.add).toHaveBeenNthCalledWith(1, { file, employeeId: 'e1', enterpriseId: 'ent1', uploadedBy: 'admin1', folderId: 'contracts', legalDocumentType: 'cdd', category: 'contract', expiresOn: '2027-02-01', employeeVisible: true })
     expect(mocks.add.mock.calls[1][0].employeeId).toBe('e2')
     expect(query('[role="tab"][aria-selected="true"]').textContent).toBe('Coffre de l’entreprise')
   })
@@ -152,9 +156,9 @@ describe('coffre RH — maquette retenue et demandes globales', () => {
     await render()
     await choosePerson(0)
     await change(query('input[aria-label="Rechercher un destinataire"]'), 'ENN-0002')
-    await click(button('Tout sélectionner'))
+    await click(query('.hrv-select-all [role="switch"]'))
     expect(query('.hrv-selection-count').textContent).toBe('2 sélectionnés')
-    await click(button('Tout désélectionner'))
+    await click(query('.hrv-select-all [role="switch"]'))
     expect(query('.hrv-selection-count').textContent).toBe('1 sélectionné')
   })
 
@@ -203,14 +207,14 @@ describe('coffre RH — maquette retenue et demandes globales', () => {
     await render()
     expect(query('.hrv-badge').textContent).toBe('31 à traiter')
     await click(button('Voir les demandes'))
-    expect(document.querySelectorAll('.epcr-request')).toHaveLength(25)
+    expect(document.querySelectorAll('.hrv-request-row')).toHaveLength(25)
     await click(buttons().find((node) => node.textContent === 'Suivant' && !node.closest('[hidden]')))
-    expect(document.querySelectorAll('.epcr-request')).toHaveLength(6)
+    expect(document.querySelectorAll('.hrv-request-row')).toHaveLength(6)
   })
 
   it('réserve l’ajout aux rôles autorisés', async () => {
     await render({ canWrite: false })
-    expect(query('.hrv-primary').disabled).toBe(true)
+    expect(query('.hrv-footer .hrv-primary').disabled).toBe(true)
     expect(query('.hrv-form-fields').disabled).toBe(true)
     await send()
     expect(mocks.add).not.toHaveBeenCalled()
@@ -218,11 +222,78 @@ describe('coffre RH — maquette retenue et demandes globales', () => {
 
   it('pose le double feutre, sans flou ni couleur inventée', () => {
     const css = readFileSync('src/components/EnterpriseHrVaultModal.css', 'utf8')
-    expect(css).toContain('box-shadow: 3px 3px 0 var(--charte-encre), 7px 7px 0 var(--charte-encre)')
-    expect(css).toContain('box-shadow: 2px 2px 0 var(--charte-encre), 4px 4px 0 var(--charte-encre)')
+    expect(css).toContain('0 0 0 6px var(--charte-douce)')
+    expect(css).toContain('15px 18px 0 0 var(--charte-douce)')
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i)
     expect(css).not.toContain('backdrop-filter')
     const tokens = readFileSync('src/styles/tokens.css', 'utf8')
     for (const [, token] of css.matchAll(/var\((--charte-[\w-]+)\)/g)) expect(tokens).toContain(`${token}:`)
+  })
+})
+
+describe('coffre RH — fidélité et protections de la nouvelle structure', () => {
+  it('ouvre le coffre par défaut, en tableau, avec ses dossiers et uniquement des toggles', async () => {
+    await render({ initialTab: 'vault' })
+    expect(query('[role="tab"][aria-selected="true"]').textContent).toBe('Coffre de l’entreprise')
+    expect(query('.hrv-folder-nav').textContent).toContain('Contrats')
+    expect(query('.hrv-document-table')).toBeTruthy()
+    expect(query('input[type="checkbox"]')).toBeNull()
+    expect(queryAll('.hrv-columns > section')).toHaveLength(2)
+    expect(query('.hrv-inbox > aside')).toBeTruthy()
+    expect(query('.hrv-inbox > article')).toBeTruthy()
+  })
+
+  it('conserve la réponse saisie si le traitement échoue et permet de réessayer', async () => {
+    mocks.review.mockRejectedValueOnce(new Error('La fiche a changé depuis la demande.'))
+    await render({ initialTab: 'corrections' })
+    await change(query('.hrv-review-note textarea'), 'Merci de vérifier votre numéro.')
+    await click(button('Approuver et appliquer'))
+    expect(query('.hrv-request-detail [role="alert"]').textContent).toContain('La fiche a changé')
+    expect(query('.hrv-review-note textarea').value).toBe('Merci de vérifier votre numéro.')
+    await click(button('Approuver et appliquer'))
+    expect(mocks.review).toHaveBeenLastCalledWith('r1', 'approved', 'Merci de vérifier votre numéro.')
+  })
+
+  it('sépare les décisions approuvées/refusées et conserve leur historique', async () => {
+    mocks.corrections.mockResolvedValue([
+      ...requests,
+      { ...requests[0], request_id: 'approved', status: 'approved', employee_name: 'Décision approuvée', review_note: 'Mis à jour' },
+      { ...requests[0], request_id: 'rejected', status: 'rejected', employee_name: 'Décision refusée' },
+    ])
+    await render({ initialTab: 'corrections' })
+    await click(button('Approuvées'))
+    expect(query('.hrv-request-detail').textContent).toContain('Décision approuvée')
+    expect(query('.hrv-request-detail').textContent).toContain('Mis à jour')
+    expect(query('.hrv-review-note')).toBeNull()
+    await click(button('Refusées'))
+    expect(query('.hrv-request-detail').textContent).toContain('Décision refusée')
+    await click(button('Historique'))
+    expect(queryAll('.hrv-request-row')).toHaveLength(4)
+    expect(query('.hrv-badge').textContent).toBe('2 à traiter')
+  })
+
+  it('bloque les décisions et le partage pour un rôle en consultation', async () => {
+    mocks.documents.mockResolvedValue([{ id: 'doc1', employee_id: 'e1', file_name: 'Privé.pdf', employee_visible: false }])
+    await render({ canWrite: false, initialTab: 'vault' })
+    expect(query('[aria-label="Partager Privé.pdf"]').disabled).toBe(true)
+    await click(query('[aria-label="Sélectionner Privé.pdf"]'))
+    expect(button('Partager').disabled).toBe(true)
+    await click(button('Demandes de correction'))
+    expect(button('Approuver et appliquer').disabled).toBe(true)
+    expect(button('Refuser').disabled).toBe(true)
+    expect(mocks.bulk).not.toHaveBeenCalled()
+    expect(mocks.review).not.toHaveBeenCalled()
+  })
+
+  it('exige l’échéance du dossier avant tout dépôt et exclut les personnes désactivées', async () => {
+    mocks.folders.mockResolvedValue([{ id: 'medical', name: 'Médical', legacy_category: 'medical', is_active: true, require_expiry: true }])
+    await render({ employees: [...people, { id: 'inactive', enterprise_id: 'ent1', first_name: 'Inactif', is_active: false }] })
+    expect(query('.hrv-people').textContent).not.toContain('Inactif')
+    await addFile()
+    await choosePerson()
+    await change(query('.hrv-metadata select'), 'medical')
+    await send()
+    expect(mocks.add).not.toHaveBeenCalled()
+    expect(query('[role="alert"]').textContent).toContain('exige une date d’échéance')
   })
 })

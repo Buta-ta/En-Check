@@ -170,3 +170,45 @@ sur mobile. Recette, mesures et limites détaillées dans le README des captures
 L’audit strict du dépôt reste rouge sur ses trois écarts préexistants ; comparaison
 avec la base : aucune couleur en dur, ombre floue ou rayon hors liste ajouté.
 Aucune note globale de conformité n’est inventée.
+
+## 10. Reprise des trois onglets — références remplacées
+
+Contrat complémentaire du **15/10/2026**, branche `arena/92df57bd-en-check`.
+Le responsable a retenu **l’option 2 pour chacun des trois onglets**, puis demandé
+le code fidèle à ces images. Cette décision remplace le dessin et les mesures
+de la section 9 (pas uniquement le formulaire d’envoi).
+
+Références de travail ignorées par Git :
+`maquettes/coffre-rh-reprise/01-coffre-entreprise.png`,
+`02-documents-rh.png`, `03-demandes-correction.png`.
+
+- **Un seul modal** `EnterpriseHrVaultModal`, également utilisé par l’adaptateur
+  de route et la fiche individuelle. Aucun retour du bouton Gestion documentaire.
+- Coffre : largeur max. 1224 px, dossiers à gauche, registre à droite ; recherche,
+  filtres, sélection, actions groupées et pagination dans le registre.
+- Envoi : largeur max. 920 px, deux cartes de même largeur, partage explicite et
+  résumé/action dans le pied.
+- Corrections : largeur max. 1064 px, liste/détail 39/61, comparaison des valeurs,
+  note employé et réponse avant approbation/refus. Données globales sans sélection.
+- Double feutre **fin** sur les cadres, filets intérieurs 1 px (les gros contours
+  noirs imbriqués de la version précédente sont expressément rejetés).
+- Titres 20 px, corps 14 px, légendes 11 px, palette et fontes des jetons.
+  Champs rayon 6, cartes 8, toggles/pastilles 999. Aucun effet de flou.
+- Les coches résiduelles des images générées ne sont pas reproduites : toutes
+  les sélections et tous les partages utilisent des **toggles** nommés.
+
+### Résultat de la reprise
+
+Captures du **code réel**, sur données fictives isolées :
+`docs/captures/coffre-rh-reprise/` (trois onglets, clair/sombre à 1440 px et
+mobile à 390 px). Comparaison visuelle effectuée avec les trois références.
+Les photos ne sont affichées que si elles existent dans les données ; sinon,
+initiales. Aucun chiffre, nom ou document de la maquette n’est codé en production.
+Le pied reste accessible ; le tableau défile horizontalement sur petit écran.
+
+La suppression du CSS de l’ancien hub réduit les écarts historiques C1/C9/C10 :
+4084 → 3990 couleurs en dur, 109 → 107 ombres floues, 341 → 328 rayons hors liste.
+Le dépôt reste globalement NON CONFORME ; aucun nouvel écart de ces catégories.
+Validation ciblée : 70 tests verts sur neuf fichiers, build Vite/PWA réussi ;
+ESLint sans erreur (un avertissement préexistant dans Employes.jsx).
+Pas de note globale ni de validation de session production revendiquée.

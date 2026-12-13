@@ -36,3 +36,29 @@ administrateur/entreprise/rôle personnalisé sont conservés.
 Aucune ligne de dossier ou demande existante modifiée. Ce contrôle établit que la
 dépendance serveur manquante est installée ; il ne remplace pas un essai dans la
 session authentifiée du responsable.
+
+## Implémentation autorisée : les trois options 2 retenues
+
+La phase de choix est terminée : les trois maquettes sont maintenant implémentées
+ensemble. Le paragraphe « pas de nouvelle implémentation » ci-dessus décrit
+uniquement le premier commit de retrait du bouton dupliqué.
+
+`EnterpriseHrVaultModal` est l’unique dialogue documentaire :
+- coffre en tableau avec dossiers, filtres, toggles et actions groupées ;
+- envoi fichiers/destinataires en deux colonnes avec reprise sans duplication ;
+- corrections globales en boîte de réception et détail avant/après.
+
+`EmployeeHrDocumentsHub` n’est plus un second écran : simple adaptateur vers le
+même modal pour l’ancienne URL et l’accès individuel. Depuis une fiche, la personne
+est présélectionnée pour l’envoi et son coffre est filtré, avec retour à toutes les
+personnes. Les corrections restent globales. Le CSS de l’ancien hub est supprimé.
+
+Les dossiers configurables, sous-dossiers, règles de partage/échéance, archivage,
+restauration, suppression confirmée et qualification juridique explicite sont
+conservés. Les repères juridiques existants sont extraits sans changement de règle
+ni de texte dans un composant partagé. Les noms/matricules du tableau sont joints
+à la lecture documentaire, y compris pour les personnes absentes de l’annuaire
+actif. Aucun droit SQL ou stockage n’est assoupli.
+
+Captures et limites de recette : `docs/captures/coffre-rh-reprise/README.md`.
+Aucune nouvelle migration production n’a été appliquée pour cette refonte.

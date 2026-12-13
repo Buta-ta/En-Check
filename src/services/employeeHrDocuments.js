@@ -136,11 +136,15 @@ export async function listerDocumentsEntreprise(enterpriseId) {
   // les mille premiers documents d'une entreprise.
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await db().from('employee_hr_documents')
-      .select('*').eq('enterprise_id', enterpriseId)
+      .select('*, employee:employees(first_name, last_name, matricule)').eq('enterprise_id', enterpriseId)
       .order('created_at', { ascending: false }).order('id')
       .range(offset, offset + 499)
     if (error) throw new Error('Impossible de charger le coffre de l’entreprise.')
-    documents.push(...(data || []))
+    documents.push(...(data || []).map((document) => document.employee ? {
+      ...document,
+      employee_name: `${document.employee.first_name || ''} ${document.employee.last_name || ''}`.trim() || document.employee.matricule || 'Employé',
+      matricule: document.employee.matricule,
+    } : document))
     if (!data || data.length < 500) return documents
   }
 }

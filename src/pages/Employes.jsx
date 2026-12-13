@@ -2410,6 +2410,7 @@ export default function Employes() {
             key={entrepriseActive.id}
             enterpriseId={entrepriseActive.id}
             enterpriseName={entrepriseActive.name}
+            enterpriseCountryCode={entrepriseActive.country_code}
             employees={employes}
             adminId={admin?.id}
             canDelete={admin?.role === 'super_admin'}
