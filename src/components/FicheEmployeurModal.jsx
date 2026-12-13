@@ -398,7 +398,7 @@ export default function FicheEmployeurModal({
                         </span>
                         <h3>Identité de l’employeur</h3>
                         <p className="fiche-v2-section-sous">
-                          Nom, code, pays, forme juridique et identifiants
+                          Les champs marqués * sont obligatoires
                         </p>
                       </div>
                       <div className="fiche-v2-tampon-rubrique">
@@ -446,7 +446,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <FileText size={13} strokeWidth={2} /> Forme juridique
+                          <FileText size={13} strokeWidth={2} /> Forme juridique *
                         </label>
                         <select
                           disabled={!canEdit}
@@ -463,7 +463,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <Shield size={13} strokeWidth={2} /> RCS
+                          <Shield size={13} strokeWidth={2} /> RCS *
                         </label>
                         <input
                           type="text"
@@ -475,7 +475,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <CreditCard size={13} strokeWidth={2} /> IFU
+                          <CreditCard size={13} strokeWidth={2} /> IFU *
                         </label>
                         <input
                           type="text"
@@ -487,7 +487,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <CreditCard size={13} strokeWidth={2} /> NIU
+                          <CreditCard size={13} strokeWidth={2} /> NIU *
                         </label>
                         <input
                           type="text"
@@ -499,7 +499,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <Shield size={13} strokeWidth={2} /> CNPS employeur
+                          <Shield size={13} strokeWidth={2} /> CNPS employeur *
                         </label>
                         <input
                           type="text"
@@ -511,7 +511,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <Calendar size={13} strokeWidth={2} /> Date de création
+                          <Calendar size={13} strokeWidth={2} /> Date de création *
                         </label>
                         <input
                           type="date"
@@ -560,7 +560,7 @@ export default function FicheEmployeurModal({
                     <div className="fiche-v2-section-grid">
                       <div className="fiche-v2-field">
                         <label>
-                          <MapPin size={13} strokeWidth={2} /> Adresse postale
+                          <MapPin size={13} strokeWidth={2} /> Adresse postale *
                         </label>
                         <input
                           type="text"
@@ -584,7 +584,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <MapPin size={13} strokeWidth={2} /> Ville
+                          <MapPin size={13} strokeWidth={2} /> Ville *
                         </label>
                         <input
                           type="text"
@@ -596,7 +596,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <Phone size={13} strokeWidth={2} /> Téléphone
+                          <Phone size={13} strokeWidth={2} /> Téléphone *
                         </label>
                         <input
                           type="tel"
@@ -608,7 +608,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <Mail size={13} strokeWidth={2} /> Email
+                          <Mail size={13} strokeWidth={2} /> Email *
                         </label>
                         <input
                           type="email"
@@ -643,7 +643,7 @@ export default function FicheEmployeurModal({
                       </div>
                       <div className="fiche-v2-field">
                         <label>
-                          <User size={13} strokeWidth={2} /> Nombre d’employés
+                          <User size={13} strokeWidth={2} /> Nombre d’employés *
                         </label>
                         <input
                           type="number"
