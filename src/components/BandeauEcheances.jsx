@@ -31,8 +31,13 @@ const TON = { passee: 'manque', proche: 'attention', inconnue: 'manque', a_venir
  * @param {Array|null} props.lignes
  *        `[{ employeeId, nom, genre, libelle, etat, joursRestants, texte }]`
  * @param {'toutes'|'urgentes'} [props.portee]  filtre appliqué par le parent
+ * @param {{avecTerme?: number, sansType?: number, total?: number}} [props.resume]
+ *        ce que le parent a réellement lu : combien de contrats portent un
+ *        terme, et combien de salariés n'ont AUCUN type — donc rien à lire.
+ *        Sans lui, le bandeau dit seulement qu'il n'a rien à signaler, et
+ *        c'est justement ce qui trompait.
  */
-export default function BandeauEcheances({ lignes = null, portee = 'toutes' }) {
+export default function BandeauEcheances({ lignes = null, portee = 'toutes', resume = null }) {
   //  Pas encore calculé : on ne dit RIEN. Un bandeau qui dirait « aucune
   //  échéance » avant d'avoir regardé serait un mensonge par défaut.
   if (!Array.isArray(lignes)) return null
@@ -41,15 +46,37 @@ export default function BandeauEcheances({ lignes = null, portee = 'toutes' }) {
   const affichees = portee === 'urgentes' ? urgentes : lignes
 
   if (affichees.length === 0) {
+    /*  ⚠️ « RIEN À SIGNALER » N'EST PAS UNE INFORMATION — c'est un silence.
+        La phrase disait ce que le produit n'a PAS trouvé. Un employeur y lit
+        « tout va bien », alors qu'elle peut vouloir dire « personne n'a
+        renseigné de date ». Les deux se ressemblent à l'écran et n'ont rien
+        à voir.
+
+        On dit donc ce qui EST vrai, et on nomme les deux raisons possibles.
+        `resume` est fourni par le parent, qui a lu les fiches : il sait
+        combien de contrats portent un terme, et combien n'en portent pas. */
     return (
-      <section className="contrat-bandeau" aria-label="Échéances des contrats">
+      <section className="contrat-bandeau contrat-bandeau--calme" aria-label="Échéances des contrats">
         <p className="contrat-bandeau-vide">
           <CalendarClock size={15} aria-hidden="true" />
           <span>
-            Aucune échéance à signaler sur les contrats lus : aucun terme de CDD
-            ni fin d’essai dans les cent vingt prochains jours.
+            Rien à décider dans les cent vingt prochains jours
+            {resume?.avecTerme > 0
+              ? ` — ${resume.avecTerme} contrat${resume.avecTerme > 1 ? 's' : ''} `
+                + `porte${resume.avecTerme > 1 ? 'nt' : ''} un terme, et aucun ne tombe dans cette fenêtre.`
+              : ''}
           </span>
         </p>
+        {resume && resume.sansType > 0 && (
+          <p className="contrat-bandeau-nuance">
+            {resume.sansType === 1
+              ? '1 salarié n’a aucun type de contrat renseigné'
+              : `${resume.sansType} salariés n’ont aucun type de contrat renseigné`}
+            {' '}: pour {resume.sansType === 1 ? 'lui' : 'eux'}, il n’y a ni terme
+            ni fin d’essai à calculer. Ce n’est pas « rien à prévoir », c’est
+            « rien à lire » — un contrat verbal reste valable (CCT 2005, art. 7).
+          </p>
+        )}
       </section>
     )
   }
