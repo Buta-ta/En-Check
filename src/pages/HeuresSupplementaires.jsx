@@ -988,17 +988,31 @@ export default function HeuresSupplementaires() {
       }
     >
     <div className="ot-page">
-      {/*  ⚠️ UN SEUL TITRE. `PageHeader` en posait un (blanc, sur une barre
-          noire hors charte), le contenu en posait un second 100 px plus bas,
-          et le bandeau bogolan tombait entre les deux comme une frontière.
-          Le bento les réunit : le tissu cout ses bords. */}
+      {/*  ⚠️ UN SEUL TITRE, ET LA PLANCHE DE PAIE COMME RÉFÉRENCE (13/12/2026).
+          La veille, j'avais posé un rang de trois tuiles dans un cadre de
+          tissu. Retour : « je ne valide pas ». Ce qui est demandé, c'est le
+          rendu de Paie & Fiscalité — le bogolan qui entoure, deux étages, le
+          bouton retour rond au contour d'encre, le double feutre sous le titre.
+          `EnTeteBento` reprend donc l'anatomie de `pw-cadre`. */}
       <EnTeteBento
         titre="Heures supplémentaires"
-        detail={detailEntete}
+        pays={entrepriseActive?.country_code || null}
+        devise={entrepriseActive?.currency || null}
+        entreprise={entrepriseActive}
         action={{
           libelle: 'Exporter CSV',
           onClick: exporterOuRefuser,
           desactive: loading || !!loadError,
+        }}
+        sous={{
+          /*  ⚠️ LE DEUXIÈME ÉTAGE DIT LA VÉRITÉ DE CET ÉCRAN.
+              Dans Paie, il annonce « Étape 1 sur 8 · puis Profils salariés »
+              parce qu'il y a sept rubriques. Ici il n'y a qu'un écran : on
+              écrit 1 sur 1, et on ne promet pas de suite qui n'existe pas.
+              Le nom du module, lui, est celui qui est réellement ouvert. */
+          rubrique: 'Vue d’ensemble',
+          etape: { rang: 1, sur: 1, suivante: 'toutes les rubriques sont ici' },
+          modules: 'Heures supplémentaires',
         }}
       />
       {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :

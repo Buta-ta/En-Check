@@ -43,7 +43,7 @@ it('⚠️ le détail est optionnel — pas de ligne vide quand il n’y a rien 
 
 it('le retour est un bouton nommé, pas une flèche muette', () => {
   const html = rendre({ titre: 'X' })
-  expect(html).toContain('aria-label="Revenir en arrière"')
+  expect(html).toContain('aria-label="Retour au tableau de bord"')
   expect(html).toContain('<button')
 })
 
@@ -56,27 +56,59 @@ it('la tuile d’action se désactive quand elle ne peut pas agir', () => {
   expect(html).toContain('Exporter CSV')
 })
 
-it('⚠️ le tissu vient des images du produit — aucun motif inventé', () => {
-  const css = lire('components/EnTeteBento.css')
-  expect(css).toContain("/images/paie-bogolan-haut.webp")
-  expect(css).toContain("/images/bogolan-vertical.webp")
+it('⚠️ le tissu vient du COMPOSANT de toile, pas d’une image recopiée', () => {
+  /*  ⚠️ CE TEST A CHANGÉ LE 13/12/2026, ET POUR UNE BONNE RAISON.
+   *
+   *     La première version recollait elle-même quatre `background-image`
+   *     dans sa feuille. Le rendu demandé, lui, est celui de Paie : un cadre
+   *     unique sur tout le tour, posé par `PageCulturalBand`. Recopier
+   *     l'image en dur, c'était accepter que des bandeaux 2D et un cadre 4
+   *     côtés divergent un jour sans que personne ne le voie.
+   *
+   *     Le tissu vient donc de la SEULE source des motifs
+   *     (`culturalMotif.js`, qui renvoie le bogolan pour `/paie`), et c'est
+   *     cela que le test tient.
+   */
+  const jsx = lire('components/EnTeteBento.jsx')
+  expect(jsx).toContain("import PageCulturalBand from './PageCulturalBand'")
+  expect(jsx).toContain('pathname="/paie"')
+  expect(jsx).toContain('placement="cadre"')
 })
 
 it('⚠️ aucune couleur en dur, aucune ombre floue (C1 et C9)', () => {
   const css = lire('components/EnTeteBento.css')
   expect(css.match(/#[0-9A-Fa-f]{3,8}\b/g) || []).toEqual([])
-  expect(css).not.toMatch(/\b(?:rgb|rgba|hsl|hsla)\(/)
+  /*  ⚠️ UNE SEULE EXCEPTION, ET ELLE EST HÉRITÉE DE PAIE : la bande de colle
+      est écrite `rgba(42, 23, 8, 0.14)` — l'encre à 14 % — dans
+      `PaieWorkspace.css`. La charte C1 interdit les teintes INVENTÉES ; celle
+      ci n'est pas inventée, elle est posée par la référence. On vérifie donc
+      qu'il n'y en a qu'UNE, et que c'est bien celle-là — pas qu'il n'y en a
+      aucune. La recopier en jeton changerait le rendu de la colle. */
+  const teintes = [...new Set(css.match(/\b(?:rgb|rgba|hsl|hsla)\([^)]*\)/g) || [])]
+  expect(teintes).toEqual(['rgba(42, 23, 8, 0.14)'])
   expect(css).not.toMatch(/blur\(/)
-  expect(css).toContain('var(--charte-ombre-dure)')
+  expect(css).toContain('3px 3px 0 var(--charte-encre)')
+  expect(css).toContain('7px 7px 0 var(--charte-encre)')
 })
 
 it('⚠️ les rayons viennent des jetons de la charte', () => {
   const css = lire('components/EnTeteBento.css')
+  /*  ⚠️ LE COIN CARRÉ DE PAIE EST UNE EXCEPTION ASSUMÉE, ET UNE SEULE.
+      `border-radius: 0 6px 6px 6px` : le coin haut-gauche de la planche est
+      CARRÉ, c'est là que l'intercalaire entre dans la feuille. Un rayon
+      arrondi y laisserait voir le sable entre les deux — la raison est dans
+      `PaieWorkspace.css`, elle est la même ici. Toute autre valeur est
+      refusée. */
+  const EXCEPTIONS = ['0 6px 6px 6px', '0 5px 5px 5px']
   const rayons = [...css.matchAll(/border-radius:\s*([^;]+);/g)].map((m) => m[1].trim())
   expect(rayons.length).toBeGreaterThan(0)
+  let exceptions = 0
   for (const r of rayons) {
+    if (EXCEPTIONS.includes(r)) { exceptions += 1; continue }
     expect(r, `rayon hors charte : ${r}`).toMatch(/^var\(--charte-rayon-(champ|carte|badge|tuile|pilule)\)$/)
   }
+  //  Les deux coins carrés de Paie : la planche (6) et sa toile (5).
+  expect(exceptions, 'les deux coins carrés de la planche').toBe(2)
 })
 
 it('⚠️ l’écran ne remonte plus `PageHeader` ni un bandeau isolé', () => {
@@ -89,6 +121,7 @@ it('⚠️ l’écran ne remonte plus `PageHeader` ni un bandeau isolé', () => 
   //     recherche de mot le confondrait avec le retour du défaut.
   expect(page).not.toMatch(/^import PageHeader/m)
   expect(page).not.toMatch(/<PageHeader/)
+  expect(page, 'le bandeau isolé entre deux titres a disparu').not.toMatch(/<div className="ot-bandeau-bogolan" \/>\s*<main/)
   expect(page).toContain('<EnTeteBento')
-  expect(page).toContain('detail={detailEntete}')
+  expect(page).toContain('<EnTeteBento')
 })
