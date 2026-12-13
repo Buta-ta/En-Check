@@ -3,8 +3,7 @@
 `carteMonde.json` est généré hors ligne par
 `scripts/generer-carte-chargement.mjs`, projection Natural Earth I.
 Pas de bibliothèque cartographique, serveur de tuiles ni requête géographique
-embarqués dans le navigateur. Géométrie simplifiée à 1:110m ; un repère marque
-le Cap-Vert, absent de cette résolution. Les frontières sont décoratives.
+embarqués dans le navigateur. Géométrie simplifiée à 1:110m. Les frontières sont décoratives.
 
 Source géographique : Natural Earth (domaine public), via world-atlas 2.0.2.
 https://github.com/topojson/world-atlas
@@ -27,12 +26,15 @@ THIS SOFTWARE.
 
 ## Pays mis en cuivre
 
-Les 22 pays du catalogue actif `public.countries_payroll_config` ont été lus
-sans modification de la base. Leur instantané est explicite dans
-`src/data/couvertureChargement.js`. Cela ne signifie **pas** que les règles
-juridiques de ces pays ont toutes été vérifiées ; ce n'est ni la liste des
-jours fériés, ni la liste des fiches juridiques établies. La carte n'affiche
-aucune promesse de conformité ni localisation de clients.
+Le responsable produit confirme explicitement quatre pays couverts : France,
+Bénin, Congo (Congo-Brazzaville, code CG) et Sénégal. Ils sont définis dans
+`src/data/couvertureChargement.js`, indépendamment des pays configurés en base.
+Le catalogue de configuration avait été utilisé à tort dans la première version :
+il n'atteste ni d'un pays réellement couvert, ni de sa conformité juridique.
+RD Congo (CD), Côte d'Ivoire et tous les autres pays sont exclus des repères et
+territoires cuivrés de ce décor. Aucune configuration métier en base n'est modifiée.
 
-Pour actualiser le décor : vérifier à nouveau les codes actifs, actualiser
-l'instantané, puis régénérer la géométrie et exécuter les tests.
+Pour actualiser le périmètre, obtenir la confirmation produit, modifier la liste,
+puis régénérer la géométrie et exécuter les tests. Les continents neutres respirent
+aussi, pour animer la gauche ET la droite ; ils ne changent jamais en cuivre.
+Sur mobile, une légende rappelle les quatre pays quand le panneau masque les repères.
