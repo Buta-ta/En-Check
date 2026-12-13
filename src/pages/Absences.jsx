@@ -35,6 +35,7 @@ import { cibleRetour } from '../lib/monEntreprise'
 import { MotifsAbsenceProvider } from '../contexts/MotifsAbsenceContext'
 import { useTheme } from '../contexts/ThemeContext'
 import useLoadingMinimum from '../hooks/useLoadingMinimum'
+import useAbsencesKpiVisibility from '../hooks/useAbsencesKpiVisibility'
 import './AbsencesAfroTech.css'
 import HolidayService from '../services/holidayService'
 import LeaveBalanceService from '../services/leaveBalanceService'
@@ -512,6 +513,7 @@ export default function Absences() {
   // `localStorage['encheck.theme']` (D-005) — retirer le bouton ne remet pas la page
   // en clair de force, il retire l'interrupteur de CET écran.
   const { darkMode, toggleTheme } = useTheme()
+  const [kpiVisibles, setKpiVisibles] = useAbsencesKpiVisibility()
   /* le plancher de la scène, en un seul endroit : `minLoadingDone` n'est PAS un
      second `loading` — la page se montre quand LES DONNÉES sont là, l'écran ne
      fait que réclamer son droit de regard sur la première peinture. */
@@ -1698,6 +1700,8 @@ export default function Absences() {
           ongletActif={activeTab}
           surChoixOnglet={setActiveTab}
           surRetour={surRetour}
+          kpiVisibles={kpiVisibles}
+          surChangerKpiVisibles={activeTab === 'absences' ? setKpiVisibles : undefined}
           surExporter={handleExportCSV}
           surDeclarer={() => handleAdd()}
         />
@@ -1711,6 +1715,7 @@ export default function Absences() {
           {activeTab === 'absences' && (
             <>
               <AbsencesKpiCards
+                visibles={kpiVisibles}
                 absences={absences}
                 employes={employes}
                 conflitsEnAttente={stats.conflitsPending}

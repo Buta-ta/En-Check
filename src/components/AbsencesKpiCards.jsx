@@ -149,6 +149,7 @@ function Planche({ testId, valeur, suffixe, label, precision, jauge, action, onC
 }
 
 export default function AbsencesKpiCards({
+  visibles = true,
   absences = [],
   employes = [],
   conflitsEnAttente = 0,
@@ -253,6 +254,8 @@ export default function AbsencesKpiCards({
   return (
     <div
       className="abs-etagere"
+      id="absences-kpis"
+      hidden={!visibles}
       data-testid="abs-kpi-grille"
       title={`Chiffres calculés sur les absences chargées · aujourd'hui = ${mesures.aujourdhui}`}
     >
