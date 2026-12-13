@@ -45,7 +45,7 @@ export async function listerEmployesEtPaysRh(enterpriseId) {
   const client = db()
   const [employeesResult, enterpriseResult] = await Promise.all([
     client.from('employees')
-      .select('id, first_name, last_name, matricule, enterprise_id, is_active')
+      .select('id, first_name, last_name, matricule, enterprise_id, is_active, photo_url')
       .eq('enterprise_id', enterpriseId)
       .order('last_name', { ascending: true })
       .order('first_name', { ascending: true }),

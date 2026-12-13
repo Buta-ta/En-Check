@@ -119,3 +119,9 @@ export function libellesEmploye(mot, n) {
     pluriel,
   }
 }
+
+/** Titre commun de la page individuelle et de son modal d’édition.
+ * Le nom configuré reste intact : aucun singulier ni accord n’est inventé. */
+export function titreFicheEmploye(mot) {
+  return `Fiche ${accords(mot).singulier}`
+}

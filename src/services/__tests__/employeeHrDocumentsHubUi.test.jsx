@@ -210,3 +210,22 @@ describe('coffre RH — un seul modal pour la route et la fiche', () => {
     expect(query('.hrv-people').textContent).toContain('Awa Test')
   })
 })
+
+
+it('montre les photos depuis une fiche dans les destinataires et les corrections, avec repli sur initiales', async () => {
+  mocks.listEmployees.mockResolvedValue({ employees: [
+    { id: 'emp-1', enterprise_id: 'ent-1', first_name: 'Awa', last_name: 'Test', photo_url: 'https://example.com/awa.jpg' },
+    { id: 'emp-2', enterprise_id: 'ent-1', first_name: 'Komi', last_name: 'Test', photo_url: null },
+  ], countryCode: 'BJ' })
+  mocks.listCorrections.mockResolvedValue([{
+    request_id: 'r1', employee_id: 'emp-1', employee_name: 'Awa Test', status: 'pending', requested_changes: { first_name: 'Awa-Marie' },
+  }])
+  await render({ enterpriseId: 'ent-1', initialEmployeeId: 'emp-1', initialTab: 'documents' })
+  expect(query('.hrv-person .hrv-avatar img').getAttribute('src')).toBe('https://example.com/awa.jpg')
+  expect(all('.hrv-person .hrv-avatar')[1].textContent).toBe('KT')
+  await act(async () => query('.hrv-person .hrv-avatar img').dispatchEvent(new Event('error')))
+  expect(all('.hrv-person .hrv-avatar')[0].textContent).toBe('AT')
+  await click(all('[role="tab"]')[2])
+  expect(query('.hrv-request-row .hrv-avatar img').getAttribute('src')).toBe('https://example.com/awa.jpg')
+  expect(query('.hrv-request-detail .hrv-avatar img').getAttribute('src')).toBe('https://example.com/awa.jpg')
+})
