@@ -24,7 +24,7 @@ import EmployesLoadingScreen, { EMPLOYES_INTRO_MS } from '../components/Employes
 import { useTheme } from '../contexts/ThemeContext'
 import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
-import EmployeeChangeHistory from '../components/EmployeeChangeHistory'
+import EmployeeChangeHistoryModal from '../components/EmployeeChangeHistoryModal'
 import EmployeeHrDocumentsHub from './EmployeeHrDocumentsHub'
 import BadgeEmploye from '../components/BadgeEmploye'
 import SidebarUnique from '../components/SidebarUnique'
@@ -1405,7 +1405,7 @@ suivre('taches',
                 )}
               </section>
 
-              <EmployeeChangeHistory
+              <EmployeeChangeHistoryModal
                 employeeId={employee?.id}
                 timezone={entreprise?.timezone}
                 refreshKey={historiqueRevision}
