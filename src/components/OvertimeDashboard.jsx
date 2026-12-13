@@ -441,8 +441,6 @@ export default function OvertimeDashboard({
                 />
               )}
             </div>
-
-            )}
           </div>
           <section className="ot-panel ot-list">
             <div className="ot-list-heading">
