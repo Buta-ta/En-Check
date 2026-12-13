@@ -136,7 +136,12 @@ export default function PanneauDroit({
         {!sansSources && sources.length > 0 && (
           <section className="pd-textes">
             <h3 className="pd-section-titre">
-              Ce que disent les textes {pays ? `de ${nomDuPays(pays).toLowerCase() === 'bénin' ? 'du Bénin' : `du pays (${nomDuPays(pays)})`}` : ''}
+              {/*  ⚠️ LE PAYS SE DIT UNE FOIS, PAS DEUX. La formule précédente
+                  composait « les textes de » + « du Bénin » et imprimait
+                  « les textes de du Bénin » sur chaque panneau (le Congo est
+                  nommé « Congo (Brazzaville) », donc la préposition composée
+                  reste juste pour les deux fiches du dépôt). */}
+              Ce que disent les textes {pays ? `du ${nomDuPays(pays)}` : 'du pays'}
             </h3>
             {sources.map((s) => (
               <article className="pd-carte" key={s.cle}>

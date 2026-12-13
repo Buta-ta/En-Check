@@ -1,0 +1,229 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LA LIGNE DE JOUR — et la bande de semaine qui la surplombe
+   ═══════════════════════════════════════════════════════════════════════════
+
+   ⚠️ UNE LIGNE, PAS UNE CARTE. Cinq jours empilés en cartes de 200 px font
+      1 000 px de paragraphes. Les mêmes cinq jours en lignes de 56 px font
+      280 px, et on voit d'un coup d'œil lequel sort du cadre.
+
+   ⚠️ AUCUNE COULEUR EN DUR, AUCUN FLOU. L'alerte « Plafond dépassé » n'est
+      pas seulement rouge : elle porte son mot (C7).
+*/
+
+/* ── la bande de la semaine ────────────────────────────────────────────── */
+.lj-bande {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--charte-espace-3);
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface2);
+}
+
+.lj-bande-corps {
+  display: flex;
+  align-items: baseline;
+  gap: var(--charte-espace-3);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.lj-bande-titre {
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.lj-bande-total {
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  color: var(--charte-encre);
+}
+
+.lj-bande-note {
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.lj-bande-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--charte-texte);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.lj-bande-lien:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+/* ── la ligne d'un jour ────────────────────────────────────────────────── */
+.lj {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--charte-espace-4);
+  padding: var(--charte-espace-3) var(--charte-espace-2);
+  border-bottom: 1px solid var(--charte-bordure);
+}
+
+.lj:last-child {
+  border-bottom: none;
+}
+
+/*  ⚠️ LE JOUR HORS CADRE SE MARQUE, ET PAS SEULEMENT PAR LA COULEUR : il porte
+    son mot (« Plafond dépassé ») et un filet d'argile à gauche. La couleur
+    seule ne dirait rien à qui ne la distingue pas (C7). */
+.lj--hors-cadre {
+  box-shadow: inset 3px 0 0 0 var(--charte-alerte);
+}
+
+.lj-date {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+  white-space: nowrap;
+}
+
+.lj-ferie {
+  font-weight: 400;
+  color: var(--charte-douce);
+}
+
+/* ── les quatre chiffres ───────────────────────────────────────────────── */
+.lj-chiffres {
+  display: flex;
+  gap: var(--charte-espace-5);
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.lj-chiffres > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 64px;
+}
+
+.lj-chiffres dt {
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+  white-space: nowrap;
+}
+
+.lj-chiffres dd {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  color: var(--charte-encre);
+  white-space: nowrap;
+}
+
+/* ── l'alerte du jour ──────────────────────────────────────────────────── */
+.lj-alerte {
+  margin: 0;
+  padding: var(--charte-espace-1) var(--charte-espace-2);
+  border-radius: var(--charte-rayon-pilule);
+  border: 1px solid var(--charte-alerte);
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-alerte);
+  white-space: nowrap;
+}
+
+.lj-alerte strong {
+  font-weight: 700;
+}
+
+/* ── les deux signes ───────────────────────────────────────────────────── */
+.lj-signes {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+}
+
+.lj-signe {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-texte);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.lj-signe:hover {
+  border-color: var(--charte-texte);
+  background: var(--charte-surface2);
+}
+
+.lj-signe:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+/*  ⚖️ La balance porte l'aplat d'argile quand elle est là : c'est le seul
+    signe qui touche au droit, et sur cinq jours il n'y en a qu'un. */
+.lj-signe--droit {
+  border-color: var(--charte-encre);
+  color: var(--charte-encre);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LE TÉLÉPHONE — la ligne devient deux étages
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Quatre chiffres, une alerte et deux signes ne tiennent pas sur 360 px.
+      On garde la date et les signes sur la première ligne, les chiffres sur la
+      seconde : c'est la même lecture, pas une autre information.
+*/
+@media (max-width: 720px) {
+  .lj {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'date signes'
+      'chiffres chiffres'
+      'alerte alerte';
+    row-gap: var(--charte-espace-2);
+  }
+
+  .lj-date { grid-area: date; }
+  .lj-signes { grid-area: signes; }
+  .lj-chiffres {
+    grid-area: chiffres;
+    gap: var(--charte-espace-3);
+  }
+  .lj-alerte {
+    grid-area: alerte;
+    justify-self: start;
+  }
+  .lj--hors-cadre {
+    box-shadow: inset 3px 0 0 0 var(--charte-alerte);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lj-signe {
+    transition: none;
+  }
+}

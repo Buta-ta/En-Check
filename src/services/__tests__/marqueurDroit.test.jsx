@@ -129,6 +129,20 @@ describe('le panneau, et les textes du Bénin', () => {
     expect(html).not.toMatch(/<p class="pd-extrait">« /)
   })
 
+  it('⚠️ le titre des textes ne bégaie pas la préposition', () => {
+    //  Défaut trouvé en relisant le panneau du 10/12 : la formule composait
+    //  « les textes de » + « du Bénin » et imprimait « de du Bénin ».
+    const html = renderToStaticMarkup(
+      <PanneauDroit titre="Décompte" pays="BJ" article="art. 146" surFermer={() => {}} />,
+    )
+    expect(html).toContain('Ce que disent les textes du Bénin')
+    //  ⚠️ « Décret » au singulier se dit bien « du Décret » : on ne cherche
+    //  donc pas la suite « de du » n'importe où, mais la formule fautive
+    //  elle-même, celle qui répétait la préposition et l'article du pays.
+    expect(html).not.toContain('textes de du')
+    expect(texteDe(html)).not.toMatch(/de du [A-ZÉ]/)
+  })
+
   it('le nom du pays est lisible', () => {
     expect(nomDuPays('BJ')).toBe('Bénin')
     expect(nomDuPays('ZZ')).toBe('ZZ')
