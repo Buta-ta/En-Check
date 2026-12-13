@@ -39,6 +39,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import * as Regles from '../services/reglesTempsTravail'
 import { reglesPays, DOMAINE_TEMPS } from '../lib/conformiteTempsTravail'
 import CouverturePays from '../components/CouverturePays'
+import FicheEmployeurModal from '../components/FicheEmployeurModal'
 import {
   REGLES_AFFICHEES,
   accesAutorise,
@@ -145,6 +146,7 @@ export default function MonEntreprise() {
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState('')
   const [enCours, setEnCours] = useState(false)
+  const [showFicheEmployeur, setShowFicheEmployeur] = useState(false)
 
   /*  LES NOMS D'ONGLETS — la barre les APPLIQUE ; cette page n'a plus de
       réglage à eux (le crayon vit dans la barre, au survol de l'onglet),
@@ -473,6 +475,17 @@ export default function MonEntreprise() {
               </span>
             </label>
           )}
+
+          <div className="me-tete-actions">
+            <button
+              type="button"
+              className="me-bouton"
+              onClick={() => setShowFicheEmployeur(true)}
+              aria-label="Ouvrir la fiche employeur"
+            >
+              Mes informations
+            </button>
+          </div>
         </header>
 
         {erreur && <p className="me-erreur" role="alert">{erreur}</p>}
@@ -837,6 +850,15 @@ export default function MonEntreprise() {
         </footer>
       </div>
     </main>
+
+    {showFicheEmployeur && entreprise && (
+      <FicheEmployeurModal
+        entreprise={entreprise}
+        canEdit={admin.role === 'super_admin'}
+        onClose={() => setShowFicheEmployeur(false)}
+        onSaved={() => setShowFicheEmployeur(false)}
+      />
+    )}
     </CoqueAdmin>
   )
 }
