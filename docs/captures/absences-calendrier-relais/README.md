@@ -46,3 +46,6 @@ Aucune erreur JavaScript détectée. Résultats dans `mesures.json`.
 92 tests ciblés verts (six fichiers), build Vite/PWA réussi. ESLint du nouveau
 composant et des tests modifiés sans erreur. Audit charte strict global toujours
 NON CONFORME (dette existante), aucune conformité globale annoncée.
+
+Comparaison de l'audit JSON à la base `7663df9` : résultats identiques, à
+l'horodatage d'exécution près (2 PASS, 3 FAIL). Aucun nouvel écart automatique.
