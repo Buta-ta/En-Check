@@ -38,6 +38,7 @@ import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import PageCulturalBand from '../components/PageCulturalBand'
 import VerificationContrat from '../components/VerificationContrat'
 import BandeauEcheances from '../components/BandeauEcheances'
+import EmployeeProfilePhoto from '../components/EmployeeProfilePhoto'
 import { supabase } from '../lib/supabase'
 import { controlerContrat, echeanceCDD, heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import { echeancesDuContrat } from '../lib/echeancesContrat'
@@ -250,6 +251,60 @@ export default function Contrat() {
     [salariesEntreprise],
   )
 
+  /*  ⚠️ QUI, ET PAS SEULEMENT COMBIEN.
+      Un chiffre dit qu'il y a un trou ; une liste de visages dit où. Les
+      groupes suivent l'ordre du travail : d'abord ce qui manque, ensuite ce
+      qui est là. Un groupe vide ne s'affiche pas — une section « 0 » est du
+      bruit, pas une information. */
+  /*  ⚠️ CE QUE LA LECTURE A RÉELLEMENT TROUVÉ, POUR QUE LE BANDEAU PUISSE
+      LE DIRE. « Aucune échéance » se lisait « tout va bien ». Or en base,
+      neuf salariés sur dix n'ont AUCUN type de contrat : pour eux il n'y a
+      ni terme ni fin d'essai à calculer. Le bandeau est vide parce que le
+      produit n'a RIEN À LIRE — pas parce qu'il n'y a rien à prévoir.
+
+      ⚠️ Un CDD sans date de fin ne compte PAS ici : `echeancesDuContrat`
+      en fait déjà une ligne « inconnue ». Le compter deux fois ferait dire
+      au bandeau une chose et à la liste une autre. */
+  const resumeEcheances = useMemo(() => {
+    if (!salariesEntreprise) return null
+    let avecTerme = 0
+    let sansType = 0
+    for (const s of salariesEntreprise) {
+      const type = String(s?.contract_type || '').trim().toUpperCase()
+      if (!type) { sansType += 1; continue }
+      if ((type === 'CDD' || type === 'STAGE')
+        && s?.contract_end_date !== null && s?.contract_end_date !== undefined) {
+        avecTerme += 1
+      }
+    }
+    return { avecTerme, sansType, total: salariesEntreprise.length }
+  }, [salariesEntreprise])
+
+  const groupes = useMemo(() => {
+    if (!salariesEntreprise) return []
+    const avec = []
+    const sans = []
+    for (const s of salariesEntreprise) {
+      const type = String(s?.contract_type || '').trim()
+      if (type) avec.push(s)
+      else sans.push(s)
+    }
+    return [
+      sans.length && {
+        type: 'sans',
+        ton: 'manque',
+        libelle: 'Sans type de contrat',
+        membres: sans,
+      },
+      avec.length && {
+        type: 'avec',
+        ton: 'ok',
+        libelle: 'Avec un contrat',
+        membres: avec,
+      },
+    ].filter(Boolean)
+  }, [salariesEntreprise])
+
   return (
     <CoqueAdmin
       sidebar={
@@ -285,6 +340,12 @@ export default function Contrat() {
             ⚠️ UNE SEULE BANDE PAR PAGE (D-003). L'ancienne bande au sommet
             de la page est supprimée dans le même geste — la garder aurait
             mis deux fois le même motif sur le même écran. */}
+        {/*  ⚠️ LE CADRE N'ENTOURE QUE LA PLAQUE, PAS LA PAGE.
+            « je ne t'ai pas demandé de couvrir toute la page du bandeau
+            actuel, j'ai dit d'entourer le bloc d'en haut ».
+            J'avais enveloppé tout le contenu : le motif descendait le long de
+            chaque objet, et deux cadres se suivaient. Le cadre est maintenant
+            un objet COURT, autour d'une seule plaque. */}
         <div className="contrat-cadre">
           <PageCulturalBand pathname="/contrat" placement="cadre" />
 
@@ -329,6 +390,7 @@ export default function Contrat() {
             </span>
           </p>
         </header>
+        </div>
 
         {chargement ? (
           <p className="contrat-vide">Lecture du contrat…</p>
@@ -352,38 +414,87 @@ export default function Contrat() {
 
             {etat && (
               <section className="contrat-kpi" aria-labelledby="contrat-kpi-titre">
-                <h2 id="contrat-kpi-titre" className="contrat-kpi-titre">
-                  L’état des contrats
-                </h2>
+                <div className="contrat-kpi-tete">
+                  <h2 id="contrat-kpi-titre" className="contrat-kpi-titre">
+                    L’état des contrats
+                  </h2>
+                  {etat.total > 0 && (
+                    /*  ⚠️ L'ANNEAU PLUTÔT QUE QUATRE RECTANGLES.
+                        « tes kpi sont moches, tu utilises trop les formes
+                        rectangles ». Quatre boîtes côte à côte, c'est une
+                        grille de tableur : elles disent la même chose, avec
+                        la même forme, et l'œil ne sait pas par où entrer.
+                        Un anneau dit la PROPORTION d'un coup d'œil — c'est
+                        la seule des quatre informations qui soit un rapport.
+                        Les trois autres deviennent des lignes de texte, pas
+                        des boîtes. */
+                    <div
+                      className="contrat-anneau"
+                      role="img"
+                      aria-label={`${etat.avecContrat} salariés sur ${etat.total} ont un type de contrat renseigné`}
+                      style={{
+                        '--part': `${etat.total ? Math.round((etat.avecContrat / etat.total) * 100) : 0}%`,
+                      }}
+                    >
+                      <span className="contrat-anneau-texte">
+                        <strong>{etat.avecContrat}</strong>
+                        <span>sur {etat.total}</span>
+                      </span>
+                    </div>
+                  )}
+                </div>
 
-                <ul className="contrat-kpi-tuiles">
-                  <li className="contrat-kpi-tuile">
-                    <span className="contrat-kpi-chiffre">{etat.total}</span>
-                    <span className="contrat-kpi-mot">salariés actifs</span>
+                {/*  Les trois comptes en LIGNES, pas en boîtes : un mot, un
+                    chiffre, une explication. C'est une liste de travail, pas
+                    un tableau de bord. */}
+                <ul className="contrat-kpi-lignes">
+                  <li className="contrat-kpi-ligne" data-ton="ok">
+                    <span className="contrat-kpi-point" aria-hidden="true" />
+                    <span className="contrat-kpi-ligne-mot">Ont un type de contrat</span>
+                    <span className="contrat-kpi-ligne-n">{etat.avecContrat}</span>
                   </li>
-                  <li className="contrat-kpi-tuile" data-ton="ok">
-                    <span className="contrat-kpi-chiffre">{etat.avecContrat}</span>
-                    <span className="contrat-kpi-mot">avec un type de contrat</span>
+                  <li className="contrat-kpi-ligne" data-ton={etat.sansType ? 'manque' : 'ok'}>
+                    <span className="contrat-kpi-point" aria-hidden="true" />
+                    <span className="contrat-kpi-ligne-mot">Sans type — à renseigner</span>
+                    <span className="contrat-kpi-ligne-n">{etat.sansType}</span>
                   </li>
-                  <li className="contrat-kpi-tuile" data-ton={etat.sansType ? 'manque' : 'ok'}>
-                    <span className="contrat-kpi-chiffre">{etat.sansType}</span>
-                    <span className="contrat-kpi-mot">sans type — à renseigner</span>
-                  </li>
-                  <li className="contrat-kpi-tuile" data-ton={etat.incomplets ? 'attention' : 'ok'}>
-                    <span className="contrat-kpi-chiffre">{etat.incomplets}</span>
-                    <span className="contrat-kpi-mot">incomplets</span>
+                  <li className="contrat-kpi-ligne" data-ton={etat.incomplets ? 'attention' : 'ok'}>
+                    <span className="contrat-kpi-point" aria-hidden="true" />
+                    <span className="contrat-kpi-ligne-mot">Dossier incomplet</span>
+                    <span className="contrat-kpi-ligne-n">{etat.incomplets}</span>
                   </li>
                 </ul>
 
-                {/*  La répartition par type : elle répond à « qui a quoi »,
-                    et c'est la question qui suit toujours les comptes. */}
-                {Object.keys(etat.parType).length > 0 && (
-                  <p className="contrat-kpi-types">
-                    {Object.entries(etat.parType)
-                      .sort((a, b) => b[1] - a[1])
-                      .map(([type, n]) => `${n} ${type}`)
-                      .join(' · ')}
-                  </p>
+                {/*  ⚠️ LES PERSONNES, PAS SEULEMENT LES NOMBRES.
+                    « pourquoi tu n'affiches pas le profil et photo de
+                    l'employé en CDI là ? » — parce que je comptais des lignes.
+                    Un compteur qui dit « 1 » ne dit pas QUI. Sous chaque
+                    compte, les visages : ceux qui ont un contrat, et ceux qui
+                    n'en ont pas encore. */}
+                {groupes.length > 0 && (
+                  <div className="contrat-kpi-groupes">
+                    {groupes.map((g) => (
+                      <div key={g.type} className="contrat-kpi-groupe" data-ton={g.ton}>
+                        <p className="contrat-kpi-groupe-titre">
+                          {g.libelle}
+                          <span className="contrat-kpi-groupe-n">{g.membres.length}</span>
+                        </p>
+                        <ul className="contrat-kpi-visages">
+                          {g.membres.slice(0, 12).map((m) => (
+                            <li key={m.id} className="contrat-kpi-visage">
+                              <EmployeeProfilePhoto employee={m} />
+                              <span className="contrat-kpi-visage-nom">{nomComplet(m)}</span>
+                            </li>
+                          ))}
+                          {g.membres.length > 12 && (
+                            <li className="contrat-kpi-visage contrat-kpi-visage--plus">
+                              +{g.membres.length - 12}
+                            </li>
+                          )}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 {/*  ⚠️ CE QUE LES CHIFFRES NE DISENT PAS. Sans cette phrase,
@@ -396,7 +507,7 @@ export default function Contrat() {
               </section>
             )}
 
-            <BandeauEcheances lignes={lignesEcheances} />
+            <BandeauEcheances lignes={lignesEcheances} resume={resumeEcheances} />
           </>
         ) : erreur ? (
           <div className="contrat-message contrat-message--erreur" role="alert">
@@ -416,7 +527,7 @@ export default function Contrat() {
                 ⚠️ `lignesEcheances` vaut `null` tant que la liste n'a pas été
                    calculée : le bandeau ne s'affiche alors pas du tout. Il ne
                    dira jamais « aucune échéance » avant d'avoir regardé. */}
-            <BandeauEcheances lignes={lignesEcheances} />
+            <BandeauEcheances lignes={lignesEcheances} resume={resumeEcheances} />
 
             {/*  ── L'identité du contrat ── */}
             <section className="contrat-fiche" aria-labelledby="contrat-salarie">
@@ -511,7 +622,6 @@ export default function Contrat() {
             </p>
           </>
         )}
-        </div>
       </main>
     </CoqueAdmin>
   )

@@ -488,19 +488,28 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   📊 LES KPI — L'ÉTAT DES CONTRATS
+   📊 L'ÉTAT DES CONTRATS — l'anneau, les lignes, les visages
    ═══════════════════════════════════════════════════════════════════════════
-   ⚠️ QUATRE TUILES, PAS SIX. Au-delà de quatre chiffres côte à côte, on ne
-   lit plus : on balaie. Le chiffre qui commande le travail — « sans type » —
-   est le troisième, à sa place de lecture naturelle.
+   ⚠️ CE QUI A CHANGÉ, ET POURQUOI.
+   La première version alignait quatre rectangles identiques. Le fondateur :
+   « tes kpi sont moches, tu utilises trop les formes rectangles ». Il avait
+   raison, et le défaut n'était pas l'esthétique : quatre boîtes de même
+   forme et de même poids disent la même chose QUATRE FOIS. L'œil ne sait pas
+   par où entrer, et aucune des quatre n'est plus importante qu'une autre.
 
-   ⚠️ LE CHIFFRE PORTE LE TON, LA PHRASE PORTE LE FAIT (D-009). Une tuile
-   colorée sans son mot serait une alarme ; un mot sans sa tuile serait noyé.
-   Les deux ensemble disent « voilà combien, et voilà quoi faire ». */
+   Trois formes, trois rôles :
+     · L'ANNEAU — la seule information qui soit un RAPPORT (1 sur 10). Une
+       proportion se voit ; elle ne se lit pas.
+     · LES LIGNES — les trois comptes, en liste de travail. Un mot à gauche,
+       un chiffre à droite : la forme la plus simple qui se compare.
+     · LES VISAGES — qui, et pas seulement combien. C'est ce qui manquait.
+
+   ⚠️ AUCUNE COULEUR EN DUR, AUCUN RAYON HORS LISTE : les tuiles deviennent
+   des lignes, donc il n'y a plus de rayons à inventer. */
 
 .contrat-kpi {
   margin-bottom: var(--charte-espace-4);
-  padding: var(--charte-espace-4) var(--charte-espace-5) var(--charte-espace-5);
+  padding: var(--charte-espace-5);
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-carte);
   background: var(--charte-surface);
@@ -509,82 +518,242 @@
     6px 6px 0 0 var(--charte-encre);
 }
 
+.contrat-kpi-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-5);
+  margin-bottom: var(--charte-espace-4);
+}
+
 .contrat-kpi-titre {
-  margin: 0 0 var(--charte-espace-3);
+  margin: 0;
   font-size: var(--charte-taille-corps);
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
-.contrat-kpi-tuiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--charte-espace-3);
-  margin: 0 0 var(--charte-espace-3);
+/* ── L'ANNEAU ─────────────────────────────────────────────────────────────
+   ⚠️ Un conic-gradient, pas un SVG : une seule ligne, pas de composant à
+   maintenir, et il suit les jetons comme le reste. La part est passée par
+   `--part`, calculée en JS — le CSS ne devine aucun chiffre. */
+.contrat-anneau {
+  position: relative;
+  flex: none;
+  width: 92px;
+  height: 92px;
+  border-radius: 999px;
+  background: conic-gradient(
+    var(--charte-aplat) 0 var(--part, 0%),
+    color-mix(in srgb, var(--charte-encre) 12%, transparent) var(--part, 0%) 100%
+  );
+}
+
+/*  Le trou : la surface de la page, pas du blanc — sinon l'anneau flotte. */
+.contrat-anneau::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 999px;
+  background: var(--charte-surface);
+  border: var(--charte-trait) solid color-mix(in srgb, var(--charte-encre) 12%, transparent);
+}
+
+.contrat-anneau-texte {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  color: var(--charte-encre);
+}
+
+.contrat-anneau-texte strong {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.contrat-anneau-texte span {
+  font-size: 9.5px;
+  color: var(--charte-douce);
+}
+
+/* ── LES LIGNES ─────────────────────────────────────────────────────────── */
+
+.contrat-kpi-lignes {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--charte-espace-4);
   padding: 0;
   list-style: none;
 }
 
-.contrat-kpi-tuile {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--charte-espace-3);
-  border: var(--charte-trait) solid var(--charte-bordure);
-  border-radius: var(--charte-rayon-champ);
-  background: var(--charte-page, var(--charte-sable));
+.contrat-kpi-ligne {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: var(--charte-espace-2);
+  align-items: center;
+  padding: var(--charte-espace-2) 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--charte-encre) 10%, transparent);
 }
 
-/*  ⚠️ LE TON NE PASSE JAMAIS PAR LE SEUL FOND : le mot reste écrit sous le
-      chiffre, et c'est lui qui dit « à renseigner ». La bordure ne fait que
-      doubler, comme partout ailleurs dans ce produit. */
-.contrat-kpi-tuile[data-ton='manque'] {
+.contrat-kpi-ligne:last-child { border-bottom: 0; }
+
+/*  ⚠️ LE POINT, PAS UNE PASTILLE PLEINE : il marque l'état sans peindre une
+   deuxième fois le mot. Les lignes ne sont pas des boutons. */
+.contrat-kpi-point {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--charte-douce);
+}
+
+.contrat-kpi-ligne[data-ton='manque'] .contrat-kpi-point {
   border-color: var(--charte-erreur);
+  background: var(--charte-erreur);
 }
 
-.contrat-kpi-tuile[data-ton='attention'] {
+.contrat-kpi-ligne[data-ton='attention'] .contrat-kpi-point {
   border-color: var(--charte-alerte);
+  background: var(--charte-alerte);
 }
 
-.contrat-kpi-chiffre {
-  font-size: 30px;
+.contrat-kpi-ligne-mot {
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.contrat-kpi-ligne-n {
+  font-size: var(--charte-taille-corps);
   font-weight: 700;
-  line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--charte-encre);
 }
 
-.contrat-kpi-tuile[data-ton='manque'] .contrat-kpi-chiffre { color: var(--charte-erreur); }
-.contrat-kpi-tuile[data-ton='attention'] .contrat-kpi-chiffre { color: var(--charte-alerte); }
+.contrat-kpi-ligne[data-ton='manque'] .contrat-kpi-ligne-n { color: var(--charte-erreur); }
 
-.contrat-kpi-mot {
-  font-size: var(--charte-taille-micro);
-  line-height: 1.4;
-  color: var(--charte-douce);
+/* ── LES VISAGES ────────────────────────────────────────────────────────── */
+
+.contrat-kpi-groupes {
+  display: grid;
+  gap: var(--charte-espace-4);
+  padding-top: var(--charte-espace-3);
+  border-top: 1px dashed var(--charte-bordure);
 }
 
-.contrat-kpi-types {
+.contrat-kpi-groupe-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
   margin: 0 0 var(--charte-espace-2);
-  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrat-kpi-groupe[data-ton='manque'] .contrat-kpi-groupe-titre { color: var(--charte-erreur); }
+
+.contrat-kpi-groupe-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--charte-encre) 10%, transparent);
+  color: var(--charte-encre);
+  font-size: 9.5px;
+}
+
+.contrat-kpi-visages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*  ⚠️ LE VISAGE ET SON NOM SONT UN SEUL OBJET : une photo seule oblige à
+   survoler pour savoir qui c'est, et un nom seul ne se reconnaît pas dans
+   une entreprise de trente personnes. */
+.contrat-kpi-visage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+}
+
+.contrat-kpi-visage .ec-profile-photo {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--charte-encre);
+  border-radius: 999px;
+  font-size: 9.5px;
+  overflow: hidden;
+}
+
+.contrat-kpi-visage-nom {
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-encre);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.contrat-kpi-visage--plus {
+  padding: 0 var(--charte-espace-2);
+  border: 1.5px dashed var(--charte-bordure);
+  border-radius: 999px;
   font-size: var(--charte-taille-micro);
   color: var(--charte-douce);
 }
+
+/* ── LA PORTÉE ──────────────────────────────────────────────────────────── */
 
 .contrat-kpi-portee {
   display: flex;
   align-items: flex-start;
   gap: var(--charte-espace-2);
-  margin: 0;
-  padding-top: var(--charte-espace-2);
+  margin: var(--charte-espace-3) 0 0;
+  padding-top: var(--charte-espace-3);
   border-top: 1px dashed var(--charte-bordure);
   font-size: var(--charte-taille-micro);
   line-height: 1.55;
   color: var(--charte-douce);
 }
 
-.contrat-kpi-portee svg { flex: none; margin-top: 2px; }
+.contrat-kpi-portee svg { flex: none; position: relative; top: 2px; }
+
+/* ── LE BANDEAU CALME ───────────────────────────────────────────────────── */
+
+.contrat-bandeau--calme {
+  border-style: dashed;
+  border-color: var(--charte-bordure);
+  background: transparent;
+  box-shadow: none;
+}
+
+.contrat-bandeau-nuance {
+  margin: var(--charte-espace-2) 0 0;
+  padding-left: var(--charte-espace-5);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
 
 @media (max-width: 720px) {
-  .contrat-kpi-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contrat-kpi-tete { flex-direction: column; align-items: flex-start; gap: var(--charte-espace-3); }
   .contrat-cadre { --contrat-cadre-epaisseur: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contrat-kpi, .contrat-anneau { transition: none; }
 }

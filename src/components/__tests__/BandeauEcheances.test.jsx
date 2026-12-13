@@ -66,9 +66,25 @@ describe('1. Pas encore calculé → rien du tout', () => {
 })
 
 describe('2. Calculé, et vraiment rien → une phrase, pas une carte vide', () => {
-  it('un tableau vide dit explicitement qu’il n’y a rien', async () => {
+  /*  ⚠️ LA PHRASE A CHANGÉ, ET LE TEST DOIT CHANGER AVEC ELLE.
+      La version précédente verrouillait « Aucune échéance à signaler » —
+      exactement ce que le fondateur a refusé. Un test qui protège une phrase
+      refusée empêche la correction : il ne garde pas le comportement, il
+      garde un défaut.
+
+      Ce qu'on garde : un tableau vide s'affiche quand même (le silence ne
+      doit pas ressembler à « le parent n'a pas calculé »), et ne prétend
+      jamais que tout va bien. */
+  it('un tableau vide s’affiche, sans prétendre que tout va bien', async () => {
     await rendre({ lignes: [] })
-    expect(texte()).toContain('Aucune échéance à signaler')
+    expect(texte()).toContain('Rien à décider')
+    expect(texte()).not.toContain('Aucune échéance à signaler')
+  })
+
+  it('⚠️ un salarié sans type de contrat est nommé, pas fondu dans le silence', async () => {
+    await rendre({ lignes: [], resume: { avecTerme: 0, sansType: 3, total: 3 } })
+    expect(texte()).toContain('3 salariés n’ont aucun type de contrat')
+    expect(texte()).toContain('rien à lire')
   })
 
   it('la phrase nomme la fenêtre regardée', async () => {
