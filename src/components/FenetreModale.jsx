@@ -9,6 +9,11 @@
 
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
+/*  ⚠️ LA FEUILLE EST IMPORTÉE ICI, PAS SUPPOSÉE CHARGÉE AILLEURS.
+    Elle vivait dans `pages/MessagesSysteme.css` : le cadre s'affichait
+    transparent partout où cette page n'était pas ouverte. Voir l'en-tête de
+    `FenetreModale.css`. */
+import './FenetreModale.css'
 
 export default function FenetreModale({
   eyebrow,
@@ -39,28 +44,28 @@ export default function FenetreModale({
 
   return (
     <div
-      className="ms-voile"
+      className="fm-voile"
       onMouseDown={(evenement) => { if (evenement.target === evenement.currentTarget) surFermer() }}
     >
       <div
-        className="ms-fenetre"
+        className="fm-fenetre"
         data-taille={taille}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
         ref={panneau}
       >
-        <header className="ms-fenetre-tete">
+        <header className="fm-tete">
           <div>
-            {eyebrow && <p className="ms-eyebrow">{eyebrow}</p>}
-            <h2 className="ms-fenetre-titre" id={labelledBy}>{titre}</h2>
+            {eyebrow && <p className="fm-eyebrow">{eyebrow}</p>}
+            <h2 className="fm-titre" id={labelledBy}>{titre}</h2>
           </div>
-          <button type="button" className="ms-fenetre-fermer" onClick={surFermer} aria-label="Fermer">
+          <button type="button" className="fm-fermer" onClick={surFermer} aria-label="Fermer">
             <X size={15} />
           </button>
         </header>
-        <div className="ms-fenetre-corps">{children}</div>
-        {pied && <footer className="ms-fenetre-pied">{pied}</footer>}
+        <div className="fm-corps">{children}</div>
+        {pied && <footer className="fm-pied">{pied}</footer>}
       </div>
     </div>
   )

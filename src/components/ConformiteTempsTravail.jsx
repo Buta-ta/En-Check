@@ -37,6 +37,7 @@ import { useMemo, useState } from 'react'
 import { AlertTriangle, Check, HelpCircle } from 'lucide-react'
 import { controlerConfiguration, contingent, baremePays, nonFixeParLaLoi, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import MarqueurDroit from './MarqueurDroit'
+import MarqueurCalcul from './MarqueurCalcul'
 import PanneauDroit, { nomDuPays } from './PanneauDroit'
 import './ConformiteTempsTravail.css'
 
@@ -96,6 +97,65 @@ function presenter(cle, valeur) {
   if (valeur === null || valeur === undefined || valeur === '') return '—'
   if (cle === 'calculation_mode') return motDecompte(valeur)
   return valeur
+}
+
+/*  ⏱️ CE QUE L'HORLOGE EXPLIQUE, PAR LIGNE.
+    Un texte court, une entrée par règle. Ce n'est pas une seconde version du
+    droit : c'est la mécanique du chiffre — d'où il vient, ce qu'il inclut, ce
+    qu'il ne compte pas. Aucune de ces phrases ne cite d'article : c'est le
+    rôle de la balance. */
+const CALCUL_LIGNE = {
+  rate_normal: {
+    resume: 'Le pourcentage appliqué aux heures faites entre la 41e et la 48e heure.',
+    explication:
+      'Toute heure au-delà du seuil hebdomadaire, jusqu’à la 48e, est payée avec '
+      + 'ce pourcentage en plus du salaire normal. Le montant est calculé par la paie, '
+      + 'sur le taux horaire du salarié.',
+    neDitPas: 'Ce pourcentage ne dit pas combien d’heures seront concernées : cela dépend des semaines travaillées.',
+  },
+  rate_major: {
+    resume: 'Le pourcentage appliqué au-delà de la 48e heure.',
+    explication:
+      'À partir de la 49e heure, chaque heure est payée avec ce pourcentage. '
+      + 'C’est un second palier, plus élevé que le premier.',
+    neDitPas: 'Le passage au second palier se fait par semaine, pas par jour.',
+  },
+  rate_sunday: {
+    resume: 'Le pourcentage appliqué aux heures du dimanche, en journée.',
+    explication:
+      'Une heure travaillée le dimanche est majorée de ce pourcentage, qu’elle soit '
+      + 'ou non supplémentaire. Les deux majorations ne s’additionnent pas : la paie '
+      + 'applique la plus favorable.',
+    neDitPas: 'Le cumul dimanche + nuit n’est tranché par aucun texte lu : le produit refuse de cumuler plutôt que de deviner.',
+  },
+  rate_holiday: {
+    resume: 'Le pourcentage appliqué aux heures d’un jour férié, en journée.',
+    explication:
+      'Même mécanique que le dimanche : la majoration s’applique aux heures '
+      + 'travaillées ce jour-là, et ne se cumule pas avec la majoration de nuit.',
+    neDitPas: 'La liste des jours fériés vient du calendrier de l’entreprise, pas de ce pourcentage.',
+  },
+  calculation_mode: {
+    resume: 'À quoi on compare les heures pour décider qu’elles sont supplémentaires.',
+    explication:
+      'En décompte journalier, une heure au-delà du seuil d’une JOURNÉE est '
+      + 'supplémentaire. En décompte hebdomadaire, on additionne la semaine avant de '
+      + 'comparer au seuil : une journée longue peut être compensée par une journée courte.',
+    neDitPas: 'Le choix change le nombre d’heures payées en majoration, mais pas le temps travaillé.',
+  },
+  daily_threshold_major: {
+    resume: 'Le nombre d’heures à partir duquel une journée produit des heures sup.',
+    explication:
+      'C’est le seuil de la journée. Au-delà, les heures sont supplémentaires. '
+      + 'Il ne peut pas dépasser le plafond de durée effective : ce plafond compte les '
+      + 'heures supplémentaires, ce n’est pas un seuil de déclenchement.',
+    neDitPas: 'Ce seuil ne s’applique qu’en décompte journalier.',
+  },
+}
+
+const calcul = {
+  de: (c) => CALCUL_LIGNE[c.cle] || null,
+  resume: (c) => CALCUL_LIGNE[c.cle]?.resume || '',
 }
 
 export default function ConformiteTempsTravail({ pays, config }) {
@@ -231,12 +291,28 @@ export default function ConformiteTempsTravail({ pays, config }) {
                     </span>
                   </td>
                   <td className="ct-marqueur">
-                    <MarqueurDroit
-                      variante={etat.ton === 'alerte' ? 'pastille' : 'nu'}
-                      resume={resumeDeLigne(c)}
-                      etiquette={c.libelle}
-                      surOuvrir={() => setOuvert(c.cle)}
-                    />
+                    <span className="md-paire">
+                      {/*  ⏱️ L'HORLOGE D'ABORD : ce que le chiffre veut dire.
+                          Elle n'apparaît que s'il y a un calcul à expliquer. */}
+                      {calcul.de(c) && (
+                        <MarqueurCalcul
+                          variante={etat.ton === 'alerte' ? 'pastille' : 'nu'}
+                          resume={calcul.resume(c)}
+                          etiquette={c.libelle}
+                          surOuvrir={() => setOuvert(`calcul:${c.cle}`)}
+                        />
+                      )}
+                      {/*  ⚖️ LA BALANCE ENSUITE, et seulement s'il y a une
+                          référence juridique à montrer. */}
+                      {c.article && (
+                        <MarqueurDroit
+                          variante={etat.ton === 'alerte' ? 'pastille' : 'nu'}
+                          resume={resumeDeLigne(c)}
+                          etiquette={c.libelle}
+                          surOuvrir={() => setOuvert(c.cle)}
+                        />
+                      )}
+                    </span>
                   </td>
                 </tr>
               )
@@ -282,7 +358,26 @@ export default function ConformiteTempsTravail({ pays, config }) {
           surFermer={() => setOuvert(null)}
         />
       )}
-      {ouvert && ouvert !== 'synthese' && lignePanneau(
+      {ouvert?.startsWith('calcul:') && (() => {
+        const c = controle.controles.find((x) => x.cle === ouvert.slice(7))
+        const calc = c && CALCUL_LIGNE[c.cle]
+        if (!calc) return null
+        return (
+          <PanneauDroit
+            titre={c.libelle}
+            pays={pays}
+            article="comment c’est calculé"
+            verdict="Le calcul"
+            ton={ETAT[c.sens]?.ton === 'ok' ? 'ok' : 'inconnu'}
+            explication={calc.explication}
+            consequence={`Votre réglage : ${presenter(c.cle, c.regle_entreprise) ?? '—'} · Bénin : ${presenter(c.cle, c.plancher) ?? '—'}`}
+            neDitPas={calc.neDitPas ? [{ cle: 'calcul', libelle: 'À savoir', motif: calc.neDitPas }] : []}
+            sansSources
+            surFermer={() => setOuvert(null)}
+          />
+        )
+      })()}
+      {ouvert && ouvert !== 'synthese' && !ouvert.startsWith('calcul:') && lignePanneau(
         controle.controles.find((c) => c.cle === ouvert),
       )}
     </>

@@ -85,3 +85,36 @@ resvg.
 ⚠️ La mise en page est reconstruite, pas photographiée : Chromium ne peut pas
 être téléchargé dans cet environnement (réseau bloqué). Les textes sont réels,
 les positions sont fidèles à quelques pixels près.
+
+
+---
+
+## 13/12/2026 — la modale était transparente, et l'espace est dégagé
+
+### Le bug
+
+`FenetreModale` empruntait ses styles à `pages/MessagesSysteme.css` : le voile,
+le fond, la largeur, les bordures, tout. Tant qu'il n'était monté que sur cette
+page, personne ne le voyait. Sur les heures supplémentaires, la feuille n'était
+pas chargée — d'où une fenêtre **transparente**, sans fond ni bordure, posée à
+même la page.
+
+Correction : `src/components/FenetreModale.css`, importée **par le composant**.
+
+### L'espace
+
+| Élément | Avant | Après |
+|---|---|---|
+| Panneau de conformité | 609 mots, un mémoire | **131 mots**, un tableau |
+| Guide « Comment sont calculées… » | panneau ouvert, 101 mots | **replié** derrière son titre |
+| Message d'erreur technique | `Could not find the function public.encheck_taux_hc_a_la_date…` en page | **traduit**, le message brut dans un `Détail technique` replié |
+
+### Les deux signes
+
+| Signe | Ce qu'il dit | Quand il apparaît |
+|---|---|---|
+| ⏱️ **L'horloge** | Le CALCUL : d'où vient le chiffre, ce qu'il inclut, ce qu'il ne compte pas | Sur les lignes qui ont un calcul à expliquer |
+| ⚖️ **La balance** | Le DROIT : ce que le pays impose, l'article, la preuve | Sur les lignes qui ont une référence juridique |
+
+Un signe qui s'affiche sans contenu est un signe qui ment : chacun n'apparaît
+que s'il a quelque chose à dire.

@@ -132,3 +132,28 @@
 @media (prefers-reduced-motion: reduce) {
   .md-bouton { transition: none; }
 }
+
+/* ── l'horloge se distingue de la balance, mais reste la même famille ──
+   La balance porte le droit, l'horloge porte le calcul. Deux signes voisins,
+   jamais identiques : on doit pouvoir dire lequel on a cliqué. */
+.md-marqueur-calcul.md-pastille .md-bouton {
+  background: var(--charte-texte);
+}
+
+.md-marqueur-calcul.md-pastille .md-bouton:hover,
+.md-marqueur-calcul.md-pastille .md-bouton:focus-visible {
+  background: var(--charte-btn-actif);
+}
+
+.md-marqueur-calcul.md-nu .md-bouton:hover,
+.md-marqueur-calcul.md-nu .md-bouton:focus-visible {
+  color: var(--charte-texte);
+}
+
+/*  Les deux signes côte à côte ne doivent pas se coller : ils se lisent comme
+   une paire, pas comme un seul bouton. */
+.md-paire {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+}

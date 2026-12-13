@@ -76,13 +76,21 @@ describe('le marqueur', () => {
     expect(boutons.length).toBeGreaterThan(0)
   })
 
-  it('⚠️ apparaît sur TOUTES les lignes, pas seulement sur les problèmes', () => {
+  it('⚠️ la balance apparaît sur TOUTES les lignes qui ont un article', () => {
     //  Un signe qui n'apparaît que sur les ennuis devient une alarme : on ne
     //  peut plus s'en servir pour expliquer une règle conforme.
-    const lignes = (rendu().match(/<tr[^>]*>/g) || []).length - 1 // moins l'en-tête
-    const marqueurs = (rendu().match(/class="md-racine/g) || []).length
-    //  Plus un pour le bouton « Voir le droit » de la bande de verdict.
-    expect(marqueurs).toBe(lignes + 1)
+    const html = rendu()
+    const lignes = (html.match(/<tr[^>]*>/g) || []).length - 1 // moins l'en-tête
+    const balances = (html.match(/class="md-racine md-[a-z]+ md-ton-aplat/g) || []).length
+    //  Plus une pour le bouton « Voir le droit » de la bande de verdict.
+    expect(balances).toBe(lignes + 1)
+  })
+
+  it('⏱️ l’horloge explique le calcul, sur les lignes qui en ont un', () => {
+    const html = rendu()
+    const horloges = (html.match(/class="md-racine md-[a-z]+ md-ton-texte/g) || []).length
+    expect(horloges).toBeGreaterThan(0)
+    expect(html).toContain('comment c’est calculé')
   })
 
   it('le pictogramme a des plateaux PLEINS — la leçon de l’essai à 12 px', () => {

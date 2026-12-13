@@ -125,6 +125,7 @@ const ROOT = path.resolve(import.meta.dirname, '../../..')
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const COMPOSANT = lire('src/components/CourrielsSysteme.jsx')
 const CSS = lire('src/components/CourrielsSysteme.css')
+const CSS_FENETRE = lire('src/components/FenetreModale.css')
 const PAGE = lire('src/pages/MessagesSysteme.jsx')
 
 // ── les données ────────────────────────────────────────────
@@ -646,7 +647,7 @@ describe('7. relancer, corriger, archiver', () => {
     await ouvrir()
     const carte = [...hote.querySelectorAll('.ms-courriel')][2]
     await cliquer([...carte.querySelectorAll('.ms-courriel-gestes button')].find((item) => item.textContent.includes('Corriger')))
-    const fenetre = hote.querySelector('.ms-fenetre[data-taille="large"]')
+    const fenetre = hote.querySelector('.fm-fenetre[data-taille="large"]')
     expect(fenetre).not.toBeNull()
     expect(fenetre.textContent).toContain('Corriger et relancer l’e-mail')
     expect(fenetre.querySelector('textarea').value).toBe('c@x.bj')
@@ -680,7 +681,7 @@ describe('8. le composeur', () => {
   it('exige l’aperçu puis le mot ENVOYER', async () => {
     await ouvrir()
     await cliquer(bouton('Tester / envoyer'))
-    expect(hote.querySelector('.ms-fenetre[data-taille="large"]')).not.toBeNull()
+    expect(hote.querySelector('.fm-fenetre[data-taille="large"]')).not.toBeNull()
     const envoyer = bouton('Envoyer réellement')
     expect(envoyer.disabled).toBe(true)
 
@@ -714,7 +715,7 @@ describe('8. le composeur', () => {
     expect(envoi.options.body.sujet).toBe('Test d’envoi En-Check')
     expect(envoi.options.body.destinataires).toEqual(['butacode08@gmail.com'])
     expect(hote.textContent).toContain('Brevo a accepté l’envoi à 1 destinataire(s)')
-    expect(hote.querySelector('.ms-fenetre')).toBeNull()
+    expect(hote.querySelector('.fm-fenetre')).toBeNull()
   })
 
   it('dit l’échec d’un envoi, sans fermer le brouillon', async () => {
@@ -727,7 +728,7 @@ describe('8. le composeur', () => {
     await cliquer([...hote.querySelectorAll('.ms-confirmation-envoi button')]
       .find((item) => item.textContent.includes('Confirmer l’envoi')))
     expect(hote.textContent).toContain('401 non autorisé')
-    expect(hote.querySelector('.ms-fenetre')).not.toBeNull()
+    expect(hote.querySelector('.fm-fenetre')).not.toBeNull()
   })
 
   it('bloque l’envoi quand la fonction n’est pas prête', async () => {
@@ -750,8 +751,8 @@ describe('8. le composeur', () => {
   it('ferme la fenêtre sans envoyer', async () => {
     await ouvrir()
     await cliquer(bouton('Tester / envoyer'))
-    await cliquer(hote.querySelector('.ms-fenetre-fermer'))
-    expect(hote.querySelector('.ms-fenetre')).toBeNull()
+    await cliquer(hote.querySelector('.fm-fermer'))
+    expect(hote.querySelector('.fm-fenetre')).toBeNull()
     expect(document.body.style.overflow).toBe('')
   })
 })
@@ -790,7 +791,10 @@ describe('9. la toile, à la lecture', () => {
     expect(CSS).toContain('.ms-registre')
     expect(CSS).toContain('.ms-sante-criteres')
     expect(CSS).toContain('.ms-courriel[data-ton')
-    expect(CSS).toContain('.ms-fenetre[data-taille=\'large\']')
+    /*  La taille « large » n'appartient plus au registre : elle appartient à
+        `FenetreModale.css`, que le composant importe lui-même. On lit donc la
+        feuille du composant. */
+    expect(CSS_FENETRE).toContain(".fm-fenetre[data-taille='large']")
     expect(CSS).toContain('@media (max-width: 720px)')
     expect(CSS).toContain('@media (max-width: 980px)')
     expect(CSS).toContain('prefers-reduced-motion')

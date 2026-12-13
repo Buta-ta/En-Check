@@ -42,7 +42,7 @@ const palette = (sombre) => {
     encre: jeton('encre', sombre), douce: jeton('douce', sombre),
     aplat: jeton('aplat'), succes: jeton('succes', sombre),
     alerte: jeton('alerte', sombre), erreur: jeton('erreur', sombre),
-    blanc: jeton('blanc'),
+    blanc: jeton('blanc'), texte: jeton('texte', sombre),
   }
 }
 
@@ -70,6 +70,10 @@ const balance = (coul, t = 2) => `<g fill="none" stroke="${coul}" stroke-width="
   <path d="M1.9 7.2a2.6 2.6 0 0 0 5.2 0z" fill="${coul}"/>
   <path d="M16.9 7.2a2.6 2.6 0 0 0 5.2 0z" fill="${coul}"/>
   <circle cx="12" cy="4.6" r="1.1" fill="${coul}" stroke="none"/></g>`
+
+/*  L'horloge du composant `MarqueurCalcul`, tracée à l'identique. */
+const horloge = (coul, t = 2) => `<g fill="none" stroke="${coul}" stroke-width="${t}" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="8.4"/><path d="M12 7.6v4.7l3.1 1.9"/></g>`
 
 /*  Découpe un texte en lignes qui tiennent dans `largeur`. */
 const enrouler = (texte, largeur, taille, fonte = R) => {
@@ -154,13 +158,23 @@ const dessinerTableau = (titre, sous, pays) => {
     const coul = l.ton === 'alerte' ? C.alerte : l.ton === 'inconnu' ? C.douce : C.succes
     d += `<circle cx="${COL.etat + 3}" cy="${y + 27}" r="3.5" fill="${coul}"/>`
     d += T(COL.etat + 14, y + 31, l.etat, { f: S, s: 11.5, c: coul })
-    /* le marqueur : pastille sur un écart, trait nu partout ailleurs */
-    if (alerte) {
-      d += RECT(COL.marque - 18, y + 20, 18, 18, { r: 6, f: C.aplat })
-      d += `<g transform="translate(${COL.marque - 15},${y + 23}) scale(.5)">${balance(C.blanc, 2.6)}</g>`
-    } else {
-      d += `<g transform="translate(${COL.marque - 16},${y + 21}) scale(.62)">${balance(C.douce, 1.9)}</g>`
+    /*  La PAIRE de signes, dans l'ordre du composant : l'horloge (le calcul),
+        puis la balance (le droit). Pastilles quand la ligne demande attention,
+        traits nus sinon. */
+    let mx = COL.marque - (l.horloge && l.balance ? 46 : 22)
+    const dessinerSigne = (type) => {
+      if (alerte) {
+        d += RECT(mx, y + 20, 18, 18, { r: 6, f: type === 'horloge' ? C.texte : C.aplat })
+        d += `<g transform="translate(${mx + 3},${y + 23}) scale(.5)">${
+          type === 'horloge' ? horloge(C.blanc, 2.6) : balance(C.blanc, 2.6)}</g>`
+      } else {
+        d += `<g transform="translate(${mx + 2},${y + 21}) scale(.62)">${
+          type === 'horloge' ? horloge(C.douce, 2) : balance(C.douce, 1.9)}</g>`
+      }
+      mx += 24
     }
+    if (l.horloge) dessinerSigne('horloge')
+    if (l.balance) dessinerSigne('balance')
     y += LIGNE_H
   })
 
@@ -208,8 +222,8 @@ const dessinerPanneau = (titre, sous, pays, contenu) => {
 
   /* verdict */
   corps += RECT(PX + 1, y - 13, PW - 2, 38, { f: C.surface2 })
-  corps += `<g transform="translate(${inX},${y + 1})">${balance(C.alerte, 2)}</g>`
-  corps += T(inX + 26, y + 5, contenu.verdict, { f: S, s: 13, c: C.alerte })
+  corps += `<g transform="translate(${inX},${y - 1})">${balance(C.alerte, 2)}</g>`
+  corps += T(inX + 30, y + 5, contenu.verdict, { f: S, s: 13, c: C.alerte })
   y += 40
   corps += L(PX, y - 18, PX + PW, y - 18, C.bordure)
 
@@ -323,12 +337,17 @@ const lireApercu = () => {
         « Réglage | Vous | Bénin | État » comme s'il s'agissait d'une règle. */
     const estUneRegle = /<th scope="row"/.test(m[1])
     if (cellules.length >= 4 && estUneRegle) {
+      const marqueurs = m[1]
       lignes.push({
         libelle: cellules[0],
         vous: cellules[1],
         loi: cellules[2],
         etat: cellules[3].replace(/Le droit applicable/g, '').trim(),
         ton: attrs.includes('alerte') ? 'alerte' : 'ok',
+        /*  ⏱️⚖️ Les DEUX signes, lus dans le HTML : l'horloge dit le calcul,
+            la balance dit le droit. On lit leur présence, on ne la suppose pas. */
+        horloge: marqueurs.includes('md-ton-texte'),
+        balance: marqueurs.includes('md-ton-aplat'),
       })
     }
   }
@@ -369,7 +388,7 @@ for (const [sombre, suffixe] of [[false, ''], [true, '-sombre']]) {
   palette(sombre)
   rendre(
     dessinerTableau('Le tableau, à la place des 609 mots',
-      'Le vrai contenu du composant : 103 mots, une ligne par règle, un marqueur au bout.',
+      'Le vrai contenu : 131 mots, une ligne par règle, l’horloge pour le calcul et la balance pour le droit.',
       donnees),
     `E1-tableau-rendu${suffixe}.png`,
   )
