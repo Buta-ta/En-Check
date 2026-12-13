@@ -13,6 +13,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import Documentation from '../Documentation'
 import { AIDE } from '../../data/aide'
+import { ThemeProvider } from '../../contexts/ThemeContext'
 
 let host, root
 beforeEach(() => {
@@ -24,14 +25,30 @@ beforeEach(() => {
 afterEach(() => { root.unmount(); host.remove() })
 
 const N = (t) => String(t ?? '').replace(/[\u00a0\u202f\u2009]/g, ' ')
+
+/*  ⚠️ ON COMPTE LES ARTICLES, PAS TOUS LES BOUTONS DE LA PAGE.
+    Depuis que la page porte la coque, la barre latérale apporte SES boutons —
+    dont plusieurs `aria-expanded` (rubriques, sélecteur d'entreprise). Un
+    `document.querySelectorAll('[aria-expanded]')` global compte donc la
+    navigation avec le contenu : le test dit « huit notes sont ouvertes »
+    alors qu'une seule l'est. Le défaut est dans la mesure, pas dans la page. */
+const ARTICLE = (hote) => hote.querySelector('.doc-liste') || hote
 const texte = () => N(host.textContent || '')
 
 async function rendre(chemin = '/documentation') {
+  /*  ⚠️ LA PAGE SE REND MAINTENANT SOUS `ThemeProvider`, ET C'EST NORMAL.
+      Elle porte la coque (`CoqueAdmin` + `SidebarUnique`), comme les pages
+      voisines : dans l'application, `ThemeProvider` l'enveloppe toujours
+      (`App.jsx`). Un test qui la rendait nue testait une page que personne
+      n'ouvre — et il a cassé dès qu'elle a demandé son thème, ce qui est
+      exactement le service qu'on attend d'un test. */
   await act(async () => {
     root.render(
-      <MemoryRouter initialEntries={[chemin]}>
-        <Documentation />
-      </MemoryRouter>,
+      <ThemeProvider>
+        <MemoryRouter initialEntries={[chemin]}>
+          <Documentation />
+        </MemoryRouter>
+      </ThemeProvider>,
     )
   })
 }
@@ -65,7 +82,7 @@ describe('1. La page dit ce qu’elle est, et ce qu’elle n’est pas', () => {
 describe('2. ⚠️ Un lien direct ouvre la bonne note', () => {
   it('`?article=contrat.verification` déplie cette entrée, et elle seule', async () => {
     await rendre(`/documentation?article=${AIDE.CONTRAT_VERIFICATION.id}`)
-    const ouverts = [...host.querySelectorAll('[aria-expanded="true"]')]
+    const ouverts = [...ARTICLE(host).querySelectorAll('[aria-expanded="true"]')]
     expect(ouverts).toHaveLength(1)
     expect(N(ouverts[0].textContent)).toContain('Vérification du contrat')
   })
@@ -78,13 +95,13 @@ describe('2. ⚠️ Un lien direct ouvre la bonne note', () => {
 
   it('⚠️ sans paramètre, aucune note n’est dépliée — le sommaire reste lisible', async () => {
     await rendre()
-    expect(host.querySelectorAll('[aria-expanded="true"]')).toHaveLength(0)
+    expect(ARTICLE(host).querySelectorAll('[aria-expanded="true"]')).toHaveLength(0)
   })
 
   it('un identifiant inconnu n’empêche pas la page de s’afficher', async () => {
     await rendre('/documentation?article=nexiste.pas')
     expect(texte()).toContain('Documentation')
-    expect(host.querySelectorAll('[aria-expanded="true"]')).toHaveLength(0)
+    expect(ARTICLE(host).querySelectorAll('[aria-expanded="true"]')).toHaveLength(0)
   })
 })
 
@@ -181,5 +198,50 @@ describe('5. ⚠️ Aucune affirmation sans source affichée comme une preuve', 
     await rendre(`/documentation?article=${AIDE.HEURES_COMPLEMENTAIRES_TAUX.id}`)
     expect(texte()).toMatch(/21\.2/)
     expect(texte()).toMatch(/art\. 58/)
+  })
+})
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   🧭 LA PAGE PORTE LA BARRE — le défaut que le fondateur a vu avant les tests.
+
+   « tu n'as pas codé la sidebar + rail ». Il avait raison : les pages de ce
+   dépôt se rendent ELLES-MÊMES sous `<CoqueAdmin>`, et celle-ci ne le faisait
+   pas. Elle s'affichait pleine largeur, sans rail, sans sélecteur
+   d'entreprise, sans bouton de thème : une page orpheline.
+
+   ⚠️ CE QUI EST VÉRIFIÉ N'EST PAS « il y a un div ». C'est que :
+     1. la coque est là et que la barre est DEDANS (la géométrie de
+        `CoqueAdmin.css` repose sur `.coque-admin > .sb`) ;
+     2. la barre est la MÊME que les autres pages — `sb-rail`, pas une
+        imitation ;
+     3. la page elle-même est dans la colonne de droite, pas dans la barre.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+describe('5. 🧭 La page porte la barre latérale, comme ses voisines', () => {
+  beforeEach(async () => { await rendre('/documentation') })
+
+  it('la coque est là, et elle enveloppe la page', () => {
+    const coque = host.querySelector('.coque-admin')
+    expect(coque, 'la coque admin').toBeTruthy()
+    expect(coque.querySelector('.doc-page'), 'la page est dans la coque').toBeTruthy()
+  })
+
+  it('⚠️ la barre est un ENFANT DIRECT de la coque — la géométrie en dépend', () => {
+    const coque = host.querySelector('.coque-admin')
+    const barre = [...coque.children].find((n) => n.classList.contains('sb'))
+    expect(barre, 'la barre, enfant direct de .coque-admin').toBeTruthy()
+  })
+
+  it('c’est la VRAIE barre du produit, pas une copie', () => {
+    //  Les classes que `SidebarUnique.css` pilote. Une barre réécrite à la
+    //  main n'aurait ni le rail, ni le repli, ni le sélecteur.
+    expect(host.querySelector('.sb-rail'), 'le rail').toBeTruthy()
+    expect(host.querySelector('.sb-rail-item'), 'les rubriques du rail').toBeTruthy()
+  })
+
+  it('⚠️ la rubrique Aide est atteignable depuis le rail', () => {
+    const aide = [...host.querySelectorAll('.sb-rail-item')]
+      .some((b) => N(b.getAttribute('aria-label')).toLowerCase().includes('aide'))
+    expect(aide, 'une rubrique Aide dans le rail').toBe(true)
   })
 })
