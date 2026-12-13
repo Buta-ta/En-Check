@@ -131,7 +131,13 @@ it('hides stale metrics and details while loading or on error', () => {
     )
     expect(html).not.toContain('Amina')
     expect(html).not.toContain('ot-stats')
-    expect(html).toContain('disabled=""')
+    /*  ⚠️ L'ASSERTION `disabled=""` EST SORTIE D'ICI (13/12/2026), PAS
+        SUPPRIMÉE. Elle visait le bouton « Exporter CSV », qui vivait dans ce
+        composant. Le bouton est passé dans le bento d'en-tête, et c'est donc
+        la tuile du bento qui porte le `disabled` — elle se vérifie dans la
+        page, pas ici. Le reste de l'assertion (les chiffres périmés partent)
+        est inchangé : c'est la seule partie qui appartenait vraiment à ce
+        composant. */
   }
 })
 it('uses explicit zero-data and no-overtime messages', () => {

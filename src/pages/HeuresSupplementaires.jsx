@@ -62,7 +62,7 @@ import { baremeDuSocle } from '../services/baremeDuSocle'
 import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaires'
 import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
-import PageHeader from '../components/PageHeader'
+import EnTeteBento from '../components/EnTeteBento'
 import RecalculBenin from '../components/RecalculBenin'
 import {
   recalculerEntreprisesBenin,
@@ -76,6 +76,20 @@ import HolidayService from '../services/holidayService'
 import { Settings, Save, X, Lock, Info } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
+
+/*  ⚠️ « BJ » ne se lit pas « Bénin » dans un en-tête. La demande du
+    26/10 était d'écrire le pays, pas son code : on garde les deux, le nom
+    d'abord. Un pays absent de cette table s'affiche par son code — mieux vaut
+    un code qu'un nom inventé. */
+const NOM_PAYS_COURT = {
+  BJ: 'Bénin',
+  CI: 'Côte d’Ivoire',
+  SN: 'Sénégal',
+  TG: 'Togo',
+  BF: 'Burkina Faso',
+  ML: 'Mali',
+  NE: 'Niger',
+}
 
 export default function HeuresSupplementaires() {
   /*  LE THÈME N'EST PLUS UNE AFFAIRE DE CETTE PAGE (26/12 : « enlever les
@@ -185,6 +199,26 @@ export default function HeuresSupplementaires() {
   })()
   const paysActif = (entreprises || [])
     .find((e) => e.id === entrepriseActiveId)?.country_code || null
+
+  /*  ⚠️ CE QUE L'EN-TÊTE A LE DROIT D'ÉCRIRE.
+      Le sous-titre d'avant annonçait « comprendre les dépassements, maîtriser
+      les majorations » : une phrase qui ne change jamais et n'apprend rien.
+      Ici, deux choses que la page SAIT et qui peuvent être fausses demain —
+      donc qui valent la peine d'être lues. S'il n'y a rien de vrai à dire,
+      on ne dit rien : une ligne vide vaut mieux qu'une promesse. */
+  const detailEntete = (() => {
+    const morceaux = []
+    if (paysActif) morceaux.push(NOM_PAYS_COURT[paysActif] || paysActif)
+    if (dates.length > 0) {
+      const jour = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', {
+        day: 'numeric', month: 'long', year: 'numeric',
+      })
+      morceaux.push(
+        dates.length === 1 ? jour(dates[0]) : `${jour(dates[0])} → ${jour(dates.at(-1))}`,
+      )
+    }
+    return morceaux.join(' · ')
+  })()
 
   useEffect(() => {
     if (!entrepriseActiveId) { setTauxActuel(null); setTauxErreur(null); return undefined }
@@ -746,6 +780,27 @@ export default function HeuresSupplementaires() {
     }
   }
 
+  /*  ⚠️ LE GARDE-FOU A DÉMÉNAGÉ AVEC LE BOUTON (13/12/2026).
+      Il vivait dans `OvertimeDashboard.exporter`, avec le bouton. Le bouton est
+      passé dans le bento, donc le refus doit passer ici — sinon « Exporter CSV »
+      sur une période vide produit un fichier qui n'a que ses colonnes, et
+      personne ne dit pourquoi. C'est la régression que
+      `overtimeBoutonsRepondeurs` a attrapée. */
+  const [avisExport, setAvisExport] = useState(null)
+  const exporterOuRefuser = () => {
+    if (!overtimeData.length) {
+      setAvisExport({
+        motif: 'Rien à exporter',
+        raison:
+          'Aucun pointage clôturé sur la période affichée : le fichier n’aurait que ses colonnes.',
+      })
+      document.getElementById('ot-filtre-date')?.focus()
+      return
+    }
+    setAvisExport(null)
+    exportCSV()
+  }
+
   const exportCSV = () => {
     const headers = [
       'Date',
@@ -933,8 +988,27 @@ export default function HeuresSupplementaires() {
       }
     >
     <div className="ot-page">
-      <PageHeader title="Heures supplémentaires" />
-      <div className="ot-bandeau-bogolan" aria-hidden="true" />
+      {/*  ⚠️ UN SEUL TITRE. `PageHeader` en posait un (blanc, sur une barre
+          noire hors charte), le contenu en posait un second 100 px plus bas,
+          et le bandeau bogolan tombait entre les deux comme une frontière.
+          Le bento les réunit : le tissu cout ses bords. */}
+      <EnTeteBento
+        titre="Heures supplémentaires"
+        detail={detailEntete}
+        action={{
+          libelle: 'Exporter CSV',
+          onClick: exporterOuRefuser,
+          desactive: loading || !!loadError,
+        }}
+      />
+      {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :
+          le poser dans le bento ferait bouger le tissu à chaque message. */}
+      {avisExport && (
+        <p className="ot-controle-indisponible ot-avis ot-avis--entete" role="status">
+          <strong className="ot-controle-mot">{avisExport.motif}</strong>
+          <span>{avisExport.raison}</span>
+        </p>
+      )}
       <main className="ot-main">
         {!accessChecked ? (
           <OvertimeLoadingScreen checkingAccess />
@@ -1118,7 +1192,6 @@ export default function HeuresSupplementaires() {
               isSuperAdmin={admin?.role === 'super_admin'}
               canEdit={admin?.role === 'super_admin' || admin?.role === 'admin'}
               onSettings={() => setShowSettingsModal(true)}
-              onExport={exportCSV}
               />
           </>
         )}

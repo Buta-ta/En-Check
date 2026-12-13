@@ -1548,3 +1548,14 @@
 .ot-guide-corps {
   padding-top: var(--charte-espace-3);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   L'AVIS DE L'EN-TÊTE — « rien à exporter », posé sous le bento
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Il ne rentre PAS dans le bento : un message qui apparaît ferait grandir
+      le bloc de tissu, et le bandeau se redessinerait sous les yeux. Il prend
+      donc la ligne du dessous, et la page ne bouge pas de plus d'une ligne.
+*/
+.ot-avis--entete {
+  margin: 0 0 var(--charte-espace-4);
+}
