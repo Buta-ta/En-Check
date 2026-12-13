@@ -87,6 +87,10 @@ export default function FicheEmployeModal({
   vocabulaire = null,
   onClose,
   onSaved,
+  /*  Ouverture du modal Contrat (remplace le lien vers /contrat/:id supprimé).
+      Fourni par la page Contrats et par Employes. Quand absent, le lien garde
+      son comportement de navigation (compatibilité avec les autres pages). */
+  onViewContrat,
   onOpenOrganigramme,
   /*  Ouvrir la fiche d'une AUTRE personne depuis l'organigramme. La page
       décide quoi faire du panneau de rattachement en cours : ici on ne fait
@@ -1142,12 +1146,22 @@ export default function FicheEmployeModal({
                             deux bancs existants. Un lien ne dépend pas du
                             routeur pour se rendre, et il s'ouvre dans un
                             nouvel onglet si on le demande. */}
-                        <Link
-                          className="fiche-v2-btn-save"
-                          to={`/contrat/${employee.id}`}
-                        >
-                          Voir le contrat complet
-                        </Link>
+                        {onViewContrat ? (
+                          <button
+                            type="button"
+                            className="fiche-v2-btn-save"
+                            onClick={() => onViewContrat(employee.id)}
+                          >
+                            Voir le contrat complet
+                          </button>
+                        ) : (
+                          <Link
+                            className="fiche-v2-btn-save"
+                            to={`/contrat/${employee.id}`}
+                          >
+                            Voir le contrat complet
+                          </Link>
+                        )}
                       </p>
                     )}
 

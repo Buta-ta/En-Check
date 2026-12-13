@@ -29,6 +29,7 @@ import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContex
 import PageCulturalBand from '../components/PageCulturalBand'
 import EmployeeProfilePhoto from '../components/EmployeeProfilePhoto'
 import FicheEmployeModal from '../components/FicheEmployeModal'
+import ContratModal from '../components/ContratModal'
 import './Contrats.css'
 
 /** « 2026-03-16 » → « 16 mars 2026 ». Pas de dépendance de formatage. */
@@ -144,6 +145,10 @@ export default function Contrats() {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [confirmDeleteNom, setConfirmDeleteNom] = useState('')
   const [saving, setSaving] = useState(false)
+
+  // Modal contrat (remplace la page /contrat/:id supprimée)
+  const [contratEmployee, setContratEmployee] = useState(null)
+  const [contratOuvert, setContratOuvert] = useState(false)
 
   // Rechargement déclenché par les mutations
   const [version, setVersion] = useState(0)
@@ -274,7 +279,7 @@ export default function Contrats() {
               <button
                 type="button"
                 className="contrats-actionbouton"
-                onClick={() => voirEmploye(e.id)}
+                onClick={() => voirContrat(e.id)}
                 title="Voir le contrat"
                 aria-label={`Voir le contrat de ${nom}`}
               >
@@ -353,8 +358,10 @@ export default function Contrats() {
     setConfirmDeleteNom('')
   }
 
-  const voirEmploye = (id) => {
-    navigate(`/contrat/${id}`)
+  const voirContrat = (id) => {
+    const employe = employes.find((e) => e.id === id)
+    setContratEmployee(employe || null)
+    setContratOuvert(true)
   }
 
   const handleSaved = () => {
@@ -474,7 +481,7 @@ export default function Contrats() {
             mode={modeEdition}
             employee={employeEdite}
             defaultEnterpriseId={entrepriseId}
-            entreprises={[]}
+            entreprises={entreprise ? [entreprise] : []}
             employes={[]}
             canEdit={true}
             onClose={() => setModalOuverte(false)}
@@ -490,6 +497,18 @@ export default function Contrats() {
             onConfirmer={confirmerSuppression}
             onAnnuler={annulerSuppression}
             enCours={saving}
+          />
+        )}
+
+        {/* ───────── Modal Contrat — remplace la page /contrat/:id supprimée ───────── */}
+        {contratOuvert && contratEmployee && (
+          <ContratModal
+            employee={contratEmployee}
+            entreprise={entreprise}
+            onClose={() => {
+              setContratOuvert(false)
+              setContratEmployee(null)
+            }}
           />
         )}
       </main>
