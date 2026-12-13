@@ -15,6 +15,20 @@
 
 .ec-cultural-band[data-cultural-motif='aso-oke'] { background-image: url('/images/heures-aso-oke.svg'); }
 
+/*  ═══ LE BANDEAU DU TIROIR DES RÈGLES — LE BOGOLAN DE LA CAPTURE ═══
+    Le fondateur a désigné cette image le 13/12/2026 (« remplace ce bandeau
+    motif de la modal par le bandeau bogolan »). Elle est donc servie TELLE
+    QUELLE, sans retouche : `tiroir-regles-bogolan.webp` est son fichier, et
+    aucun autre écran ne l'utilise — la page Paie garde le sien, qui est un
+    autre dessin.
+    ⚠️ Elle n'a pas de variante « bas ». Une bande de pied qui inverserait le
+       motif se lirait comme un second dessin ; le tiroir garde donc le même,
+       simplement plus court. */
+.ec-cultural-band[data-cultural-motif='tiroir-bogolan'] {
+  background-image: url('/images/tiroir-regles-bogolan.webp');
+  background-color: var(--charte-tissu);
+}
+
 /* Overtime: a finer vector band; other page identities keep their own sizes. */
 .ec-cultural-top[data-cultural-motif='aso-oke'] { height: 40px; }
 .ec-cultural-bottom[data-cultural-motif='aso-oke'] { height: 24px; }

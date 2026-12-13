@@ -887,8 +887,36 @@
   margin: 0;
   min-width: 0;
 }
+/*  ═══ LE BANDEAU DU TIROIR PREND LE BOGOLAN (13/12/2026) ═══
+    Demande du fondateur, capture à l'appui : le bandeau plat qui ouvre les
+    « Règles de calcul » détonnait. Il prend donc le motif de la maison —
+    `paie-bogolan-haut.webp` en haut, `paie-bogolan-bas.webp` en bas, les deux
+    images déjà approuvées et déjà servies par la page Paie.
+
+    ⚠️ POURQUOI UNE HAUTEUR PROPRE AU TIROIR, ET PAS LES 40 px DE LA PAGE.
+       Le tiroir n'est pas l'écran : c'est une planche de 720 px qui contient un
+       formulaire de huit réglages. À 40 px, le motif mange deux réglages ; à
+       28 px, il signe sans pousser. La bande du bas garde 12 px — c'est un
+       liseré, pas un cadre.
+    ⚠️ LE MOTIF EST DÉJÀ « sticky » PAR CONSTRUCTION : il est frère du corps
+       défilant, pas dedans. Il reste donc en haut quand le formulaire défile —
+       ce que la capture du 27/11 reprochait à la version d'avant. */
+/*  ⚠️ LA HAUTEUR SEULE EST ÉCRITE ICI. L'image vient de `PageCulturalBand.css`
+    (`[data-cultural-motif='bogolan']`), qui la sert déjà à la page Paie : la
+    recopier ici donnerait deux sources pour un même dessin, et la seconde
+    deviendrait fausse le jour où l'image change. */
+/*  ⚠️ L'IMAGE VIENT DE `PageCulturalBand.css` (motif `tiroir-bogolan`) ; ici on
+    ne règle que la HAUTEUR, et elle est propre au tiroir : c'est une planche de
+    720 px qui contient huit réglages, pas un écran. À la hauteur de la page
+    (40 px), le motif mangerait deux champs.
+    ⚠️ `background-size: auto 100%` : la bande fournie mesure 46 px de haut
+    pour 1 243 px de large. Étirée à la largeur du tiroir, elle se tasserait ;
+    ajustée à la hauteur, elle se répète et garde ses proportions. */
 .ot-drawer > .ec-cultural-top {
   height: 28px;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+  background-position: left center;
 }
 .ot-drawer > .ec-cultural-bottom {
   height: 12px;
@@ -905,6 +933,43 @@
       touchaient la règle de trois du haut et les bords du tiroir, collés l'un
       à l'autre par le seul blanc du JSX. */
 .ot-rules-header,
+/*  ═══ L'AVIS DE SAUVEGARDE — DANS LE TIROIR, JAMAIS DERRIÈRE ═══
+    Défaut du 13/12/2026 : les refus partaient en toast, et un toast s'affiche
+    dans la couche du document, donc SOUS une `<dialog>` modale. On voyait une
+    tache floue à travers le voile. Ici, l'avis est un étage du tiroir : il
+    pousse le pied et reste net.
+    ⚠️ Le succès n'est pas vert et l'échec n'est pas rouge : la charte réserve
+    le rouge à la destruction (C7), et un refus de plancher n'est pas une
+    destruction — c'est la loi. Le succès prend la sarcelle, le refus prend
+    l'encre et son mot (« Rien n'a été enregistré »). Aucun état ne tient à la
+    seule couleur. */
+.ot-rules-avis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--charte-espace-2);
+  margin: 0 var(--charte-espace-5) var(--charte-espace-3);
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border: var(--ot-trait) solid currentcolor;
+  border-radius: var(--charte-rayon-champ);
+}
+.ot-rules-avis--refus {
+  color: var(--ot-text);
+  background: var(--ot-lavis);
+}
+.ot-rules-avis--succes {
+  color: var(--charte-succes);
+  background: var(--ot-surface);
+}
+.ot-rules-avis-titre {
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+}
+.ot-rules-avis-raison {
+  font-size: var(--charte-taille-micro);
+  color: var(--ot-text);
+}
+
 .ot-rules-footer {
   display: flex;
   align-items: center;
@@ -1013,6 +1078,25 @@
   color: var(--ot-muted);
   line-height: 1.5;
   margin: 0;
+}
+
+/*  ⚖️ LA BORNE LÉGALE, SOUS LE CHAMP QUI LA PORTE.
+    Elle se pose sous le taux, là où le chiffre se tape : une note en bas de
+    tiroir ne serait lue qu'après l'erreur. Le chiffre est en encre (c'est un
+    fait du pays, pas une remarque), le mot reste en douce. */
+.ot-plancher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-1);
+}
+.ot-plancher-borne {
+  color: var(--ot-text);
+  font-weight: 700;
+}
+.ot-plancher-absent {
+  /*  ⚠️ Aucun pays de repli : l'absence de taux est dite, pas comblée. */
+  color: var(--ot-muted);
+  font-style: italic;
 }
 /*  Un champ, c'est son étiquette, son cadre et sa note, collés. Les trois
     vivaient en `style={…}` à trois endroits différents du JSX ; les voici en

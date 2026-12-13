@@ -57,6 +57,7 @@ import {
 } from '../utils/overtimePresentation'
 import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
+import { verifierConformiteMajorations, messageNonConformite } from '../lib/conformiteMajorations'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { baremeDuSocle } from '../services/baremeDuSocle'
 import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaires'
@@ -74,7 +75,6 @@ import BlocAccesRefuse from '../components/BlocAccesRefuse'
 import FeatureService, { FEATURES } from '../services/featureService'
 import HolidayService from '../services/holidayService'
 import { Settings, Save, X, Lock, Info } from 'lucide-react'
-import toast from 'react-hot-toast'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 
 /*  ⚠️ « BJ » ne se lit pas « Bénin » dans un en-tête. La demande du
@@ -131,6 +131,65 @@ export default function HeuresSupplementaires() {
   /*  🚧 ROUND 185 — le plafond journalier du PAYS de l'entreprise affichée.
       ⚠️ `null` = ce pays n'en déclare pas : l'écran le dit au lieu d'inventer.
          Jamais un 8 ou un 12 de repli (voir services/plafondJournalierPays.js). */
+  /*  ⚖️ LE PLANCHER LÉGAL DES MAJORATIONS — le même module que le service qui
+      refuse une sauvegarde. Ici, il sert à MONTRER : sous quel chiffre on ne
+      peut pas descendre, et pourquoi. Un écran qui laisse saisir 10 % puis
+      refuse à l'enregistrement n'apprend rien à personne : il faut que le
+      plancher soit lisible AVANT la saisie, et que le champ le porte.
+      ⚠️ Aucun chiffre n'est écrit dans ce fichier : les quatre planchers
+      viennent de la fiche pays (art. 147 : 12 / 35 / 50 / 50 au Bénin). */
+  const planchersMajorations = (() => {
+    const id = admin?.role === 'super_admin'
+      ? selectedEntrepriseId
+      : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+    const ent = (entreprises || []).find((e) => e.id === id)
+    if (!ent?.country_code) return null
+    const controle = verifierConformiteMajorations({
+      pays: ent.country_code,
+      reglages: settingsForm,
+    })
+    if (!controle.disponible) return null
+    /*  ⚠️ `verifierConformiteMajorations` ne rend que les MANQUEMENTS : il ne
+        dit pas quel est le plancher d'un champ encore conforme. On relit donc
+        les planchers par les règles du pays — même source, même article. */
+    const regles = reglesPays(ent.country_code, DOMAINE_HS)
+    /*  Les quatre clés du formulaire, dans la langue de la fiche pays. */
+    const CLE_PAR_CHAMP = {
+      rate_normal: 'majoration_41_48',
+      rate_major: 'majoration_au_dela_48',
+      rate_sunday: 'majoration_dimanche_ferie_jour',
+      rate_holiday: 'majoration_dimanche_ferie_jour',
+    }
+    const plancher = (champ) => {
+      const r = regles.find((x) => x.cle === CLE_PAR_CHAMP[champ])
+      if (!r || !Number.isFinite(Number(r.valeur))) return null
+      return { valeur: Number(r.valeur), article: r.article || null }
+    }
+    return { pays: ent.country_code, manquements: controle.manquements, plancher }
+  })()
+
+  /*  ⚖️ LA PHRASE SOUS CHAQUE TAUX — elle dit la BORNE, pas la politesse.
+      Avant : « Premières heures sup ». Elle ne disait pas ce qu'on ne peut pas
+      franchir, donc l'écran laissait saisir 10 % et le service refusait après
+      coup. Un refus qui arrive après la saisie n'apprend rien ; ici, la borne
+      est lisible à l'endroit où le chiffre se tape, avec son article. */
+  const PlancherDuChamp = ({ plancher, dit }) => (
+    <span className="ot-aide ot-plancher">
+      <span>{dit}</span>
+      {plancher ? (
+        <strong className="ot-plancher-borne">
+          · minimum légal {plancher.valeur} %{plancher.article ? ` (${plancher.article})` : ''}
+        </strong>
+      ) : (
+        /*  ⚠️ Un pays muet ne reçoit pas de plancher inventé : on le DIT. */
+        <span className="ot-plancher-absent">· ce pays ne fixe pas de taux</span>
+      )}
+    </span>
+  )
+
+  /*  Le plancher d'UN champ, pour le `min` de son input et pour sa phrase. */
+  const plancherDuChamp = (champ) => planchersMajorations?.plancher(champ) || null
+
   const plafondPays = (() => {
     const id = admin?.role === 'super_admin'
       ? selectedEntrepriseId
@@ -358,6 +417,10 @@ export default function HeuresSupplementaires() {
     setDiagnostic(null)
     setOvertimeSettings(null)
     setSettingsForm({})
+    /*  ⚠️ L'AVIS MEURT AVEC L'ENTREPRISE. Il décrivait un enregistrement sur
+        l'entreprise qu'on quitte : le laisser passer sur la suivante ferait
+        lire « Enregistré » à quelqu'un qui n'a rien enregistré. */
+    setAvisReglages(null)
     const checkAccess = async () => {
       if (!admin) return
       const enterpriseId =
@@ -666,6 +729,37 @@ export default function HeuresSupplementaires() {
   }
 
   // Save settings
+  /*  ⚠️ L'AVIS DE SAUVEGARDE VIT DANS LE TIROIR, PAS DANS UN TOAST.
+      Défaut vu le 13/12/2026 : les refus partaient en `toast` (`top-center`,
+      z-index de la bibliothèque) et le tiroir des règles est une `<dialog>`
+      modale, peinte dans la couche supérieure du navigateur. Le message
+      s'affichait DONC DERRIÈRE la modal — visible à travers le voile, illisible
+      par-dessus. Un message que l'utilisateur ne voit pas n'est pas un message.
+      Ici, l'avis est rendu DANS le corps du tiroir, au-dessus du pied, et il
+      porte trois choses : ce qui n'a pas été enregistré, pourquoi, et quoi
+      corriger. Il porte aussi la réussite — parce que « ça a marché » est
+      exactement la question qu'on se pose après avoir cliqué.
+      ⚠️ `role="alert"` : un refus doit être annoncé, pas seulement peint. */
+  const [avisReglages, setAvisReglages] = useState(null)
+  /*  L'avis meurt avec la saisie qui l'a fait naître : corriger le champ
+      efface le reproche. Un message qui reste après la correction fait douter
+      de la correction elle-même — et un « Enregistré » qui survit à une
+      nouvelle frappe décrirait un état qui n'est plus vrai.
+      ⚠️ On ne met PAS l'avis dans un `useEffect` sur le formulaire : un effet
+      s'exécute après le rendu, donc un clic de sauvegarde suivi d'un rendu
+      aurait effacé son propre message. L'effacement est un GESTE, écrit là où
+      la frappe a lieu. */
+  const setSettingsFormEtEffacerAvis = (maj) => {
+    setAvisReglages(null)
+    setSettingsForm(maj)
+  }
+
+  /*  Un refus renvoie au CHAMP, pas au tiroir : la personne doit relire la
+      ligne que le pays refuse, sans la chercher. */
+  useEffect(() => {
+    if (avisReglages?.champ) document.getElementById(avisReglages.champ)?.focus()
+  }, [avisReglages])
+
   const handleSaveSettings = async () => {
     const enterpriseId =
       admin.role === 'super_admin'
@@ -673,7 +767,11 @@ export default function HeuresSupplementaires() {
         : admin.selectedEnterprise?.id || admin.enterprise_id
 
     if (!enterpriseId || enterpriseId === 'all') {
-      toast.error('Sélectionnez une entreprise')
+      setAvisReglages({
+        ton: 'refus',
+        titre: 'Rien n’a été enregistré',
+        raison: 'Aucune entreprise n’est sélectionnée : les réglages s’enregistrent entreprise par entreprise.',
+      })
       return
     }
 
@@ -694,9 +792,11 @@ export default function HeuresSupplementaires() {
             settingsForm[key] > max),
       )
     ) {
-      toast.error(
-        'Vérifiez les valeurs : taux strictement positifs et palier entre 0,5 et 8 heures.',
-      )
+      setAvisReglages({
+        ton: 'refus',
+        titre: 'Rien n’a été enregistré',
+        raison: 'Vérifiez les valeurs : les taux doivent être strictement positifs, et le palier compris entre 0,5 et 8 heures.',
+      })
       return
     }
     /*  🚧 LE PLAFOND JOURNALIER — validé AVANT d'atteindre la base.
@@ -709,14 +809,27 @@ export default function HeuresSupplementaires() {
         && settingsForm.plafond_journalier_heures !== '') {
       const demande = Number(settingsForm.plafond_journalier_heures)
       if (!Number.isFinite(demande) || demande <= 0) {
-        toast.error('Le plafond journalier doit être un nombre d’heures strictement positif.')
+        setAvisReglages({
+          ton: 'refus',
+          titre: 'Rien n’a été enregistré',
+          raison: 'Le plafond journalier doit être un nombre d’heures strictement positif.',
+          champ: 'ot-plafond_journalier_heures',
+        })
         return
       }
       const resolu = resoudrePlafondJournalier(
         plafondPays ? (entreprises.find((e) => e.id === enterpriseId)?.country_code || null) : null,
         demande,
       )
-      if (resolu.refus) toast.error(resolu.refus.motif)
+      if (resolu.refus) {
+        setAvisReglages({
+          ton: 'refus',
+          titre: 'Rien n’a été enregistré',
+          raison: resolu.refus.motif,
+          champ: 'ot-plafond_journalier_heures',
+        })
+        return
+      }
     }
 
     //  Une case cochée sans seuil valide produirait une alerte fantôme : on
@@ -724,9 +837,12 @@ export default function HeuresSupplementaires() {
     if (settingsForm.alerte_hebdo_activee === true) {
       const seuil = Number(settingsForm.weekly_threshold)
       if (!Number.isFinite(seuil) || seuil <= 0 || seuil > 168) {
-        toast.error(
-          'Indiquez un seuil hebdomadaire entre 1 et 168 heures pour activer l’alerte.',
-        )
+        setAvisReglages({
+          ton: 'refus',
+          titre: 'Rien n’a été enregistré',
+          raison: 'Indiquez un seuil hebdomadaire entre 1 et 168 heures pour activer l’alerte.',
+          champ: 'ot-weekly_threshold',
+        })
         return
       }
     }
@@ -760,21 +876,34 @@ export default function HeuresSupplementaires() {
       //  On affiche le chiffre saisi, le plancher, et la source — jamais
       //  « erreur lors de la sauvegarde », qui ferait croire à un bug.
       if (resultat && resultat.ok === false) {
-        if (resultat.motif === 'sous_plancher_legal') {
-          toast.error(resultat.message, { duration: 9000 })
-        } else {
-          toast.error(resultat.message || 'Sauvegarde refusée.')
-        }
+        setAvisReglages({
+          ton: 'refus',
+          titre: 'Rien n’a été enregistré',
+          raison: resultat.message || 'La sauvegarde a été refusée.',
+          /*  ⚖️ Un refus de plancher renvoie au champ fautif, pas au tiroir
+              entier : la personne doit relire LA ligne que le pays refuse. */
+          champ: resultat.motif === 'sous_plancher_legal' ? 'ot-rate_normal' : null,
+        })
         return
       }
 
-      toast.success('Paramètres sauvegardés')
+      /*  ⚠️ LA RÉUSSITE RESTE DANS LE TIROIR, PUIS LE TIROIR SE FERME.
+          On ne ferme plus l'écran sur un silence : l'avis dit « enregistré »,
+          et c'est LUI qu'on lit avant que la fenêtre ne parte. Le tiroir se
+          ferme ensuite, une fois la phrase lue — un écran qui se referme
+          instantanément réussit exactement comme il échoue : sans un mot. */
+      setAvisReglages({
+        ton: 'succes',
+        titre: 'Enregistré',
+        raison: 'Les réglages de calcul sont enregistrés pour cette entreprise.',
+      })
       setOvertimeSettings({ ...settingsForm })
-      setShowSettingsModal(false)
     } catch {
-      toast.error(
-        'Erreur lors de la sauvegarde. Vos modifications sont conservées.',
-      )
+      setAvisReglages({
+        ton: 'refus',
+        titre: 'Rien n’a été enregistré',
+        raison: 'Erreur réseau pendant l’enregistrement. Vos modifications sont conservées : rien n’est perdu, il faut réessayer.',
+      })
     } finally {
       setSavingSettings(false)
     }
@@ -1207,7 +1336,7 @@ export default function HeuresSupplementaires() {
                   laisse écrire n'est pas une protection, c'est une impasse.
                   ⚠️ `viewer` reste dehors : aucune écriture ne lui est due. */
               canEdit={['super_admin', 'admin', 'manager'].includes(admin?.role)}
-              onSettings={() => setShowSettingsModal(true)}
+              onSettings={() => { setAvisReglages(null); setShowSettingsModal(true) }}
               />
           </>
         )}
@@ -1287,7 +1416,7 @@ export default function HeuresSupplementaires() {
                       placeholder={String(plafondPays.valeur)}
                       value={settingsForm.plafond_journalier_heures ?? ''}
                       onChange={(e) =>
-                        setSettingsForm({
+                        setSettingsFormEtEffacerAvis({
                           ...settingsForm,
                           plafond_journalier_heures:
                             e.target.value === '' ? '' : Number(e.target.value),
@@ -1395,7 +1524,7 @@ export default function HeuresSupplementaires() {
                     max="8"
                     value={settingsForm.overtime_major_after_hours ?? 2}
                     onChange={(e) =>
-                      setSettingsForm({
+                      setSettingsFormEtEffacerAvis({
                         ...settingsForm,
                         overtime_major_after_hours:
                           e.target.value === '' ? '' : Number(e.target.value),
@@ -1468,13 +1597,17 @@ export default function HeuresSupplementaires() {
                   </label>
                   <input
                     id="ot-rate_normal"
-                    min="0.01"
+                    /*  ⚖️ LE PLANCHER DU PAYS EST LA BORNE BASSE DU CHAMP.
+                        Le navigateur refuse alors 10 % avant même l'appel au
+                        service — et `handleSaveSettings` le refuse de toute façon,
+                        par le MÊME module. Le chiffre vient de la fiche pays. */
+                    min={plancherDuChamp('rate_normal')?.valeur ?? 0.01}
                     step="0.01"
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_normal ?? 25}
                     onChange={(e) =>
-                      setSettingsForm({
+                      setSettingsFormEtEffacerAvis({
                         ...settingsForm,
                         rate_normal:
                           e.target.value === '' ? '' : Number(e.target.value),
@@ -1482,7 +1615,8 @@ export default function HeuresSupplementaires() {
                     }
                     className="ot-champ-cadre"
                   />
-                  <span className="ot-aide">Premières heures sup</span>
+                  <PlancherDuChamp plancher={plancherDuChamp('rate_normal')}
+                    dit="Premières heures supplémentaires" />
                 </div>
                 <div className="ot-champ">
                   <label className="ot-etiquette" htmlFor="ot-rate_major">
@@ -1490,13 +1624,17 @@ export default function HeuresSupplementaires() {
                   </label>
                   <input
                     id="ot-rate_major"
-                    min="0.01"
+                    /*  ⚖️ LE PLANCHER DU PAYS EST LA BORNE BASSE DU CHAMP.
+                        Le navigateur refuse alors 10 % avant même l'appel au
+                        service — et `handleSaveSettings` le refuse de toute façon,
+                        par le MÊME module. Le chiffre vient de la fiche pays. */
+                    min={plancherDuChamp('rate_major')?.valeur ?? 0.01}
                     step="0.01"
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_major ?? 50}
                     onChange={(e) =>
-                      setSettingsForm({
+                      setSettingsFormEtEffacerAvis({
                         ...settingsForm,
                         rate_major:
                           e.target.value === '' ? '' : Number(e.target.value),
@@ -1504,9 +1642,8 @@ export default function HeuresSupplementaires() {
                     }
                     className="ot-champ-cadre"
                   />
-                  <span className="ot-aide">
-                    Après {settingsForm.overtime_major_after_hours ?? 2}h sup
-                  </span>
+                  <PlancherDuChamp plancher={plancherDuChamp('rate_major')}
+                    dit={`Après ${settingsForm.overtime_major_after_hours ?? 2} h sup`} />
                 </div>
               </div>
             </div>
@@ -1522,13 +1659,17 @@ export default function HeuresSupplementaires() {
                   </label>
                   <input
                     id="ot-rate_sunday"
-                    min="0.01"
+                    /*  ⚖️ LE PLANCHER DU PAYS EST LA BORNE BASSE DU CHAMP.
+                        Le navigateur refuse alors 10 % avant même l'appel au
+                        service — et `handleSaveSettings` le refuse de toute façon,
+                        par le MÊME module. Le chiffre vient de la fiche pays. */
+                    min={plancherDuChamp('rate_sunday')?.valeur ?? 0.01}
                     step="0.01"
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_sunday ?? 100}
                     onChange={(e) =>
-                      setSettingsForm({
+                      setSettingsFormEtEffacerAvis({
                         ...settingsForm,
                         rate_sunday:
                           e.target.value === '' ? '' : Number(e.target.value),
@@ -1536,6 +1677,8 @@ export default function HeuresSupplementaires() {
                     }
                     className="ot-champ-cadre"
                   />
+                  <PlancherDuChamp plancher={plancherDuChamp('rate_sunday')}
+                    dit="Dimanche" />
                 </div>
                 <div className="ot-champ">
                   <label className="ot-etiquette" htmlFor="ot-rate_holiday">
@@ -1543,13 +1686,17 @@ export default function HeuresSupplementaires() {
                   </label>
                   <input
                     id="ot-rate_holiday"
-                    min="0.01"
+                    /*  ⚖️ LE PLANCHER DU PAYS EST LA BORNE BASSE DU CHAMP.
+                        Le navigateur refuse alors 10 % avant même l'appel au
+                        service — et `handleSaveSettings` le refuse de toute façon,
+                        par le MÊME module. Le chiffre vient de la fiche pays. */
+                    min={plancherDuChamp('rate_holiday')?.valeur ?? 0.01}
                     step="0.01"
                     disabled={savingSettings}
                     type="number"
                     value={settingsForm.rate_holiday ?? 100}
                     onChange={(e) =>
-                      setSettingsForm({
+                      setSettingsFormEtEffacerAvis({
                         ...settingsForm,
                         rate_holiday:
                           e.target.value === '' ? '' : Number(e.target.value),
@@ -1557,6 +1704,8 @@ export default function HeuresSupplementaires() {
                     }
                     className="ot-champ-cadre"
                   />
+                  <PlancherDuChamp plancher={plancherDuChamp('rate_holiday')}
+                    dit="Jour férié" />
                 </div>
               </div>
               <label className="ot-bascule">
@@ -1565,7 +1714,7 @@ export default function HeuresSupplementaires() {
                   type="checkbox"
                   checked={settingsForm.include_weekends || false}
                   onChange={(e) =>
-                    setSettingsForm({
+                    setSettingsFormEtEffacerAvis({
                       ...settingsForm,
                       include_weekends: e.target.checked,
                     })
@@ -1597,7 +1746,7 @@ export default function HeuresSupplementaires() {
                     type="number"
                     value={settingsForm.weekly_threshold ?? ''}
                     onChange={(e) =>
-                      setSettingsForm({
+                      setSettingsFormEtEffacerAvis({
                         ...settingsForm,
                         weekly_threshold:
                           e.target.value === '' ? '' : Number(e.target.value),
@@ -1614,7 +1763,7 @@ export default function HeuresSupplementaires() {
                   type="checkbox"
                   checked={settingsForm.alerte_hebdo_activee === true}
                   onChange={(e) =>
-                    setSettingsForm({
+                    setSettingsFormEtEffacerAvis({
                       ...settingsForm,
                       alerte_hebdo_activee: e.target.checked,
                     })
@@ -1631,6 +1780,22 @@ export default function HeuresSupplementaires() {
             </div>
           </div>
 
+          {/*  ⚠️ L'AVIS EST DANS LE CORPS, PAS DANS UN TOAST.
+              Voir l'en-tête de `avisReglages` : la bibliothèque de toasts
+              s'affiche SOUS une `<dialog>` modale, donc derrière le voile.
+              Ce bloc-ci est dans le flux du tiroir : il pousse le pied d'une
+              ligne au lieu de flotter, et il reste lisible tant qu'on ne
+              touche à rien. */}
+          {avisReglages && (
+            <div
+              className={`ot-rules-avis ot-rules-avis--${avisReglages.ton}`}
+              role={avisReglages.ton === 'refus' ? 'alert' : 'status'}
+            >
+              <span className="ot-rules-avis-titre">{avisReglages.titre}</span>
+              <span className="ot-rules-avis-raison">{avisReglages.raison}</span>
+            </div>
+          )}
+
           <div className="ot-rules-footer">
             {/*  Le kit ne connaît qu'une seule espèce de bouton — l'argile pleine.
                 « Annuler » n'a donc pas le droit d'être un troisième objet : il
@@ -1641,17 +1806,30 @@ export default function HeuresSupplementaires() {
               onClick={() => setShowSettingsModal(false)}
               className="ch-btn-contour"
             >
-              Annuler
+              {avisReglages?.ton === 'succes' ? 'Fermer' : 'Annuler'}
             </button>
-            {/*  LA PLEINE DE L'ÉCRAN est ici : c'est le seul geste qui écrit. */}
-            <button
-              className="ch-btn-pleine"
-              onClick={handleSaveSettings}
-              disabled={savingSettings}
-            >
-              <Save size={16} />
-              {savingSettings ? 'Sauvegarde...' : 'Sauvegarder'}
-            </button>
+            {/*  LA PLEINE DE L'ÉCRAN est ici : c'est le seul geste qui écrit.
+                ⚠️ Elle DISPARAÎT une fois enregistré. La laisser sous un avis
+                « Enregistré » inviterait à cliquer une seconde fois sur une
+                écriture qui a déjà eu lieu — et le doute sur « est-ce que ça a
+                marché ? » revient par un bouton, pas par une phrase. */}
+            {avisReglages?.ton === 'succes' ? (
+              <button
+                className="ch-btn-pleine"
+                onClick={() => setShowSettingsModal(false)}
+              >
+                Fermer
+              </button>
+            ) : (
+              <button
+                className="ch-btn-pleine"
+                onClick={handleSaveSettings}
+                disabled={savingSettings}
+              >
+                <Save size={16} />
+                {savingSettings ? 'Sauvegarde…' : 'Sauvegarder'}
+              </button>
+            )}
           </div>
         </OvertimeRulesDrawer>
       )}
