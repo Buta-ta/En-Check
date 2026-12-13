@@ -9,7 +9,7 @@
 //     autour d'une grille, c'est **la planche de Paie** : le tissu fait le
 //     tour, et dedans il y a DEUX ÉTAGES séparés par la bande de colle —
 //     le haut (retour, marque, titre au double feutre, pays, entreprise) et le
-//     bas (rubrique, étape, modules). Le tout n'est qu'un seul bloc.
+//     bas (la période, les modules). Le tout n'est qu'un seul bloc.
 //
 //     Donc : on ne réinvente pas un bento. On reprend l'anatomie de
 //     `PaieWorkspace` (`pw-cadre` + `ec-cultural-cadre`), qui est déjà le
@@ -41,7 +41,7 @@ import './EnTeteBento.css'
  * @param {Object} [entreprise] l'entreprise active, pour la pastille et le nom
  * @param {Object} [action]     { libelle, icone, onClick, desactive }
  * @param {Object} [retour]     { onClick } — par défaut, l'historique
- * @param {Object} [sous]       l'étage du bas : { rubrique:{section,label}, etape:{rang,sur,suivante}, modules }
+ * @param {Object} [sous]       l'étage du bas : { modules }
  */
 export default function EnTeteBento({
   titre,
@@ -131,55 +131,29 @@ export default function EnTeteBento({
           </div>
         </header>
 
-        {/* ═══ ÉTAGE DU BAS ═══ */}
-        {(sous || detail) && (
+        {/* ═══ ÉTAGE DU BAS ═══
+            ⚠️ DEUX CHOSES ONT ÉTÉ RETIRÉES ICI LE 13/12/2026, SUR DEMANDE :
+               le cartouche « Vue d'ensemble » et le bloc « Étape 1 sur 1 ·
+               toutes les rubriques sont ici ». Tous deux étaient recopiés de
+               Paie, où ils ont un sens : sept rubriques, donc une étape et une
+               suite. Sur cet écran, il n'y a qu'une page — « 1 sur 1 » et
+               « toutes les rubriques sont ici » ne disaient rien que la page
+               ne dise déjà. Le cartouche répétait par ailleurs le mot du
+               titre. Ce qui reste est ce qui apprend quelque chose : la
+               période, et les modules réellement ouverts. */}
+        {(detail || sous?.modules) && (
           <div className="eb-rubrique">
-            {sous?.rubrique && (
-              /*
-                ⚠️ LA RUBRIQUE EST UN TAMPON, PAS UN MENU — ici.
-                Dans Paie, ce bouton ouvre une liste : il y a sept rubriques et
-                sept écrans. Sur les heures supplémentaires, il n'y a qu'une
-                page : un tampon qui ressemble à un menu mais n'ouvre rien
-                serait un contrôle mort. Le cadre à contour d'encre et le
-                chevron sont donc retirés ; le cartouche, lui, reste.
-              */
-              <span className="eb-rubrique-cartouche">
-                {/*  ⚠️ L'ÉYEBROW N'EST PAS OBLIGATOIRE.
-                    Dans Paie il dit la SECTION (« Bulletins ») et le fort dit
-                    l'onglet (« Préparation ») — deux mots, deux niveaux. Ici il
-                    n'y a qu'un niveau : afficher « Vue d'ensemble » deux fois,
-                    l'un au-dessus de l'autre, ne dirait rien de plus. */}
-                {sous.rubriqueSection && (
-                  <span className="eb-eyebrow">{sous.rubriqueSection}</span>
-                )}
-                <strong>{sous.rubrique}</strong>
-              </span>
-            )}
+            {detail && <span className="eb-detail">{detail}</span>}
 
-            {sous?.etape && (
-              <span className="eb-etape">
-                <strong>
-                  Étape {sous.etape.rang} sur {sous.etape.sur}
-                </strong>
-                <span>{sous.etape.suivante}</span>
-                <span className="eb-jauge" aria-hidden="true">
-                  <i style={{ width: `${Math.round((sous.etape.rang / sous.etape.sur) * 100)}%` }} />
+            {sous?.modules && (
+              <div className="eb-etat">
+                <span className="eb-eyebrow">Modules actifs</span>
+                <span className="eb-badge" title="Modules ouverts pour cette entreprise">
+                  <i aria-hidden="true" />
+                  {sous.modules}
                 </span>
-              </span>
+              </div>
             )}
-
-            <div className="eb-droite-bas">
-              {detail && <span className="eb-detail">{detail}</span>}
-              {sous?.modules && (
-                <div className="eb-etat">
-                  <span className="eb-eyebrow">Modules actifs</span>
-                  <span className="eb-badge" title="Modules ouverts pour cette entreprise">
-                    <i aria-hidden="true" />
-                    {sous.modules}
-                  </span>
-                </div>
-              )}
-            </div>
           </div>
         )}
       </div>

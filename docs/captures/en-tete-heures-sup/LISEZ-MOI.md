@@ -102,3 +102,23 @@ Le tissu n'est **pas** recopié : il vient de `PageCulturalBand`, avec
 (`public/images/paie-bogolan-haut.webp`), les **vraies polices**
 (`public/fonts`, décompressées), et les textes réellement passés au composant.
 La pose est reconstruite en pixels : pas de navigateur ici.
+
+
+---
+
+## 13/12/2026 (3) — la rubrique et l'étape sont retirées
+
+Demande : « enlève ces infos : Vue d'ensemble, Étape 1 sur 1, toutes les
+rubriques sont ici ».
+
+| Retiré | Pourquoi c'était là | Pourquoi ça part |
+|---|---|---|
+| le cartouche « Vue d'ensemble » | recopié de Paie, où il nomme la rubrique ouverte parmi sept | ici il n'y a qu'une page, et il répétait le mot du titre |
+| « Étape 1 sur 1 » | recopié de Paie (« 1 sur 8 ») | une étape unique n'est pas une étape |
+| « toutes les rubriques sont ici » | la suite promise par Paie | il n'y a pas de suite |
+
+Ce qui **reste** dans l'étage du bas : la période (`BÉNIN · 13 DÉCEMBRE 2026`)
+et le tampon des modules réellement ouverts.
+
+Deux tests tiennent le retrait : les textes ne s'affichent plus **même si on
+repasse les props d'avant** au composant, et l'écran ne les lui passe plus.

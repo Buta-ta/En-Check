@@ -125,3 +125,39 @@ it('⚠️ l’écran ne remonte plus `PageHeader` ni un bandeau isolé', () => 
   expect(page).toContain('<EnTeteBento')
   expect(page).toContain('<EnTeteBento')
 })
+
+it('⚠️ ne réintroduit pas la rubrique ni l’étape — retirées le 13/12/2026', () => {
+  /*  ⚠️ CE QUE LE RESPONSABLE A RETIRÉ, MOT POUR MOT : « Vue d'ensemble »,
+   *     « Étape 1 sur 1 », « toutes les rubriques sont ici ».
+   *
+   *     Ces trois textes étaient recopiés de Paie, où ils ont un sens : sept
+   *     rubriques, donc une étape et une suite. Sur cet écran il n'y a qu'une
+   *     page, et ils ne disaient rien que la page ne dise déjà. Le cartouche
+   *     répétait même le mot du titre.
+   *
+   *     Le test tient les deux côtés : les textes partent, ET le composant ne
+   *     doit pas les rendre par accident si on lui repasse les props d'avant.
+   */
+  const html = rendre({
+    titre: 'Heures supplémentaires',
+    detail: 'Bénin · 13 décembre 2026',
+    sous: { rubrique: 'Vue d’ensemble', etape: { rang: 1, sur: 1, suivante: 'X' }, modules: 'Heures supplémentaires' },
+  })
+  expect(html).not.toContain('Vue d’ensemble')
+  expect(html).not.toContain('Étape')
+  expect(html).not.toContain('sur 1')
+  expect(html).not.toContain('eb-rubrique-cartouche')
+  expect(html).not.toContain('eb-etape')
+  expect(html).not.toContain('eb-jauge')
+  //  ce qui reste : la période, et le module réellement ouvert
+  expect(html).toContain('Bénin · 13 décembre 2026')
+  expect(html).toContain('Heures supplémentaires')
+  expect(html).toContain('Modules actifs')
+})
+
+it('⚠️ l’écran ne passe plus de rubrique ni d’étape au composant', () => {
+  const page = lire('pages/HeuresSupplementaires.jsx')
+  expect(page).not.toContain("rubrique: '")
+  expect(page).not.toMatch(/etape:\s*\{/)
+  expect(page).toContain("sous={{ modules: 'Heures supplémentaires' }}")
+})
