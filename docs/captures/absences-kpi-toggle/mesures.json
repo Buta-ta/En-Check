@@ -1,0 +1,57 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": false,
+      "topAvant": 301.53125,
+      "topApres": 143,
+      "espaceLibere": 158.53125,
+      "hauteurKpi": 154.53125,
+      "rechargement": true,
+      "clavier": true,
+      "retourOnglet": true,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": true,
+      "topAvant": 301.53125,
+      "topApres": 143,
+      "espaceLibere": 158.53125,
+      "hauteurKpi": 154.53125,
+      "rechargement": true,
+      "clavier": true,
+      "retourOnglet": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dark": false,
+      "topAvant": 1275.84375,
+      "topApres": 295,
+      "espaceLibere": 980.84375,
+      "hauteurKpi": 976.84375,
+      "rechargement": true,
+      "clavier": true,
+      "retourOnglet": true,
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "dark": false,
+      "topAvant": 1340.75,
+      "topApres": 322,
+      "espaceLibere": 1018.75,
+      "hauteurKpi": 1014.75,
+      "rechargement": true,
+      "clavier": true,
+      "retourOnglet": true,
+      "overflow": false
+    }
+  ],
+  "pageErrors": []
+}

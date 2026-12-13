@@ -86,3 +86,25 @@ Chromium : souris et Entrée/Espace, dates/employé dans le vrai formulaire,
 Échap, détail, dépliage, trois modes ; clair/sombre 1440 px et mobile 390 px.
 Preuves et limites : `docs/captures/absences-cases-declaration/`.
 Audit charte strict NON CONFORME ; JSON identique à la base `fb6442b` hors date.
+
+## Toggle des KPI — demande validée le 15/10/2026
+
+Un seul interrupteur près d’Export dans la chemise, pour afficher/masquer les
+sept KPI ensemble. Le dernier choix est conservé dans le stockage local du
+navigateur, avec affichage par défaut. Masquer retire toute la poutre et son
+espace ; les alertes, filtres et calendrier restent accessibles et remontent.
+Pas de modification des chiffres, des droits ou des autres sections. Clavier,
+clair/sombre, mobile et stockage indisponible à vérifier.
+
+### Résultat — toggle des KPI
+
+Interrupteur juste avant Export, libellé affichés/masqués, `aria-checked` et
+`aria-controls`. Poutre entière masquée via hidden/display:none, sans espace
+conservé. Préférence locale restaurée à l'initialisation et sauvegardée ; repli
+en mémoire si stockage bloqué. Pas de changement de chiffres ni de backend.
+90 tests verts, build réussi, ESLint hook/chemise/nouveau test propre.
+Chromium : 1440 clair/sombre, 390 et 320 ; remontée réelle du calendrier,
+rechargement des deux états, Entrée/Espace, onglets et actions conservées.
+Captures et limites : `docs/captures/absences-kpi-toggle/`.
+Charte stricte NON CONFORME ; mêmes résultats qu'à la base `d7e011e`, aucune
+nouvelle valeur d'espacement distincte ni nouvel écart automatique.
