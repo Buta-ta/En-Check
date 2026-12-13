@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   Award,
   Building2,
   Calendar,
+  Camera,
   Clock,
   CreditCard,
   FileText,
@@ -47,6 +48,9 @@ export default function FicheEmployeurModal({
 
   const [activeTab, setActiveTab] = useState('identite')
   const [saving, setSaving] = useState(false)
+  const [photoFile, setPhotoFile] = useState(null)
+  const [photoPreview, setPhotoPreview] = useState(entreprise?.photo_url || entreprise?.logo_url || null)
+  const fileInputRef = useRef(null)
 
   /*  ⚖️ LE PAYS DE L'ENTREPRISE, pas « le Bénin » en dur. Les sections
       spécifiques ne s'affichent que pour country_code = 'BJ'. */
@@ -126,8 +130,48 @@ export default function FicheEmployeurModal({
         photo_url: data.photo_url || data.logo_url || '',
         logo_url: data.logo_url || '',
       })
+      setPhotoPreview(data.photo_url || data.logo_url || null)
     }
   }, [isCreate, entreprise?.id])
+
+  const handlePhotoSelect = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.error('Veuillez sélectionner une image valide')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("L'image est trop volumineuse (max 5 Mo)")
+      return
+    }
+    setPhotoFile(file)
+    const reader = new FileReader()
+    reader.onloadend = () => setPhotoPreview(reader.result)
+    reader.readAsDataURL(file)
+  }
+
+  const handleRemovePhoto = () => {
+    setPhotoPreview(null)
+    setPhotoFile(null)
+    setFormData((prev) => ({ ...prev, photo_url: '', logo_url: '' }))
+  }
+
+  const uploadPhotoIfNeeded = async () => {
+    if (!photoFile) return formData.photo_url || formData.logo_url || null
+    const extension = photoFile.name.split('.').pop() || 'jpg'
+    const safeCode = (formData.code || 'ent').replace(/[^a-zA-Z0-9_-]/g, '')
+    const fileName = `${safeCode}-${Date.now()}.${extension}`
+    const { error } = await supabase.storage
+      .from('photos')
+      .upload(fileName, photoFile, { cacheControl: '3600', upsert: true })
+    if (error) {
+      console.error('Erreur upload photo entreprise:', error)
+      return formData.photo_url || formData.logo_url || null
+    }
+    const { data: urlData } = supabase.storage.from('photos').getPublicUrl(fileName)
+    return urlData?.publicUrl || formData.photo_url || formData.logo_url || null
+  }
 
   const handleSave = async (event) => {
     if (event) event.preventDefault()
@@ -141,7 +185,7 @@ export default function FicheEmployeurModal({
 
     setSaving(true)
     try {
-      const photoUrl = formData.photo_url || formData.logo_url || null
+      const photoUrl = await uploadPhotoIfNeeded()
 
       const payload = {
         name: formData.name.trim() || null,
@@ -222,8 +266,8 @@ export default function FicheEmployeurModal({
           <header className="fiche-v2-header">
             <div className="fiche-v2-header-left">
               <span className="fiche-v2-header-vignette" aria-hidden="true">
-                {formData.photo_url ? (
-                  <img src={formData.photo_url} alt="" />
+                {photoPreview ? (
+                  <img src={photoPreview} alt="" />
                 ) : (
                   initials
                 )}
@@ -257,16 +301,38 @@ export default function FicheEmployeurModal({
                 <div className="fiche-v2-passport-card">
                   <div
                     className="fiche-v2-photo-ring"
-                    onClick={() => canEdit && null}
-                    title={fullNameDisplay}
+                    onClick={() => canEdit && fileInputRef.current?.click()}
+                    title={
+                      canEdit
+                        ? 'Cliquer pour ajouter ou remplacer le logo'
+                        : fullNameDisplay
+                    }
                   >
                     <div className="fiche-v2-photo-inner">
-                      {formData.photo_url ? (
-                        <img src={formData.photo_url} alt={fullNameDisplay} />
+                      {photoPreview ? (
+                        <img src={photoPreview} alt={fullNameDisplay} />
                       ) : (
-                        <User size={28} />
+                        <Camera size={28} />
                       )}
                     </div>
+                    {canEdit && photoPreview && (
+                      <button
+                        type="button"
+                        className="fiche-v2-remove-photo-btn"
+                        onClick={handleRemovePhoto}
+                      >
+                        Retirer le logo
+                      </button>
+                    )}
+                    {canEdit && (
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoSelect}
+                        style={{ display: 'none' }}
+                      />
+                    )}
                   </div>
 
                   <h3 className="fiche-v2-emp-name">{fullNameDisplay}</h3>
@@ -603,18 +669,46 @@ export default function FicheEmployeurModal({
                         />
                         <small>Capital social de l’entreprise.</small>
                       </div>
-                      <div className="fiche-v2-field">
+                      <div className="fiche-v2-field is-full">
                         <label>
                           <User size={13} strokeWidth={2} /> Logo / photo
                         </label>
-                        <input
-                          type="text"
-                          disabled={!canEdit}
-                          value={formData.photo_url}
-                          onChange={(e) => setFormData({ ...formData, photo_url: e.target.value })}
-                          placeholder="URL du logo"
-                        />
-                        <small>Affiché en tête de fiche.</small>
+                        <div
+                          className="fiche-v2-photo-upload"
+                          onClick={() => canEdit && fileInputRef.current?.click()}
+                          title={
+                            canEdit
+                              ? 'Cliquer pour ajouter ou remplacer le logo'
+                              : 'Logo de l’entreprise'
+                          }
+                        >
+                          <div className="fiche-v2-photo-inner">
+                            {photoPreview ? (
+                              <img src={photoPreview} alt="Logo de l’entreprise" />
+                            ) : (
+                              <Camera size={28} />
+                            )}
+                          </div>
+                          {canEdit && photoPreview && (
+                            <button
+                              type="button"
+                              className="fiche-v2-remove-photo-btn"
+                              onClick={handleRemovePhoto}
+                            >
+                              Retirer le logo
+                            </button>
+                          )}
+                          {canEdit && (
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              accept="image/*"
+                              onChange={handlePhotoSelect}
+                              style={{ display: 'none' }}
+                            />
+                          )}
+                        </div>
+                        <small>Affiché en tête de fiche (max 5 Mo).</small>
                       </div>
                     </div>
                   </div>
