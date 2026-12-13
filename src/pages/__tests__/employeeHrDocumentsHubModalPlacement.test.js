@@ -8,5 +8,6 @@ describe('coffre RH entreprise — ouverture en modale depuis Employés', () => 
   it('déclare le coffre comme une route enfant de la page Employés', () => {
     expect(app).toMatch(/<Route path="\/employes" element=\{[\s\S]*?<Employes \/>[\s\S]*?<Route path="coffre-rh" element=\{<EmployeeHrDocumentsHub \/>\} \/>/)
     expect(employes).toContain('<Outlet />')
+    expect(employes).toContain('<FolderOpen size={13} aria-hidden="true" /> Documents RH')
   })
 })

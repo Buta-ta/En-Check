@@ -1569,7 +1569,7 @@ export default function Employes() {
                         <FileText size={13} aria-hidden="true" /> Exporter
                       </button>
                       <button type="button" className="ch-btn-contour" onClick={() => navigate(`/employes/coffre-rh${entrepriseActive?.id ? `?entreprise=${encodeURIComponent(entrepriseActive.id)}` : ''}`)}>
-                        <FolderOpen size={13} aria-hidden="true" /> Coffre RH
+                        <FolderOpen size={13} aria-hidden="true" /> Documents RH
                       </button>
                     </>
                   )}

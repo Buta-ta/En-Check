@@ -81,7 +81,7 @@ const render = async (hubProps = {}) => act(async () => root.render(
 ))
 
 describe('coffre RH de l’entreprise', () => {
-  it('réunit le coffre, les documents du salarié et ses demandes dans une seule modale', async () => {
+  it('réunit le coffre, les documents d’une personne et ses demandes dans une seule modale', async () => {
     await render()
     const dialog = host.querySelector('[role="dialog"][aria-modal="true"]')
     const tabs = [...dialog.querySelectorAll('[role="tab"]')]
@@ -103,8 +103,18 @@ describe('coffre RH de l’entreprise', () => {
     expect(dialog.textContent).toContain('Après approbation, les changements sont appliqués et ajoutés à l’historique du dossier.')
     expect(dialog.textContent).toContain('Actualiser')
     expect(dialog.textContent).toContain('Aucune demande de correction pour le moment')
-    expect(dialog.textContent).toContain('Les demandes envoyées par le salarié apparaîtront ici.')
+    expect(dialog.textContent).toContain('Les demandes de correction de la personne apparaîtront ici.')
     expect(host.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+  })
+
+  it('invite à choisir une personne dans les demandes, même sans sélection', async () => {
+    await render({ enterpriseId: 'ent-1', initialTab: 'corrections' })
+    const dialog = host.querySelector('[role="dialog"]')
+    expect(dialog.querySelector('#ehr-tab-corrections').getAttribute('aria-selected')).toBe('true')
+    expect(dialog.querySelector('label[for="ehr-hub-employee"]').textContent).toBe('Personne')
+    expect(dialog.querySelector('#ehr-hub-employee option').textContent).toBe('Choisir une personne…')
+    expect(dialog.textContent).toContain('Sélectionnez une personne pour consulter ses demandes de correction.')
+    expect(mocks.listCorrections).not.toHaveBeenCalled()
   })
 
   it('montre clairement la valeur actuelle et la proposition dans une demande', async () => {
@@ -120,7 +130,7 @@ describe('coffre RH de l’entreprise', () => {
     expect(host.textContent).toContain('Awa-Marie')
   })
 
-  it('depuis une fiche, ouvre le même modal sur le salarié et l’onglet Documents RH', async () => {
+  it('depuis une fiche, ouvre le même modal sur la personne et l’onglet Documents RH', async () => {
     await render({ enterpriseId: 'ent-1', initialEmployeeId: 'emp-2', initialTab: 'documents', adminId: 'admin-1', enterpriseCountryCode: 'BJ' })
     expect(mocks.listEmployeeDocs).toHaveBeenCalledWith('emp-2')
     expect(host.querySelector('#ehr-hub-employee').value).toBe('emp-2')
@@ -136,10 +146,10 @@ describe('coffre RH de l’entreprise', () => {
     expect(dialog).toBeTruthy()
     expect(dialog.getAttribute('aria-labelledby')).toBe('ehr-hub-title')
     expect(dialog.textContent).toContain('Coffre RH de l’entreprise')
-    expect(dialog.textContent).toContain('Recherche et actions groupées sur les documents de plusieurs salariés.')
+    expect(dialog.textContent).toContain('Recherche et actions groupées sur les documents de plusieurs personnes.')
     expect(dialog.textContent).toContain('Actualiser')
     expect(dialog.textContent).toContain('Aucun document dans le coffre RH pour le moment.')
-    expect(dialog.textContent).toContain('Les documents déposés pour les salariés apparaîtront ici.')
+    expect(dialog.textContent).toContain('Les documents déposés pour les personnes apparaîtront ici.')
     await act(async () => host.querySelector('[aria-label="Fermer le coffre RH"]').click())
     expect(host.querySelector('[role="dialog"]')).toBeNull()
     expect(host.textContent).toContain('Employés en arrière-plan')
@@ -153,7 +163,29 @@ describe('coffre RH de l’entreprise', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
-  it('regroupe tous les salariés, distingue les documents privés et exécute un lot multi-salariés', async () => {
+  it('envoie plusieurs fichiers à toutes les personnes sélectionnées', async () => {
+    await render({ enterpriseId: 'ent-1', adminId: 'admin-1' })
+    const recipients = host.querySelectorAll('.ehr-hub-recipient-list input[type="checkbox"]')
+    await act(async () => { recipients[0].click(); recipients[1].click() })
+
+    const files = [
+      new File(['contrat'], 'contrat.pdf', { type: 'application/pdf' }),
+      new File(['attestation'], 'attestation.pdf', { type: 'application/pdf' }),
+    ]
+    const input = host.querySelector('.ehr-hub-upload-file input')
+    Object.defineProperty(input, 'files', { configurable: true, value: files })
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+    await act(async () => host.querySelector('.ehr-hub-upload form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+
+    expect(mocks.add).toHaveBeenCalledTimes(4)
+    expect(mocks.add.mock.calls.map(([payload]) => [payload.employeeId, payload.file.name])).toEqual([
+      ['emp-1', 'contrat.pdf'], ['emp-1', 'attestation.pdf'],
+      ['emp-2', 'contrat.pdf'], ['emp-2', 'attestation.pdf'],
+    ])
+    expect(host.textContent).toContain('4 document(s) envoyé(s) à 2 personne(s).')
+  })
+
+  it('regroupe toutes les personnes, distingue les documents privés et exécute un lot groupé', async () => {
     await render()
     expect(mocks.listEnterprise).toHaveBeenCalledWith('ent-1')
     expect(host.textContent).toContain('Awa Test')
@@ -167,13 +199,13 @@ describe('coffre RH de l’entreprise', () => {
     expect(mocks.bulkUpdate).toHaveBeenCalledWith(['d-1', 'd-2'], { employee_visible: true })
   })
 
-  it('filtre par salarié et confirme avant une suppression groupée', async () => {
+  it('filtre par personne et confirme avant une suppression groupée', async () => {
     await render()
     const search = host.querySelector('.ehr-hub-search input')
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(search), 'value').set
     await act(async () => { setter.call(search, 'Komi'); search.dispatchEvent(new Event('input', { bubbles: true })); search.dispatchEvent(new Event('change', { bubbles: true })) })
-    expect(host.textContent).toContain('Komi Test')
-    expect(host.textContent).not.toContain('Awa Test')
+    expect(host.querySelector('.ehr-hub-groups').textContent).toContain('Komi Test')
+    expect(host.querySelector('.ehr-hub-groups').textContent).not.toContain('Awa Test')
     await act(async () => host.querySelector('.ehr-hub-doc input[type="checkbox"]').click())
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await act(async () => [...host.querySelectorAll('.ehr-hub-actions button')].find((button) => button.textContent.includes('Supprimer')).click())
