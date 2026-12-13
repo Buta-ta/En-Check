@@ -29,7 +29,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../contexts/ThemeContext', () => ({
   useTheme: () => ({ darkMode: false, toggleTheme: vi.fn() }),
 }))
-vi.mock('../../components/PageHeader', () => ({ default: () => null }))
+/*  ⚠️ L'EN-TÊTE A CHANGÉ DE COMPOSANT (13/12/2026) : `PageHeader` → `EnTeteBento`.
+    L'ancien mock ne servait plus à rien — il neutralisait un composant qui
+    n'est plus monté. Celui-ci le remplace : le bento n'a pas à être rendu pour
+    prouver que le taux se lit. */
+vi.mock('../../components/EnTeteBento', () => ({ default: () => null }))
 vi.mock('../holidayService', () => ({ default: { isHoliday: async () => null } }))
 vi.mock('../featureService', () => ({
   FEATURES: { HEURES_SUPPLEMENTAIRES: 'overtime' },

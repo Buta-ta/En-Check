@@ -15,7 +15,6 @@ import {
   Inbox,
   ChevronLeft,
   ChevronRight,
-  Download,
   Settings,
 } from 'lucide-react'
 import { overtimeEmployees, overtimeChart } from '../utils/overtimePresentation'
@@ -119,7 +118,6 @@ export default function OvertimeDashboard({
   isSuperAdmin,
   canEdit,
   onSettings,
-  onExport,
 }) {
   const [search, setSearch] = useState('')
 
@@ -152,19 +150,6 @@ export default function OvertimeDashboard({
   /*  l'avis meurt avec la situation qui l'a fait naître : changer de période,
         d'entreprise ou de vue le rend faux, donc il part. */
   useEffect(() => setAvis(null), [enterpriseId, selectedDate, mode])
-  const exporter = () => {
-    if (!rows.length) {
-      setAvis({
-        motif: 'Rien à exporter',
-        raison:
-          'Aucun pointage clôturé sur la période affichée : le fichier n’aurait que ses colonnes.',
-      })
-      viser('ot-filtre-date')
-      return
-    }
-    setAvis(null)
-    onExport()
-  }
   const regles = () => {
     /*  Le refus ne vaut que là où le sélecteur existe : un admin d'une seule
         entreprise n'a jamais « Toutes » à déselectionner — son entreprise est
@@ -242,24 +227,13 @@ export default function OvertimeDashboard({
   }
   return (
     <>
-      <header className="ot-heading">
-        <div>
-          <h1>Heures supplémentaires</h1>
-        </div>
+      {/*  ⚠️ LE TITRE EST PARTI DANS LE BENTO (13/12/2026).
+          Il était ici en `<h1>` ; le bento en pose un aussi. Deux `<h1>` pour
+          un même écran, c'est deux fois le titre à l'œil et deux fois
+          l'annonce au lecteur d'écran. Ce qui reste ici, c'est ce qui
+          n'appartient qu'à cette rangée : l'action secondaire et l'avis. */}
+      {(canEdit || avis) && (
         <div className="ot-actions">
-          {/*  LES DEUX BOUTONS DE L'ÉCRAN sont au CONTOUR du kit, pas à sa
-                PLEINE : la charte ne donne qu'une pleine par écran — « la seule
-                action principale » — et ici l'action principale est à
-                l'intérieur du tiroir (Sauvegarder). Deux pleines côte à côte
-                voulaient dire deux fois « clique-moi en premier ». */}
-          <button
-            className="ch-btn-contour"
-            disabled={loading || !!error}
-            onClick={exporter}
-          >
-            <Download size={17} aria-hidden="true" />
-            Exporter CSV
-          </button>
           {canEdit && (
             <button className="ch-btn-contour" onClick={regles}>
               <Settings size={17} aria-hidden="true" />
@@ -273,7 +247,7 @@ export default function OvertimeDashboard({
             </p>
           )}
         </div>
-      </header>
+      )}
       <section
         className="ot-filters"
         aria-label="Filtres des heures supplémentaires"

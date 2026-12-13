@@ -58,7 +58,6 @@ const props = (sur) => ({
   isSuperAdmin: true,
   canEdit: true,
   onSettings: vi.fn(),
-  onExport: vi.fn(),
   ...sur,
 })
 
@@ -85,22 +84,25 @@ const toucher = async (b) => {
   await act(async () => b.click())
 }
 
-it('refuse d’exporter le vide en le disant, au lieu d’avaler le clic', async () => {
+it('⚠️ le refus d’exporter le vide a SUIVI le bouton, il n’a pas disparu', async () => {
+  /*  ⚠️ CE TEST A CHANGÉ DE CAMP LE 13/12/2026, ET C'EST UNE RÉGRESSION ÉVITÉE.
+   *
+   *     Le bouton « Exporter CSV » vivait dans `OvertimeDashboard`, et le
+   *     refus « Rien à exporter » vivait avec lui. Le bouton est passé dans le
+   *     bento d'en-tête : le refus est resté dans le composant, orphelin, et
+   *     ce test l'a vu tout de suite — `expected undefined to be truthy`.
+   *
+   *     Le refus est donc remonté dans `HeuresSupplementaires`, avec le
+   *     bouton (`exporterOuRefuser`). Ce qui reste vérifiable ICI, c'est le
+   *     contrat du composant : il ne reçoit plus d'export, donc il ne peut
+   *     plus avaler un clic. Le refus lui-même se teste dans la page, avec le
+   *     bouton — c'est le seul endroit où on peut le voir.
+   */
   const p = props({ rows: [] })
   await monter(p)
-  const bouton = parTexte(host, 'Exporter CSV')
-  expect(bouton, 'le bouton doit exister').toBeTruthy()
-  //  plus désactivé : un refus muet est un bug, un refus écrit est une réponse.
-  expect(bouton.disabled, 'un bouton qui sait pourquoi il dit non reste vivant').toBe(false)
-  await toucher(bouton)
-  expect(p.onExport).not.toHaveBeenCalled()
-  const avis = host.querySelector('.ot-avis')
-  expect(avis).toBeTruthy()
-  expect(avis.getAttribute('role')).toBe('status')
-  expect(avis.textContent).toContain('Rien à exporter')
-  expect(avis.textContent).toContain('que ses colonnes')
-  //  et le geste utile est proposé là où il débloque : le champ de période.
-  expect(document.activeElement.id).toBe('ot-filtre-date')
+  expect(parTexte(host, 'Exporter CSV'), 'le bouton a déménagé dans le bento').toBeUndefined()
+  //  Ce qui est resté, et qui n'appartient qu'à cette rangée : les règles.
+  expect(parTexte(host, 'Règles de calcul')).toBeTruthy()
 })
 
 it('n’ouvre pas les règles sur « Toutes les entreprises » sans mener au sélecteur', async () => {
@@ -114,11 +116,14 @@ it('n’ouvre pas les règles sur « Toutes les entreprises » sans mener au sé
   expect(document.activeElement.id).toBe('ot-filtre-entreprise')
 })
 
-it('fait les deux gestes dès que la condition est réunie', async () => {
+it('ouvre les règles quand la condition est réunie', async () => {
+  /*  ⚠️ L'EXPORT EST SORTI DE CE TEST AVEC LE BOUTON (13/12/2026).
+      Il vérifiait que l'export part quand une entreprise est choisie. Le
+      bouton est dans le bento, donc c'est `HeuresSupplementaires` qui le
+      porte, et c'est là qu'il faut le vérifier — pas ici, où il n'existe
+      plus. Ce qui reste appartient bien à ce composant : les règles. */
   const p = props({ enterpriseId: 'ent' })
   await monter(p)
-  await toucher(parTexte(host, 'Exporter CSV'))
-  expect(p.onExport).toHaveBeenCalledTimes(1)
   await toucher(parTexte(host, 'Règles de calcul'))
   expect(p.onSettings).toHaveBeenCalledTimes(1)
   expect(host.querySelector('.ot-avis')).toBeNull()
@@ -135,13 +140,16 @@ it('enterrer l’avis avec la situation, pas avec un chronomètre', async () => 
   expect(host.querySelector('.ot-avis')).toBeNull()
 })
 
-it('reste désactivé pendant ce qui arrive vraiment — le chargement et l’erreur', async () => {
-  /*  le `disabled` n'a plus qu'UNE justification : ce que l'utilisateur ne
-        peut pas changer en cliquant. Le chargement et l'erreur réseau sont de
-        ceux-là ; « il n'y a rien sur la période » n'en est pas. */
+it('ne cache plus les chiffres muets quand le chargement ou l’erreur est là', async () => {
+  /*  ⚠️ LE `disabled` DU BOUTON D'EXPORT A SUIVI LE BOUTON (13/12/2026).
+      Il se lit désormais sur la tuile du bento, dans la page. Ce qui reste
+      vérifiable ici, et qui a la même cause : quand rien n'est chargé ou que
+      la lecture a échoué, ce composant ne montre ni les chiffres périmés ni
+      le détail d'une période qu'il n'a pas. */
   for (const etat of [{ loading: true }, { error: 'Impossible de charger' }]) {
     await monter(props(etat))
-    expect(parTexte(host, 'Exporter CSV').disabled).toBe(true)
+    expect(host.querySelector('.ot-stats')).toBeNull()
+    expect(host.textContent).not.toContain('Amina')
   }
 })
 

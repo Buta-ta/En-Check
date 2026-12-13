@@ -1,0 +1,217 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   L'EN-TÊTE BENTO — le bloc, et le tissu qui le cousine
+   ═══════════════════════════════════════════════════════════════════════════
+
+   ⚠️ TOUS LES NOMBRES VIENNENT DES JETONS. Les rares valeurs écrites à la
+      main sont les trois cotes du tissu (26 px de cadre, 7 px de rayon, 95 %
+      d'opacité) : ce ne sont ni des tailles de texte, ni des rayons de la
+      charte, donc elles n'ont pas de jeton — et les inventer serait pire.
+
+   ⚠️ PAS DE FLUI, PAS DE DÉGRADÉ, PAS D'OMBRE FLOUE. Le cadre est un relief
+      dur de la charte (C9) : 3 px, 0 de flou.
+*/
+
+.eb {
+  /*  La cote du tissu. Elle est aussi la gouttière entre le bord du cadre et
+      les tuiles : le tissu doit se voir sur toute son épaisseur. */
+  --eb-tissu: 26px;
+  /*  L'épaisseur intérieure, entre deux tuiles. Plus fine que le cadre : c'est
+      une couture, pas une reliure. */
+  --eb-couture: 1px;
+
+  margin: 0 0 var(--charte-espace-5);
+}
+
+/* ── le cadre de tissu ──────────────────────────────────────────────────── */
+.eb-cadre {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--charte-espace-4);
+  padding: var(--eb-tissu);
+  border-radius: var(--charte-rayon-tuile);
+  background-color: var(--charte-tissu);
+  /*  Le MÊME bogolan que `.ot-bandeau-bogolan` : quatre bandes, deux
+      horizontales et deux verticales, prises dans les images du produit. On
+      n'invente pas de motif ici — on recoud celui qui existe. */
+  background-image:
+    url('/images/paie-bogolan-haut.webp'),
+    url('/images/paie-bogolan-haut.webp'),
+    url('/images/bogolan-vertical.webp'),
+    url('/images/bogolan-vertical.webp');
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size:
+    auto var(--eb-tissu), auto var(--eb-tissu),
+    var(--eb-tissu) auto, var(--eb-tissu) auto;
+  /*  Le relief dur de la charte, et rien d'autre. */
+  box-shadow: var(--charte-ombre-dure);
+}
+
+/*  ⚠️ LES DEUX COINS EN ONGLET (haut-gauche, bas-gauche).
+    Aux angles, la bande horizontale et la bande verticale se croisent. On pose
+    un carré de la couleur du tissu avec un filet clair en diagonale : c'est ce
+    qui fait lire « couture » plutôt que « image répétée ». Les deux autres
+    coins restent tels quels — un cadre n'a pas besoin de quatre onglets pour
+    dire qu'il est cousu, et quatre finissaient par encadrer le titre lui-même. */
+.eb-cadre::before,
+.eb-cadre::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: var(--eb-tissu);
+  height: var(--eb-tissu);
+  background-color: var(--charte-tissu);
+  background-image: linear-gradient(
+    135deg,
+    transparent calc(50% - 1px),
+    var(--charte-surface2) calc(50% - 1px),
+    var(--charte-surface2) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+.eb-cadre::before {
+  top: 0;
+}
+
+.eb-cadre::after {
+  bottom: 0;
+  background-image: linear-gradient(
+    45deg,
+    transparent calc(50% - 1px),
+    var(--charte-surface2) calc(50% - 1px),
+    var(--charte-surface2) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+/* ── la tuile du retour ─────────────────────────────────────────────────── */
+.eb-retour {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-texte);
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+.eb-retour:hover {
+  border-color: var(--charte-texte);
+}
+
+.eb-retour:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+/* ── la tuile du titre, la seule dominante ──────────────────────────────── */
+.eb-titre {
+  min-width: 0;
+  padding: var(--charte-espace-4) var(--charte-espace-5);
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+}
+
+.eb-titre h1 {
+  margin: 0;
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+  color: var(--charte-encre);
+}
+
+/*  ⚠️ LE DÉTAIL DIT UNE INFORMATION, PAS UNE PROMESSE.
+    L'ancien sous-titre annonçait « comprendre les dépassements, maîtriser les
+    majorations » : une phrase qui ne change jamais et n'apprend rien. Ici on
+    met ce que la page sait vraiment — le pays et la période. */
+.eb-detail {
+  margin: var(--charte-espace-1) 0 0;
+  font-size: var(--charte-taille-micro);
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+/* ── la tuile de l'action ───────────────────────────────────────────────── */
+.eb-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  height: 44px;
+  padding: 0 var(--charte-espace-4);
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-texte);
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+.eb-action:hover:not(:disabled) {
+  border-color: var(--charte-texte);
+}
+
+.eb-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.eb-action:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LE TÉLÉPHONE — le tissu reste, il s'amincit
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Sous 640 px, un cadre de 26 px de chaque côté mange 52 px d'une largeur
+      de 360. On le ramène à 14 : le motif tient encore sur une bande, et le
+      bloc garde sa place. Ce n'est pas le tissu qu'on retire, c'est son
+      épaisseur.
+*/
+@media (max-width: 640px) {
+  .eb {
+    --eb-tissu: 14px;
+  }
+
+  .eb-cadre {
+    grid-template-columns: auto 1fr;
+    gap: var(--charte-espace-2);
+  }
+
+  /*  L'action passe sous le titre, pleine largeur : elle reste atteignable
+      au pouce, et la tuile du titre garde la ligne du haut pour elle seule. */
+  .eb-action {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: var(--charte-espace-2);
+  }
+
+  .eb-titre {
+    padding: var(--charte-espace-3) var(--charte-espace-4);
+  }
+}
+
+/*  ⚠️ Le mouvement n'est pas décoratif ici : il n'y en a pas. Rien à couper,
+      mais on le dit pour que la règle de la maison reste vérifiable. */
+@media (prefers-reduced-motion: reduce) {
+  .eb-retour,
+  .eb-action {
+    transition: none;
+  }
+}
