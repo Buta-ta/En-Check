@@ -854,7 +854,10 @@ export default function MonEntreprise() {
     {showFicheEmployeur && entreprise && (
       <FicheEmployeurModal
         entreprise={entreprise}
-        canEdit={admin.role === 'super_admin'}
+        /*  L'entreprise affichée est déjà celle du compte connecté (admin
+            ordinaire) ou celle choisie par le super-admin : elle peut donc
+            éditer ses propres informations. */
+        canEdit={true}
         onClose={() => setShowFicheEmployeur(false)}
         onSaved={() => setShowFicheEmployeur(false)}
       />
