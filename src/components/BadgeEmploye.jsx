@@ -150,7 +150,7 @@ function lignesDeService(employee) {
 }
 
 // ── l'écriture de la carte, calculée une fois par palette ───────
-function stylesDe(palette) {
+function stylesDe(palette, nomLong = false) {
   const hair = 'rgba(60, 40, 22, 0.16)'
   const hairFort = 'rgba(60, 40, 22, 0.3)'
   const serif = "Georgia, 'Times New Roman', serif"
@@ -239,7 +239,7 @@ function stylesDe(palette) {
       minHeight: 0,
       flexDirection: 'column',
       alignItems: 'center',
-      padding: '12px 17px 0',
+      padding: nomLong ? '8px 17px 0' : '12px 17px 0',
     },
 
     portrait: {
@@ -265,8 +265,9 @@ function stylesDe(palette) {
 
     nom: {
       maxWidth: '100%',
-      overflow: 'hidden',
-      margin: '11px 0 0',
+      // Le nom ne doit jamais devenir la variable d'ajustement en hauteur.
+      flexShrink: 0,
+      margin: nomLong ? '5px 0 0' : '11px 0 0',
       color: '#1c140d',
       fontFamily: serif,
       fontSize: '20px',
@@ -274,9 +275,9 @@ function stylesDe(palette) {
       letterSpacing: '0.005em',
       lineHeight: 1.15,
       textAlign: 'center',
-      textOverflow: 'ellipsis',
       textTransform: 'uppercase',
-      whiteSpace: 'nowrap',
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
     },
     poste: {
       margin: '5px 0 0',
@@ -332,7 +333,7 @@ function stylesDe(palette) {
     qrZone: {
       display: 'flex',
       margin: 'auto 0 0',
-      paddingTop: '10px',
+      paddingTop: nomLong ? '0px' : '8px',
       flexDirection: 'column',
       alignItems: 'center',
     },
@@ -436,9 +437,9 @@ export default function BadgeEmploye({
 
   const palette = useMemo(() => paletteDe(couleur), [couleur])
   const paletteBande = useMemo(() => ({ ...palette, papier: '#f5f0e6', filets: 'rgba(60, 40, 22, 0.16)' }), [palette])
-  const s = useMemo(() => stylesDe(palette), [palette])
-
   const nom = nomCompletDe(employee) || 'Nom à compléter'
+  const nomLong = nom.length > 18
+  const s = useMemo(() => stylesDe(palette, nomLong), [palette, nomLong])
   const nomEntreprise = String(entrepriseName || 'En-Check').trim() || 'En-Check'
   const lignes = useMemo(() => lignesDeService(employee), [employee])
   const qrValeur = employee?.qr_token || employee?.matricule || ''
@@ -636,6 +637,7 @@ export default function BadgeEmploye({
                       <QRCodeSVG
                         value={qrValeur}
                         size={108}
+                        style={{ display: 'block' }}
                         level="H"
                         fgColor="#1c140d"
                         bgColor="#ffffff"

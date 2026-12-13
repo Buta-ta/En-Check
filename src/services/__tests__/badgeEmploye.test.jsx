@@ -93,6 +93,25 @@ describe('la carte de service', () => {
     expect(texte).toContain('AfroTech Bénin')
   })
 
+  it.each([
+    ['Chacha', 'BIYOKILA'],
+    ['Jean-Baptiste Alexandre', 'de la Fontaine-Dupont'],
+    ['Éléonore', 'N’GUESSAN-DUPRÉ'],
+    ['Alexandremariechristophe', 'Ndiayembayediopfall'],
+  ])('préserve le nom complet sans compression ni ellipse : %s %s', async (first_name, last_name) => {
+    await rendre({ employee: personne({ first_name, last_name }) })
+    const nom = carte().querySelector('h3')
+    expect(nom.textContent).toBe(`${first_name} ${last_name}`)
+    expect(nom.style.flexShrink).toBe('0')
+    expect(nom.style.overflow).not.toBe('hidden')
+    expect(nom.style.textOverflow).not.toBe('ellipsis')
+    expect(nom.style.whiteSpace).toBe('normal')
+    expect(nom.style.overflowWrap).toBe('anywhere')
+    expect(carte().style.width).toBe('300px')
+    expect(carte().style.height).toBe('520px')
+    expect(carte().querySelector('svg[width="108"]').style.display).toBe('block')
+  })
+
   it('ne fabrique pas une ligne quand la donnée manque', async () => {
     await rendre({ employee: personne({ contract_type: '', hire_date: '' }) })
     const texte = carte().textContent
