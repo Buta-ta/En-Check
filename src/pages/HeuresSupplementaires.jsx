@@ -1004,16 +1004,7 @@ export default function HeuresSupplementaires() {
           onClick: exporterOuRefuser,
           desactive: loading || !!loadError,
         }}
-        sous={{
-          /*  ⚠️ LE DEUXIÈME ÉTAGE DIT LA VÉRITÉ DE CET ÉCRAN.
-              Dans Paie, il annonce « Étape 1 sur 8 · puis Profils salariés »
-              parce qu'il y a sept rubriques. Ici il n'y a qu'un écran : on
-              écrit 1 sur 1, et on ne promet pas de suite qui n'existe pas.
-              Le nom du module, lui, est celui qui est réellement ouvert. */
-          rubrique: 'Vue d’ensemble',
-          etape: { rang: 1, sur: 1, suivante: 'toutes les rubriques sont ici' },
-          modules: 'Heures supplémentaires',
-        }}
+        sous={{ modules: 'Heures supplémentaires' }}
       />
       {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :
           le poser dans le bento ferait bouger le tissu à chaque message. */}
