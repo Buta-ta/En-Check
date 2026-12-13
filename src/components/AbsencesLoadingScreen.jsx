@@ -8,12 +8,10 @@
 // étapes numérotées, même « Passer l'animation », mêmes pips de file. Écrire
 // une cinquième carte de chargement ressemblante, c'était cinq cartes à entretenir.
 //
-// Ce qui reste propre à Absences : le RÉCIT du chargement — les quatre étapes
-// que `loadData` traverse vraiment, dans son ordre — et la SCÈNE, l'illustration
-// déjà validée de la page (`absences-loading-scene.webp`, la chemise et son
-// couvercle). La scène est posée d'un bloc, sans calques découpés : les quatre
-// calques de la file appartiennent à la scène des Employés, les re-couper ici
-// sur une autre illustration serait un dessin inventé.
+// Ce qui reste propre à Absences : ses quatre étapes et le calendrier des
+// relais choisi par le responsable. L'illustration reste entière, une copie
+// masquée de sa fiche et deux cases portent un léger mouvement décoratif.
+// Ce mouvement n'approuve aucune demande et ne déclenche aucune action métier.
 //
 // ⚠️ PLUS AUCUN BANDEAU DE MOTIF dans la carte (22/11, Pauses 26/11 : « un écran
 // de chargement est un compte rendu, pas une tribune décorative ») — l'ancienne
@@ -22,7 +20,10 @@
 
 import { useEffect, useState } from 'react'
 import EmployesLoadingScreen from './EmployesLoadingScreen'
+import AnimationCalendrierRelais from './loading/AnimationCalendrierRelais'
 import { DUREE_MIN_CHARGEMENT_MS } from '../hooks/useLoadingMinimum'
+
+const IMAGE_RELAIS = '/images/absences-loading-relais.webp'
 
 /** Les quatre étapes, dans l'ordre réel de la page : les visages avant les
     feuilles (les absences sont rattachées à un employé), les feuilles avant les
@@ -87,6 +88,7 @@ export default function AbsencesLoadingScreen({
 
   return (
     <EmployesLoadingScreen
+      carteGeographique
       darkMode={darkMode}
       onSkip={onSkip}
       /* PAS d'`onIntroDone` branché ici : dans la carte, c'est la fin de
@@ -104,7 +106,9 @@ export default function AbsencesLoadingScreen({
       titrePret="L’espace Absences est prêt"
       statutPret="Calendrier, demandes et soldes sont à jour."
       legende="Chargement des absences et des congés"
-      imageScene="/images/absences-loading-scene.webp"
+      imageScene={IMAGE_RELAIS}
+      classeScene="abs-relais-scene"
+      decorationScene={<AnimationCalendrierRelais image={IMAGE_RELAIS} />}
       calques={[]}
     />
   )
