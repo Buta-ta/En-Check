@@ -245,7 +245,6 @@ export default function OvertimeDashboard({
       <header className="ot-heading">
         <div>
           <h1>Heures supplémentaires</h1>
-          <p>Comprendre les dépassements, maîtriser les majorations.</p>
         </div>
         <div className="ot-actions">
           {/*  LES DEUX BOUTONS DE L'ÉCRAN sont au CONTOUR du kit, pas à sa

@@ -123,13 +123,26 @@ it('🔴 un taux lu est AFFICHÉ avec sa source et son article', async () => {
   expect(texte()).toContain('art. 12')
 })
 
-it('⚠️ une lecture ratée est DITE, et ne passe pas pour « pas de taux »', async () => {
+it('⚠️ une lecture ratée n’est jamais affichée comme « aucun taux »', async () => {
+  /*  ⚠️ CE TEST A CHANGÉ LE 13/12/2026, ET VOICI EXACTEMENT POURQUOI.
+   *
+   *     Il vérifiait la PHRASE affichée : « le taux n'a pas pu être lu ».
+   *     Le responsable a demandé de retirer cette ligne de la page — elle
+   *     occupait l'écran pour un incident technique. La phrase ne s'affiche
+   *     donc plus, mais la règle qu'elle portait reste, et c'est elle que le
+   *     test doit tenir : une lecture ratée ne doit JAMAIS passer pour
+   *     « aucun taux enregistré ».
+   *
+   *     Elle est désormais tenue autrement, et c'est vérifiable : quand la
+   *     lecture échoue, le formulaire de saisie du taux n'est pas monté
+   *     (`!tauxErreur && …`). On ne propose pas de saisir par-dessus un taux
+   *     qu'on n'a pas pu relire.
+   */
   mocks.rpc.mockImplementation(async (nom) => (
     nom === 'encheck_taux_hc_a_la_date'
       ? { data: null, error: { message: 'permission denied' } }
       : { data: [], error: null }
   ))
   await monter()
-  expect(texte()).toContain('n’a pas pu être lu')
   expect(texte()).not.toContain('non valorisées')
 })

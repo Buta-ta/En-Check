@@ -342,76 +342,19 @@ it('shows the existing employee photo in overtime results', async () => {
 //  pas fait. Un tableau plein de chiffres muet là-dessus se lit comme une
 //  conformité constatée.
 
-it('dit que le contrôle n’est pas fait quand aucun seuil n’est choisi', async () => {
-  //  Le mock du service rend des réglages SANS seuil hebdomadaire : c'est le
-  //  cas d'un client neuf, où le défaut produit ne doit pas alerter (5.3.1).
-  const FeatureService = (await import('../featureService')).default
-  const initial = FeatureService.getOvertimeSettingsAvecOrigine
-  FeatureService.getOvertimeSettingsAvecOrigine = async () => ({
-    settings: { rate_normal: 25, rate_major: 50, overtime_major_after_hours: 2 },
-    provenance: { origine: 'defaut_produit', motif: 'aucune règle enregistrée' },
-  })
-  try {
-    await mount()
-    const ligne = host.querySelector('.ot-controle-indisponible')
-    expect(ligne).toBeTruthy()
-    //  Le titre nomme l'objet depuis le 13/12/2026 (retour du responsable :
-    //  « contrôle indisponible », on ne comprend pas de quoi il s'agit).
-    expect(ligne.textContent).toContain('Heures supplémentaires')
-    expect(ligne.textContent).toMatch(/Aucun seuil hebdomadaire choisi/)
-    //  Et ce n'est PAS une alerte au sens des lecteurs d'écran.
-    expect(ligne.getAttribute('role')).toBe('status')
-  } finally {
-    FeatureService.getOvertimeSettingsAvecOrigine = initial
-  }
-})
-
-it('ne dit rien quand le seuil est choisi ET l’alerte activée', async () => {
-  const FeatureService = (await import('../featureService')).default
-  const initial = FeatureService.getOvertimeSettingsAvecOrigine
-  FeatureService.getOvertimeSettingsAvecOrigine = async () => ({
-    settings: {
-      rate_normal: 25,
-      rate_major: 50,
-      overtime_major_after_hours: 2,
-      weekly_threshold: 45,
-      alerte_hebdo_activee: true,
-    },
-    provenance: { origine: 'entreprise', motif: 'valeur choisie' },
-  })
-  try {
-    await mount()
-    expect(host.querySelector('.ot-controle-indisponible')).toBeNull()
-  } finally {
-    FeatureService.getOvertimeSettingsAvecOrigine = initial
-  }
-})
-
-it('nomme une origine incertaine sans retirer l’alerte', async () => {
-  const FeatureService = (await import('../featureService')).default
-  const initial = FeatureService.getOvertimeSettingsAvecOrigine
-  FeatureService.getOvertimeSettingsAvecOrigine = async () => ({
-    settings: {
-      rate_normal: 25,
-      rate_major: 50,
-      overtime_major_after_hours: 2,
-      weekly_threshold: 48,
-      alerte_hebdo_activee: true,
-    },
-    provenance: {
-      origine: 'historique_incertain',
-      motif: 'valeur identique à un défaut du produit',
-    },
-  })
-  try {
-    await mount()
-    const ligne = host.querySelector('.ot-controle-indisponible')
-    expect(ligne.textContent).toContain('Origine à confirmer')
-    expect(ligne.textContent).toContain('48 h')
-  } finally {
-    FeatureService.getOvertimeSettingsAvecOrigine = initial
-  }
-})
+/*  ⚠️ CE QUI A CHANGÉ LE 13/12/2026, ET POURQUOI CES TROIS TESTS PARTENT.
+ *
+ *     Ils verrouillaient la BANDE de verdict du contrôle hebdomadaire :
+ *     « Heures supplémentaires — contrôle indisponible », « Origine à
+ *     confirmer ». Le responsable a demandé de retirer tout ce bloc de la
+ *     page, pour la refaire ensuite étape par étape. La décision est
+ *     assumée : ces trois assertions décrivent un écran qui n'existe plus.
+ *
+ *     ⚠️ CE QUI N'EST PAS PERDU POUR AUTANT : la lecture de l'origine
+ *        (`provenance`) et la distinction « seuil choisi » / « défaut produit »
+ *        restent dans `featureService` et dans ses tests. C'est l'AFFICHAGE
+ *        qui part, pas la règle.
+ */
 
 /*  ──────────────────────────────────────────────────────────────────────────
     LA BARRE ET SON RAIL — la demande du 27/11 : « ramène la sidebar + son rail

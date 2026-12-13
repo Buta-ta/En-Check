@@ -63,7 +63,6 @@ import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaire
 import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
 import PageHeader from '../components/PageHeader'
-import ConformiteTempsTravail from '../components/ConformiteTempsTravail'
 import RecalculBenin from '../components/RecalculBenin'
 import {
   recalculerEntreprisesBenin,
@@ -77,7 +76,6 @@ import HolidayService from '../services/holidayService'
 import { Settings, Save, X, Lock, Info } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
-import { ETIQUETTE_INDISPONIBLE } from '../lib/controleDisponible'
 
 export default function HeuresSupplementaires() {
   /*  LE THÈME N'EST PLUS UNE AFFAIRE DE CETTE PAGE (26/12 : « enlever les
@@ -280,9 +278,6 @@ export default function HeuresSupplementaires() {
     return bareme.source === 'pays' ? bareme : null
   })()
   const [savingSettings, setSavingSettings] = useState(false)
-  //  D'où vient le seuil ? `provenance.origine` ∈ entreprise | defaut_produit |
-  //  historique_incertain | inconnue. G7 : l'écran doit le dire, pas le deviner.
-  const [provenance, setProvenance] = useState(null)
 
   // Data
   const [overtimeData, setOvertimeData] = useState([])
@@ -328,7 +323,6 @@ export default function HeuresSupplementaires() {
     setHasAccess(false)
     setDiagnostic(null)
     setOvertimeSettings(null)
-    setProvenance(null)
     setSettingsForm({})
     const checkAccess = async () => {
       if (!admin) return
@@ -372,7 +366,6 @@ export default function HeuresSupplementaires() {
 
         if (!active) return
         setOvertimeSettings(complet?.settings || null)
-        setProvenance(complet?.provenance || null)
         setSettingsForm(complet?.settings || {})
         setDiagnostic(diag)
         setHasAccess(access)
@@ -810,47 +803,6 @@ export default function HeuresSupplementaires() {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  //  ⚠️ G7 / V-B3 : l'écran affiche des heures et un seuil. S'il ne peut pas
-  //  évaluer le contrôle hebdomadaire, il le DIT — un tableau plein de chiffres
-  //  muet sur le contrôle se lit comme une conformité constatée.
-  //
-  //  On ne réutilise pas `pourquoiControleIndisponible` tel quel : ici, le
-  //  moteur de paie n'est pas passé, c'est le RÉGLAGE qui parle. On construit
-  //  donc le même objet, avec le même vocabulaire, à partir de l'origine lue.
-  const etatControle = useMemo(() => {
-    if (!hasAccess) return null
-    const seuil = Number(settingsForm.weekly_threshold)
-    const seuilChoisi = Number.isFinite(seuil) && seuil > 0
-
-    if (!seuilChoisi) {
-      return {
-        etiquette: ETIQUETTE_INDISPONIBLE,
-        raison: 'Aucun seuil hebdomadaire choisi : le dépassement n’est pas mesuré.',
-      }
-    }
-    if (settingsForm.alerte_hebdo_activee !== true) {
-      return {
-        etiquette: ETIQUETTE_INDISPONIBLE,
-        raison: 'L’alerte n’est pas activée : aucun dépassement n’est signalé.',
-      }
-    }
-    //  Origine incertaine : la valeur existe, mais personne ne peut prouver
-    //  qu'elle a été CHOISIE. On le dit sans retirer l'alerte (la case est la
-    //  preuve de l'acte, décision du 24/10/2026).
-    if (provenance?.origine === 'historique_incertain') {
-      return {
-        etiquette: 'Origine à confirmer',
-        raison: `Seuil de ${seuil} h identique à un défaut du produit : impossible de savoir s’il a été choisi.`,
-      }
-    }
-    if (provenance?.origine === 'inconnue') {
-      return {
-        etiquette: 'Origine inconnue',
-        raison: 'Le seuil enregistré n’a pas pu être relu : son origine n’est pas établie.',
-      }
-    }
-    return null
-  }, [hasAccess, settingsForm.weekly_threshold, settingsForm.alerte_hebdo_activee, provenance])
 
   /* ═══ LA BARRE ET SON RAIL — la demande du 27/11 ═══
       Une seule fabrique de sections pour toutes les pages de l'admin : cette
@@ -990,25 +942,6 @@ export default function HeuresSupplementaires() {
           <BlocAccesRefuse diagnostic={diagnostic} onRetour={() => navigate('/pointages')} />
         ) : (
           <>
-            {/*  ⏱️ LE CONTRÔLE INDISPONIBLE TIENT EN UNE LIGNE.
-                ⚠️ La phrase entière reste — elle est la seule à dire POURQUOI
-                    le dépassement n'est pas mesuré — mais elle n'occupe plus
-                    trois lignes au-dessus des chiffres : elle s'ouvre. */}
-            {etatControle && (
-              <p className="ot-controle-indisponible" role="status">
-                <strong className="ot-controle-mot">{etatControle.etiquette}</strong>
-                <span>{etatControle.raison}</span>
-              </p>
-            )}
-            {/*  ⚠️ CE QUE LE PAYS EXIGE, FACE À CE QUE L'ENTREPRISE A RÉGLÉ.
-                 Le module existait avec 601 lignes de tests et aucun écran :
-                 une règle qui ne s'affiche pas ne protège personne. */}
-            {entrepriseActive?.country_code && overtimeSettings && (
-              <ConformiteTempsTravail
-                pays={entrepriseActive.country_code}
-                config={overtimeSettings}
-              />
-            )}
             {/*  ⚖️ LE RECALCUL — RÉSERVÉ AU SUPER_ADMIN.
                  ⚠️ Il réécrit la paie de TOUTES les entreprises béninoises :
                     ce n'est pas une action d'entreprise, c'est une action de
@@ -1062,22 +995,7 @@ export default function HeuresSupplementaires() {
               }}
             />
 
-            {tauxErreur ? (
-              /*  ⚠️ LE MESSAGE TECHNIQUE NE S'AFFICHE PLUS.
-                  La capture du 13/12 montrait « Could not find the function
-                  public.encheck_taux_hc_a_la_date(p_enterprise) in the schema
-                  cache » en pleine page. Pour un dirigeant, ça ne veut pas
-                  dire « non vérifié », ça veut dire « le logiciel est cassé ».
-                  Il reste lisible, mais dans le détail, et en français. */
-              <p className="ot-aide ot-aide--replie" role="status">
-                <strong>Le taux des heures complémentaires n’a pas pu être lu.</strong>{' '}
-                Cela ne prouve pas qu’aucun taux n’existe.{' '}
-                <details className="ot-detail-technique">
-                  <summary>Détail technique</summary>
-                  <code>{tauxErreur}</code>
-                </details>
-              </p>
-            ) : admin?.role === 'super_admin' || entrepriseActiveId ? (
+            {!tauxErreur && (admin?.role === 'super_admin' || entrepriseActiveId) ? (
               <TauxHeuresComplementaires
                 tauxActuel={tauxActuel}
                 desactive={Boolean(tauxErreur)}
