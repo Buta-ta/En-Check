@@ -576,6 +576,7 @@ export default function FicheEmployeModal({
         targetEmployeeId = created?.id || null
 
         /* Sauvegarde des champs légaux BJ séparément (colonne peut manquer en base) */
+        let beninOk = true
         if (targetEmployeeId) {
           try {
             await supabase
@@ -583,11 +584,18 @@ export default function FicheEmployeModal({
               .update(beninPayload)
               .eq('id', targetEmployeeId)
           } catch (beninErr) {
+            beninOk = false
             /* Colonne légale BJ absente en base — on ignore, les colonnes de base sont déjà sauvées */
             console.warn('Champs légaux BJ non persistés (colonne absente en base):', beninErr?.message)
           }
         }
-        toast.success(vocabulaire ? 'Nouvelle fiche enregistrée' : 'Nouvel employé enregistré avec succès')
+        if (beninOk) {
+          toast.success(vocabulaire ? 'Nouvelle fiche enregistrée' : 'Nouvel employé enregistré avec succès')
+        } else {
+          toast.error(
+            'Enregistrement partiel : les infos de base sont sauvées, mais les champs légaux Bénin n’ont pas pu être enregistrés (colonne absente en base de données). Appliquez la migration 20261219100000_champs_legaux_benin_employes.sql dans Supabase.'
+          )
+        }
       } else {
         /* Sauvegarde des colonnes de base (toujours présentes en base) */
         const baseUpdatePayload = { ...basePayload }
@@ -599,16 +607,24 @@ export default function FicheEmployeModal({
         if (updateErr) throw updateErr
 
         /* Sauvegarde des champs légaux BJ séparément (colonne peut manquer en base) */
+        let beninOk = true
         try {
           await supabase
             .from('employees')
             .update(beninPayload)
             .eq('id', employee.id)
         } catch (beninErr) {
+          beninOk = false
           /* Colonne légale BJ absente en base — on ignore, les colonnes de base sont déjà sauvées */
           console.warn('Champs légaux BJ non persistés (colonne absente en base):', beninErr?.message)
         }
-        toast.success(vocabulaire ? 'Fiche mise à jour' : 'Fiche employé mise à jour')
+        if (beninOk) {
+          toast.success(vocabulaire ? 'Fiche mise à jour' : 'Fiche employé mise à jour')
+        } else {
+          toast.error(
+            'Enregistrement partiel : les infos de base sont sauvées, mais les champs légaux Bénin n’ont pas pu être enregistrés (colonne absente en base de données). Appliquez la migration 20261219100000_champs_legaux_benin_employes.sql dans Supabase.'
+          )
+        }
       }
 
       // Synchronisation du numéro sur la pointeuse via la RPC dédiée
