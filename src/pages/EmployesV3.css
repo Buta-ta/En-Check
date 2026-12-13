@@ -1295,8 +1295,9 @@
 
 .empv3-entete-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 .empv3-entete-chips {
@@ -1310,12 +1311,18 @@
 .empv3-entete .ch-btn-pleine,
 .empv3-entete .ch-btn-contour,
 .empv3-entete .empv3-chip {
-  min-height: 38px;
+  /* Gabarit compact du kit, sans les 24 px hérités de chaque côté. */
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  gap: 4px;
+  line-height: 1;
+  white-space: nowrap;
   border-width: var(--charte-trait);
   border-radius: var(--charte-rayon-pilule);
   box-shadow: var(--charte-ombre-dure);
   background: var(--charte-surface);
-  font-size: 11px;
+  font-size: var(--charte-taille-bouton);
 }
 .empv3-entete .ch-btn-pleine {
   background: var(--charte-aplat);
@@ -1393,10 +1400,10 @@
 
 @media (max-width: 1024px) {
   .empv3-entete-corps { padding: 16px; }
-  .empv3-entete-actions { width: 100%; align-items: stretch; }
+  .empv3-entete-actions { width: 100%; justify-content: flex-start; }
   .empv3-entete-chips { justify-content: flex-start; }
   .empv3-entete-principale { justify-content: flex-start; }
-  .empv3-entete-principale .ch-btn-pleine { width: 100%; justify-content: center; }
+  .empv3-entete-principale .ch-btn-pleine { width: auto; justify-content: center; }
   .empv3-entete-titre { font-size: clamp(28px, 5vw, 40px); }
 }
 
