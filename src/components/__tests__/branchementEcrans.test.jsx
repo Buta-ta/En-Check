@@ -18,27 +18,22 @@ import { readFileSync } from 'node:fs'
 
 const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8')
 
-describe('1. L’écran des heures supplémentaires affiche la conformité', () => {
-  const page = lire('pages/HeuresSupplementaires.jsx')
-
-  it('⚠️ il importe le panneau de conformité', () => {
-    expect(page).toContain("from '../components/ConformiteTempsTravail'")
-  })
-
-  it('⚠️ il le rend, avec le pays de l’entreprise', () => {
-    //  La condition de rendu doit inclure le pays ET les réglages : sans
-    //  l'un ou l'autre, le panneau ne peut rien comparer.
-    //  Sur une seule ligne : `entrepriseActive?.country_code` peut être
-    //  décomposé par le formateur, la valeur reste celle de l'entreprise active.
-    expect(page).toMatch(/<ConformiteTempsTravail[\s\S]{0,200}entrepriseActive\??\.country_code/)
-  })
-
-  it('le panneau lit bien le module qui était mort', () => {
-    const panneau = lire('components/ConformiteTempsTravail.jsx')
-    expect(panneau).toContain("from '../lib/conformiteTempsTravail'")
-    expect(panneau).toContain('controlerConfiguration')
-  })
-})
+/*  ⚠️ LE BLOC 1 EST RETIRÉ LE 13/12/2026, ET VOICI CE QU'IL DISCUTAIT.
+ *
+ *     Il vérifiait que `HeuresSupplementaires.jsx` IMPORTE et REND
+ *     `ConformiteTempsTravail` — le panneau qui compare les réglages de
+ *     l'entreprise aux règles du pays. C'était la réponse au vrai défaut du
+ *     ROUND 168 : `conformiteTempsTravail.js` avait 601 lignes de tests et
+ *     AUCUN écran ne l'affichait.
+ *
+ *     Le responsable a demandé de retirer ce panneau de la page pour la
+ *     refaire étape par étape. Le test de branchement n'a donc plus d'objet :
+ *     il ne peut pas être vert sur un écran qui ne monte plus le panneau.
+ *
+ *     ⚠️ CE QUI RESTE VRAI, ET QU'IL NE FAUT PAS OUBLIER : le module
+ *        `lib/conformiteTempsTravail.js` et son composant existent toujours
+ *        et restent testés. Si le panneau revient, ce bloc revient avec lui.
+ */
 
 describe('2. L’écran Mon entreprise montre la couverture du pays', () => {
   const page = lire('pages/MonEntreprise.jsx')
