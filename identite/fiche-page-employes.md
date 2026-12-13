@@ -290,3 +290,23 @@ sidebar simulée, pas une session authentifiée. À 1280 px, carte Effectif
 441 → 294 px, ensemble 440 → 324 px de haut. Aucun débordement détecté.
 127 tests ciblés verts, build réussi. Audit charte strict global NON CONFORME
 sur la dette existante : ne pas annoncer une conformité globale.
+
+## 15. Nom complet sur le badge — 15/10/2026
+
+Signalement : bas du prénom et du nom coupé sur la carte de service.
+Cause reproduite dans Chromium : le titre flex avec `overflow: hidden` était
+comprimé de 23 à environ 17,66 px. Les noms longs étaient aussi en nowrap/ellipsis.
+
+Correction dans BadgeEmploye uniquement : nom non compressible, retour à la ligne
+sans ellipse, espaces resserrés pour les noms longs, QR SVG en bloc pour retirer
+son espace de ligne de base. Dimensions du badge, du portrait et du QR inchangées ;
+pas de changement des données, palette, motifs, photographie ou actions.
+
+### Résultat
+
+`docs/captures/badge-nom-complet/` : captures avant/après, 1440 clair/sombre,
+cas long à 360 px, mesures de quinze configurations (cinq noms × trois largeurs).
+Aucun texte de nom rogné ni chevauchement dans ces cas. Exports réels via
+html2canvas relus : nom signalé et nom long complets, QR visible, 900 × 1560 px.
+Données de démonstration et initiales, sans reproduction de la photo employé.
+32 tests ciblés verts, build réussi. Audit charte global toujours NON CONFORME.
