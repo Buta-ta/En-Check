@@ -1,0 +1,83 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": false,
+      "pageWidth": 1440,
+      "cardWidth": 560,
+      "mapWidth": 1440,
+      "mapHeight": 900,
+      "countryCount": 22,
+      "mapAnimation": "emp-carte-respiration"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": true,
+      "pageWidth": 1440,
+      "cardWidth": 560,
+      "mapWidth": 1440,
+      "mapHeight": 900,
+      "countryCount": 22,
+      "mapAnimation": "emp-carte-respiration"
+    },
+    {
+      "width": 1180,
+      "height": 720,
+      "dark": false,
+      "pageWidth": 1180,
+      "cardWidth": 560,
+      "mapWidth": 1180,
+      "mapHeight": 720,
+      "countryCount": 22,
+      "mapAnimation": "emp-carte-respiration"
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "dark": false,
+      "pageWidth": 1024,
+      "cardWidth": 560,
+      "mapWidth": 1024,
+      "mapHeight": 601.25,
+      "countryCount": 22,
+      "mapAnimation": "emp-carte-respiration"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dark": false,
+      "pageWidth": 390,
+      "cardWidth": 358,
+      "mapWidth": 390,
+      "mapHeight": 844,
+      "countryCount": 22,
+      "mapAnimation": "emp-carte-respiration"
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "dark": false,
+      "pageWidth": 320,
+      "cardWidth": 288,
+      "mapWidth": 320,
+      "mapHeight": 583.03125,
+      "countryCount": 22,
+      "mapAnimation": "emp-carte-respiration"
+    },
+    {
+      "width": 812,
+      "height": 375,
+      "dark": false,
+      "pageWidth": 812,
+      "cardWidth": 560,
+      "mapWidth": 812,
+      "mapHeight": 601.25,
+      "countryCount": 22,
+      "mapAnimation": "emp-carte-respiration"
+    }
+  ],
+  "errors": [],
+  "requests": []
+}

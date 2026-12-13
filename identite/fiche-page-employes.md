@@ -310,3 +310,30 @@ Aucun texte de nom rogné ni chevauchement dans ces cas. Exports réels via
 html2canvas relus : nom signalé et nom long complets, QR visible, 900 × 1560 px.
 Données de démonstration et initiales, sans reproduction de la photo employé.
 32 tests ciblés verts, build réussi. Audit charte global toujours NON CONFORME.
+
+## 16. Carte géographique en fond de chargement — 15/10/2026
+
+Maquette carte en pointillés choisie, puis autorisation de coder reçue. Le fond
+couvre la scène de chargement de la page Employés ; panneau compact au premier
+plan, double feutre, illustration validée conservée. Animation simultanée et lente
+des territoires cuivrés et de leurs repères, indépendante de la progression.
+
+Le catalogue actif a été vérifié en lecture seule : 22 pays dans
+`public.countries_payroll_config`. Instantané décoratif documenté, sans confondre
+présence commerciale et couverture juridique. Géographie Natural Earth générée
+hors ligne ; aucune API de carte ni donnée de localisation client.
+
+Option explicite `carteGeographique` sur l'annuaire uniquement : Planning,
+Pauses, Absences et fiche individuelle ne changent pas de fond par héritage.
+Données prêtes, étapes, pourcentage, temps plancher et bouton Passer inchangés.
+Le décor est aria-hidden, non interactif, et immobile en reduced-motion.
+
+### Résultat
+
+`docs/captures/chargement-carte-pays/` : captures 1440 clair/sombre et cinq autres
+formats jusqu'à 320 px ; mesures, limites et périmètre de test dans le README.
+Montage avec composants et images réels, données fictives, pas une session
+connectée de production. Aucun débordement horizontal ni erreur JS détecté.
+83 tests ciblés verts, build réussi. Nouveaux fichiers ESLint sans erreur ;
+4 erreurs déjà présentes dans le composant partagé, confirmées sur la base.
+Audit charte global toujours NON CONFORME : pas de conformité globale annoncée.
