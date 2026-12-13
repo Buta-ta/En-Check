@@ -1,0 +1,41 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+const page = readFileSync(new URL('../Planning.jsx', import.meta.url), 'utf8')
+const css = readFileSync(new URL('../PlanningPostIt.css', import.meta.url), 'utf8')
+const ajout = css.slice(css.indexOf('/* Défilement uniquement'))
+
+describe('Planning — défilement ciblé des deux formulaires', () => {
+  it('ne marque que les fenêtres planning collaborateur et modèle personnalisé', () => {
+    const debut = page.indexOf('{showEmployeeScheduleModal && (')
+    const fin = page.indexOf('{/* ═══ FENÊTRE DE LA CASE VIDE', debut)
+    const zone = page.slice(debut, fin)
+    expect(page.match(/sk-modal-box--defilable/g)).toHaveLength(2)
+    expect(zone.match(/sk-modal-box--defilable/g)).toHaveLength(2)
+    expect(zone).toContain('Ajuster le planning du collaborateur')
+    expect(zone).toContain('Nouveau modèle En-Check')
+  })
+
+  it('borne la hauteur même quand le décalage du bandeau n’est pas hérité', () => {
+    expect(ajout).toContain('max-height: calc(100vh - var(--plq-decalage, 3px) * 2 - 48px);')
+    expect(ajout).toContain('max-height: calc(100dvh - var(--plq-decalage, 3px) * 2 - 48px);')
+  })
+
+  it('fait défiler le corps plutôt que comprimer ses champs ou ses actions', () => {
+    expect(ajout).toMatch(/> \.sk-modal-head,\s*[^{}]+> \.sk-modal-foot\s*\{\s*flex-shrink: 0;/)
+    expect(ajout).toContain('flex: 1 1 auto;')
+    expect(ajout).toContain('min-height: 0;')
+    expect(ajout).toContain('overflow-y: auto;')
+    expect(ajout).toContain('overscroll-behavior-y: contain;')
+    expect(ajout).toMatch(/> \.sk-modal-body > \*\s*\{\s*flex-shrink: 0;/)
+  })
+
+  it('prévoit le défilement de toute la fenêtre sur les écrans extrêmement bas', () => {
+    const paysage = ajout.slice(ajout.indexOf('@media (max-height: 360px)'))
+    expect(paysage).toMatch(/\.sk-modal-box--defilable\s*\{\s*overflow-y: auto;/)
+    expect(paysage).toContain('flex: 0 0 auto;')
+    expect(paysage).toContain('overflow-y: visible;')
+    // Aucun changement de couleurs, dimensions des champs ou typographie.
+    expect(ajout).not.toMatch(/(?:font-size|background|color|width|padding):/)
+  })
+})
