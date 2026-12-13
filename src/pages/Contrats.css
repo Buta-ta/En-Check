@@ -1,0 +1,608 @@
+/* src/pages/Contrats.css
+   ══════════════════════════════════════════════════════════════════════════════
+   Page Contrats — liste des contrats de l'entreprise.
+   Maquette retenue : `maquettes/choix-contrats.png` (option 1, papier post-it).
+
+   Style brut adouci (D-016, entérinée) :
+     • contour 2 px encre (--charte-trait / --charte-encre) sur tout objet actif,
+     • ombre dure décalée 3 px, sans flou (--charte-ombre-dure, C9),
+     • rayons dans {6, 8, 11, 999} (C10),
+     • aucune valeur de couleur en dur (C1) : tout vient des jetons de
+       src/styles/tokens.css,
+     • le statut porte son mot (D-009), la couleur ne fait que le doubler,
+     • une seule bande de motif par page (D-003), jamais de texte dessus (D-004).
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.contrats-page {
+  min-height: 100vh;
+  padding: var(--charte-espace-6) var(--charte-espace-4) var(--charte-espace-7);
+  background: var(--charte-sable);
+  font-family: var(--charte-police);
+  color: var(--charte-encre);
+}
+
+/* ═══ LA FEUILLE — carte post-it posée ════════════════════════════════════════ */
+
+.contrats-feuille {
+  position: relative;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 var(--charte-espace-6) var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+/* bande de colle, en haut à gauche de la feuille (recette de MonEntreprise) */
+.contrats-feuille::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: var(--charte-espace-6);
+  width: 124px;
+  height: 13px;
+  border: 1px solid color-mix(in srgb, var(--charte-encre) 22%, transparent);
+  background: color-mix(in srgb, var(--charte-aplat) 34%, var(--charte-surface));
+  transform: rotate(-1.3deg);
+  pointer-events: none;
+}
+
+/* rabat du coin bas-droit — coin replié, deux couches en un pseudo-élément */
+.contrats-feuille::after {
+  content: '';
+  position: absolute;
+  right: calc(-1 * var(--charte-trait));
+  bottom: calc(-1 * var(--charte-trait));
+  width: 22px;
+  height: 22px;
+  background:
+    linear-gradient(
+      to top left,
+      transparent 0 44%,
+      var(--charte-encre) 44% 50%,
+      color-mix(in srgb, var(--charte-blanc) 55%, var(--charte-surface)) 50%
+    ),
+    linear-gradient(
+      to top left,
+      var(--charte-surface) 0 50%,
+      transparent 50%
+    );
+  pointer-events: none;
+}
+
+/* ═══ EN-TÊTE ══════════════════════════════════════════════════════════════════ */
+
+.contrats-tete {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-4);
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: var(--charte-espace-5) 0 var(--charte-espace-4);
+}
+
+.contrats-tete-texte {
+  min-width: 0;
+}
+
+.contrats-titre {
+  display: inline-block;
+  margin: 0 0 var(--charte-espace-1);
+  padding-bottom: 4px;
+  border-bottom: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: 0 4px 0 0 color-mix(in srgb, var(--charte-aplat) 45%, transparent);
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.contrats-titre span {
+  color: var(--charte-aplat);
+}
+
+.contrats-sous-titre {
+  margin: 0;
+  max-width: 60ch;
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
+
+/* outils : badge entreprise + filtre + bouton nouveau contrat */
+.contrats-tete-outils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-3);
+  align-items: center;
+}
+
+/* badge « Employés de cette entreprise uniquement » — tampon de la charte */
+.contrats-badge-entreprise {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  padding: 2px var(--charte-espace-3);
+  border: 1px solid color-mix(in srgb, var(--charte-encre) 30%, transparent);
+  border-radius: var(--charte-rayon-badge);
+  background: color-mix(in srgb, var(--charte-aplat) 12%, transparent);
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+  white-space: nowrap;
+}
+
+.contrats-label-filtre {
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrats-select {
+  min-width: 150px;
+  height: 34px;
+  padding: 0 var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-family: inherit;
+  font-size: var(--charte-taille-corps);
+  cursor: pointer;
+}
+
+.contrats-select:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+/* ═══ BOUTONS ══════════════════════════════════════════════════════════════════ */
+
+.contrats-bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-encre);
+  color: var(--charte-sable);
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity var(--charte-duree) var(--charte-easing);
+}
+
+.contrats-bouton:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.contrats-bouton:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+.contrats-bouton:disabled {
+  border-color: transparent;
+  background: var(--charte-btn-desactive);
+  color: var(--charte-btn-desactive-texte);
+  cursor: default;
+}
+
+.contrats-bouton--plein {
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+}
+
+.contrats-bouton--plein:hover:not(:disabled) {
+  background: var(--charte-btn-survol);
+  color: var(--charte-blanc);
+}
+
+.contrats-bouton--discret {
+  background: transparent;
+  color: var(--charte-btn-lien);
+}
+
+.contrats-bouton--discret:hover:not(:disabled) {
+  background: var(--charte-surface2);
+}
+
+/* ═══ TABLEAU DES CONTRATS ═════════════════════════════════════════════════════ */
+
+.contrats-tableau-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: var(--charte-espace-4);
+}
+
+.contrats-tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--charte-taille-corps);
+  color: var(--charte-encre);
+}
+
+.contrats-tableau-legende {
+  padding-bottom: var(--charte-espace-2);
+  text-align: left;
+  font-size: var(--charte-taille-bouton);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrats-tableau thead th {
+  padding: var(--charte-espace-3) var(--charte-espace-2);
+  border-bottom: 1.5px solid var(--charte-encre);
+  text-align: left;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+  background: var(--charte-surface2);
+}
+
+.contrats-tableau thead th:first-child {
+  border-left: 0;
+}
+
+.contrats-th-actions {
+  text-align: center;
+}
+
+.contrats-tableau tbody td {
+  padding: var(--charte-espace-3) var(--charte-espace-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--charte-encre) 12%, transparent);
+  text-align: left;
+  vertical-align: top;
+}
+
+.contrats-tableau tbody td:first-child {
+  border-left: 0;
+}
+
+.contrats-ligne {
+  transition: background-color var(--charte-duree) var(--charte-easing);
+}
+
+.contrats-ligne:hover {
+  background: var(--charte-surface2);
+}
+
+/* Employé : photo + nom + matricule */
+.contrats-td-employe {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+}
+
+.contrats-photo {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  font-size: var(--charte-taille-corps);
+  overflow: hidden;
+  background: var(--charte-sable);
+}
+
+.contrats-nom {
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.contrats-matricule {
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+/* Badge type de contrat — pilule, mot + couleur (D-009) */
+.contrats-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  padding: 2px 8px;
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-pilule);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.contrats-badge--type.contrats-badge--succes {
+  background: var(--charte-succes);
+  color: var(--charte-blanc);
+  border-color: var(--charte-succes);
+}
+.contrats-badge--type.contrats-badge--alerte {
+  background: var(--charte-alerte);
+  color: var(--charte-blanc);
+  border-color: var(--charte-alerte);
+}
+.contrats-badge--type.contrats-badge--neutre {
+  background: transparent;
+  color: var(--charte-douce);
+  border-style: dashed;
+}
+
+/* Badge statut — pilule, mot + couleur doublée (D-009) */
+.contrats-badge--statut.contrats-badge--succes {
+  background: color-mix(in srgb, var(--charte-succes) 14%, transparent);
+  color: var(--charte-succes);
+  border-color: var(--charte-succes);
+}
+.contrats-badge--statut.contrats-badge--alerte {
+  background: color-mix(in srgb, var(--charte-alerte) 14%, transparent);
+  color: var(--charte-alerte);
+  border-color: var(--charte-alerte);
+}
+.contrats-badge--statut.contrats-badge--erreur {
+  background: color-mix(in srgb, var(--charte-erreur) 14%, transparent);
+  color: var(--charte-erreur);
+  border-color: var(--charte-erreur);
+}
+.contrats-badge--statut.contrats-badge--neutre {
+  background: transparent;
+  color: var(--charte-douce);
+  border-style: dashed;
+}
+
+/* Colonnes */
+.contrats-td-date,
+.contrats-td-salaire {
+  font-variant-numeric: tabular-nums;
+}
+.contrats-td-salaire {
+  font-weight: 700;
+  color: var(--charte-encre);
+}
+.contrats-td-statut {
+  text-align: center;
+}
+
+/* Actions : 3 boutons icône */
+.contrats-td-actions {
+  text-align: center;
+}
+
+.contrats-actions {
+  display: flex;
+  gap: var(--charte-espace-1);
+  justify-content: center;
+}
+
+.contrats-actionbouton {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+  transition: background-color var(--charte-duree) var(--charte-easing);
+}
+
+.contrats-actionbouton:hover:not(:disabled) {
+  background: var(--charte-surface2);
+}
+
+.contrats-actionbouton:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+.contrats-actionbouton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.contrats-actionbouton--supprimer:hover:not(:disabled) {
+  border-color: var(--charte-erreur);
+  color: var(--charte-erreur);
+}
+
+.contrats-td-vide {
+  text-align: center;
+  padding: var(--charte-espace-5);
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+}
+
+/* ═══ ÉTAT VIDE / ERREUR ═══════════════════════════════════════════════════════ */
+
+.contrats-vide {
+  padding: var(--charte-espace-6) var(--charte-espace-4);
+  text-align: center;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-corps);
+}
+
+/* ═══ MODALE CRÉATION / ÉDITION ═══════════════════════════════════════════════ */
+
+.contrats-modal-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--charte-modale-voile);
+  display: grid;
+  place-items: center;
+  padding: var(--charte-espace-4);
+}
+
+.contrats-modal {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.contrats-modal-fermer {
+  position: absolute;
+  top: var(--charte-espace-3);
+  right: var(--charte-espace-3);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.contrats-modal-fermer:hover {
+  background: var(--charte-surface2);
+}
+
+.contrats-modal-titre {
+  margin: 0 0 var(--charte-espace-4);
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.contrats-formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+}
+
+.contrats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--charte-espace-3);
+}
+
+.contrats-champ {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-1);
+}
+
+.contrats-champ-cdd {
+  /* la date de fin n'est utile que pour un CDD — même traitement visuel */
+}
+
+.contrats-champ label {
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrats-champ input,
+.contrats-champ select {
+  height: 34px;
+  padding: 0 var(--charte-espace-2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-family: inherit;
+  font-size: var(--charte-taille-corps);
+}
+
+.contrats-champ input:focus-visible,
+.contrats-champ select:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 1px;
+}
+
+.contrats-conseil {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
+
+.contrats-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+  margin-top: var(--charte-espace-1);
+  justify-content: flex-end;
+}
+
+/* ═══ RESPONSIVE ══════════════════════════════════════════════════════════════ */
+
+@media (max-width: 960px) {
+  .contrats-feuille {
+    padding: 0 var(--charte-espace-4) var(--charte-espace-3);
+  }
+  .contrats-tete {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .contrats-tete-outils {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .contrats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .contrats-page {
+    padding: var(--charte-espace-4) var(--charte-espace-2) var(--charte-espace-6);
+  }
+  .contrats-tete-outils {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--charte-espace-2);
+  }
+  .contrats-bouton--plein {
+    width: 100%;
+  }
+  .contrats-modal {
+    padding: var(--charte-espace-4);
+    max-height: 95vh;
+  }
+  .contrats-modal-actions {
+    flex-direction: column;
+  }
+  .contrats-modal-actions .contrats-bouton {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contrats-ligne,
+  .contrats-bouton,
+  .contrats-actionbouton {
+    transition: none;
+  }
+}
