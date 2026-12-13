@@ -271,6 +271,43 @@ it('preserves draft on save failure and makes the rules explanations collapsible
   await click('Sauvegarder')
   expect(host.querySelector('dialog')).toBeNull()
 })
+it('⚠️ un RESPONSABLE d’entreprise ouvre les règles — comme un admin', async () => {
+  /*  ⚠️ LE DÉFAUT, MESURÉ EN BASE LE 13/12/2026.
+   *
+   *     La page autorisait `canEdit` à `super_admin` et `admin`. Les deux
+   *     comptes qui administrent EN-NOUS et la Pharmacie Blanche Gomes portent
+   *     le rôle `manager` — que le produit appelle « Responsable ». Ils
+   *     voyaient donc les heures supplémentaires sans jamais pouvoir régler
+   *     les seuils et les taux.
+   *
+   *     La base ne protégeait rien de plus : `overtime_settings` est gardée par
+   *     `admin_has_access_to_enterprise`, qui vérifie l'APPARTENANCE, pas le
+   *     rôle. Le bouton manquait, l'écriture était permise. */
+  localStorage.setItem(
+    'admin',
+    JSON.stringify({ role: 'manager', enterprise_id: 'ent' }),
+  )
+  await mount()
+  const bouton = [...host.querySelectorAll('button')].find(
+    (b) => b.textContent.trim() === 'Règles de calcul',
+  )
+  expect(bouton, 'un responsable doit voir les règles').toBeTruthy()
+  await act(async () => bouton.click())
+  expect(host.querySelector('dialog[open]')).toBeTruthy()
+})
+
+it('un compte sans droit d’écriture ne voit pas les règles', async () => {
+  localStorage.setItem(
+    'admin',
+    JSON.stringify({ role: 'viewer', enterprise_id: 'ent' }),
+  )
+  await mount()
+  const bouton = [...host.querySelectorAll('button')].find(
+    (b) => b.textContent.trim() === 'Règles de calcul',
+  )
+  expect(bouton).toBeUndefined()
+})
+
 it('refuses to activate the weekly alert without a usable threshold', async () => {
   await mount()
   await click('Règles de calcul')
