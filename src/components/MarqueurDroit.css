@@ -1,0 +1,134 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LE MARQUEUR DE DROIT — trois tailles, une seule apparence
+
+   Jetons uniquement (C1) : aucune valeur de couleur en dur, aucun rayon hors
+   du jeu {6, 8, 11, 12, 999}, aucune ombre floue (C9).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.md-racine {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.md-bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--charte-espace-1);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--charte-aplat);
+  border-radius: var(--charte-rayon-champ);
+  /*  Le focus clavier doit se voir : sans contour, un marqueur qui n'a que le
+      survol est inatteignable au clavier. */
+}
+
+.md-bouton:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+/* ── la pastille : 18 px, pour les tableaux ── */
+.md-pastille .md-bouton {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+}
+
+.md-pastille .md-bouton:hover,
+.md-pastille .md-bouton:focus-visible {
+  background: var(--charte-btn-survol);
+}
+
+/* ── le trait nu : 15 px, dans une phrase ── */
+.md-nu .md-bouton {
+  color: var(--charte-douce);
+}
+
+.md-nu .md-bouton:hover,
+.md-nu .md-bouton:focus-visible {
+  color: var(--charte-aplat);
+}
+
+/* ── le bouton : 26 px, la porte d'entrée du sujet ── */
+.md-bouton.md-bouton,
+.md-bouton-variante {
+  min-height: 26px;
+}
+
+.md-bouton .md-libelle {
+  font-size: var(--charte-taille-micro);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.md-bouton:has(.md-libelle) {
+  padding: 0 var(--charte-espace-2) 0 var(--charte-espace-1);
+  min-height: 26px;
+  border: 1px solid var(--charte-bordure);
+  background: var(--charte-surface);
+  border-radius: var(--charte-rayon-champ);
+  color: var(--charte-aplat);
+}
+
+.md-bouton:has(.md-libelle):hover {
+  border-color: var(--charte-aplat);
+}
+
+/* ── l'infobulle : une phrase, sur encre ── */
+.md-bulle {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  z-index: 8;
+  width: max-content;
+  max-width: 26ch;
+  padding: 6px var(--charte-espace-2);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-encre);
+  color: var(--charte-sable);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.45;
+  /*  Ombre DURE, jamais floue (C9). */
+  box-shadow: 2px 2px 0 0 var(--charte-aplat);
+  pointer-events: none;
+}
+
+/*  La flèche : un carré tourné, posé sous la bulle. */
+.md-bulle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  background: var(--charte-encre);
+  transform: rotate(45deg);
+}
+
+/*  À droite du tableau, la bulle ne doit pas sortir de l'écran. */
+.md-pastille .md-bulle,
+.md-nu .md-bulle {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.md-pastille .md-bulle::after,
+.md-nu .md-bulle::after {
+  left: auto;
+  right: 6px;
+  margin-left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-bouton { transition: none; }
+}
