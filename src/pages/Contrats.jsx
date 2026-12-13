@@ -158,6 +158,11 @@ export default function Contrats() {
     charger()
   }, [charger, version])
 
+  // ───────── Libellés de l’entreprise (déclarés avant le useMemo des lignes
+  //          car ce dernier référence `devise` : éviter la zone morte temporelle) ──
+  const nomEntreprise = entreprise?.name || 'cette entreprise'
+  const devise = entreprise?.devise || 'XOF'
+
   // ───────── Lignes du tableau (données + rendu JSX) ─────────
   const lignes = useMemo(() => {
     const transformes = employes
@@ -397,9 +402,6 @@ export default function Contrats() {
       </CoqueAdmin>
     )
   }
-
-  const nomEntreprise = entreprise?.name || 'cette entreprise'
-  const devise = entreprise?.devise || 'XOF'
 
   const sections = sectionsNavAdmin({
     admin: adminLocal || {},
