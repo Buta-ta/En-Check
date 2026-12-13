@@ -1,0 +1,208 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   LE PANNEAU DE DROIT — jetons uniquement (C1), rayons du jeu, ombre dure
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.pd-corps {
+  display: grid;
+  gap: var(--charte-espace-3);
+}
+
+/* ── le verdict : une icône ET un mot (C7) ── */
+.pd-verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border-radius: var(--charte-rayon-champ);
+  border-left: 3px solid currentColor;
+  font-size: var(--charte-taille-corps);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.pd-verdict--alerte {
+  color: var(--charte-alerte);
+  background: var(--charte-surface2);
+}
+
+.pd-verdict--ok {
+  color: var(--charte-succes);
+  background: var(--charte-surface2);
+}
+
+.pd-verdict--inconnu {
+  color: var(--charte-douce);
+  background: var(--charte-surface2);
+}
+
+/* ── l'explication ── */
+.pd-explication,
+.pd-consequence {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  line-height: 1.55;
+}
+
+.pd-consequence {
+  color: var(--charte-douce);
+}
+
+/* ── les textes du pays ── */
+.pd-textes,
+.pd-non-dit {
+  display: grid;
+  gap: var(--charte-espace-2);
+}
+
+.pd-section-titre {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.pd-carte {
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-sable);
+  overflow: hidden;
+}
+
+.pd-carte-tete {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-2) var(--charte-espace-3) 6px;
+}
+
+.pd-carte-titre {
+  font-size: var(--charte-taille-corps);
+  font-weight: 600;
+  /*  Un titre long ne pousse pas le badge hors de la carte : il se replie, le
+      badge reste entier. C'est le défaut de la maquette, corrigé ici. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pd-preuve {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--charte-espace-2);
+  border-radius: var(--charte-rayon-badge);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pd-preuve--ok {
+  background: var(--charte-succes);
+  color: var(--charte-blanc);
+}
+
+.pd-preuve--partiel {
+  background: var(--charte-surface2);
+  color: var(--charte-douce);
+}
+
+.pd-preuve--faible {
+  background: var(--charte-surface2);
+  color: var(--charte-erreur);
+}
+
+.pd-article {
+  margin-left: auto;
+  flex: none;
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.pd-extrait {
+  margin: 0;
+  padding: 0 var(--charte-espace-3) var(--charte-espace-2);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.55;
+  color: var(--charte-douce);
+}
+
+.pd-carte-pied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-2);
+  padding: 6px var(--charte-espace-3);
+  border-top: 1px solid var(--charte-bordure);
+  font-size: var(--charte-taille-micro);
+}
+
+.pd-reference {
+  color: var(--charte-douce);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pd-lien {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--charte-texte);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pd-lien:hover {
+  text-decoration: underline;
+}
+
+.pd-introuvable {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-erreur);
+}
+
+/* ── ce que les textes ne disent pas ── */
+.pd-non-dit p {
+  margin: 0;
+  padding-left: var(--charte-espace-3);
+  border-left: 2px solid var(--charte-bordure);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.55;
+  color: var(--charte-douce);
+}
+
+/* ── le pied de la fenêtre ── */
+.pd-pied-note {
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.pd-valider {
+  /*  UN SEUL bouton d'action maximal par écran : ici, l'action, c'est
+      comprendre. Comprendre n'engage rien. */
+  min-height: 30px;
+  padding: 0 var(--charte-espace-4);
+  border: none;
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.pd-valider:hover {
+  background: var(--charte-btn-survol);
+}
+
+.pd-valider:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
