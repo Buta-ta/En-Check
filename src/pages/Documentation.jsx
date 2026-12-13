@@ -29,11 +29,32 @@
 // ⚠️ L'ADRESSE EST PARTAGEABLE : `/documentation?article=contrat.verification`
 //    ouvre directement la bonne section. C'est ce que `lienAide()` fabrique,
 //    et c'est ce qu'un « En savoir plus » d'écran pose.
+//
+// ⚠️ LA PAGE NE PORTAIT PAS LA BARRE, ET C'ÉTAIT UN DÉFAUT, PAS UN CHOIX.
+//
+//    Dans ce dépôt, une page se rend ELLE-MÊME sous `<CoqueAdmin>` ; il n'y a
+//    pas de route enveloppante. `Documentation` ne le faisait pas : elle
+//    s'affichait donc pleine largeur, sans rail, sans sélecteur d'entreprise,
+//    sans bouton de thème — une page orpheline au milieu du produit. Le
+//    fondateur l'a vue avant moi (« tu n'as pas codé la sidebar »), et il
+//    avait raison : ce n'était pas un oubli de maquette, c'était un oubli de
+//    code.
+//
+//    ⚠️ RIEN N'EST RECOPIÉ ICI. La barre est `SidebarUnique`, la coque est
+//    `CoqueAdmin`, les rubriques viennent de `sectionsNavAdmin` — les mêmes
+//    objets que les pages voisines. Une seconde barre écrite à la main serait
+//    une deuxième navigation à maintenir, et la première à diverger.
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BookOpen, ChevronRight, FileText, Info, Map } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, BookOpen, ChevronRight, FileText, Info, Map, Search } from 'lucide-react'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useTheme } from '../contexts/ThemeContext'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
+import { supabase } from '../lib/supabase'
 import {
   AIDE,
   constatAide,
@@ -48,6 +69,11 @@ import './Documentation.css'
 const NOM_DOMAINE = {
   contrat: 'Contrat de travail',
   'heures-complementaires': 'Heures complémentaires',
+  //  ⚠️ Ajouté APRÈS coup : le domaine existait dans le référentiel mais pas
+  //     ici, donc l'intertitre affichait la clé brute « heures-supplementaires »,
+  //     tirets compris. Un domaine sans nom doit être une erreur de test, pas
+  //     un mot technique montré à un employeur.
+  'heures-supplementaires': 'Heures supplémentaires',
   notifications: 'Notifications',
   paie: 'Règles de paie',
   pages: 'Rôle de chaque écran',
@@ -56,6 +82,95 @@ const NOM_DOMAINE = {
 const nomDomaine = (d) => NOM_DOMAINE[d] || d
 
 export default function Documentation() {
+  return (
+    <CoqueDocumentation>
+      <DocumentationContenu />
+    </CoqueDocumentation>
+  )
+}
+
+/*  ───────────────────────────────────────────────────────────────────────────
+    LA COQUE — elle emprunte tout, elle n'écrit rien.
+
+    ⚠️ `moduleActif: () => true` : le rail montre toutes les rubriques. C'est
+    déjà la règle de la page Absences, et elle a une raison : la page voisine
+    est gardée par SA propre porte (`AdminRoute`), pas par un grisage ici. Un
+    rail qui déciderait du droit d'entrée serait une deuxième autorisation à
+    tenir à jour — la première à mentir.
+    ─────────────────────────────────────────────────────────────────────────── */
+function CoqueDocumentation({ children }) {
+  const { darkMode, toggleTheme } = useTheme()
+  const { entrepriseId } = useEntrepriseActiveOptionnel()
+  const [entreprises, setEntreprises] = useState([])
+  const [admin, setAdmin] = useState(null)
+  const navigate = useNavigate()
+
+  /*  Le profil est lu dans le stockage local, comme le font les pages
+      voisines : c'est déjà la copie que `AdminRoute` vient de vérifier contre
+      la session Supabase. On ne refait pas la vérification ici. */
+  useEffect(() => {
+    try {
+      const brut = localStorage.getItem('admin')
+      if (brut) setAdmin(JSON.parse(brut))
+    } catch { /* un profil illisible ne doit pas vider la page */ }
+  }, [])
+
+  /*  ⚠️ UNE SEULE ENTREPRISE POUR UN ADMIN, TOUTES POUR UN SUPER.
+      Le filtre par identifiant n'est pas une optimisation : un `admin` n'a
+      pas le droit de lire la table des entreprises, et demander `*` en force
+      rendrait une erreur que le rail traduirait en « aucune entreprise ». */
+  useEffect(() => {
+    let annule = false
+    const charger = async () => {
+      try {
+        const superAdmin = admin?.role === 'super_admin'
+        const propre = entrepriseId || admin?.selectedEnterprise?.id || admin?.enterprise_id
+        if (!superAdmin && !propre) return
+        let requete = supabase.from('enterprises').select('*')
+        requete = superAdmin
+          ? requete.eq('is_active', true).order('name')
+          : requete.eq('id', propre)
+        const { data } = await requete
+        if (!annule) setEntreprises(data || [])
+      } catch { /* le rail reste utilisable sans la pastille d'entreprise */ }
+    }
+    charger()
+    return () => { annule = true }
+  }, [admin, entrepriseId])
+
+  const nomAdmin = [admin?.first_name, admin?.last_name].filter(Boolean).join(' ').trim()
+    || admin?.name || admin?.email || 'Administrateur'
+
+  const sections = sectionsNavAdmin({ admin, moduleActif: () => true })
+
+  const surDeconnexion = () => {
+    localStorage.removeItem('admin')
+    localStorage.removeItem('last_enterprise_id')
+    navigate('/login')
+  }
+
+  return (
+    <CoqueAdmin
+      sidebar={
+        <SidebarUnique
+          admin={admin}
+          sections={sections}
+          nomAdmin={nomAdmin}
+          initialeAdmin={(admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
+          darkMode={darkMode}
+          surTheme={toggleTheme}
+          surDeconnexion={surDeconnexion}
+          entreprises={entreprises}
+        />
+      }
+    >
+      {children}
+    </CoqueAdmin>
+  )
+}
+
+/*  Le contenu — ce qui existait, habillé par la feuille. */
+function DocumentationContenu() {
   const [params, setParams] = useSearchParams()
   const cible = params.get('article')
   const [filtre, setFiltre] = useState('')
@@ -87,21 +202,52 @@ export default function Documentation() {
 
   return (
     <div className="doc-page">
-      <header className="doc-entete">
-        <div>
-          <h1 className="doc-titre">
-            <BookOpen size={20} aria-hidden="true" /> Documentation
-          </h1>
-          <p className="doc-sous-titre">
-            Chaque écran dit l’essentiel en une phrase. Vous trouverez ici la
-            phrase en entier : ce que le produit vérifie, ce qu’il ne vérifie
-            pas, et sur quel texte il s’appuie.
-          </p>
+      {/*  ═══ LA PLAQUE DE TITRE ═══
+          Un objet posé, pas un bandeau qui traverse la page : c'est ce qui
+          distingue une page de référence d'un écran de travail. Elle porte le
+          double feutre, et le rabat de son coin bas-droit.
+
+          ⚠️ LE TITRE PORTE SON DOUBLE TRAIT DE FEUTRE (4 px d'argile + 2 px
+          d'encre décalés) et la barre suit le mot. Un trait qui traverserait
+          la plaque entière sous deux mots serait un soulignement de tableur. */}
+      <header className="doc-plaque">
+        <div className="doc-plaque-haut">
+          <div>
+            <p className="doc-surtitre">Aide · le registre du produit</p>
+            <h1 className="doc-titre">
+              <BookOpen size={22} aria-hidden="true" /> Documentation
+            </h1>
+            <p className="doc-sous-titre">
+              Chaque écran dit l’essentiel en une phrase. Vous trouverez ici la
+              phrase en entier : ce que le produit vérifie, ce qu’il ne vérifie
+              pas, et sur quel texte il s’appuie.
+            </p>
+          </div>
+          <Link to="/heures-supplementaires" className="doc-retour">
+            <ArrowLeft size={14} aria-hidden="true" /> Retour à la page
+          </Link>
         </div>
-        <Link to="/heures-supplementaires" className="doc-retour">
-          <ArrowLeft size={14} aria-hidden="true" /> Retour à la page
-        </Link>
       </header>
+
+      {/*  ═══ LES TROIS TUILES ═══
+          ⚠️ TROIS, ET CE SONT DES COMPTES VÉRIFIABLES : le nombre de sujets et
+          le nombre d'écrans viennent du référentiel lui-même. Pas de tuile
+          décorative « 100 % » : un chiffre qu'on affiche est un chiffre qu'on
+          peut vérifier. */}
+      <ul className="doc-tuiles">
+        <li className="doc-tuile">
+          <span className="doc-tuile-chiffre">{entrees.length}</span>
+          <span className="doc-tuile-mot">sujets documentés</span>
+        </li>
+        <li className="doc-tuile">
+          <span className="doc-tuile-chiffre">{ECRANS.length}</span>
+          <span className="doc-tuile-mot">écrans situés</span>
+        </li>
+        <li className="doc-tuile">
+          <span className="doc-tuile-chiffre">{domaines.length}</span>
+          <span className="doc-tuile-mot">familles de règles</span>
+        </li>
+      </ul>
 
       {/*  ⚠️ CE QUE LA PAGE NE CONTIENT PAS, ET ELLE LE DIT.
           Un lecteur qui ne trouve pas une réponse doit savoir s'il n'a pas
@@ -115,6 +261,11 @@ export default function Documentation() {
 
       <div className="doc-filtre">
         <label htmlFor="doc-recherche">Chercher un sujet</label>
+        <Search
+          size={15}
+          aria-hidden="true"
+          className="doc-filtre-loupe"
+        />
         <input
           id="doc-recherche"
           type="search"
@@ -161,6 +312,7 @@ export default function Documentation() {
         </section>
       )}
 
+      <div className="doc-liste">
       {filtrees.length === 0 ? (
         <p className="doc-vide" role="status">
           Aucun sujet ne correspond à « {filtre} ».{' '}
@@ -194,6 +346,7 @@ export default function Documentation() {
           )
         })
       )}
+      </div>
 
       {/*  ⚠️ LA PORTÉE DE LA PAGE ELLE-MÊME.
           Elle aussi a besoin de dire ce qu'elle ne fait pas : sinon on lui
