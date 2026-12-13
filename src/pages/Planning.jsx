@@ -6162,7 +6162,7 @@ export default function Planning() {
           className="sk-modal-backdrop"
           onClick={() => setShowEmployeeScheduleModal(false)}
         >
-          <div className="sk-modal-box" onClick={(e) => e.stopPropagation()}>
+          <div className="sk-modal-box sk-modal-box--defilable" onClick={(e) => e.stopPropagation()}>
             <div className="sk-modal-head">
               <div>
                 <h2 className="sk-modal-title">
@@ -6440,7 +6440,7 @@ export default function Planning() {
       {/* ═══ MODAL CRÉATION / ÉDITION D'UN MODÈLE PERSONNALISÉ EN-CHECK ═══ */}
       {showModelModal && (
         <div className="sk-modal-backdrop" onClick={() => setShowModelModal(false)}>
-          <div className="sk-modal-box" onClick={(e) => e.stopPropagation()}>
+          <div className="sk-modal-box sk-modal-box--defilable" onClick={(e) => e.stopPropagation()}>
             <div className="sk-modal-head">
               <div>
                 <h2 className="sk-modal-title">

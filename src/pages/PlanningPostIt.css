@@ -3880,3 +3880,36 @@
      60 px de toile vide sous le pied de page. Réglé dans la feuille de la
      coque, pas ici — la page ne commande pas l'objet qui la porte. */
 }
+
+/* Défilement uniquement des formulaires modèle et planning collaborateur.
+   Les champs gardent leur taille : c'est le corps qui rétrécit et défile. */
+/* --plq-decalage n'est pas hérité du bandeau : sans repli, la limite
+   de hauteur existante est invalide et aucun corps ne peut défiler. */
+.sk-plan-page--postit .sk-modal-box--defilable {
+  max-height: calc(100vh - var(--plq-decalage, 3px) * 2 - 48px);
+  max-height: calc(100dvh - var(--plq-decalage, 3px) * 2 - 48px);
+}
+.sk-plan-page--postit .sk-modal-box--defilable > .sk-modal-head,
+.sk-plan-page--postit .sk-modal-box--defilable > .sk-modal-foot {
+  flex-shrink: 0;
+}
+.sk-plan-page--postit .sk-modal-box--defilable > .sk-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.sk-plan-page--postit .sk-modal-box--defilable > .sk-modal-body > * {
+  flex-shrink: 0;
+}
+/* En paysage très bas, même le titre et les actions peuvent dépasser :
+   faire défiler la fenêtre entière plutôt que rendre des contrôles injoignables. */
+@media (max-height: 360px) {
+  .sk-plan-page--postit .sk-modal-box--defilable {
+    overflow-y: auto;
+  }
+  .sk-plan-page--postit .sk-modal-box--defilable > .sk-modal-body {
+    flex: 0 0 auto;
+    overflow-y: visible;
+  }
+}
