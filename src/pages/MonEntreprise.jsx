@@ -868,7 +868,16 @@ export default function MonEntreprise() {
             éditer ses propres informations. */
         canEdit={true}
         onClose={() => setShowFicheEmployeur(false)}
-        onSaved={() => setShowFicheEmployeur(false)}
+        onSaved={async () => {
+          setShowFicheEmployeur(false)
+          if (!entrepriseId) return
+          const { data } = await supabase
+            .from('enterprises')
+            .select(CHAMPS_ENTREPRISE)
+            .eq('id', entrepriseId)
+            .maybeSingle()
+          setEntreprise(data || null)
+        }}
       />
     )}
     </CoqueAdmin>
