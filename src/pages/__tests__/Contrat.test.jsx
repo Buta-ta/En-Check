@@ -206,13 +206,18 @@ describe('6. L’échéance d’un CDD est calculée, pas devinée', () => {
     const demain = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10)
     salarieReponse = { ...SALARIE_COMPLET, contract_type: 'CDD', contract_end_date: demain }
     await monter({ signal: /Dossou AGOSSOU/ })
-    expect(texte()).toMatch(/Le terme tombe dans \d+ jours?/)
+    //  ⚠️ Le panneau de la maquette dit « Terme dans N jours » ; la fiche
+    //  d'avant disait « Le terme tombe dans N jours ». Même calcul, même
+    //  module (`echeanceCDD`) — seul le libellé s'est resserré pour tenir
+    //  dans une colonne de 268 px. La garantie, elle, ne bouge pas : le
+    //  nombre de jours est calculé, jamais deviné.
+    expect(texte()).toMatch(/Terme dans \d+ jours?/)
   })
 
   it('un terme passé est dit « passé depuis »', async () => {
     const hier = new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10)
     salarieReponse = { ...SALARIE_COMPLET, contract_type: 'CDD', contract_end_date: hier }
     await monter({ signal: /Dossou AGOSSOU/ })
-    expect(texte()).toContain('est passé depuis')
+    expect(texte()).toMatch(/Terme passé depuis \d+ jours?/)
   })
 })

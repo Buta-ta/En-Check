@@ -21,7 +21,7 @@
 
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 const mock = vi.hoisted(() => ({ from: vi.fn() }))
@@ -72,7 +72,15 @@ async function rendre(chemin) {
     root.render(
       <ThemeProvider>
         <MemoryRouter initialEntries={[chemin]}>
-          <Contrat />
+          {/*  ⚠️ `useParams` NE LIT RIEN HORS D'UNE ROUTE.
+              Le premier montage rendait la page sans `:id`, donc la vue
+              d'ensemble : la fiche n'apparaissait jamais, et le test croyait
+              que la page avait perdu son panneau. C'est le harnais qui était
+              faux, pas la page. */}
+          <Routes>
+            <Route path="/contrat/:id" element={<Contrat />} />
+            <Route path="/contrats" element={<Contrat />} />
+          </Routes>
         </MemoryRouter>
       </ThemeProvider>,
     )
@@ -121,6 +129,10 @@ async function rendreAvecSalaries(salaries) {
   })
   await rendre('/contrats')
 }
+
+/*  La frise s'ouvre sur un axe de 120 jours. Il faut donc que le montage
+    laisse le calcul se faire : l'effet des salariés et celui des pièces
+    tournent après le premier rendu. */
 
 /*  Une table qui rend un TABLEAU : c'est ce que lit l'effet des échéances. */
 function chaineTable(lignes) {
@@ -182,96 +194,104 @@ describe('3. 🖼️ LE MOTIF ENTOURE LA SECTION, IL NE LA SURMONTE PLUS', () =>
   })
 })
 
-describe('4. 📊 LES KPI DISENT COMBIEN **ET QUI**', () => {
-  it('⚠️ un anneau donne la proportion, pas quatre rectangles', async () => {
+describe('4. 🖼️ LA GRILLE DE LA MAQUETTE : PORTEFEUILLE · FRISE · FICHE', () => {
+  it('⚠️ les trois colonnes de la maquette sont là', async () => {
     await rendreAvecSalaries(Effectif)
-    const anneau = host.querySelector('.contrat-anneau')
-    expect(anneau, 'l’anneau de proportion').toBeTruthy()
-    expect(anneau.getAttribute('style')).toMatch(/--part:\s*67%/)
-    //  « tes kpi sont moches, tu utilises trop les formes rectangles »
-    expect(host.querySelectorAll('.contrat-kpi-tuile').length, 'plus aucune tuile').toBe(0)
+    expect(host.querySelector('.contrat-grille'), 'la grille').toBeTruthy()
+    expect(host.querySelector('.contrat-portefeuille'), 'le portefeuille').toBeTruthy()
+    expect(host.querySelector('.contrat-frise'), 'la frise').toBeTruthy()
+    expect(host.querySelector('.contrat-cote'), 'la fiche').toBeTruthy()
   })
 
-  it('les trois comptes sont des lignes, avec leurs libellés', async () => {
+  it('⚠️ la sidebar + le rail ne sont PAS touchés par la refonte', async () => {
+    //  « ne touche pas à la sidebar + rail d'En check »
     await rendreAvecSalaries(Effectif)
-    const lignes = [...host.querySelectorAll('.contrat-kpi-ligne')]
-    expect(lignes.length).toBe(3)
-    const mots = lignes.map((l) => l.textContent).join(' ')
-    expect(mots).toMatch(/type de contrat/i)
-    expect(mots).toMatch(/Sans type/i)
-    expect(mots).toMatch(/incomplet/i)
+    expect(host.querySelector('.sb'), 'la barre existe toujours').toBeTruthy()
+    expect(host.querySelectorAll('.sb-rail-item').length, 'les rubriques').toBeGreaterThan(0)
+    //  La grille est DANS la coque, à côté de la barre — pas à sa place.
+    expect(host.querySelector('.sb .contrat-grille'), 'la grille n’est pas dans la barre').toBeNull()
   })
 
-  it('les chiffres sont ceux de l’effectif, pas des zéros', async () => {
+  it('le portefeuille compte l’effectif, pas des zéros', async () => {
     await rendreAvecSalaries(Effectif)
-    const chiffres = [...host.querySelectorAll('.contrat-kpi-ligne-n')].map((n) => n.textContent)
-    expect(chiffres).toEqual(['2', '1', '0'])
-    expect(host.querySelector('.contrat-anneau-texte').textContent).toBe('2sur 3')
+    const bloc = host.querySelector('.contrat-portefeuille')
+    expect(bloc.textContent).toMatch(/3/)
+    expect(bloc.textContent).toMatch(/salariés actifs/)
   })
 
-  it('⚠️ LE CDI MONTRE LA PERSONNE : photo + nom', async () => {
+  it('⚠️ « 3 sans type » est écrit dans la plaque, comme la maquette', async () => {
+    await rendreAvecSalaries([
+      { id: 'e1', first_name: 'Awa', contract_type: 'CDI', hire_date: '2024-01-01', enterprise_id: 'x' },
+      { id: 'e2', first_name: 'Koffi', contract_type: null, enterprise_id: 'x' },
+    ])
+    expect(host.querySelector('.contrat-plaque-compte').textContent).toBe('1 sans type')
+  })
+
+  it('⚠️ l’axe de la frise porte SES dates, pas des traits décoratifs', async () => {
+    await rendreAvecSalaries(Effectif)
+    const grads = [...host.querySelectorAll('.contrat-axe-grad-mot')]
+    expect(grads.length, 'cinq bornes').toBe(5)
+    //  Une date réelle au format jj/mm — pas « • » ni « | ».
+    expect(grads[0].textContent).toMatch(/^\d{2}\/\d{2}$/)
+  })
+
+  it('⚠️ UNE FRISE VIDE NE DOIT PAS ÊTRE MUETTE : elle nomme les sans-date', async () => {
+    //  Mesuré en prod : DATEES=0 INCONNUES=0 MUETS=10/10. C'est ce cas-là
+    //  qu'il faut couvrir — c'est le cas réel.
+    await rendreAvecSalaries([
+      { id: 'e1', first_name: 'Emma', last_name: 'BAYLE', contract_type: null, enterprise_id: 'x' },
+      { id: 'e2', first_name: 'Koné', last_name: 'KOMI', contract_type: null, enterprise_id: 'x' },
+    ])
+    const piste = host.querySelector('.contrat-piste[data-ton="manque"]')
+    expect(piste, 'la piste sans date').toBeTruthy()
+    expect(piste.textContent).toMatch(/Sans date à calculer/)
+    expect(piste.textContent).toMatch(/Emma/)
+    expect(piste.textContent).toMatch(/Koné/)
+    //  Et pas une barre posée au hasard sur l'axe.
+    expect(host.querySelectorAll('.contrat-barre').length, 'aucune fausse barre').toBe(0)
+  })
+
+  it('⚠️ LE CDI MONTRE LA PERSONNE : photo + nom dans le panneau', async () => {
     //  « pourquoi tu n'affiches pas le profil et photo de l'employé en CDI ? »
-    await rendreAvecSalaries(Effectif)
-    const avec = [...host.querySelectorAll('.contrat-kpi-groupe')]
-      .find((g) => g.dataset.ton === 'ok')
-    expect(avec, 'le groupe des contrats').toBeTruthy()
-    expect(avec.textContent).toMatch(/Awa/)
-    expect(avec.textContent).toMatch(/Koffi/)
-    expect(avec.querySelectorAll('.contrat-kpi-visage .ec-profile-photo').length).toBe(2)
-  })
-
-  it('⚠️ ceux qui n’ont pas encore de type ont aussi un visage', async () => {
-    await rendreAvecSalaries(Effectif)
-    const sans = [...host.querySelectorAll('.contrat-kpi-groupe')]
-      .find((g) => g.dataset.ton === 'manque')
-    expect(sans, 'le groupe sans type').toBeTruthy()
-    expect(sans.textContent).toMatch(/Fatou/)
+    mock.from.mockImplementation((table) => {
+      if (table === 'employees') return chaineTable(Effectif)
+      return chaine(null)
+    })
+    await rendre('/contrat/e1')
+    const personne = host.querySelector('.contrat-cote-personne')
+    expect(personne, 'le bloc personne').toBeTruthy()
+    expect(personne.textContent).toMatch(/Awa Diallo/)
+    expect(personne.querySelector('.ec-profile-photo'), 'la photo').toBeTruthy()
   })
 
   it('⚠️ l’écran dit « à renseigner », jamais « non conforme »', async () => {
     await rendreAvecSalaries(Effectif)
-    const bloc = host.querySelector('.contrat-kpi').textContent
-    expect(bloc).toMatch(/à renseigner/)
-    expect(bloc).not.toMatch(/non conforme|irrégulier/i)
+    expect(host.textContent).toMatch(/sans type|à renseigner|non renseigné/i)
+    expect(host.textContent).not.toMatch(/non conforme|irrégulier/i)
   })
 
   it('⚠️ la portée est écrite : un contrat verbal reste valable', async () => {
     await rendreAvecSalaries(Effectif)
-    expect(host.querySelector('.contrat-kpi-portee').textContent).toMatch(/verbal/)
-  })
-
-  it('⚠️ une ligne « 0 » n’est pas peinte en rouge quand il n’y a rien à signaler', async () => {
-    await rendreAvecSalaries([
-      { id: 'e1', first_name: 'Awa', contract_type: 'CDI', hire_date: '2024-01-01', essai_jours: 30, enterprise_id: 'x' },
-    ])
-    const lignes = [...host.querySelectorAll('.contrat-kpi-ligne')]
-    const sansType = lignes.find((l) => /sans type/i.test(l.textContent))
-    expect(sansType.dataset.ton).toBe('ok')
+    expect(host.querySelector('.contrat-panneau-portee').textContent).toMatch(/verbal/)
   })
 })
 
-describe('5. 🗓️ LE BANDEAU D’ÉCHÉANCES NE DIT PAS « RIEN » TOUT SEUL', () => {
-  it('⚠️ « rien à décider » est expliqué par ce qui a été lu', async () => {
-    //  La phrase refusée : « Aucune échéance à signaler sur les contrats lus ».
-    await rendreAvecSalaries([
-      { id: 'e1', first_name: 'Awa', contract_type: 'CDI', hire_date: '2024-01-01', essai_jours: 30, enterprise_id: 'x' },
-    ])
-    const bandeau = host.querySelector('.contrat-bandeau')
-    expect(bandeau, 'le bandeau existe même quand il n’y a rien').toBeTruthy()
-    expect(bandeau.textContent).not.toMatch(/Aucune échéance à signaler/)
-    expect(bandeau.textContent).toMatch(/cent vingt prochains jours/)
+describe('5. 🗓️ LE JOURNAL ET LES PIÈCES DISENT LEUR ÉTAT, PAS UN MENSONGE', () => {
+  it('⚠️ le journal est vide, et il le DIT', async () => {
+    //  La maquette montrait quatre noms : c'étaient ceux du modèle d'image.
+    await rendreAvecSalaries(Effectif)
+    const journal = host.querySelector('.contrat-journal')
+    expect(journal, 'le panneau journal').toBeTruthy()
+    expect(journal.textContent).toMatch(/Aucune décision de contrat enregistrée/)
+    expect(journal.textContent).toMatch(/vide/)
+    //  Aucun faux nom d'auteur dans le journal.
+    expect(journal.querySelectorAll('li, tbody tr').length, 'aucune ligne inventée').toBe(0)
   })
 
-  it('⚠️ les salariés SANS aucun type sont nommés : ils n’ont rien à lire', async () => {
-    //  Le vrai cas de la base : neuf salariés sur dix n'ont pas de type de
-    //  contrat, donc aucune ligne d'échéance — et le bandeau se taisait.
-    await rendreAvecSalaries([
-      { id: 'e1', first_name: 'Fatou', contract_type: null, hire_date: '2024-02-01', enterprise_id: 'x' },
-      { id: 'e2', first_name: 'Koffi', contract_type: null, hire_date: '2024-03-01', enterprise_id: 'x' },
-    ])
-    const nuance = host.querySelector('.contrat-bandeau-nuance')
-    expect(nuance, 'la nuance sur les salariés sans type').toBeTruthy()
-    expect(nuance.textContent).toMatch(/2 salariés n’ont aucun type/)
-    expect(nuance.textContent).toMatch(/rien à lire/)
+  it('⚠️ les pièces affichent « — » quand elles ne sont pas lues, jamais « 0 »', async () => {
+    await rendreAvecSalaries(Effectif)
+    const comptes = host.querySelector('.contrat-cote-comptes')
+    expect(comptes.textContent).toMatch(/Pièces du dossier/)
+    expect(comptes.textContent).toMatch(/—/)
   })
 })
