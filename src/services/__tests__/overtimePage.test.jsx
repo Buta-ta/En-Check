@@ -236,6 +236,39 @@ it('uses the engine separately for every day of the month and aggregates overnig
   expect(host.querySelector('.ot-stats').textContent).toContain('18h')
   expect(host.querySelector('.ot-stats').textContent).toContain('2h')
 })
+it('⚖️ le taux ne descend pas sous le plancher du pays — et le champ le dit', async () => {
+  /*  ⚠️ LE DÉFAUT SIGNALÉ LE 13/12/2026, testé en tant qu'EN-NOUS (Bénin).
+   *
+   *     « Pourquoi quand je change la règle, ça m'autorise de descendre en
+   *       dessous des taux acceptés par la loi béninoise ? »
+   *
+   *     Le champ portait `min="0.01"` : l'écran acceptait donc 10 %, 5 %, 1 %
+   *     pour la première tranche, alors que l'article 147 pose 12 % comme
+   *     PLANCHER. Le service refusait après coup, mais l'écran, lui, n'avait
+   *     jamais dit quel chiffre était le bon.
+   *
+   *     La borne basse du champ est maintenant le plancher du pays, lu dans la
+   *     fiche (aucun chiffre écrit dans le composant), et la phrase sous le
+   *     champ nomme le minimum ET son article.
+   *
+   *  ⚠️ CE QUE CE TEST NE PEUT PAS PROUVER : jsdom n'applique pas `min` à la
+   *     frappe. On vérifie donc la BORNE (l'attribut) et la PHRASE ; le refus
+   *     lui-même est prouvé par le module, plus bas. */
+  await mount()
+  await click('Règles de calcul')
+  const borne = (id) => host.querySelector(`#ot-${id}`).getAttribute('min')
+  expect(borne('rate_normal'), 'art. 147 : 12 %').toBe('12')
+  expect(borne('rate_major'), 'art. 147 : 35 %').toBe('35')
+  expect(borne('rate_sunday'), 'art. 147 : 50 %').toBe('50')
+  expect(borne('rate_holiday'), 'art. 147 : 50 %').toBe('50')
+
+  const phrase = host
+    .querySelector('#ot-rate_normal')
+    .parentElement.querySelector('.ot-plancher')
+  expect(phrase.textContent).toContain('minimum légal 12 %')
+  expect(phrase.textContent).toContain('art. 147')
+})
+
 it('preserves draft on save failure and makes the rules explanations collapsible', async () => {
   await mount()
   await click('Règles de calcul')
@@ -263,12 +296,39 @@ it('preserves draft on save failure and makes the rules explanations collapsible
   mocks.save.mockRejectedValueOnce(new Error('offline'))
   await click('Sauvegarder')
   expect(host.querySelector('dialog[open]')).toBeTruthy()
+  /*  ⚠️ LE REFUS SE LIT DANS LE TIROIR (13/12/2026).
+      Il partait en `toast`, et un toast s'affiche SOUS une `<dialog>` modale :
+      on ne voyait qu'une tache à travers le voile. Le voici à sa place — et il
+      dit trois choses : que RIEN n'a été enregistré, pourquoi, et que la saisie
+      est conservée. */
+  const refus = host.querySelector('dialog .ot-rules-avis')
+  expect(refus, 'le refus est dans le tiroir').toBeTruthy()
+  expect(refus.getAttribute('role')).toBe('alert')
+  expect(refus.className).toContain('ot-rules-avis--refus')
+  expect(refus.textContent).toContain('Rien n’a été enregistré')
+  expect(refus.textContent).toContain('conservées')
   expect(
     [...host.querySelectorAll('button')].find(
       (b) => b.textContent === 'Sauvegarder',
     ).disabled,
   ).toBe(false)
+
   await click('Sauvegarder')
+  /*  ⚠️ LE SUCCÈS SE LIT AUSSI, ET LE TIROIR NE SE REFERME PLUS TOUT SEUL.
+      Fermer sur un silence faisait réussir un enregistrement exactement comme
+      un échec. L'avis dit « Enregistré », le bouton devient « Fermer », et
+      c'est un GESTE qui referme la fenêtre. */
+  const succes = host.querySelector('dialog .ot-rules-avis')
+  expect(succes.className).toContain('ot-rules-avis--succes')
+  expect(succes.textContent).toContain('Enregistré')
+  expect(host.querySelector('dialog[open]'), 'le tiroir reste ouvert').toBeTruthy()
+  //  ⚠️ Plus de « Sauvegarder » sous un « Enregistré » : on ne réécrit pas
+  //  une fois de plus ce qui vient d'être écrit.
+  expect(
+    [...host.querySelectorAll('button')].find((b) => b.textContent === 'Sauvegarder'),
+    'la pleine a disparu une fois enregistré',
+  ).toBeUndefined()
+  await click('Fermer')
   expect(host.querySelector('dialog')).toBeNull()
 })
 it('⚠️ un RESPONSABLE d’entreprise ouvre les règles — comme un admin', async () => {

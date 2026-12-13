@@ -161,3 +161,46 @@ describe('Les écrans transmettent le pays — sinon le constat n’existe pas',
     expect(sql).toContain('seuil de déclenchement')
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  ⚖️ LE PLANCHER DES MAJORATIONS — LE MÊME MODULE QUE L'ÉCRAN
+// ═══════════════════════════════════════════════════════════════════════════
+//  Défaut signalé le 13/12/2026 en tant qu'EN-NOUS (Bénin) : « ça m'autorise de
+//  descendre au-dessous des taux acceptés par la loi béninoise ». Le service
+//  refusait bien — ce fichier le prouve — mais l'écran ne portait pas la borne.
+//  Les deux lisent maintenant le MÊME module, et les chiffres ne sont écrits
+//  ni dans l'écran ni ici : ils viennent de la fiche pays.
+describe('le plancher des majorations, lu par l’écran et par le service', () => {
+  it('refuse 10 % là où l’article 147 pose 12 %', async () => {
+    const { verifierConformiteMajorations } = await import('../../lib/conformiteMajorations')
+    const r = verifierConformiteMajorations({
+      pays: 'BJ',
+      reglages: { rate_normal: 10, rate_major: 35, rate_sunday: 50, rate_holiday: 50 },
+    })
+    expect(r.disponible).toBe(true)
+    expect(r.conforme).toBe(false)
+    expect(r.manquements.map((m) => [m.cle, m.saisi, m.plancher])).toEqual([
+      ['rate_normal', 10, 12],
+    ])
+  })
+
+  it('accepte exactement le plancher — 12 / 35 / 50 / 50', async () => {
+    const { verifierConformiteMajorations } = await import('../../lib/conformiteMajorations')
+    const r = verifierConformiteMajorations({
+      pays: 'BJ',
+      reglages: { rate_normal: 12, rate_major: 35, rate_sunday: 50, rate_holiday: 50 },
+    })
+    expect(r.conforme).toBe(true)
+    expect(r.manquements).toEqual([])
+  })
+
+  it('l’écran ne réécrit aucun des quatre planchers en dur', () => {
+    /*  ⚠️ Un chiffre recopié dans la page survivrait à la correction de la
+        fiche. On vérifie donc que la borne vient du module, pas d'une
+        constante : `min={plancherDuChamp(...)}`, jamais `min="12"`. */
+    const src = lire('src/pages/HeuresSupplementaires.jsx')
+    expect(src).toContain("min={plancherDuChamp('rate_normal')")
+    expect(src).toContain('verifierConformiteMajorations')
+    expect(src).not.toMatch(/min="12"/)
+  })
+})

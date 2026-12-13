@@ -97,9 +97,13 @@ export function OvertimeRulesDrawer({ children, onClose, busy }) {
         if (!busy) onClose()
       }}
     >
-      <PageCulturalBand pathname="/heures-supplementaires" placement="top" />
+      {/*  ═══ LE TIROIR PORTE LE BOGOLAN ═══
+          Demande du 13/12/2026, capture à l'appui : le bandeau plat qui ouvre
+          les réglages détonnait. Le motif est FORCÉ ici et seulement ici : la
+          page garde son aso-oke, le tiroir prend la toile de la maison. */}
+      <PageCulturalBand pathname="/heures-supplementaires" placement="top" motif="tiroir-bogolan" />
       {children}
-      <PageCulturalBand pathname="/heures-supplementaires" placement="bottom" />
+      <PageCulturalBand pathname="/heures-supplementaires" placement="bottom" motif="tiroir-bogolan" />
     </dialog>
   )
 }
