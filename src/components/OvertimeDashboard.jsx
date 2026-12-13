@@ -1,9 +1,6 @@
 import EmployeeProfilePhoto from './EmployeeProfilePhoto'
 import PageCulturalBand from './PageCulturalBand'
-import {
-  OvertimeCalculationGuide,
-  OvertimeLoadingScreen,
-} from './OvertimeExperience'
+import { OvertimeLoadingScreen } from './OvertimeExperience'
 import { useState, useRef, useEffect } from 'react'
 import {
   Clock,
@@ -17,6 +14,9 @@ import {
   ChevronRight,
   Settings,
 } from 'lucide-react'
+import { useState as useStateModale } from 'react'
+import ModaleCalculHeuresSup, { BoutonCalcul } from './ModaleCalculHeuresSup'
+import ModaleDecompteHebdo, { BoutonDecompteHebdo } from './ModaleDecompteHebdo'
 import { overtimeEmployees, overtimeChart } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire, controlerSemaines } from '../lib/decompteHebdomadaire'
@@ -143,6 +143,10 @@ export default function OvertimeDashboard({
         commande qui débloque. Le `disabled` ne garde que sa justification
         légitime : ce qui est en train d'arriver (chargement, erreur réseau). */
   const [avis, setAvis] = useState(null)
+  /*  ⚠️ DEUX MODALES, UN SEUL ÉTAT : on n'en ouvre qu'une à la fois. Deux
+      booléens permettraient de les empiler, et deux voiles superposés sont
+      une chose qu'on ne sait plus fermer au clavier. */
+  const [modale, setModale] = useStateModale(null)
   const selecteur = (id) => document.getElementById(id)
   const viser = (id) => {
     selecteur(id)?.focus()
@@ -424,111 +428,19 @@ export default function OvertimeDashboard({
                 </div>
               )}
             </section>
-            <OvertimeCalculationGuide bareme={baremePays} pays={paysCourant} />
-
-            {/*  ⚖️ LE CONSTAT HEBDOMADAIRE, À CÔTÉ DU JOURNALIER.
-                    Le tableau du dessous calcule au jour ; la loi et le
-                    bulletin comptent à la semaine. Les deux ne peuvent pas
-                    donner le même chiffre, et c'est normal — mais il faut le
-                    DIRE, sinon l'écart passe pour une erreur de l'un ou de
-                    l'autre. */}
-            {constatHebdo && (
-              <section className="ot-panel ot-hebdo" aria-labelledby="ot-hebdo-titre">
-                <h2 id="ot-hebdo-titre">
-                  Décompte hebdomadaire <small>(la règle appliquée en paie)</small>
-                </h2>
-                <p className="ot-muted">
-                  La table ci-dessous compte <strong>au jour</strong>, selon les
-                  réglages de l’entreprise. Le bulletin compte{' '}
-                  <strong>à la semaine</strong> (art. 147) : c’est ce constat-ci
-                  qui est payé. Seuil légal :{' '}
-                  <strong>{baremePays.seuilHebdo} h</strong> par semaine,
-                  puis {baremePays.tauxPalier1} % et {baremePays.tauxPalier2} %.
-                </p>
-                {constatHebdo.semaines.length === 0 ? (
-                  <p className="ot-muted">
-                    Aucune journée pointée sur la période : il n’y a pas de
-                    semaine à examiner.
-                  </p>
-                ) : (
-                  <table className="ot-hebdo-table">
-                    <caption className="ot-muted">
-                      Semaine du lundi au dimanche · heures supplémentaires au
-                      sens de l’article 147
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Semaine</th>
-                        <th scope="col">Travaillé</th>
-                        <th scope="col">Heures sup.</th>
-                        <th scope="col">
-                          dont {baremePays.tauxPalier1} % /{' '}
-                          {baremePays.tauxPalier2} %
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {constatHebdo.semaines.map((semaine) => (
-                        <tr key={semaine.lundi}>
-                          <th scope="row">
-                            {formaterDateCourte(semaine.lundi)}
-                          </th>
-                          <td>{heuresEtMinutes(semaine.heuresTravaillees)}</td>
-                          <td>
-                            <strong>{heuresEtMinutes(semaine.heuresSupp)}</strong>
-                          </td>
-                          <td>
-                            {heuresEtMinutes(semaine.palier1)} /{' '}
-                            {heuresEtMinutes(semaine.palier2)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th scope="row">Total</th>
-                        <td>
-                          {heuresEtMinutes(
-                            constatHebdo.semaines.reduce(
-                              (somme, s) => somme + s.heuresTravaillees,
-                              0,
-                            ),
-                          )}
-                        </td>
-                        <td>
-                          <strong>
-                            {heuresEtMinutes(constatHebdo.total.heuresSupp)}
-                          </strong>
-                        </td>
-                        <td>
-                          {heuresEtMinutes(constatHebdo.total.palier1)} /{' '}
-                          {heuresEtMinutes(constatHebdo.total.palier2)}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                )}
-                <p className="ot-hebdo-ecart" role="status">
-                  {totalOvertime > 0 || constatHebdo.total.heuresSupp > 0 ? (
-                    <>
-                      Écart entre les deux lectures :{' '}
-                      <strong>
-                        {heuresEtMinutes(constatHebdo.total.heuresSupp)}{' '}
-                        à la semaine
-                      </strong>{' '}
-                      contre{' '}
-                      <strong>{duration(totalOvertime)} au jour</strong>. Ce
-                      n’est pas une erreur : quatre journées de 9 h ne
-                      déclenchent rien à la semaine (36 h), alors qu’elles
-                      donnent 4 h « au jour ». C’est la lecture hebdomadaire qui
-                      est payée.
-                    </>
-                  ) : (
-                    <>Aucune heure supplémentaire dans les deux lectures.</>
-                  )}
-                </p>
-              </section>
-            )}
+            {/*  ⏱️⚖️ LA RANGÉE DES DEUX OUTILS.
+                Le guide et le décompte ne sont plus des cartes empilées : deux
+                lignes, deux icônes, et le contenu part dans deux modales. La
+                page ne bouge plus d'un pixel quand on les ouvre. */}
+            <div className="mc-rangee">
+              <BoutonCalcul onClick={() => setModale('calcul')} />
+              {constatHebdo && (
+                <BoutonDecompteHebdo
+                  heuresSupp={constatHebdo.total.heuresSupp}
+                  onClick={() => setModale('hebdo')}
+                />
+              )}
+            </div>
           </div>
           <section className="ot-panel ot-list">
             <div className="ot-list-heading">
@@ -741,6 +653,27 @@ export default function OvertimeDashboard({
             ))}
           </section>
         </>
+      )}
+
+      {/* ═══ LES DEUX MODALES ═══
+          ⚠️ MONTÉES HORS DU FLUX DE LA PAGE, À LA FIN. Dans le flux, elles
+          hériteraient du `overflow` et du `z-index` des cartes qui les
+          précèdent ; ici, elles sont sœurs de tout le reste. */}
+      {modale === 'calcul' && (
+        <ModaleCalculHeuresSup
+          bareme={baremePays}
+          pays={paysCourant}
+          surFermer={() => setModale(null)}
+        />
+      )}
+      {modale === 'hebdo' && (
+        <ModaleDecompteHebdo
+          constat={constatHebdo}
+          bareme={baremePays}
+          pays={paysCourant}
+          totalOvertime={totalOvertime}
+          surFermer={() => setModale(null)}
+        />
       )}
     </>
   )

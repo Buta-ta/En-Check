@@ -28,8 +28,19 @@ describe('les écrans qui parlent d’heures lisent la fiche pays', () => {
     //  Le pays vient de l'entreprise sélectionnée, pas d'une constante.
     expect(src).toContain('country_code')
     expect(src).toContain('baremeHebdomadaire')
-    //  Et il est transmis au guide : un calcul sans affichage ne sert à rien.
-    expect(src).toMatch(/OvertimeCalculationGuide[^>]*bareme=/)
+    /*  ⚠️ LE BARÈME VA MAINTENANT À LA MODALE, PAS AU GUIDE (13/12/2026).
+     *
+     *     `OvertimeCalculationGuide` était une carte repliée dans la page ; le
+     *     responsable a demandé qu'elle devienne une modale ouverte par un
+     *     bouton. Le barème suit le contenu : il est passé à
+     *     `ModaleCalculHeuresSup`, qui affiche les règles du pays. Le vérifier
+     *     sur l'ancien composant ne testerait plus rien.
+     *
+     *     La règle, elle, n'a pas bougé : un calcul sans affichage ne sert à
+     *     rien.
+     */
+    expect(src).toMatch(/<ModaleCalculHeuresSup[\s\S]{0,200}bareme=\{baremePays\}/)
+    expect(src).toMatch(/<ModaleDecompteHebdo[\s\S]{0,200}bareme=\{baremePays\}/)
   })
 
   it('⚠️ le guide DIT quand le barème est un défaut du produit', () => {
