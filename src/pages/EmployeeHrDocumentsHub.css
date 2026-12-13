@@ -283,6 +283,13 @@
   font-weight: 700;
 }
 
+.ehr-hub-empty small {
+  max-width: 420px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .ehr-hub-empty button,
 .ehr-hub-bulk-heading button {
   margin-top: 8px;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, RefreshCw, X } from 'lucide-react'
+import { Check, ClipboardList, RefreshCw, X } from 'lucide-react'
 import {
   CHAMPS_CORRECTION_DOSSIER,
   demandesCorrectionDossierAdmin,
@@ -64,14 +64,14 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
       <header className="epcr-heading">
         <div>
           <h3>Demandes de correction</h3>
-          <p>Les propositions ne modifient la fiche qu’après approbation. Les changements approuvés sont inscrits dans l’historique du dossier.</p>
+          <p>Une demande ne change pas la fiche tout de suite. Après approbation, les changements sont appliqués et ajoutés à l’historique du dossier.</p>
         </div>
         <button type="button" onClick={load} disabled={loading} aria-label="Actualiser les demandes"><RefreshCw size={15} /> Actualiser</button>
       </header>
       {loading && <p role="status">Chargement des demandes…</p>}
       {error && <p className="epcr-error" role="alert">{error}</p>}
       {feedback && <p className="epcr-feedback" role="status">{feedback}</p>}
-      {!loading && !error && requests.length === 0 && <p className="epcr-empty">Aucune demande de correction reçue pour cette fiche.</p>}
+      {!loading && !error && requests.length === 0 && <div className="epcr-empty"><span><ClipboardList size={24} aria-hidden="true" /></span><strong>Aucune demande de correction pour le moment</strong><p>Les demandes envoyées par le salarié apparaîtront ici. Elles ne seront appliquées qu’après votre approbation.</p></div>}
       {!loading && requests.map((request) => (
         <article className="epcr-request" key={request.request_id}>
           <header className="epcr-request-head">
@@ -82,7 +82,7 @@ export default function EmployeeProfileCorrectionAdminSection({ employeeId }) {
             {Object.entries(request.requested_changes || {}).map(([key, value]) => {
               const field = CHAMPS_CORRECTION_DOSSIER[key]
               if (!field) return null
-              return <div key={key}><dt>{field.label}</dt><dd><span>{readable(request.original_values?.[key], field)}</span><b aria-hidden="true">→</b><strong>{readable(value, field)}</strong></dd></div>
+              return <div key={key}><dt>{field.label}</dt><dd><span className="epcr-value"><small>Actuellement</small><span>{readable(request.original_values?.[key], field)}</span></span><b aria-hidden="true">→</b><span className="epcr-value epcr-value--proposed"><small>Proposition</small><strong>{readable(value, field)}</strong></span></dd></div>
             })}
           </dl>
           {request.employee_note && <p className="epcr-note"><strong>Précision du salarié :</strong> {request.employee_note}</p>}

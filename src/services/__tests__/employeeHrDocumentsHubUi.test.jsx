@@ -99,10 +99,25 @@ describe('coffre RH de l’entreprise', () => {
 
     await act(async () => tabs[2].click())
     expect(mocks.listCorrections).toHaveBeenCalledWith('emp-1')
-    expect(dialog.textContent).toContain('Les propositions ne modifient la fiche qu’après approbation.')
+    expect(dialog.textContent).toContain('Une demande ne change pas la fiche tout de suite.')
+    expect(dialog.textContent).toContain('Après approbation, les changements sont appliqués et ajoutés à l’historique du dossier.')
     expect(dialog.textContent).toContain('Actualiser')
-    expect(dialog.textContent).toContain('Aucune demande de correction reçue pour cette fiche.')
+    expect(dialog.textContent).toContain('Aucune demande de correction pour le moment')
+    expect(dialog.textContent).toContain('Les demandes envoyées par le salarié apparaîtront ici.')
     expect(host.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+  })
+
+  it('montre clairement la valeur actuelle et la proposition dans une demande', async () => {
+    mocks.listCorrections.mockResolvedValue([{
+      request_id: 'request-1', status: 'pending', created_at: '2026-01-02T10:00:00Z',
+      requested_changes: { first_name: 'Awa-Marie' }, original_values: { first_name: 'Awa' },
+    }])
+    await render({ enterpriseId: 'ent-1', initialEmployeeId: 'emp-1', initialTab: 'corrections' })
+    expect(host.textContent).toContain('Prénom')
+    expect(host.textContent).toContain('Actuellement')
+    expect(host.textContent).toContain('Awa')
+    expect(host.textContent).toContain('Proposition')
+    expect(host.textContent).toContain('Awa-Marie')
   })
 
   it('depuis une fiche, ouvre le même modal sur le salarié et l’onglet Documents RH', async () => {
@@ -123,7 +138,8 @@ describe('coffre RH de l’entreprise', () => {
     expect(dialog.textContent).toContain('Coffre RH de l’entreprise')
     expect(dialog.textContent).toContain('Recherche et actions groupées sur les documents de plusieurs salariés.')
     expect(dialog.textContent).toContain('Actualiser')
-    expect(dialog.textContent).toContain('Aucun document ne correspond à cette recherche.')
+    expect(dialog.textContent).toContain('Aucun document dans le coffre RH pour le moment.')
+    expect(dialog.textContent).toContain('Les documents déposés pour les salariés apparaîtront ici.')
     await act(async () => host.querySelector('[aria-label="Fermer le coffre RH"]').click())
     expect(host.querySelector('[role="dialog"]')).toBeNull()
     expect(host.textContent).toContain('Employés en arrière-plan')

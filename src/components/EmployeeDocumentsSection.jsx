@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Archive, CalendarClock, Eye, FileText, FolderOpen, RefreshCw, Trash2, Upload, X } from 'lucide-react'
+import { Archive, CalendarClock, Eye, FileSearch, FileText, FolderOpen, RefreshCw, Trash2, Upload, X } from 'lucide-react'
 import StorageDocumentLink from './StorageDocumentLink'
 import {
   HR_DOCUMENT_CATEGORIES,
@@ -30,11 +30,11 @@ function cheminDossier(folder, byId) {
 
 function libelleIndisponibilite(contexte) {
   switch (contexte?.etat) {
-    case 'pays_manquant': return 'Pays de l’entreprise manquant'
-    case 'pays_non_couvert': return 'Pays non couvert par ce guide'
-    case 'hors_perimetre': return 'Type hors périmètre du guide'
-    case 'preuve_insuffisante': return 'Source à confirmer'
-    default: return 'Règle non attribuée'
+    case 'pays_manquant': return 'Le pays de l’entreprise n’est pas renseigné.'
+    case 'pays_non_couvert': return 'Cette règle n’est pas encore disponible pour ce pays.'
+    case 'hors_perimetre': return 'Cette règle n’est pas encore disponible pour ce type de document.'
+    case 'preuve_insuffisante': return 'La source de cette règle doit encore être vérifiée.'
+    default: return 'Aucune règle ne peut être affichée pour le moment.'
   }
 }
 
@@ -62,14 +62,14 @@ function CarteContexteJuridique({ contexte }) {
   if (!contexte || contexte.etat === 'non_qualifie') return null
   if (contexte.etat !== 'regle_disponible') {
     return (
-      <aside className="ehr-legal-note ehr-legal-note--pending" aria-label="Contexte juridique à confirmer">
+      <aside className="ehr-legal-note ehr-legal-note--pending" aria-label="Information sur les règles applicables">
         <div className="ehr-legal-note-head">
-          <strong>Aucun repère juridique attribué</strong>
+          <strong>Pas de règle à afficher pour ce document</strong>
           <span>{libelleIndisponibilite(contexte)}</span>
         </div>
-        <EnSavoirPlus titre="Pourquoi ce guide n’est pas affiché ?" className="ehr-legal-more">
+        <EnSavoirPlus titre="En savoir plus" className="ehr-legal-more">
           <p>{contexte.message}</p>
-          <p>La qualification est une déclaration administrative; le contenu du fichier n’est pas analysé.</p>
+          <p>Le type est choisi par l’administration. Le fichier et sa signature ne sont pas vérifiés.</p>
         </EnSavoirPlus>
       </aside>
     )
@@ -77,20 +77,20 @@ function CarteContexteJuridique({ contexte }) {
   return (
     <aside className="ehr-legal-note" aria-label="Repère juridique contextuel">
       <div className="ehr-legal-note-head">
-        <strong>Repère · Bénin · CDD</strong>
-        <span>Source lue</span>
+        <strong>À savoir · Bénin · {contexte.libelleType || 'document'}</strong>
+        <span>Information générale</span>
       </div>
-      <p className="ehr-legal-summary">Le CDD doit être écrit · {contexte.regle.article}</p>
-      <p className="ehr-legal-qualification">Qualification déclarative · le document et sa signature ne sont pas vérifiés.</p>
+      <p className="ehr-legal-summary">Au Bénin, un contrat à durée déterminée doit être écrit.</p>
+      <p className="ehr-legal-qualification">Cette information ne vérifie ni le contenu du document ni sa signature.</p>
       <div className="ehr-legal-source">
         <span>{contexte.statutPreuve}</span>
-        <a href={contexte.source.url} target="_blank" rel="noreferrer">Voir la loi ↗</a>
+        <a href={contexte.source.url} target="_blank" rel="noreferrer">Consulter la loi ↗</a>
       </div>
       <EnSavoirPlus titre="Détail et précautions" className="ehr-legal-more">
         <p>{contexte.regle.texte}</p>
-        <p>{contexte.regle.article} · preuve de la source : {contexte.statutPreuve}.</p>
+        <p>Référence : {contexte.regle.article}. La source a été consultée.</p>
         <p>{contexte.action}</p>
-        <p>{contexte.avertissement} La qualification a été saisie par l’administration; elle ne vérifie pas le document.</p>
+        <p>{contexte.avertissement} Le type de document a été choisi par l’administration; le fichier n’est pas vérifié.</p>
       </EnSavoirPlus>
     </aside>
   )
@@ -326,7 +326,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
           </select></label>
           <label className="ehr-field"><span>Échéance{selectedFolder?.require_expiry ? ' (obligatoire)' : ' (facultative)'}</span><input type="date" value={expiresOn} required={Boolean(selectedFolder?.require_expiry)} onChange={(event) => setExpiresOn(event.target.value)} disabled={saving} /></label>
         </div>
-        <div className="ehr-field ehr-legal-type"><label htmlFor="ehr-legal-type">Nature juridique déclarée (facultatif)</label><select id="ehr-legal-type" value={legalDocumentType} onChange={(event) => setLegalDocumentType(event.target.value)} disabled={saving}><option value="">Non qualifiée — aucune règle associée</option>{TYPES_DOCUMENTS_JURIDIQUES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select><EnSavoirPlus titre="Comment choisir ce type ?" className="ehr-field-more"><p>La qualification est choisie par l’administration. Elle n’est pas déduite de la famille « Contrat » ni du nom du fichier.</p></EnSavoirPlus></div>
+        <div className="ehr-field ehr-legal-type"><label htmlFor="ehr-legal-type">Type de document</label><select id="ehr-legal-type" value={legalDocumentType} onChange={(event) => setLegalDocumentType(event.target.value)} disabled={saving}><option value="">Choisir un type (facultatif)</option>{TYPES_DOCUMENTS_JURIDIQUES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select><EnSavoirPlus titre="À quoi sert ce choix ?" className="ehr-field-more"><p>Ce choix affiche des informations générales sur les règles qui peuvent s’appliquer. Il est fait par l’administration et n’est pas reconnu automatiquement à partir du nom du fichier.</p></EnSavoirPlus></div>
         <CarteContexteJuridique contexte={uploadLegalContext} />
         <InterrupteurRH label="Visible dans « Mes documents » côté salarié" checked={employeeVisible} onChange={setEmployeeVisible} disabled={saving} />
         <button className="ehr-submit" type="submit" disabled={!file || saving || !activeFolders.length}><Upload size={15} />{saving ? 'Dépôt privé…' : 'Ajouter au dossier'}</button>
@@ -364,7 +364,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
       <div className="ehr-list" aria-live="polite">
         {!loading && documents.length > 0 && <label className="ehr-select-all"><input type="checkbox" checked={allSelected} onChange={toggleAll} /> Tout sélectionner ({documents.length})</label>}
         {loading ? <p className="ehr-state" role="status">Chargement des documents…</p>
-          : documents.length === 0 ? <p className="ehr-state">Aucun document RH enregistré.</p>
+          : documents.length === 0 ? <div className="ehr-state ehr-documents-empty"><FileSearch size={25} aria-hidden="true" /><strong>Aucun document RH enregistré pour le moment</strong><span>Déposez un document pour le retrouver ici et le gérer dans le coffre RH.</span></div>
             : documents.map((document) => {
               const folder = foldersById.get(document.folder_id)
               const cat = folder ? cheminDossier(folder, foldersById) : HR_DOCUMENT_CATEGORIES.find((item) => item.value === document.category)?.label || 'Autre'
@@ -372,7 +372,7 @@ export default function EmployeeDocumentsSection({ employeeId, enterpriseId, adm
                 <article className={`ehr-item${document.is_archived ? ' is-archived' : ''}`} key={document.id}>
                   <label className="ehr-select"><input type="checkbox" checked={selectedIds.has(document.id)} onChange={() => toggleSelected(document.id)} aria-label={`Sélectionner ${document.file_name}`} /></label>
                   <div className="ehr-item-main"><FileText size={16} /><div><strong>{document.file_name}</strong><span>{cat} · {document.is_archived ? 'Archivé' : document.employee_visible ? 'Visible par le salarié' : 'Visible par l’administration'}</span><small><CalendarClock size={13} /> {dateLisible(document.expires_on)}</small></div></div>
-                  <label className="ehr-field ehr-doc-legal-type"><span>Nature juridique déclarée</span><select value={document.legal_document_type || ''} onChange={(event) => updateLegalType(document, event.target.value)} disabled={qualifyingDocumentId !== null}><option value="">Non qualifiée</option>{TYPES_DOCUMENTS_JURIDIQUES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
+                  <label className="ehr-field ehr-doc-legal-type"><span>Type de document</span><select value={document.legal_document_type || ''} onChange={(event) => updateLegalType(document, event.target.value)} disabled={qualifyingDocumentId !== null}><option value="">Non précisé</option>{TYPES_DOCUMENTS_JURIDIQUES.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
                   <CarteContexteJuridique contexte={contexteJuridiqueDocument({ codePays: enterpriseCountryCode, typeDocument: document.legal_document_type })} />
                   <div className="ehr-actions">
                     <StorageDocumentLink className="ehr-open" reference={document.file_path} bucket="employee-hr-documents" title="Télécharger le document"><Eye size={15} /> Ouvrir</StorageDocumentLink>

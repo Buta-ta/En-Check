@@ -424,6 +424,21 @@
   font-size: var(--charte-taille-micro);
 }
 
+.ehr-documents-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 18px;
+  border: 1px dashed var(--charte-bordure);
+  border-radius: 12px;
+  background: var(--charte-surface2);
+  text-align: center;
+}
+
+.ehr-documents-empty svg { color: var(--charte-aplat); }
+.ehr-documents-empty strong { color: var(--charte-encre); font-size: 14px; }
+.ehr-documents-empty span { max-width: 360px; line-height: 1.5; }
+
 .ehr-select-all {
   display: flex;
   align-items: center;
