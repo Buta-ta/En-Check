@@ -1191,7 +1191,19 @@ export default function FicheEmployeModal({
                           <button
                             type="button"
                             className="fiche-v2-btn-save"
-                            onClick={() => onViewContrat(employee.id)}
+                            onClick={() => {
+                              /* Fusionner les données de la fiche (formData, à jour)
+                                 avec l'employé de la liste pour que le contrat
+                                 affiche les dernières saisies (champs légaux BJ
+                                 notamment). */
+                              const emp =
+                                employes.find((e) => e.id === employee.id) ||
+                                employee
+                              const data = emp
+                                ? { ...emp, ...formData, id: employee.id }
+                                : { id: employee.id }
+                              onViewContrat(data)
+                            }}
                           >
                             Voir le contrat complet
                           </button>
