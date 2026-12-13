@@ -103,3 +103,12 @@ describe('Fiche employé — avec renommage', () => {
     expect(html).not.toContain('Responsabilités complémentaires')
   })
 })
+
+
+describe('le titre de la fiche reprend le nom configuré', () => {
+  it.each(['Collaborateurs', 'Équipe', 'Techniciens'])('nomme le modal avec %s', (mot) => {
+    const html = rendre({ employee: { id: 'e1', first_name: 'Awa', last_name: 'Test' }, mode: 'edit', vocabulaire: { mot } })
+    expect(texte(html)).toContain(`Fiche ${mot} · Awa Test`)
+    expect(html).toContain(`aria-label="Fiche ${mot} · Awa Test"`)
+  })
+})

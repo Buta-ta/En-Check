@@ -14,9 +14,13 @@
 //     permet à « Équipe » (féminin) de ne pas produire « Nouvel équipe ».
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// Le vocabulaire est testé hors session et ne doit pas initialiser Supabase.
+vi.mock('../libellesNavigation', () => ({ chargerLibellesNavigation: vi.fn().mockResolvedValue({}) }))
 import {
   accords,
+  titreFicheEmploye,
   libellesEmploye,
   motAuPluriel,
 } from '../vocabulaireEmploye'
@@ -145,5 +149,19 @@ describe('libellesEmploye — les phrases ne dépendent pas du genre', () => {
           .not.toMatch(/^(un|une|le|la|les|nouvel|nouvelle|ce|cette)\s/i)
       }
     }
+  })
+})
+
+
+describe('titre commun de la fiche et du modal', () => {
+  it.each([
+    [undefined, 'Fiche employé'],
+    [null, 'Fiche employé'],
+    ['', 'Fiche employé'],
+    ['Collaborateurs', 'Fiche Collaborateurs'],
+    ['Équipe', 'Fiche Équipe'],
+    ['  Techniciens  ', 'Fiche Techniciens'],
+  ])('suit le nom configuré %s sans inventer un accord', (mot, titre) => {
+    expect(titreFicheEmploye(mot)).toBe(titre)
   })
 })

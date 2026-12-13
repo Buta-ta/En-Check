@@ -35,6 +35,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
 import RattachementPanneau from './organigramme/RattachementPanneau'
 import OrganigrammeModal from './organigramme/OrganigrammeModal'
+import { titreFicheEmploye } from '../services/vocabulaireEmploye'
 import { texteGenreObligatoire } from '../lib/eligibilitePays'
 import '../pages/PointagesAfroTech.css'
 /* La modale est redevinée en post-it (21/11) : elle hérite des classes
@@ -100,6 +101,7 @@ export default function FicheEmployeModal({
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
 
+  const titreFiche = titreFicheEmploye(vocabulaire?.mot)
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
@@ -552,7 +554,7 @@ export default function FicheEmployeModal({
           aria-label={
             isCreate
               ? (vocabulaire ? 'Nouvelle personne' : 'Nouvel employé')
-              : (vocabulaire ? `Fiche de ${fullNameDisplay}` : `Fiche de l'employé ${fullNameDisplay}`)
+              : `${titreFiche} · ${fullNameDisplay}`
           }
           onClick={(event) => event.stopPropagation()}
         >
@@ -570,7 +572,7 @@ export default function FicheEmployeModal({
                 <h2>
                   {isCreate
                     ? (vocabulaire ? '+ Nouvelle personne' : '+ Nouvel Employé')
-                    : (vocabulaire ? `Fiche · ${fullNameDisplay}` : `Fiche Employé · ${fullNameDisplay}`)}
+                    : `${titreFiche} · ${fullNameDisplay}`}
                 </h2>
                 <span>
                   {isCreate

@@ -23,6 +23,7 @@ import { supabase } from '../lib/supabase'
 import EmployesLoadingScreen, { EMPLOYES_INTRO_MS } from '../components/EmployesLoadingScreen'
 import { useTheme } from '../contexts/ThemeContext'
 import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
+import { titreFicheEmploye } from '../services/vocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import EmployeeChangeHistoryModal from '../components/EmployeeChangeHistoryModal'
 import EmployeeHrDocumentsHub from './EmployeeHrDocumentsHub'
@@ -923,7 +924,7 @@ suivre('taches',
             <button type="button" className="e360-retour" onClick={() => navigate('/employes')} aria-label="Retour à l'annuaire">
               <ArrowLeft size={18} />
             </button>
-            <h1 className="e360-titre">Fiche employée</h1>
+            <h1 className="e360-titre">{titreFicheEmploye(vocabulaire?.mot)}</h1>
           </div>
 
           {Boolean(employee) && (
@@ -1462,6 +1463,7 @@ suivre('taches',
       {/* La modale de l'annuaire : le GESTE MODIFIER. */}
       {modalFiche && employee && (
         <FicheEmployeModal
+          vocabulaire={vocabulaire}
           employee={employee}
           mode="edit"
           scheduleInfo={null}

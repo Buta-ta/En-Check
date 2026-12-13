@@ -13,3 +13,11 @@ describe('coffre RH — placement dans la fiche employée', () => {
     expect(employee360).not.toContain('<EmployeeProfileCorrectionAdminSection')
   })
 })
+
+
+it('fait suivre le vocabulaire de navigation au titre de la page et au modal d’édition', () => {
+  expect(employee360).toContain('useVocabulaireEmploye(entreprise?.id)')
+  expect(employee360).toContain('<h1 className="e360-titre">{titreFicheEmploye(vocabulaire?.mot)}</h1>')
+  expect(employee360).toMatch(/<FicheEmployeModal\s+vocabulaire=\{vocabulaire\}/)
+  expect(employee360).not.toContain('>Fiche employée<')
+})

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ajouterDocumentRh, listerDocumentsEntreprise, validerFichierRh } from '../employeeHrDocuments'
+import { ajouterDocumentRh, listerDocumentsEntreprise, listerEmployesEtPaysRh, validerFichierRh } from '../employeeHrDocuments'
 import { demandesCorrectionEntreprise } from '../employeeProfileCorrections'
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), upload: vi.fn(), remove: vi.fn(), insert: vi.fn() }))
@@ -69,5 +69,25 @@ describe('coffre RH — services et pagination', () => {
     await expect(ajouterDocumentRh({ file: { name: 'contrat.pdf', type: 'application/pdf', size: 100 }, employeeId: 'e1', enterpriseId: 'ent1', uploadedBy: 'admin1', category: 'contract' })).rejects.toThrow('autorisation')
     expect(mocks.remove).toHaveBeenCalledTimes(1)
     expect(mocks.remove.mock.calls[0][0][0]).toMatch(/^hr-documents\/ent1\/e1\//)
+  })
+})
+
+
+describe('personnes du modal Documents RH', () => {
+  it('charge aussi la photo de profil dans le contexte entreprise de la fiche', async () => {
+    const employees = [{ id: 'e1', enterprise_id: 'ent1', photo_url: 'https://example.com/awa.jpg' }]
+    const employeeQuery = { select: vi.fn(), eq: vi.fn(), order: vi.fn() }
+    employeeQuery.select.mockReturnValue(employeeQuery)
+    employeeQuery.eq.mockReturnValue(employeeQuery)
+    employeeQuery.order.mockReturnValueOnce(employeeQuery).mockResolvedValueOnce({ data: employees })
+    const enterpriseQuery = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: { country_code: 'BJ' } }) }
+    enterpriseQuery.select.mockReturnValue(enterpriseQuery)
+    enterpriseQuery.eq.mockReturnValue(enterpriseQuery)
+    mocks.from.mockImplementation((table) => table === 'employees' ? employeeQuery : enterpriseQuery)
+    const data = await listerEmployesEtPaysRh('ent1')
+    expect(employeeQuery.select).toHaveBeenCalledWith('id, first_name, last_name, matricule, enterprise_id, is_active, photo_url')
+    expect(employeeQuery.eq).toHaveBeenCalledWith('enterprise_id', 'ent1')
+    expect(data.employees[0].photo_url).toBe('https://example.com/awa.jpg')
+    expect(data.countryCode).toBe('BJ')
   })
 })

@@ -212,3 +212,19 @@ Le dépôt reste globalement NON CONFORME ; aucun nouvel écart de ces catégori
 Validation ciblée : 70 tests verts sur neuf fichiers, build Vite/PWA réussi ;
 ESLint sans erreur (un avertissement préexistant dans Employes.jsx).
 Pas de note globale ni de validation de session production revendiquée.
+
+## 11. Correctif photos et nom des fiches — 15/10/2026
+
+Demande : afficher les photos de profil dans Documents RH ouvert depuis une fiche,
+et faire suivre le nom configuré pour Employés jusqu’au titre de la fiche et de son
+modal. Branche `arena/10a9e98a-en-check`.
+
+La lecture des personnes inclut désormais `photo_url`. L’avatar RH réutilise
+`EmployeeProfilePhoto` : recadrage carré/circulaire sans déformation, initiales
+si la photo manque ou si son chargement échoue. Aucun nouveau composant visuel.
+La page individuelle transmet le vocabulaire à l’édition et partage avec elle
+`titreFicheEmploye` ; le nom personnalisé est conservé tel quel.
+
+Captures réelles sur données fictives : `docs/captures/coffre-rh-photos/`.
+79 tests ciblés verts, build réussi, ESLint des sources modifiées sans écart.
+L’audit charte global reste non conforme sur sa dette historique.
