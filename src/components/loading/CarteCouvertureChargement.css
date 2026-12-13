@@ -57,8 +57,8 @@
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.22); }
 }
-/* Variante locale : Planning, Pauses et les autres écrans qui empruntent
-   EmployesLoadingScreen ne changent pas d'apparence. */
+/* Variante activée explicitement par Employés et Planning : les autres
+   écrans qui empruntent EmployesLoadingScreen ne changent pas d'apparence. */
 .emp-loading-shell.emp-loading-shell--map {
   position: relative;
   isolation: isolate;

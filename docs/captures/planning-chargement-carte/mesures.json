@@ -1,0 +1,97 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "landAnimation": "emp-carte-terres",
+      "scene": "/images/planning-loading-scene.webp",
+      "text": "95 %"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": true,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "landAnimation": "emp-carte-terres",
+      "scene": "/images/planning-loading-scene.webp",
+      "text": "95 %"
+    },
+    {
+      "width": 1180,
+      "height": 720,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "landAnimation": "emp-carte-terres",
+      "scene": "/images/planning-loading-scene.webp",
+      "text": "95 %"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "landAnimation": "emp-carte-terres",
+      "scene": "/images/planning-loading-scene.webp",
+      "text": "95 %"
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "landAnimation": "emp-carte-terres",
+      "scene": "/images/planning-loading-scene.webp",
+      "text": "95 %"
+    },
+    {
+      "width": 812,
+      "height": 375,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "landAnimation": "emp-carte-terres",
+      "scene": "/images/planning-loading-scene.webp",
+      "text": "95 %"
+    }
+  ],
+  "errors": [],
+  "reducedMotion": true,
+  "ready": true
+}

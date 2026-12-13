@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
 import CarteCouvertureChargement from '../../components/loading/CarteCouvertureChargement'
 import EmployesLoadingScreen from '../../components/EmployesLoadingScreen'
+import PlanningLoadingScreen from '../../components/PlanningLoadingScreen'
 import { PAYS_COUVERTS_CHARGEMENT } from '../../data/couvertureChargement'
 import carte from '../../components/loading/carteMonde.json'
 
@@ -24,6 +25,20 @@ describe('fond cartographique du chargement Employés', () => {
     expect(html).toContain('Étape 2/4')
     expect(html).toContain('employes-loading-approved.webp')
     expect(html).toContain('Passer l’animation')
+  })
+
+  it.each([false, true])('Planning réutilise la même carte sans changer sa scène (prêt=%s)', (dataReady) => {
+    const html = renderToStaticMarkup(<PlanningLoadingScreen dataReady={dataReady} nomEntreprise="Entreprise test" onSkip={() => {}} />)
+    expect(html).toContain('emp-loading-shell--map')
+    expect(html.match(/data-country=/g)).toHaveLength(4)
+    for (const code of ['FR', 'BJ', 'CG', 'SN']) expect(html).toContain(`data-country="${code}"`)
+    expect(html).not.toContain('data-country="CD"')
+    expect(html).toContain('/images/planning-loading-scene.webp')
+    expect(html).not.toContain('/images/employes-loading-approved.webp')
+    expect(html).toContain('Passer l’animation')
+    expect(html).toContain(dataReady ? '100 %' : '22 %')
+    expect(html).toContain(dataReady ? 'Le planning de la semaine est prêt' : 'Chargement du planning de la semaine…')
+    for (const label of ['Modèles', 'Collaborateurs', 'Horaires &amp; dispos', 'Grille de la semaine']) expect(html).toContain(label)
   })
 
   it('montre uniquement les quatre pays confirmés par le responsable', () => {

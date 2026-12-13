@@ -68,6 +68,7 @@ export default function PlanningLoadingScreen({
 
   return (
     <EmployesLoadingScreen
+      carteGeographique
       darkMode={darkMode}
       onSkip={onSkip}
       dataReady={dataReady}
