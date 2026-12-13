@@ -9,8 +9,8 @@
 // une cinquième carte de chargement ressemblante, c'était cinq cartes à entretenir.
 //
 // Ce qui reste propre à Absences : ses quatre étapes et le calendrier des
-// relais choisi par le responsable. L'illustration reste entière, une copie
-// masquée de sa fiche et deux cases portent un léger mouvement décoratif.
+// relais choisi par le responsable. Le décor reste fixe ; les trois personnes
+// découpées dans cette image s'animent à tour de rôle, comme sur Employés.
 // Ce mouvement n'approuve aucune demande et ne déclenche aucune action métier.
 //
 // ⚠️ PLUS AUCUN BANDEAU DE MOTIF dans la carte (22/11, Pauses 26/11 : « un écran
@@ -108,7 +108,7 @@ export default function AbsencesLoadingScreen({
       legende="Chargement des absences et des congés"
       imageScene={IMAGE_RELAIS}
       classeScene="abs-relais-scene"
-      decorationScene={<AnimationCalendrierRelais image={IMAGE_RELAIS} />}
+      decorationScene={<AnimationCalendrierRelais />}
       calques={[]}
     />
   )
