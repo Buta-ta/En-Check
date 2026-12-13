@@ -332,7 +332,8 @@ export default function EmployeeHrDocumentsHub({
           {loading ? <p className="ehr-hub-state" role="status">Chargement du coffre RH…</p>
             : filtered.length === 0 ? <div className="ehr-hub-empty">
               <span><FileSearch size={26} aria-hidden="true" /></span>
-              <p>Aucun document ne correspond à cette recherche.</p>
+              <p>{search ? 'Aucun document ne correspond à cette recherche.' : 'Aucun document dans le coffre RH pour le moment.'}</p>
+              <small>{search ? 'Essayez un autre nom de document, de salarié ou de dossier.' : 'Les documents déposés pour les salariés apparaîtront ici.'}</small>
               {search && <button type="button" onClick={() => setSearch('')}>Effacer la recherche</button>}
             </div>
               : <section className="ehr-hub-groups" aria-label="Documents RH par salarié">
@@ -341,7 +342,7 @@ export default function EmployeeHrDocumentsHub({
                   <header><label><input type="checkbox" checked={rows.every((doc) => selected.has(doc.id))} onChange={() => toggleEmployee(rows)} /><strong>{rows[0].employee_name || 'Salarié sans nom'}</strong></label><span>{rows[0].matricule || 'Sans matricule'} · {rows.length} document(s)</span><button type="button" onClick={() => { setSelectedEmployeeId(employeeId); setActiveTab('documents') }}>Gérer les documents</button></header>
                   <div className="ehr-hub-docs">{rows.map((doc) => <article className={`ehr-hub-doc${doc.is_archived ? ' is-archived' : ''}`} key={doc.id}>
                     <label><input type="checkbox" checked={selected.has(doc.id)} onChange={() => toggleDoc(doc.id)} aria-label={`Sélectionner ${doc.file_name}`} /></label>
-                    <div><strong>{doc.file_name}</strong><small>{folderLabel(doc)} · {doc.is_archived ? 'Archivé' : doc.employee_visible ? 'Partagé au salarié' : 'Privé'} · {dateLisible(doc.expires_on)} · {doc.legal_document_type ? `Type déclaré : ${TYPES_DOCUMENTS_JURIDIQUES.find((item) => item.value === doc.legal_document_type)?.label || 'Autre'}` : 'Type juridique non qualifié'}</small></div>
+                    <div><strong>{doc.file_name}</strong><small>{folderLabel(doc)} · {doc.is_archived ? 'Archivé' : doc.employee_visible ? 'Partagé au salarié' : 'Privé'} · {dateLisible(doc.expires_on)} · {doc.legal_document_type ? `Type : ${TYPES_DOCUMENTS_JURIDIQUES.find((item) => item.value === doc.legal_document_type)?.label || 'Autre'}` : 'Type non précisé'}</small></div>
                     <StorageDocumentLink className="ehr-hub-open" reference={doc.file_path} bucket="employee-hr-documents">Ouvrir</StorageDocumentLink>
                   </article>)}</div>
                 </section>)}

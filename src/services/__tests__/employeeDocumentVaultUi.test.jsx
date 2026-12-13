@@ -121,13 +121,15 @@ describe('coffre RH — interface administration', () => {
     await act(async () => changerValeur(select, 'value', folderTest.id))
     const date = host.querySelector('input[type="date"]')
     await act(async () => changerValeur(date, 'value', '2027-02-01'))
+    expect(host.querySelector('.ehr-legal-type label').textContent).toBe('Type de document')
     const typeSelect = host.querySelector('.ehr-legal-type select')
     await act(async () => changerValeur(typeSelect, 'value', 'cdd'))
-    expect(host.textContent).toContain('Repère · Bénin · CDD')
+    expect(host.textContent).toContain('À savoir · Bénin · Contrat à durée déterminée (CDD)')
+    expect(host.textContent).toContain('Au Bénin, un contrat à durée déterminée doit être écrit.')
     expect(host.textContent).toContain('loi 2017-05, art. 12')
     expect(host.textContent).toContain('circuit papier')
     const visibleLegalNote = host.querySelector('.ehr-legal-note')
-    expect(visibleLegalNote.querySelector('.ehr-legal-qualification').textContent).toContain('le document et sa signature ne sont pas vérifiés')
+    expect(visibleLegalNote.querySelector('.ehr-legal-qualification').textContent).toContain('ne vérifie ni le contenu du document ni sa signature')
     expect(visibleLegalNote.querySelector('.ehr-legal-more').open).toBe(false)
     const visibilitySwitch = host.querySelector('[role="switch"][aria-label="Visible dans « Mes documents » côté salarié"]')
     expect(visibilitySwitch.getAttribute('aria-checked')).toBe('false')
@@ -145,6 +147,12 @@ describe('coffre RH — interface administration', () => {
       expiresOn: '2027-02-01',
       employeeVisible: true,
     })
+  })
+
+  it('explique clairement quand aucun document RH n’a encore été ajouté', async () => {
+    await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" />)
+    expect(host.textContent).toContain('Aucun document RH enregistré pour le moment')
+    expect(host.textContent).toContain('Déposez un document pour le retrouver ici')
   })
 
   it('permet de créer un sous-dossier avec les règles par défaut', async () => {
@@ -180,13 +188,13 @@ describe('coffre RH — interface administration', () => {
   it('montre le guide CDD uniquement après une qualification explicite et permet de la modifier', async () => {
     mocks.list.mockResolvedValue([{ ...documentTest, legal_document_type: 'cdd' }])
     await render(<EmployeeDocumentsSection employeeId="employee-1" enterpriseId="enterprise-1" adminId="admin-1" enterpriseCountryCode="BJ" />)
-    expect(host.textContent).toContain('Repère · Bénin · CDD')
-    expect(host.textContent).toContain('Source lue')
+    expect(host.textContent).toContain('À savoir · Bénin · Contrat à durée déterminée (CDD)')
+    expect(host.textContent).toContain('Information générale')
     expect(host.textContent).toContain('ne vérifie ni le contenu du fichier')
     const select = host.querySelector('.ehr-doc-legal-type select')
     await act(async () => changerValeur(select, 'value', 'cdi'))
     expect(mocks.qualify).toHaveBeenCalledWith('document-1', 'cdi')
-    expect(host.textContent).not.toContain('Repère · Bénin · CDD')
+    expect(host.textContent).not.toContain('Au Bénin, un contrat à durée déterminée doit être écrit.')
   })
 
   it('ne cite pas une règle béninoise quand le pays de l’entreprise manque', async () => {
