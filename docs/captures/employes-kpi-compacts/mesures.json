@@ -1,0 +1,770 @@
+[
+  {
+    "width": 1920,
+    "before": true,
+    "grid": {
+      "left": 248,
+      "top": 24,
+      "width": 1640,
+      "height": 233.03125,
+      "bottom": 257.03125,
+      "right": 1888
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 24,
+        "width": 396.5,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 644.5
+      },
+      {
+        "left": 662.5,
+        "top": 24,
+        "width": 396.5,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 1059
+      },
+      {
+        "left": 1077,
+        "top": 24,
+        "width": 396.5,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 1473.5
+      },
+      {
+        "left": 1491.5,
+        "top": 24,
+        "width": 396.5,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 1888
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1920,
+    "before": false,
+    "grid": {
+      "left": 248,
+      "top": 24,
+      "width": 1120,
+      "height": 185.03125,
+      "bottom": 209.03125,
+      "right": 1368
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 24,
+        "width": 271,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 519
+      },
+      {
+        "left": 531,
+        "top": 24,
+        "width": 271,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 802
+      },
+      {
+        "left": 814,
+        "top": 24,
+        "width": 271,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 1085
+      },
+      {
+        "left": 1097,
+        "top": 24,
+        "width": 271,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 1368
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1440,
+    "before": true,
+    "grid": {
+      "left": 248,
+      "top": 24,
+      "width": 1160,
+      "height": 233.03125,
+      "bottom": 257.03125,
+      "right": 1408
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 24,
+        "width": 276.5,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 524.5
+      },
+      {
+        "left": 542.5,
+        "top": 24,
+        "width": 276.5,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 819
+      },
+      {
+        "left": 837,
+        "top": 24,
+        "width": 276.5,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 1113.5
+      },
+      {
+        "left": 1131.5,
+        "top": 24,
+        "width": 276.5,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 1408
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1440,
+    "before": false,
+    "grid": {
+      "left": 248,
+      "top": 24,
+      "width": 1120,
+      "height": 185.03125,
+      "bottom": 209.03125,
+      "right": 1368
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 24,
+        "width": 271,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 519
+      },
+      {
+        "left": 531,
+        "top": 24,
+        "width": 271,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 802
+      },
+      {
+        "left": 814,
+        "top": 24,
+        "width": 271,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 1085
+      },
+      {
+        "left": 1097,
+        "top": 24,
+        "width": 271,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 1368
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1280,
+    "before": true,
+    "grid": {
+      "left": 248,
+      "top": 24,
+      "width": 1000,
+      "height": 440.03125,
+      "bottom": 464.03125,
+      "right": 1248
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 24,
+        "width": 491,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 739
+      },
+      {
+        "left": 757,
+        "top": 24,
+        "width": 491,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 1248
+      },
+      {
+        "left": 248,
+        "top": 275.03125,
+        "width": 491,
+        "height": 189,
+        "bottom": 464.03125,
+        "right": 739
+      },
+      {
+        "left": 757,
+        "top": 275.03125,
+        "width": 491,
+        "height": 189,
+        "bottom": 464.03125,
+        "right": 1248
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1280,
+    "before": false,
+    "grid": {
+      "left": 248,
+      "top": 24,
+      "width": 1000,
+      "height": 185.03125,
+      "bottom": 209.03125,
+      "right": 1248
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 24,
+        "width": 241,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 489
+      },
+      {
+        "left": 501,
+        "top": 24,
+        "width": 241,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 742
+      },
+      {
+        "left": 754,
+        "top": 24,
+        "width": 241,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 995
+      },
+      {
+        "left": 1007,
+        "top": 24,
+        "width": 241,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 1248
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1180,
+    "before": true,
+    "grid": {
+      "left": 248,
+      "top": 24,
+      "width": 900,
+      "height": 440.03125,
+      "bottom": 464.03125,
+      "right": 1148
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 24,
+        "width": 441,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 689
+      },
+      {
+        "left": 707,
+        "top": 24,
+        "width": 441,
+        "height": 233.03125,
+        "bottom": 257.03125,
+        "right": 1148
+      },
+      {
+        "left": 248,
+        "top": 275.03125,
+        "width": 441,
+        "height": 189,
+        "bottom": 464.03125,
+        "right": 689
+      },
+      {
+        "left": 707,
+        "top": 275.03125,
+        "width": 441,
+        "height": 189,
+        "bottom": 464.03125,
+        "right": 1148
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1180,
+    "before": false,
+    "grid": {
+      "left": 248,
+      "top": 24,
+      "width": 600,
+      "height": 324.3125,
+      "bottom": 348.3125,
+      "right": 848
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 24,
+        "width": 294,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 542
+      },
+      {
+        "left": 554,
+        "top": 24,
+        "width": 294,
+        "height": 185.03125,
+        "bottom": 209.03125,
+        "right": 848
+      },
+      {
+        "left": 248,
+        "top": 221.03125,
+        "width": 294,
+        "height": 127.28125,
+        "bottom": 348.3125,
+        "right": 542
+      },
+      {
+        "left": 554,
+        "top": 221.03125,
+        "width": 294,
+        "height": 127.28125,
+        "bottom": 348.3125,
+        "right": 848
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1024,
+    "before": true,
+    "grid": {
+      "left": 248,
+      "top": 16,
+      "width": 760,
+      "height": 440.03125,
+      "bottom": 456.03125,
+      "right": 1008
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 16,
+        "width": 371,
+        "height": 233.03125,
+        "bottom": 249.03125,
+        "right": 619
+      },
+      {
+        "left": 637,
+        "top": 16,
+        "width": 371,
+        "height": 233.03125,
+        "bottom": 249.03125,
+        "right": 1008
+      },
+      {
+        "left": 248,
+        "top": 267.03125,
+        "width": 371,
+        "height": 189,
+        "bottom": 456.03125,
+        "right": 619
+      },
+      {
+        "left": 637,
+        "top": 267.03125,
+        "width": 371,
+        "height": 189,
+        "bottom": 456.03125,
+        "right": 1008
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 1024,
+    "before": false,
+    "grid": {
+      "left": 248,
+      "top": 16,
+      "width": 600,
+      "height": 324.3125,
+      "bottom": 340.3125,
+      "right": 848
+    },
+    "cards": [
+      {
+        "left": 248,
+        "top": 16,
+        "width": 294,
+        "height": 185.03125,
+        "bottom": 201.03125,
+        "right": 542
+      },
+      {
+        "left": 554,
+        "top": 16,
+        "width": 294,
+        "height": 185.03125,
+        "bottom": 201.03125,
+        "right": 848
+      },
+      {
+        "left": 248,
+        "top": 213.03125,
+        "width": 294,
+        "height": 127.28125,
+        "bottom": 340.3125,
+        "right": 542
+      },
+      {
+        "left": 554,
+        "top": 213.03125,
+        "width": 294,
+        "height": 127.28125,
+        "bottom": 340.3125,
+        "right": 848
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 768,
+    "before": true,
+    "grid": {
+      "left": 12,
+      "top": 12,
+      "width": 744,
+      "height": 397.671875,
+      "bottom": 409.671875,
+      "right": 756
+    },
+    "cards": [
+      {
+        "left": 12,
+        "top": 12,
+        "width": 367,
+        "height": 216.03125,
+        "bottom": 228.03125,
+        "right": 379
+      },
+      {
+        "left": 389,
+        "top": 12,
+        "width": 367,
+        "height": 216.03125,
+        "bottom": 228.03125,
+        "right": 756
+      },
+      {
+        "left": 12,
+        "top": 238.03125,
+        "width": 367,
+        "height": 171.640625,
+        "bottom": 409.671875,
+        "right": 379
+      },
+      {
+        "left": 389,
+        "top": 238.03125,
+        "width": 367,
+        "height": 171.640625,
+        "bottom": 409.671875,
+        "right": 756
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 768,
+    "before": false,
+    "grid": {
+      "left": 12,
+      "top": 12,
+      "width": 600,
+      "height": 324.3125,
+      "bottom": 336.3125,
+      "right": 612
+    },
+    "cards": [
+      {
+        "left": 12,
+        "top": 12,
+        "width": 294,
+        "height": 185.03125,
+        "bottom": 197.03125,
+        "right": 306
+      },
+      {
+        "left": 318,
+        "top": 12,
+        "width": 294,
+        "height": 185.03125,
+        "bottom": 197.03125,
+        "right": 612
+      },
+      {
+        "left": 12,
+        "top": 209.03125,
+        "width": 294,
+        "height": 127.28125,
+        "bottom": 336.3125,
+        "right": 306
+      },
+      {
+        "left": 318,
+        "top": 209.03125,
+        "width": 294,
+        "height": 127.28125,
+        "bottom": 336.3125,
+        "right": 612
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 520,
+    "before": true,
+    "grid": {
+      "left": 10,
+      "top": 10,
+      "width": 500,
+      "height": 701.578125,
+      "bottom": 711.578125,
+      "right": 510
+    },
+    "cards": [
+      {
+        "left": 10,
+        "top": 10,
+        "width": 500,
+        "height": 156.796875,
+        "bottom": 166.796875,
+        "right": 510
+      },
+      {
+        "left": 10,
+        "top": 176.796875,
+        "width": 500,
+        "height": 201.1875,
+        "bottom": 377.984375,
+        "right": 510
+      },
+      {
+        "left": 10,
+        "top": 387.984375,
+        "width": 500,
+        "height": 156.796875,
+        "bottom": 544.78125,
+        "right": 510
+      },
+      {
+        "left": 10,
+        "top": 554.78125,
+        "width": 500,
+        "height": 156.796875,
+        "bottom": 711.578125,
+        "right": 510
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 520,
+    "before": false,
+    "grid": {
+      "left": 10,
+      "top": 10,
+      "width": 500,
+      "height": 345.15625,
+      "bottom": 355.15625,
+      "right": 510
+    },
+    "cards": [
+      {
+        "left": 10,
+        "top": 10,
+        "width": 244,
+        "height": 185.03125,
+        "bottom": 195.03125,
+        "right": 254
+      },
+      {
+        "left": 266,
+        "top": 10,
+        "width": 244,
+        "height": 185.03125,
+        "bottom": 195.03125,
+        "right": 510
+      },
+      {
+        "left": 10,
+        "top": 207.03125,
+        "width": 244,
+        "height": 148.125,
+        "bottom": 355.15625,
+        "right": 254
+      },
+      {
+        "left": 266,
+        "top": 207.03125,
+        "width": 244,
+        "height": 148.125,
+        "bottom": 355.15625,
+        "right": 510
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 390,
+    "before": true,
+    "grid": {
+      "left": 10,
+      "top": 10,
+      "width": 370,
+      "height": 701.578125,
+      "bottom": 711.578125,
+      "right": 380
+    },
+    "cards": [
+      {
+        "left": 10,
+        "top": 10,
+        "width": 370,
+        "height": 156.796875,
+        "bottom": 166.796875,
+        "right": 380
+      },
+      {
+        "left": 10,
+        "top": 176.796875,
+        "width": 370,
+        "height": 201.1875,
+        "bottom": 377.984375,
+        "right": 380
+      },
+      {
+        "left": 10,
+        "top": 387.984375,
+        "width": 370,
+        "height": 156.796875,
+        "bottom": 544.78125,
+        "right": 380
+      },
+      {
+        "left": 10,
+        "top": 554.78125,
+        "width": 370,
+        "height": 156.796875,
+        "bottom": 711.578125,
+        "right": 380
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  },
+  {
+    "width": 390,
+    "before": false,
+    "grid": {
+      "left": 10,
+      "top": 10,
+      "width": 360,
+      "height": 588.03125,
+      "bottom": 598.03125,
+      "right": 370
+    },
+    "cards": [
+      {
+        "left": 10,
+        "top": 10,
+        "width": 360,
+        "height": 127.28125,
+        "bottom": 137.28125,
+        "right": 370
+      },
+      {
+        "left": 10,
+        "top": 149.28125,
+        "width": 360,
+        "height": 170.1875,
+        "bottom": 319.46875,
+        "right": 370
+      },
+      {
+        "left": 10,
+        "top": 331.46875,
+        "width": 360,
+        "height": 127.28125,
+        "bottom": 458.75,
+        "right": 370
+      },
+      {
+        "left": 10,
+        "top": 470.75,
+        "width": 360,
+        "height": 127.28125,
+        "bottom": 598.03125,
+        "right": 370
+      }
+    ],
+    "overflow": false,
+    "clipped": false
+  }
+]
