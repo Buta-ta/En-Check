@@ -17,13 +17,52 @@
   color: var(--charte-encre);
 }
 
-/* ═══ L'EN-TÊTE ═══════════════════════════════════════════════════════ */
+/* ═══ L'EN-TÊTE — LA PLAQUE POSÉE ═════════════════════════════════════
+   ⚠️ CE QUI A CHANGÉ, ET POURQUOI.
+   L'en-tête était un simple `div` en flex : un titre, un sous-titre, et
+   rien qui se décolle. La page ressemblait à un formulaire de plus.
 
-.contrat-entete {
+   La plaque introduit le DOUBLE FEUTRE (D-016) : contour de 2 px PLUS une
+   assise dure, en deux passes, à zéro de flou. Ce n'est pas une décoration —
+   c'est ce qui fait qu'un objet a l'air POSÉ sur la page plutôt que dessiné
+   dessus. Et sur cet écran, « posé » est le bon mot : c'est un dossier. */
+
+.contrat-plaque {
+  position: relative;
+  margin-bottom: var(--charte-espace-5);
+  padding: var(--charte-espace-5) var(--charte-espace-5) var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  /* la première passe est l'assise claire, la seconde le trait d'encre */
+  box-shadow:
+    3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent),
+    6px 6px 0 0 var(--charte-encre);
+}
+
+/*  Le rabat du coin bas-droit — la marque des feuilles du produit. */
+.contrat-plaque::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(
+    135deg,
+    transparent 0 50%,
+    var(--charte-surface2) 50% 100%
+  );
+  border-left: var(--charte-trait) solid var(--charte-encre);
+  border-top: var(--charte-trait) solid var(--charte-encre);
+  border-bottom-right-radius: var(--charte-rayon-carte);
+  pointer-events: none;
+}
+
+.contrat-plaque-haut {
   display: flex;
-  gap: var(--charte-espace-3);
   align-items: flex-start;
-  margin-bottom: var(--charte-espace-4);
+  gap: var(--charte-espace-3);
 }
 
 .contrat-retour {
@@ -67,27 +106,92 @@
 }
 
 .contrat-sous-titre {
-  margin: var(--charte-espace-1) 0 0;
+  margin: var(--charte-espace-3) 0 0;
+  max-width: 68ch;
   font-size: var(--charte-taille-corps);
   line-height: 1.5;
   color: var(--charte-douce);
 }
 
+/*  ⚠️ LA PORTÉE DIT CE QUE LA PAGE NE FAIT PAS, et elle est dans la plaque.
+    Elle vivait en bas, en italique gris de 11 px : personne ne la lisait, et
+    c'est pourtant la phrase qui empêche de prendre « aucun point relevé »
+    pour « signature conforme ». Un filet d'alerte la sépare du titre sans
+    crier : c'est un constat, pas une erreur. */
+.contrat-plaque-limite {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: var(--charte-espace-4) 0 0;
+  padding-top: var(--charte-espace-3);
+  border-top: 1px dashed var(--charte-bordure);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.55;
+  color: var(--charte-douce);
+}
+
+.contrat-plaque-limite svg { flex: none; margin-top: 2px; }
+
 /* ═══ LA FICHE DU CONTRAT ═════════════════════════════════════════════ */
 
+/*  ⚠️ LA FICHE EST UN OBJET, PAS UN ENCADRÉ.
+   Elle porte la même assise que la plaque — sans le rabat, qui reste la
+   marque d'UNE feuille par page. Deux rabats, et le rabat ne veut plus rien
+   dire. */
 .contrat-fiche {
-  padding: var(--charte-espace-4);
+  position: relative;
+  padding: var(--charte-espace-5);
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-carte);
   background: var(--charte-surface);
-  margin-bottom: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-4);
+  box-shadow:
+    3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent),
+    6px 6px 0 0 var(--charte-encre);
 }
 
+/*  La marque : l'initiale du salarié, posée comme un tampon d'archives.
+    Elle n'est pas décorative — elle donne à la fiche un propriétaire, ce qui
+    est le premier service d'un dossier. */
+.contrat-fiche-marque {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--charte-espace-2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-badge);
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/*  ⚠️ LE NOM PORTE SON DOUBLE TRAIT DE FEUTRE, et la barre suit le MOT.
+   Un trait qui traverserait la fiche entière sous deux mots serait un
+   soulignement de tableur — c'est la règle écrite dans le CSS de la page
+   Planning, appliquée telle quelle. */
 .contrat-fiche-nom {
-  margin: 0;
+  position: relative;
+  display: inline-block;
+  margin: 0 0 var(--charte-espace-2);
+  padding-bottom: var(--charte-espace-2);
   font-size: var(--charte-taille-titre);
   font-weight: 700;
   line-height: 1.2;
+}
+
+.contrat-fiche-nom::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 18%;
+  bottom: 0;
+  height: 4px;
+  background: var(--charte-aplat);
+  box-shadow: 2px 3px 0 0 var(--charte-encre);
 }
 
 .contrat-fiche-aide {
@@ -138,6 +242,11 @@
   border-radius: var(--charte-rayon-carte);
   font-size: var(--charte-taille-micro);
   line-height: 1.5;
+  /*  ⚠️ Le liseré porte le TON, et la phrase continue de dire le fait.
+      Une bande sans liseré se lit comme du texte courant ; un liseré seul
+      se lit comme une alarme. Les deux ensemble disent « à regarder », et
+      c'est la phrase qui dit ce qu'il y a à regarder. */
+  border-left-width: 4px;
 }
 
 /*  ⚠️ La couleur double le mot, elle ne le remplace pas. La phrase dit

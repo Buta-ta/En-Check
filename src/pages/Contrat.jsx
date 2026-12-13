@@ -255,23 +255,46 @@ export default function Contrat() {
       <main className="contrat-page">
         <PageCulturalBand pathname="/contrat" />
 
-        <header className="contrat-entete">
-          <button
-            type="button"
-            className="contrat-retour"
-            onClick={() => navigate(-1)}
-            aria-label="Revenir en arrière"
-            title="Retour"
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <div className="contrat-titre-bloc">
-            <p className="contrat-eyebrow">Le contrat, vérifié contre la loi</p>
-            <h1 className="contrat-titre">Contrat<span>.</span></h1>
-            <p className="contrat-sous-titre">
-              Ce que la personne a signé, ce que la fiche pays en exige, et l’écart entre les deux.
-            </p>
+        {/*  ═══ LA PLAQUE ═══
+            Un objet POSÉ, pas un bandeau qui traverse la page : c'est le
+            double feutre de la charte (contour 2 px + assise dure de 3 puis
+            6 px, zéro flou).
+
+            ⚠️ LE TITRE GARDE 20 px — la taille du h1 dans les jetons. La
+            maquette le montrait plus gros ; une maquette n'a pas le droit de
+            créer une taille de texte (contrat de `identites/CHARTE.md` §6.1),
+            et la hiérarchie se fait ici par le POIDS et par l'assise, pas par
+            une taille inventée. */}
+        <header className="contrat-plaque">
+          <div className="contrat-plaque-haut">
+            <button
+              type="button"
+              className="contrat-retour"
+              onClick={() => navigate(-1)}
+              aria-label="Revenir en arrière"
+              title="Retour"
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <div className="contrat-titre-bloc">
+              <p className="contrat-eyebrow">Le contrat, vérifié contre la loi</p>
+              <h1 className="contrat-titre">Contrat<span>.</span></h1>
+            </div>
           </div>
+          <p className="contrat-sous-titre">
+            Ce que la personne a signé, ce que la fiche pays en exige, et l’écart entre les deux.
+          </p>
+          {/*  ⚠️ LA PORTÉE DANS LA PLAQUE, PAS AU PIED.
+              C'est la phrase qui empêche de lire « aucun point relevé » comme
+              « signature conforme ». Elle était en bas, en italique gris : un
+              lecteur pressé ne la voyait jamais. */}
+          <p className="contrat-plaque-limite">
+            <Info size={13} aria-hidden="true" />
+            <span>
+              Cette page ne lit pas le contrat signé : elle confronte les
+              données de la fiche aux textes du pays.
+            </span>
+          </p>
         </header>
 
         {chargement ? (
@@ -306,6 +329,9 @@ export default function Contrat() {
 
             {/*  ── L'identité du contrat ── */}
             <section className="contrat-fiche" aria-labelledby="contrat-salarie">
+              <span className="contrat-fiche-marque" aria-hidden="true">
+                {(nomComplet(employe) || 'A').charAt(0).toUpperCase()}
+              </span>
               <h2 id="contrat-salarie" className="contrat-fiche-nom">{nomComplet(employe)}</h2>
               <p className="contrat-fiche-aide">
                 {employe?.matricule ? `Matricule ${employe.matricule} · ` : ''}
