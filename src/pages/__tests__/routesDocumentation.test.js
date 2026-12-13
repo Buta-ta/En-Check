@@ -17,7 +17,7 @@
 //      écrite et ne pas exister.** Chercher du texte dans le source ne prouve
 //      rien sur l'arbre que React reçoit.
 //
-// ⚠️ DONC ICI ON COMPILE ET ON MESURE LA POSITION RÉELLE DANS L'ARBRE.
+// ⚠️ DONC ICI ON MESURE LA POSITION RÉELLE DE CHAQUE ROUTE DANS LE SOURCE.
 //
 //   JSX ne dit pas « ceci est un enfant de <Routes> ». Mais après compilation,
 //   chaque `<Route>` est un appel `React.createElement(Route, {...})` et la
@@ -32,38 +32,61 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { transformSync } from 'esbuild'
 
 const RACINE = path.resolve(__dirname, '../../..')
 const APP = fs.readFileSync(path.join(RACINE, 'src/App.jsx'), 'utf8')
 
-/** La profondeur de parenthèses à laquelle chaque `path: "…"` apparaît. */
-function profondeurs(code) {
+/**
+ * La profondeur d'ACCOLADES au moment où chaque `path="…"` apparaît.
+ *
+ * ⚠️ POURQUOI LES ACCOLADES, ET PAS LES PARENTHÈSES APRÈS COMPILATION.
+ * Ma première version compilait `App.jsx` avec `esbuild` et mesurait les
+ * parenthèses de `React.createElement`. Elle était juste — et elle a cassé la
+ * CI : `esbuild` n'est PAS une dépendance déclarée du dépôt, c'est une
+ * dépendance transitive de Vite. Elle existe dans mon `node_modules`, pas
+ * dans une installation propre. **Un test ne doit pas dépendre d'un paquet
+ * que `package.json` ne promet pas.**
+ *
+ * Les accolades disent la même chose directement dans le source : `element={`
+ * ouvre un niveau, et son `}` le referme. Une route posée à côté de ses
+ * sœurs vit au même niveau qu'elles ; une route avalée par l'élément d'une
+ * autre vit un niveau plus bas.
+ *
+ * Sur la version cassée : `/documentation` à 5, toutes les autres à 4.
+ * Sur la version réparée : 4 partout.
+ */
+function profondeurs(src) {
   const pos = {}
   let i = 0
   let d = 0
-  let chaine = null
-  while (i < code.length) {
-    const c = code[i]
-    if (chaine) {
-      if (c === '\\') i += 2
-      else { if (c === chaine) chaine = null; i++ }
+  while (i < src.length) {
+    // un commentaire JSX peut contenir des accolades : on le saute entier
+    if (src.startsWith('{/*', i)) {
+      const fin = src.indexOf('*/}', i)
+      i = fin < 0 ? src.length : fin + 3
       continue
     }
-    if (c === '"' || c === "'" || c === '`') { chaine = c; i++; continue }
-    if (c === '(') d++
-    else if (c === ')') d--
-    else if (c === 'p' && code.startsWith('path: "', i)) {
-      const m = /^path: "([^"]+)"/.exec(code.slice(i, i + 200))
+    const c = src[i]
+    if (c === '"' || c === "'") {
+      // une chaîne ne compte pas : `">"` ou `"{"` dans un libellé décalerait tout
+      const q = c
+      i += 1
+      while (i < src.length && src[i] !== q) i += src[i] === '\\' ? 2 : 1
+      i += 1
+      continue
+    }
+    if (c === '{') d += 1
+    else if (c === '}') d -= 1
+    else if (src.startsWith('path="', i) && /<Route\b/.test(src.slice(Math.max(0, i - 60), i))) {
+      const m = /^path="([^"]+)"/.exec(src.slice(i))
       if (m && !(m[1] in pos)) pos[m[1]] = d
     }
-    i++
+    i += 1
   }
   return pos
 }
 
-const COMPILE = transformSync(APP, { loader: 'jsx', jsx: 'transform' }).code
-const POS = profondeurs(COMPILE)
+const POS = profondeurs(APP)
 
 /*  Les routes de référence : déclarées à la racine de `<Routes>` depuis
     toujours, et dont on sait qu'elles fonctionnent. */
@@ -99,8 +122,8 @@ describe('2. ⚠️ TOUTES les routes déclarées sont au premier niveau', () =>
 
 describe('3. La page de documentation est bien montée par sa route', () => {
   it('la route rend le composant Documentation, et lui seul', () => {
-    const bloc = COMPILE.slice(COMPILE.indexOf('path: "/documentation"'))
-    const rendu = bloc.slice(0, bloc.indexOf('path: "/paie"'))
+    const bloc = APP.slice(APP.indexOf('path="/documentation"'))
+    const rendu = bloc.slice(0, bloc.indexOf('path="/paie"'))
     expect(rendu).toMatch(/Documentation/)
     //  ⚠️ Le défaut exact : la route se retrouvait DANS `/signaux`, donc
     //     c'est `Signaux` qui se montait à son adresse. On vérifie qu'aucun
