@@ -228,3 +228,19 @@ La page individuelle transmet le vocabulaire à l’édition et partage avec ell
 Captures réelles sur données fictives : `docs/captures/coffre-rh-photos/`.
 79 tests ciblés verts, build réussi, ESLint des sources modifiées sans écart.
 L’audit charte global reste non conforme sur sa dette historique.
+
+## 12. Actions d’en-tête compactes — 15/10/2026
+
+Demande du responsable : réduire les quatre contrôles date / Documents RH /
+Exporter / Ajouter une personne après constat d’un bloc trop volumineux.
+Branche `arena/9845c057-en-check`.
+
+Règles limitées à `.empv3-entete` : hauteur 36 px, padding horizontal 12 px,
+texte `--charte-taille-bouton`, espacement interne 4 px. Les actions se partagent
+une ligne si possible ; suppression du 100 % de largeur sur l’ajout à 1024 px.
+Titre, compteur, motif, pancarte, double feutre et actions métier conservés.
+
+Captures clair/sombre à 1440 px et contrôles 1180/1024/390 px :
+`docs/captures/employes-entete-compact/`. Le README précise le montage isolé et
+les mesures avant/après. 28 tests ciblés verts, build réussi. Audit charte global
+toujours non conforme sur la dette historique, pas de nouvel écart couleur/flou/rayon.
