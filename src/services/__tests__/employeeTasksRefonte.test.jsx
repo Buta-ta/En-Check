@@ -9,14 +9,18 @@ import { ThemeProvider } from '../../contexts/ThemeContext'
 const mock = vi.hoisted(() => ({ employee: null, tasks: [], error: null, seen: vi.fn(), start: vi.fn(), pause: vi.fn(), resume: vi.fn(), complete: vi.fn(), upload: vi.fn(), attach: vi.fn(), get: vi.fn(), toastError: vi.fn() }))
 vi.mock('../../services/employeeAuthService', () => ({ default: { getEmployee: () => mock.employee, logout: vi.fn() } }))
 vi.mock('react-hot-toast', () => ({ default: { error: mock.toastError, success: vi.fn() } }))
-vi.mock('../../services/taskService', async (importOriginal) => ({
-  ...await importOriginal(),
+vi.mock('../../services/taskService', () => ({
   getEmployeeTasks: (...args) => mock.get(...args), markTaskAsSeen: (...args) => mock.seen(...args),
   startTask: (...args) => mock.start(...args), pauseTask: (...args) => mock.pause(...args), resumeTask: (...args) => mock.resume(...args),
   completeTask: (...args) => mock.complete(...args), uploadTaskAttachmentFile: (...args) => mock.upload(...args), addTaskAttachment: (...args) => mock.attach(...args),
+  formatDuration: (seconds) => `${Math.floor(seconds / 60)}min ${String(seconds % 60).padStart(2, '0')}s`,
+  getDeadlineStatus: () => ({ overdue: false, text: '' }),
+  getPriorityLabel: (priority) => priority === 'high' ? 'Haute' : priority,
+  getStatusLabel: (status) => ({ validated: 'Validée', rejected: 'Rejetée', completed: 'Terminée' }[status] || status),
 }))
 let host, root, path
-function Observer() { path = useLocation().pathname; return null }
+const recordPath = value => { path = value }
+function Observer() { recordPath(useLocation().pathname); return null }
 async function render() { await act(async () => root.render(<ThemeProvider><MemoryRouter initialEntries={['/employee/taches']}><Observer /><EmployeeTasks /></MemoryRouter></ThemeProvider>)) }
 const button = (label, container = host) => [...container.querySelectorAll('button')].find(el => el.textContent.trim() === label)
 const makeTask = (id, status, extra = {}) => ({ id, status, title: `Tâche ${id}`, priority: 'high', task_type: 'individual', actual_duration_seconds: 60, ...extra })

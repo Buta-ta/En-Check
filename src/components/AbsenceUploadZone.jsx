@@ -9,14 +9,27 @@
 // côté serveur (tests et aperçus).
 // ═══════════════════════════════════════════════════════════
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Upload, FileImage, File, Eye, Trash2, Paperclip } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { signedPrivateDocumentUrl } from '../services/privateDocumentStorage'
 import { MAX_FILE_SIZE, ALLOWED_TYPES, typeDeFichier, nomDuFichier, tailleLisible } from '../utils/fichiersAbsence'
 
 export default function AbsenceUploadZone({ file, existingUrl, onFileSelect, onRemove, uploading = false, darkMode = true }) {
   const inputRef = useRef(null)
   const [dragActive, setDragActive] = useState(false)
+  const [urlState, setUrlState] = useState(null)
+
+  useEffect(() => {
+    let actif = true
+    if (!existingUrl) return () => { actif = false }
+    signedPrivateDocumentUrl(existingUrl)
+      .then((url) => { if (actif) setUrlState({ reference: existingUrl, url }) })
+      .catch(() => { if (actif) setUrlState({ reference: existingUrl, url: null }) })
+    return () => { actif = false }
+  }, [existingUrl])
+
+  const urlPrivee = urlState && urlState.reference === existingUrl ? urlState.url : null
 
   const texte = darkMode ? '#F5F2EB' : '#1D1713'
   const doux = darkMode ? '#d6c7b7' : '#4E3D2E'
@@ -124,8 +137,9 @@ export default function AbsenceUploadZone({ file, existingUrl, onFileSelect, onR
             {existingUrl && !file && (
               <button
                 type="button"
-                onClick={() => window.open(existingUrl, '_blank')}
-                aria-label="Voir le justificatif"
+                onClick={() => urlPrivee && window.open(urlPrivee, '_blank', 'noopener,noreferrer')}
+                disabled={!urlPrivee}
+                aria-label={urlPrivee ? 'Voir le justificatif' : 'Chargement du justificatif privé'}
                 style={{
                   background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.22)',
                   borderRadius: 9, width: 34, height: 34, display: 'flex',

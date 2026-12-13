@@ -1,6 +1,20 @@
 import { Clock, FileClock, ArrowRight } from 'lucide-react'
 
-export function OvertimeCalculationGuide() {
+/**
+ * ⚖️ ROUND 176 — LE GUIDE DIT ENFIN DE QUEL PAYS IL PARLE.
+ *
+ * ⚠️ AVANT : ce panneau expliquait « seuil du planning, dépassement » sans
+ *    jamais nommer une règle de pays. Une entreprise béninoise n'y trouvait
+ *    ni les 40 h de l'article 142, ni les paliers 12 % / 35 % de l'article
+ *    147 — c'est-à-dire aucune des deux règles qui décident de sa paie.
+ *
+ * ⚠️ `bareme` vient de `baremeHebdomadaire(reglesPays(pays))`. Quand il vaut
+ *    `source: 'defaut_produit'`, le panneau le DIT : afficher 25 % / 50 %
+ *    sans cette mention reviendrait à faire passer un défaut d'usine pour
+ *    un taux légal.
+ */
+export function OvertimeCalculationGuide({ bareme = null, pays = null }) {
+  const aUnBaremePays = bareme && bareme.source === 'pays'
   return (
     <section className="ot-panel ot-calculation-guide">
       <div className="ot-guide-heading">
@@ -22,6 +36,36 @@ export function OvertimeCalculationGuide() {
           <strong>1 h supplémentaire</strong>
         </p>
       </div>
+      {aUnBaremePays && (
+        <div className="ot-bareme-pays">
+          <p>
+            <strong>Règles du pays ({pays})</strong>
+            {bareme.article ? ` — ${bareme.article}` : ''}
+          </p>
+          <ul>
+            <li>
+              Durée légale : <strong>{bareme.seuilHebdo} h</strong> par semaine
+            </li>
+            <li>
+              De la {bareme.seuilHebdo + 1}
+              <sup>e</sup> à la {bareme.palier1Jusqua}
+              <sup>e</sup> heure : <strong>{bareme.tauxPalier1} %</strong>
+            </li>
+            <li>
+              Au-delà de la {bareme.palier1Jusqua}
+              <sup>e</sup> heure : <strong>{bareme.tauxPalier2} %</strong>
+            </li>
+          </ul>
+        </div>
+      )}
+      {bareme && !aUnBaremePays && (
+        <div className="ot-bareme-pays ot-bareme-repli">
+          <p>
+            <strong>Aucun barème pour ce pays</strong> — les taux affichés
+            ailleurs sont les valeurs par défaut du produit, pas un taux légal.
+          </p>
+        </div>
+      )}
       <details>
         <summary>Comment s’appliquent les majorations ?</summary>
         <p>

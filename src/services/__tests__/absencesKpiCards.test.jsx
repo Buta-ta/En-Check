@@ -61,7 +61,7 @@ const rendre = (props = {}) => renderToStaticMarkup(
     absences={absences}
     employes={employes}
     conflitsEnAttente={2}
-    joursPrisParEmploye={{ e1: 5, e2: 10, e3: 30 }}
+    soldesParEmploye={{ e1: 25, e2: 20, e3: 0 }}
     plafondConges={30}
     {...props}
   />
@@ -126,13 +126,35 @@ it('7. deux cartes portent une jauge chiffrée', () => {
   })
 })
 
-it('8. les congés restants se calculent sur le plafond', () => {
-  // e1: 25 restants, e2: 20, e3: 0 → moyenne 15
+it('8. les congés restants se lisent sur les soldes, pas sur le plafond', () => {
+  // e1: 25, e2: 20, e3: 0 → moyenne 15, et 50 % du plafond de 30
   expect(grille).toContain('Congés restants (moyenne)')
-  expect(grille).toContain('plafond 30 jours')
+  expect(grille).toContain('15')
   expect(grille).toContain('50 %')
-  // jauge à 50 %
   expect(grille).toContain('aria-valuenow="50"')
+})
+
+it('8 bis. sans solde chargé, la carte dit « — » et n&#x27;invente pas le plafond', () => {
+  // le défaut du 09/12 : `plafond − pris` affichait 30 pour 24 réels. Rien de chargé
+  // doit se lire « — », comme la septième planche et non comme un solde.
+  const sansSoldes = rendre({ soldesParEmploye: null })
+  const congés = sansSoldes.match(/data-testid="abs-kpi-conges"[\s\S]*?<\/div>/)[0]
+  expect(congés).toContain('—')
+  expect(congés).not.toContain('30')
+  // et aucune jauge n'est dessinée : un pourcentage de rien n'existe pas
+  expect(congés).not.toContain('abs-kpi-jauge')
+})
+
+it('8 ter. un vrai solde de 24 n&#x27;est pas arrondi au plafond de 30', () => {
+  // le cas du client : 2 j/mois × 12 = 24 acquis, 0 pris, plafond à 30
+  const client = rendre({
+    employes: [{ id: 'h', first_name: 'Hippo', last_name: 'BIYOKILA' }],
+    absences: [],
+    soldesParEmploye: { h: 24 },
+    plafondConges: 30,
+  })
+  expect(client).toContain('24')
+  expect(client).not.toContain('>30<')
 })
 
 it('9. les cartes « à traiter » sont des boutons cliquables', () => {
@@ -193,7 +215,7 @@ it('13. sept planches pendues à la poutre, de poids égal, et plus de filet ent
 
 it('14. le détail reste disponible, mais en infobulle', () => {
   expect(grille).toContain('title="sur 3 employés · 67 %')
-  expect(grille).toContain('title="plafond 30 jours')
+  expect(grille).toContain('50 % du plafond de 30 j')
   // quand il n'y a rien à traiter, le détail le dit toujours
   const propre = rendre({ conflitsEnAttente: 0, absences: [] })
   expect(propre).toContain('title="aucun conflit à arbitrer"')
@@ -284,4 +306,23 @@ it('18. aucune teinte en dur dans la bande : tout passe par les jetons', () => {
   // le chiffre reste en graisse de tableau, l'alignement est tabulaire
   expect(nud(règle('.abs-planche-chiffre'))).toContain('font-variant-numeric:tabular-nums')
   expect(nud(règle('.abs-planche-chiffre'))).toContain('font-weight:700')
+})
+
+// ═══════════════════════════════════════════════════════════
+// 🌴 LES DEUX CARTES DE CONGÉS SE TAISENT ENSEMBLE, ET D'ACCORD
+// ═══════════════════════════════════════════════════════════
+
+it('19. carte 4 et carte 5 affichent le même solde, et le taisent ensemble', () => {
+  // Elles partagent un seul calcul : si l'une dit « — », l'autre ne peut pas
+  // annoncer un chiffre. C'est ce que le 09/12 laissait faire (30 d'un côté,
+  // 24 de l'autre), la cohérence de l'écran étant la seule chose qui rassurait.
+  const carte = (html, id) => html.match(new RegExp(`data-testid="abs-kpi-${id}"[\\s\\S]*?</div></div>`))[0]
+  const chiffre = (html, id) => (carte(html, id).match(/abs-planche-chiffre">([^<]+)</) || [])[1]
+
+  const avecSoldes = rendre({ soldesParEmploye: { e1: 25, e2: 20, e3: 0 }, jours: 15 })
+  expect(chiffre(avecSoldes, 'conges')).toBe(chiffre(avecSoldes, 'solde'))
+
+  const sansSoldes = rendre({ soldesParEmploye: null, jours: null })
+  expect(chiffre(sansSoldes, 'conges')).toBe('—')
+  expect(chiffre(sansSoldes, 'solde')).toBe('—')
 })

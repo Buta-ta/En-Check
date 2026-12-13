@@ -145,12 +145,26 @@ it('ignores open and overlong shifts, handles multiple completed sessions', () =
   expect(
     overtimeWorkedSeconds([att('in', '2026-10-23T08:00:00Z')], '2026-10-23'),
   ).toBe(0)
+  //  ⚠️ CE NOMBRE A CHANGÉ, ET C'EST VOULU — 18 h de travail ne sont plus
+  //     « une anomalie à jeter ».
+  //
+  //     Le test verrouillait un plafond de 16 h codé en dur. Sur les vraies
+  //     données (En-Nous, 10/12/2026), Hippo BIYOKILA a pointé 16 h 53 : sa
+  //     entrée de 07:51 et sa sortie de 00:44 le lendemain. Le plafond de 16 h
+  //     jetait cette journée, et l'écran ne l'affichait pas du tout — ni à
+  //     zéro, ni en erreur, absente.
+  //
+  //     La borne est passée à 18 h : assez pour une vraie journée longue,
+  //     trop courte pour qu'une entrée oubliée avale la suivante. Le danger
+  //     qu'on veut écarter, c'est le pointage fantôme qui court sur trois
+  //     jours, pas la journée de 17 h. Le cas « 42 h plus tard » est testé
+  //     dans `src/utils/__tests__/overtimeJourneeReelle.test.js`.
   expect(
     overtimeWorkedSeconds(
       [att('in', '2026-10-23T01:00:00Z'), att('out', '2026-10-23T19:00:00Z')],
       '2026-10-23',
     ),
-  ).toBe(0)
+  ).toBe(18 * 3600)
   expect(
     overtimeWorkedSeconds(
       [

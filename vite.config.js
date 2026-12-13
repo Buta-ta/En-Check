@@ -170,9 +170,35 @@ export default defineConfig({
   //  On ne les lit donc QUE s'ils existent. Vercel gère son propre HTTPS :
   //  il n'y a rien à configurer de ce côté-là.
   //
+  //  ⏱️ DÉLAI DES TESTS — POURQUOI 25 SECONDES
+  //
+  //  Vitest accorde 5 s par test par défaut. C'est juste pour du code pur, et
+  //  faux pour nos tests de migration : ils démarrent un PostgreSQL EN MÉMOIRE
+  //  (PGlite) puis rejouent le fichier SQL complet. Un seul démarrage mesure
+  //  ~2,8 s sur une machine de développement — soit 56 % du budget avant même
+  //  d'avoir posé une assertion. Sur un runner CI, plus lent et partagé, il
+  //  dépasse 5 s.
+  //
+  //  Mesuré le 11/12/2026 : `paysObligatoireSql.test.js` → « Test timed out in
+  //  5000ms » en CI alors qu'il passe en local. Le test n'a rien de fautif :
+  //  c'est le budget qui est mal calibré. Cinquante fichiers de tests SQL sont
+  //  dans ce cas ; régler le délai fichier par fichier aurait laissé le
+  //  cinquante-et-unième retomber dans le piège.
+  //
+  //  ⚠️ Un délai plus long ne masque pas une régression : il ne change rien à
+  //  la vitesse d'un test qui échoue — une assertion fausse tombe toujours
+  //  immédiatement. Il ne protège que du démarrage du moteur.
+  //
   //  En résumé :
   //      en local  → .cert/ présent  → HTTPS activé  (comme avant, aucun changement)
   //      sur Vercel→ .cert/ absent   → HTTPS ignoré  (le build passe enfin)
+  test: {
+    //  25 s : le temps de démarrer PGlite sur un runner CI chargé, avec une
+    //  marge nette au-dessus des ~3 s mesurés en local. Voir l'en-tête.
+    testTimeout: 25_000,
+    //  Une suite qui démarre cinquante Postgres ne tient pas dans 10 s.
+    hookTimeout: 25_000,
+  },
   server: (() => {
     const cle = './.cert/localhost-key.pem'
     const cert = './.cert/localhost.pem'

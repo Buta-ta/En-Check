@@ -1,0 +1,590 @@
+/* src/pages/Contrat.css
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚖️ ROUGE 3 — LA PAGE CONTRAT
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ Aucune valeur en dur. Toutes les couleurs, tailles, espacements et
+      rayons viennent des tokens de `src/styles/tokens.css`. Les rayons
+      employés (6, 8) sont dans la liste {6, 8, 11, 12, 999} de D-016.
+   ⚠️ Aucun statut dit par la couleur seule (D-009) : chaque bande porte son
+      mot, et la couleur ne fait que la doubler.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.contrat-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--charte-espace-6) var(--charte-espace-4) var(--charte-espace-7);
+  font-family: var(--charte-police);
+  color: var(--charte-encre);
+}
+
+/* ═══ LE CADRE BOGOLAN ══════════════════════════════════════════════════
+   ⚠️ LE MOTIF TOURNE LA SECTION, IL NE LA SURMONTE PLUS.
+   Le fondateur a demandé « entoure le bloc d'en haut du bandeau motif
+   bogolan, enlève ton bandeau actuel ». La bande du dessus est donc
+   supprimée, et ce cadre prend sa place.
+
+   ⚠️ TROIS CONDITIONS, ET ELLES VIENNENT DU CADRE DE LA PAIE — qui a déjà
+   payé pour les apprendre :
+     ① la toile est un CALQUE absolu (`inset: 0`), donc le conteneur est
+       `position: relative` ;
+     ② le conteneur a un FOND OPAQUE : sans lui, le motif passe DEVANT la
+       feuille, parce qu'un enfant positionné gagne contre un frère peint ;
+     ③ l'épaisseur vient d'une SEULE variable, qui sert à la fois de padding
+       au conteneur et de hauteur à la tuile — sinon le papier et la toile
+       ne se rejoignent plus. */
+.contrat-cadre {
+  --contrat-cadre-epaisseur: 22px;
+  --ec-cadre-epaisseur: var(--contrat-cadre-epaisseur);
+  position: relative;
+  padding: var(--contrat-cadre-epaisseur);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-page, var(--charte-sable));
+}
+
+.contrat-cadre > .ec-cultural-cadre {
+  border-radius: calc(var(--charte-rayon-carte) - 2px);
+  overflow: hidden;
+}
+
+/*  ⚠️ LA FEUILLE PASSE DEVANT LA TOILE, explicitement.
+      Sans ce `z-index`, la toile du cadre — enfant positionné — recouvre la
+      plaque, et l'on croit le motif perdu alors qu'il est simplement
+      au-dessus. C'est la panne du 08/12 sur la page Paie, mot pour mot. */
+.contrat-cadre > .contrat-plaque,
+.contrat-cadre > .contrat-kpi,
+.contrat-cadre > .contrat-fiche,
+.contrat-cadre > .contrat-bandeau,
+.contrat-cadre > .contrat-echeance,
+.contrat-cadre > .contrat-message,
+.contrat-cadre > .contrat-vide,
+.contrat-cadre > .contrat-aide,
+.contrat-cadre > .contrat-limite,
+.contrat-cadre > .contrat-sous-titre {
+  position: relative;
+  z-index: 1;
+}
+
+/* ═══ L'EN-TÊTE — LA PLAQUE POSÉE ═════════════════════════════════════
+   ⚠️ CE QUI A CHANGÉ, ET POURQUOI.
+   L'en-tête était un simple `div` en flex : un titre, un sous-titre, et
+   rien qui se décolle. La page ressemblait à un formulaire de plus.
+
+   La plaque introduit le DOUBLE FEUTRE (D-016) : contour de 2 px PLUS une
+   assise dure, en deux passes, à zéro de flou. Ce n'est pas une décoration —
+   c'est ce qui fait qu'un objet a l'air POSÉ sur la page plutôt que dessiné
+   dessus. Et sur cet écran, « posé » est le bon mot : c'est un dossier. */
+
+.contrat-plaque {
+  position: relative;
+  margin-bottom: var(--charte-espace-4);
+  /*  ⚠️ 20 px AU LIEU DE 24, ET 32 EN BAS AU LIEU DE 16.
+      Le fondateur : « ce bloc d'en haut est trop long, au bout c'est vide ».
+      La plaque n'a pas besoin de hauteur : elle a besoin d'être LUE. On
+      resserre le haut, on garde de l'air en bas pour que le rabat respire —
+      et le contenu de la page remonte de 12 px. */
+  padding: var(--charte-espace-5) var(--charte-espace-5) var(--charte-espace-6);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  /* la première passe est l'assise claire, la seconde le trait d'encre */
+  box-shadow:
+    3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent),
+    6px 6px 0 0 var(--charte-encre);
+}
+
+/*  Le rabat du coin bas-droit — la marque des feuilles du produit. */
+.contrat-plaque::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(
+    135deg,
+    transparent 0 50%,
+    var(--charte-surface2) 50% 100%
+  );
+  border-left: var(--charte-trait) solid var(--charte-encre);
+  border-top: var(--charte-trait) solid var(--charte-encre);
+  border-bottom-right-radius: var(--charte-rayon-carte);
+  pointer-events: none;
+}
+
+.contrat-plaque-haut {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-3);
+}
+
+.contrat-retour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+  transition: background-color var(--charte-duree) var(--charte-easing);
+}
+
+.contrat-retour:hover {
+  background: var(--charte-surface2);
+}
+
+.contrat-eyebrow {
+  margin: 0 0 2px;
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrat-titre {
+  margin: 0;
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.contrat-titre span {
+  color: var(--charte-aplat);
+}
+
+.contrat-sous-titre {
+  margin: var(--charte-espace-3) 0 0;
+  max-width: 68ch;
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
+
+/*  ⚠️ LA PORTÉE DIT CE QUE LA PAGE NE FAIT PAS, et elle est dans la plaque.
+    Elle vivait en bas, en italique gris de 11 px : personne ne la lisait, et
+    c'est pourtant la phrase qui empêche de prendre « aucun point relevé »
+    pour « signature conforme ». Un filet d'alerte la sépare du titre sans
+    crier : c'est un constat, pas une erreur. */
+.contrat-plaque-limite {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: var(--charte-espace-4) 0 0;
+  padding-top: var(--charte-espace-3);
+  border-top: 1px dashed var(--charte-bordure);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.55;
+  color: var(--charte-douce);
+}
+
+.contrat-plaque-limite svg { flex: none; margin-top: 2px; }
+
+/* ═══ LA FICHE DU CONTRAT ═════════════════════════════════════════════ */
+
+/*  ⚠️ LA FICHE EST UN OBJET, PAS UN ENCADRÉ.
+   Elle porte la même assise que la plaque — sans le rabat, qui reste la
+   marque d'UNE feuille par page. Deux rabats, et le rabat ne veut plus rien
+   dire. */
+.contrat-fiche {
+  position: relative;
+  padding: var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  margin-bottom: var(--charte-espace-4);
+  box-shadow:
+    3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent),
+    6px 6px 0 0 var(--charte-encre);
+}
+
+/*  La marque : l'initiale du salarié, posée comme un tampon d'archives.
+    Elle n'est pas décorative — elle donne à la fiche un propriétaire, ce qui
+    est le premier service d'un dossier. */
+.contrat-fiche-marque {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--charte-espace-2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-badge);
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/*  ⚠️ LE NOM PORTE SON DOUBLE TRAIT DE FEUTRE, et la barre suit le MOT.
+   Un trait qui traverserait la fiche entière sous deux mots serait un
+   soulignement de tableur — c'est la règle écrite dans le CSS de la page
+   Planning, appliquée telle quelle. */
+.contrat-fiche-nom {
+  position: relative;
+  display: inline-block;
+  margin: 0 0 var(--charte-espace-2);
+  padding-bottom: var(--charte-espace-2);
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.contrat-fiche-nom::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 18%;
+  bottom: 0;
+  height: 4px;
+  background: var(--charte-aplat);
+  box-shadow: 2px 3px 0 0 var(--charte-encre);
+}
+
+.contrat-fiche-aide {
+  margin: var(--charte-espace-1) 0 var(--charte-espace-3);
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.contrat-liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--charte-espace-3);
+  margin: 0;
+}
+
+.contrat-liste > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.contrat-liste dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
+.contrat-liste dd {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+}
+
+/* ═══ L'ÉCHÉANCE ══════════════════════════════════════════════════════ */
+
+.contrat-echeance {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-3);
+  padding: var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  /*  ⚠️ Le liseré porte le TON, et la phrase continue de dire le fait.
+      Une bande sans liseré se lit comme du texte courant ; un liseré seul
+      se lit comme une alarme. Les deux ensemble disent « à regarder », et
+      c'est la phrase qui dit ce qu'il y a à regarder. */
+  border-left-width: 4px;
+}
+
+/*  ⚠️ La couleur double le mot, elle ne le remplace pas. La phrase dit
+    toujours « est passé », « tombe dans », « est fixé au ». */
+.contrat-echeance[data-ton='manque'] {
+  border-color: var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+}
+
+.contrat-echeance[data-ton='attention'] {
+  border-color: var(--charte-alerte);
+  background: color-mix(in srgb, var(--charte-alerte) 8%, var(--charte-surface));
+}
+
+/* ═══ MESSAGES ET AIDES ═══════════════════════════════════════════════ */
+
+.contrat-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-3);
+  padding: var(--charte-espace-3);
+  border-radius: var(--charte-rayon-carte);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.contrat-message--erreur {
+  border: var(--charte-trait) solid var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+}
+
+.contrat-vide {
+  padding: var(--charte-espace-5);
+  border: 1px dashed var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-corps);
+}
+
+.contrat-aide,
+.contrat-limite {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: var(--charte-espace-3) 0 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.55;
+  color: var(--charte-douce);
+}
+
+.contrat-limite {
+  font-style: italic;
+}
+
+.contrat-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  padding: var(--charte-espace-1) var(--charte-espace-2);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-family: inherit;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.contrat-action:hover {
+  background: var(--charte-surface2);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ⏰ ROUGE 6 — LE BANDEAU DES ÉCHÉANCES
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ L'état porte toujours son mot ; `data-ton` ne fait que doubler.
+   ⚠️ Aucune valeur en dur.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.contrat-bandeau {
+  margin-bottom: var(--charte-espace-3);
+  padding: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+}
+
+.contrat-bandeau-entete {
+  margin-bottom: var(--charte-espace-3);
+}
+
+.contrat-bandeau-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+}
+
+.contrat-bandeau-compte {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--charte-espace-1);
+  border-radius: 999px;
+  background: var(--charte-encre);
+  color: var(--charte-surface);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+}
+
+.contrat-bandeau-aide,
+.contrat-bandeau-vide {
+  margin: var(--charte-espace-1) 0 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
+
+.contrat-bandeau-vide {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0;
+}
+
+.contrat-bandeau-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contrat-bandeau-liste li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--charte-espace-2);
+  align-items: start;
+  padding-left: var(--charte-espace-2);
+  border-left: var(--charte-trait) solid var(--charte-bordure);
+}
+
+.contrat-bandeau-liste li[data-ton='manque'] {
+  border-left-color: var(--charte-erreur);
+}
+
+.contrat-bandeau-liste li[data-ton='attention'] {
+  border-left-color: var(--charte-alerte);
+}
+
+.contrat-bandeau-etat {
+  font-weight: 700;
+}
+
+.contrat-bandeau-ligne,
+.contrat-bandeau-texte {
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.contrat-bandeau-texte {
+  color: var(--charte-douce);
+}
+
+.contrat-bandeau-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  color: var(--charte-encre);
+  text-decoration: none;
+  border-bottom: var(--charte-trait) solid transparent;
+}
+
+.contrat-bandeau-lien:hover {
+  border-bottom-color: var(--charte-encre);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   📊 LES KPI — L'ÉTAT DES CONTRATS
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ QUATRE TUILES, PAS SIX. Au-delà de quatre chiffres côte à côte, on ne
+   lit plus : on balaie. Le chiffre qui commande le travail — « sans type » —
+   est le troisième, à sa place de lecture naturelle.
+
+   ⚠️ LE CHIFFRE PORTE LE TON, LA PHRASE PORTE LE FAIT (D-009). Une tuile
+   colorée sans son mot serait une alarme ; un mot sans sa tuile serait noyé.
+   Les deux ensemble disent « voilà combien, et voilà quoi faire ». */
+
+.contrat-kpi {
+  margin-bottom: var(--charte-espace-4);
+  padding: var(--charte-espace-4) var(--charte-espace-5) var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow:
+    3px 3px 0 0 color-mix(in srgb, var(--charte-encre) 22%, transparent),
+    6px 6px 0 0 var(--charte-encre);
+}
+
+.contrat-kpi-titre {
+  margin: 0 0 var(--charte-espace-3);
+  font-size: var(--charte-taille-corps);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.contrat-kpi-tuiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--charte-espace-3);
+  margin: 0 0 var(--charte-espace-3);
+  padding: 0;
+  list-style: none;
+}
+
+.contrat-kpi-tuile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--charte-espace-3);
+  border: var(--charte-trait) solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-page, var(--charte-sable));
+}
+
+/*  ⚠️ LE TON NE PASSE JAMAIS PAR LE SEUL FOND : le mot reste écrit sous le
+      chiffre, et c'est lui qui dit « à renseigner ». La bordure ne fait que
+      doubler, comme partout ailleurs dans ce produit. */
+.contrat-kpi-tuile[data-ton='manque'] {
+  border-color: var(--charte-erreur);
+}
+
+.contrat-kpi-tuile[data-ton='attention'] {
+  border-color: var(--charte-alerte);
+}
+
+.contrat-kpi-chiffre {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--charte-encre);
+}
+
+.contrat-kpi-tuile[data-ton='manque'] .contrat-kpi-chiffre { color: var(--charte-erreur); }
+.contrat-kpi-tuile[data-ton='attention'] .contrat-kpi-chiffre { color: var(--charte-alerte); }
+
+.contrat-kpi-mot {
+  font-size: var(--charte-taille-micro);
+  line-height: 1.4;
+  color: var(--charte-douce);
+}
+
+.contrat-kpi-types {
+  margin: 0 0 var(--charte-espace-2);
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+}
+
+.contrat-kpi-portee {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  padding-top: var(--charte-espace-2);
+  border-top: 1px dashed var(--charte-bordure);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.55;
+  color: var(--charte-douce);
+}
+
+.contrat-kpi-portee svg { flex: none; margin-top: 2px; }
+
+@media (max-width: 720px) {
+  .contrat-kpi-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contrat-cadre { --contrat-cadre-epaisseur: 14px; }
+}

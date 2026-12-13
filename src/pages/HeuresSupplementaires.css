@@ -757,6 +757,34 @@
   display: none;
 }
 
+/*  ───────────  LE CUMUL DE LA SEMAINE, SOUS CHAQUE JOUR  ───────────
+    🚧 Round 186. La journée reste la maille du détail ; le cumul de SA semaine
+    vient juste dessous, en second plan.
+
+    ⚠️ POURQUOI CE N'EST PAS UN BADGE COLORÉ. Le cumul n'est ni une alerte ni une
+       conformité : c'est un repère de lecture. Une pastille le ferait passer pour
+       un verdict, et l'écran en porte déjà trois (« plafond dépassé », « seuil
+       résolu », « contrôle indisponible »). Une ligne de texte, en retrait, dit
+       l'essentiel sans ajouter un quatrième signal. */
+.ot-cumul-semaine {
+  margin: 0 0 var(--charte-espace-3);
+  padding-left: var(--charte-espace-2);
+  border-left: var(--ot-trait) solid var(--ot-border);
+  font-size: var(--charte-taille-micro);
+  color: var(--ot-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ot-cumul-semaine strong {
+  color: var(--ot-encre);
+  font-family: var(--charte-mono);
+  font-weight: 700;
+}
+.ot-cumul-partiel {
+  /*  ⚠️ La semaine incomplète se dit, mais ne crie pas : elle n'est pas une
+      faute de l'employeur, c'est une limite de la période affichée. */
+  font-style: italic;
+}
+
 /* ───────────  LES ÉTATS  ─────────── */
 /* Un état est un BLOC de la page, pas un paragraphe nu centré dans le vide :
    il prend le cerclage, l'ombre dure et le bouton du kit. */
@@ -1399,3 +1427,61 @@
 .ot-bandeau-bogolan--bottom {
   margin-top: var(--charte-espace-5);
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ⚖️ LE CONSTAT HEBDOMADAIRE — la règle payée, à côté du journalier
+   ══════════════════════════════════════════════════════════════════════════
+   Il vit dans la colonne de gauche, sous le guide de calcul. Sa bordure
+   gauche rappelle qu'il tranche : c'est lui que le bulletin applique, pas
+   la table journalière du dessous. */
+.ot-hebdo {
+  margin-top: var(--charte-espace-4);
+  border-left: var(--charte-trait) solid var(--ot-accent, var(--charte-indigo));
+}
+.ot-hebdo h2 { margin-top: 0; }
+.ot-hebdo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--charte-taille-corps);
+  margin-bottom: var(--charte-espace-3);
+}
+.ot-hebdo-table th,
+.ot-hebdo-table td {
+  text-align: right;
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border-bottom: var(--charte-trait) solid var(--ot-bordure, var(--charte-bordure));
+  font-variant-numeric: tabular-nums;
+}
+.ot-hebdo-table thead th,
+.ot-hebdo-table tbody th,
+.ot-hebdo-table tfoot th { text-align: left; }
+.ot-hebdo-table thead th {
+  font-size: var(--charte-taille-micro);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ot-muted);
+}
+.ot-hebdo-table tfoot th,
+.ot-hebdo-table tfoot td {
+  border-top: var(--charte-trait) solid var(--ot-encre, var(--charte-encre));
+  border-bottom: none;
+  font-weight: 600;
+}
+.ot-hebdo-ecart {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  color: var(--ot-muted);
+}
+.ot-hebdo-ecart strong { color: var(--ot-encre, var(--charte-encre)); }
+
+/* ⚖️ Un jour dont le planning ne permet pas de calculer : le motif passe
+   AVANT les chiffres, et il porte sa propre couleur. */
+.ot-refus {
+  margin: var(--charte-espace-2) 0 0;
+  padding: var(--charte-espace-3);
+  border-left: var(--charte-trait) solid var(--charte-alerte);
+  background: color-mix(in srgb, var(--charte-alerte) 8%, transparent);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
+}
+.ot-refus strong { display: block; }

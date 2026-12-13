@@ -18,25 +18,31 @@
 // ═══════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import EmployesLoadingScreen, { EMPLOYES_INTRO_MS } from '../components/EmployesLoadingScreen'
 import { useTheme } from '../contexts/ThemeContext'
+import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
 import FicheEmployeModal from '../components/FicheEmployeModal'
+import EmployeeChangeHistoryModal from '../components/EmployeeChangeHistoryModal'
+import EmployeeHrDocumentsHub from './EmployeeHrDocumentsHub'
 import BadgeEmploye from '../components/BadgeEmploye'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import {
   AlertTriangle, ArrowLeft, CalendarRange, ChevronLeft, ChevronRight,
-  Clock, Coffee, Globe, IdCard, LogIn, LogOut, Mail, Phone, QrCode,
+  Clock, Coffee, FolderOpen, Globe, IdCard, LogIn, LogOut, Mail, Phone, QrCode,
   Timer, UserCog, UserRound,
 } from 'lucide-react'
 import {
   formaterHeureLocaleShort, heureLocaleVersUTC, jourLocal,
 } from '../utils/timezoneUtils'
 import { initialesDe } from '../utils/initiales'
+import { ETAPES_CHARGEMENT_FICHE } from '../constants/employee360LoadingSteps'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import AlerteHebdoCard from '../components/AlerteHebdoCard'
+import EcheancesContratCard from '../components/EcheancesContratCard'
+import { echeancesDuContrat } from '../lib/echeancesContrat'
 import ControleIndisponible from '../components/ControleIndisponible'
 import ReglesTempsTravail from '../components/ReglesTempsTravail'
 import { __internal, calculateEmployeeHours } from '../services/hoursCalculator'
@@ -60,9 +66,12 @@ import {
   libelleMontantCourt,
   lienAppel,
   lienWhatsApp,
+  libelleTauxPresence,
   listeJoursInclusifs,
+  pointagesDuJour,
   pourcentageSiEchantillon,
   retardDuJour,
+  retardsSurPeriode,
   resumerTaches,
   rythmePlanning,
   secondesVersHeures,
@@ -163,26 +172,6 @@ function GrapheBarres({ colonnes, echelle, libelleGraduation, ariaLabel, fine = 
   )
 }
 
-// Les quatre groupes de requêtes de la fiche, dans l'ordre où ils rentrent.
-export const ETAPES_CHARGEMENT_FICHE = [
-  { id: 1, court: 'Identité', detail: 'Lecture du dossier du collaborateur…', requetes: ['fiche'], pct: 8 },
-  { id: 2, court: 'Entreprise', detail: 'Repère de l’entreprise et des collègues…', requetes: ['entreprise', 'carrousel'], pct: 22 },
-  {
-    id: 3,
-    court: 'Présence',
-    detail: 'Pointages, absences, pauses, plannings et règles…',
-    requetes: ['pointages', 'absences', 'pauses', 'horaires', 'plannings', 'feries', 'seuils'],
-    pct: 60,
-  },
-  {
-    id: 4,
-    court: 'Paie et tâches',
-    detail: 'Heures supplémentaires, bulletins et tâches…',
-    requetes: ['heuresSup', 'bulletins', 'taches'],
-    pct: 88,
-  },
-]
-
 const NOMBRE_REQUETES_FICHE = ETAPES_CHARGEMENT_FICHE.reduce((n, g) => n + g.requetes.length, 0)
 
 // Le chiffre d'une KPI monte de zéro à sa valeur (demande du 08/11 : « rends
@@ -198,12 +187,17 @@ function useCompteur(cible) {
     const reduit = typeof window !== 'undefined'
       && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduit) { setValeur(numerique); return undefined }
     const depuis = precedent.current
     precedent.current = numerique
-    if (depuis === numerique) { setValeur(numerique); return undefined }
-    const t0 = performance.now()
+    if (depuis === numerique) return undefined
+
     let raf = 0
+    if (reduit) {
+      raf = requestAnimationFrame(() => setValeur(numerique))
+      return () => cancelAnimationFrame(raf)
+    }
+
+    const t0 = performance.now()
     const pas = (t) => {
       const p = Math.min(1, (t - t0) / 750)
       const assoupli = 1 - Math.pow(1 - p, 3)
@@ -225,11 +219,31 @@ export default function Employee360() {
 
   const [employee, setEmployee] = useState(null)
   const [entreprise, setEntreprise] = useState(null)
+  //  Le mot renommé (« Collaborateurs »…) suit jusqu'ici : le badge ouvert
+  //  depuis cette fiche ne doit pas contredire l'onglet qui y mène.
+  const { vocabulaire } = useVocabulaireEmploye(entreprise?.id)
   const [employesEnt, setEmployesEnt] = useState([])
   const [donnees, setDonnees] = useState(null)
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState(null)
-  const [modalFiche, setModalFiche] = useState(false)
+  /*  LA FICHE S'OUVRE SUR DEMANDE — `?completer=1`
+      ───────────────────────────────────────────────────────────────
+      Les trous de paie (numéro CNPS, type de contrat) se corrigent dans la
+      modale d'édition : la page 360, elle, ne fait que lire. Un lien
+      « Compléter » qui déposerait l'utilisateur sur une fiche en lecture
+      l'obligerait à chercher le bouton « Modifier » — c'est-à-dire à refaire
+      le chemin qu'on vient de lui mâcher.
+
+      ⚠️ L'état se DÉDUIT du paramètre au montage, il ne se fixe pas dans un
+         effet : ouvrir une modale par effet, c'est un rendu de plus, et
+         eslint le signale (`react-hooks/set-state-in-effect`). La modale
+         n'apparaît de toute façon que quand `employee` est chargé — voir le
+         rendu, qui teste les deux. */
+  const [parametres] = useSearchParams()
+  const [modalFiche, setModalFiche] = useState(() => parametres.get('completer') === '1')
+  const [historiqueRevision, setHistoriqueRevision] = useState(0)
+  const [documentsRhOuvert, setDocumentsRhOuvert] = useState(false)
+  const fermerDocumentsRh = useCallback(() => setDocumentsRhOuvert(false), [])
   const [badgeOuvert, setBadgeOuvert] = useState(false)
   const [periode, setPeriode] = useState('mois') // « mois » | « annee » — le sélecteur de l'activité
   const rechargementRef = useRef(0)
@@ -328,8 +342,8 @@ suivre('absences',
             .from('absences')
             .select('id, start_date, end_date, reason')
             .eq('employee_id', emp.id)
-            .gte('start_date', anneeDebut)
-            .lte('end_date', dateDuJour)
+            .lte('start_date', dateDuJour)
+            .or(`end_date.is.null,end_date.gte.${anneeDebut}`)
 ),
 suivre('pauses',
 
@@ -406,28 +420,54 @@ suivre('taches',
         .filter((p) => estPauseReelleEffectuee(p))
 
       // Le planning du mois — le même moteur que retards et absences.
+      const affectations = affectRes?.data || []
+      const grilles = grillesRes?.data || []
       const plansParJour = __internal.construirePlanningsParJour({
-        affectations: affectRes?.data || [],
-        grilles: grillesRes?.data || [],
+        affectations,
+        grilles,
         startDate: debutMois,
         endDate: dateDuJour,
       })
+      // La carte du rythme décrit un planning effectivement attribué à cette
+      // personne. La grille générale par défaut reste disponible aux calculs
+      // communs, mais ne doit pas être présentée comme son planning individuel.
+      const plansEmployeParJour = __internal.construirePlanningsParJour({
+        affectations,
+        grilles,
+        startDate: dateDuJour,
+        endDate: dateDuJour,
+        includeDefaultSchedule: false,
+        planningCustomDefaults: true,
+        onlyScheduledWorkdays: true,
+      })
+      const plansParJourAnnee = __internal.construirePlanningsParJour({
+        affectations,
+        grilles,
+        startDate: anneeDebut,
+        endDate: dateDuJour,
+      })
+      const tolerancesParJour = Object.fromEntries(
+        listeJoursInclusifs(anneeDebut, dateDuJour).map((jour) => {
+          const toleranceBrute = plansParJourAnnee[jour]?.late_tolerance_minutes
+          const tolerance = toleranceBrute == null || toleranceBrute === ''
+            ? 15
+            : Number(toleranceBrute)
+          return [jour, Number.isFinite(tolerance) && tolerance >= 0 ? tolerance : 15]
+        }),
+      )
       const planDuJour = plansParJour[dateDuJour] || null
-      // Tolérance retard : celle de la grille du jour (défaut 15 min).
-      let toleranceMinutes = 15
-      if (planDuJour?.grilleId) {
-        const grilleDuJour = (grillesRes?.data || []).find((g) => g.id === planDuJour.grilleId)
-        toleranceMinutes = Number(grilleDuJour?.late_tolerance_minutes) > 0
-          ? Number(grilleDuJour.late_tolerance_minutes)
-          : 15
-      }
+      // Même tolérance de grille pour le KPI du jour et les totaux de période.
+      const toleranceMinutes = tolerancesParJour[dateDuJour] ?? 15
 
-      const attsAsc = [...attsAnnee].reverse()
+      // Les pointages sont lus du plus ancien au plus récent. Cette chronologie
+      // est nécessaire pour que le premier IN et le dernier pointage soient
+      // réellement ceux de la journée.
+      const attsChrono = [...attsAnnee].sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
       // Le fil d'activité ne montre que sa fenêtre (14 jours ou le mois).
-      const attsFenetre = attsAsc.filter((a) => jourLocal(a.check_time, fuseau) >= debutFil)
+      const attsFenetre = attsChrono.filter((a) => jourLocal(a.check_time, fuseau) >= debutFil)
       // L'état du JOUR se juge sur les pointages du jour — pas sur
       // toute la fenêtre du fil.
-      const attsDuJour = attsAsc.filter((a) => jourLocal(a.check_time, fuseau) === dateDuJour)
+      const attsDuJour = pointagesDuJour(attsChrono, dateDuJour, fuseau)
       const firstIn = attsDuJour.find((a) => String(a.check_type || '').toLowerCase() === 'in') || null
       const lastPunch = attsDuJour.length > 0 ? attsDuJour[attsDuJour.length - 1] : null
       // Une pause ouverte ne juge la journée que si ELLE est du jour : sans
@@ -498,31 +538,39 @@ suivre('taches',
         retsParJour[jour] = { secondes: r?.totalSecondes || 0, pointe: (r?.attendances || []).length > 0 }
       }
 
-      // Retards sur la période — le même moteur que l'app
-      // (computeRetardsAlignedRetardsJSX), planning résolu + fériés.
-      const affectationLigne = (affectRes?.data || [])[0] || null
-      const grilleDefaut = (grillesRes?.data || [])[0] || null
-      const scheduleResolved = __internal.resolveScheduleLikeRetards(affectationLigne, grilleDefaut)
+      // Les totaux de retards réutilisent le planning daté, comme la carte
+      // « Aujourd'hui » : un changement de grille ne fait pas disparaître la
+      // référence du jour ni appliquer la première ligne retournée par la base.
       const holidaysSet = HolidayService.buildHolidaySet(
         (feriesRes || []).filter((h) => !h.is_worked)
       )
-      const retardMois = __internal.computeRetardsAlignedRetardsJSX({
-        attendances: attsAnnee, scheduleResolved, holidaysSet, startDate: debutMois, endDate: dateDuJour,
+      const retardMois = retardsSurPeriode({
+        attendances: attsAnnee,
+        plansParJour,
+        dateDebut: debutMois,
+        dateFin: dateDuJour,
+        fuseau,
+        joursFeries: holidaysSet,
+        tolerancesParJour,
       })
-      const retardAnnee = __internal.computeRetardsAlignedRetardsJSX({
-        attendances: attsAnnee, scheduleResolved, holidaysSet, startDate: anneeDebut, endDate: dateDuJour,
+      const retardAnnee = retardsSurPeriode({
+        attendances: attsAnnee,
+        plansParJour: plansParJourAnnee,
+        dateDebut: anneeDebut,
+        dateFin: dateDuJour,
+        fuseau,
+        joursFeries: holidaysSet,
+        tolerancesParJour,
       })
 
-      // Le rythme affiché : le plan du jour, sinon le premier plan
-      // du mois. La tolérance vient de la grille (jamais inventée).
-      const planRythme = planDuJour
-        || Object.keys(plansParJour).sort().map((j) => plansParJour[j]).find(Boolean)
-        || null
-      const planPersonnalise = Boolean(affectationLigne?.use_custom_hours)
-      const grilleRythme = (grillesRes?.data || []).find((g) => g.id === planRythme?.grilleId) || null
+      // La carte décrit uniquement le planning applicable aujourd'hui. Si le
+      // jour n'a pas de planning, elle l'indique au lieu d'emprunter celui d'un
+      // autre jour du mois.
+      const planRythme = plansEmployeParJour[dateDuJour] || null
+      const planPersonnalise = planRythme?.sourcePlanning === 'personnalise'
       const rythme = rythmePlanning({
         plan: planRythme,
-        tolerance: grilleRythme ? grilleRythme.late_tolerance_minutes : null,
+        tolerance: planRythme ? (planRythme.late_tolerance_minutes ?? 15) : null,
         perso: planPersonnalise,
       })
 
@@ -570,7 +618,7 @@ suivre('taches',
         dejaVueRef.current = true
       }
     }
-  }, [])
+  }, [suivre])
 
   // ── fiche + entreprise + carrousel ─────────────────────────
   useEffect(() => {
@@ -677,13 +725,24 @@ suivre('taches',
     navigate(`/employes/${emp.id}`)
   }, [employesEnt, navigate])
   const fenetre = useMemo(() => {
-    if (!employesEnt.length) return []
-    const n = employesEnt.length
-    const largeur = 5
-    let debut = indexActif - Math.floor(largeur / 2)
-    debut = ((debut % n) + n) % n
-    return Array.from({ length: Math.min(largeur, n) }, (_, i) => employesEnt[(debut + i) % n])
-  }, [employesEnt, indexActif])
+    const resultat = !employesEnt.length
+      ? employee ? [employee] : []
+      : Array.from({ length: Math.min(5, employesEnt.length) }, (_, i) => {
+        const n = employesEnt.length
+        let debut = indexActif - Math.floor(5 / 2)
+        debut = ((debut % n) + n) % n
+        return employesEnt[(debut + i) % n]
+      })
+    console.log('[E360-CARROUSEL] fenetre calculée:', {
+      employesEntLength: employesEnt.length,
+      employeeId: employee?.id,
+      employeeNom: [employee?.first_name, employee?.last_name].filter(Boolean).join(' '),
+      indexActif,
+      fenetreLongueur: resultat.length,
+      fenetreIds: resultat.map((e) => e.id),
+    })
+    return resultat
+  }, [employesEnt, indexActif, employee])
 
   // ── profil & contact ───────────────────────────────────────
   const nomComplet = [employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'
@@ -867,35 +926,66 @@ suivre('taches',
             <h1 className="e360-titre">Fiche employée</h1>
           </div>
 
-          {employesEnt.length > 1 && (
+          {Boolean(employee) && (
             <div className="e360-carrousel" role="group" aria-label="Feuilleter les employés">
-              <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent">
-                <ChevronLeft size={16} />
-              </button>
-              <div className="e360-carrousel-avatars">
-                {fenetre.map((e, i) => (
-                  <button
-                    key={e.id}
-                    type="button"
-                    className={`e360-carrousel-avatar${e.id === employee?.id ? ' is-actif' : ''}`}
-                    onClick={() => allerA(indexActif - Math.floor(fenetre.length / 2) + i)}
-                    aria-label={`Ouvrir la fiche de ${[e.first_name, e.last_name].join(' ')}`}
-                  >
-                    {e.photo_url
-                      ? <img src={e.photo_url} alt="" />
-                      : initialesDe(e.first_name, e.last_name)}
-                  </button>
-                ))}
+              {employesEnt.length > 1 && (
+                <button type="button" onClick={() => allerA(indexActif - 1)} aria-label="Employé précédent" disabled={indexActif <= 0}>
+                  <ChevronLeft size={18} />
+                </button>
+              )}
+              <div className="e360-carrousel-avec-nom">
+                <h2 className="e360-carrousel-nom-actif">
+                  {[employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'}
+                </h2>
+                <div className="e360-carrousel-avatars">
+                  {fenetre.length > 0 ? (
+                    fenetre.map((e, i) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        className={`e360-carrousel-avatar${e.id === employee?.id ? ' is-actif' : ''}`}
+                        onClick={() => allerA(indexActif - Math.floor(fenetre.length / 2) + i)}
+                        aria-label={`Ouvrir la fiche de ${[e.first_name, e.last_name].join(' ')}`}
+                      >
+                        {e.photo_url
+                          ? <img src={e.photo_url} alt="" />
+                          : initialesDe(e.first_name, e.last_name)}
+                      </button>
+                    ))
+                  ) : (
+                    <button
+                      type="button"
+                      className="e360-carrousel-avatar is-actif"
+                      aria-label={`Fiche de ${[employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'}`}
+                    >
+                      {employee?.photo_url
+                        ? <img src={employee.photo_url} alt="" />
+                        : initialesDe(employee?.first_name, employee?.last_name)}
+                    </button>
+                  )}
+                </div>
               </div>
-              <button type="button" onClick={() => allerA(indexActif + 1)} aria-label="Employé suivant">
-                <ChevronRight size={16} />
-              </button>
+              {employesEnt.length > 1 && (
+                <button type="button" onClick={() => allerA(indexActif + 1)} aria-label="Employé suivant" disabled={indexActif >= employesEnt.length - 1}>
+                  <ChevronRight size={18} />
+                </button>
+              )}
             </div>
           )}
 
           <div className="e360-actions">
             <button type="button" className="e360-bouton" onClick={() => setModalFiche(true)}>
               <UserCog size={14} /> Modifier
+            </button>
+            <button
+              type="button"
+              className="e360-bouton"
+              onClick={() => setDocumentsRhOuvert(true)}
+              aria-haspopup="dialog"
+              aria-expanded={documentsRhOuvert}
+              disabled={!employee}
+            >
+              <FolderOpen size={14} /> Documents RH
             </button>
             {employee?.qr_token && (
               <button type="button" className="e360-bouton is-primaire" onClick={() => setBadgeOuvert(true)}>
@@ -1054,6 +1144,17 @@ suivre('taches',
                   Les deux ne s'affichent jamais ensemble : le composant rend
                   `null` dès que le contrôle a été évalué. */}
               <AlerteHebdoCard plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo} />
+              {/*  ⏰ ROUGE 6 — LE TERME ET L'ESSAI.
+                  ⚠️ La carte lit la fiche du salarié, pas le calcul de paie :
+                     une échéance ne dépend pas d'un bulletin. Et elle n'est
+                     rendue que si elle a quelque chose à dire — un CDI sans
+                     essai ne produit aucune carte. */}
+              <EcheancesContratCard {...echeancesDuContrat({
+                contract_type: employee?.contract_type,
+                contract_end_date: employee?.contract_end_date,
+                essai_jours: employee?.essai_jours,
+                hire_date: employee?.hire_date,
+              })} />
               <ControleIndisponible plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo} />
               <section className="e360-carte e360-carte--sable" aria-label="Activité sur la période">
                 <h3 className="e360-carte-titre">
@@ -1135,6 +1236,9 @@ suivre('taches',
                 <h3 className="e360-carte-titre">Rythme &amp; régularité</h3>
                 {d.rythme.defini ? (
                   <>
+                    {d.rythme.sourceLibelle && (
+                      <p className="e360-rythme-origine">{d.rythme.sourceLibelle}</p>
+                    )}
                     {chipsJours.length > 0 && (
                       <div className="e360-chips-jours">
                         {chipsJours.map((j) => (
@@ -1163,7 +1267,7 @@ suivre('taches',
                         <span className="e360-info-icone"><Timer size={14} /></span>
                         <span className="e360-info-texte">
                           <span className="e360-info-principal">
-                            {d.rythme.tolerance ? `Tolérance ${d.rythme.tolerance} min` : 'Tolérance non définie'}
+                            {d.rythme.tolerance != null ? `Tolérance ${d.rythme.tolerance} min` : 'Tolérance non définie'}
                           </span>
                           <span className="e360-info-sous">Avant retard</span>
                         </span>
@@ -1171,7 +1275,7 @@ suivre('taches',
                     </ul>
                   </>
                 ) : (
-                  <p className="e360-vide">Aucun horaire de référence n'est déclaré.</p>
+                  <p className="e360-vide">Aucun planning attribué à cet employé aujourd’hui.</p>
                 )}
               </section>
             </div>
@@ -1226,7 +1330,7 @@ suivre('taches',
                         <span>prévus</span>
                       </div>
                       <div className="e360-tile3">
-                        <strong className="is-or">{d.presencePct != null ? `${d.presencePct} %` : '—'}</strong>
+                        <strong className="is-or">{libelleTauxPresence(d.joursPointes, d.joursPrevus, d.presencePct)}</strong>
                         <span>taux de présence</span>
                       </div>
                     </div>
@@ -1248,7 +1352,7 @@ suivre('taches',
                       <span><i className="e360-leg-3" aria-hidden="true" /> Non planifié</span>
                     </p>
                     {d.presencePct == null && d.joursPrevus > 0 && (
-                      <p className="e360-note">Moins de 15 jours prévus : le taux se lit en jours, pas en pourcentage.</p>
+                      <p className="e360-note">Moins de 15 jours prévus : présence affichée en jours pointés / jours prévus, pas en pourcentage.</p>
                     )}
                   </>
                 ) : (
@@ -1267,7 +1371,7 @@ suivre('taches',
               </figure>
             </div>
 
-            {/* ═══ Colonne 4 — activité récente, tâches, promo ═══ */}
+            {/* ═══ Colonne 4 — activité récente, tâches ═══ */}
             <div className="e360-col">
               <section className="e360-carte e360-carte--sable" aria-label="Activité récente">
                 <h3 className="e360-carte-titre">
@@ -1301,6 +1405,12 @@ suivre('taches',
                 )}
               </section>
 
+              <EmployeeChangeHistoryModal
+                employeeId={employee?.id}
+                timezone={entreprise?.timezone}
+                refreshKey={historiqueRevision}
+              />
+
               {d.modules.taches && (
                 <section className="e360-carte e360-carte--sable" aria-label="Tâches">
                   <h3 className="e360-carte-titre">
@@ -1311,7 +1421,13 @@ suivre('taches',
                     <p className="e360-vide">Aucune tâche attribuée.</p>
                   ) : d.taches.prochaines.length === 0 ? (
                     <p className="e360-vide">
-                      {`Rien d'échéant — ${d.taches.enCours} en cours, ${d.taches.terminees} terminée${d.taches.terminees > 1 ? 's' : ''} ce mois.`}
+                      {/*  ⚠️ « Rien d'échéant » était du jargon juridique : personne ne
+                          parle comme ça. On dit ce que la carte montre vraiment —
+                          des dates à venir absentes, et le compte du mois. Le lien
+                          n'est plus coupé par un tiret : le lecteur d'écran
+                          l'annonce d'un trait, au lieu de le lire comme un
+                          deuxième chiffre. */}
+                      {`${d.taches.enCours} tâche${d.taches.enCours > 1 ? 's' : ''} en cours, ${d.taches.terminees} terminée${d.taches.terminees > 1 ? 's' : ''} ce mois-ci.`}
                     </p>
                   ) : (
                     <ul className="e360-taches">
@@ -1332,10 +1448,6 @@ suivre('taches',
                   )}
                 </section>
               )}
-
-              <section className="e360-carte e360-carte-promo" aria-label="En-Check">
-                <p className="e360-promo-texte">Nos talents font avancer l'Afrique</p>
-              </section>
             </div>
           </div>
         )}
@@ -1360,8 +1472,21 @@ suivre('taches',
           onClose={() => setModalFiche(false)}
           onSaved={() => {
             setModalFiche(false)
+            setHistoriqueRevision((value) => value + 1)
             if (entreprise) charger(employee, entreprise)
           }}
+        />
+      )}
+
+      {documentsRhOuvert && employee && (
+        <EmployeeHrDocumentsHub
+          key={employee.id}
+          enterpriseId={employee.enterprise_id}
+          initialEmployeeId={employee.id}
+          initialTab="documents"
+          adminId={admin?.id}
+          enterpriseCountryCode={entreprise?.country_code}
+          onClose={fermerDocumentsRh}
         />
       )}
 
@@ -1372,6 +1497,7 @@ suivre('taches',
           entrepriseName={entreprise?.name || ''}
           entrepriseLogo={entreprise?.logo_url}
           primaryColor={entreprise?.primary_color ?? '#c9a961'}
+          vocabulaire={vocabulaire}
           onClose={() => setBadgeOuvert(false)}
         />
       )}

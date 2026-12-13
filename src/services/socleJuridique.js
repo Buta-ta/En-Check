@@ -1,0 +1,228 @@
+// src/services/socleJuridique.js
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚖️ LE SOCLE JURIDIQUE — la porte du super-administrateur vers la loi versionnée
+//
+// CE QUE CE SERVICE EST
+//   Un traducteur mince au-dessus de quatre RPC :
+//     · `encheck_socle_lignes`         → toutes les règles en vigueur, datées ;
+//     · `encheck_socle_a_la_date`      → une règle, à une date ;
+//     · `encheck_socle_historique`     → la suite des décisions d'une clé ;
+//     · `encheck_socle_ecrire`         → une NOUVELLE version, jamais une réécriture ;
+//     · `encheck_socle_source_ecrire`  → une source, et sa date de lecture.
+//
+// CE QU'IL N'EST PAS — ET NE DOIT PAS DEVENIR
+//   Il ne calcule aucune règle et ne décide rien du droit. La validation de la
+//   preuve vit dans Postgres : c'est le seul endroit où un navigateur ne peut
+//   pas la contourner. Ce fichier formate, valide tôt (pour un message clair)
+//   et traduit les erreurs.
+//
+// ⚠️ RÉSERVÉ AU SUPER-ADMINISTRATEUR. Chaque RPC le vérifie côté serveur ;
+//    ce service n'ajoute aucune sécurité, il n'en retire aucune.
+// ═══════════════════════════════════════════════════════════════════════════
+
+import { db } from '../lib/db'
+
+/**
+ * Les messages d'erreur de la base, traduits.
+ *
+ * ⚠️ ON NE REMPLACE JAMAIS LE MESSAGE PAR UN TEXTE GÉNÉRIQUE. Un refus qui dit
+ *    « une erreur est survenue » oblige à rouvrir la console pour comprendre.
+ *    Les fonctions SQL écrivent déjà en français : on les laisse parler, et on
+ *    ne rajoute une phrase que pour les codes réseau.
+ */
+export function traduireErreur(error) {
+  const brut = error?.message || ''
+  if (/reserve a un super-administrateur/i.test(brut)) {
+    return new Error('Le socle juridique est réservé à un super-administrateur. Votre compte n’a pas ce rôle.')
+  }
+  if (/motif du changement est obligatoire/i.test(brut)) {
+    return new Error('Le motif du changement est obligatoire (10 caractères au moins).')
+  }
+  if (/sans source enregistree/i.test(brut)) {
+    return new Error('Une règle légale sans source enregistrée ne peut pas être écrite.')
+  }
+  if (/jamais ete lue/i.test(brut)) {
+    return new Error('Cette source déclare n’avoir jamais été lue : une règle ne se fonde pas dessus.')
+  }
+  if (/doit nommer un article/i.test(brut)) {
+    return new Error('L’article doit nommer un article (par exemple « art. 147 »).')
+  }
+  if (/ne peut pas reculer/i.test(brut)) {
+    return new Error('La date de lecture d’une source ne peut pas reculer.')
+  }
+  if (brut) return new Error(brut)
+  return new Error('La base n’a pas répondu. Réessayez dans un instant.')
+}
+
+/** Une ligne de `encheck_socle_lignes` → objet lisible. Pure. */
+export function normaliserLigne(ligne = {}) {
+  const nombre = (v) => (v === null || v === undefined || v === '' ? null : Number(v))
+  return {
+    regleId: ligne.regle_id ?? null,
+    domaine: ligne.domaine ?? null,
+    cle: ligne.cle ?? null,
+    libelle: ligne.libelle || ligne.cle || '',
+    valeur: nombre(ligne.valeur),
+    unite: ligne.unite ?? null,
+    article: ligne.article_cite ?? null,
+    portee: ligne.portee ?? null,
+    dateEffet: ligne.date_effet ?? null,
+    sourceId: ligne.source_id ?? null,
+    sourceReference: ligne.source_reference ?? null,
+    sourcePreuve: ligne.source_preuve ?? null,
+    sourceLuLe: ligne.source_lu_le ?? null,
+    //  ⚠️ `null` N'EST PAS `0`. Une règle sans source n'a pas « zéro jour »
+    //  d'ancienneté : elle a une ancienneté INCONNUE. Les confondre ferait
+    //  afficher « relue ce matin » sur une règle que personne n'a jamais lue.
+    joursDepuisLecture: Number.isInteger(ligne.jours_depuis_lecture) ? ligne.jours_depuis_lecture : null,
+    versions: Number.isInteger(ligne.versions) ? ligne.versions : null,
+  }
+}
+
+/** Un tableau de lignes → objets lisibles, triés par domaine puis clé. */
+export function normaliserLignes(lignes = []) {
+  return (Array.isArray(lignes) ? lignes : [])
+    .map(normaliserLigne)
+    .filter((l) => l.domaine && l.cle)
+    .sort((a, b) => a.domaine.localeCompare(b.domaine) || a.cle.localeCompare(b.cle))
+}
+
+/** Toutes les règles légales d'un pays en vigueur à une date. */
+export async function lignes({ pays, date = null }) {
+  const { data, error } = await db().rpc('encheck_socle_lignes', {
+    p_pays: pays,
+    //  ⚠️ On n'envoie PAS `new Date()` quand l'appelant n'a rien donné : le
+    //  défaut vit en base (`current_date`), et c'est la date du SERVEUR, pas
+    //  celle du poste — un poste mal réglé décalerait les règles d'un jour.
+    ...(date ? { p_date: date } : {}),
+  })
+  if (error) throw traduireErreur(error)
+  return normaliserLignes(data)
+}
+
+/** Une règle précise, à une date. Rend `origine: 'aucune'` s'il n'y en a pas. */
+export async function aLaDate({ pays, domaine, cle, date = null }) {
+  const { data, error } = await db().rpc('encheck_socle_a_la_date', {
+    p_pays: pays,
+    p_domaine: domaine,
+    p_cle: cle,
+    ...(date ? { p_date: date } : {}),
+  })
+  if (error) throw traduireErreur(error)
+  const ligne = Array.isArray(data) ? data[0] : data
+  if (!ligne) return { origine: 'aucune', valeur: null }
+  return {
+    ...normaliserLigne({ ...ligne, domaine, cle }),
+    origine: ligne.origine || 'aucune',
+  }
+}
+
+/** L'historique d'une clé, du plus récent au plus ancien. */
+export async function historique({ pays, domaine, cle }) {
+  const { data, error } = await db().rpc('encheck_socle_historique', {
+    p_pays: pays,
+    p_domaine: domaine,
+    p_cle: cle,
+  })
+  if (error) throw traduireErreur(error)
+  return (Array.isArray(data) ? data : []).map((l) => ({
+    regleId: l.regle_id ?? null,
+    valeur: l.valeur === null || l.valeur === undefined ? null : Number(l.valeur),
+    unite: l.unite ?? null,
+    article: l.article_cite ?? null,
+    dateEffet: l.date_effet ?? null,
+    motif: l.motif_maj ?? null,
+    majLe: l.maj_le ?? null,
+    majPar: l.maj_par ?? null,
+    remplaceId: l.remplace_id ?? null,
+    sourceReference: l.source_reference ?? null,
+  }))
+}
+
+/**
+ * Écrit une NOUVELLE VERSION d'une règle légale.
+ *
+ * ⚠️ CE N'EST PAS UN `update`. La version précédente reste, et
+ *    `remplace_id` dit laquelle elle remplace. C'est ce qui permet de
+ *    répondre, deux ans plus tard : « pourquoi la majoration était-elle de
+ *    12 % en mars 2026 ? »
+ */
+export async function ecrireRegle({
+  pays, domaine, cle, valeur, unite = null, article, sourceId, motif,
+  dateEffet = null, libelle = null, portee = null,
+}) {
+  const { data, error } = await db().rpc('encheck_socle_ecrire', {
+    p_pays: pays,
+    p_domaine: domaine,
+    p_cle: cle,
+    p_valeur: valeur,
+    p_unite: unite,
+    p_article_cite: article,
+    p_source_id: sourceId,
+    p_motif_maj: motif,
+    ...(dateEffet ? { p_date_effet: dateEffet } : {}),
+    p_libelle: libelle,
+    p_portee: portee,
+  })
+  if (error) throw traduireErreur(error)
+  return data
+}
+
+/** Enregistre ou met à jour une source (et sa date de lecture). */
+export async function ecrireSource({
+  pays = null, cle, nature, reference, preuve, luLe,
+  url = null, editeur = null, lu = null, ceQuiManque = null,
+}) {
+  const { data, error } = await db().rpc('encheck_socle_source_ecrire', {
+    p_pays: pays,
+    p_cle: cle,
+    p_nature: nature,
+    p_reference: reference,
+    p_preuve: preuve,
+    p_lu_le: luLe,
+    p_url: url,
+    p_editeur: editeur,
+    p_lu: lu,
+    p_ce_qui_manque: ceQuiManque,
+  })
+  if (error) throw traduireErreur(error)
+  return data
+}
+
+/**
+ * Les niveaux de preuve, en mots. Miroir de `PREUVE` du socle JS.
+ *
+ * ⚠️ « NON_LU » NE S'AFFICHE PAS « à jour ». Un texte que personne n'a ouvert
+ *    n'est pas une preuve : c'est une référence. L'écran le dit.
+ */
+export const PREUVES = Object.freeze({
+  LU: 'lu intégralement',
+  LU_PARTIELLEMENT: 'lu partiellement',
+  RESUME_SEULEMENT: 'résumé seulement',
+  NON_LU: 'jamais lu',
+})
+
+/** Les natures de texte, en mots. Miroir de `NATURE` du socle JS. */
+export const NATURES = Object.freeze({
+  LOI: 'loi',
+  DECRET: 'décret',
+  ARRETE: 'arrêté',
+  CONVENTION: 'convention collective',
+  PRATIQUE_ORGANISME: 'pratique d’organisme',
+  SUPRANATIONAL: 'texte supranational',
+})
+
+/**
+ * Les pays qui ont une fiche dans le produit.
+ *
+ * ⚠️ LUE DEPUIS `src/data/pays`, PAS ÉCRITE ICI. Une liste recopiée dans
+ *    l'écran finirait par diverger de la vraie — c'est la faute qu'on a déjà
+ *    payée avec `DOMAINES_OBLIGATION` et `paiement_salaire`.
+ */
+export function libellePreuve(cle) {
+  return PREUVES[cle] || 'niveau de preuve non déterminé'
+}
+
+export function libelleNature(cle) {
+  return NATURES[cle] || 'nature non déterminée'
+}

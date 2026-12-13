@@ -193,8 +193,51 @@ controle('C4', 'D-003', 'Aucun motif étiré', 'MANUEL',
   'le CSS ne dit pas si l’image est un motif : à vérifier sur la capture')
 controle('C5', 'D-004', 'Aucun texte posé sur une bande', 'MANUEL',
   'mesurable sur la capture (zone de texte ∩ zone de motif)')
+/**
+ * C7 · AUCUN STATUT PAR LA COULEUR SEULE (D-009)
+ *
+ * ⚠️ POURQUOI CE CONTRÔLE RESTE « À L'ŒIL », ET CE QUE J'AI ESSAYÉ LE 24/10/2026
+ * ───────────────────────────────────────────────────────────────────────────
+ * Je l'ai mécanisé, puis j'ai mesuré mon propre contrôle avant de le garder.
+ *
+ * · Première version, sur ma nomenclature supposée (`.badge-success`) :
+ *   0 élément examiné, verdict « PASS ». Un contrôle à vide qui rassure.
+ * · Deuxième version, sur la VRAIE nomenclature (`.dk-badge--neutre`,
+ *   `.est-actif`) : 1 alerte — `DashboardKenteAnalytics.jsx:116`.
+ *   Vérification faite : c'est une FAUSSE alerte. Le badge affiche « MàJ »,
+ *   et mon extracteur perdait les accents. Un `'—'` est aussi un texte
+ *   parfaitement lisible.
+ *
+ * ⚠️ UNE REGEX NE LIT PAS DU JSX. Distinguer « ce badge dit son statut en
+ *    mots » de « ce badge n'est qu'une pastille colorée » demande de savoir ce
+ *    que l'expression rend, pas ce qu'elle écrit. Un contrôle qui accuse à
+ *    tort coûte plus cher que pas de contrôle : on finit par le désactiver.
+ *
+ * ⚠️ CE QUI RESTE VRAIMENT À L'ŒIL, ET QUI EST LE CŒUR DE D-009 :
+ *    un élément coloré (`aria-hidden`, pastille, rond) qui ne porte AUCUN mot
+ *    à côté. Ça se voit en une seconde sur une capture — et pas du tout dans
+ *    une regex honnête. C'est le seul contrôle de la charte qui protège
+ *    l'accessibilité : il mérite un vrai regard, pas un vert obtenu à vide.
+ */
 controle('C7', 'D-009', 'Aucun statut exprimé par la couleur seule', 'MANUEL',
-  'il faut lire le composant : un badge sans mot est un échec')
+  'un élément coloré sans mot lisible à côté : se voit sur la capture, pas dans le code')
+
+// ── les contrôles qui exigent un œil ─────────────────────────────────────
+controle('C3', 'D-003', 'Une seule bande de motif par page, hauteur native', 'MANUEL',
+  'se vérifie sur la page rendue, pas dans le CSS : une capture + la hauteur du motif')
+controle('C4', 'D-003', 'Aucun motif étiré', 'MANUEL',
+  'le CSS ne dit pas si l’image est un motif : à vérifier sur la capture')
+controle('C5', 'D-004', 'Aucun texte posé sur une bande', 'MANUEL',
+  'mesurable sur la capture (zone de texte ∩ zone de motif)')
+/** Les mots qui disent un statut. Un élément qui les porte n'est pas muet. */
+const MOTS_DE_STATUT = [
+  'actif', 'active', 'inactif', 'inactive', 'payé', 'paye', 'payée', 'impayé',
+  'en attente', 'attente', 'validé', 'valide', 'validée', 'refusé', 'refuse',
+  'refusée', 'brouillon', 'envoyé', 'envoye', 'envoyée', 'erreur', 'échec',
+  'succès', 'ok', 'absent', 'présent', 'present', 'retard', 'congé', 'conge',
+  'approuvé', 'approuve', 'rejeté', 'rejete', 'terminé', 'termine', 'en cours',
+]
+
 controle('C8', 'D-017', 'Aucun composant hors des dix-huit formes', 'N/A',
   'applicable dès que le kit est écrit — en attendant, la référence est la planche 24')
 controle('C11', 'D-016', 'Contour 2 px espresso sur tout objet actif', 'N/A',

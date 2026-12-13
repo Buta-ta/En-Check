@@ -32,6 +32,7 @@ import Employes from '../../pages/Employes'
 import EquipesVue from '../../components/equipes/EquipesVue'
 import TachesVue from '../../components/taches/TachesVue'
 import EntreeEmploye from '../../components/equipes/EntreeEmploye'
+import CarteEmploye from '../../components/equipes/CarteEmploye'
 
 const APP = readFileSync('src/App.jsx', 'utf8')
 const MENU = readFileSync('src/components/DashboardExperience.jsx', 'utf8')
@@ -244,8 +245,9 @@ describe('les onglets de la page Employés', () => {
 
   it('ne montre pas une porte qui ne mène nulle part quand l’option est éteinte', () => {
     expect(EMPLOYES).toContain("const vueAutorisee = moduleTaches || admin?.role === 'super_admin'")
-    // les vues ne sont passées à la sidebar que si l'option est allumée
-    expect(EMPLOYES).toMatch(/vues=\{vueAutorisee \? \[/)
+    // L'organigramme reste disponible ; seules Équipes et Tâches dépendent du module.
+    expect(EMPLOYES).toContain("const vuesDisponibles = ['organigramme', ...(vueAutorisee ? ['equipes', 'taches'] : [])]")
+    expect(EMPLOYES).toContain("{ id: 'organigramme', label: 'Organigramme', icon: Network }")
   })
 
   it('rabat sur la liste quand on re-clique l’onglet actif, et reste sur la liste avec une adresse inconnue', () => {
@@ -359,6 +361,27 @@ describe('la vue Annuaire', () => {
     const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
     expect(CSS_EMP).toMatch(/\.empv3-fiches \{[\s\S]{0,120}grid-template-columns: repeat\(3/)
     expect(CSS_EMP).toContain('.empv3-fiche-pastille--en_poste')
+  })
+
+  it('raccourcit les heures du badge terminé et garde le badge dans la largeur libre de la carte', async () => {
+    await rendre(
+      <CarteEmploye
+        employee={personne()}
+        liveStatus={{ state: 'termine', entryHHMM: '00:47:24', exitHHMM: '10:43:58' }}
+        contractLabel="CDI"
+        portalEnabled
+        aCompte
+        planningEnabled={false}
+      />,
+    )
+    const badge = hote.querySelector('.empv3-d-etat .ch-badge-tampon')
+    expect(badge.textContent).toContain('Terminé · 00:47 → 10:43')
+    expect(badge.textContent).not.toContain(':24')
+    expect(badge.getAttribute('title')).toContain('00:47 → 10:43')
+    const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
+    const contrainte = CSS_EMP.slice(CSS_EMP.indexOf('.empv3-d-etat .ch-badge-tampon'), CSS_EMP.indexOf('.empv3-d-chips'))
+    expect(contrainte).toContain('max-width: 100%')
+    expect(contrainte).toContain('text-overflow: ellipsis')
   })
 
   it('pose les trois cartes de la composition validée, et n’invente pas de présence', async () => {
@@ -1393,7 +1416,7 @@ describe('la page Employés', () => {
     expect(i).toBeGreaterThan(-1)
     const parcours = EMPLOYES.slice(i, EMPLOYES.indexOf('</main>', i))
     expect(parcours).toContain('empv3-pancarte')
-    expect(parcours).toContain('size={96}' === 'size={96}' ? 'PancarteEnseigne taille={96}' : '')
+    expect(parcours).toContain('PancarteEnseigne taille={96}')
     // et le chemin touche le bas de ce parcours
     const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
     expect(CSS_EMP).toMatch(/\.chemin-empreintes \{[\s\S]{0,200}position: absolute/)
@@ -1425,8 +1448,9 @@ describe('la page Employés', () => {
     expect(dureeCourte(60)).toBe('1 h')
     // la page ne fabrique plus la durée elle-même
     expect(EMPLOYES).not.toContain('Retard de ${retard.retardMinutes} min')
-    // la légende montre une durée lisible, pas « +12 »
-    expect(EMPLOYES).toContain('+42 min')
+    // La légende explique le code couleur sans afficher de retard fictif.
+    expect(EMPLOYES).not.toContain('+42 min')
+    expect(EMPLOYES).toContain('empv3-case empv3-case--retard" aria-hidden="true"')
   })
 
   it('la case en retard est rouge pleine, sans rayure, et la tâche reste sous la masse', () => {
@@ -1726,9 +1750,9 @@ describe('la page Employés', () => {
     expect(hote.querySelector('.nav3-haut')).toBeNull()
     expect(hote.querySelectorAll('.nav3-pastille')).toHaveLength(0)
 
-    // les deux vues de la page vivent dans le rail, sous un filet
+    // Les vues intégrées, dont l’organigramme toujours disponible, vivent dans le rail.
     const vues = [...rail.querySelectorAll('.sb-rail-sous')].map((b) => b.getAttribute('aria-label'))
-    expect(vues).toEqual(['Vue Équipes', 'Vue Tâches'])
+    expect(vues).toEqual(['Vue Équipes', 'Vue Tâches', 'Vue Organigramme'])
   })
 
   it('pose le bouton clair / sombre dans le rail, et une seule fois', async () => {
@@ -1806,7 +1830,7 @@ describe('la page Employés', () => {
     // et la fiche employé reprend exactement la même coque
     const FICHE = readFileSync('src/pages/Employee360.jsx', 'utf8')
     expect(FICHE).toContain('<SidebarUnique')
-    expect(FICHE).toContain('<main className=\"empv2-main\"')
+    expect(FICHE).toMatch(/<main className="empv2-main"/)
   })
 })
 

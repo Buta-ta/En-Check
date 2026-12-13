@@ -129,3 +129,86 @@ Preuves : `docs/regression-employes.png` (prod cassée, capture utilisateur),
 `docs/verify-base.png` (le même bug reproduit en harnais),
 `docs/verify-fixed.png` (corrigé, 1456 px, thème sombre).
 
+
+## 9. Coffre RH de l’entreprise — maquette retenue
+
+Contrat complémentaire du 15/10/2026, branche `arena/22474699-en-check` :
+le responsable a choisi la première maquette puis demandé « telle quelle,
+n’oublie pas le double feutre ». Référence conservée :
+`docs/design/coffre-rh-maquette-retenue.png`.
+
+Structure approuvée : en-tête et onglets persistants ; notification des demandes
+de tous les employés ; deux panneaux documents/destinataires ; partage explicite ;
+récapitulatif et deux actions au maximum dans le pied. L’entrée se trouve dans
+l’en-tête de l’annuaire, sans passer par une fiche individuelle.
+
+Formes et mesures : fenêtre de travail 1040 px maximum (adaptée à la maquette
+approuvée à deux colonnes, plutôt qu’un formulaire D-020 de 760 px), titre 20 px,
+corps 14 px, légendes 11 px ; contours actifs `--charte-trait` ; double feutre en
+ombres dures 3/7 px sur le cadre et 2/4 px sur les panneaux ; champs rayon 6,
+panneaux et fenêtre rayon 8 ; palette et polices exclusivement issues des jetons.
+Le modal n’ajoute pas de deuxième bande culturelle à la page Employés.
+
+États vérifiés : chargement, vide, erreur avec reprise, demandes à traiter,
+décisions approuvées/refusées, sélection filtrée, fichier ajouté/retiré,
+envoi bloqué sans fichier ou destinataire, envoi en cours, échec partiel avec
+reprise sans duplication. Les documents restent privés sauf partage explicite.
+
+Le compteur correspond aux demandes **en attente**, pas à un état « lu/non lu ».
+Aucun filtre salarié n’entre dans la requête globale et aucun droit serveur
+n’est assoupli. Fenêtre remontée avec une nouvelle clé lors d’un changement
+d’entreprise : fichiers, destinataires et demandes ne passent pas d’une
+entreprise à l’autre.
+
+### Résultat
+
+Captures Chromium clair/sombre à 1440 px et mobile à 390 px :
+`docs/captures/coffre-rh/`. Composant réel, réponses réseau de test, pas une session
+production. Double feutre présent, pied visible et pas de débordement horizontal
+sur mobile. Recette, mesures et limites détaillées dans le README des captures.
+
+L’audit strict du dépôt reste rouge sur ses trois écarts préexistants ; comparaison
+avec la base : aucune couleur en dur, ombre floue ou rayon hors liste ajouté.
+Aucune note globale de conformité n’est inventée.
+
+## 10. Reprise des trois onglets — références remplacées
+
+Contrat complémentaire du **15/10/2026**, branche `arena/92df57bd-en-check`.
+Le responsable a retenu **l’option 2 pour chacun des trois onglets**, puis demandé
+le code fidèle à ces images. Cette décision remplace le dessin et les mesures
+de la section 9 (pas uniquement le formulaire d’envoi).
+
+Références de travail ignorées par Git :
+`maquettes/coffre-rh-reprise/01-coffre-entreprise.png`,
+`02-documents-rh.png`, `03-demandes-correction.png`.
+
+- **Un seul modal** `EnterpriseHrVaultModal`, également utilisé par l’adaptateur
+  de route et la fiche individuelle. Aucun retour du bouton Gestion documentaire.
+- Coffre : largeur max. 1224 px, dossiers à gauche, registre à droite ; recherche,
+  filtres, sélection, actions groupées et pagination dans le registre.
+- Envoi : largeur max. 920 px, deux cartes de même largeur, partage explicite et
+  résumé/action dans le pied.
+- Corrections : largeur max. 1064 px, liste/détail 39/61, comparaison des valeurs,
+  note employé et réponse avant approbation/refus. Données globales sans sélection.
+- Double feutre **fin** sur les cadres, filets intérieurs 1 px (les gros contours
+  noirs imbriqués de la version précédente sont expressément rejetés).
+- Titres 20 px, corps 14 px, légendes 11 px, palette et fontes des jetons.
+  Champs rayon 6, cartes 8, toggles/pastilles 999. Aucun effet de flou.
+- Les coches résiduelles des images générées ne sont pas reproduites : toutes
+  les sélections et tous les partages utilisent des **toggles** nommés.
+
+### Résultat de la reprise
+
+Captures du **code réel**, sur données fictives isolées :
+`docs/captures/coffre-rh-reprise/` (trois onglets, clair/sombre à 1440 px et
+mobile à 390 px). Comparaison visuelle effectuée avec les trois références.
+Les photos ne sont affichées que si elles existent dans les données ; sinon,
+initiales. Aucun chiffre, nom ou document de la maquette n’est codé en production.
+Le pied reste accessible ; le tableau défile horizontalement sur petit écran.
+
+La suppression du CSS de l’ancien hub réduit les écarts historiques C1/C9/C10 :
+4084 → 3990 couleurs en dur, 109 → 107 ombres floues, 341 → 328 rayons hors liste.
+Le dépôt reste globalement NON CONFORME ; aucun nouvel écart de ces catégories.
+Validation ciblée : 70 tests verts sur neuf fichiers, build Vite/PWA réussi ;
+ESLint sans erreur (un avertissement préexistant dans Employes.jsx).
+Pas de note globale ni de validation de session production revendiquée.

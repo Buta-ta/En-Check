@@ -30,17 +30,24 @@ const MIGRATIONS = [
 let db
 let entAvecFuseau
 let entSansFuseau
+const PASSE_LOINTAIN = '2020-01-01'
+
+/*  « AUJOURD'HUI » SE LIT DANS LE FUSEAU DE L'ENTREPRISE
+    ───────────────────────────────────────────────────────────────────────
+    La garde SQL compare à `(now() at time zone '<fuseau>')::date`. Un test
+    qui prend la date UTC ne dit pas la même chose : entre 23:00 et 00:00
+    UTC, il est déjà demain à Porto-Novo (UTC+1). Le test échouait alors
+    UNE HEURE PAR JOUR — mesuré le 08/12/2026 à 23:09 UTC, où la base
+    répondait 2026-12-09 et le test attendait 2026-12-08. */
 const FUSEAU = 'Africa/Porto-Novo'
-/** « Aujourd'hui » tel que la BASE le lit : dans le fuseau de l'entreprise.
-    Entre 23 h et minuit UTC, la date UTC est encore la veille à Porto-Novo
-    (UTC+1) : la garde refusait alors la date « du jour » du test. */
-function aujourdHuiDans(fuseau) {
+function aujourdHuiDans(fuseau, decalageJours = 0) {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date())
+  }).format(new Date(Date.now() + decalageJours * 86400000))
 }
 const AUJOURDHUI = aujourdHuiDans(FUSEAU)
-const PASSE_LOINTAIN = '2020-01-01'
+/** Le même jour, décalé de n jours, toujours lu dans le fuseau. */
+const jourDansFuseau = (decalageJours = 0) => aujourdHuiDans(FUSEAU, decalageJours)
 
 beforeAll(async () => {
   db = new PGlite()
@@ -111,7 +118,7 @@ describe('D1 — une date d’effet antérieure à aujourd’hui est refusée', 
   })
 
   it('demain : ACCEPTÉE — la garde ne refuse que le passé', async () => {
-    const demain = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    const demain = jourDansFuseau(1)
     const r = await ecrire({ entreprise: entAvecFuseau, date: demain })
     expect(r.ok).toBe(true)
   })
@@ -200,9 +207,11 @@ describe('Limite connue — la garde ne garantit PAS la convention des 04:00', (
   it('aucune fonction SQL ne vérifie qu’une date d’effet est un lundi', async () => {
     //  Un mercredi est accepté. Le caractère « lundi » est une propriété de
     //  `dateEffetAuLundi`, côté client — pas de la base.
-    const mercredi = new Date()
-    while (mercredi.getUTCDay() !== 3) mercredi.setUTCDate(mercredi.getUTCDate() + 1)
-    const r = await ecrire({ entreprise: entAvecFuseau, date: mercredi.toISOString().slice(0, 10) })
+    let mercredi = new Date()
+    while (new Intl.DateTimeFormat('en-CA', { timeZone: FUSEAU, weekday: 'short' }).format(mercredi) !== 'Wed') {
+      mercredi = new Date(mercredi.getTime() + 86400000)
+    }
+    const r = await ecrire({ entreprise: entAvecFuseau, date: jourDansFuseau((mercredi - new Date()) / 86400000) })
     expect(r.ok).toBe(true)
   })
 })

@@ -6,6 +6,7 @@ import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { signedPrivateDocumentUrl, supprimerDocumentPrive } from '../services/privateDocumentStorage'
 import { useNavigate } from 'react-router-dom'
 // Absences, 27/11/2026 (3e passage) : le fondateur a choisi la figure du transat
 // (`maquettes/absences-haut-E-cremaillere.png`) et posé trois règles pour toutes les
@@ -18,6 +19,7 @@ import { BogolanPastilleSvg } from '../components/BogolanMudclothSvg'
 import AbsencesCalendrier from '../components/AbsencesCalendrier'
 import { STATUTS_ABSENCE, getMotifConfig } from '../constants/motifsAbsence'
 import { compterJoursOuvres, isoLocal } from '../services/absencesCalendrier'
+import { confronterCongesAuPlancher } from '../services/leaveBalanceService'
 import AbsencesMotifsManager from '../components/AbsencesMotifsManager'
 import AbsencesKpiCards from '../components/AbsencesKpiCards'
 import AbsenceFormulaire from '../components/AbsenceFormulaire'
@@ -42,19 +44,6 @@ import toast from 'react-hot-toast'
 // ═══════════════════════════════════════════════════════════
 // UTILITAIRES
 // ═══════════════════════════════════════════════════════════
-function calcBusinessDays(startStr, endStr) {
-  const start = new Date(startStr)
-  const end = new Date(endStr)
-  let count = 0
-  const d = new Date(start)
-  while (d <= end) {
-    const day = d.getDay()
-    if (day !== 0 && day !== 6) count++
-    d.setDate(d.getDate() + 1)
-  }
-  return count || 1
-}
-
 function countCalendarDays(startStr, endStr) {
   const diff = Math.ceil((new Date(endStr) - new Date(startStr)) / (1000 * 60 * 60 * 24)) + 1
   return diff > 0 ? diff : 0
@@ -461,6 +450,7 @@ export default function Absences() {
 
   const [activeTab, setActiveTab] = useState('absences')
 
+    const [paysEntreprise, setPaysEntreprise] = useState(null)
     const [leaveConfig, setLeaveConfig] = useState({
     leave_days_per_month: 1.75,
     annual_leave_cap: 30,
@@ -526,8 +516,6 @@ export default function Absences() {
      second `loading` — la page se montre quand LES DONNÉES sont là, l'écran ne
      fait que réclamer son droit de regard sur la première peinture. */
   const { minLoadingDone, skipLoading } = useLoadingMinimum()
-  const today = new Date().toISOString().split('T')[0]
-
   const [formData, setFormData] = useState({
     employee_id: '',
     start_date: new Date().toISOString().split('T')[0],
@@ -541,49 +529,8 @@ export default function Absences() {
     count_holidays_as_leave: false,
   })
 
-  useEffect(() => {
-    const adminData = localStorage.getItem('admin')
-    if (!adminData) { navigate('/login'); return }
-    const parsed = JSON.parse(adminData)
-    setAdmin(parsed)
-    checkAccess(parsed)
-  }, [navigate])
-
-  const checkAccess = async (parsedAdmin) => {
-    if (parsedAdmin.role === 'super_admin') {
-      setAccessChecked(true)
-      loadEntreprises()
-      return
-    }
-    const enterpriseId = parsedAdmin.selectedEnterprise?.id || parsedAdmin.enterprise_id
-    if (!enterpriseId) { toast.error('Accès non autorisé'); navigate('/dashboard'); return }
-    try {
-      const { data: entreprise } = await supabase.from('enterprises').select('module_conges').eq('id', enterpriseId).single()
-      if (!entreprise?.module_conges) { toast.error('Le module Absences & Congés n\'est pas activé pour votre entreprise'); navigate('/dashboard'); return }
-      setSelectedEntrepriseId(enterpriseId)
-      await loadEntreprises(enterpriseId)
-      setAccessChecked(true)
-    } catch {
-      toast.error('Erreur de vérification des accès')
-      navigate('/dashboard')
-    }
-  }
-  useEffect(() => {
-    if (admin && accessChecked) {
-      loadData()
-      loadLeaveRequests()
-      loadLeaveConfig()
-      loadLeaveBalancesPreview()
-    }
-  }, [admin, accessChecked, selectedEntrepriseId])
-
-  useEffect(() => { setCurrentPage(1) }, [searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, sortBy])
-
-  const getHolidaySet = useCallback((enterpriseId) => holidaysByEnterprise[enterpriseId] || new Set(), [holidaysByEnterprise])
-  const getHolidayMap = useCallback((enterpriseId) => holidayMapsByEnterprise[enterpriseId] || new Map(), [holidayMapsByEnterprise])
-
   // ─── CHARGEMENT ───────────────────────────────────────
-  const loadEntreprises = async (own = null) => {
+  const loadEntreprises = useCallback(async (own = null) => {
     /* own : la liste à charger quand l'admin n'est pas super_admin. Le rail a
        besoin de l'entreprise ACTIVE — sa pastille d'image, son nom — alors
        qu'avant cette requête ne tournait que pour le super_admin et que le
@@ -596,9 +543,43 @@ export default function Absences() {
       : requete.eq('is_active', true).order('name')
     const { data } = await requete
     setEntreprises(own ? (data ? [data] : []) : (data || []))
-  }
+  }, [])
 
-  const loadData = async () => {
+  const checkAccess = useCallback(async (parsedAdmin) => {
+    if (parsedAdmin.role === 'super_admin') {
+      setAccessChecked(true)
+      loadEntreprises()
+      return
+    }
+    const enterpriseId = parsedAdmin.selectedEnterprise?.id || parsedAdmin.enterprise_id
+    if (!enterpriseId) { toast.error('Accès non autorisé'); navigate('/dashboard'); return }
+    try {
+      const { data: entreprise } = await supabase.from('enterprises').select('module_conges, country_code').eq('id', enterpriseId).single()
+      if (!entreprise?.module_conges) { toast.error("Le module Absences & Congés n'est pas activé pour votre entreprise"); navigate('/dashboard'); return }
+      setSelectedEntrepriseId(enterpriseId)
+      setPaysEntreprise(entreprise?.country_code || null)
+      await loadEntreprises(enterpriseId)
+      setAccessChecked(true)
+    } catch {
+      toast.error('Erreur de vérification des accès')
+      navigate('/dashboard')
+    }
+  }, [loadEntreprises, navigate])
+
+  useEffect(() => {
+    const adminData = localStorage.getItem('admin')
+    if (!adminData) { navigate('/login'); return }
+    const parsed = JSON.parse(adminData)
+    setAdmin(parsed)
+    checkAccess(parsed)
+  }, [checkAccess, navigate])
+
+  useEffect(() => { setCurrentPage(1) }, [searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, sortBy])
+
+  const getHolidaySet = useCallback((enterpriseId) => holidaysByEnterprise[enterpriseId] || new Set(), [holidaysByEnterprise])
+  const getHolidayMap = useCallback((enterpriseId) => holidayMapsByEnterprise[enterpriseId] || new Map(), [holidayMapsByEnterprise])
+
+  const loadData = useCallback(async () => {
     setLoading(true)
     try {
       let targetId = selectedEntrepriseId
@@ -655,9 +636,9 @@ export default function Absences() {
       toast.error('Erreur lors du chargement')
     }
     setLoading(false)
-  }
+  }, [selectedEntrepriseId, admin, calendarDate])
 
-  const loadLeaveRequests = async () => {
+  const loadLeaveRequests = useCallback(async () => {
     setLoadingRequests(true)
     try {
       let targetId = selectedEntrepriseId
@@ -678,11 +659,9 @@ export default function Absences() {
       toast.error('Erreur lors du chargement des demandes')
     }
     setLoadingRequests(false)
-  }
+  }, [selectedEntrepriseId, admin])
 
-
-
-    const loadLeaveConfig = async () => {
+  const loadLeaveConfig = useCallback(async () => {
     try {
       let targetId = selectedEntrepriseId
       if (admin?.role !== 'super_admin') {
@@ -709,9 +688,9 @@ export default function Absences() {
       console.error('Erreur chargement config congés:', err)
       toast.error('Erreur lors du chargement de la configuration des congés')
     }
-  }
+  }, [selectedEntrepriseId, admin])
 
-  const loadLeaveBalancesPreview = async () => {
+  const loadLeaveBalancesPreview = useCallback(async () => {
     try {
       let targetId = selectedEntrepriseId
       if (admin?.role !== 'super_admin') {
@@ -734,7 +713,41 @@ export default function Absences() {
       toast.error('Erreur lors du chargement des soldes de congés')
     }
     setLoadingLeaveBalancesPreview(false)
-  }
+  }, [selectedEntrepriseId, admin])
+
+  useEffect(() => {
+    if (!admin || !accessChecked) return
+    loadData()
+    loadLeaveRequests()
+    loadLeaveConfig()
+    loadLeaveBalancesPreview()
+  }, [admin, accessChecked, loadData, loadLeaveRequests, loadLeaveConfig, loadLeaveBalancesPreview])
+
+  /*  RAFRAÎCHIR LES SOLDES APRÈS UN GESTE QUI LES CHANGE.
+      Rien en base ne le fait : les trois triggers des absences, des demandes et des
+      soldes n'émettent que des notifications (vérifié en base le 09/12/2026). Le solde
+      d'un employé ne bougeait donc qu'au clic sur « Recalculer tous les soldes », et
+      restait faux entre-temps — un chiffre périmé que rien à l'écran ne signalait.
+
+      Un seul chemin, appelé par les CINQ gestes qui déplacent un solde : approbation
+      d'une demande, enregistrement ou modification d'une absence de congé, changement
+      de statut, suppression d'une absence, suppression d'une demande. Un seul calcul,
+      une seule lecture — la règle de la maison.
+
+      Le recalcul ne bloque jamais le geste : s'il échoue, on le dit et la page garde
+      ce qu'elle a déjà chargé. Un solde en retard se rattrape ; un formulaire perdu,
+      non. */
+  const rafraichirSoldes = useCallback(async (employeeIds = []) => {
+    try {
+      const annee = new Date().getFullYear()
+      const ids = [...new Set((employeeIds || []).filter(Boolean))]
+      await Promise.all(ids.map(id => LeaveBalanceService.recalculateForEmployee(id, annee)))
+      await loadLeaveBalancesPreview()
+    } catch (err) {
+      console.error('Erreur rafraîchissement des soldes:', err)
+      toast.error("Le geste est enregistré, mais les soldes n'ont pas pu être recalculés")
+    }
+  }, [loadLeaveBalancesPreview])
 
 
     const handleSaveLeaveConfig = async () => {
@@ -800,27 +813,18 @@ export default function Absences() {
     setRecalculatingBalances(false)
   }
 
-  const uploadDocument = async (file, folder = 'absences') => {
+  const uploadDocument = async (file, folder = 'absences', enterpriseId = null) => {
+    if (!enterpriseId) throw new Error('Entreprise du document introuvable.')
     const ext = file.name.split('.').pop().toLowerCase()
-    const randomId = Math.random().toString(36).substring(7)
-    const fileName = `${folder}/${Date.now()}_${randomId}.${ext}`
+    const fileName = `${folder}/${enterpriseId}/${crypto.randomUUID()}.${ext}`
     const { error } = await supabase.storage.from('documents').upload(fileName, file, { contentType: file.type })
     if (error) throw error
-    const { data: urlData } = supabase.storage.from('documents').getPublicUrl(fileName)
-    return urlData.publicUrl
+    return fileName
   }
 
-  const deleteDocument = async (url) => {
-    if (!url) return
-    try {
-      const parts = url.split('/documents/')
-      if (parts.length > 1) {
-        const filePath = parts[1].split('?')[0]
-        await supabase.storage.from('documents').remove([filePath])
-      }
-    } catch (error) {
-      console.error('Erreur suppression document:', error)
-    }
+  const deleteDocument = async (reference) => {
+    if (!reference) return
+    await supprimerDocumentPrive(reference, 'documents')
   }
 
   const openReviewModal = (request, action) => {
@@ -877,6 +881,11 @@ export default function Absences() {
       setReviewComment('')
       setReviewAction(null)
       await Promise.all([loadLeaveRequests(), loadData()])
+
+      // Un congé approuvé déplace le solde : le recalcul suit, par le chemin unique.
+      if (reviewAction === 'approuve') {
+        await rafraichirSoldes([selectedRequest.employee_id])
+      }
     } catch (err) {
       console.error('Erreur review:', err)
       toast.error('Erreur lors du traitement')
@@ -896,6 +905,8 @@ export default function Absences() {
       )
       loadLeaveRequests()
       loadData()
+      // la demande part avec l'absence qu'elle avait créée : le solde revient aussi
+      await rafraichirSoldes([request?.employee_id])
     } catch (err) {
       console.error('Erreur suppression demande:', err)
       toast.error('Erreur lors de la suppression')
@@ -914,7 +925,7 @@ export default function Absences() {
     setRequestToDelete(null)
   }
 
-  const getConflictForAbsence = (absenceId) => conflicts.find(c => c.absence_id === absenceId) || null
+  const getConflictForAbsence = useCallback((absenceId) => conflicts.find(c => c.absence_id === absenceId) || null, [conflicts])
 
   // Conflits de pointage indexés par absence (pour le calendrier)
   const conflitParAbsence = useMemo(() => {
@@ -949,10 +960,24 @@ export default function Absences() {
   // la page calcule, le composant affiche. Le MÊME calcul que celui de la planche des
   // congés restants (`services/congesRestants`), jamais un second : deux affichages
   // d'un nombre se tolèrent, deux calculs non.
+  //
+  // 09/12/2026 — le nombre vient des SOLDES, plus du plafond. La table des soldes
+  // est déjà lue pour le tableau de la configuration (`leaveBalancesPreview`) :
+  // c'est le seul endroit où le service de paie a écrit 24 quand la carte annonçait 30.
+  // Aucun solde chargé → `null`, et l'écran affiche « — » au lieu d'un 30 inventé.
+  const soldesParEmploye = useMemo(() => {
+    if (!leaveBalancesPreview.length) return null
+    const map = {}
+    leaveBalancesPreview.forEach(b => {
+      if (b.employee_id) map[b.employee_id] = b.balance
+    })
+    return map
+  }, [leaveBalancesPreview])
+
   const transat = useMemo(() => ({
-    jours: soldeMoyen({ employes, joursPrisParEmploye, plafond: leaveConfig.annual_leave_cap || 30 }),
+    jours: soldeMoyen({ employes, soldesParEmploye }),
     retour: formatRetourFr(prochainRetour(absences, isoLocal(new Date()))),
-  }), [employes, joursPrisParEmploye, leaveConfig, absences])
+  }), [employes, soldesParEmploye, absences])
 
   // Le geste du retour est celui de la maison (MonEntreprise, fiche employé, annuaire) :
   // on repart D'OÙ L'ON VIENT, et sans historique derrière on atterrit au tableau de
@@ -1092,7 +1117,7 @@ export default function Absences() {
       }
     })
     return result
-  }, [absences, searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, customDateFrom, customDateTo, sortBy, conflicts, getHolidaySet])
+  }, [absences, searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, customDateFrom, customDateTo, sortBy, getConflictForAbsence, getHolidaySet])
 
   const anneeSoldes = new Date().getFullYear()
 
@@ -1129,27 +1154,31 @@ export default function Absences() {
     return map
   }, [leaveRequests, absencesParDemande, conflitParAbsence])
 
-  // les soldes cloués à droite du fil : les mêmes nombres que lit la poutre
-  // (`joursPrisParEmploye`, `annual_leave_cap`), triés du plus court au plus long
+  // les soldes cloués à droite du fil : les mêmes nombres que lit la poutre,
+  // c'est-à-dire les SOLDES calculés (`soldesParEmploye`), triés du plus court au plus
+  // long. Un employé dont le solde n'est pas calculé ne figure pas au fil : afficher
+  // `plafond − pris` pour lui, c'était annoncer 30 à quelqu'un qui en a 24 (09/12/2026).
   const soldesDuFil = useMemo(() => {
     const plafond = leaveConfig.annual_leave_cap || 30
+    if (!soldesParEmploye) return []
     const concernes = new Map()
     leaveRequests.forEach(r => {
       const id = r.employee_id
-      if (id == null) return
-      if (!concernes.has(id)) {
-        concernes.set(id, {
-          id,
-          initiales: `${(r.employees?.first_name || '?')[0]}${(r.employees?.last_name || '?')[0]}`.toUpperCase(),
-          pris: joursPrisParEmploye[id] || 0,
-          plafond,
-          restant: plafond - (joursPrisParEmploye[id] || 0),
-          court: plafond - (joursPrisParEmploye[id] || 0) <= 0,
-        })
-      }
+      if (id == null || concernes.has(id)) return
+      const lu = soldesParEmploye[id]
+      if (lu == null || !Number.isFinite(Number(lu))) return
+      const restant = Math.max(0, Number(lu))
+      concernes.set(id, {
+        id,
+        initiales: `${(r.employees?.first_name || '?')[0]}${(r.employees?.last_name || '?')[0]}`.toUpperCase(),
+        pris: joursPrisParEmploye[id] || 0,
+        plafond,
+        restant,
+        court: restant <= 0,
+      })
     })
     return [...concernes.values()].sort((a, b) => a.restant - b.restant).slice(0, 6)
-  }, [leaveRequests, joursPrisParEmploye, leaveConfig.annual_leave_cap])
+  }, [leaveRequests, joursPrisParEmploye, leaveConfig.annual_leave_cap, soldesParEmploye])
 
   const ouvrirDemande = (d) => {
     if (d.status === 'en_attente') openReviewModal(d, 'approuve')
@@ -1324,7 +1353,7 @@ export default function Absences() {
       let documentUrl = formData.existing_document_url
       if (formData.document_file) {
         if (formData.existing_document_url) await deleteDocument(formData.existing_document_url)
-        documentUrl = await uploadDocument(formData.document_file, 'absences')
+        documentUrl = await uploadDocument(formData.document_file, 'absences', empDetails.enterprise_id)
         toast.success('Document uploadé ✅')
       } else if (formData.remove_document && formData.existing_document_url) {
         await deleteDocument(formData.existing_document_url)
@@ -1369,6 +1398,10 @@ export default function Absences() {
 
       setShowModal(false)
       loadData()
+      // une absence de congé, approuvée, change le solde de son employé
+      if (record.reason === 'conge' && record.status === 'approuve') {
+        await rafraichirSoldes([record.employee_id])
+      }
     } catch (error) {
       console.error('Erreur sauvegarde:', error)
       toast.error(error.message || 'Erreur lors de l\'enregistrement')
@@ -1378,10 +1411,13 @@ export default function Absences() {
 
   const handleStatusChange = async (id, newStatus) => {
     try {
+      const absence = absences.find(a => a.id === id)
       const { error } = await supabase.from('absences').update({ status: newStatus, updated_at: new Date().toISOString() }).eq('id', id)
       if (error) throw error
       toast.success(newStatus === 'approuve' ? '✅ Approuvée' : '❌ Refusée')
       loadData()
+      // approuver ou refuser un congé déplace le solde dans les deux sens
+      if (absence?.reason === 'conge') await rafraichirSoldes([absence.employee_id])
     } catch {
       toast.error('Erreur changement de statut')
     }
@@ -1404,27 +1440,40 @@ export default function Absences() {
       setShowDeleteModal(false)
       setItemToDelete(null)
       loadData()
+      // les jours repris par la suppression reviennent au solde
+      if (absence?.reason === 'conge') await rafraichirSoldes([absence.employee_id])
     } catch {
       toast.error('Impossible de supprimer')
     }
     setUploading(false)
   }
 
-  const handleViewDocument = (absence) => {
-    setViewingDocument({
-      url: absence.document_url,
-      employeeName: `${absence.employees?.first_name} ${absence.employees?.last_name}`,
-      absenceInfo: `${getMotifConfig(absence.reason).emoji} ${getMotifConfig(absence.reason).label} • ${formatDateFr(absence.start_date)} → ${formatDateFr(absence.end_date)}`
-    })
+  const handleViewDocument = async (absence) => {
+    try {
+      const url = await signedPrivateDocumentUrl(absence.document_url)
+      const motif = getMotifConfig(absence.reason)
+      setViewingDocument({
+        url,
+        employeeName: `${absence.employees?.first_name} ${absence.employees?.last_name}`,
+        absenceInfo: `${motif.emoji} ${motif.label} • ${formatDateFr(absence.start_date)} → ${formatDateFr(absence.end_date)}`
+      })
+    } catch (error) {
+      toast.error(error.message)
+    }
   }
 
-  const handleViewRequestDocument = (request) => {
-    const leaveType = LEAVE_TYPES[request.leave_type] || LEAVE_TYPES.autre
-    setViewingDocument({
-      url: request.document_url,
-      employeeName: `${request.employees?.first_name} ${request.employees?.last_name}`,
-      absenceInfo: `${leaveType.emoji} ${leaveType.label} • ${formatDateFr(request.start_date)} → ${formatDateFr(request.end_date)}`
-    })
+  const handleViewRequestDocument = async (request) => {
+    try {
+      const url = await signedPrivateDocumentUrl(request.document_url)
+      const leaveType = LEAVE_TYPES[request.leave_type] || LEAVE_TYPES.autre
+      setViewingDocument({
+        url,
+        employeeName: `${request.employees?.first_name} ${request.employees?.last_name}`,
+        absenceInfo: `${leaveType.emoji} ${leaveType.label} • ${formatDateFr(request.start_date)} → ${formatDateFr(request.end_date)}`
+      })
+    } catch (error) {
+      toast.error(error.message)
+    }
   }
 
   const handleExportCSV = () => {
@@ -1437,7 +1486,6 @@ export default function Absences() {
         ? countCalendarDays(a.start_date, a.end_date)
         : HolidayService.countWorkingDays(a.start_date, a.end_date, hSet, true)
       const joursCalendaires = countCalendarDays(a.start_date, a.end_date)
-      const feriesCount = [...hSet].filter(d => d >= a.start_date && d <= a.end_date).length
       return [
         `${a.employees?.first_name || ''} ${a.employees?.last_name || ''}`,
         a.employees?.matricule || '',
@@ -1666,7 +1714,7 @@ export default function Absences() {
                 absences={absences}
                 employes={employes}
                 conflitsEnAttente={stats.conflitsPending}
-                joursPrisParEmploye={joursPrisParEmploye}
+                soldesParEmploye={soldesParEmploye}
                 plafondConges={leaveConfig.annual_leave_cap || 30}
                 jours={transat.jours}
                 retour={transat.retour}
@@ -2156,6 +2204,38 @@ export default function Absences() {
                     </span>
                   </label>
 
+                  {/*  ⚖️ ROUND 176 — CE QUE LA LOI EXIGE, FACE À CE QUI EST RÉGLÉ.
+                       ⚠️ Placé SOUS le taux d'acquisition, parce que c'est le
+                          seul endroit où l'écart se lit sans chercher. Un
+                          avertissement relégué en bas de page ne serait pas
+                          vu par la personne qui change le chiffre. */}
+                  {(() => {
+                    const constat = confronterCongesAuPlancher(paysEntreprise, leaveConfig)
+                    if (!constat.connu) return null
+                    const enDessous = constat.sens === 'INFRACTION'
+                    return (
+                      <div
+                        className={`abs-config-plancher${enDessous ? ' abs-config-plancher--alerte' : ''}`}
+                        role={enDessous ? 'alert' : undefined}
+                      >
+                        <span className="abs-config-plancher-titre">
+                          {enDessous
+                            ? 'En dessous du plancher légal'
+                            : constat.sens === 'FAVORABLE'
+                              ? 'Plus favorable que la loi'
+                              : 'Au plancher légal'}
+                        </span>
+                        <p>{constat.texte}</p>
+                        <p className="abs-config-plancher-source">
+                          {constat.pays} · {constat.article || 'art. 158'}
+                          {constat.plafondLegal
+                            ? ` · plafond légal ${constat.plafondLegal} j`
+                            : ''}
+                        </p>
+                      </div>
+                    )
+                  })()}
+
                   <label className="abs-config-champ">
                     <span className="abs-config-etiquette">Plafond annuel</span>
                     <input
@@ -2341,9 +2421,18 @@ export default function Absences() {
           feries={getModalHolidaysInRange().map((d) => ({ date: d, nom: getModalHolidayMap().get(d)?.name || null }))}
           chevauchement={overlapWarning}
           solde={(() => {
-            const pris = joursPrisParEmploye[formData.employee_id] ?? 0
-            const plafond = leaveConfig.annual_leave_cap || 30
-            return { pris, plafond, restant: Math.max(0, plafond - pris) }
+            // Le solde affiché ici est celui des SOLDES, pas `plafond − pris` : le
+            // plafond n'est qu'un maximum, et l'annoncer comme un reste faisait dire
+            // « Reste 30 sur 30 » à un employé qui en avait 24 (09/12/2026). Sans solde
+            // calculé, `null` : le bloc se tait au lieu d'inventer.
+            const id = formData.employee_id
+            const lu = id && soldesParEmploye ? soldesParEmploye[id] : null
+            if (lu == null || !Number.isFinite(Number(lu))) return null
+            return {
+              pris: joursPrisParEmploye[id] ?? 0,
+              plafond: leaveConfig.annual_leave_cap || 30,
+              restant: Math.max(0, Number(lu)),
+            }
           })()}
           onVoirHistorique={(emp) => setShowEmployeeHistory(emp)}
         />

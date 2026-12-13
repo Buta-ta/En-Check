@@ -1,4 +1,4 @@
-import { db } from '../lib/db'
+import { db, isEmployeeSpace } from '../lib/db'
 
 // ============================================================
 // CONSTANTES
@@ -83,6 +83,28 @@ export async function uploadTaskAttachmentFile(file, taskId, employeeId, mode = 
     }
 
     const { bucket, fileType } = getAttachmentBucketAndType(file, mode)
+    if (bucket === 'documents') {
+      if (file.size > 10 * 1024 * 1024) {
+        return { data: null, error: new Error('Le document dépasse la limite de 10 Mo.') }
+      }
+      const typesAutorises = new Set([
+        'application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'text/plain',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ])
+      if (!typesAutorises.has(file.type)) {
+        return { data: null, error: new Error('Format documentaire non accepté.') }
+      }
+      if (isEmployeeSpace()) {
+        const { data: sessionData } = await db().auth.getSession()
+        if (!sessionData?.session) {
+          return {
+            data: null,
+            error: new Error('Pour envoyer une pièce privée, votre compte employé doit être activé avec une connexion sécurisée. Contactez votre administration.'),
+          }
+        }
+      }
+    }
     const extension = file.name?.split('.').pop() || 'bin'
     const safeName = sanitizeFileName(file.name || `preuve.${extension}`)
     const filePath = `tasks/${taskId}/${employeeId}/${Date.now()}-${safeName}`
@@ -99,15 +121,19 @@ export async function uploadTaskAttachmentFile(file, taskId, employeeId, mode = 
       return { data: null, error: uploadError }
     }
 
-    const { data: publicUrlData } = db().storage.from(bucket).getPublicUrl(filePath)
+    const { data: publicUrlData } = bucket === 'documents'
+      ? { data: null }
+      : db().storage.from(bucket).getPublicUrl(filePath)
 
     return {
       data: {
-        file_url: publicUrlData?.publicUrl,
+        // Les fichiers RH/documents conservent une clé, jamais une URL durable.
+        // Les images restent dans leur bucket public historique.
+        file_url: bucket === 'documents' ? filePath : publicUrlData?.publicUrl,
         file_name: file.name || safeName,
         file_type: fileType,
         mime_type: file.type || null,
-        bucket,
+        storage_bucket: bucket,
         file_path: filePath,
       },
       error: null,
@@ -434,7 +460,7 @@ export async function updateTask(taskId, updates, adminId) {
   sanitizedUpdates.updated_by = adminId
   sanitizedUpdates.updated_at = new Date().toISOString()
 
-  const { data, error } = await db()
+  const { error } = await db()
     .from('tasks')
     .update(sanitizedUpdates)
     .eq('id', taskId)
@@ -696,7 +722,7 @@ export async function completeTask(taskId, employeeId, completionData = {}) {
     totalDurationSeconds += elapsedSeconds
   }
 
-  const { data, error } = await db()
+  const { error } = await db()
     .from('tasks')
     .update({
       status: TASK_STATUS.COMPLETED,
@@ -738,7 +764,7 @@ export async function validateTask(taskId, adminId, comment = null) {
     return { data: null, error: new Error('Seule une tâche terminée peut être validée') }
   }
 
-  const { data, error } = await db()
+  const { error } = await db()
     .from('tasks')
     .update({
       status: TASK_STATUS.VALIDATED,
@@ -779,7 +805,7 @@ export async function rejectTask(taskId, adminId, reason) {
     return { data: null, error: new Error('Seule une tâche terminée peut être rejetée') }
   }
 
-  const { data, error } = await db()
+  const { error } = await db()
     .from('tasks')
     .update({
       status: TASK_STATUS.REJECTED,
@@ -833,7 +859,7 @@ export async function reassignRejectedTask(taskId, adminId, options = {}) {
   if (new_employee_id) updates.assigned_employee_id = new_employee_id
   if (new_due_at) updates.due_at = new_due_at
 
-  const { data, error } = await db()
+  const { error } = await db()
     .from('tasks')
     .update(updates)
     .eq('id', taskId)
@@ -867,6 +893,8 @@ export async function addTaskAttachment(taskId, employeeId, fileData) {
     file_name,
     file_type, // image | document | camera_photo
     mime_type = null,
+    storage_bucket = file_type === 'document' ? 'documents' : 'photos',
+    file_path = null,
   } = fileData
 
   if (!file_url) {
@@ -900,6 +928,8 @@ export async function addTaskAttachment(taskId, employeeId, fileData) {
       file_name: file_name || 'Sans nom',
       file_type,
       mime_type,
+      storage_bucket,
+      file_path,
     })
     .select()
     .single()
@@ -1574,7 +1604,7 @@ export default {
 // ============================================================
 
 export async function predictTaskDuration(enterpriseId, params = {}) {
-  const { category_id = null, employee_id = null, team_id = null, difficulty = 'medium' } = params
+  const { category_id = null, employee_id = null, difficulty = 'medium' } = params
 
   try {
     let baseDuration = 60

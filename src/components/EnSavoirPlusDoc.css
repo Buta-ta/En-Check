@@ -1,0 +1,72 @@
+/* src/components/EnSavoirPlusDoc.css
+   ⚠️ Le repli d'écran : discret, mais jamais muet. Il vit au milieu d'un
+   écran de travail — il ne prend pas la parole avant la phrase d'action. */
+
+.espd-bloc { margin: 6px 0 0; }
+
+.espd-resume {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  max-width: 68ch;
+}
+
+.espd-repli { margin: 2px 0 4px; }
+
+.espd-resume-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  list-style: none;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--charte-douce, #6b625a);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+
+.espd-resume-bouton::-webkit-details-marker { display: none; }
+
+.espd-resume-bouton:hover,
+.espd-resume-bouton:focus-visible { color: var(--charte-encre, #1a1a1a); }
+
+.espd-chevron { flex: none; transition: transform 120ms ease; }
+
+.espd-repli[open] > .espd-resume-bouton .espd-chevron { transform: rotate(180deg); }
+
+/*  ⚠️ LA PORTÉE EST EN ITALIQUE ET EN RETRAIT, PAS EN GRAS.
+   Elle doit se lire comme une réserve, pas comme une consigne à exécuter. */
+.espd-texte {
+  margin: 4px 0 0 12px;
+  padding-left: 10px;
+  border-left: 2px solid var(--charte-trait, #d8d0c4);
+  font-size: 11.5px;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--charte-douce, #6b625a);
+  max-width: 64ch;
+}
+
+.espd-texte p { margin: 0 0 6px; }
+
+.espd-lien {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--charte-douce, #6b625a);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.espd-lien:hover,
+.espd-lien:focus-visible { color: var(--charte-encre, #1a1a1a); }
+
+@media (prefers-reduced-motion: reduce) {
+  .espd-chevron { transition: none; }
+}

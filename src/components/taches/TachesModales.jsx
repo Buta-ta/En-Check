@@ -43,9 +43,10 @@
 // les connaître. Tout le reste est classe.
 // ═══════════════════════════════════════════════════════════
 
-import { useEffect, useState } from 'react'
+import { createElement, useEffect, useState } from 'react'
 import { Plus, X, Loader2, Edit3, Trash2, Clock, AlertTriangle, CheckCircle2, Camera, FileText, MessageSquare, ShieldCheck, Sparkles, Tag, Check, Lightbulb, ClipboardList, Calendar, Eye, Play, Zap, Paperclip, Image as ImageIcon, Download, History, ChevronDown, Send, RefreshCw, TimerReset, Users, XCircle, Pencil, Flag } from 'lucide-react'
 import toast from 'react-hot-toast'
+import StorageDocumentLink from '../StorageDocumentLink'
 
 import {
   predictTaskDuration, checkEmployeeWorkload, suggestAssignees,
@@ -80,32 +81,26 @@ const FEUTRE_NOMS = [
 // ═══════════════════════════════════════════════════════════════════
 
 
-export function CategoryModal({ open, onClose, onSave, onDelete, loading, editingCategory, categories }) {
-  const [form, setForm] = useState({ name: '', description: '', color: CATEGORY_COLORS[0], icon: 'clipboard' })
+export function CategoryModal({ open, onClose, onSave, onDelete, loading, editingCategory, categories = [] }) {
+  const [form, setForm] = useState(() => ({
+    name: editingCategory?.name || '',
+    description: editingCategory?.description || '',
+    color: editingCategory?.color || CATEGORY_COLORS[0],
+    icon: editingCategory?.icon || 'clipboard',
+  }))
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-
-  useEffect(() => {
-    if (open) {
-      if (editingCategory) {
-        setForm({
-          name: editingCategory.name || '',
-          description: editingCategory.description || '',
-          color: editingCategory.color || CATEGORY_COLORS[0],
-          icon: editingCategory.icon || 'clipboard'
-        })
-      } else {
-        setForm({ name: '', description: '', color: CATEGORY_COLORS[0], icon: 'clipboard' })
-      }
-      setShowDeleteConfirm(false)
-    }
-  }, [open, editingCategory])
 
   if (!open) return null
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!form.name.trim()) { toast.error('Le nom est requis'); return }
-    onSave(form, editingCategory?.id)
+    const normalizedName = form.name.trim().toLocaleLowerCase()
+    if (!normalizedName) { toast.error('Le nom est requis'); return }
+    const duplicate = categories.some((category) =>
+      category.id !== editingCategory?.id && category.name?.trim().toLocaleLowerCase() === normalizedName,
+    )
+    if (duplicate) { toast.error('Une catégorie porte déjà ce nom'); return }
+    onSave({ ...form, name: form.name.trim() }, editingCategory?.id)
   }
 
   const handleDelete = () => {
@@ -288,8 +283,10 @@ export function TaskModal({
         setDurationPrediction(data)
         
         // Auto-remplir si pas de valeur
-        if (data && !form.expected_duration_minutes && !editingTask) {
-          setForm(prev => ({ ...prev, expected_duration_minutes: data.predicted_minutes }))
+        if (data && !editingTask) {
+          setForm((previous) => previous.expected_duration_minutes
+            ? previous
+            : { ...previous, expected_duration_minutes: data.predicted_minutes })
         }
       } catch (err) {
         console.error('Erreur prédiction:', err)
@@ -300,7 +297,7 @@ export function TaskModal({
 
     const timeout = setTimeout(fetchPrediction, 500)
     return () => clearTimeout(timeout)
-  }, [form.category_id, form.assigned_employee_id, form.difficulty, enterpriseId, open])
+  }, [form.category_id, form.assigned_employee_id, form.team_id, form.difficulty, editingTask, enterpriseId, open])
 
   // Vérification de charge quand employé change
   useEffect(() => {
@@ -642,7 +639,7 @@ export function TaskModal({
                     onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
                     className="tam-case-cachee"
                   />
-                  <Ic size={13} className="tam-coche-ico" />
+                  {createElement(Ic, { size: 13, className: 'tam-coche-ico' })}
                   <span>{label}</span>
                 </label>
               ))}
@@ -993,7 +990,7 @@ export function FicheTacheModal({
                   <ul className="tam-pieces">
                     {pieces.map((fichier) => (
                       <li key={fichier.id}>
-                        <a className="tam-piece" href={fichier.file_url} target="_blank" rel="noreferrer">
+                        <StorageDocumentLink className="tam-piece" reference={fichier.file_path || fichier.file_url} bucket={fichier.storage_bucket || (fichier.file_type === 'document' ? 'documents' : 'photos')}>
                           <span className="tam-piece-ico" aria-hidden="true">
                             {fichier.file_type === 'image' && <ImageIcon size={14} />}
                             {fichier.file_type === 'camera_photo' && <Camera size={14} />}
@@ -1015,7 +1012,7 @@ export function FicheTacheModal({
                             <Download size={12} aria-hidden="true" />
                             <span>Ouvrir</span>
                           </span>
-                        </a>
+                        </StorageDocumentLink>
                       </li>
                     ))}
                   </ul>

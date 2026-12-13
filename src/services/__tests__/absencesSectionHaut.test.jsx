@@ -186,14 +186,18 @@ describe('Absences · la section du haut, figure E', () => {
   const nud = (c) => c.replace(/\s+/g, '')
 
   it('ne dit le solde qu’une seule fois, et du même calcul', () => {
-    // la maquette montre le « 30 » deux fois : dans la suspente et dans la tuile de
+    // la maquette montre le solde deux fois : dans la suspente et dans la tuile de
     // compteur. Deux affichages d'un même nombre se tolèrent ; deux CALCULS non.
-    expect(porte(CODE_PAGE, 'soldeMoyen({ employes, joursPrisParEmploye, plafond: leaveConfig.annual_leave_cap || 30 })')).toBe(true)
+    // 09/12/2026 — et ce calcul ne part plus du plafond, mais des soldes lus en base.
+    expect(porte(CODE_PAGE, 'soldeMoyen({ employes, soldesParEmploye })')).toBe(true)
     const codeKpi = codes(KPI)
-    expect(porte(codeKpi, 'soldeMoyen({ employes, joursPrisParEmploye, plafond })')).toBe(true)
+    expect(porte(codeKpi, 'soldeMoyen({ employes, soldesParEmploye })')).toBe(true)
     expect(porte(codeKpi, "import { soldeMoyen } from '../services/congesRestants'")).toBe(true)
     // la tuile ne recompute plus son côté pour son compte
     expect(porte(codeKpi, 'const restants = employes.map')).toBe(false)
+    // et plus aucun des deux ne présente le plafond comme une base de solde
+    expect(porte(CODE_PAGE, 'plafond - (joursPrisParEmploye')).toBe(false)
+    expect(porte(codeKpi, 'plafond - (joursPrisParEmploye')).toBe(false)
   })
 
   it('laisse la ligne d’outils et les compteurs où ils sont, les onglets en haut', () => {
@@ -209,11 +213,19 @@ describe('Absences · la section du haut, figure E', () => {
 })
 
 describe('congesRestants · les deux nombres du transat', () => {
-  it('soldeMoyen : la moyenne, une décimale, jamais de solde négatif', () => {
-    expect(soldeMoyen({ employes: [], joursPrisParEmploye: {}, plafond: 30 })).toBe(30)
-    expect(soldeMoyen({ employes: [{ id: 'a' }, { id: 'b' }], joursPrisParEmploye: { a: 0, b: 3 }, plafond: 30 })).toBe(28.5)
-    expect(soldeMoyen({ employes: [{ id: 'a' }], joursPrisParEmploye: { a: 44 }, plafond: 30 })).toBe(0)
-    expect(soldeMoyen()).toBe(30) // rien de passé : le plafond, pas un zéro muet
+  it('soldeMoyen : la moyenne des SOLDES, une décimale, jamais de négatif', () => {
+    // 09/12/2026 — la fonction ne part plus du plafond. `plafond − jours pris`
+    // affichait le droit théorique en le présentant comme un solde : chez le client,
+    // 30 annoncé pour 24 réels, alors que sa configuration dit 2 j/mois.
+    expect(soldeMoyen({ employes: [{ id: 'a' }, { id: 'b' }], soldesParEmploye: { a: 24, b: 21 } })).toBe(22.5)
+    // un solde négatif en base est ramené à zéro : on n'affiche pas « −2 j restants »
+    expect(soldeMoyen({ employes: [{ id: 'a' }], soldesParEmploye: { a: -2 } })).toBe(0)
+    // un employé sans solde calculé sort de la moyenne au lieu de la fausser
+    expect(soldeMoyen({ employes: [{ id: 'a' }, { id: 'b' }], soldesParEmploye: { a: 10 } })).toBe(10)
+    // rien de lisible : `null`, et l'écran dit « — ». Plus jamais le plafond.
+    expect(soldeMoyen({ employes: [], soldesParEmploye: {} })).toBeNull()
+    expect(soldeMoyen()).toBeNull()
+    expect(soldeMoyen({ employes: [{ id: 'a' }], joursPrisParEmploye: { a: 0 }, plafond: 30 })).toBeNull()
   })
 
   it('prochainRetour : ni refusé, ni passé, le plus proche d’abord', () => {

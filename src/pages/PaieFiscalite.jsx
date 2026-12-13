@@ -1,7 +1,7 @@
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye, BookOpen } from 'lucide-react'
 import EnCheckBrandMark from '../components/EnCheckBrandMark'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import DrapeauPays from '../components/paie/DrapeauPays'
@@ -12,18 +12,19 @@ import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import PaieEntreprises from '../components/PaieEntreprises'
+import PaieGroupes from '../components/PaieGroupes'
 import ConfigurationFiscale from './ConfigurationFiscale'
 import FichesPaie from './FichesPaie'
 import './PaieAfroTech.css'
 import './PaieWorkspace.css'
 
 export const PAIE_SECTIONS = [
-  { id: 'bulletins', label: 'Bulletins', icon: FileText, tabs: [['preparation', 'Préparation'], ['profiles', 'Profils salariés'], ['amo', 'Couverture AMO'], ['amo-declaration', 'Déclaration AMO'], ['allowances', 'Primes & retenues'], ['imports', 'Import variables'], ['preview', 'Fiches calculées']] },
+  { id: 'bulletins', label: 'Bulletins', icon: FileText, tabs: [['preparation', 'Préparation'], ['profiles', 'Profils salariés'], ['amo', 'Couverture AMO'], ['amo-declaration', 'Déclaration AMO'], ['registre', 'Registre du personnel'], ['allowances', 'Primes & retenues'], ['imports', 'Import variables'], ['preview', 'Fiches calculées']] },
   { id: 'fiscal', label: 'Fiscalité', icon: Landmark, tabs: [['pays', 'Vue d’ensemble'], ['contributions', 'Cotisations'], ['taxes', 'Barème'], ['rules', 'Règles fiscales'], ['simulation', 'Simulation']] },
   { id: 'settings', label: 'Paramètres', icon: Settings, tabs: [['settings', 'Moteur & bulletin']] },
 ]
 const LEGACY = { moteur: 'settings', apercu: 'pays', profils: 'profiles', primes: 'allowances', fiches: 'preview' }
-const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, amo: ShieldCheck, 'amo-declaration': FileText, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
+const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, amo: ShieldCheck, 'amo-declaration': FileText, registre: BookOpen, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
 export function paieAccess(enterprise, superAdmin) {
   return { fiscal: superAdmin || enterprise?.module_config_fiscale === true, bulletins: superAdmin || enterprise?.module_fiches_paie === true }
 }
@@ -153,7 +154,10 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
               d'entreprise du rail affiche en pastille. Sans lui, la barre
               retombe sur l'initiale — la leçon du 26/11 sur la page Pauses,
               où la barre montrait des lettres au lieu des logos. */
-          .select('id, name, country_code, currency, logo_url, module_config_fiscale, module_fiches_paie')
+          /*  `groupe_id` sert à l'écran « Groupes de sociétés » : sans lui, il
+              ne saurait pas quelles sociétés sont déjà rattachées et proposerait
+              un rattachement déjà fait (que la base refuserait). */
+          .select('id, name, country_code, currency, groupe_id, logo_url, module_config_fiscale, module_fiches_paie')
           .eq('is_active', true).order('name')
         if (failure) throw failure
         // Server RLS remains the authority; the local membership list only narrows the selector.
@@ -461,6 +465,7 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
           </div>}
           {access.fiscal && (visited[`${enterpriseId}:fiscal`] || fiscal) && <div hidden={!fiscal}>
             {context.admin.role === 'super_admin' && fiscal && tab === 'pays' && <PaieEntreprises entreprises={context.enterprises} entrepriseCouranteId={enterpriseId} darkMode={darkMode} onCopieEffectuee={() => setFiscalRevision(n => n + 1)}/>}
+            {fiscal && tab === 'pays' && (context.enterprises || []).length > 1 && <PaieGroupes entreprises={context.enterprises} entrepriseCouranteId={enterpriseId} darkMode={darkMode} onChange={() => setRetry(n => n + 1)}/>}
             <ConfigurationFiscale refreshVersion={fiscalRevision} integre entrepriseIdForce={enterpriseId} ongletExterne={tab === 'simulation' ? 'preview' : fiscal ? tab : 'pays'} onContextChange={() => setRetry(n => n + 1)} onBusyChange={setFiscalBusy}/>
           </div>}
         </main>

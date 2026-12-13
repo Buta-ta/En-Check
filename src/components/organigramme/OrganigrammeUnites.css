@@ -1,0 +1,66 @@
+.org-modes { display:flex; gap:var(--charte-espace-2); margin-top:var(--charte-espace-4); border-bottom:1px solid var(--charte-bordure); }
+.org-modes button { padding:var(--charte-espace-2) var(--charte-espace-3); color:var(--charte-douce); border:0; border-bottom:var(--charte-trait) solid transparent; background:transparent; font:700 var(--charte-taille-micro) var(--charte-police); cursor:pointer; }
+.org-modes button.is-active { color:var(--charte-encre); border-bottom-color:var(--charte-aplat); }
+.org-modes button:focus-visible { outline:var(--charte-trait) solid var(--charte-encre); outline-offset:2px; }
+.org-liens-complementaires { display:grid; gap:var(--charte-espace-1); margin-top:var(--charte-espace-2); }
+.org-pastille-unite, .org-pastille-lien { display:flex; align-items:center; gap:5px; padding:4px 6px; color:var(--charte-douce); background:color-mix(in srgb, var(--charte-surface2) 60%, var(--org-paper)); border-radius:var(--charte-rayon-champ); font-size:var(--charte-taille-micro); line-height:1.35; }
+.org-pastille-unite { border-left:2px solid var(--charte-aplat); }
+.org-pastille-lien { border-left:2px dashed var(--charte-texte); }
+.org-unites { display:grid; gap:var(--charte-espace-4); padding-top:var(--charte-espace-4); }
+.org-unites-intro { display:flex; align-items:center; gap:var(--charte-espace-3); padding:var(--charte-espace-3); color:var(--charte-douce); background:var(--charte-surface2); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-carte); }
+.org-unites-intro p { flex:1; margin:0; font-size:var(--charte-taille-micro); line-height:1.5; }
+.org-unites-grille { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--charte-espace-3); }
+.org-form-panneau { display:grid; align-content:start; gap:var(--charte-espace-2); padding:var(--charte-espace-3); background:var(--charte-surface); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-carte); }
+.org-form-panneau h3, .org-unites-liste h3 { display:flex; align-items:center; gap:var(--charte-espace-2); margin:0; color:var(--charte-encre); font-size:var(--charte-taille-corps); }
+.org-aide { margin:0; color:var(--charte-douce); font-size:var(--charte-taille-micro); line-height:1.45; }
+.org-niveaux { display:grid; gap:var(--charte-espace-1); margin:0; padding:0; list-style:none; }
+.org-niveaux li { display:flex; align-items:center; gap:var(--charte-espace-2); color:var(--charte-encre); font-size:var(--charte-taille-micro); }
+.org-rang { display:grid; place-items:center; width:24px; height:24px; color:var(--charte-encre); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-champ); font-family:var(--charte-mono); }
+.org-niveau-nom { flex:1; }
+.org-niveau-actions { display:inline-flex; gap:2px; margin-left:auto; }
+.org-niveau-actions button { display:grid; place-items:center; width:26px; height:26px; padding:0; color:var(--charte-encre); background:var(--charte-surface); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-champ); cursor:pointer; }
+.org-niveau-actions button:disabled { cursor:not-allowed; opacity:.45; }
+.org-niveau-actions button:focus-visible { outline:var(--charte-trait) solid var(--charte-encre); outline-offset:1px; }
+.org-edition-inline { display:flex; flex:1; gap:var(--charte-espace-1); }
+.org-edition-inline input { min-width:0; flex:1; min-height:32px; padding:0 var(--charte-espace-2); color:var(--charte-encre); background:var(--charte-surface); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-champ); font:var(--charte-taille-micro) var(--charte-police); }
+.org-edition-inline button, .org-unite-ligne .org-niveau-actions button { display:grid; place-items:center; width:28px; height:28px; padding:0; color:var(--charte-encre); background:var(--charte-surface); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-champ); cursor:pointer; }
+.org-edition-inline button:focus-visible, .org-unite-ligne .org-niveau-actions button:focus-visible { outline:var(--charte-trait) solid var(--charte-encre); outline-offset:1px; }
+.org-form-ligne { display:flex; flex-wrap:wrap; gap:var(--charte-espace-2); }
+.org-form-ligne > input, .org-form-ligne > select, .org-form-empile > input, .org-form-empile > select { min-width:0; min-height:38px; flex:1 1 130px; padding:0 var(--charte-espace-2); color:var(--charte-encre); background:var(--charte-surface); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-champ); font:var(--charte-taille-micro) var(--charte-police); }
+.org-form-ligne > input:focus-visible, .org-form-ligne > select:focus-visible, .org-form-empile > input:focus-visible, .org-form-empile > select:focus-visible { outline:var(--charte-trait) solid var(--charte-encre); outline-offset:1px; }
+.org-form-empile { display:grid; gap:var(--charte-espace-2); }
+.org-case-principale { display:flex; align-items:center; gap:var(--charte-espace-1); color:var(--charte-encre); font-size:var(--charte-taille-micro); }
+.org-unites-liste { display:grid; gap:var(--charte-espace-2); }
+.org-unites-liste h3 span { margin-left:auto; color:var(--charte-douce); font:var(--charte-taille-micro) var(--charte-mono); }
+.org-unite-ligne { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(180px,1fr) auto; align-items:center; gap:var(--charte-espace-3); padding:var(--charte-espace-2) var(--charte-espace-3); background:var(--charte-surface); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-carte); }
+.org-unite-ligne .org-membres { display:grid; grid-column:1/-1; gap:var(--charte-espace-1); margin:0; padding:var(--charte-espace-2) 0 0; border-top:1px dashed var(--charte-bordure); list-style:none; }
+.org-membres li { display:flex; justify-content:space-between; align-items:center; gap:var(--charte-espace-2); color:var(--charte-douce); font-size:var(--charte-taille-micro); }
+.org-membres button { display:grid; place-items:center; width:24px; height:24px; padding:0; color:var(--charte-encre); background:var(--charte-surface); border:1px solid var(--charte-bordure); border-radius:var(--charte-rayon-champ); cursor:pointer; }
+.org-membres button:focus-visible { outline:var(--charte-trait) solid var(--charte-encre); outline-offset:1px; }
+.org-unite-ligne > div { display:grid; gap:2px; }
+.org-unite-ligne strong { color:var(--charte-encre); font-size:var(--charte-taille-micro); }
+.org-unite-ligne > div span, .org-unite-compte, .org-unite-leads { color:var(--charte-douce); font-size:var(--charte-taille-micro); }
+.org-unite-leads { display:flex; align-items:center; gap:var(--charte-espace-1); }
+@media (max-width:760px) { .org-unites-grille { grid-template-columns:1fr; } .org-unite-ligne { grid-template-columns:1fr auto; } .org-unite-leads { grid-column:1/-1; } }
+@media (max-width:540px) { .org-affectation-form { display:grid; grid-template-columns:1fr; } .org-unites-intro { align-items:flex-start; } }
+
+.org-outils { flex-wrap: wrap; }
+.org-unites-arbre-entete { display:flex; justify-content:space-between; align-items:flex-start; gap:var(--charte-espace-3); }
+.org-unites-arbre-entete h3 { display:flex; align-items:center; gap:var(--charte-espace-2); margin:0; color:var(--charte-encre); font-size:var(--charte-taille-corps); }
+.org-unites-arbre-entete > span { color:var(--charte-douce); font:var(--charte-taille-micro) var(--charte-mono); white-space:nowrap; }
+.org-unite-arbre-canevas { overflow:auto; padding:var(--charte-espace-4) var(--charte-espace-2); background-image:radial-gradient(color-mix(in srgb, var(--charte-texte) 13%, transparent) .8px, transparent .8px); background-size:18px 18px; border-radius:var(--charte-rayon-tuile); }
+.org-unite-arbre-racines, .org-unite-arbre-enfants { display:flex; justify-content:center; align-items:flex-start; gap:var(--charte-espace-4); min-width:max-content; margin:0; padding:0; list-style:none; }
+.org-unite-arbre-branche { position:relative; display:flex; flex-direction:column; align-items:center; padding-top:var(--charte-espace-4); }
+.org-unite-arbre-racines > .org-unite-arbre-branche { padding-top:0; }
+.org-unite-arbre-carte { display:grid; gap:4px; width:220px; padding:var(--charte-espace-3); color:var(--charte-encre); background:var(--charte-surface); border:1px solid var(--charte-bordure); border-top:3px solid var(--charte-aplat); border-radius:var(--charte-rayon-carte); box-shadow:2px 2px 0 color-mix(in srgb, var(--charte-encre) 10%, transparent); }
+.org-unite-arbre-carte > span { color:var(--charte-douce); font-size:var(--charte-taille-micro); text-transform:uppercase; letter-spacing:.06em; }
+.org-unite-arbre-carte > strong { font-size:var(--charte-taille-corps); }
+.org-unite-arbre-carte > small { color:var(--charte-douce); font-size:var(--charte-taille-micro); line-height:1.4; }
+.org-unite-arbre-enfants { position:relative; gap:var(--charte-espace-3); margin-top:var(--charte-espace-4); padding-top:var(--charte-espace-3); }
+.org-unite-arbre-enfants::before { position:absolute; top:0; left:50%; width:calc(100% - 220px); height:1px; background:var(--charte-bordure); content:''; transform:translateX(-50%); }
+.org-unite-arbre-enfants > .org-unite-arbre-branche::before { position:absolute; top:0; left:50%; height:var(--charte-espace-4); border-left:1px solid var(--charte-bordure); content:''; }
+@media (max-width:760px) {
+  .org-unite-arbre-racines, .org-unite-arbre-enfants { justify-content:flex-start; }
+  .org-unite-arbre-carte { width:190px; }
+  .org-unite-arbre-enfants::before { width:calc(100% - 190px); }
+}

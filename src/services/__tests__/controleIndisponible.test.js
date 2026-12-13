@@ -134,6 +134,12 @@ describe('⏳ G7-bis — semaines en cours et à venir', () => {
     semaines,
   })
 
+  //  Variante datée : « en cours » n'a de sens que par rapport au jour même.
+  const plafondEvaluateAujourdHui = (aujourd_hui, ...semaines) => ({
+    ...plafondEvaluate(...semaines),
+    aujourd_hui,
+  })
+
   it('une semaine entièrement future n’est pas « sans dépassement »', () => {
     const etat = pourquoiControleIndisponible(
       plafondEvaluate(semaine({ a_venir: true, partielle: true, joursEchues: 0 })),
@@ -143,14 +149,20 @@ describe('⏳ G7-bis — semaines en cours et à venir', () => {
   })
 
   it('une semaine en cours dit qu’elle n’est pas terminée', () => {
+    //  ⚠️ LA SEMAINE DOIT CONTENIR « AUJOURD'HUI ». Depuis le 13/12/2026, le
+    //  module distingue trois cas — à venir, en cours, PASSÉE mal couverte — et
+    //  ne dit « pas encore terminée » que si la semaine contient le jour même.
+    //  Sans `aujourd_hui`, cette semaine d'octobre est une semaine passée que
+    //  la fenêtre couvre mal : elle n'est pas « en cours ».
     const etat = pourquoiControleIndisponible(
-      plafondEvaluate(
+      plafondEvaluateAujourdHui(
+        '2026-10-21',
         semaine({ a_venir: false, partielle: true, joursEchues: 6 }),
         semaine({ debut: '2026-10-19', fin: '2026-10-25', partielle: true, joursEchues: 6 }),
       ),
     )
     expect(etat).not.toBeNull()
-    expect(etat.raison).toMatch(/n’est pas terminée|pas terminée/i)
+    expect(etat.detail).toMatch(/n’est pas encore terminée|ne sont pas encore terminées/i)
   })
 
   it('une semaine pleinement échue et sans dépassement reste silencieuse', () => {

@@ -169,18 +169,22 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  /* DEBUG carrousel : bordure rouge pour vérifier le rendu dans le DOM */
+  border: 4px solid #ff0000;
+  background: #ffff0022;
+  min-height: 60px;
 }
 
 .e360-carrousel > button {
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--charte-rayon-pilule);
   border: var(--charte-trait) solid var(--charte-encre);
   background: var(--charte-surface);
   color: var(--charte-encre);
+  cursor: pointer;
   display: grid;
   place-items: center;
-  cursor: pointer;
   padding: 0;
   transition: background-color 140ms ease;
 }
@@ -189,14 +193,31 @@
   background: var(--charte-surface2);
 }
 
+.e360-carrousel-avec-nom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.e360-carrousel-nom-actif {
+  margin: 0;
+  font-family: var(--charte-police);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--charte-douce);
+}
+
 .e360-carrousel-avatars {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .e360-carrousel-avatar {
-  width: 38px;
-  height: 38px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--charte-rayon-pilule);
   border: var(--charte-trait) solid var(--charte-encre);
   background: var(--charte-surface);
@@ -206,6 +227,9 @@
   padding: 0;
   display: grid;
   place-items: center;
+  /* DEBUG avatar : bordure rouge pour vérifier le rendu dans le DOM */
+  border: 3px solid #ff0000;
+  background: #ff000022;
   /* 11 px / 600 : le réglage des pastilles de l'annuaire, pas un 13 px maison */
   font-family: var(--charte-police);
   font-size: var(--charte-taille-micro);
@@ -224,10 +248,11 @@
    le même feutre double que le bloc, en miniature. La photo reste la photo :
    aucun filtre, aucun retouchage (refus du 21/11). */
 .e360-carrousel-avatar.is-actif {
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
   border: var(--charte-trait) solid var(--charte-encre);
-  box-shadow: 2px 2px 0 0 var(--charte-encre);
+  box-shadow: 3px 3px 0 0 var(--charte-encre);
+  background: var(--charte-surface2);
 }
 
 /* ── boutons de la tête ───────────────────────────────────── */
@@ -282,21 +307,27 @@
 /* ── la grille bento ──────────────────────────────────────── */
 
 .e360-grille {
-  display: grid;
-  /* Deux colonnes PAR DÉFAUT — le socle honnête pour un écran de téléphone.
-     Les 3 et 4 colonnes ne viennent plus d'un `minmax` gourmand qui
-     débordait de la page (min. 1 302 px !) mais des @container finaux :
-     la largeur réelle du conteneur décide, pas la largeur de la fenêtre. */
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  /* Modèle A — colonnes indépendantes. Chaque colonne garde sa propre
+     hauteur naturelle, calée en haut, jamais étirée à la plus haute de
+     la rangée. C'est ça qui élimine le vide sous « Profil & accès »
+     quand la colonne du milieu (graphique d'activité) est plus haute.
+     En flexbox, il n'y a pas d'étirement forcé à la hauteur de la
+     rangée (contrairement à CSS Grid où align-items: stretch est le
+     défaut). Les largeurs se partagent équitablement via flex: 1 1 0
+     sur chaque .e360-col. */
   gap: 14px;
-  align-items: start;
+  align-items: flex-start;
 }
 
 .e360-col {
   display: flex;
   flex-direction: column;
+  flex: 1 1 0;
   gap: 14px;
   min-width: 0;
+  min-height: 0;
 }
 
 .e360-carte {
@@ -323,9 +354,9 @@
          `clip-path` : `clip-path` rognerait la `box-shadow`, et le feutre
          double disparaîtrait avec le coin.
        • la bande de colle est une COUCHE DE FOND, pas un pseudo-élément : elle
-         doit rester sous le texte, et les deux cartes teintées (`.e360-carte--sable`,
-         `.e360-carte-promo`) doivent garder le droit de changer la couleur du
-         papier sans effacer la bande — d'où `background-color` chez elles. */
+         doit rester sous le texte, et la carte teintée (`.e360-carte--sable`)
+         doit garder le droit de changer la couleur du papier sans effacer la
+         bande — d'où son `background-color`. */
   position: relative;
   background-color: var(--charte-surface);
   background-image: linear-gradient(
@@ -385,17 +416,6 @@
     color-mix(in srgb, var(--charte-blanc) 60%, var(--charte-surface)) 50%
   );
   pointer-events: none;
-}
-
-/* sur la note d'identité, le dos de la feuille n'est pas crème : il reprend
-   l'argile, sinon le pli se lit comme une tache */
-.e360-carte-promo::after {
-  background: linear-gradient(
-    to top left,
-    transparent 0 44%,
-    var(--charte-encre) 44% 50%,
-    color-mix(in srgb, var(--charte-blanc) 22%, var(--charte-aplat)) 50%
-  );
 }
 
 .e360-carte-titre {
@@ -651,6 +671,13 @@
   color: var(--rg-faint);
 }
 
+.e360-rythme-origine {
+  margin: -2px 0 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--rg-cuivre-texte);
+}
+
 /* ── listes à icônes (profil & accès, aujourd'hui) ────────── */
 
 .e360-liste {
@@ -758,6 +785,10 @@
 
 /* ── KPIs de l'activité ───────────────────────────────────── */
 
+.e360-carte[aria-label="Activité sur la période"] {
+  container: e360-activity / inline-size;
+}
+
 .e360-kpis {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -793,6 +824,16 @@
 .e360-kpi span {
   font-size: 11px;
   color: var(--rg-faint);
+}
+
+/* Dans une piste étroite, deux rangées gardent les cartes KPI lisibles au lieu
+   d'écraser les quatre en mini-colonnes. La largeur mesurée est celle de la
+   carte d'activité, quelle que soit la coque qui contient la fiche. */
+@container e360-activity (max-width: 420px) {
+  .e360-kpis,
+  .e360-kpis--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ── graphes en barres (à la main) ────────────────────────── */
@@ -847,7 +888,7 @@
   padding: 0 2px;
 }
 
-.e360-col {
+.e360-chart-barres > .e360-col {
   flex: 1 1 0;
   min-width: 0;
   display: flex;
@@ -1310,29 +1351,6 @@
   margin-top: 2px;
 }
 
-/* ── carte promo kente ────────────────────────────────────── */
-
-.e360-carte-promo {
-  position: relative;
-  /* `overflow: hidden` datait du motif tissé qui remplissait la note avant ; il
-     ne reste dedans qu'un seul <p>, rien à rogner. Et tant qu'il est là, il
-     rogne le coin découpé du post-it, qui déborde de 5 px hors de la carte pour
-     couper aussi l'ombre. Retiré pour ça. */
-  padding: 26px 18px;
-  text-align: center;
-}
-
-
-.e360-promo-texte {
-  position: relative;
-  margin: 0;
-  font-family: var(--charte-police);
-  font-size: 19px;
-  line-height: 1.35;
-  font-weight: 600;
-  color: var(--rg-ink);
-}
-
 /* ── états : erreur, vide ───────────────────────────────────
    Le chargement, lui, est passé sur la scène de l'annuaire
    (EmployesLoadingScreen) : plus de point pulsant ici. */
@@ -1474,25 +1492,6 @@
 .e360-carte--sable,
 .e360-stat {
   background-color: var(--charte-surface2);
-}
-
-/* la note d'identité, en argile pleine : `--charte-aplat`, la seule surface
-   remplie que la charte admet. Plus de motif tissé derrière, plus de Georgia
-   sur la phrase. */
-.e360-carte-promo {
-  background-color: var(--charte-aplat);
-  border-color: var(--charte-encre);
-  text-align: left;
-  padding: var(--charte-espace-4);
-}
-
-.e360-promo-texte {
-  margin: 0;
-  font-family: var(--charte-police);
-  font-size: var(--charte-taille-corps);
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--charte-blanc);
 }
 
 /* la photo, puis le sur-titre, puis le nom, puis la ligne du matricule :
@@ -1643,10 +1642,6 @@
 /* une colonne, la tête respire, les actions prennent le rang ; le carrousel
    des collègues est caché faute de place pour son centrage */
 @container fiche (max-width: 700px) {
-  .e360-grille {
-    grid-template-columns: 1fr;
-  }
-
   .e360-tete {
     flex-wrap: wrap;
   }
@@ -1694,23 +1689,10 @@
   }
 }
 
-/* trois colonnes : identité, un large milieu, une fine */
-@container fiche (min-width: 1021px) and (max-width: 1159px) {
-  .e360-grille {
-    grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.35fr) minmax(230px, 0.9fr);
-  }
-}
-
-/* quatre colonnes, la disposition aimée — mais à des largeurs qui TENENT :
-   le total des minimums fait 1 112 px (pistes 250+330+240+240 + trois trous
-   de 14), contre 1 290 + 42 avant — d'où le défilement horizontal sur un
-   1 456 ordinaire. Le seuil est pris à 1 160, pas au plus juste : la marge
-   de 48 px absorbe les arrondis sans jamais rouvrir le débordement. */
-@container fiche (min-width: 1160px) {
-  .e360-grille {
-    grid-template-columns: minmax(250px, 320px) minmax(330px, 1.3fr) minmax(240px, 1fr) minmax(240px, 1fr);
-  }
-}
+/* Les largeurs des colonnes sont gérées par flex: 1 1 0 sur .e360-col
+   (largeurs égales automatiques : 50% / 33% / 25% selon le nombre de
+   colonnes). Pas de grid-template-columns ici : en flexbox, chaque
+   colonne garde sa propre hauteur naturelle. */
 
 /* ── alerte hebdomadaire ────────────────────────────────────────────────
    Une carte qui n'existe que si l'entreprise a coché « m'alerter » ET qu'une
@@ -1765,33 +1747,152 @@
   color: var(--charte-douce);
 }
 
-/*  🧭 « Contrôle indisponible » (G7 / V-B3) — une ligne, pas une alerte.
-    Elle remplace le silence de la carte d'alerte quand aucun seuil n'a été
-    choisi, pour que ce silence ne se lise pas comme une conformité.
-    Aucune couleur d'alerte ici : ce n'est pas un incident, c'est un état de
-    connaissance. Le mot est écrit en toutes lettres (`en mots, jamais la
-    couleur seule`). */
+/* Même contour, coin plié et ombre que les cartes voisines (.e360-carte).
+   Le badge décrit une connaissance, pas une urgence. */
 .e360-controle-indisponible {
-  display: flex;
-  align-items: baseline;
+  min-width: 0;
+  color: var(--charte-encre);
+  line-height: 1.5;
+}
+
+.e360-controle-indisponible .e360-carte-titre {
   flex-wrap: wrap;
   gap: var(--charte-espace-2);
-  margin: 0 0 var(--charte-espace-3);
-  padding: var(--charte-espace-2) var(--charte-espace-3);
-  border: 1px dashed var(--charte-bordure);
-  border-radius: var(--charte-rayon-champ);
-  color: var(--charte-douce);
-  font-size: var(--charte-taille-micro);
-  line-height: 1.45;
 }
 
 .e360-controle-indisponible-mot {
-  color: var(--charte-encre);
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
 }
 
-.e360-controle-indisponible-raison {
-  flex: 1 1 14ch;
+.e360-controle-indisponible-mot svg { flex: none; }
+
+.e360-controle-badge {
+  border: 1px solid var(--charte-encre);
+  padding: 2px 6px;
+  color: var(--charte-encre);
+  font-size: 10px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.e360-controle-regle {
+  margin: 0 0 var(--charte-espace-3);
+  font-size: 12px;
+}
+
+.e360-controle-situation {
+  border-left: 3px solid var(--charte-encre);
+  padding-left: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-3);
+}
+
+.e360-controle-periode {
+  margin: 0 0 var(--charte-espace-1);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.e360-controle-indisponible-resume {
+  margin: 0;
+  font-size: 13px;
+}
+
+
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ⏰ ROUGE 6 — LES ÉCHÉANCES DU CONTRAT
+   ═══════════════════════════════════════════════════════════════════════════
+   ⚠️ La teinte DOUBLE le mot, elle ne le remplace pas (D-009). Le libellé de
+      l'état est toujours écrit dans la ligne (« Passée », « Proche »…).
+   ⚠️ Aucune valeur en dur : les couleurs viennent des tokens.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.e360-echeances li[data-ton='manque'] .e360-echeance-etat,
+.e360-echeances li[data-ton='manque'] .e360-echeance-article {
+  color: var(--charte-erreur);
+}
+
+.e360-echeances li[data-ton='attention'] .e360-echeance-etat {
+  color: var(--charte-alerte);
+}
+
+.e360-echeance-etat {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.e360-echeance-texte {
+  display: block;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.e360-echeance-article {
+  display: block;
+  font-size: var(--charte-taille-micro);
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.e360-controle-echeance { color: var(--charte-encre); }
+
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * 🔎 « EN SAVOIR PLUS » — le repli générique
+ *
+ * Le détail passe dessous, aligné sur le texte qu'il complète. La puce
+ * triangulaire (chevron) tourne à l'ouverture : c'est le seul mouvement,
+ * et il sert à dire que quelque chose s'est ouvert sous le curseur.
+ * ────────────────────────────────────────────────────────────────────────── */
+.sav-plus {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.sav-plus-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  list-style: none;
+  cursor: pointer;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+
+.sav-plus-resume::-webkit-details-marker { display: none; }
+
+.sav-plus-resume:hover,
+.sav-plus-resume:focus-visible { color: var(--charte-encre); }
+
+.sav-plus-chevron {
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.sav-plus[open] > .sav-plus-resume .sav-plus-chevron {
+  transform: rotate(180deg);
+}
+
+.sav-plus-texte {
+  display: grid;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-2) 0 0;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.5;
+}
+
+.sav-plus-texte p { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sav-plus-chevron { transition: none; }
+
 }

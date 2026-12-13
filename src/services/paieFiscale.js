@@ -111,8 +111,25 @@ export async function copierConfigurationFiscale(sourceId, cibleId) {
       return { success: false, error: 'L’entreprise source n’a rien à copier' }
     }
 
+    /*  🏷️ COPIER D'UNE ENTREPRISE À L'AUTRE N'EST PAS COPIER DU PAYS.
+        `origine = 'pays'` veut dire « je peux l'effacer au changement de pays,
+        sans perte : la source est le pays ». Une ligne recopiée depuis une
+        AUTRE entreprise n'a pas cette source-là. Si on la laissait en 'pays',
+        la cible perdrait la copie au prochain déménagement — et inversement,
+        si la source avait personnalisé la ligne, la cible hériterait d'une
+        prétention de pays que le trigger refuserait (code absent du modèle).
+        On marque donc 'personnalisee' : la cible répond de ce qu'elle a copié.
+
+        ⚠️ On garde `valeur_pays` : elle dit de quoi la copie s'écarte. */
+    const origineCopiee = (ligne) => ({
+      ...ligne,
+      origine: 'personnalisee',
+      valeur_pays: ligne.valeur_pays ?? null,
+    })
+
     await remplacerConfigurationFiscale(cibleId, {
-      contributions: cotisations, taxBrackets: tranches,
+      contributions: cotisations.map(origineCopiee),
+      taxBrackets: tranches.map(origineCopiee),
       rules: sourceReglages.data?.custom_tax_rules || {},
     })
 

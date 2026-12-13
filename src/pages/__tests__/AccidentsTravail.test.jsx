@@ -1,0 +1,202 @@
+// @vitest-environment jsdom
+/**
+ * L'ÉCRAN DES ACCIDENTS DU TRAVAIL — ce qu'il affiche, et ce qu'il refuse
+ *
+ * ⚠️ Les tests du module (registreAccidents.test.js) prouvent que le délai est
+ *    juste. Ils ne prouvent PAS que l'écran le rend tel quel :
+ *
+ *      · l'écran pourrait calculer « à l'heure » un accident sans date
+ *        d'information — c'est le pire des deux, parce que ça rassure ;
+ *      · l'écran pourrait afficher un seul destinataire là où la loi en nomme
+ *        deux ;
+ *      · l'écran pourrait présenter le registre congolais comme jugé.
+ *
+ *    ⚠️ Et pas de `act` : mesuré le 24/10 sur cet écran comme sur la
+ *    déclaration, `act` ne rend pas la main avec des effets en chaîne.
+ *    `vi.waitFor` sonde le DOM, ce que l'utilisateur verrait.
+ */
+
+import React from 'react'
+import { createRoot } from 'react-dom/client'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+let pays = 'BJ'
+const countryCodeCourant = () => pays
+
+const EMPLOYES = () => [
+  { id: 's1', first_name: 'Hippo', last_name: 'BIYOKILA', matricule: 'M1', is_active: true },
+  { id: 's2', first_name: 'Emma', last_name: 'BAYLE', matricule: 'M2', is_active: true },
+]
+
+/** Un accident déclaré à la CNSS seulement, 2 h après l'échéance. */
+function accidentsCourants() {
+  const base = new Date()
+  const informe = new Date(base.getTime() - 50 * 3600 * 1000)
+  const survenu = new Date(informe.getTime() - 3600 * 1000)
+  return [
+    {
+      id: 'a1',
+      employee_id: 's1',
+      survenu_le: survenu.toISOString(),
+      informe_le: informe.toISOString(),
+      nature: 'chute',
+      circonstances: null,
+      gravite: 'avec_arret',
+      arret_jours: 5,
+      temoins: null,
+      declaration_inspection_le: null,
+      declaration_cnss_le: new Date(informe.getTime() + 51 * 3600 * 1000).toISOString(),
+      statut: 'ouvert',
+    },
+    {
+      id: 'a2',
+      employee_id: 's2',
+      survenu_le: survenu.toISOString(),
+      informe_le: null,
+      nature: 'coupure',
+      circonstances: null,
+      gravite: 'sans_arret',
+      arret_jours: null,
+      temoins: null,
+      declaration_inspection_le: null,
+      declaration_cnss_le: null,
+      statut: 'ouvert',
+    },
+  ]
+}
+
+vi.mock('../../lib/supabase', () => ({
+  supabase: {
+    from: (t) => {
+      const nom = String(t)
+      const donnees = () => {
+        if (nom === 'enterprises') {
+          return [{
+            id: 'ent-1', name: 'EN-NOUS', currency: 'XOF', logo_url: null,
+            country_code: countryCodeCourant(),
+          }]
+        }
+        if (nom === 'employees') return EMPLOYES()
+        if (nom === 'work_accidents') return accidentsCourants()
+        return []
+      }
+      const r = () => ({ data: donnees(), error: null })
+      const c = {
+        select: () => c, eq: () => c, gte: () => c, lte: () => c,
+        order: () => Promise.resolve(r()), or: () => c, limit: () => c,
+        single: () => Promise.resolve(r()), maybeSingle: () => Promise.resolve(r()),
+        insert: () => Promise.resolve(r()), update: () => c,
+        then: (ok, ko) => Promise.resolve(r()).then(ok, ko),
+        catch: (ko) => Promise.resolve(r()).catch(ko),
+      }
+      return c
+    },
+  },
+}))
+vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false, toggleTheme: () => {} }) }))
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => () => {},
+  Link: ({ children }) => <span>{children}</span>,
+}))
+vi.mock('../../components/coque/CoqueAdmin', () => ({ default: ({ children }) => <div>{children}</div> }))
+vi.mock('../../components/coque/SidebarUnique', () => ({ default: () => null }))
+vi.mock('../../components/coque/sectionsNavAdmin', () => ({ sectionsNavAdmin: () => [] }))
+vi.mock('react-hot-toast', () => ({ default: { success: () => {}, error: () => {} } }))
+
+import AccidentsTravail from '../AccidentsTravail'
+
+let host, root
+
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  pays = 'BJ'
+  localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', enterprise_id: 'ent-1' }))
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(() => {
+  root.unmount()
+  host.remove()
+  localStorage.clear()
+})
+
+const N = (t) => String(t ?? '').replace(/[\u00a0\u202f\u2009]/g, ' ')
+const texte = () => N(host.textContent || '')
+
+async function monter({ signal = /BIYOKILA/ } = {}) {
+  root.render(<AccidentsTravail />)
+  await vi.waitFor(() => {
+    expect(host.textContent || '').toMatch(signal)
+  }, { timeout: 4000, interval: 25 })
+}
+
+describe('1. Le délai vient du pays, et il est affiché', () => {
+  it('annonce 48 h pour le Bénin', async () => {
+    await monter()
+    expect(texte()).toMatch(/délai de\s*48 h/)
+  })
+
+  it('nomme les DEUX destinataires, et dit qu’ils sont simultanés', async () => {
+    await monter()
+    //  ⚠️ Les libellés sont ceux de la FICHE, pas ceux que j'attendais :
+    //     « Inspecteur du travail du ressort » et « Caisse nationale de
+    //     sécurité sociale ». Si l'écran les avait réécrits, ce test le
+    //     verrait — et c'est exactement ce qu'on veut garder.
+    expect(texte()).toContain('Inspecteur du travail du ressort')
+    expect(texte()).toContain('Caisse nationale de sécurité sociale')
+    expect(texte()).toMatch(/simultané/i)
+  })
+})
+
+describe('2. Un retard est nommé, jamais arrondi', () => {
+  it('dit « hors délai » pour la déclaration à 51 h', async () => {
+    await monter()
+    expect(texte()).toMatch(/hors délai/i)
+  })
+
+  it('dit que le retard est acquis et se documente', async () => {
+    await monter()
+    expect(texte()).toMatch(/retard est acquis/i)
+    expect(texte()).toMatch(/il se documente/i)
+  })
+})
+
+describe('3. Sans date d’information, on ne rassure pas', () => {
+  it('le second accident est « délai inconnu », pas « à l’heure »', async () => {
+    await monter()
+    expect(texte()).toMatch(/délai inconnu/i)
+  })
+
+  it('le motif est affiché : le déclencheur manque', async () => {
+    await monter()
+    expect(texte()).toMatch(/n'est pas renseigné/)
+  })
+})
+
+describe('4. Le Congo tient son registre, mais ne juge rien', () => {
+  it('le dit explicitement', async () => {
+    pays = 'CG'
+    await monter()
+    expect(texte()).toMatch(/aucun jugement de délai/i)
+  })
+
+  it('n’affiche pas de délai chiffré', async () => {
+    pays = 'CG'
+    await monter()
+    expect(texte()).not.toMatch(/délai de\s*48 h/)
+  })
+})
+
+describe('5. Les mentions du document viennent de la fiche', () => {
+  it('cite la loi 98-019 sans la coder en dur dans l’écran', async () => {
+    await monter()
+    expect(texte()).toContain('98-019')
+  })
+
+  it('dit que le document n’est PAS un formulaire officiel', async () => {
+    await monter()
+    expect(texte()).toMatch(/PAS un formulaire/i)
+  })
+})

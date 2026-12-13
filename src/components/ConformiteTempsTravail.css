@@ -1,0 +1,27 @@
+.conformite-temps { margin: 0 0 1.25rem; display: grid; gap: .75rem; }
+.conformite-temps__bloc { border-radius: 10px; padding: .75rem 1rem; border: 1px solid transparent; }
+.conformite-temps__titre { display: flex; align-items: center; gap: .5rem; }
+.conformite-temps__corps { margin-top: .25rem; font-size: .9rem; }
+.conformite-temps__pays { opacity: .7; font-size: .8rem; }
+.conformite-temps .ton-ok { background: #ecfdf5; border-color: #10b981; color: #065f46; }
+.conformite-temps .ton-alerte { background: #fef2f2; border-color: #ef4444; color: #991b1b; }
+.conformite-temps .ton-inconnu { background: #fffbeb; border-color: #f59e0b; color: #92400e; }
+.conformite-temps .ton-neutre { background: #f3f4f6; border-color: #d1d5db; color: #374151; }
+.conformite-temps__table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.conformite-temps__table th,
+.conformite-temps__table td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+.conformite-temps__table th { font-weight: 600; opacity: .75; }
+.conformite-temps__table .ligne-infraction { background: #fef2f2; }
+.conformite-temps__table .ligne-favorable { background: #f0fdf4; }
+.conformite-temps__article { opacity: .65; }
+.conformite-temps__non-fixe { font-size: .85rem; }
+.conformite-temps__non-fixe summary { cursor: pointer; display: flex; align-items: center; gap: .35rem; }
+.conformite-temps__non-fixe ul { margin: .5rem 0 0 1.2rem; display: grid; gap: .35rem; }
+.conformite-temps__preuve { font-size: .78rem; opacity: .65; margin: 0; }
+.conformite-temps__plafonds { font-size: .85rem; display: grid; gap: .35rem; }
+.conformite-temps__plafonds p { margin: 0; }
+.conformite-temps__plafonds .plafond-souple { color: #92400e; }
+.conformite-temps__plafonds .plafond-dur { color: #991b1b; }
+.conformite-temps__ecarts { border-left: 3px solid #f59e0b; padding-left: .75rem; font-size: .85rem; display: grid; gap: .35rem; }
+.conformite-temps__ecarts p { margin: 0; }
+.conformite-temps__ecarts .ecarts-titre { font-size: .82rem; opacity: .8; margin-bottom: .25rem; }

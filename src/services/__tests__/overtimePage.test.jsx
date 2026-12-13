@@ -20,6 +20,10 @@ const mocks = vi.hoisted(() => ({
     id: 'ent',
     name: 'Usine Sokale',
     code: 'SOK',
+    /*  🚧 ROUND 185 — le pays n'est pas décoratif : il porte le plafond
+          journalier (12 h au Bénin, art. 146). Sans lui, la section « Plafond
+          journalier » n'affiche pas de champ et le test ne prouve rien. */
+    country_code: 'BJ',
     logo_url:
       'https://exemple.supabase.co/storage/v1/object/public/photos/sokale.png',
     module_heures_supplementaires: true,
@@ -237,10 +241,18 @@ it('preserves draft on save failure and makes the rules explanations collapsible
   await click('Règles de calcul')
   expect(host.querySelector('dialog[open]')).toBeTruthy()
   expect(host.querySelectorAll('dialog .ec-cultural-band')).toHaveLength(2)
-  expect(host.querySelectorAll('dialog .ot-rules-section')).toHaveLength(4)
+  /*  🚧 ROUND 185 — CINQ SECTIONS, ET L'ORDRE COMPTE.
+      ⚠️ Le plafond journalier est passé en PREMIÈRE section, avant le
+         déclenchement : ce sont deux notions que le produit confondait, et
+         l'ordre les sépare visuellement. Une journée au-delà du plafond n'est
+         pas « plus d'heures sup », c'est une journée hors cadre légal. */
+  expect(host.querySelectorAll('dialog .ot-rules-section')).toHaveLength(5)
+  expect(
+    host.querySelectorAll('.ot-rules-section')[0].querySelector('#ot-plafond_journalier_heures'),
+  ).toBeTruthy()
   expect(
     host
-      .querySelectorAll('.ot-rules-section')[2]
+      .querySelectorAll('.ot-rules-section')[3]
       .querySelector('#ot-rate_sunday'),
   ).toBeTruthy()
   //  ⏰ Seuil et alerte : deux objets distincts, dans leur propre section.
@@ -343,7 +355,9 @@ it('dit que le contrôle n’est pas fait quand aucun seuil n’est choisi', asy
     await mount()
     const ligne = host.querySelector('.ot-controle-indisponible')
     expect(ligne).toBeTruthy()
-    expect(ligne.textContent).toContain('Contrôle indisponible')
+    //  Le titre nomme l'objet depuis le 13/12/2026 (retour du responsable :
+    //  « contrôle indisponible », on ne comprend pas de quoi il s'agit).
+    expect(ligne.textContent).toContain('Heures supplémentaires')
     expect(ligne.textContent).toMatch(/Aucun seuil hebdomadaire choisi/)
     //  Et ce n'est PAS une alerte au sens des lecteurs d'écran.
     expect(ligne.getAttribute('role')).toBe('status')

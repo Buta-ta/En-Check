@@ -6,15 +6,37 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 
 const page = readFileSync('src/pages/Employee360.jsx', 'utf8')
+const etapes = readFileSync('src/constants/employee360LoadingSteps.js', 'utf8')
 const ecran = readFileSync('src/components/EmployesLoadingScreen.jsx', 'utf8')
 
 const nomsSuivis = [...page.matchAll(/suivre\(\s*'([a-zA-Z]+)'/g)].map((m) => m[1])
-const blocGroupes = page.slice(
-  page.indexOf('export const ETAPES_CHARGEMENT_FICHE'),
-  page.indexOf('const NOMBRE_REQUETES_FICHE'),
-)
-const nomsGroupes = [...blocGroupes.matchAll(/requetes: \[([^\]]+)\]/g)]
+const nomsGroupes = [...etapes.matchAll(/requetes: \[([^\]]+)\]/g)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean))
+
+describe('Fiche employé — cohérence des données des cartes', () => {
+  it('charge les absences qui chevauchent la période, même si elles ont commencé avant', () => {
+    const debutRequete = page.indexOf(".from('absences')")
+    const finRequete = page.indexOf(".from('encheck_pauses')", debutRequete)
+    const requete = page.slice(debutRequete, finRequete)
+    expect(requete).toContain(".lte('start_date', dateDuJour)")
+    expect(requete).toContain('.or(`end_date.is.null,end_date.gte.${anneeDebut}`)')
+    expect(requete).not.toContain(".gte('start_date', anneeDebut)")
+    expect(requete).not.toContain(".lte('end_date', dateDuJour)")
+  })
+})
+
+describe('Fiche employé — origine du planning affiché', () => {
+  it('affiche l’origine du planning du jour sans reprendre un autre jour du mois', () => {
+    expect(page).toContain('const plansEmployeParJour = __internal.construirePlanningsParJour({')
+    expect(page).toContain('includeDefaultSchedule: false')
+    expect(page).toContain('planningCustomDefaults: true')
+    expect(page).toContain('onlyScheduledWorkdays: true')
+    expect(page).toContain('const planRythme = plansEmployeParJour[dateDuJour] || null')
+    expect(page).toContain('d.rythme.sourceLibelle')
+    expect(page).toContain('Aucun planning attribué à cet employé aujourd’hui.')
+    expect(page).toContain("const planPersonnalise = planRythme?.sourcePlanning === 'personnalise'")
+  })
+})
 
 describe('Fiche employé — écran de chargement sur la progression réelle', () => {
   it('remplace le point pulsant par la scène de l’annuaire', () => {

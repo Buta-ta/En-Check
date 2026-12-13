@@ -6,9 +6,9 @@ import useEmployeePayslipIndicators from '../hooks/useEmployeePayslipIndicators'
 // Sections repliables, date embauche, CNPS, catégorie...
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Footprints, Users, Plus, ArrowLeft, Search, Edit, Trash2, X, Save,
   Eye, EyeOff, Camera, Upload, QrCode, Clock, Share2, AlertTriangle,
@@ -43,7 +43,11 @@ import { KenteWovenTapestrySvg } from '../components/AfroCulturalSvg'
 import EquipesVue from '../components/equipes/EquipesVue'
 import { getTeams } from '../services/teamService'
 import { getTasks, TASK_STATUS } from '../services/taskService'
+import { useVocabulaireEmploye } from '../hooks/useVocabulaireEmploye'
+import { libellesEmploye, motAuPluriel } from '../services/vocabulaireEmploye'
 import TachesVue from '../components/taches/TachesVue'
+import OrganigrammeModal from '../components/organigramme/OrganigrammeModal'
+import EnterpriseHrVaultModal from '../components/EnterpriseHrVaultModal'
 import '../components/zoulou/zoulou.css'
 import '../pages/Dashboard.css'
 import './EmployesRefonte.css'
@@ -139,9 +143,6 @@ function nombreLisible(valeur) {
   if (Math.abs(n) < 0.05) return null
   return n.toFixed(1).replace(/\.0$/, '').replace('.', ',')
 }
-
-const pourcent = (morceau, total) =>
-  (total > 0 ? `${Math.round((morceau / total) * 100)} %` : '—')
 
 // ═══════════════════════════════════════════════════════════
 // COMPOSANT SECTION REPLIABLE
@@ -379,6 +380,15 @@ export default function Employes() {
   //  personne : sans cela, on perdait son fuseau et sa devise — et la
   //  semaine comme le coût se calculaient avec les réglages d'une autre.
   const [entreprises, setEntreprises] = useState([])
+  /**
+   * LE PAYS DE L'ENTREPRISE — et pas « le Bénin ».
+   *
+   * ⚠️ L'écran écrivait les articles du code béninois en dur dans son
+   *    message d'erreur. Le jour où une entreprise est congolaise, ce texte
+   *    devient faux : il cite des articles qui ne la régissent pas.
+   *    `eligibilite()` lit la fiche du pays et rend le bon texte — ou dit
+   *    qu'il n'y a pas de règle.
+   */
   const [plannings, setPlannings] = useState([])
   // Le bouton du titre déclenche la création dans la vue affichée.
   const [signalCreationEquipe, setSignalCreationEquipe] = useState(0)
@@ -401,6 +411,8 @@ export default function Employes() {
 
 
   const [showModal, setShowModal] = useState(false)
+  //  Même état que `showModal`, mais il dit COMMENT la fiche s'est ouverte.
+  const [liaisonALOuverture, setLiaisonALOuverture] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showBadge, setShowBadge] = useState(false)
   const [showScheduleModal, setShowScheduleModal] = useState(false)
@@ -409,14 +421,10 @@ export default function Employes() {
   const [employeeToDelete, setEmployeeToDelete] = useState(null)
   const [badgeEmployee, setBadgeEmployee] = useState(null)
   const [selectedEmployeeForSchedule, setSelectedEmployeeForSchedule] = useState(null)
-
-  const [showPin, setShowPin] = useState(false)
-  const [uploading, setUploading] = useState(false)
+  const [organigrammeModal, setOrganigrammeModal] = useState(null)
+  const [hrVaultOpen, setHrVaultOpen] = useState(false)
 
   const [moduleTaches, setModuleTaches] = useState(false)
-  const [modulePlanning, setModulePlanning] = useState(false)
-  const [moduleQRCode, setModuleQRCode] = useState(false)
-
   const [showPasswordModal, setShowPasswordModal] = useState(false)
   const [selectedEmployeeForPassword, setSelectedEmployeeForPassword] = useState(null)
   // l'employé dont on prépare l'envoi des horaires
@@ -424,8 +432,12 @@ export default function Employes() {
 
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const fileInputRef = useRef(null)
-
+  useEffect(() => {
+    const entrepriseDemandee = searchParams.get('entreprise')
+    if (entrepriseDemandee && entrepriseDemandee !== selectedEnterpriseFilter) {
+      setSelectedEnterpriseFilter(entrepriseDemandee)
+    }
+  }, [searchParams, selectedEnterpriseFilter])
   const joursSemaine = [
     { id: 1, nom: 'Lundi', court: 'Lun' },
     { id: 2, nom: 'Mardi', court: 'Mar' },
@@ -435,38 +447,6 @@ export default function Employes() {
     { id: 6, nom: 'Samedi', court: 'Sam' },
     { id: 7, nom: 'Dimanche', court: 'Dim' },
   ]
-
-  const [formData, setFormData] = useState({
-    enterprise_id: '',
-    matricule: '',
-    first_name: '',
-    last_name: '',
-    email: '',
-    phone: '',
-    department: '',
-    position: '',
-    pin: '',
-    machine_pin: '',
-    photo_url: '',
-    // Nouveaux champs personnels
-    date_of_birth: '',
-    place_of_birth: '',
-    nationality: '',
-    gender: '',
-    marital_status: '',
-    dependents_count: 0,
-    national_id_number: '',
-    // Nouveaux champs professionnels
-    hire_date: '',
-    contract_type: '',
-    contract_end_date: '',
-    professional_category: '',
-    echelon: '',
-    classification: '',
-    // Nouveaux champs sociaux
-    cnps_number: '',
-    tax_id_number: '',
-  })
 
   const [scheduleFormData, setScheduleFormData] = useState({
     schedule_id: '',
@@ -478,9 +458,6 @@ export default function Employes() {
     custom_has_break: true,
     custom_work_days: [1, 2, 3, 4, 5]
   })
-
-  const [photoPreview, setPhotoPreview] = useState(null)
-  const [photoFile, setPhotoFile] = useState(null)
 
   useEffect(() => {
     const adminData = localStorage.getItem('admin')
@@ -562,7 +539,7 @@ export default function Employes() {
     if (!motDePasse || motDePasse.length < 6) {
       return { ok: false, message: 'Le mot de passe doit contenir au moins 6 caractères.' }
     }
-    if (!employe) return { ok: false, message: 'Aucun employé sélectionné.' }
+    if (!employe) return { ok: false, message: vocabulaire ? 'Aucune personne sélectionnée.' : 'Aucun employé sélectionné.' }
     try {
       // ═══════════════════════════════════════════════════════════
       // 06.B.4 — LE MOT DE PASSE EST VÉRIFIÉ PAR SUPABASE, PAS ICI
@@ -596,7 +573,7 @@ export default function Employes() {
         if (error) throw error
         if (data && data.ok === false) throw new Error(data.message || 'Refus de la base')
         toast.success(
-          `Compte créé pour ${employe.first_name} — il se connecte avec son matricule ${employe.matricule || ''} et ce mot de passe.`,
+          `Compte créé pour ${employe.first_name} — la connexion se fait avec le matricule ${employe.matricule || ''} et ce mot de passe.`,
           { duration: 10000 }
         )
       }
@@ -682,7 +659,6 @@ export default function Employes() {
       setProgressionChargement(80)
 
       let modulePlanningActif = false
-      let moduleQRCodeActif = false
 
       // ⚠️ SUPER-ADMIN : on charge TOUJOURS la liste complète, même quand une
       // entreprise est déjà choisie. Avant, `&& !targetEnterpriseId` faisait
@@ -693,25 +669,21 @@ export default function Employes() {
       if (isSuperAdmin) {
         const { data: entreprisesData } = await supabase
           .from('enterprises')
-          .select('id, name, code, logo_url, primary_color, is_active')
+          .select('id, name, code, logo_url, primary_color, is_active, country_code')
           .eq('is_active', true)
           .order('name')
         setEntreprises(entreprisesData || [])
         modulePlanningActif = true
-        moduleQRCodeActif = true
         setModuleTaches(true)
       } else if (targetEnterpriseId) {
         const { data: entrepriseData } = await supabase.from('enterprises').select('*').eq('id', targetEnterpriseId).single()
         setEntreprises(entrepriseData ? [entrepriseData] : [])
         if (entrepriseData) {
           modulePlanningActif = entrepriseData.module_planning || false
-          moduleQRCodeActif = entrepriseData.module_qr_scanner || false
           setModuleTaches(Boolean(entrepriseData.module_taches))
         }
       }
 
-      setModulePlanning(modulePlanningActif)
-      setModuleQRCode(moduleQRCodeActif)
       setEtapeChargement(4)
       setProgressionChargement(95)
 
@@ -863,225 +835,47 @@ export default function Employes() {
     }
   }
 
-  const hasherPin = async (pin) => {
-    const sel = 'EnCheck_2024_Secure'
-    const contenu = `${sel}${pin}${sel}`
-    const encoder = new TextEncoder()
-    const data = encoder.encode(contenu)
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-    const hashArray = Array.from(new Uint8Array(hashBuffer))
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
-  }
-
-  const genererMatricule = async (enterpriseId) => {
-    const entreprise = entreprises.find(e => e.id === enterpriseId)
-    if (!entreprise) return ''
-    const prefix = entreprise.matricule_prefix || 'EMP'
-    const { count } = await supabase.from('employees').select('*', { count: 'exact', head: true }).eq('enterprise_id', enterpriseId)
-    const numero = ((count || 0) + 1).toString().padStart(4, '0')
-    return `${prefix}-${numero}`
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // PHOTO
-  // ═══════════════════════════════════════════════════════════
-
-  const handlePhotoSelect = (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (!file.type.startsWith('image/')) { toast.error('Veuillez sélectionner une image'); return }
-    if (file.size > 5 * 1024 * 1024) { toast.error("L'image est trop grande (max 5MB)"); return }
-    setPhotoFile(file)
-    const reader = new FileReader()
-    reader.onloadend = () => setPhotoPreview(reader.result)
-    reader.readAsDataURL(file)
-  }
-
-  const handleRemovePhoto = () => { setPhotoPreview(null); setPhotoFile(null); setFormData({ ...formData, photo_url: '' }) }
-
-  const uploadPhoto = async (matricule) => {
-    if (!photoFile) return null
-    setUploading(true)
-    try {
-      const extension = photoFile.name.split('.').pop()
-      const fileName = `${matricule}-${Date.now()}.${extension}`
-      const { error } = await supabase.storage.from('photos').upload(fileName, photoFile, { cacheControl: '3600', upsert: true })
-      if (error) { console.error('Erreur upload:', error); return null }
-      const { data: urlData } = supabase.storage.from('photos').getPublicUrl(fileName)
-      return urlData.publicUrl
-    } catch (error) { console.error('Erreur upload:', error); return null }
-    finally { setUploading(false) }
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // CRUD EMPLOYÉS
-  // ═══════════════════════════════════════════════════════════
-
-  const handleAdd = async () => {
-    const targetEnterpriseId = admin.selectedEnterprise?.id || admin.enterprise_id
-    const matricule = await genererMatricule(targetEnterpriseId)
-    setFormData({
-      enterprise_id: targetEnterpriseId,
-      matricule,
-      first_name: '', last_name: '', email: '', phone: '',
-      department: '', position: '', pin: '', machine_pin: '', photo_url: '',
-      date_of_birth: '', place_of_birth: '', nationality: '',
-      gender: '', marital_status: '', dependents_count: 0,
-      national_id_number: '',
-      hire_date: new Date().toISOString().split('T')[0],
-      contract_type: 'CDI', contract_end_date: '',
-      professional_category: '', echelon: '', classification: '',
-      cnps_number: '', tax_id_number: '',
-    })
+  const handleAdd = () => {
     setEditingEmployee(null)
-    setPhotoPreview(null)
-    setPhotoFile(null)
     setShowModal(true)
   }
 
   const handleEdit = (employee) => {
-    setFormData({
-      enterprise_id: employee.enterprise_id,
-      matricule: employee.matricule,
-      first_name: employee.first_name,
-      last_name: employee.last_name,
-      email: employee.email || '',
-      phone: employee.phone || '',
-      department: employee.department || '',
-      position: employee.position || '',
-      pin: '',
-      machine_pin: employee.machine_pin || '',
-      photo_url: employee.photo_url || '',
-      date_of_birth: employee.date_of_birth || '',
-      place_of_birth: employee.place_of_birth || '',
-      nationality: employee.nationality || '',
-      gender: employee.gender || '',
-      marital_status: employee.marital_status || '',
-      dependents_count: employee.dependents_count || 0,
-      national_id_number: employee.national_id_number || '',
-      hire_date: employee.hire_date || '',
-      contract_type: employee.contract_type || '',
-      contract_end_date: employee.contract_end_date || '',
-      professional_category: employee.professional_category || '',
-      echelon: employee.echelon || '',
-      classification: employee.classification || '',
-      cnps_number: employee.cnps_number || '',
-      tax_id_number: employee.tax_id_number || '',
-    })
     setEditingEmployee(employee)
-    setPhotoPreview(employee.photo_url || null)
-    setPhotoFile(null)
     setShowModal(true)
   }
 
-  const handleShowBadge = (employee) => { setBadgeEmployee(employee); setShowBadge(true) }
-
-  const handleSave = async () => {
-    try {
-      if (!formData.first_name || !formData.last_name) { toast.error('Le prénom et le nom sont obligatoires'); return }
-      if (!editingEmployee && !formData.pin) { toast.error('Le code PIN est obligatoire pour un nouvel employé'); return }
-      if (formData.pin && formData.pin.length !== 4) { toast.error('Le code PIN doit contenir 4 chiffres'); return }
-
-      let pinHash = null
-      if (formData.pin) pinHash = await hasherPin(formData.pin)
-
-      let photoUrl = formData.photo_url
-      if (photoFile) {
-        const uploadedUrl = await uploadPhoto(formData.matricule)
-        if (uploadedUrl) photoUrl = uploadedUrl
-      }
-
-      const commonData = {
-        first_name: formData.first_name,
-        last_name: formData.last_name,
-        email: formData.email || null,
-        phone: formData.phone || null,
-        department: formData.department || null,
-        position: formData.position || null,
-        photo_url: photoUrl || null,
-        // Nouveaux champs personnels
-        date_of_birth: formData.date_of_birth || null,
-        place_of_birth: formData.place_of_birth || null,
-        nationality: formData.nationality || null,
-        gender: formData.gender || null,
-        marital_status: formData.marital_status || null,
-        dependents_count: parseInt(formData.dependents_count) || 0,
-        national_id_number: formData.national_id_number || null,
-        // Nouveaux champs professionnels
-        hire_date: formData.hire_date || null,
-        contract_type: formData.contract_type || null,
-        contract_end_date: formData.contract_end_date || null,
-        professional_category: formData.professional_category || null,
-        echelon: formData.echelon || null,
-        classification: formData.classification || null,
-        // Nouveaux champs sociaux
-        cnps_number: formData.cnps_number || null,
-        tax_id_number: formData.tax_id_number || null,
-        updated_at: new Date().toISOString(),
-      }
-
-      let employeId = editingEmployee?.id || null
-
-      if (editingEmployee) {
-        const updateData = { ...commonData }
-        if (pinHash) updateData.pin_hash = pinHash
-        const { error: errMaj } = await supabase.from('employees').update(updateData).eq('id', editingEmployee.id)
-        if (errMaj) throw errMaj
-        toast.success('Employé modifié !')
-      } else {
-        const { data: cree, error: errInsert } = await supabase
-          .from('employees')
-          .insert({
-            ...commonData,
-            enterprise_id: formData.enterprise_id,
-            matricule: formData.matricule,
-            pin_hash: pinHash,
-            is_active: true,
-          })
-          .select('id')
-          .single()
-        if (errInsert) throw errInsert
-        employeId = cree?.id || null
-        toast.success('Employé ajouté !')
-      }
-
-      // ── Le numéro porté SUR la pointeuse ─────────────────────────────────
-      //  Attribué par la fonction dédiée : elle normalise la saisie
-      //  (« 0001 » et « 1 » désignent le même numéro), refuse un numéro déjà
-      //  porté par un collègue de la même entreprise, et efface le champ
-      //  lorsqu'il est vidé.
-      if (employeId) {
-        const numeroSaisi = formData.machine_pin.trim()
-        const { data: resPin, error: errPin } = await supabase.rpc('encheck_employe_pin_machine', {
-          p_employee_id: employeId,
-          p_pin: numeroSaisi,
-        })
-
-        if (errPin) {
-          console.warn('[Employés] numéro de pointeuse :', errPin.message)
-          toast.error("Le numéro de pointeuse n'a pas pu être enregistré. Réessayez depuis la fiche de l'employé.")
-        } else if (resPin?.ok === false && resPin.reason === 'numero_deja_pris') {
-          toast.error(
-            'Numéro refusé : il est déjà porté par un autre employé de cette entreprise. '
-            + 'Deux employés avec le même numéro faussent les pointages.',
-            { duration: 9000 },
-          )
-        } else if (resPin?.ok === false) {
-          console.warn('[Employés] numéro de pointeuse refusé :', resPin.reason)
-          toast.error("Le numéro de pointeuse n'a pas pu être enregistré.")
-        } else if (numeroSaisi) {
-          toast.success(`Numéro ${resPin.machine_pin} attribué sur la pointeuse.`)
-        } else {
-          toast.success('Numéro de pointeuse retiré.')
-        }
-      }
-
-      setShowModal(false)
-      setPhotoFile(null)
-      setPhotoPreview(null)
-      loadData(admin)
-    } catch (error) { console.error('Erreur sauvegarde:', error); toast.error('Erreur lors de la sauvegarde') }
+  /*  « Rattacher » depuis une carte de l'organigramme : on ouvre la fiche
+     DÉJÀ sur le panneau. Sans ce drapeau, la personne devrait rouvrir la
+     fiche puis recliquer sur le bouton liaison — deux clics pour un geste
+     qu'elle vient de demander. */
+  const ouvrirLiaison = (employee) => {
+    setEditingEmployee(employee)
+    setLiaisonALOuverture(true)
+    setShowModal(true)
   }
+
+  /*  ⚠️ CLIQUER UNE AUTRE PERSONNE DANS L'ORGANIGRAMME NE DOIT PAS FERMER
+      LE PANNEAU DE RATTACHEMENT.
+   *
+   *  Le geste naturel, quand on rattache X, est de vouloir vérifier qui est Y
+   *  avant de le choisir : on clique sa carte. La première version appelait
+   *  `ouvrirLiaison`, qui remet le drapeau à `true` et ouvre la fiche
+   *  ailleurs — on perdait le travail commencé, et l'organigramme se
+   *  refermait (constat du 13/12/2026).
+   *
+   *  Ici on change UNIQUEMENT la personne affichée : la fiche reste ouverte,
+   *  l'organigramme se referme (il a fait son office), et le panneau de
+   *  rattachement reste celui qu'on avait ouvert. */
+  const changerFicheDepuisOrganigramme = (employee) => {
+    setEditingEmployee(employee)
+    setShowModal(true)
+    //  On ne touche pas à `liaisonALOuverture` : c'est lui qui porte l'état
+    //  du panneau. Le remettre à `false` refermerait le rattachement.
+    setOrganigrammeModal(null)
+  }
+
+  const handleShowBadge = (employee) => { setBadgeEmployee(employee); setShowBadge(true) }
 
   const initiateDelete = (employee) => { setEmployeeToDelete(employee); setShowDeleteModal(true) }
 
@@ -1089,7 +883,7 @@ export default function Employes() {
     if (!employeeToDelete) return
     try {
       await supabase.from('employees').update({ is_active: false }).eq('id', employeeToDelete.id)
-      toast.success('Employé supprimé')
+      toast.success(vocabulaire ? 'Fiche supprimée' : 'Employé supprimé')
       loadData(admin)
     } catch (error) { console.error('Erreur suppression:', error); toast.error('Erreur lors de la suppression') }
     finally { setShowDeleteModal(false); setEmployeeToDelete(null) }
@@ -1174,11 +968,6 @@ export default function Employes() {
   // envoyé, et le navigateur ne peut plus « ne rien faire » en silence.
   const handleShareSchedule = (employee) => {
     setHorairesEmploye(employee)
-  }
-
-  const handleEnterpriseChange = async (enterpriseId) => {
-    const matricule = await genererMatricule(enterpriseId)
-    setFormData({ ...formData, enterprise_id: enterpriseId, matricule })
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -1305,10 +1094,39 @@ export default function Employes() {
     ? '0'
     : `${(pageAnnuaireCourante - 1) * TAILLE_PAGE_ANNUAIRE + 1}\u2013${Math.min(pageAnnuaireCourante * TAILLE_PAGE_ANNUAIRE, employesFiltres.length)}`
 
-  // L'entreprise dont on lit les équipes : celle qu'on regarde, sinon la sienne.
+  // L'entreprise des vues intégrées : celle qu'on regarde, sinon la sienne.
   const entrepriseDesVues = selectedEnterpriseFilter !== 'all'
     ? selectedEnterpriseFilter
     : (admin?.selectedEnterprise?.id || admin?.enterprise_id || null)
+
+  useEffect(() => {
+    if (searchParams.get('vue') !== 'organigramme') return
+    setOrganigrammeModal((current) => current || {
+      enterpriseId: searchParams.get('entreprise') || entrepriseDesVues,
+      initialEmployeeId: searchParams.get('configurer') && searchParams.get('configurer') !== 'true'
+        ? searchParams.get('configurer')
+        : '',
+      fromUrl: true,
+    })
+  }, [searchParams, entrepriseDesVues])
+
+  const ouvrirOrganigramme = (enterpriseId = entrepriseDesVues, employeeId = '') => {
+    setOrganigrammeModal({ enterpriseId: enterpriseId || entrepriseDesVues, initialEmployeeId: employeeId, fromUrl: false })
+  }
+  const fermerOrganigramme = () => {
+    const fromUrl = organigrammeModal?.fromUrl
+    setOrganigrammeModal(null)
+    if (fromUrl || searchParams.get('vue') === 'organigramme') setSearchParams({}, { replace: true })
+  }
+
+  /*  🗣️ LE MOT « EMPLOYÉ », TEL QUE LE CLIENT L'A RENOMMÉ (15/12).
+      Si l'onglet a été renommé depuis la barre — « Collaborateurs », « Équipe »
+      — la page emploie ce mot-là. Sinon `vocabulaire` vaut `null` et la page
+      garde ses mots d'origine, à la lettre : une entreprise qui n'a jamais
+      touché au crayon ne voit AUCUNE différence.
+      ⚠️ Les phrases sont accordées à « personne », jamais au mot choisi : c'est
+      ce qui permet à « Équipe » (féminin) de ne pas produire « Nouvel équipe ». */
+  const { vocabulaire } = useVocabulaireEmploye(entrepriseDesVues)
 
   // ── les tâches par équipe ───────────────────────────────
   // On lit les équipes de l'entreprise affichée, puis leurs tâches.
@@ -1352,26 +1170,28 @@ export default function Employes() {
 
   if (loading || !minLoadingDone) {
     return (
-      <EmployesLoadingScreen
-        darkMode={darkMode}
-        dataReady={!loading}
-        etape={etapeChargement}
-        progression={progressionChargement}
-        nomEntreprise={admin?.selectedEnterprise?.name || ''}
-        onIntroDone={() => setMinLoadingDone(true)}
-        onSkip={() => setMinLoadingDone(true)}
-      />
+      <>
+        <EmployesLoadingScreen
+          darkMode={darkMode}
+          dataReady={!loading}
+          etape={etapeChargement}
+          progression={progressionChargement}
+          nomEntreprise={admin?.selectedEnterprise?.name || ''}
+          onIntroDone={() => setMinLoadingDone(true)}
+          onSkip={() => setMinLoadingDone(true)}
+        />
+        <Outlet />
+      </>
     )
   }
 
   // ═══════════════════════════════════════════════════════════
-  // LA PAGE A TROIS VUES : ANNUAIRE · ÉQUIPES · TÂCHES
+  // LES VUES DE LA PAGE : ANNUAIRE · ÉQUIPES · TÂCHES · ORGANIGRAMME
   //
-  // L'annuaire reste la vue d'entrée. Les deux autres vues
-  // remplacent les anciennes pages /equipes et /taches, qui
-  // renvoient maintenant ici (App.jsx). L'adresse porte la vue
-  // (`?vue=equipes`), donc un lien reste partageable et le
-  // bouton « retour » du navigateur fonctionne.
+  // L'annuaire reste la vue d'entrée. Équipes et Tâches remplacent
+  // leurs anciennes pages ; l'organigramme porte son propre lien.
+  // Le paramètre `?vue=` rend chaque vue partageable et conserve
+  // le fonctionnement du bouton « retour » du navigateur.
   //
   // Si l'option « Équipes et tâches » est éteinte sur la fiche
   // de l'entreprise, ces deux vues ne sont pas proposées : on
@@ -1379,16 +1199,16 @@ export default function Employes() {
   // ═══════════════════════════════════════════════════════════
   const vueDemandee = searchParams.get('vue')
   const vueAutorisee = moduleTaches || admin?.role === 'super_admin'
-  // L'annuaire n'est plus un onglet : c'est la page elle-même.
-  // vueActive = 'equipes' | 'taches' | null (null = la liste).
-  const vueActive = vueAutorisee && (vueDemandee === 'equipes' || vueDemandee === 'taches')
-    ? vueDemandee
-    : null
+  // L'annuaire reste la page d'entrée ; les vues intégrées sont partageables
+  // via l'URL, dont l'organigramme hiérarchique.
+  const vuesDisponibles = ['organigramme', ...(vueAutorisee ? ['equipes', 'taches'] : [])]
+  // L’organigramme reste accessible par son ancienne entrée, mais n’est plus
+  // une page : son URL ouvre le modal au-dessus de l’annuaire.
+  const vueActive = vueDemandee === 'organigramme' ? null : (vuesDisponibles.includes(vueDemandee) ? vueDemandee : null)
   const changerVue = (cle) => {
     // Re-cliquer l'onglet actif rabat sur la liste.
     setSearchParams(cle === vueActive ? {} : { vue: cle }, { replace: true })
   }
-
   // ═══════════════════════════════════════════════════════════
   // LA SIDEBAR — la même navigation que le tableau de bord :
   // mêmes entrées, mêmes rubriques, mêmes garde-fous par module,
@@ -1671,10 +1491,13 @@ export default function Employes() {
           entreprises={entreprises}
           entrepriseActive={entrepriseActive}
           surEntreprise={changerEntreprise}
-          vues={vueAutorisee ? [
-            { id: 'equipes', label: 'Équipes', icon: Users },
-            { id: 'taches', label: 'Tâches', icon: ListChecks },
-          ] : null}
+          vues={[
+            ...(vueAutorisee ? [
+              { id: 'equipes', label: 'Équipes', icon: Users },
+              { id: 'taches', label: 'Tâches', icon: ListChecks },
+            ] : []),
+            { id: 'organigramme', label: 'Organigramme', icon: Network },
+          ]}
           vueActive={vueActive}
           surVue={changerVue}
         />
@@ -1710,17 +1533,27 @@ export default function Employes() {
                   <i className="empv3-entete-point" aria-hidden="true" />
                 </span>
                 <h1 className="empv3-entete-titre">
-                  Employés
+                  {/*  Le mot RENOMMÉ, à la lettre, quand il y en a un. Sinon
+                      « Employés » — le nom du produit, inchangé. */}
+                  {vocabulaire ? motAuPluriel(vocabulaire.mot) : 'Employés'}
                   {vueActive === null && (
                     <span className="empv3-entete-compte">
-                      {employes.length} employé{employes.length > 1 ? 's' : ''}
+                      {/*  ⚠️ « 12 personnes » et non « 12 collaborateurs » : le
+                          nombre et le mot choisi ne s'accordent pas ensemble
+                          quand le client tape un singulier ou un mot invariable.
+                          « personnes » est vrai dans tous les cas. */}
+                      {vocabulaire
+                        ? libellesEmploye(vocabulaire.mot, employes.length).compte
+                        : `${employes.length} employé${employes.length > 1 ? 's' : ''}`}
                     </span>
                   )}
                 </h1>
                 <p className="empv3-entete-sous">
                   {vueActive === null
                     ? `Bonjour, ${prenomAdmin} — ${jourEnClair}`
-                    : 'La page Employés, vue par vue'}
+                    : vocabulaire
+                      ? `La page ${motAuPluriel(vocabulaire.mot)}, vue par vue`
+                      : 'La page Employés, vue par vue'}
                 </p>
               </div>
 
@@ -1731,6 +1564,11 @@ export default function Employes() {
                       <CalendarDays size={12} aria-hidden="true" />
                       {jourEnClair}
                     </span>
+                  )}
+                  {vueActive === null && entrepriseActive?.id && (
+                    <button type="button" className="ch-btn-contour" onClick={() => setHrVaultOpen(true)}>
+                      <FileText size={13} aria-hidden="true" /> Documents RH
+                    </button>
                   )}
                   {vueActive === null && (
                     <button type="button" className="ch-btn-contour" onClick={exporterCsv}>
@@ -1752,7 +1590,13 @@ export default function Employes() {
                   )}
                   {vueActive === null && (
                     <button type="button" className="ch-btn-pleine" onClick={handleAdd}>
-                      <UserPlus size={13} aria-hidden="true" /> Nouvel employé
+                      {/*  ⚠️ « Ajouter une personne » et non « Nouvel employé » :
+                          « nouvel » s'accorde au masculin. Avec « Équipe »
+                          (féminin), la phrase dirait « Nouvel équipe ». On
+                          reformule pour que le genre du mot choisi n'ait plus
+                          aucune prise sur la phrase. */}
+                      <UserPlus size={13} aria-hidden="true" />{' '}
+                      {vocabulaire ? libellesEmploye(vocabulaire.mot).ajouter : 'Nouvel employé'}
                     </button>
                   )}
                 </div>
@@ -2087,7 +1931,7 @@ export default function Employes() {
                         Pointé
                       </span>
                       <span className="empv3-legende-item">
-                        <i className="empv3-case empv3-case--retard"><b className="empv3-case-plus" aria-hidden="true">+42 min</b></i>
+                        <i className="empv3-case empv3-case--retard" aria-hidden="true" />
                         Retard
                       </span>
                       <span className="empv3-legende-item">
@@ -2323,7 +2167,9 @@ export default function Employes() {
                   la recherche, puis l'état de la journée */}
               <div className="empv3-liste-tete">
                 <span className="empv3-bloc-titre">
-                  Tous les employés
+                  {vocabulaire
+                    ? libellesEmploye(vocabulaire.mot).toutesLesFiches
+                    : 'Tous les employés'}
                   <small className="empv3-bloc-compte">
                     {employesFiltres.length} sur {employes.length}
                   </small>
@@ -2367,7 +2213,9 @@ export default function Employes() {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Nom, matricule, poste, service, CNPS…"
-                    aria-label="Rechercher un employé"
+                    aria-label={vocabulaire
+                      ? libellesEmploye(vocabulaire.mot).rechercher
+                      : 'Rechercher un employé'}
                   />
                   {searchTerm && (
                     <button
@@ -2386,8 +2234,13 @@ export default function Employes() {
                 <div className="ch-message-fiche" role="status">
                   <AlertTriangle size={15} aria-hidden="true" />
                   <span>
-                    {enrollmentCounts.toMigrate} employé{enrollmentCounts.toMigrate > 1 ? 's' : ''} encore sur
-                    l'ancien portail — ouvrez <strong>Mot de passe</strong> dans leur menu pour activer
+                    {/*  ⚠️ « 3 personnes » plutôt que « 3 employés » : le mot
+                        renommé ne s'accorde pas ici avec un nombre inconnu au
+                        moment de l'écriture, et « personnes » reste vrai. */}
+                    {vocabulaire
+                      ? `${enrollmentCounts.toMigrate} personne${enrollmentCounts.toMigrate > 1 ? 's' : ''}`
+                      : `${enrollmentCounts.toMigrate} employé${enrollmentCounts.toMigrate > 1 ? 's' : ''}`}{' '}
+                    encore sur l'ancien portail — ouvrez <strong>Mot de passe</strong> dans leur menu pour activer
                     leur nouvel accès.
                   </span>
                 </div>
@@ -2397,7 +2250,11 @@ export default function Employes() {
 
               {employesFiltres.length === 0 ? (
                 <div className="empv2-vide">
-                  <h3>{employes.length === 0 ? 'Aucun employé pour l’instant' : 'Aucune personne ne correspond'}</h3>
+                  <h3>
+                    {employes.length === 0
+                      ? (vocabulaire ? libellesEmploye(vocabulaire.mot).aucune : 'Aucun employé pour l’instant')
+                      : 'Aucune personne ne correspond'}
+                  </h3>
                   <p>
                     {employes.length === 0
                       ? 'Créez la première fiche : le nom, le matricule et le poste suffisent pour commencer.'
@@ -2405,7 +2262,8 @@ export default function Employes() {
                   </p>
                   {employes.length === 0 ? (
                     <button type="button" className="ch-btn-pleine" onClick={handleAdd}>
-                      <UserPlus size={13} aria-hidden="true" /> Nouvel employé
+                      <UserPlus size={13} aria-hidden="true" />{' '}
+                      {vocabulaire ? libellesEmploye(vocabulaire.mot).ajouter : 'Nouvel employé'}
                     </button>
                   ) : (
                     <button
@@ -2520,6 +2378,7 @@ export default function Employes() {
                 : null
             }
             entreprises={entreprises}
+            employes={employes}
             defaultEnterpriseId={
               selectedEnterpriseFilter !== 'all'
                 ? selectedEnterpriseFilter
@@ -2527,11 +2386,53 @@ export default function Employes() {
             }
             isSuperAdmin={admin?.role === 'super_admin'}
             canEdit={true}
+            /*  🗣️ Le mot renommé suit jusque dans la fiche. Absent (`null`),
+                la fiche garde ses mots d'origine — c'est le cas quand elle est
+                ouverte depuis Pointages ou Pauses, qui ne l'ont pas renommée. */
+            vocabulaire={vocabulaire}
             onClose={() => {
               setShowModal(false)
               setEditingEmployee(null)
+              setLiaisonALOuverture(false)
             }}
             onSaved={() => loadData(admin)}
+            onOpenOrganigramme={ouvrirOrganigramme}
+            /*  Un clic sur une carte de l'organigramme (ouvert DEPUIS la
+               fiche) change la fiche affichée sans refermer le panneau de
+               rattachement en cours. */
+            onVoirFiche={changerFicheDepuisOrganigramme}
+            ouvreLiaison={liaisonALOuverture}
+          />
+        )}
+
+        {hrVaultOpen && entrepriseActive?.id && (
+          <EnterpriseHrVaultModal
+            key={entrepriseActive.id}
+            enterpriseId={entrepriseActive.id}
+            enterpriseName={entrepriseActive.name}
+            enterpriseCountryCode={entrepriseActive.country_code}
+            employees={employes}
+            adminId={admin?.id}
+            canDelete={admin?.role === 'super_admin'}
+            onClose={() => { setHrVaultOpen(false); loadData(admin) }}
+          />
+        )}
+
+        {organigrammeModal && (
+          <OrganigrammeModal
+            enterpriseId={organigrammeModal.enterpriseId}
+            nomEntreprise={(entreprises.find((e) => e.id === organigrammeModal.enterpriseId) || {}).name || ''}
+            employes={employes}
+            initialEmployeeId={organigrammeModal.initialEmployeeId}
+            onClose={fermerOrganigramme}
+            onEdit={handleEdit}
+            /*  Le bouton liaison d'une carte ouvre la FICHE de la personne,
+               directement sur le panneau : c'est là que le rattachement se
+               règle, avec le bouton organigramme à côté. Une seule maison
+               pour régler, une seule pour voir. */
+            onLiaison={ouvrirLiaison}
+            onVoirFiche={changerFicheDepuisOrganigramme}
+            onChanged={() => loadData(admin)}
           />
         )}
 
@@ -2542,6 +2443,7 @@ export default function Employes() {
             entrepriseName={badgeEmployee.enterprises?.name || 'En-Check'}
             entrepriseLogo={badgeEmployee.enterprises?.logo_url}
             primaryColor={badgeEmployee.enterprises?.primary_color ?? '#D4AF37'}
+            vocabulaire={vocabulaire}
             onClose={() => setShowBadge(false)}
           />
         )}
@@ -2666,6 +2568,9 @@ export default function Employes() {
             ancienSysteme={estAncienSysteme(selectedEmployeeForPassword)}
             derniereConnexion={formatDerniereConnexion(selectedEmployeeForPassword)}
             portailActif={Boolean(selectedEmployeeForPassword.employee_portal_enabled)}
+            /*  🗣️ Le mot renommé suit jusqu'ici : c'est la même personne dont
+                on parle, la cohérence ne doit pas s'arrêter à la modale. */
+            vocabulaire={vocabulaire}
             onEnregistrer={(motDePasse) => enregistrerMotDePasse(selectedEmployeeForPassword, motDePasse)}
             onBasculerPortail={handleTogglePortalAccess}
             onClose={() => setShowPasswordModal(false)}
@@ -2686,6 +2591,7 @@ export default function Employes() {
           />
         )}
       </div>
+      <Outlet />
     </>
   )
 }

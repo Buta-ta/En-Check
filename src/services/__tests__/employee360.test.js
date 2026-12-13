@@ -14,6 +14,9 @@ import {
   etatPresenceDuJour,
   joursPointesDuMois,
   joursPrevusDepuisPlans,
+  libelleTauxPresence,
+  pointagesDuJour,
+  retardsSurPeriode,
   libelleAnciennete,
   libelleJourRelatif,
   listeJoursInclusifs,
@@ -116,6 +119,16 @@ describe('joursPointesDuMois — une entrée fait la journée', () => {
   })
 })
 
+describe('pointagesDuJour — l’ordre réel des pointages', () => {
+  it('trie du plus ancien au plus récent pour choisir entrée et sortie', () => {
+    const sortie = { id: 'out', check_time: '2026-12-09T12:22:00Z', check_type: 'out' }
+    const entree = { id: 'in', check_time: '2026-12-09T11:49:00Z', check_type: 'in' }
+    expect(pointagesDuJour([sortie, entree], '2026-12-09', 'UTC')).toEqual([entree, sortie])
+    expect(etatPresenceDuJour({ firstIn: entree, lastPunch: pointagesDuJour([sortie, entree], '2026-12-09', 'UTC').at(-1) }))
+      .toMatchObject({ state: 'termine', entreeHHMM: '11:49', sortieHHMM: '12:22' })
+  })
+})
+
 describe('joursPrevusDepuisPlans — l’avenir n’est pas dû', () => {
   const plans = { '2026-10-01': {}, '2026-10-02': {}, '2026-10-06': {}, '2026-10-07': {}, '2026-10-10': {}, '2026-10-20': {} }
 
@@ -139,6 +152,17 @@ describe('pourcentageSiEchantillon — pas de % sur du vent', () => {
   it('au seuil et au-delà : un pourcentage borné', () => {
     expect(pourcentageSiEchantillon(15, 15)).toBe(100)
     expect(pourcentageSiEchantillon(11, 22)).toBe(50)
+  })
+})
+
+describe('libelleTauxPresence — fraction quand le pourcentage est masqué', () => {
+  it('affiche la fraction pointés/prévus sous 15 jours', () => {
+    expect(libelleTauxPresence(1, 9, null)).toBe('1/9')
+  })
+
+  it('garde le pourcentage au-delà du seuil et le tiret sans planning', () => {
+    expect(libelleTauxPresence(15, 20, 75)).toBe('75 %')
+    expect(libelleTauxPresence(0, 0, null)).toBe('—')
   })
 })
 
@@ -182,6 +206,15 @@ describe('retardDuJour — jugé à l’heure de l’entreprise', () => {
   it('au-delà : le dépassement en minutes', () => {
     // 08:23 à Porto-Novo vs 08:00 → 23 min > 15 min.
     expect(retardDuJour({ firstIn: { check_time: '2026-10-15T07:23:00Z' }, planDuJour: plan, fuseau: 'Africa/Porto-Novo' })).toBe(23)
+  })
+
+  it('respecte une tolérance personnalisée à zéro', () => {
+    expect(retardDuJour({
+      firstIn: { check_time: '2026-10-15T07:01:00Z' },
+      planDuJour: plan,
+      fuseau: 'Africa/Porto-Novo',
+      toleranceMinutes: 0,
+    })).toBe(1)
   })
 
   it('sans plan, service de nuit, ou pas d’entrée : null', () => {
@@ -236,6 +269,38 @@ describe('construireFilActivite — trié, groupé, sans invention', () => {
 
   it('aucune donnée : aucun groupe, pas de jour inventé', () => {
     expect(construireFilActivite({ dateDuJour: '2026-10-15', fuseau: 'UTC' })).toEqual([])
+  })
+})
+
+describe('retardsSurPeriode — référence résolue jour par jour', () => {
+  const plan = { start_time: '08:00:00', end_time: '17:00:00', work_days: [3] }
+
+  it('compte le même retard que la carte du jour avec son planning daté', () => {
+    const result = retardsSurPeriode({
+      attendances: [{ check_time: '2026-12-09T11:49:00Z', check_type: 'in' }],
+      plansParJour: { '2026-12-09': plan },
+      dateDebut: '2026-12-09',
+      dateFin: '2026-12-09',
+      fuseau: 'UTC',
+    })
+    expect(result).toEqual({ count: 1, total_minutes: 229, ignored_no_schedule: false })
+  })
+
+  it('ignore les jours fériés', () => {
+    const result = retardsSurPeriode({
+      attendances: [{ check_time: '2026-12-09T11:49:00Z', check_type: 'in' }],
+      plansParJour: { '2026-12-09': plan },
+      dateDebut: '2026-12-09',
+      dateFin: '2026-12-09',
+      fuseau: 'UTC',
+      joursFeries: new Set(['2026-12-09']),
+    })
+    expect(result).toEqual({ count: 0, total_minutes: 0, ignored_no_schedule: false })
+  })
+
+  it('signale l’absence de toute référence, pas un retard nul', () => {
+    expect(retardsSurPeriode({ dateDebut: '2026-12-09', dateFin: '2026-12-09' }))
+      .toEqual({ count: 0, total_minutes: 0, ignored_no_schedule: true })
   })
 })
 
@@ -305,15 +370,32 @@ describe('rythmePlanning — le rythme depuis le plan du jour', () => {
     expect(r.perso).toBe(false)
   })
 
+  it('indique visiblement un horaire personnalisé ou une grille attribuée', () => {
+    const perso = rythmePlanning({
+      plan: { ...plan, sourcePlanning: 'personnalise', grilleNom: 'Horaire personnalisé' },
+      tolerance: 7,
+    })
+    const affecte = rythmePlanning({
+      plan: { ...plan, sourcePlanning: 'affecte', grilleNom: 'Equipe matin' },
+      tolerance: 12,
+    })
+    const defaut = rythmePlanning({ plan: { ...plan, sourcePlanning: 'defaut', grilleNom: 'Equipe matin' } })
+    const entreprise = rythmePlanning({ plan: { ...plan, sourcePlanning: 'entreprise', grilleNom: 'Equipe matin' } })
+    expect(perso).toMatchObject({ perso: true, sourceLibelle: 'Horaire personnalisé', tolerance: 7 })
+    expect(affecte).toMatchObject({ perso: false, sourceLibelle: 'Grille attribuée à l’employé · Equipe matin' })
+    expect(defaut.sourceLibelle).toBe('Grille par défaut de l’entreprise · Equipe matin')
+    expect(entreprise.sourceLibelle).toBe('Grille de l’entreprise · Equipe matin')
+  })
+
   it('pas de planning → defini: false (on ne devine pas)', () => {
     expect(rythmePlanning({ plan: null }).defini).toBe(false)
     expect(rythmePlanning({ plan: { start_time: '08:00:00' } }).defini).toBe(false)
   })
 
-  it('sans pause déclarée, « pause: null » ; tolérance nulle ou absente → null', () => {
+  it('sans pause déclarée, « pause: null » ; une tolérance zéro reste une valeur réelle', () => {
     const r = rythmePlanning({ plan: { ...plan, has_break: false, break_start: null, break_end: null }, tolerance: 0 })
     expect(r.pause).toBeNull()
-    expect(r.tolerance).toBeNull()
+    expect(r.tolerance).toBe(0)
   })
 })
 
@@ -525,11 +607,18 @@ describe('serieSalaireAnnee — un bulletin par mois, jamais de zero invente', (
 })
 
 describe('totalSalaireAnnee — le brut de l annee, ou null', () => {
-  it('somme les bruts de l annee en cours', () => {
+  it('additionne les bulletins retenus par mois pour correspondre au graphique', () => {
     expect(totalSalaireAnnee([
       { period_start: '2026-01-01', period_end: '2026-01-31', gross_salary: 100000 },
       { period_start: '2026-02-01', period_end: '2026-02-28', gross_salary: 155000 },
     ], '2026-11-15')).toBe(255000)
+  })
+
+  it('ne recompte pas un bulletin remplacé dans le même mois', () => {
+    expect(totalSalaireAnnee([
+      { period_start: '2026-03-01', period_end: '2026-03-15', gross_salary: 200 },
+      { period_start: '2026-03-01', period_end: '2026-03-31', gross_salary: 100 },
+    ], '2026-11-15')).toBe(100)
   })
 
   it('null sans bulletin (jamais un 0 qui ferait foi)', () => {

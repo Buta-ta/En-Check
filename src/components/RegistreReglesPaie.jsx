@@ -7,6 +7,13 @@
  * Le simulateur ÉCRIT ses choix dans `payroll_rule_choices` (source, écart
  * mesuré en francs, trimestre de référence). Mais rien ne les RELISAIT.
  *
+ * ⚠️ DEPUIS LE 09/12/2026, LA TRACE N'EST PLUS LA SEULE ÉCRITURE.
+ *    `payroll_rule_choices` ne sert qu'à l'AUDIT : aucun service de paie ne
+ *    la lit. Pour que la base imposable s'applique vraiment, elle est aussi
+ *    écrite dans `custom_tax_rules.charges_deductibles` — là où TaxationService
+ *    la lit. Ce registre garde donc la mémoire des décisions ; il n'est pas,
+ *    et n'a jamais été, ce qui change un bulletin.
+ *
  * Un registre que personne ne lit n'est pas un registre : c'est une table.
  * En cas de contrôle, la question n'est pas « quel réglage est actif ? » mais
  * « qui a décidé quoi, quand, sur quelle base, et de combien cela a changé la

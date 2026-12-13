@@ -3,6 +3,19 @@
 // ═══════════════════════════════════════════════════════════
 
 import { db } from '../lib/db'
+import {
+  messageNonConformite,
+  planchersDuPays,
+  verifierConformiteMajorations,
+} from '../lib/conformiteMajorations'
+//  ⚖️ ROUND 185 — LE PLAFOND JOURNALIER VIENT DU PAYS (art. 146, 12 h au Bénin)
+//  ⚠️ Il était absent du calcul : une journée de 16 h 53 était facturée en
+//     « heures supplémentaires » sans jamais dire qu'elle dépassait un plafond
+//     légal. Voir `services/plafondJournalierPays.js`.
+import {
+  resoudrePlafondJournalier,
+  controlerPlafondJournee,
+} from './plafondJournalierPays'
 
 export const FEATURES = {
   MODIFICATION_POINTAGES: 'modification_pointages',
@@ -568,7 +581,7 @@ class FeatureService {
    * Les réglages ET leur provenance, en une seule lecture.
    * `provenance.origine` ∈ 'entreprise' | 'defaut_produit' | 'historique_incertain' | 'inconnue'.
    */
-  static async getOvertimeSettingsAvecOrigine(enterpriseId, { strict = false } = {}) {
+  static async getOvertimeSettingsAvecOrigine(enterpriseId, { strict = false, pays: paysFourni = null, date = null } = {}) {
     try {
       const { data, error } = await db()
         .from('overtime_settings')
@@ -578,9 +591,22 @@ class FeatureService {
 
       if (error) throw error
 
+      //  ⚠️ LE DÉFAUT EST CELUI DU PAYS, PAS CELUI DE L'USINE (round 168).
+      //     Sans pays fourni, ou si sa lecture échoue, on retombe sur le
+      //     défaut produit — et `plancher_applique: false` le dit.
+      let defauts = { settings: this.getDefaultOvertimeSettings(), provenance: null }
+      try {
+        const pays = paysFourni || (await this.getPaysEntreprise(enterpriseId))
+        defauts = this.getDefautsOvertimePourPays(pays, { date })
+      } catch {
+        //  Un pays illisible ne justifie pas de faire échouer la paie : le
+        //  repli est le défaut produit, et il reste traçable comme tel.
+      }
+
       return {
-        settings: { ...this.getDefaultOvertimeSettings(), ...(data || {}) },
+        settings: { ...defauts.settings, ...(data || {}) },
         provenance: this.qualifierOrigineSeuilHebdo(data),
+        defauts: defauts.provenance,
       }
     } catch (err) {
       if (strict) throw err
@@ -590,6 +616,7 @@ class FeatureService {
       return {
         settings: this.getDefaultOvertimeSettings(),
         provenance: { origine: 'inconnue', motif: 'lecture impossible' },
+        defauts: { origine: 'inconnue', plancher_applique: false },
       }
     }
   }
@@ -597,6 +624,30 @@ class FeatureService {
   static async getOvertimeSettings(enterpriseId, options = {}) {
     const { settings } = await this.getOvertimeSettingsAvecOrigine(enterpriseId, options)
     return settings
+  }
+
+  /**
+   * Les réglages EFFECTIFS d'un lot d'entreprises, pour un calcul de paie.
+   *
+   * ⚠️ POURQUOI CETTE FONCTION EXISTE. Le calcul de paie ne connaît pas le
+   *    pays — il reçoit des salariés, des pointages et des réglages. Faire
+   *    lire le pays à l'intérieur de `calculateOvertimePay` rendrait la
+   *    fonction synchrone asynchrone, et ferait une requête par bulletin.
+   *
+   *    On résout donc le pays UNE fois par entreprise, ici, et on rend des
+   *    réglages complets. Une entreprise dont le pays est illisible garde le
+   *    défaut produit : un calcul de paie ne s'arrête pas sur une lecture
+   *    manquante, mais il ne prétend pas non plus appliquer une loi.
+   *
+   * @returns {Promise<Record<string, object>>} identifiant d'entreprise → réglages
+   */
+  static async getOvertimeSettingsParEntreprise(enterpriseIds = [], options = {}) {
+    const ids = [...new Set((enterpriseIds || []).filter(Boolean))]
+    const entrees = await Promise.all(ids.map(async (id) => {
+      const { settings } = await this.getOvertimeSettingsAvecOrigine(id, options)
+      return [id, settings]
+    }))
+    return Object.fromEntries(entrees)
   }
 
   /**
@@ -613,8 +664,6 @@ class FeatureService {
     const dataToSave = {
       enterprise_id: enterpriseId,
       calculation_mode: settings.calculation_mode || 'daily',
-      daily_threshold: parseFloat(settings.daily_threshold) || 8,
-      daily_threshold_major: parseFloat(settings.daily_threshold_major) || 10,
       overtime_major_after_hours: parseFloat(settings.overtime_major_after_hours) || 2,
       rate_normal: parseFloat(settings.rate_normal) || 25,
       rate_major: parseFloat(settings.rate_major) || 50,
@@ -626,11 +675,60 @@ class FeatureService {
       updated_at: maintenant.toISOString(),
     }
 
+    /*  🚧 ROUND 186 — LE `|| 8` EST PARTI.
+
+        ⚠️ CE QU'IL FAISAIT. `parseFloat(settings.daily_threshold) || 8`
+           écrivait 8 à CHAQUE sauvegarde, y compris quand le formulaire ne
+           contenait pas le champ. Un seuil qu'on croit avoir choisi revenait à
+           8 sans que personne ne l'ait touché, et il devenait impossible de
+           distinguer une décision d'un défaut du produit.
+
+        ⚠️ POURQUOI ON N'ÉCRIT PAS `null` NON PLUS. La colonne est
+           `numeric NOT NULL DEFAULT 8.00` : y écrire `null` fait échouer la
+           sauvegarde entière — donc perdre aussi les taux et le plafond
+           enregistrés dans le même geste. Un nettoyage qui casse l'écran n'est
+           pas un nettoyage.
+
+        ⚠️ LA RÈGLE, MAINTENANT : `daily_threshold` et `daily_threshold_major`
+           ne s'écrivent QUE si le formulaire les porte. Absents, la ligne en
+           base garde sa valeur — celle qu'un humain a saisie ou que la
+           migration a posée. L'écran, lui, n'affiche plus ces seuils pour un
+           pays qui décompte à la semaine (voir HeuresSupplementaires.jsx) :
+           le champ a quitté le formulaire, la valeur ne bouge plus.
+
+        ⚠️ Un champ transmis VIDE (`''`) est une décision d'effacement, et elle
+           ne peut pas aboutir sur une colonne NOT NULL : on refuse de l'écrire
+           et on laisse la valeur. Le prochain écran qui voudra un vrai
+           effacement devra d'abord rendre la colonne nullable, avec une
+           migration — pas en douce depuis un formulaire. */
+    for (const cle of ['daily_threshold', 'daily_threshold_major']) {
+      if (settings[cle] === undefined || settings[cle] === null || settings[cle] === '') continue
+      const valeur = Number(settings[cle])
+      if (Number.isFinite(valeur) && valeur > 0) dataToSave[cle] = valeur
+    }
+
     //  La case d'alerte suit la même règle : elle ne s'écrit que si l'écran
     //  l'a transmise comme un booléen. Absente du formulaire = non écrite.
     //  Aucun `|| false` déguisé : un `false` explicite est une décision.
     if (typeof settings.alerte_hebdo_activee === 'boolean') {
       dataToSave.alerte_hebdo_activee = settings.alerte_hebdo_activee
+    }
+
+    /*  🚧 ROUND 185 — LE PLAFOND JOURNALIER DE L'ENTREPRISE.
+        ⚠️ Même règle que les seuils hebdomadaires : il ne s'écrit que sur
+           décision EXPLICITE. `null` explicite = on efface (l'entreprise
+           revient au plafond du pays) ; absent du formulaire = on n'écrit pas.
+           C'est exactement ce qui manquait au `daily_threshold` : un champ
+           jamais transmis, réécrit à 8 par un `|| 8` invisible. */
+    if (settings.plafond_journalier_heures === null) {
+      dataToSave.plafond_journalier_heures = null
+    } else if (
+      settings.plafond_journalier_heures !== undefined
+      && settings.plafond_journalier_heures !== ''
+      && Number.isFinite(Number(settings.plafond_journalier_heures))
+      && Number(settings.plafond_journalier_heures) > 0
+    ) {
+      dataToSave.plafond_journalier_heures = Number(settings.plafond_journalier_heures)
     }
 
     //  Les seuils hebdomadaires ne s'écrivent que sur décision explicite.
@@ -647,8 +745,77 @@ class FeatureService {
     return dataToSave
   }
 
-  static async saveOvertimeSettings(enterpriseId, settings) {
+  /**
+   * Le pays de l'entreprise — la racine de toutes les règles légales.
+   * `null` si l'entreprise est introuvable : on ne devine pas.
+   */
+  static async getPaysEntreprise(enterpriseId) {
+    if (!enterpriseId) return null
+    const { data, error } = await db()
+      .from('enterprises')
+      .select('country_code')
+      .eq('id', enterpriseId)
+      .single()
+    if (error || !data) return null
+    return data.country_code || null
+  }
+
+  /**
+   * Sauvegarde des réglages d'heures supplémentaires — AVEC le plancher légal.
+   *
+   * ⚠️ CE QUI CHANGEAIT (round 149) : rien n'empêchait d'enregistrer 20 % là
+   *    où le pays exige 35 %. Mesuré en production : EN-NOUS et Pharmacie
+   *    Blanche Gomes paient effectivement 15 points sous le plancher béninois.
+   *
+   * Deux modes, et un seul par défaut :
+   *   · défaut — on REFUSE si un taux passe sous le plancher du pays ;
+   *   · `{ acceptezSousePlancher: true }` — réservé à la correction d'un
+   *     réglage historique déjà enregistré, avec le motif. Réservé, explicite,
+   *     jamais le comportement par défaut.
+   *
+   * Le refus n'est PAS silencieux : la fonction renvoie `{ ok, motif, manquements }`
+   * pour que l'écran dise le chiffre saisi, le plancher, et la source.
+   */
+  static async saveOvertimeSettings(enterpriseId, settings, options = {}) {
     try {
+      const pays = options.pays || (await this.getPaysEntreprise(enterpriseId))
+
+      //  Un pays inconnu n'autorise RIEN : sans pays, pas de plancher, donc
+      //  pas de preuve de conformité. On refuse plutôt que de supposer.
+      if (!pays) {
+        return {
+          ok: false,
+          motif: 'pays_absent',
+          message:
+            'Le pays de l’entreprise est introuvable : les taux ne peuvent pas être comparés au plancher légal. Renseignez le pays avant d’enregistrer.',
+          manquements: [],
+        }
+      }
+
+      const controle = verifierConformiteMajorations({
+        pays,
+        date: options.date || null,
+        champ: options.champ || 'temps_plein_non_agricole',
+        reglages: settings,
+      })
+
+      //  Pays non tranché : on n'invente pas de plancher, mais on n'empêche
+      //  pas non plus de préparer un réglage. L'écran doit le dire.
+      const bloquant =
+        controle.disponible &&
+        !controle.conforme &&
+        !options.acceptezSousePlancher
+
+      if (bloquant) {
+        return {
+          ok: false,
+          motif: 'sous_plancher_legal',
+          message: controle.manquements.map(messageNonConformite).join(' '),
+          manquements: controle.manquements,
+          source: controle.source,
+        }
+      }
+
       const { data: existing } = await db()
         .from('overtime_settings')
         .select('id')
@@ -670,10 +837,74 @@ class FeatureService {
         if (error) throw error
       }
 
-      return true
+      return { ok: true, motif: null, releve: Boolean(options.acceptezSousePlancher) }
     } catch (err) {
       console.error('Erreur sauvegarde overtime settings:', err)
-      return false
+      return { ok: false, motif: 'erreur', message: 'Erreur lors de la sauvegarde.', manquements: [] }
+    }
+  }
+
+  /**
+   * Les valeurs par défaut des heures supplémentaires POUR UN PAYS.
+   *
+   * ⚠️ DÉCISION DU FONDATEUR (24/10/2026) : « le défaut est le plancher du
+   *    pays auquel est affiliée l'entreprise ».
+   *
+   *    Avant, une entreprise béninoise qui n'avait rien enregistré recevait
+   *    25 % / 50 % — des chiffres qu'AUCUN texte béninois ne prévoit. Le
+   *    plancher du pays n'était qu'un CONTRÔLE au moment d'enregistrer un
+   *    réglage, jamais une valeur appliquée. Une paie pouvait donc tourner
+   *    sur un taux inventé, sans que rien ne le dise.
+   *
+   *    ⚠️ CE QUE CETTE FONCTION NE FAIT PAS : elle n'écrase aucun réglage
+   *       enregistré. Une entreprise qui a CHOISI 25 % garde 25 %. Seul le
+   *       défaut change — celui qui s'applique quand personne n'a rien dit.
+   *
+   * @returns {{ settings: object, provenance: object }}
+   *   `provenance.origine` vaut 'plancher_pays' ou 'defaut_produit'. La
+   *   distinction doit rester visible : un taux légal et un taux d'usine ne
+   *   s'affichent pas de la même façon sur un bulletin.
+   */
+  static getDefautsOvertimePourPays(pays, options = {}) {
+    const base = this.getDefaultOvertimeSettings()
+    const date = options.date || null
+
+    const planchers = planchersDuPays({ pays, date })
+    if (!planchers.disponible || !planchers.planchers) {
+      return {
+        settings: base,
+        provenance: {
+          origine: 'defaut_produit',
+          pays: pays || null,
+          plancher_applique: false,
+          motif: planchers.motif
+            || 'Le pays ne permet pas de trancher : le repli est le défaut du produit.',
+        },
+      }
+    }
+
+    const p = planchers.planchers
+    //  ⚠️ Un plancher ABSENT n'est pas un plancher à 0. On garde alors le
+    //     défaut du produit : écrire 0 % reviendrait à supprimer la majoration
+    //     pour cause de silence du texte.
+    const ou = (valeur, repli) => (valeur === null || valeur === undefined ? repli : valeur)
+
+    return {
+      settings: {
+        ...base,
+        rate_normal: ou(p.palier1, base.rate_normal),
+        rate_major: ou(p.palier2, base.rate_major),
+        rate_sunday: ou(p.dimanche, base.rate_sunday),
+        rate_holiday: ou(p.ferie, base.rate_holiday),
+      },
+      provenance: {
+        origine: 'plancher_pays',
+        pays: pays || null,
+        plancher_applique: true,
+        source: planchers.source || null,
+        etat: planchers.etat || null,
+        motif: null,
+      },
     }
   }
 
@@ -921,13 +1152,111 @@ class FeatureService {
     return (parts[0] || 0) * 60 + (parts[1] || 0)
   }
 
-  static calculateEmployeeScheduleContractualSeconds(employeeSchedule, dateStr) {
+  static calculateEmployeeScheduleContractualSeconds(employeeSchedule, dateStr, options = {}) {
     if (!employeeSchedule) return null
 
     const planningDay = this.getPlanningDayFromDate(dateStr)
 
     // Horaires personnalisés employé
     if (employeeSchedule.use_custom_hours) {
+      //  ═══════════════════════════════════════════════════════════════════
+      //  ⚖️ « HORAIRES PERSONNALISÉS » SANS HEURES : ON RÉSOUT, ON NE BLOQUE PLUS
+      //  ═══════════════════════════════════════════════════════════════════
+      //
+      //  ⚠️ HISTOIRE DU DÉFAUT (round 183, puis 184).
+      //
+      //     ROUND 183 — le seuil valait ZÉRO, en silence. Les deux salariés
+      //     d'En-Nous avaient `use_custom_hours = true` avec début et fin
+      //     vides : `fin − début = 0`. Or `heures sup = travaillé − seuil`,
+      //     donc TOUTE heure travaillée devenait supplémentaire. L'écran
+      //     affichait 25 h 34 travaillées ET 25 h 34 d'heures sup.
+      //
+      //     ROUND 183 (correctif) — on a REFUSÉ de calculer. Juste pour le
+      //     seuil, mais trop brutal pour l'utilisateur : le 10/12, Hippo
+      //     avait 16 h 53 réellement pointées, et l'écran lui répondait
+      //     « calcul refusé » alors que ses heures étaient connues et justes.
+      //
+      //     ROUND 184 — DÉCISION DU FONDATEUR : on ne bloque plus. On RÉSOUT.
+      //
+      //  ⚠️ POURQUOI LE REFUS ÉTAIT FAUX. Ce que l'absence des heures de
+      //     planning empêche de calculer, c'est la MARGE entre le travaillé et
+      //     le contrat — pas les heures travaillées elles-mêmes. Or ce sont
+      //     elles qu'on refusait de traiter. Un pointage complet n'a pas
+      //     besoin d'un planning pour être vrai.
+      //
+      //  ⚠️ LA RÉSOLUTION, DANS L'ORDRE — aucune ne devine.
+      //
+      //     a) Une fin AVANT le début = saisie impossible → repli sur le seuil
+      //        de l'entreprise (`daily_threshold`, 8 h ici), MARQUÉ.
+      //     b) Début présent, fin absente → on ne peut pas connaître la durée
+      //        prévue, mais on sait QUAND la personne devait commencer. Si son
+      //        pointage dépasse 6 h, elle a travaillé une journée entière : on
+      //        retient le seuil de l'entreprise, MARQUÉ.
+      //     c) Ni début ni fin → seuil de l'entreprise, MARQUÉ.
+      //
+      //     Dans les trois cas, `resolution` porte la provenance. L'écran
+      //     affiche le seuil utilisé ET son origine : l'utilisateur voit
+      //     « 8 h (seuil de l'entreprise, planning incomplet) » et peut
+      //     corriger. Rien n'est inventé en silence.
+      //
+      //     ⚠️ 6 h n'est pas un seuil légal : c'est la durée au-delà de
+      //        laquelle une présence ne peut plus être une demi-journée. Le
+      //        Bénin impose 20 min de pause après 6 h consécutives
+      //        (art. 157) — en deçà, on reste dans l'épisodique.
+      const debutCustom = employeeSchedule.custom_start_time
+      const finCustom = employeeSchedule.custom_end_time
+
+      //  ⚠️ DEUX CAUSES DIFFÉRENTES, ET ELLES NE SE CORRIGENT PAS PAREIL :
+      //     - il MANQUE une borne (rien à saisir d'existant) ;
+      //     - les bornes existent mais la plage est IMPOSSIBLE (fin ≤ début).
+      //     Les traiter ensemble faisait dire « incomplets » à un planning
+      //     complet mais incohérent — et Masquer la vraie erreur.
+      const plageInvalide = Boolean(
+        debutCustom && finCustom
+        && this.parseTimeToMinutes(finCustom) <= this.parseTimeToMinutes(debutCustom),
+      )
+
+      if (!debutCustom || !finCustom || plageInvalide) {
+        //  ⚠️ SECONDES, pas minutes. `dailyThreshold` est en heures (8) ;
+        //     `contractualSeconds` doit être en secondes. Passer par un
+        //     parseur de « HH:MM » ici donnerait 1152 s au lieu de 28800 s —
+        //     un seuil de 19 minutes, et des heures sup sur toute la journée.
+        const seuilEntreprise = Math.max(
+          0,
+          (Number(options?.dailyThreshold) || 8) * 3600,
+        )
+        const heuresTravaillees = (Number(options?.totalWorkedSeconds) || 0) / 3600
+        const journéeEntière = heuresTravaillees >= 6
+
+        return {
+          contractualSeconds: seuilEntreprise,
+          isWorkDay: true,
+          scheduleSource: 'employee_custom_resolu',
+          schedule: employeeSchedule,
+          resolution: {
+            code: plageInvalide
+              ? 'plage_invalide'
+              : journéeEntière
+                ? 'seuil_entreprise_journee_entiere'
+                : 'seuil_entreprise_planning_incomplet',
+            //  Le seuil de l'entreprise est un CHOIX de l'employeur, pas une
+            //  invention : il est légitime. Ce qui manque, c'est le planning
+            //  individuel — et c'est ce que le message demande de corriger.
+            motif: plageInvalide
+              ? 'Horaires personnalisés incohérents (la fin précède le début) : '
+                + 'le seuil de l’entreprise est appliqué à la place.'
+              : 'Horaires personnalisés incomplets : le seuil de l’entreprise '
+                + 'est appliqué à la place. Renseignez le début et la fin de '
+                + 'journée pour que le calcul suive le planning.',
+            champs: [
+              ...(!debutCustom ? ['custom_start_time'] : []),
+              ...(!finCustom ? ['custom_end_time'] : []),
+            ],
+            seuilAppliqueHeures: seuilEntreprise / 3600,
+          },
+        }
+      }
+
       const workDays = employeeSchedule.custom_work_days || []
       if (!workDays.includes(planningDay)) {
         return {
@@ -938,15 +1267,25 @@ class FeatureService {
         }
       }
 
-      const startMinutes = this.parseTimeToMinutes(employeeSchedule.custom_start_time)
-      const endMinutes = this.parseTimeToMinutes(employeeSchedule.custom_end_time)
+      const startMinutes = this.parseTimeToMinutes(debutCustom)
+      const endMinutes = this.parseTimeToMinutes(finCustom)
 
       if (endMinutes <= startMinutes) {
+        //  ⚠️ Une fin AVANT le début (ou égale) n'est pas « zéro minute de
+        //     travail » : c'est une saisie qui ne veut rien dire. Même refus.
         return {
           contractualSeconds: 0,
           isWorkDay: true,
-          scheduleSource: 'employee_custom',
+          scheduleSource: 'employee_custom_invalide',
           schedule: employeeSchedule,
+          refus: {
+            code: 'horaires_invalides',
+            motif:
+              'Horaires personnalisés incohérents : l’heure de fin précède '
+              + 'l’heure de début. Aucune heure supplémentaire n’est calculée '
+              + 'tant que la plage n’est pas corrigée.',
+            champs: ['custom_start_time', 'custom_end_time'],
+          },
         }
       }
 
@@ -1089,9 +1428,26 @@ class FeatureService {
     allSchedules = [],
     overtimeSettings = null,
     holiday = null,
+    countryCode = null,
+    //  ⚖️ ROUND 185 — le plafond journalier de l'ENTREPRISE, s'il en a fixé
+    //  un. Il ne peut que BAISSER celui du pays (voir plafondJournalierPays.js).
+    plafondJourEntreprise = null,
   }) {
     const config = { ...this.getDefaultOvertimeSettings(), ...(overtimeSettings || {}) }
     const isHoliday = !!holiday
+
+    /*  🚧 LE CONTRÔLE DU PLAFOND JOURNALIER — AVANT TOUT CALCUL DE MAJORATION.
+        ⚠️ Pourquoi ici, et pas dans chaque écran : quatre endroits appellent
+           cette fonction (heures sup salarié, page Pointages, paie, rapports).
+           Un contrôle écrit quatre fois est un contrôle qui divergera — c'est
+           exactement ce qui vient d'arriver avec le seuil de 8 h.
+
+        ⚠️ Ce contrôle n'AMPUTE RIEN. Une journée réellement pointée reste
+           réellement pointée : on ajoute le constat, on ne retire pas d'heures.
+           Le temps est un fait ; le plafond est une limite, et c'est à
+           l'employeur de traiter le dépassement. */
+    const plafond = resoudrePlafondJournalier(countryCode, plafondJourEntreprise)
+    const depassementPlafond = controlerPlafondJournee(totalWorkedSeconds, plafond)
 
     // Jour férié non travaillé : tout temps travaillé = heures sup
     if (isHoliday && holiday && !holiday.is_worked) {
@@ -1106,12 +1462,23 @@ class FeatureService {
         contractualSeconds: 0,
         thresholdSource: 'holiday',
         appliedSchedule: null,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
     // 1. Priorité planning employé
-    const employeeScheduleResult = this.calculateEmployeeScheduleContractualSeconds(employeeSchedule, dateStr)
+    const employeeScheduleResult = this.calculateEmployeeScheduleContractualSeconds(
+      employeeSchedule,
+      dateStr,
+      { dailyThreshold: config.daily_threshold, totalWorkedSeconds },
+    )
     if (employeeScheduleResult) {
+      //  ⚖️ UN PLANNING INCOMPLET NE BLOQUE PLUS : IL EST RÉSOLU ET MARQUÉ.
+      //     (Round 184 — décision du fondateur.) On calcule avec le seuil de
+      //     l'entreprise, et on garde `resolution` pour que l'écran dise D'OÙ
+      //     vient le seuil appliqué. Le calcul continue normalement plus bas.
+      const resolution = employeeScheduleResult.resolution || null
       if (!employeeScheduleResult.isWorkDay) {
         return {
           ...this.calculateOvertimeFromThreshold(
@@ -1122,6 +1489,8 @@ class FeatureService {
             'employee_non_work_day'
           ),
           appliedSchedule: employeeScheduleResult.schedule,
+          plafondJournalier: plafond,
+          depassementPlafond,
         }
       }
 
@@ -1138,6 +1507,11 @@ class FeatureService {
           employeeScheduleResult.scheduleSource
         ),
         appliedSchedule: employeeScheduleResult.schedule,
+        //  ⚠️ `resolution` voyage jusqu'à l'écran. `null` quand le planning
+        //     était complet : il n'y a alors rien à signaler.
+        resolution,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
@@ -1156,6 +1530,8 @@ class FeatureService {
           new Date(dateStr + 'T12:00:00Z')
         ),
         appliedSchedule: enterpriseSchedule,
+        plafondJournalier: plafond,
+        depassementPlafond,
       }
     }
 
@@ -1170,6 +1546,8 @@ class FeatureService {
         'settings_default'
       ),
       appliedSchedule: null,
+      plafondJournalier: plafond,
+      depassementPlafond,
     }
   }
 

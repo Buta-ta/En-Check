@@ -1,0 +1,686 @@
+// ═══════════════════════════════════════════════════════════════════════════
+//  🩺 LES ACCIDENTS DU TRAVAIL — le registre et le compte à rebours
+//
+//  DÉCISION DU FONDATEUR (round 152) :
+//    « En-Check doit gérer ces registres (paie, accidents du travail etc.) »
+//
+//  ⚠️ CE QUE CET ÉCRAN NE FAIT PAS
+//
+//    Il ne calcule AUCUN délai. Le délai, le déclencheur et les destinataires
+//    viennent de la fiche du pays, via `registreAccidents`. L'écran affiche ce
+//    que le module rend — y compris quand le module rend « je ne sais pas ».
+//
+//  ⚠️ LA RÈGLE QUI COMPTE, ET QUI EST BÉNINOISE AUTANT QU'UNIVERSEL
+//
+//    Le délai court à partir du moment où l'EMPLOYEUR APPREND l'accident, pas
+//    du moment où il a eu lieu. Un salarié blessé le 20 et qui prévient le 24
+//    laisse 48 h à compter du 24, pas du 20. Confondre les deux fait perdre
+//    quatre jours de délai — ou en fait gagner à tort.
+//
+//    D'où DEUX champs de date à la saisie, et un avertissement quand le second
+//    est vide. Le premier (`survenu_le`) est obligatoire en base ; le second
+//    (`informe_le`) ne l'est pas, et son absence rend le délai incalculable —
+//    ce que l'écran dit, au lieu de supposer « à l'heure ».
+// ═══════════════════════════════════════════════════════════════════════════
+
+import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
+import {
+  AlertTriangle, Check, Clock, FileWarning, Plus, RefreshCw,
+  ShieldQuestion, X, HeartPulse, Info,
+} from 'lucide-react'
+
+import CoqueAdmin from '../components/coque/CoqueAdmin'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useTheme } from '../contexts/ThemeContext'
+import { supabase } from '../lib/supabase'
+
+import {
+  construireRegistreAccidents,
+  mentionsObligatoires,
+  delaiLegalHeures,
+  destinatairesPays,
+  obligationAccident,
+  etatAccident,
+  ETAT_DECLARATION,
+} from '../lib/registreAccidents'
+
+import './AccidentsTravail.css'
+
+const GRAVITES = [
+  { cle: 'sans_arret', libelle: 'Sans arrêt de travail' },
+  { cle: 'avec_arret', libelle: 'Avec arrêt de travail' },
+  { cle: 'hospitalisation', libelle: 'Hospitalisation' },
+  { cle: 'mortel', libelle: 'Mortel' },
+  { cle: 'non_renseignee', libelle: 'Non renseignée' },
+]
+
+/**
+ * Les deux clés de déclaration d'une fiche.
+ *
+ * ⚠️ On les DÉDUIT de la fiche au lieu de les écrire. Le jour où un pays
+ *    déclarera trois destinataires, cet écran en affichera trois — la base,
+ *    elle, n'a que deux colonnes et le dira (`indisponible` ci-dessous).
+ */
+const VERS_COLONNE = {
+  inspection_travail: 'declaration_inspection_le',
+  cnss: 'declaration_cnss_le',
+}
+
+/** Un horodatage local au format attendu par un `datetime-local`. */
+function versChampLocal(valeur) {
+  if (!valeur) return ''
+  const d = new Date(valeur)
+  if (Number.isNaN(d.getTime())) return ''
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+function maintenantLocal() {
+  return versChampLocal(new Date().toISOString())
+}
+
+/** « 3 h », « 2 j 4 h » — une durée lisible, jamais un nombre nu. */
+function duree(heures) {
+  if (heures === null || heures === undefined) return '—'
+  const signe = heures < 0 ? '−' : ''
+  const h = Math.abs(heures)
+  if (h < 48) return `${signe}${h.toFixed(h % 1 ? 1 : 0)} h`
+  return `${signe}${Math.floor(h / 24)} j ${Math.round(h % 24)} h`
+}
+
+export default function AccidentsTravail() {
+  const navigate = useNavigate()
+  const { darkMode, toggleTheme } = useTheme()
+
+  const [context, setContext] = useState(null)
+  const [erreurChargement, setErreurChargement] = useState(null)
+  const [entrepriseId, setEntrepriseId] = useState(null)
+  const [salaries, setSalaries] = useState([])
+
+  const [accidents, setAccidents] = useState([])
+  const [chargement, setChargement] = useState(false)
+  const [formulaireOuvert, setFormulaireOuvert] = useState(false)
+  const [enregistrement, setEnregistrement] = useState(false)
+
+  const [form, setForm] = useState({
+    employee_id: '',
+    survenu_le: maintenantLocal(),
+    informe_le: '',
+    nature: '',
+    circonstances: '',
+    gravite: 'non_renseignee',
+    arret_jours: '',
+    temoins: '',
+  })
+
+  const entreprise = context?.enterprises.find(e => e.id === entrepriseId) || null
+  const codePays = entreprise?.country_code || null
+
+  // ── 1. L'administration, les entreprises, les salariés ──
+  useEffect(() => {
+    let annule = false
+    ;(async () => {
+      try {
+        const admin = JSON.parse(localStorage.getItem('admin') || 'null')
+        if (!admin) { navigate('/login'); return }
+
+        const { data, error } = await supabase
+          .from('enterprises')
+          .select('id, name, country_code, currency, logo_url')
+          .eq('is_active', true)
+          .order('name')
+        if (error) throw error
+
+        const autorisees = new Set([admin.enterprise_id, ...(admin.entreprises || []).map(e => e.id)])
+        const liste = admin.role === 'super_admin' ? data : data.filter(e => autorisees.has(e.id))
+        if (!liste.length) throw new Error('Aucune entreprise accessible.')
+        if (annule) return
+
+        setContext({ admin, enterprises: liste })
+        const preferee = admin.selectedEnterprise?.id || admin.enterprise_id
+        setEntrepriseId(courant =>
+          liste.some(e => e.id === courant)
+            ? courant
+            : liste.find(e => e.id === preferee)?.id || liste[0].id)
+      } catch (err) {
+        if (!annule) setErreurChargement(err.message || 'Chargement impossible.')
+      }
+    })()
+    return () => { annule = true }
+  }, [navigate])
+
+  // ── 2. Les données de l'entreprise ──
+  const charger = useCallback(async () => {
+    if (!entrepriseId) return
+    setChargement(true)
+    try {
+      const [sal, acc] = await Promise.all([
+        supabase
+          .from('employees')
+          .select('id, first_name, last_name, matricule, is_active')
+          .eq('enterprise_id', entrepriseId)
+          .order('last_name'),
+        supabase
+          .from('work_accidents')
+          .select('id, employee_id, survenu_le, informe_le, nature, circonstances, gravite, arret_jours, temoins, declaration_inspection_le, declaration_cnss_le, statut')
+          .eq('enterprise_id', entrepriseId)
+          .order('survenu_le', { ascending: false }),
+      ])
+      if (sal.error) throw sal.error
+      if (acc.error) throw acc.error
+      setSalaries(sal.data || [])
+      setAccidents(acc.data || [])
+    } catch (err) {
+      toast.error(err.message || 'Lecture impossible.')
+    } finally {
+      setChargement(false)
+    }
+  }, [entrepriseId])
+
+  useEffect(() => { charger() }, [charger])
+
+  // ── 3. Le registre, construit par le module ──
+  const registre = useMemo(() => {
+    if (!codePays) return null
+    const nomParId = new Map(salaries.map(s => [
+      s.id,
+      `${s.last_name || ''} ${s.first_name || ''}`.trim() || s.matricule || s.id,
+    ]))
+    const enrichis = accidents.map(a => ({
+      ...a,
+      salarie_nom: nomParId.get(a.employee_id) || a.employee_id,
+      declarations: {
+        inspection_travail: a.declaration_inspection_le || null,
+        cnss: a.declaration_cnss_le || null,
+      },
+    }))
+    return construireRegistreAccidents(enrichis, codePays, { maintenant: new Date().toISOString() })
+  }, [accidents, salaries, codePays])
+
+  const mentions = useMemo(() => (codePays ? mentionsObligatoires(codePays) : []), [codePays])
+  const limite = codePays ? delaiLegalHeures(codePays) : null
+  const destinataires = codePays ? destinatairesPays(codePays) : []
+  const obligationExiste = codePays ? Boolean(obligationAccident(codePays)) : false
+
+  // ── 4. L'aperçu du délai pendant la SAISIE ──
+  //
+  //  ⚠️ Calculé avec le vrai module, sur l'accident en cours de saisie. Un
+  //     aperçu calculé autrement finirait par diverger du registre — et c'est
+  //     l'aperçu que l'employeur croit.
+  const apercu = useMemo(() => {
+    if (!codePays || !form.informe_le) return null
+    return etatAccident(
+      {
+        survenu_le: form.survenu_le || null,
+        informe_le: form.informe_le,
+        declarations: {},
+      },
+      codePays,
+      new Date().toISOString(),
+    )
+  }, [codePays, form.survenu_le, form.informe_le])
+
+  // ── 5. Enregistrer ──
+  const enregistrer = async (e) => {
+    e.preventDefault()
+    if (!form.employee_id) { toast.error('Choisissez le salarié concerné.'); return }
+    if (!form.survenu_le) { toast.error('La date de l\'accident est obligatoire.'); return }
+    if (form.informe_le && new Date(form.informe_le) < new Date(form.survenu_le)) {
+      //  ⚠️ La base refuse déjà (`work_accidents_informe_apres_check`). On le
+      //     dit AVANT l'aller-retour réseau : une contrainte de base n'est pas
+      //     un message d'erreur destiné à l'utilisateur.
+      toast.error('L\'information de l\'employeur ne peut pas précéder l\'accident.')
+      return
+    }
+    setEnregistrement(true)
+    try {
+      const { error } = await supabase.from('work_accidents').insert({
+        enterprise_id: entrepriseId,
+        employee_id: form.employee_id,
+        survenu_le: new Date(form.survenu_le).toISOString(),
+        informe_le: form.informe_le ? new Date(form.informe_le).toISOString() : null,
+        nature: form.nature || 'non renseignée',
+        circonstances: form.circonstances || null,
+        gravite: form.gravite,
+        arret_jours: form.arret_jours === '' ? null : Number(form.arret_jours),
+        temoins: form.temoins || null,
+        statut: 'ouvert',
+        created_by: context?.admin?.id || null,
+      })
+      if (error) throw error
+
+      toast.success('Accident enregistré.')
+      setFormulaireOuvert(false)
+      setForm({
+        employee_id: '', survenu_le: maintenantLocal(), informe_le: '',
+        nature: '', circonstances: '', gravite: 'non_renseignee',
+        arret_jours: '', temoins: '',
+      })
+      await charger()
+    } catch (err) {
+      toast.error(err.message || 'Enregistrement impossible.')
+    } finally {
+      setEnregistrement(false)
+    }
+  }
+
+  // ── 6. Déclarer à un destinataire ──
+  const declarer = async (accident, cle) => {
+    const colonne = VERS_COLONNE[cle]
+    if (!colonne) {
+      toast.error(`La base ne sait pas encore enregistrer une déclaration « ${cle} ».`)
+      return
+    }
+    try {
+      const { error } = await supabase
+        .from('work_accidents')
+        .update({ [colonne]: new Date().toISOString() })
+        .eq('id', accident.id)
+      if (error) throw error
+      toast.success('Déclaration enregistrée.')
+      await charger()
+    } catch (err) {
+      toast.error(err.message || 'Enregistrement impossible.')
+    }
+  }
+
+  // ── Rendu ──
+  const sectionsNav = context
+    ? sectionsNavAdmin({
+        admin: context.admin,
+        moduleActif: (champ) => context.admin.role === 'super_admin' || Boolean(entreprise?.[champ]),
+      })
+    : []
+
+  return (
+    <CoqueAdmin
+      sidebar={context ? (
+        <SidebarUnique
+          admin={context.admin}
+          sections={sectionsNav}
+          nomAdmin={[context.admin?.first_name, context.admin?.last_name].filter(Boolean).join(' ')}
+          initialeAdmin={(context.admin?.first_name || 'A').charAt(0).toUpperCase()}
+          darkMode={darkMode}
+          surTheme={toggleTheme}
+          surDeconnexion={() => {
+            localStorage.removeItem('admin')
+            localStorage.removeItem('last_enterprise_id')
+            navigate('/login')
+          }}
+          entreprises={context.enterprises}
+          entrepriseActive={entreprise}
+          surEntreprise={(e) => {
+            const id = typeof e === 'string' ? e : e?.id || null
+            if (id && id !== entrepriseId) setEntrepriseId(id)
+          }}
+        />
+      ) : null}
+    >
+      <main className="acc-page">
+        <header className="acc-entete">
+          <div>
+            <h1><HeartPulse size={22} /> Accidents du travail</h1>
+            <p className="acc-sous-titre">
+              {entreprise
+                ? `${entreprise.name} — ${codePays || 'pays non renseigné'}`
+                : 'Chargement…'}
+              {limite !== null && <> · délai de <strong>{limite} h</strong></>}
+            </p>
+          </div>
+          <div className="acc-actions">
+            <button type="button" className="acc-btn" onClick={charger} disabled={chargement}>
+              <RefreshCw size={15} className={chargement ? 'acc-tourne' : ''} /> Relire
+            </button>
+            <button
+              type="button"
+              className="acc-btn acc-btn-primaire"
+              onClick={() => setFormulaireOuvert(v => !v)}
+              disabled={!obligationExiste}
+            >
+              <Plus size={15} /> Déclarer un accident
+            </button>
+          </div>
+        </header>
+
+        {erreurChargement && (
+          <div className="acc-bandeau acc-bandeau-rouge">
+            <AlertTriangle size={16} /> {erreurChargement}
+          </div>
+        )}
+
+        {/* ── Le pays n'a pas de règle : on le dit AVANT tout ── */}
+        {codePays && !obligationExiste && (
+          <section className="acc-carte acc-carte-refus">
+            <h2><ShieldQuestion size={17} /> Ce pays ne déclare pas encore d'obligation</h2>
+            <p>
+              Aucune règle d'accident du travail n'est enregistrée pour « {codePays} ».
+              Le registre peut être tenu, mais <strong>aucun délai n'est appliqué</strong> :
+              recopier le délai d'un autre pays serait pire qu'un délai absent.
+            </p>
+          </section>
+        )}
+
+        {/* ── Le Congo : registre tenable, mais non jugé ── */}
+        {registre && !registre.juge && accidents.length > 0 && (
+          <section className="acc-carte acc-carte-refus">
+            <h2><Info size={17} /> Registre tenu, aucun jugement de délai</h2>
+            <p>
+              Le pays ne déclare pas de délai : les {accidents.length} accident(s)
+              ci-dessous sont enregistrés, et leur ponctualité n'est pas qualifiée.
+            </p>
+          </section>
+        )}
+
+        {/* ── Les avertissements du registre ── */}
+        {registre?.avertissements.map((a, i) => (
+          <section key={i} className={`acc-avert acc-avert-${a.gravite}`}>
+            <strong>
+              {a.gravite === 'retard'
+                ? <><FileWarning size={16} /> Retard acquis</>
+                : a.gravite === 'en_cours'
+                  ? <><Clock size={16} /> Déclaration en cours</>
+                  : <><ShieldQuestion size={16} /> Délai non calculable</>}
+            </strong>
+            <p>{a.texte}</p>
+            <ul>
+              {a.lignes.map((l, j) => (
+                <li key={j}>
+                  <strong>{l.salarie}</strong>
+                  {l.motif && <> — {l.motif}</>}
+                  {l.depassements?.map((d, k) => (
+                    <span key={k}> · {d.destinataire} : +{d.depassement} h</span>
+                  ))}
+                  {l.restant?.map((r, k) => (
+                    <span key={k}> · {r.destinataire} : {duree(r.heures_restantes)} restantes</span>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+
+        {/* ── Le formulaire ── */}
+        {formulaireOuvert && obligationExiste && (
+          <section className="acc-carte">
+            <h2><Plus size={17} /> Nouvel accident</h2>
+            <form className="acc-form" onSubmit={enregistrer}>
+              <label>
+                Salarié
+                <select
+                  value={form.employee_id}
+                  onChange={e => setForm(f => ({ ...f, employee_id: e.target.value }))}
+                  required
+                >
+                  <option value="">— choisir —</option>
+                  {salaries.map(s => (
+                    <option key={s.id} value={s.id}>
+                      {s.last_name} {s.first_name}{s.matricule ? ` (${s.matricule})` : ''}
+                      {s.is_active === false ? ' — inactif' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Accident survenu le
+                <input
+                  type="datetime-local"
+                  value={form.survenu_le}
+                  onChange={e => setForm(f => ({ ...f, survenu_le: e.target.value }))}
+                  required
+                />
+              </label>
+
+              <label className="acc-champ-cle">
+                Employeur informé le
+                <input
+                  type="datetime-local"
+                  value={form.informe_le}
+                  onChange={e => setForm(f => ({ ...f, informe_le: e.target.value }))}
+                />
+                <span className="acc-aide">
+                  ⚠️ Point de départ du délai de {limite} h. Vide = délai non calculable,
+                  et l'écran ne conclura pas « à l'heure ».
+                </span>
+              </label>
+
+              {/* L'APERÇU DU DÉLAI, CALCULÉ PAR LE MÊME MODULE QUE LE REGISTRE.
+                  ⚠️ Un aperçu calculé autrement finirait par diverger du
+                     registre — et c'est l'aperçu que l'employeur croit. */}
+              {apercu && (
+                <div className="acc-apercu acc-pleine-largeur">
+                  {apercu.calculable ? (
+                    <>
+                      <Clock size={15} />
+                      <div>
+                        <strong>
+                          Échéance : {new Date(apercu.echeance).toLocaleString('fr-FR')}
+                        </strong>
+                        <span className="acc-aide">
+                          {apercu.destinataires.length} destinataire(s) à déclarer
+                          {apercu.destinataires.length > 1 ? ' SIMULTANÉMENT' : ''} :
+                          {' '}{apercu.destinataires.map(d => d.libelle).join(' · ')}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldQuestion size={15} />
+                      <div>
+                        <strong>Délai non calculable</strong>
+                        <span className="acc-aide">{apercu.motif}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              <label>
+                Nature de l'accident
+                <input
+                  type="text"
+                  value={form.nature}
+                  onChange={e => setForm(f => ({ ...f, nature: e.target.value }))}
+                  placeholder="chute, coupure, brûlure…"
+                />
+              </label>
+
+              <label>
+                Gravité
+                <select
+                  value={form.gravite}
+                  onChange={e => setForm(f => ({ ...f, gravite: e.target.value }))}
+                >
+                  {GRAVITES.map(g => <option key={g.cle} value={g.cle}>{g.libelle}</option>)}
+                </select>
+              </label>
+
+              <label>
+                Arrêt (jours)
+                <input
+                  type="number"
+                  min="0"
+                  value={form.arret_jours}
+                  onChange={e => setForm(f => ({ ...f, arret_jours: e.target.value }))}
+                />
+              </label>
+
+              <label className="acc-pleine-largeur">
+                Circonstances
+                <textarea
+                  rows={2}
+                  value={form.circonstances}
+                  onChange={e => setForm(f => ({ ...f, circonstances: e.target.value }))}
+                  placeholder="Ce que le document doit rapporter : les faits, pas l'interprétation."
+                />
+              </label>
+
+              <label className="acc-pleine-largeur">
+                Témoins
+                <input
+                  type="text"
+                  value={form.temoins}
+                  onChange={e => setForm(f => ({ ...f, temoins: e.target.value }))}
+                />
+              </label>
+
+              <div className="acc-form-actions">
+                <button type="button" className="acc-btn" onClick={() => setFormulaireOuvert(false)}>
+                  <X size={15} /> Annuler
+                </button>
+                <button type="submit" className="acc-btn acc-btn-primaire" disabled={enregistrement}>
+                  <Check size={15} /> Enregistrer
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {/* ── Le registre ── */}
+        <section className="acc-carte">
+          <h2>
+            Registre
+            {registre && (
+              <span className="acc-dim">
+                {registre.totaux.accidents} accident(s)
+                {registre.totaux.en_retard > 0 && ` · ${registre.totaux.en_retard} en retard`}
+                {registre.totaux.non_calcules > 0 && ` · ${registre.totaux.non_calcules} non calculable(s)`}
+              </span>
+            )}
+          </h2>
+
+          {accidents.length === 0 ? (
+            <p className="acc-note">
+              <Info size={14} /> Aucun accident enregistré. Un registre vide est une
+              bonne nouvelle, pas une preuve — la loi demande de le tenir, pas de le remplir.
+            </p>
+          ) : (
+            <div className="acc-liste">
+              {registre.lignes.map(l => (
+                <article key={l.id} className="acc-item">
+                  <div className="acc-item-tete">
+                    <strong>{l.salarie}</strong>
+                    <span className="acc-item-date">
+                      accident {l.survenu_le ? new Date(l.survenu_le).toLocaleString('fr-FR') : 'sans date'}
+                    </span>
+                    <PastilleEtat etat={l.etat} />
+                  </div>
+
+                  <div className="acc-item-corps">
+                    <span>{l.nature}</span>
+                    <span className="acc-sep">·</span>
+                    <span>{GRAVITES.find(g => g.cle === l.gravite)?.libelle || l.gravite}</span>
+                    {l.informe_le && (
+                      <>
+                        <span className="acc-sep">·</span>
+                        <span>informé le {new Date(l.informe_le).toLocaleString('fr-FR')}</span>
+                      </>
+                    )}
+                  </div>
+
+                  {l.etat.calculable === false ? (
+                    <p className="acc-motif">
+                      <ShieldQuestion size={13} /> {l.etat.motif}
+                    </p>
+                  ) : (
+                    <div className="acc-destinataires">
+                      {l.etat.destinataires.map(d => (
+                        <div key={d.cle} className={`acc-dest acc-dest-${d.etat.toLowerCase()}`}>
+                          <div>
+                            <strong>{d.libelle}</strong>
+                            {d.simultane && <span className="acc-simultane">simultané</span>}
+                          </div>
+                          <div className="acc-dest-etat">
+                            {d.etat === ETAT_DECLARATION.FAITE && (
+                              <>
+                                <Check size={13} /> déclaré
+                                {d.heures !== null && d.heures !== undefined && (
+                                  <> en {duree(d.heures)}</>
+                                )}
+                              </>
+                            )}
+                            {d.etat === ETAT_DECLARATION.A_FAIRE && (
+                              <>
+                                <Clock size={13} /> {duree(d.heures_restantes)} restantes
+                                <button
+                                  type="button"
+                                  className="acc-btn-mini"
+                                  onClick={() => declarer(accidents.find(a => a.id === l.id), d.cle)}
+                                >
+                                  marquer déclaré
+                                </button>
+                              </>
+                            )}
+                            {d.etat === ETAT_DECLARATION.EN_RETARD && (
+                              <>
+                                <FileWarning size={13} /> hors délai
+                                {d.heures !== null && <> ({duree(d.heures)} écoulées)</>}
+                                <button
+                                  type="button"
+                                  className="acc-btn-mini"
+                                  onClick={() => declarer(accidents.find(a => a.id === l.id), d.cle)}
+                                >
+                                  déclarer quand même
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {l.etat.en_retard === true && (
+                    <p className="acc-motif acc-motif-retard">
+                      <FileWarning size={13} /> Le retard est <strong>acquis</strong> : il ne se
+                      corrige pas, il se documente.
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* ── Ce que le document doit porter ── */}
+        {mentions.length > 0 && (
+          <section className="acc-carte acc-carte-discrete">
+            <h2><Info size={17} /> Ce que le document doit porter</h2>
+            <ul className="acc-mentions">
+              {mentions.map((m, i) => (
+                <li key={i}>
+                  <span className={`acc-pastille acc-pastille-${m.niveau === 'LOI' ? 'loi' : 'pratique'}`}>
+                    {m.niveau}
+                  </span>
+                  {m.texte}
+                </li>
+              ))}
+            </ul>
+            <p className="acc-note">
+              <Info size={14} /> Le délai et les destinataires affichés viennent de la fiche
+              du pays, jamais de cet écran. {destinataires.length} destinataire(s) déclaré(s)
+              {destinataires.length > 1 && ' — la loi les nomme tous, un seul ne suffit pas'}.
+            </p>
+          </section>
+        )}
+      </main>
+    </CoqueAdmin>
+  )
+}
+
+/** L'état d'un accident, en une pastille. Aucun état inventé. */
+function PastilleEtat({ etat }) {
+  if (etat.calculable === false) {
+    return <span className="acc-pastille acc-pastille-inconnu">délai inconnu</span>
+  }
+  if (etat.en_retard === true) {
+    return <span className="acc-pastille acc-pastille-retard">hors délai</span>
+  }
+  if (etat.complet) {
+    return <span className="acc-pastille acc-pastille-fait">déclaré</span>
+  }
+  return <span className="acc-pastille acc-pastille-cours">en cours</span>
+}

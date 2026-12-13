@@ -8,6 +8,9 @@
 // ═══════════════════════════════════════════════════════════
 
 import { supabase } from '../lib/supabase'
+import { controlerSemaines, baremeHebdomadaire } from '../lib/decompteHebdomadaire'
+import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
+import { reglesPays, DOMAINE_HS as DOMAINE_HEURES_SUPPLEMENTAIRES } from '../lib/conformiteTempsTravail'
 import FeatureService, { FEATURES } from './featureService'
 import HolidayService from './holidayService'
 import {
@@ -37,6 +40,7 @@ import {
   agregerParSemaine,
   evaluerSeuilsHebdo,
   messageDepassement,
+  semainesDeLaPeriode,
 } from './plafondHebdomadaire'
 import { evaluerReposQuotidien, messageRepos } from './reposQuotidien'
 import { activationAlerte as encheckActivationAlerte, resoudre as resoudreRegleTemps } from './reglesTempsTravail'
@@ -177,6 +181,34 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
 
   const absences = absencesRaw || []
 
+  // ── 4 bis) La durée contractuelle — pour les heures complémentaires ──────
+  //  ⚖️ ROUND 190. Sans elle, le seuil de 40 h s'applique à un salarié qui a
+  //     signé pour 20 h, et ses heures entre 20 h et 40 h n'existent pour
+  //     personne.
+  //
+  //  ⚠️ On lit `employee_payroll_profiles` et non `employees` : c'est de là
+  //     que viennent déjà les heures contractuelles (voir payrollService).
+  //     Un profil absent n'est PAS une erreur : c'est une donnée manquante,
+  //     et `heuresContractuelles = null` la fait dire par le constat
+  //     (`contratManquant`) au lieu de supposer un temps plein.
+  //
+  //  ⚠️ La colonne est MENSUELLE. La conversion vit dans `contratTravail`
+  //     (`heuresHebdomadairesDepuisMensuel`) : elle était recopiée ici, dans
+  //     `seuilPourCeSalarie` et dans l'écran des heures sup. Une seule fonction,
+  //     une seule unité.
+  const { data: profilPaie, error: profilErr } = await supabase
+    .from('employee_payroll_profiles')
+    .select('contract_hours_per_month, is_active')
+    .eq('employee_id', employeeId)
+    .eq('is_active', true)
+    .maybeSingle()
+
+  //  Une erreur ici ne doit pas casser tout le calcul des heures : on la
+  //  signale et on continue, la durée contractuelle sera simplement inconnue.
+  const heuresContractuelles = profilErr
+    ? null
+    : heuresHebdomadairesDepuisMensuel(profilPaie?.contract_hours_per_month)
+
   // ── 5) Planning ──────────────────────────────────────────────
   //  Les grilles horaires portent des dates d'effet : on ne charge plus « la »
   //  grille de l'employé, mais celles qui peuvent s'appliquer sur la période,
@@ -215,7 +247,6 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
   const lundisAResoudre = lundisDeLaPeriode({
     debutSemaines,
     finSemaines,
-    timezone: enterprise.timezone || null,
     lundiReference: lundiDeLaSemaine(todayKey, enterprise.timezone || null),
   })
   const contextOT = await loadOvertimeContext(employee.enterprise_id)
@@ -304,6 +335,15 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
     planningActif: !!(hasOvertimeFeature && overtimeSettings),
     seuils: enterpriseCfg.seuils,
     attendus: weekAttendus,
+    //  ⚖️ ROUND 175 — le barème légal vient de la FICHE PAYS, pas des réglages
+    //     d'entreprise. `enterpriseCfg.pays` est déjà normalisé plus haut ; s'il
+    //     est inconnu, la liste est vide et le module le DIT (`source:
+    //     'defaut_produit'`) au lieu de faire passer 25/50 % pour du droit
+    //     béninois.
+    reglesPaysHS: enterpriseCfg.pays
+      ? reglesPays(enterpriseCfg.pays, DOMAINE_HEURES_SUPPLEMENTAIRES)
+      : [],
+    heuresContractuelles,
   })
   weekData.period = `${formatDateShortFR(weekPeriod.startDate)} - ${formatDateShortFR(weekPeriod.endDate)}`
 
@@ -1453,14 +1493,24 @@ async function loadPlanningsDeLaPeriode({ supabase, employeeId, enterpriseId, st
   }
 }
 
-function construirePlanningsParJour({ affectations, grilles, startDate, endDate }) {
+function construirePlanningsParJour({
+  affectations,
+  grilles,
+  startDate,
+  endDate,
+  includeDefaultSchedule = true,
+  planningCustomDefaults = false,
+  onlyScheduledWorkdays = false,
+}) {
   const parJour = {}
   if (!startDate || !endDate) return parJour
 
   for (const jour of listDaysInclusive(startDate, endDate)) {
     const affectationCustom =
       (affectations || []).find(
-        (r) => r && r.is_active !== false && r.use_custom_hours && r.custom_start_time && r.custom_end_time
+        (r) => r && r.is_active !== false && r.use_custom_hours && (
+          (r.custom_start_time && r.custom_end_time) || planningCustomDefaults
+        )
       ) || null
 
     const affectationGrille =
@@ -1469,12 +1519,13 @@ function construirePlanningsParJour({ affectations, grilles, startDate, endDate 
         .sort((a, b) => parDateEffetDecroissante(a.work_schedules, b.work_schedules))[0] || null
 
     const affectation = affectationCustom || affectationGrille
-    const grilleDuJour = affectation?.work_schedules || choisirGrilleParDefaut(grilles, jour)
+    const grilleDuJour = affectation?.work_schedules || (includeDefaultSchedule ? choisirGrilleParDefaut(grilles, jour) : null)
 
     if (!affectation && !grilleDuJour) continue
 
-    const plan = resolvePlanForExpected(affectation, grilleDuJour)
+    const plan = resolvePlanForExpected(affectation, grilleDuJour, { planningCustomDefaults })
     if (!plan) continue
+    if (onlyScheduledWorkdays && !plan.work_days.includes(getPlanDayIndex(jour))) continue
 
     parJour[jour] = {
       ...plan,
@@ -1484,6 +1535,13 @@ function construirePlanningsParJour({ affectations, grilles, startDate, endDate 
       grilleNom: affectation?.use_custom_hours
         ? 'Horaire personnalisé'
         : (grilleDuJour?.name || null),
+      sourcePlanning: affectationCustom
+        ? 'personnalise'
+        : affectationGrille
+          ? 'affecte'
+          : grilleDuJour?.is_default
+            ? 'defaut'
+            : 'entreprise',
       valide_du: grilleDuJour?.valide_du || null,
     }
   }
@@ -1589,14 +1647,14 @@ function computeExpectedForDay(dateKey, plan) {
   return Math.max(0, minutes - pauseMinutes) * 60
 }
 
-function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow) {
+function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow, { planningCustomDefaults = false } = {}) {
   if (employeeScheduleRow?.use_custom_hours) {
-    const start = employeeScheduleRow.custom_start_time?.slice(0, 8) || null
-    const end = employeeScheduleRow.custom_end_time?.slice(0, 8) || null
+    const start = employeeScheduleRow.custom_start_time?.slice(0, 8) || (planningCustomDefaults ? '08:00:00' : null)
+    const end = employeeScheduleRow.custom_end_time?.slice(0, 8) || (planningCustomDefaults ? '17:00:00' : null)
     const hasBreak = employeeScheduleRow.custom_has_break !== false
-    const breakStart = employeeScheduleRow.custom_break_start?.slice(0, 8) || null
-    const breakEnd = employeeScheduleRow.custom_break_end?.slice(0, 8) || null
-    const workDays = employeeScheduleRow.custom_work_days || null
+    const breakStart = employeeScheduleRow.custom_break_start?.slice(0, 8) || (planningCustomDefaults ? '12:00:00' : null)
+    const breakEnd = employeeScheduleRow.custom_break_end?.slice(0, 8) || (planningCustomDefaults ? '13:00:00' : null)
+    const workDays = employeeScheduleRow.custom_work_days || (planningCustomDefaults ? [1, 2, 3, 4, 5] : null)
 
     if (!start || !end || !Array.isArray(workDays) || workDays.length === 0) return null
 
@@ -1607,6 +1665,7 @@ function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow) {
       break_start: breakStart,
       break_end: breakEnd,
       work_days: workDays,
+      late_tolerance_minutes: employeeScheduleRow.custom_late_tolerance_minutes ?? null,
       bascule: minutesDeBascule(employeeScheduleRow.custom_bascule),
     }
   }
@@ -1622,6 +1681,7 @@ function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow) {
       break_start: ws.break_start?.slice(0, 8) || null,
       break_end: ws.break_end?.slice(0, 8) || null,
       work_days: Array.isArray(ws.work_days) ? ws.work_days : [1, 2, 3, 4, 5],
+      late_tolerance_minutes: ws.late_tolerance_minutes ?? null,
       bascule: minutesDeBascule(ws.bascule),
     }
   }
@@ -1634,6 +1694,7 @@ function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow) {
       break_start: defaultScheduleRow.break_start?.slice(0, 8) || null,
       break_end: defaultScheduleRow.break_end?.slice(0, 8) || null,
       work_days: Array.isArray(defaultScheduleRow.work_days) ? defaultScheduleRow.work_days : [1, 2, 3, 4, 5],
+      late_tolerance_minutes: defaultScheduleRow.late_tolerance_minutes ?? null,
       bascule: minutesDeBascule(defaultScheduleRow.bascule),
     }
   }
@@ -2040,15 +2101,32 @@ async function loadOvertimeContext(enterpriseId) {
  * ⚠️ C'est CETTE liste qui rend la lecture datée possible. Avant, le calcul
  * demandait les règles AVANT de savoir quelles semaines il allait juger : il
  * ne pouvait donc poser aucune date, et la RPC rendait toujours « aucune ».
+ *
+ * ⚠️ MÊME SOURCE QUE LES SEMAINES JUGÉES (constat : carte « Contrôle
+ * hebdomadaire » en décembre 2026, semaine du 28/12 au 3/01).
+ *
+ * La liste était construite à part, en repartant de `debutSemaines` de sept
+ * jours en sept jours. Or ces clés `AAAA-MM-JJ` sont des ÉTIQUETTES de
+ * calendrier, pas des instants : `new Date('2026-11-30T00:00:00')` (sans `Z`)
+ * est minuit LOCAL, et `.toISOString()` le relit en UTC. Au Bénin (UTC+1),
+ * minuit le 30/11 devient 23 h UTC le 29/11 — un DIMANCHE — et
+ * `lundiDeLaSemaine` rendait le lundi 23/11. Chaque pas reculait donc d'une
+ * semaine : la dernière semaine de la fenêtre n'était jamais demandée à la
+ * base, et se retrouvait « sans règle résolue » alors que le seuil existait
+ * (60 h pour l'employé). En UTC — la CI — le décalage n'existait pas : c'est
+ * pourquoi aucun test ne l'avait vu.
+ *
+ * On dérive désormais la liste des MÊMES semaines que `agregerParSemaine`
+ * juge : les deux ne peuvent plus diverger. `timezone` n'a plus de rôle ici —
+ * il ne sert qu'à convertir un horodatage de pointage en clé, jamais une clé
+ * en elle-même.
  */
-function lundisDeLaPeriode({ debutSemaines, finSemaines, timezone = null, lundiReference = null }) {
+function lundisDeLaPeriode({ debutSemaines, finSemaines, lundiReference = null }) {
   const lundis = new Set()
   if (lundiReference) lundis.add(lundiReference)
   if (!debutSemaines || !finSemaines) return [...lundis].sort()
-  const fin = new Date(`${finSemaines}T00:00:00`)
-  for (let d = new Date(`${debutSemaines}T00:00:00`); d <= fin; d.setDate(d.getDate() + 7)) {
-    const lundi = lundiDeLaSemaine(d.toISOString().slice(0, 10), timezone)
-    if (lundi) lundis.add(lundi)
+  for (const semaine of semainesDeLaPeriode(debutSemaines, finSemaines)) {
+    lundis.add(semaine.debut)
   }
   return [...lundis].sort()
 }
@@ -2293,6 +2371,17 @@ export function construireSemaine({
   overtimeSettings = null,
   planningActif = false,
   attendus = null,
+  //  ⚠️ ROUND 175 — DÉCISION DU FONDATEUR : décompte à la SEMAINE.
+  //     `reglesPaysHS` porte le barème légal (12 % puis 35 % pour le Bénin).
+  //     Absent, le module retombe sur son barème de repli ET LE DIT : il ne
+  //     présente jamais 25/50 % comme un taux légal béninois.
+  reglesPaysHS = [],
+  //  ⚖️ ROUND 190 — LA DURÉE DU CONTRAT, PAS SEULEMENT LA DURÉE LÉGALE.
+  //     Sans elle, un salarié à 20 h/semaine est jugé au seuil de 40 h : ses
+  //     heures entre 20 h et 40 h n'apparaissent nulle part. `null` = durée
+  //     inconnue, et le constat le DIT (`contratManquant`) au lieu de
+  //     supposer un temps plein.
+  heuresContractuelles = null,
 } = {}) {
   //  ⚠️ `totalWorkedSeconds` — c'est la clé que lit le service. Écrire
   //  `totalSeconds` ici ne provoque AUCUNE erreur : le calcul reçoit des
@@ -2312,6 +2401,26 @@ export function construireSemaine({
     ? FeatureService.calculateOvertimeForEmployeeWeek({
       jours,
       overtimeSettings,
+    })
+    : null
+
+  //  ⚖️ LE CONSTAT LÉGAL — à côté du calcul, jamais à sa place.
+  //
+  //  ⚠️ CE BLOC N'ÉCRIT DANS AUCUN BULLETIN. Il rend ce que la loi demande,
+  //     semaine par semaine, pour que l'écart soit VISIBLE. Basculer le payé
+  //     sur ce constat est une décision séparée (voir
+  //     docs/AVANTAGES-DECOMPTE-SEMAINE-vs-JOUR.md §5, étape 3).
+  //
+  //  ⚠️ Et il n'est calculé QUE si la paie est autorisée : un constat affiché
+  //     sur une entreprise sans module paie ferait croire à une dette.
+  const constatLegal = (planningActif && overtimeSettings)
+    ? controlerSemaines({
+      jours: jours.map((j) => ({
+        dateStr: j.dateStr,
+        totalSeconds: j.totalWorkedSeconds,
+      })),
+      bareme: baremeHebdomadaire(reglesPaysHS),
+      heuresContractuelles,
     })
     : null
 
@@ -2359,6 +2468,36 @@ export function construireSemaine({
         supplementairesJournalieres: formatDurationSeconds(supplementaires.heuresSuppJournalieres),
         supplementairesHebdo: formatDurationSeconds(supplementaires.heuresSuppHebdo),
         supplementairesTotales: formatDurationSeconds(supplementaires.heuresSuppTotales),
+      }
+      : null,
+    //  ⚖️ Le constat légal, formaté pour un écran. `null` quand la paie n'est
+    //     pas autorisée — pas « 0 h », qui voudrait dire « rien à payer ».
+    constat_legal: constatLegal
+      ? {
+        source: constatLegal.bareme.source,
+        article: constatLegal.bareme.article,
+        seuilHebdo: constatLegal.bareme.seuilHebdo,
+        tauxPalier1: constatLegal.bareme.tauxPalier1,
+        tauxPalier2: constatLegal.bareme.tauxPalier2,
+        totalHeuresSupp: constatLegal.total.heuresSupp,
+        totalPalier1: constatLegal.total.palier1,
+        totalPalier2: constatLegal.total.palier2,
+        totalHeuresSuppTexte: formatDurationSeconds(
+          Math.round(constatLegal.total.heuresSupp * 3600),
+        ),
+        contrat: constatLegal.contrat,
+        heuresComplementaires: constatLegal.total.heuresComplementaires,
+        depassementDixieme: constatLegal.total.depassementDixieme,
+        semainesHorsPlafond: constatLegal.total.semainesHorsPlafond,
+        semainesAuMur: constatLegal.total.semainesAuMur,
+        semaines: constatLegal.semaines.map((sem) => ({
+          lundi: sem.lundi,
+          heuresTravaillees: Math.round(sem.heuresTravaillees * 100) / 100,
+          heuresSupp: Math.round(sem.heuresSupp * 100) / 100,
+          palier1: Math.round(sem.palier1 * 100) / 100,
+          palier2: Math.round(sem.palier2 * 100) / 100,
+          tauxParTranche: sem.tauxParTranche,
+        })),
       }
       : null,
   }
@@ -3286,6 +3425,11 @@ export const __internal = {
   chargerReglesAlerte,
   seuilsAlerteHebdo,
   fenetreDeLecture,
+  //  🧭 La liste des lundis interrogés : elle doit couvrir TOUTES les semaines
+  //  de la fenêtre, dernier lundi compris. Exportée pour être figée par un test
+  //  qui tourne dans le fuseau de l'entreprise (Africa/Porto-Novo) — le défaut
+  //  corrigé ne se reproduisait qu'en UTC+1.
+  lundisDeLaPeriode,
   computeDayStrict,
   computeVirtualAutoCloseOut,
   calculerSortieAutoClose,

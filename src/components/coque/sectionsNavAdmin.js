@@ -22,6 +22,7 @@
 // aucune place pour écrire un nom.
 import {
   Bell,
+  BookOpen,
   Building2,
   Calendar,
   CalendarDays,
@@ -30,16 +31,20 @@ import {
   Coffee,
   Cpu,
   CreditCard,
+  FileSignature,
+  FileSpreadsheet,
   FileText,
+  HardDriveDownload,
+  HeartPulse,
   LayoutDashboard,
   MapPin,
   Megaphone,
   Router,
+  Scale,
   ScanFace,
   Settings,
   Shield,
   ShieldCheck,
-  HardDriveDownload,
   Sparkles,
   Timer,
   TrendingUp,
@@ -65,9 +70,13 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
       icon: Users,
       items: [
         { label: 'Employés', icon: Users, path: '/employes', show: true },
+        //  ⏰ ROUGE 6 — les échéances de contrat ont leur entrée : c'est une
+        //  question de RH, pas de paie. Sans entrée, la page n'aurait pas de
+        //  porte d'entrée, et une échéance se décide depuis une liste, pas
+        //  depuis un bulletin.
+        { label: 'Contrats', icon: FileSignature, path: '/contrats', show: true },
         { label: 'Planning', icon: Calendar, path: '/planning', show: moduleActif('module_planning') },
         { label: 'Absences', icon: CalendarOff, path: '/absences', show: moduleActif('module_conges') },
-        { label: 'Annonces d’accueil', icon: Megaphone, path: '/annonces-accueil', show: admin?.role === 'super_admin' },
       ],
     },
     {
@@ -89,6 +98,14 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         { label: 'Heures supplémentaires', icon: Timer, path: '/heures-supplementaires', show: moduleActif('module_heures_supplementaires') },
         { label: 'Rémunérations', icon: Wallet, path: '/remunerations', show: moduleActif('module_remunerations') },
         { label: 'Paie & fiscalité', icon: Shield, path: '/paie', show: moduleActif('module_fiches_paie') || moduleActif('module_config_fiscale') },
+        //  ⚠️ TOUJOURS VISIBLE, et ce n'est pas un oubli de garde : déclarer
+        //     n'est pas vendu par module. C'est une obligation de l'employeur.
+        //     Un module coupé n'éteint pas un devoir légal — masquer cet écran
+        //     ferait croire que la déclaration n'existe pas.
+        { label: 'Déclaration sociale', icon: FileSpreadsheet, path: '/declaration-sociale', show: true },
+        //  Le registre des accidents, pour la même raison : c'est une
+        //  obligation de l'employeur, pas un module qu'on active.
+        { label: 'Accidents du travail', icon: HeartPulse, path: '/accidents-travail', show: true },
       ],
     },
     {
@@ -98,6 +115,26 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
       items: [
         { label: 'Rapports', icon: FileText, path: '/rapports', show: true },
         { label: 'Prédictions', icon: Sparkles, path: '/predictions', show: moduleActif('module_predictions') },
+      ],
+    },
+    //  📚 LA DOCUMENTATION COMME LIEU, PAS SEULEMENT COMME RÉPONSE.
+    //
+    //  ⚠️ ELLE A SA PROPRE RUBRIQUE, ET PAS UN ONGLET DANS « RÉGLAGES ».
+    //     Un onglet de réglages se lit « quelque chose à configurer ». La
+    //     documentation n'a rien à configurer : elle explique ce que le
+    //     produit fait. La ranger là aurait dit le contraire de son rôle.
+    //
+    //  ⚠️ TOUJOURS VISIBLE, JAMAIS DERRIÈRE UN MODULE.
+    //     Une explication qu'on ne peut pas lire sans avoir acheté l'écran
+    //     qu'elle explique est une explication qui ne sert à personne. Et un
+    //     administrateur d'entreprise doit pouvoir comprendre un constat de
+    //     paie même si le module de paie est coupé.
+    {
+      id: 'aide',
+      label: 'Aide',
+      icon: BookOpen,
+      items: [
+        { label: 'Documentation', icon: BookOpen, path: '/documentation', show: true },
       ],
     },
     {
@@ -125,11 +162,17 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         { label: 'Messages système', icon: Bell, path: '/system-messages', show: true },
         { label: 'Prospection', icon: TrendingUp, path: '/prospection', show: true },
         { label: 'Analytics du site', icon: TrendingUp, path: '/analytics', show: true },
+        { label: 'Annonces d’accueil', icon: Megaphone, path: '/annonces-accueil', show: true },
         //  La seule copie qui survit a la disparition du projet Supabase.
         //  Placee ICI et pas ailleurs : le fichier exporte contient les
         //  empreintes de mots de passe, donc il vaut la base entiere. Un
         //  administrateur d'entreprise n'a rien a y faire.
         { label: 'Export de sauvegarde', icon: HardDriveDownload, path: '/export-sauvegarde', show: true },
+        //  LE SOCLE JURIDIQUE — la loi versionnée, mise à jour sans code.
+        //  Interne pour deux raisons : c'est l'éditeur du produit qui change
+        //  la loi (aucun concurrent ne laisse un client le faire), et une
+        //  écriture engage la conformité de TOUS les clients du pays.
+        { label: 'Socle juridique', icon: Scale, path: '/socle-juridique', show: true },
       ],
     }] : []),
   ]

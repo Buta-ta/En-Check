@@ -11,6 +11,7 @@ vi.mock('../../components/RaccourcisPages', () => ({ default: () => <nav>Pointag
 vi.mock('../../components/PaieEntreprises', () => ({ default: () => <div>Copies administratives</div> }))
 vi.mock('../../pages/FichesPaie', () => ({ default: function Draft({ entrepriseIdForce }) { const [value, setValue] = useState(''); return <input aria-label={`Brouillon ${entrepriseIdForce}`} value={value} onChange={e => setValue(e.target.value)}/> } }))
 vi.mock('../../pages/ConfigurationFiscale', () => ({ default: () => <div>Éditeur fiscal</div> }))
+import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 import PaieFiscalite, { paieAccess } from '../../pages/PaieFiscalite'
 import PaiePreparation, { resumePreparation, grouperControles } from '../../components/PaiePreparation'
 let host, root
@@ -22,7 +23,13 @@ beforeEach(() => {
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host)
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks() })
-const render = async element => { await act(async () => { root.render(element) }) }
+/*  ⚠️ LA COQUE LIT L'ENTREPRISE ACTIVE DANS UN CONTEXTE (13/12) : `SidebarUnique`
+    appelle `useEntrepriseActive()`, qui lève si le provider manque. `App.jsx`
+    l'enveloppe déjà ; un test qui monte la page seule doit faire pareil.
+    Le provider se pose À L'INTÉRIEUR du routeur que chaque test fournit :
+    l'inverse empile deux `<Router>`, et React Router refuse. */
+const avecContexte = element => <EntrepriseActiveProvider>{element}</EntrepriseActiveProvider>
+const render = async element => { await act(async () => { root.render(avecContexte(element)) }) }
 const click = async label => { const button = [...host.querySelectorAll('button')].find(b => b.textContent.trim() === label.trim()); expect(button).toBeTruthy(); await act(async () => button.click()) }
 const input = async (el, value) => { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })) }) }
 it('matrice des deux modules : fiscalité seule, paie seule, aucun, super-admin', () => {
@@ -149,9 +156,11 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   //  08/12 : « propose des textes utiles et dynamiques ». Le compte a laissé la
   //  place à l'ÉTAPE — où l'on est, ce qui suit, et la jauge de la section.
   const etape = host.querySelector('.pw-rubrique-etape')
-  expect(etape.textContent).toContain('Étape 1 sur 7')
+  expect(etape.textContent).toContain('Étape 1 sur 8')
   expect(etape.textContent).toContain('puis Profils salariés')
-  expect(etape.querySelector('.pw-rubrique-jauge i').style.width).toBe('14%')
+  //  La jauge suit le nombre de rubriques : 1 sur 8 vaut 13 % (1 sur 7
+  //  valait 14 %). C'est la conséquence du 8ᵉ onglet, pas un arrondi libre.
+  expect(etape.querySelector('.pw-rubrique-jauge i').style.width).toBe('13%')
 
   //  Un état ne s'écrit jamais dans la couleur seule (D-009) : le tampon
   //  du pied dit quels MODULES sont ouverts, en toutes lettres — « Le bloc ne
@@ -338,6 +347,15 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   expect(badge.textContent).toContain('Préparation')
   // Le menu est fermé par défaut
   expect(host.querySelector('.pw-rubrique-menu')).toBeNull()
+  //  LA BARRE PORTE LES TROIS SECTIONS (et non les huit rubriques).
+  //  Le 13/12, la maquette B a déplacé les rubriques dans le champ
+  //  « Rubrique » : compter `.pw-coin-tab` ici ne mesure plus rien — la classe
+  //  n'existe plus, et le test passait à zéro en croyant compter huit.
+  expect(host.querySelectorAll('.pw-tabs button')).toHaveLength(3)
+  expect(host.querySelectorAll('.pw-tabs button[aria-current="page"]')).toHaveLength(1)
+  //  L'entreprise se choisit dans le RAIL, pas dans un bandeau : la bande du
+  //  sélecteur porte un nom accessible qui DIT l'entreprise ouverte.
+  expect(host.querySelector('.se-bande[aria-label^="Entreprise"]')).toBeTruthy()
   expect(host.querySelector('[aria-label="Pays fiscal et devise"]').textContent).toContain('CG')
   // Ouvrir le menu Rubrique
   await act(async () => { badge.click() })
@@ -345,13 +363,16 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   const menu = host.querySelector('.pw-rubrique-menu')
   expect(menu).toBeTruthy()
   const items = menu.querySelectorAll('.pw-rubrique-menu-item')
-  expect(items.length).toBe(7)
+  //  HUIT rubriques : les sept d'origine plus « Registre du personnel »
+  //  (08/12/2026). Ce compte est un CONTRAT — il vérifie que le menu rend
+  //  TOUTES les rubriques de PAIE_SECTIONS, pas « au moins une ».
+  expect(items.length).toBe(8)
   //  Le 08/12, les sept options existaient déjà et le menu restait invisible :
   //  c'est la feuille qui le rognait. Le test de DOM ne peut pas le voir, mais
   //  il tient celui-ci : le panneau est BIEN un enfant du pied, pas du volet.
   expect(menu.closest('.pw-planche')).toBeTruthy()
   expect(menu.closest('.pw-fixe')).toBeTruthy()
-  expect([...items].map(i => i.textContent.trim())).toEqual(['Préparation', 'Profils salariés', 'Couverture AMO', 'Déclaration AMO', 'Primes & retenues', 'Import variables', 'Fiches calculées'])
+  expect([...items].map(i => i.textContent.trim())).toEqual(['Préparation', 'Profils salariés', 'Couverture AMO', 'Déclaration AMO', 'Registre du personnel', 'Primes & retenues', 'Import variables', 'Fiches calculées'])
   // Sélectionner une autre rubrique
   const profilesItem = [...items].find(i => i.textContent.includes('Profils salariés'))
   await act(async () => { profilesItem.click() })
@@ -385,7 +406,7 @@ it('ouvrir une rubrique la SÉLECTIONNE vraiment (le clic qui ne menait nulle pa
   await act(async () => { item.click() })
   expect(host.querySelector('button[aria-label^="Rubrique"]').textContent).toContain('Profils salariés')
   expect(host.querySelector('.pw-rubrique-menu')).toBeNull()
-  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('Étape 2 sur 7')
+  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('Étape 2 sur 8')
   expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('puis Couverture AMO')
 
   //  Échap referme, et le focus revient au bouton : un menu qui ne s'échappe

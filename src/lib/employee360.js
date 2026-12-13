@@ -87,6 +87,12 @@ export function libelleJourRelatif(jourISO, dateDuJour) {
  * une fois (dates 'YYYY-MM-DD' du fuseau entreprise, triés).
  * Une sortie sans entrée ne compte pas comme une journée pointée.
  */
+export function pointagesDuJour(attendances, dateDuJour, fuseau) {
+  return (attendances || [])
+    .filter((a) => a?.check_time && jourLocal(a.check_time, fuseau) === dateDuJour)
+    .sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
+}
+
 export function joursPointesDuMois(attendances, dateDebut, dateFin, fuseau) {
   const vus = new Set()
   for (const a of attendances || []) {
@@ -184,8 +190,65 @@ export function retardDuJour({ firstIn, planDuJour, fuseau, toleranceMinutes = 1
   if (!heureLocale) return null
   const [h2, m2] = heureLocale.split(':').map(Number)
   const depassement = (h2 * 60 + m2) - (h1 * 60 + m1)
-  if (depassement <= (Number(toleranceMinutes) || 15)) return null
+  const toleranceBrute = toleranceMinutes == null || toleranceMinutes === '' ? 15 : Number(toleranceMinutes)
+  const tolerance = Number.isFinite(toleranceBrute) && toleranceBrute >= 0 ? toleranceBrute : 15
+  if (depassement <= tolerance) return null
   return depassement
+}
+
+/** Calcule le retard sur la période avec le planning propre à chaque jour. */
+export function retardsSurPeriode({
+  attendances = [],
+  plansParJour = {},
+  dateDebut,
+  dateFin,
+  fuseau,
+  joursFeries = new Set(),
+  tolerancesParJour = {},
+}) {
+  const premiersPointages = new Map()
+  for (const attendance of attendances || []) {
+    if (!attendance?.check_time || String(attendance.check_type || '').toLowerCase() !== 'in') continue
+    const jour = jourLocal(attendance.check_time, fuseau)
+    if (!jour || jour < dateDebut || jour > dateFin) continue
+    const precedent = premiersPointages.get(jour)
+    if (!precedent || new Date(attendance.check_time) < new Date(precedent.check_time)) {
+      premiersPointages.set(jour, attendance)
+    }
+  }
+
+  let count = 0
+  let total_minutes = 0
+  let referenceTrouvee = false
+  for (const jour of listeJoursInclusifs(dateDebut, dateFin)) {
+    const plan = plansParJour?.[jour]
+    if (!plan?.start_time) continue
+    referenceTrouvee = true
+    if (joursFeries?.has(jour)) continue
+
+    const dateUTC = new Date(`${jour}T00:00:00Z`)
+    const jourSemaine = dateUTC.getUTCDay() || 7
+    const joursTravailles = Array.isArray(plan.work_days) ? plan.work_days.map(Number) : [1, 2, 3, 4, 5]
+    if (!joursTravailles.includes(jourSemaine)) continue
+
+    const minutes = retardDuJour({
+      firstIn: premiersPointages.get(jour),
+      planDuJour: plan,
+      fuseau,
+      toleranceMinutes: tolerancesParJour[jour] ?? 15,
+    })
+    if (minutes == null) continue
+    count += 1
+    total_minutes += minutes
+  }
+
+  return { count, total_minutes, ignored_no_schedule: !referenceTrouvee }
+}
+
+export function libelleTauxPresence(joursPointes, joursPrevus, presencePct) {
+  if (presencePct != null) return `${presencePct} %`
+  if (joursPrevus > 0) return `${joursPointes}/${joursPrevus}`
+  return '—'
 }
 
 /**
@@ -354,9 +417,23 @@ export function rythmePlanning({ plan = null, tolerance = null, perso = false })
   const pauseMinutes = aPause
     ? minutesEntreHeures(String(plan.break_start).slice(0, 5), String(plan.break_end).slice(0, 5))
     : null
+  const origine = plan?.sourcePlanning || (perso ? 'personnalise' : null)
+  const sourceLibelle = origine === 'personnalise'
+    ? 'Horaire personnalisé'
+    : origine === 'affecte'
+      ? `Grille attribuée à l’employé${plan?.grilleNom ? ` · ${plan.grilleNom}` : ''}`
+      : origine === 'defaut'
+        ? `Grille par défaut de l’entreprise${plan?.grilleNom ? ` · ${plan.grilleNom}` : ''}`
+        : origine === 'entreprise'
+          ? `Grille de l’entreprise${plan?.grilleNom ? ` · ${plan.grilleNom}` : ''}`
+          : null
+  const toleranceNum = tolerance == null || tolerance === '' ? null : Number(tolerance)
+
   return {
     defini: true,
-    perso: Boolean(perso),
+    perso: origine === 'personnalise',
+    sourcePlanning: origine,
+    sourceLibelle,
     jours: libelleJoursSemaine(plan?.work_days),
     joursListe,
     journee: `${start} → ${end}`,
@@ -364,7 +441,7 @@ export function rythmePlanning({ plan = null, tolerance = null, perso = false })
       ? `${String(plan.break_start).slice(0, 5)} – ${String(plan.break_end).slice(0, 5)}`
       : null,
     pauseMinutes,
-    tolerance: Number(tolerance) > 0 ? Number(tolerance) : null,
+    tolerance: Number.isFinite(toleranceNum) && toleranceNum >= 0 ? toleranceNum : null,
   }
 }
 
@@ -557,20 +634,12 @@ export function serieSalaireAnnee(bulletins, dateDuJour) {
   })
 }
 
-/** Total brut de l'année — null si aucun bulletin (pas un 0). */
+/** Total annuel aligné sur le bulletin retenu pour chaque mois du graphique. */
 export function totalSalaireAnnee(bulletins, dateDuJour) {
-  const annee = String(dateDuJour || '').slice(0, 4)
-  let total = 0
-  let trouve = false
-  for (const b of bulletins || []) {
-    const ps = String(b?.period_start || '')
-    if (!ps || ps.slice(0, 4) !== annee) continue
-    const montant = Number(b.gross_salary)
-    if (!Number.isFinite(montant)) continue
-    total += montant
-    trouve = true
-  }
-  return trouve ? total : null
+  const montants = serieSalaireAnnee(bulletins, dateDuJour)
+    .map((mois) => mois.montant)
+    .filter((montant) => montant != null)
+  return montants.length > 0 ? montants.reduce((total, montant) => total + montant, 0) : null
 }
 
 /**

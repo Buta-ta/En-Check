@@ -108,6 +108,7 @@ const joursRestants = (valeur) => {
 
 // ── la personne, en pastille et en nom ────────────────────────────
 function Personne({ personne, equipe }) {
+  const aEquipe = Boolean(equipe)
   if (!personne) return <span className="tqv2-personne-none">Non assignée</span>
   return (
     <span className="tqv2-personne">
@@ -116,14 +117,14 @@ function Personne({ personne, equipe }) {
       </span>
       <span className="tqv2-personne-nom">
         {nomComplet(personne)}
-        {equipe ? <small> · {equipe}</small> : ''}
+        {aEquipe ? <small> · {equipe}</small> : ''}
       </span>
     </span>
   )
 }
 
 // ── la carte de tâche ─────────────────────────────────────────────
-function CarteTache({ tache, selection, equipe, onBasculer, onOuvrir, onModifier, onSupprimer }) {
+function CarteTache({ tache, selection, onBasculer, onOuvrir, onModifier, onSupprimer }) {
   const echeance = tache.due_at ? getDeadlineStatus(tache.due_at) : null
   const jours = joursRestants(tache?.due_at)
   const retard = Boolean(echeance?.overdue)
@@ -503,7 +504,7 @@ export default function TachesVue({ enterpriseId: enterpriseIdProp, employes = [
     } finally {
       setEnregistrement(false)
     }
-  }, [aSupprimer, admin, charger])
+  }, [aSupprimer, admin, enterpriseId, charger])
 
   const enregistrerCategorie = useCallback(async (formulaire, identifiant) => {
     setEnregistrement(true)
@@ -540,7 +541,7 @@ export default function TachesVue({ enterpriseId: enterpriseIdProp, employes = [
     } finally {
       setEnregistrement(false)
     }
-  }, [admin, filtreCategorie, charger])
+  }, [admin, filtreCategorie, enterpriseId, charger])
 
   const changerStatut = useCallback(async (idTache, statut) => {
     const tache = taches.find((t) => t.id === idTache)
@@ -556,7 +557,7 @@ export default function TachesVue({ enterpriseId: enterpriseIdProp, employes = [
       setEnregistrement(false)
       setColonneSurvolee(null)
     }
-  }, [taches, admin, charger])
+  }, [taches, admin, enterpriseId, charger])
 
   const basculerSelection = useCallback((idTache) => {
     setSelection((precedent) => precedent.includes(idTache)
@@ -578,7 +579,7 @@ export default function TachesVue({ enterpriseId: enterpriseIdProp, employes = [
     } finally {
       setEnregistrement(false)
     }
-  }, [selection, admin, charger])
+  }, [selection, admin, enterpriseId, charger])
 
   const tachesFiltrees = useMemo(() => {
     let liste = [...taches]
@@ -956,7 +957,7 @@ export default function TachesVue({ enterpriseId: enterpriseIdProp, employes = [
         categories={categories}
         enterpriseId={enterpriseId}
       />
-      <CategoryModal
+      {montrerCategorie && <CategoryModal
         open={montrerCategorie}
         onClose={() => setMontrerCategorie(false)}
         onSave={enregistrerCategorie}
@@ -964,7 +965,7 @@ export default function TachesVue({ enterpriseId: enterpriseIdProp, employes = [
         loading={enregistrement}
         editingCategory={categorieEditee}
         categories={categories}
-      />
+      />}
       <DeleteModal
         open={montrerSuppression}
         onClose={() => setMontrerSuppression(false)}

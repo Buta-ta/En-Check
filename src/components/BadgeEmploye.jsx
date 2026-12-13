@@ -23,6 +23,7 @@ import html2canvas from 'html2canvas'
 import EnCheckBrandMark from './EnCheckBrandMark'
 import { BandeMotif, HAUTEUR_BANDE } from './badge/MotifsBadge'
 import { MOTIFS, estMotif } from './badge/motifs'
+import { motAuPluriel } from '../services/vocabulaireEmploye'
 import './BadgeEmploye.css'
 
 const LARGEUR = 300
@@ -409,6 +410,10 @@ export default function BadgeEmploye({
   entrepriseLogo,
   primaryColor = '#D4AF37',
   onClose,
+  //  Le mot que le client a choisi pour l'onglet Employés (« Collaborateurs »,
+  //  « Équipe »…). `null` = rien n'a été renommé : la modale garde « employé »,
+  //  c'est-à-dire le mot du produit, à la lettre.
+  vocabulaire = null,
 }) {
   const badgeRef = useRef(null)
   const minuteur = useRef(null)
@@ -439,6 +444,14 @@ export default function BadgeEmploye({
   const qrValeur = employee?.qr_token || employee?.matricule || ''
   const tailleNom = nom.length > 24 ? 15.5 : nom.length > 18 ? 17.5 : 20
   const reference = employee?.matricule ? `N° ${employee.matricule}` : 'Carte nominative'
+  //  ⚠️ Le mot au PLURIEL, même pour une seule carte : « Badge employé » ne
+  //  désigne pas la personne autant que le TYPE de carte (« un badge
+  //  collaborateur »). Et le client peut très bien avoir tapé un pluriel dès
+  //  le départ (« Collaborateurs »), qu'on rend tel quel.
+  //  Sans renommage (`null`), on garde le mot du produit à la lettre.
+  const titreModale = vocabulaire
+    ? `Badge ${motAuPluriel(vocabulaire.mot).toLowerCase()}`
+    : 'Badge employé'
 
   // le choix est retenu sur cet appareil, par employé
   useEffect(() => {
@@ -545,7 +558,7 @@ export default function BadgeEmploye({
       <div className="bge-fenetre" role="dialog" aria-modal="true" aria-labelledby="bge-titre">
         <header className="bge-entete">
           <div style={{ minWidth: 0 }}>
-            <p className="bge-eyebrow">Badge employé</p>
+            <p className="bge-eyebrow">{titreModale}</p>
             <h2 className="bge-titre" id="bge-titre">Carte de service</h2>
             <p className="bge-sous-titre">{nom}</p>
           </div>

@@ -3,6 +3,7 @@ import { AbomeyFriseSvg } from './AbomeySvg'
 import { KorhogoFriseSvg } from './KorhogoSvg'
 import { DogonFriseSvg } from './DogonSvg'
 import { NsibidiFriseSvg } from './NsibidiSvg'
+import { BeninSvg } from './BeninSvg'
 import { culturalMotifForPath } from './culturalMotif'
 import './PageCulturalBand.css'
 
@@ -14,5 +15,6 @@ export default function PageCulturalBand({ pathname, placement = 'top' }) {
     {motif === 'korhogo' && <KorhogoFriseSvg/>}
     {motif === 'dogon' && <DogonFriseSvg/>}
     {motif === 'nsibidi' && <NsibidiFriseSvg/>}
+    {motif === 'benin' && <BeninSvg/>}
   </div>
 }

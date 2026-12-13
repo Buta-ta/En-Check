@@ -1,46 +1,49 @@
-// src/components/ControleIndisponible.jsx
-// ═══════════════════════════════════════════════════════════════════════════
-// 🧭 « CONTRÔLE INDISPONIBLE » — une ligne, pas une alerte
-//
-// G7 / V-B3. La carte d'alerte reste muette quand aucun seuil n'a été choisi
-// (décision du 24/10/2026 : pas d'alerte sur une règle que personne n'a posée).
-// Mais ce silence, à côté d'heures qui s'affichent, se lit comme « tout va
-// bien ». Ce composant dit l'inverse, sans crier :
-//
-//   « Contrôle indisponible — aucun seuil hebdomadaire choisi par l'entreprise :
-//     ce contrôle n'est pas fait. »
-//
-// CE QU'IL N'EST PAS
-//   · PAS une alerte : pas de rouge, pas d'icône d'avertissement, aucune
-//     urgence inventée. C'est un état de connaissance, pas un incident ;
-//   · PAS une conformité déguisée : il ne dit jamais « conforme ».
-//
-// ⚠️ Il rend `null` quand le contrôle A été fait : la carte d'alerte prend
-//    alors le relais, et deux messages se contrediraient.
-// ═══════════════════════════════════════════════════════════════════════════
-
+// Même carte post-it que les autres indicateurs, sans urgence inventée :
+// l'absence de verdict n'est ni une alerte ni une conformité.
 import { CircleDashed } from 'lucide-react'
 import {
   ETIQUETTE_INDISPONIBLE,
   pourquoiControleIndisponible,
 } from '../lib/controleDisponible'
+import EnSavoirPlus from './EnSavoirPlus'
 
 export default function ControleIndisponible({ plafond, className = '' }) {
   const etat = pourquoiControleIndisponible(plafond)
   if (!etat) return null
 
+  const resume = etat.resume || etat.raison || ''
+  const detail = etat.detail || etat.raison || ''
+  const titre = etat.etiquette || ETIQUETTE_INDISPONIBLE
+  const aUnDetail = Boolean(detail) && detail !== resume
+
   return (
-    <p
-      className={`e360-controle-indisponible ${className}`.trim()}
-      //  `role="status"` : c'est une information d'état, pas une alerte. Un
-      //  lecteur d'écran l'annonce sans interrompre, comme il le doit.
+    <section
+      className={`e360-carte e360-controle-indisponible ${className}`.trim()}
       role="status"
+      aria-label={titre}
     >
-      <CircleDashed size={13} aria-hidden="true" />
-      <span className="e360-controle-indisponible-mot">
-        {etat.etiquette || ETIQUETTE_INDISPONIBLE}
-      </span>
-      <span className="e360-controle-indisponible-raison">{etat.raison}</span>
-    </p>
+      <h3 className="e360-carte-titre">
+        <span className="e360-controle-indisponible-mot">
+          <CircleDashed size={16} aria-hidden="true" />
+          {titre}
+        </span>
+        <span className="e360-controle-badge">Non vérifié</span>
+      </h3>
+
+      {Number.isFinite(etat.seuil) && etat.seuil > 0 && (
+        <p className="e360-controle-regle">Seuil d’alerte : <strong>{etat.seuil} h / semaine</strong></p>
+      )}
+      <div className="e360-controle-situation">
+        {etat.periode && <p className="e360-controle-periode">{etat.periode}</p>}
+        <p className="e360-controle-indisponible-resume">{resume}</p>
+      </div>
+
+      {aUnDetail && (
+        <EnSavoirPlus titre="En savoir plus">
+          <p>{detail}</p>
+          {etat.prochaine && <p className="e360-controle-echeance">{etat.prochaine}</p>}
+        </EnSavoirPlus>
+      )}
+    </section>
   )
 }

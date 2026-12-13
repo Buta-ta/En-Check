@@ -2,6 +2,19 @@
 
 Ce dépôt est le produit **En-Check** (gestion du temps et de la paie). Son interface suit une charte arrêtée, décision par décision, par le fondateur. **Tu ne l'améliores pas : tu l'appliques.**
 
+## Deux chantiers, deux guides
+
+| Tu touches… | Lis |
+|---|---|
+| l'interface, une page, un composant | ce fichier, puis `identite/CHARTE.md` |
+| **le droit** : une règle, un pays, un calcul légal | **`docs/DEVELOPPEMENT-DROIT-ET-FICHES-PAYS.md`** |
+
+⚠️ Le second n'est pas une variante du premier : il interdit de répondre de
+mémoire sur un point de droit, impose de citer l'article, et explique pourquoi
+certains champs du produit restent volontairement `INCONNU`. Une erreur de
+droit ne se voit pas à l'écran — elle se paie en contentieux deux ans plus
+tard.
+
 ## Avant d'écrire une ligne
 
 1. Ouvre ta **fiche de page** : `identite/pages/<page>.md` (modèle : `identite/fiche-page-TEMPLATE.md`). Si elle n'existe pas, arrête-toi et demande-la.
@@ -39,3 +52,5 @@ Tu **t'arrêtes sur ce point**, tu continues le reste, et tu écris une ligne da
 | `identite/conformite.md` | où en est chaque page |
 | `scripts/charte-check.mjs` | le vérificateur (12 contrôles) |
 | `src/styles/tokens.css` | la seule source de couleurs, d'espace et de rayons |
+| `docs/DEVELOPPEMENT-DROIT-ET-FICHES-PAYS.md` | **comment ajouter une règle de droit** : sources, preuve, états, pièges |
+| `docs/ARCHITECTURE-ET-BRANCHE-BENIN.md` | le socle, la fiche pays, les moteurs — l'inventaire |

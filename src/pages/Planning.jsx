@@ -24,6 +24,7 @@ import {
   causeRejetBase,
 } from "../services/ecritureHorairesEmploye";
 import FeatureService from "../services/featureService";
+import { reglesPays, DOMAINE_HS } from "../lib/conformiteTempsTravail";
 import PlanningLoadingScreen from "../components/PlanningLoadingScreen";
 import useLoadingMinimum from "../hooks/useLoadingMinimum";
 import {
@@ -2503,6 +2504,14 @@ export default function Planning() {
         autoCloseEnabled: ent.auto_close_enabled === true,
         autoCloseTime: (ent.auto_close_time || "23:59:00").slice(0, 8),
         autoCloseGraceMinutes: Number(ent.auto_close_grace_minutes || 0),
+        //  ⚖️ ROUND 176 — LE PAYS ENTRE ENFIN DANS LA CONFIG DU PLANNING.
+        //  ⚠️ AVANT : ce planning ne connaissait que les heures d'auto-close.
+        //     Une entreprise béninoise y voyait ses journées calculées sans
+        //     que la durée légale de 40 h (art. 142) ni le plafond de 12 h
+        //     (art. 146) soient seulement chargés.
+        //  ⚠️ `select('*')` ramène déjà `country_code` : aucune requête de plus.
+        pays: ent.country_code || null,
+        reglesPaysHS: ent.country_code ? reglesPays(ent.country_code, DOMAINE_HS) : [],
       };
     });
     return map;

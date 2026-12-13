@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
+import { createElement, useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarDays, Plus, Clock, CheckCircle, X, Send, Trash2, AlertTriangle, Upload, Paperclip, File, Eye, ExternalLink, Download, ZoomIn, ZoomOut } from 'lucide-react'
 import { db } from '../../lib/db'
 import EmployeeAuthService from '../../services/employeeAuthService'
 import HolidayService from '../../services/holidayService'
 import EmployeeLayout from '../../components/EmployeeLayout'
+import { signedPrivateDocumentUrl, supprimerDocumentPrive } from '../../services/privateDocumentStorage'
 import LeaveBalanceService from '../../services/leaveBalanceService'
 import toast from 'react-hot-toast'
 import './EmployeeConges.css'
@@ -40,7 +41,7 @@ function countCalendarDays(startStr, endStr) {
 function Dialog({ title, onClose, busy = false, large = false, children }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(onClose)
-  closeRef.current = onClose
+  useEffect(() => { closeRef.current = onClose }, [onClose])
   useEffect(() => {
     const before = document.activeElement
     dialogRef.current?.querySelector('button, input, select, textarea')?.focus()
@@ -219,34 +220,22 @@ export default function EmployeeConges() {
   }
 
   const uploadDocument = async (file) => {
+    const { data: sessionData } = await db().auth.getSession()
+    if (!sessionData?.session) {
+      throw new Error('Pour envoyer un justificatif privé, votre compte employé doit être activé avec une connexion sécurisée. Contactez votre administration.')
+    }
     const ext = file.name.split('.').pop().toLowerCase()
-    const randomId = Math.random().toString(36).substring(7)
-    const fileName = `leave_requests/${Date.now()}_${randomId}.${ext}`
-
+    const fileName = `leave_requests/${employee.id}/${crypto.randomUUID()}.${ext}`
     const { error } = await db().storage
       .from('documents')
       .upload(fileName, file, { contentType: file.type })
-
     if (error) throw error
-
-    const { data: urlData } = db().storage
-      .from('documents')
-      .getPublicUrl(fileName)
-
-    return urlData.publicUrl
+    return fileName
   }
 
-  const deleteDocument = async (url) => {
-    if (!url) return
-    try {
-      const parts = url.split('/documents/')
-      if (parts.length > 1) {
-        const filePath = parts[1].split('?')[0]
-        await db().storage.from('documents').remove([filePath])
-      }
-    } catch (err) {
-      console.error('Erreur suppression document:', err)
-    }
+  const deleteDocument = async (reference) => {
+    if (!reference) return
+    await supprimerDocumentPrive(reference, 'documents')
   }
 
  const handleSubmit = async () => {
@@ -270,7 +259,7 @@ export default function EmployeeConges() {
         documentUrl = await uploadDocument(formData.document_file)
       } catch (uploadErr) {
         console.error('Erreur upload:', uploadErr)
-        toast.error('Erreur lors de l\'upload du justificatif')
+        toast.error(uploadErr.message || 'Erreur lors de l\'upload du justificatif')
         setSubmitting(false)
         setUploading(false)
         return
@@ -351,6 +340,14 @@ export default function EmployeeConges() {
   setSubmitting(false)
   setUploading(false)
 }
+
+  const voirJustificatif = async (reference) => {
+    try {
+      setViewingDocument(await signedPrivateDocumentUrl(reference))
+    } catch (error) {
+      toast.error(error.message)
+    }
+  }
 
   const confirmDelete = (request) => {
     setRequestToDelete(request)
@@ -434,7 +431,7 @@ export default function EmployeeConges() {
   return <EmployeeLayout tableau employeeTableau={employee}>
     <div className="ec-page">
       <header className="ec-entete"><div className="ec-entete-papier"><div><p className="ec-surtitre">Espace employé</p><h1>Mes congés</h1><p>Gérez vos demandes de congés</p></div><div className="ec-entete-actions"><button type="button" className="ec-bouton" onClick={() => setShowHolidaysPanel(s => !s)} aria-expanded={showHolidaysPanel} aria-controls="ec-feries"><CalendarDays size={16} /> Jours fériés {companyHolidays.length > 0 && <span>({companyHolidays.length})</span>}</button><button type="button" className="ec-bouton ec-bouton--principal" onClick={() => setShowModal(true)}><Plus size={16} /> Nouvelle demande</button></div></div></header>
-      <section className="ec-soldes" aria-label="Solde des congés">{balances.map(({ key, label, Icon }) => <div key={key} className="ec-solde"><Icon size={20} aria-hidden="true" /><div><h2>{label}</h2><strong>{valueBalance(key)}</strong>{key === 'total_pending' && leaveBalance?.pending_calendar_days > 0 && leaveBalance.pending_calendar_days !== leaveBalance.total_pending && <small>{leaveBalance.pending_calendar_days} j calendaires</small>}</div></div>)}</section>
+      <section className="ec-soldes" aria-label="Solde des congés">{balances.map(({ key, label, Icon }) => <div key={key} className="ec-solde">{createElement(Icon, { size: 20, 'aria-hidden': true })}<div><h2>{label}</h2><strong>{valueBalance(key)}</strong>{key === 'total_pending' && leaveBalance?.pending_calendar_days > 0 && leaveBalance.pending_calendar_days !== leaveBalance.total_pending && <small>{leaveBalance.pending_calendar_days} j calendaires</small>}</div></div>)}</section>
       {balanceError ? <p className="ec-erreur" role="alert">Impossible de charger votre solde de congés.</p> : leaveBalance && <p className="ec-information">Vos droits sont calculés automatiquement à partir de la configuration de votre entreprise{leaveBalance.calculation_details?.leave_days_per_month ? ` (${leaveBalance.calculation_details.leave_days_per_month} jour(s) acquis par mois)` : ''}.</p>}
       {showHolidaysPanel && <section id="ec-feries" className="ec-panneau"><h2>Jours fériés de votre entreprise</h2><p>Les jours fériés non travaillés sont exclus du décompte de vos congés.</p>{holidaysLoading ? <p role="status">Chargement des jours fériés…</p> : holidaysError ? <p role="alert">Impossible de charger les jours fériés.</p> : upcomingCompanyHolidays.length === 0 ? <p>Aucun jour férié à venir enregistré</p> : <ul className="ec-feries">{upcomingCompanyHolidays.map(holiday => <li key={holiday.id}><CalendarDays size={17} /><span><strong>{holiday.name}</strong><small>{formatDateShortUTC(holiday.date)}</small></span><span>Férié</span></li>)}</ul>}</section>}
       <section className="ec-demandes" aria-labelledby="ec-demandes-titre"><h2 id="ec-demandes-titre">Mes demandes</h2><div className="ec-filtres" role="group" aria-label="Filtrer par statut">{[{key:'all',label:'Toutes'},{key:'en_attente',label:'En attente'},{key:'approuve',label:'Approuvées'},{key:'refuse',label:'Refusées'}].map(f => <button type="button" key={f.key} className={`ec-filtre${filter === f.key ? ' ec-filtre--actif' : ''}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}{!loading && !requestsError && countByStatus[f.key] > 0 && <span> {countByStatus[f.key]}</span>}</button>)}</div>
@@ -442,7 +439,7 @@ export default function EmployeeConges() {
         const isPending = request.status === 'en_attente'
         const type = leaveTypes.find(t => t.value === request.leave_type)
         const days = countCalendarDays(request.start_date, request.end_date)
-        return <article key={request.id} className="ec-carte"><div className="ec-meta"><span className={`ec-statut ec-statut--${request.status}`}>{statusConfig[request.status] || request.status}</span><p><CalendarDays size={15} /> Type : <strong>{type?.label || request.leave_type}</strong></p><p><CalendarDays size={15} /> Du : {formatDateShortUTC(request.start_date)} au {formatDateShortUTC(request.end_date)}</p><p><Clock size={15} /> Durée : {days} jour{days > 1 ? 's' : ''} calendaire{days > 1 ? 's' : ''}</p></div><div className="ec-corps"><h3>{type?.label || request.leave_type}</h3>{request.reason && <p><strong>Motif : </strong>{request.reason}</p>}{request.review_comment && !isPending && <div className="ec-reponse"><strong>Réponse de l’administrateur :</strong><p>{request.review_comment}</p></div>}{isPending && <p className="ec-attente"><Clock size={14} /> En attente de validation par votre administrateur</p>}<small>Soumise le {new Date(request.created_at).toLocaleDateString('fr-FR', { day:'numeric', month:'long', year:'numeric' })}</small></div>{(request.document_url || isPending) && <div className="ec-actions">{request.document_url && <button type="button" className="ec-bouton" onClick={() => setViewingDocument(request.document_url)}><Eye size={15} /> Voir le justificatif</button>}{isPending && <button type="button" className="ec-bouton" onClick={() => confirmDelete(request)}><Trash2 size={15} /> Annuler la demande</button>}</div>}</article>
+        return <article key={request.id} className="ec-carte"><div className="ec-meta"><span className={`ec-statut ec-statut--${request.status}`}>{statusConfig[request.status] || request.status}</span><p><CalendarDays size={15} /> Type : <strong>{type?.label || request.leave_type}</strong></p><p><CalendarDays size={15} /> Du : {formatDateShortUTC(request.start_date)} au {formatDateShortUTC(request.end_date)}</p><p><Clock size={15} /> Durée : {days} jour{days > 1 ? 's' : ''} calendaire{days > 1 ? 's' : ''}</p></div><div className="ec-corps"><h3>{type?.label || request.leave_type}</h3>{request.reason && <p><strong>Motif : </strong>{request.reason}</p>}{request.review_comment && !isPending && <div className="ec-reponse"><strong>Réponse de l’administrateur :</strong><p>{request.review_comment}</p></div>}{isPending && <p className="ec-attente"><Clock size={14} /> En attente de validation par votre administrateur</p>}<small>Soumise le {new Date(request.created_at).toLocaleDateString('fr-FR', { day:'numeric', month:'long', year:'numeric' })}</small></div>{(request.document_url || isPending) && <div className="ec-actions">{request.document_url && <button type="button" className="ec-bouton" onClick={() => voirJustificatif(request.document_url)}><Eye size={15} /> Voir le justificatif</button>}{isPending && <button type="button" className="ec-bouton" onClick={() => confirmDelete(request)}><Trash2 size={15} /> Annuler la demande</button>}</div>}</article>
       })}</div>}</section>
     </div>
     {showModal && <Dialog title="Nouvelle demande" onClose={() => setShowModal(false)} busy={submitting}><form className="ec-formulaire" onSubmit={event => { event.preventDefault(); handleSubmit() }}>

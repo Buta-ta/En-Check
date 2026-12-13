@@ -41,8 +41,10 @@ const conceptDe = (presence, retardMinutes) => {
 
 function heureDe(valeur) {
   if (!valeur) return null
+  const texte = String(valeur).trim()
+  if (/^\d{2}:\d{2}(?::\d{2})?$/.test(texte)) return texte.slice(0, 5)
   const date = new Date(valeur)
-  if (Number.isNaN(date.getTime())) return String(valeur)
+  if (Number.isNaN(date.getTime())) return texte
   return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
@@ -73,13 +75,14 @@ export default function EntreeEmploye({
 
   const badgeLibelle = (() => {
     if (concept === 'en_poste') {
-      return liveStatus?.entryHHMM ? `En poste · ${liveStatus.entryHHMM}` : 'En poste'
+      const debut = heureDe(liveStatus?.entryTime) || heureDe(liveStatus?.entryHHMM)
+      return debut ? `En poste · ${debut}` : 'En poste'
     }
     if (concept === 'en_pause') return 'En pause'
     if (concept === 'absent') return 'Absent'
     if (concept === 'termine') {
-      const debut = heureDe(liveStatus?.entryTime) || liveStatus?.entryHHMM || null
-      const fin = heureDe(liveStatus?.exitTime) || liveStatus?.exitHHMM || null
+      const debut = heureDe(liveStatus?.entryTime) || heureDe(liveStatus?.entryHHMM)
+      const fin = heureDe(liveStatus?.exitTime) || heureDe(liveStatus?.exitHHMM)
       return debut && fin ? `Terminé · ${debut} → ${fin}` : 'Terminé'
     }
     if (concept === 'retard') return `Retard · ${retardMinutes} min`

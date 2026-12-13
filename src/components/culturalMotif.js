@@ -38,8 +38,13 @@ export function culturalMotifForPath(pathname = '') {
   if (['system-messages', 'push-notifications'].includes(page)) return 'korhogo'
   // Le journal, la carte et les visites ont une seule page : une seule toile.
   if (['analytics', 'connexions', 'connexions-map'].includes(page)) return 'korhogo'
-  if (page === 'pauses' || page === 'jours-feries') return 'lesotho'
+  if (page === 'pauses') return 'benin'
+  if (page === 'jours-feries') return 'lesotho'
   if (page === 'employes') return 'zoulou'
+  /*  ⚖️ ROUGE 3 — LA PAGE CONTRAT. Elle appartient au salarié : elle garde le
+      tissu des Employés, parce qu'on y arrive depuis une fiche et qu'on y
+      revient. Un tissu différent aurait fait croire à un autre dossier. */
+  if (page === 'contrat') return 'zoulou'
   if (page === 'planning') return 'kuba'
   // Les enrôlements et les réglages ont fusionné sous le même velours.
   // Les deux adresses retirées gardent l'identité de la page qui les reçoit.

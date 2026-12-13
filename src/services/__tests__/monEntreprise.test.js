@@ -21,6 +21,7 @@ import {
   formaterHeures,
   libelleStatutModele,
   modelePropose,
+  propositionsAlerte,
   statutModele,
 } from '../../lib/monEntreprise'
 
@@ -51,16 +52,42 @@ describe('Qui voit quoi', () => {
   })
 })
 
-describe('Le modèle proposé', () => {
-  it('le défaut du produit est 48 h, et il est le premier proposé', () => {
-    expect(modelePropose(null).heures).toBe(48)
-    expect(MODELES_HEBDO[0].heures).toBe(48)
+/*  🚧 ROUND 185 — CE BLOC A CHANGÉ DE DOCTRINE, ET IL FAUT DIRE POURQUOI.
+    ⚠️ Avant, le produit proposait « 48 h / 50 h — défaut du produit » et
+       aucun pays n'y était rattaché. C'était honnête (aucune source vérifiée)
+       mais faux sur le fond : 48 h n'est pas un seuil, c'est la borne du
+       premier palier béninois (41e–48e à 12 %), et 50 h est la semaine de
+       l'employé de maison. Surtout, l'écran parlait d'un « modèle » pour ce
+       qui n'est qu'un SEUIL D'ALERTE.
+    ⚠️ Ce qui n'a PAS changé : on n'invente toujours rien. Les propositions
+       sont décalées sur la semaine légale du pays (40 h au Bénin, art. 142)
+       et, quand le pays ne déclare rien, l'écran le dit au lieu de faire
+       passer les 40 h du produit pour les siennes. */
+describe('Le seuil d’alerte proposé', () => {
+  it('les propositions partent de la semaine légale du pays', () => {
+    const { source, propositions } = propositionsAlerte(40)
+    expect(source).toBe('pays')
+    expect(propositions.map((p) => p.heures)).toEqual([40, 44, 48])
   })
 
-  it('aucun pays n’est rattaché à un modèle : rien n’est inventé', () => {
+  it('un pays à 35 h reçoit 35 / 39 / 43 — pas les 40 du produit', () => {
+    //  ⚠️ Le cas qui prouve que les propositions SUIVENT le pays au lieu
+    //     d'être recopiées : c'est le défaut d'origine, en plus discret.
+    const { propositions } = propositionsAlerte(35)
+    expect(propositions[0].heures).toBe(35)
+    expect(propositions.map((p) => p.heures)).toEqual([35, 39, 43])
+  })
+
+  it('un pays muet garde les propositions du produit, et le dit', () => {
+    const { source, propositions } = propositionsAlerte(null)
+    expect(source).toBe('produit')
+    expect(propositions[0].heures).toBe(40)
+  })
+
+  it('aucun pays n’est rattaché de force à un modèle', () => {
+    //  ⚠️ La table reste VIDE : le rattachement se fait par la durée légale
+    //     lue dans la fiche, pas par une correspondance écrite à la main.
     expect(Object.keys(MODELES_PAR_PAYS)).toHaveLength(0)
-    //  Un pays connu ne change donc rien tant qu'aucune source n'existe.
-    expect(modelePropose('BJ').heures).toBe(48)
   })
 
   it('sans règle, le statut est « proposé » — jamais « appliqué »', () => {
@@ -70,14 +97,16 @@ describe('Le modèle proposé', () => {
   })
 
   it('une règle égale au modèle est dite appliquée', () => {
-    expect(statutModele({ valeurRegle: 48 }).statut_source).toBe('applique')
+    expect(statutModele({ valeurRegle: 40 }).statut_source).toBe('applique')
   })
 
   it('une valeur choisie par l’entreprise n’est pas écrasée : elle est signalée', () => {
-    const etat = statutModele({ valeurRegle: 45 })
+    //  ⚠️ 60 h est justement ce qu'En-Nous a enregistré. L'écran ne doit pas
+    //     le remplacer par 40 : il dit que l'entreprise a choisi autre chose.
+    const etat = statutModele({ valeurRegle: 60 })
     expect(etat.statut_source).toBe('confirme_autre')
-    expect(etat.valeur).toBe(45)
-    expect(etat.ecart).toBe(-3)
+    expect(etat.valeur).toBe(60)
+    expect(etat.ecart).toBe(20)
     expect(libelleStatutModele(etat.statut_source)).toContain('autre valeur')
   })
 })

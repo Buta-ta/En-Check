@@ -10,7 +10,9 @@ it('résout routes, sous-routes, paramètres, alias paie et repli sans faux pré
   for (const path of ['/paie','/fiches-paie','/configuration-fiscale']) expect(culturalMotifForPath(path)).toBe('bogolan')
   // Absences, 24/11/2026 : bogolan, sur demande du fondateur.
   expect(culturalMotifForPath('/absences')).toBe('bogolan')
-  for (const [path, motif] of [['/pointages','adinkra'],['/pauses','lesotho'],['/employes','zoulou']]) expect(culturalMotifForPath(path)).toBe(motif)
+  //  Pauses, 10/12 : le drapeau du Bénin remplace le bandeau Lesotho (commit
+  //  5559758, déjà dans main). Le test suit la décision, il ne la conteste pas.
+  for (const [path, motif] of [['/pointages','adinkra'],['/pauses','benin'],['/employes','zoulou']]) expect(culturalMotifForPath(path)).toBe(motif)
   for (const path of ['/planning-other','/','/salaires-inconnus']) expect(culturalMotifForPath(path)).toBe('kente')
   // Rapports, 29/11 : « remplace le bandeau motif actuel par le bandeau
   // bogolan ». La carte est la seule source du tissu ; le nsibidi reste le

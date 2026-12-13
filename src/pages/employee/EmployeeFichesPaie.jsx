@@ -23,6 +23,8 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { db } from '../../lib/db'
+import { provenanceBulletin } from '../../lib/provenanceBulletin'
+import { bulletinsAVoir } from '../../lib/bulletinsAVoir'
 import EmployeeAuthService from '../../services/employeeAuthService'
 import PayrollService from '../../services/payrollService'
 import EmployeeLayout from '../../components/EmployeeLayout'
@@ -59,7 +61,16 @@ export default function EmployeeFichesPaie() {
         .order('period_start', { ascending: false })
 
       if (error) throw error
-      setPayslips(data || [])
+      /*  ⚠️ UNE SEULE LIGNE PAR PÉRIODE — LA RECTIFICATION REMPLACE À L'ÉCRAN.
+          Mesure du 10/12/2026 : depuis la migration `rectification_bulletins`,
+          une rectification existe À CÔTÉ de son original (l'original garde
+          `est_vivant = true`). Sans ce filtre, le salarié voyait DEUX
+          bulletins pour avril — 241 985 F sans prise en charge, et
+          241 985 F avec 9 854 F. Deux nets identiques, deux histoires
+          différentes : illisible, et propre à faire croire à un doublon.
+          La règle est une FONCTION PURE, testée à part : voir
+          `lib/bulletinsAVoir.js`. */
+      setPayslips(bulletinsAVoir(data))
     } catch (err) {
       console.error('Erreur chargement fiches:', err)
       toast.error('Impossible de charger vos fiches de paie')
@@ -342,6 +353,36 @@ export default function EmployeeFichesPaie() {
                                   </div>
                                 ))}
                               </div>
+                            )}
+
+                            {/*  ⚠️ LA PROVENANCE, SOUS LES CHIFFRES.
+                                  Les tranches ci-dessus disent CE QUI a été
+                                  appliqué ; cette ligne dit DE QUELLE VERSION.
+                                  Elle ne modifie aucun montant et n'accuse
+                                  aucun bulletin passé : un bulletin antérieur
+                                  au 10/12/2026 n'a simplement pas la trace. */}
+                            {(() => {
+                              const prov = provenanceBulletin(taxation.config_utilisee)
+                              return (
+                                <p className={`ef-provenance is-${prov.etat}`}>
+                                  <strong>{prov.titre}</strong> — {prov.detail}
+                                </p>
+                              )
+                            })()}
+
+                            {/*  ⚠️ LA PRISE EN CHARGE SE DIT, ELLE NE SE DEVINE PAS.
+                                    Décision du 10/12/2026 : l'écart d'impôt d'un
+                                    bulletin mal paramétré est assumé par
+                                    l'employeur, et le net du salarié ne bouge
+                                    pas. Sans cette ligne, le bulletin affiche
+                                    un net que l'addition ne justifie pas — le
+                                    salarié croit à une erreur, ou à un cadeau. */}
+                            {Number(slip.prise_en_charge_employeur || 0) > 0 && (
+                              <p className="ef-provenance is-prise-en-charge">
+                                <strong>Écart d’impôt assumé par l’employeur</strong> —{' '}
+                                {fmt(slip.prise_en_charge_employeur, currency)} payés par l’entreprise
+                                pour que votre net reste inchangé. Ce montant n’est pas déduit de votre salaire.
+                              </p>
                             )}
                           </div>
                         )}

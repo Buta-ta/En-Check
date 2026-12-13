@@ -28,14 +28,49 @@ import { useTheme } from '../contexts/ThemeContext'
 import OvertimeDashboard, {
   OvertimeRulesDrawer,
 } from '../components/OvertimeDashboard'
+import ConstatHeuresComplementaires from '../components/ConstatHeuresComplementaires'
+import TauxHeuresComplementaires from '../components/TauxHeuresComplementaires'
+import ChangementFondement from '../components/ChangementFondement'
+import BandeauNotifications from '../components/BandeauNotifications'
+import TraceNotifications from '../components/TraceNotifications'
+import EnSavoirPlusDoc from '../components/EnSavoirPlusDoc'
+import { AIDE } from '../data/aide'
+import {
+  tauxALaDate,
+  enregistrerTaux,
+} from '../services/tauxHeuresComplementairesService'
+import {
+  alerterHeuresEnAttente,
+  demanderChangementFondement,
+  actesDeChangementFondement,
+  appliquerEtNotifier,
+  confirmerEtNotifier,
+  notificationsNonLues,
+  marquerNotificationLue,
+  notificationsPourSuperadmin,
+} from '../services/notificationsEntrepriseService'
 import {
   overtimePeriod,
   csvCell,
   loadOvertimeRows,
   overtimeWorkedSeconds,
 } from '../utils/overtimePresentation'
+import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
+import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
+import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
+import { baremeDuSocle } from '../services/baremeDuSocle'
+import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaires'
+import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
 import PageHeader from '../components/PageHeader'
+import ConformiteTempsTravail from '../components/ConformiteTempsTravail'
+import RecalculBenin from '../components/RecalculBenin'
+import {
+  recalculerEntreprisesBenin,
+  construireChampsRectification,
+} from '../services/recalculEntreprisesBjn'
+import { appliquerRecalcul } from '../services/recalculPays'
+import { rectifierBulletin } from '../services/rectificationBulletins'
 import BlocAccesRefuse from '../components/BlocAccesRefuse'
 import FeatureService, { FEATURES } from '../services/featureService'
 import HolidayService from '../services/holidayService'
@@ -81,6 +116,169 @@ export default function HeuresSupplementaires() {
   const [overtimeSettings, setOvertimeSettings] = useState(null)
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [settingsForm, setSettingsForm] = useState({})
+  /*  🚧 ROUND 185 — le plafond journalier du PAYS de l'entreprise affichée.
+      ⚠️ `null` = ce pays n'en déclare pas : l'écran le dit au lieu d'inventer.
+         Jamais un 8 ou un 12 de repli (voir services/plafondJournalierPays.js). */
+  const plafondPays = (() => {
+    const id = admin?.role === 'super_admin'
+      ? selectedEntrepriseId
+      : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+    const ent = (entreprises || []).find((e) => e.id === id)
+    return plafondJournalierPays(ent?.country_code || null)
+  })()
+  /*  🚧 ROUND 186 — CE PAYS DÉCOMPTE-T-IL À LA SEMAINE ?
+      ⚠️ Quand oui, `daily_threshold` et `daily_threshold_major` n'ont plus
+         rien à déclencher : la paie compte à la semaine (art. 147), et laisser
+         ces deux champs dans le formulaire, c'est laisser croire qu'ils
+         changent quelque chose. Ils ne changent rien — et le `|| 8` de la
+         sauvegarde les réécrivait en plus à chaque enregistrement.
+      ⚠️ Le barème vient de la fiche pays, comme la paie. `baremePays.source`
+         vaut 'pays' quand le pays déclare vraiment ses taux : c'est la seule
+         preuve qui autorise à retirer les champs du formulaire. Un pays muet
+         garde son formulaire complet — on ne lui retire pas un réglage au nom
+         d'une règle qu'on n'a pas lue. */
+  const dates = overtimePeriod(selectedDate, viewMode)
+
+  /*  ⚖️ ROUND 191 — LE SOCLE JURIDIQUE EST MAINTENANT BRANCHÉ ICI.
+      ⚠️ CE QUI ÉTAIT ÉCRIT AVANT, ET QUI ÉTAIT FAUX : le barème venait
+         uniquement de `reglesPays`, c'est-à-dire de la fiche pays embarquée
+         dans le code. Le socle versionné — celui qui porte la source, la
+         preuve et l'article — n'était lu NULLE PART par un calcul. L'écran
+         du socle disait « non branché », et c'était vrai.
+      ⚠️ POURQUOI UN `useState` ET UN `useEffect`, PAS UN APPEL DIRECT :
+         `construireSemaine` est SYNCHRONE (hoursCalculator l.2369) et ne peut
+         pas attendre une RPC. On lit donc le socle AVANT le calcul et on lui
+         passe le résultat. Un `await` glissé dans le calculateur aurait rendu
+         une promesse à la place d'un barème, et la paie aurait compté zéro.
+      ⚠️ ET SI LA LECTURE ÉCHOUE, LE BARÈME DE LA FICHE RESTE, MAIS LE
+         RÉSULTAT PORTE `socleIllisible` : le calcul continue, l'écran le dit.
+         Un repli muet ferait croire que le socle a parlé alors qu'il n'a pas
+         répondu — c'est exactement ce que la maison s'interdit. */
+  /*  ⚖️ ROUND 191 — LE TAUX DES HEURES COMPLÉMENTAIRES, LU POUR DE VRAI.
+      ⚠️ `null` AU DÉPART N'EST PAS « 0 % ». C'est « on ne sait pas encore »,
+         puis « aucun taux fixé » quand la lecture a répondu zéro ligne. Les
+         trois états sont distincts et l'écran les distingue : un taux à 0 %
+         affiché par défaut ferait payer zéro une heure qui vaut quelque chose.
+      ⚠️ UNE LECTURE RATÉE N'EST PAS « PAS DE TAUX ». On garde `tauxErreur`
+         pour que l'écran le dise au lieu de proposer une saisie comme si de
+         rien n'était — sinon un admin remplirait un champ déjà rempli. */
+  const [tauxActuel, setTauxActuel] = useState(null)
+  const [tauxErreur, setTauxErreur] = useState(null)
+  /*  ⚖️ ROUND 198 — LES ACTES DE CHANGEMENT DE FONDEMENT ET LES NOTIFICATIONS.
+      ⚠️ Deux états séparés, et ils ne se déduisent pas l'un de l'autre : un
+         acte peut être appliqué sans que l'entreprise ait été prévenue
+         (`notifiee_le` vide), et c'est précisément ce que l'écran doit dire. */
+  const [actesFondement, setActesFondement] = useState([])
+  const [notifications, setNotifications] = useState([])
+  /*  🔔 ROUND 199 — LA TRACE DU SUPERADMINISTRATEUR.
+      ⚠️ Il en a besoin pour suivre ce qu'il dépose : sans elle, il envoie des
+         informations sans jamais savoir si elles sont arrivées. La base rend
+         zéro ligne à un administrateur d'entreprise — c'est l'écran qui, en
+         plus, le lui explique. */
+  const [traceNotifications, setTraceNotifications] = useState([])
+  const [traceErreur, setTraceErreur] = useState(null)
+
+  const [socleBareme, setSocleBareme] = useState(null)
+  const entrepriseActiveId = (() => {
+    const id = admin?.role === 'super_admin'
+      ? selectedEntrepriseId
+      : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+    return id || null
+  })()
+  const paysActif = (entreprises || [])
+    .find((e) => e.id === entrepriseActiveId)?.country_code || null
+
+  useEffect(() => {
+    if (!entrepriseActiveId) { setTauxActuel(null); setTauxErreur(null); return undefined }
+    let actif = true
+    tauxALaDate({ entrepriseId: entrepriseActiveId })
+      .then((r) => {
+        if (!actif) return
+        if (r.ok) { setTauxActuel(r.taux); setTauxErreur(null) }
+        else { setTauxActuel(null); setTauxErreur(r.motif) }
+      })
+      .catch((e) => {
+        if (!actif) return
+        setTauxActuel(null)
+        setTauxErreur(e?.message || 'lecture du taux impossible')
+      })
+    return () => { actif = false }
+  }, [entrepriseActiveId])
+
+  /*  ⚖️ ROUND 198 — LES ACTES ET LES NOTIFICATIONS, CHARGÉS ENSEMBLE.
+      ⚠️ UN SEUL EFFET POUR LES DEUX, et c'est volontaire : l'écran d'un acte
+         appliqué sans notification dit « l'entreprise n'a pas été prévenue »,
+         et cette phrase dépend des DEUX lectures. Deux effets séparés
+         produiraient un rendu intermédiaire où l'acte paraît muet alors qu'une
+         notification vient d'être déposée.
+      ⚠️ Une lecture qui échoue n'efface pas l'autre : on garde ce qu'on a et
+         on n'affiche pas de notification inventée. */
+  useEffect(() => {
+    if (!entrepriseActiveId) {
+      setActesFondement([])
+      setNotifications([])
+      return undefined
+    }
+    let actif = true
+    Promise.all([
+      actesDeChangementFondement({ entrepriseId: entrepriseActiveId }),
+      notificationsNonLues({ entrepriseId: entrepriseActiveId }),
+    ]).then(([rActes, rNotifs]) => {
+      if (!actif) return
+      if (rActes.ok) setActesFondement(rActes.actes)
+      if (rNotifs.ok) setNotifications(rNotifs.notifications)
+    }).catch(() => { /* on n'invente rien : les deux listes restent vides */ })
+    return () => { actif = false }
+  }, [entrepriseActiveId])
+
+  /*  🔔 ROUND 199 — LA TRACE, LUE SEULEMENT PAR QUI PEUT LA VOIR.
+      ⚠️ On ne l'appelle que pour un superadministrateur : la base refuserait
+         de toute façon (la fonction rend zéro ligne), mais l'appeler pour un
+         administrateur d'entreprise reviendrait à sonder une porte qu'on sait
+         fermée. */
+  useEffect(() => {
+    if (admin?.role !== 'super_admin') { setTraceNotifications([]); setTraceErreur(null); return undefined }
+    let actif = true
+    notificationsPourSuperadmin({ entrepriseId: entrepriseActiveId || null })
+      .then((r) => {
+        if (!actif) return
+        if (r.ok) { setTraceNotifications(r.notifications); setTraceErreur(null) }
+        else { setTraceNotifications([]); setTraceErreur(r.motif) }
+      })
+      .catch((e) => {
+        if (!actif) return
+        setTraceNotifications([])
+        setTraceErreur(e?.message || 'lecture impossible')
+      })
+    return () => { actif = false }
+  }, [admin?.role, entrepriseActiveId])
+
+  useEffect(() => {
+    if (!paysActif) { setSocleBareme(null); return undefined }
+    let actif = true
+    baremeDuSocle({
+      pays: paysActif,
+      reglesPays: reglesPays(paysActif, DOMAINE_HS),
+      date: dates?.debut || null,
+    })
+      .then((b) => { if (actif) setSocleBareme(b) })
+      .catch(() => { if (actif) setSocleBareme(null) })
+    return () => { actif = false }
+  }, [paysActif, dates?.debut])
+
+  const decompteHebdoPays = (() => {
+    if (!paysActif) return null
+    /*  ⚠️ LE BARÈME EST CELUI QUI VIENT DU SOCLE DÈS QU'IL EXISTE, même quand
+        il est en désaccord avec la fiche : `baremeAvecSocle` a déjà tranché
+        (`valeurQuiSApplique`) et porte `desaccords`. Reprendre la fiche ici
+        écraserait silencieusement cette décision.
+        ⚠️ MAIS LA CONDITION `source === 'pays'` RESTE : elle dit que le pays
+        déclare VRAIMENT ses taux. Un pays muet garde son formulaire complet —
+        on ne lui retire pas un réglage au nom d'une règle qu'on n'a pas lue. */
+    const bareme = socleBareme
+      || baremeHebdomadaire(reglesPays(paysActif, DOMAINE_HS))
+    return bareme.source === 'pays' ? bareme : null
+  })()
   const [savingSettings, setSavingSettings] = useState(false)
   //  D'où vient le seuil ? `provenance.origine` ∈ entreprise | defaut_produit |
   //  historique_incertain | inconnue. G7 : l'écran doit le dire, pas le deviner.
@@ -88,8 +286,15 @@ export default function HeuresSupplementaires() {
 
   // Data
   const [overtimeData, setOvertimeData] = useState([])
-
-  const dates = overtimePeriod(selectedDate, viewMode)
+  /*  ⚖️ ROUND 190 — LA DURÉE DU CONTRAT, PAR SALARIÉ.
+      Sans elle, le seuil de 40 h s'applique à un salarié qui a signé pour
+      20 h. `employeeId → heures par semaine`, lu dans
+      `employee_payroll_profiles` (la colonne est MENSUELLE là-bas).
+      Un salarié absent de cette table n'est pas « à temps plein » : il est
+      inconnu, et le constat le dit. */
+  const [heuresContractuellesParEmploye, setHeuresContractuellesParEmploye] = useState(
+    () => new Map(),
+  )
 
   const navigate = useNavigate()
 
@@ -248,6 +453,30 @@ export default function HeuresSupplementaires() {
 
       const employees = await loadOvertimeRows(employeesQuery)
 
+      /*  ⚖️ ROUND 190 — LES DURÉES CONTRACTUELLES, EN UNE REQUÊTE.
+          ⚠️ Une erreur ici ne doit PAS vider l'écran : les heures sup restent
+             calculables, seule la tranche « complémentaires » devient
+             inconnue. On signale et on continue. */
+      const contrats = new Map()
+      const idsEmployes = (employees || []).map((e) => e.id).filter(Boolean)
+      if (idsEmployes.length) {
+        const { data: profils, error: profilsErr } = await supabase
+          .from('employee_payroll_profiles')
+          .select('employee_id, contract_hours_per_month, is_active')
+          .in('employee_id', idsEmployes)
+          .eq('is_active', true)
+        if (!profilsErr) {
+          for (const profil of profils || []) {
+            //  ⚠️ La conversion n'est pas réécrite ici : elle vit dans
+            //     `contratTravail.heuresHebdomadairesDepuisMensuel`, avec les
+            //     deux autres endroits qui en avaient besoin. Quatre copies
+            //     d'un même 52/12 finissent par diverger.
+            const heures = heuresHebdomadairesDepuisMensuel(profil.contract_hours_per_month)
+            if (heures) contrats.set(profil.employee_id, heures)
+          }
+        }
+      }
+
       const startOfDay = new Date(`${dates[0]}T00:00:00Z`)
       const endOfNextDay = new Date(`${dates.at(-1)}T00:00:00Z`)
       endOfNextDay.setUTCDate(endOfNextDay.getUTCDate() + 1)
@@ -321,6 +550,22 @@ export default function HeuresSupplementaires() {
         employeeScheduleMap.set(es.employee_id, es)
       })
 
+      /*  🚧 ROUND 185 — LE PLAFOND JOURNALIER VIENT DU PAYS (art. 146).
+          ⚠️ Le calcul appliquait un seuil de 8 h qu'AUCUN texte béninois ne
+             prévoit, et facturait « 8 h 52 d'heures sup » une journée de
+             16 h 53 alors que la loi plafonne à 12 h. Le plafond se lit
+             maintenant dans la fiche pays, par entreprise — jamais une
+             constante du produit. */
+      const paysParEntreprise = new Map()
+      const plafondParEntreprise = new Map()
+      ;(entreprises || []).forEach((e) => {
+        paysParEntreprise.set(e.id, e.country_code || null)
+        plafondParEntreprise.set(
+          e.id,
+          resoudrePlafondJournalier(e.country_code, settingsByEnterprise.get(e.id)?.plafond_journalier_heures ?? null),
+        )
+      })
+
       // ══════════════════════════════════════════════════════════
 
       const results =
@@ -352,6 +597,9 @@ export default function HeuresSupplementaires() {
                   employee.enterprise_id,
                 ),
                 holiday,
+                //  ⚖️ Le pays de CETTE entreprise, pas celui de l'écran.
+                countryCode: paysParEntreprise.get(employee.enterprise_id) || null,
+                plafondJourEntreprise: plafondParEntreprise.get(employee.enterprise_id)?.valeur ?? null,
               })
 
               return {
@@ -366,14 +614,20 @@ export default function HeuresSupplementaires() {
               }
             }),
           )
-          .filter((r) => r.totalSecondes > 0)
+          //  ⚠️ Un jour REFUSÉ reste visible même s'il n'a pas d'heures
+          //     calculables : le faire disparaître cacherait justement ce que
+          //     l'utilisateur doit corriger.
+          .filter((r) => r.totalSecondes > 0 || r.overtime?.refus)
           .sort(
             (a, b) =>
               (b.overtime.totalOvertimeSeconds || 0) -
               (a.overtime.totalOvertimeSeconds || 0),
           ) || []
 
-      if (request === requestId.current) setOvertimeData(results)
+      if (request === requestId.current) {
+        setOvertimeData(results)
+        setHeuresContractuellesParEmploye(contrats)
+      }
     } catch (error) {
       console.error('Erreur chargement heures sup:', error)
       if (request === requestId.current)
@@ -418,6 +672,26 @@ export default function HeuresSupplementaires() {
       )
       return
     }
+    /*  🚧 LE PLAFOND JOURNALIER — validé AVANT d'atteindre la base.
+        ⚠️ Une valeur au-dessus du plafond légal n'est PAS une erreur de
+           saisie : c'est un refus de principe. On laisse passer la sauvegarde
+           (l'entreprise peut aussi choisir de baisser), mais on prévient que
+           la valeur du pays sera appliquée à la place. La règle vit dans
+           `resoudrePlafondJournalier`, pas ici — un écran ne décide pas du droit. */
+    if (settingsForm.plafond_journalier_heures !== undefined
+        && settingsForm.plafond_journalier_heures !== '') {
+      const demande = Number(settingsForm.plafond_journalier_heures)
+      if (!Number.isFinite(demande) || demande <= 0) {
+        toast.error('Le plafond journalier doit être un nombre d’heures strictement positif.')
+        return
+      }
+      const resolu = resoudrePlafondJournalier(
+        plafondPays ? (entreprises.find((e) => e.id === enterpriseId)?.country_code || null) : null,
+        demande,
+      )
+      if (resolu.refus) toast.error(resolu.refus.motif)
+    }
+
     //  Une case cochée sans seuil valide produirait une alerte fantôme : on
     //  refuse la sauvegarde plutôt que d'enregistrer un réglage inopérant.
     if (settingsForm.alerte_hebdo_activee === true) {
@@ -432,11 +706,41 @@ export default function HeuresSupplementaires() {
     if (savingSettings) return
     setSavingSettings(true)
     try {
-      const success = await FeatureService.saveOvertimeSettings(
+      /*  🚧 ROUND 186 — CE QUE L'ÉCRAN N'AFFICHE PAS NE S'ÉCRIT PAS.
+          ⚠️ `settingsForm` contient TOUJOURS `daily_threshold` : la lecture le
+             remplit avec les défauts fusionnés, même quand le champ a disparu
+             de l'écran parce que le pays décompte à la semaine. Le transmettre
+             tel quel aurait suffi à réécrire 8 en base à chaque sauvegarde —
+             le `|| 8` serait revenu par la porte du formulaire.
+          ⚠️ On retire donc explicitement les clés que cet écran ne montre pas
+             dans ce cas. Retirées du payload, elles ne sont pas écrites, et la
+             ligne en base garde la valeur qu'un humain a posée. */
+      const chargeUtile = decompteHebdoPays
+        ? Object.fromEntries(
+          Object.entries(settingsForm).filter(
+            ([cle]) => cle !== 'daily_threshold' && cle !== 'daily_threshold_major',
+          ),
+        )
+        : settingsForm
+
+      const resultat = await FeatureService.saveOvertimeSettings(
         enterpriseId,
-        settingsForm,
+        chargeUtile,
       )
-      if (!success) throw new Error('save failed')
+
+      //  ⚖️ LE PLANCHER LÉGAL PARLE AVANT LE « OK » (round 149).
+      //  Un refus n'est pas une panne : c'est le pays qui impose un minimum.
+      //  On affiche le chiffre saisi, le plancher, et la source — jamais
+      //  « erreur lors de la sauvegarde », qui ferait croire à un bug.
+      if (resultat && resultat.ok === false) {
+        if (resultat.motif === 'sous_plancher_legal') {
+          toast.error(resultat.message, { duration: 9000 })
+        } else {
+          toast.error(resultat.message || 'Sauvegarde refusée.')
+        }
+        return
+      }
+
       toast.success('Paramètres sauvegardés')
       setOvertimeSettings({ ...settingsForm })
       setShowSettingsModal(false)
@@ -596,6 +900,63 @@ export default function HeuresSupplementaires() {
     setShowSettingsModal(false)
   }
 
+  /*  ⚖️ LE CONSTAT DES HEURES COMPLÉMENTAIRES (round 190).
+      ⚠️ Il se calcule à partir des lignes DÉJÀ rendues par le moteur : cet
+         écran ne reconstruit aucune semaine, il relit un total de secondes.
+         Le calcul vit dans `constatHeuresComplementaires` — un écran ne
+         décide pas du droit, il l'affiche.
+      ⚠️ `useMemo` ET PAS une affectation nue : recalculer ce regroupement à
+         chaque rendu (il y en a beaucoup, cette page est animée) ferait
+         clignoter le tri par gravité. */
+  const constatComplementaires = useMemo(
+    () => constatHeuresComplementaires({
+      lignes: overtimeData,
+      paysParEntreprise: new Map(
+        (entreprises || []).map((e) => [e.id, e.country_code || null]),
+      ),
+      heuresContractuellesParEmploye,
+      /*  ⚖️ ROUND 193 — LE CONSTAT REÇOIT LE TAUX POUR NE PAS MENTIR.
+          ⚠️ Sans lui, l'encadré affirmait « comptées et non valorisées »
+             pendant que le bulletin payait le taux. Le constat ne calcule
+             toujours aucun montant : il dit seulement si un taux existe, sur
+             quoi il repose, et depuis quand personne n'a relu le texte. */
+      tauxHeuresComplementaires: tauxActuel,
+    }),
+    [overtimeData, entreprises, heuresContractuellesParEmploye, tauxActuel],
+  )
+
+  /*  🔔 ROUND 199 — L'ALERTE « HEURES EN ATTENTE » A ENFIN UN ÉMETTEUR.
+      ⚠️ AVANT CE BLOC, le type `heures_complementaires_en_attente` existait en
+         base sans que personne ne le produise : la dette était visible sur le
+         bulletin du salarié et dans l'encadré, mais l'employeur n'en était
+         prévenu nulle part. Une dette qu'on ne découvre qu'en cherchant n'est
+         pas signalée, elle est disponible.
+
+      ⚠️ PLACÉ APRÈS LE `useMemo` DU CONSTAT, ET C'EST UN DÉFAUT CORRIGÉ.
+         Une première version le mettait plus haut dans le fichier : l'effet
+         s'exécutait au rendu, avant que la constante qu'il lit n'existe, et
+         la page levait une erreur de portée. Le hoisting ne s'applique pas
+         aux `const` de bloc.
+
+      ⚠️ LA DÉCISION N'EST PAS PRISE ICI. `alerterHeuresEnAttente` porte les
+         trois garde-fous (seuil, mémoire, empreinte). Cet effet se déclenche à
+         chaque rendu : c'est bien la décision qui empêche le bruit, pas le
+         fait qu'on l'appelle rarement.
+
+      ⚠️ ON NE BLOQUE PAS L'ÉCRAN SUR CET ENVOI : un échec d'alerte ne doit
+         pas empêcher de consulter ses heures. */
+  useEffect(() => {
+    if (!entrepriseActiveId) return
+    const heures = constatComplementaires?.total?.heuresComplementaires || 0
+    if (!(heures > 0)) return
+    alerterHeuresEnAttente({
+      entrepriseId: entrepriseActiveId,
+      heures,
+      periode: dates?.[0] ? String(dates[0]).slice(0, 7) : null,
+      notificationsExistantes: notifications,
+    }).catch(() => { /* une alerte qui échoue ne casse pas l'écran */ })
+  }, [entrepriseActiveId, constatComplementaires, notifications, dates])
+
   return (
     <CoqueAdmin
       sidebar={
@@ -635,6 +996,174 @@ export default function HeuresSupplementaires() {
                 <span>{etatControle.raison}</span>
               </p>
             )}
+            {/*  ⚠️ CE QUE LE PAYS EXIGE, FACE À CE QUE L'ENTREPRISE A RÉGLÉ.
+                 Le module existait avec 601 lignes de tests et aucun écran :
+                 une règle qui ne s'affiche pas ne protège personne. */}
+            {entrepriseActive?.country_code && overtimeSettings && (
+              <ConformiteTempsTravail
+                pays={entrepriseActive.country_code}
+                config={overtimeSettings}
+              />
+            )}
+            {/*  ⚖️ LE RECALCUL — RÉSERVÉ AU SUPER_ADMIN.
+                 ⚠️ Il réécrit la paie de TOUTES les entreprises béninoises :
+                    ce n'est pas une action d'entreprise, c'est une action de
+                    plateforme. Un administrateur d'entreprise ne voit même pas
+                    le bouton — et le service, lui, ne dépend pas de l'écran. */}
+            {admin?.role === 'super_admin' && (
+              <RecalculBenin
+                preparer={async () => {
+                  //  ⚠️ Aucune entreprise n'est passée : le périmètre vient du
+                  //     pays, pas de l'écran. C'est là que « ne concerne que
+                  //     les entreprises enregistrées au Bénin » est appliqué.
+                  return recalculerEntreprisesBenin()
+                }}
+                appliquer={(lignes) => appliquerRecalcul({
+                  lignes,
+                  rectifier: rectifierBulletin,
+                  regulariserBaisse: true,
+                  construireChamps: (l) => construireChampsRectification(l, {
+                    original: l.originalComplet || {},
+                    enterprise: entreprises.find((e) => e.id === l.enterpriseId) || {},
+                  }),
+                })}
+              />
+            )}
+            {/*  ⚖️ ROUND 190 — CE QUE LE CONTRAT CHANGE AU CONSTAT.
+                 Le constat est rendu par un composant à part : il se teste
+                 sur ses vraies données, sans monter les cinq lectures de
+                 cette page. Un écran qui ne peut pas être testé finit par ne
+                 plus être vérifié du tout. */}
+            <ConstatHeuresComplementaires constat={constatComplementaires} />
+
+            {/*  ⚖️ ROUND 191 — LE TAUX SE SAISIT LÀ OÙ IL SE LIT.
+                 ⚠️ Ce bloc existait dans le round 191 sous forme de module
+                    testé, mais AUCUN écran ne le montait : c'est exactement la
+                    dette qu'on vient de payer (une règle déclarée et jamais
+                    branchée). Il est donc monté ici, à côté du constat qu'il
+                    explique — pas dans un écran qui ne le calcule pas. */}
+            {/*  🔔 ROUND 198 — CE QUE L'ENTREPRISE APPREND EN ARRIVANT.
+                ⚠️ AVANT l'écran du taux : une règle changée sans accord doit
+                   se voir avant qu'on lise le taux qu'elle a produit. */}
+            <BandeauNotifications
+              notifications={notifications}
+              onMarquerLue={async (n) => {
+                const r = await marquerNotificationLue({ notificationId: n.id })
+                if (!r.ok) return
+                /*  ⚠️ On retire de la liste APRÈS confirmation de la base. Le
+                    retrait optimiste ferait disparaître une information qui
+                    n'est pas enregistrée comme lue, et elle reviendrait au
+                    prochain chargement sans explication. */
+                setNotifications((liste) => liste.filter((x) => x.id !== n.id))
+              }}
+            />
+
+            {tauxErreur ? (
+              <p className="ot-aide" role="status">
+                Le taux des heures complémentaires n’a pas pu être lu
+                ({tauxErreur}) : il n’est pas prouvé qu’aucun taux n’existe.
+              </p>
+            ) : admin?.role === 'super_admin' || entrepriseActiveId ? (
+              <TauxHeuresComplementaires
+                tauxActuel={tauxActuel}
+                desactive={Boolean(tauxErreur)}
+                onEnregistrer={async (saisie) => {
+                  const r = await enregistrerTaux({
+                    entrepriseId: entrepriseActiveId,
+                    saisie,
+                  })
+                  //  ⚠️ Un refus de la base doit REMONTER au composant, qui
+                  //     l'affiche tel quel : l'avaler ici ferait croire à un
+                  //     enregistrement réussi.
+                  if (!r.ok) throw new Error(r.motif)
+                  const relu = await tauxALaDate({ entrepriseId: entrepriseActiveId })
+                  if (relu.ok) setTauxActuel(relu.taux)
+                }}
+              />
+            ) : null}
+
+            {/*  ⚖️ ROUND 198 — L'ÉCRAN QUI MANQUAIT À L'ACTE.
+                ⚠️ Il est monté À CÔTÉ du taux, pas ailleurs : c'est le même
+                   objet (ce taux, ce fondement), et le séparer obligerait à
+                   se souvenir de deux écrans pour une seule décision. */}
+            {entrepriseActiveId || admin?.role === 'super_admin' ? (
+              <ChangementFondement
+                regle={tauxActuel}
+                actes={actesFondement}
+                role={admin?.role}
+                desactive={Boolean(tauxErreur)}
+                onDemander={async (saisie) => {
+                  const r = await demanderChangementFondement({
+                    entrepriseId: entrepriseActiveId,
+                    ...saisie,
+                  })
+                  if (!r.ok) throw new Error(r.motif)
+                  const relus = await actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+                  if (relus.ok) setActesFondement(relus.actes)
+                }}
+                onConfirmer={async (acte) => {
+                  const r = await confirmerEtNotifier({ acteId: acte.id, accepter: true })
+                  if (!r.ok) throw new Error(r.motif)
+                  const relus = await actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+                  if (relus.ok) setActesFondement(relus.actes)
+                }}
+                onRefuser={async (acte, { motif }) => {
+                  const r = await confirmerEtNotifier({ acteId: acte.id, accepter: false, motif })
+                  if (!r.ok) throw new Error(r.motif)
+                  const relus = await actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+                  if (relus.ok) setActesFondement(relus.actes)
+                }}
+                onAppliquer={async (acte, { sansConfirmation, motif }) => {
+                  /*  ⚠️ ON APPELLE LA VARIANTE NOTIFIANTE, JAMAIS `appliquer`
+                      seul : une application silencieuse est exactement le
+                      défaut que ce round ferme. */
+                  const r = await appliquerEtNotifier({
+                    acteId: acte.id, sansConfirmation, motif,
+                  })
+                  if (!r.ok) throw new Error(r.motif)
+                  const relus = await actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+                  if (relus.ok) setActesFondement(relus.actes)
+                  const reluTaux = await tauxALaDate({ entrepriseId: entrepriseActiveId })
+                  if (reluTaux.ok) setTauxActuel(reluTaux.taux)
+                  /*  ⚠️ ET LA TRACE SE RELIT APRÈS L'APPLICATION : c'est à cet
+                      instant qu'une notification vient d'être déposée pour
+                      l'entreprise. La laisser en arrière-plan afficherait
+                      « aucune notification » juste après en avoir déposé une.
+                      ⚠️ ON NE DÉPEND PAS D'UN RAFRAÎCHISSEMENT POUR L'AFFICHER :
+                      l'acte qu'on vient d'appliquer EST la notification
+                      déposée. On la montre avec ses zéros de lecture — « personne
+                      ne l'a encore lue » est exact à cette seconde-là — puis on
+                      recharge pour laisser la base dire le reste. */
+                  const idLocal = `acte-${acte.id}`
+                  setTraceNotifications((avant) => [{
+                    id: idLocal,
+                    entreprise_nom: entreprises.find((e) => e.id === entrepriseActiveId)?.name || null,
+                    gravite: 'information',
+                    titre: 'Le fondement de la règle de paie a changé après application de votre décision',
+                    creee_le: new Date().toISOString(),
+                    lue_par: 0, administrateurs: 0, lu_par_tous: false,
+                  }, ...(avant || []).filter((n) => String(n.id) !== idLocal)])
+                  const reluTrace = await notificationsPourSuperadmin({
+                    entrepriseId: entrepriseActiveId || null,
+                  })
+                  if (reluTrace.ok && reluTrace.notifications.length) {
+                    setTraceNotifications(reluTrace.notifications)
+                  }
+                }}
+              />
+            ) : null}
+
+            {/*  🔔 ROUND 199 — CE QUE LE SUPERADMINISTRATEUR PEUT VÉRIFIER.
+                ⚠️ Monté juste après l'acte : c'est la suite logique — on
+                   applique, puis on regarde si l'entreprise l'a appris. */}
+            {admin?.role === 'super_admin' ? (
+              <TraceNotifications
+                notifications={traceNotifications}
+                estSuperAdmin
+                erreur={traceErreur}
+              />
+            ) : null}
+
             <OvertimeDashboard
               rows={overtimeData}
               dates={dates}
@@ -705,55 +1234,209 @@ export default function HeuresSupplementaires() {
                 </div>
               </div>
             </details>
+            {/*  🚧 ROUND 185 — LE PLAFOND JOURNALIER, SÉPARÉ DU DÉCLENCHEMENT.
+                ⚠️ Deux notions que le produit confondait :
+                   · le DÉCLENCHEMENT (ci-dessous) décide quand une heure
+                     devient supplémentaire ;
+                   · le PLAFOND (ici) dit jusqu'où la loi autorise à aller.
+                   Une journée au-delà du plafond n'est pas « plus d'heures
+                   sup » : c'est une journée hors cadre légal. */}
             <div className="ot-rules-section">
-              <h3>Déclenchement</h3>
-              <div className="ot-champ">
-                <label className="ot-etiquette" htmlFor="ot-overtime_major_after_hours">
-                  Après combien d'heures sup (heures)
-                </label>
-                <input
-                  id="ot-overtime_major_after_hours"
-                  disabled={savingSettings}
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  max="8"
-                  value={settingsForm.overtime_major_after_hours ?? 2}
-                  onChange={(e) =>
-                    setSettingsForm({
-                      ...settingsForm,
-                      overtime_major_after_hours:
-                        e.target.value === '' ? '' : Number(e.target.value),
-                    })
-                  }
-                  className="ot-champ-cadre"
+              <h3>Plafond journalier</h3>
+              {plafondPays ? (
+                <>
+                  <p className="ot-aide">
+                    <strong>{plafondPays.valeur} h par jour</strong>
+                    {plafondPays.article ? ` — ${plafondPays.article}` : ''}.
+                    C'est un <strong>maximum</strong> : vous pouvez le baisser, jamais
+                    le relever. Ce n'est pas un seuil de déclenchement — les
+                    heures supplémentaires se décomptent à la semaine.
+                  </p>
+                  <div className="ot-champ">
+                    <label className="ot-etiquette" htmlFor="ot-plafond_journalier_heures">
+                      Votre plafond (heures) — laisser vide pour {plafondPays.valeur} h
+                    </label>
+                    <input
+                      id="ot-plafond_journalier_heures"
+                      disabled={savingSettings}
+                      type="number"
+                      step="0.5"
+                      min="0.5"
+                      max={plafondPays.valeur}
+                      placeholder={String(plafondPays.valeur)}
+                      value={settingsForm.plafond_journalier_heures ?? ''}
+                      onChange={(e) =>
+                        setSettingsForm({
+                          ...settingsForm,
+                          plafond_journalier_heures:
+                            e.target.value === '' ? '' : Number(e.target.value),
+                        })
+                      }
+                      className="ot-champ-cadre"
+                    />
+                    <span className="ot-aide">
+                      {settingsForm.plafond_journalier_heures
+                        && Number(settingsForm.plafond_journalier_heures) > plafondPays.valeur
+                        ? `⚠️ ${settingsForm.plafond_journalier_heures} h dépasse le plafond légal de ${plafondPays.valeur} h : ${plafondPays.valeur} h sera appliqué et le dépassement signalé.`
+                        : `Au-delà de cette durée, la journée est signalée comme dépassement — elle n'est pas majorée davantage.`}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <EnSavoirPlusDoc
+                  entree={AIDE.HEURES_SUPPLEMENTAIRES_PLAFOND}
+                  quand="pays_muet"
+                  titre="Pourquoi le produit n’invente pas de plafond"
+                  className="ot-aide"
                 />
-                <span className="ot-aide">
-                  Ex: 2 → les 2 premières heures sup à taux normal, le reste à
-                  taux majoré
-                </span>
-              </div>
-
-              <details>
-                <summary>Exemple de répartition par palier</summary>
-                <div className="ot-palier">
-                  <p className="ot-palier-titre">
-                    Aperçu du calcul (planning 08h-17h, 1h pause)
-                  </p>
-                  <p>0h → 8h = temps contractuel (pas de majoration)</p>
-                  <p className="ot-palier-nombre">
-                    8h → {8 + (settingsForm.overtime_major_after_hours ?? 2)}h =
-                    +{settingsForm.overtime_major_after_hours ?? 2}h à{' '}
-                    {settingsForm.rate_normal ?? 25}% (taux normal)
-                  </p>
-                  <p className="ot-palier-nombre">
-                    Au-delà de{' '}
-                    {8 + (settingsForm.overtime_major_after_hours ?? 2)}h = taux
-                    majoré {settingsForm.rate_major ?? 50}%
-                  </p>
-                </div>
-              </details>
+              )}
             </div>
+
+            {decompteHebdoPays ? (
+              /*  🚧 ROUND 186 — UN PAYS QUI DÉCOMPTE À LA SEMAINE N'A RIEN À
+                  DÉCLENCHER AU JOUR.
+
+                  ⚠️ CE QUI ÉTAIT AFFICHÉ ICI. Un champ « après combien d'heures
+                     sup » et un exemple qui posait 8 h de travail contractuel
+                     EN DUR : « 0h → 8h = temps contractuel ». Au Bénin, la
+                     semaine légale est de 40 h (art. 142) et le décompte se fait
+                     sur la semaine (art. 147) : ce champ ne déclenchait rien du
+                     tout, et l'exemple décrivait une règle qui n'existe pas.
+                  ⚠️ Le champ n'est pas seulement masqué : il QUITTE le
+                     formulaire. Une valeur absente ne s'écrit pas, donc la ligne
+                     en base garde celle qu'un humain a posée — c'est la moitié
+                     du nettoyage du `|| 8`. */
+              <div className="ot-rules-section">
+                <h3>Déclenchement</h3>
+                <p className="ot-aide">
+                  Ce pays décompte les heures supplémentaires{' '}
+                  <strong>à la semaine</strong> : le déclenchement est le seuil
+                  hebdomadaire de {decompteHebdoPays.seuilHebdo} h
+                  {decompteHebdoPays.article ? ` (${decompteHebdoPays.article})` : ''},
+                  puis {decompteHebdoPays.tauxPalier1} % jusqu'à{' '}
+                  {decompteHebdoPays.palier1Jusqua} h et{' '}
+                  {decompteHebdoPays.tauxPalier2} % au-delà. Il n'y a pas de
+                  seuil journalier de déclenchement à régler : la journée n'est
+                  là que pour le plafond du dessus.
+                </p>
+                <EnSavoirPlusDoc
+                  entree={AIDE.HEURES_SUPPLEMENTAIRES_DECOMPTE}
+                  quand="pays_decompte_semaine"
+                  titre="Pourquoi une journée longue ne déclenche rien"
+                  className="ot-aide"
+                />
+                {/*  ⚖️ ROUND 191 — D'OÙ VIENT CE BARÈME, ET CE QU'ON N'A PAS PU LIRE.
+                    ⚠️ Un chiffre sans provenance est un chiffre qu'on croit
+                       tombé du ciel. Ici, deux provenances coexistent : la
+                       fiche pays (dans le code) et le socle versionné (en
+                       base). Dire laquelle a parlé évite qu'un lecteur
+                       attribue à la loi ce qu'un fichier de code a écrit.
+                    ⚠️ ET QUAND LA BASE N'A PAS RÉPONDU, ON LE DIT. Un
+                       `socleIllisible` silencieux ferait passer le barème de
+                       la fiche pour un barème vérifié. */}
+                {/*  ⚠️ `phrase` EST DÉJÀ ÉCRITE PAR `baremeSocleBranche`. On ne
+                    la réécrit pas ici : deux formulations finiraient par ne plus
+                    dire la même chose, et c'est celle du module qui est testée. */}
+                {decompteHebdoPays.origineSocle > 0 && (
+                  <p className="ot-aide">
+                    <strong>Provenance :</strong>{' '}
+                    {decompteHebdoPays.origineSocle > 1
+                      ? `${decompteHebdoPays.origineSocle} règles viennent du socle versionné`
+                      : 'une règle vient du socle versionné'}
+                    , avec sa source et sa date de lecture en base.
+                  </p>
+                )}
+                <p className="ot-aide">{decompteHebdoPays.phrase}</p>
+                {/*  ⚖️ ROUND 192 (R7) — L'ÂGE DES TEXTES QUI ONT FONDU CE BARÈME.
+                    ⚠️ Rien n'est affiché quand aucune règle du socle n'a servi
+                       (`ton: 'aucune'`) : la fiche pays n'est pas une preuve
+                       lue, et lui coller une date serait un mensonge de plus. */}
+                {decompteHebdoPays.fraicheurTexte && (
+                  <p className="ot-aide">
+                    <strong>Âge de la preuve :</strong>{' '}
+                    {decompteHebdoPays.fraicheurTexte}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="ot-rules-section">
+                <h3>Déclenchement</h3>
+                <div className="ot-champ">
+                  <label className="ot-etiquette" htmlFor="ot-overtime_major_after_hours">
+                    Après combien d'heures sup (heures)
+                  </label>
+                  <input
+                    id="ot-overtime_major_after_hours"
+                    disabled={savingSettings}
+                    type="number"
+                    step="0.5"
+                    min="0.5"
+                    max="8"
+                    value={settingsForm.overtime_major_after_hours ?? 2}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        overtime_major_after_hours:
+                          e.target.value === '' ? '' : Number(e.target.value),
+                      })
+                    }
+                    className="ot-champ-cadre"
+                  />
+                  <span className="ot-aide">
+                    Ex: 2 → les 2 premières heures sup à taux normal, le reste à
+                    taux majoré
+                  </span>
+                </div>
+
+                {/*  ⚠️ L'EXEMPLE NE CODE PLUS « 8 h » EN DUR.
+                        Il lisait 8 h de travail contractuel alors que le seuil
+                        de l'entreprise est un réglage : un pays à 10 h voyait un
+                        exemple faux. On lit le seuil réellement enregistré, et
+                        quand il n'est pas connu, on le DIT au lieu d'inventer. */}
+                <details>
+                  <summary>Exemple de répartition par palier</summary>
+                  {(() => {
+                    const seuilJour = Number(settingsForm.daily_threshold)
+                    const majorApres = Number(
+                      settingsForm.overtime_major_after_hours ?? 2,
+                    )
+                    if (!Number.isFinite(seuilJour) || seuilJour <= 0) {
+                      return (
+                        <div className="ot-palier">
+                          <p className="ot-palier-titre">
+                            Aperçu indisponible
+                          </p>
+                          <p className="ot-aide">
+                            Aucun seuil journalier n'est enregistré pour cette
+                            entreprise : l'aperçu ne peut pas poser ses bornes
+                            sans les inventer.
+                          </p>
+                        </div>
+                      )
+                    }
+                    return (
+                      <div className="ot-palier">
+                        <p className="ot-palier-titre">
+                          Aperçu du calcul (seuil enregistré : {seuilJour} h)
+                        </p>
+                        <p>
+                          0h → {seuilJour}h = temps contractuel (pas de
+                          majoration)
+                        </p>
+                        <p className="ot-palier-nombre">
+                          {seuilJour}h → {seuilJour + majorApres}h = +{majorApres}h
+                          à {settingsForm.rate_normal ?? 25}% (taux normal)
+                        </p>
+                        <p className="ot-palier-nombre">
+                          Au-delà de {seuilJour + majorApres}h = taux majoré{' '}
+                          {settingsForm.rate_major ?? 50}%
+                        </p>
+                      </div>
+                    )
+                  })()}
+                </details>
+              </div>
+            )}
 
             <div className="ot-rules-section">
               <h3>Majorations</h3>
