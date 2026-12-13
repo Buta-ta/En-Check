@@ -269,3 +269,24 @@ pour les trois zones sur bureau/tablette, aucun débordement horizontal.
 non validation d'une session authentifiée de production.
 149 tests ciblés verts, build réussi. Audit strict global toujours NON CONFORME ;
 ne pas annoncer de conformité globale ni de validation de production.
+
+## 14. Réduire les quatre KPI — 15/10/2026
+
+Demande explicite : cartes Effectif, Présents, Comptes de connexion et En retard
+trop larges et trop hautes. Correction locale via un conteneur `.empv3-kpis` :
+rangée plafonnée à 1120 px, quatre colonnes au-dessus de 900 px utiles ; deux
+colonnes plafonnées à 600 px, une plafonnée à 360 px sous 480 px utiles.
+Padding 12 px, gap 4 px, icônes 24 px et chiffres 32 px. Suppression de la
+hauteur minimale du pied et réduction de l'étincelle à 16 px. Aucun texte,
+calcul, filtre ou détail de source retiré ; pas de hauteur fixe sur les cartes.
+Double feutre conservé, planning et fiches employés inchangés.
+
+### Résultat
+
+Captures et mesures : `docs/captures/employes-kpi-compacts/` (1440 clair/sombre,
+huit largeurs au total). Montage sur JSX et CSS réels, données fictives et
+sidebar simulée, pas une session authentifiée. À 1280 px, carte Effectif
+491 × 233 → 241 × 185 px ; ensemble 440 → 185 px de haut. À 1180 px, largeur
+441 → 294 px, ensemble 440 → 324 px de haut. Aucun débordement détecté.
+127 tests ciblés verts, build réussi. Audit charte strict global NON CONFORME
+sur la dette existante : ne pas annoncer une conformité globale.

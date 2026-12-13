@@ -1629,6 +1629,7 @@ export default function Employes() {
               {/* les quatre cartes — l'anatomie de la maquette du 08/11 :
                   icône ronde teintée, libellé, gros chiffre, légende.
                   L'écart ne s'affiche que là où il est mesuré. */}
+              <div className="empv3-kpis">
               <div className="empv3-cartes empv3-cartes--quatre">
 
                 <button
@@ -1786,6 +1787,8 @@ export default function Employes() {
                     <ArrowRight size={10} aria-hidden="true" />
                   </span>
                 </button>
+              </div>
+
               </div>
 
               {/* les deux blocs du milieu — planning de la semaine, annonces */}

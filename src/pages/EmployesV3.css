@@ -4118,3 +4118,35 @@
   margin-top: 1px;
   color: var(--charte-attention);
 }
+
+/* KPI d'annuaire : quatre petites tuiles, sans élargir les cartes de planning.
+   Les seuils portent sur l'espace disponible, pas sur l'écran avec sa sidebar. */
+.empv3-kpis {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 1120px;
+}
+.empv3-kpis .empv3-cartes--quatre {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--charte-espace-3);
+}
+.empv3-kpis .empv3-carte.empv3-kpi {
+  padding: var(--charte-espace-3);
+  gap: var(--charte-espace-1);
+  min-height: 0;
+}
+.empv3-kpis .empv3-kpi-ico { width: 24px; height: 24px; }
+.empv3-kpis .empv3-kpi-chiffre { font-size: 32px; letter-spacing: -1px; }
+.empv3-kpis .empv3-kpi-pied { min-height: 0; }
+.empv3-kpis .empv3-kpi-action { padding-top: var(--charte-espace-1); }
+.empv3-kpis .empv3-carte.empv3-kpi .empv3-kpi-etincelle {
+  height: 16px;
+  margin: var(--charte-espace-1) 0 0;
+  padding: 0;
+}
+@container (max-width: 900px) {
+  .empv3-kpis .empv3-cartes--quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 600px; }
+}
+@container (max-width: 480px) {
+  .empv3-kpis .empv3-cartes--quatre { grid-template-columns: minmax(0, 1fr); max-width: 360px; }
+}
