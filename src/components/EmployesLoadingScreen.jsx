@@ -69,6 +69,9 @@ export default function EmployesLoadingScreen({
   dossierImages = '/images/employes-loading-',
   calques = CALQUES_PERSONNAGES,
   imageScene = null,
+  // Présentation locale facultative ; le décor reste dans la scène aria-hidden.
+  classeScene = '',
+  decorationScene = null,
 }) {
   const sceneUnique = Boolean(imageScene)
   const [calquesCharges, setCalquesCharges] = useState([])
@@ -185,7 +188,7 @@ export default function EmployesLoadingScreen({
           <div
             className={`emp-loading-stage${scenePrete ? ' is-ready' : ''}${
               dataReady ? ' est-pret' : ''
-            }`}
+            }${classeScene ? ` ${classeScene}` : ''}`}
             data-artwork={sceneUnique ? 'page-scene-illustration' : 'approved-queue-illustration'}
             data-step={dataReady ? etapes.length : etapeCourante}
             aria-hidden="true"
@@ -227,6 +230,8 @@ export default function EmployesLoadingScreen({
               onLoad={() => marquerCharge('approved')}
               onError={() => setErreurImage(true)}
             />
+
+            {decorationScene}
 
             {!sceneUnique && (
               <>

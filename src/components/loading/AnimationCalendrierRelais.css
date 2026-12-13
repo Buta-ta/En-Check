@@ -1,0 +1,50 @@
+/* La scène choisie reste entière : les cadrages du mur Planning ne doivent
+   pas s'appliquer au calendrier des Absences. */
+.emp-loading-stage.abs-relais-scene[data-artwork='page-scene-illustration'] .emp-loading-approved {
+  transform: none;
+  scale: 1;
+  animation: none;
+  transition: none;
+}
+.emp-loading-stage.abs-relais-scene[data-artwork='page-scene-illustration']::after {
+  display: none;
+}
+.abs-relais-animation {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+/* Pourcentages relevés sur l'illustration choisie, sans redessiner son papier.
+   Le mouvement reste inférieur à deux pixels à la taille d'affichage desktop :
+   la main ne se désolidarise pas de la fiche et son texte ne se double pas. */
+.emp-loading-stage .abs-relais-fiche {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(60% 24.2%, 67.8% 24.2%, 67.8% 34.1%, 60% 34.1%);
+  transform-origin: 64% 29%;
+  animation: abs-relais-fiche-pose 5s ease-in-out infinite;
+}
+.abs-relais-jour {
+  position: absolute;
+  width: 3.5%;
+  height: 6.4%;
+  background: var(--charte-aplat);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: abs-relais-cases 5s ease-in-out infinite;
+}
+.abs-relais-jour--premier { left: 52.6%; top: 15.8%; }
+.abs-relais-jour--second { left: 71.9%; top: 15.2%; }
+@keyframes abs-relais-fiche-pose {
+  0%, 100% { transform: translateY(-0.3%) rotate(-0.15deg); }
+  30%, 80% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes abs-relais-cases {
+  0%, 25%, 100% { opacity: 0; }
+  45%, 75% { opacity: 0.18; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abs-relais-animation { display: none; }
+}

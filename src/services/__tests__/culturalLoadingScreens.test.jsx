@@ -43,7 +43,7 @@ it('Absences : la carte des Employés est EMPRUNTÉE, pas imitée — et sans ba
     expect(html).toContain('Étape 1/4')
     expect(html).toContain('Passer l’animation')
     expect(html).toContain('pointages-loading-bar-fill')
-    expect(html).toContain('/images/absences-loading-scene.webp')
+    expect(html).toContain('/images/absences-loading-relais.webp')
     expect(html).not.toContain('progressbar')
   }
   // les quatre étapes sont CELLES de la page, dans son ordre réel
@@ -76,12 +76,12 @@ it('Absences : l’écran ne s’efface que sur la donnée réelle, et « Passer
   // « Passer l'animation » saute le plancher, il ne vire pas les données en cours
   expect(source).toContain('if (!accessChecked) return')
 })
-it('la scène validée dispose de calques distincts et d’un repli sans mouvement', () => {
-  for (const part of ['scene','base','paper','lid']) expect(existsSync(`public/images/absences-loading-${part}.webp`)).toBe(true)
-  const css=readFileSync('src/components/AbsencesLoadingScreen.css','utf8')
-  for (const name of ['abs-paper-arrival','abs-days-highlight','abs-suitcase-close']) expect(css).toContain(`@keyframes ${name}`)
-  expect(css).toContain('prefers-reduced-motion:reduce')
-  expect(css).toContain('.abs-loading-layers { display: none; }')
+it('le calendrier des relais conserve l’image choisie et un repli sans mouvement', () => {
+  expect(existsSync('public/images/absences-loading-relais.webp')).toBe(true)
+  const css=readFileSync('src/components/loading/AnimationCalendrierRelais.css','utf8')
+  for (const name of ['abs-relais-fiche-pose','abs-relais-cases']) expect(css).toContain(`@keyframes ${name}`)
+  expect(css).toContain('prefers-reduced-motion: reduce')
+  expect(css).toContain('.abs-relais-animation { display: none; }')
 })
 it('les pages réutilisent les mêmes bandeaux et le chargement Absences reste lié au chargement réel', () => {
   for (const name of ['Pointages']) {
