@@ -1,0 +1,110 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "low": "0.28",
+      "high": "0.46",
+      "mapTransform": "matrix(1.7, 0, 0, 1.7, 432, 135)"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": true,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "low": "0.28",
+      "high": "0.46",
+      "mapTransform": "matrix(1.7, 0, 0, 1.7, 432, 135)"
+    },
+    {
+      "width": 1180,
+      "height": 720,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "low": "0.28",
+      "high": "0.46",
+      "mapTransform": "matrix(1.7, 0, 0, 1.7, 354, 108)"
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "low": "0.28",
+      "high": "0.46",
+      "mapTransform": "matrix(1.7, 0, 0, 1.7, 307.2, 90.1875)"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "low": "0.28",
+      "high": "0.46",
+      "mapTransform": "none"
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "low": "0.28",
+      "high": "0.46",
+      "mapTransform": "none"
+    },
+    {
+      "width": 812,
+      "height": 375,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "low": "0.28",
+      "high": "0.46",
+      "mapTransform": "matrix(1.7, 0, 0, 1.7, 243.6, 90.1875)"
+    }
+  ],
+  "errors": []
+}

@@ -1,10 +1,10 @@
 import { memo, useId } from 'react'
 import carte from './carteMonde.json'
-import { PAYS_CATALOGUE_CHARGEMENT } from '../../data/couvertureChargement'
+import { PAYS_COUVERTS_CHARGEMENT } from '../../data/couvertureChargement'
 import './CarteCouvertureChargement.css'
 
-const noms = Object.fromEntries(PAYS_CATALOGUE_CHARGEMENT.map(({ code, nom }) => [code, nom]))
-const reperesLegendes = new Set(['FR', 'SN', 'CD'])
+const noms = Object.fromEntries(PAYS_COUVERTS_CHARGEMENT.map(({ code, nom }) => [code, nom]))
+const reperesLegendes = new Set(['FR', 'BJ', 'CG', 'SN'])
 
 // Décor purement géographique : ni clients localisés, ni statut juridique.
 // Aucune étape, minuterie ou requête : tous les pays respirent ensemble,
@@ -34,13 +34,20 @@ export default memo(function CarteCouvertureChargement() {
                 <>
                   <circle className="emp-loading-map-ring" cx={x} cy={y} r="10" />
                   <circle className="emp-loading-map-ring emp-loading-map-ring--outer" cx={x} cy={y} r="17" />
-                  <text x={code === 'CD' ? x - 12 : x + 12} y={y - 13} textAnchor={code === 'CD' ? 'end' : 'start'}>{noms[code]}</text>
+                  <text x={code === 'CG' ? x - 12 : x + 12} y={y - 13} textAnchor={code === 'CG' ? 'end' : 'start'}>{noms[code]}</text>
                 </>
               )}
             </g>
           ))}
         </g>
       </svg>
+      {/* Le panneau peut masquer des repères sur une carte centrée : garder
+          les quatre noms lisibles, sans déplacer ni dupliquer les pays. */}
+      <div className="emp-loading-map-caption">
+        {PAYS_COUVERTS_CHARGEMENT.map(({ code, nom }) => (
+          <span key={code}>{nom}</span>
+        ))}
+      </div>
     </div>
   )
 })

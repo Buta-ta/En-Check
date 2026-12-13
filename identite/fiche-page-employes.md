@@ -337,3 +337,26 @@ connectée de production. Aucun débordement horizontal ni erreur JS détecté.
 83 tests ciblés verts, build réussi. Nouveaux fichiers ESLint sans erreur ;
 4 erreurs déjà présentes dans le composant partagé, confirmées sur la base.
 Audit charte global toujours NON CONFORME : pas de conformité globale annoncée.
+
+## 17. Rectification du périmètre et du fond animé — 15/10/2026
+
+Le responsable confirme quatre pays réellement couverts : France, Bénin,
+Congo-Brazzaville (CG, affiché « Congo ») et Sénégal. **Pas RD Congo (CD), ni
+Côte d'Ivoire.** Cette confirmation remplace pour le décor l'inférence erronée
+faite depuis les 22 configurations pays en base. Liste et géométrie filtrées,
+générateur et tests adaptés. Aucune configuration métier modifiée.
+
+Fond panoramique agrandi et recadré pour occuper aussi la gauche. L'animation
+porte désormais sur les continents neutres eux-mêmes, et pas uniquement sur
+les pays cuivrés situés à droite. Leurs teintes restent distinctes : pas de
+nouvelle couverture implicite. Légende des quatre noms sur petit écran quand
+le panneau masque les repères. Réduction des mouvements respectée pour ce fond.
+
+### Résultat
+
+`docs/captures/chargement-carte-quatre-pays/` : six formats, clair/sombre 1440 px,
+mesures du changement réel d'opacité des continents, codes FR/BJ/CG/SN exacts,
+pas de débordement horizontal ni erreur JS détecté, Passer toujours opérationnel.
+Montage avec les vrais composants et des données de démonstration, pas une
+session authentifiée. 84 tests verts, build réussi et ESLint ciblé sans erreur.
+Audit charte global NON CONFORME sur sa dette existante.

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
 import CarteCouvertureChargement from '../../components/loading/CarteCouvertureChargement'
 import EmployesLoadingScreen from '../../components/EmployesLoadingScreen'
-import { PAYS_CATALOGUE_CHARGEMENT } from '../../data/couvertureChargement'
+import { PAYS_COUVERTS_CHARGEMENT } from '../../data/couvertureChargement'
 import carte from '../../components/loading/carteMonde.json'
 
 const css = readFileSync('src/components/loading/CarteCouvertureChargement.css', 'utf8')
@@ -26,19 +26,21 @@ describe('fond cartographique du chargement Employés', () => {
     expect(html).toContain('Passer l’animation')
   })
 
-  it('montre exactement les 22 pays actifs vérifiés, sans confondre les autres catalogues', () => {
-    const codes = PAYS_CATALOGUE_CHARGEMENT.map(({ code }) => code)
-    expect(codes).toEqual(['BF', 'BJ', 'CD', 'CF', 'CG', 'CI', 'CM', 'CV', 'FR', 'GA', 'GH', 'GM', 'GN', 'GQ', 'GW', 'ML', 'NE', 'NG', 'SL', 'SN', 'TD', 'TG'])
+  it('montre uniquement les quatre pays confirmés par le responsable', () => {
+    const codes = PAYS_COUVERTS_CHARGEMENT.map(({ code }) => code)
+    expect(codes).toEqual(['FR', 'BJ', 'CG', 'SN'])
     expect(carte.pays.map(({ code }) => code)).toEqual(codes)
     const html = renderToStaticMarkup(<CarteCouvertureChargement />)
-    expect(html.match(/data-country=/g)).toHaveLength(22)
+    expect(html.match(/data-country=/g)).toHaveLength(4)
     for (const code of codes) expect(html).toContain(`data-country="${code}"`)
-    // Le Maroc fait partie des jours fériés, mais pas du catalogue actif lu.
-    expect(html).not.toContain('data-country="MA"')
+    for (const absent of ['CD', 'CI', 'MA', 'BF']) expect(html).not.toContain(`data-country="${absent}"`)
+    expect(html).not.toContain('RD Congo')
+    for (const nom of ['France', 'Bénin', 'Congo', 'Sénégal']) expect(html).toContain(nom)
   })
 
-  it('conserve un repère pour les îles absentes de la géométrie simplifiée', () => {
-    expect(carte.pays.find(({ code }) => code === 'CV').territoire).toBe('')
+  it('positionne les quatre repères sur leur territoire, dont le Congo-Brazzaville', () => {
+    expect(carte.pays.find(({ code }) => code === 'CG').x).toBeLessThan(800)
+    expect(carte.pays.every(({ territoire }) => territoire.length > 0)).toBe(true)
     for (const { x, y } of carte.pays) {
       expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true)
       expect(x).toBeGreaterThan(0)
@@ -46,6 +48,12 @@ describe('fond cartographique du chargement Employés', () => {
       expect(y).toBeGreaterThan(0)
       expect(y).toBeLessThan(760)
     }
+  })
+
+  it('anime aussi les continents neutres des deux côtés', () => {
+    expect(css).not.toContain('translateX(')
+    expect(css).toContain('animation: emp-carte-terres 5s ease-in-out infinite;')
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.emp-loading-map-land/)
   })
 
   it('reste non interactif et silencieux pour les aides techniques', () => {
