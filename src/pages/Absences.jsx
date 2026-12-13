@@ -1273,7 +1273,7 @@ export default function Absences() {
     return days
   }, [calendarDate, absences, admin, selectedEntrepriseId, getHolidaySet, getHolidayMap])
 
-  // prefill vient du dock : { employee_id, start_date, end_date, reason }
+  // prefill vient du dock ou d’une case du calendrier : { employee_id, start_date, end_date, reason }
   const handleAdd = (prefill = null) => {
     const aujourdhui = new Date().toISOString().split('T')[0]
     setEditingAbsence(null)
@@ -1877,7 +1877,7 @@ export default function Absences() {
                   onChangerStatut={(a, statut) => handleStatusChange(a.id, statut)}
                   onVoirDocument={handleViewDocument}
                   onSupprimer={(a) => confirmDelete(a.id)}
-                  onDeclarer={() => handleAdd()}
+                  onDeclarer={handleAdd}
                   onDeposerMotif={({ employeeId, dateIso, motifId }) =>
                     handleAdd({ employee_id: employeeId, start_date: dateIso, end_date: dateIso, reason: motifId })
                   }

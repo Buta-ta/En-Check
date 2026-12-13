@@ -60,3 +60,29 @@ Passer, 100 % sur dataReady, échec de chacun des quatre calques vérifiés.
 Montage isolé, entreprise fictive, pas de session authentifiée.
 95 tests ciblés verts, build Vite/PWA réussi, ESLint décor/tests propre.
 Audit charte strict NON CONFORME, JSON identique à la base `9ea8b14` hors date.
+
+## Calendrier interactif — demande validée le 15/10/2026
+
+Clic sur une case de jour d'une ligne employé : ouvrir le formulaire existant
+« Déclarer une absence », collaborateur et dates début/fin préremplis depuis
+la case. Aucun enregistrement au clic. Les barres d'absence conservent leur
+tiroir de détail, le glisser-déposer de motif reste intact. Même geste en vue
+jour, semaine et mois, y compris week-end/jour férié ; les contrôles métier
+existants du formulaire restent responsables de la validation.
+Survol d'un en-tête L/M/M/J/V/S/D : infobulle native avec jour complet et date
+(par exemple « Lundi 7 déc. 2026 »). Pas de nouveau modal ni de refonte visuelle.
+Boutons de case transparents, contour de focus aux jetons de la charte ;
+activation native au clavier (Entrée/Espace). Absence de callback : pas de
+fausse action de création. Conservation des filtres, du pli et des droits existants.
+
+### Résultat — cases et en-têtes
+
+Boutons natifs transparents sous les barres, callback `onDeclarer` relié au
+`handleAdd` de la page. Employé et dates ISO préremplis ; aucune sauvegarde au
+clic. Barres de détail et dépôt de motif conservés. En-têtes `time` avec nom
+complet en `title` et libellé accessible ; pas de nouvelle couche visuelle.
+129 tests verts (7 fichiers), build réussi, ESLint calendrier/nouveau test propre.
+Chromium : souris et Entrée/Espace, dates/employé dans le vrai formulaire,
+Échap, détail, dépliage, trois modes ; clair/sombre 1440 px et mobile 390 px.
+Preuves et limites : `docs/captures/absences-cases-declaration/`.
+Audit charte strict NON CONFORME ; JSON identique à la base `fb6442b` hors date.

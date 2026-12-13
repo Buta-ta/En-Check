@@ -4,7 +4,8 @@
 // Trois modes : JOUR · SEMAINE · MOIS.
 // Les employés sont en lignes, les jours en colonnes, et chaque
 // absence devient une barre positionnée sur sa période.
-// Un clic ouvre le tiroir de détail (AbsenceTiroir).
+// Un clic sur une barre ouvre le tiroir de détail (AbsenceTiroir).
+// Une case libre ouvre le formulaire existant, prérempli depuis sa ligne/date.
 //
 // Ce composant ne lit rien de Supabase et ne supprime rien : il
 // reçoit des données et appelle des callbacks fournis par la page.
@@ -391,7 +392,7 @@ export default function AbsencesCalendrier({
         {/* L'action de la section, seule, à droite et au-dessus du bois. */}
         {onDeclarer && (
           <div className="abs-tringle-bande">
-            <button type="button" onClick={onDeclarer} className="abs-tringle-declarer" data-testid="abs-cal-declarer">
+            <button type="button" onClick={() => onDeclarer()} className="abs-tringle-declarer" data-testid="abs-cal-declarer">
               <Plus size={15} /> Déclarer une absence
             </button>
           </div>
@@ -663,8 +664,11 @@ export default function AbsencesCalendrier({
             <div className="abs-cal-entete-employes" aria-hidden="true" />
             <div className="abs-cal-entete-jours">
               {jours.map((j) => (
-                <div
+                <time
                   key={j.iso}
+                  dateTime={j.iso}
+                  title={nomJourLong(j.iso)}
+                  aria-label={nomJourLong(j.iso)}
                   data-jour={j.iso}
                   data-weekend={j.weekend ? 'vrai' : 'faux'}
                   className="abs-cal-jour"
@@ -674,7 +678,7 @@ export default function AbsencesCalendrier({
                     {mode === 'jour' ? nomJourLong(j.iso).split(' ')[0] : JOURS_SEMAINE[j.weekday - 1]}
                   </span>
                   <span className="abs-cal-jour-num">{j.jour}</span>
-                </div>
+                </time>
               ))}
             </div>
           </div>
@@ -759,6 +763,25 @@ export default function AbsencesCalendrier({
                     if (motifId) onDeposerMotif({ employeeId: ligne.employe.id, dateIso: jours[index].iso, motifId })
                   }}
                 >
+                  {/* Cibles natives sous les planches : la date vient du jour
+                      affiché, jamais d'une conversion UTC ou du pointeur. Le
+                      clic d'une planche reste donc exclusivement un détail. */}
+                  {onDeclarer && jours.map((j, index) => (
+                    <button
+                      key={j.iso}
+                      type="button"
+                      className="abs-cal-case"
+                      data-date={j.iso}
+                      aria-label={`Déclarer une absence pour ${ligne.employe.first_name} ${ligne.employe.last_name} — ${nomJourLong(j.iso)}`}
+                      style={{ left: `${(index / nbJours) * 100}%`, width: `${100 / nbJours}%` }}
+                      onClick={() => onDeclarer({
+                        employee_id: ligne.employe.id,
+                        start_date: j.iso,
+                        end_date: j.iso,
+                      })}
+                    />
+                  ))}
+
                   {/* Repère « aujourd'hui » : la colonne lavée et le fil à plomb
                       partagent le même `left` que l'étiquette du jour dans
                       l'entête — un seul champ, deux usages, pas de dérive. */}

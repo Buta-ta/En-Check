@@ -4096,3 +4096,22 @@ img.abs-pli-figure { border: 0 }
   color: var(--abs-text-faint);
   font-variant-numeric: tabular-nums;
 }
+
+/* Clic sur une case : cibles sous les planches, sans nouvelle grille peinte.
+   Les planches (z=2) gardent leur tiroir ; le survol ne change pas la géométrie. */
+.abs-cal-case {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.abs-cal-case:hover { background: var(--charte-surface2); }
+.abs-cal-case:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: calc(-1 * var(--charte-trait));
+}
