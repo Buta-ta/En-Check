@@ -49,21 +49,37 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); node.remove() })
 
 describe('maquette 2 — structure et données', () => {
-  it('conserve le textile Lésotho, les tokens et les toggles', () => {
+  it('conserve les routes culturelles partagées et utilise uniquement les tokens', () => {
     expect(culturalMotifForPath('/jours-feries')).toBe('lesotho')
     expect(culturalMotifForPath('/jours-feries?annee=2026')).toBe('lesotho')
     expect(culturalMotifForPath('/jours-feries/')).toBe('lesotho')
     // Preserve main’s regression check: Pauses now uses the bogolan frame.
     expect(culturalMotifForPath('/pauses')).toBe('bogolan')
-    const css = readFileSync('src/pages/JoursFeries.css', 'utf8')
+    const css = readFileSync('src/pages/JoursFeries.css', 'utf8') + readFileSync('src/components/JoursFeriesInfo.css', 'utf8')
     const tokens = readFileSync('src/styles/tokens.css', 'utf8')
     expect(css).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(/i)
     for (const [, token] of css.matchAll(/var\((--charte-[\w-]+)\)/g)) expect(tokens).toContain(`${token}:`)
   })
+  it('reprend la largeur du bloc Heures supplémentaires sans figer la hauteur du contenu', () => {
+    const css = readFileSync('src/components/JoursFeriesInfo.css', 'utf8')
+    const reference = readFileSync('src/components/EnTeteBento.css', 'utf8')
+    for (const rule of ['width: 92.2%', 'max-width: 1400px', 'width: 96%']) {
+      expect(css).toContain(rule)
+      expect(reference).toContain(rule)
+    }
+    const frame = css.match(/\.jfr-info \{([^}]+)\}/)[1]
+    expect(frame).toContain('min-height: 187px')
+    expect(frame).not.toMatch(/(?:^|;)\s*height:/)
+    expect(css).not.toContain('overflow: hidden')
+  })
   it('présente le registre, la synthèse, le calendrier et le contexte pays', async () => {
     await workspace()
     expect(node.querySelector('h1').textContent).toBe('Jours fériés')
-    expect(node.textContent).toContain('EN-NOUS · Bénin · Pays lié à l’entreprise')
+    expect(node.querySelector('.jfr-info-facts').textContent).toContain('EN-NOUS')
+    expect(node.querySelector('.jfr-info-facts').textContent).toContain('Bénin')
+    expect(node.querySelectorAll('[data-cultural-motif="bogolan"]')).toHaveLength(1)
+    expect(node.querySelector('.ec-cultural-band')).toBeNull()
+    expect(node.querySelectorAll('h1')).toHaveLength(1)
     expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
     expect(node.querySelectorAll('.jfr-month')).toHaveLength(5)
     expect(node.querySelectorAll('[role="switch"]')).toHaveLength(5)
@@ -71,6 +87,27 @@ describe('maquette 2 — structure et données', () => {
     expect(node.querySelector('select')).toBeNull()
     expect(node.textContent).toContain('Aperçu')
     expect(node.textContent).toContain('Règles & sources')
+  })
+  it('le bloc suit l’année affichée et son prochain férié sans données figées', async () => {
+    const register = data()
+    // Une date récurrente du 31 décembre reste à venir toute l’année courante.
+    register.globals = [globalHoliday('g5', 'Dernier jour', '2000-12-31')]
+    register.own = []
+    await workspace(register)
+    expect(node.querySelector('.jfr-info-upcoming time').dateTime).toBe(`${YEAR}-12-31`)
+    expect(node.querySelector('.jfr-info-upcoming').textContent).toContain('Dernier jour')
+    await click('Année précédente')
+    expect(node.querySelector('.jfr-info-facts').textContent).toContain(String(YEAR - 1))
+    expect(node.querySelector('.jfr-info-upcoming').textContent).toContain('Aucun à venir')
+  })
+  it('le bloc ne montre pas les données périmées pendant un chargement ou une erreur', async () => {
+    await workspace(data(), { loading: true })
+    expect(node.querySelector('.jfr-info').getAttribute('aria-busy')).toBe('true')
+    expect(node.querySelector('.jfr-info').textContent).not.toContain('EN-NOUS')
+    expect(button('Voir la fiche pays').disabled).toBe(true)
+    await workspace(data(), { error: 'Panne', loading: false })
+    expect(node.querySelector('.jfr-info').textContent).toContain('Indisponible')
+    expect(node.querySelector('.jfr-info').textContent).not.toContain('EN-NOUS')
   })
   it('filtre Pays et Entreprise sans changer de pays', async () => {
     await workspace(); await click('Entreprise')
@@ -217,7 +254,8 @@ describe('chargement réel de la page et isolation des lectures', () => {
     await render(<MemoryRouter><JoursFeries /></MemoryRouter>)
     await click('Choix A'); await click('Choix B')
     await act(async () => finishA(data())); await flush()
-    expect(node.textContent).toContain('Entreprise Sénégal · Sénégal')
+    expect(node.querySelector('.jfr-info-facts').textContent).toContain('Entreprise Sénégal')
+    expect(node.querySelector('.jfr-info-facts').textContent).toContain('Sénégal')
     expect(node.querySelectorAll('.jfr-row')).toHaveLength(0)
   })
   it('une panne affiche Réessayer et interdit les écritures', async () => {
