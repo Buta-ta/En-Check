@@ -6,10 +6,15 @@ Création autorisée par le fondateur (« vas y »), après choix de la maquette
 - Route existante `/jours-feries`, titre Jours fériés.
 - Référence : `docs/maquettes/jours-feries-proposition.png`, option 2 choisie.
 - CoqueAdmin et SidebarUnique partagées ; pas de navigation parallèle.
-- Motif Lésotho, une seule bande sans texte. Thèmes clair et sombre.
+- Motif du bloc supérieur : cadre bogolan complet, maquette informative 1
+  `docs/maquettes/feries-bloc-informatif-bogolan.png`, choisie puis autorisée
+  (« code moi ça »). Remplace la bande Lésotho autonome ; texte sur feuille
+  intérieure uniquement. Thèmes clair et sombre.
 
 ## Structure
-En-tête : titre, entreprise/pays lié et ouverture de la fiche pays, année,
+Bloc encadré : sceau calendrier, titre/sous-titre, entreprise, pays, année et
+prochain jour réel ; pied avec indication de périmètre et lien fiche pays.
+Pas de titre/contexte dupliqué sous le bloc. Commandes conservées : année,
 Ajouter un jour (seule action principale). Filtres Tous/Pays/Entreprise et
 recherche. Registre annuel regroupé par mois à gauche. À droite : aperçu de
 calendrier, prochaine fête, synthèse et sources. Sur mobile : une seule colonne.
@@ -59,3 +64,17 @@ entreprise dans la sidebar ; pas de mode catalogue global sur cette page.
   ajouté ni règle juridique inventée ; rattachement du calendrier existant.
 - Pas de dérogation de palette ou de forme introduite. Sidebar partagée
   conservée, ses écarts historiques ne sont pas corrigés dans ce lot.
+
+## Résultat — bloc informatif bogolan, maquette 1
+
+- Bande autonome retirée ; bloc encadré sur quatre côtés, sceau calendrier et
+  informations issues du registre. Titre et contexte non dupliqués ; commandes
+  année/ajout conservées sous le bloc. Le lien ouvre la fiche pays existante.
+- Deux tests supplémentaires (prochain jour réel/année, chargement/erreur),
+  81 tests / 5 fichiers verts ; build et lint ciblé réussis, diff check propre.
+- Chromium 1440 clair/sombre, 1024, 390, 320 et nom long : pas de débordement
+  global ni erreur JS ; année, fiche pays, ajout et Échap testés.
+- Preuves : `docs/captures/feries-bloc-informatif-bogolan/` ; vrais composants,
+  données fictives et lectures auxiliaires simulées, pas de session authentifiée.
+- Audit charte strict global NON CONFORME ; mêmes statuts que `b701621`.
+- Aucun changement de droits, service, données ou calcul juridique.

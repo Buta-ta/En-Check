@@ -1,0 +1,48 @@
+{
+  "base": "b70162167e774fdaa939536640816e025dfc9548",
+  "avant": {
+    "compte": {
+      "PASS": 2,
+      "FAIL": 3,
+      "MANUEL": 7,
+      "N/A": 3
+    },
+    "mesures": {
+      "polices": {
+        "distinctes": 67,
+        "declarations": 2308
+      },
+      "marges": {
+        "distinctes": 42,
+        "declarations": 1753
+      },
+      "rayons": {
+        "distinctes": 26,
+        "declarations": 1000
+      }
+    }
+  },
+  "apres": {
+    "compte": {
+      "PASS": 2,
+      "FAIL": 3,
+      "MANUEL": 7,
+      "N/A": 3
+    },
+    "mesures": {
+      "polices": {
+        "distinctes": 67,
+        "declarations": 2307
+      },
+      "marges": {
+        "distinctes": 42,
+        "declarations": 1752
+      },
+      "rayons": {
+        "distinctes": 26,
+        "declarations": 1000
+      }
+    }
+  },
+  "statutsIdentiques": true
+}
