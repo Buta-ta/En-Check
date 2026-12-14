@@ -14,6 +14,7 @@ import html2pdf from 'html2pdf.js'
 import { ajouterDocumentRh } from '../services/employeeHrDocuments'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
 import PageCulturalBand from './PageCulturalBand'
+import { supabase } from '../lib/supabase'
 
 function lireAdminLocal() {
   try {
@@ -195,11 +196,42 @@ export default function ContratModal({
 
   const adminLocal = useMemo(() => lireAdminLocal(), [])
   const contratRef = useRef(null)
-  const typeContrat = employee?.contract_type || 'Non précisé'
+
+  /* Recharger l'employé complet depuis Supabase (toutes les colonnes,
+     incl. champs légaux BJ) car la liste /contrats ne sélectionne que
+     un sous-ensemble. Garantit que le contrat affiche les dernières
+     saisies (salaire, nationalité, lieu/date de naissance, etc.). */
+  const [employeeComplet, setEmployeeComplet] = useState(employee)
+
+  /* Utiliser l'employé rechargé (plus complet) si disponible */
+  const emp = employeeComplet || employee
+
+  const typeContrat = emp?.contract_type || 'Non précisé'
 
   useEffect(() => {
-    setConformite(verifierConformiteBenin(employee, entreprise))
-  }, [employee, entreprise])
+    let vivant = true
+    if (!emp?.id) return
+    const chargerEmployeComplet = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('employees')
+          .select('*, enterprises(id, name, devise, country_code)')
+          .eq('id', emp.id)
+          .maybeSingle()
+        if (!vivant) return
+        if (error) throw error
+        if (data) setEmployeeComplet(data)
+      } catch (err) {
+        console.warn('Impossible de recharger l’employé complet:', err)
+      }
+    }
+    chargerEmployeComplet()
+    return () => { vivant = false }
+  }, [emp?.id])
+
+  useEffect(() => {
+    setConformite(verifierConformiteBenin(emp, entreprise))
+  }, [emp, entreprise])
 
   /* ═══ GÉNÉRATION PDF ═════════════════════════════════════════════════════════ */
 
@@ -209,7 +241,7 @@ export default function ContratModal({
 
     const options = {
       margin: 10,
-      filename: `contrat-${employee.matricule || 'sans-matricule'}-${employee.last_name || 'salaries'}.pdf`,
+      filename: `contrat-${emp.matricule || 'sans-matricule'}-${emp.last_name || 'salaries'}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, logging: false, letterRendering: true },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
@@ -227,7 +259,7 @@ export default function ContratModal({
       .catch((err) => {
         console.error('Erreur génération PDF:', err)
       })
-  }, [employee])
+  }, [emp])
 
   useEffect(() => {
     if (ouvert) genererPDF()
@@ -236,19 +268,19 @@ export default function ContratModal({
   /* ═══ DÉPÔT COFFRE FORT ══════════════════════════════════════════════════════ */
 
   const deposerCoffreFort = async () => {
-    if (!pdfBlob || !employee?.id || !entreprise?.id) return
+    if (!pdfBlob || !emp?.id || !entreprise?.id) return
     const admin = lireAdminLocal()
     if (!admin?.id) return
 
     setDepotEnCours(true)
     try {
-      const file = new File([pdfBlob], `contrat-${employee.matricule || 'sans-matricule'}.pdf`, {
+      const file = new File([pdfBlob], `contrat-${emp.matricule || 'sans-matricule'}.pdf`, {
         type: 'application/pdf',
       })
       await ajouterDocumentRh({
         file,
         enterpriseId: entreprise.id,
-        employeeId: employee.id,
+        employeeId: emp.id,
         uploadedBy: admin.id,
         category: 'contract',
         folderId: '',
@@ -272,7 +304,7 @@ export default function ContratModal({
     const url = URL.createObjectURL(pdfBlob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `contrat-${employee.matricule || 'sans-matricule'}-${employee.last_name || 'salaries'}.pdf`
+    a.download = `contrat-${emp.matricule || 'sans-matricule'}-${emp.last_name || 'salaries'}.pdf`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -286,7 +318,7 @@ export default function ContratModal({
     if (onClose) onClose()
   }
 
-  const nom = [employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Salarié sans nom'
+  const nom = [emp?.first_name, emp?.last_name].filter(Boolean).join(' ') || 'Salarié sans nom'
   const devise = entreprise?.devise || 'XOF'
   const paysBJ = entreprise?.country_code === 'BJ'
 
@@ -329,11 +361,11 @@ export default function ContratModal({
               </div>
               <div className="contrat-champ">
                 <label>Matricule</label>
-                <span className="contrat-valeur">{employee?.matricule || '—'}</span>
+                <span className="contrat-valeur">{emp?.matricule || '—'}</span>
               </div>
               <div className="contrat-champ">
                 <label>Poste</label>
-                <span className="contrat-valeur">{employee?.position || '—'}</span>
+                <span className="contrat-valeur">{emp?.position || '—'}</span>
               </div>
               <div className="contrat-champ">
                 <label>Type de contrat</label>
@@ -343,17 +375,17 @@ export default function ContratModal({
               </div>
               <div className="contrat-champ">
                 <label>Date d'embauche</label>
-                <span className="contrat-valeur">{jourLisible(employee?.hire_date) || '—'}</span>
+                <span className="contrat-valeur">{jourLisible(emp?.hire_date) || '—'}</span>
               </div>
               <div className="contrat-champ">
                 <label>Date de fin</label>
                 <span className="contrat-valeur">
-                  {typeContrat === 'CDD' ? (jourLisible(employee?.contract_end_date) || '—') : '— (CDI)'}
+                  {typeContrat === 'CDD' ? (jourLisible(emp?.contract_end_date) || '—') : '— (CDI)'}
                 </span>
               </div>
               <div className="contrat-champ">
                 <label>Salaire de base</label>
-                <span className="contrat-valeur">{formaterSalaire(employee?.salaire_base, devise)}</span>
+                <span className="contrat-valeur">{formaterSalaire(emp?.salaire_base, devise)}</span>
               </div>
             </div>
 
@@ -374,24 +406,24 @@ export default function ContratModal({
               <div className="contrat-doc-corps">
                 <p>
                   Entre soussigné(e) :<br />
-                  <strong>{entreprise?.name || "L'employeur"}</strong>, dont le siège social est situé à <strong>{employee?.lieu_travail || '—'}</strong>,<br />
+                  <strong>{entreprise?.name || "L'employeur"}</strong>, dont le siège social est situé à <strong>{emp?.lieu_travail || '—'}</strong>,<br />
                   représenté(e) par <strong>{adminLocal?.first_name || ''} {adminLocal?.last_name || ''}</strong>,
                   d'une part,<br /><br />
                   Et :<br />
-                  <strong>{nom}</strong>, matricule <strong>{employee?.matricule || '—'}</strong>,
-                  demeurant <strong>{employee?.lieu_travail || '—'}</strong>,<br />
-                  de nationalité <strong>{employee?.nationality || '—'}</strong>, né(e) le
-                  <strong>{jourLisible(employee?.date_of_birth) || '—'}</strong> à
-                  <strong>{employee?.place_of_birth || '—'}</strong>,<br />
+                  <strong>{nom}</strong>, matricule <strong>{emp?.matricule || '—'}</strong>,
+                  demeurant <strong>{emp?.lieu_travail || '—'}</strong>,<br />
+                  de nationalité <strong>{emp?.nationality || '—'}</strong>, né(e) le
+                  <strong>{jourLisible(emp?.date_of_birth) || '—'}</strong> à
+                  <strong>{emp?.place_of_birth || '—'}</strong>,<br />
                   d'autre part.<br /><br />
                   Il est convenu ce qui suit :
                 </p>
 
-                <div className="contrat-doc-clauses" dangerouslySetInnerHTML={{ __html: clausesParType(typeContrat, employee, entreprise) }} />
+                <div className="contrat-doc-clauses" dangerouslySetInnerHTML={{ __html: clausesParType(typeContrat, emp, entreprise) }} />
 
                 <p>
-                  Fait à <strong>{employee?.lieu_signature || '—'}</strong>, le
-                  <strong>{jourLisible(employee?.date_signature) || new Date().toLocaleDateString('fr-FR')}</strong>.
+                  Fait à <strong>{emp?.lieu_signature || '—'}</strong>, le
+                  <strong>{jourLisible(emp?.date_signature) || new Date().toLocaleDateString('fr-FR')}</strong>.
                 </p>
 
                 <div className="contrat-doc-signatures">
@@ -459,7 +491,7 @@ export default function ContratModal({
                 type="button"
                 className="contrat-bouton contrat-bouton--plein"
                 onClick={deposerCoffreFort}
-                disabled={depotEnCours || !pdfReady || !employee?.id || !entreprise?.id}
+                disabled={depotEnCours || !pdfReady || !emp?.id || !entreprise?.id}
               >
                 {depotEnCours ? 'Dépôt en cours…' : depotOk ? <><CheckCircle2 size={16} aria-hidden="true" /> Déposé au coffre fort</> : <><Upload size={16} aria-hidden="true" /> Déposer au coffre fort</>}
               </button>
@@ -481,12 +513,12 @@ export default function ContratModal({
           enterpriseId={entreprise.id}
           enterpriseName={entreprise.name}
           enterpriseCountryCode={entreprise.country_code}
-          employees={[employee]}
+          employees={[emp]}
           adminId={adminLocal?.id || ''}
           canWrite={true}
           canDelete={false}
           initialTab="documents"
-          initialEmployeeId={employee.id}
+          initialEmployeeId={emp.id}
           onClose={() => setRhVaultOpen(false)}
         />
       )}
