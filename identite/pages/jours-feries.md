@@ -97,3 +97,35 @@ vérifiées. Mobile/nom long : hauteur libre et réduite, aucun texte masqué.
 Clair/sombre, 1024, 390, 320 et nom long sans erreur JS ni débordement.
 Preuves : `docs/captures/feries-dimensions-heures-sup/` ; montage isolé, données
 fictives. Audit strict global NON CONFORME, statuts identiques à `b40b6e5`.
+
+## Loading — « Le calendrier partagé », scène 2 choisie
+
+Choix utilisateur : cinq collègues dans une cour, dont obligatoirement un homme
+noir et une femme noire, avec trois collègues d’autres origines. Conserver les
+pixels de l’illustration choisie, pas une nouvelle scène. Réutiliser réellement
+EmployesLoadingScreen : marque, carte, progression, étapes, bouton Passer et
+CarteCouvertureChargement animée des deux côtés (FR/BJ/CG/SN seulement).
+Scène complète non recadrée ; adaptation au format carré de l’image source.
+Décor fixe, mouvements doux des silhouettes/feuille et cases se teintant sans
+approbation automatique. Réduction du mouvement = image complète fixe. Erreur
+image/calque = repli sans blocage. Progression liée aux lectures, jamais 100 %
+avant leur résultat. Passer ne termine que l’introduction, pas les requêtes.
+
+### Résultat — loading calendrier partagé
+
+Composant Employés et fond géographique réellement réutilisés, illustration
+choisie conservée en entier au centre du plateau 16:9. Source carrée 2048 px,
+WebP livré 1024 px ; huit calques pour décor, cinq silhouettes et deux feuilles.
+Décodage atomique/repli fixe, mouvement réduit sans délai décoratif, introduction
+2600 ms comme Employés. Aucun défilement artificiel des étapes : les quatre
+groupes sont terminés ensemble sur la lecture agrégée réelle. Passer n’écourte
+jamais une lecture ; erreur réseau immédiatement visible. Année/filtres conservés
+après relecture grâce au registre monté mais caché pendant le loading.
+
+92 tests ciblés verts / 6 fichiers ; build et lint ciblé réussis. Neuf captures
+Chromium (clair/sombre, 1024, 390, 320, nom long, réduit, prêt, référence Employés),
+sans débordement horizontal ni erreur JS. Montage isolé avec noms/état simulés,
+pas de session authentifiée. Preuves et limites :
+`docs/captures/feries-loading-calendrier-partage/README.md`.
+Audit strict global NON CONFORME, statuts identiques à `901732a`.
+Aucun changement du compactage validé ni des services ou contrats métier.

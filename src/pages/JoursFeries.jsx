@@ -6,6 +6,7 @@ import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import JoursFeriesInfo from '../components/JoursFeriesInfo'
+import JoursFeriesLoading from '../components/JoursFeriesLoading'
 import JoursFeriesDialog from '../components/JoursFeriesDialog'
 import { useTheme } from '../contexts/ThemeContext'
 import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
@@ -36,6 +37,7 @@ export default function JoursFeries() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
+  const [introDone, setIntroDone] = useState(false)
   const reload = useCallback(() => setRevision(n => n + 1), [])
 
   useEffect(() => {
@@ -78,16 +80,24 @@ export default function JoursFeries() {
     setError('')
   }
   if (!admin) return null
+  const showLoading = Boolean(selection && !error && (loading || !current || !introDone))
   return <CoqueAdmin sidebar={<SidebarUnique admin={admin} sections={sections}
     nomAdmin={`${admin.first_name || ''} ${admin.last_name || ''}`.trim() || admin.email || 'Administrateur'}
     initialeAdmin={(admin.first_name || admin.email || 'A')[0].toUpperCase()}
     darkMode={darkMode} surTheme={toggleTheme} vueConsolidee={false} entreprises={enterprises} entrepriseActive={active}
     surEntreprise={selectEnterprise} surDeconnexion={() => { localStorage.removeItem('admin'); localStorage.removeItem('last_enterprise_id'); navigate('/login') }} />}>
-    <div className="jfr-page">
+    {showLoading && <JoursFeriesLoading
+      darkMode={darkMode} nomEntreprise={active?.name || ''}
+      dataReady={Boolean(current && !loading)}
+      onIntroDone={() => setIntroDone(true)} onSkip={() => setIntroDone(true)}
+    />}
+    {/* Garder le registre monté préserve année/filtres après une écriture.
+        Le wrapper hidden retire aussi tout contenu périmé de l’arbre accessible. */}
+    <div hidden={showLoading}><div className="jfr-page">
       {enterpriseError && <div className="jfr-notice" role="alert">La liste des entreprises n’a pas pu être chargée. <button onClick={reload}>Réessayer</button></div>}
       <RegistreEntreprise key={selection || 'none'} register={current} loading={loading || Boolean(selection && !current && !error)} error={error}
         selection={selection} reload={reload} isSuperAdmin={admin.role === 'super_admin'} />
-    </div>
+    </div></div>
   </CoqueAdmin>
 }
 
