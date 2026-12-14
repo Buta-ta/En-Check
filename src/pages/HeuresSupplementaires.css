@@ -905,24 +905,30 @@
     (`[data-cultural-motif='bogolan']`), qui la sert déjà à la page Paie : la
     recopier ici donnerait deux sources pour un même dessin, et la seconde
     deviendrait fausse le jour où l'image change. */
-/*  ⚠️ L'IMAGE VIENT DE `PageCulturalBand.css` (motif `tiroir-bogolan`) ; ici on
-    ne règle que la HAUTEUR, et elle est propre au tiroir : c'est une planche de
-    720 px qui contient huit réglages, pas un écran. À la hauteur de la page
-    (40 px), le motif mangerait deux champs.
-    ⚠️ `background-size: auto 100%` : la bande fournie mesure 46 px de haut
-    pour 1 243 px de large. Étirée à la largeur du tiroir, elle se tasserait ;
-    ajustée à la hauteur, elle se répète et garde ses proportions. */
+/*  ═══ LES DEUX BANDEAUX SONT LE MÊME TISSU (13/12/2026, 2ᵉ passage) ═══
+    ⚠️ CE QUI N'ALLAIT PAS, MESURÉ ET NON SUPPOSÉ. L'image fournie mesure
+       1 243 × 46. Servie en `auto 100%`, elle donne une tuile de 757 px de
+       large pour 28 px de haut — et le tiroir fait 760 px. Le haut affichait
+       donc UN motif, plus un raccord de 3 px au bord droit. Le bas, à 12 px,
+       retombait sur une tuile de 324 px répétée 2,3 fois : le même fichier,
+       mais une autre échelle, donc un autre dessin à l'œil.
+    ⚠️ LA RÈGLE, MAINTENANT : les deux bandes montrent la MÊME image à la MÊME
+       échelle (760 × 28, étirée de 0,4 % — invisible, et sans raccord). Le haut
+       la montre entière, le bas n'en montre que la tranche basse : c'est un
+       liseré découpé dans le même tissu, pas un second motif.
+    ⚠️ `no-repeat` EST VOLONTAIRE : une bande qui se répète trois fois n'est
+       plus un bandeau, c'est un fond. */
 .ot-drawer > .ec-cultural-top {
   height: 28px;
-  background-size: auto 100%;
-  background-repeat: repeat-x;
-  background-position: left center;
+  background-size: 100% 28px;
+  background-repeat: no-repeat;
+  background-position: left top;
 }
 .ot-drawer > .ec-cultural-bottom {
   height: 12px;
-  background-size: auto 100%;
-  background-repeat: repeat-x;
-  background-position: left center;
+  background-size: 100% 28px;
+  background-repeat: no-repeat;
+  background-position: left bottom;
 }
 /*  Les trois étages du tiroir portent maintenant leur propre garniture : la
     page leur collait un `style={pageStyles.…}` qui écrivait `padding: 20px 24px`
@@ -935,7 +941,33 @@
       `@media (max-width: 650px)`. Sur un écran large, ses deux boutons
       touchaient la règle de trois du haut et les bords du tiroir, collés l'un
       à l'autre par le seul blanc du JSX. */
-.ot-rules-header,
+/*  ⚠️ PAS DE VIRGULE ICI, ET C'EST UN DÉFAUT CORRIGÉ (13/12/2026).
+    La règle s'écrivait `.ot-rules-header,` suivie d'un commentaire de sept
+    lignes, PUIS de `.ot-releve { … }`. Le commentaire s'était glissé entre le
+    sélecteur et son corps : `.ot-rules-header` n'a donc jamais reçu
+    `display: flex`, et `justify-content: space-between` — déclaré plus bas sur
+    le même sélecteur — ne faisait plus rien. Résultat visible sur la capture du
+    fondateur : la pastille et le titre, puis LA CROIX À LA LIGNE SUIVANTE,
+    collée à gauche. Un en-tête n'est pas cassé par un `justify-content` : il est
+    cassé par un sélecteur qui ne porte plus sa règle.
+    ⚠️ La liste groupée est morte avec la panne : chaque étage du tiroir porte
+       désormais SA règle, complète, sans virgule suspendue. */
+.ot-rules-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-4);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
+  background: var(--ot-surface);
+  border-bottom: var(--ot-regle) solid var(--ot-encre);
+}
+/*  La croix ne doit JAMAIS se retrouver sous le titre, quelle que soit la
+    largeur : elle est le seul geste de sortie de la rangée. `margin-left: auto`
+    la pousse à droite même si un futur contenu casse le `space-between`. */
+.ot-rules-header > :last-child {
+  flex-shrink: 0;
+  margin-left: auto;
+}
 /*  ═══ L'AVIS DE SAUVEGARDE — DANS LE TIROIR, JAMAIS DERRIÈRE ═══
     Défaut du 13/12/2026 : les refus partaient en toast, et un toast s'affiche
     dans la couche du document, donc SOUS une `<dialog>` modale. On voyait une
@@ -965,6 +997,39 @@
   margin-bottom: var(--charte-espace-1);
 }
 
+/*  ═══ L'ALERTE ROUGE SOUS LE CHAMP (13/12/2026) ═══
+    Demande du fondateur, deux fois : « tu devrais m'avertir quand je mets un
+    chiffre en dessous du taux légal (afficher un message alerte bien rouge) ».
+
+    ⚠️ C'EST UN ARBITRAGE ASSUMÉ CONTRE LA LETTRE DE C7, qui réserve le rouge à
+       la destruction. Le fondateur l'a demandé explicitement, sur SA page, et
+       il a raison sur le fond : un taux sous le plancher est ce qui fait payer
+       un salarié moins que la loi, ce n'est pas une décoration. La règle de la
+       maison « aucun état ne tient à la seule couleur » reste tenue : le texte
+       dit « est inférieur au minimum légal de N % », le rouge ne fait que
+       désigner la ligne.
+    ⚠️ Elle ne s'affiche QUE là où un plancher est établi. Au Congo, la fiche
+       n'est pas lue : colorer en rouge une valeur qu'on ne sait pas juger
+       serait le mensonge que le module s'interdit. */
+.ot-plancher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-1) var(--charte-espace-2);
+}
+.ot-plancher-alerte {
+  flex-basis: 100%;
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  color: var(--charte-erreur);
+  background: var(--ot-surface);
+  border: var(--ot-trait) solid var(--charte-erreur);
+  border-radius: var(--ot-rayon-champ);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.45;
+}
+.ot-plancher-alerte strong {
+  font-weight: 700;
+}
+
 .ot-rules-avis {
   display: flex;
   flex-wrap: wrap;
@@ -976,8 +1041,15 @@
   border-radius: var(--charte-rayon-champ);
 }
 .ot-rules-avis--refus {
+  /*  ⚠️ Le filet passe au rouge d'erreur : un refus de plancher n'est pas une
+      alerte de saisie, c'est la loi qui dit non. Le mot reste, la couleur
+      souligne — et elle vient d'un jeton, pas d'un hex inventé. */
   color: var(--ot-text);
   background: var(--ot-lavis);
+  border-color: var(--charte-erreur);
+}
+.ot-rules-avis--refus .ot-rules-avis-titre {
+  color: var(--charte-erreur);
 }
 .ot-rules-avis--succes {
   color: var(--charte-succes);
@@ -998,11 +1070,10 @@
   padding: var(--charte-espace-4) var(--charte-espace-5);
   background: var(--ot-surface);
 }
-.ot-rules-header {
-  justify-content: space-between;
-  gap: var(--charte-espace-4);
-  border-bottom: var(--ot-regle) solid var(--ot-encre);
-}
+/*  ⚠️ Le doublon `.ot-rules-header` est parti : ses quatre déclarations ont
+    rejoint la règle complète, plus haut. Deux blocs pour un sélecteur, c'est
+    ainsi qu'on finit par croire qu'une propriété est posée alors qu'elle ne
+    s'applique plus. */
 .ot-rules-titre {
   display: flex;
   align-items: center;

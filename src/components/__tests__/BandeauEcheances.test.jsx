@@ -13,6 +13,8 @@
 
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('react-router-dom', () => ({
@@ -120,11 +122,27 @@ describe('3. Des lignes → nom, libellé, état en MOTS', () => {
     expect(t).toContain('passée')
   })
 
-  it('chaque ligne mène au contrat du salarié', async () => {
+  /*  ⚠️ CE TEST GARDAIT UN LIEN VERS UNE PAGE SUPPRIMÉE (13/12/2026).
+      `/contrat/:id` a été retirée de `App.jsx` ; le lien survivait et la route
+      joker le renvoyait à l'accueil. Le test, lui, comparait des chaînes : il
+      ne pouvait pas s'en apercevoir, parce qu'il ne demandait jamais si la
+      destination existait.
+      ⚠️ On vérifie donc deux choses : que le lien mène au salarié, et que la
+      route qu'il vise est déclarée dans `App.jsx`. Une adresse morte ne passe
+      plus. */
+  it('chaque ligne mène au contrat du salarié, sur une route qui existe', async () => {
     await rendre({ lignes: [LIGNE_PROCHE, LIGNE_PASSEE] })
     const liens = [...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
-    expect(liens).toContain('/contrat/e1')
-    expect(liens).toContain('/contrat/e2')
+    expect(liens).toContain('/contrats?salarie=e1')
+    expect(liens).toContain('/contrats?salarie=e2')
+
+    /*  ⚠️ `import.meta.url` vaut « http: » sous jsdom — cette suite monte des
+        composants. On lit donc par le disque, comme le font les autres bancs. */
+    const appjsx = readFileSync(path.resolve(__dirname, '../../App.jsx'), 'utf8')
+    for (const lien of liens) {
+      const chemin = lien.split('?')[0]
+      expect(appjsx, `${lien} ne mène nulle part`).toContain(`path=\"${chemin}\"`)
+    }
   })
 })
 

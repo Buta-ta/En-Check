@@ -51,6 +51,10 @@ afterEach(async () => { await act(async () => root.unmount()); node.remove() })
 describe('maquette 2 — structure et données', () => {
   it('conserve le textile Lésotho, les tokens et les toggles', () => {
     expect(culturalMotifForPath('/jours-feries')).toBe('lesotho')
+    expect(culturalMotifForPath('/jours-feries?annee=2026')).toBe('lesotho')
+    expect(culturalMotifForPath('/jours-feries/')).toBe('lesotho')
+    // Preserve main’s regression check: Pauses now uses the bogolan frame.
+    expect(culturalMotifForPath('/pauses')).toBe('bogolan')
     const css = readFileSync('src/pages/JoursFeries.css', 'utf8')
     const tokens = readFileSync('src/styles/tokens.css', 'utf8')
     expect(css).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(/i)

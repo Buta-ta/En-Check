@@ -29,7 +29,6 @@ import {
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BadgeEmploye from './BadgeEmploye'
@@ -1207,14 +1206,16 @@ export default function FicheEmployeModal({
                           >
                             Voir le contrat complet
                           </button>
-                        ) : (
-                          <Link
-                            className="fiche-v2-btn-save"
-                            to={`/contrat/${employee.id}`}
-                          >
-                            Voir le contrat complet
-                          </Link>
-                        )}
+                        ) : null}
+                        {/*  ⚠️ SANS `onViewContrat`, ON N'AFFICHE RIEN (13/12/2026).
+                            Ce repli menait à `/contrat/:id`, supprimée en #615 :
+                            la route joker renvoyait à l'accueil, sans un mot.
+                            L'écran passe `onViewContrat`, mais d'autres montages
+                            de cette fiche ne le font pas — ils gardaient un lien
+                            mort.
+                            ⚠️ On préfère l'absence au mensonge : un bouton qui
+                            promet « le contrat complet » et ne mène nulle part
+                            apprend à ne plus croire les boutons. */}
                       </p>
                     )}
 
