@@ -151,6 +151,45 @@
   display: flex;
   gap: var(--charte-espace-2);
   flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ───────  ⚖️🕐 LA LÉGENDE DES DEUX SIGNES (14/12/2026)  ───────
+   Elle partage la rangée du bouton « Règles de calcul » : `align-items:
+   center` ci-dessus la met sur la même ligne de base que la pastille, sans
+   lui donner la hauteur d'un bouton.
+
+   ⚠️ ELLE DOIT RESTER EN RETRAIT. Le fondateur a demandé une légende, pas une
+      seconde action : même famille de taille que `--charte-taille-micro`, ton
+      `--ot-muted`, aucun contour. Si elle prenait le poids du bouton, la
+      rangée aurait deux commandes et l'œil ne saurait plus laquelle clique.
+
+   ⚠️ ELLE NE SE COUPE PAS AU MILIEU D'UN COUPLE. Chaque item est un
+      `inline-flex` insécable : l'icône et son mot restent ensemble, la
+      césure tombe sur le séparateur. Un signe séparé de son sens, c'est le
+      défaut d'origine qui revient par la mise en page. */
+.ot-legende {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  font-size: var(--charte-taille-micro);
+  color: var(--ot-muted);
+  line-height: 1.5;
+}
+.ot-legende-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-1);
+  white-space: nowrap;
+}
+.ot-legende-item svg {
+  flex: none;
+  opacity: 0.85;
+}
+.ot-legende-sep {
+  opacity: 0.6;
 }
 
 /* ───────────  BOUTONS · le kit, écrit UNE fois  ───────────
@@ -1585,6 +1624,11 @@
   }
   .ot-actions button {
     flex: 1;
+  }
+  /*  La légende passe à la ligne suivante, et garde la largeur : sur 650 px
+      elle se casserait au milieu de « droit en vigueur ». */
+  .ot-legende {
+    width: 100%;
   }
   .ot-search {
     width: 100%;

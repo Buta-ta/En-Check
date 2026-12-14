@@ -18,6 +18,8 @@ import { useState as useStateModale } from 'react'
 import ModaleCalculHeuresSup, { BoutonCalcul } from './ModaleCalculHeuresSup'
 import ModaleDecompteHebdo, { BoutonDecompteHebdo } from './ModaleDecompteHebdo'
 import LigneJourHeuresSup, { BandeSemaine } from './LigneJourHeuresSup'
+import { Balance } from './MarqueurDroit'
+import { Horloge } from './MarqueurCalcul'
 import ModaleCalculJour from './ModaleCalculJour'
 import { overtimeEmployees, overtimeChart } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
@@ -294,6 +296,44 @@ export default function OvertimeDashboard({
               <Settings size={17} aria-hidden="true" />
               Règles de calcul
             </button>
+          )}
+          {/*  ⚖️🕐 LA LÉGENDE DES DEUX SIGNES — SUR LA RANGÉE DU BOUTON
+              (14/12/2026). Demande du fondateur : « mettre sous la même ligne
+              que le bouton de règles de calcul, une légende pour définir les
+              icônes (balances judiciaires et horloge) ».
+
+              ⚠️ ELLE N'EST PAS DÉCORATIVE, ELLE RÉPARE UNE ILLÉGALITÉ DE
+                 LECTURE. Les deux signes vivent dans `LigneJourHeuresSup`,
+                 plus bas : quiconque ne les a jamais vus doit deviner. Une
+                 balance sans légende ne dit pas « le droit en vigueur » — elle
+                 dit « balance ». Le mot est donc mis sous le dessin.
+
+              ⚠️ LES MÊMES TRACÉS, PAS DES APPROCHANTS. On importe `Balance`
+                 et `Horloge` des composants qui les dessinent sur la page.
+                 Une icône « balance » de `lucide-react` serait un second
+                 dessin pour un même sens : deux formes, deux lectures.
+
+              ⚠️ ELLE NE REMPLACE PAS LE BOUTON, ELLE LE SUIT. Rangée
+                 partagée, mais la pastille contour reste l'action et la
+                 légende reste en `--ot-muted` : le regard doit trouver le
+                 bouton d'abord.
+
+              ⚠️ ELLE S'ÉTEINT AVEC LA LISTE. Un signe qui s'affiche sans
+                 contenu ment (`MarqueurCalcul` le dit déjà). Pas de journée
+                 affichée, pas de signe à légender : la légende part avec les
+                 lignes. */}
+          {canEdit && visible.length > 0 && (
+            <p className="ot-legende">
+              <span className="ot-legende-item">
+                <Balance taille={14} epaisseur={2} />
+                <span>droit en vigueur</span>
+              </span>
+              <span className="ot-legende-sep" aria-hidden="true">·</span>
+              <span className="ot-legende-item">
+                <Horloge taille={14} epaisseur={2} />
+                <span>le calcul expliqué</span>
+              </span>
+            </p>
           )}
           {avis && (
             <p className="ot-controle-indisponible ot-avis" role="status">
