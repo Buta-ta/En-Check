@@ -241,23 +241,32 @@ describe('chargement réel de la page et isolation des lectures', () => {
     expect(node.querySelector('.emp-loading-card')).toBeNull()
     expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
   })
-  it('laisse 7 secondes d’animation après le décodage, même si les données sont déjà prêtes', async () => {
+  it('ouvre le calendrier à 2200 ms sans attendre les images, sans arrêt à 100 %', async () => {
     localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'e1' }))
     vi.useFakeTimers()
     try {
       await act(async () => root.render(<MemoryRouter><JoursFeries /></MemoryRouter>))
       expect(node.querySelector('.emp-loading-card')).toBeTruthy()
-      expect(node.textContent).toContain('100 %')
-      // Le délai Employés de 2600 ms ne doit plus libérer cette page.
-      await act(async () => vi.advanceTimersByTime(3000))
-      expect(node.querySelector('.emp-loading-card')).toBeTruthy()
-      for (const image of node.querySelectorAll('.feries-partage-calque')) {
-        image.decode = vi.fn().mockResolvedValue(undefined)
-        await act(async () => image.dispatchEvent(new Event('load')))
-      }
-      await act(async () => vi.advanceTimersByTime(6999))
+      expect(node.textContent).not.toContain('100 %')
+      expect(node.querySelector('.emp-loading-badge-pct')).toBeNull()
+      await act(async () => vi.advanceTimersByTime(2199))
       expect(node.querySelector('.emp-loading-card')).toBeTruthy()
       await act(async () => vi.advanceTimersByTime(1))
+      expect(node.querySelector('.emp-loading-card')).toBeNull()
+      expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
+    } finally { vi.useRealTimers() }
+  })
+  it('après 2200 ms, ouvre dès la fin des données sans rejouer un délai', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'e1' }))
+    let finish
+    api.getRegisterForEnterprise.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    vi.useFakeTimers()
+    try {
+      await act(async () => root.render(<MemoryRouter><JoursFeries /></MemoryRouter>))
+      await act(async () => vi.advanceTimersByTime(3000))
+      expect(node.querySelector('.emp-loading-card')).toBeTruthy()
+      expect(node.textContent).not.toContain('100 %')
+      await act(async () => finish(data()))
       expect(node.querySelector('.emp-loading-card')).toBeNull()
       expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
     } finally { vi.useRealTimers() }

@@ -1,0 +1,41 @@
+{
+  "file": "src/components/EmployesLoadingScreen.jsx",
+  "base": "21a5557f4e8c7a51729687b3378f83b895784255",
+  "before": [
+    {
+      "ruleId": "react-refresh/only-export-components",
+      "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components."
+    },
+    {
+      "ruleId": "react-refresh/only-export-components",
+      "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components."
+    },
+    {
+      "ruleId": "react-hooks/refs",
+      "message": "Error: Cannot access refs during render"
+    },
+    {
+      "ruleId": "react-hooks/refs",
+      "message": "Error: Cannot access refs during render"
+    }
+  ],
+  "after": [
+    {
+      "ruleId": "react-refresh/only-export-components",
+      "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components."
+    },
+    {
+      "ruleId": "react-refresh/only-export-components",
+      "message": "Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components."
+    },
+    {
+      "ruleId": "react-hooks/refs",
+      "message": "Error: Cannot access refs during render"
+    },
+    {
+      "ruleId": "react-hooks/refs",
+      "message": "Error: Cannot access refs during render"
+    }
+  ],
+  "unchanged": true
+}
