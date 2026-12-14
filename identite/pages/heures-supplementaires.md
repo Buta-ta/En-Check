@@ -148,3 +148,20 @@ ses explications. Elle ne prétend pas être une nouvelle maquette validée.
   absent du module importé. Son impact sur l’application complète n’a pas été
   vérifié ; le montage isolé n’exerce pas la paie.
 - Aucune dérogation de palette ou de forme introduite.
+
+## 6. En-tête sombre et notifications à lire
+
+- Le fondateur a validé la correction du contraste, le double feutre sombre et
+  un trait or mobile autour du cadre en thème sombre ; si une notification est
+  non lue, le trait devient rouge et clignote doucement. Le mouvement réduit
+  garde un trait fixe. Les couleurs proviennent des jetons existants, sans
+  ombre floue, sans texte sur le motif et sans changer l'échelle du bogolan.
+- Près des modules, le lien indique les notifications réellement non lues pour
+  le compte et l'entreprise sélectionnée. Il mène au bandeau sans enregistrer
+  de lecture. Une erreur de lecture est signalée, jamais assimilée à zéro.
+- La liste SQL est limitée à 50 : à cette limite, le lien et le bandeau disent
+  « au moins 50 » plutôt que d'affirmer un total exact. Un marquage confirmé
+  déclenche une relecture ; les autres onglets sont prévenus sans partager de
+  données personnelles. Au retour au premier plan et toutes les 30 secondes
+  en page visible, la base est relue pour prendre en compte les autres clients.
+  Sans connexion, l'état ne peut pas être confirmé.

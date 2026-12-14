@@ -428,3 +428,67 @@
     transform: none;
   }
 }
+
+/* En sombre, l'encre du texte s'inverse mais pas le papier blanc : on
+   emploie donc une surface sombre pour garder les couples texte/fond lisibles. */
+[data-theme='dark'] .eb-bandeau button.eb-retour,
+[data-theme='dark'] .eb-pays,
+[data-theme='dark'] .eb-entreprise,
+[data-theme='dark'] .eb-action {
+  background: var(--charte-surface2);
+}
+
+[data-theme='dark'] .eb-bandeau button.eb-retour:hover,
+[data-theme='dark'] .eb-action:hover:not(:disabled) {
+  background: var(--charte-surface);
+}
+
+/* L'encre de structure reste sombre, contrairement à l'encre de lecture. */
+[data-theme='dark'] .eb-cadre {
+  border-color: var(--charte-espresso);
+  box-shadow: 3px 3px 0 var(--charte-espresso), 7px 7px 0 var(--charte-espresso);
+}
+[data-theme='dark'] .eb-feutre::after { background: var(--charte-espresso); }
+
+.eb-notifications,
+.eb-notifications-indisponibles {
+  font-size: var(--charte-taille-corps);
+  color: var(--charte-encre);
+}
+.eb-notifications { font-weight: 700; text-decoration: underline; }
+.eb-notifications:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 3px; }
+
+/* Un trait net animé, non une ombre : il reste en dehors de la planche et
+   ne porte aucun texte. Le rouge indique la présence de notifications à lire. */
+.eb-lumiere { display: none; }
+[data-theme='dark'] .eb-lumiere {
+  display: block;
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+.eb-lumiere rect {
+  fill: none;
+  stroke: var(--charte-alerte);
+  stroke-width: 2px;
+  stroke-dasharray: 12 88;
+  animation: eb-parcours 8s linear infinite;
+}
+.eb-cadre--notifications .eb-lumiere rect {
+  stroke: var(--charte-erreur);
+  stroke-dasharray: none;
+  animation: eb-alerte 3s ease-in-out infinite;
+}
+@keyframes eb-parcours { to { stroke-dashoffset: -100; } }
+@keyframes eb-alerte { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .eb-lumiere rect,
+  .eb-cadre--notifications .eb-lumiere rect {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}

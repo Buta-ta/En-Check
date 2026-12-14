@@ -52,13 +52,19 @@ export default function EnTeteBento({
   action,
   retour,
   sous,
+  notifications = 0,
+  notificationsIndisponibles = false,
 }) {
   const navigate = useNavigate()
   const revenir = retour?.onClick || (() => navigate(-1))
   const Icone = action?.icone || Download
 
   return (
-    <div className="eb-cadre">
+    <div className={`eb-cadre${notifications > 0 ? ' eb-cadre--notifications' : ''}`}>
+      {/* Le trait suit le contour sans recouvrir le tissu ni ajouter d'ombre floue. */}
+      <svg className="eb-lumiere" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="1" y="1" width="98" height="98" pathLength="100" vectorEffect="non-scaling-stroke" />
+      </svg>
       {/*  Le tissu. Même composant que la planche de Paie : c'est la carte des
           motifs (`culturalMotif.js`) qui décide, et elle renvoie le bogolan
           pour `/paie`. On ne peint donc aucun motif à la main ici. */}
@@ -153,6 +159,14 @@ export default function EnTeteBento({
                   {sous.modules}
                 </span>
               </div>
+            )}
+            {notifications > 0 && (
+              <a className="eb-notifications" href="#notifications-heures">
+                🔔 {notifications >= 50 ? 'Au moins 50 notifications' : `${notifications} notification${notifications > 1 ? 's' : ''}`} à lire
+              </a>
+            )}
+            {notificationsIndisponibles && (
+              <span className="eb-notifications-indisponibles" role="status">Notifications indisponibles</span>
             )}
           </div>
         )}

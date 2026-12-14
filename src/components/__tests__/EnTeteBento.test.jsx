@@ -161,3 +161,24 @@ it('⚠️ l’écran ne passe plus de rubrique ni d’étape au composant', () 
   expect(page).not.toMatch(/etape:\s*\{/)
   expect(page).toContain("sous={{ modules: 'Heures supplémentaires' }}")
 })
+
+it('relie les notifications non lues au bandeau, sans action de lecture', () => {
+  const props = { titre: 'X', sous: { modules: 'Heures supplémentaires' } }
+  expect(rendre(props)).not.toContain('à lire')
+  const html = rendre({ ...props, notifications: 1 })
+  expect(html).toContain('1 notification à lire')
+  expect(html).toContain('href="#notifications-heures"')
+  expect(html).toContain('eb-cadre--notifications')
+  expect(rendre({ ...props, notifications: 2 })).toContain('2 notifications à lire')
+  expect(rendre({ ...props, notifications: 50 })).toContain('Au moins 50 notifications à lire')
+  expect(rendre({ ...props, notificationsIndisponibles: true })).toContain('Notifications indisponibles')
+})
+
+it('en sombre, les surfaces et le double feutre restent contrastés ; le mouvement peut être désactivé', () => {
+  const css = lire('components/EnTeteBento.css')
+  expect(css).toContain("[data-theme='dark'] .eb-bandeau button.eb-retour")
+  expect(css).toContain('background: var(--charte-surface2)')
+  expect(css).toContain("[data-theme='dark'] .eb-feutre::after { background: var(--charte-espresso)")
+  expect(css).toContain('prefers-reduced-motion: reduce')
+  expect(css).toContain('stroke: var(--charte-erreur)')
+})
