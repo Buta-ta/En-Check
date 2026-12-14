@@ -30,6 +30,7 @@ import PageCulturalBand from '../components/PageCulturalBand'
 import EmployeeProfilePhoto from '../components/EmployeeProfilePhoto'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import ContratModal from '../components/ContratModal'
+import ContratsLoadingScreen from '../components/ContratsLoadingScreen'
 import './Contrats.css'
 
 /** « 2026-03-16 » → « 16 mars 2026 ». Pas de dépendance de formatage. */
@@ -131,6 +132,9 @@ export default function Contrats() {
   const [employes, setEmployes] = useState([])
   const [profils, setProfils] = useState(new Map())
   const [chargement, setChargement] = useState(true)
+  const [minLoadingDone, setMinLoadingDone] = useState(false)
+  const [etapeChargement, setEtapeChargement] = useState(1)
+  const [progressionChargement, setProgressionChargement] = useState(22)
   const [erreur, setErreur] = useState('')
 
   // Filtre statut
@@ -198,6 +202,8 @@ export default function Contrats() {
     }
     setChargement(true)
     setErreur('')
+    setEtapeChargement(1)
+    setProgressionChargement(25)
     let vivant = true
     try {
       const [resEnt, resEmp, resProf] = await Promise.all([
@@ -219,6 +225,9 @@ export default function Contrats() {
       if (resEmp.error) throw resEmp.error
       if (resProf.error) throw resProf.error
 
+      setEtapeChargement(2)
+      setProgressionChargement(55)
+
       setEntreprise(resEnt.data || null)
       setEmployes(resEmp.data || [])
 
@@ -227,9 +236,14 @@ export default function Contrats() {
         if (p.is_active !== false) map.set(p.employee_id, p)
       }
       setProfils(map)
+
+      setEtapeChargement(3)
+      setProgressionChargement(80)
     } catch (e) {
       setErreur(e?.message || 'Les contrats n’ont pas pu être chargés.')
     } finally {
+      setEtapeChargement(4)
+      setProgressionChargement(95)
       if (vivant) setChargement(false)
     }
   }, [entrepriseId])
@@ -424,6 +438,23 @@ export default function Contrats() {
           </div>
         </main>
       </CoqueAdmin>
+    )
+  }
+
+  // ───────── Écran de chargement (même moteur que la page Employés) ─────────
+  if (chargement || !minLoadingDone) {
+    return (
+      <>
+        <ContratsLoadingScreen
+          darkMode={false}
+          dataReady={!chargement}
+          etape={etapeChargement}
+          progression={progressionChargement}
+          nomEntreprise={entreprise?.name || ''}
+          onIntroDone={() => setMinLoadingDone(true)}
+          onSkip={() => setMinLoadingDone(true)}
+        />
+      </>
     )
   }
 
