@@ -60,6 +60,18 @@ describe('maquette 2 — structure et données', () => {
     expect(css).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(/i)
     for (const [, token] of css.matchAll(/var\((--charte-[\w-]+)\)/g)) expect(tokens).toContain(`${token}:`)
   })
+  it('reprend la largeur du bloc Heures supplémentaires sans figer la hauteur du contenu', () => {
+    const css = readFileSync('src/components/JoursFeriesInfo.css', 'utf8')
+    const reference = readFileSync('src/components/EnTeteBento.css', 'utf8')
+    for (const rule of ['width: 92.2%', 'max-width: 1400px', 'width: 96%']) {
+      expect(css).toContain(rule)
+      expect(reference).toContain(rule)
+    }
+    const frame = css.match(/\.jfr-info \{([^}]+)\}/)[1]
+    expect(frame).toContain('min-height: 187px')
+    expect(frame).not.toMatch(/(?:^|;)\s*height:/)
+    expect(css).not.toContain('overflow: hidden')
+  })
   it('présente le registre, la synthèse, le calendrier et le contexte pays', async () => {
     await workspace()
     expect(node.querySelector('h1').textContent).toBe('Jours fériés')
