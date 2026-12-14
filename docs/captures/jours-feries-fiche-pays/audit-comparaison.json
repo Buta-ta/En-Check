@@ -1,0 +1,50 @@
+{
+  "base": "ccd277f99634a47b27ada444176caa3765ad7866",
+  "avant": {
+    "verdict": "NON CONFORME",
+    "compte": {
+      "PASS": 2,
+      "FAIL": 3,
+      "MANUEL": 7,
+      "N/A": 3
+    },
+    "mesures": {
+      "polices": {
+        "distinctes": 69,
+        "declarations": 2416
+      },
+      "marges": {
+        "distinctes": 42,
+        "declarations": 1839
+      },
+      "rayons": {
+        "distinctes": 26,
+        "declarations": 1032
+      }
+    }
+  },
+  "apres": {
+    "verdict": "NON CONFORME",
+    "compte": {
+      "PASS": 2,
+      "FAIL": 3,
+      "MANUEL": 7,
+      "N/A": 3
+    },
+    "mesures": {
+      "polices": {
+        "distinctes": 67,
+        "declarations": 2308
+      },
+      "marges": {
+        "distinctes": 42,
+        "declarations": 1753
+      },
+      "rayons": {
+        "distinctes": 26,
+        "declarations": 1000
+      }
+    }
+  },
+  "statutsIdentiques": true
+}

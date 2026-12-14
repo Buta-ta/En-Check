@@ -1,0 +1,99 @@
+{
+  "context": "Page et service réels, base simulée localement ; données fictives. Horloge 15 octobre 2026 UTC.",
+  "measurements": [
+    {
+      "width": 1440,
+      "height": 1000,
+      "dark": false,
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "bodyWidth": 1440,
+      "rows": 5,
+      "pageErrors": [],
+      "checks": [
+        "filtres",
+        "recherche sans accent",
+        "année",
+        "fiche pays",
+        "Échap"
+      ]
+    },
+    {
+      "width": 1440,
+      "height": 1000,
+      "dark": true,
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "bodyWidth": 1440,
+      "rows": 5,
+      "pageErrors": [],
+      "checks": [
+        "filtres",
+        "recherche sans accent",
+        "année",
+        "fiche pays",
+        "Échap"
+      ]
+    },
+    {
+      "width": 1024,
+      "height": 900,
+      "dark": false,
+      "innerWidth": 1024,
+      "scrollWidth": 1024,
+      "bodyWidth": 1024,
+      "rows": 5,
+      "pageErrors": [],
+      "checks": [
+        "filtres",
+        "recherche sans accent",
+        "année",
+        "fiche pays",
+        "Échap"
+      ]
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dark": false,
+      "innerWidth": 390,
+      "scrollWidth": 390,
+      "bodyWidth": 390,
+      "rows": 5,
+      "pageErrors": [],
+      "checks": [
+        "filtres",
+        "recherche sans accent",
+        "année",
+        "fiche pays",
+        "Échap"
+      ]
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "dark": false,
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "bodyWidth": 320,
+      "rows": 5,
+      "pageErrors": [],
+      "checks": [
+        "filtres",
+        "recherche sans accent",
+        "année",
+        "fiche pays",
+        "Échap"
+      ]
+    }
+  ],
+  "desktopActions": [
+    "toggle Pays aller/retour",
+    "création entreprise",
+    "modification entreprise",
+    "suppression confirmée",
+    "fiche pays réelle",
+    "ouverture navigation depuis rail"
+  ],
+  "errorState": true
+}

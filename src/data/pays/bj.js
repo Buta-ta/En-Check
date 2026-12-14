@@ -1,3 +1,5 @@
+import { CALENDRIER_BJ } from './calendriers/bj'
+
 /**
  * LE BÉNIN — sa fiche, ses formes, ses textes
  * ═══════════════════════════════════════════════════════════════════════════
@@ -2834,6 +2836,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
 
 /** La fiche complète. C'est cet objet que le socle consomme. */
 export const FICHE_BJ = Object.freeze({
+  joursFeries: CALENDRIER_BJ,
   ...BJ,
   obligations: OBLIGATIONS_BJ,
   sources: SOURCES_BJ,
