@@ -1,0 +1,99 @@
+{
+  "base": "901732a04386f724c9f677b119e7df4f43d0a8b8",
+  "before": {
+    "verdict": "NON CONFORME",
+    "compte": {
+      "PASS": 2,
+      "FAIL": 3,
+      "MANUEL": 7,
+      "N/A": 3
+    }
+  },
+  "after": {
+    "verdict": "NON CONFORME",
+    "compte": {
+      "PASS": 2,
+      "FAIL": 3,
+      "MANUEL": 7,
+      "N/A": 3
+    }
+  },
+  "controls": [
+    {
+      "id": "C1",
+      "before": "FAIL",
+      "after": "FAIL"
+    },
+    {
+      "id": "C2",
+      "before": "PASS",
+      "after": "PASS"
+    },
+    {
+      "id": "C6",
+      "before": "PASS",
+      "after": "PASS"
+    },
+    {
+      "id": "C9",
+      "before": "FAIL",
+      "after": "FAIL"
+    },
+    {
+      "id": "C10",
+      "before": "FAIL",
+      "after": "FAIL"
+    },
+    {
+      "id": "C3",
+      "before": "MANUEL",
+      "after": "MANUEL"
+    },
+    {
+      "id": "C4",
+      "before": "MANUEL",
+      "after": "MANUEL"
+    },
+    {
+      "id": "C5",
+      "before": "MANUEL",
+      "after": "MANUEL"
+    },
+    {
+      "id": "C7",
+      "before": "MANUEL",
+      "after": "MANUEL"
+    },
+    {
+      "id": "C3",
+      "before": "MANUEL",
+      "after": "MANUEL"
+    },
+    {
+      "id": "C4",
+      "before": "MANUEL",
+      "after": "MANUEL"
+    },
+    {
+      "id": "C5",
+      "before": "MANUEL",
+      "after": "MANUEL"
+    },
+    {
+      "id": "C8",
+      "before": "N/A",
+      "after": "N/A"
+    },
+    {
+      "id": "C11",
+      "before": "N/A",
+      "after": "N/A"
+    },
+    {
+      "id": "C12",
+      "before": "N/A",
+      "after": "N/A"
+    }
+  ],
+  "note": "Audit global non conforme ; aucun statut de contrôle dégradé. Aucune conformité globale revendiquée."
+}

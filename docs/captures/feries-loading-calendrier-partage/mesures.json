@@ -1,0 +1,247 @@
+{
+  "report": [
+    {
+      "name": "1440-clair",
+      "overflow": false,
+      "card": {
+        "x": 440,
+        "y": 205.671875,
+        "width": 560,
+        "height": 588.640625
+      },
+      "stage": {
+        "x": 442,
+        "y": 298.671875,
+        "width": 556,
+        "height": 312.75
+      },
+      "image": {
+        "x": 442,
+        "y": 298.671875,
+        "width": 556,
+        "height": 310.75
+      },
+      "layersReady": "true",
+      "animation": "feries-partage-ecoute",
+      "layersDisplay": "block",
+      "mapAnimation": "emp-carte-terres",
+      "bodyHeight": 1000
+    },
+    {
+      "name": "1440-sombre",
+      "overflow": false,
+      "card": {
+        "x": 440,
+        "y": 205.671875,
+        "width": 560,
+        "height": 588.640625
+      },
+      "stage": {
+        "x": 442,
+        "y": 298.671875,
+        "width": 556,
+        "height": 312.75
+      },
+      "image": {
+        "x": 442,
+        "y": 298.671875,
+        "width": 556,
+        "height": 310.75
+      },
+      "layersReady": "true",
+      "animation": "feries-partage-ecoute",
+      "layersDisplay": "block",
+      "mapAnimation": "emp-carte-terres",
+      "bodyHeight": 1000
+    },
+    {
+      "name": "1024",
+      "overflow": false,
+      "card": {
+        "x": 232,
+        "y": 155.671875,
+        "width": 560,
+        "height": 588.640625
+      },
+      "stage": {
+        "x": 234,
+        "y": 248.671875,
+        "width": 556,
+        "height": 312.75
+      },
+      "image": {
+        "x": 234,
+        "y": 248.671875,
+        "width": 556,
+        "height": 310.75
+      },
+      "layersReady": "true",
+      "animation": "feries-partage-ecoute",
+      "layersDisplay": "block",
+      "mapAnimation": "emp-carte-terres",
+      "bodyHeight": 900
+    },
+    {
+      "name": "390",
+      "overflow": false,
+      "card": {
+        "x": 16,
+        "y": 142.796875,
+        "width": 358,
+        "height": 558.40625
+      },
+      "stage": {
+        "x": 18,
+        "y": 259.796875,
+        "width": 354,
+        "height": 199.125
+      },
+      "image": {
+        "x": 18,
+        "y": 259.796875,
+        "width": 354,
+        "height": 197.125
+      },
+      "layersReady": "true",
+      "animation": "feries-partage-ecoute",
+      "layersDisplay": "block",
+      "mapAnimation": "emp-carte-terres",
+      "bodyHeight": 844
+    },
+    {
+      "name": "320",
+      "overflow": false,
+      "card": {
+        "x": 16,
+        "y": 103.734375,
+        "width": 288,
+        "height": 552.53125
+      },
+      "stage": {
+        "x": 18,
+        "y": 244.734375,
+        "width": 284,
+        "height": 159.75
+      },
+      "image": {
+        "x": 18,
+        "y": 244.734375,
+        "width": 284,
+        "height": 157.75
+      },
+      "layersReady": "true",
+      "animation": "feries-partage-ecoute",
+      "layersDisplay": "block",
+      "mapAnimation": "emp-carte-terres",
+      "bodyHeight": 760
+    },
+    {
+      "name": "nom-long",
+      "overflow": false,
+      "card": {
+        "x": 440,
+        "y": 199.171875,
+        "width": 560,
+        "height": 601.640625
+      },
+      "stage": {
+        "x": 442,
+        "y": 305.171875,
+        "width": 556,
+        "height": 312.75
+      },
+      "image": {
+        "x": 442,
+        "y": 305.171875,
+        "width": 556,
+        "height": 310.75
+      },
+      "layersReady": "true",
+      "animation": "feries-partage-ecoute",
+      "layersDisplay": "block",
+      "mapAnimation": "emp-carte-terres",
+      "bodyHeight": 1000
+    },
+    {
+      "name": "mouvement-reduit",
+      "overflow": false,
+      "card": {
+        "x": 16,
+        "y": 142.796875,
+        "width": 358,
+        "height": 558.40625
+      },
+      "stage": {
+        "x": 18,
+        "y": 259.796875,
+        "width": 354,
+        "height": 199.125
+      },
+      "image": {
+        "x": 18,
+        "y": 259.796875,
+        "width": 354,
+        "height": 197.125
+      },
+      "layersReady": "true",
+      "animation": "none",
+      "layersDisplay": "none",
+      "mapAnimation": "none",
+      "bodyHeight": 844
+    },
+    {
+      "name": "pret",
+      "overflow": false,
+      "card": {
+        "x": 440,
+        "y": 231.375,
+        "width": 560,
+        "height": 537.25
+      },
+      "stage": {
+        "x": 442,
+        "y": 300.375,
+        "width": 556,
+        "height": 312.75
+      },
+      "image": {
+        "x": 442,
+        "y": 300.375,
+        "width": 556,
+        "height": 310.75
+      },
+      "layersReady": "true",
+      "animation": "feries-partage-ecoute",
+      "layersDisplay": "block",
+      "mapAnimation": "emp-carte-terres",
+      "bodyHeight": 1000
+    },
+    {
+      "name": "reference-employes",
+      "overflow": false,
+      "card": {
+        "x": 440,
+        "y": 231.375,
+        "width": 560,
+        "height": 537.25
+      },
+      "stage": {
+        "x": 442,
+        "y": 300.375,
+        "width": 556,
+        "height": 312.75
+      },
+      "image": {
+        "x": 442,
+        "y": 300.375,
+        "width": 556,
+        "height": 310.75
+      },
+      "animation": null,
+      "layersDisplay": null,
+      "mapAnimation": "emp-carte-terres",
+      "bodyHeight": 1000
+    }
+  ],
+  "errors": []
+}

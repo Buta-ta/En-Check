@@ -226,6 +226,60 @@ describe('écritures bornées à l’entreprise', () => {
 })
 
 describe('chargement réel de la page et isolation des lectures', () => {
+  it('Passer ne termine jamais la lecture : aucun registre périmé ni 100 %', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'e1' }))
+    let finish
+    api.getRegisterForEnterprise.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    await render(<MemoryRouter><JoursFeries /></MemoryRouter>)
+    expect(node.querySelector('[data-testid="loading-coverage-map"]')).toBeTruthy()
+    expect(node.querySelector('[aria-busy="true"]')).toBeTruthy()
+    expect(node.textContent).not.toContain('100 %')
+    await click('Passer l’animation')
+    expect(node.querySelector('.emp-loading-card')).toBeTruthy()
+    expect(node.querySelector('.jfr-info').closest('[hidden]')).toBeTruthy()
+    await act(async () => finish(data())); await flush()
+    expect(node.querySelector('.emp-loading-card')).toBeNull()
+    expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
+  })
+  it('respecte les 2600 ms de l’introduction Employés quand les données arrivent avant', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'e1' }))
+    vi.useFakeTimers()
+    try {
+      await act(async () => root.render(<MemoryRouter><JoursFeries /></MemoryRouter>))
+      expect(node.querySelector('.emp-loading-card')).toBeTruthy()
+      expect(node.textContent).toContain('100 %')
+      await act(async () => vi.advanceTimersByTime(2599))
+      expect(node.querySelector('.emp-loading-card')).toBeTruthy()
+      await act(async () => vi.advanceTimersByTime(1))
+      expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
+    } finally { vi.useRealTimers() }
+  })
+  it('préférence de mouvement réduit : pas de délai décoratif', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'e1' }))
+    const previous = window.matchMedia
+    window.matchMedia = () => ({ matches: true })
+    try {
+      await render(<MemoryRouter><JoursFeries /></MemoryRouter>)
+      expect(node.querySelector('.emp-loading-card')).toBeNull()
+      expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
+    } finally { window.matchMedia = previous }
+  })
+  it('un rechargement après écriture garde l’année choisie sans exposer le registre pendant la lecture', async () => {
+    localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'e1' }))
+    await render(<MemoryRouter><JoursFeries /></MemoryRouter>)
+    await click('Passer l’animation')
+    await click('Année suivante')
+    expect(node.querySelector('.jfr-year strong').textContent).toBe(String(YEAR + 1))
+    let finish
+    api.getRegisterForEnterprise.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    await click(node.querySelector('[role="switch"]'))
+    expect(node.querySelector('.emp-loading-card')).toBeTruthy()
+    expect(node.querySelector('.jfr-info').closest('[hidden]')).toBeTruthy()
+    await act(async () => finish(data())); await flush()
+    expect(node.querySelector('.emp-loading-card')).toBeNull()
+    expect(node.querySelector('.jfr-year strong').textContent).toBe(String(YEAR + 1))
+    expect(api.toggleGlobalHoliday).toHaveBeenCalled()
+  })
   it('sans sélection superadmin, ne charge pas le catalogue global', async () => {
     localStorage.setItem('admin', JSON.stringify({ role: 'super_admin' }))
     await render(<MemoryRouter><JoursFeries /></MemoryRouter>)
@@ -237,12 +291,14 @@ describe('chargement réel de la page et isolation des lectures', () => {
     localStorage.setItem('last_enterprise_id', 'e1')
     await render(<MemoryRouter><JoursFeries /></MemoryRouter>)
     expect(api.getRegisterForEnterprise).toHaveBeenCalledWith('e1')
+    await click('Passer l’animation')
     expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
   })
   it('rechoisir la même entreprise ne bloque pas le chargement', async () => {
     localStorage.setItem('admin', JSON.stringify({ role: 'super_admin', selectedEnterprise: { id: 'e1' } }))
     await render(<MemoryRouter><JoursFeries /></MemoryRouter>)
     await click('Choix A')
+    await click('Passer l’animation')
     expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
     expect(api.getRegisterForEnterprise).toHaveBeenCalledTimes(1)
   })
@@ -253,6 +309,7 @@ describe('chargement réel de la page et isolation des lectures', () => {
       : Promise.resolve({ enterprise: { id: 'e2', name: 'Entreprise Sénégal', country_code: 'SN' }, globals: [], own: [], overrides: [] }))
     await render(<MemoryRouter><JoursFeries /></MemoryRouter>)
     await click('Choix A'); await click('Choix B')
+    await click('Passer l’animation')
     await act(async () => finishA(data())); await flush()
     expect(node.querySelector('.jfr-info-facts').textContent).toContain('Entreprise Sénégal')
     expect(node.querySelector('.jfr-info-facts').textContent).toContain('Sénégal')
@@ -266,6 +323,7 @@ describe('chargement réel de la page et isolation des lectures', () => {
     expect(node.querySelector('[role="alert"]').textContent).toContain('Impossible de charger')
     expect(button('Ajouter un jour').disabled).toBe(true)
     api.getRegisterForEnterprise.mockResolvedValue(data()); await click('Réessayer')
+    await click('Passer l’animation')
     expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
     log.mockRestore()
   })
