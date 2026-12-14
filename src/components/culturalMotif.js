@@ -38,7 +38,8 @@ export function culturalMotifForPath(pathname = '') {
   if (['system-messages', 'push-notifications'].includes(page)) return 'korhogo'
   // Le journal, la carte et les visites ont une seule page : une seule toile.
   if (['analytics', 'connexions', 'connexions-map'].includes(page)) return 'korhogo'
-  if (page === 'pauses') return 'benin'
+  // En-tête Pauses : cadre bogolan demandé, plus de drapeau.
+  if (page === 'pauses') return 'bogolan'
   if (page === 'jours-feries') return 'lesotho'
   if (page === 'employes') return 'zoulou'
   /*  ⚖️ ROUGE 3 — LA PAGE CONTRAT. Bandeau bogolan (maquette validée),

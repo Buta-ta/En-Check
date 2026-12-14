@@ -24,7 +24,6 @@ import {
   Trash2,
 } from 'lucide-react'
 import EnCheckBrandMark from './EnCheckBrandMark'
-import PiedGrave from './PiedGrave'
 import PhotoSignee from './PhotoSignee'
 import { AdinkraWatermarkSvg, KenteWovenTapestrySvg, WovenKenteBadgeSvg } from './AfroCulturalSvg'
 import {
@@ -37,6 +36,7 @@ import {
 } from '../services/pausesService'
 import { formaterHeureLocale, getHeuresMinutesLocales, jourLocal } from '../utils/timezoneUtils'
 import '../pages/PointagesAfroTech.css'
+import './PausesHero.css'
 
 function formatPeriodRangeLabel(selectedDate, viewMode = 'semaine') {
   if (!selectedDate) return ''
@@ -160,11 +160,11 @@ export function PausesCulturalHero({
   }
 
   return (
-    <header aria-label="En-tête Pauses En-Check">
+    <header className="pauses-v2-hero-bogolan" data-cultural-motif="bogolan" aria-label="En-tête Pauses En-Check">
       <div className="pauses-v2-planche">
       <div className="pauses-v2-topbar">
         {/*  ═══ L'ENSEIGNE (25/11, maquette B) ═══
-            Le pied s'ouvre en grand dans un cercle à double trait, le titre
+            La tablette partagée remplace l’ancien pied dans le sceau ; le titre
             prend toute la hauteur, et le sticker « EN-CHECK » s'y accroche
             de travers avec son liseré kente. Géométrie mesurée sur la
             maquette — voir docs/maquettes/pauses-bandeau-spec.md.
@@ -183,7 +183,7 @@ export function PausesCulturalHero({
             </button>
           )}
           <div className="pauses-v2-sceau">
-            <PiedGrave className="pauses-v2-pied" />
+            <EnCheckBrandMark size={72} className="pauses-v2-logo-actuel" />
           </div>
           <div
             className="pauses-v2-marque"

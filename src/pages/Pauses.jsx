@@ -1,4 +1,3 @@
-import PageCulturalBand from '../components/PageCulturalBand'
 // ═══════════════════════════════════════════════════════════════════════════
 // ⏸ PAGE PAUSES — Design Afro-Tech Kente & Adinkra + Chronomètre Dynamique
 // ═══════════════════════════════════════════════════════════════════════════
@@ -28,6 +27,7 @@ import PausesLoadingScreen from '../components/PausesLoadingScreen'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { entrepriseNavigationPauses } from '../services/pausesNavigation'
 import useLoadingMinimum from '../hooks/useLoadingMinimum'
 import {
   PausesAnalyticsCharts,
@@ -124,7 +124,14 @@ export default function Pauses () {
         .order('name')
         .then(({ data }) => setEntreprises(data || []))
     } else {
-      setSelectedEntrepriseId(parsed.selectedEnterprise?.id || parsed.enterprise_id)
+      const entrepriseId = parsed.selectedEnterprise?.id || parsed.enterprise_id
+      setSelectedEntrepriseId(entrepriseId)
+      // Le menu lit les module_* aussi pour les non-super admins. Ne pas
+      // confondre une liste jamais chargée avec des modules désactivés.
+      if (entrepriseId) {
+        supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle()
+          .then(({ data }) => setEntreprises(data ? [data] : []))
+      }
     }
 
     Promise.all([
@@ -508,14 +515,12 @@ export default function Pauses () {
   /*  Les sections du rail : la même fabrique que les autres pages, avec la
       même règle `super_admin` qui passe toujours. La rubrique de cette page
       est « Temps de travail », où Pauses figure déjà. */
+  const entrepriseNavigation = entrepriseNavigationPauses(admin, entreprises, selectedEntrepriseId)
   const sectionsNav = sectionsNavAdmin({
     admin,
     moduleActif: (champ) => {
       if (admin?.role === 'super_admin') return true
-      const ligne = (entreprises || []).find(
-        (e) => e.id === (selectedEntrepriseId === 'all' ? null : selectedEntrepriseId),
-      )
-      return Boolean(ligne?.[champ])
+      return Boolean(entrepriseNavigation?.[champ])
     },
   })
   const nomAdmin =
@@ -556,9 +561,7 @@ export default function Pauses () {
             navigate('/login')
           }}
           entreprises={entreprises}
-          entrepriseActive={
-            entreprises.find((e) => e.id === selectedEntrepriseId) || null
-          }
+          entrepriseActive={entrepriseNavigation}
           surEntreprise={(e) =>
             setSelectedEntrepriseId(typeof e === 'string' ? e : e?.id || 'all')
           }
@@ -569,8 +572,6 @@ export default function Pauses () {
       className="pauses-v2-shell"
       data-theme={darkMode ? 'dark' : 'light'}
     >
-      <PageCulturalBand pathname="/pauses"/>
-
       <div className="pauses-v2-container">
         <PausesCulturalHero
           darkMode={darkMode}
@@ -784,9 +785,7 @@ export default function Pauses () {
           }}
         />
       )}
-      {/*  « Enlève le bandeau motif en bas de l'écran » — 26/11. La bande
-          du haut reste (c'est l'identité de la page) ; celle du bas fermait
-          la page sur un motif qui n'annonçait plus rien. */}
+      {/* Aucun bandeau de pied : le bogolan encadre uniquement l’en-tête. */}
     </div>
     </CoqueAdmin>
   )
