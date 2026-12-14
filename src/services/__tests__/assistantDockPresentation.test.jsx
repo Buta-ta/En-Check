@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync, existsSync } from 'node:fs'
-import AssistantDock, { readAssistantContext } from '../../components/AssistantDock'
+import AssistantDock from '../../components/AssistantDock'
+import { readAssistantContext } from '../assistantContext'
 import { ASSISTANT_EXAMPLES } from '../../hooks/useAssistantExamples'
 import { parseQuery } from '../queryParser'
 
@@ -15,15 +16,14 @@ vi.mock('../../components/SpotlightSearch/SearchResults', () => ({ default: () =
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })
 
 describe('Barre assistant — interface, sans modèle externe', () => {
-  it('affiche barre basse, motifs et dialogue fermé, sans appel au chargement', () => {
+  it('ne réserve aucun espace ni barre basse et garde le dialogue fermé sans appel', () => {
     vi.stubGlobal('document', { body: {} })
     const html = renderToStaticMarkup(<MemoryRouter><AssistantDock /></MemoryRouter>)
-    expect(html).toContain('ec-assistant-dock')
+    expect(html).not.toContain('ec-assistant-dock')
+    expect(html).not.toContain('ec-assistant-space')
     expect(html).toContain('ec-assistant-weave')
     expect(html).toContain('Retards aujourd&#x27;hui')
-    expect(html).toContain('Exemples à demander')
     expect(html).not.toContain('Recherche détaillée')
-    expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('aria-labelledby="ec-assistant-title"')
     expect(html).not.toContain('<dialog open')
     expect(html).toContain('Confidentialité')
@@ -38,7 +38,7 @@ describe('Barre assistant — interface, sans modèle externe', () => {
   })
   it('monte après la protection admin et redirige les anciens favoris vers le panneau', () => {
     const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8')
-    expect(app).toContain('return <>{children}<AssistantDock /></>')
+    expect(app).toContain('return <AssistantSearchProvider>{children}<AssistantDock /></AssistantSearchProvider>')
     expect(app).toContain('<Route path="/search" element={<Navigate to="/dashboard?assistant=1" replace />} />')
     expect(app).not.toContain("import SpotlightSearch")
     expect(existsSync(new URL('../../pages/SpotlightSearch.jsx', import.meta.url))).toBe(false)
@@ -60,13 +60,13 @@ describe('Barre assistant — interface, sans modèle externe', () => {
   })
 })
 
-it('la barre ET son dialogue suivent le motif de chaque route', () => {
+it('le dialogue suit le motif de chaque route', () => {
   vi.stubGlobal('document', { body: {} })
   for (const [route, motif] of [['/planning','kuba'], ['/absences','bogolan'], ['/paie?onglet=fiches','bogolan'], ['/pointages','adinkra'], ['/employes','zoulou'], ['/pauses','bogolan']]) {
   //  ⚠️ `/pauses` : le drapeau Bénin a été retiré, le cadre bogolan l'a remplacé
   //  (identite/pages/pauses.md). Le test suivait l'ancienne maquette.
     const html = renderToStaticMarkup(<MemoryRouter initialEntries={[route]}><AssistantDock/></MemoryRouter>)
-    expect(html.match(new RegExp(`data-cultural-motif="${motif}"`, 'g'))).toHaveLength(2)
+    expect(html.match(new RegExp(`data-cultural-motif="${motif}"`, 'g'))).toHaveLength(1)
   }
   expect(search).not.toHaveBeenCalled()
 })

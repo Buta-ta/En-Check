@@ -106,11 +106,12 @@ describe('3. la fête des religions traditionnelles', () => {
 describe('4. ce que le modèle date pour une année', () => {
   const fetes = feriesDuModele(MODELES_FERIES.BJ, 2026)
 
-  it('onze fêtes datées : six fixes, deux règles, trois mobiles', () => {
-    expect(fetes).toHaveLength(11)
+  it('quatorze fêtes datées : six fixes, deux règles, trois mobiles et trois annoncées', () => {
+    expect(fetes).toHaveLength(14)
     expect(fetes.filter(f => f.nature === 'fixe')).toHaveLength(6)
     expect(fetes.filter(f => f.nature === 'regle')).toHaveLength(2)
     expect(fetes.filter(f => f.nature === 'mobile')).toHaveLength(3)
+    expect(fetes.filter(f => f.nature === 'lunaire')).toHaveLength(3)
   })
 
   it('la liste sort dans l’ordre du calendrier', () => {
@@ -165,37 +166,43 @@ describe('4. ce que le modèle date pour une année', () => {
   })
 })
 
-describe('5. les fêtes lunaires sont nommées, jamais datées', () => {
-  it('Korité, Tabaski et Maouloud ne sortent pas de la liste datée', () => {
-    const fetes = feriesDuModele(MODELES_FERIES.BJ, 2026)
-    const noms = fetes.map(f => f.nom)
-    for (const lunaire of ['Korité', 'Tabaski', 'Maouloud']) {
-      expect(noms).not.toContain(lunaire)
+describe('5. les fêtes lunaires sont annoncées, jamais calculées', () => {
+  it('les trois dates publiées de 2026 sont non récurrentes et sourcées', () => {
+    const fetes = feriesDuModele(MODELES_FERIES.BJ, 2026).filter(f => f.nature === 'lunaire')
+    expect(fetes.map(f => [f.nom, f.date])).toEqual([
+      ['Korité', '2026-03-20'], ['Tabaski', '2026-05-27'], ['Maouloud', '2026-08-25'],
+    ])
+    for (const fete of fetes) {
+      expect(fete.recurrent).toBe(false)
+      expect(fete.source).toMatch(/^https:\/\//)
+      expect(['LU', 'RESUME_SEULEMENT']).toContain(fete.preuve)
+    }
+    expect(feriesAAjouter(MODELES_FERIES.BJ, 2026).nonCalculables).toEqual([])
+  })
+
+  it('aucune date lunaire ne fuit vers une année non documentée', () => {
+    for (const annee of [2024, 2025, 2027, 2028, 2029, 2030]) {
+      expect(feriesDuModele(MODELES_FERIES.BJ, annee).some(f => f.nature === 'lunaire')).toBe(false)
+      const attente = feriesAAjouter(MODELES_FERIES.BJ, annee).nonCalculables
+      expect(attente.map(f => f.nom)).toEqual(['Korité', 'Tabaski', 'Maouloud'])
+      expect(attente.every(f => f.date === undefined)).toBe(true)
     }
   })
 
-  it('elles restent visibles comme « non calculables », avec leur note', () => {
-    const plan = feriesAAjouter(MODELES_FERIES.BJ, 2026, [])
-    expect(plan.nonCalculables.map(f => f.nom)).toEqual(['Korité', 'Tabaski', 'Maouloud'])
-    for (const f of plan.nonCalculables) {
-      expect(f.note.length).toBeGreaterThan(3)
-      //  aucune date ne doit fuir ici
-      expect(f.date).toBeUndefined()
-    }
-  })
-
-  it('le modèle ne promet jamais de date lunaire, quelle que soit l’année', () => {
-    for (let annee = 2024; annee <= 2030; annee += 1) {
-      const noms = feriesDuModele(MODELES_FERIES.BJ, annee).map(f => f.nom)
-      expect(noms.some(n => /korit|tabaski|maouloud/i.test(n)), String(annee)).toBe(false)
-    }
+  it('complète le catalogue national de onze dates uniquement avec les trois absentes', () => {
+    const existants = feriesDuModele(MODELES_FERIES.BJ, 2026)
+      .filter(f => f.nature !== 'lunaire')
+      .map(f => ({ name: f.nom, date: f.date, is_recurring: f.recurrent }))
+    const plan = feriesAAjouter(MODELES_FERIES.BJ, 2026, existants)
+    expect(plan.dejaPresents).toHaveLength(11)
+    expect(plan.aCreer.map(f => f.nom)).toEqual(['Korité', 'Tabaski', 'Maouloud'])
   })
 })
 
 describe('6. on ne redouble jamais une fête déjà là', () => {
   it('sur un registre vide, tout est à créer', () => {
     const plan = feriesAAjouter(MODELES_FERIES.BJ, 2026, [])
-    expect(plan.aCreer).toHaveLength(11)
+    expect(plan.aCreer).toHaveLength(14)
     expect(plan.dejaPresents).toHaveLength(0)
     expect(plan.annee).toBe(2026)
   })
@@ -207,7 +214,7 @@ describe('6. on ne redouble jamais une fête déjà là', () => {
     ])
     expect(plan.aCreer.map(f => f.nom)).not.toContain('Noël')
     expect(plan.dejaPresents.map(f => f.nom)).toContain('Noël')
-    expect(plan.aCreer).toHaveLength(10)
+    expect(plan.aCreer).toHaveLength(13)
   })
 
   it('une récurrente au mauvais jour ne couvre pas la fête', () => {
@@ -240,7 +247,7 @@ describe('6. on ne redouble jamais une fête déjà là', () => {
     }))
     const second = feriesAAjouter(MODELES_FERIES.BJ, 2026, ecrites)
     expect(second.aCreer).toHaveLength(0)
-    expect(second.dejaPresents).toHaveLength(11)
+    expect(second.dejaPresents).toHaveLength(14)
   })
 
   it('un registre incomplet ne propose que le manque', () => {
@@ -248,7 +255,7 @@ describe('6. on ne redouble jamais une fête déjà là', () => {
       { id: 'a', name: 'Fête du Travail', date: '2020-05-01', is_recurring: true },
       { id: 'b', name: 'Toussaint', date: '2020-11-01', is_recurring: true },
     ])
-    expect(plan.aCreer).toHaveLength(9)
+    expect(plan.aCreer).toHaveLength(12)
     expect(plan.dejaPresents.map(f => f.nom).sort()).toEqual(['Fête du Travail', 'Toussaint'])
   })
 })

@@ -21,9 +21,9 @@ import { normaliserPays } from './paysCodes'
 //            Pentecôte) → calculé par le comput ecclésiastique
 //   lunaire  Korité, Tabaski, Maouloud : la date est annoncée
 //            chaque année après observation de la lune
-//            → JAMAIS calculé, seulement nommé pour mémoire
+//            → JAMAIS calculé ; date publiée pour une année précise, sinon à confirmer
 //
-// Bénin : loi 90-019 du 1er août 1990, modifiée par la loi
+// Bénin : loi 90-019 du 27 juillet 1990 et loi
 // 2024-32 pour la fête des religions traditionnelles (deuxième
 // vendredi de janvier, et le jeudi qui précède).
 // ═══════════════════════════════════════════════════════════
@@ -101,7 +101,17 @@ export function feriesDuModele(modele, annee) {
     note: 'Date liée à Pâques',
   }))
 
-  return [...fermes, ...parRegle, ...mobiles].sort((a, b) => a.date.localeCompare(b.date))
+  const annonces = (modele.lunaires || []).flatMap(({ nom, note, annonces }) => {
+    const annonce = annonces?.[annee]
+    if (!annonce) return []
+    return [{
+      nom, date: annonce.date, recurrent: false, nature: 'lunaire',
+      note: `${note} — date annoncée pour ${annee}`,
+      source: annonce.source, preuve: annonce.preuve,
+    }]
+  })
+
+  return [...fermes, ...parRegle, ...mobiles, ...annonces].sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /**
@@ -135,7 +145,7 @@ export function feriesAAjouter(modele, annee, existants = []) {
   return {
     aCreer,
     dejaPresents,
-    nonCalculables: modele?.lunaires || [],
+    nonCalculables: (modele?.lunaires || []).filter(f => !f.annonces?.[annee]),
     annee,
   }
 }

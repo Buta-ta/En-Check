@@ -1,5 +1,5 @@
 import { ArrowLeft, Download, Plus } from 'lucide-react'
-import EnCheckBrandMark from './EnCheckBrandMark'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import '../pages/AbsencesAfroTech.css'
 
 // ═══════════════════════════════════════════════════════════
@@ -96,8 +96,8 @@ export default function AbsencesChemise({
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
 
-          <span className="abs-chemise-marque" aria-hidden="true">
-            <EnCheckBrandMark size={34} />
+          <span className="abs-chemise-marque">
+            <EnCheckSearchTrigger size={34} />
           </span>
 
           <div className="abs-chemise-titres">

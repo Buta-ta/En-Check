@@ -2,7 +2,7 @@ import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, ClipboardCheck, Users, ShieldCheck, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye, BookOpen } from 'lucide-react'
-import EnCheckBrandMark from '../components/EnCheckBrandMark'
+import EnCheckSearchTrigger from '../components/EnCheckSearchTrigger'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import DrapeauPays from '../components/paie/DrapeauPays'
 import { supabase } from '../lib/supabase'
@@ -328,7 +328,7 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
             </button>
 
             <span className="pw-marque">
-              <EnCheckBrandMark size={44} />
+              <EnCheckSearchTrigger size={44} />
             </span>
 
             <div className="pw-bandeau-titre">

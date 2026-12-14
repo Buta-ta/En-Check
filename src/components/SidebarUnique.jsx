@@ -21,7 +21,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Moon, Search, Sun, Users } from 'lucide-react'
-import EnCheckBrandMark from './EnCheckBrandMark'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import RegistreRepli from './RegistreRepli'
 import SelecteurEntreprise from './SelecteurEntreprise'
 import { useSidebarRepliee } from '../hooks/useSidebarRepliee.jsx'
@@ -175,7 +175,10 @@ export default function SidebarUnique({
         {/* ═══ LA BANDE D'ENTREPRISE — le dos du registre ═══
             Son nom s'écrit à la verticale. Un clic fait SORTIR la liste du
             cadre, et la navigation reste fermée. */}
-        {entreprises.length > 0 ? (
+        <span className="sb-rail-logo sb-rail-logo--search">
+          <EnCheckSearchTrigger size={26} plaque />
+        </span>
+        {entreprises.length > 0 && (
           <SelecteurEntreprise
             entreprises={entreprises}
             active={entrepriseActiveDuContexte}
@@ -195,10 +198,6 @@ export default function SidebarUnique({
               surEntreprise(entreprise)
             }}
           />
-        ) : (
-          <span className="sb-rail-logo">
-            <EnCheckBrandMark size={26} plaque />
-          </span>
         )}
         <span className="sb-rail-sep" aria-hidden="true" />
 
@@ -299,7 +298,7 @@ export default function SidebarUnique({
         <div className="sb-panneau-inner" style={{ width: `${LARGEUR_PANNEAU}px` }}>
           <header className="sb-tete">
             <span className="sb-tete-marque">
-              <EnCheckBrandMark size={22} plaque />
+              <EnCheckSearchTrigger size={22} plaque />
             </span>
             <span className="sb-tete-copy">
               <strong>En-Check</strong>

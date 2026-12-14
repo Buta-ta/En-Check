@@ -4,7 +4,7 @@
 
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import EnCheckBrandMark from './EnCheckBrandMark'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 
 export default function PageHeader({ title, subtitle, showBackButton = true }) {
   const navigate = useNavigate()
@@ -117,7 +117,7 @@ export default function PageHeader({ title, subtitle, showBackButton = true }) {
           )}
           
           <div className="afro-logo-mark">
-            <EnCheckBrandMark size={28} />
+            <EnCheckSearchTrigger size={28} />
           </div>
           
           <div className="afro-title-block">

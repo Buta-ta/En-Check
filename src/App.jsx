@@ -80,6 +80,7 @@ import EmployeeHrDocumentsHub from './pages/EmployeeHrDocumentsHub'
 import Predictions from './pages/Predictions'
 import AiConnectionTest from './pages/AiConnectionTest'
 import AssistantDock from './components/AssistantDock'
+import { AssistantSearchProvider } from './components/AssistantSearchAccess'
 
 // La page de démo est disponible en local et sur les déploiements Vercel Preview,
 // mais jamais dans le site de production.
@@ -213,7 +214,7 @@ function AdminRoute({ children, requireSuperAdmin = false }) {
     return <Navigate to="/login" replace />
   }
 
-  return <>{children}<AssistantDock /></>
+  return <AssistantSearchProvider>{children}<AssistantDock /></AssistantSearchProvider>
 }
 
 // ═══════════════════════════════════════════════════════════

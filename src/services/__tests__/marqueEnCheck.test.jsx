@@ -110,14 +110,14 @@ describe('la marque En-Check — la tablette de pointage', () => {
       'src/components/AssistantAnswer.jsx',
     ]) {
       const s = readFileSync(fichier, 'utf8')
-      expect(s, fichier).toMatch(/<EnCheckBrandMark[^>]* plaque/)
+      expect(s, fichier).toMatch(/<EnCheck(?:BrandMark|SearchTrigger)[^>]* plaque/)
     }
   })
 
   it('reste la marque UNIQUE du produit : plus aucune marque dorée à l’écran', () => {
     const anciens = ['src/pages/en-check.jsx', 'src/components/PageHeader.jsx', 'src/pages/Dashboard.jsx']
     for (const fichier of anciens) {
-      expect(readFileSync(fichier, 'utf8'), fichier).toContain('EnCheckBrandMark')
+      expect(readFileSync(fichier, 'utf8'), fichier).toMatch(/EnCheckBrandMark|EnCheckSearchTrigger/)
     }
     //  Le composant ne s'appelle plus par un nom qui parlait d'un rond doré.
     expect(source).not.toContain('en-check-brand-circle')

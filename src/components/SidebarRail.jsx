@@ -18,7 +18,7 @@ import {
   LogOut,
   UserCheck,
 } from 'lucide-react'
-import EnCheckBrandMark from './EnCheckBrandMark'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import RailTooltip from './RailTooltip'
 
 /**
@@ -137,8 +137,8 @@ export default function SidebarRail({
 
   return (
     <div className="nav-rail">
-      <div className="nav-rail-marque" aria-hidden="true">
-        <EnCheckBrandMark className="nav-rail-logo" size={30} plaque />
+      <div className="nav-rail-marque">
+        <EnCheckSearchTrigger markClassName="nav-rail-logo" size={30} plaque />
       </div>
 
       {panneauReplie && (

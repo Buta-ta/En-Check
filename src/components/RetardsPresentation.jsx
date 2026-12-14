@@ -31,7 +31,7 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import PageCulturalBand from './PageCulturalBand'
-import EnCheckBrandMark from './EnCheckBrandMark'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import {
   retardChart,
   retardDates,
@@ -136,8 +136,8 @@ export function RetardsBandeau() {
         <ArrowLeft size={17} aria-hidden="true" />
       </button>
 
-      <span className="rt-marque" aria-hidden="true">
-        <EnCheckBrandMark size={34} />
+      <span className="rt-marque">
+        <EnCheckSearchTrigger size={34} />
       </span>
 
       <div className="rt-bandeau-titre">
