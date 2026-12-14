@@ -1,3 +1,5 @@
+import { normaliserPays } from './paysCodes'
+
 // src/services/holidayService.js
 // ══════════════════════════════════════════════════════════
 // 📅 SERVICE JOURS FÉRIÉS — Multi-tenant, multi-pays
@@ -7,24 +9,9 @@
 
 import { db } from '../lib/db'
 
-// ── Codes pays francophones supportés ──
-//  Le Bénin ouvre la liste africaine : c'est le premier marché.
-/**
- * Les pays proposés dans la page « Jours fériés ».
- *
- * ⚠️ CETTE LISTE N'EST PAS LE CATALOGUE DE LA PAIE
- *    Les 22 pays facturables vivent dans `public.countries_payroll_config`.
- *    Cette liste-ci sert à CHOISIR un pays pour y ranger des fêtes, et elle
- *    peut donc en contenir d'autres (Maroc, Tunisie, Algérie, Madagascar…).
- *
- * ✅ COMPLÉTÉE LE 24/10/2026. Elle ne comptait que 14 entrées, alors que la
- *    base porte des jours fériés pour `BE` et `MA` et que trois entreprises
- *    clientes sont au Congo (`CG`), en Côte d'Ivoire (`CI`) et au Tchad (`TD`).
- *    Conséquence mesurée : `paysInfo('CG')` ne trouvait rien et la page
- *    affichait « CG », sans nom ni drapeau.
- *
- *    Le drapeau est désormais CALCULÉ depuis le code (`drapeau()` de
- *    `paysCodes`) : un pays ajouté ici n'a pas besoin qu'on lui colle un emoji.
+/** Liste historique de compatibilité, pas une déclaration de couverture produit.
+ * La page Jours fériés ne propose plus de sélecteur pays : elle utilise
+ * exclusivement country_code de l’entreprise et la fiche correspondante.
  */
 export const SUPPORTED_COUNTRIES = [
   { code: 'FR', name: 'France',           flag: '🇫🇷' },
@@ -61,148 +48,56 @@ class HolidayService {
   // LECTURE
   // ════════════════════════════════════════════════════════
 
-  /**
-   * Charge les jours fériés applicables à une enterprise, pour une année.
-   *
-   * ═══════════════════════════════════════════════════════════════════════
-   * 🔴 LE PAYS EST LE FILTRE PAR DÉFAUT (décision du fondateur, 24/10/2026)
-   * ═══════════════════════════════════════════════════════════════════════
-   * « Toute entreprise est censée se gérer selon sa localisation géographique.
-   *  Les entreprises sont censées avoir un modèle de leur pays déjà appliqué
-   *  par défaut. Elles peuvent modifier leur modèle et le personnaliser. »
-   *
-   * CE QUI ÉTAIT CASSÉ, MESURÉ EN PRODUCTION LE 24/10/2026
-   * ───────────────────────────────────────────────────────────────────────
-   * Cette fonction chargeait TOUS les jours fériés globaux, sans regarder le
-   * pays. `public_holidays` porte les fêtes de 8 pays (MA, SN, FR, CI, BJ, CM,
-   * BE, CH) — soit 91 lignes globales. Chaque entreprise recevait donc :
-   *
-   *   ANN-TEST (CM) ... 91 fériés, dont 11 camerounais et 80 ÉTRANGERS
-   *   ENNO546  (BJ) ... 91 fériés, dont 11 béninois
-   *   PHAR050  (CG) ... 91 fériés, dont 0 congolais
-   *   PICE480  (SN) ... 91 fériés, dont 13 sénégalais
-   *
-   * Conséquence métier : le calcul des congés (`leaveBalanceService`) déduit
-   *   les jours fériés non travaillés. Une entreprise béninoise « chômait »
-   *   donc Noël suisse, la fête nationale marocaine et l'Armistice français.
-   *
-   * CE QUI CHANGE
-   * ───────────────────────────────────────────────────────────────────────
-   * On ne prend QUE les fêtes du pays de l'entreprise, PLUS :
-   *   · les fêtes sans pays (`country_code IS NULL`), qui sont universelles ;
-   *   · les fêtes d'un autre pays qu'elle a VOLONTAIREMENT activées
-   *     (un override `is_enabled = true`).
-   *
-   * ⚠️ Le second point n'est pas décoratif : EN-NOUS a 2 overrides ACTIFS sur
-   *    ses propres fêtes. Un filtre sec les aurait fait disparaître. La règle
-   *    est donc « le pays par défaut, jamais contre la volonté de l'entreprise ».
-   *
-   * ⚠️ RAPPEL SUR LE FILTRAGE PAR ANNÉE
-   *    On ne filtre PAS ici sur `targetYear`. Les fêtes récurrentes sont
-   *    stockées avec l'année de leur création et reprojetées par
-   *    `_resolveHolidays`. Filtrer en amont casserait toutes les récurrences —
-   *    c'est un piège déjà rencontré sur ce fichier.
-   *
-   * @param {string} enterpriseId
-   * @param {number} year - défaut: année courante
-   * @returns {Array} jours fériés résolus et dédoublonnés
+  /** Registre strict : pays de l’entreprise + créations propres uniquement.
+   * Les overrides étrangers sont conservés en base mais ne donnent plus accès
+   * à une fête hors pays. Sans pays, seules les créations propres sont lues.
+   * Pas de filtre annuel en SQL : les récurrences sont résolues ensuite.
+   * Une erreur de lecture est toujours propagée à l’écran appelant.
    */
+  static async getRegisterForEnterprise(enterpriseId) {
+    if (!enterpriseId) throw new Error('Choisissez une entreprise')
+    const { data: enterprise, error: enterpriseError } = await db()
+      .from('enterprises').select('*').eq('id', enterpriseId).maybeSingle()
+    if (enterpriseError) throw enterpriseError
+    if (!enterprise) throw new Error('Entreprise introuvable')
+    const normalized = normaliserPays(enterprise.country_code)
+    const country = /^[A-Z]{2}$/.test(normalized || '') ? normalized : null
+    const [own, overrides, globals] = await Promise.all([
+      db().from('public_holidays').select('*').eq('enterprise_id', enterpriseId).order('date', { ascending: true }),
+      db().from('enterprise_holiday_overrides').select('*').eq('enterprise_id', enterpriseId),
+      country ? db().from('public_holidays').select('*').is('enterprise_id', null)
+        .or(`country_code.eq.${country}`).order('date', { ascending: true })
+        : Promise.resolve({ data: [], error: null }),
+    ])
+    for (const result of [own, overrides, globals]) if (result.error) throw result.error
+    return {
+      enterprise,
+      country,
+      // Défense supplémentaire : ne jamais transformer un résultat trop large
+      // (cache, ancien backend) en fêtes applicables à une autre entreprise.
+      globals: (globals.data || []).filter(h => h.enterprise_id === null && country && normaliserPays(h.country_code) === country),
+      own: (own.data || []).filter(h => h.enterprise_id === enterpriseId),
+      overrides: overrides.data || [],
+    }
+  }
+
   static async getHolidaysForEnterprise(enterpriseId, year = null, { strict = false } = {}) {
     const targetYear = year || new Date().getFullYear()
     const cacheKey = `${enterpriseId}_${targetYear}`
-
-    // Vérif cache
-    if (!strict && this._cache.has(cacheKey)) {
-      const expiry = this._cacheExpiry.get(cacheKey)
-      if (Date.now() < expiry) return this._cache.get(cacheKey)
+    if (!strict && this._cache.has(cacheKey) && Date.now() < this._cacheExpiry.get(cacheKey)) {
+      return this._cache.get(cacheKey)
     }
-
     try {
-      // 0. Le pays de l'entreprise — c'est lui qui décide du modèle par défaut.
-      //    Une entreprise sans pays enregistré ne filtre pas (comportement
-      //    d'avant), pour ne pas lui retirer ses fêtes du jour au lendemain.
-      const { data: entreprise, error: eErr } = await db()
-        .from('enterprises')
-        .select('country_code')
-        .eq('id', enterpriseId)
-        .maybeSingle()
-
-      if (eErr) throw eErr
-      const paysEntreprise = entreprise?.country_code || null
-
-      // 1. Les fêtes propres à l'entreprise — elle les a créées, elles sont
-      //    siennes, on n'y touche pas.
-      const { data: owned, error: oErr } = await db()
-        .from('public_holidays')
-        .select('*')
-        .eq('enterprise_id', enterpriseId)
-        .order('date', { ascending: true })
-
-      if (oErr) throw oErr
-
-      // 2. Les overrides — lus AVANT les fêtes globales, car ils disent
-      //    lesquelles garder même si elles viennent d'un autre pays.
-      const { data: overrides, error: ovErr } = await db()
-        .from('enterprise_holiday_overrides')
-        .select('*')
-        .eq('enterprise_id', enterpriseId)
-
-      if (ovErr) throw ovErr
-
-      const overrideMap = new Map()
-      const activeesParEntreprise = new Set()
-      ;(overrides || []).forEach((ov) => {
-        overrideMap.set(ov.holiday_id, ov)
-        //  Une fête explicitement gardée par l'entreprise, quel que soit son pays.
-        if (ov.is_enabled === true) activeesParEntreprise.add(ov.holiday_id)
-      })
-
-      // 3. Les fêtes globales : celles du pays, celles sans pays, et celles
-      //    que l'entreprise a activées à la main.
-      let requete = db()
-        .from('public_holidays')
-        .select('*')
-        .is('enterprise_id', null)
-
-      if (paysEntreprise) {
-        const gardees = [...activeesParEntreprise]
-        const filtres = [
-          `country_code.eq.${paysEntreprise}`,
-          'country_code.is.null',
-          ...gardees.map((id) => `id.eq.${id}`),
-        ]
-        requete = requete.or(filtres.join(','))
-      }
-
-      const { data: globals, error: gErr } = await requete.order('date', {
-        ascending: true,
-      })
-
-      if (gErr) throw gErr
-
-      // 4. Résoudre les globaux avec les overrides
-      const resolvedGlobals = this._resolveHolidays(
-        globals || [],
-        targetYear,
-        overrideMap
+      const register = await this.getRegisterForEnterprise(enterpriseId)
+      const overrideMap = new Map(register.overrides.map(ov => [ov.holiday_id, ov]))
+      const merged = this._mergeHolidays(
+        this._resolveHolidays(register.globals, targetYear, overrideMap),
+        this._resolveHolidays(register.own, targetYear, new Map()),
       )
-
-      // 5. Résoudre les propres (pas d'override, ce sont les siens)
-      const resolvedOwned = this._resolveHolidays(
-        owned || [],
-        targetYear,
-        new Map()
-      )
-
-      // 6. Fusionner : les propres écrasent les globaux à même date
-      const merged = this._mergeHolidays(resolvedGlobals, resolvedOwned)
-
-      // Mise en cache
       if (!strict) {
         this._cache.set(cacheKey, merged)
         this._cacheExpiry.set(cacheKey, Date.now() + this.CACHE_TTL)
       }
-
       return merged
     } catch (err) {
       if (strict) throw err
@@ -303,7 +198,7 @@ class HolidayService {
           is_recurring: data.is_recurring ?? true,
           country_code: data.country_code || 'OTHER',
           is_worked: data.is_worked ?? false,
-          overtime_rate: parseInt(data.overtime_rate) || 100,
+          overtime_rate: Number.isFinite(Number(data.overtime_rate)) && data.overtime_rate !== null && data.overtime_rate !== '' ? Number(data.overtime_rate) : 100,
           created_by: adminData.id || null,
         })
 
@@ -325,7 +220,7 @@ class HolidayService {
           date: data.date,
           is_recurring: data.is_recurring ?? true,
           is_worked: data.is_worked ?? false,
-          overtime_rate: parseInt(data.overtime_rate) || 100,
+          overtime_rate: Number.isFinite(Number(data.overtime_rate)) && data.overtime_rate !== null && data.overtime_rate !== '' ? Number(data.overtime_rate) : 100,
           updated_at: new Date().toISOString(),
         })
         .eq('id', holidayId)
@@ -536,6 +431,11 @@ class HolidayService {
         if (originalYear !== targetYear) return
         resolvedDateStr = holiday.date
       }
+
+      // Une récurrence du 29 février ne devient pas le 1er mars : même
+      // validation civile que le registre, sans inventer une date de report.
+      const projected = new Date(`${resolvedDateStr}T12:00:00Z`)
+      if (Number.isNaN(projected.getTime()) || projected.toISOString().slice(0, 10) !== resolvedDateStr) return
 
       // Appliquer les surcharges de l'override
       resolved.push({

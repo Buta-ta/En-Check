@@ -1,1347 +1,243 @@
-// src/pages/JoursFeries.jsx
-// ══════════════════════════════════════════════════════════
-// 🧶 JOURS FÉRIÉS — le calendrier tissé
-//
-// La couverture du Lesotho : un champ de crème, deux lisières
-// indigo, un liseré de terre cuite. Les fêtes du pays sont brodées
-// en indigo, celles de l'entreprise en terre.
-//
-// Deux registres, une seule vérité : un jour férié se désactive
-// pour UNE entreprise, il ne se supprime pas du pays. Le registre
-// du pays est en lecture pour tout le monde ; seul le super
-// administrateur le modifie. Le registre de l'entreprise
-// s'ajoute librement, et c'est lui qu'on édite.
-// ══════════════════════════════════════════════════════════
-
-import { useState, useEffect, useMemo } from 'react'
-/*  LA SIDEBAR ET SON RAIL — sa demande du 26/11 : « ramène la sidebar et son
-    rail dans cette page », comme la page Employés. On ne recopie pas le
-    patron : on rend `CoqueAdmin` + `SidebarUnique`, avec la fabrique de
-    sections que Planning, Employés, Pauses et Retards lisent déjà. La
-    rubrique « Jours fériés » y figure (Temps de travail), donc le rail
-    s'allume au bon endroit tout seul. */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Plus, ChevronLeft, ChevronRight, Search, Pencil, Trash2, CalendarDays, Moon, Building2, ArrowRight } from 'lucide-react'
+import toast from 'react-hot-toast'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
-import { useNavigate } from 'react-router-dom'
-import {
-  Plus, Globe, Building2, Calendar, CalendarDays,
-  Pencil, Trash2, X, Info, Power, PowerOff, Sun, Moon,
-  RefreshCw, Save, AlertTriangle, Check,
-} from 'lucide-react'
-import toast from 'react-hot-toast'
-
-import { supabase } from '../lib/supabase'
-import HolidayService, { SUPPORTED_COUNTRIES } from '../services/holidayService'
-//  `infoPays` normalise le code (BEN → BJ) ET calcule le drapeau. Il remplace
-//  la recherche manuelle dans `SUPPORTED_COUNTRIES`, qui ignorait le Congo.
-import { infoPays } from '../services/paysCodes'
-import { modeleFeries, paysAvecModele, feriesAAjouter } from '../services/modelesFeries'
+import PageCulturalBand from '../components/PageCulturalBand'
+import JoursFeriesDialog from '../components/JoursFeriesDialog'
 import { useTheme } from '../contexts/ThemeContext'
-import useLoadingMinimum from '../hooks/useLoadingMinimum'
-import JoursFeriesLoading from '../components/JoursFeriesLoading'
-import { LesothoSceauSvg, LesothoLosangeSvg, LesothoCoutureSvg } from '../components/LesothoMotif'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
+import { supabase } from '../lib/supabase'
+import HolidayService from '../services/holidayService'
+import { contextePays, lignesRegistre, chercherFeries, groupesParMois } from '../services/joursFeriesRegistre'
+import { infoPays } from '../services/paysCodes'
+import { feriesAAjouter } from '../services/modelesFeries'
 import './JoursFeries.css'
 
-// ── Les deux registres ──
-const REGISTRES = {
-  PAYS: 'pays',   // les fêtes du pays, communes à toutes les entreprises
-  MAISON: 'maison', // les fêtes propres à l'entreprise
-}
-
-const MOIS_COURTS = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc']
-
-// ── La date d'un jour férié, ramenée à l'année en cours ──
-function dateDuJourFerie(holiday, annee = new Date().getFullYear()) {
-  const brut = String(holiday?.date || '')
-  const [a, m, j] = brut.split('-').map(Number)
-  if (!m || !j) return null
-  if (holiday.is_recurring) return new Date(annee, m - 1, j, 12)
-  if (a !== annee) return null
-  return new Date(a, m - 1, j, 12)
-}
-
-/**
- * La date à montrer sur le médaillon : celle de l'année en cours pour une
- * fête récurrente, la vraie date sinon — même si elle tombe une autre année.
- */
-function dateAffichage(holiday) {
-  const resolue = dateDuJourFerie(holiday)
-  if (resolue) return resolue
-  const brute = new Date(`${holiday?.date}T12:00:00`)
-  return Number.isNaN(brute.getTime()) ? null : brute
-}
-
-/** La date résolue, écrite en français. */
-function resolveHolidayDate(holiday) {
-  const d = dateDuJourFerie(holiday)
-  if (!d) {
-    const brut = new Date(`${holiday?.date}T12:00:00Z`)
-    return Number.isNaN(brut.getTime())
-      ? '—'
-      : brut.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-  }
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-}
-
-/** Le prochain jour férié encore à venir, sur cette année ou la suivante. */
-function prochainJourFerie(liste, depuis = new Date()) {
-  const debutJour = new Date(depuis.getFullYear(), depuis.getMonth(), depuis.getDate())
-  let meilleur = null
-
-  for (const { holiday, origine } of liste) {
-    for (const annee of [depuis.getFullYear(), depuis.getFullYear() + 1]) {
-      const d = dateDuJourFerie(holiday, annee)
-      if (!d || d < debutJour) continue
-      if (!meilleur || d < meilleur.date) meilleur = { date: d, holiday, origine }
-      break
-    }
-  }
-
-  return meilleur
-}
-
-/** Les jours qui restent avant une date. */
-function joursAvant(date, depuis = new Date()) {
-  const a = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  const b = new Date(depuis.getFullYear(), depuis.getMonth(), depuis.getDate())
-  return Math.round((a - b) / 86400000)
-}
-
-/**
- * Le nom et le drapeau d'un pays.
- *
- * ✅ RÉÉCRIT LE 24/10/2026. L'ancienne version cherchait dans une liste de
- *    14 pays, elle-même en deux lettres. Trois défauts mesurés :
- *      1. `CG` (Congo-Brazzaville) n'y était pas → la page affichait « CG »,
- *         sans nom ni drapeau. La Pharmacie Blanche Gomes est au Congo.
- *      2. `BEN` (trois lettres, encore présent dans des données anciennes)
- *         ne trouvait rien non plus.
- *      3. Le nom venait d'une liste maintenue à la main, pas du traducteur.
- *
- *    On passe maintenant par `infoPays()`, qui normalise d'abord : `BEN` et
- *    `BJ` rendent tous deux « Bénin » 🇧🇯, et le drapeau est calculé depuis
- *    le code au lieu d'être recopié.
- */
-function paysInfo(code) {
-  const { nom, drapeau: emoji } = infoPays(code)
-  return { nom: nom || code || '—', drapeau: emoji || '' }
-}
-
-function formaterJour(date) {
-  if (!date) return '—'
-  return date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-}
-
-/** « vendredi 9 janvier 2026 » — pour la liste d'un modèle. */
-function formaterDateModele(isoDate) {
-  const date = new Date(`${isoDate}T12:00:00`)
-  if (Number.isNaN(date.getTime())) return isoDate
-  return date.toLocaleDateString('fr-FR', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  })
+const dateFR = (date, options = {}) => new Date(`${date}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options })
+const todayISO = () => new Date().toISOString().slice(0, 10)
+function sessionAdmin() {
+  try { return JSON.parse(localStorage.getItem('admin') || 'null') } catch { return null }
 }
 
 export default function JoursFeries() {
   const navigate = useNavigate()
+  const [admin] = useState(sessionAdmin)
+  const { entrepriseId } = useEntrepriseActiveOptionnel()
   const { darkMode, toggleTheme } = useTheme()
-  const { minLoadingDone, skipLoading } = useLoadingMinimum(1400)
-
-  const [admin, setAdmin] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [registre, setRegistre] = useState(REGISTRES.PAYS)
-
-  // Entreprise active
   const [enterprises, setEnterprises] = useState([])
-  const [selectedEntId, setSelectedEntId] = useState(null)
-
-  // Données
-  const [globalHolidays, setGlobalHolidays] = useState([])
-  const [ownHolidays, setOwnHolidays] = useState([])
-  const [overrides, setOverrides] = useState({})
-
-  // Filtre pays
-  const [filterCountry, setFilterCountry] = useState('ALL')
-
-  // Modale de saisie
-  const [showModal, setShowModal] = useState(false)
-  const [editingHoliday, setEditingHoliday] = useState(null)
-  const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState(defaultForm())
-
-  // Modale de suppression
-  const [showDeleteModal, setShowDeleteModal] = useState(false)
-  const [deletingId, setDeletingId] = useState(null)
-  const [deleting, setDeleting] = useState(false)
-
-  // Activation en masse
-  const [togglingAll, setTogglingAll] = useState(false)
-
-  // Modèle de fêtes du pays (Bénin, …)
-  const [showModele, setShowModele] = useState(false)
-  const [chargementModele, setChargementModele] = useState(false)
-
-  const isSuperAdmin = admin?.role === 'super_admin'
-  const annee = new Date().getFullYear()
+  const [enterpriseError, setEnterpriseError] = useState(false)
+  const [selection, setSelection] = useState(() => admin?.role === 'super_admin'
+    ? (entrepriseId || localStorage.getItem('last_enterprise_id') || admin?.selectedEnterprise?.id || null)
+    : (admin?.selectedEnterprise?.id || admin?.enterprise_id || null))
+  const [register, setRegister] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const reload = useCallback(() => setRevision(n => n + 1), [])
 
   useEffect(() => {
-    const adminData = localStorage.getItem('admin')
-    if (!adminData) {
-      navigate('/login')
-      return
-    }
+    if (!admin) { navigate('/login'); return }
+    let cancelled = false
+    let query = supabase.from('enterprises').select('*').eq('is_active', true)
+    if (admin.role !== 'super_admin') query = query.eq('id', admin.selectedEnterprise?.id || admin.enterprise_id)
+    Promise.resolve(query.order('name')).then(({ data, error }) => {
+      if (!cancelled) { setEnterprises(error ? [] : data || []); setEnterpriseError(Boolean(error)) }
+    }).catch(() => { if (!cancelled) setEnterpriseError(true) })
+    return () => { cancelled = true }
+  }, [admin, navigate, revision])
 
-    const parsed = JSON.parse(adminData)
-    setAdmin(parsed)
-
-    if (parsed.role === 'super_admin') {
-      loadEnterprises().then(() => loadGlobalHolidays())
-    } else {
-      const entId = parsed.selectedEnterprise?.id || parsed.enterprise_id
-      setSelectedEntId(entId)
-      loadAll(entId)
-    }
-  }, [navigate])
-
-  // ════════════════════════════════════
-  // LECTURES
-  // ════════════════════════════════════
-  const loadEnterprises = async () => {
-    const { data } = await supabase
-      .from('enterprises')
-      /*  `logo_url` est indispensable : sans lui, la pastille de la sidebar
-          retombe sur l'initiale. Même leçon qu'à la page Pauses le 26/11. */
-      .select('id, name, code, logo_url')
-      .eq('is_active', true)
-      .order('name')
-    setEnterprises(data || [])
-  }
-
-  const loadAll = async (entId) => {
-    setLoading(true)
-    try {
-      await Promise.all([
-        loadGlobalHolidays(),
-        loadOwnHolidays(entId),
-        loadOverrides(entId),
-      ])
-    } catch (error) {
-      //  une lecture qui échoue ne doit pas laisser la page sur son métier à tisser
-      console.error(error)
-      toast.error('Les jours fériés n’ont pas pu être chargés')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const loadGlobalHolidays = async () => {
-    try {
-      const data = await HolidayService.getGlobalHolidays()
-      setGlobalHolidays(data || [])
-    } catch (error) {
-      console.error(error)
-      toast.error('Les fêtes du pays n’ont pas pu être chargées')
-    } finally {
-      if (!selectedEntId) setLoading(false)
-    }
-  }
-
-  const loadOwnHolidays = async (entId) => {
-    if (!entId) return
-    const { data } = await supabase
-      .from('public_holidays')
-      .select('*')
-      .eq('enterprise_id', entId)
-      .order('date', { ascending: true })
-    setOwnHolidays(data || [])
-  }
-
-  const loadOverrides = async (entId) => {
-    if (!entId) return
-    const data = await HolidayService.getEnterpriseOverrides(entId)
-    const map = {}
-    data.forEach(ov => { map[ov.holiday_id] = ov })
-    setOverrides(map)
-  }
-
-  const handleEntChange = async (entId) => {
-    setSelectedEntId(entId)
-    if (entId) {
-      await loadAll(entId)
-    } else {
-      setOwnHolidays([])
-      setOverrides({})
-    }
-  }
-
-  // ════════════════════════════════════
-  // L'ÉTAT D'UNE FÊTE POUR CETTE ENTREPRISE
-  // ════════════════════════════════════
-  const isGlobalEnabled = (holidayId) => {
-    const ov = overrides[holidayId]
-    if (!ov) return true // pas de décision enregistrée = la fête s'applique
-    return ov.is_enabled !== false
-  }
-
-  const handleToggleGlobal = async (holiday) => {
-    if (!selectedEntId) {
-      toast.error('Choisissez d’abord une entreprise')
-      return
-    }
-
-    const actifAujourdhui = isGlobalEnabled(holiday.id)
-    const result = await HolidayService.toggleGlobalHoliday(selectedEntId, holiday.id, !actifAujourdhui)
-
-    if (result.success) {
-      toast.success(actifAujourdhui ? 'Jour férié désactivé pour cette entreprise' : 'Jour férié activé pour cette entreprise')
-      await loadOverrides(selectedEntId)
-    } else {
-      toast.error('La mise à jour n’a pas abouti')
-    }
-  }
-
-  // ════════════════════════════════════
-  // ACTIVATION EN MASSE
-  // ════════════════════════════════════
-  const handleToggleAllGlobal = async () => {
-    if (!selectedEntId) {
-      toast.error('Choisissez d’abord une entreprise')
-      return
-    }
-    if (filteredGlobal.length === 0) {
-      toast.error('Aucun jour férié à modifier')
-      return
-    }
-
-    const auMoinsUnActif = filteredGlobal.some(h => isGlobalEnabled(h.id))
-    const nouvelEtat = !auMoinsUnActif
-
-    setTogglingAll(true)
-    try {
-      const resultats = await Promise.all(
-        filteredGlobal.map(holiday =>
-          HolidayService.toggleGlobalHoliday(selectedEntId, holiday.id, nouvelEtat)
-        )
-      )
-
-      if (resultats.every(r => r.success)) {
-        toast.success(
-          nouvelEtat
-            ? `${filteredGlobal.length} jour${filteredGlobal.length > 1 ? 's' : ''} férié${filteredGlobal.length > 1 ? 's' : ''} activé${filteredGlobal.length > 1 ? 's' : ''}`
-            : `${filteredGlobal.length} jour${filteredGlobal.length > 1 ? 's' : ''} férié${filteredGlobal.length > 1 ? 's' : ''} désactivé${filteredGlobal.length > 1 ? 's' : ''}`
-        )
-      } else {
-        toast.error('Certaines modifications n’ont pas abouti')
-      }
-      await loadOverrides(selectedEntId)
-    } catch (error) {
-      toast.error('La modification en masse a échoué')
-      console.error(error)
-    } finally {
-      setTogglingAll(false)
-    }
-  }
-
-  // ════════════════════════════════════
-  // ÉCRITURES
-  // ════════════════════════════════════
-  const openCreateModal = () => {
-    setEditingHoliday(null)
-    setForm(defaultForm())
-    setShowModal(true)
-  }
-
-  const openEditModal = (holiday) => {
-    setEditingHoliday(holiday)
-    setForm({
-      name: holiday.name,
-      date: holiday.date,
-      is_recurring: holiday.is_recurring ?? true,
-      country_code: holiday.country_code || '',
-      is_worked: holiday.is_worked ?? false,
-      overtime_rate: holiday.overtime_rate ?? 100,
+  useEffect(() => {
+    if (!admin || !selection) return
+    let cancelled = false
+    // The keyed workspace also prevents a pending mutation from closing a new
+    // company's editor. Results from previous reads never reach the new page.
+    Promise.resolve().then(() => { if (!cancelled) { setLoading(true); setError('') } })
+    HolidayService.getRegisterForEnterprise(selection).then(data => {
+      if (!cancelled) { setRegister(data); setLoading(false) }
+    }).catch(err => {
+      console.error('JoursFeries:', err)
+      if (!cancelled) { setRegister(null); setError('Impossible de charger les jours fériés de cette entreprise.'); setLoading(false) }
     })
-    setShowModal(true)
+    return () => { cancelled = true }
+  }, [admin, selection, revision])
+
+  const current = register?.enterprise.id === selection ? register : null
+  const active = current?.enterprise || enterprises.find(e => e.id === selection) || null
+  const sections = sectionsNavAdmin({ admin, moduleActif: champ => admin?.role === 'super_admin' || Boolean(active?.[champ]) })
+  const selectEnterprise = enterprise => {
+    // A non-super admin never changes tenant through this page's callback.
+    if (admin?.role !== 'super_admin') return
+    const id = typeof enterprise === 'string' ? enterprise : enterprise?.id
+    const nextId = id && id !== 'all' ? id : null
+    if (nextId === selection) return
+    setSelection(nextId)
+    setRegister(null)
+    setError('')
   }
-
-  const handleSave = async () => {
-    if (!form.name.trim()) { toast.error('Le nom est requis'); return }
-    if (!form.date) { toast.error('La date est requise'); return }
-
-    if (!selectedEntId && admin?.role !== 'super_admin') {
-      toast.error('Aucune entreprise sélectionnée')
-      return
-    }
-
-    setSaving(true)
-    try {
-      let result
-      if (editingHoliday) {
-        result = await HolidayService.updateHoliday(editingHoliday.id, selectedEntId, form)
-      } else {
-        // Le super administrateur peut créer une fête du pays (sans entreprise)
-        const entId = admin?.role === 'super_admin' && registre === REGISTRES.PAYS ? null : selectedEntId
-        result = await HolidayService.createHoliday(entId, form)
-      }
-
-      if (result.success) {
-        toast.success(editingHoliday ? 'Jour férié modifié' : 'Jour férié créé')
-        setShowModal(false)
-        if (registre === REGISTRES.PAYS) await loadGlobalHolidays()
-        else await loadOwnHolidays(selectedEntId)
-      } else {
-        toast.error('Enregistrement impossible : ' + (result.error || 'raison inconnue'))
-      }
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const confirmDelete = (id) => {
-    setDeletingId(id)
-    setShowDeleteModal(true)
-  }
-
-  const handleDelete = async () => {
-    if (!deletingId) return
-    setDeleting(true)
-    const result = await HolidayService.deleteHoliday(deletingId, selectedEntId)
-    if (result.success) {
-      toast.success('Jour férié supprimé')
-      setShowDeleteModal(false)
-      //  on recharge le registre d'où venait la fête, pas l'autre
-      if (registre === REGISTRES.PAYS) await loadGlobalHolidays()
-      else await loadOwnHolidays(selectedEntId)
-    } else {
-      toast.error('Suppression impossible')
-    }
-    setDeleting(false)
-    setDeletingId(null)
-  }
-
-  // ════════════════════════════════════
-  // LE MODÈLE DU PAYS
-  // ════════════════════════════════════
-  const modeleActif = modeleFeries(filterCountry)
-
-  const planModele = useMemo(() => {
-    if (!modeleActif) return null
-    const existants = globalHolidays.filter(h => h.country_code === modeleActif.code)
-    return feriesAAjouter(modeleActif, annee, existants)
-  }, [modeleActif, globalHolidays, annee])
-
-  const ouvrirModele = () => setShowModele(true)
-
-  const chargerModele = async () => {
-    if (!modeleActif || !planModele || planModele.aCreer.length === 0) return
-    setChargementModele(true)
-
-    let crees = 0
-    let echecs = 0
-
-    for (const ferie of planModele.aCreer) {
-      const result = await HolidayService.createHoliday(null, {
-        name: ferie.nom,
-        date: ferie.date,
-        is_recurring: ferie.recurrent,
-        country_code: modeleActif.code,
-        is_worked: false,
-        overtime_rate: 100,
-      })
-      if (result.success) crees += 1
-      else echecs += 1
-    }
-
-    setChargementModele(false)
-    setShowModele(false)
-
-    if (crees > 0) {
-      toast.success(
-        `${crees} fête${crees > 1 ? 's' : ''} du ${modeleActif.nom} ajoutée${crees > 1 ? 's' : ''}`
-      )
-    }
-    if (echecs > 0) {
-      toast.error(`${echecs} fête${echecs > 1 ? 's n’ont' : ' n’a'} pas pu être créée${echecs > 1 ? 's' : ''}`)
-    }
-    await loadGlobalHolidays()
-  }
-
-  // ════════════════════════════════════
-  // DÉRIVÉS
-  // ════════════════════════════════════
-  const filteredGlobal = filterCountry === 'ALL'
-    ? globalHolidays
-    : globalHolidays.filter(h => h.country_code === filterCountry)
-
-  const paysDisponibles = useMemo(() => {
-    //  Un pays qui a un modèle doit être proposé même s'il n'a encore
-    //  aucune fête enregistrée : c'est justement là qu'on vient le charger.
-    const codes = [...new Set([
-      ...globalHolidays.map(h => h.country_code).filter(Boolean),
-      ...paysAvecModele().map(m => m.code),
-    ])]
-    return codes
-      .map(code => ({
-        code,
-        ...paysInfo(code),
-        nombre: globalHolidays.filter(h => h.country_code === code).length,
-        modele: Boolean(modeleFeries(code)),
-      }))
-      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
-  }, [globalHolidays])
-
-  //  Les deux registres, rangés du premier au dernier jour de l'année.
-  const globalTries = useMemo(() => {
-    const rang = (h) => {
-      const d = dateDuJourFerie(h)
-      return d ? d.getTime() : 0
-    }
-    return [...filteredGlobal].sort((a, b) => rang(a) - rang(b))
-  }, [filteredGlobal])
-
-  const ownTries = useMemo(() => {
-    const rang = (h) => {
-      const d = dateDuJourFerie(h)
-      return d ? d.getTime() : 0
-    }
-    return [...ownHolidays].sort((a, b) => rang(a) - rang(b))
-  }, [ownHolidays])
-
-  //  Ce qui compte vraiment pour l'entreprise, tous registres confondus.
-  const fetesActives = useMemo(() => {
-    const liste = []
-    for (const holiday of globalHolidays) {
-      //  même règle que `isGlobalEnabled`, lue ici pour que le calcul
-      //  se refasse dès qu'une décision change
-      const ov = overrides[holiday.id]
-      if (ov && ov.is_enabled === false) continue
-      liste.push({ holiday, origine: 'pays' })
-    }
-    for (const holiday of ownHolidays) liste.push({ holiday, origine: 'entreprise' })
-    return liste
-  }, [globalHolidays, ownHolidays, overrides])
-
-  const prochain = useMemo(() => prochainJourFerie(fetesActives), [fetesActives])
-
-  const nbDesactivees = globalHolidays.filter(h => !isGlobalEnabled(h.id)).length
-  const nbTravaillees = fetesActives.filter(({ holiday }) => holiday.is_worked).length
-
-  //  Ce que propose le bouton d'activation en masse, selon ce qui est
-  //  déjà actif dans le pays affiché. Calculé ici, APRÈS le filtre.
-  const auMoinsUnActif = filteredGlobal.some(h => isGlobalEnabled(h.id))
-  const libelleToggleAll = filteredGlobal.length === 0
-    ? 'Aucun jour férié'
-    : auMoinsUnActif ? 'Tout désactiver' : 'Tout activer'
-  const IconeToggleAll = auMoinsUnActif ? PowerOff : Power
-
-  //  Le chargement : les données, plus un plancher pour que la scène soit vue.
-  if ((loading && globalHolidays.length === 0) || !minLoadingDone) {
-    return (
-      <JoursFeriesLoading
-        darkMode={darkMode}
-        onSkip={() => {
-          skipLoading()
-          setLoading(false)
-        }}
-      />
-    )
-  }
-
-  const entrepriseActive = enterprises.find(e => e.id === selectedEntId) || null
-  const nomEntreprise = entrepriseActive?.name
-    || admin?.selectedEnterprise?.name
-    || 'votre entreprise'
-
-  const formulaireGlobal = registre === REGISTRES.PAYS && isSuperAdmin
-
-  /*  Le rail : la même fabrique que les autres pages. La rubrique de cette
-      page est « Temps de travail », où Jours fériés figure déjà. */
-  const sectionsNav = sectionsNavAdmin({
-    admin,
-    moduleActif: (champ) => {
-      if (admin?.role === 'super_admin') return true
-      const ligne = enterprises.find((e) => e.id === selectedEntId)
-      return Boolean(ligne?.[champ])
-    },
-  })
-  const nomAdmin =
-    `${admin?.first_name || ''} ${admin?.last_name || ''}`.trim()
-    || admin?.name || admin?.email || 'Administrateur'
-
-  return (
-    <CoqueAdmin
-      sidebar={
-        <SidebarUnique
-            admin={admin}
-            sections={sectionsNav}
-          nomAdmin={nomAdmin}
-          initialeAdmin={(admin?.first_name || nomAdmin || 'A').charAt(0).toUpperCase()}
-          darkMode={darkMode}
-          surTheme={toggleTheme}
-          surDeconnexion={() => {
-            localStorage.removeItem('admin')
-            localStorage.removeItem('last_enterprise_id')
-            navigate('/login')
-          }}
-          entreprises={enterprises}
-          entrepriseActive={enterprises.find((e) => e.id === selectedEntId) || null}
-          surEntreprise={(e) => {
-            const id = typeof e === 'string' ? e : e?.id || null
-            handleEntChange(id)
-          }}
-        />
-      }
-    >
-    <div className="jf-page jf-clair">
-      <div className="jf-bordure" aria-hidden="true" />
-
-      {/* ══ L'EN-TÊTE ══ */}
-      <header className="jf-entete">
-        {/*  Le bouton retour est retiré (28/11). Sa demande : « en fait,
-             retirez le bouton retour de Jours fériés ». Le rail de la
-             sidebar porte déjà le retour au tableau de bord, et la flèche
-             en tête de page en faisait un second, jamais au même endroit
-             que sur les autres pages. */}
-
-        {/*  Le sceau du titre. Il a SA classe : la feuille de style doit
-             pouvoir le placer sans risquer d'attraper une icône de bouton. */}
-        <LesothoSceauSvg taille={62} ton="terre" className="jf-sceau" />
-
-        <div className="jf-titre-bloc">
-          <span className="jf-eyebrow">Le calendrier tissé</span>
-          <h1 className="jf-titre">Jours fériés<span>.</span></h1>
-          {/*  Le sous-titre est retiré — sa demande du 26/11 : « enlève ce
-               texte ». L'eyebrow et le titre restent. */}
-        </div>
-
-        {/*  « Enlève ce bouton sélecteur » (27/11, image 2). L'entreprise se
-             choisit dans le rail de la sidebar — le doublon dans l'en-tête
-             n'avait plus de raison d'être. */}
-
-        <div className="jf-sceaux">
-          <span className="jf-sceaux-fil" aria-hidden="true" />
-    <div className="jf-mesures">
-                <article className="jf-mesure" data-ton="indigo">
-                  <span className="jf-mesure-libelle">Fêtes du pays</span>
-                  <span className="jf-mesure-valeur">
-                    {filteredGlobal.length}
-                    <small>{filterCountry === 'ALL' ? 'au total' : 'pour ce pays'}</small>
-                  </span>
-                  <span className="jf-mesure-detail">
-                    {paysDisponibles.length} pays représenté{paysDisponibles.length > 1 ? 's' : ''}
-                  </span>
-                </article>
-  
-                <article className="jf-mesure" data-ton="terre">
-                  <span className="jf-mesure-libelle">Fêtes de l’entreprise</span>
-                  <span className="jf-mesure-valeur">
-                    {ownHolidays.length}
-                    <small>{ownHolidays.length > 1 ? 'ajoutées' : 'ajoutée'}</small>
-                  </span>
-                  <span className="jf-mesure-detail">
-                    {selectedEntId ? nomEntreprise : 'choisissez une entreprise'}
-                  </span>
-                </article>
-  
-                <article className="jf-mesure" data-ton={nbDesactivees > 0 ? 'attente' : 'ok'}>
-                  <span className="jf-mesure-libelle">Désactivées</span>
-                  <span className="jf-mesure-valeur">
-                    {nbDesactivees}
-                    <small>par l’entreprise</small>
-                  </span>
-                  <span className="jf-mesure-detail">
-                    {nbTravaillees > 0 ? `${nbTravaillees} fête${nbTravaillees > 1 ? 's' : ''} travaillée${nbTravaillees > 1 ? 's' : ''}` : 'aucune fête travaillée'}
-                  </span>
-                </article>
-  
-                <article className="jf-mesure" data-ton="ok">
-                  <span className="jf-mesure-libelle">Prochain jour férié</span>
-                  <span className="jf-mesure-valeur">
-                    {prochain ? joursAvant(prochain.date) : '—'}
-                    <small>{prochain && joursAvant(prochain.date) === 1 ? 'jour' : 'jours'}</small>
-                  </span>
-                  <span className="jf-mesure-detail" title={prochain?.holiday?.name}>
-                    {prochain ? prochain.holiday.name : 'rien à venir cette année'}
-                  </span>
-                </article>
-              </div>
-        
-          </div>
-
-
-      </header>
-
-      {/*  Le seuil est retiré (28/11). Sa demande : « enlève ce bloc », avec
-           la capture de la capsule entreprise / année / prochain.
-
-           C'était la bande que le 26/11 avait fait entrer dans un cadre de
-           motif. Le cadre s'en va avec ce qu'il entourait : les trois faits
-           qu'il portait — l'entreprise, l'année, la prochaine fête — se
-           lisent déjà dans l'en-tête, au-dessus, et les répéter dans une
-           capsule ne disait rien de plus. */}
-
-      <main className="jf-coque">
-
-
-        {/*  La frise latérale est retirée (28/11) : « enlève aussi cette
-             partie », avec « L'année en lisière / 59 repères — un losange par
-             jour férié».
-
-             Elle avait été rendue cliquable le 26/11 pour renvoyer vers la
-             fiche de chaque fête. Mais elle ne disait que ce que les deux
-             registres disent déjà, en double, et elle prenait une colonne
-             entière de la page. Le corps n'a donc plus qu'une colonne. */}
-        <div className="jf-corps">
-
-          <section className="jf-registres">
-
-        {/* ══ LES DEUX REGISTRES ══ */}
-        <div className="jf-onglets" role="tablist" aria-label="Registres des jours fériés">
-          <button
-            type="button"
-            role="tab"
-            id="jf-onglet-pays"
-            aria-selected={registre === REGISTRES.PAYS}
-            aria-controls="jf-registre-pays"
-            className="jf-onglet"
-            onClick={() => setRegistre(REGISTRES.PAYS)}
-          >
-            <Globe size={14} aria-hidden="true" />
-            Fêtes du pays
-            <span className="jf-onglet-compte">{filteredGlobal.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="jf-onglet-maison"
-            aria-selected={registre === REGISTRES.MAISON}
-            aria-controls="jf-registre-maison"
-            className="jf-onglet"
-            onClick={() => setRegistre(REGISTRES.MAISON)}
-          >
-            <Building2 size={14} aria-hidden="true" />
-            Fêtes de l’entreprise
-            <span className="jf-onglet-compte">{ownHolidays.length}</span>
-          </button>
-        </div>
-
-        {/* ── Registre du pays ── */}
-        {registre === REGISTRES.PAYS && (
-          <div id="jf-registre-pays" role="tabpanel" aria-labelledby="jf-onglet-pays">
-            {isSuperAdmin && !selectedEntId && (
-              <div className="jf-note">
-                <Info size={15} aria-hidden="true" />
-                <span>
-                  Vous voyez les fêtes du pays telles qu’elles sont publiées.
-                  Choisissez une entreprise, en haut, pour décider lesquelles elle suit.
-                </span>
-              </div>
-            )}
-
-            <div className="jf-barre">
-              <div className="jf-pays" role="group" aria-label="Filtrer par pays">
-                <button
-                  type="button"
-                  className="jf-pays-puce"
-                  aria-pressed={filterCountry === 'ALL'}
-                  onClick={() => setFilterCountry('ALL')}
-                >
-                  Tous les pays
-                  <span className="jf-onglet-compte">{globalHolidays.length}</span>
-                </button>
-                {paysDisponibles.map(p => (
-                  <button
-                    key={p.code}
-                    type="button"
-                    className="jf-pays-puce"
-                    aria-pressed={filterCountry === p.code}
-                    onClick={() => setFilterCountry(p.code)}
-                  >
-                    {p.drapeau && <span className="jf-pays-drapeau" aria-hidden="true">{p.drapeau}</span>}
-                    {p.nom}
-                    {p.modele && p.nombre === 0
-                      ? <span className="jf-pays-modele">modèle prêt</span>
-                      : <span className="jf-onglet-compte">{p.nombre}</span>}
-                  </button>
-                ))}
-              </div>
-
-              {selectedEntId && (
-                <button
-                  type="button"
-                  className="jf-bouton"
-                  onClick={handleToggleAllGlobal}
-                  disabled={togglingAll || filteredGlobal.length === 0}
-                >
-                  {togglingAll
-                    ? <><RefreshCw size={14} className="jf-tourne" aria-hidden="true" /> Modification…</>
-                    : <><IconeToggleAll size={14} aria-hidden="true" /> {libelleToggleAll}</>
-                  }
-                </button>
-              )}
-
-              {isSuperAdmin && modeleActif && (
-                <button type="button" className="jf-bouton" onClick={ouvrirModele}>
-                  <CalendarDays size={14} aria-hidden="true" />
-                  Charger le modèle {modeleActif.nom}
-                </button>
-              )}
-
-              {isSuperAdmin && (
-                <button type="button" className="jf-bouton" data-ton="indigo" onClick={openCreateModal}>
-                  <Plus size={14} aria-hidden="true" />
-                  Ajouter une fête du pays
-                </button>
-              )}
-            </div>
-
-            <div className="jf-registre">
-              {globalTries.length === 0 ? (
-                <div className="jf-vide">
-                  <Globe size={26} aria-hidden="true" />
-                  <strong>
-                    {modeleActif
-                      ? `Le ${modeleActif.nom} n’a encore aucune fête publiée`
-                      : 'Aucune fête pour ce pays'}
-                  </strong>
-                  <p>
-                    {modeleActif && isSuperAdmin
-                      ? `Le modèle ${modeleActif.nom} connaît déjà les fêtes légales de l’année.`
-                      : 'Choisissez un autre pays, ou ajoutez une fête si vous êtes super administrateur.'}
-                  </p>
-                  {isSuperAdmin && modeleActif && (
-                    <button type="button" className="jf-bouton" data-ton="terre" onClick={ouvrirModele}>
-                      <CalendarDays size={14} aria-hidden="true" />
-                      Charger le modèle {modeleActif.nom}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                globalTries.map((holiday, i) => {
-                  const active = selectedEntId ? isGlobalEnabled(holiday.id) : true
-                  const pays = paysInfo(holiday.country_code)
-                  const date = dateAffichage(holiday)
-
-                  return (
-                    <article
-                      key={holiday.id}
-                      id={`jf-piece-${holiday.id}`}
-                      className="jf-jour"
-                      data-origine="pays"
-                      data-actif={active ? 'oui' : 'non'}
-                      style={{ animationDelay: `${Math.min(i, 12) * 0.02}s` }}
-                    >
-                      <span className="jf-medaillon" aria-hidden="true">
-                        <LesothoLosangeSvg taille={54} ton="indigo" />
-                        <span className="jf-medaillon-texte">
-                          <span className="jf-medaillon-jour">{date ? date.getDate() : '—'}</span>
-                          <span className="jf-medaillon-mois">{date ? MOIS_COURTS[date.getMonth()] : ''}</span>
-                        </span>
-                      </span>
-
-                      <div className="jf-jour-corps">
-                        <div className="jf-jour-tete">
-                          <span className="jf-jour-nom">{holiday.name}</span>
-                          {holiday.is_recurring && <span className="jf-badge" data-ton="indigo">Chaque année</span>}
-                          {holiday.is_worked && <span className="jf-badge" data-ton="attente">Travaillée</span>}
-                          {!active && <span className="jf-badge" data-ton="neutre">Désactivée</span>}
-                        </div>
-                        <div className="jf-jour-meta">
-                          <span>
-                            <Calendar size={11} aria-hidden="true" />
-                            {resolveHolidayDate(holiday)}
-                          </span>
-                          <span>{pays.drapeau} {pays.nom}</span>
-                          <span>+{holiday.overtime_rate}% si travaillée</span>
-                        </div>
-                      </div>
-
-                      <div className="jf-jour-actions">
-                        {selectedEntId && (
-                          <button
-                            type="button"
-                            className="jf-interrupteur"
-                            role="switch"
-                            aria-checked={active}
-                            onClick={() => handleToggleGlobal(holiday)}
-                            aria-label={`${holiday.name} — ${active ? 'désactiver' : 'activer'} pour ${nomEntreprise}`}
-                            title={active ? 'Désactiver pour cette entreprise' : 'Activer pour cette entreprise'}
-                          />
-                        )}
-
-                        {isSuperAdmin && (
-                          <>
-                            <button
-                              type="button"
-                              className="jf-icone-bouton"
-                              onClick={() => openEditModal(holiday)}
-                              title="Modifier"
-                              aria-label={`Modifier ${holiday.name}`}
-                            >
-                              <Pencil size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className="jf-icone-bouton"
-                              data-ton="danger"
-                              onClick={() => confirmDelete(holiday.id)}
-                              title="Supprimer"
-                              aria-label={`Supprimer ${holiday.name}`}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </article>
-                  )
-                })
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── Registre de l'entreprise ── */}
-        {registre === REGISTRES.MAISON && (
-          <div id="jf-registre-maison" role="tabpanel" aria-labelledby="jf-onglet-maison">
-            {!selectedEntId ? (
-              <div className="jf-vide">
-                <Building2 size={26} aria-hidden="true" />
-                <strong>Choisissez une entreprise</strong>
-                <p>Le registre des fêtes propres à une entreprise s’ouvre dès qu’une entreprise est sélectionnée.</p>
-              </div>
-            ) : (
-              <>
-                <div className="jf-barre">
-                  <p className="jf-taux-note jf-barre-note">
-                    Fêtes locales, ponts, jours exceptionnels : ce que vous ajoutez ici
-                    ne vaut que pour {nomEntreprise}.
-                  </p>
-                  <button type="button" className="jf-bouton" data-ton="terre" onClick={openCreateModal}>
-                    <Plus size={14} aria-hidden="true" />
-                    Ajouter une fête
-                  </button>
-                </div>
-
-                <div className="jf-registre">
-                  {ownTries.length === 0 ? (
-                    <div className="jf-vide">
-                      <Calendar size={26} aria-hidden="true" />
-                      <strong>Aucune fête propre à cette entreprise</strong>
-                      <p>Les fêtes du pays s’appliquent déjà. Ajoutez ici ce qui n’existe que chez vous.</p>
-                      <button type="button" className="jf-bouton" data-ton="terre" onClick={openCreateModal}>
-                        <Plus size={14} aria-hidden="true" />
-                        Ajouter la première
-                      </button>
-                    </div>
-                  ) : (
-                    ownTries.map((holiday, i) => {
-                      const date = dateAffichage(holiday)
-                      return (
-                        <article
-                          key={holiday.id}
-                          id={`jf-piece-${holiday.id}`}
-                          className="jf-jour"
-                          data-origine="entreprise"
-                          style={{ animationDelay: `${Math.min(i, 12) * 0.02}s` }}
-                        >
-                          <span className="jf-medaillon" aria-hidden="true">
-                            <LesothoLosangeSvg taille={54} ton="terre" />
-                            <span className="jf-medaillon-texte">
-                              <span className="jf-medaillon-jour">{date ? date.getDate() : '—'}</span>
-                              <span className="jf-medaillon-mois">{date ? MOIS_COURTS[date.getMonth()] : ''}</span>
-                            </span>
-                          </span>
-
-                          <div className="jf-jour-corps">
-                            <div className="jf-jour-tete">
-                              <span className="jf-jour-nom">{holiday.name}</span>
-                              {holiday.is_recurring && <span className="jf-badge" data-ton="indigo">Chaque année</span>}
-                              {holiday.is_worked && <span className="jf-badge" data-ton="attente">Travaillée</span>}
-                            </div>
-                            <div className="jf-jour-meta">
-                              <span>
-                                <Calendar size={11} aria-hidden="true" />
-                                {resolveHolidayDate(holiday)}
-                              </span>
-                              <span>+{holiday.overtime_rate}% si travaillée</span>
-                            </div>
-                          </div>
-
-                          <div className="jf-jour-actions">
-                            <button
-                              type="button"
-                              className="jf-icone-bouton"
-                              onClick={() => openEditModal(holiday)}
-                              title="Modifier"
-                              aria-label={`Modifier ${holiday.name}`}
-                            >
-                              <Pencil size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className="jf-icone-bouton"
-                              data-ton="danger"
-                              onClick={() => confirmDelete(holiday.id)}
-                              title="Supprimer"
-                              aria-label={`Supprimer ${holiday.name}`}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </article>
-                      )
-                    })
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-          </section>
-        </div>
-
-        {/* ══ CE QUE FAIT UN JOUR FÉRIÉ ══ */}
-        <details className="jf-explication">
-          <summary>
-            <Info size={13} aria-hidden="true" />
-            Ce qu’un jour férié change dans les calculs
-          </summary>
-          <div className="jf-explication-corps">
-            <ul>
-              <li><strong>Férié non travaillé</strong> — la journée n’est ni une absence, ni un retard.</li>
-              <li><strong>Férié travaillé</strong> — les heures comptent, avec la majoration réglée sur la fête.</li>
-              <li><strong>Désactivé pour l’entreprise</strong> — le jour redevient un jour ouvré ordinaire, avec son planning.</li>
-            </ul>
-            <p>
-              Une désactivation ne touche jamais les autres entreprises : elle est
-              enregistrée pour celle qui la demande, et se retire au même endroit.
-            </p>
-            {/*  la couture prend l'encre du thème : craie sur l'indigo,
-                indigo sur la crème — jamais un trait invisible */}
-            <LesothoCoutureSvg className="jf-explication-couture" ton={darkMode ? 'indigo' : 'craie'} />
-          </div>
-        </details>
-      </main>
-
-      {/* ══ LA MODALE DE SAISIE ══ */}
-      {showModal && (
-        <div className="jf-voile" onClick={() => !saving && setShowModal(false)}>
-          <div
-            className="jf-modale"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="jf-modale-titre"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="jf-modale-tete">
-              <LesothoSceauSvg taille={34} ton={formulaireGlobal ? 'indigo' : 'terre'} />
-              <div className="jf-modale-titres">
-                <h2 className="jf-modale-titre" id="jf-modale-titre">
-                  {editingHoliday ? 'Modifier le jour férié' : 'Nouveau jour férié'}
-                </h2>
-                <span className="jf-modale-sous">
-                  {formulaireGlobal
-                    ? 'Fête du pays — elle s’appliquera à toutes les entreprises'
-                    : `Fête propre à ${nomEntreprise}`}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="jf-icone-bouton"
-                onClick={() => !saving && setShowModal(false)}
-                aria-label="Fermer"
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            <div className="jf-modale-corps">
-              <label className="jf-champ">
-                <span className="jf-etiquette">Nom du jour férié</span>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={e => setForm({ ...form, name: e.target.value })}
-                  placeholder="Fête de l’Indépendance"
-                  disabled={saving}
-                />
-              </label>
-
-              <div className="jf-champ-ligne">
-                <label className="jf-champ">
-                  <span className="jf-etiquette">Date</span>
-                  <input
-                    type="date"
-                    value={form.date}
-                    onChange={e => setForm({ ...form, date: e.target.value })}
-                    disabled={saving}
-                  />
-                </label>
-
-                <label className="jf-champ">
-                  <span className="jf-etiquette">Pays</span>
-                  <select
-                    value={form.country_code}
-                    onChange={e => setForm({ ...form, country_code: e.target.value })}
-                    disabled={saving}
-                  >
-                    <option value="">— Aucun —</option>
-                    {SUPPORTED_COUNTRIES.map(c => (
-                      <option key={c.code} value={c.code}>{c.name}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <div>
-                <span className="jf-etiquette">Ce que ce jour devient</span>
-                <div className="jf-options">
-                  <button
-                    type="button"
-                    className="jf-option"
-                    aria-pressed={form.is_recurring}
-                    onClick={() => setForm({ ...form, is_recurring: !form.is_recurring })}
-                    disabled={saving}
-                  >
-                    <span className="jf-option-marque" aria-hidden="true" />
-                    <span className="jf-option-texte">
-                      <span className="jf-option-titre">Chaque année</span>
-                      <span className="jf-option-aide">Se répète au même jour et au même mois</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="jf-option"
-                    aria-pressed={form.is_worked}
-                    onClick={() => setForm({ ...form, is_worked: !form.is_worked })}
-                    disabled={saving}
-                  >
-                    <span className="jf-option-marque" aria-hidden="true" />
-                    <span className="jf-option-texte">
-                      <span className="jf-option-titre">Jour travaillé</span>
-                      <span className="jf-option-aide">Les heures comptent, avec majoration</span>
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <span className="jf-etiquette">Majoration si on travaille ce jour-là</span>
-                <div className="jf-taux">
-                  {[25, 50, 100, 150, 200].map(taux => (
-                    <button
-                      key={taux}
-                      type="button"
-                      className="jf-taux-puce"
-                      aria-pressed={form.overtime_rate === taux}
-                      onClick={() => setForm({ ...form, overtime_rate: taux })}
-                      disabled={saving}
-                    >
-                      +{taux} %
-                    </button>
-                  ))}
-                  <input
-                    type="number"
-                    className="jf-taux-libre"
-                    aria-label="Majoration en pourcentage"
-                    value={form.overtime_rate}
-                    onChange={e => setForm({ ...form, overtime_rate: parseInt(e.target.value, 10) || 0 })}
-                    min="0"
-                    max="300"
-                    step="25"
-                    disabled={saving}
-                  />
-                </div>
-                <p className="jf-taux-note jf-taux-note-bas">
-                  {form.overtime_rate === 100 ? 'Paie doublée' : `Majoration de ${form.overtime_rate} %`}
-                </p>
-              </div>
-            </div>
-
-            <div className="jf-modale-pied">
-              <button
-                type="button"
-                className="jf-bouton"
-                onClick={() => !saving && setShowModal(false)}
-                disabled={saving}
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                className="jf-bouton"
-                data-ton="terre"
-                onClick={handleSave}
-                disabled={saving || !form.name.trim() || !form.date}
-              >
-                {saving
-                  ? <><RefreshCw size={14} className="jf-tourne" aria-hidden="true" /> Enregistrement…</>
-                  : <><Save size={14} aria-hidden="true" /> {editingHoliday ? 'Enregistrer' : 'Créer'}</>
-                }
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ══ LA MODALE DE SUPPRESSION ══ */}
-      {showDeleteModal && (
-        <div className="jf-voile" onClick={() => !deleting && setShowDeleteModal(false)}>
-          <div
-            className="jf-modale jf-modale-suppression"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="jf-suppression-titre"
-            onClick={e => e.stopPropagation()}
-          >
-            <span className="jf-suppression-icone">
-              <AlertTriangle size={24} aria-hidden="true" />
-            </span>
-            <h2 id="jf-suppression-titre">Supprimer ce jour férié ?</h2>
-            <p>
-              Il ne sera plus pris en compte dans les retards, les absences et les
-              heures supplémentaires. Cette action ne se défait pas.
-            </p>
-            <div className="jf-modale-pied">
-              <button
-                type="button"
-                className="jf-bouton"
-                onClick={() => setShowDeleteModal(false)}
-                disabled={deleting}
-              >
-                Garder
-              </button>
-              <button
-                type="button"
-                className="jf-supprimer"
-                onClick={handleDelete}
-                disabled={deleting}
-              >
-                {deleting
-                  ? <><RefreshCw size={13} className="jf-tourne" aria-hidden="true" /> Suppression…</>
-                  : <><Trash2 size={13} aria-hidden="true" /> Supprimer</>
-                }
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ══ LE MODÈLE DU PAYS ══ */}
-      {showModele && planModele && modeleActif && (
-        <div className="jf-voile" onClick={() => !chargementModele && setShowModele(false)}>
-          <div
-            className="jf-modale"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="jf-modele-titre"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="jf-modale-tete">
-              <LesothoSceauSvg taille={34} ton="indigo" />
-              <div className="jf-modale-titres">
-                <h2 className="jf-modale-titre" id="jf-modele-titre">
-                  Modèle {modeleActif.nom}
-                </h2>
-                <span className="jf-modale-sous">
-                  {planModele.aCreer.length === 0
-                    ? `Tout est déjà là pour ${annee}`
-                    : `${planModele.aCreer.length} fête${planModele.aCreer.length > 1 ? 's' : ''} à créer pour ${annee}`}
-                  {' · '}
-                  {modeleActif.source}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="jf-icone-bouton"
-                onClick={() => !chargementModele && setShowModele(false)}
-                aria-label="Fermer"
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            <div className="jf-modale-corps">
-              {planModele.aCreer.length > 0 && (
-                <ul className="jf-modele-liste">
-                  {planModele.aCreer.map(ferie => (
-                    <li className="jf-modele-item" key={`${ferie.nom}-${ferie.date}`}>
-                      <span className="jf-modele-date">{formaterDateModele(ferie.date)}</span>
-                      <span className="jf-modele-nom">{ferie.nom}</span>
-                      <span className="jf-modele-nature" data-nature={ferie.nature}>
-                        {ferie.recurrent ? 'chaque année' : 'cette année'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {planModele.dejaPresents.length > 0 && (
-                <p className="jf-modele-note">
-                  {planModele.dejaPresents.length} fête{planModele.dejaPresents.length > 1 ? 's' : ''} déjà
-                  présente{planModele.dejaPresents.length > 1 ? 's' : ''} — rien à refaire.
-                </p>
-              )}
-
-              {planModele.nonCalculables.length > 0 && (
-                <div className="jf-modele-inconnues">
-                  <span className="jf-etiquette">Ce que le modèle ne date pas</span>
-                  <p>
-                    Les fêtes religieuses musulmanes suivent la lune : leur date est
-                    annoncée chaque année. On ne la devine pas — saisissez-la quand
-                    elle tombe.
-                  </p>
-                  <ul>
-                    {planModele.nonCalculables.map(f => (
-                      <li key={f.nom}>
-                        <strong>{f.nom}</strong> — {f.note}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            <div className="jf-modale-pied">
-              <button
-                type="button"
-                className="jf-bouton"
-                onClick={() => !chargementModele && setShowModele(false)}
-                disabled={chargementModele}
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                className="jf-bouton"
-                data-ton="terre"
-                onClick={chargerModele}
-                disabled={chargementModele || planModele.aCreer.length === 0}
-              >
-                {chargementModele
-                  ? <><RefreshCw size={14} className="jf-tourne" aria-hidden="true" /> Création…</>
-                  : <><Check size={14} aria-hidden="true" /> Créer {planModele.aCreer.length} fête{planModele.aCreer.length > 1 ? 's' : ''}</>
-                }
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+  if (!admin) return null
+  return <CoqueAdmin sidebar={<SidebarUnique admin={admin} sections={sections}
+    nomAdmin={`${admin.first_name || ''} ${admin.last_name || ''}`.trim() || admin.email || 'Administrateur'}
+    initialeAdmin={(admin.first_name || admin.email || 'A')[0].toUpperCase()}
+    darkMode={darkMode} surTheme={toggleTheme} vueConsolidee={false} entreprises={enterprises} entrepriseActive={active}
+    surEntreprise={selectEnterprise} surDeconnexion={() => { localStorage.removeItem('admin'); localStorage.removeItem('last_enterprise_id'); navigate('/login') }} />}>
+    <div className="jfr-page">
+      <PageCulturalBand pathname="/jours-feries" />
+      {enterpriseError && <div className="jfr-notice" role="alert">La liste des entreprises n’a pas pu être chargée. <button onClick={reload}>Réessayer</button></div>}
+      <RegistreEntreprise key={selection || 'none'} register={current} loading={loading || Boolean(selection && !current && !error)} error={error}
+        selection={selection} reload={reload} isSuperAdmin={admin.role === 'super_admin'} />
     </div>
-    </CoqueAdmin>
-  )
+  </CoqueAdmin>
 }
 
-// ── Le formulaire vierge ──
-function defaultForm() {
-  return {
-    name: '',
-    date: '',
-    is_recurring: true,
-    country_code: '',
-    is_worked: false,
-    overtime_rate: 100,
+export function RegistreEntreprise({ register, loading, error, selection, reload, isSuperAdmin }) {
+  const [year, setYear] = useState(new Date().getFullYear())
+  const [origin, setOrigin] = useState('Tous')
+  const [search, setSearch] = useState('')
+  const [month, setMonth] = useState(new Date().getUTCMonth())
+  const [day, setDay] = useState(null)
+  const [page, setPage] = useState(1)
+  const [dialog, setDialog] = useState(null)
+  const [editing, setEditing] = useState(null)
+  const [form, setForm] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [mutationError, setMutationError] = useState('')
+  const closeDialog = useCallback(() => setDialog(null), [])
+  const rows = useMemo(() => lignesRegistre(register, year), [register, year])
+  const visible = chercherFeries(rows, origin, search).filter(row => !day || row.date === day)
+  const pageCount = Math.max(1, Math.ceil(visible.length / 25))
+  const currentPage = Math.min(page, pageCount)
+  const groups = groupesParMois(visible.slice((currentPage - 1) * 25, currentPage * 25))
+  const country = contextePays(register?.enterprise)
+  const countryName = infoPays(country.code).nom || country.code
+  // Same-day precedence matches HolidayService: company-created rows win.
+  const enabled = [...new Map(rows.filter(row => row.enabled).map(row => [row.date, row])).values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const next = enabled.find(row => row.date >= todayISO())
+  const canWrite = Boolean(register && selection && !loading && !error)
+  const plan = country.calendrier ? feriesAAjouter(country.calendrier, year, register?.globals) : null
+
+  const openEditor = (row = null) => {
+    if (!canWrite) return
+    setEditing(row)
+    setForm(row ? { name: row.name, date: row.originalDate, is_recurring: row.is_recurring, is_worked: row.is_worked, overtime_rate: row.overtime_rate ?? 100 }
+      : { name: '', date: `${year}-${todayISO().slice(5)}`, is_recurring: false, is_worked: false, overtime_rate: 100 })
+    setMutationError('')
+    setDialog('edit')
   }
+  const runMutation = async action => {
+    if (busy || !canWrite) return
+    setBusy(true); setMutationError('')
+    try {
+      const result = await action()
+      if (!result.success) throw new Error(result.error || 'La modification n’a pas pu être enregistrée.')
+      setDialog(null)
+      toast.success('Modification enregistrée')
+      reload()
+    } catch (err) { setMutationError(err.message || 'Enregistrement impossible. Réessayez.'); toast.error('Enregistrement impossible') }
+    finally { setBusy(false) }
+  }
+  const save = event => {
+    event.preventDefault()
+    if (!form.name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.date)) return
+    runMutation(() => editing
+      ? HolidayService.updateHoliday(editing.id, selection, form)
+      : HolidayService.createHoliday(selection, { ...form, country_code: country.code }))
+  }
+  const toggle = row => runMutation(() => row.origine === 'Pays'
+    ? HolidayService.toggleGlobalHoliday(selection, row.id, !row.enabled)
+    : HolidayService.updateHoliday(row.id, selection, { ...row, date: row.originalDate, is_worked: !row.is_worked }))
+  const changeYear = offset => { setYear(y => Math.max(1900, Math.min(2200, y + offset))); setDay(null); setPage(1) }
+
+  const importModel = () => runMutation(async () => {
+    // Only the selected country's existing fiche may seed its global catalog.
+    // Dates awaiting an official announcement are deliberately not generated.
+    if (!isSuperAdmin || !plan || !country.code) return { success: false }
+    const fresh = await HolidayService.getRegisterForEnterprise(selection)
+    if (contextePays(fresh.enterprise).code !== country.code) return { success: false, error: 'Le pays a changé. Rechargez la page.' }
+    const remaining = feriesAAjouter(country.calendrier, year, fresh.globals)
+    const results = await Promise.all(remaining.aCreer.map(h => HolidayService.createHoliday(null, {
+      name: h.nom, date: h.date, is_recurring: h.recurrent, country_code: country.code, is_worked: false,
+    })))
+    if (results.some(r => !r.success)) reload()
+    return results.every(r => r.success) ? { success: true } : { success: false, error: 'Import partiel : rechargez le registre avant de réessayer pour éviter les doublons.' }
+  })
+
+  return <>
+    <header className="jfr-header">
+      <div><h1>Jours fériés</h1><div className="jfr-context"><span>{register?.enterprise.name || 'Entreprise'} · {countryName || 'Pays non renseigné'} · Pays lié à l’entreprise</span>
+        <button type="button" onClick={() => setDialog('country')} disabled={!register}>Voir la fiche pays <ArrowRight size={14} /></button></div></div>
+      <div className="jfr-actions"><div className="jfr-year" aria-label="Année affichée"><button type="button" onClick={() => changeYear(-1)} aria-label="Année précédente" disabled={year <= 1900}><ChevronLeft size={18} /></button><strong aria-live="polite">{year}</strong><button type="button" onClick={() => changeYear(1)} aria-label="Année suivante" disabled={year >= 2200}><ChevronRight size={18} /></button></div>
+        <button type="button" className="jfr-button jfr-primary" disabled={!canWrite} onClick={() => openEditor()}><Plus size={18} /> Ajouter un jour</button></div>
+    </header>
+    {!selection ? <section className="jfr-state"><CalendarDays size={40} /><h2>Choisissez une entreprise</h2><p>Son pays et ses jours fériés s’afficheront ici. La sélection se trouve dans la barre latérale.</p></section>
+      : error ? <section className="jfr-state" role="alert"><h2>Chargement indisponible</h2><p>{error}</p><button className="jfr-button" onClick={reload}>Réessayer</button></section>
+        : loading || !register ? <section className="jfr-state" role="status"><CalendarDays size={40} /><p>Chargement du calendrier de l’entreprise…</p></section>
+          : <>
+            {!country.code && <p className="jfr-notice" role="status">Le pays de l’entreprise n’est pas renseigné. Seuls ses jours créés sont affichés ; aucun calendrier pays n’est appliqué par défaut.</p>}
+            {mutationError && !dialog && <p className="jfr-notice" role="alert">{mutationError}</p>}
+            <div className="jfr-toolbar"><div className="jfr-tabs" role="group" aria-label="Origine des jours fériés">{['Tous', 'Pays', 'Entreprise'].map(value => <button type="button" key={value} aria-pressed={origin === value} onClick={() => { setOrigin(value); setPage(1) }}>{value}</button>)}</div>
+              <label className="jfr-search"><Search size={18} /><input type="search" aria-label="Rechercher un jour, un mois" placeholder="Rechercher un jour, un mois…" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} /></label></div>
+            <div className="jfr-layout"><main className="jfr-register">
+              <div className="jfr-register-title"><h2>Registre annuel · {visible.length} jour{visible.length > 1 ? 's' : ''} férié{visible.length > 1 ? 's' : ''}</h2>
+                {day && <button type="button" onClick={() => setDay(null)}>Retirer le filtre du {dateFR(day, { day: 'numeric', month: 'long' })} ×</button>}</div>
+              {groups.length === 0 && <div className="jfr-empty"><CalendarDays size={32} /><h3>Aucun jour férié à afficher</h3><p>{search || day || origin !== 'Tous' ? 'Essayez un autre filtre ou une autre recherche.' : `Aucun jour enregistré pour ${year}. Les dates manquantes ne sont pas inventées.`}</p></div>}
+              {groups.map(([key, holidays]) => <section className="jfr-month" key={key}><h3>{dateFR(`${key}-01`, { month: 'long', year: 'numeric' })}</h3>
+                <ul>{holidays.map(row => <li className={`jfr-row${row.id === next?.id ? ' jfr-next-row' : ''}${!row.enabled ? ' jfr-row-disabled' : ''}`} key={`${row.origine}-${row.id}`}>
+                  <time dateTime={row.date}>{dateFR(row.date, { day: '2-digit' })}<small>{dateFR(row.date, { month: 'short' }).replace('.', '')}</small></time>
+                  <div className="jfr-row-name"><strong>{row.name}</strong><div><span className="jfr-badge" data-origin={row.origine}>{row.origine}</span><span>{!row.enabled ? 'Désactivé' : row.is_worked ? 'Travaillé' : 'Non travaillé'}</span>{row.is_recurring && <small>Chaque année</small>}</div></div>
+                  <button type="button" className="jfr-switch" role="switch" aria-checked={row.origine === 'Pays' ? row.enabled : row.is_worked} disabled={busy || loading}
+                    aria-label={row.origine === 'Pays' ? `Appliquer ${row.name}` : `Jour travaillé : ${row.name}`} title={row.origine === 'Pays' ? 'Appliquer ce jour à l’entreprise' : 'Basculer travaillé / non travaillé'} onClick={() => toggle(row)}><span /></button>
+                  {row.origine === 'Entreprise' && <button type="button" className="jfr-icon" disabled={busy} onClick={() => openEditor(row)} aria-label={`Modifier ${row.name}`}><Pencil size={16} /></button>}
+                </li>)}</ul></section>)}
+              {pageCount > 1 && <nav className="jfr-pagination" aria-label="Pages du registre"><button type="button" className="jfr-button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Précédent</button><span>Page {currentPage} sur {pageCount}</span><button type="button" className="jfr-button" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Suivant</button></nav>}
+              <p className="jfr-caption">Interrupteurs : Pays = jour appliqué · Entreprise = jour travaillé. Les jours désactivés ne sont pas pris en compte.</p>
+            </main><aside className="jfr-summary" aria-label="Aperçu et sources">
+              <section className="jfr-card"><h2>Aperçu {year}</h2><div className="jfr-calendar-nav"><button className="jfr-icon" aria-label="Mois précédent" onClick={() => setMonth(m => (m + 11) % 12)}><ChevronLeft size={16} /></button><strong>{dateFR(`${year}-${String(month + 1).padStart(2, '0')}-01`, { month: 'long' })}</strong><button className="jfr-icon" aria-label="Mois suivant" onClick={() => setMonth(m => (m + 1) % 12)}><ChevronRight size={16} /></button></div>
+                <CalendrierMois year={year} month={month} rows={rows} day={day} onDay={date => setDay(d => d === date ? null : date)} />
+                <p className="jfr-caption">Un repère sous la date indique un jour férié. Sélectionnez-le pour le retrouver.</p></section>
+              <section className="jfr-card jfr-next"><h2>Prochain jour férié</h2>{next ? <><p className="jfr-next-date">{dateFR(next.date, { day: 'numeric', month: 'long' })}</p><strong>{next.name}</strong><p>{next.is_worked ? 'Travaillé' : 'Non travaillé'} · <span className="jfr-badge" data-origin={next.origine}>{next.origine}</span></p></> : <p>Aucun autre jour férié enregistré pour {year}.</p>}</section>
+              <section><h2>Synthèse {year}</h2><div className="jfr-stats"><div><CalendarDays size={20} /><small>Jours appliqués</small><strong>{new Set(enabled.map(h => h.date)).size} jours</strong></div><div><Moon size={20} /><small>Non travaillés</small><strong>{new Set(enabled.filter(h => !h.is_worked).map(h => h.date)).size}</strong></div><div><Building2 size={20} /><small>Ajouts entreprise</small><strong>{rows.filter(h => h.origine === 'Entreprise').length}</strong></div></div></section>
+              <section className="jfr-card"><h2>Règles & sources</h2><p>Fêtes de {countryName || 'votre pays'} et ajouts de {register.enterprise.name}. Aucun autre calendrier pays n’est affiché.</p><button type="button" className="jfr-link" onClick={() => setDialog('country')}>Voir la fiche et les sources <ArrowRight size={14} /></button></section>
+            </aside></div>
+          </>}
+    {dialog === 'edit' && form && <JoursFeriesDialog title={editing ? 'Modifier le jour de l’entreprise' : 'Ajouter un jour à l’entreprise'} onClose={closeDialog} busy={busy}
+      footer={<><button type="button" className="jfr-button" onClick={closeDialog} disabled={busy}>Annuler</button><button type="submit" form="jfr-form" className="jfr-button jfr-primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button></>}>
+      <form id="jfr-form" onSubmit={save}><fieldset disabled={busy}><p className="jfr-caption">Ce jour appartient uniquement à {register.enterprise.name}.</p>
+        <label>Nom du jour<input required maxLength={160} autoComplete="off" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+        <label>Date<input type="date" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></label>
+        <label className="jfr-toggle-field">Chaque année<button type="button" role="switch" className="jfr-switch" aria-label="Chaque année" aria-checked={form.is_recurring} onClick={() => setForm({ ...form, is_recurring: !form.is_recurring })}><span /></button></label>
+        <label className="jfr-toggle-field">Jour travaillé<button type="button" role="switch" className="jfr-switch" aria-label="Jour travaillé" aria-checked={form.is_worked} onClick={() => setForm({ ...form, is_worked: !form.is_worked })}><span /></button></label>
+        <label>Majoration personnalisée (%)<input type="number" min="0" max="300" step="1" required value={form.overtime_rate} onChange={e => setForm({ ...form, overtime_rate: e.target.value })} /></label><p className="jfr-caption">Valeur de l’entreprise, pas un taux légal issu de la fiche pays.</p>
+        {editing && <button type="button" className="jfr-link jfr-danger" onClick={() => setDialog('delete')}><Trash2 size={15} /> Supprimer ce jour</button>}
+        {mutationError && <p role="alert">{mutationError}</p>}</fieldset></form>
+    </JoursFeriesDialog>}
+    {dialog === 'delete' && <JoursFeriesDialog title="Supprimer ce jour ?" onClose={closeDialog} busy={busy} footer={<><button className="jfr-button" disabled={busy} onClick={closeDialog}>Garder</button><button className="jfr-button jfr-destructive" disabled={busy} onClick={() => runMutation(() => HolidayService.deleteHoliday(editing.id, selection))}>{busy ? 'Suppression…' : 'Supprimer'}</button></>}><p>{editing.name} sera retiré du calendrier de {register.enterprise.name}. Cette action est définitive.</p>{mutationError && <p role="alert">{mutationError}</p>}</JoursFeriesDialog>}
+    {dialog === 'country' && <JoursFeriesDialog title={`Fiche pays · ${countryName || 'Pays non renseigné'}`} onClose={closeDialog} busy={busy} footer={<><button className="jfr-button" onClick={closeDialog} disabled={busy}>Fermer</button>{isSuperAdmin && plan?.aCreer.length > 0 && <button className="jfr-button" disabled={busy} onClick={importModel}>{busy ? 'Import…' : `Compléter ${year} (${plan.aCreer.length})`}</button>}</>}>
+      <p>Pays lié à {register.enterprise.name} : <strong>{countryName || 'non renseigné'}</strong>. Il se modifie dans la fiche de l’entreprise, pas ici.</p>
+      {!country.fiche && <p>La fiche juridique de ce pays n’est pas disponible. Les jours déjà enregistrés pour ce pays restent visibles, sans les présenter comme juridiquement vérifiés.</p>}
+      {country.fiche && !country.calendrier && <p>La fiche pays existe, mais ne contient pas de calendrier de jours fériés documenté.</p>}
+      {country.calendrier && <><h3>Calendrier rattaché à la fiche</h3><p>{country.calendrier.source}</p><p className="jfr-caption">Référence du modèle existant ; ce raccordement ne constitue pas une nouvelle vérification du texte juridique.</p>
+        {plan?.aCreer.length > 0 && <details><summary>{plan.aCreer.length} dates du modèle non enregistrées en {year}</summary><ul>{plan.aCreer.map(h => <li key={h.date}>{dateFR(h.date, { day: 'numeric', month: 'long' })} · {h.nom}</li>)}</ul><p>Le complément ajoute ces dates au calendrier du pays, partagé par ses entreprises. Les doublons de date sont évités.</p></details>}
+        {country.calendrier.lunaires.length > 0 && <><h3>Dates à confirmer chaque année</h3><p>{country.calendrier.lunaires.map(h => h.nom).join(', ')} : dates annoncées officiellement, jamais calculées ici.</p></>}
+      </>}
+      {country.fiche?.sources?.length > 0 && <details><summary>Sources de la fiche pays</summary><ul>{country.fiche.sources.map(source => <li key={source.cle}>{source.reference} · {source.preuve}{source.url && <> · <a href={source.url} target="_blank" rel="noreferrer">Consulter</a></>}</li>)}</ul></details>}
+      {mutationError && <p role="alert">{mutationError}</p>}
+    </JoursFeriesDialog>}
+  </>
+}
+
+export function CalendrierMois({ year, month, rows, day, onDay }) {
+  const start = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7
+  const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return <div className="jfr-calendar"><div className="jfr-weekdays" aria-hidden="true">{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <span key={i}>{d}</span>)}</div><div className="jfr-days">
+    {Array.from({ length: start }, (_, i) => <span key={`space-${i}`} />)}
+    {Array.from({ length }, (_, i) => {
+      const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`
+      const holidays = rows.filter(row => row.date === date)
+      return <button type="button" key={date} disabled={!holidays.length} data-holiday={holidays.some(h => h.enabled)} aria-pressed={date === day}
+        aria-label={`${dateFR(date, { day: 'numeric', month: 'long', year: 'numeric' })}${holidays.length ? ` : ${holidays.map(h => h.name).join(', ')}` : ''}`} onClick={() => onDay(date)}>{i + 1}</button>
+    })}</div></div>
 }
