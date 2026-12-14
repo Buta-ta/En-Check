@@ -87,12 +87,11 @@ it('les pages réutilisent les mêmes bandeaux et le chargement Absences reste l
   for (const name of ['Pointages']) {
     expect(readFileSync(`src/pages/${name}.jsx`,'utf8')).toContain(`pathname="/${name.toLowerCase()}" placement="bottom"`)
   }
-  /*  Pauses garde la bande du HAUT — c'est l'identité de la page — mais la
-      bande du bas a été retirée à sa demande le 26/11 : « enlève le bandeau
-      motif en bas de l'écran ». Elle fermait la page sur un motif qui
-      n'annonçait plus rien. */
+  // Pauses : le drapeau isolé est remplacé par le cadre bogolan de l'en-tête.
+  // Toujours aucune bande supplémentaire au pied de la page.
   const pauses = readFileSync('src/pages/Pauses.jsx','utf8')
-  expect(pauses).toContain('pathname="/pauses"')
+  expect(pauses).not.toContain('<PageCulturalBand')
+  expect(readFileSync('src/components/PausesAfroTechSections.jsx','utf8')).toContain('data-cultural-motif="bogolan"')
   expect(pauses).not.toContain('placement="bottom"')
   // Employés : le bandeau de motif a été retiré de cette page
   // (demande du fondateur, 08/11 : « enlève le bandeau motif culturel »).
