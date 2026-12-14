@@ -38,9 +38,32 @@ export default function FenetreModale({
   }, [surFermer])
 
   useEffect(() => {
-    const premier = panneau.current?.querySelector('button, input, select, textarea, [tabindex]')
+    // Une modale prend le focus, le conserve et le rend à son déclencheur.
+    const declencheur = document.activeElement
+    const premier = panneau.current?.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])')
     if (premier) premier.focus({ preventScroll: true })
+    return () => {
+      if (declencheur?.isConnected) declencheur.focus({ preventScroll: true })
+    }
   }, [])
+
+  const retenirFocus = (e) => {
+    if (e.key !== 'Tab') return
+    const controles = [...panneau.current.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((element) => !element.hidden && element.getAttribute('aria-hidden') !== 'true'
+      && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden')
+    if (!controles.length) { e.preventDefault(); return }
+    const premier = controles[0]
+    const dernier = controles.at(-1)
+    if (e.shiftKey && (document.activeElement === premier || !panneau.current.contains(document.activeElement))) {
+      e.preventDefault()
+      dernier.focus()
+    } else if (!e.shiftKey && (document.activeElement === dernier || !panneau.current.contains(document.activeElement))) {
+      e.preventDefault()
+      premier.focus()
+    }
+  }
 
   return (
     <div
@@ -53,6 +76,7 @@ export default function FenetreModale({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
+        onKeyDown={retenirFocus}
         ref={panneau}
       >
         <header className="fm-tete">

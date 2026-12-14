@@ -1,4 +1,5 @@
 import { calculerDureeSecondes } from './timezoneUtils'
+import { lundiDeLaSemaine, dimancheDeLaSemaine } from '../lib/cumulSemaineParJour'
 
 // Calendar periods only: each day's overtime still goes through FeatureService.
 export function overtimePeriod(dateStr, mode = 'daily') {
@@ -35,6 +36,30 @@ export function overtimeEmployees(rows) {
     item.days.push(row)
   }
   return [...employees.values()].sort((a, b) => b.overtime - a.overtime)
+}
+
+// Une semaine appartient à un salarié : les heures de deux personnes ne
+// franchissent jamais ensemble son seuil. La couverture vient des dates
+// chargées, pas des jours pointés (un jour sans pointage peut être chargé).
+export function semainesEmploye(jours = [], dates = []) {
+  const groupes = new Map()
+  for (const jour of jours) {
+    const lundi = lundiDeLaSemaine(jour.dateStr)
+    if (!lundi) continue
+    if (!groupes.has(lundi)) groupes.set(lundi, [])
+    groupes.get(lundi).push(jour)
+  }
+  const datesChargees = new Set(dates)
+  return [...groupes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([lundi, lignes]) => {
+    const fin = dimancheDeLaSemaine(lundi)
+    const fournis = [...datesChargees].filter((d) => d >= lundi && d <= fin).length
+    return {
+      debut: lundi, fin, lundi,
+      cumulSemaine: lignes.reduce((s, j) => s + (Number(j.totalSecondes) || 0), 0),
+      partiel: fournis < 7, joursFournis: fournis,
+      jours: [...lignes].sort((a, b) => a.dateStr.localeCompare(b.dateStr)),
+    }
+  })
 }
 
 export function overtimeChart(rows, dates, mode) {

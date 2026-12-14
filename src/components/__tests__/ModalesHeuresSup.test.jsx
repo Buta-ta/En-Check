@@ -5,13 +5,8 @@
 //  Demande du 13/12/2026 : « ces cards doivent devenir des modales, des modales
 //  à ouvrir avec chacun un bouton avec son icône ».
 //
-//  ⚠️ CE QUE CES TESTS TIENNENT, ET QUI N'EST PAS VISUEL :
-//     1. les deux boutons existent, chacun avec SON icône, et un NOM écrit ;
-//     2. la modale porte `role="dialog"` et `aria-modal` — donc le focus est
-//        censé y rester, ce qu'un `<details>` replié ne faisait pas ;
-//     3. le chiffre payé (les heures sup. hebdomadaires) reste VISIBLE sur le
-//        bouton, hors de la modale ;
-//     4. rien n'a été perdu : les textes de la carte sont dans la modale.
+//  Les deux actions ouvrent des dialogues distincts. Un chiffre de paie ne
+//  doit pas être annoncé sans un calcul individuel réellement vérifié.
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { it, expect } from 'vitest'
@@ -39,17 +34,15 @@ it('⏱️ le bouton du calcul porte son icône ET son nom', () => {
   expect(html).toContain('aria-haspopup="dialog"')
 })
 
-it('⚖️ le bouton du décompte porte son icône, son nom, ET le chiffre payé', () => {
+it('⚖️ le bouton du décompte demande un salarié au lieu d’inventer un chiffre payé', () => {
   const html = renderToStaticMarkup(
     <BoutonDecompteHebdo heuresSupp={1200} onClick={() => {}} />,
   )
   expect(html).toContain('<svg')
   expect(html).toContain('Décompte hebdomadaire')
-  /*  ⚠️ CE CHIFFRE EST LA RAISON D'ÊTRE DU BOUTON : c'est la lecture qui est
-      PAYÉE. L'enfermer dans la modale ferait d'un montant une information
-      facultative. On vérifie qu'il est rendu dans une balise forte — donc
-      visible — et non sa valeur, qui appartient au calcul, testé ailleurs. */
-  expect(html).toMatch(/La règle appliquée en paie · <strong>[^<]+<\/strong>/)
+  // Une addition de salariés n'est pas un montant payé en paie.
+  expect(html).toContain('Consulter la semaine d’un employé')
+  expect(html).not.toContain('appliquée en paie')
 })
 
 it('les deux modales sont de vraies boîtes de dialogue', () => {
@@ -86,14 +79,11 @@ it('⚠️ rien n’a été perdu : les textes de la carte sont dans la modale',
 
   const hebdo = renderToStaticMarkup(
     <ModaleDecompteHebdo
-      constat={constat} bareme={bareme} pays="BJ" totalOvertime={4000}
-      surFermer={() => {}}
+      semaine={{ debut: '2026-12-07', fin: '2026-12-13', cumulSemaine: 41428, partiel: true, joursFournis: 1 }}
+      employe={{ first_name: 'Adjoa', last_name: 'Test' }} surFermer={() => {}}
     />,
   )
-  for (const texte of [
-    'compte', 'à la semaine', 'art. 147', '07/12/2026', 'Total',
-    'Écart entre les deux lectures',
-  ]) {
+  for (const texte of ['Adjoa', '07/12/2026', '11 h 30 min 28 s', 'Semaine incomplète', 'ne prouve pas le montant à payer']) {
     expect(hebdo, texte).toContain(texte)
   }
 })
@@ -105,7 +95,7 @@ it('⚠️ le décompte vide le dit, au lieu de montrer un tableau sans ligne', 
       bareme={bareme} pays="BJ" totalOvertime={0} surFermer={() => {}}
     />,
   )
-  expect(html).toContain('il n’y a pas de semaine à examiner')
+  expect(html).toContain('Ouvrez le détail d’un employé')
   expect(html).not.toContain('<table')
 })
 
