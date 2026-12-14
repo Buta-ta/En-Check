@@ -88,15 +88,27 @@ it('les deux bandeaux du tiroir sont du bogolan, pas de l’aso-oke', async () =
   const bas = host.querySelectorAll('dialog .ec-cultural-bottom')
   expect(hauts).toHaveLength(1)
   expect(bas).toHaveLength(1)
-  expect(hauts[0].dataset.culturalMotif).toBe('tiroir-bogolan')
-  expect(bas[0].dataset.culturalMotif, 'le pied aussi').toBe('tiroir-bogolan')
+  /*  ⚠️ LE MOTIF A CHANGÉ LE 14/12, ET CE TEST VERROUILLAIT MON ERREUR.
+      Il exigeait `tiroir-bogolan` — le nom que J'AVAIS donné à l'image envoyée
+      par le fondateur. Mais le bogolan de la maison, celui de Paie, Contrat,
+      Absences et Références, est `bogolan` : `paie-bogolan-haut/bas.webp`.
+      Deux tests disaient donc « c'est le bon tissu » sur une image que
+      personne n'avait choisie pour ça. Un test qui gèle un nom de fichier ne
+      protège pas une charte. */
+  expect(hauts[0].dataset.culturalMotif).toBe('bogolan')
+  expect(bas[0].dataset.culturalMotif, 'le pied aussi').toBe('bogolan')
 
-  /*  ⚠️ Et la feuille : le motif doit servir l'IMAGE fournie, et le pied doit
-      avoir sa hauteur propre. Une hauteur oubliée laisse la règle générique
-      de 32 px reprendre la main — c'est exactement ce qui s'était passé. */
+  /*  ⚠️ Et la feuille : le motif doit mener au VRAI fond de la maison, et le
+      pied doit avoir sa hauteur propre — une hauteur oubliée laisse la règle
+      générique de 32 px reprendre la main, c'est ce qui s'était passé.
+      ⚠️ Les hauteurs suivent le DESSIN (76 et 32), pas un chiffre commode :
+      à 28 px, une tuile du fond bogolan fait 566 px pour un tiroir de 760 et
+      le raccord se voit. */
   const css = readFileSync('src/pages/HeuresSupplementaires.css', 'utf8')
   const cssBandes = readFileSync('src/components/PageCulturalBand.css', 'utf8')
-  expect(cssBandes).toContain("motif='tiroir-bogolan'")
-  expect(cssBandes).toContain('/images/tiroir-regles-bogolan.webp')
-  expect(css).toMatch(/\.ot-drawer > \.ec-cultural-bottom \{[^}]*height: 12px/)
+  expect(cssBandes).toMatch(
+    /\.ec-cultural-band\[data-cultural-motif='bogolan'\] \{[^}]*paie-bogolan-haut\.webp/s,
+  )
+  expect(css).toMatch(/\.ot-drawer > \.ec-cultural-bottom \{[^}]*height: 32px/)
+  expect(css).not.toContain('tiroir-regles-bogolan')
 })

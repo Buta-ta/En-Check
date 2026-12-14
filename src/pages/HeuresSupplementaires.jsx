@@ -242,8 +242,9 @@ export default function HeuresSupplementaires() {
           <span className="ot-plancher-alerte" role="alert">
             <strong>{valeur} % est inférieur au minimum légal de {plancher.valeur} %</strong>
             {plancher.article ? ` (${plancher.article})` : ''}
-            {nomPays ? ` — ${nomPays}` : ''}. Rien ne sera enregistré sous ce
-            seuil ; le calcul et la paie appliquent le minimum.
+            {nomPays ? ` — ${nomPays}` : ''}. Je n’enregistre pas sous ce
+            seuil : la loi l’interdit. Le calcul et la paie appliquent le
+            minimum.
           </span>
         )}
       </span>
@@ -937,10 +938,24 @@ export default function HeuresSupplementaires() {
            (l'entreprise peut aussi choisir de baisser), mais on prévient que
            la valeur du pays sera appliquée à la place. La règle vit dans
            `resoudrePlafondJournalier`, pas ici — un écran ne décide pas du droit. */
+    /*  ⚠️ `null` N'EST PAS UN ZÉRO (14/12/2026).
+        Défaut signalé, capture à l'appui : on change un TAUX, on clique
+        Sauvegarder, et le tiroir répond « Rien n'a été enregistré — plafond
+        journalier ». Or personne n'avait touché au plafond.
+        ⚠️ La cause : `null` est la valeur LÉGITIME du plafond quand
+           l'entreprise laisse celui du pays (le champ dit « laisser vide pour
+           8 h »), et le service la relit telle quelle. `Number(null)` vaut 0,
+           donc mon garde-fou y voyait une saisie de zéro — et refusait une
+           sauvegarde qui n'avait rien à voir avec lui.
+        ⚠️ On ne juge donc QUE ce qu'un humain a tapé : `null`, absent, ou vide
+           veulent dire « plafond du pays », et ça ne bloque rien. */
     if (settingsForm.plafond_journalier_heures !== undefined
+        && settingsForm.plafond_journalier_heures !== null
         && settingsForm.plafond_journalier_heures !== '') {
       const demande = Number(settingsForm.plafond_journalier_heures)
       if (!Number.isFinite(demande) || demande <= 0) {
+        /*  ⚠️ Ici on est sûr qu'une valeur a été TAPÉE (ni null, ni vide) : un
+            zéro explicite reste une faute de saisie, et elle se refuse. */
         setAvisReglages({
           ton: 'refus',
           titre: 'Rien n’a été enregistré — plafond journalier',
@@ -978,6 +993,70 @@ export default function HeuresSupplementaires() {
         return
       }
     }
+    /*  ⚖️ LE PLANCHER LÉGAL SE PRONONCE AU CLIC, PAS APRÈS LA BASE (14/12/2026).
+        Demande du fondateur, mot pour mot :
+          · « quand on baisse le taux (ou remplit un taux) qui est en dessous
+            du taux légal, tu avertis — c'est bien — MAIS NE SAUVEGARDE PAS, et
+            dis à l'utilisateur que tu ne sauvegardes et tu dis la raison » ;
+          · « quand le taux est au-dessus, et que l'utilisateur clique sur
+            sauvegarder, SAUVEGARDE VRAIMENT et informe-le ».
+        ⚠️ Avant, l'écran laissait partir la requête et c'est la base qui
+           refusait (`sous_plancher_legal`). Le résultat était juste, mais le
+           refus arrivait après un aller-retour réseau : un écran qui a déjà la
+           réponse n'a pas à la demander à distance, et une coupure réseau
+           aurait transformé un refus de la loi en « erreur de sauvegarde ».
+        ⚠️ Et la phrase est au PRÉSENT : « je n'enregistre pas », pas « rien ne
+           sera enregistré sous ce seuil » au futur — qui laissait croire que CE
+           clic-ci avait peut-être écrit quelque chose.
+        ⚠️ On ne refuse QUE là où la loi est lue. Pays sans référentiel : aucun
+           plancher, aucun refus, et la valeur passe telle quelle — c'est déjà
+           ce que dit `planchersDuPays`. */
+    if (planchersMajorations) {
+      const CHAMP_PAR_CLE_LOI = {
+        rate_normal: { champ: 'ot-rate_normal', libelle: 'Taux normal' },
+        rate_major: { champ: 'ot-rate_major', libelle: 'Taux majoré' },
+        rate_sunday: { champ: 'ot-rate_sunday', libelle: 'Taux dimanche' },
+        rate_holiday: { champ: 'ot-rate_holiday', libelle: 'Taux jours fériés' },
+      }
+      const sousPlancher = []
+      for (const [cle, cible] of Object.entries(CHAMP_PAR_CLE_LOI)) {
+        const borne = planchersMajorations.plancher(cle)
+        const saisi = settingsForm[cle]
+        if (!borne || saisi === '' || saisi === null || saisi === undefined) continue
+        if (!Number.isFinite(Number(saisi))) continue
+        if (Number(saisi) < borne.valeur) {
+          sousPlancher.push({
+            ...cible,
+            saisi: Number(saisi),
+            plancher: borne.valeur,
+            article: borne.article,
+          })
+        }
+      }
+      if (sousPlancher.length > 0) {
+        const nomPays = paysDeLEntreprise?.country_code || 'la fiche pays'
+        const un = sousPlancher[0]
+        setAvisReglages({
+          ton: 'refus',
+          titre: sousPlancher.length === 1
+            ? `Je n’enregistre pas — ${un.libelle.toLowerCase()} sous le minimum légal`
+            : `Je n’enregistre pas — ${sousPlancher.length} taux sous le minimum légal`,
+          raison: sousPlancher
+            .map((x) => `${x.libelle} : ${x.saisi} % est inférieur au minimum légal de ${x.plancher} %`
+              + (x.article ? ` (${x.article})` : '')
+              + '.')
+            .join(' ')
+            + ` Rien n’a été écrit en base : la loi de ${nomPays} l’interdit,`
+            + ' et ce refus vient d’elle, pas du produit.'
+            + (sousPlancher.length === 1
+              ? ` Passez à ${un.plancher} % ou plus pour enregistrer.`
+              : ''),
+          champ: un.champ,
+        })
+        return
+      }
+    }
+
     if (savingSettings) return
     setSavingSettings(true)
     try {
@@ -1060,9 +1139,15 @@ export default function HeuresSupplementaires() {
       setAvisReglages({
         ton: 'succes',
         titre: `Enregistré à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
+        /*  ⚠️ LE SUCCÈS DIT AUSSI QU'IL N'A RIEN RELEVÉ (14/12/2026).
+            Demande du fondateur : « quand le taux est au-dessus, sauvegarde
+            vraiment et informe-le ». Dire « enregistré » sans dire « tel quel »
+            laisse croire à un relèvement silencieux — l'inverse exact du refus
+            qu'on vient d'opposer au taux trop bas. */
         raison: releves.length > 0
           ? `${enregistres} ${releves.length} taux ont été relevés au plancher légal par le calcul.`
-          : `${enregistres} Le calcul et la paie les appliqueront aux prochains bulletins.`,
+          : `${enregistres} Tous au-dessus du minimum légal : ils sont enregistrés tels quels,`
+            + ' et le calcul comme la paie les appliqueront aux prochains bulletins.',
       })
       setOvertimeSettings({ ...settingsForm })
     } catch {
@@ -1990,7 +2075,7 @@ export default function HeuresSupplementaires() {
               touche à rien. */}
           {avisReglages && (
             <div
-              className={`ot-rules-avis ot-rules-avis--${avisReglages.ton}`}
+              className={`ot-rules-avis ot-rules-avis--${avisReglages.ton}${avisReglages.champ ? ' ot-rules-avis--situe' : ''}`}
               role={avisReglages.ton === 'refus' ? 'alert' : 'status'}
             >
               <span className="ot-rules-avis-titre">{avisReglages.titre}</span>

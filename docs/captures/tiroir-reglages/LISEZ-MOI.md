@@ -51,10 +51,17 @@ L'avis meurt avec la frappe suivante : corriger efface le reproche.
 
 ## 4. Le bandeau du tiroir prend le bogolan
 
-L'image désignée est servie **telle quelle** :
-`public/images/tiroir-regles-bogolan.webp` (1 243 × 46, le fichier fourni, sans
-retouche), répétée à une hauteur de 28 px — la hauteur de la page (40 px)
-mangerait deux champs dans une planche de 720 px. Liseré de 12 px en bas.
+⚠️ **Corrigé le 14/12/2026 — ce paragraphe disait une erreur.** J'avais servi
+l'image envoyée, l'avais nommée « bogolan » et je l'avais annoncée comme le
+bogolan du tiroir. Ce n'était pas le bogolan de la maison : Paie, Contrat,
+Absences et Références portent `paie-bogolan-haut.webp` / `paie-bogolan-bas.webp`,
+et le pied y a **son propre dessin**.
+
+Le tiroir prend donc le motif `bogolan`, partagé, à la hauteur de son dessin :
+**76 px en haut, 32 px en bas**. Ce n'est pas un goût : à 28 px, une tuile du
+fond bogolan fait 566 px pour un tiroir de 760 — le motif se répète une fois et
+quart et la couture se voit. À 76 px, la tuile fait 1 536 px : une seule, aucun
+raccord. L'image mal nommée a été retirée du dépôt.
 
 ⚠️ La page garde son aso-oke : le motif est **forcé** pour ce tiroir, il ne
 change pas l'identité de l'écran.

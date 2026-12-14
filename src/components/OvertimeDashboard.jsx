@@ -125,13 +125,25 @@ export function OvertimeRulesDrawer({ children, onClose, busy }) {
         if (!busy) onClose()
       }}
     >
-      {/*  ═══ LE TIROIR PORTE LE BOGOLAN ═══
+      {/*  ═══ LE TIROIR PORTE LE BOGOLAN DE LA MAISON ═══
           Demande du 13/12/2026, capture à l'appui : le bandeau plat qui ouvre
           les réglages détonnait. Le motif est FORCÉ ici et seulement ici : la
-          page garde son aso-oke, le tiroir prend la toile de la maison. */}
-      <PageCulturalBand pathname="/heures-supplementaires" placement="top" motif="tiroir-bogolan" />
+          page garde son aso-oke, le tiroir prend la toile de la maison.
+          ⚠️ LE 14/12, CE MOTIF N'ÉTAIT TOUJOURS PAS LE BON — et c'était mon
+             erreur, pas celle du fichier : le fondateur avait envoyé une image,
+             je l'avais nommée « bogolan » et posée. Mais le bogolan de la
+             maison, celui que portent Paie, Contrat, Absences et Références,
+             est `paie-bogolan-haut.webp` / `paie-bogolan-bas.webp`. Un nom de
+             fichier n'est pas une charte : les rayures bleues que j'avais
+             posées juraient avec le reste du produit.
+          ⚠️ Et l'échelle compte autant que le dessin : à 28 px, une tuile de
+             ce fichier ne fait que 566 px pour un tiroir de 760 — le raccord se
+             voit. À 76 px (sa hauteur d'origine), elle en fait 1 536 : une
+             seule tuile, aucun raccord, et le pied à 32 px suit la même échelle.
+             Le motif `bogolan` sait déjà faire ça : on lui passe la main. */}
+      <PageCulturalBand pathname="/heures-supplementaires" placement="top" motif="bogolan" />
       {children}
-      <PageCulturalBand pathname="/heures-supplementaires" placement="bottom" motif="tiroir-bogolan" />
+      <PageCulturalBand pathname="/heures-supplementaires" placement="bottom" motif="bogolan" />
     </dialog>
   )
 }
