@@ -1260,13 +1260,15 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(bloc700).not.toContain('--plq-cadre')
     expect(bloc700).not.toContain('sk-topbar-vues')
 
-    // la rangée du bas de l’écran ne mange ni la bande du modèle à poser ni le
-    // dock de l’assistant : le même nombre, 76 px, des deux côtés
+    // La rangée du bas ne mange pas la bande du modèle à poser.
+    // Le dock permanent a été remplacé, sur validation, par les logos de
+    // navigation : aucune hauteur réservée ni ancien décalage mobile à exiger.
     expect(echelle).toContain('.sk-plan-page--postit .sk-touch-bar')
     expect(peau).toContain('bottom: calc(76px + env(safe-area-inset-bottom, 0px));')
     const dock = lire('src/styles/assistantDock.css')
-    expect(dock).toContain('@media (max-width: 820px) and (min-width: 641px)')
-    expect(dock).toContain('bottom: calc(76px + env(safe-area-inset-bottom, 0px));')
+    expect(dock).not.toMatch(/ec-assistant-dock|ec-assistant-space/)
+    expect(dock).toContain('--ec-assistant-keyboard-offset')
+    expect(dock).toContain('--ec-assistant-viewport-height')
 
     // la fenêtre ne se coupe plus par le haut quand la barre d’URL se replie
     expect(echelle).toContain('@supports (height: 100dvh)')
