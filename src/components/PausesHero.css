@@ -1,0 +1,52 @@
+/* Même tissu et pose que les cadres bogolan des pages Équipes/Tâches.
+   Les images se répètent à échelle uniforme, elles ne s'étirent pas. */
+.pauses-v2-hero-bogolan {
+  --pauses-cadre: 18px;
+  box-sizing: border-box;
+  padding: var(--pauses-cadre);
+  margin-bottom: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  background-color: var(--charte-tissu);
+  background-image:
+    url('/images/paie-bogolan-haut.webp'),
+    url('/images/paie-bogolan-haut.webp'),
+    url('/images/bogolan-vertical.webp'),
+    url('/images/bogolan-vertical.webp');
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size: auto var(--pauses-cadre), auto var(--pauses-cadre), var(--pauses-cadre) auto, var(--pauses-cadre) auto;
+  box-shadow: var(--charte-ombre-dure);
+}
+.pauses-v2-hero-bogolan > .pauses-v2-planche {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--charte-espace-3);
+  background: var(--charte-surface);
+}
+.pauses-v2-hero-bogolan .pauses-v2-sceau .pauses-v2-logo-actuel {
+  width: 80%;
+  height: 80%;
+}
+@media (max-width: 650px) {
+  .pauses-v2-hero-bogolan { --pauses-cadre: 12px; }
+  .pauses-v2-hero-bogolan > .pauses-v2-planche { padding: var(--charte-espace-2); }
+}
+@media (max-width: 480px) {
+  .pauses-v2-hero-bogolan .pauses-v2-planche .pauses-v2-brand {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: var(--charte-espace-2);
+  }
+  .pauses-v2-hero-bogolan .pauses-v2-planche .pauses-v2-sceau {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 64px;
+  }
+  .pauses-v2-hero-bogolan .pauses-v2-planche .pauses-v2-marque {
+    flex: 1 1 140px;
+    min-width: 0;
+    padding-right: 0;
+  }
+}

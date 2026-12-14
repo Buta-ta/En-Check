@@ -1,0 +1,56 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": false,
+      "overflow": false,
+      "planning": 1,
+      "logo": true,
+      "cadre": true,
+      "commandes": true
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": true,
+      "overflow": false,
+      "planning": 1,
+      "logo": true,
+      "cadre": true,
+      "commandes": true
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "dark": false,
+      "overflow": false,
+      "planning": 1,
+      "logo": true,
+      "cadre": true,
+      "commandes": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dark": false,
+      "overflow": false,
+      "planning": 1,
+      "logo": true,
+      "cadre": true,
+      "commandes": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "dark": false,
+      "overflow": false,
+      "planning": 1,
+      "logo": true,
+      "cadre": true,
+      "commandes": true
+    }
+  ],
+  "moduleDesactiveMasque": true,
+  "pageErrors": []
+}
