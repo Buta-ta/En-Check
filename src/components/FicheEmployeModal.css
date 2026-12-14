@@ -997,3 +997,86 @@
   border-radius: var(--charte-rayon-pilule);
   background: color-mix(in srgb, var(--charte-succes) 12%, var(--fv-surface-soft));
 }
+
+/* ══════════════════════════════════════════════════════════════════════════════════════
+   ONGLET 8 : PAIE & PAIEMENT — inputs éditables (saisie unique dans la fiche)
+   ══════════════════════════════════════════════════════════════════════════════════════ */
+
+.fiche-v2--postit .fiche-v2-paiement-input {
+  width: 100%;
+  padding: 6px 10px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--fv-input-bg);
+  color: var(--fv-text);
+  font-size: var(--charte-taille-petite);
+  font-weight: 600;
+  box-shadow: var(--charte-ombre-dure);
+  transition: border-color var(--charte-duree) var(--charte-easing),
+    box-shadow var(--charte-duree) var(--charte-easing);
+}
+.fiche-v2--postit .fiche-v2-paiement-input:focus {
+  outline: none;
+  border-color: var(--charte-aplat);
+  box-shadow: inset 0 0 0 1px var(--charte-aplat);
+}
+.fiche-v2--postit .fiche-v2-paiement-input:disabled {
+  opacity: 1;
+  border-color: var(--fv-border);
+  background: var(--charte-sable);
+  color: var(--charte-douce);
+}
+
+/* Pilule de complétude dans l'en-tête (juste avant le bouton de rattachement) */
+.fiche-v2--postit .fiche-v2-completude-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-surface-soft);
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-petite);
+  font-weight: 800;
+  box-shadow: var(--charte-ombre-dure);
+  margin-right: var(--charte-espace-3);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════════════
+   Objectifs de l'année — textarea stylé + exemples cliquables
+   ══════════════════════════════════════════════════════════════════════════════════════ */
+
+.fiche-v2--postit .fiche-v2-objectifs-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--fv-input-bg);
+  color: var(--fv-text);
+  font-size: var(--charte-taille-petite);
+  line-height: 1.5;
+  resize: vertical;
+  box-shadow: var(--charte-ombre-dure);
+  transition: border-color var(--charte-duree) var(--charte-easing),
+    box-shadow var(--charte-duree) var(--charte-easing);
+}
+.fiche-v2--postit .fiche-v2-objectifs-textarea:focus {
+  outline: none;
+  border-color: var(--charte-aplat);
+  box-shadow: inset 0 0 0 1px var(--charte-aplat);
+}
+.fiche-v2--postit .fiche-v2-objectifs-textarea:disabled {
+  opacity: 1;
+  border-color: var(--fv-border);
+  background: var(--charte-sable);
+  color: var(--charte-douce);
+}
+
+.fiche-v2--postit .fiche-v2-objectifs-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+  margin-top: var(--charte-espace-3);
+  align-items: center;
+}

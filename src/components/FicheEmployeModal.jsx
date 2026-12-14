@@ -48,6 +48,7 @@ import './FicheEmployeModal.css'
 import VerificationContrat from './VerificationContrat'
 import BeninSvg from './BeninSvg'
 import EmployeeDocumentsModal from './EmployeeDocumentsModal'
+import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
 
 const DEPARTEMENTS_SUGGERES = [
   'Administration', 'Commercial', 'Comptabilité', 'Direction générale', 'Finance',
@@ -802,6 +803,12 @@ export default function FicheEmployeModal({
             </div>
 
             <div className="fiche-v2-header-actions">
+              {!isCreate && employee?.id && completudePct !== undefined && (
+                <div className="fiche-v2-completude-pill">
+                  <Shield size={14} aria-hidden="true" />
+                  <span>{completudePct}% complet</span>
+                </div>
+              )}
               {/*  Deux boutons, deux métiers : la liaison RÈGLE le rattachement
                   de cette personne ; l'organigramme MONTRE l'entreprise. Le
                   second existait déjà et reste tel quel — la demande du
@@ -2310,9 +2317,37 @@ export default function FicheEmployeModal({
                         onChange={(e) =>
                           setFormData({ ...formData, objectifs_annee: e.target.value })
                         }
-                        rows={3}
+                        rows={4}
+                        className="fiche-v2-objectifs-textarea"
                         placeholder="Ex: Augmenter le CA de 15%, obtenir la certification PMP…"
                       />
+                      {effectiveCanEdit && (
+                        <div className="fiche-v2-objectifs-examples">
+                          <span className="fiche-v2-chip-label">Exemples :</span>
+                          {[
+                            'Augmenter le CA de 15%',
+                            'Obtenir la certification PMP',
+                            'Améliorer la satisfaction client',
+                            'Réduire les délais de traitement',
+                            'Former l’équipe aux nouveaux outils',
+                          ].map((ex, j) => (
+                            <button
+                              key={j}
+                              type="button"
+                              className="fiche-v2-chip-example"
+                              onClick={() => {
+                                const actuel = formData.objectifs_annee || ''
+                                const valeur = actuel
+                                  ? `${actuel}, ${ex}`
+                                  : ex
+                                setFormData({ ...formData, objectifs_annee: valeur })
+                              }}
+                            >
+                              {ex}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2397,39 +2432,88 @@ export default function FicheEmployeModal({
                         <div className="fiche-v2-paiement-grid">
                           <div className="fiche-v2-paiement-item">
                             <span className="fiche-v2-paiement-label">Banque</span>
-                            <span className="fiche-v2-paiement-value">
-                              {formData.banque || 'Non renseignée'}
-                            </span>
+                            <input
+                              type="text"
+                              className="fiche-v2-paiement-input"
+                              disabled={!effectiveCanEdit}
+                              value={formData.banque || ''}
+                              onChange={(e) =>
+                                setFormData({ ...formData, banque: e.target.value })
+                              }
+                              placeholder="Ex: BANK OF AFRICA, Ecobank…"
+                            />
                           </div>
                           <div className="fiche-v2-paiement-item">
                             <span className="fiche-v2-paiement-label">IBAN</span>
-                            <span className="fiche-v2-paiement-value">
-                              {formData.iban || 'Non renseigné'}
-                            </span>
+                            <input
+                              type="text"
+                              className="fiche-v2-paiement-input"
+                              disabled={!effectiveCanEdit}
+                              value={formData.iban || ''}
+                              onChange={(e) => setFormData({ ...formData, iban: e.target.value })}
+                              placeholder="Ex: BJ 01 0203 0405 0607 0809 1011 12Z"
+                            />
                           </div>
                           <div className="fiche-v2-paiement-item">
                             <span className="fiche-v2-paiement-label">BIC / SWIFT</span>
-                            <span className="fiche-v2-paiement-value">
-                              {formData.bic || 'Non renseigné'}
-                            </span>
+                            <input
+                              type="text"
+                              className="fiche-v2-paiement-input"
+                              disabled={!effectiveCanEdit}
+                              value={formData.bic || ''}
+                              onChange={(e) => setFormData({ ...formData, bic: e.target.value })}
+                              placeholder="Ex: AFRIBJJJ"
+                            />
                           </div>
                           <div className="fiche-v2-paiement-item">
                             <span className="fiche-v2-paiement-label">Compte bancaire</span>
-                            <span className="fiche-v2-paiement-value">
-                              {formData.compte_bancaire || 'Non renseigné'}
-                            </span>
+                            <input
+                              type="text"
+                              className="fiche-v2-paiement-input"
+                              disabled={!effectiveCanEdit}
+                              value={formData.compte_bancaire || ''}
+                              onChange={(e) =>
+                                setFormData({ ...formData, compte_bancaire: e.target.value })
+                              }
+                              placeholder="N° de compte bancaire"
+                            />
                           </div>
                           <div className="fiche-v2-paiement-item">
                             <span className="fiche-v2-paiement-label">Opérateur Mobile Money</span>
-                            <span className="fiche-v2-paiement-value">
-                              {formData.mobile_money_operator || 'Non renseigné'}
-                            </span>
+                            <select
+                              className="fiche-v2-paiement-input"
+                              disabled={!effectiveCanEdit}
+                              value={formData.mobile_money_operator || ''}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  mobile_money_operator: e.target.value,
+                                })
+                              }
+                            >
+                              <option value="">Non précisé</option>
+                              <option value="Orange Money">Orange Money</option>
+                              <option value="MTN MoMo">MTN MoMo</option>
+                              <option value="Wave">Wave</option>
+                              <option value="Moov Money">Moov Money</option>
+                              <option value="Free Money">Free Money</option>
+                            </select>
                           </div>
                           <div className="fiche-v2-paiement-item">
                             <span className="fiche-v2-paiement-label">Numéro Mobile Money</span>
-                            <span className="fiche-v2-paiement-value">
-                              {formData.mobile_money_number || 'Non renseigné'}
-                            </span>
+                            <input
+                              type="tel"
+                              className="fiche-v2-paiement-input"
+                              disabled={!effectiveCanEdit}
+                              value={formData.mobile_money_number || ''}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  mobile_money_number: e.target.value,
+                                })
+                              }
+                              placeholder="+229 XX XX XX XX"
+                            />
                           </div>
                         </div>
                         <div className="fiche-v2-paiement-note">
@@ -2448,24 +2532,38 @@ export default function FicheEmployeModal({
                         <div className="fiche-v2-paiement-grid">
                           <div className="fiche-v2-paiement-item">
                             <span className="fiche-v2-paiement-label">Fréquence</span>
-                            <span className="fiche-v2-paiement-value">
-                              {formData.payment_frequency === 'biweekly'
-                                ? 'Bimensuelle'
-                                : formData.payment_frequency === 'weekly'
-                                  ? 'Hebdomadaire'
-                                  : 'Mensuelle'}
-                            </span>
+                            <select
+                              className="fiche-v2-paiement-input"
+                              disabled={!effectiveCanEdit}
+                              value={formData.payment_frequency || 'monthly'}
+                              onChange={(e) =>
+                                setFormData({ ...formData, payment_frequency: e.target.value })
+                              }
+                            >
+                              <option value="monthly">Mensuelle</option>
+                              <option value="biweekly">Bimensuelle</option>
+                              <option value="weekly">Hebdomadaire</option>
+                            </select>
                           </div>
                           <div className="fiche-v2-paiement-item">
                             <span className="fiche-v2-paiement-label">Jour de paiement</span>
-                            <span className="fiche-v2-paiement-value">
-                              {formData.preferred_payment_day || 'Non défini'}
-                            </span>
+                            <input
+                              type="number"
+                              className="fiche-v2-paiement-input"
+                              min="1"
+                              max="31"
+                              disabled={!effectiveCanEdit}
+                              value={formData.preferred_payment_day || ''}
+                              onChange={(e) =>
+                                setFormData({ ...formData, preferred_payment_day: e.target.value })
+                              }
+                              placeholder="28"
+                            />
                           </div>
                         </div>
                         <div className="fiche-v2-paiement-note">
-                          Le rythme de paiement est lu depuis la fiche salarié. Il
-                          s'applique à l'édition des bulletins de paie.
+                          Le rythme de paiement est saisi une fois dans la fiche
+                          salarié. Il s'applique à l'édition des bulletins de paie.
                         </div>
                       </div>
                     </div>
@@ -2609,12 +2707,20 @@ export default function FicheEmployeModal({
       )}
 
       {showDocumentsModal && employee?.id && (
-        <EmployeeDocumentsModal
-          employeeId={employee.id}
+        <EnterpriseHrVaultModal
           enterpriseId={formData.enterprise_id}
-          adminId={employee?.enterprises?.id || formData.enterprise_id || ''}
-          enterpriseCountryCode={codePaysModal || ''}
+          enterpriseName={
+            enterpriseList.find((e) => e.id === formData.enterprise_id)?.name ||
+            employee?.enterprises?.name ||
+            ''
+          }
+          employees={employes}
+          adminId={formData.enterprise_id}
           onClose={() => setShowDocumentsModal(false)}
+          canWrite
+          enterpriseCountryCode={codePaysModal || ''}
+          initialTab="documents"
+          initialEmployeeId={employee.id}
         />
       )}
     </>
