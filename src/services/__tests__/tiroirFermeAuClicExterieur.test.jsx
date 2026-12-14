@@ -109,6 +109,13 @@ it('les deux bandeaux du tiroir sont du bogolan, pas de l’aso-oke', async () =
   expect(cssBandes).toMatch(
     /\.ec-cultural-band\[data-cultural-motif='bogolan'\] \{[^}]*paie-bogolan-haut\.webp/s,
   )
-  expect(css).toMatch(/\.ot-drawer > \.ec-cultural-bottom \{[^}]*height: 32px/)
+  /*  ⚠️ Et l'échelle : `auto 100%` (le motif garde ses proportions) + une
+      répétition en largeur. C'est la règle de la maison, celle de Paie et de
+      Contrat. Le 3ᵉ passage a montré que figer une hauteur en `100% x px`
+      étirait le dessin sur un tiroir large — d'où un bandeau « trop épais ». */
+  expect(css).toMatch(
+    /\.ot-drawer > \.ec-cultural-top \{[^}]*background-size:\s*auto 100%/s,
+  )
+  expect(css).toMatch(/\.ot-drawer > \.ec-cultural-bottom \{[^}]*repeat-x/s)
   expect(css).not.toContain('tiroir-regles-bogolan')
 })
