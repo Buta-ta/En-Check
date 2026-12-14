@@ -1,0 +1,92 @@
+[
+  {
+    "width": 1440,
+    "dark": false,
+    "long": false,
+    "feries": {
+      "width": 1327.671875,
+      "height": 187
+    },
+    "heuresSup": {
+      "width": 1327.671875,
+      "height": 187
+    },
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "width": 1440,
+    "dark": true,
+    "long": false,
+    "feries": {
+      "width": 1327.671875,
+      "height": 187
+    },
+    "heuresSup": {
+      "width": 1327.671875,
+      "height": 187
+    },
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "width": 1024,
+    "dark": false,
+    "long": false,
+    "feries": {
+      "width": 944.125,
+      "height": 187
+    },
+    "heuresSup": {
+      "width": 944.125,
+      "height": 187
+    },
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "dark": false,
+    "long": false,
+    "feries": {
+      "width": 374.390625,
+      "height": 307.671875
+    },
+    "heuresSup": {
+      "width": 374.390625,
+      "height": 282.015625
+    },
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "width": 320,
+    "dark": false,
+    "long": false,
+    "feries": {
+      "width": 307.1875,
+      "height": 325.671875
+    },
+    "heuresSup": {
+      "width": 307.1875,
+      "height": 285.015625
+    },
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "width": 1440,
+    "dark": false,
+    "long": true,
+    "feries": {
+      "width": 1327.671875,
+      "height": 269
+    },
+    "heuresSup": {
+      "width": 1327.671875,
+      "height": 187
+    },
+    "overflow": false,
+    "pageErrors": []
+  }
+]

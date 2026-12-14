@@ -78,3 +78,22 @@ entreprise dans la sidebar ; pas de mode catalogue global sur cette page.
   données fictives et lectures auxiliaires simulées, pas de session authentifiée.
 - Audit charte strict global NON CONFORME ; mêmes statuts que `b701621`.
 - Aucun changement de droits, service, données ou calcul juridique.
+
+## Ajustement demandé — dimensions Heures supplémentaires
+
+Réduire uniquement le bloc informatif validé, sans changer ses informations ni
+son motif. Référence mesurée : `EnTeteBento` sur Heures supplémentaires, largeur
+92,2 % plafonnée à 1400 px (96 % mobile), hauteur habituelle 187 px. Diminuer
+sceau et espacements, garder titre et informations sur un même rang tant que
+l’espace le permet ; hauteur libre si nom long/mobile, sans masquage de contenu.
+Aucun changement métier ni modification de la page Heures supplémentaires.
+
+### Résultat — dimensions
+
+82 tests ciblés verts / 5 fichiers, build et lint ciblé réussis, diff check
+propre. Comparaison Chromium des deux vrais composants : 187 px de haut pour
+les deux à 1440 et 1024, même largeur à moins d’un pixel sur toutes les tailles
+vérifiées. Mobile/nom long : hauteur libre et réduite, aucun texte masqué.
+Clair/sombre, 1024, 390, 320 et nom long sans erreur JS ni débordement.
+Preuves : `docs/captures/feries-dimensions-heures-sup/` ; montage isolé, données
+fictives. Audit strict global NON CONFORME, statuts identiques à `b40b6e5`.
