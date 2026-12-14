@@ -912,21 +912,28 @@
        donc UN motif, plus un raccord de 3 px au bord droit. Le bas, à 12 px,
        retombait sur une tuile de 324 px répétée 2,3 fois : le même fichier,
        mais une autre échelle, donc un autre dessin à l'œil.
-    ⚠️ LA RÈGLE, MAINTENANT : les deux bandes montrent la MÊME image à la MÊME
-       échelle (760 × 28, étirée de 0,4 % — invisible, et sans raccord). Le haut
-       la montre entière, le bas n'en montre que la tranche basse : c'est un
-       liseré découpé dans le même tissu, pas un second motif.
-    ⚠️ `no-repeat` EST VOLONTAIRE : une bande qui se répète trois fois n'est
-       plus un bandeau, c'est un fond. */
+    ⚠️ LA RÈGLE, ET ELLE A CHANGÉ LE 14/12 : le tiroir ne montre plus l'image
+       que j'avais baptisée « bogolan », mais le bogolan DE LA MAISON
+       (`paie-bogolan-haut` / `paie-bogolan-bas`), celui de Paie, Contrat,
+       Absences et Références. Un nom de fichier n'est pas une charte.
+    ⚠️ ET L'ÉCHELLE EST LA MÊME DES DEUX CÔTÉS, à la hauteur du DESSIN :
+       76 px en haut, 32 px en bas. Ce n'est pas une coquetterie de chiffres.
+       À 28 px, une tuile du fond bogolan fait 566 px pour un tiroir de 760 :
+       le motif se répète une fois et quart, et la couture se voit. À 76 px
+       (sa hauteur d'origine), la tuile fait 1 536 px : une seule, aucun
+       raccord. Le pied, lui, a son propre dessin — il n'est pas une tranche
+       du haut — et il suit la même échelle.
+    ⚠️ `no-repeat` EST VOLONTAIRE : une bande qui se répète n'est plus un
+       bandeau, c'est un fond. */
 .ot-drawer > .ec-cultural-top {
-  height: 28px;
-  background-size: 100% 28px;
+  height: 76px;
+  background-size: 100% 76px;
   background-repeat: no-repeat;
   background-position: left top;
 }
 .ot-drawer > .ec-cultural-bottom {
-  height: 12px;
-  background-size: 100% 28px;
+  height: 32px;
+  background-size: 100% 32px;
   background-repeat: no-repeat;
   background-position: left bottom;
 }
@@ -1047,6 +1054,24 @@
   color: var(--ot-text);
   background: var(--ot-lavis);
   border-color: var(--charte-erreur);
+}
+/*  ⚠️ UN REFUS QUI RENVOIE À UN CHAMP SE VOIT SANS DÉFILER (14/12/2026).
+    Défaut signalé, capture à l'appui : le refus tombait en bas du corps,
+    derrière le pied, et le champ coupé au-dessus. On lisait « Rien n'a été
+    enregistré » sans jamais voir de quel chiffre il parlait — et la phrase
+    accusait le plafond alors que l'écran avait refusé un taux.
+    ⚠️ `sticky` et pas `fixed` : l'avis reste DANS le flux (il pousse le pied
+       au lieu de le recouvrir), mais il se colle au bas de la zone visible
+       tant qu'on n'a pas fini de faire défiler. Il ne masque donc jamais le
+       bouton Sauvegarder, et il ne flotte pas par-dessus les champs.
+    ⚠️ Le refus qui ne vise AUCUN champ (aucune entreprise choisie, panne
+       réseau) reste en bas : il n'a pas de ligne à désigner, et le coller
+       n'apprendrait rien. */
+.ot-rules-avis--situe {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-shadow: 0 -6px 12px color-mix(in srgb, var(--ot-text) 12%, transparent);
 }
 .ot-rules-avis--refus .ot-rules-avis-titre {
   color: var(--charte-erreur);
@@ -1735,4 +1760,20 @@
 */
 .ot-avis--entete {
   margin: 0 0 var(--charte-espace-4);
+}
+
+/*  ⚠️ LES BANDES DU TIROIR SUR TÉLÉPHONE — ET POURQUOI CE BLOC EST ICI (14/12/2026).
+    Sur téléphone, le tiroir fait 390 px de large : une tuile de 1 536 px n'en
+    montre qu'un quart. On garde la hauteur du dessin (aucun raccord) et on
+    laisse le débordement hors cadre — `overflow: hidden` sur `.ot-drawer` fait
+    le travail. Baisser la hauteur réintroduirait la couture.
+    ⚠️ Il vit en FIN de feuille et pas à côté des bandes : plusieurs garde-fous
+    lisent « la feuille AVANT le premier `@media` » pour vérifier que le pied du
+    tiroir respire sur écran large. Un bloc glissé au milieu leur coupe la
+    lecture, et le défaut qu'ils surveillent reviendrait sans qu'ils le voient.
+    ⚠️ Une media query valable quelle que soit sa place, mais un test qui lit un
+    fichier, lui, lit dans l'ordre. On range pour la lecture, pas pour le CSS. */
+@media (max-width: 650px) {
+  .ot-drawer > .ec-cultural-top { height: 56px; background-size: 100% 76px; }
+  .ot-drawer > .ec-cultural-bottom { height: 24px; background-size: 100% 32px; }
 }

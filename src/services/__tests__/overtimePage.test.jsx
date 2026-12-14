@@ -613,3 +613,105 @@ it('⚖️ le clavier est LIBRE, et l’alerte rouge dit le plancher', async () 
   expect(host.querySelector('#ot-rate_normal').closest('.ot-champ')
     .querySelector('.ot-plancher-alerte')).toBeNull()
 })
+
+/*  ═══════════════════════════════════════════════════════════════════════════
+    LA CAPTURE DU 14/12/2026, REJOUÉE
+    Le fondateur a changé un TAUX (11), cliqué Sauvegarder, et lu :
+    « Rien n'a été enregistré — plafond journalier ». Personne n'avait touché
+    au plafond. Le plafond valait `null` en base — la valeur légitime pour
+    « laisser vide, on prend celui du pays » — et `Number(null)` vaut 0 : mon
+    garde-fou y voyait une saisie de zéro.
+    Ces deux tests montent l'écran pour de vrai. Un test qui lit le source
+    n'aurait jamais attrapé ça : le source était bien écrit, c'est la valeur
+    qui ne voulait pas dire ce que je croyais.
+    ═══════════════════════════════════════════════════════════════════════════ */
+it('un plafond vide (null) ne bloque pas la sauvegarde d’un taux', async () => {
+  mocks.settings.mockResolvedValue({
+    settings: {
+      rate_normal: 25,
+      rate_major: 50,
+      overtime_major_after_hours: 2,
+      plafond_journalier_heures: null,
+    },
+    provenance: { origine: 'entreprise', motif: 'test' },
+  })
+  await mount()
+  await click('Règles de calcul')
+
+  mocks.save.mockClear()
+  mocks.save.mockResolvedValue({ ok: true, motif: null })
+  await click('Sauvegarder')
+
+  //  ⚠️ C'est la ligne qui échouait : le garde-fou refusait avant l'envoi.
+  expect(mocks.save).toHaveBeenCalledTimes(1)
+  const avis = host.querySelector('.ot-rules-avis')
+  expect(avis, 'un avis doit dire ce qui s’est passé').toBeTruthy()
+  expect(avis.textContent).not.toContain('plafond journalier')
+})
+
+it('sous le plancher légal, le taux n’est PAS envoyé — et le refus dit pourquoi', async () => {
+  mocks.settings.mockResolvedValue({
+    settings: { rate_normal: 25, rate_major: 50, overtime_major_after_hours: 2 },
+    provenance: { origine: 'entreprise', motif: 'test' },
+  })
+  await mount()
+  await click('Règles de calcul')
+
+  const champ = host.querySelector('#ot-rate_normal')
+  const setValeur = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    'value',
+  ).set
+  await act(async () => {
+    setValeur.call(champ, '11')
+    champ.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+  mocks.save.mockClear()
+  await click('Sauvegarder')
+
+  /*  ⚠️ LE CŒUR DE LA DEMANDE : « ne sauvegarde pas, et dis à l'utilisateur
+      que tu ne sauvegardes et tu dis la raison ». La requête ne part donc pas —
+      on ne laisse pas la base refuser ce que l'écran sait déjà. */
+  expect(mocks.save).not.toHaveBeenCalled()
+  const avis = host.querySelector('.ot-rules-avis')
+  expect(avis.textContent).toContain('Je n’enregistre pas')
+  expect(avis.textContent).toContain('11')
+  expect(avis.textContent).toContain('12')
+})
+
+it('au-dessus du plancher, la sauvegarde part vraiment — et le succès le dit', async () => {
+  mocks.settings.mockResolvedValue({
+    settings: {
+      rate_normal: 25,
+      rate_major: 50,
+      overtime_major_after_hours: 2,
+      plafond_journalier_heures: null,
+    },
+    provenance: { origine: 'entreprise', motif: 'test' },
+  })
+  await mount()
+  await click('Règles de calcul')
+
+  const champ = host.querySelector('#ot-rate_normal')
+  const setValeur = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    'value',
+  ).set
+  await act(async () => {
+    setValeur.call(champ, '35')
+    champ.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+  mocks.save.mockClear()
+  mocks.save.mockResolvedValue({ ok: true, motif: null })
+  await click('Sauvegarder')
+
+  expect(mocks.save).toHaveBeenCalledTimes(1)
+  const [, payload] = mocks.save.mock.calls[0]
+  expect(payload.rate_normal).toBe(35)
+  const avis = host.querySelector('.ot-rules-avis')
+  expect(avis.className).toContain('succes')
+  expect(avis.textContent).toContain('Enregistré')
+  expect(avis.textContent).toContain('tels quels')
+})

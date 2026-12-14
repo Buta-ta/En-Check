@@ -82,21 +82,38 @@ describe('3. chaque refus est nommé, et s’efface au clic', () => {
 })
 
 describe('4. les deux bandeaux sont en bogolan', () => {
-  it('le motif du tiroir sert l’image fournie, et le pied aussi', () => {
-    expect(BANDES).toContain("motif='tiroir-bogolan'")
-    expect(BANDES).toContain('/images/tiroir-regles-bogolan.webp')
-    expect(CSS_NU).toMatch(/\.ot-drawer > \.ec-cultural-bottom \{[^}]*height:\s*12px/s)
+  /*  ⚠️ CE QUE CE BLOC VÉRIFIAIT ÉTAIT FAUX, ET IL VALIDAIT MON ERREUR (14/12/2026).
+      Il exigeait `/images/tiroir-regles-bogolan.webp` — l'image que J'AVAIS
+      baptisée « bogolan » parce que le fondateur me l'avait envoyée. Mais le
+      bogolan de la maison, celui de Paie, Contrat, Absences et Références, est
+      `paie-bogolan-haut.webp` / `paie-bogolan-bas.webp`. Un test qui verrouille
+      un nom de fichier ne vérifie pas une charte : il gèle une décision que
+      personne n'a prise.
+      ⚠️ Et l'échelle qu'il exigeait (28 px) était précisément celle qui laissait
+      une couture : une tuile de 566 px pour un tiroir de 760. Le test disait
+      « c'est bon » sur un défaut visible. */
+  it('le tiroir prend le motif bogolan de la maison, pas celui que j’avais nommé', () => {
+    expect(BANDES).toContain("motif='bogolan'")
+    //  La source du motif : le fond de la maison, le même que la page Paie.
+    expect(BANDES).toMatch(
+      /\.ec-cultural-band\[data-cultural-motif='bogolan'\] \{[^}]*paie-bogolan-haut\.webp/s,
+    )
+    //  Le pied a son propre dessin : il n'est pas une tranche du haut.
+    expect(BANDES).toMatch(
+      /\.ec-cultural-band\[data-cultural-motif='bogolan'\]\.ec-cultural-bottom \{[^}]*paie-bogolan-bas\.webp/s,
+    )
+    //  ⚠️ Et le tiroir ne porte plus le fichier au mauvais nom.
+    expect(CSS_NU).not.toContain('tiroir-regles-bogolan')
   })
 
-  it('les deux bandes montrent la même image à la même échelle, sans raccord', () => {
-    /*  ⚠️ LA PREUVE QUE J'AI APPRISE À FAIRE, ET QUE JE N'AVAIS PAS FAITE.
-        Affirmer « j'ai posé le bogolan » ne prouve rien : la première fois,
-        l'image était posée et le raccord se voyait quand même (tuile de 757 px
-        pour un tiroir de 760), et le pied répétait le motif 2,3 fois à une
-        autre échelle. On lit donc les DEUX blocs et on compare.
-        ⚠️ Si un jour le tiroir change de largeur, ce test ne casse pas : il
-        n'exige pas 760 px, il exige que les deux bandes partagent la MÊME
-        échelle et qu'aucune ne se répète. */
+  it('les deux bandes suivent la hauteur du DESSIN, donc ne se répètent jamais', () => {
+    /*  ⚠️ LA MESURE, PAS LA CONVENTION. Le fond bogolan mesure 1536 × 76.
+        Servi à 100 % de sa hauteur (76 px), une tuile fait 1536 px de large :
+        pour un tiroir de 760, elle n'est jamais répétée, donc aucun raccord.
+        À 28 px, la tuile tombe à 566 px et le motif se répète 1,34 fois.
+        ⚠️ Le test ne fige pas « 76 » par goût : il vérifie que la hauteur
+        demandée est celle qui rend la tuile plus large que le tiroir. Si
+        l'image change, c'est ce rapport qu'il faut revérifier. */
     const bloc = (sel) => {
       const i = CSS_NU.indexOf(sel + ' {')
       expect(i, sel + ' est introuvable').toBeGreaterThan(-1)
@@ -104,8 +121,19 @@ describe('4. les deux bandeaux sont en bogolan', () => {
     }
     const haut = bloc('.ot-drawer > .ec-cultural-top')
     const bas = bloc('.ot-drawer > .ec-cultural-bottom')
-    expect(haut).toContain('background-size: 100% 28px')
-    expect(bas, 'le pied partage l’échelle du haut').toContain('background-size: 100% 28px')
+    const hauteurHaut = Number((haut.match(/height:\s*(\d+)px/) || [])[1])
+    const hauteurBas = Number((bas.match(/height:\s*(\d+)px/) || [])[1])
+
+    //  Le dessin : 1536 × 76 en haut, 1536 × 32 en bas.
+    const tuile = (hauteur, largeurImage = 1536, hauteurImage = 76) =>
+      (largeurImage * hauteur) / hauteurImage
+    const largeurTiroir = 760
+    expect(tuile(hauteurHaut)).toBeGreaterThan(largeurTiroir)
+    expect(tuile(hauteurBas, 1536, 32)).toBeGreaterThan(largeurTiroir)
+
+    //  Et chaque bande sert l'image à SA hauteur : ni étirée, ni écrasée.
+    expect(haut).toContain(`background-size: 100% ${hauteurHaut}px`)
+    expect(bas).toContain(`background-size: 100% ${hauteurBas}px`)
     expect(haut).toContain('background-repeat: no-repeat')
     expect(bas).toContain('background-repeat: no-repeat')
   })
@@ -162,5 +190,83 @@ describe('6. un pays non lu n’est pas décrit comme un pays sans taux', () => 
         Les deux phrases n'engagent pas la même chose. */
     expect(PAGE_NU).not.toContain('ce pays ne fixe pas de taux')
     expect(PAGE_NU).toContain('non établies')
+  })
+})
+
+/*  ═══════════════════════════════════════════════════════════════════════════
+    7. CE QUE LE CLIC FAIT VRAIMENT (14/12/2026)
+    Défaut signalé, capture à l'appui : on change un TAUX, on clique
+    Sauvegarder, et le tiroir répond « Rien n'a été enregistré — plafond
+    journalier ». Personne n'avait touché au plafond.
+    Trois règles du fondateur, mot pour mot :
+      · sous le plancher → j'avertis ET je ne sauvegarde pas, en disant pourquoi ;
+      · au-dessus → je sauvegarde vraiment, et je le dis ;
+      · un plafond vide (« laisser vide pour 8 h ») ne bloque rien.
+    ═══════════════════════════════════════════════════════════════════════════ */
+describe('7. le clic fait ce qu’il dit', () => {
+  const CORPS = (() => {
+    const i = PAGE_NU.indexOf('const handleSaveSettings = async () => {')
+    expect(i, 'handleSaveSettings introuvable').toBeGreaterThan(-1)
+    /*  Jusqu'au `try {` : ce qui est décidé AVANT d'écrire en base. */
+    return PAGE_NU.slice(i, PAGE_NU.indexOf('setSavingSettings(true)', i))
+  })()
+
+  it('sous le plancher, le refus est prononcé AVANT la base — et parle au présent', () => {
+    /*  ⚠️ Avant, la requête partait et c'est la base qui refusait. Le résultat
+        était juste, mais un écran qui a déjà la réponse n'a pas à la demander
+        à distance : une coupure réseau aurait transformé un refus de la loi en
+        « erreur de sauvegarde ».
+        ⚠️ Et « Je n'enregistre pas » est au PRÉSENT : « rien ne sera
+        enregistré sous ce seuil » laissait croire que CE clic avait peut-être
+        écrit quelque chose. */
+    expect(CORPS).toContain('Je n’enregistre pas')
+    expect(CORPS).toContain('Rien n’a été écrit en base')
+    //  La comparaison au plancher, champ par champ, depuis la fiche pays.
+    expect(CORPS).toContain('planchersMajorations.plancher(cle)')
+    expect(CORPS).toContain('sousPlancher.push')
+  })
+
+  it('le refus de plancher est un refus, pas une alerte : rien ne part en base', () => {
+    /*  ⚠️ Le `return` est la preuve : après un refus, on ne descend pas vers
+        `saveOvertimeSettings`. On vérifie l'ordre, pas la présence. */
+    const iRefus = CORPS.indexOf('sousPlancher.push')
+    const iRetour = CORPS.indexOf('return', CORPS.indexOf('if (sousPlancher.length > 0)'))
+    const iLoi = CORPS.indexOf('setAvisReglages', iRefus)
+    expect(iRetour).toBeGreaterThan(iLoi)
+  })
+
+  it('un plafond vide (null) n’est pas un zéro, et ne bloque plus une sauvegarde de taux', () => {
+    /*  ⚠️ LE BUG EXACT DE LA CAPTURE. `null` est la valeur légitime du plafond
+        quand l'entreprise laisse celui du pays. `Number(null)` vaut 0 : le
+        garde-fou y voyait une saisie de zéro et refusait une sauvegarde qui
+        n'avait rien à voir avec lui. */
+    const iPlafond = CORPS.indexOf("settingsForm.plafond_journalier_heures !== undefined")
+    expect(iPlafond, 'le garde-fou du plafond a disparu').toBeGreaterThan(-1)
+    const condition = CORPS.slice(iPlafond, CORPS.indexOf('{', iPlafond))
+    expect(condition, '`null` doit sortir de la condition avant `Number()`')
+      .toContain('settingsForm.plafond_journalier_heures !== null')
+  })
+
+  it('au-dessus du plancher, la sauvegarde est appelée — et le succès dit « tels quels »', () => {
+    expect(PAGE_NU).toContain('FeatureService.saveOvertimeSettings')
+    /*  ⚠️ « Enregistré » seul ne dit pas si un taux a été relevé. Le succès
+        sépare donc les deux cas : relevé au plancher, ou passé tel quel. */
+    expect(PAGE_NU).toContain('Tous au-dessus du minimum légal')
+    expect(PAGE_NU).toContain("ton: 'succes'")
+  })
+
+  it('l’alerte sous le champ parle au présent, elle aussi', () => {
+    expect(PAGE_NU).toContain('Je n’enregistre pas sous ce')
+    expect(PAGE_NU).not.toContain('Rien ne sera enregistré sous ce')
+  })
+
+  it('un refus qui désigne un champ se colle en bas de la zone visible', () => {
+    /*  ⚠️ Défaut de la capture : le refus tombait derrière le pied, le champ
+        coupé au-dessus. On ne lisait pas de quel chiffre il parlait.
+        ⚠️ `sticky` et pas `fixed` : l'avis reste dans le flux, pousse le pied
+        au lieu de le recouvrir — et ne masque jamais « Sauvegarder ». */
+    expect(PAGE_NU).toContain("avisReglages.champ ? ' ot-rules-avis--situe'")
+    expect(CSS_NU).toMatch(/\.ot-rules-avis--situe\s*\{[^}]*position:\s*sticky/s)
+    expect(CSS_NU).toMatch(/\.ot-rules-avis--situe\s*\{[^}]*bottom:\s*0/s)
   })
 })

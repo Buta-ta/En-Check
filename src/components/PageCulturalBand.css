@@ -15,19 +15,16 @@
 
 .ec-cultural-band[data-cultural-motif='aso-oke'] { background-image: url('/images/heures-aso-oke.svg'); }
 
-/*  ═══ LE BANDEAU DU TIROIR DES RÈGLES — LE BOGOLAN DE LA CAPTURE ═══
-    Le fondateur a désigné cette image le 13/12/2026 (« remplace ce bandeau
-    motif de la modal par le bandeau bogolan »). Elle est donc servie TELLE
-    QUELLE, sans retouche : `tiroir-regles-bogolan.webp` est son fichier, et
-    aucun autre écran ne l'utilise — la page Paie garde le sien, qui est un
-    autre dessin.
-    ⚠️ Elle n'a pas de variante « bas ». Une bande de pied qui inverserait le
-       motif se lirait comme un second dessin ; le tiroir garde donc le même,
-       simplement plus court. */
-.ec-cultural-band[data-cultural-motif='tiroir-bogolan'] {
-  background-image: url('/images/tiroir-regles-bogolan.webp');
-  background-color: var(--charte-tissu);
-}
+/*  ⚠️ LE MOTIF `tiroir-bogolan` EST MORT LE 14/12/2026 — ET C'EST UNE BONNE
+    NOUVELLE. Le fondateur avait désigné une image le 13/12 (« remplace ce
+    bandeau par le bandeau bogolan ») ; je l'avais servie et nommée
+    `tiroir-bogolan`. Mais ce n'était pas le bogolan de la maison : celui de
+    Paie, Contrat, Absences et Références, c'est le motif `bogolan`
+    (`paie-bogolan-haut.webp` / `paie-bogolan-bas.webp`), avec son pied qui a
+    son propre dessin.
+    ⚠️ Un nom de fichier n'est pas une charte. Le tiroir prend donc `bogolan`,
+    comme les autres, et l'image mal nommée part avec la règle qui la servait. */
+
 /*  ⚠️ LA BANDE DU BAS AUSSI, ET C'EST UN DÉFAUT CORRIGÉ (13/12/2026).
     Le fondateur a redemandé le bogolan le lendemain de la première pose : la
     capture qu'il a envoyée montrait encore l'aso-oke EN BAS du tiroir. Il
