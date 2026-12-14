@@ -23,7 +23,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
-import EnCheckBrandMark from './EnCheckBrandMark'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import PhotoSignee from './PhotoSignee'
 import { AdinkraWatermarkSvg, KenteWovenTapestrySvg, WovenKenteBadgeSvg } from './AfroCulturalSvg'
 import {
@@ -183,7 +183,7 @@ export function PausesCulturalHero({
             </button>
           )}
           <div className="pauses-v2-sceau">
-            <EnCheckBrandMark size={72} className="pauses-v2-logo-actuel" />
+            <EnCheckSearchTrigger size={72} markClassName="pauses-v2-logo-actuel" />
           </div>
           <div
             className="pauses-v2-marque"

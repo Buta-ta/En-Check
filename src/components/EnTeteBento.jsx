@@ -28,7 +28,7 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Download } from 'lucide-react'
 import PageCulturalBand from './PageCulturalBand'
-import EnCheckBrandMark from './EnCheckBrandMark'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import DrapeauPays from './paie/DrapeauPays'
 import PastilleEntreprise from './paie/PastilleEntreprise'
 import './EnTeteBento.css'
@@ -84,7 +84,7 @@ export default function EnTeteBento({
           </button>
 
           <span className="eb-marque">
-            <EnCheckBrandMark size={44} />
+            <EnCheckSearchTrigger size={44} />
           </span>
 
           <div className="eb-titre">

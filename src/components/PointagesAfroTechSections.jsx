@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react'
 import EnCheckBrandMark from './EnCheckBrandMark'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import PhotoSignee from './PhotoSignee'
 import {
   AdinkraWatermarkSvg,
@@ -230,7 +231,7 @@ export function PointagesCulturalHero({
               <ArrowLeft size={17} />
             </button>
           )}
-          <EnCheckBrandMark size={44} />
+          <EnCheckSearchTrigger size={44} />
           <div className="pointages-cultural-copy">
             <strong>En-Check · Pointages</strong>
             <span>On gère ! · Analyse 24h, plannings, pauses en direct, GPS & reco faciale</span>

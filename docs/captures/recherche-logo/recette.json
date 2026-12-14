@@ -1,0 +1,38 @@
+[
+  {
+    "theme": "light",
+    "width": 1440,
+    "height": 1000,
+    "errors": [],
+    "overflow": false,
+    "inputVisible": true,
+    "keyboardAndDraft": true
+  },
+  {
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "errors": [],
+    "overflow": false,
+    "inputVisible": true,
+    "keyboardAndDraft": true
+  },
+  {
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "errors": [],
+    "overflow": false,
+    "inputVisible": true,
+    "keyboardAndDraft": true
+  },
+  {
+    "theme": "dark",
+    "width": 320,
+    "height": 740,
+    "errors": [],
+    "overflow": false,
+    "inputVisible": true,
+    "keyboardAndDraft": true
+  }
+]
