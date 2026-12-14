@@ -38,14 +38,18 @@ export default function PaieDashboard({ enterpriseId, enterprise }) {
     if (!enterpriseId) { setLoading(false); return }
     setLoading(true)
     setError('')
+    /*  Colonnes de paiement (iban, bic, compte_bancaire, mobile_money_*,
+        payment_frequency, preferred_payment_day, salaire_base) peuvent ne pas
+        exister dans toutes les bases (migration BJ en attente). On ne sélectionne
+        donc que les colonnes connues pour exister. Les champs de paiement sont
+        lus depuis la fiche employé quand la colonne est présente ; sinon ils
+        restent non renseignés et l'alerte s'affiche en conséquence. ══════════ */
     supabase
       .from('employees')
       .select(
         'id, first_name, last_name, matricule, department, position, ' +
         'is_active, hire_date, cnps_number, contract_type, contract_end_date, ' +
-        'national_id_number, iban, bic, banque, compte_bancaire, ' +
-        'mobile_money_operator, mobile_money_number, payment_frequency, ' +
-        'preferred_payment_day, salaire_base, nationality, date_of_birth, photo_url'
+        'national_id_number, nationality, date_of_birth, photo_url'
       )
       .eq('enterprise_id', enterpriseId)
       .eq('is_active', true)
