@@ -15,15 +15,18 @@ import {
   Clock,
   Hash,
   Heart,
+  AlertTriangle,
   Layers,
   Link2,
   Mail,
   MapPin,
   Network,
   Phone,
+  Plus,
   QrCode,
   Radio,
   Shield,
+  Tag,
   User,
   UserPlus,
   X,
@@ -44,6 +47,7 @@ import '../pages/PointagesAfroTech.css'
 import './FicheEmployeModal.css'
 import VerificationContrat from './VerificationContrat'
 import BeninSvg from './BeninSvg'
+import EmployeeDocumentsModal from './EmployeeDocumentsModal'
 
 const DEPARTEMENTS_SUGGERES = [
   'Administration', 'Commercial', 'Comptabilité', 'Direction générale', 'Finance',
@@ -115,6 +119,7 @@ export default function FicheEmployeModal({
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
+  const [showDocumentsModal, setShowDocumentsModal] = useState(false)
   //  ⚠️ LE BOUTON ORGANIGRAMME NE DOIT JAMAIS DISPARAÎTRE.
   //  Trois pages sur quatre (Pointages, Pauses, fiche 360°) n'ouvrent pas
   //  l'organigramme : elles ne passent pas `onOpenOrganigramme`. Le bouton
@@ -174,6 +179,19 @@ export default function FicheEmployeModal({
       (isCreate ? new Date().toISOString().split('T')[0] : ''),
     contract_type: employee?.contract_type || (isCreate ? 'CDI' : ''),
     contract_end_date: employee?.contract_end_date || '',
+    /* ═══ NOUVEAUX CHAMPS — Parcours salarié (pays-indépendants) ═══ */
+    iban: employee?.iban || '',
+    bic: employee?.bic || '',
+    banque: employee?.banque || '',
+    compte_bancaire: employee?.compte_bancaire || '',
+    mobile_money_operator: employee?.mobile_money_operator || '',
+    mobile_money_number: employee?.mobile_money_number || '',
+    competences: employee?.competences || [],
+    certifications: employee?.certifications || [],
+    formations: employee?.formations || [],
+    historique_pro: employee?.historique_pro || [],
+    objectifs_annee: employee?.objectifs_annee || '',
+    /* ═══ FIN NOUVEAUX CHAMPS ═══ */
     /*  ⚖️ ROUGE 4 — L'ESSAI, ENFIN SAISISSABLE.
         `controlerEssai` savait déjà confronter une durée d'essai à l'article
         21 du Code (15 jours / 1 mois / 3 mois selon la catégorie), mais la
@@ -212,6 +230,15 @@ export default function FicheEmployeModal({
     date_signature: employee?.date_signature || '',
     lieu_signature: employee?.lieu_signature || '',
     statut_signature: employee?.statut_signature || '',
+    /* ═══ NOUVEAUX CHAMPS — Documents & Paiement ═══ */
+    contrat_signe_url: employee?.contrat_signe_url || '',
+    cni_url: employee?.cni_url || '',
+    diplomes_url: employee?.diplomes_url || '',
+    payment_frequency: employee?.payment_frequency || 'monthly',
+    preferred_payment_day: employee?.preferred_payment_day
+      ? String(employee.preferred_payment_day)
+      : '',
+    /* ═══ FIN NOUVEAUX CHAMPS ═══ */
   }))
 
   //  ⚠️ LE PAYS DE L'ENTREPRISE DU SALARIÉ, pas « le Bénin ».
@@ -342,6 +369,27 @@ export default function FicheEmployeModal({
           date_signature: data.date_signature || '',
           lieu_signature: data.lieu_signature || '',
           statut_signature: data.statut_signature || '',
+          /* ═══ NOUVEAUX CHAMPS — Documents & Paiement ═══ */
+          contrat_signe_url: data.contrat_signe_url || '',
+          cni_url: data.cni_url || '',
+          diplomes_url: data.diplomes_url || '',
+          payment_frequency: data.payment_frequency || 'monthly',
+          preferred_payment_day: data.preferred_payment_day
+            ? String(data.preferred_payment_day)
+            : '',
+          /* ═══ NOUVEAUX CHAMPS — Parcours salarié ═══ */
+          iban: data.iban || '',
+          bic: data.bic || '',
+          banque: data.banque || '',
+          compte_bancaire: data.compte_bancaire || '',
+          mobile_money_operator: data.mobile_money_operator || '',
+          mobile_money_number: data.mobile_money_number || '',
+          competences: Array.isArray(data.competences) ? data.competences : [],
+          certifications: Array.isArray(data.certifications) ? data.certifications : [],
+          formations: Array.isArray(data.formations) ? data.formations : [],
+          historique_pro: Array.isArray(data.historique_pro) ? data.historique_pro : [],
+          objectifs_annee: data.objectifs_annee || '',
+          /* ═══ FIN NOUVEAUX CHAMPS ═══ */
         }))
       })
       .catch(() => null)
@@ -432,6 +480,43 @@ export default function FicheEmployeModal({
     employee?.enterprises ||
     null
   const enterpriseName = resolvedEnterprise?.name || 'Entreprise En-Check'
+
+  /* ═══ CALCUL DE COMPLETUDE ═══
+     Pourcentage de remplissage des champs clés nécessaires à la paie.
+     Aucun champ n'est inventé : on vérifie ce qui est déjà saisi. ══════════ */
+  const compleChamps = [
+    { cle: 'first_name', label: 'Prénom', obligatoire: true },
+    { cle: 'last_name', label: 'Nom', obligatoire: true },
+    { cle: 'date_of_birth', label: 'Date de naissance', obligatoire: true },
+    { cle: 'nationality', label: 'Nationalité', obligatoire: true },
+    { cle: 'hire_date', label: 'Date d\'embauche', obligatoire: true },
+    { cle: 'contract_type', label: 'Type de contrat', obligatoire: true },
+    { cle: 'cnps_number', label: 'N° CNPS', obligatoire: isBJ },
+    { cle: 'iban', label: 'IBAN / Compte bancaire', obligatoire: false },
+    { cle: 'mobile_money_number', label: 'Numéro Mobile Money', obligatoire: false },
+    { cle: 'salaire_base', label: 'Salaire de base', obligatoire: isBJ },
+  ]
+  const remplis = compleChamps.filter((c) => {
+    const v = formData[c.cle]
+    if (c.cle === 'iban' || c.cle === 'mobile_money_number') {
+      return Boolean(formData.iban || formData.mobile_money_number)
+    }
+    return Boolean(v && String(v).trim() !== '')
+  }).length
+  const total = compleChamps.length
+  const completudePct = total > 0 ? Math.round((remplis / total) * 100) : 0
+
+  const missingFields = compleChamps
+    .filter((c) => {
+      if (c.cle === 'iban' || c.cle === 'mobile_money_number') {
+        return !formData.iban && !formData.mobile_money_number
+      }
+      return !formData[c.cle] || String(formData[c.cle]).trim() === ''
+    })
+    .map((c) => ({
+      label: c.label,
+      where: c.obligatoire ? 'Obligatoire' : 'Recommandé',
+    }))
 
   /*  L'organigramme : la page le fait quand elle sait, la fiche s'en charge
       sinon. Un seul point d'entrée, deux implémentations — jamais zéro. */
@@ -525,6 +610,16 @@ export default function FicheEmployeModal({
         classification: formData.classification || null,
         cnps_number: formData.cnps_number.trim() || null,
         tax_id_number: formData.tax_id_number.trim() || null,
+        /* ═══ NOUVEAUX CHAMPS — Documents & Paiement ═══ */
+        contrat_signe_url: formData.contrat_signe_url || null,
+        cni_url: formData.cni_url || null,
+        diplomes_url: formData.diplomes_url || null,
+        payment_frequency: formData.payment_frequency || null,
+        preferred_payment_day:
+          formData.preferred_payment_day === '' ||
+          formData.preferred_payment_day == null
+            ? null
+            : parseInt(formData.preferred_payment_day, 10) || null,
         updated_at: new Date().toISOString(),
       }
 
@@ -888,6 +983,46 @@ export default function FicheEmployeModal({
                       </button>
                     </>
                   )}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'competences'}
+                    className={`fiche-v2-tab-btn${activeTab === 'competences' ? ' is-active' : ''}`}
+                    onClick={() => setActiveTab('competences')}
+                  >
+                    <Award size={14} aria-hidden="true" />
+                    6. Compétences & Carrière
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'documents'}
+                    className={`fiche-v2-tab-btn${activeTab === 'documents' ? ' is-active' : ''}`}
+                    onClick={() => setActiveTab('documents')}
+                  >
+                    <FileText size={14} aria-hidden="true" />
+                    7. Documents
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'paie_paiement'}
+                    className={`fiche-v2-tab-btn${activeTab === 'paie_paiement' ? ' is-active' : ''}`}
+                    onClick={() => setActiveTab('paie_paiement')}
+                  >
+                    <CreditCard size={14} aria-hidden="true" />
+                    8. Paie & Paiement
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'completude'}
+                    className={`fiche-v2-tab-btn${activeTab === 'completude' ? ' is-active' : ''}`}
+                    onClick={() => setActiveTab('completude')}
+                  >
+                    <Shield size={14} aria-hidden="true" />
+                    9. Complétude & Pré-paie
+                  </button>
                 </div>
 
                 {/* ONGLET 1 : IDENTITÉ & ACCÈS */}
@@ -1874,6 +2009,524 @@ export default function FicheEmployeModal({
                   </div>
                 )}
 
+                {/* ═══ ONGLET 6 : COMPÉTENCES & CARRIÈRE ═══ */}
+                {activeTab === 'competences' && (
+                  <div className="fiche-v2-grid">
+                    {/* Compétences */}
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-field-header">
+                        <Award size={13} />
+                        <span>Compétences maîtrisées</span>
+                      </div>
+                      <div className="fiche-v2-chip-list">
+                        {(Array.isArray(formData.competences) ? formData.competences : []).map((c, i) => (
+                          <span key={i} className="fiche-v2-chip">
+                            {c}
+                            <button
+                              type="button"
+                              className="fiche-v2-chip-remove"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setFormData({
+                                  ...formData,
+                                  competences: formData.competences.filter((_, j) => j !== i),
+                                })
+                              }}
+                              aria-label={`Retirer ${c}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                        {effectiveCanEdit && (
+                          <div className="fiche-v2-chip-add">
+                            <input
+                              type="text"
+                              className="fiche-v2-chip-input"
+                              placeholder="Ajouter une compétence…"
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  const val = e.currentTarget.value.trim()
+                                  if (val && !formData.competences.includes(val)) {
+                                    setFormData({
+                                      ...formData,
+                                      competences: [...formData.competences, val],
+                                    })
+                                  }
+                                  e.currentTarget.value = ''
+                                }
+                              }}
+                            />
+                            <div className="fiche-v2-chip-examples">
+                              <span className="fiche-v2-chip-label">Exemples :</span>
+                              {['Gestion de projet', 'Négociation', 'Analyse de données', 'Leadership', 'Service client', 'Informatique'].map((ex, j) => (
+                                <button
+                                  key={j}
+                                  type="button"
+                                  className="fiche-v2-chip-example"
+                                  onClick={() => {
+                                    if (!formData.competences.includes(ex)) {
+                                      setFormData({
+                                        ...formData,
+                                        competences: [...formData.competences, ex],
+                                      })
+                                    }
+                                  }}
+                                >
+                                  {ex}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Certifications */}
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-field-header">
+                        <Award size={13} />
+                        <span>Certifications</span>
+                      </div>
+                      <div className="fiche-v2-chip-list">
+                        {(Array.isArray(formData.certifications) ? formData.certifications : []).map((c, i) => (
+                          <span key={i} className="fiche-v2-chip">
+                            {c}
+                            <button
+                              type="button"
+                              className="fiche-v2-chip-remove"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setFormData({
+                                  ...formData,
+                                  certifications: formData.certifications.filter((_, j) => j !== i),
+                                })
+                              }}
+                              aria-label={`Retirer ${c}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                        {effectiveCanEdit && (
+                          <div className="fiche-v2-chip-add">
+                            <input
+                              type="text"
+                              className="fiche-v2-chip-input"
+                              placeholder="Ajouter une certification…"
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  const val = e.currentTarget.value.trim()
+                                  if (val && !formData.certifications.includes(val)) {
+                                    setFormData({
+                                      ...formData,
+                                      certifications: [...formData.certifications, val],
+                                    })
+                                  }
+                                  e.currentTarget.value = ''
+                                }
+                              }}
+                            />
+                            <div className="fiche-v2-chip-examples">
+                              <span className="fiche-v2-chip-label">Exemples :</span>
+                              {['PMP', 'Scrum Master', 'Premiers secours', 'English B2', 'Microsoft Office', 'Comptabilité'].map((ex, j) => (
+                                <button
+                                  key={j}
+                                  type="button"
+                                  className="fiche-v2-chip-example"
+                                  onClick={() => {
+                                    if (!formData.certifications.includes(ex)) {
+                                      setFormData({
+                                        ...formData,
+                                        certifications: [...formData.certifications, ex],
+                                      })
+                                    }
+                                  }}
+                                >
+                                  {ex}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Formations */}
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-field-header">
+                        <FileText size={13} />
+                        <span>Formations suivies</span>
+                      </div>
+                      <div className="fiche-v2-chip-list">
+                        {(Array.isArray(formData.formations) ? formData.formations : []).map((c, i) => (
+                          <span key={i} className="fiche-v2-chip">
+                            {c}
+                            <button
+                              type="button"
+                              className="fiche-v2-chip-remove"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setFormData({
+                                  ...formData,
+                                  formations: formData.formations.filter((_, j) => j !== i),
+                                })
+                              }}
+                              aria-label={`Retirer ${c}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                        {effectiveCanEdit && (
+                          <div className="fiche-v2-chip-add">
+                            <input
+                              type="text"
+                              className="fiche-v2-chip-input"
+                              placeholder="Ajouter une formation…"
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  const val = e.currentTarget.value.trim()
+                                  if (val && !formData.formations.includes(val)) {
+                                    setFormData({
+                                      ...formData,
+                                      formations: [...formData.formations, val],
+                                    })
+                                  }
+                                  e.currentTarget.value = ''
+                                }
+                              }}
+                            />
+                            <div className="fiche-v2-chip-examples">
+                              <span className="fiche-v2-chip-label">Exemples :</span>
+                              {['Excel avancé', 'Management d\'équipe', 'Sécurité au travail', 'Langues étrangères', 'Informatique bureautique'].map((ex, j) => (
+                                <button
+                                  key={j}
+                                  type="button"
+                                  className="fiche-v2-chip-example"
+                                  onClick={() => {
+                                    if (!formData.formations.includes(ex)) {
+                                      setFormData({
+                                        ...formData,
+                                        formations: [...formData.formations, ex],
+                                      })
+                                    }
+                                  }}
+                                >
+                                  {ex}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Historique professionnel */}
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-field-header">
+                        <Briefcase size={13} />
+                        <span>Historique professionnel</span>
+                      </div>
+                      <div className="fiche-v2-historique-list">
+                        {(Array.isArray(formData.historique_pro) ? formData.historique_pro : []).map((h, i) => (
+                          <div key={i} className="fiche-v2-historique-item">
+                            <input
+                              type="text"
+                              className="fiche-v2-historique-input"
+                              placeholder="Ex: Responsable de secteur"
+                              value={h.poste || ''}
+                              disabled={!effectiveCanEdit}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  historique_pro: formData.historique_pro.map((_, j) =>
+                                    j === i ? { ...h, poste: e.target.value } : h
+                                  ),
+                                })
+                              }
+                            />
+                            <input
+                              type="text"
+                              className="fiche-v2-historique-input"
+                              placeholder="Ex: SARL Baobab · 2020-2022"
+                              value={h.periode || ''}
+                              disabled={!effectiveCanEdit}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  historique_pro: formData.historique_pro.map((_, j) =>
+                                    j === i ? { ...h, periode: e.target.value } : h
+                                  ),
+                                })
+                              }
+                            />
+                            {effectiveCanEdit && (
+                              <button
+                                type="button"
+                                className="fiche-v2-chip-remove"
+                                onClick={() => {
+                                  setFormData({
+                                    ...formData,
+                                    historique_pro: formData.historique_pro.filter((_, j) => j !== i),
+                                  })
+                                }}
+                                aria-label="Retirer cette expérience"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        {effectiveCanEdit && (
+                          <button
+                            type="button"
+                            className="fiche-v2-btn-add-historique"
+                            onClick={() => {
+                              setFormData({
+                                ...formData,
+                                historique_pro: [...formData.historique_pro, { poste: '', periode: '' }],
+                              })
+                            }}
+                          >
+                            <Plus size={14} /> Ajouter une expérience
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Objectifs de l'année */}
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-field-header">
+                        <Shield size={13} />
+                        <span>Objectifs de l'année</span>
+                      </div>
+                      <textarea
+                        disabled={!effectiveCanEdit}
+                        value={formData.objectifs_annee || ''}
+                        onChange={(e) =>
+                          setFormData({ ...formData, objectifs_annee: e.target.value })
+                        }
+                        rows={3}
+                        placeholder="Ex: Augmenter le CA de 15%, obtenir la certification PMP…"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* ═══ ONGLET 7 : DOCUMENTS RH ═══ */}
+                {activeTab === 'documents' && (
+                  <div className="fiche-v2-grid">
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-doc-section">
+                        <div className="fiche-v2-doc-header">
+                          <FileText size={14} />
+                          <span>Contrat de travail signé</span>
+                        </div>
+                        <div className="fiche-v2-doc-status">
+                          <span className="fiche-v2-doc-badge fiche-v2-doc-badge--empty">
+                            ○ À vérifier dans le coffre RH
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-doc-section">
+                        <div className="fiche-v2-doc-header">
+                          <Mail size={14} />
+                          <span>Pièce d'identité (CNI / Passeport)</span>
+                        </div>
+                        <div className="fiche-v2-doc-status">
+                          <span className="fiche-v2-doc-badge fiche-v2-doc-badge--empty">
+                            ○ À vérifier dans le coffre RH
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-doc-section">
+                        <div className="fiche-v2-doc-header">
+                          <FileText size={14} />
+                          <span>Diplômes & certificats</span>
+                        </div>
+                        <div className="fiche-v2-doc-status">
+                          <span className="fiche-v2-doc-badge fiche-v2-doc-badge--empty">
+                            ○ À vérifier dans le coffre RH
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-doc-action">
+                        <button
+                          type="button"
+                          className="fiche-v2-doc-btn"
+                          onClick={() => setShowDocumentsModal(true)}
+                          disabled={!employee?.id}
+                        >
+                          <FileText size={18} />
+                          <span>Ouvrir le coffre-fort Documents RH</span>
+                        </button>
+                        <p className="fiche-v2-doc-help">
+                          Importez, exportez et envoyez tous les documents de la
+                          personne depuis le coffre RH. Les fiches ci-dessus se
+                          mettent à jour automatiquement.
+                        </p>
+                        {!employee?.id && (
+                          <span className="fiche-v2-doc-help">
+                            Enregistrez d'abord la fiche pour accéder aux documents.
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ═══ ONGLET 8 : PAIE & PAIEMENT ═══ */}
+                {activeTab === 'paie_paiement' && (
+                  <div className="fiche-v2-grid">
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-paiement-card">
+                        <div className="fiche-v2-paiement-header">
+                          <CreditCard size={18} />
+                          <span>Coordonnées de paiement</span>
+                        </div>
+                        <div className="fiche-v2-paiement-grid">
+                          <div className="fiche-v2-paiement-item">
+                            <span className="fiche-v2-paiement-label">Banque</span>
+                            <span className="fiche-v2-paiement-value">
+                              {formData.banque || 'Non renseignée'}
+                            </span>
+                          </div>
+                          <div className="fiche-v2-paiement-item">
+                            <span className="fiche-v2-paiement-label">IBAN</span>
+                            <span className="fiche-v2-paiement-value">
+                              {formData.iban || 'Non renseigné'}
+                            </span>
+                          </div>
+                          <div className="fiche-v2-paiement-item">
+                            <span className="fiche-v2-paiement-label">BIC / SWIFT</span>
+                            <span className="fiche-v2-paiement-value">
+                              {formData.bic || 'Non renseigné'}
+                            </span>
+                          </div>
+                          <div className="fiche-v2-paiement-item">
+                            <span className="fiche-v2-paiement-label">Compte bancaire</span>
+                            <span className="fiche-v2-paiement-value">
+                              {formData.compte_bancaire || 'Non renseigné'}
+                            </span>
+                          </div>
+                          <div className="fiche-v2-paiement-item">
+                            <span className="fiche-v2-paiement-label">Opérateur Mobile Money</span>
+                            <span className="fiche-v2-paiement-value">
+                              {formData.mobile_money_operator || 'Non renseigné'}
+                            </span>
+                          </div>
+                          <div className="fiche-v2-paiement-item">
+                            <span className="fiche-v2-paiement-label">Numéro Mobile Money</span>
+                            <span className="fiche-v2-paiement-value">
+                              {formData.mobile_money_number || 'Non renseigné'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="fiche-v2-paiement-note">
+                          Ces informations sont saisies une seule fois dans la fiche
+                          salarié. La page Paie & Fiscalité les lit pour établir les
+                          bulletins. Aucune ressaisie ici.
+                        </div>
+                      </div>
+                    </div>
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-paiement-card">
+                        <div className="fiche-v2-paiement-header">
+                          <Calendar size={18} />
+                          <span>Rythme de paie</span>
+                        </div>
+                        <div className="fiche-v2-paiement-grid">
+                          <div className="fiche-v2-paiement-item">
+                            <span className="fiche-v2-paiement-label">Fréquence</span>
+                            <span className="fiche-v2-paiement-value">
+                              {formData.payment_frequency === 'biweekly'
+                                ? 'Bimensuelle'
+                                : formData.payment_frequency === 'weekly'
+                                  ? 'Hebdomadaire'
+                                  : 'Mensuelle'}
+                            </span>
+                          </div>
+                          <div className="fiche-v2-paiement-item">
+                            <span className="fiche-v2-paiement-label">Jour de paiement</span>
+                            <span className="fiche-v2-paiement-value">
+                              {formData.preferred_payment_day || 'Non défini'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="fiche-v2-paiement-note">
+                          Le rythme de paiement est lu depuis la fiche salarié. Il
+                          s'applique à l'édition des bulletins de paie.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ═══ ONGLET 9 : COMPLETUDE & PRÉ-PAIE ═══ */}
+                {activeTab === 'completude' && (
+                  <div className="fiche-v2-grid">
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-completude-card">
+                        <div className="fiche-v2-completude-header">
+                          <Shield size={24} aria-hidden="true" />
+                          <span>Taux de complétude du dossier</span>
+                        </div>
+                        <div className="fiche-v2-completude-score">
+                          {completudePct}%
+                        </div>
+                        <div className="fiche-v2-completude-bar">
+                          <div
+                            className="fiche-v2-completude-fill"
+                            style={{ width: `${completudePct}%` }}
+                          />
+                        </div>
+                        <p className="fiche-v2-completude-msg">
+                          {completudePct === 100
+                            ? 'Dossier complet : le bulletin de paie peut être généré.'
+                            : completudePct >= 75
+                              ? 'Presque complet : quelques infos manquent encore.'
+                              : 'Dossier incomplet : complétez les champs obligatoires avant la paie.'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-missing-section">
+                        <div className="fiche-v2-missing-header">
+                          <AlertTriangle size={13} />
+                          <span>Champs à compléter</span>
+                        </div>
+                        <div className="fiche-v2-missing-list">
+                          {missingFields.length > 0 ? (
+                            missingFields.map((f, i) => (
+                              <div key={i} className="fiche-v2-missing-item">
+                                <span className="fiche-v2-missing-dot">{f.obligatoire ? '●' : '○'}</span>
+                                <span>{f.label}</span>
+                                <span className="fiche-v2-missing-where">{f.where}</span>
+                              </div>
+                            ))
+                          ) : (
+                            <div className="fiche-v2-missing-empty">
+                              <span style={{ color: '#22c55e', fontSize: '0.9rem' }}>
+                                ✓ Aucun champ manquant
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
               </div>
             </div>
 
@@ -1952,6 +2605,16 @@ export default function FicheEmployeModal({
             setShowRattachement(false)
             ouvrirOrganigramme()
           }}
+        />
+      )}
+
+      {showDocumentsModal && employee?.id && (
+        <EmployeeDocumentsModal
+          employeeId={employee.id}
+          enterpriseId={formData.enterprise_id}
+          adminId={employee?.enterprises?.id || formData.enterprise_id || ''}
+          enterpriseCountryCode={codePaysModal || ''}
+          onClose={() => setShowDocumentsModal(false)}
         />
       )}
     </>
