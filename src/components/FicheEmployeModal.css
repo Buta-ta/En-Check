@@ -554,3 +554,446 @@
 .fiche-v2--postit .fiche-v2-tab-btn .fiche-v2-tab-benin {
   display: inline-block;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════
+   ONGLET 6 : COMPÉTENCES & CARRIÈRE — chips, exemples cliquables, historique
+   ══════════════════════════════════════════════════════════════════════════════════════ */
+
+.fiche-v2--postit .fiche-v2-field-header {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  margin-bottom: var(--charte-espace-3);
+  color: var(--charte-encre);
+  font-weight: 800;
+  font-size: var(--charte-taille-corps);
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+}
+
+/* Liste de chips */
+.fiche-v2--postit .fiche-v2-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+  min-height: 34px;
+  align-items: flex-start;
+}
+
+.fiche-v2--postit .fiche-v2-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-input-bg);
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-petite);
+  font-weight: 700;
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.fiche-v2--postit .fiche-v2-chip-remove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--charte-surface);
+  color: var(--charte-erreur);
+  font-weight: 900;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--charte-duree) var(--charte-easing), color var(--charte-duree) var(--charte-easing);
+}
+.fiche-v2--postit .fiche-v2-chip-remove:hover {
+  background: var(--charte-erreur);
+  color: var(--charte-blanc);
+}
+
+/* Zone d'ajout par puce */
+.fiche-v2--postit .fiche-v2-chip-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+  align-items: flex-start;
+}
+
+.fiche-v2--postit .fiche-v2-chip-input {
+  flex: 0 0 auto;
+  min-width: 150px;
+  padding: 4px 8px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-input-bg);
+  color: var(--fv-text);
+  font-size: var(--charte-taille-petite);
+  box-shadow: var(--charte-ombre-dure);
+}
+.fiche-v2--postit .fiche-v2-chip-input:focus {
+  outline: none;
+  border-color: var(--charte-aplat);
+  box-shadow: inset 0 0 0 1px var(--charte-aplat);
+}
+
+.fiche-v2--postit .fiche-v2-chip-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+  align-items: center;
+}
+
+.fiche-v2--postit .fiche-v2-chip-label {
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.fiche-v2--postit .fiche-v2-chip-example {
+  padding: 3px 9px;
+  border: 1px solid var(--fv-border);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-sable);
+  color: var(--charte-texte);
+  font-size: var(--charte-taille-petite);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--charte-duree) var(--charte-easing);
+}
+.fiche-v2--postit .fiche-v2-chip-example:hover {
+  border-color: var(--charte-encre);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  transform: translateY(-1px);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+/* Historique professionnel : lignes structurées poste + période */
+.fiche-v2--postit .fiche-v2-historique-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+}
+
+.fiche-v2--postit .fiche-v2-historique-item {
+  display: flex;
+  gap: var(--charte-espace-3);
+  align-items: center;
+}
+
+.fiche-v2--postit .fiche-v2-historique-input {
+  flex: 1;
+  min-width: 120px;
+  padding: 6px 10px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--fv-input-bg);
+  color: var(--fv-text);
+  font-size: var(--charte-taille-petite);
+  box-shadow: var(--charte-ombre-dure);
+}
+.fiche-v2--postit .fiche-v2-historique-input:disabled {
+  background: var(--charte-sable);
+  color: var(--charte-douce);
+}
+
+.fiche-v2--postit .fiche-v2-btn-add-historique {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-succes);
+  color: var(--charte-blanc);
+  font-size: var(--charte-taille-petite);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--charte-ombre-dure);
+  transition: transform var(--charte-duree) var(--charte-easing),
+    box-shadow var(--charte-duree) var(--charte-easing);
+}
+.fiche-v2--postit .fiche-v2-btn-add-historique:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 0 var(--charte-encre);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════════════
+   ONGLET 7 : DOCUMENTS RH — indicateurs + bouton coffre-fort
+   ══════════════════════════════════════════════════════════════════════════════════════ */
+
+.fiche-v2--postit .fiche-v2-doc-section {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--fv-surface-soft);
+  padding: var(--charte-espace-4);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.fiche-v2--postit .fiche-v2-doc-header {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-3);
+}
+
+.fiche-v2--postit .fiche-v2-doc-status {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+}
+
+.fiche-v2--postit .fiche-v2-doc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--charte-rayon-pilule);
+  font-size: var(--charte-taille-petite);
+  font-weight: 700;
+  border: var(--charte-trait) solid var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.fiche-v2--postit .fiche-v2-doc-badge--empty {
+  background: var(--fv-input-bg);
+  color: var(--charte-douce);
+}
+
+.fiche-v2--postit .fiche-v2-doc-action {
+  margin-top: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  padding: var(--charte-espace-5);
+  box-shadow: var(--charte-ombre-dure);
+  text-align: center;
+}
+
+.fiche-v2--postit .fiche-v2-doc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-aplat);
+  color: var(--charte-surface);
+  font-size: var(--charte-taille-corps);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--charte-ombre-dure);
+  transition: transform var(--charte-duree) var(--charte-easing),
+    box-shadow var(--charte-duree) var(--charte-easing);
+}
+.fiche-v2--postit .fiche-v2-doc-btn:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 0 var(--charte-encre);
+}
+.fiche-v2--postit .fiche-v2-doc-btn:disabled {
+  opacity: 1;
+  border-color: var(--fv-border);
+  background: var(--charte-btn-desactive);
+  color: var(--charte-btn-desactive-texte);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.fiche-v2--postit .fiche-v2-doc-help {
+  margin-top: var(--charte-espace-3);
+  font-size: var(--charte-taille-petite);
+  color: var(--charte-douce);
+  line-height: 1.5;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════════════
+   ONGLET 8 : PAIE & PAIEMENT — lecture seule (dashboard, pas de saisie)
+   ══════════════════════════════════════════════════════════════════════════════════════ */
+
+.fiche-v2--postit .fiche-v2-paiement-card {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--fv-surface-soft);
+  padding: var(--charte-espace-5);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.fiche-v2--postit .fiche-v2-paiement-header {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-4);
+  color: var(--charte-encre);
+  font-weight: 800;
+  font-size: var(--charte-taille-corps);
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+}
+
+.fiche-v2--postit .fiche-v2-paiement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--charte-espace-4);
+}
+
+.fiche-v2--postit .fiche-v2-paiement-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fiche-v2--postit .fiche-v2-paiement-label {
+  font-size: var(--charte-taille-micro);
+  font-weight: 800;
+  color: var(--charte-douce);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.fiche-v2--postit .fiche-v2-paiement-value {
+  font-size: var(--charte-taille-petite);
+  font-weight: 700;
+  color: var(--fv-text);
+  background: var(--fv-input-bg);
+  border: var(--charte-trait) solid var(--fv-border);
+  border-radius: var(--charte-rayon-champ);
+  padding: 6px 10px;
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.fiche-v2--postit .fiche-v2-paiement-note {
+  margin-top: var(--charte-espace-4);
+  font-size: var(--charte-taille-petite);
+  color: var(--charte-douce);
+  line-height: 1.55;
+  border-top: var(--charte-trait) solid var(--fv-border);
+  padding-top: var(--charte-espace-3);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════════════
+   ONGLET 9 : COMPLETUDE & PRÉ-PAIE — taux + champs manquants
+   ══════════════════════════════════════════════════════════════════════════════════════ */
+
+.fiche-v2--postit .fiche-v2-completude-card {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--fv-surface-soft);
+  padding: var(--charte-espace-5);
+  box-shadow: var(--charte-ombre-dure);
+  text-align: center;
+}
+
+.fiche-v2--postit .fiche-v2-completude-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-4);
+  color: var(--charte-encre);
+  font-weight: 800;
+  font-size: var(--charte-taille-corps);
+}
+
+.fiche-v2--postit .fiche-v2-completude-score {
+  font-size: 3rem;
+  font-weight: 900;
+  color: var(--charte-encre);
+  line-height: 1;
+  margin-bottom: var(--charte-espace-3);
+}
+
+.fiche-v2--postit .fiche-v2-completude-bar {
+  height: 10px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-border);
+  overflow: hidden;
+  margin-bottom: var(--charte-espace-3);
+  box-shadow: inset 1px 1px 0 0 var(--charte-encre);
+}
+
+.fiche-v2--postit .fiche-v2-completude-fill {
+  height: 100%;
+  background: var(--charte-succes);
+  box-shadow: var(--charte-ombre-dure);
+  transition: width 0.6s ease;
+}
+
+.fiche-v2--postit .fiche-v2-completude-msg {
+  margin: 0;
+  font-size: var(--charte-taille-petite);
+  color: var(--charte-douce);
+  line-height: 1.5;
+}
+
+/* Champs manquants */
+.fiche-v2--postit .fiche-v2-missing-section {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--fv-surface-soft);
+  padding: var(--charte-espace-5);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.fiche-v2--postit .fiche-v2-missing-header {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-4);
+  color: var(--charte-encre);
+  font-weight: 800;
+  font-size: var(--charte-taille-corps);
+}
+
+.fiche-v2--postit .fiche-v2-missing-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+}
+
+.fiche-v2--postit .fiche-v2-missing-item {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  padding: 6px 10px;
+  border: var(--charte-trait) solid var(--fv-border);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-input-bg);
+  font-size: var(--charte-taille-petite);
+}
+
+.fiche-v2--postit .fiche-v2-missing-dot {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.fiche-v2--postit .fiche-v2-missing-item span:first-child + span {
+  flex: 1;
+  font-weight: 700;
+  color: var(--fv-text);
+}
+
+.fiche-v2--postit .fiche-v2-missing-where {
+  flex: 0 0 auto;
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+  white-space: nowrap;
+}
+
+.fiche-v2--postit .fiche-v2-missing-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  color: var(--charte-succes);
+  font-size: var(--charte-taille-petite);
+  font-weight: 700;
+  border: var(--charte-trait) solid var(--charte-succes);
+  border-radius: var(--charte-rayon-pilule);
+  background: color-mix(in srgb, var(--charte-succes) 12%, var(--fv-surface-soft));
+}
