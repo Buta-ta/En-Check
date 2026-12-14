@@ -129,3 +129,24 @@ pas de session authentifiée. Preuves et limites :
 `docs/captures/feries-loading-calendrier-partage/README.md`.
 Audit strict global NON CONFORME, statuts identiques à `901732a`.
 Aucun changement du compactage validé ni des services ou contrats métier.
+
+## Correction — laisser voir l’animation
+
+Retour utilisateur : chargement trop rapide, illustration imperceptiblement
+animée. Remplacer localement l’introduction de 2600 ms par 7000 ms **à partir du
+décodage de tous les calques**, pour voir un cycle 4,8 s et le dernier départ
+à 2 s. Ne pas ralentir les requêtes ni inventer une progression. Mouvements plus
+lisibles, même scène et même carte. Passer reste immédiat dès les données,
+réduction des mouvements sans attente décorative, erreur de calque sans délai
+inutile, attente de médias bloqués bornée à 12 s. Annulation des timers au
+changement d’état et démontage ; aucune modification du loader Employés partagé.
+
+### Résultat — durée visible
+
+97 tests verts / 6 fichiers, build et lint ciblé réussis. Chromium réel : scène
+visible environ 7000 ms après décodage en clair, sombre, mobile et avec calques
+retardés de 3500 ms ; matrices CSS distinctes à deux instants (mouvement effectif).
+Passer pendant lecture en cours et préférence réduite vérifiés. Aucun overflow
+horizontal ni erreur JS. Montage isolé avec données simulées, pas de recette
+production/RLS. Captures et mesures : `docs/captures/feries-loading-duree/`.
+Audit strict global NON CONFORME, statuts inchangés par rapport à `79a2f667`.

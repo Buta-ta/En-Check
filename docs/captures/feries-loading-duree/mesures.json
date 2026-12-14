@@ -1,0 +1,50 @@
+{
+  "report": [
+    {
+      "name": "1440-clair",
+      "ready": 310.8999999999942,
+      "done": 7315,
+      "visibleMs": 7004.100000000006,
+      "matrix1": "matrix(0.99989, 0.0148348, -0.0148348, 0.99989, 0, 0)",
+      "matrix2": "matrix(0.999995, 0.00320388, -0.00320388, 0.999995, 0, 0)",
+      "overflow": false
+    },
+    {
+      "name": "1440-sombre",
+      "ready": 286.6000000000058,
+      "done": 7292.900000000023,
+      "visibleMs": 7006.3000000000175,
+      "matrix1": "matrix(0.99989, 0.0148348, -0.0148348, 0.99989, 0, 0)",
+      "matrix2": "matrix(0.999995, 0.00320397, -0.00320397, 0.999995, 0, 0)",
+      "overflow": false
+    },
+    {
+      "name": "390",
+      "ready": 328.79999999998836,
+      "done": 7334.5,
+      "visibleMs": 7005.700000000012,
+      "matrix1": "matrix(0.999965, 0.0083908, -0.0083908, 0.999965, 0, 0)",
+      "matrix2": "matrix(0.99989, 0.0148348, -0.0148348, 0.99989, 0, 0)",
+      "overflow": false
+    },
+    {
+      "name": "images-lentes",
+      "ready": 3861.7999999999884,
+      "done": 10866.399999999994,
+      "visibleMs": 7004.600000000006,
+      "matrix1": "matrix(0.99999, 0.00450273, -0.00450273, 0.99999, 0, 0)",
+      "matrix2": "matrix(0.99989, 0.0148348, -0.0148348, 0.99989, 0, 0)",
+      "overflow": false
+    },
+    {
+      "name": "mouvement-reduit",
+      "ready": null,
+      "done": 263.5
+    },
+    {
+      "name": "passer-donnees-en-cours",
+      "skipDidNotCompleteReads": true
+    }
+  ],
+  "errors": []
+}
