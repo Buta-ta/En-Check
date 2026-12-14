@@ -45,7 +45,6 @@ import {
   actesDeChangementFondement,
   appliquerEtNotifier,
   confirmerEtNotifier,
-  notificationsNonLues,
   marquerNotificationLue,
   notificationsPourSuperadmin,
 } from '../services/notificationsEntrepriseService'
@@ -68,6 +67,7 @@ import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaire
 import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
 import EnTeteBento from '../components/EnTeteBento'
+import useNotificationsEntreprise from '../hooks/useNotificationsEntreprise'
 import RecalculBenin from '../components/RecalculBenin'
 import {
   recalculerEntreprisesBenin,
@@ -347,7 +347,6 @@ export default function HeuresSupplementaires() {
          acte peut être appliqué sans que l'entreprise ait été prévenue
          (`notifiee_le` vide), et c'est précisément ce que l'écran doit dire. */
   const [actesFondement, setActesFondement] = useState([])
-  const [notifications, setNotifications] = useState([])
   /*  🔔 ROUND 199 — LA TRACE DU SUPERADMINISTRATEUR.
       ⚠️ Il en a besoin pour suivre ce qu'il dépose : sans elle, il envoie des
          informations sans jamais savoir si elles sont arrivées. La base rend
@@ -361,8 +360,11 @@ export default function HeuresSupplementaires() {
     const id = admin?.role === 'super_admin'
       ? selectedEntrepriseId
       : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
-    return id || null
+    return id && id !== 'all' ? id : null
   })()
+  const { notifications, disponible: notificationsDisponibles } = useNotificationsEntreprise(
+    accessChecked && hasAccess ? entrepriseActiveId : null, admin?.id,
+  )
   const paysActif = (entreprises || [])
     .find((e) => e.id === entrepriseActiveId)?.country_code || null
 
@@ -403,29 +405,16 @@ export default function HeuresSupplementaires() {
     return () => { actif = false }
   }, [entrepriseActiveId])
 
-  /*  ⚖️ ROUND 198 — LES ACTES ET LES NOTIFICATIONS, CHARGÉS ENSEMBLE.
-      ⚠️ UN SEUL EFFET POUR LES DEUX, et c'est volontaire : l'écran d'un acte
-         appliqué sans notification dit « l'entreprise n'a pas été prévenue »,
-         et cette phrase dépend des DEUX lectures. Deux effets séparés
-         produiraient un rendu intermédiaire où l'acte paraît muet alors qu'une
-         notification vient d'être déposée.
-      ⚠️ Une lecture qui échoue n'efface pas l'autre : on garde ce qu'on a et
-         on n'affiche pas de notification inventée. */
+  /* Les actes portent leur propre état de notification (`notifiee_le`).
+     La liste des lectures individuelles se rafraîchit indépendamment : un
+     acte appliqué ne devient pas muet parce qu'un administrateur l'a lu. */
   useEffect(() => {
-    if (!entrepriseActiveId) {
-      setActesFondement([])
-      setNotifications([])
-      return undefined
-    }
+    setActesFondement([])
+    if (!entrepriseActiveId) return undefined
     let actif = true
-    Promise.all([
-      actesDeChangementFondement({ entrepriseId: entrepriseActiveId }),
-      notificationsNonLues({ entrepriseId: entrepriseActiveId }),
-    ]).then(([rActes, rNotifs]) => {
-      if (!actif) return
-      if (rActes.ok) setActesFondement(rActes.actes)
-      if (rNotifs.ok) setNotifications(rNotifs.notifications)
-    }).catch(() => { /* on n'invente rien : les deux listes restent vides */ })
+    actesDeChangementFondement({ entrepriseId: entrepriseActiveId })
+      .then((r) => { if (actif && r.ok) setActesFondement(r.actes) })
+      .catch(() => { /* Les actes restent indisponibles sans bloquer la page. */ })
     return () => { actif = false }
   }, [entrepriseActiveId])
 
@@ -1380,7 +1369,7 @@ export default function HeuresSupplementaires() {
       ⚠️ ON NE BLOQUE PAS L'ÉCRAN SUR CET ENVOI : un échec d'alerte ne doit
          pas empêcher de consulter ses heures. */
   useEffect(() => {
-    if (!entrepriseActiveId) return
+    if (!entrepriseActiveId || notificationsDisponibles !== true) return
     const heures = constatComplementaires?.total?.heuresComplementaires || 0
     if (!(heures > 0)) return
     alerterHeuresEnAttente({
@@ -1389,7 +1378,7 @@ export default function HeuresSupplementaires() {
       periode: dates?.[0] ? String(dates[0]).slice(0, 7) : null,
       notificationsExistantes: notifications,
     }).catch(() => { /* une alerte qui échoue ne casse pas l'écran */ })
-  }, [entrepriseActiveId, constatComplementaires, notifications, dates])
+  }, [entrepriseActiveId, constatComplementaires, notifications, notificationsDisponibles, dates])
 
   return (
     <CoqueAdmin
@@ -1432,6 +1421,8 @@ export default function HeuresSupplementaires() {
           desactive: loading || !!loadError,
         }}
         sous={{ modules: 'Heures supplémentaires' }}
+        notifications={notificationsDisponibles === true ? notifications.length : 0}
+        notificationsIndisponibles={notificationsDisponibles === false}
       />
       {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :
           le poser dans le bento ferait bouger le tissu à chaque message. */}
@@ -1488,18 +1479,15 @@ export default function HeuresSupplementaires() {
             {/*  🔔 ROUND 198 — CE QUE L'ENTREPRISE APPREND EN ARRIVANT.
                 ⚠️ AVANT l'écran du taux : une règle changée sans accord doit
                    se voir avant qu'on lise le taux qu'elle a produit. */}
-            <BandeauNotifications
-              notifications={notifications}
-              onMarquerLue={async (n) => {
-                const r = await marquerNotificationLue({ notificationId: n.id })
-                if (!r.ok) return
-                /*  ⚠️ On retire de la liste APRÈS confirmation de la base. Le
-                    retrait optimiste ferait disparaître une information qui
-                    n'est pas enregistrée comme lue, et elle reviendrait au
-                    prochain chargement sans explication. */
-                setNotifications((liste) => liste.filter((x) => x.id !== n.id))
-              }}
-            />
+            <div id="notifications-heures" tabIndex={-1}>
+              <BandeauNotifications
+                notifications={notifications}
+                onMarquerLue={async (n) => {
+                  const r = await marquerNotificationLue({ notificationId: n.id })
+                  if (!r.ok) throw new Error(r.motif)
+                }}
+              />
+            </div>
 
             {!tauxErreur && (admin?.role === 'super_admin' || entrepriseActiveId) ? (
               <TauxHeuresComplementaires

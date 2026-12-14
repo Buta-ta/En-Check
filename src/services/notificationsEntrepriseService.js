@@ -15,6 +15,19 @@
 import { db } from '../lib/db'
 import { deciderAlerte, empreintesDesNotifications } from '../lib/alerteHeuresEnAttente'
 
+export const EVENEMENT_LECTURE_NOTIFICATION = 'encheck:notification-lue'
+export const CLE_LECTURE_NOTIFICATION = 'encheck:notification-lue'
+
+// Le signal ne contient aucune donnée personnelle : chaque écran relit la base
+// avec sa propre session, au lieu de partager le statut de lecture d'autrui.
+function signalerLecture() {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new Event(EVENEMENT_LECTURE_NOTIFICATION))
+  try {
+    window.localStorage.setItem(CLE_LECTURE_NOTIFICATION, `${Date.now()}-${Math.random()}`)
+  } catch { /* Le retour au premier plan et le rafraîchissement périodique restent disponibles. */ }
+}
+
 /**
  * Les notifications que l'administrateur courant n'a pas encore lues.
  *
@@ -41,6 +54,7 @@ export async function marquerNotificationLue({ notificationId } = {}) {
     p_notification: notificationId,
   })
   if (error) return { ok: false, motif: error.message || 'marquage impossible' }
+  signalerLecture()
   return { ok: true }
 }
 

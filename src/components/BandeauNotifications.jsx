@@ -111,7 +111,7 @@ export default function BandeauNotifications({
   return (
     <div className="ot-rules-section" role="region" aria-label="Notifications">
       <h3>
-        {triees.length} information{triees.length > 1 ? 's' : ''} à lire
+        {triees.length >= 50 ? 'Au moins 50' : triees.length} information{triees.length > 1 ? 's' : ''} à lire
       </h3>
 
       <ul className="ot-aide" style={{ listStyle: 'none', paddingLeft: 0 }}>
@@ -176,16 +176,16 @@ export default function BandeauNotifications({
           ne répond pas au moment où la question se pose.
           Ce qui rejoint la documentation, c'est le POURQUOI du décompte — la
           distinction « déposée / reçue » qui décide d'une relance. */}
-      <p className="ot-aide">
-        « J’ai lu » est enregistré pour votre compte uniquement : vos autres
-        administrateurs verront encore cette information.{' '}
+      <div className="ot-aide">
+        <p>« J’ai lu » est enregistré pour votre compte uniquement : vos autres
+        administrateurs verront encore cette information.</p>
         <EnSavoirPlusDoc
           entree={AIDE.NOTIFICATIONS_LECTURE}
           quand="partiel"
           titre="Pourquoi cela compte pour votre entreprise"
           documentation={false}
         />
-      </p>
+      </div>
     </div>
   )
 }
