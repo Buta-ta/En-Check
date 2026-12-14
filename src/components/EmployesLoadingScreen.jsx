@@ -53,6 +53,8 @@ export default function EmployesLoadingScreen({
   dataReady = false,
   etape = 1,
   progression,
+  // Les pages sans progression mesurable peuvent garder la carte sans compteur.
+  afficherProgression = true,
   nomEntreprise = '',
   // La même scène sert à la fiche d'un collaborateur : ces textes et ces
   // étapes sont donc réglables, sans dupliquer le composant.
@@ -175,13 +177,13 @@ export default function EmployesLoadingScreen({
             </div>
           </div>
 
-          <div
+          {afficherProgression && <div
             className="emp-loading-badge-pct"
             aria-label={`Progression ${pourcentageReel} pour cent`}
           >
             <span className={`emp-loading-dot${dataReady ? ' is-ready' : ''}`} aria-hidden="true" />
             <span>{pourcentageReel} %</span>
-          </div>
+          </div>}
         </header>
 
         {!erreurImage && (
@@ -245,9 +247,9 @@ export default function EmployesLoadingScreen({
         )}
 
         <div className="emp-loading-body">
-          <div className="pointages-loading-bar-track" aria-hidden="true">
+          {afficherProgression && <div className="pointages-loading-bar-track" aria-hidden="true">
             <div className="pointages-loading-bar-fill" style={{ width: `${pourcentageReel}%` }} />
-          </div>
+          </div>}
 
           <div className="emp-loading-steps" aria-label="Étapes du chargement">
             {etapes.map((item) => {

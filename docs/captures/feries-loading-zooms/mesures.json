@@ -1,0 +1,161 @@
+{
+  "report": [
+    {
+      "name": "portraits",
+      "frames": [
+        {
+          "label": "ensemble",
+          "time": 0,
+          "transform": "matrix(1, 0, 0, 1, 0, 0)",
+          "origin": "278px 155.375px"
+        },
+        {
+          "label": "gauche",
+          "time": 440,
+          "transform": "matrix(2.8, 0, 0, 2.8, 183.48, 124.3)",
+          "origin": "278px 155.375px"
+        },
+        {
+          "label": "centre",
+          "time": 990,
+          "transform": "matrix(3, 0, 0, 3, -44.48, 124.3)",
+          "origin": "278px 155.375px"
+        },
+        {
+          "label": "droite",
+          "time": 1540,
+          "transform": "matrix(2.8, 0, 0, 2.8, -189.04, 124.3)",
+          "origin": "278px 155.375px"
+        }
+      ],
+      "noPercentage": true,
+      "noOverflow": true,
+      "skipDidNotCompleteReads": true
+    },
+    {
+      "name": "1440-sombre",
+      "frames": [
+        {
+          "label": "ensemble",
+          "time": 0,
+          "transform": "matrix(1, 0, 0, 1, 0, 0)",
+          "origin": "278px 155.375px"
+        },
+        {
+          "label": "gauche",
+          "time": 440,
+          "transform": "matrix(2.8, 0, 0, 2.8, 183.48, 124.3)",
+          "origin": "278px 155.375px"
+        },
+        {
+          "label": "centre",
+          "time": 990,
+          "transform": "matrix(3, 0, 0, 3, -44.48, 124.3)",
+          "origin": "278px 155.375px"
+        },
+        {
+          "label": "droite",
+          "time": 1540,
+          "transform": "matrix(2.8, 0, 0, 2.8, -189.04, 124.3)",
+          "origin": "278px 155.375px"
+        }
+      ],
+      "noPercentage": true,
+      "noOverflow": true,
+      "skipDidNotCompleteReads": true
+    },
+    {
+      "name": "390",
+      "frames": [
+        {
+          "label": "ensemble",
+          "time": 0,
+          "transform": "matrix(1, 0, 0, 1, 0, 0)",
+          "origin": "177px 98.5625px"
+        },
+        {
+          "label": "gauche",
+          "time": 440,
+          "transform": "matrix(2.8, 0, 0, 2.8, 116.82, 78.85)",
+          "origin": "177px 98.5625px"
+        },
+        {
+          "label": "centre",
+          "time": 990,
+          "transform": "matrix(3, 0, 0, 3, -28.32, 78.85)",
+          "origin": "177px 98.5625px"
+        },
+        {
+          "label": "droite",
+          "time": 1540,
+          "transform": "matrix(2.8, 0, 0, 2.8, -120.36, 78.85)",
+          "origin": "177px 98.5625px"
+        }
+      ],
+      "noPercentage": true,
+      "noOverflow": true,
+      "skipDidNotCompleteReads": true
+    },
+    {
+      "name": "320",
+      "frames": [
+        {
+          "label": "ensemble",
+          "time": 0,
+          "transform": "matrix(1, 0, 0, 1, 0, 0)",
+          "origin": "142px 78.875px"
+        },
+        {
+          "label": "gauche",
+          "time": 440,
+          "transform": "matrix(2.8, 0, 0, 2.8, 93.72, 63.1)",
+          "origin": "142px 78.875px"
+        },
+        {
+          "label": "centre",
+          "time": 990,
+          "transform": "matrix(3, 0, 0, 3, -22.72, 63.1)",
+          "origin": "142px 78.875px"
+        },
+        {
+          "label": "droite",
+          "time": 1540,
+          "transform": "matrix(2.8, 0, 0, 2.8, -96.56, 63.1)",
+          "origin": "142px 78.875px"
+        }
+      ],
+      "noPercentage": true,
+      "noOverflow": true,
+      "skipDidNotCompleteReads": true
+    },
+    {
+      "name": "donnees-rapides",
+      "start": 107.70000000001164,
+      "end": 2335.399999999965,
+      "elapsed": 2227.6999999999534
+    },
+    {
+      "name": "images-lentes",
+      "start": 101,
+      "end": 2328.899999999965,
+      "elapsed": 2227.899999999965
+    },
+    {
+      "name": "donnees-lentes",
+      "start": 112.89999999996508,
+      "end": 4655.299999999988,
+      "elapsed": 4542.400000000023
+    },
+    {
+      "name": "mouvement-reduit",
+      "start": 106.40000000002328,
+      "end": 142.10000000003492,
+      "elapsed": 35.70000000001164
+    },
+    {
+      "name": "reference-employes",
+      "defaultPercentageUnchanged": true
+    }
+  ],
+  "errors": []
+}

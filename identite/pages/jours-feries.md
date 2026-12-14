@@ -150,3 +150,31 @@ Passer pendant lecture en cours et préférence réduite vérifiés. Aucun overf
 horizontal ni erreur JS. Montage isolé avec données simulées, pas de recette
 production/RLS. Captures et mesures : `docs/captures/feries-loading-duree/`.
 Audit strict global NON CONFORME, statuts inchangés par rapport à `79a2f667`.
+
+## Correction demandée — zooms, pas de pause à 100 %
+
+Le fondateur préfère les zooms sur les personnages et juge les 7 s trop longues,
+notamment quand le compteur est déjà à 100 %. Nouvelle priorité : parcours caméra
+sur l’illustration choisie (duo de gauche, femme noire centrale, duo de droite,
+retour d’ensemble), sans pivots des silhouettes. Introduction brève plafonnée à
+2200 ms depuis montage, jamais prolongée par le chargement d’images. Lectures
+plus longues : attendre les données, sans délai supplémentaire à leur réception.
+Retirer le pourcentage et la barre numérique sur cette page (pas de progression
+mesurable intermédiaire), pas fabriquer de 95 % décoratif. Carte/fond partagés
+conservés, options par défaut inchangées pour Employés et les autres pages.
+Passer, erreurs et réduction des mouvements restent prioritaires.
+
+### Résultat — zooms et ouverture courte
+
+Parcours caméra sur la scène entière, les rotations/calques ne sont plus utilisés.
+2200 ms au total, indépendamment des images ; données lentes : sortie dès leur
+arrivée sans délai rejoué. Pourcentage et barre retirés localement, sans inventer
+une progression ni changer le compteur des autres pages. Préférence réduite et
+Passer conservés. 97 tests verts / 6 fichiers, build/diff check réussis. Lint des
+composants spécifiques vert ; quatre erreurs préexistantes du composant Employés
+partagé, mêmes règles/messages avant et après, aucune erreur ajoutée.
+Recette Chromium clair/sombre/mobile 390/320, plans caméra gauche/centre/droite,
+images lentes et données lentes ; aucun débordement horizontal ni erreur JS.
+Montage isolé avec données simulées, pas de validation RLS/production.
+Preuves : `docs/captures/feries-loading-zooms/README.md`.
+Audit strict global NON CONFORME, statuts identiques à `21a5557f`.
