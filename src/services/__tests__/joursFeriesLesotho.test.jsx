@@ -241,14 +241,14 @@ describe('chargement réel de la page et isolation des lectures', () => {
     expect(node.querySelector('.emp-loading-card')).toBeNull()
     expect(node.querySelectorAll('.jfr-row')).toHaveLength(5)
   })
-  it('ouvre le calendrier à 2200 ms sans attendre les images, sans arrêt à 100 %', async () => {
+  it('conserve le pourcentage et ouvre à 2200 ms sans attendre les images', async () => {
     localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'e1' }))
     vi.useFakeTimers()
     try {
       await act(async () => root.render(<MemoryRouter><JoursFeries /></MemoryRouter>))
       expect(node.querySelector('.emp-loading-card')).toBeTruthy()
-      expect(node.textContent).not.toContain('100 %')
-      expect(node.querySelector('.emp-loading-badge-pct')).toBeNull()
+      expect(node.querySelector('.emp-loading-badge-pct').textContent).toContain('100 %')
+      expect(node.querySelector('.pointages-loading-bar-track')).toBeTruthy()
       await act(async () => vi.advanceTimersByTime(2199))
       expect(node.querySelector('.emp-loading-card')).toBeTruthy()
       await act(async () => vi.advanceTimersByTime(1))
