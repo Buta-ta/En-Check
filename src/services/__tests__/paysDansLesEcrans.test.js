@@ -40,7 +40,8 @@ describe('les écrans qui parlent d’heures lisent la fiche pays', () => {
      *     rien.
      */
     expect(src).toMatch(/<ModaleCalculHeuresSup[\s\S]{0,200}bareme=\{baremePays\}/)
-    expect(src).toMatch(/<ModaleDecompteHebdo[\s\S]{0,200}bareme=\{baremePays\}/)
+    // La semaine ne prétend plus calculer la paie sur des salariés mélangés.
+    expect(src).toMatch(/<ModaleCalculJour[\s\S]{0,300}pays=/)
   })
 
   it('⚠️ le guide DIT quand le barème est un défaut du produit', () => {

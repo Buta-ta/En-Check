@@ -144,7 +144,7 @@ it('⚠️ la semaine incomplète et ses bornes sont toujours dites', async () =
   await monter()
   const bande = host.querySelector('.lj-bande')
   expect(bande.textContent).toContain('semaine incomplète')
-  expect(bande.textContent).toContain('4 jours chargés sur 7')
+  expect(bande.textContent).toContain('4 jours couverts sur 7')
   expect(bande.textContent).toContain('07/12/2026')
   expect(bande.textContent).toContain('13/12/2026')
 })
@@ -186,13 +186,11 @@ it('⚠️ la liste écrit les dates comme la bande, pas en ISO', async () => {
   expect(host.querySelector('.ot-days').textContent).not.toMatch(/20\d\d-\d\d-\d\d/)
 })
 
-it('⚖️ la balance n’apparaît QUE sur le jour hors plafond', async () => {
-  /*  ⚖️ Un signe qui s'affiche sur toutes les lignes devient du bruit : on ne
-      peut plus le lire comme « ici, une règle de droit est en jeu ». Sur les
-      quatre jours d'Hippo, un seul dépasse le plafond de l'article 146. */
+it('⚖️ la balance reste accessible pour chaque jour, même sans dépassement', async () => {
+  /* Le fondateur veut aussi connaître la règle quand elle est respectée. */
   await monter()
   const balances = host.querySelectorAll('.ot-days .lj-signe--droit')
-  expect(balances).toHaveLength(1)
+  expect(balances).toHaveLength(4)
   expect(host.querySelector('.lj--hors-cadre')).toBeTruthy()
 })
 
@@ -222,7 +220,7 @@ it('⏱️ et ⚖️ ouvrent DEUX panneaux différents', async () => {
   expect(dialogue.textContent).toContain('art. 146')
   //  Le texte de loi vient de la fiche : sans lui, le panneau mentirait.
   expect(dialogue.textContent).toContain('Code du travail')
-  expect(dialogue.textContent).toContain('Journée hors cadre légal')
+  expect(dialogue.textContent).toContain('Plafond journalier dépassé')
 
   //  On ferme, puis on ouvre l'horloge de la MÊME ligne.
   await act(async () => dialogue.querySelector('.fm-fermer').click())

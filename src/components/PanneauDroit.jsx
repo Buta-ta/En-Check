@@ -22,6 +22,7 @@ import { useMemo } from 'react'
 import { ExternalLink } from 'lucide-react'
 import FenetreModale from './FenetreModale'
 import { Balance } from './MarqueurDroit'
+import { Horloge } from './MarqueurCalcul'
 import { PREUVE, NATURE } from '../lib/socleJuridique'
 import { fichePays, sourcesDeLObligation } from '../data/pays'
 import './PanneauDroit.css'
@@ -98,6 +99,9 @@ export default function PanneauDroit({
       croire que le calcul est prévu par la loi — il ne l'est pas : la loi fixe
       des majorations, pas la mécanique de décompte du produit. */
   sansSources = false,
+  icone = 'droit',
+  articleSurSources = true,
+  children,
   surFermer,
 }) {
   const { sources, introuvables } = useMemo(
@@ -115,7 +119,7 @@ export default function PanneauDroit({
       surFermer={surFermer}
       pied={
         <>
-          <span className="pd-pied-note">Consulter une règle n’engage rien.</span>
+          <span className="pd-pied-note">{icone === 'calcul' ? 'Le calcul dépend des données disponibles.' : 'Consulter une règle n’engage rien.'}</span>
           <button type="button" className="pd-valider" onClick={surFermer}>
             J’ai compris
           </button>
@@ -125,13 +129,15 @@ export default function PanneauDroit({
       <div className="pd-corps">
         {verdict && (
           <p className={`pd-verdict pd-verdict--${ton}`}>
-            <Balance taille={15} epaisseur={2} />
+            {icone === 'calcul' ? <Horloge taille={15} epaisseur={2} /> : <Balance taille={15} epaisseur={2} />}
             <span>{verdict}</span>
           </p>
         )}
 
         {explication && <p className="pd-explication">{explication}</p>}
         {consequence && <p className="pd-consequence">{consequence}</p>}
+
+        {children}
 
         {!sansSources && sources.length > 0 && (
           <section className="pd-textes">
@@ -150,7 +156,7 @@ export default function PanneauDroit({
                   <span className={`pd-preuve pd-preuve--${s.apparence.ton}`} title={s.apparence.dit}>
                     {s.apparence.mot}
                   </span>
-                  {article && <span className="pd-article">{article}</span>}
+                  {article && articleSurSources && <span className="pd-article">{article}</span>}
                 </header>
                 {/*  ⚠️ AUCUNE CITATION INVENTÉE. La fiche ne stocke pas le
                     texte des articles : elle en donne la référence et dit ce

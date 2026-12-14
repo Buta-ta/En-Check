@@ -21,10 +21,9 @@ import LigneJourHeuresSup, { BandeSemaine } from './LigneJourHeuresSup'
 import { Balance } from './MarqueurDroit'
 import { Horloge } from './MarqueurCalcul'
 import ModaleCalculJour from './ModaleCalculJour'
-import { overtimeEmployees, overtimeChart } from '../utils/overtimePresentation'
+import { overtimeEmployees, overtimeChart, semainesEmploye } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
-import { baremeHebdomadaire, controlerSemaines } from '../lib/decompteHebdomadaire'
-import { cumulSemaineParJour } from '../lib/cumulSemaineParJour'
+import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
@@ -195,6 +194,7 @@ export default function OvertimeDashboard({
       booléens permettraient de les empiler, et deux voiles superposés sont
       une chose qu'on ne sait plus fermer au clavier. */
   const [modale, setModale] = useStateModale(null)
+  const [semaineOuverte, setSemaineOuverte] = useStateModale(null)
   /*  ⚠️ LE JOUR OUVERT, à part de `modale` : c'est la même fenêtre pour
       cinquante journées. Un état par jour serait cinquante booléens.
       Il porte aussi LA VUE : l'horloge ⏱️ ouvre le calcul, la balance ⚖️
@@ -226,47 +226,11 @@ export default function OvertimeDashboard({
   }
   const employees = overtimeEmployees(rows)
 
-  /*  🚧 ROUND 186 — « CE JOUR-LÀ, DANS SA SEMAINE ».
-      ⚠️ Le tableau du dessous liste des JOURNÉES. Une journée de 16 h 53 y
-         paraissait porter « 8 h 53 d'heures sup » alors que la semaine entière
-         n'en paie que 2 h 27. Le chiffre n'était pas faux au jour près : il
-         était faux comme réponse à la question qu'on se pose devant un
-         bulletin. Chaque journée porte donc maintenant le cumul de SA semaine.
-      ⚠️ Le cumul se lit sur TOUTES les lignes chargées, pas sur l'employé
-         filtré : une semaine compte ce qu'elle a porté, pas ce qu'on regarde. */
-  const cumuls = cumulSemaineParJour(
-    rows.map((r) => ({ dateStr: r.dateStr, totalSecondes: r.totalSecondes })),
-  )
-
   const visible = employees.filter(({ employee: e }) =>
     `${e.first_name} ${e.last_name} ${e.matricule || ''}`
       .toLocaleLowerCase('fr')
       .includes(search.toLocaleLowerCase('fr')),
   )
-  /*  ═══════════════════════════════════════════════════════════════════════
-      ⚖️ LE DÉCOMPTE HEBDOMADAIRE — LA RÈGLE QUE LE FONDATEUR A CHOISIE
-      ═══════════════════════════════════════════════════════════════════════
-      ⚠️ CE BLOC EXISTE PARCE QUE L'ÉCRAN DISAIT LE CONTRAIRE DE LA LOI.
-         Tout ce tableau est calculé AU JOUR (`calculation_mode = daily`,
-         seuil 8 h). Or la décision du 24/10/2026 est le décompte à la
-         SEMAINE, et c'est ce que fait le bulletin (art. 147 : 12 % de la
-         41e à la 48e heure, 35 % au-delà).
-
-         Les deux lectures ne disent pas la même chose, et l'écart est
-         spectaculaire sur les vraies données : deux journées de 12 h 27 et
-         1 h 25 font 13 h 53 « au jour » — donc 13 h 53 d'heures sup — et
-         ZÉRO à la semaine, sous le seuil de 40 h.
-
-      ⚠️ ON N'EFFACE PAS LE JOURNALIER. Il reste juste et utile (article 146 :
-         plafond de 12 h par jour, repos quotidien). On met le constat légal
-         À CÔTÉ, jamais à sa place : c'est la même doctrine que le round 178.
-      ═══════════════════════════════════════════════════════════════════════ */
-  const constatHebdo = baremePays
-    ? controlerSemaines({
-      jours: rows.map((r) => ({ dateStr: r.dateStr, totalSeconds: r.totalSecondes })),
-      bareme: baremePays,
-    })
-    : null
   const chart = overtimeChart(rows, dates, mode)
   const max = Math.max(1, ...chart.map((r) => r.seconds))
   const totalWorked = employees.reduce((sum, r) => sum + r.worked, 0)
@@ -420,7 +384,7 @@ export default function OvertimeDashboard({
         {dates.length > 1
           ? `Du ${dates[0]} au ${dates.at(-1)} · calcul jour par jour`
           : `Journée du ${selectedDate}`}{' '}
-        · seuls les temps de pointage clôturés sont comptés.
+        · calcul journalier selon les réglages · seuls les temps de pointage clôturés sont comptés.
       </p>
       {loading ? (
         <OvertimeLoadingScreen />
@@ -525,12 +489,10 @@ export default function OvertimeDashboard({
                 page ne bouge plus d'un pixel quand on les ouvre. */}
             <div className="mc-rangee">
               <BoutonCalcul onClick={() => setModale('calcul')} />
-              {constatHebdo && (
-                <BoutonDecompteHebdo
-                  heuresSupp={constatHebdo.total.heuresSupp}
-                  onClick={() => setModale('hebdo')}
-                />
-              )}
+              <BoutonDecompteHebdo onClick={() => {
+                setSemaineOuverte(null)
+                setModale('hebdo')
+              }} />
             </div>
           </div>
           <section className="ot-panel ot-list">
@@ -649,21 +611,24 @@ export default function OvertimeDashboard({
                   <span className="ot-see">Voir les taux et les jours</span>
                 </summary>
                 <div className="ot-days">
-                  {/*  ⚠️ LA BANDE DE LA SEMAINE, UNE SEULE FOIS (13/12/2026).
-                      Elle était recopiée sur chacune des cinq journées — 27
-                      mots × 5. Ce qu'elle dit est vrai pour les cinq : sa place
-                      est ici, pas dans chaque ligne. */}
-                  <BandeSemaine
-                    cumul={r.days.length ? cumuls.parJour.get(r.days[0].dateStr) : null}
-                    onOuvrir={() => setModale('hebdo')}
-                  />
-                  {r.days.map((day) => (
-                    <LigneJourHeuresSup
-                      key={day.dateStr}
-                      jour={day}
-                      onCalcul={(j) => setJourOuvert({ jour: j, vue: 'calcul' })}
-                      onDroit={(j) => setJourOuvert({ jour: j, vue: 'droit' })}
-                    />
+                  {semainesEmploye(r.days, dates).map((semaine) => (
+                    <section key={semaine.lundi} aria-label={`Semaine du ${semaine.debut}`}>
+                      <BandeSemaine
+                        cumul={semaine}
+                        onOuvrir={() => {
+                          setSemaineOuverte({ semaine, employe: r.employee })
+                          setModale('hebdo')
+                        }}
+                      />
+                      {semaine.jours.map((day) => (
+                        <LigneJourHeuresSup
+                          key={day.dateStr}
+                          jour={day}
+                          onCalcul={(j) => setJourOuvert({ jour: j, vue: 'calcul' })}
+                          onDroit={(j) => setJourOuvert({ jour: j, vue: 'droit' })}
+                        />
+                      ))}
+                    </section>
                   ))}
                 </div>
               </details>
@@ -687,16 +652,15 @@ export default function OvertimeDashboard({
         <ModaleCalculJour
           jour={jourOuvert.jour}
           vue={jourOuvert.vue}
-          pays={paysCourant}
+          pays={enterprises?.find((e) => e.id === jourOuvert.jour?.employee?.enterprise_id)?.country_code
+            || (enterpriseId !== 'all' ? paysCourant : null)}
           surFermer={() => setJourOuvert(null)}
         />
       )}
       {modale === 'hebdo' && (
         <ModaleDecompteHebdo
-          constat={constatHebdo}
-          bareme={baremePays}
-          pays={paysCourant}
-          totalOvertime={totalOvertime}
+          semaine={semaineOuverte?.semaine}
+          employe={semaineOuverte?.employe}
           surFermer={() => setModale(null)}
         />
       )}

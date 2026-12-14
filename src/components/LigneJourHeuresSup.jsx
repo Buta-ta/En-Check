@@ -20,7 +20,7 @@
 //     La semaine  → la bande au-dessus (`BandeSemaine`).
 //     Les horaires incomplets → un avertissement, une fois, avec le lien.
 //     Le calcul d'un jour → l'horloge ⏱️ de SA ligne.
-//     La règle de droit → la balance ⚖️, SEULEMENT si elle est en jeu.
+//     La règle de droit → la balance ⚖️, même en l’absence d’alerte.
 //
 //  ⚠️ CE QUI RESTE EN CLAIR, ET NE PASSE PAS DERRIÈRE UN SIGNE.
 //     « Plafond dépassé ». Un pictogramme ne dit pas qu'une journée est hors
@@ -41,13 +41,14 @@ export function jourCourt(iso) {
   return j && m && a ? `${j}/${m}/${a}` : '—'
 }
 
-/** Les secondes, en « 16 h 52 » — la forme courte d'une ligne de tableau. */
+/** Affiche les secondes quand elles existent, pour ne pas fausser les sommes. */
 export function hhmm(secondes) {
   const total = Math.max(0, Math.round(Number(secondes) || 0))
   const h = Math.floor(total / 3600)
   const m = Math.floor((total % 3600) / 60)
-  if (h === 0 && m === 0) return '—'
-  return `${h} h ${String(m).padStart(2, '0')}`
+  if (total === 0) return '—'
+  const s = total % 60
+  return `${h} h ${String(m).padStart(2, '0')}${s ? ` min ${String(s).padStart(2, '0')} s` : ''}`
 }
 
 export default function LigneJourHeuresSup({
@@ -82,11 +83,11 @@ export default function LigneJourHeuresSup({
           <dd>{hhmm(o.contractualSeconds)}</dd>
         </div>
         <div>
-          <dt>Sup. · {o.rateApplied ?? 0} %</dt>
+          <dt>Sup. · {o.rateApplied == null ? 'taux inconnu' : `${o.rateApplied} %`}</dt>
           <dd>{sup ? hhmm(sup) : '—'}</dd>
         </div>
         <div>
-          <dt>Majoré · {o.rateMajorApplied ?? 0} %</dt>
+          <dt>Majoré · {o.rateMajorApplied == null ? 'taux inconnu' : `${o.rateMajorApplied} %`}</dt>
           <dd>{majore ? hhmm(majore) : '—'}</dd>
         </div>
       </dl>
@@ -112,20 +113,16 @@ export default function LigneJourHeuresSup({
           <Horloge taille={15} epaisseur={2} />
         </button>
 
-        {/*  ⚖️ SEULEMENT s'il y a une règle à montrer. Sur les cinq jours de la
-            capture, il n'y en a qu'un : le 10/12, hors plafond de l'article
-            146. Un signe sur les quatre autres serait du bruit. */}
-        {depasse && (
-          <button
-            type="button"
-            className="lj-signe lj-signe--droit"
-            onClick={() => onDroit(jour)}
-            aria-label={`La règle de droit appliquée au ${jourCourt(jour.dateStr)}`}
-            aria-haspopup="dialog"
-          >
-            <Balance taille={15} epaisseur={2} />
-          </button>
-        )}
+        {/* La règle existe aussi quand le plafond n'est pas dépassé. */}
+        <button
+          type="button"
+          className="lj-signe lj-signe--droit"
+          onClick={() => onDroit(jour)}
+          aria-label={`La règle de droit applicable au ${jourCourt(jour.dateStr)}`}
+          aria-haspopup="dialog"
+        >
+          <Balance taille={15} epaisseur={2} />
+        </button>
       </div>
     </article>
   )
@@ -148,15 +145,15 @@ export function BandeSemaine({ cumul, onOuvrir }) {
         <strong className="lj-bande-total">{hhmm(cumul.cumulSemaine)}</strong>
         <span className="lj-bande-note">
           {cumul.partiel
-            ? `semaine incomplète · ${cumul.joursFournis} jour${cumul.joursFournis > 1 ? 's' : ''} chargé${cumul.joursFournis > 1 ? 's' : ''} sur 7`
-            : 'semaine complète'}
+            ? `semaine incomplète · ${cumul.joursFournis} jour${cumul.joursFournis > 1 ? 's' : ''} couvert${cumul.joursFournis > 1 ? 's' : ''} sur 7`
+            : '7 jours couverts · pointages clôturés'}
         </span>
       </div>
       {/*  ⚠️ La mention « le décompte porte sur la semaine entière en paie »
           n'est PAS supprimée : elle devient ce qu'elle a toujours été — une
           explication de la règle, donc derrière la balance du décompte. */}
       <button type="button" className="lj-bande-lien" onClick={onOuvrir}>
-        La règle appliquée en paie
+        Voir la semaine de cet employé
         <ArrowRight size={14} aria-hidden="true" />
       </button>
     </div>

@@ -1,0 +1,150 @@
+# Fiche de page — Heures supplémentaires (administration)
+
+**Périmètre approuvé par le fondateur : « code maintenant ».**
+Fiche préparée à sa demande à partir de l’écran existant, de ses captures et de
+ses explications. Elle ne prétend pas être une nouvelle maquette validée.
+
+## 1. Identité et références
+
+- Route : `/heures-supplementaires`. Titre : « Heures supplémentaires ».
+- Périmètre : espace administrateur, détail des journées, explications du
+  calcul et du droit, et cumul de semaine. La fiche de l’espace employé est
+  distincte : `identite/pages/heures-supplementaires-espace-employe.md`.
+- Références de travail : captures de la conversation montrant la ligne du
+  14/12/2026 et la modale du calcul ; composants existants
+  `OvertimeDashboard`, `LigneJourHeuresSup`, `ModaleCalculJour` et
+  `PanneauDroit`. Les captures fournies montrent un défaut ; elles ne valident
+  pas leur contenu juridique ni les chiffres erronés.
+- Références de forme : `identite/CHARTE.md`,
+  `identite/DECISIONS-ENTERINEES.md`, `docs/planches/planche-24.png`,
+  `docs/captures/heures-sup-modales/boutons.png` et
+  `docs/captures/heures-sup-modales/modale-calcul.png`. Ces anciennes captures
+  illustrent les formes existantes, non une preuve de justesse des calculs.
+- Respecter l’en-tête existant et les choix déjà validés : les bandeaux du
+  tiroir de réglages sont en bogolan ; le motif ne s’étire pas et peut se
+  répéter. Ne pas modifier le motif de la page ou du tiroir dans ce chantier.
+- Clair et sombre ; adaptation mobile ; palette, typographies, espacements et
+  rayons des jetons partagés. Formes existantes du kit : boutons pleine et
+  contour, champs cadre, messages avec texte, tableau à filets, tuiles
+  chiffre + repère et fenêtre modale partagée. Pas de couleur seule pour un
+  verdict ; pas de forme ni de couleur inventée.
+
+## 2. Structure à conserver
+
+1. En-tête existant, commandes de période, export et accès aux réglages selon
+   les autorisations existantes ; états de chargement, erreur et vide distincts.
+2. Résumé et représentation de la période, puis détail par employé.
+3. Pour chaque employé : ses journées, regroupées sous la bonne semaine ;
+   chaque bande de semaine porte uniquement les données de cet employé et de
+   cette semaine. Si la période affichée couvre plusieurs semaines, chacune
+   doit être identifiable sans attribuer à toutes la première bande.
+4. Chaque journée conserve les chiffres du calcul journalier et deux actions
+   distinctes : horloge pour expliquer le calcul, balance pour consulter le
+   droit applicable. Un dépassement détecté reste nommé en clair sur la ligne.
+5. Conserver la légende voulue par le fondateur, à côté du bouton de réglages :
+   « ⚖ droit en vigueur · 🕐 le calcul expliqué ». Réutiliser les mêmes tracés
+   que dans les lignes ; pas de nouveau symbole approchant.
+6. Le tiroir et ses sauvegardes restent utilisables comme avant : ne pas
+   remplacer « Sauvegarder » par « Fermer » ; préserver l’effacement en sortie
+   des valeurs refusées sous le plancher légal.
+
+## 3. Contrat métier et juridique
+
+### Calcul journalier — horloge
+
+- Expliquer le temps travaillé, le seuil réellement retenu et son origine, puis
+  les tranches réellement calculées. Deux tranches distinctes s’additionnent :
+  ne pas employer « dont » si la seconde ne fait pas partie de la première.
+- Les secondes conservées par le calcul ne doivent pas disparaître sans
+  indication lorsque leur absence rend la somme trompeuse. Les libellés doivent
+  distinguer le calcul journalier de l’entreprise du décompte juridique
+  hebdomadaire ; ne pas présenter le seuil journalier ou son second palier
+  comme imposés par la loi sans texte qui le dit.
+- Si l’horaire individuel est incomplet, expliquer en français ce qui manque et
+  quel seuil de repli a été utilisé. Ne jamais afficher à l’utilisateur les noms
+  de champs de base de données. Pas de balance juridique dans la modale de
+  l’horloge ; ne pas attribuer aux textes un défaut de données du planning.
+
+### Droit — balance
+
+- La balance est accessible aussi lorsqu’aucun dépassement n’a été détecté.
+  Pour chaque contrôle réellement possible : indiquer la situation observée,
+  la règle et sa référence issues de la fiche du pays, puis un résultat limité
+  à ce contrôle. Si le pays, le texte, les données ou l’applicabilité sont
+  inconnus, le dire et ne pas fabriquer de verdict.
+- Ne jamais transformer « plafond journalier non dépassé sur les données
+  disponibles » en « toutes les obligations légales sont respectées ». Dire
+  ce qui n’a pas été vérifié : notamment semaine incomplète, contexte
+  contractuel, éventuelles dérogations et paiement, selon le cas.
+- Au Bénin, la référence consultée pour la demande est la loi n° 98-004 du
+  27 janvier 1998 portant Code du travail : articles 142 (durée légale
+  hebdomadaire hors secteur agricole), 146 (limites et dérogations) et 147
+  (paliers de majoration). Source :
+  https://preprodmtfp.gouv.bj/pprod-sitewebapi/storage/docs/2411050055-881pdf.pdf
+  Les paliers de jour indiqués à l’article 147 sont hebdomadaires ; une règle
+  conventionnelle ou d’entreprise plus favorable peut exister. Ce paragraphe
+  documente la recherche : le code doit lire la fiche du pays, sans coder ces
+  chiffres en dur ni appliquer automatiquement ce droit à un autre pays.
+
+### Semaine et paie
+
+- Ne jamais mélanger les temps de plusieurs salariés avant de comparer au
+  seuil d’un salarié. Ne pas déduire que l’absence d’une ligne pointée prouve
+  qu’un jour entier a été chargé : distinguer couverture de la période et
+  journées où des données existent. Une semaine partielle est annoncée comme
+  telle ; aucune conclusion définitive ne doit en être tirée.
+- Ne pas annoncer qu’un chiffre est « payé » ou qu’il constitue un résultat
+  définitif de paie sans avoir vérifié le circuit de paie et ses données.
+  Une comparaison hebdomadaire est individuelle, rattachée à sa semaine et
+  limitée à ses données disponibles ; unités et secondes sont cohérentes.
+- Ce chantier ne modifie ni les taux, ni les fiches pays, ni les règles de
+  paie ou les données enregistrées sans analyse et validation explicites.
+
+## 4. Recette proposée
+
+1. Deux salariés le même jour : leurs bandes et contrôles hebdomadaires ne
+   s’additionnent pas ; filtrer ou ouvrir l’un ne change pas le total de l’autre.
+   Deux semaines dans une période : chaque journée est sous sa propre semaine.
+2. Cas de la capture : 11 h 30 min 28 s travaillées, seuil 8 h, calcul
+   journalier de 2 h à 12 % plus 1 h 30 min 28 s à 35 % ; l’explication ne
+   confond pas ces tranches avec le barème légal hebdomadaire. Semaine
+   incomplète : aucune conclusion définitive de paie ou de conformité globale.
+3. Balance accessible sous et au-dessus du plafond ; résultat et article
+   propres au contrôle, source du pays, dérogations et inconnues nommées ; pays
+   ou règle absents : pas de chiffre inventé.
+4. Horloge sans balance juridique, sans noms de champs techniques, avec
+   explication compréhensible des horaires manquants ; fermeture, clavier,
+   focus et lecteur d’écran utilisables.
+5. Dates aux frontières de semaines, période partielle, lignes absentes,
+   secondes, taux et erreurs de chargement testés. Cas nuit, férié, contrat ou
+   convention inconnus : pas de conclusion que les données ne permettent pas.
+6. Régression des filtres, droits, réglages et sauvegardes ; tests ciblés et
+   suite complète, porte ESLint et build. Vérifier la charte sans annoncer un
+   succès si l’audit global échoue.
+7. Captures de la page et des deux modales à 1440 px en clair et sombre, plus
+   mobile ; indiquer si les données sont simulées et les limites de la recette.
+
+## 5. Validation et résultat
+
+- Autorisation de coder reçue après préparation de la fiche. Le moteur de paie,
+  les fiches pays et les données enregistrées ne sont pas modifiés.
+- Le cumul est individuel et regroupé par semaine ; les sept dates couvertes ne
+  prouvent pas que tous les pointages sont clôturés. La modale hebdomadaire ne
+  prétend plus présenter un montant payé : elle indique ce qui reste à vérifier.
+- Cas de la capture, sources et plafond, absence de pays, mode multi-entreprise,
+  semaines multiples, recherche et retour du focus couverts par les tests.
+- Suite complète finale : 477 fichiers / 6 782 tests réussis. Lint : zéro
+  erreur, huit avertissements ; build réussi.
+- Audit global `npm run charte -- --strict` : NON CONFORME (C1, C9, C10).
+  Comparé à la base de branche : mêmes trois échecs et mêmes comptes (3 881
+  couleurs en dur, 107 ombres floues, 318 rayons hors liste). Aucune conformité
+  globale ni autorisation de fusion ne sont déduites du build.
+- Captures Chromium 1440 clair/sombre et 390 mobile :
+  `docs/captures/heures-sup-droit-calcul/`. Montage isolé avec salariés fictifs,
+  pas de session authentifiée ni de vérification de RLS ou de paie réelle.
+  Aucun débordement horizontal ni erreur JavaScript dans ces rendus.
+- En lançant ce montage, l’analyse de dépendances Vite a signalé un import de
+  `chargerTauxHeuresComplementaires` déjà présent dans `payrollService.js` mais
+  absent du module importé. Son impact sur l’application complète n’a pas été
+  vérifié ; le montage isolé n’exerce pas la paie.
+- Aucune dérogation de palette ou de forme introduite.

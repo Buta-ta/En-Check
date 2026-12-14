@@ -1,88 +1,103 @@
-// ═══════════════════════════════════════════════════════════════════════════
-//  ⏱️ LA MODALE DE L'HORLOGE — le calcul d'UNE journée
-//  ⚖️ LA MODALE DE LA BALANCE — la règle qui la met hors cadre
-//
-//  ⚠️ DEUX SIGNES, DEUX PANNEAUX — ET PAS LE MÊME.
-//
-//     La première version de ce fichier ouvrait le calcul, quel que soit le
-//     signe cliqué. C'était faux : un bouton qui annonce « la règle de droit
-//     appliquée au 10/12 » et qui ouvre une explication de calcul sans un seul
-//     texte de loi promet autre chose que ce qu'il donne. Les deux signes
-//     partagent donc la même fenêtre, mais pas le même contenu :
-//
-//       ⏱️ `vue="calcul"` — d'où viennent les quatre chiffres. Aucune source :
-//          le repli « seuil de l'entreprise à défaut de planning » est une
-//          décision du PRODUIT, pas une mécanique prévue par la loi, et citer
-//          des textes ici ferait croire le contraire.
-//
-//       ⚖️ `vue="droit"` — ce que la loi dit de cette journée-là, avec les
-//          textes du domaine `temps_travail`, parce que c'est LUI qui porte le
-//          plafond journalier (art. 146). Le domaine `heures_supplementaires`
-//          porte les majorations, pas le plafond : le citer ici serait à côté.
-// ═══════════════════════════════════════════════════════════════════════════
-
-import PanneauDroit from './PanneauDroit'
+// Deux questions, deux réponses : l'horloge explique le calcul de l'entreprise ;
+// la balance confronte uniquement ce qui est réellement connu au droit du pays.
+import PanneauDroit, { sourcesDuDomaine } from './PanneauDroit'
 import { hhmm, jourCourt } from './LigneJourHeuresSup'
+import { plafondJournalierPays } from '../services/plafondJournalierPays'
+import { reglePays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
+import { sourceFondeRegle } from '../lib/socleJuridique'
 
-/**  ⚠️ L'article 146 s'ouvre par « sauf dérogations fixées par arrêté du
- *  ministre chargé du Travail ». Aucun arrêté dérogeant au plafond de 12 h
- *  n'a été lu : le produit n'en présume aucune, et il le dit plutôt que de
- *  présenter le plafond comme infranchissable. */
-const DEROGATION_NON_LUE = {
-  cle: 'derogations',
-  libelle: 'Dérogations',
-  motif:
-    'L’article 146 s’ouvre par « sauf dérogations fixées par arrêté du '
-    + 'ministre chargé du Travail ». Ces arrêtés ne sont pas lus ici : le '
-    + 'plafond de 12 h est donc celui du code, sans qu’aucune dérogation ait '
-    + 'été vérifiée.',
-}
+const duree = (secondes) => secondes == null || !Number.isFinite(Number(secondes))
+  ? 'durée inconnue' : Number(secondes) > 0 ? hhmm(secondes) : '0 h 00'
+const taux = (valeur) => valeur == null || !Number.isFinite(Number(valeur))
+  ? 'taux non renseigné' : `${valeur} %`
 
 export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer }) {
   const o = jour?.overtime || {}
   const r = o.resolution
   const depasse = o.depassementPlafond
 
-  /*  ⚖️ LA BRANCHE DU DROIT. Elle n'existe que s'il y a un dépassement : la
-      balance ne s'affiche que dans ce cas (voir `LigneJourHeuresSup`), et on
-      ne veut pas d'un panneau de droit vide si le champ manquait. */
-  if (vue === 'droit' && depasse) {
+  if (vue === 'droit') {
+    const plafond = plafondJournalierPays(pays)
+    const sourcesTemps = pays ? sourcesDuDomaine(pays, 'temps_travail') : { sources: [] }
+    const sourceConnue = sourcesTemps.sources.some((s) => sourceFondeRegle(s).ok)
+    const mesureConnue = jour?.totalSecondes != null
+      && Number.isFinite(Number(jour.totalSecondes)) && Number(jour.totalSecondes) >= 0
+    const verifiable = Boolean(plafond?.article && sourceConnue && mesureConnue)
+    const auDela = verifiable && Number(jour.totalSecondes) > plafond.valeur * 3600
+
+    // Les paliers ne sont pas déduits du calcul journalier : ils proviennent
+    // de la fiche pays. Sans source lue ou article, rien n'est présenté comme droit.
+    const base = reglePays(pays, DOMAINE_HS, 'decompte')
+    const premier = reglePays(pays, DOMAINE_HS, 'majoration_41_48')
+    const second = reglePays(pays, DOMAINE_HS, 'majoration_au_dela_48')
+    const sourcesHS = pays ? sourcesDuDomaine(pays, DOMAINE_HS).sources : []
+    const hsConnue = base?.valeur === 'hebdomadaire' && base.article
+      && premier?.article && second?.article && Number.isFinite(premier.valeur)
+      && Number.isFinite(second.valeur) && sourcesHS.some((s) => sourceFondeRegle(s).ok)
+
+    // Le domaine peut contenir plusieurs textes : répéter l'article du code
+    // sur chaque source attribuerait cet article à un décret distinct.
     return (
       <PanneauDroit
         titre={`La règle du ${jourCourt(jour?.dateStr)}`}
         pays={pays}
         domaine="temps_travail"
-        article={depasse.article || 'art. 146'}
-        verdict="Journée hors cadre légal"
-        ton="alerte"
-        explication={
-          depasse.texte
-          || `Cette journée dure ${depasse.depassementHeures} h de plus que le `
-            + `plafond de ${depasse.plafondHeures} h.`
-        }
-        consequence={
-          'La récupération ne rattrape pas ce dépassement : l’article 148 '
-          + 'prévoit que les heures récupérées ne peuvent justifier un '
-          + 'dépassement des durées maximales de l’article 146.'
-        }
-        neDitPas={[DEROGATION_NON_LUE]}
+        article={verifiable ? plafond.article : null}
+        articleSurSources={false}
+        verdict={!verifiable ? 'Contrôle du plafond indisponible' : auDela ? 'Plafond journalier dépassé' : 'Plafond journalier non dépassé'}
+        ton={!verifiable ? 'inconnu' : auDela ? 'alerte' : 'ok'}
+        explication={verifiable
+          ? `Temps enregistré : ${duree(jour.totalSecondes)}. Le plafond déclaré par le pays est de ${plafond.valeur} h (${plafond.article}) : il ${auDela ? 'est dépassé' : 'n’est pas dépassé'} sur les données disponibles.`
+          : 'Le temps enregistré ou une règle de plafond suffisamment documentée manque : aucune conclusion sur ce plafond.'}
+        consequence="Ce contrôle ne vérifie pas toutes les obligations. Les dérogations, le contrat, la semaine complète et le paiement restent à vérifier."
         surFermer={surFermer}
-      />
+      >
+        {hsConnue && (
+          <section className="pd-textes">
+            <h3 className="pd-section-titre">Majoration des heures supplémentaires</h3>
+            <p className="pd-explication">
+              La fiche du pays prévoit un décompte hebdomadaire ({base.article}).
+              {' '}{premier.libelle} : au moins {premier.valeur} % ; {second.libelle} : au moins {second.valeur} % ({second.article}).
+              Les tranches de la journée sont un calcul distinct ; la semaine complète et les règles applicables restent à vérifier.
+            </p>
+            {sourcesHS.map((source) => (
+              <p className="pd-consequence" key={source.cle}>
+                {source.reference} · {source.apparence.mot}
+                {source.url && <> · <a href={source.url} target="_blank" rel="noreferrer noopener">Consulter le texte</a></>}
+              </p>
+            ))}
+          </section>
+        )}
+      </PanneauDroit>
     )
   }
 
-  /*  ⚠️ LE CALCUL SE LIT DANS L'ORDRE OÙ IL SE FAIT : ce qui a été travaillé,
-      ce à quoi on le compare, ce qui dépasse, et à quel taux. Une explication
-      qui commence par le taux oblige à remonter dans le texte pour retrouver
-      le chiffre dont on parle. */
+  const normal = Number(o.overtimeSeconds) || 0
+  const major = Number(o.overtimeMajorSeconds) || 0
+  const tranches = [
+    normal > 0 ? `${duree(normal)} à ${taux(o.rateApplied)}` : null,
+    major > 0 ? `${duree(major)} à ${taux(o.rateMajorApplied)}` : null,
+  ].filter(Boolean)
+  // Ne reconstituer le seuil de bascule que si les trois tranches
+  // expliquent exactement les secondes travaillées, sans supposer un cas
+  // particulier (jour non ouvré, refus ou absence de données).
+  const seuil = Number(o.contractualSeconds)
+  const travaille = Number(jour?.totalSecondes)
+  const basculeVerifiable = !o.refus && normal > 0 && major > 0
+    && o.contractualSeconds != null && jour?.totalSecondes != null
+    && Number.isFinite(seuil) && Number.isFinite(travaille)
+    && seuil + normal + major === travaille
   const explication = [
-    `Cette journée compte ${hhmm(jour?.totalSecondes)} travaillées, comparées au seuil de ${hhmm(o.contractualSeconds)}.`,
-    Number(o.overtimeSeconds) > 0
-      ? `Le dépassement donne ${hhmm(o.overtimeSeconds)} à ${o.rateApplied ?? 0} %, dont ${hhmm(o.overtimeMajorSeconds)} passent au palier de ${o.rateMajorApplied ?? 0} %.`
-      : 'La journée reste sous le seuil : elle ne produit aucune heure supplémentaire.',
-    depasse
-      ? `Elle dépasse aussi le plafond de ${depasse.plafondHeures} h (${depasse.article || 'plafond légal'}) : c’est une journée hors cadre légal, pas une majoration de plus à payer.`
+    `Cette journée compte ${duree(jour?.totalSecondes)} travaillées, comparées au seuil de ${duree(o.contractualSeconds)}.`,
+    o.refus
+      ? 'Le calcul journalier a été refusé : vérifiez les informations nécessaires.'
+      : tranches.length
+        ? `Le calcul journalier donne ${tranches.join(' plus ')}.`
+        : 'Le calcul journalier ne produit aucune heure supplémentaire.',
+    basculeVerifiable
+      ? `Le second taux commence après ${duree(seuil + normal)} travaillées : le seuil de ${duree(seuil)} plus ${duree(normal)} dans la première tranche.`
       : null,
+    'Ce découpage utilise les réglages et le planning disponibles ; il ne remplace pas la vérification hebdomadaire du droit applicable.',
   ].filter(Boolean).join(' ')
 
   return (
@@ -90,25 +105,11 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
       titre={`Le calcul du ${jourCourt(jour?.dateStr)}`}
       pays={pays}
       article="comment ce jour est calculé"
-      verdict={depasse ? 'Journée hors cadre légal' : 'Le calcul'}
+      verdict="Le calcul"
       ton={depasse ? 'alerte' : 'inconnu'}
+      icone="calcul"
       explication={explication}
-      consequence={
-        r
-          ? `Seuil retenu : ${r.seuilAppliqueHeures} h — ${r.motif}`
-          : null
-      }
-      neDitPas={
-        r?.champs?.length
-          ? [{
-              cle: 'corriger',
-              libelle: 'À corriger',
-              motif:
-                'Le calcul ne peut pas suivre le planning individuel tant que '
-                + `ces champs ne sont pas renseignés : ${r.champs.join(', ')}.`,
-            }]
-          : []
-      }
+      consequence={r ? `Seuil retenu : ${r.seuilAppliqueHeures} h — ${r.motif}` : null}
       sansSources
       surFermer={surFermer}
     />
