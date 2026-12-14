@@ -558,6 +558,52 @@
 
 /* ═══ RESPONSIVE ══════════════════════════════════════════════════════════════ */
 
+/* ═══ MODALE DE CONFIRMATION DE SUPPRESSION ════════════════════════════════════ */
+
+.contrats-confirm-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--charte-modale-voile);
+  display: grid;
+  place-items: center;
+  padding: var(--charte-espace-4);
+}
+
+.contrats-confirm-modal {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  padding: var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  box-shadow: var(--charte-ombre-dure);
+  text-align: center;
+}
+
+.contrats-confirm-titre {
+  margin: 0 0 var(--charte-espace-2);
+  font-size: var(--charte-taille-titre);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--charte-encre);
+}
+
+.contrats-confirm-message {
+  margin: 0 0 var(--charte-espace-4);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
+  color: var(--charte-douce);
+}
+
+.contrats-confirm-actions {
+  display: flex;
+  gap: var(--charte-espace-2);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 960px) {
   .contrats-feuille {
     padding: 0 var(--charte-espace-4) var(--charte-espace-3);

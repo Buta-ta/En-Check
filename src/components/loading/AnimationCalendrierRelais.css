@@ -1,0 +1,76 @@
+/* La salle reste entière et le calendrier immobile : pas de zoom Planning. */
+.emp-loading-stage.abs-relais-scene[data-artwork='page-scene-illustration'] .emp-loading-approved {
+  transform: none;
+  scale: 1;
+  animation: none;
+  transition: none;
+}
+.emp-loading-stage.abs-relais-scene[data-artwork='page-scene-illustration']::after {
+  display: none;
+}
+.abs-relais-animation {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  visibility: hidden;
+}
+/* Bascule atomique comme Employés : jamais une scène à moitié chargée.
+   Au moindre échec, l'illustration complète située dessous reste affichée. */
+.abs-relais-animation[data-ready='true'] { visibility: visible; }
+.emp-loading-stage .abs-relais-calque {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Trois silhouettes, trois temps du relais. La fiche et la main font partie
+   du même calque : elles ne se dédoublent plus sur un personnage immobile.
+   Les origines restent en bas du corps, comme sur la file des Employés. */
+.abs-relais-decor { z-index: 0; }
+.abs-relais-collaborateur { z-index: 1; transform-origin: 34% 100%; }
+.abs-relais-collegue { z-index: 2; transform-origin: 19% 100%; }
+.abs-relais-responsable { z-index: 3; transform-origin: 90% 100%; }
+.abs-relais-animation[data-ready='true'] .abs-relais-collaborateur {
+  animation: abs-relais-pose 3.6s ease-in-out infinite;
+}
+.abs-relais-animation[data-ready='true'] .abs-relais-collegue {
+  animation: abs-relais-ecoute 3.6s ease-in-out infinite;
+}
+.abs-relais-animation[data-ready='true'] .abs-relais-responsable {
+  animation: abs-relais-transmission 3.6s ease-in-out infinite;
+}
+.abs-relais-jour {
+  z-index: 4;
+  position: absolute;
+  width: 3.5%;
+  height: 6.4%;
+  background: var(--charte-aplat);
+  mix-blend-mode: multiply;
+  opacity: 0;
+}
+.abs-relais-animation[data-ready='true'] .abs-relais-jour {
+  animation: abs-relais-cases 3.6s ease-in-out infinite;
+  animation-delay: var(--relais-delay, 0s);
+}
+.abs-relais-jour--premier { left: 52.6%; top: 15.8%; }
+.abs-relais-jour--second { left: 71.9%; top: 15.2%; --relais-delay: 0.2s; }
+@keyframes abs-relais-pose {
+  0%, 85%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25%, 40% { transform: translate(0.45%, -0.25%) rotate(-0.3deg); }
+  65% { transform: translate(0.15%, 0) rotate(-0.1deg); }
+}
+@keyframes abs-relais-ecoute {
+  0%, 15%, 90%, 100% { transform: translate(0, 0) rotate(0deg); }
+  45%, 55% { transform: translate(0.1%, -0.15%) rotate(0.35deg); }
+}
+@keyframes abs-relais-transmission {
+  0%, 35%, 100% { transform: translate(0, 0) rotate(0deg); }
+  65%, 75% { transform: translate(-0.25%, -0.2%) rotate(-0.45deg); }
+}
+@keyframes abs-relais-cases {
+  0%, 35%, 100% { opacity: 0; }
+  55%, 80% { opacity: 0.18; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abs-relais-animation { display: none; }
+}

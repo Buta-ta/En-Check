@@ -48,6 +48,7 @@ import { libellesEmploye, motAuPluriel } from '../services/vocabulaireEmploye'
 import TachesVue from '../components/taches/TachesVue'
 import OrganigrammeModal from '../components/organigramme/OrganigrammeModal'
 import EnterpriseHrVaultModal from '../components/EnterpriseHrVaultModal'
+import ContratModal from '../components/ContratModal'
 import '../components/zoulou/zoulou.css'
 import '../pages/Dashboard.css'
 import './EmployesRefonte.css'
@@ -418,6 +419,9 @@ export default function Employes() {
   const [showScheduleModal, setShowScheduleModal] = useState(false)
 
   const [editingEmployee, setEditingEmployee] = useState(null)
+  // Modal contrat (remplace la page /contrat/:id supprimée)
+  const [contratEmployee, setContratEmployee] = useState(null)
+  const [contratOuvert, setContratOuvert] = useState(false)
   const [employeeToDelete, setEmployeeToDelete] = useState(null)
   const [badgeEmployee, setBadgeEmployee] = useState(null)
   const [selectedEmployeeForSchedule, setSelectedEmployeeForSchedule] = useState(null)
@@ -2406,6 +2410,13 @@ export default function Employes() {
                rattachement en cours. */
             onVoirFiche={changerFicheDepuisOrganigramme}
             ouvreLiaison={liaisonALOuverture}
+            /*  Ouvrir le modal Contrat depuis la fiche employé (remplace le
+                lien vers /contrat/:id supprimé). */
+            onViewContrat={(id) => {
+              const emp = employes.find((e) => e.id === id) || editingEmployee
+              setContratEmployee(emp || null)
+              setContratOuvert(true)
+            }}
           />
         )}
 
@@ -2419,6 +2430,18 @@ export default function Employes() {
             adminId={admin?.id}
             canDelete={admin?.role === 'super_admin'}
             onClose={() => { setHrVaultOpen(false); loadData(admin) }}
+          />
+        )}
+
+        {/* ───────── Modal Contrat — depuis la fiche employé ───────── */}
+        {contratOuvert && contratEmployee && (
+          <ContratModal
+            employee={contratEmployee}
+            entreprise={entrepriseActive}
+            onClose={() => {
+              setContratOuvert(false)
+              setContratEmployee(null)
+            }}
           />
         )}
 

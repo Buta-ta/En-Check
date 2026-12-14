@@ -1,0 +1,83 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": false,
+      "titles": [
+        "Lundi 7 déc. 2026",
+        "Mardi 8 déc. 2026",
+        "Mercredi 9 déc. 2026",
+        "Jeudi 10 déc. 2026",
+        "Vendredi 11 déc. 2026",
+        "Samedi 12 déc. 2026",
+        "Dimanche 13 déc. 2026"
+      ],
+      "click": true,
+      "clavier": [
+        "Enter",
+        "Space"
+      ],
+      "barre": "tiroir de détail",
+      "collaborateur": true,
+      "modes": [
+        "jour",
+        "semaine",
+        "mois"
+      ]
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": true,
+      "titles": [
+        "Lundi 7 déc. 2026",
+        "Mardi 8 déc. 2026",
+        "Mercredi 9 déc. 2026",
+        "Jeudi 10 déc. 2026",
+        "Vendredi 11 déc. 2026",
+        "Samedi 12 déc. 2026",
+        "Dimanche 13 déc. 2026"
+      ],
+      "click": true,
+      "clavier": [
+        "Enter",
+        "Space"
+      ],
+      "barre": "tiroir de détail",
+      "collaborateur": true,
+      "modes": [
+        "jour",
+        "semaine",
+        "mois"
+      ]
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dark": false,
+      "titles": [
+        "Lundi 7 déc. 2026",
+        "Mardi 8 déc. 2026",
+        "Mercredi 9 déc. 2026",
+        "Jeudi 10 déc. 2026",
+        "Vendredi 11 déc. 2026",
+        "Samedi 12 déc. 2026",
+        "Dimanche 13 déc. 2026"
+      ],
+      "click": true,
+      "clavier": [
+        "Enter",
+        "Space"
+      ],
+      "barre": "tiroir de détail",
+      "collaborateur": true,
+      "modes": [
+        "jour",
+        "semaine",
+        "mois"
+      ]
+    }
+  ],
+  "pageErrors": []
+}

@@ -283,6 +283,7 @@
 
 .abs-chemise-commandes {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--charte-espace-2);
   margin-left: auto;
@@ -4095,4 +4096,66 @@ img.abs-pli-figure { border: 0 }
 .abs-config-plancher-source {
   color: var(--abs-text-faint);
   font-variant-numeric: tabular-nums;
+}
+
+/* Clic sur une case : cibles sous les planches, sans nouvelle grille peinte.
+   Les planches (z=2) gardent leur tiroir ; le survol ne change pas la géométrie. */
+.abs-cal-case {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.abs-cal-case:hover { background: var(--charte-surface2); }
+.abs-cal-case:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: calc(-1 * var(--charte-trait));
+}
+
+/* Préférence d’affichage : aucune hauteur ni marge conservée une fois replié. */
+.abs-etagere[hidden] { display: none; }
+.abs-chemise-kpi-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-2);
+  border: 0;
+  background: transparent;
+  color: var(--charte-encre);
+  font: inherit;
+  font-size: var(--charte-taille-micro);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.abs-chemise-kpi-piste {
+  display: inline-flex;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-surface2);
+}
+.abs-chemise-kpi-piste > span {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-encre);
+}
+.abs-chemise-kpi-toggle[aria-checked='true'] .abs-chemise-kpi-piste {
+  background: var(--charte-aplat);
+  justify-content: flex-end;
+}
+.abs-chemise-kpi-toggle[aria-checked='true'] .abs-chemise-kpi-piste > span {
+  background: var(--charte-blanc);
+}
+.abs-chemise-kpi-toggle:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
 }

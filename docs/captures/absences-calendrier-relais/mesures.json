@@ -1,0 +1,206 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "transform": "none",
+      "scale": "1",
+      "source": "/images/absences-loading-relais.webp",
+      "natural": [
+        1672,
+        941
+      ],
+      "avant": {
+        "fiche": "matrix(0.999997, -0.00261799, 0.00261799, 0.999997, 0, -0.93225)",
+        "jour": "0"
+      },
+      "apres": {
+        "fiche": "matrix(1, 0, 0, 1, 0, 0)",
+        "jour": "0.18"
+      },
+      "step": "4"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "dark": true,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "transform": "none",
+      "scale": "1",
+      "source": "/images/absences-loading-relais.webp",
+      "natural": [
+        1672,
+        941
+      ],
+      "avant": {
+        "fiche": "matrix(0.999997, -0.00261799, 0.00261799, 0.999997, 0, -0.93225)",
+        "jour": "0"
+      },
+      "apres": {
+        "fiche": "matrix(1, 0, 0, 1, 0, 0)",
+        "jour": "0.18"
+      },
+      "step": "4"
+    },
+    {
+      "width": 1180,
+      "height": 720,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "transform": "none",
+      "scale": "1",
+      "source": "/images/absences-loading-relais.webp",
+      "natural": [
+        1672,
+        941
+      ],
+      "avant": {
+        "fiche": "matrix(0.999997, -0.00261799, 0.00261799, 0.999997, 0, -0.93225)",
+        "jour": "0"
+      },
+      "apres": {
+        "fiche": "matrix(1, 0, 0, 1, 0, 0)",
+        "jour": "0.18"
+      },
+      "step": "4"
+    },
+    {
+      "width": 1024,
+      "height": 600,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "transform": "none",
+      "scale": "1",
+      "source": "/images/absences-loading-relais.webp",
+      "natural": [
+        1672,
+        941
+      ],
+      "avant": {
+        "fiche": "matrix(0.999997, -0.00261799, 0.00261799, 0.999997, 0, -0.93225)",
+        "jour": "0"
+      },
+      "apres": {
+        "fiche": "matrix(1, 0, 0, 1, 0, 0)",
+        "jour": "0.18"
+      },
+      "step": "4"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "transform": "none",
+      "scale": "1",
+      "source": "/images/absences-loading-relais.webp",
+      "natural": [
+        1672,
+        941
+      ],
+      "avant": {
+        "fiche": "matrix(0.999997, -0.00261799, 0.00261799, 0.999997, 0, -0.591375)",
+        "jour": "0"
+      },
+      "apres": {
+        "fiche": "matrix(1, 0, 0, 1, 0, 0)",
+        "jour": "0.18"
+      },
+      "step": "4"
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "transform": "none",
+      "scale": "1",
+      "source": "/images/absences-loading-relais.webp",
+      "natural": [
+        1672,
+        941
+      ],
+      "avant": {
+        "fiche": "matrix(0.999997, -0.00261799, 0.00261799, 0.999997, 0, -0.47325)",
+        "jour": "0"
+      },
+      "apres": {
+        "fiche": "matrix(1, 0, 0, 1, 0, 0)",
+        "jour": "0.18"
+      },
+      "step": "4"
+    },
+    {
+      "width": 812,
+      "height": 375,
+      "dark": false,
+      "codes": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "overflow": false,
+      "transform": "none",
+      "scale": "1",
+      "source": "/images/absences-loading-relais.webp",
+      "natural": [
+        1672,
+        941
+      ],
+      "avant": {
+        "fiche": "matrix(0.999997, -0.00261799, 0.00261799, 0.999997, 0, -0.93225)",
+        "jour": "0"
+      },
+      "apres": {
+        "fiche": "matrix(1, 0, 0, 1, 0, 0)",
+        "jour": "0.18"
+      },
+      "step": "4"
+    }
+  ],
+  "errors": [],
+  "reducedMotion": true,
+  "ready": true,
+  "access": true,
+  "imageFailure": true,
+  "longTitle": true
+}

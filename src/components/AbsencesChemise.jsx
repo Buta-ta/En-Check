@@ -43,6 +43,8 @@ export default function AbsencesChemise({
   surRetour,
   surExporter,
   surDeclarer,
+  kpiVisibles = true,
+  surChangerKpiVisibles,
 }) {
   return (
     <header className="abs-chemise" data-testid="abs-chemise">
@@ -108,6 +110,21 @@ export default function AbsencesChemise({
               est le rayon de ce qui se clique dans cette page — la flèche de retour l'emploie
               déjà, à 34 px. */}
           <div className="abs-chemise-commandes">
+            {surChangerKpiVisibles && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={kpiVisibles}
+                aria-label="Afficher les indicateurs KPI"
+                aria-controls="absences-kpis"
+                className="abs-chemise-kpi-toggle"
+                onClick={() => surChangerKpiVisibles(!kpiVisibles)}
+                title={kpiVisibles ? 'Masquer tous les indicateurs' : 'Afficher tous les indicateurs'}
+              >
+                <span className="abs-chemise-kpi-piste" aria-hidden="true"><span /></span>
+                <span>KPI {kpiVisibles ? 'affichés' : 'masqués'}</span>
+              </button>
+            )}
             <button type="button" className="ch-btn-contour abs-chemise-action" onClick={surExporter}>
               <Download size={16} aria-hidden="true" />
               <span>Export</span>

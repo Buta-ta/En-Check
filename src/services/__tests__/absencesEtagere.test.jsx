@@ -397,7 +397,25 @@ describe('L’étagère — ce que la maquette promettait et que le code peut ou
     // un ajustement de figure — et `absencesChemise.test.jsx` (9 verrous) veille
     // déjà sur ses nombres à elle. Ici on vérifie seulement que l'étagère n'a pas
     // étendu la main : la plage ci-dessous ne doit toucher aucun sélecteur `.abs-chemise`.
-    const étagère = CSS.slice(CSS.indexOf('.abs-etagere {'))
+    //
+    //  ⚠️ LA PLAGE S'ARRÊTE AU BLOC DE L'ÉTAGÈRE, ELLE NE VA PLUS JUSQU'À LA FIN DU
+    //     FICHIER (13/12/2026). « Tout ce qui suit » ne mesurait plus l'étagère :
+    //     dès qu'un autre écran ajoutait son CSS APRÈS elle — la bascule KPI de la
+    //     chemise, arrivée par #623 — le test accusait l'étagère d'une chose
+    //     qu'elle n'avait pas écrite. Il mesurait la fin du fichier, pas la
+    //     figure. Le bloc se termine au premier sélecteur de premier niveau qui
+    //     n'est plus `.abs-etagere…`.
+    const début = CSS.indexOf('.abs-etagere {')
+    let fin = début
+    for (;;) {
+      const k = CSS.indexOf('\n}', fin)
+      if (k < 0) { fin = CSS.length; break }
+      const après = CSS.slice(k + 2, k + 200).match(/^\s*\n?([^\n{]*)\{/)
+      if (après && !/abs-etagere/.test(après[1])) { fin = k + 2; break }
+      fin = k + 2
+    }
+    const étagère = CSS.slice(début, fin)
+    expect(étagère.length, 'la plage de l’étagère est vide').toBeGreaterThan(500)
     expect(étagère).not.toMatch(/\.abs-chemise/)
     expect(CSS).not.toMatch(/oeillet|crochet-chemise|abs-pendaison/)
     // et la chemise n'a pas gagné de `clip-path` en passant

@@ -1,0 +1,107 @@
+{
+  "formats": [
+    {
+      "file": "1440x900-light.png",
+      "overflow": false,
+      "pays": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "imageEntiere": true,
+      "decorFixe": true
+    },
+    {
+      "file": "1440x900-dark.png",
+      "overflow": false,
+      "pays": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "imageEntiere": true,
+      "decorFixe": true
+    },
+    {
+      "file": "1180x720-light.png",
+      "overflow": false,
+      "pays": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "imageEntiere": true,
+      "decorFixe": true
+    },
+    {
+      "file": "1024x600-light.png",
+      "overflow": false,
+      "pays": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "imageEntiere": true,
+      "decorFixe": true
+    },
+    {
+      "file": "390x844-light.png",
+      "overflow": false,
+      "pays": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "imageEntiere": true,
+      "decorFixe": true
+    },
+    {
+      "file": "320x568-light.png",
+      "overflow": false,
+      "pays": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "imageEntiere": true,
+      "decorFixe": true
+    },
+    {
+      "file": "812x375-light.png",
+      "overflow": false,
+      "pays": [
+        "FR",
+        "BJ",
+        "CG",
+        "SN"
+      ],
+      "imageEntiere": true,
+      "decorFixe": true
+    }
+  ],
+  "mouvements": {
+    "initial": [
+      "none",
+      "matrix(1, 0, 0, 1, 0, 0)",
+      "matrix(1, 0, 0, 1, 0, 0)",
+      "matrix(1, 0, 0, 1, 0, 0)"
+    ],
+    "mid": [
+      "none",
+      "matrix(0.999992, -0.00407748, 0.00407748, 0.999992, 1.94842, -0.522383)",
+      "matrix(0.999981, 0.00610861, -0.00610861, 0.999981, 0.556, -0.469125)",
+      "matrix(0.999992, -0.00392698, 0.00392698, 0.999992, -0.695, -0.31275)"
+    ]
+  },
+  "reducedMotion": true,
+  "skip": true,
+  "ready100": true,
+  "echecChaqueCalque": "image fixe",
+  "pageErrors": []
+}
