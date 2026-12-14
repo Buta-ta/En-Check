@@ -1190,16 +1190,29 @@ export default function FicheEmployeModal({
                           <button
                             type="button"
                             className="fiche-v2-btn-save"
-                            onClick={() => onViewContrat(employee.id)}
+                            onClick={() => {
+                              /* Fusionner les données de la fiche (formData, à jour)
+                                 avec l'employé de la liste pour que le contrat
+                                 affiche les dernières saisies (champs légaux BJ
+                                 notamment). */
+                              const emp =
+                                employes.find((e) => e.id === employee.id) ||
+                                employee
+                              const data = emp
+                                ? { ...emp, ...formData, id: employee.id }
+                                : { id: employee.id }
+                              onViewContrat(data)
+                            }}
                           >
                             Voir le contrat complet
                           </button>
                         ) : null}
                         {/*  ⚠️ SANS `onViewContrat`, ON N'AFFICHE RIEN (13/12/2026).
                             Ce repli menait à `/contrat/:id`, supprimée en #615 :
-                            la route joker renvoyait à l'accueil. L'écran passe
-                            `onViewContrat`, mais d'autres montages de cette fiche
-                            ne le font pas — ils gardaient donc un lien mort.
+                            la route joker renvoyait à l'accueil, sans un mot.
+                            L'écran passe `onViewContrat`, mais d'autres montages
+                            de cette fiche ne le font pas — ils gardaient un lien
+                            mort.
                             ⚠️ On préfère l'absence au mensonge : un bouton qui
                             promet « le contrat complet » et ne mène nulle part
                             apprend à ne plus croire les boutons. */}
