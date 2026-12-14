@@ -447,6 +447,7 @@ export default function Contrats() {
       <>
         <ContratsLoadingScreen
           darkMode={false}
+          carteGeographique
           dataReady={!chargement}
           etape={etapeChargement}
           progression={progressionChargement}

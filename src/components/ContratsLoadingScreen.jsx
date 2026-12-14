@@ -40,6 +40,7 @@ export const ETAPES_CHARGEMENT_CONTRATS = [
 
 export default function ContratsLoadingScreen({
   darkMode = false,
+  carteGeographique = false,
   onSkip,
   onIntroDone,
   dataReady = false,
@@ -59,6 +60,7 @@ export default function ContratsLoadingScreen({
   return (
     <EmployesLoadingScreen
       darkMode={darkMode}
+      carteGeographique={carteGeographique}
       onSkip={onSkip}
       onIntroDone={onIntroDone}
       dataReady={dataReady}
