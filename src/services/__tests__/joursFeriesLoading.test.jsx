@@ -15,7 +15,7 @@ beforeEach(() => {
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove(); vi.restoreAllMocks(); vi.useRealTimers() })
 
-it('emprunte carte, fond, étapes, marque et sortie sans compteur ni fausse progression', async () => {
+it('emprunte carte, fond, étapes, marque et sortie avec pourcentage et barre visibles', async () => {
   for (const darkMode of [false, true]) {
     await render({ darkMode, nomEntreprise: 'Entreprise A', onSkip: vi.fn() })
     expect(node.querySelector('.emp-loading-card')).toBeTruthy()
@@ -23,9 +23,10 @@ it('emprunte carte, fond, étapes, marque et sortie sans compteur ni fausse prog
     expect(node.querySelector('section').dataset.theme).toBe(darkMode ? 'dark' : 'light')
     expect(node.textContent).toContain('Entreprise A')
     expect(node.textContent).toContain('Étape 1/4')
-    expect(node.textContent).not.toMatch(/collaborateurs|On dresse la trame|\d+\s*%/)
-    expect(node.querySelector('.emp-loading-badge-pct')).toBeNull()
-    expect(node.querySelector('.pointages-loading-bar-track')).toBeNull()
+    expect(node.textContent).not.toMatch(/collaborateurs|On dresse la trame/)
+    expect(node.querySelector('.emp-loading-badge-pct').textContent).toContain('8 %')
+    expect(node.querySelector('.pointages-loading-bar-track')).toBeTruthy()
+    expect(node.querySelector('.pointages-loading-bar-fill').style.width).toBe('8%')
     expect(node.querySelectorAll('.emp-loading-step')).toHaveLength(4)
   }
 })
@@ -73,11 +74,13 @@ it('une illustration indisponible ne masque pas les informations ni Passer', asy
   expect(node.querySelector('.emp-loading-stage')).toBeNull()
   expect(node.textContent).toContain('Passer l’animation')
 })
-it('aucun 100 % en fin de lecture ; les étapes ne terminent que sur dataReady', async () => {
+it('le pourcentage et les étapes ne terminent que sur dataReady', async () => {
   await render({})
   expect(node.querySelectorAll('.emp-loading-step.is-done')).toHaveLength(0)
-  await render({ dataReady: true })
   expect(node.textContent).not.toContain('100 %')
+  await render({ dataReady: true })
+  expect(node.textContent).toContain('100 %')
+  expect(node.querySelector('.pointages-loading-bar-fill').style.width).toBe('100%')
   expect(node.textContent).toContain('Ouverture du calendrier')
   expect(node.querySelectorAll('.emp-loading-step.is-done')).toHaveLength(4)
   expect(node.querySelector('section').getAttribute('aria-busy')).toBe('false')

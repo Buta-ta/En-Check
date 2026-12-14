@@ -19,7 +19,6 @@ export default function JoursFeriesLoading({
     onSkip={onSkip}
     onIntroDone={onIntroDone}
     dureeMin={2200}
-    afficherProgression={false}
     dataReady={dataReady}
     etape={dataReady ? 4 : 1}
     etapes={ETAPES}

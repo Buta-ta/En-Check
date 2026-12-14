@@ -1,0 +1,33 @@
+{
+  "report": [
+    {
+      "name": "1440-clair",
+      "percent": "8 %",
+      "bar": "8%",
+      "overflow": false,
+      "animation": "feries-partage-portraits"
+    },
+    {
+      "name": "1440-sombre",
+      "percent": "8 %",
+      "bar": "8%",
+      "overflow": false,
+      "animation": "feries-partage-portraits"
+    },
+    {
+      "name": "390",
+      "percent": "8 %",
+      "bar": "8%",
+      "overflow": false,
+      "animation": "feries-partage-portraits"
+    },
+    {
+      "name": "pret",
+      "percent": "100 %",
+      "bar": "100%",
+      "overflow": false,
+      "animation": "feries-partage-portraits"
+    }
+  ],
+  "errors": []
+}

@@ -159,8 +159,8 @@ sur l’illustration choisie (duo de gauche, femme noire centrale, duo de droite
 retour d’ensemble), sans pivots des silhouettes. Introduction brève plafonnée à
 2200 ms depuis montage, jamais prolongée par le chargement d’images. Lectures
 plus longues : attendre les données, sans délai supplémentaire à leur réception.
-Retirer le pourcentage et la barre numérique sur cette page (pas de progression
-mesurable intermédiaire), pas fabriquer de 95 % décoratif. Carte/fond partagés
+La suppression du pourcentage et de la barre avait été une interprétation de
+l’agent, non demandée par le fondateur : elle est annulée ci-dessous. Carte/fond partagés
 conservés, options par défaut inchangées pour Employés et les autres pages.
 Passer, erreurs et réduction des mouvements restent prioritaires.
 
@@ -178,3 +178,22 @@ images lentes et données lentes ; aucun débordement horizontal ni erreur JS.
 Montage isolé avec données simulées, pas de validation RLS/production.
 Preuves : `docs/captures/feries-loading-zooms/README.md`.
 Audit strict global NON CONFORME, statuts identiques à `21a5557f`.
+
+
+## Correction explicite — rétablir le pourcentage
+
+« Remets le pourcentage. Je n’ai pas demandé de l’enlever. » Rétablir le
+pourcentage et sa barre en retirant uniquement l’option locale qui les masquait.
+Conserver les zooms sur les personnages, l’introduction courte de 2200 ms,
+Passer, les erreurs et la préférence de réduction des mouvements. Aucun autre
+changement de présentation, de timer, de données ou de logique métier.
+
+### Résultat — pourcentage rétabli
+
+Une seule ligne de production retirée (`afficherProgression={false}`), sans
+changer les zooms ni les 2200 ms. 97 tests verts / 6 fichiers ; build, lint du
+composant et diff check réussis. Chromium 1440 clair/sombre, 390 et état prêt :
+compteur/barre visibles (8 % en attente, 100 % après données), zoom conservé,
+aucun débordement horizontal ni erreur JS. Montage isolé, états simulés, pas de
+validation production/RLS. Preuves : `docs/captures/feries-loading-pourcentage/`.
+Audit strict global NON CONFORME (2 PASS / 3 FAIL / 7 MANUEL / 3 N/A).
