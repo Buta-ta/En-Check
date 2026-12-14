@@ -30,7 +30,20 @@ const ROUTES_DU_CODE = new Set(
 describe('1. ⚠️ Chaque écran documenté existe vraiment dans `App.jsx`', () => {
   it('aucune route inventée', () => {
     for (const e of ECRANS) {
-      expect(ROUTES_DU_CODE.has(e.route), `${e.nom} → ${e.route}`).toBe(true)
+      /*  ⚠️ QUAND LA ROUTE MANQUE, LE MESSAGE DIT OÙ ON A CHERCHÉ (13/12/2026).
+          La CI a rendu « Contrat → /contrat/:id » en échec alors que cette
+          branche, elle, avait la route : la CI teste le COMMIT DE FUSION avec
+          `main`, et `main` l'avait supprimée. Un message qui n'accuse que la
+          table ne permettait pas de trancher entre « la route a disparu » et
+          « le test a lu un autre fichier » — il a fallu trois passages pour le
+          savoir. Les trois chiffres ci-dessous l'auraient dit au premier. */
+      if (ROUTES_DU_CODE.has(e.route)) continue
+      throw new Error(
+        `${e.nom} → ${e.route} introuvable dans App.jsx.`
+        + ` Mesures : ${APP.length} octets lus, ${ROUTES_DU_CODE.size} routes`
+        + ` trouvées, la chaîne « ${e.route} » est`
+        + ` ${APP.includes(e.route) ? 'PRÉSENTE' : 'ABSENTE'} dans le fichier lu.`,
+      )
     }
   })
 

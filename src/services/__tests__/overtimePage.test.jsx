@@ -569,37 +569,47 @@ it('⚖️ un taux stocké sous la loi est ANNONCÉ dans le tiroir, avec le taux
   expect(texte).not.toContain('taux dimanche')
 })
 
-it('⚖️ le champ refuse la frappe sous le plancher — le champ, pas seulement le service', async () => {
-  /*  ⚠️ LA CAPTURE DU FONDATEUR MONTRAIT « 10 » DANS UN CHAMP QUI PORTE
-      `min="12"`. `min` ne mord pas pendant la frappe : un formulaire qui
-      laisse écrire ce qu'il refusera redit exactement la plainte d'origine
-      (« ça m'autorise de descendre en dessous »).
-      ⚠️ Ce test passe par le VRAI gestionnaire : on écrit « 10 » dans le
-      champ et on lit ce que React a gardé. Rien n'est simulé à la main. */
+it('⚖️ le clavier est LIBRE, et l’alerte rouge dit le plancher', async () => {
+  /*  ⚠️ CE TEST DISAIT L'INVERSE, ET C'ÉTAIT MON ERREUR (13/12/2026).
+      J'avais écrit ici que la frappe devait être « ramenée au plancher ». À
+      l'usage, cela donnait : sélectionner « 25 », taper « 1 » → le champ passe
+      à « 12 », puis le « 0 » donne « 120 ». Impossible d'écrire 10 %, curseur
+      qui saute, il ne reste que les flèches. Le fondateur l'a dit en une
+      phrase : « je ne peux écrire les chiffres dans les champs ».
+      ⚠️ Ce qui est exigé maintenant : la frappe passe TELLE QUELLE, et
+      l'avertissement est un MESSAGE rouge sous le champ — pas un clavier
+      verrouillé. */
   const { act } = await import('react')
   await mount()
   await click('Règles de calcul')
   const champ = host.querySelector('#ot-rate_normal')
-  await act(async () => {
-    /*  React écoute `input` sur les champs contrôlés : on pose la valeur sur
-        l'élément puis on notifie, comme le ferait le navigateur. */
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype, 'value',
-    ).set
-    setter.call(champ, '10')
-    champ.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  expect(champ.value, 'la frappe est ramenée au plancher').toBe('12')
+  const frapper = async (valeur) => {
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype, 'value',
+      ).set
+      setter.call(champ, valeur)
+      champ.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
 
-  /*  ⚠️ Et au-dessus du plancher, la frappe passe : on ne bloque pas la
-      saisie légitime. Sans cette moitié, le test passerait aussi avec un
-      champ figé à 12. */
-  await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype, 'value',
-    ).set
-    setter.call(champ, '60')
-    champ.dispatchEvent(new Event('input', { bubbles: true }))
-  })
+  await frapper('10')
+  expect(champ.value, 'la frappe est respectée, pas réécrite').toBe('10')
+
+  /*  ⚠️ Et l'alerte est là, nommée : le chiffre, le plancher, l'article. */
+  const alerte = host.querySelector('#ot-rate_normal')
+    .closest('.ot-champ')
+    .querySelector('.ot-plancher-alerte')
+  expect(alerte, 'l’alerte rouge est sous le champ').toBeTruthy()
+  expect(alerte.getAttribute('role')).toBe('alert')
+  expect(alerte.textContent).toContain('10 %')
+  expect(alerte.textContent).toContain('12 %')
+  expect(alerte.textContent).toContain('art. 147')
+
+  /*  ⚠️ Au-dessus du plancher, l'alerte disparaît : un avertissement qui reste
+      après correction fait douter de la correction. */
+  await frapper('60')
   expect(champ.value).toBe('60')
+  expect(host.querySelector('#ot-rate_normal').closest('.ot-champ')
+    .querySelector('.ot-plancher-alerte')).toBeNull()
 })

@@ -62,7 +62,9 @@ describe('Barre assistant — interface, sans modèle externe', () => {
 
 it('la barre ET son dialogue suivent le motif de chaque route', () => {
   vi.stubGlobal('document', { body: {} })
-  for (const [route, motif] of [['/planning','kuba'], ['/absences','bogolan'], ['/paie?onglet=fiches','bogolan'], ['/pointages','adinkra'], ['/employes','zoulou'], ['/pauses','benin']]) {
+  for (const [route, motif] of [['/planning','kuba'], ['/absences','bogolan'], ['/paie?onglet=fiches','bogolan'], ['/pointages','adinkra'], ['/employes','zoulou'], ['/pauses','bogolan']]) {
+  //  ⚠️ `/pauses` : le drapeau Bénin a été retiré, le cadre bogolan l'a remplacé
+  //  (identite/pages/pauses.md). Le test suivait l'ancienne maquette.
     const html = renderToStaticMarkup(<MemoryRouter initialEntries={[route]}><AssistantDock/></MemoryRouter>)
     expect(html.match(new RegExp(`data-cultural-motif="${motif}"`, 'g'))).toHaveLength(2)
   }

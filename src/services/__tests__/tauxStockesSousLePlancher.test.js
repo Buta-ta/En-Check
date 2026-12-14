@@ -185,29 +185,25 @@ describe('le bulletin paie le taux légal, pas le taux stocké', () => {
 })
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  L'ÉCRAN NE PROMET PAS CE QUE LA BASE REFUSE
+//  L'ÉCRAN NE VERROUILLE PAS LE CLAVIER — IL AVERTIT
 // ═══════════════════════════════════════════════════════════════════════════
-//  ⚠️ DÉFAUT VU SUR LA CAPTURE DU FONDATEUR (13/12/2026) : le champ « taux
-//     normal » portait `min="12"` et affichait pourtant « 10 » en cours de
-//     frappe, avec un stepper qui ne remontait pas. La phrase sous le champ
-//     disait bien le plancher, mais l'ÉTAT du champ, lui, prétendait que 10
-//     était acceptable — un formulaire qui laisse écrire ce qu'il refusera.
-//     C'est exactement la plainte d'origine : « ça m'autorise de descendre en
-//     dessous ».
-//  ⚠️ On refuse donc la frappe elle-même, pas seulement l'envoi : le champ
-//     revient à sa borne et le dit. Le test lit le DOM comme le ferait un
-//     clavier.
-it('une frappe sous le plancher est refusée au champ, pas seulement au service', async () => {
+//  ⚠️ CE FICHIER A DÉFENDU LE CONTRAIRE PENDANT UN JOUR, ET C'ÉTAIT FAUX.
+//     Une première version réécrivait la saisie au plancher à chaque frappe
+//     (`saisirDansLePlancher`) : taper 10 % devenait impossible, le curseur
+//     sautait, il ne restait que les flèches. La demande n'était pas « bloque
+//     le clavier », c'était « avertis-moi ». Le test défend donc maintenant la
+//     frappe libre ET la présence de l'alerte nommée.
+it('la page laisse taper librement et affiche l’alerte rouge nommée', async () => {
   const { readFileSync } = await import('node:fs')
+  /*  ⚠️ Le code, pas la prose : le commentaire qui raconte le défaut cite son
+      nom. On juge ce qui s'exécute. */
   const page = readFileSync('src/pages/HeuresSupplementaires.jsx', 'utf8')
-  /*  ⚠️ La borne est passée par `saisirDansLePlancher`, qui relit le SAME
-      plancher que le `min` : deux chiffres différents dans le champ et dans
-      la phrase seraient la prochaine incohérence. */
-  expect(page).toContain('saisirDansLePlancher')
-  expect(page).toContain("saisirDansLePlancher('rate_normal', e)")
-  /*  ⚠️ Et les quatre champs, pas seulement le premier : le défaut concernait
-      les quatre (10 % en normal, 20 % en majoré, 0,01 % en dimanche/férié). */
-  for (const champ of ['rate_normal', 'rate_major', 'rate_sunday', 'rate_holiday']) {
-    expect(page).toContain(`saisirDansLePlancher('${champ}', e)`)
-  }
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+  expect(page).not.toContain('saisirDansLePlancher')
+  expect(page).toContain('ot-plancher-alerte')
+  expect(page).toContain("min={plancherDuChamp('rate_normal')")
+  /*  ⚠️ Et les quatre champs portent l'alerte, pas seulement le premier :
+      le défaut touchait 10 % en normal, 20 % en majoré, 0,01 % en dimanche. */
+  const occurrences = (page.match(/nomPays=\{nomPaysAffiche\}/g) || []).length
+  expect(occurrences).toBe(4)
 })

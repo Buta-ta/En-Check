@@ -91,10 +91,13 @@ describe('1. le bandeau suit la page, et c’est bien le Lesotho', () => {
     expect(culturalMotifForPath('/jours-feries')).toBe('lesotho')
     expect(culturalMotifForPath('/jours-feries?annee=2026')).toBe('lesotho')
     expect(culturalMotifForPath('/jours-feries/')).toBe('lesotho')
-    //  ⚠️ Pauses n'est PLUS le Lesotho : le drapeau du Bénin l'a remplacé
-    //  (commit 5559758, dans main). Jours fériés garde le textile — ce test
-    //  vérifie la route qui l'a, pas celle qui l'a quittée.
-    expect(culturalMotifForPath('/pauses')).toBe('benin')
+    /*  ⚠️ PAUSES N'EST PLUS LE BÉNIN NON PLUS (13/12/2026).
+        Le drapeau du Bénin l'avait remplacé (commit 5559758) ; la maquette
+        validée l'a retiré à son tour. `identite/pages/pauses.md` dit :
+        « retirer le drapeau Bénin », « un seul cadre bogolan complet ». Le code
+        applique la charte, ce test gardait l'étape d'avant.
+        ⚠️ Jours fériés garde le textile — c'est de lui qu'il s'agit ici. */
+    expect(culturalMotifForPath('/pauses')).toBe('bogolan')
   })
 
   it('le bandeau est un vrai bandeau Lesotho, pas une image inventée', () => {
