@@ -1,0 +1,7 @@
+/* ═════════════════════════════════════════════════════════════════════════════════
+   ÉCRAN DE CHARGEMENT — PAGE CONTRATS
+   Identique à EmployesLoadingScreen.css (même arrière-plan, mêmes animations,
+   même retard de chargement). Seul le fichier d’illustration change.
+   ═════════════════════════════════════════════════════════════════════════════════ */
+
+@import './EmployesLoadingScreen.css';
