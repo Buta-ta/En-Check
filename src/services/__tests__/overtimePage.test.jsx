@@ -331,13 +331,26 @@ it('preserves draft on save failure and makes the rules explanations collapsible
   expect(succes.className).toContain('ot-rules-avis--succes')
   expect(succes.textContent).toContain('Enregistré')
   expect(host.querySelector('dialog[open]'), 'le tiroir reste ouvert').toBeTruthy()
-  //  ⚠️ Plus de « Sauvegarder » sous un « Enregistré » : on ne réécrit pas
-  //  une fois de plus ce qui vient d'être écrit.
-  expect(
-    [...host.querySelectorAll('button')].find((b) => b.textContent === 'Sauvegarder'),
-    'la pleine a disparu une fois enregistré',
-  ).toBeUndefined()
-  await click('Fermer')
+  /*  ⚠️ CE TEST VERROUILLAIT LA CONCEPTION QUI A PRODUIT LES DEUX « FERMER »
+      (14/12/2026). Il exigeait que « Sauvegarder » DISPARAISSE après un
+      succès — et comme « Annuler » devenait « Fermer » au même moment, l'écran
+      se retrouvait avec deux « Fermer » et aucun moyen d'enregistrer à nouveau.
+      Le fondateur l'a vu sur sa capture.
+      ⚠️ Ce qui était juste dans l'intention reste : on ne réécrit pas une fois
+         de plus ce qui vient d'être écrit. Mais on l'obtient en DÉSACTIVANT le
+         bouton, pas en le remplaçant par son voisin : il garde sa place, son
+         mot et son rôle, et c'est son état qui parle. */
+  const pleine = [...host.querySelectorAll('button')]
+    .find((b) => /^(Sauvegarder|Enregistré)$/.test(b.textContent.trim()))
+  expect(pleine, 'la pleine reste à sa place').toBeTruthy()
+  expect(pleine.textContent.trim()).toBe('Enregistré')
+  expect(pleine.disabled, 'et elle ne réécrit plus').toBe(true)
+
+  //  Un seul geste pour sortir, et il s'appelle « Fermer ».
+  const sorties = [...host.querySelectorAll('button')]
+    .filter((b) => b.textContent.trim() === 'Fermer')
+  expect(sorties, 'un seul Fermer').toHaveLength(1)
+  await act(async () => sorties[0].click())
   expect(host.querySelector('dialog')).toBeNull()
 })
 it('⚠️ un RESPONSABLE d’entreprise ouvre les règles — comme un admin', async () => {
@@ -714,4 +727,70 @@ it('au-dessus du plancher, la sauvegarde part vraiment — et le succès le dit'
   expect(avis.className).toContain('succes')
   expect(avis.textContent).toContain('Enregistré')
   expect(avis.textContent).toContain('tels quels')
+})
+
+/*  ═══════════════════════════════════════════════════════════════════════════
+    CE QUE LA SORTIE DU TIROIR DOIT FAIRE (14/12/2026)
+    « Je tape un chiffre en dessous du taux légal, tu dis que tu n'enregistres
+    pas, je sors, je reviens, et le chiffre est encore là. »
+    Le fondateur a tranché plus loin que moi : un chiffre sous le plancher « ne
+    doit pas survivre, pour la simple raison qu'il est en dessous ».
+    ═══════════════════════════════════════════════════════════════════════════ */
+it('un taux refusé ne survit pas à la sortie du tiroir', async () => {
+  mocks.settings.mockResolvedValue({
+    settings: { rate_normal: 25, rate_major: 50, overtime_major_after_hours: 2 },
+    provenance: { origine: 'entreprise', motif: 'test' },
+  })
+  await mount()
+  await click('Règles de calcul')
+
+  const champ = host.querySelector('#ot-rate_normal')
+  const setValeur = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    'value',
+  ).set
+  await act(async () => {
+    setValeur.call(champ, '10')
+    champ.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(host.querySelector('#ot-rate_normal').value).toBe('10')
+
+  //  On refuse…
+  mocks.save.mockClear()
+  await click('Sauvegarder')
+  expect(mocks.save).not.toHaveBeenCalled()
+
+  //  …puis on sort, et on revient.
+  await click('Annuler')
+  await click('Règles de calcul')
+
+  /*  ⚠️ LA BASE N'A RIEN REÇU : le champ doit donc revenir à ce qui EST
+      enregistré (25), et non garder la frappe refusée. L'écran ne doit jamais
+      montrer un réglage qui n'existe pas. */
+  expect(host.querySelector('#ot-rate_normal').value).toBe('25')
+  expect(host.querySelector('.ot-rules-avis')).toBeNull()
+})
+
+it('après un enregistrement, il reste UN seul bouton pour sortir, et Sauvegarder existe encore', async () => {
+  mocks.settings.mockResolvedValue({
+    settings: { rate_normal: 25, rate_major: 50, overtime_major_after_hours: 2 },
+    provenance: { origine: 'entreprise', motif: 'test' },
+  })
+  await mount()
+  await click('Règles de calcul')
+
+  mocks.save.mockClear()
+  mocks.save.mockResolvedValue({ ok: true, motif: null })
+  await click('Sauvegarder')
+
+  const pied = host.querySelector('.ot-rules-footer')
+  const libelles = [...pied.querySelectorAll('button')].map((b) => b.textContent.trim())
+  /*  ⚠️ Défaut de la capture : après un succès, « Annuler » devenait « Fermer »
+      ET « Sauvegarder » devenait « Fermer » — deux boutons identiques, et plus
+      aucun moyen de sauvegarder à nouveau sans quitter. */
+  /*  ⚠️ Le défaut n'était pas le MOT « Fermer », c'était le DOUBLON : deux
+      boutons pour la même action, et « Sauvegarder » qui disparaissait. Il doit
+      donc rester exactement UNE sortie, et la pleine doit garder sa place. */
+  expect(libelles.filter((l) => /fermer/i.test(l)), 'une seule sortie').toHaveLength(1)
+  expect(libelles, 'Sauvegarder ne se transforme pas en son voisin').toContain('Enregistré')
 })

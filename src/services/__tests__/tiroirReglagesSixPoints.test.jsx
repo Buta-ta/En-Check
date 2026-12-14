@@ -106,14 +106,17 @@ describe('4. les deux bandeaux sont en bogolan', () => {
     expect(CSS_NU).not.toContain('tiroir-regles-bogolan')
   })
 
-  it('les deux bandes suivent la hauteur du DESSIN, donc ne se répètent jamais', () => {
-    /*  ⚠️ LA MESURE, PAS LA CONVENTION. Le fond bogolan mesure 1536 × 76.
-        Servi à 100 % de sa hauteur (76 px), une tuile fait 1536 px de large :
-        pour un tiroir de 760, elle n'est jamais répétée, donc aucun raccord.
-        À 28 px, la tuile tombe à 566 px et le motif se répète 1,34 fois.
-        ⚠️ Le test ne fige pas « 76 » par goût : il vérifie que la hauteur
-        demandée est celle qui rend la tuile plus large que le tiroir. Si
-        l'image change, c'est ce rapport qu'il faut revérifier. */
+  it('les bandes gardent les PROPORTIONS du dessin — ni étirées, ni écrasées', () => {
+    /*  ⚠️ LA LEÇON, ET ELLE M'A COÛTÉ DEUX PASSAGES (14/12/2026).
+        Mon test précédent exigeait « la tuile doit être plus large que le
+        tiroir ». Il passait — et l'écran était faux, parce que la règle qui
+        l'accompagnait (`100% 76px`) ÉTIRAIT le dessin dans un seul axe : sur
+        un tiroir de 1447 px, le motif gagnait 40 % de hauteur et paraissait
+        épais. Mesurer la tuile ne suffit pas ; c'est le RAPPORT qu'il faut
+        regarder, et cette fois je n'ai pas le droit de me tromper deux fois.
+        ⚠️ La règle juste était déjà dans la maison : `auto 100%` +
+          `repeat-x`. Le motif garde ses proportions, la répétition comble la
+          largeur. On vérifie donc ce couple, pas un nombre de pixels. */
     const bloc = (sel) => {
       const i = CSS_NU.indexOf(sel + ' {')
       expect(i, sel + ' est introuvable').toBeGreaterThan(-1)
@@ -121,21 +124,24 @@ describe('4. les deux bandeaux sont en bogolan', () => {
     }
     const haut = bloc('.ot-drawer > .ec-cultural-top')
     const bas = bloc('.ot-drawer > .ec-cultural-bottom')
-    const hauteurHaut = Number((haut.match(/height:\s*(\d+)px/) || [])[1])
-    const hauteurBas = Number((bas.match(/height:\s*(\d+)px/) || [])[1])
 
-    //  Le dessin : 1536 × 76 en haut, 1536 × 32 en bas.
-    const tuile = (hauteur, largeurImage = 1536, hauteurImage = 76) =>
-      (largeurImage * hauteur) / hauteurImage
-    const largeurTiroir = 760
-    expect(tuile(hauteurHaut)).toBeGreaterThan(largeurTiroir)
-    expect(tuile(hauteurBas, 1536, 32)).toBeGreaterThan(largeurTiroir)
+    for (const [nom, blocCss] of [['haut', haut], ['bas', bas]]) {
+      expect(blocCss, `${nom} : le dessin ne doit pas être étiré`)
+        .toContain('background-size: auto 100%')
+      expect(blocCss, `${nom} : une largeur en % étirerait le motif`)
+        .not.toMatch(/background-size:\s*100%/)
+      expect(blocCss, `${nom} : la largeur se comble par répétition`)
+        .toContain('background-repeat: repeat-x')
+    }
 
-    //  Et chaque bande sert l'image à SA hauteur : ni étirée, ni écrasée.
-    expect(haut).toContain(`background-size: 100% ${hauteurHaut}px`)
-    expect(bas).toContain(`background-size: 100% ${hauteurBas}px`)
-    expect(haut).toContain('background-repeat: no-repeat')
-    expect(bas).toContain('background-repeat: no-repeat')
+    /*  ⚠️ Et le rapport est celui du fichier : 1536 × 76 en haut, 1536 × 32 en
+        bas. La hauteur choisie ne doit pas déformer ce rapport — ici elle ne
+        le PEUT PAS, puisque la largeur suit `auto`. On vérifie seulement que la
+        bande reste discrète : moins du dixième de la hauteur du tiroir. */
+    const hauteur = Number((haut.match(/height:\s*(\d+)px/) || [])[1])
+    expect(hauteur).toBeGreaterThan(0)
+    expect(hauteur, 'un bandeau ne doit pas manger le tiroir')
+      .toBeLessThan(1447 / 10)
   })
 
   it('aucune règle ne laisse l’aso-oke sur le pied du tiroir', () => {

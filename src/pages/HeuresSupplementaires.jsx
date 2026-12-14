@@ -867,6 +867,31 @@ export default function HeuresSupplementaires() {
     if (avisReglages?.champ) document.getElementById(avisReglages.champ)?.focus()
   }, [avisReglages])
 
+  /*  ⚠️ UNE SEULE PORTE DE SORTIE POUR LE TIROIR (14/12/2026).
+      Défaut signalé, capture à l'appui : « je tape un chiffre en dessous du
+      taux légal, tu dis que tu n'enregistres pas, je sors de la modal, je
+      reviens, et le chiffre que j'ai tapé est encore là ».
+      ⚠️ La cause : le formulaire n'est rempli qu'UNE fois, au montage de la
+         page (`setSettingsForm(complet?.settings)`). Fermer puis rouvrir le
+         tiroir ne relisait rien : la valeur refusée restait dans l'état, en
+         face d'une base où elle n'avait jamais été écrite. L'écran montrait
+         donc un réglage qui n'existait pas — le pire des deux mondes.
+      ⚠️ Et le fondateur a été plus précis que moi : un chiffre SOUS LE PLANCHER
+         ne doit pas survivre à la sortie « pour la simple raison qu'il est en
+         dessous, donc on ne l'enregistre pas ». On ne se contente donc pas de
+         relire la base : on efface aussi tout ce que la loi a refusé.
+      ⚠️ `fermerReglages` est la seule porte : la croix, « Annuler », « Fermer »,
+         Échap et le clic extérieur y passent. Sept sorties qui oublieraient
+         chacune une ligne, c'est six occasions de laisser un refus à l'écran. */
+  const fermerReglages = () => {
+    const enregistres = overtimeSettings && typeof overtimeSettings === 'object'
+      ? overtimeSettings
+      : {}
+    setSettingsForm({ ...enregistres })
+    setAvisReglages(null)
+    setShowSettingsModal(false)
+  }
+
   const handleSaveSettings = async () => {
     /*  ⚠️ L'AVIS MEURT AU CLIC, PAS À LA FRAPPE SUIVANTE (13/12/2026).
         Défaut signalé : « quand je clique sur sauvegarde tu dis tout le temps
@@ -1149,7 +1174,22 @@ export default function HeuresSupplementaires() {
           : `${enregistres} Tous au-dessus du minimum légal : ils sont enregistrés tels quels,`
             + ' et le calcul comme la paie les appliqueront aux prochains bulletins.',
       })
-      setOvertimeSettings({ ...settingsForm })
+      /*  ⚠️ CE QUI A ÉTÉ ÉCRIT EST CE QUE L'ÉCRAN MONTRE (14/12/2026).
+          Le message dit « 12 % enregistrés » quand la loi a relevé un 10 tapé
+          au-dessus du plancher… mais le champ, lui, gardait 10. L'écran
+          annonçait donc un chiffre que la base ne contenait pas — et le champ
+          devenait une seconde version de la vérité.
+          ⚠️ On fusionne donc : la valeur enregistrée, corrigée de ce que les
+             manquements ont relevé. Le champ suit la loi, pas la frappe.
+          ⚠️ Et si le service n'a rien renvoyé de détaillé, on garde ce qu'on a
+             envoyé : mieux vaut aucune correction qu'une correction inventée. */
+      const corriges = { ...settingsForm }
+      for (const m of releves) {
+        const cle = m?.cle
+        if (cle && settingsForm[cle] != null) corriges[cle] = m.plancher ?? m.valeur ?? settingsForm[cle]
+      }
+      setOvertimeSettings(corriges)
+      setSettingsForm(corriges)
     } catch {
       setAvisReglages({
         ton: 'refus',
@@ -1285,6 +1325,12 @@ export default function HeuresSupplementaires() {
     setOvertimeData([])
     setLoading(true)
     setSelectedEntrepriseId(id)
+    /*  ⚠️ Ici on ne « revient » pas aux valeurs enregistrées : elles sont
+        celles de l'ENTREPRISE QU'ON QUITTE. On vide, et le rechargement qui
+        suit l'entreprise remplit avec les siennes. Garder l'ancienne ligne
+        ferait écrire les taux d'une société sur une autre. */
+    setSettingsForm({})
+    setAvisReglages(null)
     setShowSettingsModal(false)
   }
 
@@ -1573,6 +1619,9 @@ export default function HeuresSupplementaires() {
                 setOvertimeData([])
                 setLoading(true)
                 setSelectedEntrepriseId(id)
+                //  Même règle que `surEntreprise` : vider, puis relire.
+                setSettingsForm({})
+                setAvisReglages(null)
                 setShowSettingsModal(false)
               }}
               isSuperAdmin={admin?.role === 'super_admin'}
@@ -1597,7 +1646,7 @@ export default function HeuresSupplementaires() {
       {showSettingsModal && (
         <OvertimeRulesDrawer
           busy={savingSettings}
-          onClose={() => setShowSettingsModal(false)}
+          onClose={fermerReglages}
         >
           <div className="ot-rules-header">
             <div className="ot-rules-titre">
@@ -1612,7 +1661,7 @@ export default function HeuresSupplementaires() {
             <button
               aria-label="Fermer les règles"
               disabled={savingSettings}
-              onClick={() => setShowSettingsModal(false)}
+              onClick={fermerReglages}
               className="ch-btn-contour ot-carre"
             >
               <X size={18} aria-hidden="true" />
@@ -2090,9 +2139,14 @@ export default function HeuresSupplementaires() {
                 papier) et laisse la charge à « Sauvegarder ». */}
             <button
               disabled={savingSettings}
-              onClick={() => setShowSettingsModal(false)}
+              onClick={fermerReglages}
               className="ch-btn-contour"
             >
+              {/*  ⚠️ « Annuler » DEVIENT « Fermer » UNE FOIS ENREGISTRÉ, et c'est
+                  juste : il n'y a plus rien à annuler, il reste à sortir. Ce
+                  qui n'était pas juste, c'est que le bouton d'à côté prenait le
+                  même mot — deux « Fermer », donc deux fois la même action, et
+                  plus aucun moyen d'enregistrer. */}
               {avisReglages?.ton === 'succes' ? 'Fermer' : 'Annuler'}
             </button>
             {/*  LA PLEINE DE L'ÉCRAN est ici : c'est le seul geste qui écrit.
@@ -2100,23 +2154,24 @@ export default function HeuresSupplementaires() {
                 « Enregistré » inviterait à cliquer une seconde fois sur une
                 écriture qui a déjà eu lieu — et le doute sur « est-ce que ça a
                 marché ? » revient par un bouton, pas par une phrase. */}
-            {avisReglages?.ton === 'succes' ? (
-              <button
-                className="ch-btn-pleine"
-                onClick={() => setShowSettingsModal(false)}
-              >
-                Fermer
-              </button>
-            ) : (
-              <button
-                className="ch-btn-pleine"
-                onClick={handleSaveSettings}
-                disabled={savingSettings}
-              >
-                <Save size={16} />
-                {savingSettings ? 'Sauvegarde…' : 'Sauvegarder'}
-              </button>
-            )}
+            {/*  ⚠️ LE BOUTON NE SE TRANSFORME PLUS EN SON VOISIN (14/12/2026).
+                Défaut signalé, capture à l'appui : une fois enregistré, ce
+                bouton devenait « Fermer » — et « Annuler » aussi. Deux boutons
+                identiques, et surtout PLUS AUCUN moyen de sauvegarder à nouveau
+                sans quitter le tiroir.
+                ⚠️ Un bouton qui a fait son travail ne se change pas en un autre
+                   bouton : il se DÉSACTIVE. On garde donc toujours
+                   « Sauvegarder » à sa place, et c'est son état qui parle. */}
+            <button
+              className="ch-btn-pleine"
+              onClick={handleSaveSettings}
+              disabled={savingSettings || avisReglages?.ton === 'succes'}
+            >
+              <Save size={16} />
+              {savingSettings
+                ? 'Sauvegarde…'
+                : (avisReglages?.ton === 'succes' ? 'Enregistré' : 'Sauvegarder')}
+            </button>
           </div>
         </OvertimeRulesDrawer>
       )}

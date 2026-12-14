@@ -905,37 +905,34 @@
     (`[data-cultural-motif='bogolan']`), qui la sert déjà à la page Paie : la
     recopier ici donnerait deux sources pour un même dessin, et la seconde
     deviendrait fausse le jour où l'image change. */
-/*  ═══ LES DEUX BANDEAUX SONT LE MÊME TISSU (13/12/2026, 2ᵉ passage) ═══
-    ⚠️ CE QUI N'ALLAIT PAS, MESURÉ ET NON SUPPOSÉ. L'image fournie mesure
-       1 243 × 46. Servie en `auto 100%`, elle donne une tuile de 757 px de
-       large pour 28 px de haut — et le tiroir fait 760 px. Le haut affichait
-       donc UN motif, plus un raccord de 3 px au bord droit. Le bas, à 12 px,
-       retombait sur une tuile de 324 px répétée 2,3 fois : le même fichier,
-       mais une autre échelle, donc un autre dessin à l'œil.
-    ⚠️ LA RÈGLE, ET ELLE A CHANGÉ LE 14/12 : le tiroir ne montre plus l'image
-       que j'avais baptisée « bogolan », mais le bogolan DE LA MAISON
-       (`paie-bogolan-haut` / `paie-bogolan-bas`), celui de Paie, Contrat,
-       Absences et Références. Un nom de fichier n'est pas une charte.
-    ⚠️ ET L'ÉCHELLE EST LA MÊME DES DEUX CÔTÉS, à la hauteur du DESSIN :
-       76 px en haut, 32 px en bas. Ce n'est pas une coquetterie de chiffres.
-       À 28 px, une tuile du fond bogolan fait 566 px pour un tiroir de 760 :
-       le motif se répète une fois et quart, et la couture se voit. À 76 px
-       (sa hauteur d'origine), la tuile fait 1 536 px : une seule, aucun
-       raccord. Le pied, lui, a son propre dessin — il n'est pas une tranche
-       du haut — et il suit la même échelle.
-    ⚠️ `no-repeat` EST VOLONTAIRE : une bande qui se répète n'est plus un
-       bandeau, c'est un fond. */
+/*  ═══ LES DEUX BANDEAUX SONT LE MÊME TISSU, À SON ÉCHELLE (14/12/2026, 3ᵉ passage) ═══
+    ⚠️ TROIS FOIS J'AI RÉGLÉ CE BANDEAU, ET DEUX FOIS PAR LE CALCUL FAUX.
+       · 1ᵉʳ : image fournie à 28 px, tuile de 566 px pour 760 de large → couture.
+       · 2ᵉ  : je passe à 76 px pour que la tuile dépasse la largeur… mais en
+               gardant `100% 76px`, qui ÉTIRE le dessin à la largeur du tiroir.
+               Or le tiroir ne fait pas 760 px : sur l'écran du fondateur, 1447.
+               Le dessin s'y retrouvait étiré de 40 % en hauteur, donc ÉPAIS.
+    ⚠️ LA BONNE RÈGLE ÉTAIT DÉJÀ DANS LA MAISON : `.ec-cultural-band` sert le
+       fond à `auto 100%` et le RÉPÈTE sur `x`. Le motif garde ses proportions,
+       et la répétition est celle que Paie, Contrat et Absences affichent depuis
+       toujours. On ne réinvente pas : on suit.
+    ⚠️ CE QUE LE MOTIF PERD EN HAUTEUR, LA RÉPÉTITION LE REND EN LONGUEUR :
+       40 px et 16 px, c'est le dixième environ de la hauteur du tiroir. Et la
+       jointure tombe DANS une zone sombre du dessin, entre deux losanges —
+       vérifié sur le fichier, pas supposé.
+    ⚠️ LE DÉBORDEMENT EST COUPÉ (`overflow: hidden` sur `.ot-drawer`) : un demi
+       motif au bord droit est une coupe nette, pas un raccord visible. */
 .ot-drawer > .ec-cultural-top {
-  height: 76px;
-  background-size: 100% 76px;
-  background-repeat: no-repeat;
-  background-position: left top;
+  height: 40px;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+  background-position: left center;
 }
 .ot-drawer > .ec-cultural-bottom {
-  height: 32px;
-  background-size: 100% 32px;
-  background-repeat: no-repeat;
-  background-position: left bottom;
+  height: 16px;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+  background-position: left center;
 }
 /*  Les trois étages du tiroir portent maintenant leur propre garniture : la
     page leur collait un `style={pageStyles.…}` qui écrivait `padding: 20px 24px`
@@ -1763,17 +1760,18 @@
 }
 
 /*  ⚠️ LES BANDES DU TIROIR SUR TÉLÉPHONE — ET POURQUOI CE BLOC EST ICI (14/12/2026).
-    Sur téléphone, le tiroir fait 390 px de large : une tuile de 1 536 px n'en
-    montre qu'un quart. On garde la hauteur du dessin (aucun raccord) et on
-    laisse le débordement hors cadre — `overflow: hidden` sur `.ot-drawer` fait
-    le travail. Baisser la hauteur réintroduirait la couture.
+    Sur téléphone, le tiroir fait 390 px de large : à `auto 100%`, la tuile est
+    plus large que l'écran et un seul motif suffit. On ne touche donc qu'à la
+    hauteur, et on la baisse — un bandeau de 40 px sur 390 de large mange
+    l'en-tête. Le motif, lui, garde ses proportions : `auto 100%` le redimensionne
+    en bloc, il ne l'étire jamais dans un seul axe.
     ⚠️ Il vit en FIN de feuille et pas à côté des bandes : plusieurs garde-fous
     lisent « la feuille AVANT le premier `@media` » pour vérifier que le pied du
     tiroir respire sur écran large. Un bloc glissé au milieu leur coupe la
     lecture, et le défaut qu'ils surveillent reviendrait sans qu'ils le voient.
-    ⚠️ Une media query valable quelle que soit sa place, mais un test qui lit un
+    ⚠️ Une media query est valable quelle que soit sa place ; un test qui lit un
     fichier, lui, lit dans l'ordre. On range pour la lecture, pas pour le CSS. */
 @media (max-width: 650px) {
-  .ot-drawer > .ec-cultural-top { height: 56px; background-size: 100% 76px; }
-  .ot-drawer > .ec-cultural-bottom { height: 24px; background-size: 100% 32px; }
+  .ot-drawer > .ec-cultural-top { height: 28px; }
+  .ot-drawer > .ec-cultural-bottom { height: 12px; }
 }
