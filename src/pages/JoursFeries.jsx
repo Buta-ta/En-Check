@@ -5,7 +5,7 @@ import toast from 'react-hot-toast'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
-import PageCulturalBand from '../components/PageCulturalBand'
+import JoursFeriesInfo from '../components/JoursFeriesInfo'
 import JoursFeriesDialog from '../components/JoursFeriesDialog'
 import { useTheme } from '../contexts/ThemeContext'
 import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
@@ -84,7 +84,6 @@ export default function JoursFeries() {
     darkMode={darkMode} surTheme={toggleTheme} vueConsolidee={false} entreprises={enterprises} entrepriseActive={active}
     surEntreprise={selectEnterprise} surDeconnexion={() => { localStorage.removeItem('admin'); localStorage.removeItem('last_enterprise_id'); navigate('/login') }} />}>
     <div className="jfr-page">
-      <PageCulturalBand pathname="/jours-feries" />
       {enterpriseError && <div className="jfr-notice" role="alert">La liste des entreprises n’a pas pu être chargée. <button onClick={reload}>Réessayer</button></div>}
       <RegistreEntreprise key={selection || 'none'} register={current} loading={loading || Boolean(selection && !current && !error)} error={error}
         selection={selection} reload={reload} isSuperAdmin={admin.role === 'super_admin'} />
@@ -166,12 +165,12 @@ export function RegistreEntreprise({ register, loading, error, selection, reload
   })
 
   return <>
-    <header className="jfr-header">
-      <div><h1>Jours fériés</h1><div className="jfr-context"><span>{register?.enterprise.name || 'Entreprise'} · {countryName || 'Pays non renseigné'} · Pays lié à l’entreprise</span>
-        <button type="button" onClick={() => setDialog('country')} disabled={!register}>Voir la fiche pays <ArrowRight size={14} /></button></div></div>
+    <JoursFeriesInfo enterpriseName={register?.enterprise.name} countryName={countryName} year={year} next={next}
+      ready={Boolean(register && !loading && !error)} loading={loading} error={error} onCountry={() => setDialog('country')} />
+    <div className="jfr-header jfr-commandes">
       <div className="jfr-actions"><div className="jfr-year" aria-label="Année affichée"><button type="button" onClick={() => changeYear(-1)} aria-label="Année précédente" disabled={year <= 1900}><ChevronLeft size={18} /></button><strong aria-live="polite">{year}</strong><button type="button" onClick={() => changeYear(1)} aria-label="Année suivante" disabled={year >= 2200}><ChevronRight size={18} /></button></div>
         <button type="button" className="jfr-button jfr-primary" disabled={!canWrite} onClick={() => openEditor()}><Plus size={18} /> Ajouter un jour</button></div>
-    </header>
+    </div>
     {!selection ? <section className="jfr-state"><CalendarDays size={40} /><h2>Choisissez une entreprise</h2><p>Son pays et ses jours fériés s’afficheront ici. La sélection se trouve dans la barre latérale.</p></section>
       : error ? <section className="jfr-state" role="alert"><h2>Chargement indisponible</h2><p>{error}</p><button className="jfr-button" onClick={reload}>Réessayer</button></section>
         : loading || !register ? <section className="jfr-state" role="status"><CalendarDays size={40} /><p>Chargement du calendrier de l’entreprise…</p></section>
