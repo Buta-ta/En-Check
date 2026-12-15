@@ -211,12 +211,11 @@ export function AbsencesFil({
     <section className="abs-fil" data-testid="abs-fil" aria-label="Les demandes, pendues au fil">
       <header className="abs-fil-bande">
         <p className="abs-fil-legende">
-          <span>Une fiche pendue = une demande</span>
-          <span aria-hidden="true">·</span>
-          <span>la longueur du linge = la durée</span>
-          <span className="abs-fil-chiffres">
-            {totale} demande{totale > 1 ? 's' : ''}
-            {aValider > 0 ? ` · ${aValider} à valider` : ''}
+          <span className="abs-fil-resume">
+            {totale} demande{totale > 1 ? 's' : ''} au total ·{' '}
+            {aValider > 0
+              ? `${aValider} en attente de votre décision`
+              : 'aucune en attente de votre décision'}
           </span>
         </p>
         {surDeclarer && (
@@ -323,11 +322,8 @@ export function AbsencesFil({
         </div>
       )}
 
-      <footer className="abs-fil-captions" aria-hidden="true">
-        <span>le fil tient le temps, de gauche à droite</span>
-        <span>l’anneau mord la corde, jamais il ne la longe</span>
-        <span>le trait sous la fiche = les jours ouvrés</span>
-        <span>clic sur une fiche = elle se détache</span>
+      <footer className="abs-fil-captions">
+        <p>Les demandes sont classées par date de début. La durée est indiquée sur chaque carte. Sélectionnez une demande pour voir les détails.</p>
       </footer>
     </section>
   )

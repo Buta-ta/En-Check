@@ -910,21 +910,26 @@ button.abs-planche-corps:focus-visible {
 
 .abs-fil-legende {
   margin: 0;
-  color: var(--charte-douce);
-  font-family: var(--charte-mono);
-  font-size: var(--charte-taille-micro);
-  font-weight: 400;
-  letter-spacing: 1.3px;
-  text-transform: uppercase;
   display: inline-flex;
-  align-items: baseline;
-  gap: var(--charte-espace-2);
+  align-items: center;
   flex-wrap: wrap;
 }
 
-.abs-fil-chiffres {
+.abs-fil-resume {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 12px;
   color: var(--charte-encre);
+  background: color-mix(in srgb, var(--abs-argile) 10%, var(--charte-aplat));
+  border: 1px solid color-mix(in srgb, var(--abs-argile) 36%, var(--abs-border-strong));
+  border-radius: 999px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--charte-encre) 12%, transparent);
+  font-family: var(--charte-police);
+  font-size: var(--charte-taille-corps);
   font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .abs-fil-declarer {
@@ -1391,22 +1396,23 @@ button.abs-planche-corps:focus-visible {
   letter-spacing: 0;
 }
 
-/* La légende du dessin, en pied : quatre phrases, la loi de la figure. */
+/* Aide de lecture : une phrase claire, discrète et facile à repérer. */
 .abs-fil-captions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--charte-espace-4);
   margin-top: var(--charte-espace-4);
-  padding-top: var(--charte-espace-3);
-  border-top: 1px dashed var(--abs-border-strong);
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border: 1px solid var(--abs-border);
+  border-radius: var(--charte-rayon-champ);
+  background: color-mix(in srgb, var(--abs-bg-soft) 72%, transparent);
 }
 
-.abs-fil-captions span {
+.abs-fil-captions p {
+  margin: 0;
   color: var(--charte-douce);
-  font-family: var(--charte-mono);
-  font-size: var(--charte-taille-micro);
-  letter-spacing: 1.3px;
-  text-transform: uppercase;
+  font-family: var(--charte-police);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.55;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* TOUTES LES LARGEURS. Le repli ne se règle pas ici : c'est `partagerEnRangs`
