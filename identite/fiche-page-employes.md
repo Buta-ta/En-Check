@@ -360,3 +360,48 @@ pas de débordement horizontal ni erreur JS détecté, Passer toujours opératio
 Montage avec les vrais composants et des données de démonstration, pas une
 session authentifiée. 84 tests verts, build réussi et ESLint ciblé sans erreur.
 Audit charte global NON CONFORME sur sa dette existante.
+
+## Alignement du chargement de la fiche collaborateur — 15/10/2026
+
+**Demande :** remplacer le chargement avant `/employes/:id` par celui de la
+page Employés, car les étapes sont illisibles en sombre. **Ne pas toucher au
+double feutre.**
+
+**Périmètre avant code :** activer sur `Employee360` la même variante
+`carteGeographique` de `EmployesLoadingScreen` que sur l’annuaire. Elle réutilise
+la scène, le fond, le cadrage et la règle sombre existants, sans dupliquer
+l’écran. Conserver les textes propres à la fiche, les 13 requêtes suivies,
+la progression réelle, le bouton Passer et la durée plancher existante.
+Aucune modification de CSS, de jetons, de double feutre ou de logique métier.
+
+**Diagnostic :** sans cette variante, `.emp-loading-step.is-active` associe
+le fond clair `--charte-blanc` à l’encre ivoire du sombre. La variante de
+l’annuaire possède déjà la bonne paire texte sombre / fond clair.
+
+**Recette attendue :** même variante que l’annuaire, contraste du libellé
+actif et du bouton Passer en sombre et clair, progression et états prêt/en
+cours conservés, absence de débordement à 1440/390/320 px. Recette isolée,
+pas une validation de session authentifiée.
+
+### Résultat de cet alignement
+
+- Une seule propriété ajoutée au code de production : `carteGeographique`
+  dans `Employee360.jsx`. **Aucun CSS, jeton ou double feutre modifié**.
+- **122 tests ciblés / 6 fichiers verts**, dont 7 nouveaux contrôles de
+  branchement AST et de rendu ; les 13 requêtes, le plancher et les callbacks
+  de progression restent inchangés. Tests existants de rendu de la fiche verts.
+- Build Vite/PWA réussi ; ESLint du nouveau test et `git diff --check` propres.
+- Captures réelles du composant et CSS globaux/fiche, avec états simulés :
+  `docs/captures/fiche-chargement-employes/` (clair/sombre 1440,
+  sombre 390/320, `recette.json`). Quatre étapes vérifiées dans chaque vue,
+  bouton Passer actionné au clavier, puis état prêt à 100 %. Passer ne marque
+  pas les données comme prêtes. Aucune erreur JS ni débordement horizontal.
+- Mesures navigateur du texte d’étape active et du bouton Passer consignées
+  dans `recette.json`. Il s’agit des libellés, pas d’une certification de tous
+  les pictogrammes et de toute l’application.
+- Recette isolée : pas de session authentifiée, de requête Supabase ou de
+  contrôle RLS réel. Les données de la fiche et les autres écrans sont inchangés.
+- Audit charte global strict toujours **NON CONFORME** sur la dette héritée
+  (2 conformes, 3 écarts, 7 à l’œil, 3 non applicables). Ce correctif ne modifie
+  aucune feuille de style et n’ajoute aucune couleur.
+- Non déployé à ce stade.

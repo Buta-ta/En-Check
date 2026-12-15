@@ -878,6 +878,7 @@ suivre('taches',
     const qui = nomComplet !== 'Sans nom' ? ` ${nomComplet}` : ''
     return (
       <EmployesLoadingScreen
+        carteGeographique
         darkMode={darkMode}
         dataReady={!chargement}
         etape={etapeChargement}
