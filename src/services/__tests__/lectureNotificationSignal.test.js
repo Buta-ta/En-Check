@@ -21,3 +21,11 @@ describe('signal de lecture individuelle', () => {
     window.removeEventListener(EVENEMENT_LECTURE_NOTIFICATION, evenement)
   })
 })
+
+it('une réponse non structurée ne devient jamais une liste vide confirmée', async () => {
+  const { notificationsNonLues } = await import('../notificationsEntrepriseService')
+  rpc.mockResolvedValueOnce({ data: null, error: null })
+  expect(await notificationsNonLues({ entrepriseId: 'a' })).toMatchObject({ ok: false })
+  rpc.mockResolvedValueOnce({ data: [], error: null })
+  expect(await notificationsNonLues({ entrepriseId: 'a' })).toMatchObject({ ok: true, notifications: [] })
+})
