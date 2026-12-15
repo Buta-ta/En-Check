@@ -26,7 +26,7 @@
 
 ## 3. Voyant demandé — contrat fonctionnel
 
-- Périmètre : Les demandes de congé en attente qui figurent dans la cloche et mènent à `/absences`. Ne pas assimiler toutes les notifications RH ni un conflit de pointage à une demande de congé.
+- Périmètre : Les demandes de congé en attente qui figurent dans la cloche et mènent à `/absences`, ainsi que les lignes groupées contenant une alerte de type `demande_conges`. Ne pas assimiler toutes les notifications RH ni un conflit de pointage à une demande de congé.
 - Rouge pour au moins une notification pertinente **non lue** ; vert sans texte
   visible lorsque la lecture fiable confirme qu’elles sont toutes lues ou
   absentes ; neutre si le périmètre, les droits ou la lecture sont indéterminés.

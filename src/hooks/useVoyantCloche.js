@@ -1,4 +1,4 @@
-import useNotifications from './useNotifications'
+import useNotifications, { notificationPointageOuHeures, typeAlerteInconnu } from './useNotifications'
 import useClignotementVoyants from './useClignotementVoyants'
 
 // Une seule entreprise explicite : « toutes » ne peut pas prouver un vert.
@@ -9,11 +9,18 @@ export default function useVoyantCloche(admin, entrepriseId, domaine, autorise =
     { voyantSeulement: true, domaineVoyant: domaine },
   )
   const { actif } = useClignotementVoyants(admin?.id)
-  let disponible = domaine === 'pointages' || domaine === 'retards'
-    ? source.pointagesDisponibles : source.domaineDisponible
+  let disponible = domaine === 'pointages' ? source.pointagesDisponibles
+    : domaine === 'retards' ? source.sourcesPointageDisponibles : source.domaineDisponible
   let nonLus = source.domaineNonLus
   if (domaine === 'pointages') {
-    nonLus = source.notifications.filter(n => !n.read && (n.category === 'pointages' || n.category === 'assiduite')).length
+    nonLus = source.notifications.filter(n => !n.read && notificationPointageOuHeures(n)).length
+  }
+  if (domaine === 'absences') {
+    const groupes = source.notifications.filter(n => !n.read && n.key?.startsWith('alertes_grp_'))
+    nonLus += groupes.filter(n => n.typesAlertes?.includes('demande_conges')).length
+    // La lecture des groupes serveur est nécessaire en plus des demandes de congé.
+    if (source.sourcesPointageDisponibles !== true) disponible = false
+    if (groupes.some(n => !Array.isArray(n.typesAlertes) || n.typesAlertes.some(typeAlerteInconnu)) && nonLus === 0) disponible = false
   }
   if (domaine === 'retards') {
     // La cloche agrège par gravité, mais chaque alerte serveur a un type.
@@ -21,7 +28,7 @@ export default function useVoyantCloche(admin, entrepriseId, domaine, autorise =
     // de lecture) ; son type permet seulement de décider si elle est pertinente.
     const groupes = source.notifications.filter(n => !n.read && n.key?.startsWith('alertes_grp_'))
     nonLus += groupes.filter(n => n.typesAlertes?.includes('retard')).length
-    const typeInconnu = groupes.some(n => !Array.isArray(n.typesAlertes) || n.typesAlertes.some(type => !type))
+    const typeInconnu = groupes.some(n => !Array.isArray(n.typesAlertes) || n.typesAlertes.some(typeAlerteInconnu))
     if (typeInconnu && nonLus === 0) disponible = false
   }
   return { etat: disponible === true ? (nonLus > 0 ? 'rouge' : 'vert') : 'neutre', clignote: actif }

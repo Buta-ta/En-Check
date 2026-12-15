@@ -65,7 +65,13 @@ function idsAlertesDeClef(key) {
 
 // Même classification que les lignes de la cloche, sans compter les congés,
 // plannings ou autres rubriques. Les signaux d'assiduité mènent aux pointages.
+// La cloche rassemble des types métiers différents sous une même gravité.
+// Classer les types, pas seulement la catégorie artificielle du groupe.
+const TYPES_POINTAGE = new Set(['anomalie', 'absent', 'assiduite_signal', 'heures_sup', 'horloge', 'hors_planning', 'hors_zone', 'journee_courte', 'pause_anomalie', 'pointage_anomalie', 'pointage_modifie', 'pointage_supprime', 'retard', 'sans_sortie', 'sortie_anticipee', 'suspect'])
+const TYPES_AUTRES = new Set(['demande_conges', 'regles_pays_perimees', 'assiduite_sans_matiere'])
+export function typeAlerteInconnu(type) { return !TYPES_POINTAGE.has(type) && !TYPES_AUTRES.has(type) }
 export function notificationPointageOuHeures(n) {
+  if (n?.key?.startsWith('alertes_grp_')) return Array.isArray(n.typesAlertes) && n.typesAlertes.some(type => TYPES_POINTAGE.has(type))
   return n?.category === 'pointages' || n?.category === 'assiduite'
     || n?.category === 'heures_supplementaires' || n?.path?.split('#')[0] === '/heures-supplementaires'
 }
@@ -940,12 +946,18 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
   }, [voyantSeulement, adminParams.id, getReadKeys])
 
   const perimetre = `${adminParams.id || ''}|${adminParams.selectedEnterpriseId || adminParams.enterprise_id || ''}`
+  const pointagesNonLus = notifications.filter(n => notificationPointageOuHeures(n) && !n.read).length
+  const groupeInconnu = notifications.some(n => !n.read && n.key?.startsWith('alertes_grp_')
+    && (!Array.isArray(n.typesAlertes) || n.typesAlertes.some(typeAlerteInconnu)))
   return {
     notifications,
-    pointagesDisponibles: etatPointages?.perimetre === perimetre ? etatPointages.disponible : null,
+    pointagesDisponibles: etatPointages?.perimetre === perimetre
+      ? (etatPointages.disponible && groupeInconnu && pointagesNonLus === 0 ? false : etatPointages.disponible)
+      : null,
+    sourcesPointageDisponibles: etatPointages?.perimetre === perimetre ? etatPointages.disponible : null,
     domaineDisponible: etatDomaine?.perimetre === perimetre && etatDomaine?.domaine === domaineVoyant ? etatDomaine.disponible : null,
     domaineNonLus: notifications.filter(n => n.path === `/${domaineVoyant}` && !n.read).length,
-    pointagesNonLus: notifications.filter(n => notificationPointageOuHeures(n) && !n.read).length,
+    pointagesNonLus,
     unreadCount,
     // Le compteur affiché = les éléments NON RÉSOLUS (actionnable), pas les
     // « non lues ». Une ligne reste comptée tant que son objet existe en base.

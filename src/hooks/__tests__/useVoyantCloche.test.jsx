@@ -66,6 +66,17 @@ describe('voyants de la cloche', () => {
     rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id: 'h1', type: 'hors_zone', gravite: 'attention' }] : nom === 'encheck_custom_role_id' ? null : true, error: null }))
     await rendre({ domaine: 'retards' }); expect(host.textContent).toBe('vert/anime')
   })
+  it('un groupe de congés ne colore pas Pointages et colore Absences', async () => {
+    rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id: 'c1', type: 'demande_conges', gravite: 'attention' }] : nom === 'encheck_custom_role_id' ? null : true, error: null }))
+    await rendre({ domaine: 'pointages' }); expect(host.textContent).toBe('vert/anime')
+    await rendre({ domaine: 'absences' }); expect(host.textContent).toBe('rouge/anime')
+  })
+  it('un type inconnu sans autre alerte connue empêche un faux vert', async () => {
+    rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id: 'i1', type: 'type_inconnu', gravite: 'attention' }] : nom === 'encheck_custom_role_id' ? null : true, error: null }))
+    await rendre({ domaine: 'pointages' }); expect(host.textContent).toBe('neutre/anime')
+    await rendre({ domaine: 'absences' }); expect(host.textContent).toBe('neutre/anime')
+    await rendre({ domaine: 'retards' }); expect(host.textContent).toBe('neutre/anime')
+  })
   it('un refus silencieux de droits ne devient jamais vert', async () => {
     rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [] : nom === 'encheck_custom_role_id' ? null : nom !== 'admin_has_access_to_enterprise', error: null }))
     await rendre({ domaine: 'absences' }); expect(host.textContent).toBe('neutre/anime')
