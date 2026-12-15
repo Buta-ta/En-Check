@@ -1,3 +1,4 @@
+import AssistantSearchSlot from './AssistantSearchSlot'
 import { ArrowLeft, Download, Plus } from 'lucide-react'
 import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import '../pages/AbsencesAfroTech.css'
@@ -47,7 +48,7 @@ export default function AbsencesChemise({
   surChangerKpiVisibles,
 }) {
   return (
-    <header className="abs-chemise" data-testid="abs-chemise">
+    <><header className="abs-chemise" data-testid="abs-chemise">
       <div className="abs-chemise-inner">
         {/* Les onglets d'abord : ils sortent du bord haut de la feuille et la recouvrent
             de l'épaisseur du trait (2 px), c'est ce qui fait la soudure. `nav` parce que
@@ -136,6 +137,6 @@ export default function AbsencesChemise({
           </div>
         </div>
       </div>
-    </header>
+    </header><AssistantSearchSlot /></>
   )
 }

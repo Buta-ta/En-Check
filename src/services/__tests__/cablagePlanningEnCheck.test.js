@@ -1267,8 +1267,9 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(peau).toContain('bottom: calc(76px + env(safe-area-inset-bottom, 0px));')
     const dock = lire('src/styles/assistantDock.css')
     expect(dock).not.toMatch(/ec-assistant-dock|ec-assistant-space/)
-    expect(dock).toContain('--ec-assistant-keyboard-offset')
-    expect(dock).toContain('--ec-assistant-viewport-height')
+    expect(dock).not.toContain('::backdrop')
+    expect(dock).not.toContain('position: fixed')
+    expect(dock).toContain('.ec-assistant-integrated')
 
     // la fenêtre ne se coupe plus par le haut quand la barre d’URL se replie
     expect(echelle).toContain('@supports (height: 100dvh)')

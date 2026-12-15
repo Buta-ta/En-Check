@@ -38,24 +38,33 @@ it('matrice des deux modules : fiscalité seule, paie seule, aucun, super-admin'
   expect(paieAccess({}, false)).toEqual({ fiscal: false, bulletins: false })
   expect(paieAccess({}, true)).toEqual({ fiscal: true, bulletins: true })
 })
-it('trois sections et les deux bandeaux validés, brouillon conservé en changeant de volet', async () => {
+it('trois sections et bandeaux validés, éditeur conservé en fiscalité puis retour à Préparation', async () => {
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
   expect(host.querySelectorAll('.pw-tabs button')).toHaveLength(3)
   //  Une seule bande de motif demeure : celle du pied. Celle du haut a
   //  disparu le 27/11 — le bogolan entoure maintenant le bloc de tête.
   expect(host.querySelectorAll('.pw-bogolan')).toHaveLength(1)
   expect(host.querySelector('.pw-bogolan-top')).toBeNull()
+  // Préparation affiche désormais PaieDashboard ; le brouillon est dans l’éditeur.
+  await act(async () => host.querySelector('button[aria-label^="Rubrique"]').click())
+  await act(async () => [...host.querySelectorAll('.pw-rubrique-menu-item')].find(b => b.textContent.includes('Profils salariés')).click())
   const draft = host.querySelector('[aria-label="Brouillon A"]')
   await input(draft, 'En cours')
   await click('Fiscalité')
   expect(draft.closest('[hidden]')).toBeTruthy()
-  await click('Bulletins')
   expect(host.querySelector('[aria-label="Brouillon A"]')).toBe(draft)
   expect(draft.value).toBe('En cours')
+  // Le retour de section mène maintenant au tableau de bord Préparation,
+  // pas à l’éditeur FichesPaie (évolution de main).
+  await click('Bulletins')
+  expect(host.querySelector('button[aria-label^="Rubrique"]').textContent).toContain('Préparation')
+  expect(host.querySelector('[aria-label="Brouillon A"]')).toBeNull()
 })
 it('changement entreprise confirmé : le volet précédent est démonté et les droits sont recalculés', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
+  await act(async () => host.querySelector('button[aria-label^="Rubrique"]').click())
+  await act(async () => [...host.querySelectorAll('.pw-rubrique-menu-item')].find(b => b.textContent.includes('Profils salariés')).click())
   const previous = host.querySelector('[aria-label="Brouillon A"]')
   expect(previous).toBeTruthy()
   // Le bandeau ne contient plus le sélecteur d'entreprise (déjà dans la sidebar,

@@ -21,10 +21,10 @@ describe('Barre assistant — interface, sans modèle externe', () => {
     const html = renderToStaticMarkup(<MemoryRouter><AssistantDock /></MemoryRouter>)
     expect(html).not.toContain('ec-assistant-dock')
     expect(html).not.toContain('ec-assistant-space')
-    expect(html).toContain('ec-assistant-weave')
+    expect(html).not.toContain('ec-assistant-weave')
     expect(html).toContain('Retards aujourd&#x27;hui')
     expect(html).not.toContain('Recherche détaillée')
-    expect(html).toContain('aria-labelledby="ec-assistant-title"')
+    expect(html).toContain('aria-label="Recherche intelligente En-Check"')
     expect(html).not.toContain('<dialog open')
     expect(html).toContain('Confidentialité')
     expect(html).not.toContain('Mode de l’assistant')
@@ -55,18 +55,17 @@ describe('Barre assistant — interface, sans modèle externe', () => {
     expect(source).toContain('if (id !== requestId.current) return')
     expect(source).toContain('admin.selectedEnterprise?.id || admin.enterprise_id')
     expect(source).not.toMatch(/functions\.invoke|generateContent|GEMINI_API_KEY|saveSearchHistory/)
-    expect(source).toContain('showModal()')
-    expect(source).toContain('onCancel=')
+    expect(source).not.toMatch(/showModal|onCancel=|<dialog/)
+    expect(source).toContain('setExpanded(true)')
   })
 })
 
-it('le dialogue suit le motif de chaque route', () => {
+it('n’ajoute pas de second bandeau culturel à la page', () => {
   vi.stubGlobal('document', { body: {} })
-  for (const [route, motif] of [['/planning','kuba'], ['/absences','bogolan'], ['/paie?onglet=fiches','bogolan'], ['/pointages','adinkra'], ['/employes','zoulou'], ['/pauses','bogolan']]) {
-  //  ⚠️ `/pauses` : le drapeau Bénin a été retiré, le cadre bogolan l'a remplacé
-  //  (identite/pages/pauses.md). Le test suivait l'ancienne maquette.
-    const html = renderToStaticMarkup(<MemoryRouter initialEntries={[route]}><AssistantDock/></MemoryRouter>)
-    expect(html.match(new RegExp(`data-cultural-motif="${motif}"`, 'g'))).toHaveLength(1)
+  for (const route of ['/planning', '/absences', '/paie', '/pointages', '/employes', '/pauses']) {
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={[route]}><AssistantDock /></MemoryRouter>)
+    expect(html).not.toContain('data-cultural-motif')
+    expect(html).not.toContain('<dialog')
   }
   expect(search).not.toHaveBeenCalled()
 })

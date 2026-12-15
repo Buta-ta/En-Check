@@ -10,7 +10,6 @@ export default function EnCheckSearchTrigger({ className = '', markClassName = '
     type="button"
     className={`ec-brand-search ${className}`.trim()}
     aria-label={focusOnly ? 'Revenir à la saisie de recherche En-Check' : 'En-Check — ouvrir la recherche intelligente'}
-    aria-haspopup="dialog"
     aria-controls="ec-assistant-panel"
     aria-expanded={access.opened}
     aria-keyshortcuts="Control+k Meta+k"

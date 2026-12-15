@@ -1,3 +1,4 @@
+import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -369,6 +370,7 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
               </div>
             )}
           </header>
+          <AssistantSearchSlot />
 
           {/*  la bande de colle de 14 px — le pli de la feuille, entre les
               deux étages. En pseudo-élément de `.pw-bandeau` (::after). */}

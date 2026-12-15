@@ -1,3 +1,4 @@
+import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import PageCulturalBand from "../components/PageCulturalBand";
 import PlanningPayslipBadge from "../components/PlanningPayslipBadge";
 import usePlanningPayslips, { payslipsForDay } from "../hooks/usePlanningPayslips";
@@ -3705,6 +3706,7 @@ export default function Planning() {
             </p>
           </div>
         </header>
+          <AssistantSearchSlot />
       </div>
 
       {/* ═══ ESPACE DE TRAVAIL PRINCIPAL EN-CHECK ═══ */}
