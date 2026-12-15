@@ -23,7 +23,7 @@ beforeAll(async () => {
     insert into enterprises values ('${ent}',true),('${autre}',true);
     insert into employees values ('${emp}','${ent}'),('${autreEmp}','${autre}');
     insert into work_schedules(id,enterprise_id,name,start_time,end_time,has_break,work_days,is_default,is_active) values ('${modele}','${ent}','Général','08:00','17:00',false,array[1,2],true,true),('${autreModele}','${autre}','Autre','08:00','17:00',false,array[1],true,true);`)
-  await db.exec(readFileSync('supabase/migrations/20261221090000_fiche_planning_modales.sql','utf8'))
+  await db.exec(readFileSync('supabase/migrations/20261215234304_fiche_planning_modales.sql','utf8'))
 })
 afterAll(() => db.close())
 beforeEach(async () => {
