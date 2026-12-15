@@ -168,8 +168,9 @@ des demandes, droits, filtres, calculs ni écritures Supabase.
 
 ### Résultat et limites
 
-- **81 tests ciblés / 4 fichiers verts** : 7 nouveaux tests AST/contraste,
-  56 de câblage Planning, 4 de visibilité, 14 de placement de l'assistant.
+- **85 tests ciblés / 5 fichiers verts** : 7 nouveaux tests AST/contraste,
+  56 de câblage Planning, 4 de visibilité, 14 de placement de l'assistant,
+  4 de défilement des fenêtres.
 - Tests de la classe réellement raccordée, absence de suppression directe au
   clic, conservation de la confirmation, inversion des couleurs, sous-totaux,
   contraste des séparateurs ≥3:1 et texte ≥4,5:1 sur paires calculées des jetons.
@@ -200,3 +201,13 @@ des demandes, droits, filtres, calculs ni écritures Supabase.
   attente) : ils ne sont pas corrigés silencieusement dans ce chantier sombre.
 - Détails des mesures, états et limites dans `recette.json`. Aucun score visuel
   global attribué. Implémentation locale terminée, **non déployée**.
+
+### Vérification de livraison
+
+Le premier passage CI de la PR 668 a révélé une assertion de non-modification
+des couleurs dans `planningModalesDefilables.test.js` qui englobait toute la fin
+de la feuille, donc aussi la nouvelle section indépendante de contrastes. La
+lecture du test est maintenant bornée à la section de défilement ; ses quatre
+assertions de structure, hauteur, flex et absence de couleurs restent inchangées.
+Les 85 tests ciblés passent après ce correctif. Déploiement demandé explicitement
+par le fondateur ; le statut PR/Vercel fait foi pour la publication.

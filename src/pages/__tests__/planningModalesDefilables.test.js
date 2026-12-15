@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 const page = readFileSync(new URL('../Planning.jsx', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../PlanningPostIt.css', import.meta.url), 'utf8')
-const ajout = css.slice(css.indexOf('/* Défilement uniquement'))
+// Ne pas inclure les sections indépendantes ajoutées après le défilement.
+const ajout = css.slice(css.indexOf('/* Défilement uniquement')).split('/* ── Lisibilité sombre :')[0]
 
 describe('Planning — défilement ciblé des deux formulaires', () => {
   it('ne marque que les fenêtres planning collaborateur et modèle personnalisé', () => {
