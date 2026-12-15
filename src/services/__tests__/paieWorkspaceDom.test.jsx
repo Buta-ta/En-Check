@@ -12,6 +12,7 @@ vi.mock('../../components/PaieEntreprises', () => ({ default: () => <div>Copies 
 vi.mock('../../pages/FichesPaie', () => ({ default: function Draft({ entrepriseIdForce }) { const [value, setValue] = useState(''); return <input aria-label={`Brouillon ${entrepriseIdForce}`} value={value} onChange={e => setValue(e.target.value)}/> } }))
 vi.mock('../../pages/ConfigurationFiscale', () => ({ default: () => <div>Éditeur fiscal</div> }))
 import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
+import { AssistantSearchProvider } from '../../components/AssistantSearchAccess'
 import PaieFiscalite, { paieAccess } from '../../pages/PaieFiscalite'
 import PaiePreparation, { resumePreparation, grouperControles } from '../../components/PaiePreparation'
 let host, root
@@ -28,7 +29,7 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi
     l'enveloppe déjà ; un test qui monte la page seule doit faire pareil.
     Le provider se pose À L'INTÉRIEUR du routeur que chaque test fournit :
     l'inverse empile deux `<Router>`, et React Router refuse. */
-const avecContexte = element => <EntrepriseActiveProvider>{element}</EntrepriseActiveProvider>
+const avecContexte = element => <EntrepriseActiveProvider><AssistantSearchProvider>{element}</AssistantSearchProvider></EntrepriseActiveProvider>
 const render = async element => { await act(async () => { root.render(avecContexte(element)) }) }
 const click = async label => { const button = [...host.querySelectorAll('button')].find(b => b.textContent.trim() === label.trim()); expect(button).toBeTruthy(); await act(async () => button.click()) }
 const input = async (el, value) => { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })) }) }
@@ -429,4 +430,13 @@ it('affiche toutes les anomalies, y compris après la quatrième, dans une liste
   expect(host.querySelectorAll('.pw-issue-person li')).toHaveLength(6)
   expect(host.querySelector('.pw-review-summary').textContent).toContain('1 salarié concerné')
   expect(host.querySelector('.pw-table-footer').textContent).toContain('2 sur 2 salariés')
+})
+
+it('place la recherche dans le contenu de page, hors du cadre et de toute la zone collante de Paie', async () => {
+  await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
+  expect(host.querySelector('.pw-fixe .ec-assistant-inline-slot')).toBeNull()
+  const slot = host.querySelector('.pw-defile > .ec-assistant-inline-slot')
+  expect(slot).toBeTruthy()
+  expect(slot.closest('.pw-cadre, .pw-planche, header')).toBeNull()
+  expect(host.querySelector('.pw-fixe').contains(slot)).toBe(false)
 })

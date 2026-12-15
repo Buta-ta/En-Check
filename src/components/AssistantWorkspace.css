@@ -1,7 +1,14 @@
 /* The selected compact assistant always stays in the page's own flow. */
 .ec-assistant-workspace,
 .ec-assistant-workspace-main { min-width: 0; width: 100%; }
-.ec-assistant-inline-slot:empty { display: none; }
+/* A separate page region, never part of the framed/sticky header.
+   Padding cannot collapse into the frame. Closed search reserves no space. */
+.ec-assistant-inline-slot { display: flow-root; min-width: 0; }
+.ec-assistant-inline-slot:has(> .ec-assistant-integrated:not([hidden])) {
+  padding-block: calc(var(--charte-espace-5) + var(--charte-espace-1)) var(--charte-espace-5);
+}
+.ec-assistant-inline-slot > .ec-assistant-integrated { margin: 0; }
+.ec-assistant-inline-slot:not(:has(> :not([hidden]))) { display: none; }
 @media print {
   .ec-assistant-inline-slot { display: none !important; }
 }

@@ -1,4 +1,3 @@
-import AssistantSearchSlot from './AssistantSearchSlot'
 /* ═══════════════════════════════════════════════════════════════════════
    RETARDS — « LE REGISTRE DU JOUR », la direction A retenue le 27/11.
 
@@ -126,7 +125,7 @@ export function RetardsDialog({ title, darkMode, onClose, busy, children }) {
 export function RetardsBandeau() {
   const navigate = useNavigate()
   return (
-    <><header className="rt-bandeau">
+    <header className="rt-bandeau">
       <button
         type="button"
         className="rt-retour"
@@ -145,7 +144,7 @@ export function RetardsBandeau() {
         <h1>Retards</h1>
         <p>Le registre du jour</p>
       </div>
-    </header><AssistantSearchSlot /></>
+    </header>
   )
 }
 

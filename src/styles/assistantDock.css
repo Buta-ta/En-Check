@@ -644,7 +644,7 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
   .ec-assistant-panel { display: none !important; }
 }
 
-/* Selected mockup: short ivory composer, suggestion pills, translucent copper wash.
+/* Selected mockup: independent page region, translucent earth composer and pills.
    Explicitly requested soft silhouette; see recherche-intelligente.md / DEROGATIONS.
    Scoped to the assistant: no change to page chrome or business controls. */
 .ec-assistant-panel.ec-assistant-integrated[data-theme] {
@@ -665,16 +665,16 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
 .ec-assistant-integrated {
   box-sizing: border-box;
   position: relative;
-  width: min(100%, 560px);
-  max-width: 560px;
+  width: min(100%, 500px);
+  max-width: 500px;
   margin: var(--charte-espace-5) 0;
   padding: var(--charte-espace-5);
   gap: var(--charte-espace-4);
-  border: 1px solid color-mix(in srgb, var(--charte-aplat) 12%, transparent);
-  border-radius: 28px;
+  border: 0;
+  border-radius: 0;
   background:
-    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--charte-aplat) 16%, transparent), transparent 70%),
-    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--charte-aplat) 20%, transparent), transparent 70%);
+    radial-gradient(ellipse at 65% 45%, color-mix(in srgb, var(--charte-aplat) 30%, transparent), transparent 72%),
+    radial-gradient(ellipse at 30% 65%, color-mix(in srgb, var(--charte-surface2) 60%, transparent), transparent 75%);
   color: var(--charte-encre);
   box-shadow: none;
   font-family: var(--charte-police);
@@ -682,7 +682,7 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
 }
 .ec-assistant-integrated .ec-assistant-soft-controls {
   position: absolute;
-  top: var(--charte-espace-5);
+  top: var(--charte-espace-4);
   right: var(--charte-espace-4);
   display: flex;
   align-items: center;
@@ -719,13 +719,15 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--charte-espace-2);
-  padding-right: var(--charte-espace-6);
+  padding-top: var(--charte-espace-5);
 }
 .ec-assistant-suggestions button {
   display: inline-flex;
   align-items: center;
   gap: var(--charte-espace-3);
+  width: 100%;
   max-width: 100%;
+  justify-content: space-between;
   min-height: 36px;
   padding: var(--charte-espace-2) var(--charte-espace-3);
   text-align: left;
@@ -735,7 +737,7 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
   color: var(--charte-encre);
   border: 1px solid color-mix(in srgb, var(--charte-aplat) 16%, transparent);
   border-radius: var(--charte-rayon-pilule);
-  background: color-mix(in srgb, var(--charte-surface) 82%, transparent);
+  background: color-mix(in srgb, var(--charte-surface) 48%, transparent);
   box-shadow: none;
 }
 .ec-assistant-suggestions button svg { flex-shrink: 0; color: var(--charte-douce); }
@@ -746,13 +748,13 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
   gap: var(--charte-espace-2);
   width: 100%;
   min-width: 0;
-  min-height: 56px;
+  min-height: 48px;
   box-sizing: border-box;
   margin: 0;
   padding: var(--charte-espace-2);
   border: 1px solid color-mix(in srgb, var(--charte-surface) 90%, transparent);
   border-radius: var(--charte-rayon-tuile);
-  background: color-mix(in srgb, var(--charte-surface) 96%, transparent);
+  background: color-mix(in srgb, var(--charte-surface) 52%, transparent);
   box-shadow: none;
 }
 .ec-assistant-integrated .ec-assistant-panel-form input {
@@ -812,11 +814,10 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
 @media (max-width: 640px) {
   .ec-assistant-integrated {
     padding: var(--charte-espace-4) var(--charte-espace-3);
-    border-radius: var(--charte-rayon-tuile);
     gap: var(--charte-espace-3);
     margin-block: var(--charte-espace-4);
   }
-  .ec-assistant-integrated .ec-assistant-soft-controls { top: var(--charte-espace-3); right: var(--charte-espace-2); }
+  .ec-assistant-integrated .ec-assistant-soft-controls { top: var(--charte-espace-2); right: var(--charte-espace-2); }
   .ec-assistant-suggestions button { font-size: var(--charte-taille-micro); }
   .ec-assistant-integrated .ec-assistant-panel-form { gap: var(--charte-espace-1); padding: var(--charte-espace-1); }
   .ec-assistant-integrated .ec-assistant-focus { flex-basis: 24px; width: 24px; }
