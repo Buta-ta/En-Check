@@ -340,6 +340,13 @@ export function controlerContrat({ codePays = 'BJ', contrat = {} } = {}) {
     alertes.push({ niveau: type.connu ? 'attention' : 'inconnu', texte: type.motif })
   }
 
+  // Un type inconnu, une convention hors contrat de travail ou un régime non
+  // documenté ne permet pas d'appliquer les contrôles d'essai et de durée.
+  if (!type.connu || !type.contractuel || type.fiche?.regimeNonLu) {
+    alertes.push({ niveau: 'inconnu', texte: 'Le régime de ce contrat ou de cette convention n’est pas vérifié par le produit.' })
+    return { manques, alertes, type, tempsPartiel: null, essai: null, sourceLue: true, domaine: DOMAINE_CONTRAT }
+  }
+
   //  ── 1. L'écrit et le terme ───────────────────────────────────────────────
   if (type.fiche?.ecritObligatoire) {
     //  ⚠️ Le produit ne stocke pas encore l'existence d'un écrit : on ne peut

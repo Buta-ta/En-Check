@@ -62,6 +62,15 @@ describe('migration des compléments RH', () => {
     expect(rows[0].result.profile.handicap).toBe('oui')
     expect(rows[0].result.profile.langues[0].nom).toBe('Yoruba')
   })
+  it('conserve les situations multiples et les précisions en JSON sans migration supplémentaire', async () => {
+    await actor(manager)
+    const profil = { situations_professionnelles: ['etudiant', 'salarie'], modalite_travail: 'autre', modalite_travail_autre: 'Horaires variables', contrat_autre_precision: 'Convention de mission' }
+    await db.query('select encheck_hr_profile_save($1,$2,$3::jsonb)', [ent, emp, JSON.stringify(profil)])
+    const { rows } = await db.query('select encheck_hr_profile_read($1,$2) as result', [ent, emp])
+    expect(rows[0].result.profile).toMatchObject(profil)
+    await actor(admin)
+    expect((await db.query('select encheck_hr_profile_read($1,$2) as result', [ent, emp])).rows[0].result.profile.handicap).toBe('oui')
+  })
   it('refuse une autre entreprise et l’écriture à un rôle en lecture seule', async () => {
     await actor(admin)
     expect((await db.query('select encheck_hr_profile_read($1,$2) as result', [other, emp])).rows[0].result.can_read).toBe(false)
