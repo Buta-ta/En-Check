@@ -183,6 +183,12 @@
   --charte-statut-absent: #D96B6B;
   --charte-statut-neutre: #8A7358;
 
+  /* D-026 : matière de la navigation, séparée de l'encre de lecture.
+     Sable patiné sur espresso ; aucune inversion globale des contours. */
+  --charte-navigation-trait: color-mix(in srgb, var(--charte-barre-muet) 70%, var(--charte-bordure));
+  --charte-navigation-ombre: var(--charte-bordure);
+  --charte-navigation-filet: color-mix(in srgb, var(--charte-bordure) 70%, var(--charte-barre-muet));
+
   --charte-btn-repos: #A26537;
   --charte-btn-survol: #B07241;
   --charte-btn-actif: #8C5A2A;
