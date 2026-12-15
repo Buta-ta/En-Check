@@ -7,6 +7,7 @@ const ROOT = path.resolve(import.meta.dirname, '../../..')
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
 const planningSrc = lire('src/pages/Planning.jsx')
+const modalesSrc = lire('src/components/planning/ModalesPlanning.jsx')
 
 // Le bandeau du haut, isolé du reste de la page : c'est lui que le fondateur a
 // demandé de retravailler, et une assertion sur la page entière ne dirait pas
@@ -95,7 +96,7 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(planningSrc).toContain('--brick-color')
     expect(planningSrc).toContain('sk-color-swatch')
     // La fenêtre commande la teinte de l'horaire entier, son étiquette le dit
-    expect(planningSrc).toContain("Couleur de l'horaire")
+    expect(modalesSrc).toContain("Couleur de l'horaire")
     expect(planningCss).toContain('.sk-color-input')
   })
 
@@ -140,7 +141,7 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     // mettre en attente d'un 400 une valeur qu'il se contente d'afficher. Le compte
     // est le même, l'orthographe a suivi, et c'est elle qui est vérifiée ici.
     expect(
-      planningSrc.match(
+      (planningSrc + modalesSrc).match(
         /custom_color: TEINTE_PAR_DEFAUT|custom_color \|\| TEINTE_PAR_DEFAUT|teinteDemandee\.teinte \|\| TEINTE_PAR_DEFAUT|\.teinte \|\| TEINTE_PAR_DEFAUT/g
       )
     ).toHaveLength(4)
@@ -276,10 +277,10 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
 
     // LA PORTÉE SE LIT DANS LA FENÊTRE. Un champ qui ne dit pas ce qu'il change
     // est une promesse qu'on doit deviner.
-    expect(planningSrc).toContain('Couleur du ${jourViseParLaCase(cellEditContext.dateStr)}')
-    expect(planningSrc).toContain('"Couleur de l\'horaire"')
-    expect(planningSrc).toContain('Une seule case : les six autres gardent leur teinte')
-    expect(planningSrc).toContain('Toute la ligne, pour les jours qui n\'ont pas encore choisi')
+    expect(modalesSrc).toContain('Couleur du ${jourViseParLaCase(cellEditContext.dateStr)}')
+    expect(modalesSrc).toContain('"Couleur de l\'horaire"')
+    expect(modalesSrc).toContain('Une seule case : les six autres gardent leur teinte')
+    expect(modalesSrc).toContain('Toute la ligne, pour les jours qui n\'ont pas encore choisi')
 
     // ET ELLE EST RÉVERSIBLE. Une teinte par case qui ne peut pas être ôtée est une
     // case qu'on n'ose plus toucher.
@@ -291,7 +292,7 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(retrait).toContain('delete carte[dateStr];')
     expect(retrait).toContain('delete sansTeinte.color;')
     expect(retrait).toContain('.from("employee_schedules")')
-    expect(planningSrc).toContain("Reprendre la teinte de l'horaire")
+    expect(modalesSrc).toContain("Reprendre la teinte de l'horaire")
   })
 
   it('7. suit le thème de l\u2019application sans le commander dans son bandeau', () => {
@@ -802,7 +803,7 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     const fin = planningSrc.lastIndexOf('sk-modal-foot')
     expect(debut).toBeGreaterThan(-1)
     expect(fin).toBeGreaterThan(debut)
-    const fenetres = planningSrc.slice(debut, fin)
+    const fenetres = planningSrc.slice(debut, fin) + modalesSrc
     expect(fenetres.length).toBeGreaterThan(6000)
     // dans les fenêtres, un style en ligne ne porte DÉSORMAIS PLUS qu'une
     // donnée nommée (une teinte choisie dans la fenêtre), jamais de la peinture

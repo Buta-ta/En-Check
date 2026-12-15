@@ -445,7 +445,7 @@ function PiedDecisions({
   )
 }
 
-export default function EquipesVue({ enterpriseId: enterpriseIdProp, employes = [], signalCreation = 0 }) {
+export default function EquipesVue({ enterpriseId: enterpriseIdProp, employes = [], signalCreation = 0, onTeamsChanged }) {
   const [admin, setAdmin] = useState(null)
   const [enterpriseId, setEnterpriseId] = useState(enterpriseIdProp || null)
   const [raison, setRaison] = useState('ok')
@@ -577,12 +577,13 @@ export default function EquipesVue({ enterpriseId: enterpriseIdProp, employes = 
       }
       setMontrerEquipe(false)
       await charger(enterpriseId)
+      onTeamsChanged?.()
     } catch (erreur) {
       toast.error(erreur.message || 'Enregistrement impossible')
     } finally {
       setEnregistrement(false)
     }
-  }, [equipeChoisie, admin, enterpriseId, journaliser, charger])
+  }, [equipeChoisie, admin, enterpriseId, journaliser, charger, onTeamsChanged])
 
   const confirmerSuppression = useCallback(async () => {
     if (!aSupprimer) return
@@ -595,12 +596,13 @@ export default function EquipesVue({ enterpriseId: enterpriseIdProp, employes = 
       setASupprimer(null)
       setMontrerSuppression(false)
       await charger(enterpriseId)
+      onTeamsChanged?.()
     } catch (erreur) {
       toast.error(erreur.message || 'Suppression impossible')
     } finally {
       setEnregistrement(false)
     }
-  }, [aSupprimer, admin, journaliser, charger])
+  }, [aSupprimer, admin, journaliser, charger, onTeamsChanged])
 
   const ouvrirMembres = useCallback(async (equipe) => {
     setEquipeChoisie(equipe)
