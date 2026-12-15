@@ -10,7 +10,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import DashboardExperience from '../components/DashboardExperience'
 import EnCheckBrandMark from '../components/EnCheckBrandMark'
 import { useNavigate } from 'react-router-dom'
-import useNotifications from '../hooks/useNotifications'
+import useNotificationsDashboard from '../hooks/useNotificationsDashboard'
 import HolidayService from '../services/holidayService'
 import FeatureService, { FEATURES } from '../services/featureService'
 import useRealtimeNotifications from '../hooks/useRealtimeNotifications'
@@ -141,10 +141,12 @@ export default function Dashboard() {
     unreadCount,
     actionCount,
     hasHighPriority,
+    etatNotificationsHeures,
+    erreurLectureNotificationsHeures,
     markAsRead,
     markAllAsRead,
     refresh: refreshNotifications,
-  } = useNotifications(admin)
+  } = useNotificationsDashboard(admin, { heuresActives: admin?.role === 'super_admin' || moduleHeuresSup })
   useRealtimeNotifications(admin)
 
   // ✅ Mémoriser l'objet des modules activés pour éviter que `setCurrentTime`
@@ -1109,6 +1111,8 @@ export default function Dashboard() {
         unreadCount={unreadCount}
         actionCount={actionCount}
         hasHighPriority={hasHighPriority}
+        etatNotificationsHeures={etatNotificationsHeures}
+        erreurLectureNotificationsHeures={erreurLectureNotificationsHeures}
         markAsRead={markAsRead}
         markAllAsRead={markAllAsRead}
         handleLogout={handleLogout}

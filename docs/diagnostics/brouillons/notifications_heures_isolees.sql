@@ -10,7 +10,8 @@ begin;
 
 do $$
 begin
-  if to_regclass('public.encheck_notifications_entreprise') is not null
+  if to_regclass('public.encheck_notifications_configuration') is not null
+     or to_regclass('public.encheck_notifications_entreprise') is not null
      or to_regclass('public.encheck_notifications_lues') is not null
      or exists (
        select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -31,6 +32,20 @@ begin
   end if;
 end;
 $$;
+
+-- Sécurité de mise en service : une base vide n'est pas la preuve que les
+-- émetteurs fonctionnent. La lecture ne répond pas « vide » tant que le
+-- système complet n'a pas été validé et explicitement activé par opérateur.
+-- Ce drapeau ne prouve pas à lui seul la santé future des émetteurs : une
+-- surveillance et une stratégie de reprise restent à implémenter avant mise
+-- en service. Aucun rôle applicatif ne peut modifier cette configuration.
+create table public.encheck_notifications_configuration (
+  unique_ligne boolean primary key default true check (unique_ligne),
+  circuit_valide boolean not null default false
+);
+insert into public.encheck_notifications_configuration (unique_ligne) values (true);
+alter table public.encheck_notifications_configuration enable row level security;
+revoke all on public.encheck_notifications_configuration from public, anon, authenticated;
 
 create table public.encheck_notifications_entreprise (
   id uuid primary key default gen_random_uuid(),
@@ -99,6 +114,10 @@ begin
      or not coalesce(public.admin_has_access_to_enterprise(p_enterprise), false) then
     raise exception 'Accès aux notifications refusé' using errcode = '42501';
   end if;
+  if not exists (select 1 from public.encheck_notifications_configuration c
+                 where c.unique_ligne and c.circuit_valide) then
+    raise exception 'Circuit de notifications non activé' using errcode = '55000';
+  end if;
   return query
     select n.id, n.type, n.titre, n.corps, n.gravite, n.acte_id, n.creee_le
     from public.encheck_notifications_entreprise n
@@ -134,8 +153,8 @@ $$;
 revoke all on function public.encheck_marquer_notification_lue(uuid) from public, anon;
 grant execute on function public.encheck_marquer_notification_lue(uuid) to authenticated;
 
--- Réservé au superadministrateur : ne pas faire passer un nombre transmis
--- par le navigateur pour un constat de paie vérifié par le serveur.
+-- Dépôt générique conservé fermé : seul le pont transactionnel des actes et
+-- le traitement serveur des heures peuvent créer leurs événements.
 create function public.encheck_notifier_entreprise(
   p_enterprise uuid, p_type text, p_titre text, p_corps text,
   p_gravite text default 'information', p_acte uuid default null, p_regle uuid default null
@@ -150,13 +169,15 @@ begin
      or not coalesce(public.encheck_est_super_admin(), false) then
     raise exception 'Notification réservée au superadministrateur' using errcode = '42501';
   end if;
+  if p_type = 'heures_complementaires_en_attente' then
+    raise exception 'Les alertes d’heures sont réservées au traitement serveur' using errcode = '42501';
+  end if;
   insert into public.encheck_notifications_entreprise (enterprise_id, type, titre, corps, gravite, acte_id, regle_id, creee_par)
   values (p_enterprise, p_type, btrim(p_titre), btrim(p_corps), coalesce(p_gravite, 'information'), p_acte, p_regle, public.current_admin_id())
   returning id into v_id;
   return v_id;
 end;
 $$;
-revoke all on function public.encheck_notifier_entreprise(uuid,text,text,text,text,uuid,uuid) from public, anon;
-grant execute on function public.encheck_notifier_entreprise(uuid,text,text,text,text,uuid,uuid) to authenticated;
+revoke all on function public.encheck_notifier_entreprise(uuid,text,text,text,text,uuid,uuid) from public, anon, authenticated;
 
 commit;

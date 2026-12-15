@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // Le bundle Edge est généré par esbuild, pas une source à modifier à la main.
+  globalIgnores(['dist', 'supabase/functions/notifications-heures/traitement.generated.js']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
