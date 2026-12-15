@@ -26,7 +26,7 @@
 
 ## 3. Voyant demandé — contrat fonctionnel
 
-- Périmètre : Le résumé des retards du jour présent dans la cloche ; les alertes serveur de retard ne peuvent être ajoutées qu’après identification fiable de leur type, car les lignes serveur sont aujourd’hui agrégées par gravité avec d’autres anomalies. Ne pas attribuer toutes les anomalies de pointage aux retards.
+- Périmètre : Le résumé des retards du jour et les lignes agrégées contenant une alerte serveur de type `retard`, identifiée dans les données de la cloche. La clé de lecture reste celle du groupe. Un type absent reste indéterminé ; les autres types connus ne sont pas attribués aux retards.
 - Rouge pour au moins une notification pertinente **non lue** ; vert sans texte
   visible lorsque la lecture fiable confirme qu’elles sont toutes lues ou
   absentes ; neutre si le périmètre, les droits ou la lecture sont indéterminés.

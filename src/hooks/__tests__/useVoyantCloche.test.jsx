@@ -52,8 +52,19 @@ describe('voyants de la cloche', () => {
     await rendre({ entreprise: 'a', autorise: false }); expect(host.textContent).toBe('neutre/anime')
   })
   it('Retards reste neutre face à une anomalie serveur non classifiable', async () => {
-    rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id: '1', type: 'autre', gravite: 'attention' }] : nom === 'encheck_custom_role_id' ? null : true, error: null }))
+    rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id: '1', type: null, gravite: 'attention' }] : nom === 'encheck_custom_role_id' ? null : true, error: null }))
     await rendre({ domaine: 'retards' }); expect(host.textContent).toBe('neutre/anime')
+  })
+  it('une ligne agrégée contenant un retard non lu allume Retards et sa lecture l’éteint', async () => {
+    rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id: 'r1', type: 'retard', gravite: 'attention' }, { id: 'h1', type: 'hors_zone', gravite: 'attention' }] : nom === 'encheck_custom_role_id' ? null : true, error: null }))
+    await rendre({ domaine: 'retards' }); expect(host.textContent).toBe('rouge/anime')
+    localStorage.setItem('notif_read_u', JSON.stringify({ alertes_grp_attention_h1_r1: Date.now() }))
+    await act(async () => window.dispatchEvent(new StorageEvent('storage', { key: 'notif_read_u' })))
+    expect(host.textContent).toBe('vert/anime')
+  })
+  it('un groupe typé sans retard ne met pas Retards en rouge', async () => {
+    rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id: 'h1', type: 'hors_zone', gravite: 'attention' }] : nom === 'encheck_custom_role_id' ? null : true, error: null }))
+    await rendre({ domaine: 'retards' }); expect(host.textContent).toBe('vert/anime')
   })
   it('un refus silencieux de droits ne devient jamais vert', async () => {
     rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [] : nom === 'encheck_custom_role_id' ? null : nom !== 'admin_has_access_to_enterprise', error: null }))

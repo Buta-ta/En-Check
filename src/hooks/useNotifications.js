@@ -382,6 +382,7 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               subtitle: libelleNoms(g.noms) || 'Ouvrir les pointages pour examiner',
               count: g.count,
               alerteIds: g.ids,
+              typesAlertes: g.ids.map(id => alertes.find(a => a.id === id)?.type || null),
               icon: 'clock',
               color: GRAVITE_COULEUR[g.gravite] || '#3B82F6',
               path: '/pointages',

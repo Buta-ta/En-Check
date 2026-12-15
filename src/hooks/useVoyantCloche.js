@@ -16,10 +16,13 @@ export default function useVoyantCloche(admin, entrepriseId, domaine, autorise =
     nonLus = source.notifications.filter(n => !n.read && (n.category === 'pointages' || n.category === 'assiduite')).length
   }
   if (domaine === 'retards') {
-    // Les groupes serveur mélangent potentiellement plusieurs types d'anomalies.
-    // Sans typage fiable, ils empêchent de conclure à l'absence de retard.
-    const groupeAmbigu = source.notifications.some(n => !n.read && n.key?.startsWith('alertes_grp_'))
-    if (groupeAmbigu && nonLus === 0) disponible = false
+    // La cloche agrège par gravité, mais chaque alerte serveur a un type.
+    // Une ligne contenant un retard reste la même ligne de cloche (même clé
+    // de lecture) ; son type permet seulement de décider si elle est pertinente.
+    const groupes = source.notifications.filter(n => !n.read && n.key?.startsWith('alertes_grp_'))
+    nonLus += groupes.filter(n => n.typesAlertes?.includes('retard')).length
+    const typeInconnu = groupes.some(n => !Array.isArray(n.typesAlertes) || n.typesAlertes.some(type => !type))
+    if (typeInconnu && nonLus === 0) disponible = false
   }
   return { etat: disponible === true ? (nonLus > 0 ? 'rouge' : 'vert') : 'neutre', clignote: actif }
 }
