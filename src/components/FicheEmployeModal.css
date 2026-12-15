@@ -1087,6 +1087,14 @@
 .fiche-v2--postit .fiche-v2-rh-langue input, .fiche-v2--postit .fiche-v2-rh-langue select { min-width: 0; flex: 1; }
 @media (max-width: 560px) { .fiche-v2--postit .fiche-v2-rh-langue { flex-wrap: wrap; } }
 
-/* Les situations sont des choix multiples, pas des champs texte pleine largeur. */
-.fiche-v2--postit .fiche-v2-situations label { display: flex; align-items: center; gap: var(--charte-espace-2); }
-.fiche-v2--postit .fiche-v2-situations input[type="checkbox"] { width: auto; padding: 0; flex: none; }
+/* La case reste visible : la couleur ne suffit pas à indiquer la sélection. */
+.fiche-v2--postit .fiche-v2-situations-liste { display: flex; flex-wrap: wrap; gap: var(--charte-espace-2); margin: var(--charte-espace-2) 0; }
+.fiche-v2--postit .fiche-v2-situations-liste label { display: inline-flex; align-items: center; gap: var(--charte-espace-2); padding: var(--charte-espace-2) var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); cursor: pointer; }
+.fiche-v2--postit .fiche-v2-situations-liste label.is-selected { border-color: var(--charte-encre); background: var(--charte-surface2); }
+.fiche-v2--postit .fiche-v2-situations-liste label:focus-within { outline: var(--charte-trait) solid var(--charte-encre); outline-offset: var(--charte-espace-1); }
+.fiche-v2--postit .fiche-v2-situations-liste input[type="checkbox"] { width: auto; padding: 0; flex: none; accent-color: var(--charte-encre); }
+.fiche-v2--postit .fiche-v2-situations:disabled .fiche-v2-situations-liste label { cursor: not-allowed; }
+
+/* Lecture prudente : aucun horaire n'est déduit d'une source incertaine. */
+.fiche-v2--postit .fiche-v2-planning-info { padding: var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); }
+.fiche-v2--postit .fiche-v2-planning-info a { align-self: flex-start; text-decoration: none; }

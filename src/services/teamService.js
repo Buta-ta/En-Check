@@ -572,7 +572,7 @@ export async function getTeamMembers(teamId, includeInactive = false) {
  * @param {string} employeeId - ID de l'employé
  * @returns {Promise<{data: Array, error: Error}>}
  */
-export async function getEmployeeTeams(employeeId) {
+export async function getEmployeeTeams(employeeId, enterpriseId = null) {
   const { data, error } = await supabase
     .from('team_members')
     .select(`
@@ -584,6 +584,8 @@ export async function getEmployeeTeams(employeeId) {
         description,
         color,
         is_active,
+        deleted_at,
+        enterprise_id,
         leader_employee_id
       )
     `)
@@ -598,7 +600,7 @@ export async function getEmployeeTeams(employeeId) {
 
   // Filtrer les équipes actives et non supprimées
   const activeTeams = data?.filter(d => 
-    d.team?.is_active && !d.team?.deleted_at
+    d.team?.is_active && !d.team?.deleted_at && (!enterpriseId || d.team.enterprise_id === enterpriseId)
   ) || [];
 
   return { data: activeTeams, error: null };

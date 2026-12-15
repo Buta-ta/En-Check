@@ -11,9 +11,9 @@ Légende : ✅ conforme · ⚠️ en dérogation (voir DEROGATIONS.md) · ⬜ no
 | **Fondations** | — | — | ✅ | ✅ en place | — | — | ✅ 18/11 |
 | Barre latérale | toutes | kente 28 px sous logo | — | ✅ (D-018) | — | — | ✅ 18/11 (D-018) |
 | Thème | toutes | — | — | ✅ (D-005) | — | — | ✅ 18/11 |
-| **Employés** | `/employes` | zoulou | ⬜ | ⬜ | ⬜ | ⬜ | 🔄 en cours (D-021) |
+| **Employés** | `/employes` | zoulou | préparatoire : `pages/employes.md` | ⬜ | ⬜ | ⬜ | 🔄 en cours (D-021) |
 | Dashboard / Accueil | `/` | bogolan | ⬜ |  | ⬜ |  | ⚠️ DÉR-01 |
-| Fiche employée (modale) | — | — | ⬜ | ⬜ | ⬜ | ⬜ | ⚠️ DÉR-02 |
+| Fiche employée (modale) | — | — | préparatoire : `pages/employes.md` | ⬜ | ⬜ | ⬜ | ⚠️ DÉR-02 |
 | Absences | `/absences` | ndebele | ⬜ | ⬜ | ⬜ | ⬜ | ⚠️ DÉR-04 |
 | Planning | `/planning` | kuba | ⬜ |  | ⬜ |  | ⚠️ DÉR-04 |
 | Paie | `/paie` | bogolan | ⬜ | ⬜ | ⬜ | ⬜ | ⚠️ DÉR-04 |

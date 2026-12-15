@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
 import HolidayService from "../services/holidayService";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
+import { horaireCellulePlanning } from "../lib/horaireCellulePlanning";
 import { chargerSeuilsPointage } from "../services/seuilsPointage";
 import {
   normaliserHeure,
@@ -752,7 +753,7 @@ export default function Planning() {
         const { data: esData } = await supabase
           .from("employee_schedules")
           .select(
-            "*, employees(id, first_name, last_name, matricule, enterprise_id, department, position, photo_url), work_schedules(id, name, start_time, end_time, break_start, break_end, has_break, work_days, late_tolerance_minutes)"
+            "*, employees(id, first_name, last_name, matricule, enterprise_id, department, position, photo_url), work_schedules(*)"
           )
           .in("employee_id", employeeIds)
           .eq("is_active", true);
@@ -1653,85 +1654,8 @@ export default function Planning() {
     // Option Planning non souscrite par l'entreprise : aucun horaire affiché
     if (!isPlanningModuleEnabled(emp)) return null;
 
-    // Planning personnalisé de l'employé (employee_schedules) — `es` est déjà lu
-    // en tête de fonction, pour que les deux teintes y soient relues une seule fois
-    if (es) {
-      if (es.use_custom_hours) {
-        const days = es.custom_work_days || [1, 2, 3, 4, 5];
-        if (!days.includes(dayNum)) return null;
-        const st = formatTime(es.custom_start_time || "08:00");
-        const et = formatTime(es.custom_end_time || "17:00");
-        const isNight = st >= "19:00" || et <= "07:00";
-        const isGarde = st >= "13:00" && !isNight;
-        return {
-          start_time: st,
-          end_time: et,
-          has_break: es.custom_has_break ?? true,
-          break_start: formatTime(es.custom_break_start || "12:00"),
-          break_end: formatTime(es.custom_break_end || "13:00"),
-          variant: isNight ? "nuit" : isGarde ? "garde" : "standard",
-          name: es.work_schedules?.name || "Horaire personnalisé",
-          source: "custom",
-          esRow: es,
-          // `teinte`, calculé en tête de fonction : la case d'abord, la ligne
-          // ensuite. Jamais l'inverse.
-          color: teinte,
-        };
-      }
-      if (es.work_schedules) {
-        const ws = es.work_schedules;
-        const days = ws.work_days || [1, 2, 3, 4, 5];
-        if (!days.includes(dayNum)) return null;
-        const st = formatTime(ws.start_time || "08:00");
-        const et = formatTime(ws.end_time || "17:00");
-        const isNight = st >= "19:00" || et <= "07:00";
-        const isGarde = st >= "13:00" && !isNight;
-        return {
-          start_time: st,
-          end_time: et,
-          has_break: ws.has_break ?? true,
-          break_start: formatTime(ws.break_start || "12:00"),
-          break_end: formatTime(ws.break_end || "13:00"),
-          variant: isNight ? "nuit" : isGarde ? "garde" : "standard",
-          name: ws.name || "Modèle entreprise",
-          source: "assigned_schedule",
-          schedule_id: ws.id,
-          esRow: es,
-          // un modèle d'entreprise teinté jour par jour, même règle qu'au-dessus :
-          // la case a la parole avant la ligne
-          color: teinte,
-        };
-      }
-    }
-
-    // Sinon : Planning par défaut de l'entreprise
-    const defaultPlan =
-      plannings.find((p) => p.enterprise_id === emp.enterprise_id && p.is_default) ||
-      plannings.find((p) => p.enterprise_id === emp.enterprise_id);
-
-    if (defaultPlan) {
-      const days = defaultPlan.work_days || [1, 2, 3, 4, 5];
-      if (!days.includes(dayNum)) return null;
-      const st = formatTime(defaultPlan.start_time || "08:00");
-      const et = formatTime(defaultPlan.end_time || "17:00");
-      return {
-        start_time: st,
-        end_time: et,
-        has_break: defaultPlan.has_break ?? true,
-        break_start: formatTime(defaultPlan.break_start || "12:00"),
-        break_end: formatTime(defaultPlan.break_end || "13:00"),
-        variant: "standard",
-        name: defaultPlan.name || "Modèle par défaut",
-        source: "default",
-        schedule_id: defaultPlan.id,
-        // un collaborateur sans ligne `employee_schedules` n'est pas pour autant
-        // aveugle à la couleur : sa case peut avoir choisi la sienne
-        color: teinte,
-      };
-    }
-
-    // ⚠️ Aucun horaire fictif n'est inventé : sans planning attribué la case reste vide.
-    return null;
+    // Les absences et dérogations de case sont traitées avant l'horaire de base.
+    return horaireCellulePlanning({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte });
   };
 
   // ═══ SYNCHRONISATION SUPABASE D'UN SHIFT DÉPOSÉ (DRAG & DROP) ═══

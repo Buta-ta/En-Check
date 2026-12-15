@@ -3,13 +3,14 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], emp: null, docs: [], folders: [], docError: false }))
+const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], emp: null, docs: [], folders: [], docError: false, teams: [] , teamError: null, horaire: null, horaireError: null }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../lib/supabase', () => ({ supabase: {
   rpc: vi.fn((name, args) => {
     m.calls.push({ name, args })
     if (name === 'encheck_hr_profile_read') return Promise.resolve({ data: m.access, error: null })
+    if (name === 'encheck_fiche_horaire_lire') return Promise.resolve({ data: m.horaire, error: m.horaireError })
     if (name === 'encheck_hr_vault_actor') return Promise.resolve({ data: 'admin-1', error: null })
     return Promise.resolve({ data: null, error: null })
   }),
@@ -20,6 +21,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     return q
   },
 } }))
+vi.mock('../../services/teamService', () => ({ getEmployeeTeams: vi.fn(async () => ({ data: m.teams, error: m.teamError })) }))
 vi.mock('../../services/employeeHrDocuments', () => ({ listerDocumentsPourStatut: () => m.docError ? Promise.reject(new Error('forbidden')) : Promise.resolve(m.docs), listerDossiersRh: () => Promise.resolve(m.folders) }))
 vi.mock('../BadgeEmploye', () => ({ default: () => null }))
 vi.mock('../organigramme/RattachementPanneau', () => ({ default: () => null }))
@@ -27,6 +29,7 @@ vi.mock('../organigramme/OrganigrammeModal', () => ({ default: () => null }))
 vi.mock('../VerificationContrat', () => ({ default: () => null }))
 vi.mock('../EnterpriseHrVaultModal', () => ({ default: ({ adminId, employees, onClose }) => <div>COFFRE {adminId} {employees[0]?.id}<button onClick={onClose}>Fermer coffre</button></div> }))
 import FicheEmployeModal from '../FicheEmployeModal'
+import { getEmployeeTeams } from '../../services/teamService'
 
 let node, root
 const enterprise = { id: 'e1', name: 'Entreprise', country_code: 'BJ' }
@@ -40,7 +43,7 @@ function change(el, value) {
 }
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  m.emp = employee; m.calls = []; m.updates = []; m.docs = []; m.folders = []; m.docError = false; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
+  m.emp = employee; m.calls = []; m.updates = []; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
   node = document.createElement('div'); document.body.append(node); root = createRoot(node)
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove() })
@@ -63,10 +66,88 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect(save.args.p_profile.competences).toContain('Gestion de projet')
     expect(save.args.p_profile.langues).toEqual([{ nom: 'Fon', niveau: 'courant' }])
   })
+  it('affiche les équipes officielles visibles sans déduire des horaires', async () => {
+    m.teams = [{ team: { name: 'Atelier' } }, { team: { name: 'Soir' } }]
+    await render(); await click('Poste & Contrat')
+    expect(node.textContent).toContain('Atelier · Soir')
+    expect(node.textContent).toContain('ne définit pas automatiquement les horaires')
+    const lien = [...node.querySelectorAll('a')].find(a => a.textContent.includes('Gérer les équipes'))
+    expect(lien.getAttribute('href')).toBe('/employes?vue=equipes')
+  })
+  it('ignore la réponse tardive des équipes d’une fiche précédente', async () => {
+    let terminerAncienneLecture
+    vi.mocked(getEmployeeTeams).mockImplementationOnce(() => new Promise(resolve => { terminerAncienneLecture = resolve }))
+      .mockImplementationOnce(async () => ({ data: [{ team: { name: 'Nouvelle équipe' } }], error: null }))
+    const second = { ...employee, id: 'p2', first_name: 'Autre' }
+    await render(); await click('Poste & Contrat')
+    m.emp = second
+    await act(async () => root.render(<FicheEmployeModal employee={second} entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    expect(node.textContent).toContain('Nouvelle équipe')
+    await act(async () => terminerAncienneLecture({ data: [{ team: { name: 'Ancienne équipe' } }], error: null }))
+    expect(node.textContent).not.toContain('Ancienne équipe')
+    expect(node.textContent).toContain('Nouvelle équipe')
+  })
+  it('ne prétend pas que la personne est sans équipe en cas d’erreur', async () => {
+    m.teamError = new Error('refus')
+    await render(); await click('Poste & Contrat')
+    expect(node.textContent).toContain('Les équipes ne sont pas disponibles')
+    expect(node.textContent).not.toContain('Aucune équipe visible')
+  })
+  it('présente uniquement le résumé horaire chargé pour la personne et l’entreprise', async () => {
+    m.horaire = { enabled: true, assignments: [{ is_active: true, use_custom_hours: true, custom_start_time: '09:00', custom_end_time: '18:00', custom_work_days: [1, 2], custom_has_break: false }], models: [] }
+    await render(); await click('Poste & Contrat')
+    expect(node.querySelector('.fiche-v2-planning-info').textContent).toContain('Horaire personnel habituel : Lun., Mar., 09:00–18:00')
+    expect(m.calls.find(c => c.name === 'encheck_fiche_horaire_lire').args).toEqual({ p_enterprise: 'e1', p_employee: 'p1' })
+  })
+  it('distingue l’erreur de lecture d’une absence d’horaire', async () => {
+    m.horaireError = new Error('refus'); m.horaire = null
+    await render(); await click('Poste & Contrat')
+    expect(node.querySelector('.fiche-v2-planning-info').textContent).toContain('Horaire habituel indisponible')
+    expect(node.querySelector('.fiche-v2-planning-info').textContent).not.toContain('Aucun horaire')
+  })
+  it('ne présente pas un horaire supposé et ouvre le planning sans fermer la fiche', async () => {
+    const onClose = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} onSaved={vi.fn()} />))
+    await click('Poste & Contrat')
+    const bloc = node.querySelector('.fiche-v2-planning-info')
+    expect(bloc.textContent).toContain('Aucun horaire habituel confirmé')
+    const lien = bloc.querySelector('a')
+    expect(lien.getAttribute('href')).toBe('/planning')
+    expect(lien.getAttribute('target')).toBe('_blank')
+    expect(bloc.textContent).toContain('horaire habituel')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+  it('demande d’abord l’enregistrement de la personne avant de consulter le planning', async () => {
+    await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={vi.fn()} onSaved={vi.fn()} />))
+    await click('Poste & Contrat')
+    const bloc = node.querySelector('.fiche-v2-planning-info')
+    expect(bloc.textContent).toContain('Enregistrez d’abord la personne')
+    expect(bloc.querySelector('a')).toBeNull()
+  })
   it('ne choisit pas de CDI par défaut lors de la création', async () => {
     await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={vi.fn()} onSaved={vi.fn()} />))
     await click('Poste & Contrat')
     expect(node.querySelector('#contrat-type-poste').value).toBe('')
+  })
+  it('ne présélectionne aucune situation et permet de cocher et décocher indépendamment', async () => {
+    await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={vi.fn()} onSaved={vi.fn()} />))
+    await click('Poste & Contrat')
+    const cases = [...node.querySelectorAll('.fiche-v2-situations-liste input[type="checkbox"]')]
+    expect(cases).toHaveLength(6)
+    expect(cases.every(caseSituation => !caseSituation.checked)).toBe(true)
+    await act(async () => { cases[0].click(); cases[3].click() })
+    expect(cases[0].checked).toBe(true)
+    expect(cases[3].checked).toBe(true)
+    expect(cases[0].closest('label').classList.contains('is-selected')).toBe(true)
+    await act(async () => cases[0].click())
+    expect(cases[0].checked).toBe(false)
+    expect(cases[3].checked).toBe(true)
+    expect(cases[0].closest('label').classList.contains('is-selected')).toBe(false)
+    expect(node.querySelector('#rh-situation-autre')).toBeNull()
+    await act(async () => cases[5].click())
+    expect(node.querySelector('#rh-situation-autre')).not.toBeNull()
+    await act(async () => cases[5].click())
+    expect(node.querySelector('#rh-situation-autre')).toBeNull()
   })
   it('enregistre les situations multiples et les précisions, sans confondre classification et contrat', async () => {
     await render(); await click('Poste & Contrat')
