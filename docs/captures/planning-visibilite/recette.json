@@ -1,0 +1,49 @@
+{
+  "scope": "Recette isolée des vrais panneaux et contrôles, états initiaux repliés ; pas de session authentifiée ni de grille métier.",
+  "results": [
+    {
+      "theme": "light",
+      "width": 1440,
+      "initial": 354,
+      "modelsHidden": 222,
+      "bothHidden": 149,
+      "overflow": false,
+      "errors": [],
+      "keyboard": "Tab + Space",
+      "restored": true
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "initial": 354,
+      "modelsHidden": 222,
+      "bothHidden": 149,
+      "overflow": false,
+      "errors": [],
+      "keyboard": "Tab + Space",
+      "restored": true
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "initial": 541,
+      "modelsHidden": 301,
+      "bothHidden": 214,
+      "overflow": false,
+      "errors": [],
+      "keyboard": "Tab + Space",
+      "restored": true
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "initial": 566,
+      "modelsHidden": 301,
+      "bothHidden": 214,
+      "overflow": false,
+      "errors": [],
+      "keyboard": "Tab + Space",
+      "restored": true
+    }
+  ]
+}

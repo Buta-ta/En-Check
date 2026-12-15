@@ -86,3 +86,51 @@ Cadre actuel : lisière 26 px, position collante `top: 8px`, marge 8 px 14 px 0,
 Fiche préparatoire fondée sur le code et les propositions acceptées ; elle ne
 certifie pas un rendu ni une nouvelle décision juridique. Aucun comportement de
 cette page n’a été modifié pour la rédaction de cette fiche.
+
+## 8. Toggles de visibilité — demande du 15 octobre 2026
+
+### Contrat validé dans la conversation
+
+Le fondateur demande deux petits toggles pour masquer **entièrement** et
+indépendamment les panneaux « Modèles à glisser-déposer » et « Filtres, équipes
+et légende ». Il valide leur maintien hors des panneaux pour les réafficher,
+puis autorise le code. Cette demande étend le périmètre de la présente fiche
+au-delà du voyant ; elle ne refait ni le bandeau ni la grille.
+
+- Commandes compactes regroupées juste avant les panneaux : « Masquer les
+  modèles » et « Masquer les filtres ». Toggle activé = panneau masqué.
+- Les panneaux sont visibles par défaut. Le choix de masquage reste local à
+  la page montée, sans nouvelle écriture en base ni dans le stockage navigateur.
+- L'attribut `hidden` retire tout le panneau du rendu et de la navigation au
+  clavier ; une règle ciblée garantit `display: none` malgré la peau existante.
+- Les panneaux restent montés : le repli interne et les filtres sélectionnés
+  sont conservés. **Masquer les filtres ne désactive pas le filtre appliqué.**
+- Les deux commandes restent visibles, utilisables avec Tab/Espace, nommées et
+  liées aux panneaux par `aria-controls`. Position du curseur et mots
+  « Activé » / « Désactivé » : l'état ne dépend pas de la couleur.
+- Couleurs et rayons issus exclusivement des jetons existants ; pas d'animation,
+  pas de nouvelle action principale ni de changement du drag & drop.
+
+### Résultat et limites
+
+- 60 tests passent : 4 nouveaux tests de visibilité et 56 tests de câblage
+  Planning existants (`planningVisibility.test.jsx`, `cablagePlanningEnCheck.test.js`).
+- Build Vite/PWA réussi ; `git diff --check` réussi.
+- ESLint : aucun diagnostic dans le nouveau composant et ses tests ; Planning
+  garde exactement ses 7 diagnostics antérieurs (1 erreur, 6 avertissements).
+- Audit global `npm run charte -- --strict` : **NON CONFORME**, 2 conformes,
+  3 écarts, 7 contrôles à l'œil et 3 non applicables. Aucune conformité globale
+  revendiquée ; les écarts hérités ne sont pas corrigés par ce chantier.
+- Captures dans `docs/captures/planning-visibilite/` : clair/sombre 1440 px,
+  clair 390 px et sombre 320 px, panneaux visibles puis masqués.
+- Recette Chromium **isolée** des vrais panneaux extraits de `Planning.jsx`
+  et du composant de commandes, avec CSS réel ; états internes initialement
+  repliés et données simulées. Navigation Tab/Espace, masquage indépendant,
+  masquage simultané, réaffichage et retour à la position initiale validés.
+  Aucun débordement horizontal ni erreur JavaScript dans ce périmètre.
+- Espace récupéré dans cette recette : 205 px à 1440 px, 327 px à 390 px,
+  352 px à 320 px. Détails dans `recette.json`. Ces mesures ne sont pas celles
+  d'une session utilisateur authentifiée ni d'un planning chargé en production.
+- Limites : pas de recette complète authentifiée/RLS ni de glisser-déposer
+  métier dans cette recette ; pas de score visuel global attribué.
+- Implémentation locale terminée, **non déployée**.

@@ -10,6 +10,7 @@ const admin = '30000000-0000-0000-0000-000000000001'
 const manager = '30000000-0000-0000-0000-000000000002'
 const roleReadOnly = '30000000-0000-0000-0000-000000000003'
 const migration = readFileSync('supabase/migrations/20261215133432_fiche_rh_confidentielle.sql', 'utf8')
+const correction = readFileSync('supabase/migrations/20261215145916_fiche_rh_acces_et_protection.sql', 'utf8')
 async function actor(id) { await db.query("select set_config('test.actor', $1, false)", [id]) }
 
 beforeAll(async () => {
@@ -29,6 +30,7 @@ beforeAll(async () => {
     insert into public.admins values ('${admin}','admin',true), ('${manager}','manager',true), ('${roleReadOnly}','admin',true);
   `)
   await db.exec(migration)
+  await db.exec(correction)
 })
 afterAll(async () => { await db.close() })
 
@@ -47,10 +49,20 @@ describe('migration des compléments RH', () => {
     expect(rows[0].result.profile.handicap).toBe('oui')
     expect(rows[0].result.can_write).toBe(true)
   })
-  it('refuse un manager, une autre entreprise et un rôle en lecture seule', async () => {
+  it('permet au manager autorisé de gérer les champs RH sans exposer ni écraser le handicap', async () => {
     await actor(manager)
-    expect((await db.query('select encheck_hr_profile_read($1,$2) as result', [ent, emp])).rows[0].result.can_read).toBe(false)
-    await expect(db.query('select encheck_hr_profile_save($1,$2,$3::jsonb)', [ent, emp, '{}'])).rejects.toThrow()
+    let { rows } = await db.query('select encheck_hr_profile_read($1,$2) as result', [ent, emp])
+    expect(rows[0].result.can_read).toBe(true)
+    expect(rows[0].result.can_write).toBe(true)
+    expect(rows[0].result.can_read_sensitive).toBe(false)
+    expect(rows[0].result.profile).not.toHaveProperty('handicap')
+    await db.query('select encheck_hr_profile_save($1,$2,$3::jsonb)', [ent, emp, JSON.stringify({ handicap: 'non', langues: [{ nom: 'Yoruba' }] })])
+    await actor(admin)
+    ;({ rows } = await db.query('select encheck_hr_profile_read($1,$2) as result', [ent, emp]))
+    expect(rows[0].result.profile.handicap).toBe('oui')
+    expect(rows[0].result.profile.langues[0].nom).toBe('Yoruba')
+  })
+  it('refuse une autre entreprise et l’écriture à un rôle en lecture seule', async () => {
     await actor(admin)
     expect((await db.query('select encheck_hr_profile_read($1,$2) as result', [other, emp])).rows[0].result.can_read).toBe(false)
     await expect(db.query('select encheck_hr_profile_save($1,$2,$3::jsonb)', [other, emp, '{}'])).rejects.toThrow()
@@ -58,6 +70,7 @@ describe('migration des compléments RH', () => {
     const { rows } = await db.query('select encheck_hr_profile_read($1,$2) as result', [ent, emp])
     expect(rows[0].result.can_read).toBe(true)
     expect(rows[0].result.can_write).toBe(false)
+    expect((await db.query('select encheck_hr_vault_actor($1) as actor', [ent])).rows[0].actor).toBe(roleReadOnly)
     await expect(db.query('select encheck_hr_profile_save($1,$2,$3::jsonb)', [ent, emp, '{}'])).rejects.toThrow()
   })
   it('autorise la RPC sans ouvrir la table, y compris sous le rôle authentifié', async () => {

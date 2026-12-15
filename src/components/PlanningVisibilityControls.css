@@ -1,0 +1,74 @@
+.sk-visibility-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  color: var(--charte-encre);
+  font-family: var(--charte-police);
+  font-size: 14px;
+}
+
+.sk-visibility-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.sk-visibility-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sk-visibility-track {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 20px;
+  padding: 2px;
+  border: 2px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-surface2);
+}
+
+.sk-visibility-track::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-encre);
+}
+
+.sk-visibility-choice input:checked + .sk-visibility-track {
+  background: var(--charte-encre);
+}
+
+.sk-visibility-choice input:checked + .sk-visibility-track::after {
+  transform: translateX(12px);
+  background: var(--charte-surface);
+}
+
+.sk-visibility-choice input:focus-visible + .sk-visibility-track {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 3px;
+}
+
+.sk-visibility-state {
+  font-size: 11px;
+  color: var(--charte-douce);
+}
+
+/* Les styles display des panneaux ne doivent pas annuler l'attribut hidden. */
+#sk-planning-modeles[hidden],
+#sk-planning-filtres[hidden] {
+  display: none !important;
+}
