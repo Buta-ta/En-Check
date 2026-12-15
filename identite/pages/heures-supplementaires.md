@@ -151,11 +151,16 @@ ses explications. Elle ne prétend pas être une nouvelle maquette validée.
 
 ## 6. En-tête sombre et notifications à lire
 
-- Le fondateur a validé la correction du contraste, le double feutre sombre et
-  un trait or mobile autour du cadre en thème sombre ; si une notification est
-  non lue, le trait devient rouge et clignote doucement. Le mouvement réduit
-  garde un trait fixe. Les couleurs proviennent des jetons existants, sans
-  ombre floue, sans texte sur le motif et sans changer l'échelle du bogolan.
+- Le fondateur a remplacé le trait défilant : en thème sombre, les deux
+  ombres nettes du cadre clignotent vert lorsque l'absence de notifications
+  non lues est confirmée, et rouge lorsqu'il en reste. Le feutre sous le titre
+  ne change pas. État inconnu ou indisponible : feutre sombre sans clignotement.
+  Le mouvement réduit garde la couleur fixe. Les couleurs viennent des jetons,
+  sans ombre floue ni modification du bogolan.
+- Il a expressément choisi de ne pas afficher de texte visible pour le vert ;
+  ce statut par la seule couleur est l'écart C7 DÉR-10. Une annonce en mots
+  reste disponible pour les lecteurs d'écran ; elle ne corrige pas la limite
+  pour les personnes qui ne distinguent pas les couleurs.
 - Près des modules, le lien indique les notifications réellement non lues pour
   le compte et l'entreprise sélectionnée. Il mène au bandeau sans enregistrer
   de lecture. Une erreur de lecture est signalée, jamais assimilée à zéro.

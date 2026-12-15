@@ -1422,7 +1422,7 @@ export default function HeuresSupplementaires() {
         }}
         sous={{ modules: 'Heures supplémentaires' }}
         notifications={notificationsDisponibles === true ? notifications.length : 0}
-        notificationsIndisponibles={notificationsDisponibles === false}
+        notificationsDisponibles={notificationsDisponibles}
       />
       {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :
           le poser dans le bento ferait bouger le tissu à chaque message. */}

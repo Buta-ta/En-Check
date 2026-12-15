@@ -458,37 +458,35 @@
 .eb-notifications { font-weight: 700; text-decoration: underline; }
 .eb-notifications:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 3px; }
 
-/* Un trait net animé, non une ombre : il reste en dehors de la planche et
-   ne porte aucun texte. Le rouge indique la présence de notifications à lire. */
-.eb-lumiere { display: none; }
-[data-theme='dark'] .eb-lumiere {
-  display: block;
+/* DÉR DÉR-10 : sur cet écran, le fondateur choisit le vert sans texte
+   visible quand tout est lu ; le lecteur d'écran reçoit l'état en mots.
+   Lever à la prochaine rétro de l'en-tête. Le feutre ne se déplace pas :
+   ses deux ombres restent nettes et seule leur couleur change. */
+.eb-annonce-lecteur {
   position: absolute;
-  inset: -2px;
-  width: calc(100% + 4px);
-  height: calc(100% + 4px);
-  z-index: 2;
-  pointer-events: none;
-  overflow: visible;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
-.eb-lumiere rect {
-  fill: none;
-  stroke: var(--charte-alerte);
-  stroke-width: 2px;
-  stroke-dasharray: 12 88;
-  animation: eb-parcours 8s linear infinite;
+[data-theme='dark'] .eb-cadre--aucune-notification,
+[data-theme='dark'] .eb-cadre--notifications {
+  --eb-couleur-feutre: var(--charte-succes);
+  box-shadow: 3px 3px 0 var(--eb-couleur-feutre), 7px 7px 0 var(--eb-couleur-feutre);
+  animation: eb-feutre-clignote 3s ease-in-out infinite;
 }
-.eb-cadre--notifications .eb-lumiere rect {
-  stroke: var(--charte-erreur);
-  stroke-dasharray: none;
-  animation: eb-alerte 3s ease-in-out infinite;
+[data-theme='dark'] .eb-cadre--notifications {
+  --eb-couleur-feutre: var(--charte-erreur);
 }
-@keyframes eb-parcours { to { stroke-dashoffset: -100; } }
-@keyframes eb-alerte { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes eb-feutre-clignote {
+  0%, 100% { box-shadow: 3px 3px 0 var(--eb-couleur-feutre), 7px 7px 0 var(--eb-couleur-feutre); }
+  50% { box-shadow: 3px 3px 0 var(--charte-espresso), 7px 7px 0 var(--charte-espresso); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .eb-lumiere rect,
-  .eb-cadre--notifications .eb-lumiere rect {
-    animation: none;
-    stroke-dasharray: none;
-  }
+  [data-theme='dark'] .eb-cadre--aucune-notification,
+  [data-theme='dark'] .eb-cadre--notifications { animation: none; }
 }
