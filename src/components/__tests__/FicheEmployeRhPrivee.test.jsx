@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, profile: null }, calls: [], emp: null }))
+const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], emp: null, docs: [], folders: [], docError: false }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../lib/supabase', () => ({ supabase: {
@@ -20,11 +20,12 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     return q
   },
 } }))
+vi.mock('../../services/employeeHrDocuments', () => ({ listerDocumentsPourStatut: () => m.docError ? Promise.reject(new Error('forbidden')) : Promise.resolve(m.docs), listerDossiersRh: () => Promise.resolve(m.folders) }))
 vi.mock('../BadgeEmploye', () => ({ default: () => null }))
 vi.mock('../organigramme/RattachementPanneau', () => ({ default: () => null }))
 vi.mock('../organigramme/OrganigrammeModal', () => ({ default: () => null }))
 vi.mock('../VerificationContrat', () => ({ default: () => null }))
-vi.mock('../EnterpriseHrVaultModal', () => ({ default: ({ initialFolderName, adminId, employees }) => <div>COFFRE {initialFolderName} {adminId} {employees[0]?.id}</div> }))
+vi.mock('../EnterpriseHrVaultModal', () => ({ default: ({ adminId, employees, onClose }) => <div>COFFRE {adminId} {employees[0]?.id}<button onClick={onClose}>Fermer coffre</button></div> }))
 import FicheEmployeModal from '../FicheEmployeModal'
 
 let node, root
@@ -39,7 +40,7 @@ function change(el, value) {
 }
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  m.emp = employee; m.calls = []; m.access = { can_read: true, can_write: true, profile: null }
+  m.emp = employee; m.calls = []; m.docs = []; m.folders = []; m.docError = false; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
   node = document.createElement('div'); document.body.append(node); root = createRoot(node)
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove() })
@@ -63,7 +64,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect(save.args.p_profile.langues).toEqual([{ nom: 'Fon', niveau: 'courant' }])
   })
   it('recharge les informations et langues déjà enregistrées', async () => {
-    m.access = { can_read: true, can_write: true, profile: { handicap: 'non', langues: [{ nom: 'Yoruba', niveau: 'avance' }], competences: ['Gestion de projet'] } }
+    m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: { handicap: 'non', langues: [{ nom: 'Yoruba', niveau: 'avance' }], competences: ['Gestion de projet'] } }
     await render(); await click('État civil & CNPS')
     expect(node.querySelector('#rh-handicap').value).toBe('non')
     await click('Compétences & Carrière')
@@ -71,14 +72,57 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect(node.querySelector('[aria-label="Niveau de la langue 1"]').value).toBe('avance')
     expect(node.textContent).toContain('Gestion de projet')
   })
-  it('ne montre pas les données sensibles sans autorisation', async () => {
+  it('maintient la complétude visible sans accès au profil RH', async () => {
     m.access = { can_read: false, can_write: false }
-    await render(); await click('État civil & CNPS')
-    expect(node.querySelector('#rh-handicap')).toBeNull()
-    expect(node.textContent).toContain('réservées aux administrateurs autorisés')
+    await render(); await click('Complétude & Pré-paie')
+    expect(node.textContent).toContain('Taux de complétude du dossier')
+    expect(node.textContent).toContain('Champs à compléter')
+    await click('Compétences & Carrière')
+    expect(node.textContent).toContain('Langues parlées')
+    expect(node.querySelector('input[placeholder="Information indisponible"]').disabled).toBe(true)
   })
-  it('ouvre le coffre du salarié avec la bonne identité administrateur et le bon dossier', async () => {
-    await render(); await click('Documents'); await click('Déposer : Permis de conduire')
-    expect(node.textContent).toContain('COFFRE Permis de conduire admin-1 p1')
+  it('affiche les champs autorisés mais protège le handicap pour un manager', async () => {
+    m.access = { can_read: true, can_write: true, can_read_sensitive: false, can_write_sensitive: false, profile: { langues: [{ nom: 'Fon', niveau: 'courant' }] } }
+    await render(); await click('État civil & CNPS')
+    expect(node.querySelector('#rh-handicap').disabled).toBe(true)
+    expect(node.querySelector('#rh-passeport').disabled).toBe(false)
+    expect(node.querySelector('#rh-visa')).not.toBeNull()
+    expect(node.querySelector('#rh-permis-travail')).not.toBeNull()
+    await act(async () => change(node.querySelector('#rh-resident'), 'oui'))
+    await act(async () => change(node.querySelector('#rh-passeport'), 'PASS123'))
+    await act(async () => change(node.querySelector('#rh-visa'), 'VISA123'))
+    await act(async () => change(node.querySelector('#rh-permis-travail'), 'PERMIS123'))
+    await click('Poste & Contrat')
+    expect(node.querySelector('#rh-distance')).not.toBeNull()
+    expect(node.querySelector('#rh-depart')).not.toBeNull()
+    await act(async () => change(node.querySelector('#rh-distance'), '12.5'))
+    await act(async () => change(node.querySelector('#rh-depart'), 'Mobilité'))
+    await click('Compétences & Carrière')
+    expect(node.querySelector('[aria-label="Langue 1"]').value).toBe('Fon')
+    await act(async () => change(node.querySelector('[aria-label="Langue 1"]'), 'Yoruba'))
+    await click('Enregistrer')
+    const profile = m.calls.find(c => c.name === 'encheck_hr_profile_save').args.p_profile
+    expect(profile).not.toHaveProperty('handicap')
+    expect(profile).toMatchObject({ non_resident: 'oui', passport_number: 'PASS123', visa_number: 'VISA123', work_permit_number: 'PERMIS123', distance_travail: '12.5', raison_depart: 'Mobilité' })
+  })
+  it('met à jour les statuts depuis le coffre existant sans boutons de dépôt en double', async () => {
+    m.folders = [{ id: 'visa', enterprise_id: 'e1', name: 'Visa' }]
+    m.docs = [{ id: 'd', enterprise_id: 'e1', employee_id: 'p1', folder_id: 'visa', category: 'identity', file_path: 'private/d', is_archived: false }]
+    await render(); await click('Documents')
+    const card = text => [...node.querySelectorAll('.fiche-v2-doc-section')].find(el => el.textContent.includes(text))
+    expect(card('Visa').textContent).toContain('Document classé dans le coffre')
+    expect(card('Permis de conduire').textContent).toContain('Aucun document classé')
+    expect(button('Déposer :')).toBeUndefined()
+    await click('Ouvrir le coffre-fort')
+    expect(node.textContent).toContain('COFFRE admin-1 p1')
+    m.docs = []
+    await click('Fermer coffre')
+    expect(card('Visa').textContent).toContain('Aucun document classé')
+  })
+  it('ne prétend pas qu’un document est absent quand le coffre est inaccessible', async () => {
+    m.docError = true
+    await render(); await click('Documents')
+    expect(node.textContent).toContain('Vérification indisponible')
+    expect(node.textContent).not.toContain('Aucun document classé')
   })
 })

@@ -15,7 +15,7 @@ const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u03
 const sizeLabel = (size) => size >= 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.ceil(size / 1024))} Ko`
 
 /** Enterprise-scoped instance, mounted with key={enterpriseId} by the directory. */
-export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = '', employees = [], adminId, onClose, canWrite = true, canDelete = false, enterpriseCountryCode = null, initialTab = 'vault', initialEmployeeId = '', initialFolderName = '', contextLoading = false, contextError = '', onRetryContext }) {
+export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = '', employees = [], adminId, onClose, canWrite = true, canDelete = false, enterpriseCountryCode = null, initialTab = 'vault', initialEmployeeId = '', contextLoading = false, contextError = '', onRetryContext }) {
   const id = useId()
   const panel = useRef(null)
   const layer = useRef(null)
@@ -26,7 +26,6 @@ export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = 
   const closeRef = useRef(null)
   const busyRef = useRef(false)
   const completed = useRef(new Set())
-  const initialFolderApplied = useRef(false)
   const [tab, setTab] = useState(initialTab === 'company' ? 'vault' : initialTab)
   const [documents, setDocuments] = useState([])
   const [requests, setRequests] = useState([])
@@ -93,12 +92,6 @@ export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = 
       if (mounted.current && version === documentVersion.current) setDocumentsLoading(false)
     }
   }, [enterpriseId])
-
-  useEffect(() => {
-    if (!initialFolderName || initialFolderApplied.current || !configuredFolders.length) return
-    const folder = configuredFolders.find(f => f.is_active && !f.parent_id && f.name === initialFolderName)
-    if (folder) { setFolderId(folder.id); initialFolderApplied.current = true }
-  }, [configuredFolders, initialFolderName])
 
   useEffect(() => {
     mounted.current = true

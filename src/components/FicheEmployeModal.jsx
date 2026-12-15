@@ -48,6 +48,8 @@ import './FicheEmployeModal.css'
 import VerificationContrat from './VerificationContrat'
 import BeninSvg from './BeninSvg'
 import { DEFAUT_RH, normaliserProfilRh, profilRhDepuisFormulaire } from '../lib/ficheRhPrivee'
+import { TYPES_DOCUMENTS_FICHE, calculerStatutsDocuments } from '../lib/statutsDocumentsFiche'
+import { listerDocumentsPourStatut, listerDossiersRh } from '../services/employeeHrDocuments'
 import EmployeeDocumentsModal from './EmployeeDocumentsModal'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
 
@@ -131,8 +133,9 @@ export default function FicheEmployeModal({
   const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
   const [showDocumentsModal, setShowDocumentsModal] = useState(false)
   const [vaultAdminId, setVaultAdminId] = useState(null)
-  const [vaultFolderName, setVaultFolderName] = useState('')
-  const [hrAccess, setHrAccess] = useState({ loading: true, read: false, write: false, error: false })
+  const [hrAccess, setHrAccess] = useState({ loading: true, read: false, write: false, sensitiveRead: false, sensitiveWrite: false, error: false })
+  const [documentsEtat, setDocumentsEtat] = useState({ statut: 'loading', donnees: null })
+  const [documentsRevision, setDocumentsRevision] = useState(0)
   const hrHasProfile = useRef(false)
   const hrInitial = useRef(null)
   //  ⚠️ LE BOUTON ORGANIGRAMME NE DOIT JAMAIS DISPARAÎTRE.
@@ -438,18 +441,34 @@ export default function FicheEmployeModal({
         hrHasProfile.current = Boolean(profile)
         if (profile) setFormData(prev => ({ ...prev, ...profile }))
         hrInitial.current = profile ? JSON.stringify(profile) : null
-        setHrAccess({ loading: false, read: Boolean(data.can_read), write: Boolean(data.can_write), error: false })
+        setHrAccess({ loading: false, read: Boolean(data.can_read), write: Boolean(data.can_write), sensitiveRead: Boolean(data.can_read_sensitive), sensitiveWrite: Boolean(data.can_write_sensitive), error: false })
       }).catch(() => { if (actif) setHrAccess({ loading: false, read: false, write: false, error: true }) })
     return () => { actif = false }
   }, [formData.enterprise_id, isCreate, employee?.id])
 
-  const ouvrirCoffre = async (folderName = '') => {
+  const ouvrirCoffre = async () => {
     const { data, error } = await supabase.rpc('encheck_hr_vault_actor', { p_enterprise: formData.enterprise_id })
     if (error || !data) { toast.error('Impossible d’ouvrir le coffre RH. Vérifiez vos droits et réessayez.'); return }
     setVaultAdminId(data)
-    setVaultFolderName(folderName)
     setShowDocumentsModal(true)
   }
+
+  // État calculé depuis le coffre existant, et rechargé après sa fermeture.
+  useEffect(() => {
+    let actif = true
+    if (activeTab !== 'documents') return () => { actif = false }
+    if (!employee?.id || !formData.enterprise_id) {
+      setDocumentsEtat({ statut: 'nouveau', donnees: null })
+      return () => { actif = false }
+    }
+    setDocumentsEtat({ statut: 'loading', donnees: null })
+    Promise.all([listerDocumentsPourStatut(employee.id, formData.enterprise_id), listerDossiersRh(formData.enterprise_id)])
+      .then(([documents, dossiers]) => {
+        if (actif) setDocumentsEtat({ statut: 'ok', donnees: calculerStatutsDocuments(documents, dossiers, employee.id, formData.enterprise_id) })
+      })
+      .catch(() => { if (actif) setDocumentsEtat({ statut: 'error', donnees: null }) })
+    return () => { actif = false }
+  }, [activeTab, employee?.id, formData.enterprise_id, documentsRevision])
 
   // Génère automatiquement le matricule en mode création quand l'entreprise change
   useEffect(() => {
@@ -777,9 +796,13 @@ export default function FicheEmployeModal({
 
       if (targetEmployeeId && hrAccess.write) {
         const profile = profilRhDepuisFormulaire(formData)
-        const initial = hrInitial.current
+        if (!hrAccess.sensitiveWrite) delete profile.handicap
+        const initial = hrInitial.current && JSON.parse(hrInitial.current)
+        if (initial && !hrAccess.sensitiveWrite) delete initial.handicap
         // Une fiche vierge ne doit pas créer une donnée de santé implicite.
-        const changed = initial ? JSON.stringify(profile) !== initial : JSON.stringify(profile) !== JSON.stringify(DEFAUT_RH)
+        const vide = profilRhDepuisFormulaire(DEFAUT_RH)
+        if (!hrAccess.sensitiveWrite) delete vide.handicap
+        const changed = initial ? JSON.stringify(profile) !== JSON.stringify(initial) : JSON.stringify(profile) !== JSON.stringify(vide)
         if (changed) {
           const { error } = await supabase.rpc('encheck_hr_profile_save', {
             p_enterprise: formData.enterprise_id, p_employee: targetEmployeeId, p_profile: profile,
@@ -1334,10 +1357,10 @@ export default function FicheEmployeModal({
                       />
                     </div>
 
-                    {hrAccess.read && <>
-                      <div className="fiche-v2-field"><label htmlFor="rh-distance">Distance domicile–lieu de travail (km)</label><input id="rh-distance" type="number" min="0" step="0.1" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.distance_travail} onChange={e => setFormData({ ...formData, distance_travail: e.target.value })} /></div>
-                      <div className="fiche-v2-field"><label htmlFor="rh-depart">Raison de départ</label><input id="rh-depart" type="text" maxLength={300} disabled={!effectiveCanEdit || !hrAccess.write} value={formData.raison_depart} onChange={e => setFormData({ ...formData, raison_depart: e.target.value })} placeholder="À renseigner si nécessaire" /></div>
-                    </>}
+                    <>
+                      <div className="fiche-v2-field"><label htmlFor="rh-distance">Distance domicile–lieu de travail (km)</label><input id="rh-distance" type="number" min="0" step="0.1" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.distance_travail : ''} onChange={e => setFormData({ ...formData, distance_travail: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-depart">Raison de départ</label><input id="rh-depart" type="text" maxLength={300} disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.raison_depart : ''} onChange={e => setFormData({ ...formData, raison_depart: e.target.value })} placeholder="À renseigner si nécessaire" /></div>
+                    </>
 
                     <div className="fiche-v2-field">
                       <label>
@@ -1645,22 +1668,22 @@ export default function FicheEmployeModal({
                       />
                     </div>
 
-                    {hrAccess.read && <>
+                    <>
                       <div className="fiche-v2-field"><label htmlFor="rh-handicap">En situation de handicap ?</label>
-                        <select id="rh-handicap" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.handicap} onChange={e => setFormData({ ...formData, handicap: e.target.value })}>
+                        <select id="rh-handicap" disabled={!effectiveCanEdit || !hrAccess.sensitiveWrite} value={hrAccess.sensitiveRead ? formData.handicap : ''} onChange={e => setFormData({ ...formData, handicap: e.target.value })}>
                           <option value="">Non renseigné</option><option value="oui">Oui</option><option value="non">Non</option><option value="non_souhaite">Ne souhaite pas répondre</option>
-                        </select><small>Donnée sensible : accès limité aux administrateurs RH autorisés.</small>
+                        </select><small>{hrAccess.sensitiveRead ? 'Donnée sensible : accès limité aux administrateurs RH autorisés.' : 'Cette donnée sensible reste réservée aux administrateurs autorisés.'}</small>
                       </div>
                       <div className="fiche-v2-field"><label htmlFor="rh-resident">Non-résident ?</label>
-                        <select id="rh-resident" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.non_resident} onChange={e => setFormData({ ...formData, non_resident: e.target.value })}>
+                        <select id="rh-resident" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.non_resident : ''} onChange={e => setFormData({ ...formData, non_resident: e.target.value })}>
                           <option value="">Non renseigné</option><option value="oui">Oui</option><option value="non">Non</option>
                         </select><small>À renseigner explicitement ; la nationalité ne détermine pas la résidence.</small>
                       </div>
-                      <div className="fiche-v2-field"><label htmlFor="rh-passeport">N° de passeport</label><input id="rh-passeport" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.passport_number} onChange={e => setFormData({ ...formData, passport_number: e.target.value })} /></div>
-                      <div className="fiche-v2-field"><label htmlFor="rh-visa">N° de visa</label><input id="rh-visa" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.visa_number} onChange={e => setFormData({ ...formData, visa_number: e.target.value })} /></div>
-                      <div className="fiche-v2-field"><label htmlFor="rh-permis-travail">N° de permis de travail</label><input id="rh-permis-travail" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.work_permit_number} onChange={e => setFormData({ ...formData, work_permit_number: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-passeport">N° de passeport</label><input id="rh-passeport" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.passport_number : ''} onChange={e => setFormData({ ...formData, passport_number: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-visa">N° de visa</label><input id="rh-visa" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.visa_number : ''} onChange={e => setFormData({ ...formData, visa_number: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-permis-travail">N° de permis de travail</label><input id="rh-permis-travail" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.work_permit_number : ''} onChange={e => setFormData({ ...formData, work_permit_number: e.target.value })} /></div>
                       <p className="fiche-v2-field is-full">Visa et permis : informations facultatives à vérifier selon la situation et le pays de l’entreprise. Les documents sont déposés dans le coffre RH.</p>
-                    </>}
+                    </>
                     {!hrAccess.read && <p className="fiche-v2-field is-full" role="status">{hrAccess.loading ? 'Chargement des informations RH confidentielles…' : hrAccess.error ? 'Les informations RH confidentielles sont momentanément indisponibles.' : 'Les informations RH confidentielles sont réservées aux administrateurs autorisés.'}</p>}
 
                     <div className="fiche-v2-field">
@@ -2113,7 +2136,7 @@ export default function FicheEmployeModal({
                 {/* ═══ ONGLET 6 : COMPÉTENCES & CARRIÈRE ═══ */}
                 {activeTab === 'competences' && (
                   <>
-                  {!hrAccess.read ? <p role="status">{hrAccess.loading ? 'Chargement des informations RH…' : hrAccess.error ? 'Les informations RH sont momentanément indisponibles.' : 'Ces informations RH sont réservées aux administrateurs autorisés.'}</p> :
+                  {!hrAccess.read ? <div className="fiche-v2-grid"><p className="fiche-v2-field is-full" role="status">{hrAccess.loading ? 'Chargement des informations RH…' : hrAccess.error ? 'Les informations RH sont momentanément indisponibles. Fermez la fiche puis réessayez.' : 'Ces informations ne sont pas accessibles avec votre compte.'}</p>{['Langues parlées', 'Compétences', 'Certifications', 'Formations suivies', 'Historique professionnel', 'Objectifs de l’année'].map(label => <div className="fiche-v2-field" key={label}><label>{label}</label><input disabled placeholder="Information indisponible" /></div>)}</div> :
                   <fieldset className="fiche-v2-grid fiche-v2-rh-fieldset" disabled={!effectiveCanEdit || !hrAccess.write}>
                     <div className="fiche-v2-field is-full">
                       <div className="fiche-v2-field-header"><Globe size={13} /><span>Langues parlées</span></div>
@@ -2461,52 +2484,18 @@ export default function FicheEmployeModal({
                 {/* ═══ ONGLET 7 : DOCUMENTS RH ═══ */}
                 {activeTab === 'documents' && (
                   <div className="fiche-v2-grid">
-                    <div className="fiche-v2-field is-full">
-                      <div className="fiche-v2-doc-section">
-                        <div className="fiche-v2-doc-header">
-                          <FileText size={14} />
-                          <span>Contrat de travail signé</span>
-                        </div>
-                        <div className="fiche-v2-doc-status">
-                          <span className="fiche-v2-doc-badge fiche-v2-doc-badge--empty">
-                            ○ À vérifier dans le coffre RH
-                          </span>
+                    {TYPES_DOCUMENTS_FICHE.map(([type, label]) => (
+                      <div className="fiche-v2-field is-full" key={type}>
+                        <div className="fiche-v2-doc-section">
+                          <div className="fiche-v2-doc-header"><FileText size={14} aria-hidden="true" /><span>{label}</span></div>
+                          <div className="fiche-v2-doc-status"><span className="fiche-v2-doc-badge fiche-v2-doc-badge--empty" role="status">
+                            {documentsEtat.statut === 'loading' ? 'Vérification du coffre…' : documentsEtat.statut === 'nouveau' ? 'Enregistrez la fiche pour vérifier' : documentsEtat.statut === 'error' ? 'Vérification indisponible' : documentsEtat.donnees?.[type] === true ? 'Document classé dans le coffre' : documentsEtat.donnees?.[type] === null ? 'Classement incomplet : à vérifier dans le coffre' : 'Aucun document classé dans cette rubrique'}
+                          </span></div>
                         </div>
                       </div>
-                    </div>
-                    <div className="fiche-v2-field is-full">
-                      <div className="fiche-v2-doc-section">
-                        <div className="fiche-v2-doc-header">
-                          <Mail size={14} />
-                          <span>Pièce d'identité (CNI / Passeport)</span>
-                        </div>
-                        <div className="fiche-v2-doc-status">
-                          <span className="fiche-v2-doc-badge fiche-v2-doc-badge--empty">
-                            ○ À vérifier dans le coffre RH
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="fiche-v2-field is-full">
-                      <div className="fiche-v2-doc-section">
-                        <div className="fiche-v2-doc-header">
-                          <FileText size={14} />
-                          <span>Diplômes & certificats</span>
-                        </div>
-                        <div className="fiche-v2-doc-status">
-                          <span className="fiche-v2-doc-badge fiche-v2-doc-badge--empty">
-                            ○ À vérifier dans le coffre RH
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="fiche-v2-field is-full">
-                      <div className="fiche-v2-doc-header"><FileText size={14} /><span>Visa & permis</span></div>
-                      <p className="fiche-v2-doc-help">Ces documents sont déposés dans le coffre RH, privé par défaut.</p>
-                      <div className="fiche-v2-rh-docs">
-                        {['Visa', 'Permis de travail', 'Permis de conduire'].map(nom => <button type="button" className="fiche-v2-doc-btn" key={nom} disabled={!employee?.id} onClick={() => ouvrirCoffre(nom)}>Déposer : {nom}</button>)}
-                      </div>
-                    </div>
+                    ))}
+                    <p className="fiche-v2-doc-help fiche-v2-field is-full">La présence est vérifiée à partir du classement dans le coffre, sans vérifier le contenu ni la validité du document. Un fichier non classé reste à vérifier.</p>
+                    {documentsEtat.statut === 'error' && <button type="button" className="fiche-v2-doc-btn" onClick={() => setDocumentsRevision(n => n + 1)}>Réessayer la vérification</button>}
                     <div className="fiche-v2-field is-full">
                       <div className="fiche-v2-doc-action">
                         <button
@@ -2829,11 +2818,10 @@ export default function FicheEmployeModal({
           }
           employees={[...employes.filter(e => e.id !== employee.id), { ...employee, enterprise_id: formData.enterprise_id }]}
           adminId={vaultAdminId}
-          onClose={() => setShowDocumentsModal(false)}
-          canWrite
+          onClose={() => { setShowDocumentsModal(false); setDocumentsRevision(n => n + 1) }}
+          canWrite={effectiveCanEdit && hrAccess.write}
           enterpriseCountryCode={codePaysModal || ''}
           initialTab="documents"
-          initialFolderName={vaultFolderName}
           initialEmployeeId={employee.id}
         />
       )}
