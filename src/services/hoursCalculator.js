@@ -106,6 +106,11 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
 
   if (empErr || !employee) throw new Error('Employé introuvable')
   if (entErr || !enterprise) throw new Error('Entreprise introuvable')
+  // Un calcul ne doit jamais mélanger la personne d'une entreprise avec les
+  // règles ou le fuseau d'une autre, même si les deux sont lisibles au compte.
+  if (!employee.enterprise_id || employee.enterprise_id !== enterprise.id || enterprise.id !== enterpriseId) {
+    throw new Error('Employé indisponible pour cette entreprise')
+  }
 
   //  ⚙️ Les seuils viennent de la base (une seule source, décision §4.4).
   //  `chargerSeuilsPointage` ne rejette jamais : hors-ligne / base non migrée,
@@ -1391,6 +1396,13 @@ function grilleValableLe(grille, jour) {
   return true
 }
 
+function grilleChevauchePeriode(grille, debutPeriode, finPeriode) {
+  if (!grille) return false
+  const debut = grille.valide_du ? String(grille.valide_du).slice(0, 10) : null
+  const fin = grille.valide_au ? String(grille.valide_au).slice(0, 10) : null
+  return !(debut && finPeriode && debut > finPeriode) && !(fin && debutPeriode && fin < debutPeriode)
+}
+
 function dateEffet(grille) {
   return grille && grille.valide_du ? String(grille.valide_du).slice(0, 10) : DATE_SANS_DEBUT
 }
@@ -1463,7 +1475,7 @@ async function loadPlanningsDeLaPeriode({ supabase, employeeId, enterpriseId, st
       r &&
       r.is_active !== false &&
       ((r.use_custom_hours && r.custom_start_time && r.custom_end_time) ||
-        (r.work_schedules && grilleValableLe(r.work_schedules, startDate)))
+        (r.work_schedules && (!r.work_schedules.enterprise_id || r.work_schedules.enterprise_id === enterpriseId) && grilleChevauchePeriode(r.work_schedules, startDate, endDate)))
   )
   //  ⚠️ Une grille n'a pas besoin d'être valable AU PREMIER JOUR pour servir.
   //  Filtrer sur `startDate` seul éliminait toute grille entrant en vigueur en
@@ -1472,15 +1484,15 @@ async function loadPlanningsDeLaPeriode({ supabase, employeeId, enterpriseId, st
   //  passant pour du zéro attendu — 145 % de complétion au lieu de 97 %.
   //  On retient donc les grilles qui CHEVAUCHENT la période ; le choix
   //  jour par jour reste fait par `construirePlanningsParJour`.
-  const grillesUtiles = (grilles || []).filter((g) => {
-    const debut = g?.valide_du ? String(g.valide_du).slice(0, 10) : null
-    const fin = g?.valide_au ? String(g.valide_au).slice(0, 10) : null
-    if (debut && endDate && debut > endDate) return false
-    if (fin && startDate && fin < startDate) return false
-    return true
-  })
+  const grillesUtiles = (grilles || []).filter((g) => grilleChevauchePeriode(g, startDate, endDate))
 
-  const employeeScheduleRow = affectationsUtiles[0] || null
+  // Les champs de compatibilité représentent toujours le début de période :
+  // une affectation future ne doit pas être appliquée prématurément à ces
+  // lecteurs hérités. La série journalière choisit, elle, jour par jour.
+  const employeeScheduleRow = affectationsUtiles.find((r) =>
+    (r.use_custom_hours && r.custom_start_time && r.custom_end_time) ||
+    (r.work_schedules && grilleValableLe(r.work_schedules, startDate))
+  ) || null
   const defaultScheduleRow =
     choisirGrilleParDefaut(grillesUtiles, startDate) ||
     (employeeScheduleRow ? employeeScheduleRow.work_schedules : null) ||
@@ -1493,7 +1505,7 @@ async function loadPlanningsDeLaPeriode({ supabase, employeeId, enterpriseId, st
   }
 }
 
-function construirePlanningsParJour({
+export function construirePlanningsParJour({
   affectations,
   grilles,
   startDate,
@@ -1515,7 +1527,7 @@ function construirePlanningsParJour({
 
     const affectationGrille =
       (affectations || [])
-        .filter((r) => r && r.work_schedules && grilleValableLe(r.work_schedules, jour))
+        .filter((r) => r && r.is_active !== false && r.work_schedules && grilleValableLe(r.work_schedules, jour))
         .sort((a, b) => parDateEffetDecroissante(a.work_schedules, b.work_schedules))[0] || null
 
     const affectation = affectationCustom || affectationGrille
@@ -3438,6 +3450,7 @@ export const __internal = {
   grilleValableLe,
   choisirGrilleParDefaut,
   construirePlanningsParJour,
+  loadPlanningsDeLaPeriode,
   computeExpectedForRange,
   computeExpectedForDay,
   resolvePlanForExpected,

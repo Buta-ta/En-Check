@@ -105,10 +105,10 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     // pour l’horaire entier de la semaine. Deux chemins de donnée, un seul
     // aspect : la feuille lave son papier et peint son ruban avec cette teinte.
     expect(planningSrc).toContain('const COULEUR_HORAIRE_CLE = "couleur-horaire"')
-    // TOUTES les branches de résolution peignent, y compris le modèle par défaut
-    // de l'entreprise et la case surchargée : une branche qui oublierait `teinte`
-    // est une case qui reste grise sans que rien ne le dise.
-    expect(planningSrc.match(/color: teinte,/g)).toHaveLength(4)
+    // Les cas horaires partagent maintenant un résolveur ; un test comportemental
+    // couvre chaque source et conserve séparément la surcharge de case.
+    expect(planningSrc).toContain('color: teinte,')
+    expect(planningSrc).toContain('horaireCellulePlanning({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte })')
     // La teinte de la ligne se lit à DEUX endroits seulement — la chaîne de
     // résolution et la fenêtre, qui doit montrer ce qui est en place.
     expect(planningSrc.match(/empOverrides\[COULEUR_HORAIRE_CLE\]\?\.color/g)).toHaveLength(1)
@@ -464,9 +464,8 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
   })
 
   it("21. affiche le nom du modèle dans le calendrier (Semaine, Mois, Jour)", () => {
-    // Les créneaux issus des grilles portent désormais leur nom
-    expect(planningSrc).toContain('name: ws.name || "Modèle entreprise"')
-    expect(planningSrc).toContain('name: defaultPlan.name || "Modèle par défaut"')
+    // Le résolveur commun porte le nom vérifié dans horaireCellulePlanning.test.js.
+    expect(planningSrc).toContain('horaireCellulePlanning(')
     // Le nom est rendu dans les trois vues. Dans le Mois, depuis le 23/11, la place
     // du nom du modèle est prise par le nom de la PERSONNE (direction B : « le mois
     // dit qui est là ») ; sk-cal-pill-model ne subsiste que pour le modèle DÉPOSÉ sur

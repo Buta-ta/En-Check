@@ -134,3 +134,44 @@ au-delà du voyant ; elle ne refait ni le bandeau ni la grille.
 - Limites : pas de recette complète authentifiée/RLS ni de glisser-déposer
   métier dans cette recette ; pas de score visuel global attribué.
 - Implémentation locale terminée, **non déployée**.
+
+## 9. Cohérence des grilles — raccordement fiche employé
+
+Demande acceptée : la grille et les calculs doivent interpréter la validité des
+modèles de manière cohérente avant toute nouvelle affectation depuis la fiche.
+Conserver les absences, jours fériés, teintes et dérogations locales existants ;
+ce raccordement ne rend pas ces dernières persistantes ni limitées à une date.
+Ne pas confondre les dates du modèle avec l'historique de l'affectation d'une
+personne. Celui-ci doit être traité séparément et ne peut pas être inventé.
+La recette requiert les tests de Planning et de calcul, puis les captures clair
+et sombre ; cette extension documentaire ne certifie aucun résultat visuel.
+
+### État de la préparation locale
+
+- L'horaire de base de la grille réemploie désormais le résolveur journalier du
+  calcul pour la validité des modèles, leurs jours et les heures personnalisées.
+  Le planning ne choisit pas un modèle non déclaré général en l'absence de
+  général, et ne complète plus une affectation personnelle incomplète par des
+  horaires inventés. Une affectation vers un modèle introuvable ou étranger ne
+  produit pas de case d'horaire de base. Absences, jours fériés et surcharges
+  restent traités par les chemins antérieurs, dont certains sont locaux.
+- Cette convergence est volontairement **partielle** : le calcul possède encore
+  un repli vers une grille non générale, des lecteurs et fonctions SQL utilisent
+  d'autres règles, les erreurs de chargement ne sont pas toutes différenciées de
+  l'absence et aucun lecteur ne consomme un historique d'effet métier. Des
+  modèles attribués restent modifiables et la ligne actuelle n'a pas d'historique
+  daté. Les cas inconnus et la protection des anciennes écritures restent à
+  concevoir avant toute nouvelle affectation.
+- 115 tests ciblés (Planning, calcul et résolveur) et lint ciblé réussis ; pas de
+  recette visuelle ni de session authentifiée. Les changements restent locaux,
+  non déployés et ne permettent pas de qualifier le parcours complet.
+- Contrôle complémentaire : 154 tests ciblés réunissant fiche, équipes, journal
+  SQL simulé, Planning et calcul réussis ; build Vite/PWA réussi avec
+  avertissement sur la taille des bundles. La suite complète n'a pas été
+  relancée après ces derniers changements.
+
+- Préparation supplémentaire : les versions d'affectation distinguent maintenant
+  portée habituelle et exception d'une seule journée. La garde globale des
+  anciens écrivains est testée localement mais reste désactivée, et les lecteurs
+  Planning/Pointages n'utilisent pas encore les versions : aucune bascule n'est
+  autorisée sur cette seule base.

@@ -9,6 +9,7 @@ import useEmployeePayslipIndicators from '../hooks/useEmployeePayslipIndicators'
 
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { sauvegarderHoraireExistant } from '../services/sauvegardeHoraireExistant'
 import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Footprints, Users, Plus, ArrowLeft, Search, Edit, Trash2, X, Save,
@@ -947,13 +948,11 @@ export default function Employes() {
         custom_work_days: scheduleFormData.use_custom_hours ? scheduleFormData.custom_work_days : null,
         updated_at: new Date().toISOString()
       }
-      const { data: existing } = await supabase.from('employee_schedules').select('id').eq('employee_id', selectedEmployeeForSchedule.id).maybeSingle()
-      if (existing) await supabase.from('employee_schedules').update(dataToSave).eq('id', existing.id)
-      else await supabase.from('employee_schedules').insert(dataToSave)
+      await sauvegarderHoraireExistant(supabase, dataToSave)
       toast.success('Horaires enregistrés !')
       setShowScheduleModal(false)
       loadData(admin)
-    } catch (error) { console.error('Erreur sauvegarde horaires:', error); toast.error('Erreur lors de la sauvegarde') }
+    } catch (error) { console.error('Erreur sauvegarde horaires:', error); toast.error('Les horaires n’ont pas pu être enregistrés. Vos choix sont conservés, réessayez.') }
   }
 
   const toggleJourTravail = (jourId) => {
@@ -1016,26 +1015,6 @@ export default function Employes() {
       emp.contract_type?.toLowerCase().includes(search)
     )
   })
-
-  const getScheduleRegimeLabel = (employee) => {
-    const scheduleData = employee.employee_schedules?.[0]
-    if (scheduleData) {
-      if (scheduleData.use_custom_hours) {
-        const start = scheduleData.custom_start_time?.slice(0, 5) || '08:00'
-        const end = scheduleData.custom_end_time?.slice(0, 5) || '17:00'
-        return `Planning perso (${start}–${end})`
-      }
-      if (scheduleData.work_schedules) {
-        return `Planning · ${scheduleData.work_schedules.name}`
-      }
-    }
-    const defaultEntPlan = plannings.find((pl) => pl.enterprise_id === employee.enterprise_id && pl.is_default && pl.is_active !== false)
-    if (employee.enterprises?.module_planning !== false && defaultEntPlan) {
-      return `Planning général · ${defaultEntPlan.name}`
-    }
-    return 'Planning non disponible dans En-Check'
-  }
-
 
   // ═══════════════════════════════════════════════════════════
   // LES CHIFFRES DU REGISTRE — annuaire
@@ -2382,11 +2361,6 @@ export default function Employes() {
           <FicheEmployeModal
             employee={editingEmployee}
             mode={editingEmployee ? 'edit' : 'create'}
-            scheduleInfo={
-              editingEmployee
-                ? { label: getScheduleRegimeLabel(editingEmployee) }
-                : null
-            }
             entreprises={entreprises}
             employes={employes}
             defaultEnterpriseId={

@@ -143,6 +143,9 @@ beforeEach(() => {
 
 // ── POINT 1 ─────────────────────────────────────────────────────────────────
 describe('Point 1 — le parcours complet ne plante plus', () => {
+  it('refuse de calculer une personne dans le contexte d’une autre entreprise', async () => {
+    await expect(calculateEmployeeHours('e1', 'autre', new Date('2026-10-23T18:00:00Z'))).rejects.toThrow('Employé indisponible pour cette entreprise')
+  })
   it('1.1 `calculateEmployeeHours` rend un résultat complet (aucun TypeError)', async () => {
     TABLES.work_schedules = [grille('G', '2026-01-01', null, '08:00', '16:00')]
     TABLES.attendances = [pointage('a1', '23', '08:00', 'in'), pointage('a2', '23', '16:00', 'out')]

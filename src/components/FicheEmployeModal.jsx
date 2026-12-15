@@ -52,6 +52,8 @@ import { TYPES_DOCUMENTS_FICHE, calculerStatutsDocuments } from '../lib/statutsD
 import { listerDocumentsPourStatut, listerDossiersRh } from '../services/employeeHrDocuments'
 import EmployeeDocumentsModal from './EmployeeDocumentsModal'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
+import { getEmployeeTeams } from '../services/teamService'
+import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
 
 // Les noms de pays sont fournis par le navigateur ; les anciennes nationalités
 // saisies librement restent visibles et ne sont jamais converties silencieusement.
@@ -169,6 +171,8 @@ export default function FicheEmployeModal({
   const [hrAccess, setHrAccess] = useState({ loading: true, read: false, write: false, sensitiveRead: false, sensitiveWrite: false, error: false })
   const [documentsEtat, setDocumentsEtat] = useState({ statut: 'loading', donnees: null })
   const [documentsRevision, setDocumentsRevision] = useState(0)
+  const [equipesOfficielles, setEquipesOfficielles] = useState({ cle: '', statut: 'loading', noms: [] })
+  const [horaireFiche, setHoraireFiche] = useState({ cle: '', statut: 'loading', resume: '' })
   const hrHasProfile = useRef(false)
   const hrInitial = useRef(null)
   //  ⚠️ LE BOUTON ORGANIGRAMME NE DOIT JAMAIS DISPARAÎTRE.
@@ -478,6 +482,43 @@ export default function FicheEmployeModal({
       }).catch(() => { if (actif) setHrAccess({ loading: false, read: false, write: false, error: true }) })
     return () => { actif = false }
   }, [formData.enterprise_id, isCreate, employee?.id])
+
+  // La lecture serveur vérifie entreprise, session, MFA et droit Planning.
+  // Les résultats précédents ne doivent jamais suivre un changement de fiche.
+  useEffect(() => {
+    let actif = true
+    const cle = `${formData.enterprise_id}:${employee?.id || ''}`
+    if (!employee?.id || !formData.enterprise_id || activeTab !== 'contrat') return () => { actif = false }
+    setHoraireFiche({ cle, statut: 'loading', resume: '' })
+    supabase.rpc('encheck_fiche_horaire_lire', { p_enterprise: formData.enterprise_id, p_employee: employee.id })
+      .then(({ data, error }) => {
+        if (!actif) return
+        if (error || !data) { setHoraireFiche({ cle, statut: 'error', resume: '' }); return }
+        setHoraireFiche({ cle, statut: 'ok', resume: resumerHoraireHabituel(data) })
+      })
+      .catch(() => { if (actif) setHoraireFiche({ cle, statut: 'error', resume: '' }) })
+    return () => { actif = false }
+  }, [employee?.id, formData.enterprise_id, activeTab])
+
+  // Une appartenance officielle est une donnée distincte des groupes locaux
+  // du planning ; aucune équipe ne crée une affectation horaire ici.
+  useEffect(() => {
+    let actif = true
+    const cle = `${formData.enterprise_id}:${employee?.id || ''}`
+    if (!employee?.id || !formData.enterprise_id) {
+      setEquipesOfficielles({ cle, statut: 'nouveau', noms: [] })
+      return () => { actif = false }
+    }
+    setEquipesOfficielles({ cle, statut: 'loading', noms: [] })
+    getEmployeeTeams(employee.id, formData.enterprise_id)
+      .then(({ data, error }) => {
+        if (!actif) return
+        if (error || !Array.isArray(data)) { setEquipesOfficielles({ cle, statut: 'error', noms: [] }); return }
+        setEquipesOfficielles({ cle, statut: 'ok', noms: data.map(ligne => ligne.team.name).filter(Boolean) })
+      })
+      .catch(() => { if (actif) setEquipesOfficielles({ cle, statut: 'error', noms: [] }) })
+    return () => { actif = false }
+  }, [employee?.id, formData.enterprise_id])
 
   const ouvrirCoffre = async () => {
     const { data, error } = await supabase.rpc('encheck_hr_vault_actor', { p_enterprise: formData.enterprise_id })
@@ -902,6 +943,9 @@ export default function FicheEmployeModal({
       setSaving(false)
     }
   }
+
+  const equipesAffichees = equipesOfficielles.cle === `${formData.enterprise_id}:${employee?.id || ''}`
+    ? equipesOfficielles : { statut: 'loading', noms: [] }
 
   return (
     <>
@@ -1540,11 +1584,17 @@ export default function FicheEmployeModal({
                     <fieldset className="fiche-v2-field fiche-v2-rh-fieldset fiche-v2-situations" disabled={!effectiveCanEdit || !hrAccess.write}>
                       <legend>Situation de la personne</legend>
                       <small>Facultatif : plusieurs choix possibles, indépendants de la classification et du contrat.</small>
-                      {SITUATIONS_PRO.map(([code, label]) => <label key={code}>
-                        <input type="checkbox" checked={hrAccess.read && formData.situations_professionnelles.includes(code)}
-                          onChange={e => setFormData(prev => ({ ...prev, situations_professionnelles: e.target.checked
-                            ? [...prev.situations_professionnelles, code] : prev.situations_professionnelles.filter(situation => situation !== code) }))} /> {label}
-                      </label>)}
+                      <div className="fiche-v2-situations-liste">
+                        {SITUATIONS_PRO.map(([code, label]) => <label key={code} className={hrAccess.read && formData.situations_professionnelles.includes(code) ? 'is-selected' : ''}>
+                          <input type="checkbox" checked={hrAccess.read && formData.situations_professionnelles.includes(code)}
+                            onChange={e => {
+                              const checked = e.target.checked
+                              setFormData(prev => ({ ...prev, situations_professionnelles: checked
+                                ? [...prev.situations_professionnelles, code] : prev.situations_professionnelles.filter(situation => situation !== code) }))
+                            }} />
+                          <span>{label}</span>
+                        </label>)}
+                      </div>
                       {hrAccess.read && formData.situations_professionnelles.includes('autre') && <>
                         <label htmlFor="rh-situation-autre">Préciser la situation</label>
                         <input id="rh-situation-autre" maxLength={200} placeholder="Ex. volontaire" value={formData.situation_professionnelle_autre}
@@ -1560,6 +1610,26 @@ export default function FicheEmployeModal({
                         <option value="">Non renseigné</option><option value="plein">Temps plein</option><option value="partiel">Temps partiel</option><option value="autre">Autre</option>
                       </select>
                       <small>Facultatif. Ce choix ne définit pas à lui seul les horaires ni les droits.</small>
+                    </div>
+                    <div className="fiche-v2-field is-full fiche-v2-planning-info">
+                      <strong>Horaires &amp; planning</strong>
+                      {isCreate ? <p>Enregistrez d’abord la personne pour pouvoir la retrouver dans le planning.</p> : <>
+                        <p>{horaireFiche.cle !== `${formData.enterprise_id}:${employee?.id}` || horaireFiche.statut === 'loading'
+                          ? 'Lecture de l’horaire habituel…'
+                          : horaireFiche.statut === 'error' ? 'Horaire habituel indisponible avec ce compte. Réessayez plus tard.' : horaireFiche.resume}</p>
+                        <small>Horaire habituel enregistré, hors absences et adaptations d’une journée.</small>
+                        <a className="ch-btn-contour" href="/planning" target="_blank" rel="noopener noreferrer">Consulter le planning dans un autre onglet</a>
+                        <small>La fiche reste ouverte. Choisissez la personne dans le planning ; une modification depuis une case datée peut changer son horaire habituel.</small>
+                      </>}
+                    </div>
+                    <div className="fiche-v2-field is-full fiche-v2-planning-info">
+                      <strong>Équipe officielle</strong>
+                      {equipesAffichees.statut === 'loading' && <p>Lecture des équipes…</p>}
+                      {equipesAffichees.statut === 'nouveau' && <p>Enregistrez d’abord la personne pour consulter ses équipes.</p>}
+                      {equipesAffichees.statut === 'error' && <p>Les équipes ne sont pas disponibles avec ce compte. Réessayez plus tard.</p>}
+                      {equipesAffichees.statut === 'ok' && <p>{equipesAffichees.noms.length ? equipesAffichees.noms.join(' · ') : 'Aucune équipe visible avec ce compte.'}</p>}
+                      <small>L’équipe officielle ne définit pas automatiquement les horaires et reste distincte des groupes locaux du planning.</small>
+                      {!isCreate && <a className="ch-btn-contour" href="/employes?vue=equipes" target="_blank" rel="noopener noreferrer">Gérer les équipes dans un autre onglet</a>}
                     </div>
                     {hrAccess.read && formData.modalite_travail === 'autre' && <div className="fiche-v2-field">
                       <label htmlFor="rh-modalite-autre">Préciser la modalité</label>
