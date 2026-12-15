@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import {
   AlertTriangle, Bell, Building2, CalendarDays, CalendarOff, Check,
   CheckCheck, ChevronRight, Clock, Coffee, FileText, MapPin, Megaphone,
@@ -300,7 +301,7 @@ export default function NotificationBell({
         </div>
       )}
 
-      {detailOuvert && selection && (
+      {detailOuvert && selection && createPortal(
         <div
           className="cloche-voile"
           onMouseDown={(evenement) => { if (evenement.target === evenement.currentTarget) setDetailOuvert(false) }}
@@ -333,7 +334,8 @@ export default function NotificationBell({
               )}
             </footer>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
