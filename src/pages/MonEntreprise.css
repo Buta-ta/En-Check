@@ -903,3 +903,15 @@
     width: 100%;
   }
 }
+
+.me-voyants-dialogue {
+  width: min(420px, calc(100% - 32px));
+  padding: var(--charte-espace-4);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure);
+}
+.me-voyants-dialogue::backdrop { background: var(--charte-modale-voile); }
+.me-voyants-choix { display: flex; align-items: center; gap: var(--charte-espace-2); }

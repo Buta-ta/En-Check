@@ -1,3 +1,6 @@
+import useVoyantCloche from '../hooks/useVoyantCloche'
+import VoyantCloche from '../components/VoyantCloche'
+import { classesVoyant } from '../utils/voyantCloche'
 import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import PageCulturalBand from "../components/PageCulturalBand";
 import PlanningPayslipBadge from "../components/PlanningPayslipBadge";
@@ -355,6 +358,8 @@ export default function Planning() {
   const navigate = useNavigate();
 
   const [admin, setAdmin] = useState(null);
+  const entrepriseVoyant = admin?.role === 'super_admin' ? admin?.selectedEnterprise?.id : (admin?.selectedEnterprise?.id || admin?.enterprise_id);
+  const voyantPlanning = useVoyantCloche(admin, entrepriseVoyant, 'planning');
   const [plannings, setPlannings] = useState([]);
   const [employeeSchedules, setEmployeeSchedules] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -3556,7 +3561,8 @@ export default function Planning() {
           cette section »). Une seule et même toile, `placement="cadre"`, quatre
           lisières de 26 px autour de la note. Elle ne prend ni texte ni clic :
           le motif fait le tour, les mots restent sur le papier (D-004). */}
-      <div className="sk-plan-encadrement">
+      <div className={`sk-plan-encadrement ${classesVoyant(voyantPlanning)}`}>
+        <VoyantCloche etat={voyantPlanning.etat} />
         <PageCulturalBand pathname="/planning" placement="cadre" />
         <header className="sk-topbar">
           <div className="sk-topbar-inner">

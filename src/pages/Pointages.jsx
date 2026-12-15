@@ -1,3 +1,4 @@
+import useVoyantCloche from '../hooks/useVoyantCloche'
 import PageCulturalBand from '../components/PageCulturalBand'
 import PlanningPayslipBadge from '../components/PlanningPayslipBadge'
 import PayslipIndicatorStatus from '../components/PayslipIndicatorStatus'
@@ -694,6 +695,8 @@ export default function Pointages() {
     (selectedEntrepriseId && selectedEntrepriseId !== 'all')
       ? selectedEntrepriseId
       : (admin?.selectedEnterprise?.id || admin?.enterprise_id || null)
+  const entrepriseVoyant = admin?.role === 'super_admin' ? selectedEntrepriseId : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+  const voyantPointages = useVoyantCloche(admin, entrepriseVoyant, 'pointages')
   const searchQuery = searchParams.get('q') || ''
   const filterPhotos = searchParams.get('photos') || 'all'
   const filterGPS = searchParams.get('gps') || 'tous'
@@ -1886,6 +1889,7 @@ export default function Pointages() {
 
         <main style={styles.main}>
           <PointagesCulturalHero
+            voyant={voyantPointages}
             formattedDate={formatDate(selectedDate)}
             checkingPermissions={checkingPermissions}
             canEditPointages={canEditPointages}

@@ -41,6 +41,7 @@ import { reglesPays, DOMAINE_TEMPS } from '../lib/conformiteTempsTravail'
 import CouverturePays from '../components/CouverturePays'
 import ErreurAffichee from '../components/ErreurAffichee'
 import FicheEmployeurModal from '../components/FicheEmployeurModal'
+import PreferenceVoyantsModal from '../components/PreferenceVoyantsModal'
 import {
   REGLES_AFFICHEES,
   accesAutorise,
@@ -148,6 +149,7 @@ export default function MonEntreprise() {
   const [erreur, setErreur] = useState('')
   const [enCours, setEnCours] = useState(false)
   const [showFicheEmployeur, setShowFicheEmployeur] = useState(false)
+  const [showPreferenceVoyants, setShowPreferenceVoyants] = useState(false)
 
   /*  LES NOMS D'ONGLETS — la barre les APPLIQUE ; cette page n'a plus de
       réglage à eux (le crayon vit dans la barre, au survol de l'onglet),
@@ -478,6 +480,7 @@ export default function MonEntreprise() {
           )}
 
           <div className="me-tete-actions">
+            <button type="button" className="me-bouton me-bouton--discret" onClick={() => setShowPreferenceVoyants(true)}>Voyants de notifications</button>
             <button
               type="button"
               className="me-bouton"
@@ -860,6 +863,7 @@ export default function MonEntreprise() {
       </div>
     </main>
 
+    {showPreferenceVoyants && <PreferenceVoyantsModal adminId={admin.id} onClose={() => setShowPreferenceVoyants(false)} />}
     {showFicheEmployeur && entreprise && (
       <FicheEmployeurModal
         entreprise={entreprise}

@@ -473,20 +473,29 @@
   white-space: nowrap;
   border: 0;
 }
+[data-theme='light'] .eb-cadre--aucune-notification,
+[data-theme='light'] .eb-cadre--notifications,
 [data-theme='dark'] .eb-cadre--aucune-notification,
 [data-theme='dark'] .eb-cadre--notifications {
   --eb-couleur-feutre: var(--charte-succes);
-  box-shadow: 3px 3px 0 var(--eb-couleur-feutre), 7px 7px 0 var(--eb-couleur-feutre);
+  box-shadow: 3px 3px 0 var(--eb-couleur-feutre), 5px 5px 0 var(--charte-sable), 7px 7px 0 var(--eb-couleur-feutre);
   animation: eb-feutre-clignote 3s ease-in-out infinite;
 }
+[data-theme='light'] .eb-cadre--notifications,
 [data-theme='dark'] .eb-cadre--notifications {
   --eb-couleur-feutre: var(--charte-erreur);
 }
 @keyframes eb-feutre-clignote {
-  0%, 100% { box-shadow: 3px 3px 0 var(--eb-couleur-feutre), 7px 7px 0 var(--eb-couleur-feutre); }
-  50% { box-shadow: 3px 3px 0 var(--charte-espresso), 7px 7px 0 var(--charte-espresso); }
+  0%, 100% { box-shadow: 3px 3px 0 var(--eb-couleur-feutre), 5px 5px 0 var(--charte-sable), 7px 7px 0 var(--eb-couleur-feutre); }
+  50% { box-shadow: 3px 3px 0 var(--charte-espresso), 5px 5px 0 var(--charte-sable), 7px 7px 0 var(--charte-espresso); }
 }
 @media (prefers-reduced-motion: reduce) {
+  [data-theme='light'] .eb-cadre--aucune-notification,
+  [data-theme='light'] .eb-cadre--notifications,
   [data-theme='dark'] .eb-cadre--aucune-notification,
   [data-theme='dark'] .eb-cadre--notifications { animation: none; }
 }
+
+/* Le choix personnel coupe le mouvement sans retirer la couleur du statut. */
+[data-theme='light'] .eb-cadre.eb-cadre--fixe,
+[data-theme='dark'] .eb-cadre.eb-cadre--fixe { animation: none; }

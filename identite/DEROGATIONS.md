@@ -39,6 +39,10 @@ Règles :
 
 | DÉR-11 | — | `AssistantDock` / `assistantDock.css` | Fond terre estompé sans contour extérieur, champ et capsules translucides au lieu des surfaces opaques et du contour 2 px espresso au repos | L'utilisateur a rejeté la barre encadrée et a demandé explicitement « exactement ce rendu » pour la maquette 2 inspiration Skello, puis a validé la maquette 2 « terre, hors en-tête » ; exception locale à l'assistant, palette de jetons conservée, focus clavier visible, sans nouvelle ombre floue | 15/10/2026 | Nouvelle décision visuelle de l'utilisateur ou intégration de cette forme au kit |
 
+| DÉR-12 | — | `src/pages/HeuresSupplementaires.jsx` et `src/components/EnTeteBento.css` (en-tête clair) | C7 / D-009 : feutre vert seul lorsque les notifications sont toutes lues ; clignotement continu | Extension au mode clair demandée par le fondateur ; l'annonce accessible et la réduction du mouvement restent présentes | 08/12/2026 | Prochaine rétro de l'en-tête ou décision contraire du fondateur |
+
+| DÉR-13 | — | `src/pages/Pointages.jsx`, `Retards.jsx`, `Absences.jsx`, `Planning.jsx` et `src/components/VoyantCloche.css` | C7 / D-009 : vert sans texte visible si aucune notification non lue ; clignotement continu | Extension explicitement validée par le fondateur ; annonce accessible, choix personnel et préférence système de mouvement réduit conservés | 08/12/2026 | Prochaine rétro de ces en-têtes ou décision contraire du fondateur |
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |

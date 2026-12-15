@@ -93,6 +93,13 @@ describe('voyant et cloche existante', () => {
     await act(async () => resoudre({ data:[], error:null }))
     expect(cadre('aucune-notification')).toBeNull()
   })
+  it('ne rougit pas pour une alerte de congé groupée, mais réagit aux heures supplémentaires', async () => {
+    rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id:'c1', type:'demande_conges', gravite:'attention' }] : garde(nom), error:null }))
+    await rendre(); expect(cadre('aucune-notification')).not.toBeNull()
+    rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id:'h1', type:'heures_sup', gravite:'attention' }] : garde(nom), error:null }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+    expect(cadre('notifications')).not.toBeNull()
+  })
   it('ne retient que les catégories de pointage et dheures', () => {
     expect(notificationPointageOuHeures({ category:'pointages' })).toBe(true)
     expect(notificationPointageOuHeures({ category:'assiduite' })).toBe(true)

@@ -1,3 +1,5 @@
+import VoyantCloche from './VoyantCloche'
+import { classesVoyant } from '../utils/voyantCloche'
 import AssistantSearchSlot from './AssistantSearchSlot'
 import PageCulturalBand from './PageCulturalBand'
 import PlanningPayslipBadge from './PlanningPayslipBadge'
@@ -204,6 +206,7 @@ const buildDynamicSparkPoints = (progress = 0, hasActivity = true) => {
 }
 
 export function PointagesCulturalHero({
+  voyant,
   formattedDate,
   checkingPermissions,
   canEditPointages,
@@ -217,7 +220,8 @@ export function PointagesCulturalHero({
   onShareWhatsApp,
 }) {
   return (
-    <><header className="pointages-cultural-hero" aria-label="En-tête Pointages En-Check">
+    <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="En-tête Pointages En-Check">
+      <VoyantCloche etat={voyant?.etat} />
       <PageCulturalBand pathname="/pointages"/>
       <div className="pointages-cultural-hero-row">
         <div className="pointages-cultural-brand">

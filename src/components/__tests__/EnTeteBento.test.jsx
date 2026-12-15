@@ -202,3 +202,21 @@ it('le vert ne s’allume que pour une liste vide confirmée, jamais pour un ét
   expect(vide).not.toContain('href="/dashboard"')
   expect(vide).not.toContain('eb-lumiere')
 })
+
+
+it('le double trait du cadre clignote en clair comme en sombre, sauf mouvement réduit', () => {
+  const css = lire('components/EnTeteBento.css')
+  for (const theme of ['light', 'dark']) {
+    for (const etat of ['aucune-notification', 'notifications']) {
+      expect(css).toContain(`[data-theme='${theme}'] .eb-cadre--${etat}`)
+    }
+  }
+  expect(css).toMatch(/animation:\s*eb-feutre-clignote\s+3s/)
+  expect(css).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*eb-cadre--notifications\s*\{\s*animation:\s*none/)
+})
+
+it('le choix fixe conserve le statut du cadre', () => {
+  const html = rendre({ titre: 'Heures supplémentaires', notificationsDisponibles: true, notifications: 1, clignotement: false })
+  expect(html).toContain('eb-cadre--notifications')
+  expect(html).toContain('eb-cadre--fixe')
+})

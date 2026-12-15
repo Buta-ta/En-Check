@@ -1,0 +1,14 @@
+.voyant-annonce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.voyant-cadre--vert { --voyant-couleur: var(--charte-succes); }
+.voyant-cadre--rouge { --voyant-couleur: var(--charte-erreur); }
+.voyant-cadre.voyant-cadre.voyant-cadre--vert, .voyant-cadre.voyant-cadre.voyant-cadre--rouge {
+  box-shadow: 3px 3px 0 var(--voyant-couleur), 5px 5px 0 var(--charte-sable), 7px 7px 0 var(--voyant-couleur);
+  animation: voyant-clignote 3s ease-in-out infinite;
+}
+.voyant-cadre.voyant-cadre.voyant-cadre--fixe { animation: none; }
+@keyframes voyant-clignote {
+  50% { box-shadow: 3px 3px 0 var(--charte-espresso), 5px 5px 0 var(--charte-sable), 7px 7px 0 var(--charte-espresso); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voyant-cadre.voyant-cadre.voyant-cadre--vert, .voyant-cadre.voyant-cadre.voyant-cadre--rouge { animation: none; }
+}

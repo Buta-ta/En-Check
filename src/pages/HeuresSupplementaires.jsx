@@ -64,6 +64,7 @@ import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
 import EnTeteBento from '../components/EnTeteBento'
 import useNotifications from '../hooks/useNotifications'
+import useClignotementVoyants from '../hooks/useClignotementVoyants'
 import RecalculBenin from '../components/RecalculBenin'
 import {
   recalculerEntreprisesBenin,
@@ -351,6 +352,7 @@ export default function HeuresSupplementaires() {
     return id && id !== 'all' ? id : null
   })()
   // Le voyant reflète les seules lignes de pointage/heures de la cloche.
+  const { actif: clignotementVoyants } = useClignotementVoyants(admin?.id)
   const { pointagesNonLus, pointagesDisponibles } = useNotifications(
     accessChecked && hasAccess && entrepriseActiveId
       ? { ...admin, enterprise_id: entrepriseActiveId, selectedEnterprise: { id: entrepriseActiveId } }
@@ -1361,6 +1363,7 @@ export default function HeuresSupplementaires() {
         sous={{ modules: 'Heures supplémentaires' }}
         notifications={pointagesNonLus}
         notificationsDisponibles={pointagesDisponibles}
+        clignotement={clignotementVoyants}
       />
       <AssistantSearchSlot />
       {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :

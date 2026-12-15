@@ -45,7 +45,7 @@ describe('Charte En-Check de la page Absences', () => {
     expect(absencesSrc).not.toContain('className="abs-back-btn"')
     expect(absencesSrc).not.toContain('className="abs-section-tabs"')
     const chimise = lire('src/components/AbsencesChemise.jsx')
-    expect(chimise).toContain('className="abs-chemise-feuille"')
+    expect(chimise).toContain('className={`abs-chemise-feuille ${classesVoyant(voyant)}`}')
     expect(chimise).toContain('aria-label="Retour à la page précédente"')
     // le titre est une seule chaîne, en toutes lettres — pas d'entité HTML à décoder
     expect(absencesSrc).toContain('titre="En-Check · ABSENCES & CONGÉS"')
