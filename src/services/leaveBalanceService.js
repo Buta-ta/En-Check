@@ -286,7 +286,8 @@ class LeaveBalanceService {
           department,
           position,
           hire_date,
-          is_active
+          is_active,
+          photo_url
         )
       `)
       .eq('enterprise_id', enterpriseId)

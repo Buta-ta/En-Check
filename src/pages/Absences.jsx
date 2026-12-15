@@ -4,7 +4,7 @@ import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
 // Avec jours fériés intégrés + affichage calendrier corrigé
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { signedPrivateDocumentUrl, supprimerDocumentPrive } from '../services/privateDocumentStorage'
 import { useNavigate } from 'react-router-dom'
@@ -40,6 +40,7 @@ import HolidayService from '../services/holidayService'
 import LeaveBalanceService from '../services/leaveBalanceService'
 import { Footprints, Trash2, X, Save, CalendarOff, Building2, User, FileText, AlertTriangle, Clock, Search, Edit3, Check, XCircle, Download, ChevronLeft, ChevronRight, Calendar, CalendarDays, List, TrendingUp, Timer, BarChart3, Filter, Hourglass, RefreshCw, CheckCircle2, AlertCircle, Upload, Paperclip, Eye, FileImage, File, ZoomIn, ZoomOut, ExternalLink, ShieldCheck, Ban, Inbox, MessageSquare } from 'lucide-react'
 import toast from 'react-hot-toast'
+import './AbsencesFelicitation.css'
 
 // ═══════════════════════════════════════════════════════════
 // UTILITAIRES
@@ -435,6 +436,30 @@ const datesDeRecalcul = (items) => {
   return min === max ? `recalculés le ${min}` : `recalculés entre le ${min} et le ${max}`
 }
 
+// ⚖️ 16/12 — réglage au-dessus du plancher légal : félicitation animée, une seule fois.
+function FelicitationConges({ appliqueAnnuel, plancherAnnuel, article, onFin }) {
+  // Le minuteur ne doit pas repartir à chaque rendu du parent : on garde la
+  // dernière fonction de fermeture dans une référence, et le délai part une fois.
+  const finRef = useRef(onFin)
+  finRef.current = onFin
+  useEffect(() => {
+    const t = setTimeout(() => finRef.current?.(), 5000)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div className="abs-felicitation" role="status" aria-live="polite" data-testid="abs-felicitation">
+      <span className="abs-felicitation-titre">
+        <span className="abs-felicitation-etoiles" aria-hidden="true">✨</span>
+        Réglage enregistré au-dessus du minimum légal
+      </span>
+      <p>
+        {appliqueAnnuel} j par an, contre {plancherAnnuel} j exigés ({article || 'art. 158'}).
+        Vos salariés ont plus que le droit minimum.
+      </p>
+    </div>
+  )
+}
+
 export default function Absences() {
   const [admin, setAdmin] = useState(null)
   const [accessChecked, setAccessChecked] = useState(false)
@@ -460,6 +485,7 @@ export default function Absences() {
   const [savingLeaveConfig, setSavingLeaveConfig] = useState(false)
   const [recalculatingBalances, setRecalculatingBalances] = useState(false)
   const [leaveBalancesPreview, setLeaveBalancesPreview] = useState([])
+  const [celebrationConges, setCelebrationConges] = useState(null)
   const [loadingLeaveBalancesPreview, setLoadingLeaveBalancesPreview] = useState(false)
 
   const [leaveRequests, setLeaveRequests] = useState([])
@@ -762,6 +788,19 @@ export default function Absences() {
         return
       }
 
+      //  ⚖️ GARDE LÉGALE (16/12) : une valeur sous le plancher de la fiche pays
+      //     n'est PAS enregistrée. Le message le dit, et rien n'est écrit en base.
+      const constatSaisie = confronterCongesAuPlancher(paysEntreprise, {
+        leave_days_per_month: leaveConfig.leave_days_per_month,
+      })
+      if (constatSaisie.connu && constatSaisie.sens === 'INFRACTION') {
+        toast.error(
+          `Cette valeur ne sera pas enregistrée : ${constatSaisie.appliqueMensuel} j/mois est en dessous du minimum légal de ${constatSaisie.plancherMensuel} j/mois (${constatSaisie.article || 'art. 158'}).`,
+          { duration: 6000 },
+        )
+        return
+      }
+
       setSavingLeaveConfig(true)
 
       const payload = {
@@ -779,6 +818,9 @@ export default function Absences() {
       if (error) throw error
 
       toast.success('Configuration des congés enregistrée')
+      if (constatSaisie.connu && constatSaisie.sens === 'FAVORABLE') {
+        setCelebrationConges({ id: Date.now(), texte: constatSaisie.texte, appliqueAnnuel: constatSaisie.appliqueAnnuel, plancherAnnuel: constatSaisie.plancherAnnuel, article: constatSaisie.article })
+      }
       await loadLeaveConfig()
     } catch (err) {
       console.error('Erreur sauvegarde config congés:', err)
@@ -2353,7 +2395,9 @@ export default function Absences() {
                           data-employe={item.employee_id}
                         >
                           <div className="abs-soldes-identité">
-                            <span className="abs-soldes-sceau" aria-hidden="true">{initiales}</span>
+                            {item.employees?.photo_url
+                              ? <img className="abs-soldes-sceau abs-soldes-sceau--photo" src={item.employees.photo_url} alt="" />
+                              : <span className="abs-soldes-sceau" aria-hidden="true">{initiales}</span>}
                             <span className="abs-soldes-identité-nom">
                               <span className="abs-soldes-nom" title={`${item.employees?.first_name || ''} ${item.employees?.last_name || ''}`}>
                                 {item.employees?.first_name} {item.employees?.last_name}
@@ -2438,6 +2482,16 @@ export default function Absences() {
         />
 
         {/* ═══ MODAL REVIEW DEMANDE EMPLOYÉ ═══ */}
+        {celebrationConges && (
+          <FelicitationConges
+            key={celebrationConges.id}
+            appliqueAnnuel={celebrationConges.appliqueAnnuel}
+            plancherAnnuel={celebrationConges.plancherAnnuel}
+            article={celebrationConges.article}
+            onFin={() => setCelebrationConges(null)}
+          />
+        )}
+
         {showReviewModal && selectedRequest && (
           <div style={S.overlay} onClick={() => !submittingReview && setShowReviewModal(false)}>
             <div style={{ background: 'var(--abs-bg-elevated)', border: `1px solid ${reviewAction === 'approuve' ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}`, borderRadius: 24, width: '100%', maxWidth: 500, boxShadow: '0 20px 60px rgba(0,0,0,0.5)', animation: 'slideUp 0.3s ease forwards', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
