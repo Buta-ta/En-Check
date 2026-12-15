@@ -1,3 +1,4 @@
+import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import { OvertimeLoadingScreen } from '../components/OvertimeExperience'
 // ═══════════════════════════════════════════════════════════
 // ⏱️ PAGE HEURES SUPPLÉMENTAIRES - AFROFUTURISTE
@@ -1364,6 +1365,7 @@ export default function HeuresSupplementaires() {
         notificationsDisponibles={pointagesDisponibles}
         clignotement={clignotementVoyants}
       />
+      <AssistantSearchSlot />
       {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :
           le poser dans le bento ferait bouger le tissu à chaque message. */}
       {avisExport && (

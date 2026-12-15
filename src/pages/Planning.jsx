@@ -3712,8 +3712,9 @@ export default function Planning() {
             </p>
           </div>
         </header>
-          <AssistantSearchSlot />
       </div>
+
+      <AssistantSearchSlot />
 
       {/* ═══ ESPACE DE TRAVAIL PRINCIPAL EN-CHECK ═══ */}
       <main className="sk-workspace">

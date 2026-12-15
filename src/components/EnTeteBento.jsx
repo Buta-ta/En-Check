@@ -1,4 +1,3 @@
-import AssistantSearchSlot from './AssistantSearchSlot'
 // ═══════════════════════════════════════════════════════════════════════════
 //  🧱 L'EN-TÊTE BENTO — le bogolan qui entoure le bloc
 //
@@ -66,7 +65,7 @@ export default function EnTeteBento({
     : ''
 
   return (
-    <><div className={`eb-cadre${etatNotifications}${clignotement ? '' : ' eb-cadre--fixe'}`}>
+    <div className={`eb-cadre${etatNotifications}${clignotement ? '' : ' eb-cadre--fixe'}`}>
 
       {/*  Le tissu. Même composant que la planche de Paie : c'est la carte des
           motifs (`culturalMotif.js`) qui décide, et elle renvoie le bogolan
@@ -177,6 +176,6 @@ export default function EnTeteBento({
           </div>
         )}
       </div>
-    </div><AssistantSearchSlot /></>
+    </div>
   )
 }

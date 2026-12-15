@@ -2,12 +2,11 @@ import { readAssistantContext } from '../services/assistantContext'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUp, ChevronDown, MessageSquare, RotateCcw, X } from 'lucide-react'
+import { ArrowUp, ArrowRight, Minus, RotateCcw, Sparkle, X } from 'lucide-react'
 import { searchSpotlight } from '../services/spotlightService'
 import { supabase } from '../lib/supabase'
 import AssistantAnswer from './AssistantAnswer'
 import AssistantStatus from './AssistantStatus'
-import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import { useAssistantSearchAccess } from '../hooks/useAssistantSearchAccess'
 import { answerPublicChat, publicMessages, CHAT_ERRORS } from '../services/assistantChat'
 import {
@@ -78,7 +77,7 @@ export default function AssistantDock() {
   const [localExpanded, setLocalExpanded] = useState(false)
   const expanded = access ? access.expanded : localExpanded
   const setExpanded = access ? access.setExpanded : setLocalExpanded
-  const target = access?.side ? access.sideHost : access?.inlineHost
+  const target = access?.inlineHost
   const [focusRequest, setFocusRequest] = useState(0)
   const [scanning, setScanning] = useState(false)
   const stopScanning = useCallback(() => setScanning(false), [])
@@ -455,20 +454,21 @@ export default function AssistantDock() {
       <section id="ec-assistant-panel" ref={panelRef} hidden={!opened}
         className={`ec-assistant-panel ec-assistant-integrated${expanded ? ' is-expanded' : ''}`}
         data-theme={theme} aria-label="Recherche intelligente En-Check">
-        {expanded && <header className="ec-assistant-panel-header">
-          <h2 id="ec-assistant-title">Assistant En-Check</h2>
-          <div className="ec-assistant-header-actions">
-            <button type="button" className="ec-assistant-new" onClick={() => { clearConversation(); open() }}>
-              <RotateCcw size={14} /><span>Nouvelle discussion</span>
-            </button>
-            <button type="button" className="ec-assistant-close" onClick={() => { setExpanded(false); setFocusRequest(n => n + 1) }} aria-label="Réduire l’échange"><ChevronDown size={18} /></button>
-          </div>
-        </header>}
+        <div className="ec-assistant-soft-controls">
+          {expanded && <button type="button" className="ec-assistant-new" onClick={() => { clearConversation(); open() }}>
+            <RotateCcw size={13} aria-hidden="true" /><span>Nouvelle discussion</span>
+          </button>}
+          {expanded && <button type="button" className="ec-assistant-minimize" onClick={() => { setExpanded(false); setFocusRequest(n => n + 1) }} aria-label="Réduire l’échange"><Minus size={16} aria-hidden="true" /></button>}
+          <button type="button" className="ec-assistant-dismiss" onClick={close} aria-label="Fermer l’assistant">{expanded ? <X size={16} aria-hidden="true" /> : <Minus size={16} aria-hidden="true" />}</button>
+        </div>
+        {!expanded && <div className="ec-assistant-suggestions" aria-label="Suggestions de questions">
+          {['Quels jours fériés arrivent bientôt ?', 'Que dois-je vérifier cette semaine ?'].map(question =>
+            <button type="button" key={question} onClick={() => chooseExample(question)}>{question}<ArrowRight size={14} aria-hidden="true" /></button>)}
+        </div>}
         <div className="ec-assistant-content" hidden={!expanded} ref={resultsArea} onKeyDown={event => {
           if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.result-card, .result-card-modern')) { event.preventDefault(); event.target.click() }
         }}>
           {scanning ? <Suspense fallback={<p>Ouverture du scanner…</p>}><QRScanner onClose={stopScanning} onScan={receiveScan} /></Suspense> : <>
-          <p className="ec-assistant-context">Entreprise : {context?.selectedEnterprise?.name || (context?.enterprise_id ? 'entreprise de votre compte' : 'à sélectionner')}</p>
           <div className="ec-dialogue-thread" aria-label="Historique de la conversation">
             {thread.map((turn, index) => <div key={index} className="ec-dialogue-turn">
               <div className="ec-dialogue-user">{turn.question}</div>
@@ -488,6 +488,8 @@ export default function AssistantDock() {
             </div>
           </section>}
           {answer && <AssistantAnswer answer={answer} onChoice={choice => search(null, choice)} onNavigate={go} />}
+          <details className="ec-assistant-help"><summary>Aide et confidentialité</summary>
+          <p>Entreprise : {context?.selectedEnterprise?.name || (context?.enterprise_id ? 'entreprise de votre compte' : 'à sélectionner')}</p>
           <details className="ec-assistant-examples">
             <summary>Idées de questions</summary>
             {examples}
@@ -496,17 +498,17 @@ export default function AssistantDock() {
           </details>
           <details className="ec-assistant-examples"><summary>Accès rapides</summary>{shortcuts}</details>
           <details className="ec-dialogue-sources ec-assistant-privacy"><summary>Confidentialité</summary><p>Les consultations métier restent soumises à vos droits. Après activation, les questions générales et jusqu’à trois échanges précédents sont traités par un service IA externe. N’y incluez aucune donnée personnelle ou confidentielle. Le routage technique ne garantit pas l’anonymisation. Le fournisseur et ses conditions sont décrits dans l’information de confidentialité du service. La mémoire est temporaire ; une nouvelle discussion l’efface. Les sources et limites de chaque réponse sont accessibles dans ses précisions.</p></details>
+          </details>
           {results.length > 0 && <div className="ec-assistant-results" ><SearchResults results={results} selectedIndex={-1} onSelect={select} /></div>}
           <div ref={threadEnd} />
           </>}
         </div>
         <form hidden={scanning} className="ec-assistant-form ec-assistant-panel-form" onSubmit={search}>
-          <EnCheckSearchTrigger size={24} focusOnly />
-          <input ref={panelInput} aria-label="Rechercher dans En-Check" placeholder="Que souhaitez-vous vérifier ?" value={draft} maxLength={2000} onChange={e => { requestId.current++; chatAbort.current?.abort(); setActivation(null); setBusy(false); setResults([]); setMessage(''); setDraft(e.target.value) }} autoComplete="off" />
-          {!expanded && <button type="button" className="ec-assistant-expand" aria-label="Développer l’échange" aria-expanded={expanded} onClick={() => setExpanded(true)}><MessageSquare size={18} /></button>}
-          <button type="button" className="ec-assistant-close" onClick={close} aria-label="Fermer l’assistant"><X size={18} /></button>
+          <button type="button" className="ec-assistant-focus" aria-label="Revenir à la saisie de recherche En-Check" onClick={() => setFocusRequest(n => n + 1)}><Sparkle size={22} fill="currentColor" strokeWidth={0.75} aria-hidden="true" /></button>
+          <input ref={panelInput} aria-label="Rechercher dans En-Check" placeholder="Une question sur En-Check ?" value={draft} maxLength={2000} onChange={e => { requestId.current++; chatAbort.current?.abort(); setActivation(null); setBusy(false); setResults([]); setMessage(''); setDraft(e.target.value) }} autoComplete="off" />
           <button type="submit" className="ec-assistant-send" disabled={busy} aria-label={busy ? "Réponse en préparation" : "Lancer la recherche"}><ArrowUp size={21} /></button>
         </form>
+        {!expanded && (lastQuestion || thread.length > 0 || answer || results.length > 0 || message) && <button type="button" className="ec-assistant-resume ec-assistant-expand" onClick={() => setExpanded(true)} aria-label="Développer l’échange">Reprendre l’échange</button>}
 
       </section>, target || document.body)
 }
