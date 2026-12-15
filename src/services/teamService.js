@@ -441,17 +441,18 @@ export async function addTeamMembers(teamId, employeeIds) {
   const ids = Array.isArray(employeeIds) ? employeeIds : [employeeIds];
 
   // Vérifier les membres existants pour éviter les doublons
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from('team_members')
     .select('employee_id')
     .eq('team_id', teamId)
     .in('employee_id', ids);
 
+  if (existingError) return { data: null, error: existingError };
   const existingIds = existing?.map(e => e.employee_id) || [];
   
   // Réactiver les membres existants inactifs
   if (existingIds.length > 0) {
-    await supabase
+    const { error: reactivateError } = await supabase
       .from('team_members')
       .update({ 
         is_active: true, 
@@ -460,6 +461,7 @@ export async function addTeamMembers(teamId, employeeIds) {
       })
       .eq('team_id', teamId)
       .in('employee_id', existingIds);
+    if (reactivateError) return { data: null, error: reactivateError };
   }
 
   // Ajouter les nouveaux membres

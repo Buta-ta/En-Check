@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], emp: null, docs: [], folders: [], docError: false, teams: [] , teamError: null, horaire: null, horaireError: null }))
+const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], emp: null, docs: [], folders: [], docError: false, teams: [] , teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [] }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../lib/supabase', () => ({ supabase: {
@@ -11,17 +11,18 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     m.calls.push({ name, args })
     if (name === 'encheck_hr_profile_read') return Promise.resolve({ data: m.access, error: null })
     if (name === 'encheck_fiche_horaire_lire') return Promise.resolve({ data: m.horaire, error: m.horaireError })
+    if (name === 'encheck_fiche_planning_catalogue') return Promise.resolve({ data: m.catalogError ? null : { models: m.horaire?.models || [], assignment: null, can_create: true, can_update: true }, error: m.catalogError })
     if (name === 'encheck_hr_vault_actor') return Promise.resolve({ data: 'admin-1', error: null })
     return Promise.resolve({ data: null, error: null })
   }),
   from: () => {
-    const q = { select: () => q, eq: () => q, order: () => q, update: (payload) => { m.updates.push(payload); return q },
+    const q = { select: () => q, eq: () => q, order: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: (payload) => { m.updates.push(payload); return q },
       maybeSingle: () => Promise.resolve({ data: m.emp, error: null }),
       then: resolve => Promise.resolve({ data: [], error: null }).then(resolve) }
     return q
   },
 } }))
-vi.mock('../../services/teamService', () => ({ getEmployeeTeams: vi.fn(async () => ({ data: m.teams, error: m.teamError })) }))
+vi.mock('../../services/teamService', () => ({ getEmployeeTeams: vi.fn(async () => ({ data: m.teams, error: m.teamError })), getTeams: vi.fn(async () => ({ data: [], error: null })), addTeamMembers: vi.fn(async () => ({ data: [], error: null })) }))
 vi.mock('../../services/employeeHrDocuments', () => ({ listerDocumentsPourStatut: () => m.docError ? Promise.reject(new Error('forbidden')) : Promise.resolve(m.docs), listerDossiersRh: () => Promise.resolve(m.folders) }))
 vi.mock('../equipes/EquipesVue', () => ({ default: function EquipesSimulees({ enterpriseId, employes }) {
   const [ouverte, ouvrir] = React.useState(false)
@@ -33,7 +34,8 @@ vi.mock('../organigramme/OrganigrammeModal', () => ({ default: () => null }))
 vi.mock('../VerificationContrat', () => ({ default: () => null }))
 vi.mock('../EnterpriseHrVaultModal', () => ({ default: ({ adminId, employees, onClose }) => <div>COFFRE {adminId} {employees[0]?.id}<button onClick={onClose}>Fermer coffre</button></div> }))
 import FicheEmployeModal from '../FicheEmployeModal'
-import { getEmployeeTeams } from '../../services/teamService'
+import { getEmployeeTeams, getTeams, addTeamMembers } from '../../services/teamService'
+import toast from 'react-hot-toast'
 
 let node, root
 const enterprise = { id: 'e1', name: 'Entreprise', country_code: 'BJ' }
@@ -47,10 +49,10 @@ function change(el, value) {
 }
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  m.emp = employee; m.calls = []; m.updates = []; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
+  m.emp = employee; m.calls = []; m.updates = []; m.inserted = []; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
   node = document.createElement('div'); document.body.append(node); root = createRoot(node)
 })
-afterEach(async () => { await act(async () => root.unmount()); node.remove() })
+afterEach(async () => { await act(async () => root.unmount()); node.remove(); localStorage.removeItem('admin'); vi.unstubAllGlobals() })
 async function render() { await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />)) }
 
 describe('fiche salarié : données RH confidentielles', () => {
@@ -115,8 +117,8 @@ describe('fiche salarié : données RH confidentielles', () => {
     const bloc = node.querySelector('.fiche-v2-planning-info')
     expect(bloc.textContent).toContain('Aucun horaire habituel confirmé')
     await click('Consulter le planning')
-    expect(node.querySelector('[aria-label="Planning de la personne"]')).toBeTruthy()
-    expect(node.querySelector('[aria-label="Planning de la personne"]').textContent).toContain('Aucun horaire habituel confirmé')
+    expect(node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')).toBeTruthy()
+    expect(node.querySelector('#fiche-mode-horaire').value).toBe('')
     expect(bloc.textContent).toContain('horaire habituel')
     expect(onClose).not.toHaveBeenCalled()
   })
@@ -149,7 +151,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
   it('respecte un refus serveur de lecture du planning dans la fenêtre', async () => {
-    m.horaireError = new Error('refus'); m.horaire = null
+    m.horaireError = new Error('refus'); m.catalogError = new Error('refus'); m.horaire = null
     await render(); await click('Poste & Contrat'); await click('Consulter le planning')
     const fenetre = node.querySelector('[aria-label="Planning de la personne"]')
     expect(fenetre.textContent).toContain('Planning indisponible avec ce compte')
@@ -158,14 +160,96 @@ describe('fiche salarié : données RH confidentielles', () => {
   it('ne propose pas la gestion des équipes en lecture seule', async () => {
     await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} canEdit={false} onClose={vi.fn()} />))
     await click('Poste & Contrat')
-    expect(button('Gérer les équipes')).toBeFalsy()
+    expect(button('Gérer les équipes').disabled).toBe(true)
   })
-  it('demande d’abord l’enregistrement de la personne avant de consulter le planning', async () => {
+  it('permet de préparer les horaires avant la création de la personne', async () => {
     await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={vi.fn()} onSaved={vi.fn()} />))
     await click('Poste & Contrat')
     const bloc = node.querySelector('.fiche-v2-planning-info')
-    expect(bloc.textContent).toContain('Enregistrez d’abord la personne')
-    expect(bloc.querySelector('a')).toBeNull()
+    expect(bloc.textContent).toContain('Définissez les horaires maintenant')
+    await click('Consulter le planning')
+    await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'personnel'))
+    const inputs = node.querySelectorAll('[aria-label="Ajuster le planning du collaborateur"] input[type="time"]')
+    await act(async () => { change(inputs[0], '09:00'); change(inputs[1], '17:00') })
+    const modal = node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')
+    await act(async () => [...modal.querySelectorAll('button')].find(b => b.textContent.trim() === 'Lun').click())
+    await act(async () => [...modal.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer')).click())
+    expect(node.textContent).toContain('Choix d’horaires prêt à être enregistré avec la fiche')
+    expect(m.calls.some(c => c.name === 'encheck_fiche_planning_affecter')).toBe(false)
+    await click('Consulter le planning')
+    expect(node.querySelector('#fiche-mode-horaire').value).toBe('personnel')
+    expect(node.querySelector('[aria-label="Ajuster le planning du collaborateur"] input[type="time"]').value).toBe('09:00')
+  })
+  it('attribue le modèle choisi sans fermer ni enregistrer la fiche', async () => {
+    m.horaire.models = [{ id: 'm1', enterprise_id: 'e1', name: 'Matin', start_time: '08:00', end_time: '16:00', is_active: true }]
+    const onClose = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} />))
+    await click('Poste & Contrat'); await click('Consulter le planning')
+    await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'modele'))
+    const modal = node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')
+    const choix = [...modal.querySelectorAll('select')].find(el => [...el.options].some(o => o.value === 'm1'))
+    await act(async () => change(choix, 'm1'))
+    await act(async () => [...modal.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer')).click())
+    expect(m.calls.find(c => c.name === 'encheck_fiche_planning_affecter')?.args).toMatchObject({ p_enterprise: 'e1', p_employee: 'p1', p_mode: 'modele', p_modele: 'm1' })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+  it('applique les choix en attente à la personne créée, pas avant', async () => {
+    vi.stubGlobal('crypto', { subtle: { digest: async () => new Uint8Array([1, 2]).buffer } })
+    localStorage.setItem('admin', JSON.stringify({ role: 'super_admin' }))
+    vi.mocked(getTeams).mockResolvedValue({ data: [{ id: 't1', name: 'Atelier' }], error: null })
+    const close = vi.fn()
+    m.horaire.models = [{ id: 'm1', enterprise_id: 'e1', name: 'Matin', start_time: '08:00', end_time: '16:00', is_active: true }]
+    await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={close} />))
+    await act(async () => { change(node.querySelector('[placeholder="Ex: Hippo"]'), 'Awa'); change(node.querySelector('[placeholder="Ex: BIYOKILA"]'), 'Test'); change(node.querySelector('input[type="password"]'), '1234') })
+    await click('État civil & CNPS')
+    const genre = [...node.querySelectorAll('select')].find(el => [...el.options].some(o => o.value === 'F'))
+    await act(async () => change(genre, 'F'))
+    await click('Poste & Contrat')
+    await act(async () => change(node.querySelector('#contrat-type-poste'), 'CDI'))
+    await click('Consulter le planning')
+    await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'modele'))
+    let modal = node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')
+    await act(async () => change([...modal.querySelectorAll('select')].find(el => [...el.options].some(o => o.value === 'm1')), 'm1'))
+    await act(async () => [...modal.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer')).click())
+    await click('Gérer les équipes')
+    const equipe = [...node.querySelectorAll('.fiche-equipes-brouillon label')].find(el => el.textContent.includes('Atelier')).querySelector('input')
+    await act(async () => equipe.click())
+    await act(async () => node.querySelector('[aria-label="Fermer la fenêtre"]').click())
+    expect(m.calls.some(c => c.name === 'encheck_fiche_planning_affecter')).toBe(false)
+    expect(addTeamMembers).not.toHaveBeenCalled()
+    await click('Enregistrer')
+    expect(m.inserted.length).toBe(1)
+    expect(m.calls.find(c => c.name === 'encheck_fiche_planning_affecter')?.args).toMatchObject({ p_employee: 'p-new', p_modele: 'm1' })
+    expect(addTeamMembers).toHaveBeenCalledWith('t1', ['p-new'])
+    expect(close).toHaveBeenCalled()
+  })
+  it('signale une attribution d’équipe échouée sans recréer la personne', async () => {
+    vi.stubGlobal('crypto', { subtle: { digest: async () => new Uint8Array([1, 2]).buffer } })
+    localStorage.setItem('admin', JSON.stringify({ role: 'super_admin' }))
+    vi.mocked(getTeams).mockResolvedValue({ data: [{ id: 't1', name: 'Atelier' }], error: null })
+    vi.mocked(addTeamMembers).mockResolvedValueOnce({ data: null, error: new Error('refus') })
+    const close = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={close} />))
+    await act(async () => { change(node.querySelector('[placeholder="Ex: Hippo"]'), 'Awa'); change(node.querySelector('[placeholder="Ex: BIYOKILA"]'), 'Test'); change(node.querySelector('input[type="password"]'), '1234') })
+    await click('État civil & CNPS')
+    await act(async () => change([...node.querySelectorAll('select')].find(el => [...el.options].some(o => o.value === 'F')), 'F'))
+    await click('Poste & Contrat')
+    await act(async () => change(node.querySelector('#contrat-type-poste'), 'CDI'))
+    await click('Gérer les équipes')
+    await act(async () => node.querySelector('.fiche-equipes-brouillon input').click())
+    await act(async () => node.querySelector('[aria-label="Fermer la fenêtre"]').click())
+    await click('Enregistrer')
+    expect(m.inserted).toHaveLength(1)
+    expect(addTeamMembers).toHaveBeenCalledWith('t1', ['p-new'])
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('La fiche est créée, mais une équipe'), expect.any(Object))
+    expect(close).toHaveBeenCalled()
+  })
+  it('ne permet pas de modifier le planning depuis une fiche en lecture seule', async () => {
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} canEdit={false} onClose={vi.fn()} />))
+    await click('Poste & Contrat'); await click('Consulter le planning')
+    expect(node.querySelector('[aria-label="Planning de la personne"]').textContent).toContain('Vous ne disposez pas du droit')
+    expect(node.querySelector('#fiche-mode-horaire')).toBeNull()
+    expect(m.calls.some(c => c.name === 'encheck_fiche_planning_affecter')).toBe(false)
   })
   it('ne choisit pas de CDI par défaut lors de la création', async () => {
     await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={vi.fn()} onSaved={vi.fn()} />))
