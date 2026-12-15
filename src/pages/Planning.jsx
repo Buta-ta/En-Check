@@ -1,3 +1,4 @@
+import PlanningVisibilityControls from '../components/PlanningVisibilityControls';
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import VoyantCloche from '../components/VoyantCloche'
 import { classesVoyant } from '../utils/voyantCloche'
@@ -403,6 +404,8 @@ export default function Planning() {
   // Vues En-Check : "semaine" (défaut) | "mois" | "jour" | "demandes"
   const [planningView, setPlanningView] = useState("semaine");
   const [dockOpen, setDockOpen] = useState(true);
+  const [modelesMasques, setModelesMasques] = useState(false);
+  const [filtresMasques, setFiltresMasques] = useState(false);
   // État plié / déplié de chaque équipe, sauvegardé d'une visite à l'autre
   const [collapsedGroups, setCollapsedGroups] = useState(() =>
     readStorage(COLLAPSED_GROUPS_STORAGE_KEY, {})
@@ -3739,8 +3742,15 @@ export default function Planning() {
           </div>
         )}
 
+        <PlanningVisibilityControls
+          modelesMasques={modelesMasques}
+          filtresMasques={filtresMasques}
+          onModelesChange={setModelesMasques}
+          onFiltresChange={setFiltresMasques}
+        />
+
         {/* 1. DOCK DRAG & DROP : "▾ Modèles à glisser-déposer (Drag & Drop)" */}
-        <section className="sk-dock-panel" aria-label="Modèles à glisser-déposer">
+        <section id="sk-planning-modeles" hidden={modelesMasques} className="sk-dock-panel" aria-label="Modèles à glisser-déposer">
           <div className="sk-dock-header">
             <button
               type="button"
@@ -3936,6 +3946,8 @@ export default function Planning() {
 
         {/* BARRE DE FOCUS + LÉGENDE DES COULEURS — pliable */}
         <section
+          id="sk-planning-filtres"
+          hidden={filtresMasques}
           className={`sk-focus-bar${legendeOuverte ? " is-ouverte" : " is-repliee"}`}
           aria-label="Filtre d'affichage et légende"
         >
