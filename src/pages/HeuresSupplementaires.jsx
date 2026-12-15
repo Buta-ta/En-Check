@@ -40,7 +40,6 @@ import {
   enregistrerTaux,
 } from '../services/tauxHeuresComplementairesService'
 import {
-  alerterHeuresEnAttente,
   demanderChangementFondement,
   actesDeChangementFondement,
   appliquerEtNotifier,
@@ -1348,37 +1347,8 @@ export default function HeuresSupplementaires() {
     [overtimeData, entreprises, heuresContractuellesParEmploye, tauxActuel],
   )
 
-  /*  🔔 ROUND 199 — L'ALERTE « HEURES EN ATTENTE » A ENFIN UN ÉMETTEUR.
-      ⚠️ AVANT CE BLOC, le type `heures_complementaires_en_attente` existait en
-         base sans que personne ne le produise : la dette était visible sur le
-         bulletin du salarié et dans l'encadré, mais l'employeur n'en était
-         prévenu nulle part. Une dette qu'on ne découvre qu'en cherchant n'est
-         pas signalée, elle est disponible.
-
-      ⚠️ PLACÉ APRÈS LE `useMemo` DU CONSTAT, ET C'EST UN DÉFAUT CORRIGÉ.
-         Une première version le mettait plus haut dans le fichier : l'effet
-         s'exécutait au rendu, avant que la constante qu'il lit n'existe, et
-         la page levait une erreur de portée. Le hoisting ne s'applique pas
-         aux `const` de bloc.
-
-      ⚠️ LA DÉCISION N'EST PAS PRISE ICI. `alerterHeuresEnAttente` porte les
-         trois garde-fous (seuil, mémoire, empreinte). Cet effet se déclenche à
-         chaque rendu : c'est bien la décision qui empêche le bruit, pas le
-         fait qu'on l'appelle rarement.
-
-      ⚠️ ON NE BLOQUE PAS L'ÉCRAN SUR CET ENVOI : un échec d'alerte ne doit
-         pas empêcher de consulter ses heures. */
-  useEffect(() => {
-    if (!entrepriseActiveId || notificationsDisponibles !== true) return
-    const heures = constatComplementaires?.total?.heuresComplementaires || 0
-    if (!(heures > 0)) return
-    alerterHeuresEnAttente({
-      entrepriseId: entrepriseActiveId,
-      heures,
-      periode: dates?.[0] ? String(dates[0]).slice(0, 7) : null,
-      notificationsExistantes: notifications,
-    }).catch(() => { /* une alerte qui échoue ne casse pas l'écran */ })
-  }, [entrepriseActiveId, constatComplementaires, notifications, notificationsDisponibles, dates])
+  // Les alertes d'heures sont générées par le traitement serveur. Le total
+  // affiché ici n'est ni une preuve de dette ni une source fiable de dépôt.
 
   return (
     <CoqueAdmin

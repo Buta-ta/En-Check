@@ -72,6 +72,14 @@
 
 .cloche-pastille.est-urgente { background: var(--cloche-rouge); }
 
+.cloche-etat-heures {
+  margin: 0;
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  color: var(--cloche-texte);
+  font-size: var(--charte-taille-corps);
+  border-bottom: 1px solid var(--cloche-ligne);
+}
+
 /* ── le panneau ── */
 .cloche-panneau {
   position: absolute;

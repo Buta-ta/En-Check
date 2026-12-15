@@ -29,3 +29,11 @@ it('une réponse non structurée ne devient jamais une liste vide confirmée', a
   rpc.mockResolvedValueOnce({ data: [], error: null })
   expect(await notificationsNonLues({ entrepriseId: 'a' })).toMatchObject({ ok: true, notifications: [] })
 })
+
+it('une ligne sans identifiant ne devient pas une notification ignorée', async () => {
+  const { notificationsNonLues } = await import('../notificationsEntrepriseService')
+  for (const data of [[null], [{}], [{ id: '' }], [{ id: 42 }]]) {
+    rpc.mockResolvedValueOnce({ data, error: null })
+    expect(await notificationsNonLues({ entrepriseId: 'a' })).toMatchObject({ ok: false })
+  }
+})

@@ -35,7 +35,7 @@
 //    qui l'a ouverte, dans la limite du seuil d'appariement de l'entreprise.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { SEUILS_PAR_DEFAUT, filtrerPointagesPayables } from './seuilsPointage'
+import { SEUILS_PAR_DEFAUT, filtrerPointagesPayables } from '../lib/seuilsPointagePurs'
 
 /**
  * Le seuil d'appariement effectif, en heures.

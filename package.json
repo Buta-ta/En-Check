@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "charte": "node scripts/charte-check.mjs",
-    "charte:ci": "node scripts/charte-check.mjs --json"
+    "charte:ci": "node scripts/charte-check.mjs --json",
+    "build:notifications-heures": "esbuild src/lib/handlerNotificationsHeures.js --bundle --platform=neutral --format=esm --target=es2022 --outfile=supabase/functions/notifications-heures/traitement.generated.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.87.3",
@@ -46,6 +47,7 @@
     "jsdom": "^26.1.0",
     "vite": "^7.3.6",
     "vite-plugin-pwa": "^1.2.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "esbuild": "^0.27.1"
   }
 }

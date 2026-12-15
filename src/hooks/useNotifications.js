@@ -71,8 +71,6 @@ export default function useNotifications(admin) {
 
   const intervalRef = useRef(null)
   const titleIntervalRef = useRef(null)
-  const isFetchingRef = useRef(false)
-  const lastFetchParamsRef = useRef(null)
   const abortControllerRef = useRef(null)
 
   const log = (...args) => {
@@ -91,12 +89,6 @@ export default function useNotifications(admin) {
     admin?.enterprise_id,
     admin?.selectedEnterprise?.id
   ])
-
-  // ✅ Créer une clé stable pour la comparaison
-  const paramsKey = useMemo(() => 
-    JSON.stringify(adminParams),
-    [adminParams]
-  )
 
   const updateDocumentTitle = useCallback((count, hasHighPrio) => {
     if (count > 0) {
@@ -269,29 +261,14 @@ export default function useNotifications(admin) {
       return
     }
 
-    // Vérifier si déjà en cours
-    if (isFetchingRef.current) {
-      log('⏭️ Fetch déjà en cours, skip')
-      return
-    }
+    // Un polling ne doit pas sauter indéfiniment parce que le périmètre est
+    // inchangé. Une seule requête active par montage ; une requête annulée par
+    // changement de périmètre ne bloque pas la suivante.
+    if (abortControllerRef.current && !abortControllerRef.current.signal.aborted) return
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+    const signal = controller.signal
 
-    // Vérifier si les paramètres ont changé
-    if (lastFetchParamsRef.current === paramsKey) {
-      log('⏭️ Mêmes paramètres, skip')
-      return
-    }
-
-    // Annuler la requête précédente si elle existe
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort()
-    }
-
-    // Créer un nouveau controller
-    abortControllerRef.current = new AbortController()
-    const signal = abortControllerRef.current.signal
-
-    isFetchingRef.current = true
-    lastFetchParamsRef.current = paramsKey
     setLoading(true)
 
     try {
@@ -379,7 +356,7 @@ export default function useNotifications(admin) {
           log('alertes du serveur:', (alertes || []).length, '→', agregerAlertesParGravite(alertes).length, 'ligne(s) agrégée(s)')
 
           // ③ l'envoi sur le téléphone
-          await pousserSurLeTelephone(alertes || [], GRAVITE_SEVERITE)
+          if (!signal.aborted) await pousserSurLeTelephone(alertes || [], GRAVITE_SEVERITE)
         } catch (e) {
           if (e?.name !== 'AbortError') log('⚠️ alertes serveur indisponibles:', e?.message)
         }
@@ -829,18 +806,9 @@ export default function useNotifications(admin) {
       log('newUnreadCount:', newUnreadCount, '· newActionCount:', newActionCount)
       log('hasHighPrio:', hasHighPrio)
 
-      // ✅ Utiliser setState avec fonction pour éviter re-renders inutiles
-      setNotifications(prev => {
-        const prevKeys = prev.map(n => n.key).sort().join(',')
-        const newKeys = enriched.map(n => n.key).sort().join(',')
-        
-        if (prevKeys === newKeys) {
-          log('🔄 Même contenu, skip update')
-          return prev
-        }
-        
-        return enriched
-      })
+      // Les clés peuvent rester identiques alors que le titre, le nombre ou
+      // le statut de lecture ont changé entre deux relevés.
+      setNotifications(enriched)
 
       setUnreadCount(newUnreadCount)
       setActionCount(newActionCount)
@@ -857,14 +825,22 @@ export default function useNotifications(admin) {
         console.error('❌ Erreur chargement notifications:', error)
       }
     } finally {
-      isFetchingRef.current = false
-      setLoading(false)
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null
+        setLoading(false)
+      }
     }
-  }, [paramsKey, adminParams, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle])
+  }, [adminParams, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle, pousserSurLeTelephone])
 
   // ✅ Effect principal - dépendances minimales
   useEffect(() => {
+    // Ne pas garder les lignes du périmètre précédent pendant la relève ou
+    // après déconnexion.
+    setNotifications([])
+    setUnreadCount(0)
+    setActionCount(0)
     if (!adminParams.id) {
+      setLoading(false)
       log('⚠️ Pas d\'admin, skip')
       return
     }
@@ -892,8 +868,6 @@ export default function useNotifications(admin) {
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && adminParams.id) {
-        // Forcer un refresh
-        lastFetchParamsRef.current = null
         fetchNotifications()
       }
     }
@@ -912,7 +886,6 @@ export default function useNotifications(admin) {
     markAsRead,
     markAllAsRead,
     refresh: useCallback(() => {
-      lastFetchParamsRef.current = null
       fetchNotifications()
     }, [fetchNotifications]),
     hasHighPriority: notifications.some(n => n.actionnable && n.priority === 'high'),
