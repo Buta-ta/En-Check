@@ -35,6 +35,8 @@ Règles :
 | DÉR-08 | — | `src/components/EnCheckBrandMark.jsx` (plaque de la marque) | Un disque de fond (`--charte-surface`, rayon 61,5) derrière la marque sur les quatre emplacements à fond espresso | Le boîtier de la tablette est en encre : sur la barre espresso, la marque tombe à **1,04:1** et disparaît. Un logo se doit d'être lisible partout ; le disque est le plus petit fond qui règle ça, et il ne s'allume que là (propriété `plaque`) | 08/12/2026 | Quand la barre latérale passera au sable, ou si la charte admet une version inversée de la marque |
 | DÉR-09 | — | `src/components/EnCheckBrandMark.jsx` (traits de l'empreinte) | L'empreinte de la maquette est un dessin au trait à cinq fils ; la marque n'en garde que **trois arcs**, et la coche est en encre au lieu d'être à cheval sur le cadre | À 22–24 px, cinq fils d'argile se referment en pâté et la marque devient une tache (vérifié au rendu, planche `docs/captures/logo/essai-g-3vs2.png`). Trois arcs gardent le blanc entre eux. La coche en encre tient 14,27:1 ; en argile sur sable, 3,64:1 | 08/12/2026 | À la première refonte de la marque, si une version « détaillée » pour le grand format est demandée |
 
+| DÉR-10 | — | `src/pages/HeuresSupplementaires.jsx` et `src/components/EnTeteBento.css` (en-tête sombre) | C7 / D-009 : feutre vert seul lorsque les notifications sont toutes lues ; clignotement continu demandé | Le fondateur a choisi explicitement le vert sans texte visible après présentation de l'option textuelle ; une annonce accessible non visible est conservée, mais ne remplace pas un mot visible | 08/12/2026 | Prochaine rétro de l'en-tête ou décision contraire du fondateur |
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |

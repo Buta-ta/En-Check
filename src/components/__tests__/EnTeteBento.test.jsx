@@ -165,13 +165,13 @@ it('⚠️ l’écran ne passe plus de rubrique ni d’étape au composant', () 
 it('relie les notifications non lues au bandeau, sans action de lecture', () => {
   const props = { titre: 'X', sous: { modules: 'Heures supplémentaires' } }
   expect(rendre(props)).not.toContain('à lire')
-  const html = rendre({ ...props, notifications: 1 })
+  const html = rendre({ ...props, notifications: 1, notificationsDisponibles: true })
   expect(html).toContain('1 notification à lire')
   expect(html).toContain('href="#notifications-heures"')
   expect(html).toContain('eb-cadre--notifications')
-  expect(rendre({ ...props, notifications: 2 })).toContain('2 notifications à lire')
-  expect(rendre({ ...props, notifications: 50 })).toContain('Au moins 50 notifications à lire')
-  expect(rendre({ ...props, notificationsIndisponibles: true })).toContain('Notifications indisponibles')
+  expect(rendre({ ...props, notifications: 2, notificationsDisponibles: true })).toContain('2 notifications à lire')
+  expect(rendre({ ...props, notifications: 50, notificationsDisponibles: true })).toContain('Au moins 50 notifications à lire')
+  expect(rendre({ ...props, notificationsDisponibles: false })).toContain('Notifications indisponibles')
 })
 
 it('en sombre, les surfaces et le double feutre restent contrastés ; le mouvement peut être désactivé', () => {
@@ -180,5 +180,25 @@ it('en sombre, les surfaces et le double feutre restent contrastés ; le mouveme
   expect(css).toContain('background: var(--charte-surface2)')
   expect(css).toContain("[data-theme='dark'] .eb-feutre::after { background: var(--charte-espresso)")
   expect(css).toContain('prefers-reduced-motion: reduce')
-  expect(css).toContain('stroke: var(--charte-erreur)')
+  expect(css).toContain('--eb-couleur-feutre: var(--charte-erreur)')
+  expect(css).toContain('--eb-couleur-feutre: var(--charte-succes)')
+  expect(css).not.toContain('eb-parcours')
+  expect(css).not.toContain('eb-lumiere')
+})
+
+
+it('le vert ne s’allume que pour une liste vide confirmée, jamais pour un état inconnu', () => {
+  const props = { titre: 'X', sous: { modules: 'Heures supplémentaires' } }
+  const inconnu = rendre(props)
+  expect(inconnu).not.toContain('eb-cadre--aucune-notification')
+  expect(inconnu).not.toContain('eb-cadre--notifications')
+  const indisponible = rendre({ ...props, notificationsDisponibles: false })
+  expect(indisponible).not.toContain('eb-cadre--aucune-notification')
+  expect(indisponible).toContain('Notifications indisponibles')
+  const vide = rendre({ ...props, notificationsDisponibles: true })
+  expect(vide).toContain('eb-cadre--aucune-notification')
+  expect(vide).toContain('eb-annonce-lecteur')
+  expect(vide).toContain('Aucune notification à lire')
+  expect(vide).not.toContain('href="#notifications-heures"')
+  expect(vide).not.toContain('eb-lumiere')
 })
