@@ -1,0 +1,40 @@
+/* Scène unique approuvée, conservée en entier en 3:2 au repos.
+   Le fond animé et la carte sont ceux d'Employés. La caméra reste locale
+   à Pauses : pas les anciens cadrages destinés au mur du Planning. */
+.emp-loading-stage.pauses-depointage-scene {
+  aspect-ratio: 3 / 2;
+}
+
+.emp-loading-stage.pauses-depointage-scene[data-artwork='page-scene-illustration'] .emp-loading-approved {
+  transform: none;
+  scale: 1;
+  transform-origin: 50% 50%;
+  transition: none;
+  animation: pauses-depointage-zoom 2.2s ease-in-out infinite;
+}
+
+/* Ensemble → salariée et tablette → collègues en attente → ensemble.
+   Aucun personnage ajouté par-dessus l'illustration, aucun décor remplacé. */
+@keyframes pauses-depointage-zoom {
+  0%, 100% { transform: scale(1); transform-origin: 50% 50%; }
+  30% { transform: scale(1.45); transform-origin: 90% 42%; }
+  65% { transform: scale(1.35); transform-origin: 28% 40%; }
+}
+
+.emp-loading-stage.pauses-depointage-scene[data-artwork='page-scene-illustration'].est-pret .emp-loading-approved {
+  animation: none;
+  transform: none;
+}
+
+/* Ne pas superposer le balayage lumineux de la scène Planning. */
+.emp-loading-stage.pauses-depointage-scene[data-artwork='page-scene-illustration']::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emp-loading-stage.pauses-depointage-scene[data-artwork='page-scene-illustration'] .emp-loading-approved {
+    animation: none;
+    transform: none;
+    scale: 1;
+  }
+}

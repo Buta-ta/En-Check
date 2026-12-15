@@ -5857,7 +5857,7 @@ export default function Planning() {
                               confirmation, elle, est déjà une fenêtre du système. */}
                           <button
                             type="button"
-                            className="sk-demande-action is-dossier"
+                            className="sk-demande-action is-suppression"
                             onClick={() => confirmDeleteRequest(req)}
                           >
                             <Trash2 size={14} aria-hidden="true" />

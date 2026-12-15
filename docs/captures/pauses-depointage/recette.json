@@ -1,0 +1,217 @@
+{
+  "scope": "Vrai composant de chargement Pauses et CSS partagés ; montage isolé sans données ni authentification.",
+  "results": [
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "reduced": false,
+      "ready": false,
+      "broken": false,
+      "overflow": false,
+      "image": {
+        "width": 1536,
+        "height": 1024
+      },
+      "ratio": 1.5067750677506775,
+      "animation": "pauses-depointage-zoom",
+      "transform": "matrix(1, 0, 0, 1, 0, 0)",
+      "map": true,
+      "mapAnimations": [
+        "emp-carte-terres",
+        "emp-carte-respiration",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes"
+      ],
+      "errors": [],
+      "skip": true
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "reduced": false,
+      "ready": false,
+      "broken": false,
+      "overflow": false,
+      "image": {
+        "width": 1536,
+        "height": 1024
+      },
+      "ratio": 1.5067750677506775,
+      "animation": "pauses-depointage-zoom",
+      "transform": "matrix(1.00908, 0, 0, 1.00908, 0, 0)",
+      "map": true,
+      "mapAnimations": [
+        "emp-carte-terres",
+        "emp-carte-respiration",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes"
+      ],
+      "errors": [],
+      "skip": true
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "reduced": false,
+      "ready": false,
+      "broken": false,
+      "overflow": false,
+      "image": {
+        "width": 1536,
+        "height": 1024
+      },
+      "ratio": 1.5128205128205128,
+      "animation": "pauses-depointage-zoom",
+      "transform": "matrix(1.02079, 0, 0, 1.02079, 0, 0)",
+      "map": true,
+      "mapAnimations": [
+        "emp-carte-terres",
+        "emp-carte-respiration",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes"
+      ],
+      "errors": [],
+      "skip": true
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "height": 740,
+      "reduced": false,
+      "ready": false,
+      "broken": false,
+      "overflow": false,
+      "image": {
+        "width": 1536,
+        "height": 1024
+      },
+      "ratio": 1.518716577540107,
+      "animation": "pauses-depointage-zoom",
+      "transform": "matrix(1.00908, 0, 0, 1.00908, 0, 0)",
+      "map": true,
+      "mapAnimations": [
+        "emp-carte-terres",
+        "emp-carte-respiration",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes"
+      ],
+      "errors": [],
+      "skip": true
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "reduced": true,
+      "ready": false,
+      "broken": false,
+      "overflow": false,
+      "image": {
+        "width": 1536,
+        "height": 1024
+      },
+      "ratio": 1.5067750677506775,
+      "animation": "none",
+      "transform": "none",
+      "map": true,
+      "mapAnimations": [
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "errors": [],
+      "skip": true
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "reduced": false,
+      "ready": true,
+      "broken": false,
+      "overflow": false,
+      "image": {
+        "width": 1536,
+        "height": 1024
+      },
+      "ratio": 1.5067750677506775,
+      "animation": "none",
+      "transform": "none",
+      "map": true,
+      "mapAnimations": [
+        "emp-carte-terres",
+        "emp-carte-respiration",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes"
+      ],
+      "errors": [],
+      "skip": true
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "reduced": false,
+      "ready": false,
+      "broken": true,
+      "overflow": false,
+      "image": null,
+      "ratio": null,
+      "map": true,
+      "mapAnimations": [
+        "emp-carte-terres",
+        "emp-carte-respiration",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes",
+        "emp-carte-ondes"
+      ],
+      "errors": [],
+      "skip": true
+    }
+  ]
+}
