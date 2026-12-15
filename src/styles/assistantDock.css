@@ -1,4 +1,4 @@
-/* Assistant En-Check — Afro-Tech Kente & Adinkra Chat Dock & Modal (Dark & Light Mode) */
+/* Assistant En-Check — région intégrée, sans modale ni voile. */
 
 .ec-assistant-panel {
   --ec-bg: #17120e;
@@ -162,32 +162,22 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
   border-color: var(--ec-copper);
 }
 
-/* Panneau de conversation principal */
+/* Inline region: no modal, backdrop, fixed positioning or page lock. */
 .ec-assistant-panel {
-  position: fixed;
-  inset: auto 0 calc(16px + env(safe-area-inset-bottom, 0px) + var(--ec-assistant-keyboard-offset, 0px));
-  width: min(780px, calc(100% - 24px));
-  max-width: none;
-  max-height: calc(var(--ec-assistant-viewport-height, 100dvh) * 0.86);
-  margin: 0 auto;
-  padding: 0;
-  overflow: hidden;
-  color: var(--ec-ink);
-  border: 1.5px solid var(--ec-line);
-  border-radius: 22px;
-  background: var(--ec-bg);
-  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58);
-}
-
-.ec-assistant-panel[open] {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  margin: 12px 0;
+  padding: 0;
+  color: var(--ec-ink);
+  border: 1px solid var(--ec-line);
+  border-radius: 8px;
+  background: var(--ec-surface);
 }
-
-.ec-assistant-panel::backdrop {
-  background: rgba(12, 9, 7, 0.62);
-  backdrop-filter: blur(5px);
-}
+.ec-assistant-panel[hidden],
+.ec-assistant-content[hidden],
+.ec-assistant-panel-form[hidden] { display: none; }
 
 .ec-assistant-panel-header {
   display: flex;
@@ -650,18 +640,84 @@ body[data-theme="light"] .ec-assistant-panel:not([data-theme="dark"]) {
   background: var(--ec-surface);
 }
 
-@media (max-width: 640px) {
-  .ec-assistant-panel {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ec-assistant-keyboard-offset, 0px));
-    width: calc(100% - 12px);
-    max-height: calc(var(--ec-assistant-viewport-height, 100dvh) * 0.9);
-    border-radius: 20px 20px 0 0;
-  }
-  .ec-assistant-panel-header .ec-assistant-new span {
-    font-size: 11px;
-  }
-}
-
 @media print {
   .ec-assistant-panel { display: none !important; }
+}
+
+/* Compact first: one field, no welcome card or expanded help at rest. */
+.ec-assistant-integrated .ec-assistant-panel-form {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  min-width: 0;
+}
+.ec-assistant-integrated .ec-assistant-panel-form input { min-width: 0; font-size: 14px; }
+.ec-assistant-integrated .ec-brand-search { min-width: 32px; min-height: 36px; }
+.ec-assistant-integrated .ec-assistant-close,
+.ec-assistant-integrated .ec-assistant-send,
+.ec-assistant-integrated .ec-assistant-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--charte-bordure);
+  border-radius: 6px;
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: none;
+}
+.ec-assistant-integrated button:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+.ec-assistant-integrated.is-expanded .ec-assistant-content {
+  max-height: min(400px, 45dvh);
+  overflow: auto;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.ec-assistant-integrated.is-expanded .ec-assistant-panel-form { border-top: 1px solid var(--charte-bordure); }
+.ec-assistant-integrated .ec-assistant-panel-header { padding: 8px 12px; gap: 8px; }
+.ec-assistant-integrated .ec-assistant-panel-header h2 { font-size: 14px; }
+.ec-assistant-integrated .ec-assistant-new {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--charte-bordure);
+  border-radius: 6px;
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: none;
+  font-size: 11px;
+}
+.ec-assistant-side-slot .ec-assistant-integrated { margin-top: 0; }
+.ec-assistant-side-slot .ec-assistant-content { max-height: calc(100dvh - 220px); }
+@media (max-width: 640px) {
+  .ec-assistant-integrated .ec-assistant-panel-form { gap: 4px; padding: 4px; }
+  .ec-assistant-integrated .ec-assistant-panel-form input { font-size: 16px; padding: 8px 0; }
+  .ec-assistant-integrated .ec-assistant-panel-form > .ec-brand-search { display: none; }
+  .ec-assistant-integrated .ec-assistant-panel-header { padding: 8px; }
+}
+.ec-assistant-integrated .ec-assistant-panel-form[hidden] { display: none; }
+
+.ec-assistant-integrated .ec-assistant-panel-form input {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+.ec-assistant-integrated .ec-assistant-panel-form:focus-within {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 0;
+  box-shadow: none;
+}
+@media (max-width: 820px) {
+  .ec-assistant-integrated .ec-assistant-panel-form input { scroll-margin-block: 100px; }
 }

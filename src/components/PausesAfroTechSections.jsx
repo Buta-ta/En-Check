@@ -1,3 +1,4 @@
+import AssistantSearchSlot from './AssistantSearchSlot'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -160,7 +161,7 @@ export function PausesCulturalHero({
   }
 
   return (
-    <header className="pauses-v2-hero-bogolan" data-cultural-motif="bogolan" aria-label="En-tête Pauses En-Check">
+    <><header className="pauses-v2-hero-bogolan" data-cultural-motif="bogolan" aria-label="En-tête Pauses En-Check">
       <div className="pauses-v2-planche">
       <div className="pauses-v2-topbar">
         {/*  ═══ L'ENSEIGNE (25/11, maquette B) ═══
@@ -384,7 +385,7 @@ export function PausesCulturalHero({
         </div>
         </div>
       </div>
-    </header>
+    </header><AssistantSearchSlot /></>
   )
 }
 

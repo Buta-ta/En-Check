@@ -1,3 +1,4 @@
+import AssistantSearchSlot from './AssistantSearchSlot'
 import { ArrowRight, Building2, CalendarDays, CalendarClock, FileText, Globe2 } from 'lucide-react'
 import './JoursFeriesInfo.css'
 
@@ -5,7 +6,7 @@ import './JoursFeriesInfo.css'
 export default function JoursFeriesInfo({ enterpriseName, countryName, year, next, loading, error, ready, onCountry }) {
   const placeholder = loading ? 'Chargement…' : error ? 'Indisponible' : 'À sélectionner'
   const nextDate = next ? new Date(`${next.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : null
-  return <div className="jfr-info-slot"><section className="jfr-info" data-cultural-motif="bogolan" aria-label="Informations du calendrier de l’entreprise" aria-busy={loading}>
+  return <><div className="jfr-info-slot"><section className="jfr-info" data-cultural-motif="bogolan" aria-label="Informations du calendrier de l’entreprise" aria-busy={loading}>
     <div className="jfr-info-paper">
       <div className="jfr-info-main">
         <div className="jfr-info-brand"><span className="jfr-info-seal" aria-hidden="true"><CalendarDays size={36} strokeWidth={1.5} /></span>
@@ -21,5 +22,5 @@ export default function JoursFeriesInfo({ enterpriseName, countryName, year, nex
       <footer className="jfr-info-footer"><p><FileText aria-hidden="true" size={20} /><span>Fériés du pays et jours ajoutés par votre entreprise</span></p>
         <button type="button" onClick={onCountry} disabled={!ready}>Voir la fiche pays <ArrowRight aria-hidden="true" size={18} /></button></footer>
     </div>
-  </section></div>
+  </section></div><AssistantSearchSlot /></>
 }

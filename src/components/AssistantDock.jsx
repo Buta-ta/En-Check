@@ -1,16 +1,14 @@
-import PageCulturalBand from './PageCulturalBand'
 import { readAssistantContext } from '../services/assistantContext'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUp, RotateCcw, X } from 'lucide-react'
+import { ArrowUp, ChevronDown, MessageSquare, RotateCcw, X } from 'lucide-react'
 import { searchSpotlight } from '../services/spotlightService'
 import { supabase } from '../lib/supabase'
 import AssistantAnswer from './AssistantAnswer'
 import AssistantStatus from './AssistantStatus'
 import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import { useAssistantSearchAccess } from '../hooks/useAssistantSearchAccess'
-import { WovenKenteBadgeSvg } from './AfroCulturalSvg'
 import { answerPublicChat, publicMessages, CHAT_ERRORS } from '../services/assistantChat'
 import {
   conversationalRequest,
@@ -77,6 +75,11 @@ export default function AssistantDock() {
   const [localOpened, setLocalOpened] = useState(false)
   const opened = access ? access.opened : localOpened
   const setOpened = access ? access.setOpened : setLocalOpened
+  const [localExpanded, setLocalExpanded] = useState(false)
+  const expanded = access ? access.expanded : localExpanded
+  const setExpanded = access ? access.setExpanded : setLocalExpanded
+  const target = access?.side ? access.sideHost : access?.inlineHost
+  const [focusRequest, setFocusRequest] = useState(0)
   const [scanning, setScanning] = useState(false)
   const stopScanning = useCallback(() => setScanning(false), [])
   const receiveScan = useCallback(value => {
@@ -91,7 +94,7 @@ export default function AssistantDock() {
     chatAbort.current?.abort()
     setMessage('Badge lu. Envoyez la recherche pour consulter les résultats.')
   }, [])
-  const dialog = useRef(null)
+  const panelRef = useRef(null)
   const panelInput = useRef(null)
   const launcher = useRef(null)
   const resultsArea = useRef(null)
@@ -104,6 +107,7 @@ export default function AssistantDock() {
 
   const clearConversation = useCallback(() => {
     setDraft('')
+    setExpanded(false)
     activeScope.current = null
     setActivation(null)
     activated.current = false
@@ -119,7 +123,7 @@ export default function AssistantDock() {
     setBusy(false)
     setResults([])
     setMessage('')
-  }, [])
+  }, [setExpanded])
 
   // Hiding is not deleting. Sensitive state still expires/resets on scope changes.
   const close = useCallback(() => {
@@ -127,7 +131,6 @@ export default function AssistantDock() {
     requestId.current++
     setBusy(false)
     setScanning(false)
-    dialog.current?.close()
     setOpened(false)
     restoreFocus.current = true
   }, [setOpened])
@@ -140,14 +143,13 @@ export default function AssistantDock() {
     activeScope.current = scope
     setContext(admin)
     setOpened(true)
-    if (!dialog.current?.open) dialog.current?.showModal()
-    panelInput.current?.focus()
+    setFocusRequest(n => n + 1)
     return admin
   }, [clearConversation, setOpened])
 
   const hasBlockingModal = useCallback(() => {
     return [...document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]')]
-      .some(node => node !== dialog.current && !dialog.current?.contains(node) &&
+      .some(node => node !== panelRef.current && !panelRef.current?.contains(node) &&
         !node.closest('[hidden], [aria-hidden="true"]') &&
         getComputedStyle(node).display !== 'none' && getComputedStyle(node).visibility !== 'hidden')
   }, [])
@@ -193,8 +195,8 @@ export default function AssistantDock() {
     chatAbort.current?.abort()
     // No query/history survives a change of route or enterprise context.
     requestId.current++
-    dialog.current?.close()
     setOpened(false)
+    setExpanded(false)
     setBusy(false)
     setDraft('')
     setLastQuestion('')
@@ -208,7 +210,7 @@ export default function AssistantDock() {
     // Compatibility for old hub bookmarks; dashboard remains Auth-protected.
     if (new URLSearchParams(location.search).get('assistant') === '1') open()
     return invalidateRequests
-  }, [location.pathname, location.search, open, setOpened, invalidateRequests])
+  }, [location.pathname, location.search, open, setOpened, setExpanded, invalidateRequests])
 
   useEffect(() => {
     const onKey = event => {
@@ -216,33 +218,24 @@ export default function AssistantDock() {
         // Do not steal focus from another modal or a pointage validation.
         if (hasBlockingModal()) return
         event.preventDefault()
-        if (dialog.current?.open) { panelInput.current?.focus(); return }
+        if (opened) { panelInput.current?.focus(); return }
         launcher.current = document.activeElement
         open()
+      } else if (event.key === 'Escape' && opened && panelRef.current?.contains(document.activeElement) && !hasBlockingModal()) {
+        event.preventDefault()
+        if (scanning) stopScanning()
+        else close()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [hasBlockingModal, open])
+  }, [hasBlockingModal, open, opened, scanning, stopScanning, close])
 
-  useEffect(() => {
-    const viewport = window.visualViewport
-    const panel = dialog.current
-    if (!opened || !viewport || !panel) return
-    const resize = () => {
-      panel.style.setProperty('--ec-assistant-viewport-height', `${viewport.height}px`)
-      panel.style.setProperty('--ec-assistant-keyboard-offset', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`)
-    }
-    resize()
-    viewport.addEventListener('resize', resize)
-    viewport.addEventListener('scroll', resize)
-    return () => {
-      viewport.removeEventListener('resize', resize)
-      viewport.removeEventListener('scroll', resize)
-      panel.style.removeProperty('--ec-assistant-viewport-height')
-      panel.style.removeProperty('--ec-assistant-keyboard-offset')
-    }
-  }, [opened])
+  useLayoutEffect(() => {
+    if (!opened) return
+    panelInput.current?.focus()
+    panelInput.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [opened, focusRequest, target, expanded])
 
   useEffect(() => {
     resultsArea.current?.querySelectorAll('.result-card, .result-card-modern').forEach(card => {
@@ -260,6 +253,7 @@ export default function AssistantDock() {
     if (busy) return
     const original = (followup || draft).trim()
     if (!original) return
+    setExpanded(true)
     const admin = opened ? readAssistantContext() : open()
     const scope = dialogueScope(admin)
     const expired = dialogueSession.current && Date.now() - dialogueSession.current.at >= SESSION_TTL
@@ -442,7 +436,7 @@ export default function AssistantDock() {
     <button type="button" onClick={() => go('/pointages')}>Pointages à vérifier</button>
     <button type="button" onClick={() => go('/planning')}>Ouvrir le planning</button>
     <button type="button" onClick={() => go('/rapports')}>Rapports et exports</button>
-    <button type="button" onClick={() => { requestId.current++; setResults([]); setBusy(false); setScanning(true) }}>Scanner un badge</button>
+    <button type="button" onClick={() => { requestId.current++; setResults([]); setBusy(false); setExpanded(true); setScanning(true) }}>Scanner un badge</button>
   </nav>
 
   function chooseExample(example) {
@@ -457,39 +451,24 @@ export default function AssistantDock() {
     {ASSISTANT_EXAMPLES.map(example => <button type="button" key={example} onClick={() => chooseExample(example)}>{example}<ArrowUp size={14} aria-hidden="true" /></button>)}
   </div>
 
-  return createPortal(<>
-      <dialog id="ec-assistant-panel" ref={dialog} className="ec-assistant-panel" data-theme={theme} aria-labelledby="ec-assistant-title" onCancel={event => { event.preventDefault(); if (scanning) stopScanning(); else close() }} onClick={event => { if (event.target === dialog.current) close() }}>
-        <div className="ec-assistant-weave" aria-hidden="true"><PageCulturalBand pathname={location.pathname} placement="compact"/></div>
-        <header className="ec-assistant-panel-header">
-          <div className="ec-assistant-panel-brand">
-            <WovenKenteBadgeSvg variant={1} size={40} />
-            <EnCheckSearchTrigger size={38} focusOnly />
-            <div>
-              <h2 id="ec-assistant-title">Assistant En-Check</h2>
-              <p>On gère ! · Votre entreprise, en conversation</p>
-            </div>
-          </div>
+  return createPortal(
+      <section id="ec-assistant-panel" ref={panelRef} hidden={!opened}
+        className={`ec-assistant-panel ec-assistant-integrated${expanded ? ' is-expanded' : ''}`}
+        data-theme={theme} aria-label="Recherche intelligente En-Check">
+        {expanded && <header className="ec-assistant-panel-header">
+          <h2 id="ec-assistant-title">Assistant En-Check</h2>
           <div className="ec-assistant-header-actions">
             <button type="button" className="ec-assistant-new" onClick={() => { clearConversation(); open() }}>
-              <RotateCcw size={14} />
-              <span>Nouvelle discussion</span>
+              <RotateCcw size={14} /><span>Nouvelle discussion</span>
             </button>
-            <button type="button" className="ec-assistant-close" onClick={close} aria-label="Fermer l’assistant">
-              <X size={20} />
-            </button>
+            <button type="button" className="ec-assistant-close" onClick={() => { setExpanded(false); setFocusRequest(n => n + 1) }} aria-label="Réduire l’échange"><ChevronDown size={18} /></button>
           </div>
-        </header>
-        <div className="ec-assistant-content" ref={resultsArea} onKeyDown={event => {
+        </header>}
+        <div className="ec-assistant-content" hidden={!expanded} ref={resultsArea} onKeyDown={event => {
           if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.result-card, .result-card-modern')) { event.preventDefault(); event.target.click() }
         }}>
           {scanning ? <Suspense fallback={<p>Ouverture du scanner…</p>}><QRScanner onClose={stopScanning} onScan={receiveScan} /></Suspense> : <>
           <p className="ec-assistant-context">Entreprise : {context?.selectedEnterprise?.name || (context?.enterprise_id ? 'entreprise de votre compte' : 'à sélectionner')}</p>
-          {!lastQuestion && <div className="ec-dialogue-welcome">
-            <span className="ec-dialogue-emblem" aria-hidden="true">✧</span>
-            <h3>Bonjour ! Que souhaitez-vous vérifier ou comprendre aujourd’hui ?</h3>
-            <p>Posez votre question, puis poursuivez naturellement la discussion.</p>
-            <p>Retrouvez cette recherche en cliquant sur le logo En-Check dans la navigation ou avec Ctrl K / ⌘ K.</p>
-          </div>}
           <div className="ec-dialogue-thread" aria-label="Historique de la conversation">
             {thread.map((turn, index) => <div key={index} className="ec-dialogue-turn">
               <div className="ec-dialogue-user">{turn.question}</div>
@@ -522,10 +501,12 @@ export default function AssistantDock() {
           </>}
         </div>
         <form hidden={scanning} className="ec-assistant-form ec-assistant-panel-form" onSubmit={search}>
-          <input ref={panelInput} aria-label="Rechercher dans En-Check" placeholder="Que souhaitez-vous savoir ?" value={draft} maxLength={2000} onChange={e => { requestId.current++; chatAbort.current?.abort(); setActivation(null); setBusy(false); setResults([]); setMessage(''); setDraft(e.target.value) }} autoComplete="off" />
+          <EnCheckSearchTrigger size={24} focusOnly />
+          <input ref={panelInput} aria-label="Rechercher dans En-Check" placeholder="Que souhaitez-vous vérifier ?" value={draft} maxLength={2000} onChange={e => { requestId.current++; chatAbort.current?.abort(); setActivation(null); setBusy(false); setResults([]); setMessage(''); setDraft(e.target.value) }} autoComplete="off" />
+          {!expanded && <button type="button" className="ec-assistant-expand" aria-label="Développer l’échange" aria-expanded={expanded} onClick={() => setExpanded(true)}><MessageSquare size={18} /></button>}
+          <button type="button" className="ec-assistant-close" onClick={close} aria-label="Fermer l’assistant"><X size={18} /></button>
           <button type="submit" className="ec-assistant-send" disabled={busy} aria-label={busy ? "Réponse en préparation" : "Lancer la recherche"}><ArrowUp size={21} /></button>
         </form>
 
-      </dialog>
-    </>, document.body)
+      </section>, target || document.body)
 }

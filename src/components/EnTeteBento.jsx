@@ -1,3 +1,4 @@
+import AssistantSearchSlot from './AssistantSearchSlot'
 // ═══════════════════════════════════════════════════════════════════════════
 //  🧱 L'EN-TÊTE BENTO — le bogolan qui entoure le bloc
 //
@@ -60,7 +61,7 @@ export default function EnTeteBento({
   const Icone = action?.icone || Download
 
   return (
-    <div className={`eb-cadre${notifications > 0 ? ' eb-cadre--notifications' : ''}`}>
+    <><div className={`eb-cadre${notifications > 0 ? ' eb-cadre--notifications' : ''}`}>
       {/* Le trait suit le contour sans recouvrir le tissu ni ajouter d'ombre floue. */}
       <svg className="eb-lumiere" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <rect x="1" y="1" width="98" height="98" pathLength="100" vectorEffect="non-scaling-stroke" />
@@ -171,6 +172,6 @@ export default function EnTeteBento({
           </div>
         )}
       </div>
-    </div>
+    </div><AssistantSearchSlot /></>
   )
 }

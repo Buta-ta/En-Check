@@ -1,3 +1,4 @@
+import AssistantSearchSlot from './AssistantSearchSlot'
 // ═══════════════════════════════════════════════════════════
 // 🎯 PAGE HEADER - AFROFUTURISTE
 // ═══════════════════════════════════════════════════════════
@@ -130,6 +131,7 @@ export default function PageHeader({ title, subtitle, showBackButton = true }) {
         
         <div className="afro-header-glow"></div>
       </header>
+          <AssistantSearchSlot />
     </>
   )
 }

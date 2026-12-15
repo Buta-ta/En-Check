@@ -1,3 +1,4 @@
+import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import PayslipIndicatorStatus from '../components/PayslipIndicatorStatus'
 import useEmployeePayslipIndicators from '../hooks/useEmployeePayslipIndicators'
 // ═══════════════════════════════════════════════════════════
@@ -1610,6 +1611,7 @@ export default function Employes() {
               <span className="empv3-entete-bandeau empv3-entete-bandeau--bas" aria-hidden="true" />
             </header>
           )}
+          <AssistantSearchSlot />
 
           {vueActive === null && (
             <div className="empv3-parcours">

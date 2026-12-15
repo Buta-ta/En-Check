@@ -1,3 +1,4 @@
+import AssistantSearchSlot from './AssistantSearchSlot'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -900,6 +901,7 @@ export default function DashboardExperience({
               </div>
             </div>
           </header>
+          <AssistantSearchSlot />
 
           {/* LE BANDEAU DU BOGOLAN — juste après la barre du haut, pleine
               largeur : la pièce réelle de la page Paie & fiscalité. */}

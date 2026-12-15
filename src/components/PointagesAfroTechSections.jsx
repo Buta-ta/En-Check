@@ -1,3 +1,4 @@
+import AssistantSearchSlot from './AssistantSearchSlot'
 import PageCulturalBand from './PageCulturalBand'
 import PlanningPayslipBadge from './PlanningPayslipBadge'
 import IgnoredExitNotice from './IgnoredExitNotice'
@@ -216,7 +217,7 @@ export function PointagesCulturalHero({
   onShareWhatsApp,
 }) {
   return (
-    <header className="pointages-cultural-hero" aria-label="En-tête Pointages En-Check">
+    <><header className="pointages-cultural-hero" aria-label="En-tête Pointages En-Check">
       <PageCulturalBand pathname="/pointages"/>
       <div className="pointages-cultural-hero-row">
         <div className="pointages-cultural-brand">
@@ -308,7 +309,7 @@ export function PointagesCulturalHero({
           </button>
         </div>
       </div>
-    </header>
+    </header><AssistantSearchSlot /></>
   )
 }
 
