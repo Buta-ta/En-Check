@@ -32,6 +32,25 @@ function countCalendarDays(startStr, endStr) {
   return diff > 0 ? diff : 0
 }
 
+//  ⚖️ 16/12 — LE PLANCHER LÉGAL PILOTE LE CALCUL, PAS SEULEMENT LE COMMENTAIRE.
+//  La fiche pays donne le minimum (Bénin : 2 j ouvrables/mois, art. 158). La loi
+//  est un plancher : une entreprise ne peut pas accorder MOINS, donc un réglage
+//  inférieur est remonté au plancher pour le calcul. Le réglage saisi reste
+//  intact en base et est gardé dans `calculation_details` pour l'écran.
+//  Un pays dont la fiche ne fixe pas de taux : aucun plancher, le réglage tel quel.
+export function plancherLegalConges(codePays) {
+  const regle = codePays ? reglePays(codePays, DOMAINE_CONGES, 'acquisition_mensuelle') : null
+  const valeur = regle ? Number(regle.valeur) : NaN
+  if (!Number.isFinite(valeur)) return null
+  return { mensuel: valeur, article: regle.article || null }
+}
+
+// Taux affiché quand aucun réglage n'est saisi : le plancher de la fiche pays,
+// et seulement à défaut de fiche le standard historique du produit (1,75).
+export function tauxDefautConges(codePays) {
+  return plancherLegalConges(codePays)?.mensuel ?? 1.75
+}
+
 class LeaveBalanceService {
   async getEnterpriseLeaveConfig(enterpriseId) {
     const { data, error } = await db()
@@ -96,7 +115,17 @@ class LeaveBalanceService {
 
     monthsWorked = Math.max(0, monthsWorked)
 
-    const totalAcquiredRaw = monthsWorked * config.leave_days_per_month
+    const { data: entrepriseCongés } = await db()
+      .from('enterprises')
+      .select('country_code')
+      .eq('id', employee.enterprise_id)
+      .maybeSingle()
+    const plancherLegal = plancherLegalConges(entrepriseCongés?.country_code)
+    const tauxConfigure = Number(config.leave_days_per_month)
+    const tauxRemonteAuPlancher = Boolean(plancherLegal && tauxConfigure < plancherLegal.mensuel)
+    const tauxApplique = tauxRemonteAuPlancher ? plancherLegal.mensuel : tauxConfigure
+
+    const totalAcquiredRaw = monthsWorked * tauxApplique
     const totalAcquired = Math.min(
       Math.round(totalAcquiredRaw * 100) / 100,
       config.annual_leave_cap
@@ -190,7 +219,11 @@ class LeaveBalanceService {
       calculation_details: {
         employee_name: `${employee.first_name || ''} ${employee.last_name || ''}`.trim(),
         months_worked: monthsWorked,
-        leave_days_per_month: config.leave_days_per_month,
+        leave_days_per_month: tauxApplique,
+        taux_configure: tauxConfigure,
+        plancher_legal_mensuel: plancherLegal?.mensuel ?? null,
+        plancher_legal_article: plancherLegal?.article ?? null,
+        taux_remonte_au_plancher: tauxRemonteAuPlancher,
         annual_leave_cap: config.annual_leave_cap,
         leave_reference_date: config.leave_reference_date,
         leave_carry_over: config.leave_carry_over,
@@ -286,7 +319,8 @@ class LeaveBalanceService {
           department,
           position,
           hire_date,
-          is_active
+          is_active,
+          photo_url
         )
       `)
       .eq('enterprise_id', enterpriseId)
