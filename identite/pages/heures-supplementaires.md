@@ -170,3 +170,19 @@ ses explications. Elle ne prétend pas être une nouvelle maquette validée.
   données personnelles. Au retour au premier plan et toutes les 30 secondes
   en page visible, la base est relue pour prendre en compte les autres clients.
   Sans connexion, l'état ne peut pas être confirmé.
+
+## Contraste sombre — retour sur les cadres et raccourcis
+
+Le fondateur demande d'adoucir les contours blancs visibles sur les blocs de
+la page en thème sombre et de rendre visibles les boutons, notamment les deux
+pictogrammes des raccourcis de calcul. Les contours utilisent un jeton de la
+palette sombre ; les icônes claires reposent sur une surface sombre. Les états
+et le clignotement du voyant de l'en-tête ne sont pas modifiés. Le thème clair,
+les calculs, les autorisations et les données restent inchangés.
+
+Résultat : 53 tests ciblés réussis, build réussi, porte lint sans erreur
+(9 avertissements). Les rapports de contraste des jetons sombre sont vérifiés
+par test. La charte stricte globale reste non conforme (3 écarts). Une recette
+visuelle n'a pas pu être menée : Chromium disponible dans le banc ne démarre
+pas faute de bibliothèques système NSS. Pas de captures ni de vérification en
+session authentifiée ; ces résultats ne valent pas validation visuelle.

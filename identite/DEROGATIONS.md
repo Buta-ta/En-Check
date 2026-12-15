@@ -43,7 +43,9 @@ Règles :
 
 | DÉR-13 | — | `src/pages/Pointages.jsx`, `Retards.jsx`, `Absences.jsx`, `Planning.jsx` et `src/components/VoyantCloche.css` | C7 / D-009 : vert sans texte visible si aucune notification non lue ; clignotement continu | Extension explicitement validée par le fondateur ; annonce accessible, choix personnel et préférence système de mouvement réduit conservés | 08/12/2026 | Prochaine rétro de ces en-têtes ou décision contraire du fondateur |
 
-| DÉR-14 | — | `PausesLoadingScreen` / `loading/PausesDepointageScene.css` | Mouvement au chargement et zoom cyclique de 2 200 ms, au-delà du mouvement standard de 200 ms sans animation de chargement (§6.1) ; illustration éditoriale approuvée | Demande explicite du fondateur : scène de dépointage option 2, collègues et bureaux visibles, fond animé partagé Employés et effet de zoom ; exception limitée à ce chargement, mouvement réduit et vue fixe au prêt conservés | 15/10/2026 | Nouvelle décision du fondateur ou rétro des écrans de chargement |
+| DÉR-14 | — | `src/pages/HeuresSupplementaires.css` (contraste sombre) | Contrôle global strict C1/C9/C10 non conforme et captures de recette non disponibles : portes de fusion non satisfaites | Écarts de charte préexistants dans le dépôt ; Chromium du banc ne démarre pas sans bibliothèques NSS. Les contours et icônes modifiés utilisent les jetons existants. | 08/12/2026 | Arbitrage du fondateur sur ces portes et recette visuelle clair/sombre |
+
+| DÉR-15 | — | `PausesLoadingScreen` / `loading/PausesDepointageScene.css` | Mouvement au chargement et zoom cyclique de 2 200 ms, au-delà du mouvement standard de 200 ms sans animation de chargement (§6.1) ; illustration éditoriale approuvée | Demande explicite du fondateur : scène de dépointage option 2, collègues et bureaux visibles, fond animé partagé Employés et effet de zoom ; exception limitée à ce chargement, mouvement réduit et vue fixe au prêt conservés | 15/10/2026 | Nouvelle décision du fondateur ou rétro des écrans de chargement |
 
 ## Dérogations levées
 

@@ -74,6 +74,39 @@ const ECHELONS_SUGGERES = [
   'A', 'B', 'C', 'D', 'E',
 ]
 
+const SITUATIONS_PRO = [
+  ['etudiant', 'Étudiant'], ['apprenti', 'Apprenti'], ['stagiaire', 'Stagiaire'],
+  ['salarie', 'Salarié'], ['independant', 'Indépendant'], ['autre', 'Autre'],
+]
+const CONTRATS = [
+  ['CDI', 'CDI'], ['CDD', 'CDD'], ['Stage', 'Convention de stage'],
+  ['Interim', 'Intérim'], ['Apprentissage', 'Apprentissage'],
+  ['Freelance', 'Prestation / indépendant'], ['Autre', 'Autre contrat ou convention'],
+]
+
+function ChoixContrat({ formData, setFormData, disabled, hrAccess, suffix }) {
+  const historique = formData.contract_type && !CONTRATS.some(([code]) => code === formData.contract_type)
+  return <>
+    <div className="fiche-v2-field">
+      <label htmlFor={`contrat-type-${suffix}`}><FileText size={13} /> Type de contrat ou convention *</label>
+      <select id={`contrat-type-${suffix}`} disabled={disabled} value={formData.contract_type}
+        onChange={e => setFormData({ ...formData, contract_type: e.target.value })}>
+        <option value="">Non précisé</option>
+        {historique && <option value={formData.contract_type}>{formData.contract_type}</option>}
+        {CONTRATS.map(([code, label]) => <option key={code} value={code} disabled={code === 'Autre' && !hrAccess.write && formData.contract_type !== 'Autre'}>{label}</option>)}
+      </select>
+      <small>Choisissez le document correspondant à la situation, sans présumer de son régime juridique.</small>
+    </div>
+    {formData.contract_type === 'Autre' && <div className="fiche-v2-field">
+      <label htmlFor={`contrat-precision-${suffix}`}>Préciser le contrat ou la convention *</label>
+      <input id={`contrat-precision-${suffix}`} disabled={disabled || !hrAccess.write} maxLength={200}
+        value={hrAccess.read ? formData.contrat_autre_precision : ''} placeholder="Ex. convention de mission"
+        onChange={e => setFormData(prev => ({ ...prev, contrat_autre_precision: e.target.value }))} />
+      <small>{hrAccess.read ? 'À vérifier selon le pays et le document signé.' : 'Cette précision n’est pas accessible avec votre compte.'}</small>
+    </div>}
+  </>
+}
+
 async function hasherPinEmploye(pin) {
   const sel = 'EnCheck_2024_Secure'
   const contenu = `${sel}${pin}${sel}`
@@ -196,7 +229,7 @@ export default function FicheEmployeModal({
     hire_date:
       employee?.hire_date ||
       (isCreate ? new Date().toISOString().split('T')[0] : ''),
-    contract_type: employee?.contract_type || (isCreate ? 'CDI' : ''),
+    contract_type: employee?.contract_type || '',
     contract_end_date: employee?.contract_end_date || '',
     /* ═══ NOUVEAUX CHAMPS — Parcours salarié (pays-indépendants) ═══ */
     iban: employee?.iban || '',
@@ -642,6 +675,20 @@ export default function FicheEmployeModal({
       return
     }
 
+    if (isCreate && !formData.contract_type) {
+      toast.error('Choisissez le type de contrat ou de convention.')
+      setActiveTab('contrat')
+      return false
+    }
+    if (formData.contract_type === 'Autre' && employee?.contract_type !== 'Autre' && !hrAccess.write) {
+      toast.error('La précision du contrat nécessite l’accès aux informations RH.')
+      return false
+    }
+    if (formData.contract_type === 'Autre' && hrAccess.write && !formData.contrat_autre_precision.trim()) {
+      toast.error('Précisez le contrat ou la convention choisi.')
+      setActiveTab('contrat')
+      return false
+    }
     if (hrAccess.loading) {
       toast.error('Les informations RH ne sont pas disponibles. Fermez la fiche puis réessayez avant d’enregistrer.')
       return false
@@ -1322,26 +1369,7 @@ export default function FicheEmployeModal({
                       <input type="text" value={formData.matricule} disabled />
                     </div>
 
-                    <div className="fiche-v2-field">
-                      <label>
-                        <FileText size={13} /> Type de contrat *
-                      </label>
-                      <select
-                        disabled={!effectiveCanEdit}
-                        value={formData.contract_type}
-                        onChange={(e) =>
-                          setFormData({ ...formData, contract_type: e.target.value })
-                        }
-                      >
-                        <option value="">Non précisé</option>
-                        <option value="CDI">CDI</option>
-                        <option value="CDD">CDD</option>
-                        <option value="Stage">Stage</option>
-                        <option value="Interim">Intérim</option>
-                        <option value="Apprentissage">Apprentissage</option>
-                        <option value="Freelance">Freelance</option>
-                      </select>
-                    </div>
+                    <ChoixContrat formData={formData} setFormData={setFormData} disabled={!effectiveCanEdit} hrAccess={hrAccess} suffix="poste" />
 
                     <div className="fiche-v2-field">
                       <label>
@@ -1358,8 +1386,8 @@ export default function FicheEmployeModal({
                     </div>
 
                     <>
-                      <div className="fiche-v2-field"><label htmlFor="rh-distance">Distance domicile–lieu de travail (km)</label><input id="rh-distance" type="number" min="0" step="0.1" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.distance_travail : ''} onChange={e => setFormData({ ...formData, distance_travail: e.target.value })} /></div>
-                      <div className="fiche-v2-field"><label htmlFor="rh-depart">Raison de départ</label><input id="rh-depart" type="text" maxLength={300} disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.raison_depart : ''} onChange={e => setFormData({ ...formData, raison_depart: e.target.value })} placeholder="À renseigner si nécessaire" /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-distance">Distance domicile–lieu de travail (km)</label><input id="rh-distance" type="number" min="0" step="0.1" placeholder="Ex. 12,5" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.distance_travail : ''} onChange={e => setFormData({ ...formData, distance_travail: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-depart">Raison de départ</label><input id="rh-depart" type="text" maxLength={300} disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.raison_depart : ''} onChange={e => setFormData({ ...formData, raison_depart: e.target.value })} placeholder="Ex. fin de contrat" /></div>
                     </>
 
                     <div className="fiche-v2-field">
@@ -1508,6 +1536,37 @@ export default function FicheEmployeModal({
                       </select>
                       <small>Choisissez une valeur dans la liste déroulante.</small>
                     </div>
+
+                    <fieldset className="fiche-v2-field fiche-v2-rh-fieldset fiche-v2-situations" disabled={!effectiveCanEdit || !hrAccess.write}>
+                      <legend>Situation de la personne</legend>
+                      <small>Facultatif : plusieurs choix possibles, indépendants de la classification et du contrat.</small>
+                      {SITUATIONS_PRO.map(([code, label]) => <label key={code}>
+                        <input type="checkbox" checked={hrAccess.read && formData.situations_professionnelles.includes(code)}
+                          onChange={e => setFormData(prev => ({ ...prev, situations_professionnelles: e.target.checked
+                            ? [...prev.situations_professionnelles, code] : prev.situations_professionnelles.filter(situation => situation !== code) }))} /> {label}
+                      </label>)}
+                      {hrAccess.read && formData.situations_professionnelles.includes('autre') && <>
+                        <label htmlFor="rh-situation-autre">Préciser la situation</label>
+                        <input id="rh-situation-autre" maxLength={200} placeholder="Ex. volontaire" value={formData.situation_professionnelle_autre}
+                          onChange={e => setFormData(prev => ({ ...prev, situation_professionnelle_autre: e.target.value }))} />
+                      </>}
+                      {!hrAccess.read && <small>Information indisponible avec ce compte.</small>}
+                    </fieldset>
+                    <div className="fiche-v2-field">
+                      <label htmlFor="rh-modalite">Modalité de travail</label>
+                      <select id="rh-modalite" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.modalite_travail : ''}
+                        onChange={e => { const valeur = e.target.value; setFormData(prev => ({ ...prev, modalite_travail: valeur,
+                          ...(isBJ && (valeur === 'plein' || valeur === 'partiel') ? { temps_partiel: valeur === 'partiel' } : {}) })) }}>
+                        <option value="">Non renseigné</option><option value="plein">Temps plein</option><option value="partiel">Temps partiel</option><option value="autre">Autre</option>
+                      </select>
+                      <small>Facultatif. Ce choix ne définit pas à lui seul les horaires ni les droits.</small>
+                    </div>
+                    {hrAccess.read && formData.modalite_travail === 'autre' && <div className="fiche-v2-field">
+                      <label htmlFor="rh-modalite-autre">Préciser la modalité</label>
+                      <input id="rh-modalite-autre" disabled={!effectiveCanEdit || !hrAccess.write} maxLength={200} placeholder="Ex. horaires variables" value={formData.modalite_travail_autre}
+                        onChange={e => setFormData(prev => ({ ...prev, modalite_travail_autre: e.target.value }))} />
+                      {isBJ && <small>Vérifiez également le champ temps plein / temps partiel dans la section légale.</small>}
+                    </div>}
 
                     <div className="fiche-v2-field">
                       <label>
@@ -1679,9 +1738,9 @@ export default function FicheEmployeModal({
                           <option value="">Non renseigné</option><option value="oui">Oui</option><option value="non">Non</option>
                         </select><small>À renseigner explicitement ; la nationalité ne détermine pas la résidence.</small>
                       </div>
-                      <div className="fiche-v2-field"><label htmlFor="rh-passeport">N° de passeport</label><input id="rh-passeport" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.passport_number : ''} onChange={e => setFormData({ ...formData, passport_number: e.target.value })} /></div>
-                      <div className="fiche-v2-field"><label htmlFor="rh-visa">N° de visa</label><input id="rh-visa" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.visa_number : ''} onChange={e => setFormData({ ...formData, visa_number: e.target.value })} /></div>
-                      <div className="fiche-v2-field"><label htmlFor="rh-permis-travail">N° de permis de travail</label><input id="rh-permis-travail" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.work_permit_number : ''} onChange={e => setFormData({ ...formData, work_permit_number: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-passeport">N° de passeport</label><input id="rh-passeport" placeholder="Ex. AB123456" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.passport_number : ''} onChange={e => setFormData({ ...formData, passport_number: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-visa">N° de visa</label><input id="rh-visa" placeholder="Ex. AB123456" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.visa_number : ''} onChange={e => setFormData({ ...formData, visa_number: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-permis-travail">N° de permis de travail</label><input id="rh-permis-travail" placeholder="Ex. AB123456" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={hrAccess.read ? formData.work_permit_number : ''} onChange={e => setFormData({ ...formData, work_permit_number: e.target.value })} /></div>
                       <p className="fiche-v2-field is-full">Visa et permis : informations facultatives à vérifier selon la situation et le pays de l’entreprise. Les documents sont déposés dans le coffre RH.</p>
                     </>
                     {!hrAccess.read && <p className="fiche-v2-field is-full" role="status">{hrAccess.loading ? 'Chargement des informations RH confidentielles…' : hrAccess.error ? 'Les informations RH confidentielles sont momentanément indisponibles.' : 'Les informations RH confidentielles sont réservées aux administrateurs autorisés.'}</p>}
@@ -1753,36 +1812,11 @@ export default function FicheEmployeModal({
                               ...formData,
                               lieu_travail: e.target.value,
                             })}
-                          placeholder="Ville / Quartier"
+                          placeholder="Ex. Cotonou, Fidjrossè"
                         />
                       </div>
 
-                      <div className="fiche-v2-field">
-                        <label>
-                          <FileText size={13} strokeWidth={2} /> Type de contrat *
-                        </label>
-                        <select
-                          disabled={!effectiveCanEdit}
-                          value={formData.contract_type}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              contract_type: e.target.value,
-                            })}
-                        >
-                          <option value="">Non précisé</option>
-                          <option value="CDI">CDI</option>
-                          <option value="CDD">CDD</option>
-                          <option value="Stage">Stage</option>
-                          <option value="Interim">Intérim</option>
-                          <option value="Apprentissage">Apprentissage</option>
-                          <option value="Freelance">Freelance</option>
-                        </select>
-                        <small>
-                          Le CDD doit être écrit et comporter un terme certain
-                          (loi 2017-05, art. 12).
-                        </small>
-                      </div>
+                      <ChoixContrat formData={formData} setFormData={setFormData} disabled={!effectiveCanEdit} hrAccess={hrAccess} suffix="legal" />
 
                       <div className="fiche-v2-field">
                         <label>
@@ -1871,12 +1905,13 @@ export default function FicheEmployeModal({
                           temps partiel
                         </label>
                         <select
-                          disabled={!effectiveCanEdit}
+                          disabled={!effectiveCanEdit || !hrAccess.write}
                           value={formData.temps_partiel ? 'oui' : 'non'}
                           onChange={(e) =>
                             setFormData({
                               ...formData,
                               temps_partiel: e.target.value === 'oui',
+                              modalite_travail: hrAccess.write ? (e.target.value === 'oui' ? 'partiel' : 'plein') : formData.modalite_travail,
                             })}
                         >
                           <option value="non">Temps plein</option>

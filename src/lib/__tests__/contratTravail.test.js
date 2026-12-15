@@ -184,6 +184,13 @@ describe('controlerEssai', () => {
     LE CONTRÔLE COMPLET
     ═══════════════════════════════════════════════════════════════════════════ */
 describe('controlerContrat', () => {
+  it.each(['Autre', 'Stage', 'Freelance', 'Apprentissage'])('ne qualifie pas automatiquement les règles de travail pour %s', (type) => {
+    const r = controlerContrat({ codePays: 'BJ', contrat: { contract_type: type, classification: 'employe', essai_jours: 180, contract_hours_per_month: 80 } })
+    expect(r.manques.find(m => m.champ === 'essai_jours')).toBeUndefined()
+    expect(r.tempsPartiel).toBeNull()
+    expect(r.alertes.some(a => a.niveau === 'inconnu')).toBe(true)
+  })
+
   it('un CDD sans terme est signalé, avec son article', () => {
     const c = controlerContrat({ codePays: 'BJ', contrat: { contract_type: 'CDD' } })
     const manque = c.manques.find((m) => m.champ === 'contract_end_date')
