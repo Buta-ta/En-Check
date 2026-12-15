@@ -54,6 +54,7 @@ import EmployeeDocumentsModal from './EmployeeDocumentsModal'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
 import { getEmployeeTeams } from '../services/teamService'
 import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
+import FicheSousModale from './FicheSousModale'
 
 // Les noms de pays sont fournis par le navigateur ; les anciennes nationalités
 // saisies librement restent visibles et ne sont jamais converties silencieusement.
@@ -172,6 +173,8 @@ export default function FicheEmployeModal({
   const [documentsEtat, setDocumentsEtat] = useState({ statut: 'loading', donnees: null })
   const [documentsRevision, setDocumentsRevision] = useState(0)
   const [equipesOfficielles, setEquipesOfficielles] = useState({ cle: '', statut: 'loading', noms: [] })
+  const [sousModale, setSousModale] = useState(null)
+  const [revisionSousModale, setRevisionSousModale] = useState(0)
   const [horaireFiche, setHoraireFiche] = useState({ cle: '', statut: 'loading', resume: '' })
   const hrHasProfile = useRef(false)
   const hrInitial = useRef(null)
@@ -192,12 +195,12 @@ export default function FicheEmployeModal({
   // seule touche fermerait les deux couches d'un coup.
   useEffect(() => {
     const surTouche = (evenement) => {
-      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement) return
+      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement || sousModale) return
       onClose?.()
     }
     document.addEventListener('keydown', surTouche)
     return () => document.removeEventListener('keydown', surTouche)
-  }, [onClose, showBadgeModal, showRattachement])
+  }, [onClose, showBadgeModal, showRattachement, sousModale])
 
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
@@ -498,7 +501,7 @@ export default function FicheEmployeModal({
       })
       .catch(() => { if (actif) setHoraireFiche({ cle, statut: 'error', resume: '' }) })
     return () => { actif = false }
-  }, [employee?.id, formData.enterprise_id, activeTab])
+  }, [employee?.id, formData.enterprise_id, activeTab, revisionSousModale])
 
   // Une appartenance officielle est une donnée distincte des groupes locaux
   // du planning ; aucune équipe ne crée une affectation horaire ici.
@@ -518,7 +521,7 @@ export default function FicheEmployeModal({
       })
       .catch(() => { if (actif) setEquipesOfficielles({ cle, statut: 'error', noms: [] }) })
     return () => { actif = false }
-  }, [employee?.id, formData.enterprise_id])
+  }, [employee?.id, formData.enterprise_id, revisionSousModale])
 
   const ouvrirCoffre = async () => {
     const { data, error } = await supabase.rpc('encheck_hr_vault_actor', { p_enterprise: formData.enterprise_id })
@@ -1618,8 +1621,8 @@ export default function FicheEmployeModal({
                           ? 'Lecture de l’horaire habituel…'
                           : horaireFiche.statut === 'error' ? 'Horaire habituel indisponible avec ce compte. Réessayez plus tard.' : horaireFiche.resume}</p>
                         <small>Horaire habituel enregistré, hors absences et adaptations d’une journée.</small>
-                        <a className="ch-btn-contour" href="/planning" target="_blank" rel="noopener noreferrer">Consulter le planning dans un autre onglet</a>
-                        <small>La fiche reste ouverte. Choisissez la personne dans le planning ; une modification depuis une case datée peut changer son horaire habituel.</small>
+                        <button type="button" className="ch-btn-contour" disabled={formData.enterprise_id !== employee?.enterprise_id} onClick={() => setSousModale('planning')}>Consulter le planning</button>
+                        {formData.enterprise_id !== employee?.enterprise_id && <small>Enregistrez d’abord le changement d’entreprise.</small>}
                       </>}
                     </div>
                     <div className="fiche-v2-field is-full fiche-v2-planning-info">
@@ -1629,7 +1632,7 @@ export default function FicheEmployeModal({
                       {equipesAffichees.statut === 'error' && <p>Les équipes ne sont pas disponibles avec ce compte. Réessayez plus tard.</p>}
                       {equipesAffichees.statut === 'ok' && <p>{equipesAffichees.noms.length ? equipesAffichees.noms.join(' · ') : 'Aucune équipe visible avec ce compte.'}</p>}
                       <small>L’équipe officielle ne définit pas automatiquement les horaires et reste distincte des groupes locaux du planning.</small>
-                      {!isCreate && <a className="ch-btn-contour" href="/employes?vue=equipes" target="_blank" rel="noopener noreferrer">Gérer les équipes dans un autre onglet</a>}
+                      {!isCreate && effectiveCanEdit && hrAccess.write && <button type="button" className="ch-btn-contour" disabled={formData.enterprise_id !== employee?.enterprise_id} onClick={() => setSousModale('equipes')}>Gérer les équipes</button>}
                     </div>
                     {hrAccess.read && formData.modalite_travail === 'autre' && <div className="fiche-v2-field">
                       <label htmlFor="rh-modalite-autre">Préciser la modalité</label>
@@ -2864,6 +2867,11 @@ export default function FicheEmployeModal({
           </form>
         </section>
       </div>
+
+      {sousModale && employee?.id && (
+        <FicheSousModale type={sousModale} enterpriseId={employee.enterprise_id} employeeId={employee.id} darkMode={darkMode}
+          onClose={() => { setSousModale(null); setRevisionSousModale(n => n + 1) }} />
+      )}
 
       {showBadgeModal && employee && (
         <BadgeEmploye

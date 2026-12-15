@@ -1098,3 +1098,19 @@
 /* Lecture prudente : aucun horaire n'est déduit d'une source incertaine. */
 .fiche-v2--postit .fiche-v2-planning-info { padding: var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); }
 .fiche-v2--postit .fiche-v2-planning-info a { align-self: flex-start; text-decoration: none; }
+
+/* La feuille fille reste au-dessus de la fiche et de ses fenêtres d'équipe. */
+.fiche-sous-voile {
+  position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center;
+  justify-content: center; padding: 18px; background: var(--charte-modale-voile, rgba(30, 20, 15, .5));
+}
+.fiche-sous-feuille {
+  width: min(1100px, 100%); max-height: calc(100vh - 36px); display: flex; flex-direction: column;
+  background: var(--charte-surface, #fff); color: var(--charte-encre, #211c19);
+  border: 2px solid currentColor; box-shadow: 6px 6px 0 var(--charte-encre, #211c19);
+}
+.fiche-sous-entete { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 2px solid currentColor; }
+.fiche-sous-entete h2 { margin: 0; font-size: 1.2rem; }
+.fiche-sous-entete button { color: inherit; background: transparent; border: 1px solid currentColor; font-size: 1.4rem; cursor: pointer; }
+.fiche-sous-contenu { padding: 16px; overflow: auto; }
+.fiche-sous-voile .eqm-voile { z-index: 1310; }

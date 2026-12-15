@@ -310,3 +310,20 @@ Vérification complémentaire du code Pointage sur GitHub, dépôt `Buta-ta/En-C
 Contrôle global après ces modifications : **511 fichiers, 7 007 tests réussis**, porte ESLint CI et build Vite réussis ; le test de politiques restrictives a ensuite été renforcé et relancé séparément avec succès. Aucun test de session Supabase authentifiée réelle, aucune installation supplémentaire ni capture visuelle ne sont déduits de ces résultats.
 
 Les prototypes SQL d'historique sont conservés hors du répertoire des migrations applicables, dans `supabase/preparations/horaires/`, pour empêcher leur activation automatique lors d'une livraison partielle. La migration de lecture de fiche déjà installée reste dans `supabase/migrations/`. La fusion éventuelle ne signifie pas que l'historique ou la correction de l'accès anonyme est livré.
+
+## 10. Correctif des fenêtres depuis la fiche (travail local)
+
+Les liens vers de nouveaux onglets sont remplacés par deux fenêtres au-dessus de
+la fiche, sans démonter son formulaire. La gestion des équipes réutilise la vue
+et ses formulaires officiels, avec la liste des personnes chargée pour la seule
+entreprise de la fiche ; l'accès en édition est masqué si la fiche ou le profil
+RH sont en lecture seule. Une fermeture recharge les résumés. Une entreprise
+modifiée mais non enregistrée bloque l'ouverture pour éviter une action dans le
+mauvais périmètre. Les règles serveur existantes des équipes restent inchangées.
+
+La fenêtre Planning utilise la RPC de lecture autorisée et montre le résumé
+prudent et les noms des modèles. **Elle ne regroupe pas encore les formulaires
+Planning ni ne permet de choisir général/modèle/personnel ou créer un modèle** :
+les écritures héritées et leurs droits doivent être sécurisés avant de les
+exposer ici. Il ne s'agit donc pas d'une implémentation complète de la demande.
+Aucune portée journalière ni aucun historique n'est annoncé comme fonctionnel.
