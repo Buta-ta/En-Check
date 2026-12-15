@@ -61,6 +61,18 @@ describe('notifications individuelles de l’entreprise', () => {
     await act(async () => window.dispatchEvent(new Event('focus')))
     expect(lire).toHaveBeenCalledTimes(3)
   })
+  it('un serveur bloqué ne laisse pas le vert en place et une réponse tardive ne le rétablit pas', async () => {
+    vi.useFakeTimers()
+    let terminer
+    lire.mockResolvedValueOnce(resultat()).mockImplementationOnce(() => new Promise((resolve) => { terminer = resolve }))
+    await rendre()
+    expect(host.textContent).toBe('aucune')
+    await act(async () => { vi.advanceTimersByTime(30000) })
+    await act(async () => { vi.advanceTimersByTime(10000) })
+    expect(host.textContent).toBe('indisponible')
+    await act(async () => terminer(resultat()))
+    expect(host.textContent).toBe('indisponible')
+  })
   it('ignore une réponse plus ancienne après une lecture confirmée', async () => {
     let terminer
     lire.mockImplementationOnce(() => new Promise((resolve) => { terminer = resolve })).mockResolvedValueOnce(resultat())

@@ -170,6 +170,8 @@ export default function DashboardExperience({
   unreadCount = 0,
   actionCount = 0,
   hasHighPriority = false,
+  etatNotificationsHeures = null,
+  erreurLectureNotificationsHeures = false,
   markAsRead,
   markAllAsRead,
   handleLogout,
@@ -779,7 +781,7 @@ export default function DashboardExperience({
     if (itemId === 'notifications') {
       return (
         <div className="topbar-icon-button">
-          <NotificationBell notifications={notifications} unreadCount={unreadCount} actionCount={actionCount} hasHighPriority={hasHighPriority} markAsRead={markAsRead} markAllAsRead={markAllAsRead} />
+          <NotificationBell notifications={notifications} unreadCount={unreadCount} actionCount={actionCount} hasHighPriority={hasHighPriority} etatNotificationsHeures={etatNotificationsHeures} erreurLectureNotificationsHeures={erreurLectureNotificationsHeures} markAsRead={markAsRead} markAllAsRead={markAllAsRead} />
         </div>
       )
     }

@@ -43,7 +43,11 @@ export async function notificationsNonLues({ entrepriseId } = {}) {
   })
   if (error) return { ok: false, motif: error.message || 'lecture impossible', notifications: [] }
 
-  return { ok: true, notifications: Array.isArray(data) ? data : [] }
+  // Une réponse mal formée n'est pas la preuve d'une liste vide.
+  if (!Array.isArray(data) || data.some((n) => !n || typeof n.id !== 'string' || !n.id.trim())) {
+    return { ok: false, motif: 'réponse des notifications invalide', notifications: [] }
+  }
+  return { ok: true, notifications: data }
 }
 
 /** Marque une notification comme lue POUR MOI. */

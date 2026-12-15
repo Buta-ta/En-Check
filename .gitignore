@@ -38,3 +38,5 @@ essai-adms/config.json
 
 # Les maquettes servent à choisir une direction, pas à livrer : elles restent hors dépôt.
 maquettes/
+# Généré à partir du code partagé avant déploiement Edge, jamais édité à la main.
+/supabase/functions/notifications-heures/traitement.generated.js

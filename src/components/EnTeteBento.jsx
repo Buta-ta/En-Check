@@ -54,18 +54,19 @@ export default function EnTeteBento({
   retour,
   sous,
   notifications = 0,
-  notificationsIndisponibles = false,
+  notificationsDisponibles = null,
 }) {
   const navigate = useNavigate()
   const revenir = retour?.onClick || (() => navigate(-1))
   const Icone = action?.icone || Download
+  // Une liste inconnue ou inaccessible n'est pas une liste vide confirmée.
+  const etatNotifications = notificationsDisponibles === true
+    ? (notifications > 0 ? ' eb-cadre--notifications' : ' eb-cadre--aucune-notification')
+    : ''
 
   return (
-    <><div className={`eb-cadre${notifications > 0 ? ' eb-cadre--notifications' : ''}`}>
-      {/* Le trait suit le contour sans recouvrir le tissu ni ajouter d'ombre floue. */}
-      <svg className="eb-lumiere" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <rect x="1" y="1" width="98" height="98" pathLength="100" vectorEffect="non-scaling-stroke" />
-      </svg>
+    <><div className={`eb-cadre${etatNotifications}`}>
+
       {/*  Le tissu. Même composant que la planche de Paie : c'est la carte des
           motifs (`culturalMotif.js`) qui décide, et elle renvoie le bogolan
           pour `/paie`. On ne peint donc aucun motif à la main ici. */}
@@ -161,12 +162,15 @@ export default function EnTeteBento({
                 </span>
               </div>
             )}
-            {notifications > 0 && (
+            {notificationsDisponibles === true && notifications > 0 && (
               <a className="eb-notifications" href="#notifications-heures">
                 🔔 {notifications >= 50 ? 'Au moins 50 notifications' : `${notifications} notification${notifications > 1 ? 's' : ''}`} à lire
               </a>
             )}
-            {notificationsIndisponibles && (
+            {notificationsDisponibles === true && notifications === 0 && (
+              <span className="eb-annonce-lecteur" role="status">Aucune notification à lire</span>
+            )}
+            {notificationsDisponibles === false && (
               <span className="eb-notifications-indisponibles" role="status">Notifications indisponibles</span>
             )}
           </div>

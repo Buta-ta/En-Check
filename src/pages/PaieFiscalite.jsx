@@ -14,6 +14,7 @@ import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import PaieEntreprises from '../components/PaieEntreprises'
 import PaieGroupes from '../components/PaieGroupes'
+import PaieDashboard from '../components/paie/PaieDashboard'
 import ConfigurationFiscale from './ConfigurationFiscale'
 import FichesPaie from './FichesPaie'
 import './PaieAfroTech.css'
@@ -463,7 +464,14 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
           {/* Keep both editors mounted across tabs: drafts and the chosen period survive navigation.
               A new enterprise gets a fresh keyed subtree; stale responses cannot paint into it. */}
           {access.bulletins && (visited[`${enterpriseId}:bulletins`] || !fiscal) && <div hidden={fiscal}>
-            <FichesPaie integre entrepriseIdForce={enterpriseId} zoneHaute={zone.haut} zoneBasse={zone.bas} ongletExterne={fiscal ? 'preparation' : tab} onOngletChange={go} onBusyChange={setBulletinsBusy}/>
+            {/*  Vue par défaut : tableau de bord de complétude (zéro saisie).
+                 Les onglets de gestion détaillée (profils, primes, retenues…)
+                 restent accessibles via FichesPaie. */}
+            {tab === 'preparation' ? (
+              <PaieDashboard enterpriseId={enterpriseId} enterprise={enterprise} />
+            ) : (
+              <FichesPaie integre entrepriseIdForce={enterpriseId} zoneHaute={zone.haut} zoneBasse={zone.bas} ongletExterne={tab} onOngletChange={go} onBusyChange={setBulletinsBusy}/>
+            )}
           </div>}
           {access.fiscal && (visited[`${enterpriseId}:fiscal`] || fiscal) && <div hidden={!fiscal}>
             {context.admin.role === 'super_admin' && fiscal && tab === 'pays' && <PaieEntreprises entreprises={context.enterprises} entrepriseCouranteId={enterpriseId} darkMode={darkMode} onCopieEffectuee={() => setFiscalRevision(n => n + 1)}/>}
