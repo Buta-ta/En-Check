@@ -1,18 +1,8 @@
-// ═══════════════════════════════════════════════════════════════════════════
-// ⏸ ÉCRAN DE CHARGEMENT PAUSES — la carte de la page Employés
-// « Remplacer le loading actuel de cette page par le loading de la page
-// employés », 26/11. Comme le Planning, on EMPRUNTE la carte au lieu de la
-// copier : même en-tête (marque, entreprise, compteur), même scène 16:9,
-// mêmes étapes numérotées, même « Passer l'animation ».
-//
-// Ce qui reste propre à Pauses, c'est le récit du chargement : les quatre
-// étapes que la page traverse vraiment, et la scène du dépointage sur la
-// borne. La page porte déjà sa toile culturelle dans son bandeau : l'écran
-// de chargement, lui, reste un compte rendu.
-// ═══════════════════════════════════════════════════════════════════════════
-
+// Une seule scène validée : dépointage avant la pause et collègues en attente.
+// La carte et le fond géographique animé sont empruntés à Employés.
 import { useEffect, useState } from 'react'
 import EmployesLoadingScreen from './EmployesLoadingScreen'
+import './loading/PausesDepointageScene.css'
 import { DUREE_MIN_CHARGEMENT_MS } from '../hooks/useLoadingMinimum'
 
 //  Les quatre étapes suivent l'ordre réel de `loadData` sur la page Pauses :
@@ -68,6 +58,7 @@ export default function PausesLoadingScreen({
 
   return (
     <EmployesLoadingScreen
+      carteGeographique
       darkMode={darkMode}
       onSkip={onSkip}
       dataReady={dataReady}
@@ -79,8 +70,8 @@ export default function PausesLoadingScreen({
       titrePret="L’espace Pauses est prêt"
       statutPret="Pauses pointées, présumées et décisions sont à jour."
       legende="Chargement des pauses"
-      dossierImages="/images/pauses-loading-"
-      imageScene="/images/pauses-loading-depointage.jpg"
+      imageScene="/images/pauses-loading-equipe.webp"
+      classeScene="pauses-depointage-scene"
       calques={[]}
     />
   )
