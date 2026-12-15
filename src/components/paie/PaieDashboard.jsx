@@ -1,454 +1,124 @@
-// src/components/paie/PaieDashboard.jsx
-// ═══════════════════════════════════════════════════════════════════════════════
-// TABLEAU DE BORD PAIE & FISCALITÉ — guide de complétude & conformité
-// Zéro saisie : lit les données des fiches employé et employeur.
-// Génère les bulletins uniquement quand le profil est complet (100 %).
-// Design : cartes, jauges, symboles Balance (droit) et Horloge (calcul),
-// messages pédagogiques pour un utilisateur novice.
-// ══════════════════════════════════════════════════════════════════════════════
-
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronRight, FileText, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import {
-  FileText, Users, ShieldCheck, Landmark, Download, ChevronRight,
-  ShieldAlert, Clock
-} from 'lucide-react'
-import { useTheme } from '../../contexts/ThemeContext'
 import { Balance } from '../MarqueurDroit'
 import { Horloge } from '../MarqueurCalcul'
+import FicheEmployeModal from '../FicheEmployeModal'
+import './PaieDashboard.css'
 
-// ══════════════════════════════════════════════════════════════════════════════
-// CHAMPS DE COMPLÉTUDE — même liste que FicheEmployeModal (point d'entrée unique)
-// ══════════════════════════════════════════════════════════════════════════════
-
-const CHAMPS_BASE = [
-  { cle: 'first_name', label: 'Prénom', obligatoire: true, droit: true },
-  { cle: 'last_name', label: 'Nom', obligatoire: true, droit: true },
-  { cle: 'date_of_birth', label: 'Date de naissance', obligatoire: true, droit: true },
-  { cle: 'nationality', label: 'Nationalité', obligatoire: true, droit: true },
-  { cle: 'hire_date', label: 'Date d’embauche', obligatoire: true, droit: true },
-  { cle: 'contract_type', label: 'Type de contrat', obligatoire: true, droit: true },
-]
-
-const CHAMPS_PAR_PAYS = {
-  BJ: [
-    { cle: 'cnps_number', label: 'N° CNPS', obligatoire: true, droit: true },
-    { cle: 'salaire_base', label: 'Salaire de base', obligatoire: true, calcul: true },
-  ],
+// Même décompte que l'onglet Complétude de la fiche salarié.
+const champs = ['first_name', 'last_name', 'date_of_birth', 'nationality', 'hire_date', 'contract_type', 'cnps_number', 'iban', 'mobile_money_number', 'salaire_base']
+function completudePaie(emp) {
+  const paiement = Boolean(emp.iban || emp.mobile_money_number)
+  return Math.round(champs.filter(c => c === 'iban' || c === 'mobile_money_number'
+    ? paiement : Boolean(emp[c] && String(emp[c]).trim())).length / champs.length * 100)
 }
 
-const CHAMPS_COMMUNS = [
-  { cle: 'iban_mobile', label: 'IBAN ou Mobile Money', obligatoire: false, calcul: true },
+const reglesBenin = [
+  ['IRPP', 'Impôt sur les revenus des personnes physiques : impôt sur les revenus du salarié.'],
+  ['CNSS', 'Cotisations sociales du salarié et de l’employeur.'],
+  ['VPS', 'Versement patronal sur les salaires : contribution à la charge de l’employeur.'],
+  ['ORTB', 'Redevance audiovisuelle : son application dépend notamment du mois de paie.'],
 ]
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// RÈGLES FISCALES PAR PAYS — pédagogie, pas jargon
-// ══════════════════════════════════════════════════════════════════════════════
-
-const REGLES_FISCALES_PAR_PAYS = {
-  BJ: [
-    {
-      nom: 'IRPP',
-      libelle: 'Impôt sur les Revenus des Personnes Physiques',
-      quoi: "C'est l'impôt sur le salaire de votre employé.",
-      ou: "À déclarer chaque mois dans la fiche de paie.",
-    },
-    {
-      nom: 'CNSS',
-      libelle: 'Caisse Nationale de Sécurité Sociale',
-      quoi: "C'est la couverture sociale du salarié (maladie, retraite, famille).",
-      ou: "À déclarer chaque mois, avec le numéro CNPS de l'employé.",
-    },
-    {
-      nom: 'VPS',
-      libelle: 'Vérification de Présence et de Salaire',
-      quoi: "C'est la preuve que l'employé a bien travaillé le mois passé.",
-      ou: "À déclarer mensuellement auprès des services compétents.",
-    },
-    {
-      nom: 'ORTB',
-      libelle: 'Office de Radiodiffusion et Télévision du Bénin',
-      quoi: "C'est la contribution à l'audiovisuel public.",
-      ou: "Prélevée sur le bulletin de paie.",
-    },
-  ],
-}
-
-export default function PaieDashboard({ enterpriseId, enterprise }) {
-  const { darkMode } = useTheme() || { darkMode: true }
-  const codePays = enterprise?.country_code || ''
-  const isBJ = codePays === 'BJ'
-
+export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, onFiscalNavigate }) {
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [indisponibles, setIndisponibles] = useState([])
+  const [revision, setRevision] = useState(0)
+  const [selected, setSelected] = useState(null)
+  const codePays = enterprise?.country_code?.toUpperCase() || ''
 
-  /*  Chargement des employés de l'entreprise.
-      Toutes les infos viennent de la base (fiche employé déjà saisie) —
-      aucune ressaisie ici. Les colonnes de paiement peuvent ne pas exister
-      dans toutes les bases (migration BJ en attente) ; on ne sélectionne
-      donc que les colonnes connues. ══════════════════════════════════════ */
   useEffect(() => {
-    if (!enterpriseId) { setLoading(false); return }
+    let actif = true
+    // Le chargement reflète une requête réseau et est réinitialisé lors d’un changement d’entreprise.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (!enterpriseId) { setEmployees([]); setLoading(false); return () => { actif = false } }
     setLoading(true)
     setError('')
-    supabase
-      .from('employees')
-      .select(
-        'id, first_name, last_name, matricule, department, position, ' +
-        'is_active, hire_date, cnps_number, contract_type, contract_end_date, ' +
-        'national_id_number, nationality, date_of_birth, photo_url'
-      )
-      .eq('enterprise_id', enterpriseId)
-      .eq('is_active', true)
-      .order('last_name')
-      .then(({ data, error: err }) => {
-        if (err) {
-          // Message clair pour un utilisateur novice, pas d'erreur SQL brute.
-          setError(
-            "Impossible de charger les dossiers salariés. " +
-            "Vérifiez que l'entreprise est bien sélectionnée, ou contactez l'assistance En-Check."
-          )
-          setLoading(false)
-          return
-        }
-        setEmployees(data || [])
-        setLoading(false)
-      })
-  }, [enterpriseId])
-
-  /*  Calcul du taux de complétude et des alertes par employé.
-      Même logique que FicheEmployeModal (onglet 9). ══════════════════════ */
-  const profils = useMemo(() => {
-    return employees.map((emp) => {
-      const champs = [
-        ...CHAMPS_BASE,
-        ...(CHAMPS_PAR_PAYS[codePays] || []),
-        ...CHAMPS_COMMUNS,
-      ]
-
-      const remplis = champs.filter((c) => {
-        if (c.cle === 'iban_mobile') return Boolean(emp.iban || emp.mobile_money_number)
-        return Boolean(emp[c.cle] && String(emp[c.cle]).trim() !== '')
-      }).length
-      const total = champs.length
-      const pct = total > 0 ? Math.round((remplis / total) * 100) : 0
-
-      /* Alertes de conformité et de calcul — jamais de saisie, seulement de la lecture. */
-      const alertes = []
-
-      if (isBJ && !emp.cnps_number) {
-        alertes.push({
-          cle: 'cnss',
-          label: 'N° CNPS manquant',
-          explication:
-            'Sans ce numéro, les cotisations sociales de ce salarié ne peuvent pas être déclarées à la CNSS.',
-          symbole: 'droit', // Balance
-        })
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // Ne pas charger les données sensibles de la fiche. Les colonnes de paiement
+    // ne sont pas encore présentes sur toutes les installations : on les lit
+    // séparément et on bloque prudemment si elles ne sont pas accessibles.
+    const lire = selection => supabase.from('employees').select(selection)
+      .eq('enterprise_id', enterpriseId).eq('is_active', true).order('last_name')
+    Promise.all([
+      lire('id, first_name, last_name, matricule, position, photo_url, date_of_birth, nationality, hire_date, contract_type, contract_end_date, cnps_number'),
+      ...['iban', 'mobile_money_number', 'salaire_base'].map(c => lire(`id, ${c}`)),
+    ]).then(([base, ...options]) => {
+      if (!actif) return
+      if (base.error) {
+        setError('Impossible de charger les dossiers salariés. Vérifiez votre connexion puis réessayez.')
+      } else {
+        const noms = ['iban', 'mobile_money_number', 'salaire_base']
+        setIndisponibles(noms.filter((_, i) => options[i].error))
+        const valeurs = options.map(resultat => new Map((resultat.data || []).map(row => [row.id, row])))
+        setEmployees((base.data || []).map(emp => ({ ...emp, ...Object.fromEntries(noms.map((nom, i) => [nom, valeurs[i].get(emp.id)?.[nom]])) })))
       }
-      if (isBJ && !emp.salaire_base) {
-        alertes.push({
-          cle: 'salaire',
-          label: 'Salaire de base manquant',
-          explication:
-            'Le salaire de base sert à calculer le net à payer et les cotisations. Sans lui, le bulletin ne peut pas être établi.',
-          symbole: 'calcul', // Horloge
-        })
-      }
-      if (!emp.iban && !emp.mobile_money_number) {
-        alertes.push({
-          cle: 'paiement',
-          label: 'Aucun moyen de paiement',
-          explication:
-            "L'employé n'a ni IBAN ni numéro Mobile Money renseigné. Le salaire ne peut pas être viré.",
-          symbole: 'calcul', // Horloge
-        })
-      }
-      if (emp.contract_end_date && new Date(emp.contract_end_date) < new Date()) {
-        alertes.push({
-          cle: 'contrat_expire',
-          label: 'Contrat expiré',
-          explication: "Ce contrat est arrivé à terme. Le salarié ne peut plus être payé avec ce contrat.",
-          symbole: 'droit', // Balance
-        })
-      } else if (emp.contract_end_date) {
-        const jours = Math.ceil(
-          (new Date(emp.contract_end_date) - new Date()) / (1000 * 60 * 60 * 24)
-        )
-        if (jours > 0 && jours <= 30) {
-          alertes.push({
-            cle: 'contrat_bientot',
-            label: `Contrat dans ${jours} jour${jours > 1 ? 's' : ''}`,
-            explication: "Le contrat arrive bientôt à échéance. Pensez à le renouveler avant la prochaine paie.",
-            symbole: 'droit', // Balance
-          })
-        }
-      }
-
-      return { ...emp, completude: pct, alertes }
+      setLoading(false)
+    }).catch(() => {
+      if (actif) { setError('Impossible de charger les dossiers salariés. Vérifiez votre connexion puis réessayez.'); setLoading(false) }
     })
-  }, [employees, codePays, isBJ])
+    return () => { actif = false }
+  }, [enterpriseId, revision])
 
-  const tauxMoyen =
-    profils.length > 0
-      ? Math.round(profils.reduce((s, p) => s + p.completude, 0) / profils.length)
-      : 0
+  const profils = useMemo(() => employees.map(emp => {
+    const alertes = []
+    if (codePays === 'BJ' && !emp.cnps_number) alertes.push({ label: 'N° CNPS manquant', type: 'droit' })
+    if (!emp.iban && !emp.mobile_money_number && !indisponibles.some(c => c === 'iban' || c === 'mobile_money_number')) alertes.push({ label: 'Aucun moyen de paiement', type: 'calcul' })
+    if (!emp.salaire_base && !indisponibles.includes('salaire_base')) alertes.push({ label: 'Salaire de base manquant', type: 'calcul' })
+    if (emp.contract_end_date && emp.contract_end_date < new Date().toISOString().slice(0, 10)) alertes.push({ label: 'Contrat arrivé à échéance', type: 'droit' })
+    return { ...emp, completude: completudePaie(emp), alertes }
+  }), [employees, codePays, indisponibles])
+  const incomplets = profils.filter(p => p.completude < 100).length
+  const taux = profils.length ? Math.round(profils.reduce((sum, p) => sum + p.completude, 0) / profils.length) : 0
+  const tousComplets = profils.length > 0 && incomplets === 0 && indisponibles.length === 0
 
-  const tousComplets =
-    profils.length > 0 && profils.every((p) => p.completude === 100)
-  const alertesCritiques = profils.flatMap((p) =>
-    p.alertes.filter((a) => ['cnss', 'salaire', 'contrat_expire'].includes(a.cle))
-  )
-  const nbAlertesCritiques = alertesCritiques.length
-
-  /*  Règles fiscales applicables selon le pays de l'entreprise.
-      Lecture de country_code uniquement — pas de saisie ici. ════════════════ */
-  const reglesFiscales = useMemo(() => {
-    return REGLES_FISCALES_PAR_PAYS[codePays] || []
-  }, [codePays])
-
-  const handleGenererBulletins = () => {
-    if (!tousComplets) return
-    window.dispatchEvent(
-      new CustomEvent('paie:generer-bulletins', { detail: { enterpriseId } })
-    )
-  }
-
-  /* ── États de chargement et d'erreur ───────────────────────────────── */
-
-  if (loading) {
-    return (
-      <div className="paie-dashboard paie-dashboard--empty">
-        <div className="paie-dashboard-loader">
-          <div className="paie-dashboard-loader-anneau" />
-          <p>Chargement des dossiers salariés…</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="paie-dashboard paie-dashboard--error" role="alert">
-        <ShieldAlert size={32} className="paie-dashboard-icone-erreur" aria-hidden="true" />
-        <h2>Impossible d'afficher les dossiers</h2>
-        <p>{error}</p>
-      </div>
-    )
-  }
-
-  /* ── Contenu principal ─────────────────────────────────────────────── */
+  if (loading) return <div className="paie-dashboard paie-dashboard-etat" role="status">Chargement des dossiers salariés…</div>
+  if (error) return <div className="paie-dashboard paie-dashboard-etat" role="alert"><Balance taille={22} /><p>{error}</p><button type="button" onClick={() => setRevision(n => n + 1)}>Réessayer</button></div>
 
   return (
     <div className="paie-dashboard">
-      {/* ── En-tête : entreprise et pays fiscal ───────────────────────── */}
-      <header className="paie-dashboard-header">
-        <div className="paie-dashboard-header-gauche">
-          <ShieldCheck size={26} className="paie-dashboard-icone-header" aria-hidden="true" />
-          <div>
-            <h1>Tableau de bord Paie & Fiscalité</h1>
-            <p>
-              {enterprise?.name || 'Entreprise'} ·
-              {codePays || 'Pays non défini'} ·
-              {profils.length} salarié{profils.length > 1 ? 's' : ''}
-            </p>
-          </div>
-        </div>
-        <div className="paie-dashboard-header-droite">
-          <span className="paie-dashboard-pays">
-            {codePays ? <span className="paie-dashboard-drapeau">{codePays === 'BJ' ? '🇧🇯' : '🏁'}</span> : '—'}
-            {codePays || '—'}
-          </span>
-        </div>
+      <header className="pd-intro">
+        <h1>Préparation de la paie</h1>
+        <p>Rassurez-vous, toutes les informations sont centralisées ici pour préparer la paie.</p>
       </header>
-
-      {/* ── Barre d'étape : où en est-on ? ────────────────────────────── */}
-      <section className="paie-dashboard-section">
-        <div className="paie-dashboard-card paie-dashboard-card--etape">
-          <div className="paie-dashboard-etape">
-            <span className="paie-dashboard-etape-numero">1</span>
-            <span className="paie-dashboard-etape-libelle">
-              Vérifier les dossiers salariés
-            </span>
-            <span className="paie-dashboard-etape-detail">
-              {tauxMoyen === 100
-                ? 'Tous les dossiers sont complets.'
-                : `${profils.length - profils.filter((p) => p.completude === 100).length} dossier${profils.length - profils.filter((p) => p.completude === 100).length > 1 ? 's' : ''} incomplet${profils.length - profils.filter((p) => p.completude === 100).length > 1 ? 's' : ''} sur ${profils.length}`}
-            </span>
-          </div>
-          <div className="paie-dashboard-etape-action">
-            <span className="paie-dashboard-etape-score">{tauxMoyen}%</span>
-            <div className="paie-dashboard-etape-barre">
-              <div
-                className="paie-dashboard-etape-remplissage"
-                style={{ width: `${tauxMoyen}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Règles fiscales applicables ───────────────────────────────── */}
-      {reglesFiscales.length > 0 && (
-        <section className="paie-dashboard-section">
-          <div className="paie-dashboard-card paie-dashboard-card--fiscal">
-            <div className="paie-dashboard-card-tete">
-              <Landmark size={16} className="paie-dashboard-icone-carte" aria-hidden="true" />
-              <span>Règles fiscales applicables ({codePays})</span>
-            </div>
-            <p className="paie-dashboard-fiscal-intro">
-              Ces règles s'appliquent automatiquement selon le pays de
-              l'entreprise ({codePays}). Aucun formulaire à remplir ici.
-            </p>
-            <div className="paie-dashboard-regles">
-              {reglesFiscales.map((r) => (
-                <div key={r.nom} className="paie-dashboard-regle">
-                  <div className="paie-dashboard-regle-nom">{r.nom}</div>
-                  <div className="paie-dashboard-regle-corps">
-                    <span className="paie-dashboard-regle-libelle">{r.libelle}</span>
-                    <span className="paie-dashboard-regle-quoi">{r.quoi}</span>
-                    <span className="paie-dashboard-regle-ou">{r.ou}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      {indisponibles.length > 0 && <div className="pd-information" role="status"><Horloge taille={17} /><span>Certaines informations de paiement ne sont pas accessibles. La complétude ne peut pas être confirmée : contactez votre administrateur avant de préparer la paie.</span></div>}
+      <div className="pd-grille">
+        <section className="pd-carte pd-score" aria-labelledby="pd-score-titre">
+          <h2 id="pd-score-titre"><span className="pd-icone"><Balance taille={19} /></span> Score de complétude</h2>
+          <p className="pd-score-ligne"><strong>{taux}%</strong> <span>{indisponibles.length ? 'complétude partielle' : 'complétude moyenne'}</span></p>
+          <div className="pd-jauge" role="progressbar" aria-label="Complétude moyenne" aria-valuemin={0} aria-valuemax={100} aria-valuenow={taux}><span style={{ width: `${taux}%` }} /></div>
+          {profils.length === 0 ? <p className="pd-note">Aucun salarié actif dans cette entreprise.</p> : incomplets > 0 ?
+            <div className="pd-alerte"><Balance taille={16} /><div><strong>{indisponibles.length ? 'Dossiers à vérifier' : `${incomplets} dossier${incomplets > 1 ? 's' : ''} incomplet${incomplets > 1 ? 's' : ''}`}</strong><p>{indisponibles.length ? 'Certaines informations ne sont pas accessibles.' : 'Complétez les fiches salariés avant la paie.'}</p><a href="#pd-salaries">Voir les salariés concernés <ChevronRight size={14} /></a></div></div> :
+            <p className="pd-note">Tous les dossiers sont complets.</p>}
         </section>
-      )}
-
-      {/* ── Alertes de conformité et de calcul ────────────────────────── */}
-      {nbAlertesCritiques > 0 && (
-        <section className="paie-dashboard-section paie-dashboard-section--alertes">
-          <div className="paie-dashboard-card paie-dashboard-card--alertes">
-            <div className="paie-dashboard-card-tete">
-              <Balance taille={18} epaisseur={2.5} className="paie-dashboard-icone-alerte" aria-hidden="true" />
-              <span>
-                {nbAlertesCritiques} point{nbAlertesCritiques > 1 ? 's' : ''} à régler avant la paie
-              </span>
-            </div>
-            <ul className="paie-dashboard-alertes-liste">
-              {alertesCritiques.map((a, i) => (
-                <li key={i} className="paie-dashboard-alerte-item">
-                  <div className="paie-dashboard-alerte-symbole">
-                    {a.symbole === 'droit' ? (
-                      <Balance taille={14} epaisseur={2} className="paie-dashboard-symbole-droit" aria-hidden="true" />
-                    ) : (
-                      <Horloge taille={14} epaisseur={2} className="paie-dashboard-symbole-calcul" aria-hidden="true" />
-                    )}
-                  </div>
-                  <div className="paie-dashboard-alerte-contenu">
-                    <span className="paie-dashboard-alerte-label">{a.label}</span>
-                    <span className="paie-dashboard-alerte-explication">{a.explication}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <section className="pd-carte pd-fiscal" aria-labelledby="pd-fiscal-titre">
+          <h2 id="pd-fiscal-titre"><span className="pd-icone pd-icone--argile"><Balance taille={19} /></span> Règles fiscales applicables {codePays ? `(${codePays})` : ''}</h2>
+          {codePays === 'BJ' ? <div className="pd-regles">{reglesBenin.map(([nom, description]) => <div className="pd-regle" key={nom}><strong>{nom}</strong><p>{description}</p></div>)}</div> : <p className="pd-note">{codePays ? 'Consultez les règles configurées pour ce pays dans la rubrique Fiscalité.' : 'Renseignez le pays dans la fiche employeur pour identifier les règles applicables.'}</p>}
+          {onFiscalNavigate && <button type="button" className="pd-lien" onClick={() => onFiscalNavigate('rules')}>Voir les règles fiscales <ChevronRight size={14} /></button>}
         </section>
-      )}
-
-      {/* ── Liste des salariés ────────────────────────────────────────── */}
-      <section className="paie-dashboard-section">
-        <div className="paie-dashboard-card">
-          <div className="paie-dashboard-card-tete">
-            <Users size={16} className="paie-dashboard-icone-carte" aria-hidden="true" />
-            <span>Dossiers salariés</span>
-          </div>
-          <div className="paie-dashboard-liste">
-            {profils.map((emp) => (
-              <div key={emp.id} className="paie-dashboard-employe">
-                <div className="paie-dashboard-employe-gauche">
-                  {emp.photo_url ? (
-                    <img src={emp.photo_url} alt="" className="paie-dashboard-employe-photo" />
-                  ) : (
-                    <div className="paie-dashboard-employe-initiales">
-                      {(emp.first_name?.[0] || '')}{(emp.last_name?.[0] || '')}
-                    </div>
-                  )}
-                  <div className="paie-dashboard-employe-texte">
-                    <span className="paie-dashboard-employe-nom">
-                      {emp.first_name} {emp.last_name}
-                    </span>
-                    <span className="paie-dashboard-employe-matricule">
-                      {emp.matricule || '—'} · {emp.position || '—'}
-                    </span>
-                  </div>
-                </div>
-                <div className="paie-dashboard-employe-droite">
-                  <div className="paie-dashboard-employe-score">
-                    <div className="paie-dashboard-employe-barre">
-                      <div
-                        className={`paie-dashboard-employe-remplissage ${emp.completude === 100 ? 'paie-dashboard-remplissage--ok' : emp.completude >= 75 ? 'paie-dashboard-remplissage--moyen' : 'paie-dashboard-remplissage--faible'}`}
-                        style={{ width: `${emp.completude}%` }}
-                      />
-                    </div>
-                    <span className="paie-dashboard-employe-pct">{emp.completude}%</span>
-                  </div>
-                  {emp.alertes.length > 0 && (
-                    <div className="paie-dashboard-employe-alertes">
-                      {emp.alertes.map((a, j) => (
-                        <span
-                          key={j}
-                          className={`paie-dashboard-alerte-puce paie-dashboard-alerte-puce--${a.symbole}`}
-                          title={a.explication}
-                        >
-                          {a.symbole === 'droit' ? (
-                            <Balance taille={11} epaisseur={1.5} aria-hidden="true" />
-                          ) : (
-                            <Horloge taille={11} epaisseur={1.5} aria-hidden="true" />
-                          )}
-                          <span>{a.label}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <ChevronRight size={14} className="paie-dashboard-employe-chevron" aria-hidden="true" />
-                </div>
-              </div>
-            ))}
-            {profils.length === 0 && (
-              <div className="paie-dashboard-employe vide">
-                <p>Aucun salarié actif dans cette entreprise.</p>
-              </div>
-            )}
-          </div>
-        </div>
+        <aside className="pd-carte pd-conseil">
+          <h2><span className="pd-icone"><Horloge taille={19} /></span> Bon à savoir</h2>
+          <p>{codePays === 'BJ' ? 'La paie au Bénin tient compte notamment de l’impôt sur les salaires et des cotisations sociales. Vérifiez les informations de chaque salarié avant de calculer.' : 'Les règles à appliquer dépendent du pays de votre entreprise. Vérifiez la configuration fiscale avant le calcul.'}</p>
+        </aside>
+      </div>
+      <section className="pd-salaries" id="pd-salaries" aria-labelledby="pd-salaries-titre">
+        <div className="pd-section-tete"><h2 id="pd-salaries-titre"><Users size={19} aria-hidden="true" /> Dossiers salariés</h2><span>{profils.length} salarié{profils.length > 1 ? 's' : ''}</span></div>
+        {profils.length === 0 ? <p className="pd-note">Aucun dossier salarié à afficher.</p> : <div className="pd-liste">{profils.map(emp => <article className="pd-employe" key={emp.id}>
+          <div className="pd-identite">{emp.photo_url ? <img src={emp.photo_url} alt="" /> : <span className="pd-avatar" aria-hidden="true">{`${emp.first_name?.[0] || ''}${emp.last_name?.[0] || ''}`.toUpperCase() || '—'}</span>}<div><h3>{emp.first_name} {emp.last_name}</h3><p>Matricule : {emp.matricule || '—'} · {emp.position || 'Poste non renseigné'}</p></div></div>
+          <div className="pd-progression"><span>Complétude</span><div className="pd-jauge" role="progressbar" aria-label={`Complétude de ${emp.first_name || ''} ${emp.last_name || ''}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={emp.completude}><span style={{ width: `${emp.completude}%` }} /></div><strong>{emp.completude}%</strong></div>
+          <div className="pd-puces">{emp.alertes.map(a => <span className="pd-puce" key={a.label}>{a.type === 'droit' ? <Balance taille={14} /> : <Horloge taille={14} />}{a.label}</span>)}{emp.completude < 100 && !emp.alertes.length && <span className="pd-puce"><Horloge taille={14} />Informations à compléter</span>}</div>
+          <button type="button" className="pd-lien pd-fiche" onClick={() => setSelected(emp)}>{emp.completude === 100 ? 'Voir la fiche' : 'Compléter la fiche'} <ChevronRight size={14} /></button>
+        </article>)}</div>}
       </section>
-
-      {/* ── Génération des bulletins ──────────────────────────────────── */}
-      <section className="paie-dashboard-section paie-dashboard-section--action">
-        <div className="paie-dashboard-card paie-dashboard-card--action">
-          <div className="paie-dashboard-card-tete">
-            <FileText size={18} className="paie-dashboard-icone-carte" aria-hidden="true" />
-            <span>Générer les bulletins de paie</span>
-          </div>
-          <p className="paie-dashboard-action-msg">
-            {tousComplets
-              ? "Tous les dossiers sont complets. Vous pouvez générer les bulletins de paie pour ce mois."
-              : `Impossible de générer : ${profils.length - profils.filter((p) => p.completude === 100).length} dossier${profils.length - profils.filter((p) => p.completude === 100).length > 1 ? 's' : ''} incomplet${profils.length - profils.filter((p) => p.completude === 100).length > 1 ? 's' : ''}. Complétez les fiches employés d'abord.`}
-          </p>
-          <button
-            type="button"
-            className={`paie-dashboard-btn ${
-              tousComplets ? 'paie-dashboard-btn--actif' : 'paie-dashboard-btn--bloque'
-            }`}
-            onClick={handleGenererBulletins}
-            disabled={!tousComplets}
-          >
-            {tousComplets ? (
-              <>
-                <Download size={16} aria-hidden="true" />
-                Générer les bulletins de paie
-              </>
-            ) : (
-              <>
-                <Clock size={16} className="paie-dashboard-icone-bloque" aria-hidden="true" />
-                Profils incomplets — bulletins bloqués
-              </>
-            )}
-          </button>
-        </div>
+      <section className="pd-carte pd-action">
+        <span className="pd-icone pd-icone--grande"><FileText size={22} aria-hidden="true" /></span>
+        <div className="pd-action-texte"><h2>Génération des bulletins de paie</h2><p>{!profils.length ? 'Ajoutez un salarié actif pour préparer les bulletins.' : tousComplets ? 'Les dossiers sont complets. Vérifiez les éléments de paie avant le calcul.' : 'Complétez les dossiers salariés avant de passer au calcul.'}</p></div>
+        <div className="pd-action-bouton"><button type="button" disabled={!tousComplets || !onNavigate} onClick={() => onNavigate?.('preview')}>Accéder au calcul des bulletins</button>{!tousComplets && <span>Profils incomplets — accès au calcul bloqué ici</span>}</div>
       </section>
+      {selected && <FicheEmployeModal employee={selected} mode="edit" entreprises={enterprise ? [enterprise] : []} defaultEnterpriseId={enterpriseId} onClose={() => setSelected(null)} onSaved={() => setRevision(n => n + 1)} />}
     </div>
   )
 }
