@@ -134,3 +134,80 @@ au-delà du voyant ; elle ne refait ni le bandeau ni la grille.
 - Limites : pas de recette complète authentifiée/RLS ni de glisser-déposer
   métier dans cette recette ; pas de score visuel global attribué.
 - Implémentation locale terminée, **non déployée**.
+
+## 9. Lisibilité sombre et bouton de suppression — 15 octobre 2026
+
+### Contrat validé
+
+Le fondateur signale le badge « Aujourd’hui », les sous-totaux et une bande
+peu discernable (captures image-114 / image-115), valide l'examen des autres
+zones sombres puis autorise le code. Il ajoute le bouton « Supprimer la demande »
+voisin de « Remettre en attente ». Périmètre : présentation, pas de modification
+des demandes, droits, filtres, calculs ni écritures Supabase.
+
+### Corrections
+
+- Correctifs CSS limités à `.sk-plan-page--postit[data-theme='dark']` : fonds et
+  textes hérités `--sk-*` raccordés aux jetons de la page ; séparateurs plus
+  contrastés, poignée de défilement visible et rubans décoratifs assourdis.
+- Badge Aujourd’hui semaine/mois, jours sélectionnés et choix de disponibilité :
+  texte papier sombre sur aplat d'encre claire. Le choix neutre fixe explicitement
+  son fond pour ne pas hériter de la règle plus spécifique de l'ancienne feuille.
+- Sous-totaux du jour à l'encre pleine ; petits compteurs d'équipes, commandes,
+  disponibilité neutre, cellules vides, zéros de récapitulatif et casiers « Libre »
+  à l'encre douce, sans opacité héritée sur les zéros. Jour indisponible éclairci
+  en conservant son signal ; ancien dégradé du bouton principal supprimé en sombre.
+- Le bouton de suppression avait `is-dossier`, sans règle CSS associée.
+  Raccordement à `is-suppression`, qui existe déjà, avec focus clavier explicite
+  dans les deux thèmes. Libellé, icône, confirmation et gestionnaire conservés.
+- Les mots des sept casiers peuvent se couper dans leur propre colonne sur petit
+  écran plutôt que se superposer ; adaptation commune aux deux thèmes.
+- La bande étroite de la seconde capture ne permet pas de certifier son composant
+  exact. Le traitement couvre rubans décoratifs, séparateurs et rail de grille ;
+  aucune fonctionnalité supposée manquante n'est inventée.
+
+### Résultat et limites
+
+- **85 tests ciblés / 5 fichiers verts** : 7 nouveaux tests AST/contraste,
+  56 de câblage Planning, 4 de visibilité, 14 de placement de l'assistant,
+  4 de défilement des fenêtres.
+- Tests de la classe réellement raccordée, absence de suppression directe au
+  clic, conservation de la confirmation, inversion des couleurs, sous-totaux,
+  contraste des séparateurs ≥3:1 et texte ≥4,5:1 sur paires calculées des jetons.
+- Build Vite/PWA réussi ; `git diff --check` réussi. Nouveau test ESLint propre ;
+  Planning conserve ses 7 diagnostics hérités (1 erreur, 6 avertissements).
+- Audit charte global strict **NON CONFORME** : 2 conformes, 3 écarts,
+  7 contrôles à l'œil, 3 non applicables. Pas de conformité globale revendiquée.
+- Captures dans `docs/captures/planning-contrastes/` : clair/sombre 1440 px,
+  sombre 390 et 320 px, détail Demande au focus dans les deux thèmes.
+- Recette Chromium **isolée** : vrais `thead` et cartes Demandes extraits de
+  `Planning.jsx`, CSS de production, états de saisie représentatifs et données
+  simulées. Ce n'est pas une session authentifiée ni une recette complète de
+  toutes les vues/modales du Planning.
+- Sur les textes actifs de ce montage sombre : contraste minimal **5,08:1** au
+  repos, aucun texte sous 4,5:1 au repos et sur les huit états de survol contrôlés
+  (jours/choix sélectionnés, équipe, ajout, suppression et approbation).
+  Mesures couleurs CSS compositées et opacités prises en compte ; gradients
+  décoratifs hors calcul. Contrôles désactivés exclus du seuil des textes actifs.
+- Aucun débordement horizontal de page ni erreur JavaScript dans ces quatre
+  configurations. La grille conserve son défilement interne existant.
+- Activation clavier du bouton : appelle la **demande de confirmation** avec la
+  bonne demande dans le montage ; le bouton voisin appelle bien le retour au
+  statut `pending`. Les tests AST couvrent le raccordement de la vraie confirmation.
+  Aucune suppression réelle ni test de droits/RLS exécutés.
+- Les couleurs mesurées en clair sont identiques à celles du CSS de base, hors
+  raccordement du bouton et focus. La recette relève des contrastes clairs
+  préexistants insuffisants (certains zéros, Libre, sous-total courant, statut en
+  attente) : ils ne sont pas corrigés silencieusement dans ce chantier sombre.
+- Détails des mesures, états et limites dans `recette.json`. Aucun score visuel
+  global attribué. Implémentation locale terminée, **non déployée**.
+
+### Vérification de livraison
+
+Le premier passage CI de la PR 668 a révélé une assertion de non-modification
+des couleurs dans `planningModalesDefilables.test.js` qui englobait toute la fin
+de la feuille, donc aussi la nouvelle section indépendante de contrastes. La
+lecture du test est maintenant bornée à la section de défilement ; ses quatre
+assertions de structure, hauteur, flex et absence de couleurs restent inchangées.
+Les 85 tests ciblés passent après ce correctif. Déploiement demandé explicitement
+par le fondateur ; le statut PR/Vercel fait foi pour la publication.

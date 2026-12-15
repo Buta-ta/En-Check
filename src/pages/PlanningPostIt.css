@@ -3913,3 +3913,103 @@
     overflow-y: visible;
   }
 }
+
+/* ── Lisibilité sombre : paires de couleurs locales au Planning ───────────
+   L'encre s'inverse en sombre, le blanc non : un tampon rempli d'encre doit
+   donc écrire avec le papier, et non avec un second blanc. Aucun jeton global
+   ne change ; les autres pages et le thème clair gardent leur peau. */
+.sk-plan-page--postit[data-theme='dark'] {
+  color-scheme: dark;
+  --charte-bordure: color-mix(in srgb, var(--charte-encre) 50%, var(--charte-surface));
+  --sk-bg: var(--charte-sable);
+  --sk-bg-elevated: var(--charte-surface);
+  --sk-bg-panel: var(--charte-surface);
+  --sk-bg-cell: var(--charte-surface);
+  --sk-bg-cell-alt: var(--charte-surface2);
+  --sk-bg-hover: var(--charte-surface2);
+  --sk-text: var(--charte-encre);
+  --sk-text-soft: var(--charte-douce);
+  --sk-text-muted: var(--charte-douce);
+  --sk-border: var(--charte-bordure);
+  --sk-border-soft: var(--charte-bordure);
+  --sk-border-strong: var(--charte-encre);
+}
+
+.sk-plan-page--postit[data-theme='dark'] .sk-today-pill,
+.sk-plan-page--postit[data-theme='dark'] .sk-day-pill.active,
+.sk-plan-page--postit[data-theme='dark'] .sk-avail-choice.active:not(.is-no) {
+  color: var(--charte-surface);
+}
+
+/* La règle native du choix neutre est plus spécifique que l'ancien aplat :
+   fixer la paire ensemble empêche un texte papier sur fond papier sombre. */
+.sk-plan-page--postit[data-theme='dark'] .sk-avail-choice.active:not(.is-no) {
+  background-color: var(--charte-encre);
+  border-color: var(--charte-encre);
+}
+
+.sk-plan-page--postit[data-theme='dark'] .sk-th-day-sub {
+  color: var(--charte-encre);
+}
+
+.sk-plan-page--postit[data-theme='dark'] .sk-avail-day.is-off,
+.sk-plan-page--postit[data-theme='dark'] .sk-avail-pill.is-off {
+  color: color-mix(in srgb, var(--charte-erreur) 70%, var(--charte-encre));
+}
+
+/* Les petits totaux et les commandes secondaires sont de l'information,
+   pas un état désactivé. Le papier lavé n'affadit plus ces libellés. */
+.sk-plan-page--postit[data-theme='dark'] .sk-th-day .sk-day-toggle,
+.sk-plan-page--postit[data-theme='dark'] .sk-matrix-vide,
+.sk-plan-page--postit[data-theme='dark'] .sk-group-count,
+.sk-plan-page--postit[data-theme='dark'] .sk-group-row-btn,
+.sk-plan-page--postit[data-theme='dark'] .sk-avail-pill:not(.is-on):not(.is-off),
+.sk-plan-page--postit[data-theme='dark'] .sk-avail-day:not(.is-on):not(.is-off),
+.sk-plan-page--postit[data-theme='dark'] .sk-empty-cell,
+.sk-plan-page--postit[data-theme='dark'] .sk-td-cell:hover .sk-empty-cell,
+.sk-plan-page--postit[data-theme='dark'] .sk-bottom-jour:not(.is-plein) .sk-bottom-jour-chiffre,
+.sk-plan-page--postit[data-theme='dark'] .sk-bottom-jour:not(.is-plein) .sk-bottom-jour-heures,
+.sk-plan-page--postit[data-theme='dark'] .sk-demande-casier[data-etat='libre'] b {
+  color: var(--charte-douce);
+}
+
+/* Les bordures des cases et la poignée du défilement restent discernables. */
+.sk-plan-page--postit[data-theme='dark'] .sk-matrix-scroll {
+  scrollbar-color: var(--charte-douce) var(--charte-surface);
+}
+
+/* Le ruban reste décoratif : pas de bande blanche éblouissante en sombre. */
+.sk-plan-page--postit[data-theme='dark'] .sk-topbar,
+.sk-plan-page--postit[data-theme='dark'] .sk-dock-header {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--charte-encre) 12%, transparent) 0 var(--plq-pli),
+    color-mix(in srgb, var(--charte-encre) 35%, transparent) var(--plq-pli) var(--plq-colle),
+    transparent var(--plq-colle)
+  );
+}
+
+/* La classe de suppression doit porter sa vraie peau, pas le bouton natif.
+   Le focus est explicite même sans survol, dans les deux thèmes. */
+.sk-plan-page--postit .sk-demande-action.is-suppression:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 3px;
+}
+
+/* Le dégradé orange et l'opacité des zéros venaient encore de l'ancienne
+   feuille : changer seulement background-color ou color ne les annule pas. */
+.sk-plan-page--postit[data-theme='dark'] .sk-btn-publish {
+  background-image: none;
+}
+
+.sk-plan-page--postit[data-theme='dark'] .sk-bottom-jour:not(.is-plein) .sk-bottom-jour-chiffre,
+.sk-plan-page--postit[data-theme='dark'] .sk-bottom-jour:not(.is-plein) .sk-bottom-jour-heures {
+  opacity: 1;
+}
+
+/* Les sept mots restent dans leur casier sur téléphone, sans se superposer. */
+.sk-plan-page--postit .sk-demande-casier b {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
