@@ -1,3 +1,6 @@
+import useVoyantCloche from '../hooks/useVoyantCloche'
+import VoyantCloche from '../components/VoyantCloche'
+import { classesVoyant } from '../utils/voyantCloche'
 import RetardsLoadingScreen from '../components/RetardsLoadingScreen'
 import { enrichRetardPhotos } from '../services/retardsPhotos'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -41,6 +44,8 @@ export default function Retards() {
   const [accessAttempt, setAccessAttempt] = useState(0)
   const [entreprises, setEntreprises] = useState([])
   const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
+  const entrepriseVoyant = admin?.role === 'super_admin' ? selectedEntrepriseId : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+  const voyantRetards = useVoyantCloche(admin, entrepriseVoyant, 'retards', access === true)
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().slice(0, 10),
   )
@@ -333,7 +338,8 @@ export default function Retards() {
             planche posée par-dessus — c'est elle qui masque le milieu, donc
             le motif ne se voit qu'en lisière (décision du 25/11). Le cadre ne
             porte aucun mot et ne boit aucun clic (D-004). */}
-        <div className="rt-cadre">
+        <div className={`rt-cadre ${classesVoyant(voyantRetards)}`}>
+          <VoyantCloche etat={voyantRetards.etat} />
           <PageCulturalBand pathname="/retards" placement="cadre" />
           <div className="rt-planche">
             <div className="rt-bandeau-ligne">

@@ -1,3 +1,5 @@
+import VoyantCloche from './VoyantCloche'
+import { classesVoyant } from '../utils/voyantCloche'
 import AssistantSearchSlot from './AssistantSearchSlot'
 import { ArrowLeft, Download, Plus } from 'lucide-react'
 import EnCheckSearchTrigger from './EnCheckSearchTrigger'
@@ -36,6 +38,7 @@ import '../pages/AbsencesAfroTech.css'
  * @param {string}   ongletActif
  */
 export default function AbsencesChemise({
+  voyant,
   titre,
   sousTitre,
   onglets = [],
@@ -82,7 +85,8 @@ export default function AbsencesChemise({
           })}
         </nav>
 
-        <div className="abs-chemise-feuille">
+        <div className={`abs-chemise-feuille ${classesVoyant(voyant)}`}>
+          <VoyantCloche etat={voyant?.etat} />
           {/* La flèche de retour, à la recette de la maison (`.e360-retour`, `.empv3-fleche`) :
               34 px, pilule, encre 2 px. Son GESTE non plus ne se réinvente pas : `surRetour`
               vient de `cibleRetour()`, donc on repart d'où on vient — un `navigate('/dashboard')`

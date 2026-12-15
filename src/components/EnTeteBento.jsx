@@ -55,6 +55,7 @@ export default function EnTeteBento({
   sous,
   notifications = 0,
   notificationsDisponibles = null,
+  clignotement = true,
 }) {
   const navigate = useNavigate()
   const revenir = retour?.onClick || (() => navigate(-1))
@@ -65,7 +66,7 @@ export default function EnTeteBento({
     : ''
 
   return (
-    <><div className={`eb-cadre${etatNotifications}`}>
+    <><div className={`eb-cadre${etatNotifications}${clignotement ? '' : ' eb-cadre--fixe'}`}>
 
       {/*  Le tissu. Même composant que la planche de Paie : c'est la carte des
           motifs (`culturalMotif.js`) qui décide, et elle renvoie le bogolan

@@ -1,0 +1,88 @@
+# Fiche de page — Planning
+
+> Fiche de travail rédigée à la demande du fondateur pour raccorder le voyant
+> aux notifications de la cloche. Les faits ci-dessous décrivent le code existant ;
+> ils ne prétendent ni valider une nouvelle maquette ni établir sa conformité.
+
+## 1. Identité et références
+
+- Route administrateur : `/planning` ; thèmes clair et sombre.
+- Motif de la carte culturelle : kuba.
+- Cible de l’en-tête : `.sk-plan-encadrement` dans `src/pages/Planning.jsx` et `src/pages/PlanningPostIt.css`.
+- Sources : `src/pages/Planning.jsx`, `src/pages/PlanningPostIt.css`, `src/hooks/useNotifications.js`.
+- Références communes : `identite/CHARTE.md`, `identite/PROTOCOLE-IMPLEMENTATION.md`,
+  `identite/DECISIONS-ENTERINEES.md`, `src/styles/tokens.css`, planche du kit
+  `docs/planches/planche-24.png` et composants existants de la page.
+- Les captures de cette page en clair et sombre n’ont pas été réalisées pour
+  cette fiche ; une revue visuelle ne peut pas être déclarée réussie.
+
+## 2. Structure à préserver
+
+1. La coque et la sidebar existantes, leurs droits et leur contexte entreprise.
+2. La toile entoure le bandeau de commande et reste distincte de la feuille. Le cadre est collant ; ne pas casser sa superposition, ses menus, ni ajouter de texte sur le tissu.
+3. Conserver les vues semaine, mois, jour et demandes, les filtres, la grille, la sélection d’entreprise, le tiroir et les commandes existantes.
+4. La cloche du Dashboard reste l’endroit de consultation et de lecture : le
+   voyant n’est pas une deuxième liste de notifications sur cette page.
+
+## 3. Voyant demandé — contrat fonctionnel
+
+- Périmètre : Les demandes de modification d’horaires en attente présentes dans la cloche, catégorie `planning` et chemin `/planning`. Les autres notifications ne doivent pas allumer ce cadre.
+- Rouge pour au moins une notification pertinente **non lue** ; vert sans texte
+  visible lorsque la lecture fiable confirme qu’elles sont toutes lues ou
+  absentes ; neutre si le périmètre, les droits ou la lecture sont indéterminés.
+  Le nombre d’actions non résolues de la cloche n’est pas le nombre de non-lues.
+- Le voyant informe seulement ; il ne marque aucune notification lue et ne
+  fabrique pas d’alerte. Conserver une annonce textuelle pour lecteur d’écran.
+- Clignotement sur le contour du cadre, en clair et sombre, sans modifier les
+  traits décoratifs sous un titre. Le réglage personnel prévu dans Mon entreprise
+  désactive le mouvement, pas l’état ni ses couleurs. Respecter aussi
+  `prefers-reduced-motion: reduce`.
+- Un résultat ancien, une panne ou une réponse hors entreprise ne prouve pas
+  qu’il n’y a aucune notification. Après changement d’entreprise ou d’utilisateur,
+  ne jamais réutiliser l’état précédent comme état confirmé.
+
+## 4. Formes, mesures et interdits
+
+Cadre actuel : lisière 26 px, position collante `top: 8px`, marge 8 px 14 px 0, bordure `var(--charte-trait)`, rayon 0 et double ombre dure. Conserver les adaptations mobiles existantes.
+
+- Conserver les formes et les commandes de l’écran actuel ; les futures
+  modifications se limitent au voyant et à son annonce accessible. Utiliser les
+  jetons de la charte, sans couleur écrite en dur ni nouvel effet flou.
+- Ne pas déplacer le motif, refaire le bandeau, ajouter un défilement, toucher
+  aux calculs, inventer de données ni ouvrir les notifications dans la page.
+- Le vert sans texte visible déroge à la règle de statut non exprimé par la seule
+  couleur ; le fondateur a validé ce comportement pour ces voyants. Documenter
+  explicitement l’extension dans `identite/DEROGATIONS.md` lors de l’implémentation,
+  en conservant l’annonce accessible. Aucune conformité globale n’est présumée.
+
+## 5. États et recette avant livraison
+
+1. Au chargement ou sans entreprise vérifiable : neutre ; pas de faux vert.
+2. Sources pertinentes disponibles et aucune non-lue : vert sans texte visible.
+3. Notification pertinente non lue : rouge ; une notification d’un autre domaine
+   ne modifie pas le voyant.
+4. Après lecture dans la cloche, retour à l’état approprié ; vérifier les limites
+   existantes du stockage des lectures et les mises à jour inter-onglets.
+5. Erreur, absence de droits, requête bloquée et changement de périmètre : neutre
+   tant qu’un résultat fiable n’est pas confirmé.
+6. Toggle personnel désactivé ou mouvement réduit : couleurs fixes ; toggle
+   activé : clignotement, dans les deux thèmes.
+7. Vérifier la navigation, les données métier, les permissions, l’accessibilité
+   clavier/lecteur d’écran et l’absence de débordement mobile.
+
+## 6. Captures, portes et résultat
+
+- Captures clair et sombre à 1 440 px : **à réaliser** après implémentation ;
+  vérifier aussi un écran mobile et le mouvement réduit.
+- `npm run charte -- --strict` : **non exécuté pour cette fiche** ; les écarts
+  existants ne valent pas validation de la page.
+- Tests fonctionnels et build pour le futur raccordement : **à réaliser**.
+- Notation automatique et visuelle : **non mesurée** ; aucune fusion déduite
+  de cette fiche seule. Les plans et documents existants ne remplacent pas une
+  vérification visuelle de l’écran réel.
+
+## 7. Déclaration
+
+Fiche préparatoire fondée sur le code et les propositions acceptées ; elle ne
+certifie pas un rendu ni une nouvelle décision juridique. Aucun comportement de
+cette page n’a été modifié pour la rédaction de cette fiche.

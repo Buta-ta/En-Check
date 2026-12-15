@@ -19,7 +19,7 @@ expect(bandeau.length).toBeGreaterThan(1000)
 const planningCss = lire('src/pages/PlanningAfroTech.css')
 
 // L'anneau de toile, lui aussi isolé : c'est le nouveau contenant du bandeau.
-const cadreOuvert = planningSrc.indexOf('<div className="sk-plan-encadrement">')
+const cadreOuvert = planningSrc.indexOf('<div className={`sk-plan-encadrement ')
 const pointagesSections = lire('src/components/PointagesAfroTechSections.jsx')
 const pausesSections = lire('src/components/PausesAfroTechSections.jsx')
 

@@ -70,10 +70,11 @@ export function notificationPointageOuHeures(n) {
     || n?.category === 'heures_supplementaires' || n?.path?.split('#')[0] === '/heures-supplementaires'
 }
 
-export default function useNotifications(admin, { voyantSeulement = false } = {}) {
+export default function useNotifications(admin, { voyantSeulement = false, domaineVoyant = 'pointages' } = {}) {
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
   const [etatPointages, setEtatPointages] = useState(null)
+  const [etatDomaine, setEtatDomaine] = useState(null)
   const [unreadCount, setUnreadCount] = useState(0)
   const [actionCount, setActionCount] = useState(0)
 
@@ -279,6 +280,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
 
     setLoading(true)
     let sourcesPointageDisponibles = true
+    let sourcesDomaineDisponibles = true
     const perimetre = `${adminParams.id}|${adminParams.selectedEnterpriseId || adminParams.enterprise_id || ''}`
     const expiration = voyantSeulement ? window.setTimeout(() => {
       if (signal.aborted) return
@@ -286,6 +288,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null
         setEtatPointages({ perimetre, disponible: false })
+        setEtatDomaine({ perimetre, disponible: false })
         setLoading(false)
       }
     }, 15000) : null
@@ -304,7 +307,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
       //  Elles sont écrites en base à l'instant où l'anomalie se produit — y compris
       //  quand personne n'a l'application ouverte. On les relève, on les met dans la
       //  cloche, et on pousse sur le téléphone celles qui comptent.
-      if (!enterpriseId) sourcesPointageDisponibles = false
+      if (!enterpriseId) { sourcesPointageDisponibles = false; sourcesDomaineDisponibles = false }
       // La RPC de la cloche retourne [] même en cas d'accès refusé. Vérifier
       // séparément les droits avant d'interpréter une liste vide comme verte.
       if (voyantSeulement && enterpriseId) {
@@ -315,7 +318,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
           supabase.rpc('encheck_custom_role_id'),
         ])
         if (gardes.some(r => r.error) || gardes.slice(0, 3).some(r => r.data !== true)
-          || gardes[3].data !== null) sourcesPointageDisponibles = false
+          || gardes[3].data !== null) { sourcesPointageDisponibles = false; sourcesDomaineDisponibles = false }
       }
       if (enterpriseId && !signal.aborted) {
         const GRAVITE_PRIORITE = { critique: 'high', attention: 'medium', info: 'low' }
@@ -622,7 +625,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
       }
 
       // ═══ 4. CONGÉS ═══
-      if (!voyantSeulement && !signal.aborted) {
+      if ((!voyantSeulement || domaineVoyant === 'absences') && !signal.aborted) {
         try {
           let query = supabase
             .from('absences')
@@ -637,9 +640,10 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
             query = query.eq('enterprise_id', adminParams.selectedEnterpriseId)
           }
 
-          const { data } = await query
+          const { data, error } = await query
+          if (error || !Array.isArray(data)) throw error || new Error('Congés indisponibles')
 
-          if ((data || []).length > 0) {
+          if (data.length > 0) {
             allNotifs.push({
               key: `conges_pending_${today}_${data.length}`,
               type: 'action',
@@ -661,6 +665,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
 
           log('congés pending loaded:', (data || []).length)
         } catch (e) {
+          sourcesDomaineDisponibles = false
           if (e.name !== 'AbortError') {
             log('congés skipped:', e?.message)
           }
@@ -668,7 +673,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
       }
 
       // ═══ 5. SCHEDULE REQUESTS ═══
-      if (!voyantSeulement && !signal.aborted) {
+      if ((!voyantSeulement || domaineVoyant === 'planning') && !signal.aborted) {
         try {
           let query = supabase
             .from('schedule_change_requests')
@@ -683,7 +688,8 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
             query = query.eq('enterprise_id', adminParams.selectedEnterpriseId)
           }
 
-          const { data: scheduleRequests } = await query
+          const { data: scheduleRequests, error: scheduleError } = await query
+          if (scheduleError || !Array.isArray(scheduleRequests)) throw scheduleError || new Error('Demandes indisponibles')
 
           if ((scheduleRequests || []).length > 0) {
             const employeeIds = [...new Set(scheduleRequests.map(r => r.employee_id).filter(Boolean))]
@@ -729,6 +735,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
 
           log('schedule requests loaded:', (scheduleRequests || []).length)
         } catch (e) {
+          sourcesDomaineDisponibles = false
           if (e.name !== 'AbortError') {
             log('schedule requests skipped:', e?.message)
           }
@@ -847,6 +854,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
       // le statut de lecture ont changé entre deux relevés.
       setNotifications(enriched)
       setEtatPointages({ perimetre, disponible: sourcesPointageDisponibles })
+      setEtatDomaine({ perimetre, domaine: domaineVoyant, disponible: sourcesDomaineDisponibles })
 
       setUnreadCount(newUnreadCount)
       setActionCount(newActionCount)
@@ -857,7 +865,10 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
       }
 
     } catch (error) {
-      if (!signal.aborted) setEtatPointages({ perimetre, disponible: false })
+      if (!signal.aborted) {
+        setEtatPointages({ perimetre, disponible: false })
+        setEtatDomaine({ perimetre, domaine: domaineVoyant, disponible: false })
+      }
       if (error.name !== 'AbortError') {
         console.error('❌ Erreur chargement notifications:', error)
       }
@@ -868,7 +879,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
         setLoading(false)
       }
     }
-  }, [adminParams, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle, pousserSurLeTelephone, voyantSeulement])
+  }, [adminParams, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle, pousserSurLeTelephone, voyantSeulement, domaineVoyant])
 
   // ✅ Effect principal - dépendances minimales
   useEffect(() => {
@@ -876,6 +887,7 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
     // après déconnexion.
     setNotifications([])
     setEtatPointages(null)
+    setEtatDomaine(null)
     setUnreadCount(0)
     setActionCount(0)
     if (!adminParams.id) {
@@ -930,6 +942,8 @@ export default function useNotifications(admin, { voyantSeulement = false } = {}
   return {
     notifications,
     pointagesDisponibles: etatPointages?.perimetre === perimetre ? etatPointages.disponible : null,
+    domaineDisponible: etatDomaine?.perimetre === perimetre && etatDomaine?.domaine === domaineVoyant ? etatDomaine.disponible : null,
+    domaineNonLus: notifications.filter(n => n.path === `/${domaineVoyant}` && !n.read).length,
     pointagesNonLus: notifications.filter(n => notificationPointageOuHeures(n) && !n.read).length,
     unreadCount,
     // Le compteur affiché = les éléments NON RÉSOLUS (actionnable), pas les

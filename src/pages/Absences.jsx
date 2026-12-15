@@ -1,3 +1,4 @@
+import useVoyantCloche from '../hooks/useVoyantCloche'
 import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
 // ═══════════════════════════════════════════════════════════
 // 🌴 PAGE GESTION DES ABSENCES & CONGÉS - V7
@@ -445,6 +446,8 @@ export default function Absences() {
   const [conflicts, setConflicts] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
+  const entrepriseVoyant = admin?.role === 'super_admin' ? selectedEntrepriseId : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+  const voyantAbsences = useVoyantCloche(admin, entrepriseVoyant, 'absences', accessChecked)
 
   const [holidaysByEnterprise, setHolidaysByEnterprise] = useState({})
   const [holidayMapsByEnterprise, setHolidayMapsByEnterprise] = useState({})
@@ -1685,6 +1688,7 @@ export default function Absences() {
             (27/11), et le conteneur propre des onglets — deux bordures, deux fonds et
             deux rayons économisés. */}
         <AbsencesChemise
+          voyant={voyantAbsences}
           titre="En-Check · ABSENCES & CONGÉS"
           sousTitre="Congés, maladies, formations et justificatifs"
           onglets={[
