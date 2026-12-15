@@ -1133,3 +1133,120 @@
   line-height: 1;
   color: inherit;
 }
+
+/* D-026 — Double feutre terre / registre calme.
+   L'encre reste ivoire pour LIRE. La matière des cadres ne s'inverse plus
+   avec elle. Portée locale sombre : aucune modification du thème clair. */
+[data-theme='dark'] .sb :is(.sb-rail, .sn-registre) {
+  border-color: var(--charte-navigation-trait);
+  box-shadow: 3px 3px 0 var(--charte-navigation-ombre);
+}
+[data-theme='dark'] .sb .sn-registre--ferme { box-shadow: none; }
+
+[data-theme='dark'] .sb :is(.sb-rail-item, .sb-plier, .se-bande,
+  .sb-crayon, .sb-renommage, .sb-renommage-champ,
+  .sb-renommage-actions button, .sb-panneau-action) {
+  border-color: var(--charte-navigation-trait);
+}
+
+/* Les feuilles restent en escalier, mais leur tranche ne fait plus une
+   bande ivoire. Même relief discret, ouvertes ou fermées. */
+[data-theme='dark'] .sb .sb-feuillet {
+  border-color: var(--charte-navigation-filet);
+  box-shadow: 2px 2px 0 var(--charte-navigation-ombre);
+}
+[data-theme='dark'] .sb .sb-feuillet.est-etendu {
+  box-shadow: 3px 2px 0 var(--charte-navigation-ombre);
+}
+
+[data-theme='dark'] .sb .sb-recherche {
+  background: var(--charte-surface2);
+  border-color: var(--charte-navigation-trait);
+}
+[data-theme='dark'] .sb .sb-recherche input::placeholder {
+  color: var(--charte-douce);
+  opacity: 1;
+}
+
+[data-theme='dark'] .sb :is(.sb-lien:hover, .sb-crayon:hover) {
+  background: var(--charte-surface2);
+}
+[data-theme='dark'] .sb .sb-feuillet-titre:hover {
+  background: var(--charte-surface2);
+  color: var(--charte-encre);
+}
+
+/* L'actif se reconnaît au cartouche rempli ET au trait d'argile ;
+   aria-current continue de nommer la destination courante. */
+[data-theme='dark'] .sb .sb-lien.is-actif {
+  background: var(--charte-surface2);
+  border-color: var(--charte-texte);
+  color: var(--charte-encre);
+  box-shadow: 2px 2px 0 var(--charte-navigation-ombre);
+}
+[data-theme='dark'] .sb .sb-rail-item.is-actif {
+  background: var(--charte-surface2);
+  border-color: var(--charte-texte);
+  color: var(--charte-encre);
+  box-shadow: 2px 2px 0 var(--charte-navigation-ombre);
+}
+[data-theme='dark'] .sb .sb-rail-item.is-actif:hover {
+  background: var(--charte-navigation-ombre);
+}
+[data-theme='dark'] .sb .se.est-ouvert .se-bande {
+  border-color: var(--charte-texte);
+  box-shadow: 2px 2px 0 var(--charte-navigation-ombre);
+}
+
+/* La recherche possédait outline:none : le focus est porté par son cadre.
+   Les autres commandes ont une bague ivoire, hors de leur contour terre. */
+[data-theme='dark'] .sb .sb-recherche:focus-within,
+[data-theme='dark'] .sb :is(button, a, input):focus-visible,
+[data-theme='dark'] .se-liste--flottante :is(button, a):focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+[data-theme='dark'] .sb .sb-recherche input:focus-visible { outline: none; }
+
+/* Menu d'entreprise porté dans body : portée explicite, pas de .sb ancêtre. */
+[data-theme='dark'] .se-liste--flottante {
+  border-color: var(--charte-navigation-trait);
+  box-shadow: 3px 3px 0 var(--charte-navigation-ombre);
+}
+[data-theme='dark'] .se-liste--flottante .se-ligne.est-active {
+  background: var(--charte-surface2);
+  border-color: var(--charte-texte);
+  box-shadow: 2px 2px 0 var(--charte-navigation-ombre);
+}
+[data-theme='dark'] .se-liste--flottante .se-ligne:hover {
+  background: var(--charte-surface2);
+}
+
+[data-theme='dark'] .sb .sb-groupes,
+[data-theme='dark'] .sb .sb-rail,
+[data-theme='dark'] .se-liste--flottante {
+  scrollbar-color: var(--charte-navigation-trait) var(--charte-surface);
+}
+[data-theme='dark'] .sb .sb-groupes::-webkit-scrollbar,
+[data-theme='dark'] .sb .sb-rail::-webkit-scrollbar,
+[data-theme='dark'] .se-liste--flottante::-webkit-scrollbar { width: 6px; height: 6px; }
+[data-theme='dark'] .sb .sb-groupes::-webkit-scrollbar-track,
+[data-theme='dark'] .sb .sb-rail::-webkit-scrollbar-track,
+[data-theme='dark'] .se-liste--flottante::-webkit-scrollbar-track { background: var(--charte-surface); }
+[data-theme='dark'] .sb .sb-groupes::-webkit-scrollbar-thumb,
+[data-theme='dark'] .sb .sb-rail::-webkit-scrollbar-thumb,
+[data-theme='dark'] .se-liste--flottante::-webkit-scrollbar-thumb { background: var(--charte-navigation-trait); }
+
+/* Sur téléphone le panneau occupe la largeur disponible, mais ses deux
+   enveloppes gardaient 254 px en ligne : le pied était coupé. On borne
+   ces enveloppes au panneau sans changer le pliage du registre desktop. */
+@media (max-width: 820px) {
+  [data-theme='dark'] .sb-panneau :is(.sn-registre-contenu, .sb-panneau-inner) {
+    min-width: 100%;
+    max-width: 100%;
+  }
+  [data-theme='dark'] .sb .sb-panneau-pied {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-theme='dark'] .sb .sb-panneau-action { min-width: 0; }
+}

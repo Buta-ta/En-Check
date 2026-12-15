@@ -180,6 +180,15 @@ Espresso conservé, **252 px**, fixe. Sous le logo, le **bandeau kente de 28 px*
 
 Le mode « Personnaliser » garde **réordonner et renommer** ; il perd le choix libre de couleur. Cinq teintes fixes de la palette B, pastilles de 6 px avec liseré ivoire. *Défaut mesuré sur l'ancien système : quatre des cinq teintes tombaient sous 4,5:1 — ambre 1,92.*
 
+**Évolution sombre D-026 (15/10/2026).** Pour la navigation partagée
+`SidebarUnique` et son sélecteur entreprise, le fondateur a validé le
+« Double feutre terre » avec la hiérarchie « Registre calme » : contours
+sable patiné, relief terre sans flou, textes ivoire, cartouche sélectionné
+sur surface secondaire avec trait d’argile claire, focus clavier ivoire
+séparé du cadre. Les jetons `--charte-navigation-*` ne remplacent pas l’encre
+de lecture. La composition du registre et le thème clair restent ceux de
+l’existant. Contrat, captures et limites : `pages/navigation.md`.
+
 ## 6.3 La modale (D-020)
 
 Une **carte**, pas un écran : rayon 8, contour 2 px, ombre dure de 6 px, **trois largeurs** — 420 (décider), 560 (saisir), 760 (consulter). Voile espresso **44 %**. **Deux boutons au plus**, une action pleine. Le titre est l'action, en question. Sortie : croix, Échap, Annuler — au même endroit. Sous 640 px de fenêtre, feuille plein écran, action principale en haut.
