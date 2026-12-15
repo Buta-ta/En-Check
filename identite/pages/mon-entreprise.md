@@ -63,3 +63,35 @@
 - L'identifiant de l'entreprise reste non modifiable : enregistrer le seul booléen sur une ligne existante, ou créer la ligne au premier réglage. Ne pas élargir les droits SQL pour contourner l'erreur d'upsert.
 - En cas de conflit concurrent ou d'erreur, ne pas afficher de succès et demander un rechargement. Les permissions, la MFA et l'isolation par entreprise restent inchangées.
 - Validation : tests ciblés UI et SQL simulé ; une activation avec une session administrateur réelle reste à confirmer après publication.
+
+## Correctif demandé — réglage des voyants
+
+- Conserver l'accès depuis l'en-tête de Mon entreprise mais raccourcir le bouton,
+  lui donner une icône de cloche et l'espacer de « Mes informations ».
+- Centrer la fenêtre native sur le bureau ; conserver le voile, le focus modal,
+  Échap et le retour au bouton déclencheur. Sur petit écran, appliquer la feuille
+  plein écran de D-020. Préserver le défilement lorsque la hauteur manque.
+- Remplacer la case visuelle par un interrupteur nommé avec état écrit activé ou
+  désactivé. Conserver le stockage personnel par compte et navigateur, la gestion
+  d'erreur et la priorité à `prefers-reduced-motion`.
+- Expliquer les cadres concernés (Heures supplémentaires, Pointages, Retards,
+  Absences, Planning), les notifications non lues de la cloche, les états rouge,
+  vert et neutre et le fait que les couleurs restent fixes quand l'animation est
+  désactivée. Aucun changement aux données, aux notifications ou aux droits.
+- Utiliser les jetons, les formes du kit et la modale D-020 ; vérifier clavier,
+  stockage, clair/sombre et petit écran.
+
+### Résultat du correctif des voyants
+
+- Fenêtre native centrée, feuille plein écran sur mobile, interrupteur avec état
+  écrit, détails des cinq pages et des trois états, bouton compact à icône séparé.
+- 29 tests ciblés réussis, build et porte lint CI réussis (9 avertissements).
+- Chromium : placement, séparation des boutons, clair/sombre, mobile, Espace,
+  Échap, retour du focus et persistance vérifiés sur un montage isolé, sans
+  session connectée. Captures 1440 px :
+  `docs/captures/mon-entreprise-voyants/light.png` et `dark.png` ; ces captures
+  montrent le composant réel dans un montage de page simplifié, pas une session
+  réelle ni une certification de l'ensemble de la page.
+- Charte stricte : non conforme à l'échelle du dépôt (C1, C9 et C10 en écart) ;
+  le rapport n'est pas une validation globale. Pas de modification des droits,
+  des notifications ni des données d'entreprise.

@@ -28,7 +28,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  ArrowLeft, Check, Clock4, History, Info, Lock, ShieldCheck,
+  ArrowLeft, BellRing, Check, Clock4, History, Info, Lock, ShieldCheck,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -480,7 +480,10 @@ export default function MonEntreprise() {
           )}
 
           <div className="me-tete-actions">
-            <button type="button" className="me-bouton me-bouton--discret" onClick={() => setShowPreferenceVoyants(true)}>Voyants de notifications</button>
+            <button type="button" className="me-bouton me-bouton--discret me-bouton--voyants" onClick={() => setShowPreferenceVoyants(true)} aria-label="Régler les voyants de notifications">
+              <BellRing size={15} aria-hidden="true" />
+              <span>Voyants</span>
+            </button>
             <button
               type="button"
               className="me-bouton"
