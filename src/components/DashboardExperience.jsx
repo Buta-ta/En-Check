@@ -901,13 +901,13 @@ export default function DashboardExperience({
               </div>
             </div>
           </header>
-          <AssistantSearchSlot />
 
           {/* LE BANDEAU DU BOGOLAN — juste après la barre du haut, pleine
               largeur : la pièce réelle de la page Paie & fiscalité. */}
           <div className="dashboard-bogolan" aria-hidden="true" />
 
           <main className="dashboard-main">
+            <AssistantSearchSlot />
             {isCustomizing && (
               <div className="dashboard-customize-hint" role="status">
                 <span>

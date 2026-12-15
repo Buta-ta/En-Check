@@ -1,3 +1,4 @@
+import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import RetardsLoadingScreen from '../components/RetardsLoadingScreen'
 import { enrichRetardPhotos } from '../services/retardsPhotos'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -361,6 +362,7 @@ export default function Retards() {
             )}
           </div>
         </div>
+        <AssistantSearchSlot />
         <main className="rt-main">
           {accessError ? (
             <div className="rt-state" role="alert">

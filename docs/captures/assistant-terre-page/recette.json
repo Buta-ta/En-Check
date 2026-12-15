@@ -1,0 +1,170 @@
+[
+  {
+    "route": "feries",
+    "theme": "light",
+    "width": 1440,
+    "headerHeight": 187,
+    "compact": {
+      "x": 108,
+      "y": 271,
+      "width": 500,
+      "height": 224.390625
+    },
+    "expanded": {
+      "x": 108,
+      "y": 271,
+      "width": 500,
+      "height": 428.390625
+    },
+    "headerUnchanged": true,
+    "gap": 52,
+    "backgrounds": {
+      "panel": "radial-gradient(at 65% 45%, color(srgb 0.635294 0.396078 0.215686 / 0.3), rgba(0, 0, 0, 0) 72%), radial-gradient(at 30% 65%, color(srgb 0.917647 0.862745 0.780392 / 0.6), rgba(0, 0, 0, 0) 75%)",
+      "form": "color(srgb 0.984314 0.956863 0.913726 / 0.52)",
+      "capsule": "color(srgb 0.984314 0.956863 0.913725 / 0.48)"
+    },
+    "slotHidden": true,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "route": "feries",
+    "theme": "dark",
+    "width": 1440,
+    "headerHeight": 187,
+    "compact": {
+      "x": 108,
+      "y": 271,
+      "width": 500,
+      "height": 224.390625
+    },
+    "expanded": {
+      "x": 108,
+      "y": 271,
+      "width": 500,
+      "height": 428.390625
+    },
+    "headerUnchanged": true,
+    "gap": 52,
+    "backgrounds": {
+      "panel": "radial-gradient(at 65% 45%, color(srgb 0.635294 0.396078 0.215686 / 0.3), rgba(0, 0, 0, 0) 72%), radial-gradient(at 30% 65%, color(srgb 0.219608 0.152941 0.0941176 / 0.6), rgba(0, 0, 0, 0) 75%)",
+      "form": "color(srgb 0.164706 0.105882 0.0627451 / 0.52)",
+      "capsule": "color(srgb 0.164706 0.105882 0.0627451 / 0.48)"
+    },
+    "slotHidden": true,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "route": "feries",
+    "theme": "light",
+    "width": 390,
+    "headerHeight": 307.671875,
+    "compact": {
+      "x": 20,
+      "y": 379.671875,
+      "width": 350,
+      "height": 196.390625
+    },
+    "expanded": {
+      "x": 20,
+      "y": 368.671875,
+      "width": 350,
+      "height": 396.390625
+    },
+    "headerUnchanged": true,
+    "gap": 52,
+    "backgrounds": {
+      "panel": "radial-gradient(at 65% 45%, color(srgb 0.635294 0.396078 0.215686 / 0.3), rgba(0, 0, 0, 0) 72%), radial-gradient(at 30% 65%, color(srgb 0.917647 0.862745 0.780392 / 0.6), rgba(0, 0, 0, 0) 75%)",
+      "form": "color(srgb 0.984314 0.956863 0.913726 / 0.52)",
+      "capsule": "color(srgb 0.984314 0.956863 0.913725 / 0.48)"
+    },
+    "slotHidden": true,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "route": "feries",
+    "theme": "dark",
+    "width": 320,
+    "headerHeight": 325.671875,
+    "compact": {
+      "x": 20,
+      "y": 397.671875,
+      "width": 280,
+      "height": 232.390625
+    },
+    "expanded": {
+      "x": 20,
+      "y": 92.671875,
+      "width": 280,
+      "height": 373.1875
+    },
+    "headerUnchanged": true,
+    "gap": 52,
+    "backgrounds": {
+      "panel": "radial-gradient(at 65% 45%, color(srgb 0.635294 0.396078 0.215686 / 0.3), rgba(0, 0, 0, 0) 72%), radial-gradient(at 30% 65%, color(srgb 0.219608 0.152941 0.0941176 / 0.6), rgba(0, 0, 0, 0) 75%)",
+      "form": "color(srgb 0.164706 0.105882 0.0627451 / 0.52)",
+      "capsule": "color(srgb 0.164706 0.105882 0.0627451 / 0.48)"
+    },
+    "slotHidden": true,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "route": "paie",
+    "theme": "light",
+    "width": 1440,
+    "headerHeight": 241,
+    "compact": {
+      "x": 76,
+      "y": 277,
+      "width": 500,
+      "height": 224.765625
+    },
+    "expanded": {
+      "x": 76,
+      "y": 277,
+      "width": 500,
+      "height": 428.390625
+    },
+    "headerUnchanged": true,
+    "gap": 28,
+    "backgrounds": {
+      "panel": "radial-gradient(at 65% 45%, color(srgb 0.635294 0.396078 0.215686 / 0.3), rgba(0, 0, 0, 0) 72%), radial-gradient(at 30% 65%, color(srgb 0.917647 0.862745 0.780392 / 0.6), rgba(0, 0, 0, 0) 75%)",
+      "form": "color(srgb 0.984314 0.956863 0.913726 / 0.52)",
+      "capsule": "color(srgb 0.984314 0.956863 0.913725 / 0.48)"
+    },
+    "slotHidden": true,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "route": "paie",
+    "theme": "dark",
+    "width": 1440,
+    "headerHeight": 241,
+    "compact": {
+      "x": 76,
+      "y": 277,
+      "width": 500,
+      "height": 224.765625
+    },
+    "expanded": {
+      "x": 76,
+      "y": 277,
+      "width": 500,
+      "height": 428.390625
+    },
+    "headerUnchanged": true,
+    "gap": 28,
+    "backgrounds": {
+      "panel": "radial-gradient(at 65% 45%, color(srgb 0.635294 0.396078 0.215686 / 0.3), rgba(0, 0, 0, 0) 72%), radial-gradient(at 30% 65%, color(srgb 0.219608 0.152941 0.0941176 / 0.6), rgba(0, 0, 0, 0) 75%)",
+      "form": "color(srgb 0.164706 0.105882 0.0627451 / 0.52)",
+      "capsule": "color(srgb 0.164706 0.105882 0.0627451 / 0.48)"
+    },
+    "slotHidden": true,
+    "overflow": false,
+    "errors": []
+  }
+]

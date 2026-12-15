@@ -1,3 +1,4 @@
+import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, ChevronLeft, ChevronRight, Search, Pencil, Trash2, CalendarDays, Moon, Building2, ArrowRight } from 'lucide-react'
@@ -177,6 +178,7 @@ export function RegistreEntreprise({ register, loading, error, selection, reload
   return <>
     <JoursFeriesInfo enterpriseName={register?.enterprise.name} countryName={countryName} year={year} next={next}
       ready={Boolean(register && !loading && !error)} loading={loading} error={error} onCountry={() => setDialog('country')} />
+    <AssistantSearchSlot />
     <div className="jfr-header jfr-commandes">
       <div className="jfr-actions"><div className="jfr-year" aria-label="Année affichée"><button type="button" onClick={() => changeYear(-1)} aria-label="Année précédente" disabled={year <= 1900}><ChevronLeft size={18} /></button><strong aria-live="polite">{year}</strong><button type="button" onClick={() => changeYear(1)} aria-label="Année suivante" disabled={year >= 2200}><ChevronRight size={18} /></button></div>
         <button type="button" className="jfr-button jfr-primary" disabled={!canWrite} onClick={() => openEditor()}><Plus size={18} /> Ajouter un jour</button></div>

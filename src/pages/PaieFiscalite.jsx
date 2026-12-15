@@ -370,7 +370,6 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
               </div>
             )}
           </header>
-          <AssistantSearchSlot />
 
           {/*  la bande de colle de 14 px — le pli de la feuille, entre les
               deux étages. En pseudo-élément de `.pw-bandeau` (::after). */}
@@ -456,6 +455,7 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
     </div>
 
     <div className="pw-defile">
+      <AssistantSearchSlot />
       {error ? <div className="pw-error" role="alert">{error}<button className="paie-btn" onClick={() => setRetry(n => n + 1)}>Réessayer</button></div>
       : !context ? <PaieWalletLoader label="Chargement de votre espace Paie & Fiscalité…"/>
       : !section ? <p className="pw-loading">Les modules Paie et Fiscalité ne sont pas activés pour cette entreprise.</p>
