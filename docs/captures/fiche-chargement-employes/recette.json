@@ -1,0 +1,250 @@
+[
+  {
+    "theme": "dark",
+    "width": 1440,
+    "states": [
+      {
+        "active": {
+          "color": "rgb(37, 26, 17)",
+          "background": "rgb(243, 235, 224)",
+          "contrast": 14.39
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      }
+    ],
+    "errors": [],
+    "passer": true,
+    "attenteApresPasser": true,
+    "pret": "100 %"
+  },
+  {
+    "theme": "light",
+    "width": 1440,
+    "states": [
+      {
+        "active": {
+          "color": "rgb(42, 23, 8)",
+          "background": "rgb(255, 253, 247)",
+          "contrast": 16.86
+        },
+        "skip": {
+          "color": "rgb(42, 23, 8)",
+          "background": "rgb(234, 220, 199)",
+          "contrast": 12.71
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(42, 23, 8)",
+          "background": "rgb(255, 253, 247)",
+          "contrast": 16.86
+        },
+        "skip": {
+          "color": "rgb(42, 23, 8)",
+          "background": "rgb(234, 220, 199)",
+          "contrast": 12.71
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(42, 23, 8)",
+          "background": "rgb(255, 253, 247)",
+          "contrast": 16.86
+        },
+        "skip": {
+          "color": "rgb(42, 23, 8)",
+          "background": "rgb(234, 220, 199)",
+          "contrast": 12.71
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(42, 23, 8)",
+          "background": "rgb(255, 253, 247)",
+          "contrast": 16.86
+        },
+        "skip": {
+          "color": "rgb(42, 23, 8)",
+          "background": "rgb(234, 220, 199)",
+          "contrast": 12.71
+        },
+        "overflow": false
+      }
+    ],
+    "errors": [],
+    "passer": true,
+    "attenteApresPasser": true,
+    "pret": "100 %"
+  },
+  {
+    "theme": "dark",
+    "width": 390,
+    "states": [
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      }
+    ],
+    "errors": [],
+    "passer": true,
+    "attenteApresPasser": true,
+    "pret": "100 %"
+  },
+  {
+    "theme": "dark",
+    "width": 320,
+    "states": [
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      },
+      {
+        "active": {
+          "color": "rgb(28, 17, 9)",
+          "background": "rgb(251, 244, 233)",
+          "contrast": 16.96
+        },
+        "skip": {
+          "color": "rgb(243, 233, 218)",
+          "background": "rgb(56, 39, 24)",
+          "contrast": 11.88
+        },
+        "overflow": false
+      }
+    ],
+    "errors": [],
+    "passer": true,
+    "attenteApresPasser": true,
+    "pret": "100 %"
+  }
+]
