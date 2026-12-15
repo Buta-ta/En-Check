@@ -31,6 +31,20 @@ export async function listerDocumentsRh(employeeId) {
   return data || []
 }
 
+// Chargement complet d'un salarié, sans pagination implicite de PostgREST.
+export async function listerDocumentsPourStatut(employeeId, enterpriseId) {
+  const documents = []
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db().from('employee_hr_documents')
+      .select('id, enterprise_id, employee_id, category, folder_id, file_path, is_archived')
+      .eq('enterprise_id', enterpriseId).eq('employee_id', employeeId)
+      .order('created_at', { ascending: false }).order('id').range(offset, offset + 499)
+    if (error) throw new Error('Impossible de vérifier les documents du coffre RH.')
+    documents.push(...(data || []))
+    if (!data || data.length < 500) return documents
+  }
+}
+
 export async function listerDocumentsRhEntreprise(enterpriseId) {
   const { data, error } = await db().rpc('encheck_admin_list_employee_hr_documents', {
     p_enterprise_id: enterpriseId,
