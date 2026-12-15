@@ -22,7 +22,10 @@ const input = () => panel().querySelector('input')
 const trigger = () => host.querySelector('[aria-label="En-Check — ouvrir la recherche intelligente"]')
 const click = async el => act(async () => el.click())
 const newChat = async () => {
-  if (!panel().classList.contains('is-expanded')) await click(panel().querySelector('.ec-assistant-expand'))
+  if (!panel().classList.contains('is-expanded')) {
+    await type('bonjour')
+    await act(async () => input().closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  }
   await click(panel().querySelector('.ec-assistant-new'))
 }
 const type = async text => act(async () => {
@@ -72,9 +75,9 @@ it('un clic ouvre directement et place le focus ; fermer et rouvrir garde le bro
   expect(input().value).toBe('Mon brouillon')
   expect(search).not.toHaveBeenCalled()
 })
-it('le logo du panneau remet le focus sans fermer ni effacer', async () => {
+it('l’étincelle du champ remet le focus sans fermer ni effacer', async () => {
   await click(trigger()); await type('À conserver')
-  await click(panel().querySelector('.ec-brand-search'))
+  await click(panel().querySelector('.ec-assistant-focus'))
   expect(!panel().hidden).toBe(true)
   expect(input().value).toBe('À conserver')
   expect(document.activeElement).toBe(input())
@@ -159,7 +162,7 @@ it('ignore une modale métier masquée et recentre le raccourci dans la recherch
     expect(document.activeElement).toBe(input())
   } finally { business.remove() }
 })
-it('ouvre une simple ligne sous l’en-tête et laisse agir la page sans verrou ni voile', async () => {
+it('ouvre le champ et ses deux capsules sous l’en-tête et laisse agir la page sans verrou ni voile', async () => {
   await click(trigger())
   expect(panel().tagName).toBe('SECTION')
   expect(panel().closest('[role="dialog"], dialog, [aria-modal="true"]')).toBeNull()
@@ -173,22 +176,39 @@ it('ouvre une simple ligne sous l’en-tête et laisse agir la page sans verrou 
   expect(!panel().hidden).toBe(true)
   expect(document.querySelector('[inert]')).toBeNull()
 })
-it('développe à droite seulement sur grand espace, puis revient dans la page sans perdre la saisie', async () => {
+it('garde l’échange dans le même slot même sur très grand écran, sans perdre le brouillon', async () => {
   const width = window.innerWidth
   try {
     window.innerWidth = 1800
     await act(async () => window.dispatchEvent(new Event('resize')))
-    await click(trigger()); await type('À conserver')
-    await click(panel().querySelector('.ec-assistant-expand'))
-    expect(panel().closest('.ec-assistant-side-slot')).toBeTruthy()
-    expect(host.querySelector('.ec-assistant-workspace').classList.contains('has-assistant-side')).toBe(true)
+    await click(trigger()); await type('bonjour')
+    await act(async () => input().closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    await type('À conserver')
+    const slot = panel().parentElement
+    expect(slot.classList.contains('ec-assistant-inline-slot')).toBe(true)
+    expect(host.querySelector('.ec-assistant-side-slot')).toBeNull()
     window.innerWidth = 900
     await act(async () => window.dispatchEvent(new Event('resize')))
-    expect(panel().closest('.ec-assistant-inline-slot')).toBeTruthy()
+    expect(panel().parentElement).toBe(slot)
     expect(input().value).toBe('À conserver')
-    expect(host.querySelector('.ec-assistant-workspace').classList.contains('has-assistant-side')).toBe(false)
     await click(panel().querySelector('[aria-label="Réduire l’échange"]'))
     expect(panel().querySelector('.ec-assistant-content').hidden).toBe(true)
     expect(input().value).toBe('À conserver')
+    await click(panel().querySelector('.ec-assistant-resume'))
+    expect(panel().querySelector('.ec-assistant-content').hidden).toBe(false)
+    expect(panel().querySelector('.ec-dialogue-user').textContent).toBe('bonjour')
   } finally { window.innerWidth = width }
+})
+it('prépare une suggestion sans envoyer de requête ni développer un grand accueil', async () => {
+  await click(trigger())
+  const suggestions = panel().querySelectorAll('.ec-assistant-suggestions button')
+  expect(suggestions).toHaveLength(2)
+  expect(panel().querySelector('.ec-assistant-panel-header')).toBeNull()
+  expect(panel().querySelector('.ec-assistant-context')).toBeNull()
+  expect(input().placeholder).toBe('Une question sur En-Check ?')
+  await click(suggestions[0])
+  expect(input().value).toBe('Quels jours fériés arrivent bientôt ?')
+  expect(document.activeElement).toBe(input())
+  expect(panel().querySelector('.ec-assistant-content').hidden).toBe(true)
+  expect(search).not.toHaveBeenCalled()
 })

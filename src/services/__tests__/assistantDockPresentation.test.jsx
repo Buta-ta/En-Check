@@ -69,3 +69,17 @@ it('n’ajoute pas de second bandeau culturel à la page', () => {
   }
   expect(search).not.toHaveBeenCalled()
 })
+
+it('applique la maquette 2 : largeur plafonnée, fond teinté, capsules et conversation bornée dans le flux', () => {
+  const css = readFileSync(new URL('../../styles/assistantDock.css', import.meta.url), 'utf8')
+  const skin = css.slice(css.indexOf('/* Selected mockup:'))
+  expect(skin).toContain('width: min(100%, 560px)')
+  expect(skin).toContain('max-width: 560px')
+  expect(skin).toContain('max-height: min(260px, 32dvh)')
+  expect(skin).toContain('color-mix(in srgb, var(--charte-aplat)')
+  expect(skin).toContain('.ec-assistant-suggestions button')
+  expect(skin).not.toMatch(/#[\da-f]{3,8}\b|backdrop-filter|position:\s*fixed/i)
+  const workspace = readFileSync(new URL('../../components/AssistantWorkspace.css', import.meta.url), 'utf8')
+  expect(workspace).not.toContain('grid-template-columns')
+  expect(workspace).not.toContain('sticky')
+})

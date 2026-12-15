@@ -16,13 +16,24 @@ L'utilisateur peut continuer à travailler dans la page pendant l'échange.
   `docs/captures/logo/choix-2-tablette-support.png`.
 - Navigation, titres, pancartes et actions métier conservés. Aucun dock permanent,
   aucun espace réservé au repos, aucun bandeau ajouté.
-- Premier clic : une ligne de saisie et ses commandes (46 px mesurés), pas de
-  grande carte d'accueil. Exemples, accès rapides et confidentialité repliés.
-- Échange développé à droite seulement si l'espace de travail mesure au moins
-  1600 px. La colonne occupe 360 px réels et ne recouvre pas le contenu ; il reste
-  au moins 1224 px au contenu principal avant les marges de sa coque.
-- Sinon, échange repliable dans le flux sous l'en-tête. Le seuil porte sur le
-  workspace complet et non sur sa colonne rétrécie : pas de bascule en boucle.
+- **Référence actuelle : maquette 2 « inspiration Skello »**, choisie puis
+  explicitement demandée à l'identique par l'utilisateur. La maquette de barre
+  précédente est rejetée. Référence archivée :
+  `docs/captures/assistant-maquette-2/reference-validee.png`.
+- Ouverture par logo : deux suggestions en capsules au-dessus d'un champ ivoire,
+  étincelle à gauche, flèche simple à droite, minus discret en haut à droite.
+  Fond cuivré translucide, sans contour espresso ni ombre floue. Aucun grand
+  titre, badge entreprise ou accordéon à l'ouverture. Capsules : préparation
+  seulement, aucun envoi implicite ni activation IA.
+- **Largeur plafonnée à 560 px**, alignée à gauche dans le slot existant ;
+  même largeur après envoi. Adaptation à 100 % de l'espace disponible sur mobile.
+- **Plus de colonne latérale**, même sur grand écran : l'échange reste au même
+  point d'insertion, dans le flux, sans modifier la grille Planning. Contenu
+  développé défilable limité à min(260 px, 32dvh). Les commandes métier restent
+  interactives, sans recouvrement.
+- Au premier envoi seulement : échange et commandes secondaires discrètes.
+  Exemples, accès métier, scanner et confidentialité regroupés dans une aide
+  repliée. Réduire conserve l'échange, « Reprendre l'échange » le réaffiche.
 - En-têtes partagés et pages Planning, Employés, Paie, Dashboard et Jours fériés :
   point d'insertion explicite. Repli en tête de coque protégée sans slot.
 - Bouton de marque transparent, nom accessible et aide au survol/focus.
@@ -43,7 +54,7 @@ L'utilisateur peut continuer à travailler dans la page pendant l'échange.
 6. Changement de compte/entreprise, route et expiration : protections existantes
    conservées ; aucune donnée RH dans le stockage persistant. Requêtes annulées
    à la fermeture et au changement de contexte.
-7. Logo interne : remet le focus dans la saisie sans effacer.
+7. Étincelle interne : remet le focus dans la saisie sans effacer.
 8. Téléphone : échange dans le flux, repliable ; champ amené dans la vue, au-dessus
    de la navigation basse. Clavier physique/virtuel réel à recetter sur appareil.
 
@@ -54,7 +65,7 @@ comprendre le contexte, demander les précisions, montrer un aperçu dans la pag
 et demander « Appliquer ce planning » avant toute écriture, avec les mêmes droits
 et contrôles que les formulaires existants.
 
-## Résultat — intégration non bloquante
+## Résultat antérieur — intégration non bloquante (avant maquette 2)
 
 Implémenté dans la coque admin protégée : fournisseur workspace, points
 d'insertion, section non modale, extension/réduction, colonne latérale réelle,
@@ -83,3 +94,39 @@ Captures réalisées avec les vrais composants et des données simulées, sans
 requête RH réelle ni écriture. Pas de validation production, auth/RLS ou clavier
 mobile réel. Les captures antérieures de `docs/captures/recherche-logo/`
 montrent l'ancien dialogue et ne représentent plus l'interface actuelle.
+
+## Résultat actuel — maquette 2
+
+La nouvelle peau concerne uniquement l'assistant, pas la navigation ni le
+registre métier que l'image générée illustre autour. Silhouette, teinte,
+capsules, composition du champ et commandes reprises de l'image choisie.
+Les couleurs proviennent exclusivement des jetons clair/sombre existants,
+avec mélanges transparents. Exception visuelle explicitée dans DÉR-11.
+
+Recette Chromium avec les vrais composants de la coque et de Jours fériés,
+données simulées : clair/sombre 1440, clair 1920 et 390, sombre 320.
+Largeur mesurée 560 px sur desktop, 350 px à 390 et 280 px à 320.
+Hauteur initiale environ 202 px sur desktop. L'échange reste dans le même slot,
+y compris à 1920 px. Les changements d'année restent utilisables ; sélection
+d'une suggestion sans envoi, réduction/reprise, fermeture par Échap,
+réouverture Ctrl K et conservation du brouillon vérifiées. Aucun débordement
+horizontal ni erreur JS. Captures compactes, développées et détail de barre :
+`docs/captures/assistant-maquette-2/`, mesures `recette.json`.
+
+Pas d'écriture de données, pas de changement du moteur de recherche ni de ses
+protections compte/entreprise/route/TTL/annulation/consentement externe. Pas de
+validation auth/RLS en production ni de clavier mobile physique.
+
+Vérifications finales : **309 tests / 13 fichiers verts** sur le périmètre
+assistant et pages impactées. Complément : **78 tests / 8 fichiers assistant
+verts** (périmètres partiellement communs, ne pas additionner les comptes).
+Build Vite/PWA réussi, avertissement de taille de chunks. ESLint des deux
+composants JS modifiés et de leurs deux fichiers de tests : aucun diagnostic.
+Porte lint `eslint.gate.config.js` globale : 0 erreur, 8 avertissements hérités.
+Diff check réussi. Audit charte strict global toujours NON CONFORME :
+2 conformes / 3 écarts / 7 à l'œil / 3 non applicables ; l'exception visuelle de
+cette barre ne vaut pas régularisation de la charte globale.
+
+État lors de la recette : changements locaux, non déployés.
+Mise en production ensuite demandée explicitement par l’utilisateur ;
+le statut effectif est à vérifier dans la PR et le déploiement Vercel associés.

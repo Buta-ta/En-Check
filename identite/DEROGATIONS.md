@@ -37,6 +37,8 @@ Règles :
 
 | DÉR-10 | — | `src/pages/HeuresSupplementaires.jsx` et `src/components/EnTeteBento.css` (en-tête sombre) | C7 / D-009 : feutre vert seul lorsque les notifications sont toutes lues ; clignotement continu demandé | Le fondateur a choisi explicitement le vert sans texte visible après présentation de l'option textuelle ; une annonce accessible non visible est conservée, mais ne remplace pas un mot visible | 08/12/2026 | Prochaine rétro de l'en-tête ou décision contraire du fondateur |
 
+| DÉR-11 | — | `AssistantDock` / `assistantDock.css` | Silhouette extérieure 28 px, contour léger au lieu de 2 px espresso au repos, capsules de suggestions et fond cuivré translucide | L'utilisateur a rejeté la barre encadrée et a demandé explicitement « exactement ce rendu » pour la maquette 2 inspiration Skello ; exception locale à l'assistant, palette de jetons conservée, focus clavier visible, sans nouvelle ombre floue | 15/10/2026 | Nouvelle décision visuelle de l'utilisateur ou intégration de cette forme au kit |
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |
