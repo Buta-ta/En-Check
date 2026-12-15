@@ -94,8 +94,6 @@ export default function NotificationBell({
   // Les « non lues » restent visibles dans l'en-tête du panneau.
   actionCount = 0,
   hasHighPriority = false,
-  etatNotificationsHeures = null,
-  erreurLectureNotificationsHeures = false,
   markAsRead,
   markAllAsRead,
   onNavigate,
@@ -110,14 +108,6 @@ export default function NotificationBell({
 
   // L'urgence suit les éléments NON RÉSOLUS, pas les simples non-lues.
   const urgente = hasHighPriority || actionCount >= 3
-  const heuresAVerifier = etatNotificationsHeures && etatNotificationsHeures !== 'disponible'
-  const messageHeures = etatNotificationsHeures === 'indisponible'
-    ? 'Notifications des heures indisponibles.'
-    : etatNotificationsHeures === 'chargement'
-      ? 'Vérification des notifications des heures…'
-      : etatNotificationsHeures === 'hors_perimetre'
-        ? 'Sélectionnez une entreprise pour vérifier les notifications des heures.'
-        : null
 
   useEffect(() => {
     if (!ouvert) return undefined
@@ -214,7 +204,7 @@ export default function NotificationBell({
                   ? `${actionCount} à traiter`
                   : unreadCount > 0
                     ? `${unreadCount} non lue${unreadCount > 1 ? 's' : ''} — rien à traiter`
-                    : heuresAVerifier ? 'Vérification incomplète' : 'Tout est traité'}
+                    : 'Tout est traité'}
               </p>
             </div>
             <div className="cloche-tete-actions">
@@ -229,11 +219,6 @@ export default function NotificationBell({
               </button>
             </div>
           </header>
-
-          {messageHeures && <p className="cloche-etat-heures" role="status">{messageHeures}</p>}
-          {erreurLectureNotificationsHeures && (
-            <p className="cloche-etat-heures" role="status">Impossible de marquer certaines notifications des heures comme lues. Réessayez.</p>
-          )}
 
           <div className="cloche-onglets">
             {Object.entries(CATEGORIES).map(([cle, libelle]) => {
@@ -256,9 +241,9 @@ export default function NotificationBell({
           <div className="cloche-liste">
             {filtrees.length === 0 ? (
               <div className="cloche-vide">
-                {!heuresAVerifier && <span className="cloche-vide-icone" aria-hidden="true"><Check size={24} /></span>}
-                <p>{heuresAVerifier ? 'Aucune autre notification' : 'Aucune notification'}</p>
-                <span>{heuresAVerifier ? 'La vérification des heures est incomplète.' : categorieActive === 'all' ? 'Tout est en ordre.' : 'Dans cette catégorie.'}</span>
+                <span className="cloche-vide-icone" aria-hidden="true"><Check size={24} /></span>
+                <p>Aucune notification</p>
+                <span>{categorieActive === 'all' ? 'Tout est en ordre.' : 'Dans cette catégorie.'}</span>
               </div>
             ) : (
               <>

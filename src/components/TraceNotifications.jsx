@@ -67,7 +67,7 @@ export function libelleDeLecture(n) {
   const total = Number(n?.administrateurs ?? 0)
 
   if (total <= 0) {
-    return { texte: 'Aucun administrateur actif autorisé à lire dans cette entreprise', ton: 'attention' }
+    return { texte: 'Aucun administrateur actif dans cette entreprise', ton: 'attention' }
   }
   if (luePar <= 0) {
     return { texte: 'Personne ne l’a encore lue', ton: 'attention' }
@@ -205,9 +205,9 @@ export default function TraceNotifications({
           alors qu'un administrateur actif n'a rien vu.
           Une phrase qui empêche une mauvaise décision ne se déplie pas. */}
       <p className="ot-aide">
-        Le décompte porte sur les administrateurs actifs de l’entreprise autorisés à
-        lire ces notifications. Les comptes désactivés et les rôles personnalisés
-        non autorisés ne sont pas comptés.{' '}
+        Le décompte porte sur les administrateurs actifs de l’entreprise. Un
+        administrateur désactivé n’empêche pas une notification d’être considérée
+        comme reçue.{' '}
         <EnSavoirPlusDoc
           entree={AIDE.NOTIFICATIONS_LECTURE}
           quand="partiel"

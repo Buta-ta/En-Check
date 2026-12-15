@@ -4,7 +4,9 @@ import FeatureService from './featureService'
 import {
   baremeHebdomadaire,
   calculerRemunerationLegale,
+  controlerSemaines,
 } from '../lib/decompteHebdomadaire'
+import { lundiDe } from './plafondHebdomadaire'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import HolidayService from './holidayService'
 import TaxationService from './taxationService'
@@ -18,11 +20,13 @@ import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
 //     base et sans React. C'est la seule façon de vérifier qu'un taux sans
 //     preuve ne produit pas un franc.
 import {
+  valoriserHeuresComplementaires,
   ligneBulletinHeuresComplementaires,
+  valoriserSemaineParSemaine,
   lignesBulletinHeuresComplementaires,
+  verifierTauxPayable,
 } from '../lib/valorisationHeuresComplementaires'
 import { lignesAttenteHeuresComplementaires } from '../lib/detteEnAttente'
-import { heuresComplementairesPourPaie, valorisationComplementairesPourPaie } from '../lib/heuresComplementairesPaie'
 import { chargerTauxHeuresComplementaires } from './tauxHeuresComplementairesService'
 /*  ⚖️ LE PLANCHER LÉGAL DANS LA PAIE (13/12/2026).
     ⚠️ `calculateOvertimePay` lisait `overtimeSettings?.rate_normal ?? 25` —
@@ -1215,10 +1219,67 @@ class PayrollService {
            ni calculées ni payées, et `heuresComplementaires` porte alors la
            raison. Basculer tout le monde d'un coup changerait des bulletins
            de pays dont on n'a pas lu la loi. */
-    const heuresComplementaires = heuresComplementairesPourPaie({
-      decompteHebdoLegal, joursPourLegal, baremePays, heuresContractuelles,
-      tauxHeuresComplementaires,
-    })
+    let heuresComplementaires = null
+    if (decompteHebdoLegal) {
+      const contrat = controlerSemaines({
+        jours: joursPourLegal,
+        bareme: baremePays,
+        heuresContractuelles,
+      })
+      const hc = contrat.total.heuresComplementaires || 0
+      heuresComplementaires = {
+        ...contrat.contrat,
+        heures: hc,
+        semaines: contrat.semaines.map((s) => ({
+          lundi: s.lundi,
+          heuresTravaillees: Math.round(s.heuresTravaillees * 100) / 100,
+          complementaires: s.contractuel?.complementaires ?? 0,
+          depassementDixieme: s.contractuel?.depassementDixieme ?? 0,
+          murAtteint: s.contractuel?.murAtteint === true,
+        })),
+        depassementDixieme: contrat.total.depassementDixieme || 0,
+        semainesHorsPlafond: contrat.total.semainesHorsPlafond || 0,
+        semainesAuMur: contrat.total.semainesAuMur || 0,
+        /*  ⚠️ ICI, ON JUGE LA PREUVE — PAS LE MONTANT.
+               `tauxHoraire` n'est pas connu dans cette fonction : elle ne
+               reçoit pas le profil de paie. Appeler la valorisation complète
+               avec un taux horaire nul rendrait `payable: false` pour la
+               MAUVAISE raison — « taux horaire inconnu » au lieu de « tout va
+               bien, le montant se calcule ailleurs ». Deux diagnostics
+               différents, et c'est le mauvais qu'un écran aurait affiché.
+               On demande donc seulement la recevabilité, et le montant en
+               francs se calcule dans `buildPayrollSlip`, qui a le salaire. */
+        recevable: verifierTauxPayable(tauxHeuresComplementaires),
+        /*  ⚖️ ROUND 193 — LE DÉTAIL PAR SEMAINE, QUAND LE MOIS CHANGE DE TAUX.
+            ⚠️ Il est calculé ICI mais valorisé PLUS LOIN, dans `buildPayrollSlip`,
+               parce que le taux horaire n'existe pas dans cette fonction : elle
+               ne reçoit pas le profil de paie. On prépare donc les heures et
+               leurs semaines ; le franc se calcule là où le salaire vit. */
+        /*  ⚠️ NOM DISTINCT DE `semaines` CI-DESSUS. La première liste porte le
+            CONSTAT de chaque semaine (heures, plafond, mur) ; celle-ci ne
+            porte que ce qui se paie. Deux formes différentes sous le même nom
+            s'écraseraient — et la seconde, plus pauvre, ferait perdre le mur
+            et le plafond que l'écran affiche. */
+        /*  ⚖️ ROUND 194 — CHAQUE SEMAINE PORTE SES JOURNÉES.
+            ⚠️ C'est ce détail qui permet de payer les heures complémentaires au
+               taux du JOUR où elles sont faites, et non au taux du lundi. Une
+               semaine qui traverse un avenant se règle alors correctement.
+            ⚠️ On ne transmet QUE les semaines qui ont des heures
+               complémentaires, et pour celles-là les journées qui en portent.
+               Les autres n'ont rien à valoriser. */
+        semainesPayables: contrat.semaines
+          .filter((sq) => (sq.contractuel?.complementaires ?? 0) > 0)
+          .map((sq) => ({
+            lundi: sq.lundi,
+            complementaires: sq.contractuel.complementaires,
+            heuresContractuelles: contrat.contrat.heuresContractuelles ?? null,
+            dureeLegale: contrat.bareme?.seuilHebdo ?? 40,
+            jours: joursPourLegal
+              .filter((j) => lundiDe(j.dateStr) === sq.lundi)
+              .map((j) => ({ dateStr: j.dateStr, heures: j.totalSeconds / 3600 })),
+          })),
+      }
+    }
 
     return {
       workedDays,
@@ -1768,10 +1829,25 @@ class PayrollService {
               ⚠️ SANS LUI : on retombe sur le seul taux connu appliqué à toute
                  la période — le comportement du round 192, intact. Un appelant
                  qui n'a pas encore migré ne voit aucune différence. */
-          const valorisation = valorisationComplementairesPourPaie({
-            hc, historique, tauxHoraire: hourlyRateForComplementaires,
-            taux: enCheckData?.tauxHeuresComplementaires, devise,
-          })
+          const valorisation = hc && hc.heures > 0
+            ? (Array.isArray(historique) && historique.length > 0
+              ? valoriserSemaineParSemaine({
+                semaines: hc.semainesPayables || [],
+                tauxHoraire: hourlyRateForComplementaires,
+                historique,
+                devise,
+              })
+              : {
+                ...valoriserHeuresComplementaires({
+                  heures: hc.heures,
+                  tauxHoraire: hourlyRateForComplementaires,
+                  taux: enCheckData?.tauxHeuresComplementaires || null,
+                  devise,
+                }),
+                tranches: null,
+                semainesNonVersees: [],
+              })
+            : null
 
           /*  ⚠️ LES LIGNES SONT LUES DANS LA VALORISATION, PAS RECALCULÉES.
                  Les deux chemins n'ont pas la même forme (`ligne` contre

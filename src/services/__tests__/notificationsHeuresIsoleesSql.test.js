@@ -16,11 +16,9 @@ async function endosser(id) {
   await db.query("select set_config('app.admin_id', $1, false)", [id || ''])
   await db.exec('set role authenticated')
 }
-// Fixture privilégiée, jamais accessible aux utilisateurs de l'application.
 async function notifier(ent = ENT_A) {
-  await db.exec('reset role')
-  return (await db.query(`insert into public.encheck_notifications_entreprise(enterprise_id,type,titre,corps)
-    values ($1,'changement_fondement_applique','Une information','Une information explicite et suffisamment longue.') returning id`, [ent])).rows[0].id
+  return (await db.query(`select public.encheck_notifier_entreprise($1, 'changement_fondement_applique',
+    'Une information', 'Une information explicite et suffisamment longue.') as id`, [ent])).rows[0].id
 }
 async function lire(ent = ENT_A) {
   return (await db.query('select * from public.encheck_notifications_non_lues($1)', [ent])).rows
@@ -55,19 +53,10 @@ beforeAll(async () => {
 })
 afterAll(async () => { await db?.close() })
 beforeEach(async () => {
-  await db.exec("reset role; select set_config('app.channel','oui',false), set_config('app.mfa','oui',false), set_config('app.custom','',false); delete from public.encheck_notifications_lues; delete from public.encheck_notifications_entreprise; update public.encheck_notifications_configuration set circuit_valide=true;")
+  await db.exec("reset role; select set_config('app.channel','oui',false), set_config('app.mfa','oui',false), set_config('app.custom','',false); delete from public.encheck_notifications_lues; delete from public.encheck_notifications_entreprise;")
 })
 
 describe('socle isolé des notifications', () => {
-  it('ne confirme jamais une liste vide si le circuit complet ne fonctionne pas encore', async () => {
-    await db.exec('update public.encheck_notifications_configuration set circuit_valide=false')
-    await endosser(A)
-    await expect(lire()).rejects.toThrow(/circuit de notifications non activé/i)
-    await expect(db.exec('update public.encheck_notifications_configuration set circuit_valide=true')).rejects.toThrow(/permission denied/i)
-    await endosser(SUPER)
-    await expect(lire()).rejects.toThrow(/circuit de notifications non activé/i)
-    await expect(db.exec('update public.encheck_notifications_configuration set circuit_valide=true')).rejects.toThrow(/permission denied/i)
-  })
   it('crée, lit et marque individuellement sans effacer pour les autres administrateurs', async () => {
     await endosser(SUPER); const id = await notifier()
     await endosser(A); expect((await lire()).map(n => n.id)).toEqual([id])
@@ -75,12 +64,6 @@ describe('socle isolé des notifications', () => {
     await db.query('select public.encheck_marquer_notification_lue($1)', [id])
     expect(await lire()).toEqual([])
     await endosser(A2); expect((await lire()).map(n => n.id)).toEqual([id])
-  })
-  it('refuse même au superadmin de fabriquer une alerte ou un acte sans transition', async () => {
-    await endosser(SUPER)
-    for (const type of ['heures_complementaires_en_attente', 'changement_fondement_applique']) {
-      await expect(db.query(`select public.encheck_notifier_entreprise($1, $2, 'Fausse alerte', 'Un texte suffisamment long pour ce faux message')`, [ENT_A,type])).rejects.toThrow(/permission denied/i)
-    }
   })
   it('refuse un autre périmètre, y compris pour une liste vide', async () => {
     await endosser(SUPER); const id = await notifier()
@@ -92,7 +75,7 @@ describe('socle isolé des notifications', () => {
   it('refuse une session sans identité et les écritures directes', async () => {
     await endosser(''); await expect(lire()).rejects.toThrow(/accès aux notifications refusé/i)
     await endosser(A)
-    await expect(db.query(`select public.encheck_notifier_entreprise($1,'changement_fondement_applique','Une information','Un texte suffisamment long pour ce faux message')`, [ENT_A])).rejects.toThrow(/permission denied/i)
+    await expect(notifier()).rejects.toThrow(/réservée au superadministrateur/i)
     await expect(db.query(`insert into public.encheck_notifications_entreprise(enterprise_id,type,titre,corps)
       values ($1,'heures_complementaires_en_attente','Fausse alerte','Un texte assez long pour cette alerte')`, [ENT_A])).rejects.toThrow(/permission denied/i)
     await expect(db.query(`insert into public.encheck_notifications_lues(notification_id,admin_id) values (gen_random_uuid(),$1)`, [A])).rejects.toThrow(/permission denied/i)

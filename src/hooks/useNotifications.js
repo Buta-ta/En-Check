@@ -63,9 +63,17 @@ function idsAlertesDeClef(key) {
   return []
 }
 
-export default function useNotifications(admin) {
+// Même classification que les lignes de la cloche, sans compter les congés,
+// plannings ou autres rubriques. Les signaux d'assiduité mènent aux pointages.
+export function notificationPointageOuHeures(n) {
+  return n?.category === 'pointages' || n?.category === 'assiduite'
+    || n?.category === 'heures_supplementaires' || n?.path?.split('#')[0] === '/heures-supplementaires'
+}
+
+export default function useNotifications(admin, { voyantSeulement = false } = {}) {
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
+  const [etatPointages, setEtatPointages] = useState(null)
   const [unreadCount, setUnreadCount] = useState(0)
   const [actionCount, setActionCount] = useState(0)
 
@@ -270,6 +278,17 @@ export default function useNotifications(admin) {
     const signal = controller.signal
 
     setLoading(true)
+    let sourcesPointageDisponibles = true
+    const perimetre = `${adminParams.id}|${adminParams.selectedEnterpriseId || adminParams.enterprise_id || ''}`
+    const expiration = voyantSeulement ? window.setTimeout(() => {
+      if (signal.aborted) return
+      controller.abort()
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null
+        setEtatPointages({ perimetre, disponible: false })
+        setLoading(false)
+      }
+    }, 15000) : null
 
     try {
       const isSuperAdmin = adminParams.role === 'super_admin'
@@ -285,14 +304,27 @@ export default function useNotifications(admin) {
       //  Elles sont écrites en base à l'instant où l'anomalie se produit — y compris
       //  quand personne n'a l'application ouverte. On les relève, on les met dans la
       //  cloche, et on pousse sur le téléphone celles qui comptent.
-      if (enterpriseId) {
+      if (!enterpriseId) sourcesPointageDisponibles = false
+      // La RPC de la cloche retourne [] même en cas d'accès refusé. Vérifier
+      // séparément les droits avant d'interpréter une liste vide comme verte.
+      if (voyantSeulement && enterpriseId) {
+        const gardes = await Promise.all([
+          supabase.rpc('admin_has_access_to_enterprise', { target_enterprise_id: enterpriseId }),
+          supabase.rpc('encheck_admin_channel_allowed'),
+          supabase.rpc('encheck_mfa_access_allowed'),
+          supabase.rpc('encheck_custom_role_id'),
+        ])
+        if (gardes.some(r => r.error) || gardes.slice(0, 3).some(r => r.data !== true)
+          || gardes[3].data !== null) sourcesPointageDisponibles = false
+      }
+      if (enterpriseId && !signal.aborted) {
         const GRAVITE_PRIORITE = { critique: 'high', attention: 'medium', info: 'low' }
         const GRAVITE_SEVERITE = { critique: 'critical', attention: 'warning', info: 'info' }
         const GRAVITE_COULEUR  = { critique: '#EF4444', attention: '#F59E0B', info: '#3B82F6' }
         try {
           // ① le balayage de la journée — au plus une fois toutes les 5 minutes
           const dernierBalayage = Number(sessionStorage.getItem('alertes_balayage') || 0)
-          if (Date.now() - dernierBalayage > 5 * 60 * 1000) {
+          if (!voyantSeulement && Date.now() - dernierBalayage > 5 * 60 * 1000) {
             sessionStorage.setItem('alertes_balayage', String(Date.now()))
             // Balayage des alertes de pointage.
             //  ⚠️ Nom NOUVEAU : `encheck_alertes_scan`. L'ancien appel touchait une
@@ -312,7 +344,7 @@ export default function useNotifications(admin) {
             p_enterprise: enterpriseId,
             p_limite: 50,
           })
-          if (errAlertes) throw errAlertes
+          if (errAlertes || !Array.isArray(alertes)) throw errAlertes || new Error('Alertes non disponibles')
 
           // ═══ Signaux d'assiduité — un par personne, détail propre (max 5) ═══
           ;(alertes || []).filter(a => a?.type === 'assiduite_signal' && !a.lu).slice(0, 5)
@@ -356,8 +388,9 @@ export default function useNotifications(admin) {
           log('alertes du serveur:', (alertes || []).length, '→', agregerAlertesParGravite(alertes).length, 'ligne(s) agrégée(s)')
 
           // ③ l'envoi sur le téléphone
-          if (!signal.aborted) await pousserSurLeTelephone(alertes || [], GRAVITE_SEVERITE)
+          if (!signal.aborted && !voyantSeulement) await pousserSurLeTelephone(alertes || [], GRAVITE_SEVERITE)
         } catch (e) {
+          sourcesPointageDisponibles = false
           if (e?.name !== 'AbortError') log('⚠️ alertes serveur indisponibles:', e?.message)
         }
       }
@@ -385,7 +418,7 @@ export default function useNotifications(admin) {
           }
 
           const { data, error } = await query
-          if (error) throw error
+          if (error || !Array.isArray(data)) throw error || new Error('Conflits indisponibles')
 
           // ═══ UNE seule ligne, jamais une par conflit ═══
           // Le conflit reste « non résolu » tant qu'il est `pending` en
@@ -412,6 +445,7 @@ export default function useNotifications(admin) {
 
           log('conflicts loaded:', (data || []).length)
         } catch (e) {
+          sourcesPointageDisponibles = false
           if (e.name !== 'AbortError') {
             log('conflicts skipped:', e?.message)
           }
@@ -433,7 +467,7 @@ export default function useNotifications(admin) {
           }
 
           const { data: candidates, error: employeeError } = await employeesQuery
-          if (employeeError) throw employeeError
+          if (employeeError || !Array.isArray(candidates)) throw employeeError || new Error('Salariés indisponibles')
           const { employees, employeeSchedulesMap, defaultScheduleByEnterprise, timezones } =
             await loadNotificationRetardContext(supabase, candidates || [])
           const employeeIds = employees.map(e => e.id)
@@ -455,7 +489,7 @@ export default function useNotifications(admin) {
 
             const { data: retardEntries, error: entriesError } = await retardQuery
               .order('check_time', { ascending: true }).order('id', { ascending: true })
-            if (entriesError) throw entriesError
+            if (entriesError || !Array.isArray(retardEntries)) throw entriesError || new Error('Pointages indisponibles')
 
             const retardsAvecNom = []
 
@@ -522,6 +556,7 @@ export default function useNotifications(admin) {
             log('retards loaded:', retardsAvecNom.length)
           }
         } catch (e) {
+          sourcesPointageDisponibles = false
           if (e.name !== 'AbortError') {
             log('retards skipped:', e?.message)
           }
@@ -555,7 +590,8 @@ export default function useNotifications(admin) {
             query = query.eq('enterprise_id', adminParams.selectedEnterpriseId)
           }
 
-          const { data } = await query
+          const { data, error } = await query
+          if (error || !Array.isArray(data)) throw error || new Error('Oublis indisponibles')
 
           if ((data || []).length > 0) {
             allNotifs.push({
@@ -578,6 +614,7 @@ export default function useNotifications(admin) {
 
           log('oublis loaded:', (data || []).length)
         } catch (e) {
+          sourcesPointageDisponibles = false
           if (e.name !== 'AbortError') {
             log('oublis skipped:', e?.message)
           }
@@ -585,7 +622,7 @@ export default function useNotifications(admin) {
       }
 
       // ═══ 4. CONGÉS ═══
-      if (!signal.aborted) {
+      if (!voyantSeulement && !signal.aborted) {
         try {
           let query = supabase
             .from('absences')
@@ -631,7 +668,7 @@ export default function useNotifications(admin) {
       }
 
       // ═══ 5. SCHEDULE REQUESTS ═══
-      if (!signal.aborted) {
+      if (!voyantSeulement && !signal.aborted) {
         try {
           let query = supabase
             .from('schedule_change_requests')
@@ -699,7 +736,7 @@ export default function useNotifications(admin) {
       }
 
       // ═══ 6. PROSPECTS / DEVIS (SuperAdmin only) ═══
-      if (isSuperAdmin && !signal.aborted) {
+      if (!voyantSeulement && isSuperAdmin && !signal.aborted) {
         try {
           const sevenDaysAgo = new Date()
           sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
@@ -809,34 +846,36 @@ export default function useNotifications(admin) {
       // Les clés peuvent rester identiques alors que le titre, le nombre ou
       // le statut de lecture ont changé entre deux relevés.
       setNotifications(enriched)
+      setEtatPointages({ perimetre, disponible: sourcesPointageDisponibles })
 
       setUnreadCount(newUnreadCount)
       setActionCount(newActionCount)
 
-      if (hasHighPrio && newActionCount > 0) {
-        startTitleBlink(newActionCount)
-      } else {
-        stopTitleBlink()
-        updateDocumentTitle(newActionCount, hasHighPrio)
+      if (!voyantSeulement) {
+        if (hasHighPrio && newActionCount > 0) startTitleBlink(newActionCount)
+        else { stopTitleBlink(); updateDocumentTitle(newActionCount, hasHighPrio) }
       }
 
     } catch (error) {
+      if (!signal.aborted) setEtatPointages({ perimetre, disponible: false })
       if (error.name !== 'AbortError') {
         console.error('❌ Erreur chargement notifications:', error)
       }
     } finally {
+      if (expiration) window.clearTimeout(expiration)
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null
         setLoading(false)
       }
     }
-  }, [adminParams, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle, pousserSurLeTelephone])
+  }, [adminParams, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle, pousserSurLeTelephone, voyantSeulement])
 
   // ✅ Effect principal - dépendances minimales
   useEffect(() => {
     // Ne pas garder les lignes du périmètre précédent pendant la relève ou
     // après déconnexion.
     setNotifications([])
+    setEtatPointages(null)
     setUnreadCount(0)
     setActionCount(0)
     if (!adminParams.id) {
@@ -860,9 +899,9 @@ export default function useNotifications(admin) {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort()
       }
-      document.title = DEFAULT_TITLE
+      if (!voyantSeulement) document.title = DEFAULT_TITLE
     }
-  }, [adminParams.id, fetchNotifications])
+  }, [adminParams.id, fetchNotifications, voyantSeulement])
 
   // ✅ Refresh au retour de l'onglet
   useEffect(() => {
@@ -876,8 +915,22 @@ export default function useNotifications(admin) {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
   }, [adminParams.id, fetchNotifications])
 
+  useEffect(() => {
+    if (!voyantSeulement || !adminParams.id) return undefined
+    const actualiser = (event) => {
+      if (event.key !== `notif_read_${adminParams.id}`) return
+      const lus = getReadKeys()
+      setNotifications(prev => prev.map(n => ({ ...n, read: Boolean(lus[n.key]) })))
+    }
+    window.addEventListener('storage', actualiser)
+    return () => window.removeEventListener('storage', actualiser)
+  }, [voyantSeulement, adminParams.id, getReadKeys])
+
+  const perimetre = `${adminParams.id || ''}|${adminParams.selectedEnterpriseId || adminParams.enterprise_id || ''}`
   return {
     notifications,
+    pointagesDisponibles: etatPointages?.perimetre === perimetre ? etatPointages.disponible : null,
+    pointagesNonLus: notifications.filter(n => notificationPointageOuHeures(n) && !n.read).length,
     unreadCount,
     // Le compteur affiché = les éléments NON RÉSOLUS (actionnable), pas les
     // « non lues ». Une ligne reste comptée tant que son objet existe en base.
