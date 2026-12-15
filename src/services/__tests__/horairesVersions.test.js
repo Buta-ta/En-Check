@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { chargerHorairesVersions, chargerHorairesSession, chargerHorairesBorne } from '../horairesVersions'
+import { chargerHorairesVersions, chargerHorairesSession, chargerHorairesBorne } from '../../../supabase/preparations/horaires/horairesVersions'
 const params = { enterpriseId: 'e1', employeeId: 'p1', debut: '2027-01-01', fin: '2027-01-02' }
 const connu = { etat: 'connu', mode: 'modele', modele_id: 'm1', nom: 'Matin', debut: '09:00:00', fin: '17:00:00', jours: [1,2,3,4,5], pause: false, bascule: '04:00:00', tolerance_minutes: 0 }
 const resultat = { etat: 'disponible', jours: [{ jour: '2027-01-01', horaire: { etat: 'inconnu' } }, { jour: '2027-01-02', horaire: connu }] }
