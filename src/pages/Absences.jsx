@@ -19,7 +19,7 @@ import { BogolanPastilleSvg } from '../components/BogolanMudclothSvg'
 import AbsencesCalendrier from '../components/AbsencesCalendrier'
 import { STATUTS_ABSENCE, getMotifConfig } from '../constants/motifsAbsence'
 import { compterJoursOuvres, isoLocal } from '../services/absencesCalendrier'
-import { confronterCongesAuPlancher } from '../services/leaveBalanceService'
+import { confronterCongesAuPlancher, tauxDefautConges } from '../services/leaveBalanceService'
 import AbsencesMotifsManager from '../components/AbsencesMotifsManager'
 import AbsencesKpiCards from '../components/AbsencesKpiCards'
 import AbsenceFormulaire from '../components/AbsenceFormulaire'
@@ -705,7 +705,7 @@ export default function Absences() {
       if (error) throw error
 
       setLeaveConfig({
-        leave_days_per_month: parseFloat(data?.leave_days_per_month) || 1.75,
+        leave_days_per_month: parseFloat(data?.leave_days_per_month) || tauxDefautConges(paysEntreprise),
         annual_leave_cap: parseInt(data?.annual_leave_cap) || 30,
         leave_carry_over: !!data?.leave_carry_over,
         leave_reference_date: data?.leave_reference_date || 'hire_date',
@@ -714,7 +714,7 @@ export default function Absences() {
       console.error('Erreur chargement config congés:', err)
       toast.error('Erreur lors du chargement de la configuration des congés')
     }
-  }, [selectedEntrepriseId, admin])
+  }, [selectedEntrepriseId, admin, paysEntreprise])
 
   const loadLeaveBalancesPreview = useCallback(async () => {
     try {
@@ -805,7 +805,7 @@ export default function Absences() {
 
       const payload = {
         enterprise_id: targetId,
-        leave_days_per_month: parseFloat(leaveConfig.leave_days_per_month) || 1.75,
+        leave_days_per_month: parseFloat(leaveConfig.leave_days_per_month) || tauxDefautConges(paysEntreprise),
         annual_leave_cap: parseInt(leaveConfig.annual_leave_cap) || 30,
         leave_carry_over: !!leaveConfig.leave_carry_over,
         leave_reference_date: leaveConfig.leave_reference_date || 'hire_date',
@@ -2236,7 +2236,7 @@ export default function Absences() {
                       step="0.25"
                       value={leaveConfig.leave_days_per_month}
                       onChange={e => setLeaveConfig(prev => ({ ...prev, leave_days_per_month: e.target.value }))}
-                      placeholder="1.75"
+                      placeholder={String(tauxDefautConges(paysEntreprise))}
                     />
                     <span className="abs-config-aide">
                       <span className="abs-config-mono">

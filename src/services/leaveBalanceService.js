@@ -38,11 +38,17 @@ function countCalendarDays(startStr, endStr) {
 //  inférieur est remonté au plancher pour le calcul. Le réglage saisi reste
 //  intact en base et est gardé dans `calculation_details` pour l'écran.
 //  Un pays dont la fiche ne fixe pas de taux : aucun plancher, le réglage tel quel.
-function plancherLegalConges(codePays) {
+export function plancherLegalConges(codePays) {
   const regle = codePays ? reglePays(codePays, DOMAINE_CONGES, 'acquisition_mensuelle') : null
   const valeur = regle ? Number(regle.valeur) : NaN
   if (!Number.isFinite(valeur)) return null
   return { mensuel: valeur, article: regle.article || null }
+}
+
+// Taux affiché quand aucun réglage n'est saisi : le plancher de la fiche pays,
+// et seulement à défaut de fiche le standard historique du produit (1,75).
+export function tauxDefautConges(codePays) {
+  return plancherLegalConges(codePays)?.mensuel ?? 1.75
 }
 
 class LeaveBalanceService {
