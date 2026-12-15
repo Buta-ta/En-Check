@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({ data: [], error: null, missing: [] }))
+vi.mock('../../../lib/supabase', () => ({ supabase: { from: () => ({ select: selection => ({ eq: () => ({ eq: () => ({ order: () => Promise.resolve({ data: mocks.missing.some(c => selection === `id, ${c}`) ? null : mocks.data, error: mocks.error || (mocks.missing.some(c => selection === `id, ${c}`) ? { message: 'colonne indisponible' } : null) }) }) }) }) }) } }))
+vi.mock('../../FicheEmployeModal', () => ({ default: ({ employee, onClose }) => <div>Fiche de {employee.first_name}<button onClick={onClose}>Fermer</button></div> }))
+import PaieDashboard from '../PaieDashboard'
+
+const full = { id: 1, first_name: 'Emma', last_name: 'Bayle', date_of_birth: '1990-01-01', nationality: 'BJ', hire_date: '2020-01-01', contract_type: 'CDI', cnps_number: '123', salaire_base: 100000, iban: 'BJ123' }
+let el, root
+beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; el = document.createElement('div'); document.body.append(el); root = createRoot(el); mocks.data = []; mocks.error = null; mocks.missing = [] })
+afterEach(async () => { await act(async () => root.unmount()); el.remove() })
+async function render(props = {}) { await act(async () => { root.render(<PaieDashboard enterpriseId="ent" enterprise={{ country_code: 'BJ' }} {...props} />) }) }
+function button(text) { return [...el.querySelectorAll('button')].find(b => b.textContent.includes(text)) }
+
+describe('Préparation de la paie', () => {
+  it('affiche les cartes, la complétude et ouvre la fiche sans accès au calcul pour un dossier incomplet', async () => {
+    mocks.data = [{ ...full, cnps_number: null, salaire_base: null, iban: null }]
+    await render({ onNavigate: vi.fn() })
+    expect(el.querySelector('.pd-grille')).not.toBeNull()
+    expect(el.textContent).toContain('VPS')
+    expect(el.textContent).toContain('60%')
+    expect(el.textContent).toContain('N° CNPS manquant')
+    expect(button('Accéder au calcul').disabled).toBe(true)
+    await act(async () => button('Compléter la fiche').click())
+    expect(el.textContent).toContain('Fiche de Emma')
+  })
+  it('autorise la navigation vers le calcul uniquement si le dossier est complet', async () => {
+    mocks.data = [full]
+    const navigate = vi.fn()
+    await render({ onNavigate: navigate })
+    expect(el.textContent).toContain('100%')
+    await act(async () => button('Accéder au calcul').click())
+    expect(navigate).toHaveBeenCalledWith('preview')
+  })
+  it('adapte les règles au pays et ne montre pas de faux lien fiscal', async () => {
+    mocks.data = [full]
+    await render({ enterprise: { country_code: 'FR' } })
+    expect(el.textContent).not.toContain('VPS')
+    expect(button('Voir les règles fiscales')).toBeUndefined()
+  })
+  it('signale les données de paiement inaccessibles sans prétendre qu’elles sont absentes', async () => {
+    mocks.data = [full]
+    mocks.missing = ['iban']
+    await render({ onNavigate: vi.fn() })
+    expect(el.textContent).toContain('Certaines informations de paiement ne sont pas accessibles')
+    expect(el.textContent).not.toContain('Aucun moyen de paiement')
+    expect(button('Accéder au calcul').disabled).toBe(true)
+  })
+  it('affiche un message lisible en cas de problème de chargement', async () => {
+    mocks.error = { message: 'column employees.iban does not exist' }
+    await render()
+    expect(el.textContent).toContain('Impossible de charger')
+    expect(el.textContent).not.toContain('column employees')
+    expect(button('Réessayer')).toBeDefined()
+  })
+})

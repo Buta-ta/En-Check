@@ -468,7 +468,7 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
                  Les onglets de gestion détaillée (profils, primes, retenues…)
                  restent accessibles via FichesPaie. */}
             {tab === 'preparation' ? (
-              <PaieDashboard enterpriseId={enterpriseId} enterprise={enterprise} />
+              <PaieDashboard enterpriseId={enterpriseId} enterprise={enterprise} onNavigate={go} onFiscalNavigate={access.fiscal ? go : undefined} />
             ) : (
               <FichesPaie integre entrepriseIdForce={enterpriseId} zoneHaute={zone.haut} zoneBasse={zone.bas} ongletExterne={tab} onOngletChange={go} onBusyChange={setBulletinsBusy}/>
             )}
