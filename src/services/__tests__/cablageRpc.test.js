@@ -178,29 +178,6 @@ for (const f of sqlFiles) {
   }
 }
 
-// Les quatre appels du futur worker sont vérifiés aussi, mais leurs signatures
-// vivent dans des brouillons NON DÉPLOYÉS et ne doivent jamais être assimilées
-// à des migrations actives ni utilisées par une page navigateur.
-const SIGNATURES_WORKER_BROUILLON = new Map()
-for (const nom of ['notifications_heures_file.sql', 'notifications_heures_declencheurs.sql']) {
-  const f = join(DEPOT, 'docs', 'diagnostics', 'brouillons', nom)
-  const txt = readFileSync(f, 'utf8')
-  const re = /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?([a-zA-Z_][\w]*)\s*\(/gi
-  let m
-  while ((m = re.exec(txt))) {
-    const { params } = parseSignature(txt, m.index + m[0].length - 1)
-    SIGNATURES_WORKER_BROUILLON.set(m[1], [{ fichier: f, params }])
-  }
-}
-const FICHIERS_WORKER = new Set([
-  'src/lib/chargementSourcesNotificationsHeures.js',
-  'src/lib/handlerNotificationsHeures.js',
-])
-function signaturesPour(appel) {
-  if (FICHIERS_WORKER.has(appel.fichier) && SIGNATURES_WORKER_BROUILLON.has(appel.nom)) return SIGNATURES_WORKER_BROUILLON.get(appel.nom)
-  return SIGNATURES.get(appel.nom)
-}
-
 // ── 3. les fonctions que CE dépôt ne déclare pas, listées et assumées ──────
 //      (fonctions de Dev 1, ou nées d'un `db push` antérieur : signature à vérifier
 //      dans le dépôt pointage, pas ici. Un nom qui s'ajoute à cette liste doit être
@@ -223,8 +200,8 @@ const HORS_DEPOT = new Set([
   'encheck_bornes_etat',
 ])
 
-const VERIFIES = APPELS.filter((a) => signaturesPour(a))
-const HORS_LISTE = APPELS.filter((a) => !signaturesPour(a) && !HORS_DEPOT.has(a.nom))
+const VERIFIES = APPELS.filter((a) => SIGNATURES.has(a.nom))
+const HORS_LISTE = APPELS.filter((a) => !SIGNATURES.has(a.nom) && !HORS_DEPOT.has(a.nom))
 
 describe('câblage rpc() ↔ signatures SQL', () => {
   it('le scan voit bien les appels : ni vide, ni muet', () => {
@@ -238,24 +215,24 @@ describe('câblage rpc() ↔ signatures SQL', () => {
 
   it.each(VERIFIES.map((a) => [`${a.fichier}:${a.ligne} → ${a.nom}(${a.cles.join(', ')})`, a]))(
     '%s', (_titre, a) => {
-      const surcharge = signaturesPour(a).find(
+      const surcharge = SIGNATURES.get(a.nom).find(
         (s) => a.cles.every((c) => s.params.some((p) => p.nom === c))
           && s.params.filter((p) => p.requis).every((p) => a.cles.includes(p.nom))
           && a.cles.length <= s.params.length,
       )
       for (const cle of a.cles) {
-        const existe = signaturesPour(a).some((s) => s.params.some((p) => p.nom === cle))
+        const existe = SIGNATURES.get(a.nom).some((s) => s.params.some((p) => p.nom === cle))
         expect(
           existe,
           `PostgREST traduirait la clé « ${cle} » en argument nommé : aucune fonction ` +
           `« ${a.nom} » de ce dépôt n'a ce paramètre. Signatures déclarées : ` +
-          signaturesPour(a).map((s) => `(${s.params.map((p) => `${p.nom} ${p.requis ? '' : '='} `)})`.replace(/\s+\)/g, ')')).join(' | '),
+          SIGNATURES.get(a.nom).map((s) => `(${s.params.map((p) => `${p.nom} ${p.requis ? '' : '='} `)})`.replace(/\s+\)/g, ')')).join(' | '),
         ).toBe(true)
       }
       const manquants = surcharge
         ? surcharge.params.filter((p) => p.requis && !a.cles.includes(p.nom)).map((p) => p.nom)
-        : signaturesPour(a).every((s) => s.params.some((p) => p.requis && !a.cles.includes(p.nom)))
-          ? signaturesPour(a)[0].params.filter((p) => p.requis).map((p) => p.nom)
+        : SIGNATURES.get(a.nom).every((s) => s.params.some((p) => p.requis && !a.cles.includes(p.nom)))
+          ? SIGNATURES.get(a.nom)[0].params.filter((p) => p.requis).map((p) => p.nom)
           : []
       expect(
         manquants,
@@ -264,16 +241,6 @@ describe('câblage rpc() ↔ signatures SQL', () => {
       ).toEqual([])
     },
   )
-
-  it('les signatures préparatoires du worker ne sont appelées que côté service, pas par les pages', () => {
-    for (const nom of ['encheck_heures_file_confirmer', 'encheck_heures_file_echouer', 'encheck_heures_planifier', 'encheck_heures_file_reclamer']) {
-      expect(SIGNATURES.has(nom)).toBe(false)
-      expect(SIGNATURES_WORKER_BROUILLON.has(nom)).toBe(true)
-      const appels = APPELS.filter((a) => a.nom === nom)
-      expect(appels.length).toBeGreaterThan(0)
-      expect(appels.every((a) => FICHIERS_WORKER.has(a.fichier))).toBe(true)
-    }
-  })
 
   it('le contrat du 16/10 reste écrit : statuer = p_ids + p_decision (+ p_motif)', () => {
     const s = SIGNATURES.get('encheck_estimation_statuer')[0]

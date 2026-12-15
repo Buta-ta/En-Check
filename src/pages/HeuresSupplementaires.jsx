@@ -31,8 +31,6 @@ import OvertimeDashboard, {
 import ConstatHeuresComplementaires from '../components/ConstatHeuresComplementaires'
 import TauxHeuresComplementaires from '../components/TauxHeuresComplementaires'
 import ChangementFondement from '../components/ChangementFondement'
-import BandeauNotifications from '../components/BandeauNotifications'
-import TraceNotifications from '../components/TraceNotifications'
 import EnSavoirPlusDoc from '../components/EnSavoirPlusDoc'
 import { AIDE } from '../data/aide'
 import {
@@ -44,8 +42,6 @@ import {
   actesDeChangementFondement,
   appliquerEtNotifier,
   confirmerEtNotifier,
-  marquerNotificationLue,
-  notificationsPourSuperadmin,
 } from '../services/notificationsEntrepriseService'
 import {
   overtimePeriod,
@@ -66,7 +62,7 @@ import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaire
 import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
 import EnTeteBento from '../components/EnTeteBento'
-import useNotificationsEntreprise from '../hooks/useNotificationsEntreprise'
+import useNotifications from '../hooks/useNotifications'
 import RecalculBenin from '../components/RecalculBenin'
 import {
   recalculerEntreprisesBenin,
@@ -346,14 +342,6 @@ export default function HeuresSupplementaires() {
          acte peut être appliqué sans que l'entreprise ait été prévenue
          (`notifiee_le` vide), et c'est précisément ce que l'écran doit dire. */
   const [actesFondement, setActesFondement] = useState([])
-  /*  🔔 ROUND 199 — LA TRACE DU SUPERADMINISTRATEUR.
-      ⚠️ Il en a besoin pour suivre ce qu'il dépose : sans elle, il envoie des
-         informations sans jamais savoir si elles sont arrivées. La base rend
-         zéro ligne à un administrateur d'entreprise — c'est l'écran qui, en
-         plus, le lui explique. */
-  const [traceNotifications, setTraceNotifications] = useState([])
-  const [traceErreur, setTraceErreur] = useState(null)
-
   const [socleBareme, setSocleBareme] = useState(null)
   const entrepriseActiveId = (() => {
     const id = admin?.role === 'super_admin'
@@ -361,8 +349,12 @@ export default function HeuresSupplementaires() {
       : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
     return id && id !== 'all' ? id : null
   })()
-  const { notifications, disponible: notificationsDisponibles } = useNotificationsEntreprise(
-    accessChecked && hasAccess ? entrepriseActiveId : null, admin?.id,
+  // Le voyant reflète les seules lignes de pointage/heures de la cloche.
+  const { pointagesNonLus, pointagesDisponibles } = useNotifications(
+    accessChecked && hasAccess && entrepriseActiveId
+      ? { ...admin, enterprise_id: entrepriseActiveId, selectedEnterprise: { id: entrepriseActiveId } }
+      : null,
+    { voyantSeulement: true },
   )
   const paysActif = (entreprises || [])
     .find((e) => e.id === entrepriseActiveId)?.country_code || null
@@ -416,28 +408,6 @@ export default function HeuresSupplementaires() {
       .catch(() => { /* Les actes restent indisponibles sans bloquer la page. */ })
     return () => { actif = false }
   }, [entrepriseActiveId])
-
-  /*  🔔 ROUND 199 — LA TRACE, LUE SEULEMENT PAR QUI PEUT LA VOIR.
-      ⚠️ On ne l'appelle que pour un superadministrateur : la base refuserait
-         de toute façon (la fonction rend zéro ligne), mais l'appeler pour un
-         administrateur d'entreprise reviendrait à sonder une porte qu'on sait
-         fermée. */
-  useEffect(() => {
-    if (admin?.role !== 'super_admin') { setTraceNotifications([]); setTraceErreur(null); return undefined }
-    let actif = true
-    notificationsPourSuperadmin({ entrepriseId: entrepriseActiveId || null })
-      .then((r) => {
-        if (!actif) return
-        if (r.ok) { setTraceNotifications(r.notifications); setTraceErreur(null) }
-        else { setTraceNotifications([]); setTraceErreur(r.motif) }
-      })
-      .catch((e) => {
-        if (!actif) return
-        setTraceNotifications([])
-        setTraceErreur(e?.message || 'lecture impossible')
-      })
-    return () => { actif = false }
-  }, [admin?.role, entrepriseActiveId])
 
   useEffect(() => {
     if (!paysActif) { setSocleBareme(null); return undefined }
@@ -1347,9 +1317,6 @@ export default function HeuresSupplementaires() {
     [overtimeData, entreprises, heuresContractuellesParEmploye, tauxActuel],
   )
 
-  // Les alertes d'heures sont générées par le traitement serveur. Le total
-  // affiché ici n'est ni une preuve de dette ni une source fiable de dépôt.
-
   return (
     <CoqueAdmin
       sidebar={
@@ -1391,8 +1358,8 @@ export default function HeuresSupplementaires() {
           desactive: loading || !!loadError,
         }}
         sous={{ modules: 'Heures supplémentaires' }}
-        notifications={notificationsDisponibles === true ? notifications.length : 0}
-        notificationsDisponibles={notificationsDisponibles}
+        notifications={pointagesNonLus}
+        notificationsDisponibles={pointagesDisponibles}
       />
       {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :
           le poser dans le bento ferait bouger le tissu à chaque message. */}
@@ -1446,19 +1413,6 @@ export default function HeuresSupplementaires() {
                     dette qu'on vient de payer (une règle déclarée et jamais
                     branchée). Il est donc monté ici, à côté du constat qu'il
                     explique — pas dans un écran qui ne le calcule pas. */}
-            {/*  🔔 ROUND 198 — CE QUE L'ENTREPRISE APPREND EN ARRIVANT.
-                ⚠️ AVANT l'écran du taux : une règle changée sans accord doit
-                   se voir avant qu'on lise le taux qu'elle a produit. */}
-            <div id="notifications-heures" tabIndex={-1}>
-              <BandeauNotifications
-                notifications={notifications}
-                onMarquerLue={async (n) => {
-                  const r = await marquerNotificationLue({ notificationId: n.id })
-                  if (!r.ok) throw new Error(r.motif)
-                }}
-              />
-            </div>
-
             {!tauxErreur && (admin?.role === 'super_admin' || entrepriseActiveId) ? (
               <TauxHeuresComplementaires
                 tauxActuel={tauxActuel}
@@ -1521,42 +1475,7 @@ export default function HeuresSupplementaires() {
                   if (relus.ok) setActesFondement(relus.actes)
                   const reluTaux = await tauxALaDate({ entrepriseId: entrepriseActiveId })
                   if (reluTaux.ok) setTauxActuel(reluTaux.taux)
-                  /*  ⚠️ ET LA TRACE SE RELIT APRÈS L'APPLICATION : c'est à cet
-                      instant qu'une notification vient d'être déposée pour
-                      l'entreprise. La laisser en arrière-plan afficherait
-                      « aucune notification » juste après en avoir déposé une.
-                      ⚠️ ON NE DÉPEND PAS D'UN RAFRAÎCHISSEMENT POUR L'AFFICHER :
-                      l'acte qu'on vient d'appliquer EST la notification
-                      déposée. On la montre avec ses zéros de lecture — « personne
-                      ne l'a encore lue » est exact à cette seconde-là — puis on
-                      recharge pour laisser la base dire le reste. */
-                  const idLocal = `acte-${acte.id}`
-                  setTraceNotifications((avant) => [{
-                    id: idLocal,
-                    entreprise_nom: entreprises.find((e) => e.id === entrepriseActiveId)?.name || null,
-                    gravite: 'information',
-                    titre: 'Le fondement de la règle de paie a changé après application de votre décision',
-                    creee_le: new Date().toISOString(),
-                    lue_par: 0, administrateurs: 0, lu_par_tous: false,
-                  }, ...(avant || []).filter((n) => String(n.id) !== idLocal)])
-                  const reluTrace = await notificationsPourSuperadmin({
-                    entrepriseId: entrepriseActiveId || null,
-                  })
-                  if (reluTrace.ok && reluTrace.notifications.length) {
-                    setTraceNotifications(reluTrace.notifications)
-                  }
                 }}
-              />
-            ) : null}
-
-            {/*  🔔 ROUND 199 — CE QUE LE SUPERADMINISTRATEUR PEUT VÉRIFIER.
-                ⚠️ Monté juste après l'acte : c'est la suite logique — on
-                   applique, puis on regarde si l'entreprise l'a appris. */}
-            {admin?.role === 'super_admin' ? (
-              <TraceNotifications
-                notifications={traceNotifications}
-                estSuperAdmin
-                erreur={traceErreur}
               />
             ) : null}
 

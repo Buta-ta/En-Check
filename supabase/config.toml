@@ -68,9 +68,3 @@ enabled = true
 # Vérification explicite du JWT employé par getUser.
 verify_jwt = false
 entrypoint = "./functions/adresse-resume/index.ts"
-
-[functions.notifications-heures]
-# Ne pas activer avant intégration et audit du circuit complet.
-enabled = false
-verify_jwt = false
-entrypoint = "./functions/notifications-heures/index.ts"
