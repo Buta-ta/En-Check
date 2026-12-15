@@ -5,7 +5,7 @@ import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
 // Avec jours fériés intégrés + affichage calendrier corrigé
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { signedPrivateDocumentUrl, supprimerDocumentPrive } from '../services/privateDocumentStorage'
 import { useNavigate } from 'react-router-dom'
@@ -20,7 +20,9 @@ import { BogolanPastilleSvg } from '../components/BogolanMudclothSvg'
 import AbsencesCalendrier from '../components/AbsencesCalendrier'
 import { STATUTS_ABSENCE, getMotifConfig } from '../constants/motifsAbsence'
 import { compterJoursOuvres, isoLocal } from '../services/absencesCalendrier'
-import { confronterCongesAuPlancher } from '../services/leaveBalanceService'
+import { confronterCongesAuPlancher, tauxDefautConges } from '../services/leaveBalanceService'
+import { obligationPays, sourcesDeLObligation } from '../data/pays'
+import { PREUVE } from '../lib/socleJuridique'
 import AbsencesMotifsManager from '../components/AbsencesMotifsManager'
 import AbsencesKpiCards from '../components/AbsencesKpiCards'
 import AbsenceFormulaire from '../components/AbsenceFormulaire'
@@ -40,8 +42,9 @@ import useAbsencesKpiVisibility from '../hooks/useAbsencesKpiVisibility'
 import './AbsencesAfroTech.css'
 import HolidayService from '../services/holidayService'
 import LeaveBalanceService from '../services/leaveBalanceService'
-import { Footprints, Trash2, X, Save, CalendarOff, Building2, User, FileText, AlertTriangle, Clock, Search, Edit3, Check, XCircle, Download, ChevronLeft, ChevronRight, Calendar, CalendarDays, List, TrendingUp, Timer, BarChart3, Filter, Hourglass, RefreshCw, CheckCircle2, AlertCircle, Upload, Paperclip, Eye, FileImage, File, ZoomIn, ZoomOut, ExternalLink, ShieldCheck, Ban, Inbox, MessageSquare } from 'lucide-react'
+import { Footprints, Trash2, X, Save, CalendarOff, Building2, User, FileText, AlertTriangle, Clock, Search, Edit3, Check, XCircle, Download, ChevronLeft, ChevronRight, Calendar, CalendarDays, List, TrendingUp, Timer, BarChart3, Filter, Hourglass, RefreshCw, CheckCircle2, AlertCircle, Upload, Paperclip, Eye, FileImage, File, ZoomIn, ZoomOut, ExternalLink, ShieldCheck, Ban, Inbox, MessageSquare, Scale } from 'lucide-react'
 import toast from 'react-hot-toast'
+import './AbsencesFelicitation.css'
 
 // ═══════════════════════════════════════════════════════════
 // UTILITAIRES
@@ -437,6 +440,151 @@ const datesDeRecalcul = (items) => {
   return min === max ? `recalculés le ${min}` : `recalculés entre le ${min} et le ${max}`
 }
 
+// ⚖️ 16/12 — HORLOGE : le calcul du solde, ligne par ligne, lu dans la base.
+// Rien n'est rejoué ici : `calculation_details` porte le taux configuré, le taux
+// appliqué et le plancher légal calculés au moment du recalcul.
+function ModaleCalculConges({ lignes = [], annee, onFermer }) {
+  const jourDe = (v) => (v == null ? '—' : `${Number(v)} j`)
+  return (
+    <div style={S.overlay} onClick={onFermer}>
+      <div style={{ ...S.modal, maxWidth: 720 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="modale-calcul-titre" data-testid="modale-calcul-conges">
+        <div style={S.modalHeader}>
+          <h2 id="modale-calcul-titre" style={S.modalTitleText}><Clock size={18} aria-hidden="true" /> Calcul des soldes {annee}</h2>
+          <button type="button" onClick={onFermer} style={S.closeBtnModal} aria-label="Fermer"><X size={20} /></button>
+        </div>
+        <p className="abs-config-note">
+          Acquis = taux appliqué × mois travaillés, plafonné. Solde = acquis + report − pris − en attente.
+          Le taux appliqué ne descend jamais sous le plancher légal de la fiche pays.
+        </p>
+        {lignes.length === 0 ? (
+          <p className="abs-config-note">Aucun solde calculé. Lancez un recalcul.</p>
+        ) : (
+          <div role="table" aria-label="Calcul détaillé par employé">
+            {lignes.map((item) => {
+              const d = item.calculation_details || {}
+              const remonte = d.taux_remonte_au_plancher === true
+              return (
+                <div key={item.id || item.employee_id} role="row" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.4fr) repeat(4, minmax(0,1fr)) minmax(0,1fr)', gap: 8, padding: '10px 0', borderTop: '1px solid var(--abs-line-soft)', fontSize: 13 }}>
+                  <span role="cell" style={{ fontWeight: 600 }}>{item.employees?.first_name} {item.employees?.last_name}</span>
+                  <span role="cell">{jourDe(d.leave_days_per_month)}/mois{remonte ? ' ⚠' : ''}</span>
+                  <span role="cell">{d.months_worked ?? '—'} mois</span>
+                  <span role="cell">{jourDe(item.total_acquired)} acquis</span>
+                  <span role="cell">{jourDe(item.total_taken)} pris</span>
+                  <span role="cell" style={{ fontWeight: 700 }}>{jourDe(item.balance)} solde</span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {lignes.some((i) => i.calculation_details?.taux_remonte_au_plancher) && (
+          <p className="abs-config-note" role="note">
+            ⚠ Taux remonté au plancher légal : le réglage saisi est inférieur à la loi, le calcul applique le minimum.
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ⚖️ 16/12 — BALANCE : la conformité, et d'où vient chaque chiffre. Chaque source
+// de la fiche pays est affichée avec sa référence, son niveau de preuve et ses liens.
+const LIBELLE_PREUVE = {
+  [PREUVE.LU]: 'Texte lu',
+  [PREUVE.LU_PARTIELLEMENT]: 'Lu en partie',
+  [PREUVE.RESUME_SEULEMENT]: 'Résumé seulement',
+  [PREUVE.NON_LU]: 'Non lu',
+}
+
+function ModaleConformiteConges({ constat, sources, onFermer, onCorriger }) {
+  const verdict = !constat?.connu
+    ? { titre: 'Pas de comparaison possible', alerte: false }
+    : constat.sens === 'INFRACTION'
+      ? { titre: 'En dessous du plancher légal', alerte: true }
+      : constat.sens === 'FAVORABLE'
+        ? { titre: 'Au-dessus du plancher légal', alerte: false }
+        : { titre: 'Au plancher légal', alerte: false }
+  const liensDe = (src) => [
+    src.url && { libelle: 'Texte source', href: src.url },
+    src.url_secours && { libelle: 'Copie de secours', href: src.url_secours },
+    src.url_texte_complet && { libelle: 'Texte complet', href: src.url_texte_complet },
+  ].filter(Boolean)
+  return (
+    <div style={S.overlay} onClick={onFermer}>
+      <div style={{ ...S.modal, maxWidth: 680 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="modale-conformite-titre" data-testid="modale-conformite-conges">
+        <div style={S.modalHeader}>
+          <h2 id="modale-conformite-titre" style={S.modalTitleText}><Scale size={18} aria-hidden="true" /> Conformité légale : congés</h2>
+          <button type="button" onClick={onFermer} style={S.closeBtnModal} aria-label="Fermer"><X size={20} /></button>
+        </div>
+
+        <div className={`abs-config-plancher${verdict.alerte ? ' abs-config-plancher--alerte' : ''}`} role={verdict.alerte ? 'alert' : undefined}>
+          <span className="abs-config-plancher-titre">{verdict.titre}</span>
+          {constat?.texte && <p>{constat.texte}</p>}
+          {constat?.connu && (
+            <p className="abs-config-plancher-source">
+              {constat.pays} · {constat.article || 'art. 158'}
+              {constat.plafondLegal ? ` · plafond légal ${constat.plafondLegal} j` : ''}
+            </p>
+          )}
+        </div>
+
+        <h3 style={{ margin: '20px 0 8px', fontSize: 15 }}>Sources de la règle</h3>
+        {sources.resolues.length === 0 ? (
+          <p className="abs-config-note">Aucune source déclarée pour ce pays.</p>
+        ) : sources.resolues.map((src) => (
+          <section key={src.cle} style={{ borderTop: '1px solid var(--abs-line-soft)', padding: '12px 0' }}>
+            <p style={{ margin: 0, fontWeight: 600 }}>{src.reference}</p>
+            <p className="abs-config-note" style={{ margin: '4px 0' }}>
+              {src.editeur ? `${src.editeur} · ` : ''}{LIBELLE_PREUVE[src.preuve] || src.preuve}
+            </p>
+            {src.lu && <p className="abs-config-note" style={{ margin: '4px 0' }}>{src.lu}</p>}
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
+              {liensDe(src).map((l) => (
+                <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+                  <ExternalLink size={14} aria-hidden="true" /> {l.libelle}
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
+        {sources.introuvables.length > 0 && (
+          <p role="alert" className="abs-config-note">Source introuvable pour : {sources.introuvables.join(', ')}</p>
+        )}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 16 }}>
+          <button type="button" onClick={onFermer} className="abs-config-action abs-config-action-secondaire">Fermer</button>
+          {verdict.alerte && (
+            <button type="button" onClick={onCorriger} className="abs-config-action">Corriger le réglage</button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ⚖️ 16/12 — réglage au-dessus du plancher légal : félicitation animée, une seule fois.
+function FelicitationConges({ appliqueAnnuel, plancherAnnuel, article, onFin }) {
+  // Le minuteur ne doit pas repartir à chaque rendu du parent : on garde la
+  // dernière fonction de fermeture dans une référence, et le délai part une fois.
+  const finRef = useRef(onFin)
+  finRef.current = onFin
+  useEffect(() => {
+    const t = setTimeout(() => finRef.current?.(), 5000)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div className="abs-felicitation" role="status" aria-live="polite" data-testid="abs-felicitation">
+      <span className="abs-felicitation-titre">
+        <span className="abs-felicitation-etoiles" aria-hidden="true">✨</span>
+        Réglage enregistré au-dessus du minimum légal
+      </span>
+      <p>
+        {appliqueAnnuel} j par an, contre {plancherAnnuel} j exigés ({article || 'art. 158'}).
+        Vos salariés ont plus que le droit minimum.
+      </p>
+    </div>
+  )
+}
+
 export default function Absences() {
   const [admin, setAdmin] = useState(null)
   const [accessChecked, setAccessChecked] = useState(false)
@@ -464,6 +612,9 @@ export default function Absences() {
   const [savingLeaveConfig, setSavingLeaveConfig] = useState(false)
   const [recalculatingBalances, setRecalculatingBalances] = useState(false)
   const [leaveBalancesPreview, setLeaveBalancesPreview] = useState([])
+  const [celebrationConges, setCelebrationConges] = useState(null)
+  const [showCalculConges, setShowCalculConges] = useState(false)
+  const [showConformiteConges, setShowConformiteConges] = useState(false)
   const [loadingLeaveBalancesPreview, setLoadingLeaveBalancesPreview] = useState(false)
 
   const [leaveRequests, setLeaveRequests] = useState([])
@@ -684,7 +835,7 @@ export default function Absences() {
       if (error) throw error
 
       setLeaveConfig({
-        leave_days_per_month: parseFloat(data?.leave_days_per_month) || 1.75,
+        leave_days_per_month: parseFloat(data?.leave_days_per_month) || tauxDefautConges(paysEntreprise),
         annual_leave_cap: parseInt(data?.annual_leave_cap) || 30,
         leave_carry_over: !!data?.leave_carry_over,
         leave_reference_date: data?.leave_reference_date || 'hire_date',
@@ -693,7 +844,7 @@ export default function Absences() {
       console.error('Erreur chargement config congés:', err)
       toast.error('Erreur lors du chargement de la configuration des congés')
     }
-  }, [selectedEntrepriseId, admin])
+  }, [selectedEntrepriseId, admin, paysEntreprise])
 
   const loadLeaveBalancesPreview = useCallback(async () => {
     try {
@@ -767,11 +918,24 @@ export default function Absences() {
         return
       }
 
+      //  ⚖️ GARDE LÉGALE (16/12) : une valeur sous le plancher de la fiche pays
+      //     n'est PAS enregistrée. Le message le dit, et rien n'est écrit en base.
+      const constatSaisie = confronterCongesAuPlancher(paysEntreprise, {
+        leave_days_per_month: leaveConfig.leave_days_per_month,
+      })
+      if (constatSaisie.connu && constatSaisie.sens === 'INFRACTION') {
+        toast.error(
+          `Cette valeur ne sera pas enregistrée : ${constatSaisie.appliqueMensuel} j/mois est en dessous du minimum légal de ${constatSaisie.plancherMensuel} j/mois (${constatSaisie.article || 'art. 158'}).`,
+          { duration: 6000 },
+        )
+        return
+      }
+
       setSavingLeaveConfig(true)
 
       const payload = {
         enterprise_id: targetId,
-        leave_days_per_month: parseFloat(leaveConfig.leave_days_per_month) || 1.75,
+        leave_days_per_month: parseFloat(leaveConfig.leave_days_per_month) || tauxDefautConges(paysEntreprise),
         annual_leave_cap: parseInt(leaveConfig.annual_leave_cap) || 30,
         leave_carry_over: !!leaveConfig.leave_carry_over,
         leave_reference_date: leaveConfig.leave_reference_date || 'hire_date',
@@ -784,6 +948,9 @@ export default function Absences() {
       if (error) throw error
 
       toast.success('Configuration des congés enregistrée')
+      if (constatSaisie.connu && constatSaisie.sens === 'FAVORABLE') {
+        setCelebrationConges({ id: Date.now(), texte: constatSaisie.texte, appliqueAnnuel: constatSaisie.appliqueAnnuel, plancherAnnuel: constatSaisie.plancherAnnuel, article: constatSaisie.article })
+      }
       await loadLeaveConfig()
     } catch (err) {
       console.error('Erreur sauvegarde config congés:', err)
@@ -2184,6 +2351,11 @@ export default function Absences() {
                       Ces paramètres servent à l’espace employé, aux fiches de paie et au calcul des soldes ci-dessous.
                     </p>
                   </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" className="abs-config-action abs-config-action-secondaire" onClick={() => setShowConformiteConges(true)} aria-label="Voir la conformité légale des congés">
+                      <Scale size={16} /><span>Conformité</span>
+                    </button>
+                  </div>
                   <button
                     type="button"
                     className="abs-config-action"
@@ -2203,7 +2375,7 @@ export default function Absences() {
                       step="0.25"
                       value={leaveConfig.leave_days_per_month}
                       onChange={e => setLeaveConfig(prev => ({ ...prev, leave_days_per_month: e.target.value }))}
-                      placeholder="1.75"
+                      placeholder={String(tauxDefautConges(paysEntreprise))}
                     />
                     <span className="abs-config-aide">
                       <span className="abs-config-mono">
@@ -2321,6 +2493,9 @@ export default function Absences() {
                   </div>
                   {!loadingLeaveBalancesPreview && leaveBalancesPreview.length > 0 && (
                     <div className="abs-soldes-repere">
+                      <button type="button" className="abs-config-action abs-config-action-secondaire" onClick={() => setShowCalculConges(true)} aria-label="Voir le calcul du solde">
+                        <Clock size={16} /><span>Calcul</span>
+                      </button>
                       <span className="abs-demandes-compte">{leaveBalancesPreview.length} employé{leaveBalancesPreview.length > 1 ? 's' : ''}</span>
                       <span className="abs-config-note">{datesDeRecalcul(leaveBalancesPreview)}</span>
                     </div>
@@ -2362,7 +2537,9 @@ export default function Absences() {
                           data-employe={item.employee_id}
                         >
                           <div className="abs-soldes-identité">
-                            <span className="abs-soldes-sceau" aria-hidden="true">{initiales}</span>
+                            {item.employees?.photo_url
+                              ? <img className="abs-soldes-sceau abs-soldes-sceau--photo" src={item.employees.photo_url} alt="" />
+                              : <span className="abs-soldes-sceau" aria-hidden="true">{initiales}</span>}
                             <span className="abs-soldes-identité-nom">
                               <span className="abs-soldes-nom" title={`${item.employees?.first_name || ''} ${item.employees?.last_name || ''}`}>
                                 {item.employees?.first_name} {item.employees?.last_name}
@@ -2447,6 +2624,33 @@ export default function Absences() {
         />
 
         {/* ═══ MODAL REVIEW DEMANDE EMPLOYÉ ═══ */}
+        {showCalculConges && (
+          <ModaleCalculConges
+            lignes={leaveBalancesPreview}
+            annee={anneeSoldes}
+            onFermer={() => setShowCalculConges(false)}
+          />
+        )}
+
+        {showConformiteConges && (
+          <ModaleConformiteConges
+            constat={confronterCongesAuPlancher(paysEntreprise, leaveConfig)}
+            sources={sourcesDeLObligation(paysEntreprise, obligationPays(paysEntreprise, 'conges'))}
+            onFermer={() => setShowConformiteConges(false)}
+            onCorriger={() => { setShowConformiteConges(false); document.querySelector('.abs-config-champ input')?.focus() }}
+          />
+        )}
+
+        {celebrationConges && (
+          <FelicitationConges
+            key={celebrationConges.id}
+            appliqueAnnuel={celebrationConges.appliqueAnnuel}
+            plancherAnnuel={celebrationConges.plancherAnnuel}
+            article={celebrationConges.article}
+            onFin={() => setCelebrationConges(null)}
+          />
+        )}
+
         {showReviewModal && selectedRequest && (
           <div style={S.overlay} onClick={() => !submittingReview && setShowReviewModal(false)}>
             <div style={{ background: 'var(--abs-bg-elevated)', border: `1px solid ${reviewAction === 'approuve' ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}`, borderRadius: 24, width: '100%', maxWidth: 500, boxShadow: '0 20px 60px rgba(0,0,0,0.5)', animation: 'slideUp 0.3s ease forwards', overflow: 'hidden' }} onClick={e => e.stopPropagation()}>
