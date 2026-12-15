@@ -192,7 +192,7 @@ function buildEmployeeSubtitle(employee) {
   
   // Contrat
   if (employee.contract_type) {
-    const contractLabel = employee.contract_type === 'CDI' ? '📝 CDI' : '📄 CDD'
+    const contractLabel = `📄 ${employee.contract_type}`
     parts.push(contractLabel)
   }
   
@@ -744,17 +744,4 @@ function resolveScheduleLikeRetards(schedulePerso, defaultSchedule) {
   }
 
   return { heureArrivee, tolerance }
-}
-
-async function fetchLastAttendanceForEmployee(employeeId, enterpriseId) {
-  const { data, error } = await supabase
-    .from('attendances')
-    .select('id, employee_id, enterprise_id, check_time, check_type, method, is_auto_closed, location_lat, location_lng, pointages_photos(id, photo_url)')
-    .eq('enterprise_id', enterpriseId)
-    .eq('employee_id', employeeId)
-    .order('check_time', { ascending: false })
-    .limit(1)
-
-  if (error) return null
-  return data?.[0] || null
 }

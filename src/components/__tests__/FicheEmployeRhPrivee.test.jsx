@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], emp: null, docs: [], folders: [], docError: false }))
+const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], emp: null, docs: [], folders: [], docError: false }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../lib/supabase', () => ({ supabase: {
@@ -14,7 +14,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     return Promise.resolve({ data: null, error: null })
   }),
   from: () => {
-    const q = { select: () => q, eq: () => q, order: () => q, update: () => q,
+    const q = { select: () => q, eq: () => q, order: () => q, update: (payload) => { m.updates.push(payload); return q },
       maybeSingle: () => Promise.resolve({ data: m.emp, error: null }),
       then: resolve => Promise.resolve({ data: [], error: null }).then(resolve) }
     return q
@@ -40,7 +40,7 @@ function change(el, value) {
 }
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  m.emp = employee; m.calls = []; m.docs = []; m.folders = []; m.docError = false; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
+  m.emp = employee; m.calls = []; m.updates = []; m.docs = []; m.folders = []; m.docError = false; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
   node = document.createElement('div'); document.body.append(node); root = createRoot(node)
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove() })
@@ -62,6 +62,60 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect(save.args.p_profile.handicap).toBe('oui')
     expect(save.args.p_profile.competences).toContain('Gestion de projet')
     expect(save.args.p_profile.langues).toEqual([{ nom: 'Fon', niveau: 'courant' }])
+  })
+  it('ne choisit pas de CDI par défaut lors de la création', async () => {
+    await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={vi.fn()} onSaved={vi.fn()} />))
+    await click('Poste & Contrat')
+    expect(node.querySelector('#contrat-type-poste').value).toBe('')
+  })
+  it('enregistre les situations multiples et les précisions, sans confondre classification et contrat', async () => {
+    await render(); await click('Poste & Contrat')
+    const situation = text => [...node.querySelectorAll('.fiche-v2-situations label')].find(x => x.textContent.trim() === text).querySelector('input')
+    await act(async () => { situation('Étudiant').click(); situation('Salarié').click(); situation('Autre').click() })
+    await act(async () => change(node.querySelector('#rh-situation-autre'), 'Volontaire'))
+    await act(async () => change(node.querySelector('#rh-modalite'), 'autre'))
+    await act(async () => change(node.querySelector('#rh-modalite-autre'), 'Horaires variables'))
+    await act(async () => change(node.querySelector('#contrat-type-poste'), 'Autre'))
+    await act(async () => change(node.querySelector('#contrat-precision-poste'), 'Convention de mission'))
+    await click('Enregistrer')
+    const profile = m.calls.find(c => c.name === 'encheck_hr_profile_save').args.p_profile
+    expect(m.updates.some(payload => payload.contract_type === 'Autre')).toBe(true)
+    expect(profile).toMatchObject({ situations_professionnelles: ['etudiant', 'salarie', 'autre'], situation_professionnelle_autre: 'Volontaire', modalite_travail: 'autre', modalite_travail_autre: 'Horaires variables', contrat_autre_precision: 'Convention de mission' })
+  })
+  it('recharge situations et modalité et garde les valeurs historiques du contrat', async () => {
+    m.emp = { ...employee, contract_type: 'Convention ancienne', classification: 'stagiaire' }
+    m.access.profile = { situations_professionnelles: ['etudiant', 'salarie'], modalite_travail: 'partiel' }
+    await act(async () => root.render(<FicheEmployeModal employee={m.emp} entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    await click('Poste & Contrat')
+    expect(node.querySelector('#contrat-type-poste').value).toBe('Convention ancienne')
+    expect(node.querySelector('#rh-modalite').value).toBe('partiel')
+    expect([...node.querySelectorAll('.fiche-v2-situations label')].find(x => x.textContent.trim() === 'Étudiant').querySelector('input').checked).toBe(true)
+    expect([...node.querySelectorAll('select')].some(el => el.value === 'stagiaire')).toBe(true)
+  })
+  it('synchronise les deux présentations du contrat et le temps partiel BJ', async () => {
+    await render(); await click('Poste & Contrat')
+    const stage = [...node.querySelector('#contrat-type-poste').options].find(x => x.value === 'Stage')
+    expect(stage.textContent).toBe('Convention de stage')
+    await act(async () => change(node.querySelector('#contrat-type-poste'), 'Stage'))
+    await act(async () => change(node.querySelector('#rh-modalite'), 'partiel'))
+    await click('Légal BJ — Emploi & Contrat')
+    expect(node.querySelector('#contrat-type-legal').value).toBe('Stage')
+    const tempsPartiel = [...node.querySelectorAll('select')].find(el => [...el.options].some(o => o.textContent === 'Temps partiel'))
+    expect(tempsPartiel.value).toBe('oui')
+  })
+  it('ne sauvegarde pas un contrat autre sans précision', async () => {
+    await render(); await click('Poste & Contrat')
+    await act(async () => change(node.querySelector('#contrat-type-poste'), 'Autre'))
+    await click('Enregistrer')
+    expect(m.updates).toHaveLength(0)
+    expect(m.calls.some(c => c.name === 'encheck_hr_profile_save')).toBe(false)
+  })
+  it('interdit la saisie des nouvelles informations sans écriture RH', async () => {
+    m.access = { can_read: true, can_write: false, profile: { situations_professionnelles: ['etudiant'], modalite_travail: 'partiel' } }
+    await render(); await click('Poste & Contrat')
+    expect(node.querySelector('#rh-modalite').disabled).toBe(true)
+    expect(node.querySelector('.fiche-v2-situations').disabled).toBe(true)
+    expect([...node.querySelector('#contrat-type-poste').options].find(o => o.value === 'Autre').disabled).toBe(true)
   })
   it('recharge les informations et langues déjà enregistrées', async () => {
     m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: { handicap: 'non', langues: [{ nom: 'Yoruba', niveau: 'avance' }], competences: ['Gestion de projet'] } }

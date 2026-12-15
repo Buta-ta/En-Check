@@ -1086,3 +1086,7 @@
 .fiche-v2--postit .fiche-v2-rh-langue { display: flex; gap: var(--charte-espace-2); align-items: center; margin-bottom: var(--charte-espace-2); }
 .fiche-v2--postit .fiche-v2-rh-langue input, .fiche-v2--postit .fiche-v2-rh-langue select { min-width: 0; flex: 1; }
 @media (max-width: 560px) { .fiche-v2--postit .fiche-v2-rh-langue { flex-wrap: wrap; } }
+
+/* Les situations sont des choix multiples, pas des champs texte pleine largeur. */
+.fiche-v2--postit .fiche-v2-situations label { display: flex; align-items: center; gap: var(--charte-espace-2); }
+.fiche-v2--postit .fiche-v2-situations input[type="checkbox"] { width: auto; padding: 0; flex: none; }
