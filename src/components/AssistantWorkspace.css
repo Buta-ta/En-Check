@@ -1,22 +1,7 @@
-/* Layout only. Closed search reserves no height; the page keeps its own shell. */
+/* The selected compact assistant always stays in the page's own flow. */
 .ec-assistant-workspace,
 .ec-assistant-workspace-main { min-width: 0; width: 100%; }
 .ec-assistant-inline-slot:empty { display: none; }
-.ec-assistant-workspace.has-assistant-side {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 16px;
-  align-items: start;
-}
-.ec-assistant-side-slot {
-  position: sticky;
-  top: 12px;
-  min-width: 0;
-  padding-right: 12px;
-}
-.ec-assistant-side-slot[hidden] { display: none; }
 @media print {
-  .ec-assistant-workspace.has-assistant-side { display: block; }
-  .ec-assistant-inline-slot,
-  .ec-assistant-side-slot { display: none !important; }
+  .ec-assistant-inline-slot { display: none !important; }
 }
