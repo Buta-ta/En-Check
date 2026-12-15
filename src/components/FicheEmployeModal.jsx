@@ -90,7 +90,7 @@ function ChoixContrat({ formData, setFormData, disabled, hrAccess, suffix }) {
     <div className="fiche-v2-field">
       <label htmlFor={`contrat-type-${suffix}`}><FileText size={13} /> Type de contrat ou convention *</label>
       <select id={`contrat-type-${suffix}`} disabled={disabled} value={formData.contract_type}
-        onChange={e => setFormData(prev => ({ ...prev, contract_type: e.target.value }))}>
+        onChange={e => setFormData({ ...formData, contract_type: e.target.value })}>
         <option value="">Non précisé</option>
         {historique && <option value={formData.contract_type}>{formData.contract_type}</option>}
         {CONTRATS.map(([code, label]) => <option key={code} value={code} disabled={code === 'Autre' && !hrAccess.write && formData.contract_type !== 'Autre'}>{label}</option>)}
