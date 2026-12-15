@@ -1,0 +1,494 @@
+/* ══════════════════════════════════════════════════════════════════════════════
+   TABLEAU DE BORD PAIE & FISCALITÉ — complétude & conformité
+   Zéro saisie : lecture uniquement des fiches employé et employeur.
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+.paie-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-5);
+  padding: var(--charte-espace-5);
+  color: var(--charte-encre);
+}
+
+/* ── En-tête ─────────────────────────────────────────────────────────── */
+
+.paie-dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-4);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--fv-surface-soft);
+  box-shadow: var(--charte-ombre-dure);
+}
+
+.paie-dashboard-header-left {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+}
+
+.paie-dashboard-header-left h1 {
+  margin: 0;
+  font-size: var(--charte-taille-corps);
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+}
+
+.paie-dashboard-header-left p {
+  margin: 2px 0 0 0;
+  font-size: var(--charte-taille-petite);
+  color: var(--charte-douce);
+}
+
+.paie-dashboard-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paie-dashboard-pays {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-surface);
+  color: var(--charte-texte);
+  font-size: var(--charte-taille-petite);
+  font-weight: 700;
+  box-shadow: var(--charte-ombre-dure);
+}
+
+/* ── Sections ────────────────────────────────────────────────────────── */
+
+.paie-dashboard-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+}
+
+.paie-dashboard-section--alertes {
+  gap: var(--charte-espace-3);
+}
+
+.paie-dashboard-section--action {
+  gap: var(--charte-espace-3);
+}
+
+/* ── Cartes ──────────────────────────────────────────────────────────── */
+
+.paie-dashboard-card {
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--fv-surface-soft);
+  padding: var(--charte-espace-5);
+  box-shadow: var(--charte-ombre-dure);
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+}
+
+.paie-dashboard-card--fiscal {
+  background: color-mix(in srgb, var(--charte-aplat) 8%, var(--fv-surface-soft));
+}
+
+.paie-dashboard-card--alertes {
+  background: color-mix(in srgb, var(--charte-erreur) 6%, var(--fv-surface-soft));
+  border-color: var(--charte-erreur);
+}
+
+.paie-dashboard-card--action {
+  background: color-mix(in srgb, var(--charte-succes) 8%, var(--fv-surface-soft));
+}
+
+.paie-dashboard-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  color: var(--charte-encre);
+  font-weight: 800;
+  font-size: var(--charte-taille-petite);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+/* ── Taux de complétude global ───────────────────────────────────────── */
+
+.paie-dashboard-score-row {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-4);
+}
+
+.paie-dashboard-score {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.paie-dashboard-score-nombre {
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: var(--charte-encre);
+  line-height: 1;
+}
+
+.paie-dashboard-score-label {
+  font-size: var(--charte-taille-petite);
+  color: var(--charte-douce);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.paie-dashboard-barre {
+  flex: 1;
+  height: 12px;
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-border);
+  overflow: hidden;
+  box-shadow: inset 1px 1px 0 0 var(--charte-encre);
+}
+
+.paie-dashboard-fill {
+  height: 100%;
+  background: var(--charte-succes);
+  box-shadow: var(--charte-ombre-dure);
+  transition: width 0.6s ease;
+}
+
+.paie-dashboard-fill--ok {
+  background: var(--charte-succes);
+}
+
+.paie-dashboard-fill--moyen {
+  background: var(--charte-aplat);
+}
+
+.paie-dashboard-fill--faible {
+  background: var(--charte-erreur);
+}
+
+.paie-dashboard-score-msg {
+  margin: 0;
+  font-size: var(--charte-taille-petite);
+  color: var(--charte-douce);
+  line-height: 1.5;
+}
+
+/* ── Règles fiscales ─────────────────────────────────────────────────── */
+
+.paie-dashboard-regles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-3);
+}
+
+.paie-dashboard-regle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border: var(--charte-trait) solid var(--fv-border);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-input-bg);
+  font-size: var(--charte-taille-petite);
+}
+
+.paie-dashboard-regle-nom {
+  font-weight: 800;
+  color: var(--charte-encre);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  flex: 0 0 auto;
+}
+
+.paie-dashboard-regle-libelle {
+  flex: 1;
+  margin: 0 var(--charte-espace-3);
+  color: var(--fv-text);
+  font-weight: 600;
+}
+
+.paie-dashboard-regle-base {
+  flex: 0 0 auto;
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+  font-style: italic;
+}
+
+/* ── Alertes critiques ───────────────────────────────────────────────── */
+
+.paie-dashboard-alertes-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paie-dashboard-alerte-item {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  padding: 6px 10px;
+  border: var(--charte-trait) solid var(--fv-border);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-input-bg);
+  font-size: var(--charte-taille-petite);
+}
+
+.paie-dashboard-alerte-icon {
+  color: var(--charte-erreur);
+  flex: 0 0 auto;
+}
+
+/* ── Liste des salariés ──────────────────────────────────────────────── */
+
+.paie-dashboard-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--charte-espace-2);
+}
+
+.paie-dashboard-employe {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  padding: 8px 10px;
+  border: var(--charte-trait) solid var(--fv-border);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--fv-input-bg);
+}
+
+.paie-dashboard-employe-infos {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.paie-dashboard-employe-photo {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: var(--charte-trait) solid var(--charte-encre);
+  flex-shrink: 0;
+}
+
+.paie-dashboard-employe-initiales {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: var(--charte-surface);
+  color: var(--charte-texte);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--charte-taille-petite);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.paie-dashboard-employe-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.paie-dashboard-employe-nom {
+  font-weight: 700;
+  color: var(--charte-encre);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.paie-dashboard-employe-matricule {
+  font-size: var(--charte-taille-micro);
+  color: var(--charte-douce);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.paie-dashboard-employe-score {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  flex: 0 0 auto;
+  min-width: 110px;
+}
+
+.paie-dashboard-employe-score .paie-dashboard-barre {
+  width: 70px;
+  height: 8px;
+}
+
+.paie-dashboard-employe-pct {
+  font-size: var(--charte-taille-petite);
+  font-weight: 800;
+  color: var(--charte-encre);
+  min-width: 28px;
+  text-align: right;
+}
+
+.paie-dashboard-employe-alertes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.paie-dashboard-alerte {
+  padding: 2px 8px;
+  border-radius: var(--charte-rayon-pilule);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  border: var(--charte-trait) solid var(--charte-encre);
+}
+
+.paie-dashboard-alerte--critique {
+  background: var(--charte-erreur);
+  color: var(--charte-blanc);
+}
+
+.paie-dashboard-alerte--attention {
+  background: color-mix(in srgb, var(--charte-aplat) 15%, var(--fv-input-bg));
+  color: var(--charte-encre);
+}
+
+.paie-dashboard-employe-chevron {
+  color: var(--charte-douce);
+  flex-shrink: 0;
+}
+
+.paie-dashboard-employe.vide {
+  justify-content: center;
+  text-align: center;
+  color: var(--charte-douce);
+}
+
+/* ── Action : génération des bulletins ───────────────────────────────── */
+
+.paie-dashboard-action-head {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-2);
+  color: var(--charte-encre);
+  font-weight: 800;
+  font-size: var(--charte-taille-petite);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.paie-dashboard-action-msg {
+  margin: 0;
+  font-size: var(--charte-taille-petite);
+  color: var(--charte-douce);
+  line-height: 1.5;
+}
+
+.paie-dashboard-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-espresso);
+  color: var(--charte-blanc);
+  font-size: var(--charte-taille-corps);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--charte-ombre-dure);
+  margin-top: var(--charte-espace-3);
+  transition: transform var(--charte-duree) var(--charte-easing),
+    box-shadow var(--charte-duree) var(--charte-easing);
+}
+
+.paie-dashboard-btn--actif:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 0 var(--charte-encre);
+}
+
+.paie-dashboard-btn--bloque {
+  opacity: 1;
+  border-color: var(--fv-border);
+  background: var(--charte-btn-desactive);
+  color: var(--charte-btn-desactive-texte);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ── États ───────────────────────────────────────────────────────────── */
+
+.paie-dashboard--loading,
+.paie-dashboard--error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--charte-espace-3);
+  padding: var(--charte-espace-6);
+  text-align: center;
+}
+
+.paie-dashboard--error {
+  color: var(--charte-erreur);
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────── */
+
+@media (max-width: 560px) {
+  .paie-dashboard {
+    padding: var(--charte-espace-3);
+  }
+  .paie-dashboard-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--charte-espace-3);
+  }
+  .paie-dashboard-header-right {
+    align-self: flex-end;
+  }
+  .paie-dashboard-score-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--charte-espace-3);
+  }
+  .paie-dashboard-barre {
+    width: 100%;
+  }
+  .paie-dashboard-employe {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--charte-espace-2);
+  }
+  .paie-dashboard-employe-score {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .paie-dashboard-employe-score .paie-dashboard-barre {
+    flex: 1;
+  }
+  .paie-dashboard-regle {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .paie-dashboard-regle-libelle {
+    margin: 4px 0 0 0;
+  }
+}
