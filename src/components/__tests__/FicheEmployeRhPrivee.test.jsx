@@ -23,6 +23,10 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
 } }))
 vi.mock('../../services/teamService', () => ({ getEmployeeTeams: vi.fn(async () => ({ data: m.teams, error: m.teamError })) }))
 vi.mock('../../services/employeeHrDocuments', () => ({ listerDocumentsPourStatut: () => m.docError ? Promise.reject(new Error('forbidden')) : Promise.resolve(m.docs), listerDossiersRh: () => Promise.resolve(m.folders) }))
+vi.mock('../equipes/EquipesVue', () => ({ default: function EquipesSimulees({ enterpriseId, employes }) {
+  const [ouverte, ouvrir] = React.useState(false)
+  return <div>ÉQUIPES {enterpriseId} {employes.length}<button onClick={() => ouvrir(true)}>Ouvrir équipe</button>{ouverte && <div className="eqm-voile"><button aria-label="Fermer" onClick={() => ouvrir(false)}>Fermer équipe</button></div>}</div>
+} }))
 vi.mock('../BadgeEmploye', () => ({ default: () => null }))
 vi.mock('../organigramme/RattachementPanneau', () => ({ default: () => null }))
 vi.mock('../organigramme/OrganigrammeModal', () => ({ default: () => null }))
@@ -71,8 +75,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     await render(); await click('Poste & Contrat')
     expect(node.textContent).toContain('Atelier · Soir')
     expect(node.textContent).toContain('ne définit pas automatiquement les horaires')
-    const lien = [...node.querySelectorAll('a')].find(a => a.textContent.includes('Gérer les équipes'))
-    expect(lien.getAttribute('href')).toBe('/employes?vue=equipes')
+    expect(button('Gérer les équipes')).toBeTruthy()
   })
   it('ignore la réponse tardive des équipes d’une fiche précédente', async () => {
     let terminerAncienneLecture
@@ -111,11 +114,51 @@ describe('fiche salarié : données RH confidentielles', () => {
     await click('Poste & Contrat')
     const bloc = node.querySelector('.fiche-v2-planning-info')
     expect(bloc.textContent).toContain('Aucun horaire habituel confirmé')
-    const lien = bloc.querySelector('a')
-    expect(lien.getAttribute('href')).toBe('/planning')
-    expect(lien.getAttribute('target')).toBe('_blank')
+    await click('Consulter le planning')
+    expect(node.querySelector('[aria-label="Planning de la personne"]')).toBeTruthy()
+    expect(node.querySelector('[aria-label="Planning de la personne"]').textContent).toContain('Aucun horaire habituel confirmé')
     expect(bloc.textContent).toContain('horaire habituel')
     expect(onClose).not.toHaveBeenCalled()
+  })
+  it('garde la saisie et recharge les résumés après fermeture des fenêtres', async () => {
+    const onClose = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} />))
+    await click('Poste & Contrat')
+    const champ = node.querySelector('#contrat-type-poste')
+    await act(async () => change(champ, 'CDD'))
+    const lecturesAvant = m.calls.filter(c => c.name === 'encheck_fiche_horaire_lire').length
+    await click('Gérer les équipes')
+    expect(node.querySelector('[aria-label="Gestion des équipes officielles"]').textContent).toContain('ÉQUIPES e1')
+    m.teams = [{ team: { name: 'Nouvelle équipe' } }]
+    const fermer = node.querySelector('[aria-label="Fermer la fenêtre"]')
+    await act(async () => fermer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(node.querySelector('[aria-label="Gestion des équipes officielles"]')).toBeNull()
+    expect(champ.value).toBe('CDD')
+    expect(node.textContent).toContain('Nouvelle équipe')
+    expect(m.calls.filter(c => c.name === 'encheck_fiche_horaire_lire').length).toBeGreaterThan(lecturesAvant)
+  })
+  it('Échap ferme une fenêtre d’équipe avant sa fenêtre parente', async () => {
+    const onClose = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} />))
+    await click('Poste & Contrat'); await click('Gérer les équipes'); await click('Ouvrir équipe')
+    const cible = node.querySelector('.eqm-voile button')
+    await act(async () => cible.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(node.querySelector('.eqm-voile')).toBeNull()
+    expect(node.querySelector('[aria-label="Gestion des équipes officielles"]')).toBeTruthy()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+  it('respecte un refus serveur de lecture du planning dans la fenêtre', async () => {
+    m.horaireError = new Error('refus'); m.horaire = null
+    await render(); await click('Poste & Contrat'); await click('Consulter le planning')
+    const fenetre = node.querySelector('[aria-label="Planning de la personne"]')
+    expect(fenetre.textContent).toContain('Planning indisponible avec ce compte')
+    expect(fenetre.textContent).not.toContain('Aucun modèle visible')
+  })
+  it('ne propose pas la gestion des équipes en lecture seule', async () => {
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} canEdit={false} onClose={vi.fn()} />))
+    await click('Poste & Contrat')
+    expect(button('Gérer les équipes')).toBeFalsy()
   })
   it('demande d’abord l’enregistrement de la personne avant de consulter le planning', async () => {
     await act(async () => root.render(<FicheEmployeModal mode="create" entreprises={[enterprise]} defaultEnterpriseId="e1" onClose={vi.fn()} onSaved={vi.fn()} />))
