@@ -47,8 +47,17 @@ import '../pages/PointagesAfroTech.css'
 import './FicheEmployeModal.css'
 import VerificationContrat from './VerificationContrat'
 import BeninSvg from './BeninSvg'
+import { DEFAUT_RH, normaliserProfilRh, profilRhDepuisFormulaire } from '../lib/ficheRhPrivee'
 import EmployeeDocumentsModal from './EmployeeDocumentsModal'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
+
+// Les noms de pays sont fournis par le navigateur ; les anciennes nationalités
+// saisies librement restent visibles et ne sont jamais converties silencieusement.
+const nomsPays = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['fr'], { type: 'region' }) : null
+const PAYS_NATIONALITE = Array.from({ length: 26 * 26 }, (_, i) => String.fromCharCode(65 + Math.floor(i / 26), 65 + i % 26))
+  .map(code => ({ code, nom: nomsPays?.of(code) || code }))
+  .filter(p => p.nom !== p.code)
+  .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
 
 const DEPARTEMENTS_SUGGERES = [
   'Administration', 'Commercial', 'Comptabilité', 'Direction générale', 'Finance',
@@ -121,6 +130,11 @@ export default function FicheEmployeModal({
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
   const [showDocumentsModal, setShowDocumentsModal] = useState(false)
+  const [vaultAdminId, setVaultAdminId] = useState(null)
+  const [vaultFolderName, setVaultFolderName] = useState('')
+  const [hrAccess, setHrAccess] = useState({ loading: true, read: false, write: false, error: false })
+  const hrHasProfile = useRef(false)
+  const hrInitial = useRef(null)
   //  ⚠️ LE BOUTON ORGANIGRAMME NE DOIT JAMAIS DISPARAÎTRE.
   //  Trois pages sur quatre (Pointages, Pauses, fiche 360°) n'ouvrent pas
   //  l'organigramme : elles ne passent pas `onOpenOrganigramme`. Le bouton
@@ -158,6 +172,7 @@ export default function FicheEmployeModal({
       defaultEnterpriseId ||
       entreprises?.[0]?.id ||
       '',
+    ...DEFAUT_RH,
     matricule: employee?.matricule || '',
     first_name: employee?.first_name || '',
     last_name: employee?.last_name || '',
@@ -251,11 +266,11 @@ export default function FicheEmployeModal({
   //     dérive donc du formulaire, après lui.
   const codePaysModal = useMemo(
     () =>
-      (entreprises || []).find((e) => e.id === formData.enterprise_id)?.country_code ||
-      employee?.enterprises?.country_code ||
-      (entreprises || [])[0]?.country_code ||
+      enterpriseList.find((e) => e.id === formData.enterprise_id)?.country_code ||
+      (enterpriseMeta?.id === formData.enterprise_id ? enterpriseMeta.country_code : null) ||
+      (employee?.enterprises?.id === formData.enterprise_id ? employee.enterprises.country_code : null) ||
       null,
-    [entreprises, formData.enterprise_id, employee?.enterprises?.country_code],
+    [enterpriseList, enterpriseMeta, formData.enterprise_id, employee?.enterprises?.id, employee?.enterprises?.country_code],
   )
 
   /*  ⚖️ LES SECTIONS LÉGALES BÉNIN N'APPARAISENT QUE POUR LES ENTREPRISES
@@ -272,7 +287,7 @@ export default function FicheEmployeModal({
     let cancelled = false
     supabase
       .from('enterprises')
-      .select('id, name, code, matricule_prefix, logo_url, primary_color')
+      .select('id, name, code, matricule_prefix, logo_url, primary_color, country_code')
       .eq('is_active', true)
       .order('name')
       .then(({ data }) => {
@@ -310,7 +325,7 @@ export default function FicheEmployeModal({
     setLoadingFullEmployee(true)
     supabase
       .from('employees')
-      .select('*, enterprises(id, name, code, matricule_prefix, logo_url, primary_color)')
+      .select('*, enterprises(id, name, code, matricule_prefix, logo_url, primary_color, country_code)')
       .eq('id', employee.id)
       .maybeSingle()
       .then(({ data }) => {
@@ -385,11 +400,13 @@ export default function FicheEmployeModal({
           compte_bancaire: data.compte_bancaire || '',
           mobile_money_operator: data.mobile_money_operator || '',
           mobile_money_number: data.mobile_money_number || '',
-          competences: Array.isArray(data.competences) ? data.competences : [],
-          certifications: Array.isArray(data.certifications) ? data.certifications : [],
-          formations: Array.isArray(data.formations) ? data.formations : [],
-          historique_pro: Array.isArray(data.historique_pro) ? data.historique_pro : [],
-          objectifs_annee: data.objectifs_annee || '',
+          ...(!hrHasProfile.current ? {
+            competences: Array.isArray(data.competences) ? data.competences : [],
+            certifications: Array.isArray(data.certifications) ? data.certifications : [],
+            formations: Array.isArray(data.formations) ? data.formations : [],
+            historique_pro: Array.isArray(data.historique_pro) ? data.historique_pro : [],
+            objectifs_annee: data.objectifs_annee || '',
+          } : {}),
           /* ═══ FIN NOUVEAUX CHAMPS ═══ */
         }))
       })
@@ -401,6 +418,38 @@ export default function FicheEmployeModal({
       cancelled = true
     }
   }, [isCreate, employee?.id])
+
+  // Ces informations ne transitent jamais par SELECT * sur employees.
+  useEffect(() => {
+    let actif = true
+    hrHasProfile.current = false
+    hrInitial.current = null
+    if (isCreate) setFormData(prev => ({ ...prev, ...DEFAUT_RH }))
+    setHrAccess({ loading: true, read: false, write: false, error: false })
+    if (!formData.enterprise_id) {
+      setHrAccess({ loading: false, read: false, write: false, error: false })
+      return () => { actif = false }
+    }
+    supabase.rpc('encheck_hr_profile_read', { p_enterprise: formData.enterprise_id, p_employee: isCreate ? null : employee?.id })
+      .then(({ data, error }) => {
+        if (!actif) return
+        if (error || !data) { setHrAccess({ loading: false, read: false, write: false, error: true }); return }
+        const profile = data.profile ? normaliserProfilRh(data.profile) : null
+        hrHasProfile.current = Boolean(profile)
+        if (profile) setFormData(prev => ({ ...prev, ...profile }))
+        hrInitial.current = profile ? JSON.stringify(profile) : null
+        setHrAccess({ loading: false, read: Boolean(data.can_read), write: Boolean(data.can_write), error: false })
+      }).catch(() => { if (actif) setHrAccess({ loading: false, read: false, write: false, error: true }) })
+    return () => { actif = false }
+  }, [formData.enterprise_id, isCreate, employee?.id])
+
+  const ouvrirCoffre = async (folderName = '') => {
+    const { data, error } = await supabase.rpc('encheck_hr_vault_actor', { p_enterprise: formData.enterprise_id })
+    if (error || !data) { toast.error('Impossible d’ouvrir le coffre RH. Vérifiez vos droits et réessayez.'); return }
+    setVaultAdminId(data)
+    setVaultFolderName(folderName)
+    setShowDocumentsModal(true)
+  }
 
   // Génère automatiquement le matricule en mode création quand l'entreprise change
   useEffect(() => {
@@ -574,6 +623,15 @@ export default function FicheEmployeModal({
       return
     }
 
+    if (hrAccess.loading) {
+      toast.error('Les informations RH ne sont pas disponibles. Fermez la fiche puis réessayez avant d’enregistrer.')
+      return false
+    }
+    if (formData.distance_travail !== '' && (!Number.isFinite(Number(formData.distance_travail)) || Number(formData.distance_travail) < 0)) {
+      toast.error('La distance domicile–travail doit être un nombre positif ou nul.')
+      return false
+    }
+
     setSaving(true)
     try {
       let pinHash = null
@@ -654,6 +712,7 @@ export default function FicheEmployeModal({
       }
 
       let targetEmployeeId = employee?.id || null
+      let sauvegardePartielle = false
 
       if (isCreate) {
         const { data: created, error: insertErr } = await supabase
@@ -674,21 +733,18 @@ export default function FicheEmployeModal({
         let beninOk = true
         if (targetEmployeeId) {
           try {
-            await supabase
-              .from('employees')
-              .update(beninPayload)
-              .eq('id', targetEmployeeId)
+            const { error } = await supabase.from('employees').update(beninPayload).eq('id', targetEmployeeId)
+            if (error) throw error
           } catch (beninErr) {
             beninOk = false
             /* Colonne légale BJ absente en base — on ignore, les colonnes de base sont déjà sauvées */
             console.warn('Champs légaux BJ non persistés (colonne absente en base):', beninErr?.message)
           }
         }
-        if (beninOk) {
-          toast.success(vocabulaire ? 'Nouvelle fiche enregistrée' : 'Nouvel employé enregistré avec succès')
-        } else {
+        if (!beninOk) {
+          sauvegardePartielle = true
           toast.error(
-            'Enregistrement partiel : les infos de base sont sauvées, mais les champs légaux Bénin n’ont pas pu être enregistrés (colonne absente en base de données). Appliquez la migration 20261219100000_champs_legaux_benin_employes.sql dans Supabase.'
+            'Fiche enregistrée partiellement : les informations de contrat n’ont pas pu être sauvegardées. Contactez votre administrateur.'
           )
         }
       } else {
@@ -704,23 +760,40 @@ export default function FicheEmployeModal({
         /* Sauvegarde des champs légaux BJ séparément (colonne peut manquer en base) */
         let beninOk = true
         try {
-          await supabase
-            .from('employees')
-            .update(beninPayload)
-            .eq('id', employee.id)
+          const { error } = await supabase.from('employees').update(beninPayload).eq('id', employee.id)
+          if (error) throw error
         } catch (beninErr) {
           beninOk = false
           /* Colonne légale BJ absente en base — on ignore, les colonnes de base sont déjà sauvées */
           console.warn('Champs légaux BJ non persistés (colonne absente en base):', beninErr?.message)
         }
-        if (beninOk) {
-          toast.success(vocabulaire ? 'Fiche mise à jour' : 'Fiche employé mise à jour')
-        } else {
+        if (!beninOk) {
+          sauvegardePartielle = true
           toast.error(
-            'Enregistrement partiel : les infos de base sont sauvées, mais les champs légaux Bénin n’ont pas pu être enregistrés (colonne absente en base de données). Appliquez la migration 20261219100000_champs_legaux_benin_employes.sql dans Supabase.'
+            'Fiche enregistrée partiellement : les informations de contrat n’ont pas pu être sauvegardées. Contactez votre administrateur.'
           )
         }
       }
+
+      if (targetEmployeeId && hrAccess.write) {
+        const profile = profilRhDepuisFormulaire(formData)
+        const initial = hrInitial.current
+        // Une fiche vierge ne doit pas créer une donnée de santé implicite.
+        const changed = initial ? JSON.stringify(profile) !== initial : JSON.stringify(profile) !== JSON.stringify(DEFAUT_RH)
+        if (changed) {
+          const { error } = await supabase.rpc('encheck_hr_profile_save', {
+            p_enterprise: formData.enterprise_id, p_employee: targetEmployeeId, p_profile: profile,
+          })
+          if (error) {
+            toast.error('La fiche principale est enregistrée, mais les informations RH complémentaires ne l’ont pas été. Réessayez depuis la fiche.', { duration: 9000 })
+            if (onSaved) await onSaved()
+            if (isCreate) onClose()
+            return false
+          }
+          hrInitial.current = JSON.stringify(profile)
+        }
+      }
+      if (!sauvegardePartielle) toast.success(isCreate ? 'Fiche enregistrée' : 'Fiche mise à jour')
 
       // Synchronisation du numéro sur la pointeuse via la RPC dédiée
       const numeroSaisi = formData.machine_pin.trim()
@@ -752,7 +825,8 @@ export default function FicheEmployeModal({
       options.afterSave?.(targetEmployeeId)
       return true
     } catch (err) {
-      toast.error(err.message || 'Erreur lors de la sauvegarde')
+      console.error('Échec de sauvegarde de la fiche', err)
+      toast.error('Impossible d’enregistrer la fiche. Vérifiez les informations et vos droits, puis réessayez.')
       return false
     } finally {
       setSaving(false)
@@ -1260,6 +1334,11 @@ export default function FicheEmployeModal({
                       />
                     </div>
 
+                    {hrAccess.read && <>
+                      <div className="fiche-v2-field"><label htmlFor="rh-distance">Distance domicile–lieu de travail (km)</label><input id="rh-distance" type="number" min="0" step="0.1" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.distance_travail} onChange={e => setFormData({ ...formData, distance_travail: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-depart">Raison de départ</label><input id="rh-depart" type="text" maxLength={300} disabled={!effectiveCanEdit || !hrAccess.write} value={formData.raison_depart} onChange={e => setFormData({ ...formData, raison_depart: e.target.value })} placeholder="À renseigner si nécessaire" /></div>
+                    </>}
+
                     <div className="fiche-v2-field">
                       <label>
                         <Calendar size={13} /> Fin de contrat (si CDD / Stage / Intérim)
@@ -1488,15 +1567,12 @@ export default function FicheEmployeModal({
                       <label>
                         <Globe size={13} /> Nationalité
                       </label>
-                      <input
-                        type="text"
-                        disabled={!effectiveCanEdit}
-                        value={formData.nationality}
-                        onChange={(e) =>
-                          setFormData({ ...formData, nationality: e.target.value })
-                        }
-                        placeholder="Ex: Béninoise, Congolaise..."
-                      />
+                      <select disabled={!effectiveCanEdit} value={formData.nationality}
+                        onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}>
+                        <option value="">Non précisé</option>
+                        {formData.nationality && !PAYS_NATIONALITE.some(p => p.nom === formData.nationality) && <option value={formData.nationality}>{formData.nationality} (valeur existante)</option>}
+                        {PAYS_NATIONALITE.map(p => <option key={p.code} value={p.nom}>{p.nom}</option>)}
+                      </select>
                     </div>
 
                     <div className="fiche-v2-field">
@@ -1553,7 +1629,7 @@ export default function FicheEmployeModal({
 
                     <div className="fiche-v2-field is-full">
                       <label>
-                        <CreditCard size={13} /> N° Pièce d’identité (CNI / Passeport)
+                        <CreditCard size={13} /> N° d’identification (CNI ou autre pièce)
                       </label>
                       <input
                         type="text"
@@ -1565,9 +1641,27 @@ export default function FicheEmployeModal({
                             national_id_number: e.target.value,
                           })
                         }
-                        placeholder="Numéro de pièce officielle"
+                        placeholder="Numéro de pièce officielle, hors passeport si saisi séparément"
                       />
                     </div>
+
+                    {hrAccess.read && <>
+                      <div className="fiche-v2-field"><label htmlFor="rh-handicap">En situation de handicap ?</label>
+                        <select id="rh-handicap" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.handicap} onChange={e => setFormData({ ...formData, handicap: e.target.value })}>
+                          <option value="">Non renseigné</option><option value="oui">Oui</option><option value="non">Non</option><option value="non_souhaite">Ne souhaite pas répondre</option>
+                        </select><small>Donnée sensible : accès limité aux administrateurs RH autorisés.</small>
+                      </div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-resident">Non-résident ?</label>
+                        <select id="rh-resident" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.non_resident} onChange={e => setFormData({ ...formData, non_resident: e.target.value })}>
+                          <option value="">Non renseigné</option><option value="oui">Oui</option><option value="non">Non</option>
+                        </select><small>À renseigner explicitement ; la nationalité ne détermine pas la résidence.</small>
+                      </div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-passeport">N° de passeport</label><input id="rh-passeport" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.passport_number} onChange={e => setFormData({ ...formData, passport_number: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-visa">N° de visa</label><input id="rh-visa" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.visa_number} onChange={e => setFormData({ ...formData, visa_number: e.target.value })} /></div>
+                      <div className="fiche-v2-field"><label htmlFor="rh-permis-travail">N° de permis de travail</label><input id="rh-permis-travail" type="text" maxLength={100} autoComplete="off" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.work_permit_number} onChange={e => setFormData({ ...formData, work_permit_number: e.target.value })} /></div>
+                      <p className="fiche-v2-field is-full">Visa et permis : informations facultatives à vérifier selon la situation et le pays de l’entreprise. Les documents sont déposés dans le coffre RH.</p>
+                    </>}
+                    {!hrAccess.read && <p className="fiche-v2-field is-full" role="status">{hrAccess.loading ? 'Chargement des informations RH confidentielles…' : hrAccess.error ? 'Les informations RH confidentielles sont momentanément indisponibles.' : 'Les informations RH confidentielles sont réservées aux administrateurs autorisés.'}</p>}
 
                     <div className="fiche-v2-field">
                       <label>
@@ -2018,7 +2112,18 @@ export default function FicheEmployeModal({
 
                 {/* ═══ ONGLET 6 : COMPÉTENCES & CARRIÈRE ═══ */}
                 {activeTab === 'competences' && (
-                  <div className="fiche-v2-grid">
+                  <>
+                  {!hrAccess.read ? <p role="status">{hrAccess.loading ? 'Chargement des informations RH…' : hrAccess.error ? 'Les informations RH sont momentanément indisponibles.' : 'Ces informations RH sont réservées aux administrateurs autorisés.'}</p> :
+                  <fieldset className="fiche-v2-grid fiche-v2-rh-fieldset" disabled={!effectiveCanEdit || !hrAccess.write}>
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-field-header"><Globe size={13} /><span>Langues parlées</span></div>
+                      {formData.langues.map((langue, i) => <div className="fiche-v2-rh-langue" key={i}>
+                        <input aria-label={`Langue ${i + 1}`} type="text" maxLength={100} placeholder="Ex. français, fon…" value={langue.nom || ''} onChange={e => setFormData({ ...formData, langues: formData.langues.map((l, j) => j === i ? { ...l, nom: e.target.value } : l) })} />
+                        <select aria-label={`Niveau de la langue ${i + 1}`} value={langue.niveau || ''} onChange={e => setFormData({ ...formData, langues: formData.langues.map((l, j) => j === i ? { ...l, niveau: e.target.value } : l) })}><option value="">Niveau non précisé</option><option value="notions">Notions</option><option value="intermediaire">Intermédiaire</option><option value="avance">Avancé</option><option value="courant">Courant</option><option value="maternel">Langue maternelle</option></select>
+                        <button type="button" className="fiche-v2-chip-remove" aria-label={`Retirer la langue ${i + 1}`} onClick={() => setFormData({ ...formData, langues: formData.langues.filter((_, j) => j !== i) })}>×</button>
+                      </div>)}
+                      <button type="button" className="fiche-v2-btn-add-historique" onClick={() => setFormData({ ...formData, langues: [...formData.langues, { nom: '', niveau: '' }] })}>+ Ajouter une langue</button>
+                    </div>
                     {/* Compétences */}
                     <div className="fiche-v2-field is-full">
                       <div className="fiche-v2-field-header">
@@ -2349,7 +2454,8 @@ export default function FicheEmployeModal({
                         </div>
                       )}
                     </div>
-                  </div>
+                  </fieldset>}
+                  </>
                 )}
 
                 {/* ═══ ONGLET 7 : DOCUMENTS RH ═══ */}
@@ -2395,11 +2501,18 @@ export default function FicheEmployeModal({
                       </div>
                     </div>
                     <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-doc-header"><FileText size={14} /><span>Visa & permis</span></div>
+                      <p className="fiche-v2-doc-help">Ces documents sont déposés dans le coffre RH, privé par défaut.</p>
+                      <div className="fiche-v2-rh-docs">
+                        {['Visa', 'Permis de travail', 'Permis de conduire'].map(nom => <button type="button" className="fiche-v2-doc-btn" key={nom} disabled={!employee?.id} onClick={() => ouvrirCoffre(nom)}>Déposer : {nom}</button>)}
+                      </div>
+                    </div>
+                    <div className="fiche-v2-field is-full">
                       <div className="fiche-v2-doc-action">
                         <button
                           type="button"
                           className="fiche-v2-doc-btn"
-                          onClick={() => setShowDocumentsModal(true)}
+                          onClick={() => ouvrirCoffre()}
                           disabled={!employee?.id}
                         >
                           <FileText size={18} />
@@ -2714,12 +2827,13 @@ export default function FicheEmployeModal({
             employee?.enterprises?.name ||
             ''
           }
-          employees={employes}
-          adminId={formData.enterprise_id}
+          employees={[...employes.filter(e => e.id !== employee.id), { ...employee, enterprise_id: formData.enterprise_id }]}
+          adminId={vaultAdminId}
           onClose={() => setShowDocumentsModal(false)}
           canWrite
           enterpriseCountryCode={codePaysModal || ''}
           initialTab="documents"
+          initialFolderName={vaultFolderName}
           initialEmployeeId={employee.id}
         />
       )}
