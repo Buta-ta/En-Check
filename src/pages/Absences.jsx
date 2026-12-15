@@ -933,8 +933,18 @@ export default function Absences() {
 
       setSavingLeaveConfig(true)
 
+      //  ⚠️ 16/12 — LA DEVISE VA AVEC LE RÉGLAGE. Sans elle, la base applique son
+      //     défaut (XAF) ; le déclencheur `trg_sync_payroll_settings_currency` refuse
+      //     alors une entreprise en XOF (Bénin, Sénégal) : 400 à chaque enregistrement.
+      const { data: entrepriseDevise } = await supabase
+        .from('enterprises')
+        .select('currency')
+        .eq('id', targetId)
+        .single()
+
       const payload = {
         enterprise_id: targetId,
+        ...(entrepriseDevise?.currency ? { currency: entrepriseDevise.currency } : {}),
         leave_days_per_month: parseFloat(leaveConfig.leave_days_per_month) || tauxDefautConges(paysEntreprise),
         annual_leave_cap: parseInt(leaveConfig.annual_leave_cap) || 30,
         leave_carry_over: !!leaveConfig.leave_carry_over,
@@ -954,7 +964,7 @@ export default function Absences() {
       await loadLeaveConfig()
     } catch (err) {
       console.error('Erreur sauvegarde config congés:', err)
-      toast.error('Erreur lors de la sauvegarde')
+      toast.error(`Erreur lors de la sauvegarde${err?.message ? ` : ${err.message}` : ''}`)
     }
     setSavingLeaveConfig(false)
   }
