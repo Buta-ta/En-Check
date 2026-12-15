@@ -43,6 +43,8 @@ Règles :
 
 | DÉR-13 | — | `src/pages/Pointages.jsx`, `Retards.jsx`, `Absences.jsx`, `Planning.jsx` et `src/components/VoyantCloche.css` | C7 / D-009 : vert sans texte visible si aucune notification non lue ; clignotement continu | Extension explicitement validée par le fondateur ; annonce accessible, choix personnel et préférence système de mouvement réduit conservés | 08/12/2026 | Prochaine rétro de ces en-têtes ou décision contraire du fondateur |
 
+| DÉR-14 | — | `src/pages/HeuresSupplementaires.css` (contraste sombre) | Contrôle global strict C1/C9/C10 non conforme et captures de recette non disponibles : portes de fusion non satisfaites | Écarts de charte préexistants dans le dépôt ; Chromium du banc ne démarre pas sans bibliothèques NSS. Les contours et icônes modifiés utilisent les jetons existants. | 08/12/2026 | Arbitrage du fondateur sur ces portes et recette visuelle clair/sombre |
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |

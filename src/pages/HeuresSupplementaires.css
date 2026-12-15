@@ -1819,3 +1819,23 @@
   .ot-drawer > .ec-cultural-top { height: 28px; }
   .ot-drawer > .ec-cultural-bottom { height: 12px; }
 }
+
+/* Mode sombre : les contours des blocs restent dessinés sans reprendre le
+   blanc du texte. L'en-tête et son voyant ont leurs propres règles d'état. */
+[data-theme='dark'] .ot-page :is(.ot-filters, .ot-stats article, .ot-panel, .ot-state, .ot-segments, .ot-coin, .ot-bar, .ot-bar-track) {
+  border-color: var(--charte-douce);
+}
+
+/* Les deux raccourcis gardent un contour visible ; leurs pictogrammes ne
+   doivent pas hériter d'une encre claire sur le blanc fixe du thème. */
+[data-theme='dark'] .ot-page .mc-bouton {
+  border-color: var(--charte-douce);
+}
+[data-theme='dark'] .ot-page .mc-bouton:hover {
+  border-color: var(--charte-texte);
+}
+[data-theme='dark'] .ot-page .mc-bouton-icone {
+  background: var(--charte-surface2);
+  border-color: var(--charte-douce);
+  color: var(--charte-encre);
+}
