@@ -324,17 +324,14 @@ describe('🧺 le fil — la figure', () => {
     expect(PAGE).toContain('leaveConfig.annual_leave_cap')
   })
 
-  it('19. les quatre phrases du pied sont celles du dessin', () => {
+  it('19. explique clairement le classement, la durée et l’ouverture des demandes', () => {
     const html = rendre({ demandes: [du('2026-11-27', '2026-11-30', { id: 'p1' })] })
     const pied = html.slice(html.indexOf('abs-fil-captions'))
-    for (const phrase of [
-      'le fil tient le temps, de gauche à droite',
-      'l’anneau mord la corde, jamais il ne la longe',
-      'le trait sous la fiche = les jours ouvrés',
-      'clic sur une fiche = elle se détache',
-    ]) {
-      expect(pied.includes(phrase), `phrase absente du pied : ${phrase}`).toBe(true)
-    }
+    expect(pied).toContain('Les demandes sont classées par date de début.')
+    expect(pied).toContain('La durée est indiquée sur chaque carte.')
+    expect(pied).toContain('Sélectionnez une demande pour voir les détails.')
+    expect(html).toContain('1 demande au total')
+    expect(html).toContain('1 en attente de votre décision')
   })
 })
 
