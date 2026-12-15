@@ -13,7 +13,7 @@ it('Pauses emprunte la carte Employés, et Employés garde sa scène illustrée 
   const htmlPauses=renderToStaticMarkup(<PausesLoadingScreen onSkip={()=>{}}/>)
   expect(htmlPauses).not.toContain('data-cultural-motif')
   expect(htmlPauses).toContain('emp-loading-card')
-  expect(htmlPauses).toContain('/images/pauses-loading-depointage.jpg')
+  expect(htmlPauses).toContain('/images/pauses-loading-equipe.webp')
   expect(htmlPauses).toContain('Étape 1/4')
   expect(htmlPauses).toContain('Passer l’animation')
   expect(htmlPauses).toContain('pointages-loading-bar-fill')
