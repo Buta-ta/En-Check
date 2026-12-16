@@ -3,6 +3,8 @@ import toast from 'react-hot-toast'
 import { supabase } from '../../lib/supabase'
 import { choixPlanningPayload, enregistrerChoixPlanning } from './choixPlanningFiche'
 import { ModaleHoraireCollaborateur, ModaleModelePlanning } from './ModalesPlanning'
+import ModaleSemaineConnectee from './preparation/ModaleSemaineConnectee'
+import ModaleSemaineBrouillon from './preparation/ModaleSemaineBrouillon'
 import '../../pages/PlanningAfroTech.css'
 import '../../pages/PlanningPostIt.css'
 
@@ -21,7 +23,7 @@ function formDepuis(a, id) {
     custom_break_start: temps(a?.custom_break_start), custom_break_end: temps(a?.custom_break_end), custom_has_break: a?.custom_has_break ?? false,
     custom_work_days: a?.custom_work_days || [], custom_color: a?.custom_color || couleurs[0].value }
 }
-export default function PlanningDepuisFiche({ enterpriseId, employeeId, employeeName, darkMode, canEdit, brouillon, onDraft, onClose }) {
+export default function PlanningDepuisFiche({ enterpriseId, employeeId, employeeName, darkMode, canEdit, brouillon, onDraft, onClose, semaineVersionneeInterne = false }) {
   const [etat, setEtat] = useState({ loading: true, error: false, models: [], assignment: null, can_create: false, can_update: false })
   const [form, setForm] = useState(null)
   const [modelForm, setModelForm] = useState(() => initialModele(enterpriseId))
@@ -29,6 +31,7 @@ export default function PlanningDepuisFiche({ enterpriseId, employeeId, employee
   const [busy, setBusy] = useState(false)
   const racine = useRef(null)
   useEffect(() => {
+    if (semaineVersionneeInterne && canEdit) return undefined
     let actif = true
     supabase.rpc('encheck_fiche_planning_catalogue', { p_enterprise: enterpriseId, p_employee: employeeId || null }).then(({ data, error }) => {
       if (!actif) return
@@ -37,7 +40,7 @@ export default function PlanningDepuisFiche({ enterpriseId, employeeId, employee
       setForm(brouillon?.form || formDepuis(data.assignment, employeeId))
     }).catch(() => { if (actif) setEtat(prev => ({ ...prev, loading: false, error: true })) })
     return () => { actif = false }
-  }, [enterpriseId, employeeId, brouillon])
+  }, [enterpriseId, employeeId, brouillon, semaineVersionneeInterne, canEdit])
   useEffect(() => {
     const ancien = document.activeElement
     return () => ancien?.focus?.()
@@ -60,6 +63,7 @@ export default function PlanningDepuisFiche({ enterpriseId, employeeId, employee
     }
   }
   const sauvegarder = async () => {
+    if (semaineVersionneeInterne) { toast.error('Ce formulaire utilise les anciens horaires et ne peut pas être enregistré dans ce parcours de recette.'); return }
     if (busy) return
     const { erreurs, payload } = choixPlanningPayload(form, enterpriseId, employeeId, etat.models)
     if (erreurs.length) { toast.error(erreurs[0]); return }
@@ -71,6 +75,7 @@ export default function PlanningDepuisFiche({ enterpriseId, employeeId, employee
     finally { setBusy(false) }
   }
   const creerModele = async () => {
+    if (semaineVersionneeInterne) { toast.error('Les anciens modèles ne peuvent pas être créés dans ce parcours de recette.'); return }
     if (busy) return
     const fake = { ...formDepuis(null, 'brouillon'), mode: 'personnel', custom_start_time: modelForm.start_time, custom_end_time: modelForm.end_time, custom_has_break: modelForm.has_break, custom_break_start: modelForm.break_start, custom_break_end: modelForm.break_end, custom_work_days: modelForm.work_days }
     const test = choixPlanningPayload(fake, enterpriseId, null, [])
@@ -86,6 +91,10 @@ export default function PlanningDepuisFiche({ enterpriseId, employeeId, employee
     } catch { toast.error('Création impossible. Vérifiez vos droits et les horaires.') }
     finally { setBusy(false) }
   }
+  if (semaineVersionneeInterne && canEdit) return <div data-theme={darkMode ? 'dark' : 'light'}>
+    {employeeId ? <ModaleSemaineConnectee key={`${enterpriseId}:${employeeId}`} client={supabase} enterpriseId={enterpriseId} employeeId={employeeId} onClose={onClose} /> :
+      <ModaleSemaineBrouillon key={enterpriseId} client={supabase} enterpriseId={enterpriseId} brouillon={brouillon} onDraft={onDraft} onClose={onClose} />}
+  </div>
   const autorise = canEdit && (employeeId && etat.assignment ? etat.can_update : etat.can_create)
   return <div ref={racine} className="sk-plan-page--postit fiche-planning-partage" data-theme={darkMode ? 'dark' : 'light'} onKeyDownCapture={keyboard} onKeyDown={e => e.stopPropagation()}>
     {etat.loading || etat.error || !autorise ? <div className="sk-modal-backdrop"><section className="sk-modal-box" role="dialog" aria-modal="true" aria-label="Planning de la personne"><div className="sk-modal-head"><h2 className="sk-modal-title">Planning de la personne</h2><button type="button" className="sk-back-btn" onClick={close} aria-label="Fermer">×</button></div><div className="sk-modal-body"><p>{etat.loading ? 'Lecture du planning…' : etat.error ? 'Planning indisponible avec ce compte. Vérifiez l’activation et vos droits.' : 'Vous ne disposez pas du droit de modifier ces horaires.'}</p></div></section></div> : <>

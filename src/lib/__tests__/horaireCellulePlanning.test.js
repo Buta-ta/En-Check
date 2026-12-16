@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
-import { horaireCellulePlanning } from '../horaireCellulePlanning'
+import { horaireCellulePlanning, horaireCelluleTransition } from '../horaireCellulePlanning'
 const employee = { id: 'p1', enterprise_id: 'ent1' }
 const general = { id: 'g1', enterprise_id: 'ent1', name: 'Général', is_default: true, is_active: true, start_time: '08:00:00', end_time: '16:00:00', has_break: false, work_days: [1, 2, 3, 4, 5] }
 const modele = { ...general, id: 's1', name: 'Matin', is_default: false, start_time: '09:00:00', end_time: '17:00:00', valide_du: '2026-10-22' }
@@ -32,5 +32,27 @@ describe('horaire de base de la case Planning', () => {
   })
   it('ne conserve pas une ancienne jointure après un changement de modèle local', () => {
     expect(horaireCellulePlanning({ ...args, affectation: { is_active: true, schedule_id: 's1', work_schedules: general } })).toMatchObject({ name: 'Matin', source: 'assigned_schedule' })
+  })
+})
+
+describe('préparation des cases pendant la transition', () => {
+  const travail = { systeme: 'versionne', horaire: { etat: 'connu', source: 'exception', plan: { work_days: [4], start_time: '20:00', end_time: '06:00', has_break: true, break_start: '23:00', break_end: '23:30' } } }
+  it('utilise le parcours existant uniquement quand le serveur indique ancien', () => {
+    expect(horaireCelluleTransition({ ...args, affectation: null }, { systeme: 'ancien' })).toMatchObject({ etat: 'ancien', shift: { start_time: '08:00', source: 'default' } })
+  })
+  it('présente le nouvel horaire avec sa portée et sa pause de nuit', () => {
+    expect(horaireCelluleTransition({ ...args, affectation: null }, travail)).toMatchObject({ etat: 'horaire', shift: { name: 'Exception du jour', start_time: '20:00', end_time: '06:00', has_break: true, break_start: '23:00', variant: 'nuit', versionne: true } })
+  })
+  it('distingue repos, inconnue et erreur, sans réutiliser l’ancien général', () => {
+    expect(horaireCelluleTransition(args, { systeme: 'versionne', horaire: { etat: 'repos', source: 'personnel' } })).toEqual({ etat: 'repos', source: 'personnel' })
+    expect(horaireCelluleTransition(args, { systeme: 'versionne', horaire: { etat: 'inconnu' } })).toEqual({ etat: 'inconnu' })
+    expect(horaireCelluleTransition(args, { systeme: 'versionne', horaire: null })).toEqual({ etat: 'indisponible' })
+    expect(horaireCelluleTransition(args, undefined)).toEqual({ etat: 'indisponible' })
+  })
+  it('refuse un horaire d’un autre jour ou invalide sans repli', () => {
+    const autreJour = structuredClone(travail); autreJour.horaire.plan.work_days = [3]
+    const pauseFausse = structuredClone(travail); pauseFausse.horaire.plan.break_end = '07:00'
+    const dateFausse = { ...args, date: '2026-02-30' }
+    for (const [param, lecture] of [[args, autreJour], [args, pauseFausse], [dateFausse, travail]]) expect(horaireCelluleTransition(param, lecture)).toEqual({ etat: 'indisponible' })
   })
 })

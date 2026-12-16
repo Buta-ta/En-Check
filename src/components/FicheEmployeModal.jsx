@@ -53,7 +53,7 @@ import { listerDocumentsPourStatut, listerDossiersRh } from '../services/employe
 import EmployeeDocumentsModal from './EmployeeDocumentsModal'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
 import { getEmployeeTeams, addTeamMembers, getTeams } from '../services/teamService'
-import { enregistrerChoixPlanning } from './planning/choixPlanningFiche'
+import { enregistrerBrouillonPlanning } from './planning/choixPlanningFiche'
 import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
 import FicheSousModale from './FicheSousModale'
 
@@ -133,6 +133,8 @@ export default function FicheEmployeModal({
   defaultEnterpriseId = '',
   isSuperAdmin = false,
   canEdit = true,
+  // Recette interne uniquement : jamais passée par les pages de production.
+  semaineVersionneeInterne = false,
   /**  🗣️ Le mot renommé par le client (« Collaborateurs »), ou `null`.
    *   Fourni par la page Employés ; absent ailleurs (Pointages, Pauses), où
    *   la fiche garde alors ses mots d'origine. */
@@ -680,6 +682,13 @@ export default function FicheEmployeModal({
   }
 
   const handleSave = async (event, options = {}) => {
+    // Un ancien brouillon ne doit pas être écrit par une fiche de recette
+    // versionnée, même s'il a été commencé avant le changement de contexte.
+    if (brouillonPlanning && ((semaineVersionneeInterne && brouillonPlanning.type !== 'versionne') || (!semaineVersionneeInterne && brouillonPlanning.type === 'versionne'))) {
+      event?.preventDefault?.()
+      toast.error('Le brouillon ne correspond plus au parcours de planning ouvert. Réouvrez le planning avant d’enregistrer.')
+      return
+    }
     if (event) event.preventDefault()
     if (!effectiveCanEdit) return false
 
@@ -891,8 +900,9 @@ export default function FicheEmployeModal({
       if (isCreate && targetEmployeeId) {
         const echecs = []
         if (brouillonPlanning) {
-          if (brouillonPlanning.payload.p_enterprise !== formData.enterprise_id) echecs.push('horaires : l’entreprise a changé')
-          else try { await enregistrerChoixPlanning(brouillonPlanning.payload, targetEmployeeId) } catch { echecs.push('horaires') }
+          const entrepriseBrouillon = brouillonPlanning.type === 'versionne' ? brouillonPlanning.enterpriseId : brouillonPlanning.payload?.p_enterprise
+          if (entrepriseBrouillon !== formData.enterprise_id) echecs.push('horaires : l’entreprise a changé')
+          else try { await enregistrerBrouillonPlanning(brouillonPlanning, entrepriseBrouillon, targetEmployeeId, semaineVersionneeInterne) } catch { echecs.push('horaires') }
         }
         if (equipeDraft?.ids.length) {
           if (equipeDraft.enterpriseId !== formData.enterprise_id) echecs.push('équipes : l’entreprise a changé')
@@ -1137,7 +1147,7 @@ export default function FicheEmployeModal({
                     </span>
                   </span>
 
-                  {scheduleInfo?.label && (
+                  {!semaineVersionneeInterne && scheduleInfo?.label && (
                     <span className="fiche-v2-pill is-machine" style={{ fontSize: '0.7rem' }}>
                       {scheduleInfo.label}
                     </span>
@@ -1645,7 +1655,7 @@ export default function FicheEmployeModal({
                     </div>
                     <div className="fiche-v2-field is-full fiche-v2-planning-info">
                       <strong>Horaires &amp; planning</strong>
-                      {isCreate ? <p>{brouillonPlanning?.payload.p_enterprise === formData.enterprise_id ? 'Choix d’horaires prêt à être enregistré avec la fiche.' : 'Définissez les horaires maintenant ; ils seront appliqués à l’enregistrement.'}</p> : <>
+                      {semaineVersionneeInterne ? <p>{isCreate ? (brouillonPlanning?.type === 'versionne' && brouillonPlanning.enterpriseId === formData.enterprise_id ? 'Semaine prête à être enregistrée avec la fiche.' : 'Définissez les horaires maintenant ; ils seront appliqués à l’enregistrement.') : 'Consultez le planning versionné pour voir les horaires et leur date d’effet.'}</p> : isCreate ? <p>{brouillonPlanning?.payload?.p_enterprise === formData.enterprise_id ? 'Choix d’horaires prêt à être enregistré avec la fiche.' : 'Définissez les horaires maintenant ; ils seront appliqués à l’enregistrement.'}</p> : <>
                         <p>{horaireFiche.cle !== `${formData.enterprise_id}:${employee?.id}` || horaireFiche.statut === 'loading' ? 'Lecture de l’horaire habituel…' : horaireFiche.statut === 'error' ? 'Horaire habituel indisponible avec ce compte. Réessayez plus tard.' : horaireFiche.resume}</p>
                         <small>Horaire habituel enregistré, hors absences et adaptations d’une journée.</small>
                       </>}
@@ -2896,8 +2906,8 @@ export default function FicheEmployeModal({
       </div>
 
       {sousModale && formData.enterprise_id && (
-        <FicheSousModale type={sousModale} enterpriseId={formData.enterprise_id} employeeId={employee?.id || null} employeeName={`${formData.first_name} ${formData.last_name}`.trim()} darkMode={darkMode} canEdit={effectiveCanEdit}
-          brouillonPlanning={brouillonPlanning?.payload.p_enterprise === formData.enterprise_id ? brouillonPlanning : null} onDraftPlanning={setBrouillonPlanning} equipeDraft={equipeDraft} onEquipeDraft={setEquipeDraft}
+        <FicheSousModale type={sousModale} enterpriseId={formData.enterprise_id} employeeId={employee?.id || null} employeeName={`${formData.first_name} ${formData.last_name}`.trim()} darkMode={darkMode} canEdit={effectiveCanEdit} semaineVersionneeInterne={semaineVersionneeInterne}
+          brouillonPlanning={(brouillonPlanning?.type === 'versionne' ? brouillonPlanning.enterpriseId : brouillonPlanning?.payload?.p_enterprise) === formData.enterprise_id ? brouillonPlanning : null} onDraftPlanning={setBrouillonPlanning} equipeDraft={equipeDraft} onEquipeDraft={setEquipeDraft}
           onClose={() => { setSousModale(null); setRevisionSousModale(n => n + 1) }} />
       )}
 

@@ -1,0 +1,30 @@
+.sem-voile { position: fixed; inset: 0; z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--charte-modale-voile); color: var(--charte-encre); font-family: 'IBM Plex Sans', sans-serif; }
+.sem-feuille { width: min(760px, 100%); max-height: calc(100dvh - 56px); display: flex; flex-direction: column; background: var(--charte-surface); border: 2px solid var(--charte-encre); box-shadow: 6px 6px 0 4px var(--charte-surface2), 8px 8px 0 4px var(--charte-encre); }
+.sem-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--charte-bordure); }
+.sem-entete h2, .sem-entete p { margin: 0; }
+.sem-entete h2 { font-size: 1.35rem; }
+.sem-entete p { margin-top: 4px; color: var(--charte-douce); }
+.sem-feuille button, .sem-feuille input, .sem-feuille select { font: inherit; color: inherit; }
+.sem-feuille button, .sem-feuille input[type='time'], .sem-feuille input[type='date'], .sem-feuille select { border: 1px solid var(--charte-encre); background: var(--charte-surface); padding: 6px 8px; }
+.sem-fermer { font-size: 1.3rem !important; line-height: 1; cursor: pointer; }
+.sem-formulaire { display: flex; flex-direction: column; min-height: 0; }
+.sem-contenu { padding: 12px 20px; overflow-y: auto; overscroll-behavior: contain; }
+.sem-jour { margin: 0 0 10px; padding: 8px 10px 10px; border: 1px solid var(--charte-bordure); }
+.sem-jour legend { font-weight: 700; padding: 0 4px; }
+.sem-actif, .sem-pause { display: inline-flex; gap: 6px; align-items: center; }
+.sem-heures { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-top: 8px; }
+.sem-heures label:not(.sem-pause) { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; font-weight: 600; }
+.sem-heures input[type='time'] { min-width: 112px; }
+.sem-feuille input[type='checkbox'] { accent-color: var(--charte-aplat); }
+.sem-copier { margin: 12px 0; }
+.sem-copier summary { cursor: pointer; text-decoration: underline; }
+.sem-copier > label { display: block; margin-top: 10px; }
+.sem-copier fieldset { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; border: 1px solid var(--charte-bordure); }
+.sem-date { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-weight: 700; }
+.sem-avis, .sem-erreurs { padding: 10px; border: 1px solid var(--charte-bordure); background: var(--charte-surface2); }
+.sem-erreurs ul { margin: 0; padding-left: 20px; }
+.sem-pied { flex-shrink: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--charte-bordure); }
+.sem-feuille .sem-enregistrer { background: var(--charte-aplat); color: var(--charte-blanc); font-weight: 700; }
+.sem-feuille button:focus-visible, .sem-feuille input:focus-visible, .sem-feuille select:focus-visible, .sem-copier summary:focus-visible { outline: 2px solid var(--charte-texte); outline-offset: 2px; }
+@media (max-width: 560px) { .sem-voile { padding: 12px; } .sem-feuille { max-height: calc(100dvh - 32px); } .sem-entete, .sem-pied { padding: 12px; } .sem-contenu { padding: 10px 12px; } .sem-heures input[type='time'] { min-width: 0; max-width: 120px; } }
+@media (max-height: 360px) { .sem-feuille { overflow-y: auto; } .sem-formulaire { flex: 0 0 auto; } .sem-contenu { overflow: visible; } }

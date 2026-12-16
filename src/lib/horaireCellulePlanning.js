@@ -1,4 +1,5 @@
 import { construirePlanningsParJour } from '../services/hoursCalculator'
+import { semaineVide, validerSemaine } from '../components/planning/preparation/semaine'
 
 // Résolution de l'horaire de base uniquement. Les absences, jours fériés et
 // dérogations locales restent à traiter avant l'appel de cette fonction.
@@ -36,4 +37,36 @@ export function horaireCellulePlanning({ employee, affectation, modeles, date, t
     esRow: source === 'default' ? undefined : affectation,
     color: teinte,
   }
+}
+
+// Interface de transition pour la grille. L'appelant fournit la lecture
+// bornée et autorisée du serveur ; jamais de repli sur les tables courantes
+// pour une journée versionnée, même si elle est inconnue ou mal formée.
+// Le rendu et les actions de la grille ne sont pas encore raccordés à cette
+// interface : une case versionnée ne doit pas appeler les anciens écrivains.
+export function horaireCelluleTransition(args, lecture) {
+  if (lecture?.systeme === 'ancien') return { etat: 'ancien', shift: horaireCellulePlanning(args) }
+  if (lecture?.systeme !== 'versionne') return { etat: 'indisponible' }
+  const h = lecture.horaire
+  if (h?.etat === 'inconnu') return { etat: 'inconnu' }
+  if (!['general', 'modele', 'personnel', 'exception'].includes(h?.source)) return { etat: 'indisponible' }
+  if (h.etat === 'repos') return { etat: 'repos', source: h.source }
+  if (h.etat !== 'connu') return { etat: 'indisponible' }
+  const date = args?.date
+  const d = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null
+  if (!d || !Number.isFinite(d.valueOf()) || d.toISOString().slice(0, 10) !== date) return { etat: 'indisponible' }
+  const jour = d.getUTCDay() || 7, p = h.plan
+  if (!p || !Array.isArray(p.work_days) || p.work_days.length !== 1 || p.work_days[0] !== jour || typeof p.has_break !== 'boolean') return { etat: 'indisponible' }
+  const semaine = semaineVide()
+  semaine[jour - 1] = { jour, actif: true, debut: p.start_time, fin: p.end_time, pause: p.has_break, pauseDebut: p.break_start, pauseFin: p.break_end }
+  if (validerSemaine(semaine).length || (!p.has_break && (p.break_start != null || p.break_end != null))) return { etat: 'indisponible' }
+  const nuit = p.start_time >= '19:00' || p.end_time <= '07:00'
+  const source = h.source === 'general' ? 'default' : h.source === 'modele' ? 'assigned_schedule' : 'custom'
+  return { etat: 'horaire', shift: {
+    start_time: p.start_time, end_time: p.end_time, has_break: p.has_break,
+    break_start: p.has_break ? p.break_start : null, break_end: p.has_break ? p.break_end : null,
+    variant: source === 'default' ? 'standard' : nuit ? 'nuit' : p.start_time >= '13:00' ? 'garde' : 'standard',
+    name: h.source === 'exception' ? 'Exception du jour' : source === 'default' ? 'Planning général' : source === 'assigned_schedule' ? 'Modèle entreprise' : 'Horaire personnalisé',
+    source, color: args.teinte, versionne: true,
+  } }
 }
