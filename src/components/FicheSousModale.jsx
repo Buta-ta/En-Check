@@ -47,7 +47,7 @@ function EquipesFiche({ enterpriseId, employeeId, equipeDraft, onEquipeDraft }) 
   </>
 }
 
-export default function FicheSousModale({ type, enterpriseId, employeeId, employeeName, darkMode, canEdit, onClose, brouillonPlanning, onDraftPlanning, equipeDraft, onEquipeDraft }) {
+export default function FicheSousModale({ type, enterpriseId, employeeId, employeeName, darkMode, canEdit, onClose, brouillonPlanning, onDraftPlanning, equipeDraft, onEquipeDraft, semaineVersionneeInterne = false }) {
   const panneau = useRef(null)
   const fermer = useRef(null)
   useEffect(() => {
@@ -75,7 +75,7 @@ export default function FicheSousModale({ type, enterpriseId, employeeId, employ
       else if (!e.shiftKey && (document.activeElement === dernier || !zone.contains(document.activeElement))) { e.preventDefault(); premier.focus() }
     }
   }
-  if (type === 'planning') return <PlanningDepuisFiche enterpriseId={enterpriseId} employeeId={employeeId} employeeName={employeeName} darkMode={darkMode} canEdit={canEdit} brouillon={brouillonPlanning} onDraft={onDraftPlanning} onClose={onClose} />
+  if (type === 'planning') return <PlanningDepuisFiche enterpriseId={enterpriseId} employeeId={employeeId} employeeName={employeeName} darkMode={darkMode} canEdit={canEdit} brouillon={brouillonPlanning} onDraft={onDraftPlanning} onClose={onClose} semaineVersionneeInterne={semaineVersionneeInterne} />
   return <div className="fiche-sous-voile" data-theme={darkMode ? 'dark' : 'light'} onKeyDownCapture={clavier} onKeyDown={e => e.stopPropagation()}>
     <section className="fiche-sous-feuille" role="dialog" aria-modal="true" aria-label={type === 'equipes' ? 'Gestion des équipes officielles' : 'Planning de la personne'} ref={panneau}>
       <header className="fiche-sous-entete"><h2>{type === 'equipes' ? 'Équipes officielles' : 'Planning de la personne'}</h2><button ref={fermer} type="button" onClick={onClose} aria-label="Fermer la fenêtre">×</button></header>

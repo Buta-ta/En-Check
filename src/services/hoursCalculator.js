@@ -920,9 +920,14 @@ function buildDaySummariesStrict({
     //  défaut). Le JS reste un moteur D'AFFICHAGE : c'est `encheck_cloturer_pivotable`
     //  qui décide de ce qui est consigné et de ce qui est payable.
     const grilleDuJour = (plansParJour && plansParJour[dayKey]) || null
+    // Avec une série datée, une journée absente ou de repos ne doit jamais
+    // récupérer l'horaire courant. Les autres niveaux d'estimation restent
+    // ceux de la cascade existante, explicitement marqués comme estimés.
+    const grilleTravail = grilleDuJour && (!Array.isArray(grilleDuJour.work_days) || grilleDuJour.work_days.includes(getPlanDayIndex(dayKey)))
+      ? grilleDuJour : null
     const finalOut = calculerSortieAutoClose(openInAtt, {
-      plan: grilleDuJour || planPerso || plan,
-      planDefaut: grilleDuJour ? null : planDefaut,
+      plan: plansParJour ? grilleTravail : (planPerso || plan),
+      planDefaut: plansParJour ? null : planDefaut,
       estimation: openInAtt.estimation_ombre || null,
       enterpriseCfg,
       seuils: s,
@@ -1432,8 +1437,8 @@ function choisirGrilleParDefaut(grilles, jour) {
  * Charge les grilles applicables sur la période et construit, pour chaque
  * journée, l'horaire attendu de ce jour précis.
  *
- * Si la base ne connaît pas encore les dates d'effet, on reprend exactement
- * les deux requêtes d'origine : rien ne change à l'écran.
+ * Si une lecture échoue, le calcul est indisponible : remplacer la période
+ * par les lignes actuelles pourrait attribuer au passé un horaire plus récent.
  */
 async function loadPlanningsDeLaPeriode({ supabase, employeeId, enterpriseId, startDate, endDate }) {
   const [{ data: affectations, error: errAffectations }, { data: grilles, error: errGrilles }] =
@@ -1445,29 +1450,13 @@ async function loadPlanningsDeLaPeriode({ supabase, employeeId, enterpriseId, st
         .eq('enterprise_id', enterpriseId)
         .eq('is_active', true)
         .or(`valide_du.is.null,valide_du.lte.${endDate}`),
-    ])
+    ]).catch(() => { throw new Error('Planning indisponible pour le calcul') })
 
   if (errGrilles || errAffectations) {
-    const [{ data: employeeScheduleRow }, { data: defaultScheduleRow }] = await Promise.all([
-      supabase
-        .from('employee_schedules')
-        .select('*, work_schedules(*)')
-        .eq('employee_id', employeeId)
-        .maybeSingle(),
-      supabase
-        .from('work_schedules')
-        .select('*')
-        .eq('enterprise_id', enterpriseId)
-        .eq('is_default', true)
-        .eq('is_active', true)
-        .maybeSingle(),
-    ])
-
-    return {
-      plansParJour: null,
-      employeeScheduleRow: employeeScheduleRow || null,
-      defaultScheduleRow: defaultScheduleRow || null,
-    }
+    // Ne pas journaliser l'erreur fournisseur : elle peut contenir des données
+    // sensibles. L'appelant doit afficher une indisponibilité, pas un total
+    // fabriqué avec la configuration actuelle.
+    throw new Error('Planning indisponible pour le calcul')
   }
 
   const affectationsUtiles = (affectations || []).filter(

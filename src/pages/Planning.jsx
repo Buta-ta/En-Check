@@ -22,7 +22,11 @@ import { useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
 import HolidayService from "../services/holidayService";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
-import { horaireCellulePlanning } from "../lib/horaireCellulePlanning";
+import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
+import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
+import ModaleSemaineConnectee from "../components/planning/preparation/ModaleSemaineConnectee";
+import ModaleExceptionConnectee from "../components/planning/preparation/ModaleExceptionConnectee";
+import { grilleTransitionComplete } from "../components/planning/preparation/disponibiliteGrille";
 import { chargerSeuilsPointage } from "../services/seuilsPointage";
 import {
   normaliserHeure,
@@ -350,7 +354,9 @@ const correspondAuFocus = (employe, focus, membresDuGroupe) => {
   return true;
 };
 
-export default function Planning() {
+// L'option interne sert uniquement à la recette locale. Aucun appelant de
+// production ne l'active : la bascule exige encore tous les clients et gardes.
+export default function Planning({ semaineVersionneeInterne = false }) {
   // SEUL `darkMode` est demandé ici : le bandeau n'a plus de bouton de thème
   // (c'est un choix de l'application, pas d'une page) — la page continue de le
   // suivre, son `data-theme` se pose toujours sur la racine.
@@ -524,6 +530,12 @@ export default function Planning() {
   const [planningToDelete, setPlanningToDelete] = useState(null);
 
   const [showEmployeeScheduleModal, setShowEmployeeScheduleModal] = useState(false);
+  const [semaineVersionneeCible, setSemaineVersionneeCible] = useState(null);
+  const bloquerAncienneEcriture = () => {
+    if (!semaineVersionneeInterne) return false;
+    toast.error('Ce parcours ne permet pas encore de modifier un planning versionné.');
+    return true;
+  };
   const [editingEmployeeSchedule, setEditingEmployeeSchedule] = useState(null);
   // Contexte de la case en cours d'édition (permet de personnaliser la couleur de la case)
   const [cellEditContext, setCellEditContext] = useState(null);
@@ -874,7 +886,7 @@ export default function Planning() {
           parCase[cle].push(ligne);
         }
         setPausesSupprimees(parCase);
-      } catch (eCorbeille) {
+      } catch {
         setPausesSupprimees({});
       }
     } catch (error) {
@@ -1386,6 +1398,7 @@ export default function Planning() {
   // (comme dans la vue Semaine). Sinon il est déposé au niveau de la journée.
   const handleDropOnCalendarDay = (e, dateStr, payloadExplicite = null) => {
     e.preventDefault();
+    if (bloquerAncienneEcriture()) return;
     setMonthDropDate(null);
     const payload = payloadExplicite || draggedPayload || touchDragPayload;
     setDraggedPayload(null);
@@ -1486,6 +1499,7 @@ export default function Planning() {
   };
 
   const removeMonthModel = (dateStr, index) => {
+    if (bloquerAncienneEcriture()) return;
     setMonthModels((prev) => ({
       ...prev,
       [dateStr]: (prev[dateStr] || []).filter((_, i) => i !== index),
@@ -1558,7 +1572,15 @@ export default function Planning() {
   const resolveCellShift = (emp, dayItem) => {
     const { dateStr, dayNum } = dayItem;
     const empOverrides = dayOverrides[emp.id] || {};
-    const override = empOverrides[dateStr] ?? empOverrides[`day-${dayNum}`];
+    const periodeLue = semaineVersionneeInterne ? lecturesTransition.personnes?.[emp.id] : null;
+    const lectureDate = periodeLue?.jours?.[dateStr];
+    if (semaineVersionneeInterne && isPlanningModuleEnabled(emp) && (lecturesTransition.etat !== 'disponible' || !lectureDate)) {
+      return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true };
+    }
+    const nouvelleSource = semaineVersionneeInterne && lectureDate?.systeme === 'versionne';
+    // Une surcharge localStorage n'est pas une exception partagée. Elle ne
+    // peut jamais masquer une décision du système versionné.
+    const override = nouvelleSource ? null : (empOverrides[dateStr] ?? empOverrides[`day-${dayNum}`]);
 
     // DEUX PORTÉES, DEUX ENDROITS, ET UN ORDRE. La ligne de base du collaborateur
     // porte la teinte de l'horaire entier (`custom_color`) et, à côté, la carte des
@@ -1655,6 +1677,14 @@ export default function Planning() {
     // Option Planning non souscrite par l'entreprise : aucun horaire affiché
     if (!isPlanningModuleEnabled(emp)) return null;
 
+    // Une date versionnée ne consulte ni la surcharge locale ni la grille
+    // courante, y compris en cas de repos ou de valeur inconnue.
+    if (nouvelleSource) {
+      const resultat = horaireCelluleTransition({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte }, lectureDate);
+      if (resultat.etat === 'horaire') return resultat.shift;
+      if (resultat.etat === 'repos') return { isRest: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionne: true };
+      return { name: 'Planning inconnu', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true };
+    }
     // Les absences et dérogations de case sont traitées avant l'horaire de base.
     return horaireCellulePlanning({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte });
   };
@@ -1799,6 +1829,7 @@ export default function Planning() {
 
   const handleDropOnCell = async (e, targetEmp, targetDay, payloadExplicite = null) => {
     e.preventDefault();
+    if (bloquerAncienneEcriture()) return;
     const duplicateMode = Boolean(e.altKey || e.ctrlKey || e.metaKey || isAltPressed);
     const payload = payloadExplicite || draggedPayload;
     setDropTargetCell(null);
@@ -2066,6 +2097,7 @@ export default function Planning() {
   // Dépôt d'un modèle directement sur la ligne entière d'un employé (affecte toute sa semaine Lun-Ven)
   const handleDropOnEmployeeRow = async (e, targetEmp) => {
     e.preventDefault();
+    if (bloquerAncienneEcriture()) return;
     const payload = draggedPayload;
     setDropTargetCell(null);
     setDraggedPayload(null);
@@ -2154,12 +2186,14 @@ export default function Planning() {
 
   const handleClearCellShift = async (e, emp, dayItem) => {
     e.stopPropagation();
+    if (bloquerAncienneEcriture()) return;
     await clearShiftForDate(emp, dayItem.dateStr, dayItem.dayNum);
     toast.success(`Créneau retiré (${emp.first_name} · ${dayItem.labelHeader})`);
   };
 
   // Action "Dupliquer la semaine"
   const handleDuplicateWeek = () => {
+    if (bloquerAncienneEcriture()) return;
     const nextMonday = new Date(getStartOfWeekMonday(calendarDate));
     nextMonday.setDate(nextMonday.getDate() + 7);
 
@@ -2187,6 +2221,7 @@ export default function Planning() {
 
   // Action "Publier le planning"
   const handlePublishPlanning = async () => {
+    if (bloquerAncienneEcriture()) return;
     setPublishing(true);
     try {
       await Promise.all(
@@ -2414,6 +2449,18 @@ export default function Planning() {
     return weekDays.map((d) => d.dateStr);
   }, [planningView, calendarDate, weekDays]);
 
+  // Lecture groupée montée mais inactive en production. La semaine reste
+  // incluse même en vue mois/jour car ses totaux sont toujours calculés.
+  const datesTransition = [...new Set([...periodDates, ...weekDays.map(j => j.dateStr)])].sort();
+  const personnesTransition = filteredEmployees.filter(isPlanningModuleEnabled);
+  const lecturesTransition = useLecturesTransitionPlanning({
+    client: supabase, personnes: personnesTransition,
+    debut: datesTransition[0], fin: datesTransition[datesTransition.length - 1], actif: semaineVersionneeInterne,
+  });
+  useEffect(() => { setSemaineVersionneeCible(null); }, [selectedEntreprise]);
+  useEffect(() => {
+    if (semaineVersionneeCible?.employeeId && !personnesTransition.some(p => p.id === semaineVersionneeCible.employeeId && p.enterprise_id === semaineVersionneeCible.enterpriseId)) setSemaineVersionneeCible(null);
+  }, [semaineVersionneeCible, personnesTransition]);
   const publishedPayslips = usePlanningPayslips(employees, periodDates);
   const payslipEntries = (people, date) => people.map(employee => ({
     employee, slips: payslipsForDay(publishedPayslips.index, employee, date),
@@ -2652,10 +2699,11 @@ export default function Planning() {
         isToday: dayItem.isToday,
       };
     });
-  }, [weekDays, scopedEmployees, dayOverrides, employeeSchedules, plannings, absences, holidayMapsByEnterprise]);
+  }, [weekDays, scopedEmployees, dayOverrides, employeeSchedules, plannings, absences, holidayMapsByEnterprise, semaineVersionneeInterne, lecturesTransition]);
 
   // ═══ CRUD MODÈLES D'HORAIRES & AFFECTATIONS ═══
   const handleAdd = () => {
+    if (bloquerAncienneEcriture()) return;
     const eid = admin?.selectedEnterprise?.id || admin?.enterprise_id;
     const defaultEid =
       admin?.role === "super_admin"
@@ -2680,6 +2728,7 @@ export default function Planning() {
   };
 
   const handleEdit = (p) => {
+    if (bloquerAncienneEcriture()) return;
     setFormData({
       enterprise_id: p.enterprise_id,
       name: p.name,
@@ -2697,6 +2746,7 @@ export default function Planning() {
   };
 
   const handleSave = async () => {
+    if (bloquerAncienneEcriture()) return;
     try {
       if (!formData.name) {
         toast.error("Nom obligatoire");
@@ -2773,6 +2823,7 @@ export default function Planning() {
   };
 
   const handleDelete = async () => {
+    if (bloquerAncienneEcriture()) return;
     if (!planningToDelete) return;
     try {
       await supabase
@@ -2812,6 +2863,7 @@ export default function Planning() {
   // lui, un clic de trop resterait colorié pour toujours — et on n'oserait plus
   // essayer une couleur, ce qui est la façon la plus sûre de ne jamais en mettre.
   const handleRetirerTeinteDeLaCase = async () => {
+    if (bloquerAncienneEcriture()) return;
     const dateStr = cellEditContext?.dateStr || null;
     const id = employeeScheduleForm.employee_id;
     if (!dateStr || !id) return;
@@ -2893,6 +2945,17 @@ export default function Planning() {
   };
 
   const openCellEditorModal = (emp, dayItem = null, currentShift = null) => {
+    if (semaineVersionneeInterne) {
+      const jours = lecturesTransition.personnes?.[emp.id]?.jours;
+      if (dayItem) {
+        if (jours?.[dayItem.dateStr]?.systeme !== 'versionne') { toast.error('Cette date ne relève pas encore du planning versionné.'); return; }
+        setSemaineVersionneeCible({ employeeId: emp.id, enterpriseId: emp.enterprise_id, jour: dayItem.dateStr });
+        return;
+      }
+      if (!jours || !Object.values(jours).some(j => j.systeme === 'versionne')) { toast.error('La semaine versionnée n’est pas disponible pour cette personne.'); return; }
+      setSemaineVersionneeCible({ employeeId: emp.id, enterpriseId: emp.enterprise_id });
+      return;
+    }
     setCellEditContext(
       dayItem
         ? {
@@ -2963,6 +3026,7 @@ export default function Planning() {
   };
 
   const handleSaveEmployeeSchedule = async () => {
+    if (bloquerAncienneEcriture()) return;
     try {
       if (!employeeScheduleForm.employee_id) {
         toast.error("Sélectionnez un employé");
@@ -3147,6 +3211,7 @@ export default function Planning() {
   };
 
   const handleReviewRequest = async () => {
+    if (bloquerAncienneEcriture()) return;
     if (!selectedRequest || !reviewAction || !admin) return;
     setReviewingRequest(true);
     try {
@@ -3287,6 +3352,16 @@ export default function Planning() {
     holidaysByEnterprise,
     holidayMapsByEnterprise,
   ]);
+
+  // Le mode de recette ne montre aucun total partiel comme un total complet.
+  // Il reste privé tant que le traitement des périodes inconnues n'est pas
+  // raccordé à toutes les vues et à Pointage.
+  if (semaineVersionneeInterne && !loading && minLoadingDone) {
+    if (!grilleTransitionComplete(lecturesTransition, personnesTransition, datesTransition)) return <main className="sk-plan-page--postit">
+      <p role="status">{lecturesTransition.etat === 'chargement' ? 'Lecture du planning…' : 'Planning incomplet ou indisponible. Aucun horaire de remplacement n’a été appliqué.'}</p>
+      {lecturesTransition.etat !== 'chargement' && <button type="button" onClick={lecturesTransition.actualiser}>Réessayer</button>}
+    </main>;
+  }
 
   //  Deux scènes à voir : l'écran reste au moins `DUREE_MIN_CHARGEMENT_MS`,
   //  même quand les données arrivent tout de suite. « Passer l'animation »
@@ -3698,6 +3773,11 @@ export default function Planning() {
                 <Users size={13} />
                 Gérer les équipes
               </button>
+              {semaineVersionneeInterne && (entrepriseActive?.id || (admin?.role !== 'super_admin' && admin?.enterprise_id)) && <button
+                type="button"
+                className="sk-dock-add-btn"
+                onClick={() => setSemaineVersionneeCible({ enterpriseId: entrepriseActive?.id || admin.enterprise_id, employeeId: null })}
+              >Semaine générale</button>}
               <button
                 type="button"
                 className="sk-dock-add-btn"
@@ -5137,7 +5217,8 @@ export default function Planning() {
                     return <div key={cell.id} className="sk-mois-encoche" />;
                   }
                   const isSelected = selectedCalendarDay?.date === cell.date;
-                  const dayModels = monthModels[cell.date] || [];
+                  // Ces étiquettes locales ne constituent pas des exceptions partagées.
+                  const dayModels = semaineVersionneeInterne ? [] : (monthModels[cell.date] || []);
                   const isMonthDropOver = monthDropDate === cell.date;
                   const todayIso = toIsoDateLocal(new Date());
                   const isToday = cell.date === todayIso;
@@ -5895,6 +5976,17 @@ export default function Planning() {
 
       {/* ═══ MODAL CRÉATION / ÉDITION DE MODÈLE (work_schedules) ═══ */}
       <ModaleModelePlanning showModal={showModal} setShowModal={setShowModal} editingPlanning={editingPlanning} formData={formData} setFormData={setFormData} admin={admin} entreprises={entreprises} joursSemaine={joursSemaine} toggleJour={toggleJour} confirmDelete={confirmDelete} handleSave={handleSave} />
+
+      {semaineVersionneeInterne && semaineVersionneeCible &&
+        (selectedEntreprise === 'all' || selectedEntreprise === semaineVersionneeCible.enterpriseId) &&
+        (!semaineVersionneeCible.employeeId || personnesTransition.some(p => p.id === semaineVersionneeCible.employeeId && p.enterprise_id === semaineVersionneeCible.enterpriseId)) &&
+        (semaineVersionneeCible.jour ? <ModaleExceptionConnectee
+          key={`${semaineVersionneeCible.enterpriseId}:${semaineVersionneeCible.employeeId}:${semaineVersionneeCible.jour}`}
+          client={supabase} enterpriseId={semaineVersionneeCible.enterpriseId} employeeId={semaineVersionneeCible.employeeId} jour={semaineVersionneeCible.jour}
+          onClose={() => setSemaineVersionneeCible(null)} onEnregistre={lecturesTransition.actualiser} /> : <ModaleSemaineConnectee
+          key={`${semaineVersionneeCible.enterpriseId}:${semaineVersionneeCible.employeeId || 'general'}`}
+          client={supabase} enterpriseId={semaineVersionneeCible.enterpriseId} employeeId={semaineVersionneeCible.employeeId}
+          onClose={() => setSemaineVersionneeCible(null)} onEnregistre={lecturesTransition.actualiser} />)}
 
       {/* ═══ MODAL ÉDITION CRÉNEAU / PLANNING COLLABORATEUR (employee_schedules) ═══ */}
       <ModaleHoraireCollaborateur showEmployeeScheduleModal={showEmployeeScheduleModal} setShowEmployeeScheduleModal={setShowEmployeeScheduleModal} editingEmployeeSchedule={editingEmployeeSchedule} cellEditContext={cellEditContext} jourViseParLaCase={jourViseParLaCase} employeeScheduleForm={employeeScheduleForm} setEmployeeScheduleForm={setEmployeeScheduleForm} filteredEmployees={filteredEmployees} filteredPlannings={filteredPlannings} formatTime={formatTime} formatDuration={formatDuration} joursSemaine={joursSemaine} toggleCustomJour={toggleCustomJour} ENCHECK_COLOR_PALETTE={ENCHECK_COLOR_PALETTE} TEINTE_PAR_DEFAUT={TEINTE_PAR_DEFAUT} handleRetirerTeinteDeLaCase={handleRetirerTeinteDeLaCase} handleSaveEmployeeSchedule={handleSaveEmployeeSchedule} />
