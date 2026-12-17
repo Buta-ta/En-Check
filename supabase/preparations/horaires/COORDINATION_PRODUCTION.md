@@ -122,7 +122,11 @@ chaque date. Il vérifie le seuil calculé par les deux moteurs et refuse les
 nuits et autres durées incompatibles plutôt que de substituer un seuil par
 défaut. Les jours fériés sont également refusés, car la majoration fériée n'est
 pas intégrée à ce calcul hebdomadaire. Ce pont est local, séparé des écrans et
-ne valide ni la paie ni les heures supplémentaires journalières.
+marqué `simulation_hors_paie`. Attention : le moteur existant est hybride ;
+un test montre que 12 h lundi puis 7 h les quatre jours suivants donne 40 h
+sur la semaine et 4 h journalières, alors qu'un seuil purement hebdomadaire à
+40 h donne un dépassement de zéro. Il ne prouve donc pas le décompte légal
+hebdomadaire ni les taux et ne valide pas la paie.
 
 Ces ponts de calcul restent **expérimentaux et non utilisés par les écrans** ;
 seul le moteur d'attribution des badges est branché aux modes de recette décrits
@@ -202,7 +206,12 @@ Il réutilise la même lecture versionnée que Planning et le calcul. La règle
 retenue pour le parcours versionné est celle du calcul : journée de l'entrée
 selon fuseau et bascule ; la sortie ferme cette session ; après une sortie
 réelle, une nouvelle entrée ouvre sa propre session. Les doubles entrées et
-rebonds restent traités selon le moteur du calcul.
+rebonds restent traités selon le moteur du calcul pour les jours versionnés.
+Pour une session ancienne isolée, si le jour civil d'entrée et sa veille sont
+tous deux anciens, il retourne un aiguillage `systeme: ancien` avec l'entrée,
+sans inventer de jour ou de pause ; une frontière mixte ou une double entrée
+ancienne reste inconnue. Ce résultat n'autorise pas un appel historique séparé
+sans contrôle atomique : les RPC restent privées et non déployées.
 
 Une option explicite `jourTravailVersionne` du moteur de Pointages applique
 localement ce contrat et exige un résolveur daté ; un jour inconnu, une clôture

@@ -577,8 +577,42 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(await pause()).toEqual({ ok: true, etat: 'inconnu', raison: 'session_ambigue' })
     const droits = await db.query(`select
       has_function_privilege('anon','encheck_semaine_pause_session_salarie(text)','execute') a,
-      has_function_privilege('authenticated','encheck_semaine_pause_session_borne(text,uuid)','execute') b`)
-    expect(droits.rows[0]).toEqual({ a: false, b: false })
+      has_function_privilege('authenticated','encheck_semaine_pause_session_salarie(text)','execute') b,
+      has_function_privilege('anon','encheck_semaine_pause_session_borne(text,uuid)','execute') c,
+      has_function_privilege('authenticated','encheck_semaine_pause_session_borne(text,uuid)','execute') d,
+      has_function_privilege('anon','encheck_semaine_pause_session_interne(uuid,uuid,timestamptz)','execute') e,
+      has_function_privilege('authenticated','encheck_semaine_pause_session_interne(uuid,uuid,timestamptz)','execute') f`)
+    expect(droits.rows[0]).toEqual({ a: false, b: false, c: false, d: false, e: false, f: false })
+  })
+  it('aiguille une session ancienne seulement lorsque les deux jours possibles sont anciens', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00' where id=$1", [modele])
+    const veilleCoupure = (await db.query('select ($1::date-1)::text jour', [lundi])).rows[0].jour
+    const entree = `${veilleCoupure}T22:00:00Z`
+    const lire = async instant => (await db.query('select encheck_semaine_pause_session_identifiee($1,$2,$3) r', [ent,emp,instant])).rows[0].r
+    const badge = async (instant, type) => db.query(
+      'insert into attendances (enterprise_id,employee_id,check_time,check_type) values($1,$2,$3,$4)', [ent,emp,instant,type])
+    await badge(entree, 'in')
+    // Même sans marqueur, c'est un simple aiguillage : aucune pause ni jour.
+    let resultat = await lire(`${lundi}T01:00:00Z`)
+    expect(resultat).toMatchObject({ ok: true, systeme: 'ancien', enterprise_id: ent, employee_id: emp })
+    expect(new Date(resultat.entree).toISOString()).toBe(new Date(entree).toISOString())
+    expect(resultat).not.toHaveProperty('jour')
+    expect(resultat).not.toHaveProperty('trouvee')
+    await activer(); await reprise()
+    // L'entrée ancienne reste ancienne même si la session traverse la coupure.
+    resultat = await lire(`${lundi}T01:00:00Z`)
+    expect(resultat).toMatchObject({ ok: true, systeme: 'ancien' })
+    await badge(`${veilleCoupure}T23:00:00Z`, 'in')
+    expect(await lire(`${lundi}T01:00:00Z`)).toMatchObject({ etat: 'inconnu', raison: 'appariement_ancien' })
+    await db.query("delete from attendances where check_time=$1::timestamptz", [`${veilleCoupure}T23:00:00Z`])
+    await badge(`${lundi}T01:30:00Z`, 'out')
+    await badge(`${lundi}T02:00:00Z`, 'in')
+    // Jour civil de coupure : les sources des deux jours possibles diffèrent.
+    expect(await lire(`${lundi}T02:30:00Z`)).toMatchObject({ etat: 'inconnu', raison: 'jour_indisponible' })
+    await db.query("delete from attendances where check_time=$1::timestamptz", [`${lundi}T02:00:00Z`])
+    await badge(`${mardi}T05:00:00Z`, 'in')
+    expect(await lire(`${mardi}T05:30:00Z`)).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi })
   })
   it('lie le périmètre des réponses de session aux jetons salarié et borne validés', async () => {
     await init(); await activer(); await reprise()

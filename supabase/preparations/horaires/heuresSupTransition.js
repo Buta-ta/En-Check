@@ -49,5 +49,9 @@ export function preparerSemaineHeuresSup({ contexte, jours, feries }) {
     }
     prepare.push({ dateStr: date, totalWorkedSeconds: jour.totalWorkedSeconds, schedule: { ...plan, work_days: [...plan.work_days] } })
   }
-  return { etat: 'complet', jours: prepare }
+  return {
+    etat: 'complet', usage: 'simulation_hors_paie',
+    avertissement: 'Le moteur historique cumule un décompte journalier et un complément hebdomadaire : il ne prouve pas un décompte légal purement hebdomadaire.',
+    jours: prepare,
+  }
 }

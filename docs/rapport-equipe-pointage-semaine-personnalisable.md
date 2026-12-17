@@ -91,15 +91,16 @@ formatage, les jobs `apercu` (formatage, analyse ciblée, tests et aperçu),
 publication PWA `web-test` est ignoré. Ces résultats ne prouvent pas une
 recette sur tablette réelle ni la compatibilité des sessions anciennes.
 
-**Point de contrat à ne pas masquer :** les RPC privées de session du prototype
-`20261221190000` ne renvoient actuellement pas d'aiguillage `systeme: ancien`
-pour une session ancienne ; elles répondent `inconnu` lorsque le jour de l'entrée
-ne peut pas être résolu en versionné. Le support Flutter annoncé pour un tel
-aiguillage est préparatoire, pas une transition ancienne démontrée. Décision
-provisoire commune : conserver `inconnu` plutôt qu'inventer le jour ou utiliser
-l'ancienne RPC sans preuve. Toute prise en charge du cas ancien doit être conçue
-et testée côté serveur, y compris les sessions traversant la coupure et les
-courses entre aiguillage et lecture.
+**Contrat de session ancienne, prototype privé :** `20261221190000` peut
+maintenant renvoyer `systeme: ancien` pour une entrée serveur dont le jour civil
+et sa veille sont tous deux antérieurs à la coupure, même si la session traverse
+celle-ci. Il ne fournit ni jour métier ni valeur de pause. Une frontière mixte,
+des entrées anciennes multiples ou un appariement douteux restent `inconnu`.
+Un test PGlite couvre l'aiguillage, la frontière et la nouvelle entrée après
+sortie. Cela ne résout pas la course entre cet aiguillage et un second appel à
+l'ancienne RPC : le client ne doit pas utiliser ce prototype en production ni
+en déduire une pause tant que le contrat atomique et les droits ne sont pas
+validés. Le support Flutter reste préparatoire.
 
 **Compatibilité option coupée :** la régression observée à `cf8d3fa` a été
 corrigée dans le code de `02b0397` : l'option technique coupée choisit à nouveau

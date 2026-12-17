@@ -12,9 +12,9 @@ returns jsonb language plpgsql stable set search_path=pg_catalog,public as $$
 declare v_limite numeric; v_rebond numeric; v_debut timestamptz; v_precedent timestamptz;
   v_ancre_in jsonb; v_ancre_out jsonb; v_avant_ancre timestamptz; v_in_ancre timestamptz;
   v_entree timestamptz; v_temps_precedent timestamptz; v_diff numeric;
-  v_jour date; v_jour_nouveau date;
-  v_web boolean;
-  v_lecture jsonb; v_tz text; r record;
+  v_jour date; v_jour_nouveau date; v_civil date;
+  v_web boolean; v_ancien boolean := false; v_nouvel_ancien boolean;
+  v_lecture jsonb; v_periode jsonb; v_tz text; r record;
 begin
   if p_enterprise is null or p_employee is null or p_maintenant is null then raise exception 'Planning indisponible' using errcode='22023'; end if;
   select ent.timezone into v_tz from public.employees e join public.enterprises ent on ent.id=e.enterprise_id
@@ -80,18 +80,37 @@ begin
     end if;
     v_temps_precedent:=r.check_time;
     if r.type='in' then
-      -- Le jour de l'entrée doit lui-même être une décision versionnée connue
-      -- et une bascule non ambiguë. Aucun recours à l'ancien planning.
+      -- Une entrée ancienne ne peut être routée vers l'ancien système que si
+      -- ses deux jours métier possibles (jour civil et veille) sont anciens.
+      -- Cela n'établit ni sa date métier, ni une pause historique immuable.
+      -- La frontière mixte, les bascules inconnues et autres erreurs refusent.
       v_lecture:=public.encheck_semaine_pause_instant_interne(p_enterprise,p_employee,r.check_time);
-      if v_lecture->>'systeme' is distinct from 'versionne' or v_lecture->>'jour' is null then
+      v_nouvel_ancien:=false; v_jour_nouveau:=null;
+      if v_lecture->>'systeme'='versionne' and v_lecture->>'jour' is not null then
+        v_jour_nouveau:=(v_lecture->>'jour')::date;
+      elsif v_lecture->>'etat'='inconnu' and v_lecture->>'raison'='source_transition' then
+        v_civil:=(r.check_time at time zone v_tz)::date;
+        v_periode:=public.encheck_semaine_transition_periode_interne(p_enterprise,p_employee,v_civil-1,v_civil);
+        if v_periode->>'etat'='disponible' and jsonb_array_length(v_periode->'jours')=2
+           and v_periode#>>'{jours,0,lecture,systeme}'='ancien'
+           and v_periode#>>'{jours,1,lecture,systeme}'='ancien' then
+          v_nouvel_ancien:=true;
+        else
+          return jsonb_build_object('ok',true,'etat','inconnu','raison','jour_indisponible');
+        end if;
+      else
         return jsonb_build_object('ok',true,'etat','inconnu','raison','jour_indisponible');
       end if;
-      v_jour_nouveau:=(v_lecture->>'jour')::date;
       if v_entree is null then
         -- Après une sortie réelle, chaque entrée ouvre sa propre session.
         -- Son jour métier dépend du fuseau et de la bascule versionnée.
-        v_entree:=r.check_time; v_jour:=v_jour_nouveau;
+        v_entree:=r.check_time; v_jour:=v_jour_nouveau; v_ancien:=v_nouvel_ancien;
       else
+        -- Sans jour historique prouvé, deux entrées ne peuvent être appariées
+        -- avec la règle web basée sur le jour métier.
+        if v_ancien or v_nouvel_ancien then
+          return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_ancien');
+        end if;
         v_diff:=extract(epoch from r.check_time-v_entree);
         v_web:=v_diff>=0 and v_diff<=v_limite*3600 and
           (v_jour_nouveau=v_jour or (r.check_time at time zone v_tz)::time < time '06:00');
@@ -108,7 +127,7 @@ begin
         -- la clôture virtuellement. Ne pas choisir silencieusement.
         return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
       elsif not (v_diff>=0 and v_diff<v_rebond) then
-        v_entree:=null; v_jour:=null;
+        v_entree:=null; v_jour:=null; v_ancien:=false;
       end if;
     else
       -- Une sortie sans entrée connue n'est pas une preuve que la session
@@ -119,6 +138,11 @@ begin
   end loop;
   if v_entree is null or v_entree<p_maintenant-make_interval(secs=>(v_limite*3600)::double precision) then
     return jsonb_build_object('ok',true,'etat','inconnu','raison','session_indisponible');
+  end if;
+  -- L'aiguillage ancien n'est pas une pause, ni une autorisation de faire un
+  -- second appel non atomique : aucun droit client n'est accordé au prototype.
+  if v_ancien then
+    return jsonb_build_object('ok',true,'systeme','ancien','entree',v_entree);
   end if;
   -- L'instant provient du badge enregistré ; le client peut ainsi vérifier le
   -- jour et les versions, sans choisir lui-même une date civile.

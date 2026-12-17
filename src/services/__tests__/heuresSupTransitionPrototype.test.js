@@ -19,10 +19,20 @@ describe('préparation des heures supplémentaires hebdomadaires versionnées', 
     // Mardi exceptionnel de 7 h : 2 h supplémentaires plutôt qu'une.
     args.contexte.plansParJour[d(1)] = grille(1, '08:00', '15:00')
     const r = preparerSemaineHeuresSup(args)
-    expect(r.etat).toBe('complet')
+    expect(r).toMatchObject({ etat: 'complet', usage: 'simulation_hors_paie' })
     const total = FeatureService.calculateOvertimeForEmployeeWeek({ jours: r.jours, overtimeSettings: { weekly_threshold: 40, rate_normal: 25, rate_major: 50 } })
     expect(total).toMatchObject({ heuresTravaillees: 45 * 3600, heuresSuppJournalieres: 6 * 3600, heuresSuppHebdo: 0, heuresSuppTotales: 6 * 3600 })
     expect(total.joursDetail[1].heuresSuppJour).toBe(2 * 3600)
+  })
+  it('met en évidence que le moteur hybride ne remplace pas un décompte purement hebdomadaire', () => {
+    const args = donnees()
+    // 12 h puis quatre jours de 7 h : 40 h sur la semaine, mais 4 h au-delà
+    // de l'horaire de lundi. Le résultat historique est hybride, pas légal universel.
+    args.jours.forEach((j, i) => { j.totalWorkedSeconds = (i === 0 ? 12 : i < 5 ? 7 : 0) * 3600 })
+    const r = preparerSemaineHeuresSup(args)
+    const total = FeatureService.calculateOvertimeForEmployeeWeek({ jours: r.jours, overtimeSettings: { weekly_threshold: 40 } })
+    expect(total).toMatchObject({ heuresTravaillees: 40 * 3600, depassementHebdoSecondes: 0, heuresSuppTotales: 4 * 3600 })
+    expect(r.usage).toBe('simulation_hors_paie')
   })
   it('conserve le repos et le traitement weekend existant du moteur', () => {
     const args = donnees(); args.jours[5].totalWorkedSeconds = 2 * 3600
