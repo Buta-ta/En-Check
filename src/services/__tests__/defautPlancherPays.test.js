@@ -114,7 +114,7 @@ describe('3. Le bulletin peut dire d’où vient son taux', () => {
     //     Une ligne sans `source_taux` rend le bulletin inexpliquable.
     const code = readFileSync(new URL('../payrollService.js', import.meta.url), 'utf8')
     const bloc = code.slice(code.indexOf('static calculateOvertimePay'), code.indexOf('static calculateHourlySalary('))
-    const lignes = bloc.match(/lines\.push\(\{/g) || []
+    const lignes = bloc.match(/(?:lines|lignes)\.push\(\{/g) || []
     const origines = bloc.match(/source_taux: origine,/g) || []
     expect(lignes.length).toBeGreaterThan(0)
     expect(origines.length).toBe(lignes.length)
