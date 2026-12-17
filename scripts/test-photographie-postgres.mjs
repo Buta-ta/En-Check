@@ -37,9 +37,13 @@ try {
   await db.query(`do $$ begin if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
     if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if; end $$;
     create table employees(id uuid primary key, enterprise_id uuid);
-    create table enterprises(id uuid primary key, timezone text, module_planning boolean);
+    create table enterprises(id uuid primary key, timezone text, module_planning boolean, country_code text);
+    create table encheck_reglages_pointage(enterprise_id uuid,cle text,valeur jsonb,maj_le timestamptz);
+    create table encheck_pays_config_versions(id uuid,country_code text,version text,effective_date date,tax_brackets jsonb,contributions jsonb,calculation_rules jsonb,currency text,source text,cree_le timestamptz);
     create table version_test(version text);
-    insert into enterprises values ('${ent}','UTC',true);
+    insert into enterprises values ('${ent}','UTC',true,'BJ');
+    insert into encheck_reglages_pointage values (null,'appariement_heures','16',now());
+    insert into encheck_pays_config_versions values ('50000000-0000-0000-0000-000000000001','BJ','1.0','1970-01-01','[]','[]','{}','XOF','test',now());
     insert into version_test values ('avant');
     create table att_data(id uuid primary key, employee_id uuid, enterprise_id uuid, check_time timestamptz, check_type text);
     create table encheck_pauses(id uuid primary key, employee_id uuid, enterprise_id uuid, jour date, debut timestamptz, fin timestamptz, duree_minutes int, statut text, source text, motif text, anomalie text);
@@ -103,14 +107,20 @@ try {
   }
   assert.equal(bloque, true, 'le snapshot composite doit attendre la transaction concurrente')
   await writer.query(`update version_test set version='apres';
+    update encheck_reglages_pointage set valeur='20' where cle='appariement_heures';
+    insert into encheck_pays_config_versions values ('50000000-0000-0000-0000-000000000002','BJ','2.0','2027-01-06','[]','[]','{}','XOF','test',now());
     insert into att_data values ('30000000-0000-0000-0000-000000000003','${emp}','${ent}','2027-01-06 08:00Z','in');
     insert into encheck_pauses values ('40000000-0000-0000-0000-000000000002','${emp}','${ent}','2027-01-06','2027-01-06 09:00Z','2027-01-06 09:30Z',30,'reelle','pointee',null,null); commit`)
   const compositeAvant = (await compositePromise).rows[0].r
   assert.equal(compositeAvant.photographie.badges.length, 2); assert.equal(compositeAvant.photographie.pauses.length, 1)
   assert.equal(compositeAvant.personnes[0].lecture.version, 'avant')
+  assert.equal(compositeAvant.seuils_pointage.lignes[0].valeur, 16)
+  assert.equal(compositeAvant.configuration_pays.versions.length, 1)
   const compositeApres = (await reader.query(appelPaie)).rows[0].r
   assert.equal(compositeApres.photographie.badges.length, 3); assert.equal(compositeApres.photographie.pauses.length, 2)
   assert.equal(compositeApres.personnes[0].lecture.version, 'apres')
+  assert.equal(compositeApres.seuils_pointage.lignes[0].valeur, 20)
+  assert.equal(compositeApres.configuration_pays.versions.length, 2)
   // Régression de sécurité : un GRANT seul ne garantit pas la complétude.
   // La politique RLS synthétique masque une pause et l'appel invoker renvoie
   // une liste vide, sans erreur. Il faut une enveloppe autorisée adaptée avant

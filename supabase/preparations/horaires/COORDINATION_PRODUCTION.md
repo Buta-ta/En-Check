@@ -609,10 +609,12 @@ MFA, entreprise et droits Planning/pointages avant la lecture privilégiée ;
 `row_security=off` fait échouer la requête si le propriétaire n'a pas le droit
 de contourner une politique RLS, au lieu de renvoyer une liste partielle. La
 seconde demande aussi le droit paie d'un rôle personnalisé et réunit fuseau,
-badges, pauses et lectures versionnées dans le même snapshot STABLE. Elle se
-présente toujours comme simulation : seuils, absences, fériés, barèmes et
-autres données financières n'y sont pas encore. Les anciennes sources restent
-anciennes/inconnues et ne sont pas inventées.
+badges, pauses, lectures versionnées, seuils courants et versions pays dans le
+même snapshot STABLE. Elle se présente toujours comme simulation : les seuils
+ne sont pas historisés et le remplissage pays à 1970 ne certifie pas le passé.
+Absences, fériés, surcharges entreprise, contrats et autres données financières
+manquent ; aucun barème observé n'est sélectionné ni appliqué. Les anciennes
+sources restent anciennes/inconnues et ne sont pas inventées.
 
 Sur PostgreSQL 17.12 local et un schéma synthétique, le test multi-connexions
 vérifie aussi qu'un commit simultané de badge, pause et version ne mélange pas
@@ -627,9 +629,18 @@ autres sources de calcul restent à intégrer et auditer avant tout GRANT.
 et raccorde la photographie au simulateur de temps, uniquement pour une
 simulation hors paie. Un test local relie les prototypes SQL de reprise et de
 semaine au snapshot et à la pause d'une garde de nuit. Aucun écran, bulletin ou
-client Pointage n'utilise ces nouveaux prototypes.
+client Pointage n'utilise ces nouveaux prototypes. Les quatre seuils doivent
+être présents, numériques et cohérents : la valeur entreprise prime sur le
+global, sans repli en cas de valeur invalide et sans injection par l'appelant.
+Les versions pays sont seulement contrôlées et comptées, jamais certifiées ni
+utilisées pour payer. Les colonnes utilisées correspondent aux migrations du
+dépôt, pas à une vérification du schéma Supabase effectivement installé. Le
+nombre de versions est borné à 1 000, mais leur taille JSON et le coût global
+n'ont pas été qualifiés : une revue de volume et de sécurité demeure nécessaire
+avant toute exposition. PostgreSQL local synthétique vérifie aussi un commit
+concurrent des seuils et versions pays ; ce n'est pas une validation réelle.
 
-CI : la PR web était verte à `2d94195`. La suite locale lancée sur `29db505`
+CI : la PR web était verte à `68e1725`. La suite locale lancée sur `29db505`
 s'est achevée avec 555 fichiers / 7 332 tests réussis ; elle ne contient pas
 les modifications suivantes. Pointage #105 à `6fc598a` : captures, APK et
 compilation Web réussis, `web-test` ignoré ; aucune recette appareil.

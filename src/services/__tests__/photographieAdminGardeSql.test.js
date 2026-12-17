@@ -15,8 +15,15 @@ beforeEach(async () => {
   db = new PGlite()
   await db.exec(`create role anon; create role authenticated;
     create table employees(id uuid primary key, enterprise_id uuid);
-    create table enterprises(id uuid primary key, timezone text, module_planning boolean);
-    insert into enterprises values ('${ent}','UTC',true),('${autre}','UTC',true);
+    create table enterprises(id uuid primary key, timezone text, module_planning boolean, country_code text);
+    insert into enterprises values ('${ent}','UTC',true,'BJ'),('${autre}','UTC',true,'BJ');
+    create table encheck_reglages_pointage(enterprise_id uuid,cle text,valeur jsonb,maj_le timestamptz);
+    insert into encheck_reglages_pointage values
+      (null,'appariement_heures','16','2027-01-01Z'), (null,'garde_max_heures','22','2027-01-01Z'),
+      (null,'oubli_sortie_heures','12','2027-01-01Z'), (null,'seuil_rebond_secondes','60','2027-01-01Z');
+    create table encheck_pays_config_versions(id uuid, country_code text, version text, effective_date date,
+      tax_brackets jsonb, contributions jsonb, calculation_rules jsonb, currency text, source text, cree_le timestamptz);
+    insert into encheck_pays_config_versions values ('50000000-0000-0000-0000-000000000001','BJ','1.0','1970-01-01','[]','[]','{}','XOF','test','2027-01-01Z');
     create table attendances(id uuid primary key, employee_id uuid, enterprise_id uuid, check_time timestamptz, check_type text);
     create table encheck_pauses(id uuid primary key, employee_id uuid, enterprise_id uuid, jour date, debut timestamptz, fin timestamptz, duree_minutes int, statut text, source text, motif text, anomalie text);
     insert into employees values ('${emp}','${ent}'), ('${empAutre}','${autre}');
@@ -64,11 +71,28 @@ describe('enveloppe privée de photographie administrateur', () => {
     await expect(appel()).rejects.toThrow('Calcul indisponible')
     await flag('payroll', 'true')
     const r = await appel()
-    expect(r).toMatchObject({ ok: true, usage: 'simulation_hors_paie', fuseau: 'UTC', sources_financieres: 'non_incluses', photographie: { enterprise_id: ent, badges: [], pauses: [] }, personnes: [{ employee_id: emp, lecture: { etat: 'disponible', employee: emp, debut: '2026-12-25', fin: '2027-01-17' } }] })
+    expect(r).toMatchObject({ ok: true, usage: 'simulation_hors_paie', fuseau: 'UTC', sources_financieres: 'partielles_non_validees',
+      seuils_pointage: { etat: 'configuration_actuelle_non_historisee' },
+      configuration_pays: { pays: 'BJ', etat: 'couverture_passee_non_certifiee', versions: [{ version: '1.0', effective_date: '1970-01-01' }] },
+      photographie: { enterprise_id: ent, badges: [], pauses: [] }, personnes: [{ employee_id: emp, lecture: { etat: 'disponible', employee: emp, debut: '2026-12-25', fin: '2027-01-17' } }] })
+    expect(r.seuils_pointage.lignes).toHaveLength(4)
     expect(Date.parse(r.photographie.debut)).toBe(Date.parse('2026-12-27T00:00:00Z'))
     expect(Date.parse(r.photographie.fin_exclusive)).toBe(Date.parse('2027-01-16T00:00:00Z'))
     await flag('attendance', 'false')
     await expect(appel()).rejects.toThrow('Calcul indisponible')
+  })
+  it('observe les seuils propres et globaux et seulement les versions pays au plus tard à la fin', async () => {
+    await db.query("insert into encheck_reglages_pointage values ($1,'appariement_heures','20','2027-01-06Z'),($2,'appariement_heures','99','2027-01-06Z')", [ent, autre])
+    await db.exec(`insert into encheck_pays_config_versions values
+      ('50000000-0000-0000-0000-000000000002','BJ','2.0','2027-02-01','[]','[]','{}','XOF','futur','2027-01-01Z'),
+      ('50000000-0000-0000-0000-000000000003','XX','1.0','1970-01-01','[]','[]','{}','USD','autre','2027-01-01Z')`)
+    const r = (await db.query("select encheck_calcul_snapshot_paie_privee($1,$2::uuid[],'2027-01-05','2027-01-06') r", [ent,[emp]])).rows[0].r
+    expect(r.seuils_pointage.lignes.filter(l => l.cle === 'appariement_heures').map(l => [l.enterprise_id, l.valeur])).toEqual([[null, 16],[ent, 20]])
+    expect(r.configuration_pays.versions.map(v => v.version)).toEqual(['1.0'])
+    expect(r.configuration_pays.etat).toBe('couverture_passee_non_certifiee')
+    await db.exec("delete from encheck_reglages_pointage where cle='garde_max_heures'")
+    const sans = (await db.query("select encheck_calcul_snapshot_paie_privee($1,$2::uuid[],'2027-01-05','2027-01-06') r", [ent,[emp]])).rows[0].r
+    expect(sans.seuils_pointage.lignes.some(l => l.cle === 'garde_max_heures')).toBe(false)
   })
   it('refuse un fuseau absent, une trop grande période et les personnes étrangères', async () => {
     const appel = (personnes, d, f) => db.query('select public.encheck_calcul_snapshot_paie_privee($1,$2::uuid[],$3,$4)', [ent, personnes, d, f])

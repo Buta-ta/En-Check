@@ -531,6 +531,13 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await db.query("update work_schedules set bascule='04:00',late_tolerance_minutes=15 where id=$1", [modele])
     await activer(); await reprise()
     await db.exec(`alter table attendances add column id uuid default gen_random_uuid();
+      alter table enterprises add column country_code text default 'BJ';
+      create table encheck_reglages_pointage(enterprise_id uuid,cle text,valeur jsonb,maj_le timestamptz);
+      insert into encheck_reglages_pointage values
+        (null,'appariement_heures','16',now()),(null,'garde_max_heures','22',now()),
+        (null,'oubli_sortie_heures','12',now()),(null,'seuil_rebond_secondes','60',now());
+      create table encheck_pays_config_versions(id uuid, country_code text, version text, effective_date date,
+        tax_brackets jsonb, contributions jsonb, calculation_rules jsonb, currency text, source text, cree_le timestamptz);
       create table encheck_pauses(id uuid primary key, employee_id uuid, enterprise_id uuid, jour date, debut timestamptz, fin timestamptz, duree_minutes int, statut text, source text, motif text, anomalie text);
       create function encheck_admin_channel_allowed() returns boolean language sql stable as $$ select true $$;
       create function encheck_mfa_access_allowed() returns boolean language sql stable as $$ select true $$;
@@ -546,7 +553,7 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await db.query("insert into encheck_pauses values('40000000-0000-0000-0000-000000000001',$1,$2,$3,($3::date+time '01:00') at time zone 'UTC',($3::date+time '01:30') at time zone 'UTC',30,'reelle','pointee',null,null)", [emp,ent,mercredi])
     const snapshot = (await db.query('select encheck_calcul_snapshot_paie_privee($1,$2::uuid[],$3,$4) r', [ent,[emp],mardi,mercredi])).rows[0].r
     const simulation = await simulerPaieDepuisSnapshot({ snapshot, enterpriseId: ent, employeeIds: [emp], debut: mardi, fin: mercredi,
-      seuils: { appariementHeures: 16, gardeMaxHeures: 22, oubliSortieHeures: 12, seuilRebondSecondes: 60 }, referenceNow: `${mercredi}T10:00:00Z` })
+      referenceNow: `${mercredi}T10:00:00Z` })
     expect(simulation).toMatchObject({ usage: 'simulation_hors_paie', personnes: [{ employee_id: emp, jours: [
       { dateStr: mardi, totalWorkedSeconds: 23400, pausesDeduitesSecondes: 1800 }, { dateStr: mercredi, totalWorkedSeconds: 0 },
     ] }] })
