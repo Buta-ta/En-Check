@@ -57,6 +57,39 @@ recette, pas les routes activées. Rien ici n'autorise une coupure en production
 
 Les noms de RPC et formats ci-dessous sont des **propositions existantes dans le code**, pas une API publiée ni stabilisée. Toutes les nouvelles fonctions décrites sont privées (`REVOKE` pour `public`, `anon` et `authenticated`) dans le prototype : elles sont inaccessibles aux clients tant qu’une migration, une revue et des autorisations adéquates ne les ont pas rendues disponibles.
 
+## Retour Pointage : session et synchronisation (non vérifié)
+
+L’équipe indique avoir préparé, sur `arena/c77910f9-en-check-app-pointage`,
+une lecture par session avec synchronisation de la file, contrôle de ses
+instantanés et du périmètre, états incertains explicites et rappels suspendus
+sur lecture incertaine. Elle indique également que la voie fondée sur un jour
+calculé sur la tablette est neutralisée et que la nouvelle intégration reste
+désactivée. Ce retour est déclaratif : les changements ne sont pas poussés, et
+les tests, l'analyse et le formatage Flutter n'ont pas été exécutés. Ils ne sont
+donc pas vérifiés ici.
+
+**Point de contrat à ne pas masquer :** les RPC privées de session du prototype
+`20261221190000` ne renvoient actuellement pas d'aiguillage `systeme: ancien`
+pour une session ancienne ; elles répondent `inconnu` lorsque le jour de l'entrée
+ne peut pas être résolu en versionné. Le support Flutter annoncé pour un tel
+aiguillage est préparatoire, pas une transition ancienne démontrée. Décision
+provisoire commune : conserver `inconnu` plutôt qu'inventer le jour ou utiliser
+l'ancienne RPC sans preuve. Toute prise en charge du cas ancien doit être conçue
+et testée côté serveur, y compris les sessions traversant la coupure et les
+courses entre aiguillage et lecture.
+
+**Compatibilité option coupée :** le retour indique que le nouveau service
+renvoie « planning désactivé » sans RPC. Cela ne démontre pas à lui seul que
+les pauses et rappels du parcours historique restent disponibles : vérifier les
+appelants salarié et borne, en ligne et hors ligne, et préserver explicitement
+le parcours historique existant hors du nouveau service. Ne pas fusionner sur la
+seule base des tests du nouveau service.
+
+À faire avant validation : pousser les changements Flutter sur leur branche pour
+revue, exécuter `dart format` en vérification, l'analyse et les tests Flutter,
+puis tester Android et web. Confronter les contrats et les parcours réels aux
+lectures serveur, sans activer ni déployer les prototypes avant revue coordonnée.
+
 ## Mise à jour après retour de l’équipe Pointage
 
 L’équipe indique avoir supprimé la réutilisation du cache journalier en ligne et distingué les erreurs / l’absence de réseau d’une absence de pause sur sa branche active. Ces modifications n’ont pas été vérifiées ici et, selon son retour, ne sont ni testées avec Flutter ni déployées. Les constats ci-dessous décrivent le `main` inspecté avant ces changements.
