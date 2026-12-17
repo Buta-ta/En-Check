@@ -74,6 +74,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/preparations/horaires/20261221190000_semaine_pause_session.sql','utf8'))
   await db.exec(readFileSync('supabase/preparations/horaires/20261221200000_semaine_pause_ancienne_observation.sql','utf8'))
   await db.exec(readFileSync('supabase/preparations/horaires/20261221210000_semaine_observation_jetons.sql','utf8'))
+  await db.exec(readFileSync('supabase/migrations/20261217220000_semaine_conserver_parametres.sql','utf8'))
   const result = await db.query("select (current_date + (15-extract(isodow from current_date)::int))::text as lundi, (current_date + (16-extract(isodow from current_date)::int))::text as mardi, (current_date - 1)::text as veille")
   ;({ lundi, mardi, veille } = result.rows[0])
 })
@@ -493,7 +494,7 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     }
     const versionHeritee = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp])).rows[0].id
     await ecrire(ent,emp,mardi,'semaine','personnel',semaine(),versionHeritee)
-    expect(await salarie('salarie-valide', mardi, '00:30')).toEqual({ ok: true, etat: 'inconnu', raison: 'parametres' })
+    expect(await salarie('salarie-valide', mardi, '00:30')).toMatchObject({ ok: true, systeme: 'versionne', jour: lundi, etat: 'prevue', source: 'exception' })
     await db.query('update enterprises set module_planning=false where id=$1', [ent])
     expect(await salarie('salarie-valide', mardi, '00:30')).toEqual({ ok: true, etat: 'desactive' })
     const droits = await db.query(`select
@@ -1265,12 +1266,67 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     const versionHeritee = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp])).rows[0].id
     await ecrire(ent,emp,mardi,'semaine','personnel',semaine(),versionHeritee)
     expect(await parametres(emp,lundi)).toMatchObject({ etat: 'connu', source: 'general' })
-    expect(await parametres(emp,mardi)).toEqual({ etat: 'inconnu' })
+    expect(await parametres(emp,mardi)).toMatchObject({ etat: 'connu', source: 'personnel', bascule: '04:05:30', tolerance_minutes: 15 })
     const versionModele = (await db.query('select id from encheck_modele_semaine_prototype where modele_id=$1', [modele])).rows[0].id
     await db.query('select encheck_modele_semaine_prototype_ecrire($1,$2,$3,$4,$5)', [ent,modele,mardi,semaine(),versionModele])
     expect(await parametres(emp2,mardi)).toMatchObject({ etat: 'connu', source: 'modele', bascule: '04:05:30', tolerance_minutes: 15 })
     const droits = await db.query("select has_function_privilege('anon','encheck_semaine_prototype_parametres(uuid,uuid,date)','execute') a, has_function_privilege('authenticated','encheck_semaine_prototype_parametres(uuid,uuid,date)','execute') b")
     expect(droits.rows[0]).toEqual({ a: false, b: false })
+  })
+  it('relie une modification de semaine héritée au planning, à la session et au calcul de nuit', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00',late_tolerance_minutes=15 where id=$1", [modele])
+    await activer(); await reprise()
+    const mercredi = (await db.query('select ($1::date+1)::text jour', [mardi])).rows[0].jour
+    const ancienne = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp])).rows[0].id
+    const nuit = semaine()
+    nuit[1] = { ...nuit[1], debut: '22:00', fin: '06:00', pause: true, pauseDebut: '23:30', pauseFin: '00:30' }
+    await ecrire(ent,emp,mardi,'semaine','personnel',nuit,ancienne)
+    const client = { rpc: async (_nom, a) => {
+      const { rows } = await db.query('select encheck_semaine_transition_periode_admin($1,$2,$3,$4) r', [a.p_enterprise,a.p_employee,a.p_debut,a.p_fin])
+      return { data: rows[0].r, error: null }
+    } }
+    const periode = await chargerTransitionAdmin(client, { enterpriseId: ent, employeeId: emp, debut: lundi, fin: mercredi })
+    expect(periode.jours[mardi].horaire.plan).toMatchObject({ start_time: '22:00', end_time: '06:00', break_start: '23:30', break_end: '00:30' })
+    expect(periode.jours[mardi].parametres).toMatchObject({ etat: 'connu', bascule: '04:00:00', tolerance_minutes: 15 })
+    const debut = `${mardi}T22:00:00Z`, fin = `${mercredi}T06:00:00Z`
+    await db.query("insert into attendances(enterprise_id,employee_id,check_time,check_type) values($1,$2,$3,'in')", [ent,emp,debut])
+    const session = (await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,`${mercredi}T00:15:00Z`])).rows[0].r
+    expect(session).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi, etat: 'prevue', debut: '23:30', fin: '00:30' })
+    expect(session.revision_horaire).toEqual(periode.jours[mardi].horaire.revision)
+    const badges = [{ id: 'entree', check_type: 'in', check_time: debut }, { id: 'sortie', check_type: 'out', check_time: fin }]
+    const calcul = calculerPointagesTransition({ raw: badges, date: mardi, periode, fuseau: 'UTC', options: {
+      referenceNow: `${mercredi}T07:00:00Z`, pausesCompletes: true,
+      pauses: [{ id: 'pause', statut: 'reelle', source: 'pointee', debutISO: `${mardi}T23:30:00Z`, finISO: `${mercredi}T00:30:00Z` }],
+    } })
+    expect(calcul.validPairs.map(p => [p.in.id, p.out.id])).toEqual([['entree','sortie']])
+    expect(calcul.totalSecondesBrut).toBe(8 * 3600)
+    expect(calcul.totalSecondes).toBe(7 * 3600)
+  })
+  it('conserve les paramètres du modèle à la date de détachement et ne les change plus ensuite', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00',late_tolerance_minutes=15 where id=$1", [modele])
+    await activer(); await reprise()
+    const ancienne = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp2])).rows[0].id
+    await ecrire(ent,emp2,mardi,'semaine','personnel',semaine(),ancienne)
+    const lire = async jour => (await db.query('select encheck_semaine_prototype_parametres($1,$2,$3) r', [ent,emp2,jour])).rows[0].r
+    expect(await lire(lundi)).toMatchObject({ etat: 'connu', source: 'modele', bascule: '04:00:00', tolerance_minutes: 15 })
+    expect(await lire(mardi)).toMatchObject({ etat: 'connu', source: 'personnel', bascule: '04:00:00', tolerance_minutes: 15 })
+    await db.query("insert into encheck_modele_semaine_prototype(enterprise_id,modele_id,effet_le,jours,auteur_id,parametres_connus,bascule,tolerance_minutes) values($1,$2,$3,$4,$5,true,'05:00',20)", [ent,modele,mardi,semaine(),emp])
+    expect(await lire(mardi)).toMatchObject({ etat: 'connu', source: 'personnel', bascule: '04:00:00', tolerance_minutes: 15 })
+  })
+  it('conserve la distinction entre paramètres connus nuls et source inconnue', async () => {
+    await init(); await activer(); await reprise()
+    const ancienne = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp])).rows[0].id
+    await ecrire(ent,emp,mardi,'semaine','personnel',semaine(),ancienne)
+    expect((await db.query('select encheck_semaine_prototype_parametres($1,$2,$3) r', [ent,emp,mardi])).rows[0].r)
+      .toMatchObject({ etat: 'connu', bascule: null, tolerance_minutes: null })
+    const nouveau = '20000000-0000-0000-0000-000000000009'
+    await db.query('insert into employees values($1,$2,true)', [nouveau,ent])
+    const herite = await ecrire(ent,nouveau,lundi,'semaine','herite',null)
+    await db.query("insert into encheck_semaine_prototype(enterprise_id,effet_le,mode,jours,auteur_id,parametres_connus) values($1,$2,'general',$3,$4,false)", [ent,mardi,semaine(),emp])
+    await ecrire(ent,nouveau,mardi,'semaine','personnel',semaine(),herite.rows[0].id)
+    expect((await db.query('select encheck_semaine_prototype_parametres($1,$2,$3) r', [ent,nouveau,mardi])).rows[0].r).toEqual({ etat: 'inconnu' })
   })
   it('refuse un modèle daté au lieu de perdre une transition future', async () => {
     await init()
