@@ -609,6 +609,76 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect((await db.query("select encheck_semaine_pause_session_salarie('invalide') r")).rows[0].r).toEqual({ ok: false })
     expect((await db.query("select encheck_semaine_pause_session_borne('borne-valide',$1) r", [autre])).rows[0].r).toEqual({ ok: false })
   })
+  it('reprend après une paire ancienne prouvée et refuse les ancres ambiguës', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00' where id=$1", [modele])
+    await activer(); await reprise()
+    const mercredi = (await db.query('select ($1::date+1)::text jour', [mardi])).rows[0].jour
+    const now = `${mercredi}T05:00:00Z`, entree = `${mardi}T22:00:00Z`
+    const ajouter = async (decalage, type, anomalie = null, auto = false) => db.query(
+      "insert into attendances values($1,$2,$3::timestamptz + $4::interval,$5,$6,$7)", [ent,emp,now,decalage,type,anomalie,auto])
+    const lire = async () => (await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,now])).rows[0].r
+    await ajouter('-40 hours','in'); await ajouter('-33 hours','out'); await ajouter('-7 hours','in')
+    expect(await lire()).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi })
+    const web = __internal.buildDaySummariesStrict({
+      attendances: (await db.query('select check_type,check_time from attendances order by check_time')).rows,
+      enterpriseCfg: { timezone: 'UTC', autoCloseEnabled: false }, basculeMinutes: 240,
+      debutAnnee: `${mardi.slice(0,4)}-01-01`, finAnnee: `${mardi.slice(0,4)}-12-31`,
+      debutMois: `${mardi.slice(0,7)}-01`, finMois: new Date(Date.UTC(Number(mardi.slice(0,4)),Number(mardi.slice(5,7)),0)).toISOString().slice(0,10),
+    })
+    expect(new Date(web[mardi].firstInISO).toISOString()).toBe(new Date(entree).toISOString())
+    expect(web[mardi].openSessionsCount).toBe(1)
+    const badges = (await db.query('select check_type,check_time::text from attendances order by check_time')).rows
+    const pointages = __internal.resoudrePointagesJournee(badges, mardi, { referenceNow: now })
+    expect(new Date(pointages.firstIn.check_time).toISOString()).toBe(new Date(entree).toISOString())
+    expect(pointages.lastOut).toBeNull()
+    for (const evenements of [
+      [['-33 hours','out']], // sortie isolée
+      [['-40 hours','in']], // entrée non fermée
+      [['-40 hours','in'],['-33 hours','out'],['-33 hours','out']], // simultané
+      [['-45 hours','in'],['-40 hours','in'],['-33 hours','out']], // entrée précédente trop proche
+      [['-34 hours','in'],['-33 hours','out','suspect']],
+      [['-34 hours','in'],['-33 hours','out',null,true]],
+      [['-33 hours -30 seconds','in'],['-33 hours','out']], // rebond
+      [['-60 hours','in'],['-33 hours','out']], // paire trop longue
+    ]) {
+      await db.query('delete from attendances')
+      for (const e of evenements) await ajouter(...e)
+      await ajouter('-7 hours','in')
+      expect(await lire()).toEqual({ ok: true, etat: 'inconnu', raison: 'historique_incomplet' })
+    }
+    // Sans instant, il est impossible de savoir de quel côté de la fenêtre se
+    // situe le badge ; un ancien enregistrement ne doit pas être ignoré.
+    await db.query('delete from attendances')
+    await db.query("insert into attendances values($1,$2,null,'in',null,false)", [ent,emp])
+    await ajouter('-7 hours','in')
+    expect(await lire()).toEqual({ ok: true, etat: 'inconnu', raison: 'historique_incomplet' })
+  })
+  it('ne traite pas une estimation référencée comme un badge fiable', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00' where id=$1", [modele])
+    await activer(); await reprise()
+    await db.exec('alter table attendances add column estimation_source_id uuid')
+    const mercredi = (await db.query('select ($1::date+1)::text jour', [mardi])).rows[0].jour
+    const now = `${mercredi}T05:00:00Z`
+    await db.query("insert into attendances (enterprise_id,employee_id,check_time,check_type,estimation_source_id) values ($1,$2,$3::timestamptz-interval '40 hours','in',null),($1,$2,$3::timestamptz-interval '33 hours','out',$4),($1,$2,$3::timestamptz-interval '7 hours','in',null)", [ent,emp,now,emp])
+    const lire = async () => (await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,now])).rows[0].r
+    expect(await lire()).toEqual({ ok: true, etat: 'inconnu', raison: 'historique_incomplet' })
+    await db.query("delete from attendances where check_type='out'")
+    await db.query("delete from attendances where check_time<$1::timestamptz-interval '32 hours'", [now])
+    await db.query("insert into attendances (enterprise_id,employee_id,check_time,check_type,estimation_source_id) values ($1,$2,$3::timestamptz-interval '6 hours','out',$4)", [ent,emp,now,emp])
+    expect(await lire()).toEqual({ ok: true, etat: 'inconnu', raison: 'session_ambigue' })
+  })
+  it('refuse une reprise rapprochée après la sortie de l’ancre', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00' where id=$1", [modele])
+    await activer(); await reprise()
+    await db.exec("create or replace function encheck_seuil(uuid,text,numeric) returns numeric language sql stable as $$ select case when $2='appariement_heures' then 2 else $3 end $$")
+    const mercredi = (await db.query('select ($1::date+1)::text jour', [mardi])).rows[0].jour
+    const now = `${mercredi}T12:00:00Z`
+    await db.query("insert into attendances values($1,$2,$3::timestamptz - interval '6 hours','in',null,false),($1,$2,$3::timestamptz - interval '4 hours 30 minutes','out',null,false),($1,$2,$3::timestamptz - interval '1 hour','in',null,false)", [ent,emp,now])
+    expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,now])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'reprise_ambigue' })
+  })
   it('refuse les changements de bascule et les secondes non prises en charge', async () => {
     await init()
     await db.query("update work_schedules set bascule='04:00:30' where id=$1", [modele])

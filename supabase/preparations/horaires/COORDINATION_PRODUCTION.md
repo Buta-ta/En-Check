@@ -181,13 +181,19 @@ car un changement peut modifier les résultats historiques.
 
 Le serveur refuse aussi les sorties orphelines (`paire_incomplete`), toute
 reprise moins de huit heures après une sortie, les estimations, les pointages
-suspects ou simultanés et les historiques insuffisants. **Sans état initial
-fiable, tout pointage antérieur à la fenêtre bornée produit désormais
-`historique_incomplet`, même très ancien**. Cette précaution rend le prototype
-inutilisable pour de nombreux salariés : un état initial prouvé ou un autre
-mode de lecture doit être conçu avant raccordement. Les huit heures constituent
-un seuil conservateur de refus du prototype, pas une règle de paie ni une
-nouvelle bascule. La lecture est aussi indisponible avant ou autour d'une
+suspects ou simultanés et les historiques insuffisants. S'il existe des
+pointages avant la fenêtre, le prototype accepte uniquement une ancre formée
+des deux derniers badges, entrée puis sortie réelles et uniques, séparées
+d'une durée appariable et précédées d'une période sans badge supérieure aux
+seuils d'appariement et de reprise. La sortie d'ancrage est conservée pour
+refuser une reprise rapprochée au début de la fenêtre. Une entrée orpheline,
+une paire douteuse ou une date de badge nulle restent `historique_incomplet`.
+Cette expérimentation établit un état fermé à partir des seuls enregistrements
+visibles ; elle ne prouve pas que des données supprimées ou non synchronisées
+n'existent pas. Elle nécessite une revue de concurrence, de performances et de
+concordance avec tous les moteurs avant raccordement. Les huit heures
+constituent un seuil conservateur de refus du prototype, pas une règle de paie
+ni une nouvelle bascule. La lecture est aussi indisponible avant ou autour d'une
 coupure non résolue. Le serveur ne voit pas la file hors ligne : le client
 devra vérifier qu'elle est synchronisée. Les fonctions salarié / borne restent privées et utilisent
 l'heure du serveur ; il n'y a pas de repli si la date ou le planning est

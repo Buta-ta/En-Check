@@ -10,6 +10,7 @@ begin;
 create function public.encheck_semaine_pause_session_interne(p_enterprise uuid,p_employee uuid,p_maintenant timestamptz)
 returns jsonb language plpgsql stable set search_path=pg_catalog,public as $$
 declare v_limite numeric; v_rebond numeric; v_debut timestamptz; v_precedent timestamptz;
+  v_ancre_in jsonb; v_ancre_out jsonb; v_avant_ancre timestamptz; v_in_ancre timestamptz;
   v_entree timestamptz; v_temps_precedent timestamptz; v_diff numeric;
   v_jour date; v_jour_nouveau date; v_civil_entree date; v_civil date;
   v_dernier_out timestamptz; v_web boolean; v_pointages boolean;
@@ -38,20 +39,46 @@ begin
   end if;
   select max(a.check_time) into v_precedent from public.attendances a
     where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time<v_debut;
-  -- Un simple écart supérieur au seuil ne prouve pas que le dernier état à la
-  -- frontière est fermé : les moteurs conservent parfois des sessions ouvertes
-  -- abandonnées ou des sorties non rattachées. Sans marqueur d'état fiable,
-  -- aucune décision n'est sûre sur un historique tronqué, même avec un grand
-  -- intervalle vide. Cette restriction rend le prototype inutilisable pour de
-  -- nombreux salariés ; elle ne doit pas être levée sans état initial prouvé.
-  if v_precedent is not null then
+  if exists(select 1 from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time is null) then
     return jsonb_build_object('ok',true,'etat','inconnu','raison','historique_incomplet');
   end if;
-  for r in select a.check_time,a.check_type::text type,a.anomalie,a.is_auto_closed,a.estimation_remplacee_le
+  if v_precedent is not null then
+    -- Ancre conservatrice : les deux derniers événements avant la fenêtre
+    -- doivent être une entrée puis une sortie réelles, uniques et appariables.
+    -- L'entrée doit elle-même être séparée du badge précédent par plus que
+    -- les seuils d'appariement et de reprise. Le simple âge d'une entrée non
+    -- fermée ne prouve jamais que l'état à la frontière est fermé.
+    select to_jsonb(a) into v_ancre_out from public.attendances a
+      where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time=v_precedent limit 1;
+    select to_jsonb(a) into v_ancre_in from public.attendances a
+      where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time<v_precedent
+      order by a.check_time desc limit 1;
+    v_in_ancre:=(v_ancre_in->>'check_time')::timestamptz;
+    select max(a.check_time) into v_avant_ancre from public.attendances a
+      where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time<v_in_ancre;
+    if v_ancre_out->>'check_type' is distinct from 'out' or v_ancre_in->>'check_type' is distinct from 'in'
+       or v_ancre_in->>'anomalie' is not null or v_ancre_out->>'anomalie' is not null
+       or coalesce((v_ancre_in->>'is_auto_closed')::boolean,false) or coalesce((v_ancre_out->>'is_auto_closed')::boolean,false)
+       or v_ancre_in->>'estimation_remplacee_le' is not null or v_ancre_out->>'estimation_remplacee_le' is not null
+       or v_ancre_in->>'estimation_source_id' is not null or v_ancre_out->>'estimation_source_id' is not null
+       or extract(epoch from v_precedent-v_in_ancre)<v_rebond
+       or extract(epoch from v_precedent-v_in_ancre)>v_limite*3600
+       or (v_avant_ancre is not null and extract(epoch from v_in_ancre-v_avant_ancre)<=greatest(v_limite*3600,8*3600))
+       or (select count(*) from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time=v_precedent)<>1
+       or (select count(*) from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time=v_in_ancre)<>1 then
+      return jsonb_build_object('ok',true,'etat','inconnu','raison','historique_incomplet');
+    end if;
+    -- Réutiliser la sortie d'ancrage afin de refuser une éventuelle reprise
+    -- rapprochée juste après la limite de lecture.
+    v_dernier_out:=v_precedent;
+  end if;
+  for r in select a.check_time,a.check_type::text type,a.anomalie,a.is_auto_closed,a.estimation_remplacee_le,
+      to_jsonb(a)->>'estimation_source_id' source_estimation
       from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee
         and a.check_time>=v_debut and a.check_time<=p_maintenant order by a.check_time loop
     if v_temps_precedent=r.check_time or r.anomalie is not null or coalesce(r.is_auto_closed,false)
-       or r.estimation_remplacee_le is not null or r.type not in ('in','out') or r.type is null then
+       or r.estimation_remplacee_le is not null or r.source_estimation is not null
+       or r.type not in ('in','out') or r.type is null then
       return jsonb_build_object('ok',true,'etat','inconnu','raison','session_ambigue');
     end if;
     v_temps_precedent:=r.check_time;
