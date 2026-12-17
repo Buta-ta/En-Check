@@ -459,3 +459,39 @@ l'intégration web/Flutter restent à finaliser avant tout accès client ou pilo
 
 L'équipe Pointage a été informée du nouveau mode via
 [issue #110](https://github.com/Buta-ta/En-Check-App-Pointage/issues/110).
+
+## Enveloppes de session publiées, moteur toujours absent
+
+La migration `20261217183544_pause_session_enveloppes_verrouillees` publie les
+signatures `encheck_semaine_pause_session_salarie(p_jeton)` et
+`encheck_semaine_pause_session_borne(p_jeton,p_employee)`. Elles valident le
+jeton et l'entreprise, contrôlent le mode et l'existence du moteur interne.
+Elles répondent **toujours `{ok:false}` actuellement** : aucune entreprise n'est
+activée et le moteur `encheck_semaine_pause_session_identifiee` n'est pas
+installé. Ce sont des enveloppes de raccordement, pas une lecture fonctionnelle.
+L'erreur ne signifie ni ancienne pause ni absence de pause.
+
+Contrôles de production réalisés dans des transactions annulées avec des
+sessions temporaires générées en base et sans divulgation de jeton : salarié
+EN-NOUS sous `anon`, salarié Gomes sous `authenticated`, et borne EN-NOUS sous
+`authenticated`. Les jetons sont reconnus par les fonctions réelles, les
+sélecteurs répondent `historique`, les enveloppes de session refusent. Aucun
+pointage, utilisateur, jeton de test ou autorisation n'a été conservé. Aucune
+borne valide n'était recensée pour Gomes lors du contrôle. Ce n'est pas une
+recette de la tablette ni un test d'un vrai moteur de session.
+
+Les déclencheurs existants de production et le journal `audit_logs` ne montrent
+pas d'historique complet des affectations horaires : aucune action liée aux
+horaires n'a été trouvée dans ce journal lors du contrôle. Cela ne prouve pas
+l'absence de toute autre source, mais ne permet pas de certifier les anciennes
+pauses. Le lecteur strict lit la configuration actuelle, non celle à l'entrée.
+Le moteur versionné reste en préparation ; la levée du verrou, la reprise des
+horaires, le retour arrière et les tests bout en bout restent à faire.
+
+Les tests PGlite couvrent le refus tant que le moteur manque, l'isolation et la
+révocation avec moteur factice et activation simulée. La migration prototype
+`20261221190000` remplace les enveloppes déjà présentes et leur retire les droits
+clients dans la même transaction ; il faudra ensuite appliquer la garde
+`20261221220000` et ne rouvrir les droits qu'après validation coordonnée.
+L'équipe Pointage a été informée :
+[issue #111](https://github.com/Buta-ta/En-Check-App-Pointage/issues/111).

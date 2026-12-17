@@ -90,6 +90,34 @@ describe('choix serveur de lecture de pause par entreprise', () => {
     await db.query('delete from enterprises where id=$1', [ent])
     expect((await db.query('select count(*)::int n from encheck_mode_pause_entreprise')).rows[0].n).toBe(0)
   })
+  it('publie des enveloppes à jeton qui refusent tant que le moteur ou la bascule manque', async () => {
+    const sansTransaction = path => readFileSync(path, 'utf8').replace(/^begin;$/m, '').replace(/^commit;$/m, '')
+    await db.exec(sansTransaction('supabase/migrations/20261217171338_mode_pause_retrait_sans_repli.sql'))
+    await db.exec(sansTransaction('supabase/migrations/20261217183544_pause_session_enveloppes_verrouillees.sql'))
+    const lireSalarie = async t => (await db.query('select encheck_semaine_pause_session_salarie($1) r', [t])).rows[0].r
+    const lireBorne = async (t, p) => (await db.query('select encheck_semaine_pause_session_borne($1,$2) r', [t,p])).rows[0].r
+    for (const role of ['anon','authenticated']) {
+      await db.exec(`savepoint test_role; set local role ${role}`)
+      expect(await lireSalarie('salarie1')).toEqual({ ok: false })
+      expect(await lireSalarie('mauvais')).toEqual({ ok: false })
+      expect(await lireBorne('borne1',emp)).toEqual({ ok: false })
+      await db.exec('rollback to savepoint test_role; release savepoint test_role')
+    }
+    // Une autorisation et un verrou simulés ne suffisent pas sans moteur.
+    await db.query('insert into encheck_mode_pause_entreprise(enterprise_id,session_autorisee,bascule_effectuee) values ($1,true,true)', [ent])
+    await db.exec('create or replace function public.encheck_mode_pause_session_prete() returns boolean language sql immutable as $$ select true $$')
+    expect(await lireSalarie('salarie1')).toEqual({ ok: false })
+    expect(await lireBorne('borne1',emp)).toEqual({ ok: false })
+    // Cette simulation n'est jamais déployée : elle vérifie l'aiguillage et la révocation.
+    await db.exec(`create function public.encheck_semaine_pause_session_identifiee(uuid,uuid,timestamptz)
+      returns jsonb language sql stable as $$ select jsonb_build_object('ok',true,'enterprise_id',$1,'employee_id',$2,'etat','inconnu') $$`)
+    expect(await lireSalarie('salarie1')).toMatchObject({ ok: true, enterprise_id: ent, employee_id: emp, etat: 'inconnu' })
+    expect(await lireBorne('borne1',emp)).toMatchObject({ ok: true, enterprise_id: ent, employee_id: emp })
+    expect(await lireBorne('borne1',empAutre)).toEqual({ ok: false })
+    await db.query('update encheck_mode_pause_entreprise set session_autorisee=false where enterprise_id=$1', [ent])
+    expect(await lireSalarie('salarie1')).toEqual({ ok: false })
+    expect(await lireBorne('borne1',emp)).toEqual({ ok: false })
+  })
   it('ne rend ni la fonction interne ni le verrou exécutables par les clients', async () => {
     const p = (await db.query(`select has_function_privilege('anon','encheck_mode_pause_interne(uuid)','execute') a,
       has_function_privilege('authenticated','encheck_mode_pause_session_prete()','execute') b`)).rows[0]

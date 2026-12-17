@@ -164,7 +164,7 @@ begin
 end $$;
 revoke all on function public.encheck_semaine_pause_session_identifiee(uuid,uuid,timestamptz) from public,anon,authenticated;
 
-create function public.encheck_semaine_pause_session_salarie(p_jeton text)
+create or replace function public.encheck_semaine_pause_session_salarie(p_jeton text)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
 declare v_scope jsonb; v_employee uuid; v_enterprise uuid;
 begin
@@ -174,7 +174,7 @@ begin
   return public.encheck_semaine_pause_session_identifiee(v_enterprise,v_employee,statement_timestamp());
 end $$;
 
-create function public.encheck_semaine_pause_session_borne(p_jeton text,p_employee uuid)
+create or replace function public.encheck_semaine_pause_session_borne(p_jeton text,p_employee uuid)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
 declare v_scope jsonb; v_enterprise uuid;
 begin

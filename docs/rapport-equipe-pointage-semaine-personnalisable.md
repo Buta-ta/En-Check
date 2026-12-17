@@ -252,3 +252,11 @@ l'autorisation a été retirée après bascule. Ce mode interdit un retour silen
 prototype privé et renvoient `{ok:false}` lorsqu'il est refusé ; ces RPC ne sont
 pas installées ni accessibles aux clients. Détails :
 [Pointage #110](https://github.com/Buta-ta/En-Check-App-Pointage/issues/110).
+
+**Mise à jour session** : les signatures salarié et borne de la session sont
+maintenant publiées en production, mais le moteur n'est pas installé et la
+bascule reste verrouillée. Elles refusent donc tous les appels avec `{ok:false}`,
+même avec un jeton valide ; ne pas activer le lecteur ni faire de repli implicite.
+Les sélecteurs ont été vérifiés avec des sessions de test éphémères annulées en
+production, sans test tablette. Voir
+[Pointage #111](https://github.com/Buta-ta/En-Check-App-Pointage/issues/111).
