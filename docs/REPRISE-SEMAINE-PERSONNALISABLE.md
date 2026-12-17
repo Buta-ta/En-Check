@@ -34,6 +34,25 @@ Mesure à prendre, dans cet ordre :
 Ne pas révoquer l'accès tant que les anciens clients ne sont pas migrés : le
 document de coordination l'interdit.
 
+### Vérification des appelants (lecture seule, 15/12/2026)
+
+- **Appelant réel en production** : l'application Pointage Flutter
+  (`En-Check-App-Pointage`, `lib/services/pause_service.dart`, fonction
+  `pausePrevue`) appelle directement `encheck_pause_prevue` avec identifiant
+  salarié et date, **sans session**. Sur erreur, elle retourne `trouvee: false`.
+- **Volume** : 94 appels de premier niveau par `anon` mesurés (relevé du
+  dépôt, `identite/pages/employes.md`). Le compteur ne prouve pas l'identité
+  des clients.
+- **Risque réel** : la fonction n'a pas de contrôle de session dans son corps.
+  Qui connaît l'identifiant d'un salarié peut lire ses pauses prévues.
+- **Donc** : l'accès `anon` n'est pas un oubli isolé, il est utilisé par la
+  production. Le révoquer maintenant casserait les pauses de l'app Pointage.
+  Le dépôt le dit déjà (migration `20261205000003`, relevé `employes.md`).
+- **Ordre correct** : (a) créer une RPC liée au jeton du salarié ou de la
+  borne, (b) migrer l'app Flutter vers cette RPC et publier, (c) seulement
+  ensuite révoquer `anon` sur l'ancienne. Ne pas corriger l'ancienne fonction
+  en place : tout changement de contrôle la fera échouer côté Flutter.
+
 ## 3. Blocages avant toute activation
 
 1. **Anciennes sessions** : une réponse `trouvee:false` ne prouve pas l'absence
@@ -55,11 +74,16 @@ document de coordination l'interdit.
 
 ## 4. Décisions à prendre (par l'utilisateur)
 
+- **Activation par entreprise** : décidée par l'entreprise elle-même (choix de
+  l'utilisateur). Cela ne résout pas la question légale ci-dessous : une
+  entreprise qui choisit le pilote doit savoir que le décompte béninois des
+  heures sup n'est pas tranché.
+
 - Sur quelle branche poursuivre : `arena/329875d3-en-check` (il faut une session
   sur cette branche) ou une nouvelle branche issue de `main`.
-- Qui relit la partie sécurité des RPC.
+- Qui relit la partie sécurité des RPC (décision de l'utilisateur, à désigner).
 - Qui tranche le décompte hebdomadaire béninois.
-- Qui valide la fermeture de l'accès `anon` une fois les clients vérifiés.
+- Qui valide la fermeture de l'accès `anon` une fois l'app Flutter migrée.
 
 ## 5. Ordre proposé
 
