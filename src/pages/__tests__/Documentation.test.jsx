@@ -10,19 +10,33 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import Documentation from '../Documentation'
 import { AIDE } from '../../data/aide'
 import { ThemeProvider } from '../../contexts/ThemeContext'
 
+// JSDOM ne fournit pas scrollIntoView. Le lien direct programme son appel après
+// le rendu : sans cette simulation, l'erreur dépend du moment où le minuteur
+// s'exécute et peut faire échouer une suite entière après des tests réussis.
+const scrollOrigine = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+const defilement = vi.fn()
+beforeAll(() => {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, writable: true, value: defilement })
+})
+afterAll(() => {
+  if (scrollOrigine) Object.defineProperty(Element.prototype, 'scrollIntoView', scrollOrigine)
+  else delete Element.prototype.scrollIntoView
+})
+
 let host, root
 beforeEach(() => {
+  defilement.mockClear()
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
 })
-afterEach(() => { root.unmount(); host.remove() })
+afterEach(() => { act(() => root.unmount()); host.remove() })
 
 const N = (t) => String(t ?? '').replace(/[\u00a0\u202f\u2009]/g, ' ')
 
@@ -85,6 +99,13 @@ describe('2. ⚠️ Un lien direct ouvre la bonne note', () => {
     const ouverts = [...ARTICLE(host).querySelectorAll('[aria-expanded="true"]')]
     expect(ouverts).toHaveLength(1)
     expect(N(ouverts[0].textContent)).toContain('Vérification du contrat')
+  })
+
+  it('fait défiler vers la note du lien direct', async () => {
+    await rendre(`/documentation?article=${AIDE.CONTRAT_VERIFICATION.id}`)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)) })
+    expect(defilement).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
+    expect(defilement.mock.instances[0]).toBe(document.getElementById(`aide-${AIDE.CONTRAT_VERIFICATION.id}`))
   })
 
   it('la note dépliée porte son détail et ses sources', async () => {
