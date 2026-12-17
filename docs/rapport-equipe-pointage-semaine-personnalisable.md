@@ -260,3 +260,12 @@ même avec un jeton valide ; ne pas activer le lecteur ni faire de repli implici
 Les sélecteurs ont été vérifiés avec des sessions de test éphémères annulées en
 production, sans test tablette. Voir
 [Pointage #111](https://github.com/Buta-ta/En-Check-App-Pointage/issues/111).
+
+**Recette et session ancienne :** le fondateur réalisera lui-même tous les
+tests en production et sur tablette réelle après fin des travaux et fusion ;
+les équipes continuent uniquement les tests locaux/CI. Le prochain contrat
+préparatoire peut associer `systeme:'ancien'` à `etat:'inconnu'` et
+`raison:'pause_ancienne_non_historisee'` ; l'état inconnu prime, sans second
+appel historique automatique ni rappel. Le parcours historique des entreprises
+non basculées reste inchangé. Voir
+[Pointage #112](https://github.com/Buta-ta/En-Check-App-Pointage/issues/112).

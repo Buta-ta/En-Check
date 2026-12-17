@@ -694,8 +694,13 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await db.exec('grant execute on function encheck_semaine_pause_session_salarie(text), encheck_semaine_pause_session_borne(text,uuid) to anon,authenticated')
     for (const role of ['anon', 'authenticated']) {
       await db.exec(`savepoint role_session; set local role ${role}`)
-      expect(await salarie('salarie-valide')).toMatchObject({ ok: true, systeme: 'ancien', enterprise_id: ent, employee_id: emp })
-      expect(await borne('borne-valide',emp)).toMatchObject({ ok: true, systeme: 'ancien', enterprise_id: ent, employee_id: emp })
+      const ancienSalarie = await salarie('salarie-valide')
+      const ancienBorne = await borne('borne-valide',emp)
+      for (const lecture of [ancienSalarie, ancienBorne]) {
+        expect(lecture).toMatchObject({ ok: true, systeme: 'ancien', etat: 'inconnu', raison: 'pause_ancienne_non_historisee', enterprise_id: ent, employee_id: emp })
+        expect(lecture).not.toHaveProperty('debut')
+        expect(lecture).not.toHaveProperty('trouvee')
+      }
       expect(await salarie('invalide')).toEqual({ ok: false })
       expect(await borne('invalide',emp)).toEqual({ ok: false })
       expect(await borne('borne-valide',autre)).toEqual({ ok: false })
@@ -713,6 +718,25 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await db.query('update employees set is_active=false where id=$1', [emp])
     expect(await salarie('salarie-valide')).toEqual({ ok: false })
     expect(await borne('borne-valide',emp)).toEqual({ ok: false })
+  })
+  it('conserve la pause versionnée et marque inconnue une session ancienne sans historique de pause', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00' where id=$1", [modele])
+    await activer(); await reprise()
+    const sansTransaction = path => readFileSync(path, 'utf8').replace(/^begin;$/m, '').replace(/^commit;$/m, '')
+    await db.exec(sansTransaction('supabase/migrations/20261217170550_mode_pause_entreprise_pointage.sql'))
+    await db.exec(sansTransaction('supabase/migrations/20261217171338_mode_pause_retrait_sans_repli.sql'))
+    await db.exec(sansTransaction('supabase/preparations/horaires/20261221220000_semaine_pause_garde_entreprise.sql'))
+    const lire = async instant => (await db.query('select encheck_semaine_pause_session_reponse($1,$2,$3) r', [ent,emp,instant])).rows[0].r
+    const veilleCoupure = (await db.query('select ($1::date-1)::text jour', [lundi])).rows[0].jour
+    await db.query("insert into attendances(enterprise_id,employee_id,check_time,check_type) values($1,$2,$3,'in')", [ent,emp,`${veilleCoupure}T22:00:00Z`])
+    expect(await lire(`${lundi}T01:00:00Z`)).toMatchObject({ ok: true, systeme: 'ancien', etat: 'inconnu', raison: 'pause_ancienne_non_historisee' })
+    await db.query('delete from attendances where employee_id=$1', [emp])
+    await db.query("insert into attendances(enterprise_id,employee_id,check_time,check_type) values($1,$2,$3,'in')", [ent,emp,`${mardi}T08:00:00Z`])
+    expect(await lire(`${mardi}T09:00:00Z`)).toMatchObject({ ok: true, systeme: 'versionne', etat: 'prevue', debut: '12:00', fin: '13:00', jour: mardi })
+    expect(await lire(`${mardi}T09:00:00Z`.replace('09:00','09:30'))).toMatchObject({ ok: true, systeme: 'versionne', etat: 'prevue' })
+    const droits = (await db.query("select has_function_privilege('anon','encheck_semaine_pause_session_reponse(uuid,uuid,timestamptz)','execute') a, has_function_privilege('authenticated','encheck_semaine_pause_session_reponse(uuid,uuid,timestamptz)','execute') b")).rows[0]
+    expect(droits).toEqual({ a: false, b: false })
   })
   it('lie le périmètre des réponses de session aux jetons salarié et borne validés', async () => {
     await init(); await activer(); await reprise()

@@ -495,3 +495,28 @@ clients dans la même transaction ; il faudra ensuite appliquer la garde
 `20261221220000` et ne rouvrir les droits qu'après validation coordonnée.
 L'équipe Pointage a été informée :
 [issue #111](https://github.com/Buta-ta/En-Check-App-Pointage/issues/111).
+
+## Consigne de recette et installation locale du moteur
+
+Le fondateur effectuera **lui-même tous les tests en production et sur tablette
+réelle, après la fin des travaux et leur fusion**. Ne pas lancer ces tests à sa
+place. Les tests locaux et CI peuvent continuer. Aucun test ni changement en
+production n'a été effectué depuis cette consigne.
+
+`assemblerSession.mjs` construit un candidat SQL transactionnel à partir des
+fichiers préparatoires du moteur : il n'active aucune entreprise, conserve le
+verrou `false`, installe les gardes d'anciennes écritures désactivées et ne
+réaccorde les droits des deux enveloppes qu'après leur garde. Ce candidat reste
+hors migrations déployables : le reste de l'intégration et la revue manquent.
+Les tests PGlite valident l'ordre d'installation, les droits, une lecture sous
+jetons simulés et le rollback complet en cas d'erreur ; ils ne prouvent pas la
+compatibilité du schéma, des droits ou de la concurrence en production.
+
+Dans le parcours versionné préparé, une session commencée avant la coupure
+renvoie désormais `systeme:'ancien'`, `etat:'inconnu'`,
+`raison:'pause_ancienne_non_historisee'` : les clients doivent traiter
+l'incertitude avant le type de source, sans second appel historique silencieux.
+Pour une entreprise non basculée, le parcours historique normal est inchangé.
+Ce choix évite une pause inventée mais ne reconstitue pas le passé. Les pauses
+versionnées connues restent transmises. Pointage informé :
+[issue #112](https://github.com/Buta-ta/En-Check-App-Pointage/issues/112).
