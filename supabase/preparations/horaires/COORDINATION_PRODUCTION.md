@@ -150,10 +150,13 @@ mensuel appelle `calculateOvertimePay` seulement si `totalOvertimeAllMinutes`
 est positif. En décompte légal, ce total contient les paliers ordinaires, pas
 les minutes de dimanche ou de férié. Si ce calcul est appelé avec
 `remunerationLegale.payable`, il retourne avant les lignes dimanche/férié. Un
-cas isolé simulant deux heures de dimanche et aucun palier ordinaire retourne
-zéro ligne et zéro montant. Cela ne démontre pas qu'un bulletin réel précis
-est erroné ; il faut auditer les bulletins concernés et valider la correction
-et le traitement sans double paiement avant de changer la paie existante.
+cas isolé simulant deux heures de dimanche et aucun palier ordinaire retournait
+zéro ligne et zéro montant. Un correctif dans cette branche ajoute séparément
+les lignes dimanche/férié à la voie légale, y compris sans palier ordinaire ;
+les tests couvrent un dimanche férié sans double paiement et le bulletin. Il
+n'est pas déployé et ne corrige pas la découpe des gardes de nuit aux frontières
+civiles. Cela ne démontre pas qu'un bulletin réel précis est erroné : auditer
+les bulletins concernés et valider la correction avant mise en production.
 
 Le calcul historique existant des retards reçoit désormais explicitement le
 fuseau de l'entreprise calculée, plutôt que de dépendre du fuseau global de la

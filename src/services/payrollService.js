@@ -1452,8 +1452,8 @@ class PayrollService {
     //     ajouterait les heures supplémentaires « au jour » aux heures légales
     //     déjà comptées — exactement le double paiement que ce round corrige.
     const legal = enCheckData?.remunerationLegale
-    if (legal && legal.payable && Array.isArray(legal.lignes) && legal.lignes.length > 0) {
-      const lignes = legal.lignes.map((l) => ({
+    if (legal && legal.payable) {
+      const lignes = (Array.isArray(legal.lignes) ? legal.lignes : []).map((l) => ({
         code: l.code,
         label: `${l.libelle} — ${l.heures} h × ${this.formatMoney(hourlyRate * (1 + l.taux / 100))}`,
         amount: Math.round(hourlyRate * l.equivalentHeures),
@@ -1466,15 +1466,29 @@ class PayrollService {
           article: l.article || legal.bareme?.article || null,
         },
       }))
+      // Le calcul légal exclut déjà dimanches et fériés de ses paliers
+      // ordinaires. Ils doivent donc être valorisés séparément, même si aucun
+      // palier ordinaire n'est atteint. getEmployeeEnCheckData attribue un
+      // dimanche férié au seul compteur férié pour éviter le double paiement.
+      for (const [code, label, minutes, rate] of [
+        ['overtime_sunday', 'Travail dimanche', enCheckData.sundayMinutes, tauxPayes.rate_sunday],
+        ['overtime_holiday', 'Travail jour férié', enCheckData.holidayMinutes, tauxPayes.rate_holiday],
+      ]) {
+        const heures = Number(minutes) / 60
+        if (Number.isFinite(heures) && heures > 0) {
+          lignes.push({
+            code,
+            label: `${label} (${Math.floor(heures)}h${Math.round((heures % 1) * 60).toString().padStart(2, '0')} × +${rate}%)`,
+            amount: Math.round(heures * hourlyRate * (1 + rate / 100)),
+            hours: heures,
+            rate,
+            source: 'encheck',
+            source_taux: origine,
+          })
+        }
+      }
+      // Jamais le calcul journalier en plus des paliers légaux.
       return { lines: lignes, totalPay: lignes.reduce((a, l) => a + l.amount, 0) }
-    }
-
-    //  ⚠️ Une période sans heure supplémentaire légale ne doit RIEN verser.
-    //     Sans ce retour, on tomberait dans le calcul au jour ci-dessous, qui
-    //     a encore ses minutes à zéro — mais un futur appelant qui les
-    //     remplirait ferait réapparaître un paiement qu'on vient d'écarter.
-    if (legal && legal.payable) {
-      return { lines: [], totalPay: 0 }
     }
 
     const rateNormal = tauxPayes.rate_normal / 100
@@ -1798,7 +1812,9 @@ class PayrollService {
           grossSalary += fixedBonus
         }
 
-        if (settings.include_overtime_in_payroll && enCheckData?.totalOvertimeAllMinutes > 0) {
+        const joursSpeciauxLegaux = enCheckData?.remunerationLegale?.payable &&
+          (enCheckData?.sundayMinutes > 0 || enCheckData?.holidayMinutes > 0)
+        if (settings.include_overtime_in_payroll && (enCheckData?.totalOvertimeAllMinutes > 0 || joursSpeciauxLegaux)) {
           /*  ⚖️ LE PAYS DE L'ENTREPRISE, POUR BORNER LES TAUX DANS LE BULLETIN. */
           const { lines, totalPay } = this.calculateOvertimePay(enCheckData, baseSalary, settings, overtimeSettings, enCheckData?.countryCode || null)
           earnings.push(...lines)
