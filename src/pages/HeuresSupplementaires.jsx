@@ -1,4 +1,4 @@
-import { messageMessager } from '../utils/messageMessager'
+import { messageMessager, cibleMessager, rejoindreListeMessager } from '../utils/messageMessager'
 import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import { OvertimeLoadingScreen } from '../components/OvertimeExperience'
 // ═══════════════════════════════════════════════════════════
@@ -1367,6 +1367,12 @@ export default function HeuresSupplementaires() {
         clignotement={clignotementVoyants}
         modeSignal={modeSignal}
         messageSignal={pointagesDisponibles === true ? messageMessager(notificationsVoyant, 'heures') : null}
+        cibleSignal={pointagesDisponibles === true ? cibleMessager(notificationsVoyant, 'heures', entrepriseActiveId) : null}
+        onConsulterSignal={(cible) => {
+          if (cible.path.split(/[?#]/)[0] !== '/heures-supplementaires') { navigate(cible.path); return }
+          if (cible.date) { setSelectedDate(cible.date); setViewMode('daily') }
+          rejoindreListeMessager('.ot-list, .ot-main')
+        }}
         cleSignal={JSON.stringify([admin?.id, entrepriseActiveId, 'heures', notificationsVoyant.filter(n => !n.read && notificationPointageOuHeures(n)).map(n => n.key).sort()])}
       />
       <AssistantSearchSlot />

@@ -1,3 +1,4 @@
+import { rejoindreListeMessager } from '../utils/messageMessager'
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
 // ═══════════════════════════════════════════════════════════
@@ -1865,7 +1866,11 @@ export default function Absences() {
             (27/11), et le conteneur propre des onglets — deux bordures, deux fonds et
             deux rayons économisés. */}
         <AbsencesChemise
-          voyant={voyantAbsences}
+          voyant={{ ...voyantAbsences, onConsulter: () => {
+            setActiveTab('demandes')
+            setRequestFilter('en_attente')
+            rejoindreListeMessager('.abs-demandes')
+          } }}
           titre="En-Check · ABSENCES & CONGÉS"
           sousTitre="Congés, maladies, formations et justificatifs"
           onglets={[

@@ -355,3 +355,48 @@ non déployée.
 Validation de livraison : le fondateur valide la mini-fiche A intégrée et
 autorise explicitement son déploiement le 15/10/2026. Le statut PR/Vercel fait
 foi pour la publication effective.
+
+
+### Masquer la mini-fiche au clic — 15/10/2026
+
+À la demande du fondateur, cliquer la mini-fiche la masque immédiatement,
+sans retirer le personnage ni déclencher son salut. Bouton natif également
+activable par Entrée/Espace, focus rendu au personnage. Le masquage reste
+local à cette apparition (pas de stockage ni marquage lu) et résiste aux
+remesures ; une nouvelle clé de notification réaffiche la fiche. Le salut
+au clic sur le personnage est conservé. Style A, cadres et commandes
+inchangés. Test DOM de disparition, focus, absence d'écriture et nouveau
+signal réussi. Correction locale, non déployée.
+
+
+### Précision du fondateur — consulter puis masquer (15/10/2026)
+
+Remplace le simple masquage demandé juste avant : le clic sur la mini-fiche
+ouvre la destination concernée puis masque la fiche. Le clic sur le personnage
+reste uniquement le salut. Absences ouvre « Demandes employés », en attente ;
+Planning ouvre « Demandes », en attente. Retards rejoint sa liste, efface la
+recherche et applique la date du résumé de retard quand elle est fournie.
+Pointages ouvre les alertes/la liste et retire les filtres masquants ; les
+destinations vers une autre page suivent le chemin réel de la notification.
+Heures supplémentaires rejoint la liste des heures ou Pointages selon la
+notification source. Le périmètre entreprise est conservé vers Pointages.
+
+La cible vient d'une vraie notification non lue qui justifie le texte affiché.
+Une notification agrégée ouvre une liste, jamais une fiche individuelle inventée.
+Pas de date déduite de l'horodatage d'envoi : seulement une date explicitement
+fournie ou celle de la clé du résumé journalier. Sans date, la période
+courante reste celle affichée. Les onglets internes sont ouverts dans la page
+existante ; aucune seconde route de traitement métier n'est créée.
+
+Le masquage d'interface est conservé en mémoire bornée dans cet onglet du
+navigateur, par compte/entreprise/clé réelle de notification, y compris après
+changement de page. Aucun stockage persistant, aucun marquage lu, aucune
+suppression de notification. Une nouvelle clé permet une nouvelle fiche.
+La destination reçoit le focus et défile à l'écran pour les raccourcis internes.
+Le style A et les cadres sont inchangés. Correction locale, non déployée ;
+tests du composant, des vraies callbacks de pages et de la sélection de cible
+ajoutés. Pas de recette authentifiée ni de nouvelle recette visuelle complète.
+
+Livraison : déploiement explicitement demandé par le fondateur le 15/10/2026.
+66 tests ciblés et build réussis ; porte ESLint sans erreur. Le statut de la
+PR et du déploiement fait foi pour la publication effective.

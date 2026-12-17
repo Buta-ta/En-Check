@@ -1,3 +1,4 @@
+import { rejoindreListeMessager } from '../utils/messageMessager'
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import VoyantCloche from '../components/VoyantCloche'
 import { classesVoyant } from '../utils/voyantCloche'
@@ -340,7 +341,13 @@ export default function Retards() {
             le motif ne se voit qu'en lisière (décision du 25/11). Le cadre ne
             porte aucun mot et ne boit aucun clic (D-004). */}
         <div className={`rt-cadre ${classesVoyant(voyantRetards)}`}>
-          <VoyantCloche {...voyantRetards} surface=".rt-planche" />
+          <VoyantCloche {...voyantRetards} surface=".rt-planche" onConsulter={(cible) => {
+            setSearch('')
+            if (cible.date && (cible.date !== selectedDate || viewMode !== 'jour')) {
+              changeContext(() => { setSelectedDate(cible.date); setViewMode('jour') })
+            }
+            rejoindreListeMessager('.rt-main')
+          }} />
           <PageCulturalBand pathname="/retards" placement="cadre" />
           <div className="rt-planche">
             <div className="rt-bandeau-ligne">
