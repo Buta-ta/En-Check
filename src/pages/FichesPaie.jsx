@@ -560,14 +560,12 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   // ═══════════════════════════════════════════════════════════
   // GÉNÉRATION PREVIEW
   // ═══════════════════════════════════════════════════════════
-
   const handleTryGenerate = () => {
     if (calculationLock.current || deliveryLock.current) return
     if (!enterpriseId || !periodStart || !periodEnd || periodStart > periodEnd) { toast.error('Choisissez une période valide'); return }
     if (preCheckResults.blockers.length > 0) setShowGenerateConfirm(true)
     else handleGeneratePreview()
   }
-
   const handleGeneratePreview = async () => {
     if (calculationLock.current || deliveryLock.current) return
     setShowGenerateConfirm(false)
@@ -577,8 +575,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     setLoadingPreview(true)
     const sendAutomatically = autoSendAfterCalculation
     const request = ++generationRequest.current
-    // Une nouvelle tentative invalide l'aperçu précédent, même en cas d'échec :
-    // il ne doit pas rester publiable comme résultat de cette tentative.
+    // Invalider l'ancien aperçu même si la nouvelle génération échoue.
     setPreviewRows([])
     setTaxConfirmation(null)
     try {
@@ -590,14 +587,12 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       const persistedSettings = await PayrollService.getPayrollSettings(enterpriseId)
       const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
       const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
-
       //  ⚖️ ROUNDS 192-193 — le taux et son historique, lus UNE fois pour le lot.
       const { taux: tauxHC, historique: historiqueHC } = await contexteHC({
         //  ⚠️ clé FRANÇAISE du service sur variable ANGLAISE de la page — le 192
         //  écrivait `entrepriseId` nu : variable inexistante, la paie levait.
         entrepriseId: enterpriseId, debut: periodStart, fin: periodEnd,
       })
-
       const rows = await Promise.all(
         sourceData.employees.map(async (emp) => {
           const profile = profiles.find(p => p.employee_id === emp.id) || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }

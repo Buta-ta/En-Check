@@ -719,3 +719,10 @@ bascule concurrente. Ces contrôles ne permettent pas d'activer les pilotes :
 la reprise après bascule réelle, la réconciliation des files et appareils, la
 valorisation complète et le contrat serveur restent à construire et valider.
 Le verrou de session reste fermé.
+
+La suite locale complète de ce durcissement a exécuté 7 358 tests réussis,
+un échec attendu juridique et deux échecs sur la limite de 2 000 lignes de
+`FichesPaie.jsx`, dépassée de quatre lignes. Les lignes superflues ont été
+retirées sans changer la logique ; les deux fichiers en échec et les nouveaux
+tests de lecture ont ensuite réussi ensemble (37 tests). La suite complète n'a
+pas été relancée après ce correctif ; vérifier la CI de la tête finale.
