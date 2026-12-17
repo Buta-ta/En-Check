@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ModaleSemaine from './ModaleSemaine'
 import { semaineVide } from './semaine'
-import { chargerEditeurSemaine, enregistrerSemaine } from '../../../../supabase/preparations/horaires/editeurSemaine'
+import { chargerEditeurSemaine, enregistrerSemaine, utiliserSemaineGenerale } from '../../../../supabase/preparations/horaires/editeurSemaine'
 
 function convertirJours(jours) {
   return jours.map(j => ({ ...j, debut: j.debut ?? '', fin: j.fin ?? '', pauseDebut: j.pauseDebut ?? '', pauseFin: j.pauseFin ?? '' }))
@@ -47,9 +47,11 @@ export default function ModaleSemaineConnectee({ client, enterpriseId, employeeI
     </section>
   </div>
 
-  const sauvegarder = async ({ effet, jours }) => {
+  const sauvegarder = async ({ effet, jours }, general = false) => {
     const cycle = courant.current
-    await enregistrerSemaine(client, { enterpriseId, employeeId, effet, jours, version: etat.resultat.version?.id ?? null })
+    const donnees = { enterpriseId, employeeId, effet, jours, version: etat.resultat.version?.id ?? null }
+    if (general) await utiliserSemaineGenerale(client, donnees)
+    else await enregistrerSemaine(client, donnees)
     if (!cycle?.actif) return
     // Une notification qui échoue ne doit pas faire croire que l'écriture a
     // échoué, ni encourager une deuxième sauvegarde de la même décision.
@@ -62,5 +64,6 @@ export default function ModaleSemaineConnectee({ client, enterpriseId, employeeI
     titre={employeeId ? 'Semaine du collaborateur' : 'Semaine générale'}
     initialSemaine={etat.initiale} dateMinimale={etat.resultat.dateMinimale}
     onClose={onClose} onSave={sauvegarder}
+    onUseGeneral={employeeId ? donnees => sauvegarder(donnees, true) : undefined}
   />
 }

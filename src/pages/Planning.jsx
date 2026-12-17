@@ -2557,7 +2557,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     actif: semaineVersionneeInterne && etatBadgesTransition?.cle === cleBadgesTransition && etatBadgesTransition?.etat === 'disponible',
     generation: etatBadgesTransition,
   });
-  useEffect(() => { setSemaineVersionneeCible(null); }, [selectedEntreprise]);
+  useEffect(() => { setSemaineVersionneeCible(null); setApercuSemaineOuvert(false); }, [selectedEntreprise]);
   useEffect(() => {
     if (semaineVersionneeCible?.employeeId && !personnesTransition.some(p => p.id === semaineVersionneeCible.employeeId && p.enterprise_id === semaineVersionneeCible.enterpriseId)) setSemaineVersionneeCible(null);
   }, [semaineVersionneeCible, personnesTransition]);
@@ -3854,7 +3854,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           <button type="button" onClick={publishedPayslips.refresh} disabled={publishedPayslips.loading}>Actualiser les fiches</button>
         </div>
 
-        {!semaineVersionneeInterne && <div className="sk-payslip-status">
+        {!semaineVersionneeInterne && entrepriseDuRail?.module_planning === true && <div className="sk-payslip-status">
           <span>Découvrez la nouvelle semaine personnalisable : aperçu sans enregistrement.</span>
           <button type="button" onClick={() => setApercuSemaineOuvert(true)}>Voir la nouvelle modale</button>
         </div>}
@@ -3906,7 +3906,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                 <Users size={13} />
                 Gérer les équipes
               </button>
-              {semaineVersionneeInterne && (entrepriseActive?.id || (admin?.role !== 'super_admin' && admin?.enterprise_id)) && <button
+              {semaineVersionneeInterne && entrepriseDuRail?.module_planning === true && (entrepriseActive?.id || (admin?.role !== 'super_admin' && admin?.enterprise_id)) && <button
                 type="button"
                 className="sk-dock-add-btn"
                 onClick={() => setSemaineVersionneeCible({ enterpriseId: entrepriseActive?.id || admin.enterprise_id, employeeId: null })}
@@ -6107,7 +6107,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         )}
       </main>
 
-      {apercuSemaineOuvert && <ModaleSemaine
+      {apercuSemaineOuvert && entrepriseDuRail?.module_planning === true && <ModaleSemaine
         titre="Aperçu de la semaine personnalisable"
         sousTitre="Vous pouvez essayer les champs ; rien ne sera sauvegardé."
         initialSemaine={semaineVide()}
@@ -6118,6 +6118,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       <ModaleModelePlanning showModal={showModal} setShowModal={setShowModal} editingPlanning={editingPlanning} formData={formData} setFormData={setFormData} admin={admin} entreprises={entreprises} joursSemaine={joursSemaine} toggleJour={toggleJour} confirmDelete={confirmDelete} handleSave={handleSave} />
 
       {semaineVersionneeInterne && semaineVersionneeCible &&
+        entreprises.some(e => e.id === semaineVersionneeCible.enterpriseId && e.module_planning === true) &&
         (selectedEntreprise === 'all' || selectedEntreprise === semaineVersionneeCible.enterpriseId) &&
         (!semaineVersionneeCible.employeeId || personnesTransition.some(p => p.id === semaineVersionneeCible.employeeId && p.enterprise_id === semaineVersionneeCible.enterpriseId)) &&
         (semaineVersionneeCible.jour ? <ModaleExceptionConnectee

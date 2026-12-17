@@ -49,7 +49,7 @@ beforeAll(async () => {
     create table work_schedules(id uuid primary key, enterprise_id uuid, is_active boolean, is_default boolean, valide_du date, valide_au date, start_time time, end_time time, work_days integer[], has_break boolean, break_start time, break_end time, bascule time, late_tolerance_minutes integer);
     create table employee_schedules(employee_id uuid primary key, schedule_id uuid, is_active boolean, use_custom_hours boolean, custom_start_time time, custom_end_time time, custom_work_days integer[], custom_has_break boolean, custom_break_start time, custom_break_end time, custom_bascule time);
     create function current_admin_id() returns uuid language sql stable as $$ select nullif(current_setting('test.acteur',true),'')::uuid $$;
-    create function encheck_fiche_planning_autorise(p_enterprise uuid,p_action text) returns boolean language sql stable as $$ select p_enterprise='${ent}'::uuid and current_setting('test.permission',true)='oui' $$;
+    create function encheck_fiche_planning_autorise(p_enterprise uuid,p_action text) returns boolean language sql stable as $$ select p_enterprise='${ent}'::uuid and current_setting('test.permission',true)='oui' and exists(select 1 from enterprises e where e.id=p_enterprise and e.module_planning is true) $$;
     create function encheck_employe_profil(t text) returns jsonb language sql stable as $$ select case when t='salarie-valide' then jsonb_build_object('ok',true,'employee',jsonb_build_object('id','${emp}','enterprise_id','${ent}')) else jsonb_build_object('ok',false) end $$;
     create function encheck_borne_scope(t text) returns jsonb language sql stable as $$ select case when t='borne-valide' then jsonb_build_object('ok',true,'enterprise_id','${ent}') else jsonb_build_object('ok',false) end $$;
     create function encheck_pause_prevue(uuid,uuid,date) returns jsonb language plpgsql stable as $$
@@ -75,6 +75,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/preparations/horaires/20261221200000_semaine_pause_ancienne_observation.sql','utf8'))
   await db.exec(readFileSync('supabase/preparations/horaires/20261221210000_semaine_observation_jetons.sql','utf8'))
   await db.exec(readFileSync('supabase/migrations/20261217220000_semaine_conserver_parametres.sql','utf8'))
+  await db.exec(readFileSync('supabase/migrations/20261217230000_semaine_retour_general.sql','utf8'))
   const result = await db.query("select (current_date + (15-extract(isodow from current_date)::int))::text as lundi, (current_date + (16-extract(isodow from current_date)::int))::text as mardi, (current_date - 1)::text as veille")
   ;({ lundi, mardi, veille } = result.rows[0])
 })
@@ -365,6 +366,35 @@ describe('prototype isolé de semaine versionnée', () => {
     expect(apres.version).toMatchObject({ effet: lundi, mode: 'personnel', jours: semaine() })
     expect(await resoudre(lundi)).toMatchObject({ etat: 'connu', horaire: { debut: '08:00' } })
     expect(await resoudre(veille)).toEqual({ etat: 'inconnu' })
+  })
+  it('revient au planning général seulement si un horaire général existe et que la version est à jour', async () => {
+    const personnelle = await ecrire(ent,emp,lundi,'semaine','personnel',semaine())
+    const reprendre = attendu => db.query('select encheck_semaine_reprendre_general($1,$2,$3,$4) id',[ent,emp,mardi,attendu])
+    await db.exec('savepoint sans_general')
+    await expect(reprendre(personnelle.rows[0].id)).rejects.toThrow(/Aucun horaire général/)
+    await db.exec('rollback to savepoint sans_general; release savepoint sans_general')
+    await ecrire(ent,null,lundi,'semaine','general',semaine())
+    await db.exec('savepoint version_perimee')
+    await expect(reprendre('99999')).rejects.toThrow(/changé/)
+    await db.exec('rollback to savepoint version_perimee; release savepoint version_perimee')
+    await reprendre(personnelle.rows[0].id)
+    expect(await resoudre(lundi)).toMatchObject({ source: 'personnel' })
+    expect(await resoudre(mardi)).toMatchObject({ source: 'general' })
+    const droits = (await db.query("select has_function_privilege('anon','encheck_semaine_reprendre_general(uuid,uuid,date,bigint)','execute') a, has_function_privilege('authenticated','encheck_semaine_reprendre_general(uuid,uuid,date,bigint)','execute') b")).rows[0]
+    expect(droits).toEqual({ a: false, b: false })
+  })
+  it('refuse le retour au général si le module ou les droits Planning sont absents', async () => {
+    const personnelle = await ecrire(ent,emp,lundi,'semaine','personnel',semaine())
+    await ecrire(ent,null,lundi,'semaine','general',semaine())
+    const reprendre = () => db.query('select encheck_semaine_reprendre_general($1,$2,$3,$4)',[ent,emp,mardi,personnelle.rows[0].id])
+    await db.query('update enterprises set module_planning=false where id=$1',[ent])
+    await db.exec('savepoint module_ferme')
+    await expect(reprendre()).rejects.toThrow(/Planning indisponible/)
+    await db.exec('rollback to savepoint module_ferme; release savepoint module_ferme')
+    await db.query('update enterprises set module_planning=true where id=$1',[ent])
+    await db.exec("select set_config('test.permission','non',true); savepoint droit_refuse")
+    await expect(reprendre()).rejects.toThrow(/Planning indisponible/)
+    await db.exec('rollback to savepoint droit_refuse; release savepoint droit_refuse')
   })
   it('ne donne aucun accès client aux prototypes', async () => {
     const { rows: [r] } = await db.query("select has_function_privilege('authenticated','encheck_semaine_prototype_ecrire(uuid,uuid,date,text,text,jsonb,bigint,uuid)','execute') a, has_function_privilege('anon','encheck_semaine_prototype_resoudre(uuid,uuid,date)','execute') b")

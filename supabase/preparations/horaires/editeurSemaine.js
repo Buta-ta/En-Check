@@ -74,6 +74,14 @@ export async function annulerException(client, { enterpriseId, employeeId, jour,
   if (data == null) throw new Error('Planning indisponible')
 }
 
+export async function utiliserSemaineGenerale(client, { enterpriseId, employeeId, effet, version }) {
+  if (!enterpriseId || !employeeId || !dateValide(effet) || (version !== null && !versionValide(version))) throw new Error('Planning indisponible')
+  const data = await appel(client, 'encheck_semaine_reprendre_general', {
+    p_enterprise: enterpriseId, p_employee: employeeId, p_effet: effet, p_attendu: version,
+  })
+  if (data == null) throw new Error('Planning indisponible')
+}
+
 export async function enregistrerSemaine(client, { enterpriseId, employeeId = null, effet, jours, version }) {
   if (!enterpriseId || (employeeId !== null && !employeeId) || !dateValide(effet) || (version !== null && !versionValide(version))) throw new Error('Planning indisponible')
   const resultat = preparerSemaine(jours)
