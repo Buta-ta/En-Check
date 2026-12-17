@@ -369,3 +369,31 @@ Attention pilote : les deux entreprises Planning actives ont également les
 modules heures supplémentaires et fiches de paie actifs. Le pilote sans ces
 modules ne peut donc pas être obtenu en les coupant sans affecter leurs usages :
 il faut une entreprise de test ou un garde-fou plus fin pour le pilote.
+
+## Entreprises désignées pour la recette
+
+Le fondateur a choisi **EN-NOUS** et **Pharmacie Blanche Gomes**. Contrôles en
+lecture seule, sans modification de données ni activation du prototype :
+
+- EN-NOUS est active, Planning / heures supplémentaires / fiches de paie
+  sont actifs ; 2 salariés actifs, 1 horaire actif. Ne pas couper les modules
+  existants pour obtenir artificiellement un pilote « sans heures sup ».
+  Lecture privée actuelle : 2 pauses prévues sur 2 salariés, les 2 créneaux
+  concordent avec la RPC historique. Cela ne vérifie pas le passé.
+- Pharmacie Blanche Gomes est active mais Planning est **désactivé** et aucun
+  horaire actif n'est présent ; 6 salariés actifs. Les modules heures
+  supplémentaires et fiches de paie sont également désactivés. Le lecteur
+  strict renvoie 1 pause prévue concordante et 5 états inconnus parce qu'aucun
+  modèle par défaut n'est disponible. Ces inconnus ne sont pas des absences de
+  pause. Pour une recette active, il faudra préparer Planning et des horaires
+  de test ; d'ici là, tester explicitement le mode module désactivé.
+- Les deux entreprises ont des pointages existants : ne pas injecter de badges
+  fictifs dans leur historique opérationnel ni les supprimer pour la recette.
+  Prévoir un salarié de test identifiable et isolé ou un autre mécanisme
+  réversible avant des essais d'écriture. Aucun salarié ou badge n'a été créé.
+- L'équipe Pointage a été informée via [issue #108](https://github.com/Buta-ta/En-Check-App-Pointage/issues/108).
+  Les issues #106 et #107 portent les scénarios et la pause ancienne.
+
+Les prototypes SQL restent privés et la semaine personnalisable n'est activée
+pour aucune des deux entreprises. Les données chiffrées ci-dessus sont une
+photographie, à recontrôler au moment du déploiement.
