@@ -1,3 +1,4 @@
+import { messageMessager } from '../utils/messageMessager'
 import useNotifications, { notificationPointageOuHeures, typeAlerteInconnu } from './useNotifications'
 import useClignotementVoyants from './useClignotementVoyants'
 
@@ -38,6 +39,7 @@ export default function useVoyantCloche(admin, entrepriseId, domaine, autorise =
   return {
     etat: disponible === true ? (nonLus > 0 ? 'rouge' : 'vert') : 'neutre',
     clignote: actif, mode, domaine,
+    message: disponible === true ? messageMessager(source.notifications, domaine) : null,
     cleSignal: JSON.stringify([admin?.id, id, domaine, clesNonLues]),
   }
 }

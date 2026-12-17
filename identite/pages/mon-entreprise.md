@@ -125,3 +125,51 @@
   `docs/captures/messager-cadres/recette.json` après vérification. Aucun
   déploiement n'avait été effectué lors de la recette locale. Le fondateur
   valide ensuite l'intégration et autorise sa publication le 15/10/2026.
+
+
+### Correction du messager — textes précis et salut (15/10/2026)
+
+- Le fondateur rappelle que le texte doit décrire la notification réelle :
+  absence en attente de réponse, modification de planning, retard signalé,
+  heures supplémentaires à vérifier ou anomalie de pointage à consulter.
+  Aucun texte générique de remplacement. Le type est vérifié parmi les lignes
+  non lues de la cloche ; une anomalie seule ne devient pas une alerte d'heures
+  supplémentaires. La disponibilité des sources reste nécessaire.
+- Remplace le seuil de texte 220 × 80 px : format horizontal 252 × 64 px ou
+  232 × 44 px. Dans Retards, priorité au format compact 232 × 44 px. Cadres,
+  marges, motifs, double feutre et commandes inchangés ; masquage conservé
+  si la place manque, sans débordement ni chevauchement.
+- Remplace le caractère entièrement non interactif : seul le personnage
+  devient un bouton natif « Saluer le messager », activable au clic, Entrée
+  et Espace. La zone du texte n'intercepte pas les clics.
+- À l'activation, disparition de l'enveloppe et de la lettre, salut du bras
+  pendant 1,8 s puis repos sans lettre. Le texte reste présent. Aucun panneau
+  de cloche ouvert, aucune lecture de notification enregistrée. Un nouveau
+  signal remonte le personnage dans son état initial avec lettre.
+- Mouvement réduit ou onglet caché : état final fixe, lettre retirée après
+  activation, sans animation. L'illustration reste le rig raster/SVG approuvé ;
+  aucune nouvelle pose générée et aucune modification du visage.
+- Recette Retards sur vrais composants/CSS à cinq largeurs, clair/sombre,
+  données fictives : `docs/captures/messager-salut/recette.json`. Pas de
+  recette authentifiée ni de déploiement pour cette correction locale.
+
+
+### Présentation choisie — mini-fiche courrier A (15/10/2026)
+
+Après rejet du texte brut, deux maquettes sont montrées dans le cadre Retards
+existant ; le fondateur choisit explicitement A. La mini-fiche utilise un papier
+ivoire, une enveloppe décorative, « À consulter », le message précis et un double
+feutre terre discret. Même papier lisible en clair et sombre. Composant partagé
+par les cinq pages, aucun changement aux cadres.
+
+La fiche et ses ombres dures restent dans l'emplacement mesuré : 4 px réservés
+à droite et en bas, sans rognage ni place ajoutée au cadre. Retards garde le
+format compact. Le salut au clic reste inchangé, sans marquer de notification
+comme lue. Résultat : `docs/captures/messager-courrier/` (captures clair/sombre,
+mesures navigateur). 58 tests ciblés et build réussis ; contrôle charte global
+C1/C9/C10 toujours non conforme avec compteurs inchangés. Correction locale,
+non déployée.
+
+Validation de livraison : le fondateur valide la mini-fiche A intégrée et
+autorise explicitement son déploiement le 15/10/2026. Le statut PR/Vercel fait
+foi pour la publication effective.

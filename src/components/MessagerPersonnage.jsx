@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import EnCheckBrandMark from './EnCheckBrandMark'
 import pieces from './messagerPieces.json'
-import { DUREE_MESSAGER, poserMessager, reserverSequence } from '../utils/animerMessager'
+import { DUREE_MESSAGER, poserMessager, reserverSequence, poserSalut, DUREE_SALUT } from '../utils/animerMessager'
 
 const base = `${import.meta.env.BASE_URL}illustrations/messager-encheck/`
 let chargement
@@ -17,30 +17,32 @@ function charger() {
 function Piece({ nom }) {
   return <image {...pieces[nom]} href={`${base}${nom}.webp`} />
 }
-export default function MessagerPersonnage({ cleSignal }) {
+export default function MessagerPersonnage({ cleSignal, salutation = 0 }) {
   const scene = useRef(null)
   useEffect(() => {
     const svg = scene.current
     let annule = false, frame = null
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    const figer = () => { if (frame !== null) cancelAnimationFrame(frame); frame = null; poserMessager(svg, DUREE_MESSAGER) }
+    const duree = salutation ? DUREE_SALUT : DUREE_MESSAGER
+    const poser = salutation ? poserSalut : poserMessager
+    const figer = () => { if (frame !== null) cancelAnimationFrame(frame); frame = null; poser(svg, duree) }
     const preference = () => { if (media?.matches) figer() }
     const visibilite = () => { if (document.hidden) figer() }
     media?.addEventListener('change', preference)
     document.addEventListener('visibilitychange', visibilite)
     charger().then(() => {
       if (annule) return
-      const animer = !media?.matches && !document.hidden && reserverSequence(cleSignal)
-      poserMessager(svg, animer ? 0 : DUREE_MESSAGER)
+      const animer = !media?.matches && !document.hidden && (salutation > 0 || reserverSequence(cleSignal))
+      poser(svg, animer ? 0 : duree)
       svg.dataset.pret = 'oui'
       if (!animer) return
       let debut
       const avancer = now => {
         if (annule) return
         debut ??= now
-        const t = Math.min(now - debut, DUREE_MESSAGER)
-        poserMessager(svg, t)
-        if (t < DUREE_MESSAGER) frame = requestAnimationFrame(avancer)
+        const t = Math.min(now - debut, duree)
+        poser(svg, t)
+        if (t < duree) frame = requestAnimationFrame(avancer)
         else frame = null
       }
       frame = requestAnimationFrame(avancer)
@@ -51,7 +53,7 @@ export default function MessagerPersonnage({ cleSignal }) {
       media?.removeEventListener('change', preference)
       document.removeEventListener('visibilitychange', visibilite)
     }
-  }, [cleSignal])
+  }, [cleSignal, salutation])
   return (
     <svg ref={scene} className="messager-personnage-svg" viewBox="80 -20 800 1310" fill="none" aria-hidden="true" focusable="false">
       <g data-piece="corps">

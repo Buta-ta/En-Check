@@ -38,7 +38,7 @@ export default function PreferenceVoyantsModal({ adminId, onClose }) {
               <button key={valeur} type="button" aria-pressed={mode === valeur} onClick={() => modifierMode(valeur)}>{libelle}</button>
             ))}
           </div>
-          <p>Le messager apparaît uniquement pour un message non lu et si une zone vide suffisante existe. Sinon, la cloche reste disponible. Sans animation, les couleurs du voyant restent fixes.</p>
+          <p>Le messager apparaît uniquement pour un message non lu et si une zone vide suffisante existe. Un clic sur le personnage retire la lettre et le fait saluer, sans marquer le message comme lu. Sinon, la cloche reste disponible. Sans animation, les couleurs du voyant restent fixes.</p>
         </div>
         <p className="me-voyants-note">Ce choix personnel est enregistré pour votre compte dans ce navigateur. La réduction du mouvement de votre appareil reste prioritaire.</p>
         {erreur && <p className="me-voyants-erreur" role="alert">Enregistrement impossible dans ce navigateur. Réessayez après avoir autorisé le stockage.</p>}

@@ -1,0 +1,96 @@
+{
+  "scope": "Retards — vrais composants et CSS, données fictives, pas de session authentifiée",
+  "results": [
+    {
+      "width": 1440,
+      "dark": true,
+      "unchanged": true,
+      "textVisible": true,
+      "characterVisible": true,
+      "noOverlap": true
+    },
+    {
+      "width": 1440,
+      "dark": false,
+      "unchanged": true,
+      "textVisible": true,
+      "characterVisible": true,
+      "noOverlap": true
+    },
+    {
+      "width": 1100,
+      "dark": true,
+      "unchanged": true,
+      "textVisible": true,
+      "characterVisible": true,
+      "noOverlap": true
+    },
+    {
+      "width": 1100,
+      "dark": false,
+      "unchanged": true,
+      "textVisible": true,
+      "characterVisible": true,
+      "noOverlap": true
+    },
+    {
+      "width": 768,
+      "dark": true,
+      "unchanged": true,
+      "textVisible": true,
+      "characterVisible": true,
+      "noOverlap": true
+    },
+    {
+      "width": 768,
+      "dark": false,
+      "unchanged": true,
+      "textVisible": true,
+      "characterVisible": true,
+      "noOverlap": true
+    },
+    {
+      "width": 390,
+      "dark": true,
+      "unchanged": true,
+      "textVisible": false,
+      "characterVisible": true,
+      "noOverlap": true
+    },
+    {
+      "width": 390,
+      "dark": false,
+      "unchanged": true,
+      "textVisible": false,
+      "characterVisible": true,
+      "noOverlap": true
+    },
+    {
+      "width": 320,
+      "dark": true,
+      "unchanged": true,
+      "textVisible": false,
+      "characterVisible": false,
+      "noOverlap": true
+    },
+    {
+      "width": 320,
+      "dark": false,
+      "unchanged": true,
+      "textVisible": false,
+      "characterVisible": false,
+      "noOverlap": true
+    }
+  ],
+  "click": {
+    "envelopeHidden": true,
+    "waveObserved": true,
+    "finite": true,
+    "keyboardEnter": true,
+    "keyboardSpace": true,
+    "reducedMotion": true,
+    "noDialog": true,
+    "noLocalStorageWrite": true
+  },
+  "errors": []
+}

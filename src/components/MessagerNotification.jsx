@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Mail } from 'lucide-react'
 import { mesurerEspaceMessager } from '../utils/espaceMessager'
 import './MessagerNotification.css'
 const Personnage = lazy(() => import('./MessagerPersonnage').catch(() => ({ default: () => null })))
 
 // This marker is absolutely positioned and has no layout dimensions. The
 // portal uses an ALREADY positioned paper surface, never the woven border.
-export default function MessagerNotification({ cleSignal, surface }) {
+export default function MessagerNotification({ cleSignal, surface, message, domaine }) {
+  const [salutation, setSalutation] = useState(0)
   const marqueur = useRef(null)
   const [placement, setPlacement] = useState(null)
   useEffect(() => {
@@ -17,7 +19,7 @@ export default function MessagerNotification({ cleSignal, surface }) {
     const mesurer = () => {
       frame = null
       if (termine) return
-      const espace = mesurerEspaceMessager(host)
+      const espace = mesurerEspaceMessager(host, { avecTexte: !!message, compact: domaine === 'retards' })
       setPlacement(previous => {
         if (!espace) return previous === null ? previous : null
         const next = { host, ...espace }
@@ -40,13 +42,18 @@ export default function MessagerNotification({ cleSignal, surface }) {
       window.removeEventListener('resize', programmer)
       window.removeEventListener('scroll', programmer, true)
     }
-  }, [surface])
+  }, [surface, message, domaine])
   return <>
     <span ref={marqueur} className="voyant-annonce" aria-hidden="true" />
     {placement && createPortal(
-      <div data-messager-notification="" className="messager-notification" aria-hidden="true" style={{ left: placement.left, top: placement.top, width: placement.width, height: placement.height }}>
-        <div className="messager-notification-dessin"><Suspense fallback={null}><Personnage cleSignal={cleSignal} /></Suspense></div>
-        {placement.texte && <span className="messager-notification-texte">Un message non lu.<br />À consulter dans la cloche.</span>}
+      <div data-messager-notification="" className={`messager-notification${domaine === 'retards' ? ' messager-notification--compact' : ''}`} style={{ left: placement.left, top: placement.top, width: placement.width, height: placement.height }}>
+        <button type="button" className="messager-notification-dessin" aria-label="Saluer le messager" onClick={() => setSalutation(n => n + 1)}>
+          <Suspense fallback={null}><Personnage cleSignal={cleSignal} salutation={salutation} /></Suspense>
+        </button>
+        {placement.texte && message && <span className="messager-notification-texte">
+          <span className="messager-notification-surtitre"><Mail size={9} aria-hidden="true" />À consulter</span>
+          <span className="messager-notification-corps">{message}</span>
+        </span>}
       </div>, placement.host)}
   </>
 }

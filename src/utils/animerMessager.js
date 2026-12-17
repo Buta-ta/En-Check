@@ -37,3 +37,13 @@ export function reserverSequence(cle) {
   if (jouees.size > 256) jouees.delete(jouees.values().next().value)
   return true
 }
+
+export const DUREE_SALUT = 1800
+export function poserSalut(svg, t) {
+  poserMessager(svg, DUREE_MESSAGER)
+  const enveloppe = svg.querySelector('[data-piece="enveloppe"]')
+  if (enveloppe) enveloppe.style.opacity = '0'
+  const lever = ease(t / 220) * (1 - ease((t - 1400) / 400))
+  const vague = Math.sin(Math.max(0, t - 220) / 118 * Math.PI) * 12 * lever
+  svg.querySelector('[data-piece="avant-bras"]')?.setAttribute('transform', `rotate(${-140 * lever + vague} 519 505)`)
+}
