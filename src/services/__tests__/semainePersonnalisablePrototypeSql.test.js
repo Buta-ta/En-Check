@@ -498,7 +498,8 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(__internal.computeExpectedForDay(mardi, contexte.plansParJour[mardi])).toBe(7 * 3600)
     const cellule = horaireCelluleTransition({ employee: { id: emp, enterprise_id: ent }, date: mardi, modeles: [] }, lecture.jours[mardi])
     expect(cellule).toMatchObject({ etat: 'horaire', shift: { start_time: '22:00', end_time: '06:00' } })
-    const pauseLue = await pause()
+    const pauseLue = (await db.query("select encheck_semaine_pause_session_identifiee($1,$2,($3::date+time '05:00') at time zone 'UTC') r", [ent,emp,mercredi])).rows[0].r
+    expect(pauseLue).toMatchObject({ ok: true, enterprise_id: ent, employee_id: emp, jour: mardi })
     expect(pauseLue.revision_horaire).toEqual(lecture.jours[mardi].horaire.revision)
     expect(pauseLue.revision_parametres).toEqual(lecture.jours[mardi].parametres.revision)
     expect(cellule.shift.revision).toEqual(pauseLue.revision_horaire)
@@ -528,6 +529,21 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     const droits = await db.query(`select
       has_function_privilege('anon','encheck_semaine_pause_session_salarie(text)','execute') a,
       has_function_privilege('authenticated','encheck_semaine_pause_session_borne(text,uuid)','execute') b`)
+    expect(droits.rows[0]).toEqual({ a: false, b: false })
+  })
+  it('lie le périmètre des réponses de session aux jetons salarié et borne validés', async () => {
+    await init(); await activer(); await reprise()
+    const salarie = async jeton => (await db.query('select encheck_semaine_pause_session_salarie($1) r', [jeton])).rows[0].r
+    const borne = async (jeton, personne) => (await db.query('select encheck_semaine_pause_session_borne($1,$2) r', [jeton,personne])).rows[0].r
+    expect(await salarie('salarie-valide')).toEqual({ ok: true, etat: 'inconnu', raison: 'session_indisponible', enterprise_id: ent, employee_id: emp })
+    expect(await borne('borne-valide', emp)).toEqual({ ok: true, etat: 'inconnu', raison: 'session_indisponible', enterprise_id: ent, employee_id: emp })
+    expect(await salarie('invalide')).toEqual({ ok: false })
+    expect(await borne('invalide', emp)).toEqual({ ok: false })
+    expect(await borne('borne-valide', autre)).toEqual({ ok: false })
+    await db.query('update employees set is_active=false where id=$1', [emp])
+    expect(await salarie('salarie-valide')).toEqual({ ok: false })
+    expect(await borne('borne-valide', emp)).toEqual({ ok: false })
+    const droits = await db.query("select has_function_privilege('anon','encheck_semaine_pause_session_identifiee(uuid,uuid,timestamptz)','execute') a, has_function_privilege('authenticated','encheck_semaine_pause_session_identifiee(uuid,uuid,timestamptz)','execute') b")
     expect(droits.rows[0]).toEqual({ a: false, b: false })
   })
   it('compare la session SQL et le calcul web pour doubles entrées, rebonds et plusieurs sessions', async () => {

@@ -59,9 +59,14 @@ de génération doivent rester identiques, pour détecter une mutation même si
 la file est ensuite redevenue vide. **Ce compteur et sa monotonie ne sont pas
 encore implémentés dans Flutter.** Même en cas de concordance, le contrôleur
 retourne `session: 'non_verifiee'` : il ne prouve ni le bon appariement, ni
-l'absence de pointages d'un autre appareil, ni le périmètre de la RPC, ni
-l'absence d'une course après la seconde lecture. Ne pas utiliser ce résultat
-comme autorisation de pause ou de pointage.
+l'absence de pointages d'un autre appareil, ni l'absence d'une course après la
+seconde lecture. La réponse prototype de session porte `enterprise_id` et
+`employee_id`, ajoutés côté serveur après contrôle du jeton, du salarié actif
+et de son entreprise ; le contrôleur refuse un périmètre absent ou différent.
+Il doit recevoir la réponse directement de la RPC authentifiée : une simple
+comparaison d'identifiants n'authentifie pas un objet fourni par l'appelant.
+Les deux RPC et leur enveloppe interne restent privées. Ne pas utiliser ce
+résultat comme autorisation de pause ou de pointage.
 
 Un contexte de calcul `etat: 'complet'` indique seulement que ses données sont
 complètes : le champ `revisions` indique `presentes` ou `non_verifiees`, sans

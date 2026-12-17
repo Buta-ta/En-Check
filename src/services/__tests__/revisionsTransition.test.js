@@ -11,11 +11,16 @@ const lecture = () => ({
 const file = () => ({ enLigne: true, etat: 'synchronise', enAttente: 0, instance: 'demarrage-1', generation: 42 })
 const cas = () => ({
   avant: lecture(), apres: lecture(), fileAvant: file(), fileApres: file(),
-  pause: { ok: true, systeme: 'versionne', jour: '2027-01-05', etat: 'prevue', trouvee: true,
+  pause: { ok: true, systeme: 'versionne', enterprise_id: 'entreprise', employee_id: 'personne', jour: '2027-01-05', etat: 'prevue', trouvee: true,
     revision_horaire: { type: 'exception', id: '9007199254740993' }, revision_parametres: { type: 'semaine', id: '27' } },
 })
 
 describe('contrôle préparatoire des lectures de session', () => {
+  it('ne lève pas d’exception lorsque les données de contrôle sont absentes', () => {
+    for (const valeur of [undefined, null, false, 'texte', 12]) {
+      expect(verifierConcordanceSession(valeur)).toEqual({ etat: 'inconnu', raison: 'synchronisation' })
+    }
+  })
   it('constate la concordance des deux révisions et du jour, sans livrer de décision de pointage', () => {
     expect(verifierConcordanceSession(cas())).toEqual({ etat: 'revisions_concordantes', session: 'non_verifiee' })
   })
@@ -26,6 +31,24 @@ describe('contrôle préparatoire des lectures de session', () => {
     }
     const c = cas(); delete c[cote].lecture.parametres.revision
     expect(verifierConcordanceSession(c)).toEqual({ etat: 'inconnu', raison: 'lecture_non_verifiee' })
+  })
+  it.each(['avant', 'apres'])('retourne inconnu sans exception si lecture est absente ou mal structurée sur %s', cote => {
+    for (const valeur of [undefined, null, 'versionne', 42, false, []]) {
+      const c = cas(); c[cote].lecture = valeur
+      expect(verifierConcordanceSession(c)).toEqual({ etat: 'inconnu', raison: 'lecture_non_verifiee' })
+    }
+    const c = cas(); delete c[cote].lecture
+    expect(verifierConcordanceSession(c)).toEqual({ etat: 'inconnu', raison: 'lecture_non_verifiee' })
+  })
+  it('refuse une réponse de pause sans périmètre ou concernant un autre salarié ou une autre entreprise', () => {
+    for (const mutation of [
+      c => { delete c.pause.enterprise_id }, c => { delete c.pause.employee_id },
+      c => { c.pause.enterprise_id = 'autre' }, c => { c.pause.employee_id = 'autre' },
+      c => { c.pause.enterprise_id = null }, c => { c.pause.employee_id = '' },
+    ]) {
+      const c = cas(); mutation(c)
+      expect(verifierConcordanceSession(c)).toEqual({ etat: 'inconnu', raison: 'perimetre_pause' })
+    }
   })
   it('détecte les corrections entre les lectures ou entre lecture et pause, y compris les paramètres', () => {
     const mutations = [

@@ -25,6 +25,7 @@ function identifiant(v) { return typeof v === 'string' && v.trim().length > 0 }
 function lectureValide(x) {
   const h = x?.lecture?.horaire, p = x?.lecture?.parametres
   return identifiant(x?.enterpriseId) && identifiant(x?.employeeId) && dateValide(x?.jour) &&
+    x?.lecture !== null && typeof x?.lecture === 'object' && !Array.isArray(x.lecture) &&
     x.lecture.systeme === 'versionne' && ['connu', 'repos'].includes(h?.etat) &&
     p?.etat === 'connu' && revisionValide(h.revision, h.source) && revisionValide(p.revision, p.source)
 }
@@ -40,12 +41,15 @@ function fileValide(x) {
 /**
  * Compare deux lectures de planning et une réponse de pause de session.
  * Les lectures doivent provenir du même salarié / entreprise autorisés et la
- * pause d'un appel session pour ce périmètre. Toute donnée manquante est
- * inconnue ; aucun retour à l'horaire courant ni à la date civile.
+ * réponse de pause doit porter le périmètre renvoyé par la RPC de session.
+ * Le client doit garantir l'origine de la réponse : cette comparaison ne la
+ * rend pas authentique. Toute donnée manquante est inconnue ; aucun retour à
+ * l'horaire courant ni à la date civile.
  * « revisions_concordantes » concerne seulement les révisions au moment des
  * lectures, jamais une validation de session ni une preuve d'absence de course.
  */
-export function verifierConcordanceSession({ avant, apres, pause, fileAvant, fileApres } = {}) {
+export function verifierConcordanceSession(donnees) {
+  const { avant, apres, pause, fileAvant, fileApres } = donnees && typeof donnees === 'object' ? donnees : {}
   if (!fileValide(fileAvant) || !fileValide(fileApres) ||
       fileAvant.instance !== fileApres.instance || fileAvant.generation !== fileApres.generation) {
     return { etat: 'inconnu', raison: 'synchronisation' }
@@ -57,6 +61,11 @@ export function verifierConcordanceSession({ avant, apres, pause, fileAvant, fil
   if (!pause || pause.ok !== true || pause.systeme !== 'versionne' || pause.jour !== avant.jour ||
       !['prevue', 'sans_pause', 'repos'].includes(pause.etat) || pause.trouvee !== (pause.etat === 'prevue')) {
     return { etat: 'inconnu', raison: 'pause_indisponible' }
+  }
+  // Ces identifiants doivent être renvoyés par la RPC après contrôle du
+  // jeton et du périmètre, jamais ajoutés par l'appelant à une réponse nue.
+  if (pause.enterprise_id !== avant.enterpriseId || pause.employee_id !== avant.employeeId) {
+    return { etat: 'inconnu', raison: 'perimetre_pause' }
   }
   if (!memeRevision(avant.lecture.horaire.revision, apres.lecture.horaire.revision) ||
       !memeRevision(avant.lecture.parametres.revision, apres.lecture.parametres.revision) ||

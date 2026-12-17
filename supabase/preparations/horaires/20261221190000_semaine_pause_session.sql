@@ -116,6 +116,19 @@ begin
 end $$;
 revoke all on function public.encheck_semaine_pause_session_interne(uuid,uuid,timestamptz) from public,anon,authenticated;
 
+-- Enveloppe privée réutilisée par les deux canaux après validation du jeton.
+-- Le calcul interne vérifie que le salarié appartient à cette entreprise et
+-- que les deux sont actifs. En cas de refus, ne rien révéler du périmètre.
+create function public.encheck_semaine_pause_session_identifiee(p_enterprise uuid,p_employee uuid,p_maintenant timestamptz)
+returns jsonb language plpgsql stable set search_path=pg_catalog,public as $$
+declare v_resultat jsonb;
+begin
+  v_resultat:=public.encheck_semaine_pause_session_interne(p_enterprise,p_employee,p_maintenant);
+  if v_resultat->>'ok' is distinct from 'true' then return jsonb_build_object('ok',false); end if;
+  return v_resultat || jsonb_build_object('enterprise_id',p_enterprise,'employee_id',p_employee);
+end $$;
+revoke all on function public.encheck_semaine_pause_session_identifiee(uuid,uuid,timestamptz) from public,anon,authenticated;
+
 create function public.encheck_semaine_pause_session_salarie(p_jeton text)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
 declare v_scope jsonb; v_employee uuid; v_enterprise uuid;
@@ -123,7 +136,7 @@ begin
   v_scope:=public.encheck_employe_profil(p_jeton);
   if v_scope->>'ok' is distinct from 'true' then return jsonb_build_object('ok',false); end if;
   v_employee:=nullif(v_scope#>>'{employee,id}','')::uuid; v_enterprise:=nullif(v_scope#>>'{employee,enterprise_id}','')::uuid;
-  return public.encheck_semaine_pause_session_interne(v_enterprise,v_employee,statement_timestamp());
+  return public.encheck_semaine_pause_session_identifiee(v_enterprise,v_employee,statement_timestamp());
 end $$;
 
 create function public.encheck_semaine_pause_session_borne(p_jeton text,p_employee uuid)
@@ -133,7 +146,7 @@ begin
   v_scope:=public.encheck_borne_scope(p_jeton);
   if v_scope->>'ok' is distinct from 'true' then return jsonb_build_object('ok',false); end if;
   v_enterprise:=nullif(v_scope->>'enterprise_id','')::uuid;
-  return public.encheck_semaine_pause_session_interne(v_enterprise,p_employee,statement_timestamp());
+  return public.encheck_semaine_pause_session_identifiee(v_enterprise,p_employee,statement_timestamp());
 end $$;
 revoke all on function public.encheck_semaine_pause_session_salarie(text),
   public.encheck_semaine_pause_session_borne(text,uuid) from public,anon,authenticated;
