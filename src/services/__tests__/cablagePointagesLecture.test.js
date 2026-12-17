@@ -264,7 +264,8 @@ describe('Lecture de la page Pointages — heures sup, flux 24h, pauses', () => 
     // … ni encaisser une présomption non validée
     expect(pausesServiceSrc).toContain("if (presume && p.statut !== 'validee') continue")
     // La page Pointages transmet bien les pauses au moteur
-    expect(pointagesSrc).toContain('pauses: pausesByEmployee[employee.id] || [],')
+    expect(pointagesSrc).toContain('pauses: estJourVersionne ? (pausesTransition[employee.id] || []) : (pausesByEmployee[employee.id] || [])')
+    expect(pointagesSrc).toContain('pausesCompletes: estJourVersionne ? true : undefined')
     expect(pointagesSrc).toContain('pauseDeduitesSecondes,')
     // Et l'écran le dit : ce qui est déduit est visible
     expect(pointagesSrc).toContain('déduit')

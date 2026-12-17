@@ -1,6 +1,7 @@
 // Adaptateur préparatoire : aucune RPC de ce fichier n'est ouverte ni déployée.
 // L'état inconnu reste explicite : aucune lecture de l'état courant en secours.
 import { semaineVide, validerSemaine } from '../../../src/components/planning/preparation/semaine.js'
+import { revisionValide } from './revisionUtils.js'
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 function lireDate(s) {
   if (!DATE.test(s || '')) throw new Error('Période indisponible')
@@ -14,6 +15,15 @@ function datesEntre(debut, fin) {
   return Array.from({ length: (b - a) / 86400000 + 1 }, (_, i) => new Date(a + i * 86400000).toISOString().slice(0, 10))
 }
 function jourISO(date) { return new Date(`${date}T00:00:00Z`).getUTCDay() || 7 }
+// Identifiants transmis en texte : un bigint PostgreSQL peut dépasser la
+// précision d'un nombre JavaScript. L'absence reste acceptée pour les anciens
+// prototypes, mais n'est jamais interprétée comme une version vérifiée.
+function lireRevision(objet) {
+  if (!Object.hasOwn(objet, 'revision')) return {}
+  const revision = objet.revision
+  if (!revisionValide(revision, objet.source)) throw new Error('Version indisponible')
+  return { revision: { type: revision.type, id: revision.id } }
+}
 function lireJour(date, horaire) {
   if (!horaire || !['inconnu', 'repos', 'connu'].includes(horaire.etat)) throw new Error('Horaire indisponible')
   if (horaire.etat === 'inconnu') return { etat: 'inconnu' }
@@ -24,10 +34,10 @@ function lireJour(date, horaire) {
   if (validerSemaine(sem).length) throw new Error('Horaire incomplet')
   if (horaire.etat === 'repos') {
     if (ligne.debut != null || ligne.fin != null || ligne.pause !== false || ligne.pauseDebut != null || ligne.pauseFin != null) throw new Error('Horaire incomplet')
-    return { etat: 'repos', source: horaire.source }
+    return { etat: 'repos', source: horaire.source, ...lireRevision(horaire) }
   }
   if (!ligne.pause && (ligne.pauseDebut != null || ligne.pauseFin != null)) throw new Error('Horaire incomplet')
-  return { etat: 'connu', source: horaire.source, plan: {
+  return { etat: 'connu', source: horaire.source, ...lireRevision(horaire), plan: {
     start_time: ligne.debut, end_time: ligne.fin, work_days: [ligne.jour],
     has_break: ligne.pause, break_start: ligne.pause ? ligne.pauseDebut : null,
     break_end: ligne.pause ? ligne.pauseFin : null,
@@ -42,7 +52,7 @@ function lireParametres(p) {
   if (p?.etat !== 'connu' || !['general', 'modele', 'personnel'].includes(p.source) ||
       !(p.bascule === null || (typeof p.bascule === 'string' && heure.test(p.bascule))) ||
       !(p.tolerance_minutes === null || (Number.isSafeInteger(p.tolerance_minutes) && p.tolerance_minutes >= -2147483648 && p.tolerance_minutes <= 2147483647))) throw new Error('Paramètres indisponibles')
-  return { etat: 'connu', source: p.source, bascule: p.bascule, tolerance_minutes: p.tolerance_minutes }
+  return { etat: 'connu', source: p.source, bascule: p.bascule, tolerance_minutes: p.tolerance_minutes, ...lireRevision(p) }
 }
 function lireReponse(data, jours, jetonRequis) {
   if (jetonRequis && data?.ok !== true) throw new Error('Session indisponible')

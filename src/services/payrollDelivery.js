@@ -59,7 +59,10 @@ export class PayrollPeriodOccupied extends PayrollDeliveryBlocked {
 }
 
 /** verifierAvantRemise succeeds with void, and rejects by throwing — never a result object.
- * Preflight the ENTIRE batch before the single atomic database statement. */
+ * Les vérifications précèdent les écritures, mais la libération des anciens
+ * bulletins et l'insertion sont deux requêtes distinctes : elles ne forment
+ * pas une transaction atomique. Le prototype privé de remplacement n'est pas
+ * raccordé ; ne pas utiliser ce chemin pour une entreprise basculée. */
 export async function publishPayrollBatch(rows, buildPayload, {
   automatic = false, taxOverride = null, isCurrent = () => true, rectifier = true,
 } = {}) {
@@ -194,9 +197,9 @@ export async function publishPayrollBatch(rows, buildPayload, {
     }
   })
 
-  //  Un seul upsert : aucun sous-ensemble n'est envoyé si la validation ou
-  //  les droits rejettent l'écriture. Les lignes libérées ne sont plus dans
-  //  l'index unique de période (est_vivant = false), donc l'insertion passe.
+  //  L'upsert est groupé, mais une erreur ici ne restaure PAS les lignes
+  //  libérées par l'UPDATE précédent : les deux appels ne sont pas atomiques.
+  //  Il faut une transaction serveur avant d'autoriser la bascule.
   const { error } = await supabase.from('employee_payslips').upsert(aEnvoyer, {
     onConflict: 'enterprise_id,employee_id,period_start,period_end,est_vivant',
   })

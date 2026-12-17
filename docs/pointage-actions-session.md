@@ -1,0 +1,14 @@
+# Actions Pointage — lecteur de session, coordination locale
+
+Contrôle de la PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105), tête `9e497cf5bd5100131de4d3e62fe6da2ae2f4baac` : le sélecteur par entreprise est raccordé, le verrou global de session reste `false`. Le run Android [50127227221](https://github.com/Buta-ta/En-Check-App-Pointage/actions/runs/50127227221) est vert sur cette tête ; un run Android antérieur sur la même tête est en échec, sans cause confirmée. Le `web-test` est ignoré. Aucun test sur tablette ni en production depuis la consigne du fondateur.
+
+Avant toute activation :
+
+1. Dans `_decoderSession`, traiter `etat: inconnu` **avant** l'aiguillage sur `systeme: ancien`, y compris si le serveur fournit aussi un `jour`. Sinon une réponse ancienne explicitement incertaine avec jour valide peut appeler `_lireAncien`. Après validation d'identité, conserver `inconnu` et sa raison sans second appel ; ajouter un test des deux modes avec et sans `jour` et sans RPC historique. L'enveloppe serveur préparée garde les sessions anciennes non historisées en `inconnu`.
+2. Une erreur de synchronisation ou un refus définitif ne doit pas disparaître au prochain passage sur une file désormais vide. `SyncService.synchroniserPointages` retire certains refus de la file et met l'état en erreur pour ce passage, mais un passage ultérieur sans élément peut le remettre à `synchronise`. Conserver une preuve durable d'échec non résolu ou un journal de réconciliation dédié, sans supprimer les pointages non attestés ; tester refus → nouvelle synchro vide → redémarrage → lecture refusée, puis reprise uniquement après réconciliation explicite. Un doublon ne démontre pas à lui seul que la bonne écriture est en base : vérifier l'identité et l'effet avant d'attester.
+3. Traiter explicitement le mode serveur `indisponible`, sans repli historique ; maintenir les états Planning désactivé, absence de pause, repos, session invalide et réseau indisponible distincts. Préserver les autres modules et le comportement des entreprises non basculées.
+4. Vérifier la version finale du contrat salarié/borne, les files et changements d'identité/réseau ; le snapshot SQL web préparatoire est privé et ne remplace pas les RPC Pointage.
+
+Tests locaux et CI seulement. Le fondateur réalisera lui-même tous les tests en production et sur tablette réelle **après achèvement et fusion**, avec commit et APK consignés. Ne pas activer le lecteur session avant que la bascule complète soit prête.
+
+Mise à jour : la tête `6fc598abdcbc54aaa75ef231574254fa9ff9f534` traite l'état `inconnu` avant l'aiguillage ancien. Le contrôle d'une identité explicitement contradictoire sur ce chemin fait l'objet de [#114](https://github.com/Buta-ta/En-Check-App-Pointage/issues/114) ; la persistance des échecs de synchronisation reste suivie dans #113. CI de cette tête en cours lors du contrôle ; aucun essai tablette ou production.

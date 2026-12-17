@@ -49,6 +49,24 @@ describe('Retard applicable uniquement un jour de service prévu', () => {
    const result=computeRetardsAlignedRetardsJSX({attendances:[punch('2026-10-17','00:30')],scheduleResolved,startDate:'2026-10-16',endDate:'2026-10-16'})
    expect(result).toMatchObject({count:1,total_minutes:150})
  })
+ it('privilégie le fuseau de l’entreprise calculée plutôt que celui de la session', () => {
+   setActiveTimezone('UTC')
+   const resultat = computeRetardsAlignedRetardsJSX({
+     attendances: [{ check_type: 'in', check_time: '2026-10-16T08:30:00Z' }],
+     scheduleResolved: resolveScheduleLikeRetards(null, general),
+     startDate: '2026-10-16', endDate: '2026-10-16', timezone: 'Africa/Porto-Novo',
+   })
+   expect(resultat).toMatchObject({ count: 1, total_minutes: 90 })
+ })
+ it('applique le fuseau explicite aussi au rattachement de la garde de nuit', () => {
+   setActiveTimezone('UTC')
+   const scheduleResolved = resolveScheduleLikeRetards({ ...perso, custom_start_time: '22:00', custom_bascule: '06:00' }, general)
+   const resultat = computeRetardsAlignedRetardsJSX({
+     attendances: [{ check_type: 'in', check_time: '2026-10-16T23:30:00Z' }],
+     scheduleResolved, startDate: '2026-10-16', endDate: '2026-10-16', timezone: 'Africa/Porto-Novo',
+   })
+   expect(resultat).toMatchObject({ count: 1, total_minutes: 150 })
+ })
  it('un service commencé vendredi ne compte pas à nouveau comme retard samedi', () => {
    const night={...perso,custom_start_time:'22:00',custom_bascule:'06:00'}
    expect(compterRetardsDuJour([punch('2026-10-16','22:00'),punch('2026-10-17','00:30')],[night],[general],'2026-10-17')).toBe(0)

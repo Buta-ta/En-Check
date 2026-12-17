@@ -14,6 +14,7 @@ import CurrencyService from './currencyService'
 import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { minutesTravailleesParJour } from './minuteJournee'
+import { lireSourcePaie } from './lectureSourcePaie'
 import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
 //  ⚖️ ROUND 192 — LE TAUX DES HEURES COMPLÉMENTAIRES ENTRE ENFIN DANS LE BULLETIN.
 //  ⚠️ La valorisation vit dans un module pur : elle se prouve sans paie, sans
@@ -801,55 +802,56 @@ class PayrollService {
   static async loadPayrollSourceData(enterpriseId, periodStart, periodEnd) {
     try {
       const [
-        employeesRes,
-        attendancesRes,
-        absencesRes,
+        employees,
+        attendances,
+        absences,
         overtimeSettings,
         schedules,
         holidays,
       ] = await Promise.all([
-        db()
+        lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('employees')
-          .select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type')
+          .select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type', { count: 'exact' })
           .eq('enterprise_id', enterpriseId)
           .eq('is_active', true)
-          .order('last_name'),
+          .order('last_name').order('id') }),
 
-        db()
+        lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('attendances')
-          .select('*')
+          .select('*', { count: 'exact' })
           .eq('enterprise_id', enterpriseId)
           .gte('check_time', `${periodStart}T00:00:00`)
           .lte('check_time', `${periodEnd}T23:59:59`)
-          .order('check_time', { ascending: true }),
+          .order('check_time', { ascending: true }).order('id') }),
 
-        db()
+        lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('absences')
-          .select('*')
+          .select('*', { count: 'exact' })
           .eq('enterprise_id', enterpriseId)
           .lte('start_date', periodEnd)
           .gte('end_date', periodStart)
-          .eq('status', 'approuve'),
+          .eq('status', 'approuve').order('id') }),
 
         //  ⚠️ Round 168 : les réglages effectifs par entreprise, avec le
         //     plancher du pays comme défaut. `getOvertimeSettings` seul
         //     renvoyait le défaut d'usine (25/50) au lieu du taux légal.
         FeatureService.getOvertimeSettingsParEntreprise(
-          [enterpriseId],
+          [enterpriseId], { strict: true },
         ).then(m => m[enterpriseId] || null),
-        FeatureService.loadSchedules(enterpriseId),
-        HolidayService.getHolidaysForRange(enterpriseId, periodStart, periodEnd),
+        FeatureService.loadSchedules(enterpriseId, { strict: true }),
+        HolidayService.getHolidaysForRange(enterpriseId, periodStart, periodEnd, { strict: true }),
       ])
 
       //  ⚖️ ROUND 178 — LE PAYS DE L'ENTREPRISE, POUR QUE LA PAIE LE LISE.
       //  ⚠️ `country_code` est obligatoire depuis la migration
       //     `pays_obligatoire_entreprise` ; s'il manque, on rend `null` et la
       //     paie reste au jour. On ne devine pas un pays.
-      const { data: ent } = await db()
+      const { data: ent, error: entError } = await db()
         .from('enterprises')
         .select('country_code')
         .eq('id', enterpriseId)
         .maybeSingle()
+      if (entError || !ent) throw new Error('Entreprise indisponible pour la paie')
 
       //  ⚖️ LES SEUILS DE POINTAGE, CEUX QUE LA PAGE POINTAGE APPLIQUE DÉJÀ.
       //
@@ -888,9 +890,9 @@ class PayrollService {
       }
 
       return {
-        employees: employeesRes.data || [],
-        attendances: attendancesRes.data || [],
-        absences: absencesRes.data || [],
+        employees,
+        attendances,
+        absences,
         overtimeSettings,
         countryCode: ent?.country_code || null,
         //  Les seuils lus ci-dessus, transmis à la paie. `null` = valeurs par
@@ -903,17 +905,7 @@ class PayrollService {
       }
     } catch (err) {
       console.error('Erreur chargement données source paie:', err)
-      return {
-        employees: [],
-        attendances: [],
-        absences: [],
-        overtimeSettings: FeatureService.getDefaultOvertimeSettings(),
-        countryCode: null, // ⚖️ pays inconnu → la paie reste au jour
-        schedules: [],
-        holidays: [],
-        holidaySet: new Set(),
-        holidayMap: new Map(),
-      }
+      throw new Error('Données source de paie indisponibles. Aucun calcul ne peut être lancé.', { cause: err })
     }
   }
 
@@ -1452,8 +1444,8 @@ class PayrollService {
     //     ajouterait les heures supplémentaires « au jour » aux heures légales
     //     déjà comptées — exactement le double paiement que ce round corrige.
     const legal = enCheckData?.remunerationLegale
-    if (legal && legal.payable && Array.isArray(legal.lignes) && legal.lignes.length > 0) {
-      const lignes = legal.lignes.map((l) => ({
+    if (legal && legal.payable) {
+      const lignes = (Array.isArray(legal.lignes) ? legal.lignes : []).map((l) => ({
         code: l.code,
         label: `${l.libelle} — ${l.heures} h × ${this.formatMoney(hourlyRate * (1 + l.taux / 100))}`,
         amount: Math.round(hourlyRate * l.equivalentHeures),
@@ -1466,15 +1458,29 @@ class PayrollService {
           article: l.article || legal.bareme?.article || null,
         },
       }))
+      // Le calcul légal exclut déjà dimanches et fériés de ses paliers
+      // ordinaires. Ils doivent donc être valorisés séparément, même si aucun
+      // palier ordinaire n'est atteint. getEmployeeEnCheckData attribue un
+      // dimanche férié au seul compteur férié pour éviter le double paiement.
+      for (const [code, label, minutes, rate] of [
+        ['overtime_sunday', 'Travail dimanche', enCheckData.sundayMinutes, tauxPayes.rate_sunday],
+        ['overtime_holiday', 'Travail jour férié', enCheckData.holidayMinutes, tauxPayes.rate_holiday],
+      ]) {
+        const heures = Number(minutes) / 60
+        if (Number.isFinite(heures) && heures > 0) {
+          lignes.push({
+            code,
+            label: `${label} (${Math.floor(heures)}h${Math.round((heures % 1) * 60).toString().padStart(2, '0')} × +${rate}%)`,
+            amount: Math.round(heures * hourlyRate * (1 + rate / 100)),
+            hours: heures,
+            rate,
+            source: 'encheck',
+            source_taux: origine,
+          })
+        }
+      }
+      // Jamais le calcul journalier en plus des paliers légaux.
       return { lines: lignes, totalPay: lignes.reduce((a, l) => a + l.amount, 0) }
-    }
-
-    //  ⚠️ Une période sans heure supplémentaire légale ne doit RIEN verser.
-    //     Sans ce retour, on tomberait dans le calcul au jour ci-dessous, qui
-    //     a encore ses minutes à zéro — mais un futur appelant qui les
-    //     remplirait ferait réapparaître un paiement qu'on vient d'écarter.
-    if (legal && legal.payable) {
-      return { lines: [], totalPay: 0 }
     }
 
     const rateNormal = tauxPayes.rate_normal / 100
@@ -1798,7 +1804,9 @@ class PayrollService {
           grossSalary += fixedBonus
         }
 
-        if (settings.include_overtime_in_payroll && enCheckData?.totalOvertimeAllMinutes > 0) {
+        const joursSpeciauxLegaux = enCheckData?.remunerationLegale?.payable &&
+          (enCheckData?.sundayMinutes > 0 || enCheckData?.holidayMinutes > 0)
+        if (settings.include_overtime_in_payroll && (enCheckData?.totalOvertimeAllMinutes > 0 || joursSpeciauxLegaux)) {
           /*  ⚖️ LE PAYS DE L'ENTREPRISE, POUR BORNER LES TAUX DANS LE BULLETIN. */
           const { lines, totalPay } = this.calculateOvertimePay(enCheckData, baseSalary, settings, overtimeSettings, enCheckData?.countryCode || null)
           earnings.push(...lines)

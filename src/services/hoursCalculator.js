@@ -19,6 +19,7 @@ import {
   minutesDepuisMinuit,
   jourLocal,
   getPartsLocaux,
+  isValidTimezone,
   heureLocaleVersUTC,
 } from '../utils/timezoneUtils'
 import {
@@ -747,6 +748,7 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
     holidaysSet,
     startDate: yearPeriod.startDate,
     endDate: yearPeriod.endDate,
+    timezone: enterpriseCfg.timezone,
   })
 
   const yearData = {
@@ -963,7 +965,7 @@ function buildDaySummariesStrict({
         const isConsecutiveInSameShift =
           diffHours >= 0 &&
           diffHours <= APPARIEMENT_H &&
-          (attDay === inDay || minutesDepuisMinuit(att.check_time) < 360)
+          (attDay === inDay || minutesDepuisMinuit(att.check_time, enterpriseCfg?.timezone || null) < 360)
 
         // Si ce n'est pas un double IN dans la même garde (ex: session oubliée la veille),
         // on clôture virtuellement la session oubliée de la veille avant d'ouvrir la nouvelle !
@@ -2575,52 +2577,58 @@ function detailParTaux(map) {
 // RETARDS
 // ═══════════════════════════════════════════════════════════
 
-function computeRetardsAlignedRetardsJSX({ attendances, scheduleResolved, holidaysSet, startDate, endDate }) {
-  const { heureArrivee, tolerance, bascule, workDays } = scheduleResolved || {}
-  if (!heureArrivee) {
+function computeRetardsAlignedRetardsJSX({ attendances, scheduleResolved, schedulesParJour = null, holidaysSet, startDate, endDate, timezone }) {
+  const { heureArrivee, bascule } = scheduleResolved || {}
+  if (!schedulesParJour && !heureArrivee) {
     return { count: 0, total_minutes: 0, ignored_no_schedule: true }
+  }
+  // Le moteur ne sait encore regrouper qu'avec une seule bascule par période.
+  // Le pont versionné doit l'avoir vérifiée : refuser plutôt que la deviner.
+  if (schedulesParJour && (!Number.isInteger(bascule) || bascule < 0 || bascule > 1439)) {
+    throw new Error('Retards indisponibles')
   }
 
   const inAtts = attendances
     .filter(a => a.check_type === 'in')
     .filter(a => {
-      const d = cleJourDeTravail(new Date(a.check_time), bascule)
+      const d = cleJourDeTravail(new Date(a.check_time), bascule, timezone)
       return d >= startDate && d <= endDate
     })
     .sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
 
-  //  La journée de travail, et non la date UTC : un pointage de 00h30 avec une
-  //  bascule à 04:00 appartient à la veille, pas au lendemain.
   const firstInByDay = {}
   for (const a of inAtts) {
-    const jour = cleJourDeTravail(new Date(a.check_time), bascule)
+    const jour = cleJourDeTravail(new Date(a.check_time), bascule, timezone)
     if (!firstInByDay[jour]) firstInByDay[jour] = a
   }
-
-  const [hA, mA] = heureArrivee.split(':').map(Number)
-  const arriveeCivile = hA * 60 + mA
-  const minutesArriveeBase = arriveeCivile + (arriveeCivile < (bascule || 0) ? 1440 : 0)
-  const minutesArriveeMax = minutesArriveeBase + (tolerance ?? 15)
 
   let count = 0
   let totalMinutes = 0
 
   for (const [jour, premierPointage] of Object.entries(firstInByDay)) {
     if (holidaysSet && holidaysSet.has(jour)) continue
+    let grille = scheduleResolved
+    if (schedulesParJour) {
+      if (!Object.hasOwn(schedulesParJour, jour)) throw new Error('Retards indisponibles')
+      grille = schedulesParJour[jour]
+      if (!grille || grille.bascule !== bascule || !Array.isArray(grille.workDays) ||
+          !Number.isInteger(grille.tolerance) || grille.tolerance < 0 ||
+          (grille.workDays.length > 0 && (typeof grille.heureArrivee !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(grille.heureArrivee)))) {
+        throw new Error('Retards indisponibles')
+      }
+    }
+    const { heureArrivee: arrivee, tolerance, workDays } = grille || {}
     if (!Array.isArray(workDays) || !workDays.includes(getPlanDayIndex(jour))) continue
-
-    // Le retard se calcule sur l'heure LOCALE de l'entreprise.
-    // Avant, on comparait l'heure UTC à un horaire configuré en heure locale :
-    // pour un client au Cameroun, tout le monde arrivait « à l'heure » une
-    // heure trop tard, et pour un client au Canada, tout le monde était
-    // compté 4 heures en retard.
-    const minutesCiviles = minutesDepuisMinuit(premierPointage.check_time)
+    if (!arrivee) continue
+    const [hA, mA] = arrivee.split(':').map(Number)
+    const arriveeCivile = hA * 60 + mA
+    const minutesArriveeBase = arriveeCivile + (arriveeCivile < (bascule || 0) ? 1440 : 0)
+    const minutesArriveeMax = minutesArriveeBase + (tolerance ?? 15)
+    // Le fuseau de l'entreprise calculée prime sur la session du navigateur.
+    const minutesCiviles = minutesDepuisMinuit(premierPointage.check_time, timezone)
     const minutesPointage = minutesCiviles + (minutesCiviles < (bascule || 0) ? 1440 : 0)
-
     const retardMinutes = minutesPointage - minutesArriveeBase
-    const estEnRetard = minutesPointage > minutesArriveeMax
-
-    if (estEnRetard && retardMinutes > 0) {
+    if (minutesPointage > minutesArriveeMax && retardMinutes > 0) {
       count++
       totalMinutes += retardMinutes
     }
@@ -3035,9 +3043,28 @@ function timeToMinutes(t) {
 import { minutesPausesDeductibles } from './pausesService'
 
 export function resoudrePointagesJournee(rawAttendances, selectedDate, options = {}) {
+  // Ce contrat explicite ne s'applique qu'au nouveau parcours : les anciens
+  // appels conservent leurs règles historiques. L'appelant doit fournir les
+  // lectures datées couvrant tous les badges et refuser une source inconnue.
+  const versionne = options.jourTravailVersionne
+  if (versionne && (!isValidTimezone(versionne.fuseau) || typeof versionne.resoudreEntree !== 'function' || options.enableAutoClose)) {
+    throw new Error('Journée versionnée indisponible')
+  }
+  const fuseau = versionne?.fuseau
   const sorted = [...(rawAttendances || [])].sort(
     (a, b) => new Date(a.check_time) - new Date(b.check_time)
   )
+  if (versionne) {
+    let precedent = null
+    for (const a of sorted) {
+      const t = new Date(a?.check_time).getTime()
+      if (!a?.check_time || !Number.isFinite(t) || t === precedent || !['in', 'out'].includes(a.check_type) ||
+          a.anomalie != null || a.is_auto_closed || a.estimation_source_id != null || a.estimation_remplacee_le != null || estLigneHorsCalcul(a)) {
+        throw new Error('Pointages versionnés indisponibles')
+      }
+      precedent = t
+    }
+  }
   //  ⚙️ Même contrat que le moteur SQL : les seuils viennent de la base.
   //  (Arbitrage n°2, faille 1 : la page Pointages ne passait AUCUN seuil ici —
   //  le réglage `appariement_heures = 20` écrit en base n'était jamais lu, et
@@ -3083,8 +3110,8 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
 
   for (const att of sorted) {
     const attTime = new Date(att.check_time)
-    const attDateStr = jourLocal(att.check_time) || att.check_time.split('T')[0]
-    const attMinutes = minutesDepuisMinuit(att.check_time)
+    const attDateStr = jourLocal(att.check_time, fuseau) || att.check_time.split('T')[0]
+    const attMinutes = minutesDepuisMinuit(att.check_time, fuseau)
 
     // ── LIGNE HORS CALCUL (estimation ÉCARTÉE ou REMPLACÉE) ──────────────
     //  Ces lignes restent en base pour l'audit et la mesure d'erreur, mais ce
@@ -3110,7 +3137,8 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
     //  sinon la journée se noue sur un instant qui n'est pas encore arrivé
     //  (cas Hippo 16/10 : entrée 10:57 appariée à une sortie « datée » du 17 →
     //  14h15 de service inventées + 2 fausses alertes).
-    if (attTime.getTime() > maintenantMs + TOLERANCE_FUTUR_MS) {
+    if (attTime.getTime() > maintenantMs + (versionne ? 0 : TOLERANCE_FUTUR_MS)) {
+      if (versionne) throw new Error('Pointages versionnés indisponibles')
       if (attDateStr === selectedDate) {
         attendancesDuJour.push({ ...att, __futur: true })
       }
@@ -3118,12 +3146,22 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
     }
 
     if (att.check_type === 'in') {
+      let jourEntree = attDateStr
+      if (versionne) {
+        const resolution = versionne.resoudreEntree(att.check_time)
+        const dateJour = /^\d{4}-\d{2}-\d{2}$/.test(resolution?.jour || '') ? new Date(`${resolution.jour}T00:00:00Z`) : null
+        if (resolution?.etat !== 'connu' || !dateJour || !Number.isFinite(dateJour.getTime()) || dateJour.toISOString().slice(0, 10) !== resolution.jour) {
+          throw new Error('Journée versionnée indisponible')
+        }
+        jourEntree = resolution.jour
+      }
       if (openIn) {
         const diffHoursFromOpen = (attTime - new Date(openIn.check_time)) / (1000 * 60 * 60)
         const isConsecutiveInSameShift =
           diffHoursFromOpen >= 0 &&
           diffHoursFromOpen <= APPARIEMENT_H &&
-          (attDateStr === openDay || (attDateStr > openDay && attMinutes < 360))
+          (versionne ? (jourEntree === openDay || attMinutes < 360)
+            : (attDateStr === openDay || (attDateStr > openDay && attMinutes < 360)))
 
         if (isConsecutiveInSameShift) {
           lastOpenIn = att
@@ -3132,9 +3170,10 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
           }
           continue
         }
+        if (versionne) throw new Error('Pointages versionnés indisponibles')
       }
 
-      if (!openIn && lastClosedOut && lastClosedDay === selectedDate && attDateStr > selectedDate && attMinutes < 360) {
+      if (!versionne && !openIn && lastClosedOut && lastClosedDay === selectedDate && attDateStr > selectedDate && attMinutes < 360) {
         const diffSinceLastOut = (attTime - new Date(lastClosedOut.check_time)) / (1000 * 60 * 60)
         if (diffSinceLastOut >= 0 && diffSinceLastOut < 8) {
           openIn = att
@@ -3148,13 +3187,13 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
       //  Avant d'écraser une session restée ouverte, on la met de côté pour
       //  SON jour : la règle d'auto-clôture pourra la fermer (sortie manquante)
       //  au lieu de la laisser « en cours » indéfiniment.
-      if (openIn && openDay && openDay !== attDateStr && !sessionsOuvertesAbandonnees.has(openDay)) {
+      if (openIn && openDay && openDay !== jourEntree && !sessionsOuvertesAbandonnees.has(openDay)) {
         sessionsOuvertesAbandonnees.set(openDay, openIn)
       }
 
       openIn = att
       lastOpenIn = att
-      openDay = attDateStr
+      openDay = jourEntree
       if (openDay === selectedDate) {
         attendancesDuJour.push(att)
       }
@@ -3169,7 +3208,7 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         // Anti-rebond QR Code (< 60s) : un OUT enregistré à moins de 60s de l'IN (ex: 06:32:20 -> 06:32:32)
         // est un double scan accidentel. On le conserve dans attendancesDuJour pour l'audit/modal Modifier,
         // mais il ne ferme PAS la session ouverte !
-        if (diffSecondsFromFirst >= 0 && diffSecondsFromFirst < REBOND_S && !att.is_auto_closed && !att.modifie_le) {
+        if (diffSecondsFromFirst >= 0 && diffSecondsFromFirst < REBOND_S && (versionne || (!att.is_auto_closed && !att.modifie_le))) {
           if (openDay === selectedDate) {
             attendancesDuJour.push(att)
             sortiesNonRetenues.push({ id: att.id, check_time: att.check_time, entry_id: openIn.id, ecartSecondes: diffSecondsFromFirst, seuilSecondes: REBOND_S, raison: 'anti_rebond' })
@@ -3180,8 +3219,9 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         //  R1 : tolérance d'appariement normale. R2 (arbitrage n°2) : une sortie
         //  avant 06:00 dans les GARDE_MAX_H après une entrée ouverte est la fin
         //  de la garde de la veille — deux VRAIS badges ne se perdent plus.
-        const matchedIn =
-          diffFromFirst >= 0 && diffFromFirst <= APPARIEMENT_H
+        const matchedIn = versionne
+          ? (diffFromFirst > 0 && diffFromFirst <= APPARIEMENT_H ? openIn : null)
+          : diffFromFirst >= 0 && diffFromFirst <= APPARIEMENT_H
             ? openIn
             : diffFromLast >= 0 && diffFromLast <= APPARIEMENT_H
               ? lastOpenIn
@@ -3218,6 +3258,10 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
           openDay = null
           continue
         } else {
+          // Les moteurs historiques ne réparent pas de la même manière une
+          // sortie trop lointaine. En mode versionné, ne pas afficher un total
+          // prétendument commun avant résolution explicite de ce cas.
+          if (versionne) throw new Error('Pointages versionnés indisponibles')
           //  A4 — NE JAMAIS effacer la session ouverte ici (arbitrage n°2,
           //  faille 4). Avant, ce bloc vidait `openIn` : la journée n'était ni
           //  fermée par le badge ni par l'estimation → « 0 sec » à vie. La
@@ -3231,6 +3275,7 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         }
       }
 
+      if (versionne) throw new Error('Pointages versionnés indisponibles')
       if (lastClosedOut && (attTime - new Date(lastClosedOut.check_time)) / (1000 * 60 * 60) <= 4 && attMinutes < 360) {
         if (lastClosedDay === selectedDate) {
           attendancesDuJour.push(att)

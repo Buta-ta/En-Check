@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  ROUND 178 — LA PAIE CONSOMME-T-ELLE VRAIMENT LE BARÈME DU PAYS ?
@@ -14,6 +14,7 @@ vi.mock('../../lib/db', () => ({ db: () => ({ from: () => ({ select: () => ({ eq
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 
 const { default: PayrollService } = await import('../payrollService')
+const { default: TaxationService } = await import('../taxationService')
 
 const attendant = (empId, jour, hh, mm) => ({
   employee_id: empId,
@@ -155,5 +156,52 @@ describe('la valorisation en francs', () => {
     )
     const { totalPay } = PayrollService.calculateOvertimePay(sans, salaire, settings, FeatureServiceSettings())
     expect(totalPay).toBe(0)
+  })
+})
+
+describe('dimanches et fériés dans la paie mensuelle à décompte hebdomadaire', () => {
+  const salaire = 1733300 // 10 000 par heure
+  const options = FeatureServiceSettings()
+  const paire = (jour) => [attendant('E1', jour, 7, 0), sortant('E1', jour, 9, 0)]
+  const construire = (badges, feries = new Set()) => PayrollService.getEmployeeEnCheckData(
+    EMP, badges, [], options, [], feries, new Map(), '2026-03-01', '2026-03-31', { countryCode: 'BJ' },
+  )
+  const montant = data => PayrollService.calculateOvertimePay(data, salaire, { hourly_divisor: 173.33 }, options, 'BJ')
+
+  it('valorise un dimanche même sans dépassement ordinaire', () => {
+    const data = construire(paire('01'))
+    expect(data).toMatchObject({ totalOvertimeAllMinutes: 0, sundayMinutes: 120, holidayMinutes: 0, remunerationLegale: { payable: true } })
+    expect(montant(data)).toMatchObject({ totalPay: 40000, lines: [{ code: 'overtime_sunday', hours: 2, rate: 100, amount: 40000 }] })
+  })
+  it('classe un dimanche férié une seule fois, dans les fériés', () => {
+    const data = construire(paire('01'), new Set(['2026-03-01']))
+    expect(data).toMatchObject({ sundayMinutes: 0, holidayMinutes: 120 })
+    expect(montant(data)).toMatchObject({ totalPay: 40000, lines: [{ code: 'overtime_holiday', hours: 2, amount: 40000 }] })
+  })
+  it('additionne les paliers ordinaires et le dimanche sans réintroduire le journalier', () => {
+    const data = construire([...semaineDe10h(), ...paire('08')])
+    const r = montant(data)
+    expect(r.lines.map(l => l.code)).toEqual(['overtime_legal_palier1', 'overtime_legal_palier2', 'overtime_sunday'])
+    expect(r.totalPay).toBe(116600 + 40000)
+  })
+  it('inscrit la ligne et son montant dans le bulletin, sauf si la paie des heures est désactivée', async () => {
+    vi.spyOn(TaxationService, 'calculateDetailedPayslip').mockResolvedValue({
+      contributions: { employee: [], employer: [], totalEmployee: 0, totalEmployer: 0 },
+      tax: { totalTax: 0, details: [], impot_a_verifier: false },
+      fiscal_parts: 1, parts_non_renseignees: false, impot_a_verifier: false, config: { countryCode: 'BJ', currency: 'XOF' },
+    })
+    try {
+      const data = construire(paire('01'))
+      const args = { employee: EMP, profile: { salary_type: 'monthly', base_salary: salaire },
+        settings: { include_overtime_in_payroll: true, hourly_divisor: 173.33 }, enCheckData: data,
+        periodStart: '2026-03-01', periodEnd: '2026-03-31', overtimeSettings: options }
+      const avec = await PayrollService.buildPayrollSlip(args)
+      const sans = await PayrollService.buildPayrollSlip({ ...args, settings: { ...args.settings, include_overtime_in_payroll: false } })
+      expect(avec.earnings.filter(l => l.code === 'overtime_sunday')).toMatchObject([{ amount: 40000 }])
+      expect(avec.grossSalary - sans.grossSalary).toBe(40000)
+      expect(sans.earnings.some(l => l.code === 'overtime_sunday')).toBe(false)
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })

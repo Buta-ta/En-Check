@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/supabase', () => ({ supabase: {}, supabaseEmployee: {}, default: {} }))
 import { __internal } from '../hoursCalculator'
+import { resetActiveTimezone, setActiveTimezone } from '../../utils/timezoneUtils'
 
 function client(affectations, grilles) {
   const tables = { employee_schedules: affectations, work_schedules: grilles }
@@ -57,5 +58,57 @@ describe('clôture virtuelle avec planning daté', () => {
   })
   it('conserve le comportement historique pour un appel sans série datée', () => {
     expect(resumer(null).lastOutISO).toBe(`${jour}T19:00:00.000Z`)
+  })
+})
+
+describe('appariement des entrées en heure locale de l’entreprise', () => {
+  it('documente le désaccord sur une première entrée isolée avant la bascule', () => {
+    setActiveTimezone('UTC')
+    try {
+      const atts = [{ id: 'in1', check_type: 'in', check_time: '2020-01-07T03:00:00Z' }]
+      const pointages = __internal.resoudrePointagesJournee(atts, '2020-01-07', { referenceNow: '2020-01-07T03:30:00Z' })
+      const resume = __internal.buildDaySummariesStrict({
+        attendances: atts, enterpriseCfg: { timezone: 'UTC', autoCloseEnabled: false }, basculeMinutes: 240,
+        debutAnnee: '2020-01-01', finAnnee: '2020-12-31', debutMois: '2020-01-01', finMois: '2020-01-31',
+      })
+      expect(pointages.firstIn.id).toBe('in1')
+      expect(resume['2020-01-06'].firstInISO).toBe('2020-01-07T03:00:00Z')
+    } finally { resetActiveTimezone() }
+  })
+  it('documente le désaccord existant entre Pointages et le calcul pour une reprise après la bascule', () => {
+    setActiveTimezone('UTC')
+    try {
+      const atts = [
+        { id: 'in1', check_type: 'in', check_time: '2020-01-06T22:00:00Z' },
+        { id: 'out1', check_type: 'out', check_time: '2020-01-07T05:00:00Z' },
+        { id: 'in2', check_type: 'in', check_time: '2020-01-07T05:30:00Z' },
+      ]
+      const pointages = __internal.resoudrePointagesJournee(atts, '2020-01-06', { referenceNow: '2020-01-07T05:40:00Z' })
+      const resume = __internal.buildDaySummariesStrict({
+        attendances: atts, enterpriseCfg: { timezone: 'UTC', autoCloseEnabled: false }, basculeMinutes: 240,
+        debutAnnee: '2020-01-01', finAnnee: '2020-12-31', debutMois: '2020-01-01', finMois: '2020-01-31',
+      })
+      // Pointages rattache une reprise avant 06 h à la veille ; le calcul
+      // considère l'entrée après 04 h comme une nouvelle journée.
+      expect(pointages.attendances.map(a => a.id)).toContain('in2')
+      expect(resume['2020-01-07'].firstInISO).toBe('2020-01-07T05:30:00Z')
+    } finally { resetActiveTimezone() }
+  })
+  it('ne confond pas 06 h 30 locale avec 05 h 30 UTC quand la session active est en UTC', () => {
+    setActiveTimezone('UTC')
+    try {
+      const resume = __internal.buildDaySummariesStrict({
+        attendances: [
+          { id: 'in1', check_type: 'in', check_time: '2020-01-06T21:00:00Z' },
+          { id: 'in2', check_type: 'in', check_time: '2020-01-07T05:30:00Z' },
+        ],
+        enterpriseCfg: { timezone: 'Africa/Porto-Novo', autoCloseEnabled: false },
+        basculeMinutes: 0,
+        debutAnnee: '2020-01-01', finAnnee: '2020-12-31', debutMois: '2020-01-01', finMois: '2020-01-31',
+      })
+      expect(resume['2020-01-06'].openSessionsCount).toBe(1)
+      expect(resume['2020-01-07'].openSessionsCount).toBe(1)
+      expect(resume['2020-01-07'].firstInISO).toBe('2020-01-07T05:30:00Z')
+    } finally { resetActiveTimezone() }
   })
 })
