@@ -24,6 +24,9 @@ import { useTheme } from "../contexts/ThemeContext";
 import HolidayService from "../services/holidayService";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
 import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
+import ModalePlanningPeriode from "../components/planning/ModalePlanningPeriode";
+import { useCasesPlanning } from "../components/planning/useCasesPlanning";
+import { choisirCasePartagee, shiftDepuisCasePartagee } from "../lib/casePartageePlanning";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
 import { usePausesPointagesTransition } from "../components/planning/preparation/usePausesPointagesTransition";
@@ -362,7 +365,10 @@ const correspondAuFocus = (employe, focus, membresDuGroupe) => {
 
 // L'option interne sert uniquement à la recette locale. Aucun appelant de
 // production ne l'active : la bascule exige encore tous les clients et gardes.
-export default function Planning({ semaineVersionneeInterne = false }) {
+export default function Planning({ semaineVersionneeInterne = false, casesPartageesInterne = false }) {
+  // Recette privée du planning existant, indépendante de la semaine versionnée.
+  // Jamais activée automatiquement en production ni sur une entreprise désactivée.
+  const utiliserCasesPartagees = casesPartageesInterne && !semaineVersionneeInterne;
   // SEUL `darkMode` est demandé ici : le bandeau n'a plus de bouton de thème
   // (c'est un choix de l'application, pas d'une page) — la page continue de le
   // suivre, son `data-theme` se pose toujours sur la racine.
@@ -545,9 +551,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
   const [showEmployeeScheduleModal, setShowEmployeeScheduleModal] = useState(false);
   const [semaineVersionneeCible, setSemaineVersionneeCible] = useState(null);
+  const [casesPartageesCible, setCasesPartageesCible] = useState(null);
   const [apercuSemaineOuvert, setApercuSemaineOuvert] = useState(false);
   const bloquerAncienneEcriture = () => {
-    if (!semaineVersionneeInterne) return false;
+    if (!semaineVersionneeInterne && !utiliserCasesPartagees) return false;
     toast.error('Ce parcours ne permet pas encore de modifier un planning versionné.');
     return true;
   };
@@ -1674,7 +1681,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     const nouvelleSource = semaineVersionneeInterne && lectureDate?.systeme === 'versionne';
     // Une surcharge localStorage n'est pas une exception partagée. Elle ne
     // peut jamais masquer une décision du système versionné.
-    const override = nouvelleSource ? null : (empOverrides[dateStr] ?? empOverrides[`day-${dayNum}`]);
+    let override = nouvelleSource ? null : (empOverrides[dateStr] ?? empOverrides[`day-${dayNum}`]);
 
     // DEUX PORTÉES, DEUX ENDROITS, ET UN ORDRE. La ligne de base du collaborateur
     // porte la teinte de l'horaire entier (`custom_color`) et, à côté, la carte des
@@ -1696,6 +1703,16 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       es?.custom_color ||
       empOverrides[COULEUR_HORAIRE_CLE]?.color ||
       undefined;
+
+    let decisionPartagee = null;
+    if (utiliserCasesPartagees && isPlanningModuleEnabled(emp)) {
+      const entrepriseLue = lecturesCases.entreprises?.[emp.enterprise_id];
+      if (lecturesCases.etat !== 'disponible' || !entrepriseLue) return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true };
+      decisionPartagee = choisirCasePartagee({ personnelle: entrepriseLue.personnelles[emp.id]?.[dateStr] || null, generale: entrepriseLue.generales[dateStr] || null, affectation: es, override });
+      if (decisionPartagee.type === 'indisponible') return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true };
+      if (decisionPartagee.type === 'personnelle') return shiftDepuisCasePartagee(decisionPartagee.case, 'personnelle', teinte);
+      if (decisionPartagee.type === 'ancien_general' || decisionPartagee.reprise) override = null;
+    }
 
     if (override) {
       // Case explicitement vidée par l'utilisateur : aucun créneau affiché
@@ -1780,6 +1797,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       return { name: 'Planning inconnu', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true };
     }
     // Les absences et dérogations de case sont traitées avant l'horaire de base.
+    if (decisionPartagee?.type === 'generale') return shiftDepuisCasePartagee(decisionPartagee.case, 'generale', teinte);
+    if (decisionPartagee?.type === 'ancien_general') return horaireCellulePlanning({ employee: emp, affectation: null, modeles: plannings, date: dateStr, teinte });
     return horaireCellulePlanning({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte });
   };
 
@@ -2547,6 +2566,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // incluse même en vue mois/jour car ses totaux sont toujours calculés.
   const datesTransition = [...new Set([...periodDates, ...weekDays.map(j => j.dateStr)])].sort();
   const personnesTransition = filteredEmployees.filter(isPlanningModuleEnabled);
+  const personnesCases = filteredEmployees.filter(p => entreprises.some(e => e.id === p.enterprise_id && e.module_planning === true));
+  const lecturesCases = useCasesPlanning({ client: supabase, personnes: personnesCases,
+    debut: datesTransition[0], fin: datesTransition[datesTransition.length - 1], actif: utiliserCasesPartagees });
   const fenetreTransition = semaineVersionneeInterne ? fenetrePointagesTransition(fenetreAffichee.debutISO, fenetreAffichee.finISO) : null;
   const lecturesTransition = useLecturesTransitionPlanning({
     client: supabase, personnes: personnesTransition,
@@ -2557,7 +2579,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     actif: semaineVersionneeInterne && etatBadgesTransition?.cle === cleBadgesTransition && etatBadgesTransition?.etat === 'disponible',
     generation: etatBadgesTransition,
   });
-  useEffect(() => { setSemaineVersionneeCible(null); setApercuSemaineOuvert(false); }, [selectedEntreprise]);
+  useEffect(() => { setSemaineVersionneeCible(null); setCasesPartageesCible(null); setApercuSemaineOuvert(false); }, [selectedEntreprise]);
   useEffect(() => {
     if (semaineVersionneeCible?.employeeId && !personnesTransition.some(p => p.id === semaineVersionneeCible.employeeId && p.enterprise_id === semaineVersionneeCible.enterpriseId)) setSemaineVersionneeCible(null);
   }, [semaineVersionneeCible, personnesTransition]);
@@ -2814,7 +2836,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         isToday: dayItem.isToday,
       };
     });
-  }, [weekDays, scopedEmployees, dayOverrides, employeeSchedules, plannings, absences, holidayMapsByEnterprise, semaineVersionneeInterne, lecturesTransition]);
+  }, [weekDays, scopedEmployees, dayOverrides, employeeSchedules, plannings, absences, holidayMapsByEnterprise, semaineVersionneeInterne, lecturesTransition, utiliserCasesPartagees, lecturesCases]);
 
   // ═══ CRUD MODÈLES D'HORAIRES & AFFECTATIONS ═══
   const handleAdd = () => {
@@ -3055,11 +3077,17 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       dayNum,
       labelHeader: `${emp.first_name} ${etiquette}`,
     };
-    if (shift) openCellEditorModal(emp, dayItem, shift);
+    if (shift || utiliserCasesPartagees) openCellEditorModal(emp, dayItem, shift);
     else setCaseVide({ emp, dayItem });
   };
 
   const openCellEditorModal = (emp, dayItem = null, currentShift = null) => {
+    if (utiliserCasesPartagees) {
+      if (!entreprises.some(e => e.id === emp.enterprise_id && e.module_planning === true) || lecturesCases.etat !== 'disponible') { toast.error('Planning indisponible.'); return; }
+      setCasesPartageesCible({ enterpriseId: emp.enterprise_id, employeeId: emp.id,
+        nom: `${emp.first_name || ''} ${emp.last_name || ''}`.trim(), date: dayItem?.dateStr || toIsoDateLocal(calendarDate) });
+      return;
+    }
     if (semaineVersionneeInterne) {
       const jours = lecturesTransition.personnes?.[emp.id]?.jours;
       if (dayItem) {
@@ -3467,6 +3495,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     holidaysByEnterprise,
     holidayMapsByEnterprise,
   ]);
+
+  if (utiliserCasesPartagees && !loading && minLoadingDone && lecturesCases.etat !== 'disponible') return <main className="sk-plan-page--postit">
+    <p role="status">{lecturesCases.etat === 'chargement' ? 'Lecture du planning…' : 'Planning incomplet ou indisponible. Aucun horaire de remplacement n’a été appliqué.'}</p>
+    {lecturesCases.etat !== 'chargement' && <button type="button" onClick={lecturesCases.actualiser}>Réessayer</button>}
+  </main>;
 
   // Le mode de recette ne montre aucun total partiel comme un total complet.
   // Il reste privé tant que le traitement des périodes inconnues n'est pas
@@ -3906,7 +3939,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                 <Users size={13} />
                 Gérer les équipes
               </button>
-              {semaineVersionneeInterne && entrepriseDuRail?.module_planning === true && (entrepriseActive?.id || (admin?.role !== 'super_admin' && admin?.enterprise_id)) && <button
+              {utiliserCasesPartagees && entrepriseDuRail?.module_planning === true && (entrepriseActive?.id || (admin?.role !== 'super_admin' && admin?.enterprise_id)) && <button
+                type="button" className="sk-dock-add-btn"
+                onClick={() => setCasesPartageesCible({ enterpriseId: entrepriseActive?.id || admin.enterprise_id, employeeId: null, nom: 'Horaire général', date: toIsoDateLocal(calendarDate) })}
+              >Planifier plusieurs jours</button>}
+              {semaineVersionneeInterne && !utiliserCasesPartagees && entrepriseDuRail?.module_planning === true && (entrepriseActive?.id || (admin?.role !== 'super_admin' && admin?.enterprise_id)) && <button
                 type="button"
                 className="sk-dock-add-btn"
                 onClick={() => setSemaineVersionneeCible({ enterpriseId: entrepriseActive?.id || admin.enterprise_id, employeeId: null })}
@@ -6113,6 +6150,15 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         initialSemaine={semaineVide()}
         apercu
         onClose={() => setApercuSemaineOuvert(false)} />}
+
+      {utiliserCasesPartagees && casesPartageesCible &&
+        entreprises.some(e => e.id === casesPartageesCible.enterpriseId && e.module_planning === true) &&
+        (selectedEntreprise === 'all' || selectedEntreprise === casesPartageesCible.enterpriseId) &&
+        (!casesPartageesCible.employeeId || personnesCases.some(p => p.id === casesPartageesCible.employeeId && p.enterprise_id === casesPartageesCible.enterpriseId)) &&
+        <ModalePlanningPeriode key={`${casesPartageesCible.enterpriseId}:${casesPartageesCible.employeeId || 'general'}:${casesPartageesCible.date}`}
+          client={supabase} enterpriseId={casesPartageesCible.enterpriseId} employeeId={casesPartageesCible.employeeId}
+          nomCible={casesPartageesCible.nom} dateInitiale={casesPartageesCible.date}
+          onClose={() => setCasesPartageesCible(null)} onEnregistre={lecturesCases.actualiser} />}
 
       {/* ═══ MODAL CRÉATION / ÉDITION DE MODÈLE (work_schedules) ═══ */}
       <ModaleModelePlanning showModal={showModal} setShowModal={setShowModal} editingPlanning={editingPlanning} formData={formData} setFormData={setFormData} admin={admin} entreprises={entreprises} joursSemaine={joursSemaine} toggleJour={toggleJour} confirmDelete={confirmDelete} handleSave={handleSave} />
