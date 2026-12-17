@@ -169,11 +169,6 @@ export default function EnTeteBento({
                 </span>
               </div>
             )}
-            {notificationsDisponibles === true && notifications > 0 && (
-              <a className="eb-notifications" href="/dashboard">
-                🔔 {notifications >= 50 ? 'Au moins 50 notifications' : `${notifications} notification${notifications > 1 ? 's' : ''}`} à lire
-              </a>
-            )}
             {notificationsDisponibles === true && notifications === 0 && (
               <span className="eb-annonce-lecteur" role="status">Aucune notification à lire</span>
             )}

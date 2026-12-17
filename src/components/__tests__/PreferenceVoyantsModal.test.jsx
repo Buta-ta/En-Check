@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PreferenceVoyantsModal from '../PreferenceVoyantsModal'
 
+vi.mock('../MessagerPersonnage', () => ({ default: ({ salutation, apercu }) => <svg data-apercu={String(apercu)} data-salutation={salutation} /> }))
+
 let host, root, fermer
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -26,7 +28,7 @@ describe('réglage personnel des voyants', () => {
     await rendre()
     const groupe = host.querySelector('[role="group"]')
     expect(groupe.getAttribute('aria-labelledby')).toBe('me-voyants-libelle')
-    const boutons = () => [...host.querySelectorAll('[role="group"] button')]
+    const boutons = () => [...host.querySelectorAll('[aria-labelledby="me-voyants-libelle"] button')]
     expect(boutons().map(b => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
     await act(async () => boutons()[1].click())
     expect(boutons().map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
@@ -41,9 +43,37 @@ describe('réglage personnel des voyants', () => {
   it('signale un échec de stockage sans changer le mode affiché', async () => {
     await rendre()
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw Error('stockage refusé') })
-    await act(async () => host.querySelectorAll('[role="group"] button')[1].click())
-    expect(host.querySelectorAll('[role="group"] button')[0].getAttribute('aria-pressed')).toBe('true')
+    await act(async () => host.querySelectorAll('[aria-labelledby="me-voyants-libelle"] button')[1].click())
+    expect(host.querySelectorAll('[aria-labelledby="me-voyants-libelle"] button')[0].getAttribute('aria-pressed')).toBe('true')
     expect(host.querySelector('[role="alert"]').textContent).toContain('Enregistrement impossible')
+  })
+  it('montre le vrai aperçu seulement en mode messager et réserve les futurs personnages', async () => {
+    await rendre()
+    expect(host.querySelector('.me-voyants-apercu')).toBeNull()
+    await act(async () => host.querySelectorAll('[aria-labelledby="me-voyants-libelle"] button')[1].click())
+    const apercu = () => host.querySelector('[data-apercu="true"]')
+    expect(apercu()).not.toBeNull()
+    expect(apercu().getAttribute('data-salutation')).toBe('0')
+    expect(host.querySelectorAll('.me-voyants-personnages button:disabled')).toHaveLength(2)
+    expect(host.querySelector('.me-voyants-avatar[aria-pressed="true"]').textContent).toContain('Messager En-Check')
+    const ecriture = vi.spyOn(Storage.prototype, 'setItem')
+    await act(async () => host.querySelector('.me-voyants-tester').click())
+    expect(apercu().getAttribute('data-salutation')).toBe('1')
+    expect(ecriture).not.toHaveBeenCalled()
+    await act(async () => host.querySelector('.me-voyants-tester').click())
+    expect(apercu().getAttribute('data-salutation')).toBe('2')
+    expect(host.textContent).toContain('Aucun de ces gestes ne marque le message comme lu')
+    await act(async () => host.querySelectorAll('[aria-labelledby="me-voyants-libelle"] button')[2].click())
+    expect(host.querySelector('.me-voyants-apercu')).toBeNull()
+    expect(host.textContent).toContain('couleurs du voyant restent fixes')
+  })
+  it('garde la légende repliée et une bascule sélectionnée lisible sans couleur', async () => {
+    await rendre()
+    expect(host.querySelector('details').open).toBe(false)
+    expect(host.querySelector('summary').textContent).toContain('Comprendre les couleurs')
+    const actif = host.querySelector('[aria-labelledby="me-voyants-libelle"] [aria-pressed="true"]')
+    expect(actif.textContent).toBe('Cadre')
+    expect(actif.querySelector('svg')).not.toBeNull()
   })
   it('les deux commandes ferment la même fenêtre', async () => {
     await rendre()

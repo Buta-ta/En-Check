@@ -22,7 +22,7 @@ export default function MessagerNotification({ cleSignal, surface, message, doma
     const mesurer = () => {
       frame = null
       if (termine) return
-      const espace = mesurerEspaceMessager(host, { avecTexte: !!message, compact: domaine === 'retards' })
+      const espace = mesurerEspaceMessager(host, { avecTexte: !!message, compact: domaine === 'retards', respecterPadding: domaine !== 'heures' })
       setPlacement(previous => {
         if (!espace) return previous === null ? previous : null
         const next = { host, ...espace }
