@@ -143,6 +143,18 @@ plus bas. Ils ne résolvent pas les paramètres historiques manquants, les péri
 que la limite du lecteur, les nuits et fériés en heures supplémentaires, les
 gardes autour de la coupure ni les autres lecteurs/écrans. Ils ne justifient
 aucune activation.
+
+**Anomalie distincte de la semaine versionnée, à vérifier avant raccordement
+paie :** dans `payrollService.js` (également présent sur `main`), le chemin
+mensuel appelle `calculateOvertimePay` seulement si `totalOvertimeAllMinutes`
+est positif. En décompte légal, ce total contient les paliers ordinaires, pas
+les minutes de dimanche ou de férié. Si ce calcul est appelé avec
+`remunerationLegale.payable`, il retourne avant les lignes dimanche/férié. Un
+cas isolé simulant deux heures de dimanche et aucun palier ordinaire retourne
+zéro ligne et zéro montant. Cela ne démontre pas qu'un bulletin réel précis
+est erroné ; il faut auditer les bulletins concernés et valider la correction
+et le traitement sans double paiement avant de changer la paie existante.
+
 Le calcul historique existant des retards reçoit désormais explicitement le
 fuseau de l'entreprise calculée, plutôt que de dépendre du fuseau global de la
 session. C'est un changement du moteur de production, présent dans la branche
