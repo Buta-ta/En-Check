@@ -162,15 +162,20 @@ it('⚠️ l’écran ne passe plus de rubrique ni d’étape au composant', () 
   expect(page).toContain("sous={{ modules: 'Heures supplémentaires' }}")
 })
 
-it('relie les notifications non lues au bandeau, sans action de lecture', () => {
-  const props = { titre: 'X', sous: { modules: 'Heures supplémentaires' } }
-  expect(rendre(props)).not.toContain('à lire')
-  const html = rendre({ ...props, notifications: 1, notificationsDisponibles: true })
-  expect(html).toContain('1 notification à lire')
-  expect(html).toContain('href="/dashboard"')
-  expect(html).toContain('eb-cadre--notifications')
-  expect(rendre({ ...props, notifications: 2, notificationsDisponibles: true })).toContain('2 notifications à lire')
-  expect(rendre({ ...props, notifications: 50, notificationsDisponibles: true })).toContain('Au moins 50 notifications à lire')
+it.each(['cadre', 'personnage', 'fixe'])('ne montre plus le lien compteur ni sa cloche en mode %s', modeSignal => {
+  const props = { titre: 'X', sous: { modules: 'Heures supplémentaires' }, modeSignal }
+  for (const notifications of [1, 2, 50]) {
+    const html = rendre({ ...props, notifications, notificationsDisponibles: true })
+    expect(html).not.toContain('notification à lire')
+    expect(html).not.toContain('notifications à lire')
+    expect(html).not.toContain('href="/dashboard"')
+    expect(html).not.toContain('class="eb-notifications"')
+    expect(html).not.toContain('🔔')
+    expect(html).toContain('Notifications non lues') // accessible status, not a counter link
+    if (modeSignal !== 'personnage') expect(html).toContain('eb-cadre--notifications')
+    else expect(html).not.toContain('eb-cadre--notifications')
+    expect(html).toContain('Modules actifs')
+  }
   expect(rendre({ ...props, notificationsDisponibles: false })).toContain('Notifications indisponibles')
 })
 

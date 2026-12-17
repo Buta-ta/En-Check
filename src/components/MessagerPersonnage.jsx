@@ -17,7 +17,7 @@ function charger() {
 function Piece({ nom }) {
   return <image {...pieces[nom]} href={`${base}${nom}.webp`} />
 }
-export default function MessagerPersonnage({ cleSignal, salutation = 0 }) {
+export default function MessagerPersonnage({ cleSignal, salutation = 0, apercu = false }) {
   const scene = useRef(null)
   useEffect(() => {
     const svg = scene.current
@@ -32,7 +32,7 @@ export default function MessagerPersonnage({ cleSignal, salutation = 0 }) {
     document.addEventListener('visibilitychange', visibilite)
     charger().then(() => {
       if (annule) return
-      const animer = !media?.matches && !document.hidden && (salutation > 0 || reserverSequence(cleSignal))
+      const animer = !media?.matches && !document.hidden && (salutation > 0 || (!apercu && reserverSequence(cleSignal)))
       poser(svg, animer ? 0 : duree)
       svg.dataset.pret = 'oui'
       if (!animer) return
@@ -53,7 +53,7 @@ export default function MessagerPersonnage({ cleSignal, salutation = 0 }) {
       media?.removeEventListener('change', preference)
       document.removeEventListener('visibilitychange', visibilite)
     }
-  }, [cleSignal, salutation])
+  }, [cleSignal, salutation, apercu])
   return (
     <svg ref={scene} className="messager-personnage-svg" viewBox="80 -20 800 1310" fill="none" aria-hidden="true" focusable="false">
       <g data-piece="corps">
