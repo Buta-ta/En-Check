@@ -124,10 +124,14 @@ défaut. Les jours fériés sont également refusés, car la majoration fériée
 pas intégrée à ce calcul hebdomadaire. Ce pont est local, séparé des écrans et
 marqué `simulation_hors_paie`. Un second pont, `heuresSupHebdoVersionnees.js`,
 utilise le découpage hebdomadaire existant avec barème explicite et compare les
-révisions avant/après. Il refuse fériés, dimanches travaillés et horaires de
-nuit non représentés, et ne produit aucun montant payable. Ses révisions ne
-prouvent ni absence de course ni durée des badges ; sa sortie reste strictement
-hors paie. Attention : le moteur existant est hybride ;
+révisions avant/après. Il accepte des horaires de nuit et isole les heures de
+dimanche et de férié du dépassement ordinaire selon le moteur existant, sans les
+présenter comme payées. Ces jours sont classés selon le jour métier d'entrée,
+pas selon une découpe des heures civiles : une nuit traversant dimanche ou un
+férié ne peut pas être valorisée correctement avec ces seuls totaux. Il ne
+calcule pas les majorations spéciales ou de nuit et ne produit aucun montant payable. Ses révisions ne prouvent ni absence de
+course ni durée des badges ; sa sortie reste hors paie. Attention : le moteur
+existant est hybride ;
 un test montre que 12 h lundi puis 7 h les quatre jours suivants donne 40 h
 sur la semaine et 4 h journalières, alors qu'un seuil purement hebdomadaire à
 40 h donne un dépassement de zéro. Il ne prouve donc pas le décompte légal
@@ -220,8 +224,13 @@ ajoute une observation des deux jours possibles dans le même snapshot SQL que
 la session, mais même deux réponses identiques restent `etat: inconnu` : la
 fonction historique peut masquer des erreurs et lire une valeur courante, pas
 une version historique. Elle n'autorise pas de rappel ni de repli. Aucune des
-fonctions n'est publiée aux clients ou déployée. Le snapshot ne garantit pas
-qu'aucun pointage ou changement de planning survienne après la réponse.
+fonctions n'est publiée aux clients ou déployée. Deux enveloppes à jeton sont
+préparées dans `20261221210000_semaine_observation_jetons.sql` sans GRANT.
+Les tests PGlite accordent temporairement l'accès aux rôles clients pour vérifier
+jetons valides et invalides, isolement de l'entreprise, salarié inactif et refus
+d'accès à l'interne ; ce ne sont pas des tests de jetons réels en production.
+Le snapshot ne garantit pas qu'aucun pointage ou changement de planning
+survienne après la réponse.
 
 Une option explicite `jourTravailVersionne` du moteur de Pointages applique
 localement ce contrat et exige un résolveur daté ; un jour inconnu, une clôture

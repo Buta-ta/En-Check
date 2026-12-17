@@ -72,6 +72,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/preparations/horaires/20261221180000_semaine_pause_instant.sql','utf8'))
   await db.exec(readFileSync('supabase/preparations/horaires/20261221190000_semaine_pause_session.sql','utf8'))
   await db.exec(readFileSync('supabase/preparations/horaires/20261221200000_semaine_pause_ancienne_observation.sql','utf8'))
+  await db.exec(readFileSync('supabase/preparations/horaires/20261221210000_semaine_observation_jetons.sql','utf8'))
   const result = await db.query("select (current_date + (15-extract(isodow from current_date)::int))::text as lundi, (current_date + (16-extract(isodow from current_date)::int))::text as mardi, (current_date - 1)::text as veille")
   ;({ lundi, mardi, veille } = result.rows[0])
 })
@@ -647,6 +648,33 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
       await expect(db.query('select encheck_semaine_pause_session_observation_ancienne($1,$2,$3)', [ent,emp,now])).rejects.toThrow(/permission denied/i)
       await db.exec('rollback to savepoint droits_session; release savepoint droits_session')
     }
+  })
+  it('teste les enveloppes jeton avec les rôles client et une autorisation temporaire', async () => {
+    await init()
+    await db.query("insert into attendances (enterprise_id,employee_id,check_time,check_type) values($1,$2,statement_timestamp()-interval '1 hour','in')", [ent,emp])
+    const privilege = await db.query(`select
+      has_function_privilege('anon','encheck_semaine_observation_salarie(text)','execute') a,
+      has_function_privilege('authenticated','encheck_semaine_observation_borne(text,uuid)','execute') b`)
+    expect(privilege.rows[0]).toEqual({ a: false, b: false })
+    // GRANT uniquement dans la transaction de test ; le SQL livré ne l'accorde pas.
+    await db.exec('grant execute on function encheck_semaine_observation_salarie(text), encheck_semaine_observation_borne(text,uuid) to anon,authenticated')
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec(`savepoint role_client; set local role ${role}`)
+      const salarie = async t => (await db.query('select encheck_semaine_observation_salarie($1) r', [t])).rows[0].r
+      const borne = async (t, p) => (await db.query('select encheck_semaine_observation_borne($1,$2) r', [t,p])).rows[0].r
+      expect(await salarie('salarie-valide')).toMatchObject({ ok: true, systeme: 'ancien', etat: 'inconnu', enterprise_id: ent, employee_id: emp })
+      expect(await salarie('invalide')).toEqual({ ok: false })
+      expect(await borne('borne-valide', emp)).toMatchObject({ ok: true, systeme: 'ancien', etat: 'inconnu', enterprise_id: ent, employee_id: emp })
+      expect(await borne('borne-valide', autre)).toEqual({ ok: false })
+      expect(await borne('invalide', emp)).toEqual({ ok: false })
+      await db.exec('savepoint acces_interne')
+      await expect(db.query('select encheck_semaine_pause_session_observation_ancienne($1,$2,statement_timestamp())', [ent,emp])).rejects.toThrow(/permission denied/i)
+      await db.exec('rollback to savepoint acces_interne; release savepoint acces_interne')
+      await db.exec('rollback to savepoint role_client; release savepoint role_client')
+    }
+    await db.query('update employees set is_active=false where id=$1', [emp])
+    expect((await db.query("select encheck_semaine_observation_salarie('salarie-valide') r")).rows[0].r).toEqual({ ok: false })
+    expect((await db.query("select encheck_semaine_observation_borne('borne-valide',$1) r", [emp])).rows[0].r).toEqual({ ok: false })
   })
   it('lie le périmètre des réponses de session aux jetons salarié et borne validés', async () => {
     await init(); await activer(); await reprise()

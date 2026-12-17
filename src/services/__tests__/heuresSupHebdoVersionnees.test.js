@@ -64,12 +64,29 @@ describe('simulation hebdomadaire versionnée, non payable', () => {
       a => { a.jours.pop() },
     ]) { const a = donnees(); changer(a); expect(() => simulerHeuresSupHebdoVersionnees(a)).toThrow() }
   })
-  it('refuse les fériés, dimanches travaillés et nuits non représentés', () => {
-    const ferie = donnees(); ferie.feries.add(date(2))
-    expect(simulerHeuresSupHebdoVersionnees(ferie)).toMatchObject({ etat: 'incompatible', raison: 'ferie' })
-    const dimanche = donnees(); dimanche.jours[6].totalWorkedSeconds = 3600
-    expect(simulerHeuresSupHebdoVersionnees(dimanche)).toMatchObject({ etat: 'incompatible', raison: 'dimanche_travaille' })
-    const nuit = donnees(); nuit.contexte.plansParJour[date(0)].start_time = '22:00'; nuit.contexte.plansParJour[date(0)].end_time = '06:00'
-    expect(simulerHeuresSupHebdoVersionnees(nuit)).toMatchObject({ etat: 'incompatible', raison: 'duree_planning' })
+  it('isole les fériés et dimanches sans les présenter comme déjà payés', () => {
+    const a = donnees([10, 10, 10, 10, 10, 0, 3]); a.feries.add(date(2)); a.feries.add(date(6))
+    const r = simulerHeuresSupHebdoVersionnees(a)
+    // 40 h ordinaires, puis 10 h de férié et 3 h de dimanche férié.
+    expect(r).toMatchObject({ heuresSupp: 0, secondesHorsDecompteOrdinaire: 13 * 3600, usage: 'simulation_hors_paie' })
+    expect(r.joursSpeciaux).toEqual([
+      { dateStr: date(2), totalSeconds: 10 * 3600, estDimanche: false, estFerie: true },
+      { dateStr: date(6), totalSeconds: 3 * 3600, estDimanche: true, estFerie: true },
+    ])
+    expect(r).not.toHaveProperty('heuresDejaPayees')
+  })
+  it('ne soustrait pas le dimanche du dépassement des jours ordinaires', () => {
+    const a = donnees([9, 9, 9, 9, 9, 0, 4])
+    const r = simulerHeuresSupHebdoVersionnees(a)
+    expect(r).toMatchObject({ heuresSupp: 5, secondesHorsDecompteOrdinaire: 4 * 3600 })
+    expect(r.tranches).toEqual([{ code: 'overtime_legal_palier1', heures: 5, taux: 12 }])
+  })
+  it('accepte un horaire de nuit avec pause, sans prétendre calculer la majoration de nuit', () => {
+    const a = donnees([10, 10, 10, 10, 10, 0, 0])
+    Object.assign(a.contexte.plansParJour[date(0)], { start_time: '22:00', end_time: '06:00', has_break: true, break_start: '23:30', break_end: '00:30' })
+    const r = simulerHeuresSupHebdoVersionnees(a)
+    expect(r).toMatchObject({ heuresSupp: 10, usage: 'simulation_hors_paie', secondesHorsDecompteOrdinaire: 0 })
+    expect(r.avertissement).toContain('de nuit ne sont pas calculées')
+    expect(r.classification).toBe('jour_metier_non_decoupe_aux_frontieres_civiles')
   })
 })

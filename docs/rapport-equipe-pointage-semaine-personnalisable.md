@@ -101,8 +101,14 @@ sortie. Un nouveau prototype privé peut observer les deux réponses anciennes
 dans le même snapshot que la session, mais les garde `inconnu` : leur
 concordance ne garantit pas une pause historique fiable. La fonction ancienne
 peut masquer une erreur ou utiliser une valeur courante. Ce prototype ne doit
-pas être utilisé en production ni pour déclencher un rappel. Les droits, les
-courses après réponse et le contrat Flutter restent à valider.
+pas être utilisé en production ni pour déclencher un rappel. Deux enveloppes
+privées de test `encheck_semaine_observation_salarie(p_jeton)` et
+`encheck_semaine_observation_borne(p_jeton,p_employee)` contrôlent le périmètre
+par les jetons. Les tests PGlite leur accordent temporairement l'exécution pour
+simuler les rôles `anon` et `authenticated`, puis vérifient notamment les jetons
+invalides et l'accès inter-entreprise. Elles ne sont pas publiées ; les droits
+et les courses restent à valider en conditions réelles. Aucun changement n'a
+été effectué dans l'app Flutter.
 
 **Compatibilité option coupée :** la régression observée à `cf8d3fa` a été
 corrigée dans le code de `02b0397` : l'option technique coupée choisit à nouveau
