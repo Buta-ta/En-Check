@@ -97,10 +97,12 @@ et sa veille sont tous deux antérieurs à la coupure, même si la session trave
 celle-ci. Il ne fournit ni jour métier ni valeur de pause. Une frontière mixte,
 des entrées anciennes multiples ou un appariement douteux restent `inconnu`.
 Un test PGlite couvre l'aiguillage, la frontière et la nouvelle entrée après
-sortie. Cela ne résout pas la course entre cet aiguillage et un second appel à
-l'ancienne RPC : le client ne doit pas utiliser ce prototype en production ni
-en déduire une pause tant que le contrat atomique et les droits ne sont pas
-validés. Le support Flutter reste préparatoire.
+sortie. Un nouveau prototype privé peut observer les deux réponses anciennes
+dans le même snapshot que la session, mais les garde `inconnu` : leur
+concordance ne garantit pas une pause historique fiable. La fonction ancienne
+peut masquer une erreur ou utiliser une valeur courante. Ce prototype ne doit
+pas être utilisé en production ni pour déclencher un rappel. Les droits, les
+courses après réponse et le contrat Flutter restent à valider.
 
 **Compatibilité option coupée :** la régression observée à `cf8d3fa` a été
 corrigée dans le code de `02b0397` : l'option technique coupée choisit à nouveau

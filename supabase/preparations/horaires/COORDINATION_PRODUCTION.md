@@ -29,7 +29,7 @@ erroné sans que l'utilisateur en soit averti.
 | App Pointage Flutter | PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105), commit `88c1332`, ouverte : option versionnée désactivée, lecture historique en ligne rétablie, réponses contradictoires rejetées. Formatage, analyse ciblée, tests, aperçu PWA, build web et APK réussis ; publication PWA distincte ignorée. | Vérifier les différences hors ligne, puis tester salarié/borne sur tablette réelle. Finaliser le contrat de session ancienne avant activation. Aucun changement Flutter n'a été effectué dans ce dépôt. |
 | Cache Pointage | La PR #105 supprime la relecture du cache journalier en ligne, non encore fusionnée ; l'ancien `main` relisait ce cache. | Vérifier les conséquences et définir le comportement hors ligne ; ne pas transformer une absence de données en absence de pause. |
 | Calculs et page Pointages | L'attribution des badges et l'horaire daté sont raccordés aux modes de recette de Planning et Pointages ; les routes restent historiques. Les ponts de calcul, fériés et heures supplémentaires restent expérimentaux. | Traiter la coupure mixte, les pauses réelles et les calculs dépendants, puis vérifier les écrans avant utilisation opérationnelle ou paie. |
-| Base et droits | Le 8 novembre 2026, contrôle en lecture seule : `encheck_pause_prevue` est `SECURITY DEFINER`, exécutable par `anon` et `authenticated` ; aucune fonction `encheck_semaine_%` n'était présente en production. | Revue sécurité, concurrence réelle, sauvegarde et retour arrière, tests de comptes et jetons légitimes, isolation entreprises et plan de retrait de l'ancien accès. Ne pas révoquer l'ancien accès avant migration des clients. |
+| Base et droits | Contrôle en lecture seule : `encheck_pause_prevue` est `SECURITY DEFINER`, exécutable par `anon` et `authenticated`, et intercepte des exceptions ; aucune fonction `encheck_semaine_%` n'était présente en production. En PGlite, les deux rôles sont refusés sur la nouvelle observation privée. | Revue sécurité, concurrence réelle, sauvegarde et retour arrière, tests de comptes et jetons légitimes, isolation entreprises et plan de retrait de l'ancien accès. Ne pas révoquer l'ancien accès avant migration des clients. |
 | Anciens clients | Une date future ne suffit pas à invalider un cache déjà rempli ni à mettre à jour un appareil ancien. | Organiser l'inventaire / mise à jour ou un mécanisme serveur de compatibilité sûr, puis vérifier explicitement les appareils encore en circulation. |
 | Transferts, nouveaux salariés, modèles | La reprise et les gardes sont des prototypes conservateurs et peuvent bloquer les opérations anciennes ; la création de nouveaux modèles et le transfert historisé ne sont pas finalisés. | Compléter et tester les parcours avant de préparer les migrations définitives. |
 
@@ -122,7 +122,12 @@ chaque date. Il vérifie le seuil calculé par les deux moteurs et refuse les
 nuits et autres durées incompatibles plutôt que de substituer un seuil par
 défaut. Les jours fériés sont également refusés, car la majoration fériée n'est
 pas intégrée à ce calcul hebdomadaire. Ce pont est local, séparé des écrans et
-marqué `simulation_hors_paie`. Attention : le moteur existant est hybride ;
+marqué `simulation_hors_paie`. Un second pont, `heuresSupHebdoVersionnees.js`,
+utilise le découpage hebdomadaire existant avec barème explicite et compare les
+révisions avant/après. Il refuse fériés, dimanches travaillés et horaires de
+nuit non représentés, et ne produit aucun montant payable. Ses révisions ne
+prouvent ni absence de course ni durée des badges ; sa sortie reste strictement
+hors paie. Attention : le moteur existant est hybride ;
 un test montre que 12 h lundi puis 7 h les quatre jours suivants donne 40 h
 sur la semaine et 4 h journalières, alors qu'un seuil purement hebdomadaire à
 40 h donne un dépassement de zéro. Il ne prouve donc pas le décompte légal
@@ -210,8 +215,13 @@ rebonds restent traités selon le moteur du calcul pour les jours versionnés.
 Pour une session ancienne isolée, si le jour civil d'entrée et sa veille sont
 tous deux anciens, il retourne un aiguillage `systeme: ancien` avec l'entrée,
 sans inventer de jour ou de pause ; une frontière mixte ou une double entrée
-ancienne reste inconnue. Ce résultat n'autorise pas un appel historique séparé
-sans contrôle atomique : les RPC restent privées et non déployées.
+ancienne reste inconnue. `20261221200000_semaine_pause_ancienne_observation.sql`
+ajoute une observation des deux jours possibles dans le même snapshot SQL que
+la session, mais même deux réponses identiques restent `etat: inconnu` : la
+fonction historique peut masquer des erreurs et lire une valeur courante, pas
+une version historique. Elle n'autorise pas de rappel ni de repli. Aucune des
+fonctions n'est publiée aux clients ou déployée. Le snapshot ne garantit pas
+qu'aucun pointage ou changement de planning survienne après la réponse.
 
 Une option explicite `jourTravailVersionne` du moteur de Pointages applique
 localement ce contrat et exige un résolveur daté ; un jour inconnu, une clôture

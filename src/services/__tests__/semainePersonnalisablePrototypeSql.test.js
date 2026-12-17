@@ -51,6 +51,13 @@ beforeAll(async () => {
     create function encheck_fiche_planning_autorise(p_enterprise uuid,p_action text) returns boolean language sql stable as $$ select p_enterprise='${ent}'::uuid and current_setting('test.permission',true)='oui' $$;
     create function encheck_employe_profil(t text) returns jsonb language sql stable as $$ select case when t='salarie-valide' then jsonb_build_object('ok',true,'employee',jsonb_build_object('id','${emp}','enterprise_id','${ent}')) else jsonb_build_object('ok',false) end $$;
     create function encheck_borne_scope(t text) returns jsonb language sql stable as $$ select case when t='borne-valide' then jsonb_build_object('ok',true,'enterprise_id','${ent}') else jsonb_build_object('ok',false) end $$;
+    create function encheck_pause_prevue(uuid,uuid,date) returns jsonb language plpgsql stable as $$
+    begin
+      if current_setting('test.pause_ancienne',true)='erreur' then raise exception 'lecture échouée'; end if;
+      if current_setting('test.pause_ancienne',true)='absence' then return '{"trouvee":false}'::jsonb; end if;
+      if current_setting('test.pause_ancienne',true)='divergente' then return jsonb_build_object('trouvee',true,'jour',$3); end if;
+      return '{"trouvee":true,"source":"custom","debut":"12:00","fin":"13:00","minutes":60}'::jsonb;
+    end $$;
     insert into enterprises values ('${ent}','UTC',true,true),('${autre}','UTC',true,true);
     insert into employees values ('${emp}','${ent}',true);
     insert into work_schedules(id,enterprise_id,is_active) values ('${modele}','${ent}',true);`)
@@ -64,6 +71,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/preparations/horaires/20261221170000_semaine_transition_pause.sql','utf8'))
   await db.exec(readFileSync('supabase/preparations/horaires/20261221180000_semaine_pause_instant.sql','utf8'))
   await db.exec(readFileSync('supabase/preparations/horaires/20261221190000_semaine_pause_session.sql','utf8'))
+  await db.exec(readFileSync('supabase/preparations/horaires/20261221200000_semaine_pause_ancienne_observation.sql','utf8'))
   const result = await db.query("select (current_date + (15-extract(isodow from current_date)::int))::text as lundi, (current_date + (16-extract(isodow from current_date)::int))::text as mardi, (current_date - 1)::text as veille")
   ;({ lundi, mardi, veille } = result.rows[0])
 })
@@ -613,6 +621,32 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await db.query("delete from attendances where check_time=$1::timestamptz", [`${lundi}T02:00:00Z`])
     await badge(`${mardi}T05:00:00Z`, 'in')
     expect(await lire(`${mardi}T05:30:00Z`)).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi })
+  })
+  it('observe les deux pauses anciennes dans le même appel sans les certifier', async () => {
+    await init(); await activer(); await reprise()
+    const veilleCoupure = (await db.query('select ($1::date-1)::text jour', [lundi])).rows[0].jour
+    const now = `${lundi}T01:00:00Z`
+    await db.query("insert into attendances (enterprise_id,employee_id,check_time,check_type) values($1,$2,$3,'in')", [ent,emp,`${veilleCoupure}T22:00:00Z`])
+    const lire = async (personne = emp) => (await db.query('select encheck_semaine_pause_session_observation_ancienne($1,$2,$3) r', [ent,personne,now])).rows[0].r
+    let r = await lire()
+    expect(r).toMatchObject({ ok: true, systeme: 'ancien', etat: 'inconnu', raison: 'lecture_ancienne_non_verifiee', observation_ancienne: { trouvee: true, debut: '12:00' } })
+    expect(r).not.toHaveProperty('trouvee')
+    expect(await lire(autre)).toEqual({ ok: false })
+    for (const [mode, raison] of [['absence','lecture_ancienne_ambigue'], ['divergente','lecture_ancienne_ambigue'], ['erreur','lecture_ancienne_erreur']]) {
+      await db.query("select set_config('test.pause_ancienne',$1,true)", [mode])
+      r = await lire()
+      expect(r).toMatchObject({ etat: 'inconnu', raison })
+      expect(r).not.toHaveProperty('observation_ancienne')
+    }
+    const droits = await db.query(`select
+      has_function_privilege('anon','encheck_semaine_pause_session_observation_ancienne(uuid,uuid,timestamptz)','execute') a,
+      has_function_privilege('authenticated','encheck_semaine_pause_session_observation_ancienne(uuid,uuid,timestamptz)','execute') b`)
+    expect(droits.rows[0]).toEqual({ a: false, b: false })
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec(`savepoint droits_session; set local role ${role}`)
+      await expect(db.query('select encheck_semaine_pause_session_observation_ancienne($1,$2,$3)', [ent,emp,now])).rejects.toThrow(/permission denied/i)
+      await db.exec('rollback to savepoint droits_session; release savepoint droits_session')
+    }
   })
   it('lie le périmètre des réponses de session aux jetons salarié et borne validés', async () => {
     await init(); await activer(); await reprise()
