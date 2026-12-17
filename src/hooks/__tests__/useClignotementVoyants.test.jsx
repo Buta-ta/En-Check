@@ -35,3 +35,19 @@ it('synchronise les onglets et signale une écriture impossible', async () => {
   expect(host.textContent).toContain('fixe')
   expect(host.querySelector('[role=alert]')).not.toBeNull()
 })
+it('le personnage exclut toujours le clignotement et le stockage est isolé par compte', async () => {
+  function Modes({ id }) {
+    const { mode, actif, modifierMode } = useClignotementVoyants(id)
+    return <button onClick={() => modifierMode('personnage')}>{mode}/{String(actif)}</button>
+  }
+  await act(async () => root.render(<Modes id="a" />))
+  await act(async () => host.querySelector('button').click())
+  expect(host.textContent).toBe('personnage/false')
+  await act(async () => root.render(<Modes id="b" />))
+  expect(host.textContent).toBe('cadre/true')
+  await act(async () => root.render(<Modes id="a" />))
+  expect(host.textContent).toBe('personnage/false')
+  localStorage.setItem('voyants_clignotement_a', 'false')
+  await act(async () => window.dispatchEvent(new StorageEvent('storage', { key: 'voyants_clignotement_a' })))
+  expect(host.textContent).toBe('fixe/false')
+})

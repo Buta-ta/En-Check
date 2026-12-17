@@ -1,0 +1,290 @@
+{
+  "type": "Montage isolé des composants réels, extraits exacts des en-têtes Planning et Retards, données fictives. Pas une session authentifiée.",
+  "results": [
+    {
+      "page": "Absences",
+      "width": 1440,
+      "theme": "clair",
+      "elementsMeasures": 15,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Heures",
+      "width": 1440,
+      "theme": "clair",
+      "elementsMeasures": 11,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Pointages",
+      "width": 1440,
+      "theme": "clair",
+      "elementsMeasures": 18,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Retards",
+      "width": 1440,
+      "theme": "clair",
+      "elementsMeasures": 16,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Planning",
+      "width": 1440,
+      "theme": "clair",
+      "elementsMeasures": 23,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Absences",
+      "width": 1440,
+      "theme": "sombre",
+      "elementsMeasures": 15,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Heures",
+      "width": 1440,
+      "theme": "sombre",
+      "elementsMeasures": 11,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Pointages",
+      "width": 1440,
+      "theme": "sombre",
+      "elementsMeasures": 18,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Retards",
+      "width": 1440,
+      "theme": "sombre",
+      "elementsMeasures": 16,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Planning",
+      "width": 1440,
+      "theme": "sombre",
+      "elementsMeasures": 23,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Absences",
+      "width": 390,
+      "theme": "clair",
+      "elementsMeasures": 15,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Heures",
+      "width": 390,
+      "theme": "clair",
+      "elementsMeasures": 11,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": false
+    },
+    {
+      "page": "Pointages",
+      "width": 390,
+      "theme": "clair",
+      "elementsMeasures": 18,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Retards",
+      "width": 390,
+      "theme": "clair",
+      "elementsMeasures": 16,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Planning",
+      "width": 390,
+      "theme": "clair",
+      "elementsMeasures": 23,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Absences",
+      "width": 390,
+      "theme": "sombre",
+      "elementsMeasures": 15,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Heures",
+      "width": 390,
+      "theme": "sombre",
+      "elementsMeasures": 11,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": false
+    },
+    {
+      "page": "Pointages",
+      "width": 390,
+      "theme": "sombre",
+      "elementsMeasures": 18,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Retards",
+      "width": 390,
+      "theme": "sombre",
+      "elementsMeasures": 16,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Planning",
+      "width": 390,
+      "theme": "sombre",
+      "elementsMeasures": 23,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Absences",
+      "width": 320,
+      "theme": "clair",
+      "elementsMeasures": 15,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Heures",
+      "width": 320,
+      "theme": "clair",
+      "elementsMeasures": 11,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Pointages",
+      "width": 320,
+      "theme": "clair",
+      "elementsMeasures": 18,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Retards",
+      "width": 320,
+      "theme": "clair",
+      "elementsMeasures": 16,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": false
+    },
+    {
+      "page": "Planning",
+      "width": 320,
+      "theme": "clair",
+      "elementsMeasures": 23,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Absences",
+      "width": 320,
+      "theme": "sombre",
+      "elementsMeasures": 15,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Heures",
+      "width": 320,
+      "theme": "sombre",
+      "elementsMeasures": 11,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Pointages",
+      "width": 320,
+      "theme": "sombre",
+      "elementsMeasures": 18,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    },
+    {
+      "page": "Retards",
+      "width": 320,
+      "theme": "sombre",
+      "elementsMeasures": 16,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": false
+    },
+    {
+      "page": "Planning",
+      "width": 320,
+      "theme": "sombre",
+      "elementsMeasures": 23,
+      "geometryUnchanged": true,
+      "overlap": false,
+      "messagerVisible": true
+    }
+  ],
+  "dialog": {
+    "exclusive": true,
+    "escape": true,
+    "focusRestored": true
+  },
+  "errors": [],
+  "animation": {
+    "movementObserved": true,
+    "finite": true,
+    "sameUnreadSignalNotReplayed": true,
+    "pointerEventsNone": true,
+    "exclusiveModes": true,
+    "noNotificationMarkedRead": true,
+    "errors": []
+  }
+}

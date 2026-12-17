@@ -1,0 +1,44 @@
+{
+  "tete": {
+    "x": 315,
+    "y": 17,
+    "width": 170,
+    "height": 227
+  },
+  "torse": {
+    "x": 206,
+    "y": 203,
+    "width": 325,
+    "height": 380
+  },
+  "bras-gauche": {
+    "x": 203,
+    "y": 366,
+    "width": 98,
+    "height": 372
+  },
+  "bras-droit": {
+    "x": 489,
+    "y": 391,
+    "width": 53,
+    "height": 133
+  },
+  "avant-bras": {
+    "x": 499,
+    "y": 491,
+    "width": 69,
+    "height": 237
+  },
+  "jambe-gauche": {
+    "x": 210,
+    "y": 567,
+    "width": 215,
+    "height": 675
+  },
+  "jambe-droite": {
+    "x": 367,
+    "y": 568,
+    "width": 168,
+    "height": 643
+  }
+}

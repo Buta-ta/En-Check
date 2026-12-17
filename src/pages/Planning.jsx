@@ -3565,7 +3565,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           lisières de 26 px autour de la note. Elle ne prend ni texte ni clic :
           le motif fait le tour, les mots restent sur le papier (D-004). */}
       <div className={`sk-plan-encadrement ${classesVoyant(voyantPlanning)}`}>
-        <VoyantCloche etat={voyantPlanning.etat} />
+        <VoyantCloche {...voyantPlanning} surface=".sk-topbar" />
         <PageCulturalBand pathname="/planning" placement="cadre" />
         <header className="sk-topbar">
           <div className="sk-topbar-inner">

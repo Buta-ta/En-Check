@@ -1,0 +1,9 @@
+.messager-notification { position: absolute; display: flex; align-items: center; overflow: hidden; contain: layout paint; pointer-events: none; user-select: none; z-index: 2; }
+.messager-notification-dessin { flex: 0 0 72px; height: 100%; min-width: 0; }
+.messager-notification .messager-personnage-svg { display: block; width: 100%; height: 100%; overflow: hidden; visibility: hidden; }
+.messager-notification .messager-personnage-svg[data-pret='oui'] { visibility: visible; }
+.messager-notification-texte { color: var(--charte-encre); font: var(--charte-taille-micro)/1.4 var(--charte-police); }
+.messager-marque-imprimee { --charte-encre: var(--charte-espresso); --charte-sable: var(--charte-barre-ink); }
+.messager-nom-imprime { font: 700 26px var(--charte-police); fill: var(--charte-espresso); }
+.messager-enveloppe { fill: var(--charte-barre-ink); stroke: var(--charte-espresso); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.messager-enveloppe .messager-lettre-lignes { fill: none; stroke: var(--charte-aplat); stroke-width: 3; }

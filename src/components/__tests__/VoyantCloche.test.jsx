@@ -17,3 +17,10 @@ it('conserve deux ombres dures et respecte le mouvement réduit et le choix fixe
   expect(css).toContain('voyant-cadre--fixe { animation: none; }')
   expect(css).not.toContain('!important')
 })
+it('le mode personnage conserve le cadre d’origine, sans classe colorée ni clignotement', () => {
+  const classes = classesVoyant({ etat: 'rouge', clignote: true, mode: 'personnage' })
+  expect(classes).not.toContain('voyant-cadre')
+  expect(classes).toBe('voyant-mode-personnage')
+  expect(renderToStaticMarkup(<VoyantCloche mode="personnage" etat="vert" />)).not.toContain('messager')
+  expect(renderToStaticMarkup(<VoyantCloche mode="personnage" etat="neutre" />)).not.toContain('messager')
+})

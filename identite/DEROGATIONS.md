@@ -47,6 +47,8 @@ Règles :
 
 | DÉR-15 | — | `PausesLoadingScreen` / `loading/PausesDepointageScene.css` | Mouvement au chargement et zoom cyclique de 2 200 ms, au-delà du mouvement standard de 200 ms sans animation de chargement (§6.1) ; illustration éditoriale approuvée | Demande explicite du fondateur : scène de dépointage option 2, collègues et bureaux visibles, fond animé partagé Employés et effet de zoom ; exception limitée à ce chargement, mouvement réduit et vue fixe au prêt conservés | 15/10/2026 | Nouvelle décision du fondateur ou rétro des écrans de chargement |
 
+| DÉR-16 | — | Messager des en-têtes Heures supplémentaires, Pointages, Retards, Absences et Planning | Illustration éditoriale articulée et séquence de 7,6 s hors mouvement standard ; C1/C9/C10 globaux encore non conformes | Personnage et animation montrés puis validés explicitement ; le fondateur valide la recette et autorise le déploiement. Exception limitée au mode personnel personnage, aucune modification des cadres, réduction du mouvement prioritaire, captures et mesures dans `docs/captures/messager-cadres/` | 15/10/2026 | Nouvelle décision du fondateur ou rétro de ces cinq en-têtes |
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |

@@ -86,3 +86,33 @@ Feuille actuelle : padding 12 px 16 px, bordure `var(--charte-trait)`, rayon `va
 Fiche préparatoire fondée sur le code et les propositions acceptées ; elle ne
 certifie pas un rendu ni une nouvelle décision juridique. Aucun comportement de
 cette page n’a été modifié pour la rédaction de cette fiche.
+
+
+## Extension validée — personnage messager, cadres intangibles
+
+- Le fondateur valide le personnage semi-réaliste noir à coupe afro et t-shirt
+  En-Check, puis son essai articulé. Il impose : aucune modification des tailles
+  de cadres, des espacements, des titres, des commandes, du contenu, des motifs
+  ou du double feutre. Le personnage s'adapte, jamais le cadre.
+- Préférence personnelle dans Mon entreprise : Cadre clignotant / Personnage
+  messager / Sans animation. Choix exclusif. Conservation des anciens choix,
+  stockage atomique par compte et navigateur, synchronisation entre onglets.
+- En mode personnage, le cadre retrouve son habillage d'origine, sans voyant
+  coloré clignotant. Le messager est limité aux notifications pertinentes non
+  lues déjà confirmées par la cloche ; ni nouveau compteur métier, ni lecture
+  automatique, ni faux signal vert en cas d'erreur.
+- Insertion absolue sur une surface déjà positionnée. Mesure en lecture seule
+  des textes, commandes, illustrations, motifs, plis, viewport et ancêtres
+  rognants. Aucun style ajouté au cadre ; si aucun emplacement sûr n'existe,
+  aucun personnage. Le plus petit emplacement autorisé fait 64 × 44 px ; le
+  texte n'apparaît que si un emplacement de 220 × 80 px est disponible.
+- L'habillage et le contenu ne reçoivent ni padding ni espace réservé. Le
+  calque est non interactif et n'intercepte aucun clic. La cloche et son
+  fonctionnement restent inchangés. L'annonce accessible existante reste active.
+- Animation courte, une seule fois par signal non lu et périmètre dans l'onglet
+  (mémoire bornée), puis pose fixe. Réduction des animations : pose fixe.
+  Compte/entreprise changés : aucun ancien état confirmé réutilisé.
+- Résultat et mesures de recette : voir
+  `docs/captures/messager-cadres/recette.json` après vérification. Aucun
+  déploiement n'avait été effectué lors de la recette locale. Le fondateur
+  valide ensuite l'intégration et autorise sa publication le 15/10/2026.
