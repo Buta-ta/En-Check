@@ -52,7 +52,8 @@ import { TYPES_DOCUMENTS_FICHE, calculerStatutsDocuments } from '../lib/statutsD
 import { listerDocumentsPourStatut, listerDossiersRh } from '../services/employeeHrDocuments'
 import EmployeeDocumentsModal from './EmployeeDocumentsModal'
 import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
-import { getEmployeeTeams } from '../services/teamService'
+import { getEmployeeTeams, addTeamMembers, getTeams } from '../services/teamService'
+import { enregistrerBrouillonPlanning } from './planning/choixPlanningFiche'
 import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
 import FicheSousModale from './FicheSousModale'
 
@@ -132,6 +133,8 @@ export default function FicheEmployeModal({
   defaultEnterpriseId = '',
   isSuperAdmin = false,
   canEdit = true,
+  // Recette interne uniquement : jamais passée par les pages de production.
+  semaineVersionneeInterne = false,
   /**  🗣️ Le mot renommé par le client (« Collaborateurs »), ou `null`.
    *   Fourni par la page Employés ; absent ailleurs (Pointages, Pauses), où
    *   la fiche garde alors ses mots d'origine. */
@@ -173,6 +176,8 @@ export default function FicheEmployeModal({
   const [documentsEtat, setDocumentsEtat] = useState({ statut: 'loading', donnees: null })
   const [documentsRevision, setDocumentsRevision] = useState(0)
   const [equipesOfficielles, setEquipesOfficielles] = useState({ cle: '', statut: 'loading', noms: [] })
+  const [brouillonPlanning, setBrouillonPlanning] = useState(null)
+  const [equipeDraft, setEquipeDraft] = useState(null)
   const [sousModale, setSousModale] = useState(null)
   const [revisionSousModale, setRevisionSousModale] = useState(0)
   const [horaireFiche, setHoraireFiche] = useState({ cle: '', statut: 'loading', resume: '' })
@@ -677,6 +682,13 @@ export default function FicheEmployeModal({
   }
 
   const handleSave = async (event, options = {}) => {
+    // Un ancien brouillon ne doit pas être écrit par une fiche de recette
+    // versionnée, même s'il a été commencé avant le changement de contexte.
+    if (brouillonPlanning && ((semaineVersionneeInterne && brouillonPlanning.type !== 'versionne') || (!semaineVersionneeInterne && brouillonPlanning.type === 'versionne'))) {
+      event?.preventDefault?.()
+      toast.error('Le brouillon ne correspond plus au parcours de planning ouvert. Réouvrez le planning avant d’enregistrer.')
+      return
+    }
     if (event) event.preventDefault()
     if (!effectiveCanEdit) return false
 
@@ -882,6 +894,33 @@ export default function FicheEmployeModal({
           toast.error(
             'Fiche enregistrée partiellement : les informations de contrat n’ont pas pu être sauvegardées. Contactez votre administrateur.'
           )
+        }
+      }
+
+      if (isCreate && targetEmployeeId) {
+        const echecs = []
+        if (brouillonPlanning) {
+          const entrepriseBrouillon = brouillonPlanning.type === 'versionne' ? brouillonPlanning.enterpriseId : brouillonPlanning.payload?.p_enterprise
+          if (entrepriseBrouillon !== formData.enterprise_id) echecs.push('horaires : l’entreprise a changé')
+          else try { await enregistrerBrouillonPlanning(brouillonPlanning, entrepriseBrouillon, targetEmployeeId, semaineVersionneeInterne) } catch { echecs.push('horaires') }
+        }
+        if (equipeDraft?.ids.length) {
+          if (equipeDraft.enterpriseId !== formData.enterprise_id) echecs.push('équipes : l’entreprise a changé')
+          else {
+            try {
+              const { data, error } = await getTeams(formData.enterprise_id)
+              if (error || !Array.isArray(data)) throw error || new Error('Équipes indisponibles')
+              for (const id of equipeDraft.ids) {
+                if (!data.some(e => e.id === id)) { echecs.push('une équipe indisponible'); continue }
+                try { const result = await addTeamMembers(id, [targetEmployeeId]); if (result.error) throw result.error }
+                catch { echecs.push('une équipe') }
+              }
+            } catch { echecs.push('équipes') }
+          }
+        }
+        if (echecs.length) {
+          sauvegardePartielle = true
+          toast.error(`La fiche est créée, mais ${echecs.join(', ')} n’ont pas pu être enregistrés. Rouvrez la fiche pour réessayer.`, { duration: 12000 })
         }
       }
 
@@ -1108,7 +1147,7 @@ export default function FicheEmployeModal({
                     </span>
                   </span>
 
-                  {scheduleInfo?.label && (
+                  {!semaineVersionneeInterne && scheduleInfo?.label && (
                     <span className="fiche-v2-pill is-machine" style={{ fontSize: '0.7rem' }}>
                       {scheduleInfo.label}
                     </span>
@@ -1616,23 +1655,21 @@ export default function FicheEmployeModal({
                     </div>
                     <div className="fiche-v2-field is-full fiche-v2-planning-info">
                       <strong>Horaires &amp; planning</strong>
-                      {isCreate ? <p>Enregistrez d’abord la personne pour pouvoir la retrouver dans le planning.</p> : <>
-                        <p>{horaireFiche.cle !== `${formData.enterprise_id}:${employee?.id}` || horaireFiche.statut === 'loading'
-                          ? 'Lecture de l’horaire habituel…'
-                          : horaireFiche.statut === 'error' ? 'Horaire habituel indisponible avec ce compte. Réessayez plus tard.' : horaireFiche.resume}</p>
+                      {semaineVersionneeInterne ? <p>{isCreate ? (brouillonPlanning?.type === 'versionne' && brouillonPlanning.enterpriseId === formData.enterprise_id ? 'Semaine prête à être enregistrée avec la fiche.' : 'Définissez les horaires maintenant ; ils seront appliqués à l’enregistrement.') : 'Consultez le planning versionné pour voir les horaires et leur date d’effet.'}</p> : isCreate ? <p>{brouillonPlanning?.payload?.p_enterprise === formData.enterprise_id ? 'Choix d’horaires prêt à être enregistré avec la fiche.' : 'Définissez les horaires maintenant ; ils seront appliqués à l’enregistrement.'}</p> : <>
+                        <p>{horaireFiche.cle !== `${formData.enterprise_id}:${employee?.id}` || horaireFiche.statut === 'loading' ? 'Lecture de l’horaire habituel…' : horaireFiche.statut === 'error' ? 'Horaire habituel indisponible avec ce compte. Réessayez plus tard.' : horaireFiche.resume}</p>
                         <small>Horaire habituel enregistré, hors absences et adaptations d’une journée.</small>
-                        <button type="button" className="ch-btn-contour" disabled={formData.enterprise_id !== employee?.enterprise_id} onClick={() => setSousModale('planning')}>Consulter le planning</button>
-                        {formData.enterprise_id !== employee?.enterprise_id && <small>Enregistrez d’abord le changement d’entreprise.</small>}
                       </>}
+                      <button type="button" className="ch-btn-contour" disabled={!formData.enterprise_id || (!isCreate && formData.enterprise_id !== employee?.enterprise_id)} onClick={() => setSousModale('planning')}>Consulter le planning</button>
+                      {!isCreate && formData.enterprise_id !== employee?.enterprise_id && <small>Enregistrez d’abord le changement d’entreprise.</small>}
                     </div>
                     <div className="fiche-v2-field is-full fiche-v2-planning-info">
                       <strong>Équipe officielle</strong>
                       {equipesAffichees.statut === 'loading' && <p>Lecture des équipes…</p>}
-                      {equipesAffichees.statut === 'nouveau' && <p>Enregistrez d’abord la personne pour consulter ses équipes.</p>}
+                      {equipesAffichees.statut === 'nouveau' && <p>{equipeDraft?.enterpriseId === formData.enterprise_id && equipeDraft.ids.length ? `${equipeDraft.ids.length} équipe(s) choisie(s) pour l’enregistrement.` : 'Choisissez les équipes de la personne dès maintenant.'}</p>}
                       {equipesAffichees.statut === 'error' && <p>Les équipes ne sont pas disponibles avec ce compte. Réessayez plus tard.</p>}
                       {equipesAffichees.statut === 'ok' && <p>{equipesAffichees.noms.length ? equipesAffichees.noms.join(' · ') : 'Aucune équipe visible avec ce compte.'}</p>}
                       <small>L’équipe officielle ne définit pas automatiquement les horaires et reste distincte des groupes locaux du planning.</small>
-                      {!isCreate && effectiveCanEdit && hrAccess.write && <button type="button" className="ch-btn-contour" disabled={formData.enterprise_id !== employee?.enterprise_id} onClick={() => setSousModale('equipes')}>Gérer les équipes</button>}
+                      <button type="button" className="ch-btn-contour" disabled={!effectiveCanEdit || !hrAccess.write || !formData.enterprise_id || (!isCreate && formData.enterprise_id !== employee?.enterprise_id)} onClick={() => setSousModale('equipes')}>Gérer les équipes</button>
                     </div>
                     {hrAccess.read && formData.modalite_travail === 'autre' && <div className="fiche-v2-field">
                       <label htmlFor="rh-modalite-autre">Préciser la modalité</label>
@@ -2868,8 +2905,9 @@ export default function FicheEmployeModal({
         </section>
       </div>
 
-      {sousModale && employee?.id && (
-        <FicheSousModale type={sousModale} enterpriseId={employee.enterprise_id} employeeId={employee.id} darkMode={darkMode}
+      {sousModale && formData.enterprise_id && (
+        <FicheSousModale type={sousModale} enterpriseId={formData.enterprise_id} employeeId={employee?.id || null} employeeName={`${formData.first_name} ${formData.last_name}`.trim()} darkMode={darkMode} canEdit={effectiveCanEdit} semaineVersionneeInterne={semaineVersionneeInterne}
+          brouillonPlanning={(brouillonPlanning?.type === 'versionne' ? brouillonPlanning.enterpriseId : brouillonPlanning?.payload?.p_enterprise) === formData.enterprise_id ? brouillonPlanning : null} onDraftPlanning={setBrouillonPlanning} equipeDraft={equipeDraft} onEquipeDraft={setEquipeDraft}
           onClose={() => { setSousModale(null); setRevisionSousModale(n => n + 1) }} />
       )}
 

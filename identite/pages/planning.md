@@ -282,3 +282,28 @@ par le fondateur ; le statut PR/Vercel fait foi pour la publication.
   `docs/captures/messager-cadres/recette.json` après vérification. Aucun
   déploiement n'avait été effectué lors de la recette locale. Le fondateur
   valide ensuite l'intégration et autorise sa publication le 15/10/2026.
+
+## Préparation de la semaine personnalisable
+
+La maquette choisie prévoit des jours indépendants, la copie sélective, une
+échéance et l'information explicite sur les dates passées. L'éditeur et ses
+contrôles sont préparés dans `src/components/planning/preparation/` : ils ne
+sont branchés à aucune fenêtre de production. Un montage de recette interne
+non activé relie Planning à l'éditeur versionné et refuse les lectures
+incomplètes ; il inclut une édition d'exception future et la fiche d'une
+personne existante et un brouillon pour une nouvelle personne. La création et
+son horaire ne sont pas atomiques et un échec partiel doit être repris ; Pointage
+n'est pas raccordé. En particulier le message de protection du passé ne doit
+pas être présenté sur une ancienne écriture qui ne la garantit pas.
+
+Des prototypes isolés sous `supabase/preparations/horaires/` préparent les
+semaines générales et personnelles, les modèles versionnés, les exceptions
+corrigibles ou annulables, le verrouillage optimiste et des lectures bornées.
+Un pont de calcul expérimental refuse les périodes dont une journée est
+inconnue. Aucune migration n'a été appliquée et aucun appel client n'est
+accordé. La dernière semaine ou le dernier modèle futur peut être corrigé par
+ajout de version ; les annulations et corrections plus anciennes restent à
+concevoir. Il reste aussi les transferts d'entreprise et la migration des données, à brancher
+tous les lecteurs et écrivains (Planning, fiche, calculs, salarié et borne),
+et à valider les droits en session réelle. Les anciens parcours et le moteur
+actuel ne garantissent pas encore la protection du passé de bout en bout.

@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import EquipesVue from './equipes/EquipesVue'
 import { supabase } from '../lib/supabase'
-import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
+import PlanningDepuisFiche from './planning/PlanningDepuisFiche'
+import { getTeams } from '../services/teamService'
+import FeatureService, { FEATURES } from '../services/featureService'
 import '../pages/EquipesTaches.css'
 
 // Les fenêtres d'équipe conservent leurs propres formulaires et services.
 // Le chargement est borné à l'entreprise de la personne, même depuis Pointages.
-function EquipesFiche({ enterpriseId }) {
+function EquipesFiche({ enterpriseId, employeeId, equipeDraft, onEquipeDraft }) {
+  const [revisionEquipes, setRevisionEquipes] = useState(0)
+  const [teams, setTeams] = useState({ loading: !employeeId, data: [], error: false })
   const [etat, setEtat] = useState({ loading: true, employees: [], error: false })
   useEffect(() => {
     let actif = true
@@ -17,37 +21,33 @@ function EquipesFiche({ enterpriseId }) {
       }).catch(() => { if (actif) setEtat({ loading: false, employees: [], error: true }) })
     return () => { actif = false }
   }, [enterpriseId])
+  useEffect(() => {
+    if (employeeId) return undefined
+    let actif = true
+    const charger = async () => {
+      try {
+        let admin = {}
+        try { admin = JSON.parse(localStorage.getItem('admin') || '{}') } catch { /* session absente */ }
+        if (admin.role !== 'super_admin' && !await FeatureService.hasFeature(enterpriseId, FEATURES.GESTION_EQUIPES)) throw new Error('Option indisponible')
+        const { data, error } = await getTeams(enterpriseId)
+        if (error || !Array.isArray(data)) throw error || new Error('Liste indisponible')
+        if (actif) setTeams({ loading: false, data, error: false })
+      } catch { if (actif) setTeams({ loading: false, data: [], error: true }) }
+    }
+    charger()
+    return () => { actif = false }
+  }, [enterpriseId, employeeId, revisionEquipes])
   if (etat.loading) return <p>Chargement des personnes…</p>
   if (etat.error) return <p>Impossible de charger les personnes de cette entreprise.</p>
-  return <EquipesVue enterpriseId={enterpriseId} employes={etat.employees} />
-}
-
-function PlanningFiche({ enterpriseId, employeeId }) {
-  const [etat, setEtat] = useState({ loading: true, data: null, error: false })
-  useEffect(() => {
-    let actif = true
-    supabase.rpc('encheck_fiche_horaire_lire', { p_enterprise: enterpriseId, p_employee: employeeId })
-      .then(({ data, error }) => {
-        if (actif) setEtat({ loading: false, data, error: Boolean(error || !data) })
-      }).catch(() => { if (actif) setEtat({ loading: false, data: null, error: true }) })
-    return () => { actif = false }
-  }, [enterpriseId, employeeId])
-  if (etat.loading) return <p>Lecture du planning…</p>
-  if (etat.error) return <p>Planning indisponible avec ce compte.</p>
-  if (etat.data.enabled === false) return <p>Planning non activé pour cette entreprise.</p>
-  if (etat.data.enabled !== true || !Array.isArray(etat.data.models) || !Array.isArray(etat.data.assignments)) return <p>Les données du planning sont incomplètes. Réessayez plus tard.</p>
-  const modeles = etat.data.models
   return <>
-    <h3>Horaire habituel</h3>
-    <p>{resumerHoraireHabituel(etat.data)}</p>
-    <p>Cette lecture ne comprend pas les absences ni les adaptations d’une journée.</p>
-    <h3>Modèles de l’entreprise</h3>
-    {modeles.length ? <ul>{modeles.map(m => <li key={m.id}>{m.name} {m.is_default ? '· général' : ''}</li>)}</ul> : <p>Aucun modèle visible.</p>}
-    <p>La modification et la création d’horaires ne sont pas encore disponibles dans cette fenêtre. Les écritures actuelles peuvent aussi changer des périodes antérieures ; aucun historique fiable n’est garanti.</p>
+    {!employeeId && <section className="fiche-equipes-brouillon"><h3>Équipes de la nouvelle personne</h3><p>Choisissez les équipes à attribuer à l’enregistrement de la fiche.</p>
+      {teams.loading ? <p>Chargement des équipes…</p> : teams.error ? <p>Liste des équipes indisponible.</p> : !teams.data.length ? <p>Aucune équipe disponible. Créez une équipe ci-dessous.</p> : teams.data.map(e => <label key={e.id}><input type="checkbox" checked={equipeDraft?.enterpriseId === enterpriseId && equipeDraft.ids.includes(e.id)} onChange={event => { const ids = equipeDraft?.enterpriseId === enterpriseId ? equipeDraft.ids : []; onEquipeDraft({ enterpriseId, ids: event.target.checked ? [...ids, e.id] : ids.filter(id => id !== e.id) }) }} /> {e.name}</label>)}
+    </section>}
+    <EquipesVue enterpriseId={enterpriseId} employes={etat.employees} onTeamsChanged={() => setRevisionEquipes(n => n + 1)} />
   </>
 }
 
-export default function FicheSousModale({ type, enterpriseId, employeeId, darkMode, onClose }) {
+export default function FicheSousModale({ type, enterpriseId, employeeId, employeeName, darkMode, canEdit, onClose, brouillonPlanning, onDraftPlanning, equipeDraft, onEquipeDraft, semaineVersionneeInterne = false }) {
   const panneau = useRef(null)
   const fermer = useRef(null)
   useEffect(() => {
@@ -75,10 +75,11 @@ export default function FicheSousModale({ type, enterpriseId, employeeId, darkMo
       else if (!e.shiftKey && (document.activeElement === dernier || !zone.contains(document.activeElement))) { e.preventDefault(); premier.focus() }
     }
   }
+  if (type === 'planning') return <PlanningDepuisFiche enterpriseId={enterpriseId} employeeId={employeeId} employeeName={employeeName} darkMode={darkMode} canEdit={canEdit} brouillon={brouillonPlanning} onDraft={onDraftPlanning} onClose={onClose} semaineVersionneeInterne={semaineVersionneeInterne} />
   return <div className="fiche-sous-voile" data-theme={darkMode ? 'dark' : 'light'} onKeyDownCapture={clavier} onKeyDown={e => e.stopPropagation()}>
     <section className="fiche-sous-feuille" role="dialog" aria-modal="true" aria-label={type === 'equipes' ? 'Gestion des équipes officielles' : 'Planning de la personne'} ref={panneau}>
       <header className="fiche-sous-entete"><h2>{type === 'equipes' ? 'Équipes officielles' : 'Planning de la personne'}</h2><button ref={fermer} type="button" onClick={onClose} aria-label="Fermer la fenêtre">×</button></header>
-      <div className="fiche-sous-contenu">{type === 'equipes' ? <EquipesFiche enterpriseId={enterpriseId} /> : <PlanningFiche enterpriseId={enterpriseId} employeeId={employeeId} />}</div>
+      <div className="fiche-sous-contenu"><EquipesFiche enterpriseId={enterpriseId} employeeId={employeeId} equipeDraft={equipeDraft} onEquipeDraft={onEquipeDraft} /></div>
     </section>
   </div>
 }
