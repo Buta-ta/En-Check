@@ -14,6 +14,7 @@ import { horaireCelluleTransition } from '../../lib/horaireCellulePlanning'
 import { optionsPointagesTransition } from '../../components/planning/preparation/optionsPointagesTransition'
 import { chargerLecturesPointagesTransition, calculerPointagesTransition } from '../../components/planning/preparation/pointagesTransition'
 import { horairePointagesTransition } from '../../components/planning/preparation/horairePointagesTransition'
+import { simulerPaieDepuisSnapshot } from '../../../supabase/preparations/horaires/simulationPaieSnapshot'
 
 let db, lundi, mardi, veille
 const ent = '10000000-0000-0000-0000-000000000001'
@@ -524,6 +525,32 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     const options = optionsPointagesTransition({ actif: true, lecture: periode.jours[mardi], periode, fuseau: 'UTC', options: { referenceNow: `${mercredi}T03:30:00Z` } })
     expect(__internal.resoudrePointagesJournee(badges, mardi, options).firstIn.id).toBe('in')
     expect(__internal.resoudrePointagesJournee(badges, mercredi, options).firstIn).toBeNull()
+  })
+  it('relie le snapshot SQL protégé au calcul local de nuit sans produire de paie', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00',late_tolerance_minutes=15 where id=$1", [modele])
+    await activer(); await reprise()
+    await db.exec(`alter table attendances add column id uuid default gen_random_uuid();
+      create table encheck_pauses(id uuid primary key, employee_id uuid, enterprise_id uuid, jour date, debut timestamptz, fin timestamptz, duree_minutes int, statut text, source text, motif text, anomalie text);
+      create function encheck_admin_channel_allowed() returns boolean language sql stable as $$ select true $$;
+      create function encheck_mfa_access_allowed() returns boolean language sql stable as $$ select true $$;
+      create function admin_has_access_to_enterprise(e uuid) returns boolean language sql stable as $$ select e='${ent}'::uuid $$;
+      create function encheck_custom_role_id() returns uuid language sql stable as $$ select null::uuid $$;
+      create function encheck_custom_has_permission(text,text,uuid) returns boolean language sql stable as $$ select false $$;`)
+    // Ces scripts sont exécutés dans la transaction de test déjà ouverte.
+    for (const fichier of ['20261221230000_pointages_pauses_photographie.sql', '20261221233000_photographie_admin_garde.sql']) {
+      await db.exec(readFileSync(`supabase/preparations/horaires/${fichier}`, 'utf8').replace(/^begin;\s*$/m, '').replace(/^commit;\s*$/m, ''))
+    }
+    const mercredi = (await db.query('select ($1::date+1)::text jour', [mardi])).rows[0].jour
+    await db.query("insert into attendances (enterprise_id,employee_id,check_time,check_type) values($1,$2,($3::date+time '22:00') at time zone 'UTC','in'),($1,$2,($4::date+time '05:00') at time zone 'UTC','out')", [ent,emp,mardi,mercredi])
+    await db.query("insert into encheck_pauses values('40000000-0000-0000-0000-000000000001',$1,$2,$3,($3::date+time '01:00') at time zone 'UTC',($3::date+time '01:30') at time zone 'UTC',30,'reelle','pointee',null,null)", [emp,ent,mercredi])
+    const snapshot = (await db.query('select encheck_calcul_snapshot_paie_privee($1,$2::uuid[],$3,$4) r', [ent,[emp],mardi,mercredi])).rows[0].r
+    const simulation = await simulerPaieDepuisSnapshot({ snapshot, enterpriseId: ent, employeeIds: [emp], debut: mardi, fin: mercredi,
+      seuils: { appariementHeures: 16, gardeMaxHeures: 22, oubliSortieHeures: 12, seuilRebondSecondes: 60 }, referenceNow: `${mercredi}T10:00:00Z` })
+    expect(simulation).toMatchObject({ usage: 'simulation_hors_paie', personnes: [{ employee_id: emp, jours: [
+      { dateStr: mardi, totalWorkedSeconds: 23400, pausesDeduitesSecondes: 1800 }, { dateStr: mercredi, totalWorkedSeconds: 0 },
+    ] }] })
+    expect(simulation).not.toHaveProperty('montant')
   })
   it('aligne Planning, pause Pointage et calcul sur la date du début de la garde même après la bascule', async () => {
     await init()

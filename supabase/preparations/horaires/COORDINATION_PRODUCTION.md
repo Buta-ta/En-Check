@@ -600,3 +600,36 @@ le contrôle d'identité sur cette réponse et la persistance des erreurs de fil
 suivis dans [#114](https://github.com/Buta-ta/En-Check-App-Pointage/issues/114)
 et [#113](https://github.com/Buta-ta/En-Check-App-Pointage/issues/113). Le plan
 préparatoire est dans `docs/plan-bascule-semaine-personnalisee.md`.
+
+### Enveloppe RLS et snapshot composite préparatoires
+
+`20261221233000_photographie_admin_garde.sql` ajoute deux fonctions **privées,
+non déployées et sans GRANT client**. La première contrôle identité, canal,
+MFA, entreprise et droits Planning/pointages avant la lecture privilégiée ;
+`row_security=off` fait échouer la requête si le propriétaire n'a pas le droit
+de contourner une politique RLS, au lieu de renvoyer une liste partielle. La
+seconde demande aussi le droit paie d'un rôle personnalisé et réunit fuseau,
+badges, pauses et lectures versionnées dans le même snapshot STABLE. Elle se
+présente toujours comme simulation : seuils, absences, fériés, barèmes et
+autres données financières n'y sont pas encore. Les anciennes sources restent
+anciennes/inconnues et ne sont pas inventées.
+
+Sur PostgreSQL 17.12 local et un schéma synthétique, le test multi-connexions
+vérifie aussi qu'un commit simultané de badge, pause et version ne mélange pas
+avant et après dans le snapshot composite. Il vérifie qu'une politique RLS
+qui masque les pauses est contournée par le propriétaire autorisé, ou provoque
+une erreur sous FORCE RLS si ce dernier ne peut pas la contourner. Ces essais
+ne prouvent pas le rôle propriétaire, les permissions effectives ni les
+politiques de production ; les permissions de salariés/bornes et toutes les
+autres sources de calcul restent à intégrer et auditer avant tout GRANT.
+
+`simulationPaieSnapshot.js` décode ce JSON avec le lecteur de grille existant
+et raccorde la photographie au simulateur de temps, uniquement pour une
+simulation hors paie. Un test local relie les prototypes SQL de reprise et de
+semaine au snapshot et à la pause d'une garde de nuit. Aucun écran, bulletin ou
+client Pointage n'utilise ces nouveaux prototypes.
+
+CI : la PR web était verte à `2d94195`. La suite locale lancée sur `29db505`
+s'est achevée avec 555 fichiers / 7 332 tests réussis ; elle ne contient pas
+les modifications suivantes. Pointage #105 à `6fc598a` : captures, APK et
+compilation Web réussis, `web-test` ignoré ; aucune recette appareil.
