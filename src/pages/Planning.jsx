@@ -24,6 +24,7 @@ import HolidayService from "../services/holidayService";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
 import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
+import { optionsPointagesTransition } from "../components/planning/preparation/optionsPointagesTransition";
 import ModaleSemaineConnectee from "../components/planning/preparation/ModaleSemaineConnectee";
 import ModaleExceptionConnectee from "../components/planning/preparation/ModaleExceptionConnectee";
 import { grilleTransitionComplete } from "../components/planning/preparation/disponibiliteGrille";
@@ -2518,17 +2519,21 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       periodDates.forEach((date) => {
         let result;
         try {
-          result = resoudrePointagesJournee(raw, date, {
-            enableAutoClose: true,
-            employeeSchedule: employeeScheduleByEmp[emp.id] || null,
-            defaultSchedule: FeatureService.getApplicableSchedule(
-              emp.enterprise_id,
-              date,
-              allSchedules
-            ),
-            enterpriseCfg: enterpriseCfgByEnt[emp.enterprise_id] || {},
-            seuils: seuilsByEnterprise[emp.enterprise_id] || null,
-          });
+          result = resoudrePointagesJournee(raw, date, optionsPointagesTransition({
+            actif: semaineVersionneeInterne,
+            lecture: lecturesTransition.personnes?.[emp.id]?.jours?.[date],
+            options: {
+              enableAutoClose: true,
+              employeeSchedule: employeeScheduleByEmp[emp.id] || null,
+              defaultSchedule: FeatureService.getApplicableSchedule(
+                emp.enterprise_id,
+                date,
+                allSchedules
+              ),
+              enterpriseCfg: enterpriseCfgByEnt[emp.enterprise_id] || {},
+              seuils: seuilsByEnterprise[emp.enterprise_id] || null,
+            },
+          }));
         } catch (err) {
           console.warn("Planning · calcul pointage réel", err);
           return;
@@ -2563,6 +2568,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     enterpriseCfgByEnt,
     seuilsByEnterprise,
     allSchedules,
+    semaineVersionneeInterne,
+    lecturesTransition.personnes,
   ]);
 
   const getRealAttendance = (empId, dateStr) => realAttendanceMap.get(`${empId}|${dateStr}`) || null;
@@ -3548,6 +3555,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       }
     >
       <div className="sk-plan-page sk-plan-page--postit" data-theme={darkMode ? "dark" : "light"}>
+      {semaineVersionneeInterne && <p role="status">Recette interne : la date des pointages peut différer de la journée de l’horaire. Pour les journées versionnées, aucune sortie manquante n’est estimée depuis l’ancien planning.</p>}
       {/* ═══ LE BANDEAU DE COMMANDE — UNE FEUILLE ENCADRÉE DE TOILE (22/11/2026) ═══
           Trois choses sont SORTIES du bandeau, à la demande du fondateur :
           · le sélecteur d'entreprise — le périmètre vient du sélecteur global

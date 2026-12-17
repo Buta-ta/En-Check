@@ -501,7 +501,7 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await db.query('delete from attendances')
     expect(await pause()).toEqual({ ok: true, etat: 'inconnu', raison: 'session_indisponible' })
     await db.query("insert into attendances values($1,$2,($3::date+time '21:59') at time zone 'UTC','out',null,false),($1,$2,($3::date+time '22:00') at time zone 'UTC','in',null,false)", [ent,emp,mardi])
-    expect(await pause()).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi, source: 'exception' })
+    expect(await pause()).toEqual({ ok: true, etat: 'inconnu', raison: 'paire_incomplete' })
     await db.query("delete from attendances where check_type='out'")
     await db.query("update attendances set anomalie='suspect' where employee_id=$1", [emp])
     expect(await pause()).toEqual({ ok: true, etat: 'inconnu', raison: 'session_ambigue' })
@@ -539,11 +539,24 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
       expect(ouverte).toHaveLength(1)
       expect(actual).toMatchObject({ ok: true, systeme: 'versionne', jour: ouverte[0][0] })
     }
+    // Avant la bascule une entrée isolée est aussi attribuée à des dates
+    // différentes : le calcul retient la veille, Pointages la date civile.
+    await db.query('delete from attendances')
+    await db.query("insert into attendances values($1,$2,$3,'in',null,false)", [ent,emp,iso(mercredi,'03:00')])
+    expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,now])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'appariement_divergent' })
     // Désaccord réel : Pointages rattache la reprise après 04 h à la veille,
     // mais le calcul des heures l'attribue à la nouvelle journée.
     await db.query('delete from attendances')
     await db.query("insert into attendances values($1,$2,$3,'in',null,false),($1,$2,$4,'out',null,false),($1,$2,$5,'in',null,false)", [ent,emp,in1,iso(mercredi,'05:00'),iso(mercredi,'05:30')])
-    expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,iso(mercredi,'05:40')])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'appariement_divergent' })
+    expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,iso(mercredi,'05:40')])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'reprise_ambigue' })
+    // Le refus vaut également en journée, pas seulement pour la reprise de nuit.
+    await db.query('delete from attendances')
+    await db.query("insert into attendances values($1,$2,$3,'in',null,false),($1,$2,$4,'out',null,false),($1,$2,$5,'in',null,false)", [ent,emp,iso(mardi,'06:00'),iso(mardi,'10:00'),iso(mardi,'11:00')])
+    expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,iso(mardi,'12:00')])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'reprise_ambigue' })
+    // Une sortie orpheline ne rend pas l'entrée qui suit fiable.
+    await db.query('delete from attendances')
+    await db.query("insert into attendances values($1,$2,$3,'out',null,false),($1,$2,$4,'in',null,false)", [ent,emp,iso(mardi,'10:00'),iso(mardi,'11:00')])
+    expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,iso(mardi,'12:00')])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'paire_incomplete' })
     await db.query('delete from attendances')
     await db.query("insert into attendances values($1,$2,$3,'in',null,false),($1,$2,$3,'out',null,false)", [ent,emp,in1])
     expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,now])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'session_ambigue' })
@@ -552,6 +565,10 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,now])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'session_indisponible' })
     await db.query('delete from attendances')
     await db.query("insert into attendances values($1,$2,$3::timestamptz - interval '33 hours','in',null,false),($1,$2,$3::timestamptz - interval '31 hours','out',null,false),($1,$2,$4,'in',null,false)", [ent,emp,now,in1])
+    expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,now])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'historique_incomplet' })
+    // Même un ancien pointage très éloigné ne prouve pas l'état à la coupure.
+    await db.query('delete from attendances')
+    await db.query("insert into attendances values($1,$2,$3::timestamptz - interval '100 hours','in',null,false),($1,$2,$4,'in',null,false)", [ent,emp,now,in1])
     expect((await db.query('select encheck_semaine_pause_session_interne($1,$2,$3) r', [ent,emp,now])).rows[0].r).toEqual({ ok: true, etat: 'inconnu', raison: 'historique_incomplet' })
     expect((await db.query("select encheck_semaine_pause_session_salarie('invalide') r")).rows[0].r).toEqual({ ok: false })
     expect((await db.query("select encheck_semaine_pause_session_borne('borne-valide',$1) r", [autre])).rows[0].r).toEqual({ ok: false })

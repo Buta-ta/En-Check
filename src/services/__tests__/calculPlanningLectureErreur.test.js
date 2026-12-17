@@ -62,6 +62,19 @@ describe('clôture virtuelle avec planning daté', () => {
 })
 
 describe('appariement des entrées en heure locale de l’entreprise', () => {
+  it('documente le désaccord sur une première entrée isolée avant la bascule', () => {
+    setActiveTimezone('UTC')
+    try {
+      const atts = [{ id: 'in1', check_type: 'in', check_time: '2020-01-07T03:00:00Z' }]
+      const pointages = __internal.resoudrePointagesJournee(atts, '2020-01-07', { referenceNow: '2020-01-07T03:30:00Z' })
+      const resume = __internal.buildDaySummariesStrict({
+        attendances: atts, enterpriseCfg: { timezone: 'UTC', autoCloseEnabled: false }, basculeMinutes: 240,
+        debutAnnee: '2020-01-01', finAnnee: '2020-12-31', debutMois: '2020-01-01', finMois: '2020-01-31',
+      })
+      expect(pointages.firstIn.id).toBe('in1')
+      expect(resume['2020-01-06'].firstInISO).toBe('2020-01-07T03:00:00Z')
+    } finally { resetActiveTimezone() }
+  })
   it('documente le désaccord existant entre Pointages et le calcul pour une reprise après la bascule', () => {
     setActiveTimezone('UTC')
     try {

@@ -134,20 +134,37 @@ encore les divergences avec la page Pointages : ceci n'est donc pas une source
 officielle partagée. Exemple reproduit : bascule 04 h, entrée lundi 22 h,
 sortie mardi 05 h puis nouvelle entrée mardi 05 h 30 : Pointages rattache la
 reprise au lundi, mais le calcul la rattache au mardi. Le nouveau prototype
-signale `appariement_divergent` au lieu de choisir ; l'harmonisation reste à
-faire avant la mise en service, car un changement peut modifier les résultats
-historiques. Le serveur refuse les estimations, pointages suspects ou
-simultanés et les historiques insuffisants ; la lecture est aussi indisponible
-avant ou autour d'une coupure non résolue. La lecture bornée à deux fois le
-seuil d'appariement ne remplace pas une recette de concurrence et de volume.
-Le serveur ne voit pas la file hors ligne : le client devra vérifier qu'elle
-est synchronisée. Les fonctions salarié / borne restent privées et utilisent
+signale `reprise_ambigue` au lieu de choisir. Autre divergence reproduite :
+une première entrée isolée à 03 h, avec bascule à 04 h, appartient à la veille
+pour le calcul mais au jour civil pour Pointages ; la réponse est désormais
+`appariement_divergent`. L'harmonisation reste à faire avant la mise en service,
+car un changement peut modifier les résultats historiques.
+
+Le serveur refuse aussi les sorties orphelines (`paire_incomplete`), toute
+reprise moins de huit heures après une sortie, les estimations, les pointages
+suspects ou simultanés et les historiques insuffisants. **Sans état initial
+fiable, tout pointage antérieur à la fenêtre bornée produit désormais
+`historique_incomplet`, même très ancien**. Cette précaution rend le prototype
+inutilisable pour de nombreux salariés : un état initial prouvé ou un autre
+mode de lecture doit être conçu avant raccordement. Les huit heures constituent
+un seuil conservateur de refus du prototype, pas une règle de paie ni une
+nouvelle bascule. La lecture est aussi indisponible avant ou autour d'une
+coupure non résolue. Le serveur ne voit pas la file hors ligne : le client
+devra vérifier qu'elle est synchronisée. Les fonctions salarié / borne restent privées et utilisent
 l'heure du serveur ; il n'y a pas de repli si la date ou le planning est
 inconnu. Aucun contrat nouveau n'est publié.
 
-Un test local fait le parcours complet : exception de nuit en base, cellule
-Planning, pause pour une session ouverte après la bascule, et heures attendues
-sur la même date. Les tests couvrent aussi les deux côtés de minuit, les deux
+Dans le mode de recette interne de Planning uniquement, la grille transmet à
+l'affichage des pointages une protection : pour une journée versionnée ou de
+source encore inconnue, il ne fabrique pas de sortie à partir de l'ancien
+horaire. Les badges réels restent affichés, mais leur attribution utilise
+toujours le moteur historique de la page Pointages : cette protection ne
+résout donc pas la divergence de date. Les jours explicitement anciens et le
+mode normal restent inchangés.
+
+Un test local fait un parcours préparatoire ciblé : exception de nuit en base,
+cellule Planning, pause pour une session ouverte après la bascule, et heures
+attendues sur la même date. Les tests couvrent aussi les deux côtés de minuit, les deux
 côtés de la bascule, un changement d'heure en Europe/Paris, le refus de sessions
 et les cas inconnus. Ils simulent les sessions et ne remplacent pas une recette réelle.
 Ce nouveau contrat n'est pas celui implémenté par la PR Pointage : ne pas leur

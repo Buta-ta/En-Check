@@ -12,7 +12,7 @@ returns jsonb language plpgsql stable set search_path=pg_catalog,public as $$
 declare v_limite numeric; v_rebond numeric; v_debut timestamptz; v_precedent timestamptz;
   v_entree timestamptz; v_temps_precedent timestamptz; v_diff numeric;
   v_jour date; v_jour_nouveau date; v_civil_entree date; v_civil date;
-  v_dernier_out timestamptz; v_jour_dernier_out date; v_web boolean; v_pointages boolean;
+  v_dernier_out timestamptz; v_web boolean; v_pointages boolean;
   v_lecture jsonb; v_tz text; r record;
 begin
   if p_enterprise is null or p_employee is null or p_maintenant is null then raise exception 'Planning indisponible' using errcode='22023'; end if;
@@ -38,9 +38,13 @@ begin
   end if;
   select max(a.check_time) into v_precedent from public.attendances a
     where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time<v_debut;
-  if v_precedent is not null and exists(select 1 from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee
-       and a.check_time>=v_debut and a.check_time<=p_maintenant
-       and a.check_time-v_precedent<=make_interval(secs=>(v_limite*3600)::double precision)) then
+  -- Un simple écart supérieur au seuil ne prouve pas que le dernier état à la
+  -- frontière est fermé : les moteurs conservent parfois des sessions ouvertes
+  -- abandonnées ou des sorties non rattachées. Sans marqueur d'état fiable,
+  -- aucune décision n'est sûre sur un historique tronqué, même avec un grand
+  -- intervalle vide. Cette restriction rend le prototype inutilisable pour de
+  -- nombreux salariés ; elle ne doit pas être levée sans état initial prouvé.
+  if v_precedent is not null then
     return jsonb_build_object('ok',true,'etat','inconnu','raison','historique_incomplet');
   end if;
   for r in select a.check_time,a.check_type::text type,a.anomalie,a.is_auto_closed,a.estimation_remplacee_le
@@ -61,13 +65,18 @@ begin
       v_jour_nouveau:=(v_lecture->>'jour')::date;
       v_civil:=(r.check_time at time zone v_tz)::date;
       if v_entree is null then
-        -- La page Pointages rattache certaines reprises avant 06 h à la
-        -- veille, même si le calcul attribue l'entrée au jour suivant.
-        if v_dernier_out is not null and v_civil>v_jour_dernier_out
-           and (r.check_time at time zone v_tz)::time < time '06:00'
-           and extract(epoch from r.check_time-v_dernier_out)>=0
-           and extract(epoch from r.check_time-v_dernier_out)<8*3600 then
+        -- Pointages affecte une entrée isolée à sa date civile ; le calcul
+        -- peut l'affecter à la veille selon la bascule. Ne pas annoncer une
+        -- journée commune tant que ces parcours divergent.
+        if v_jour_nouveau<>v_civil then
           return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
+        end if;
+        if v_dernier_out is not null and extract(epoch from r.check_time-v_dernier_out)>=0
+           and extract(epoch from r.check_time-v_dernier_out)<8*3600 then
+          -- Une sortie suivie rapidement d'une entrée peut être une reprise
+          -- de garde ou une nouvelle session. Sans contrat commun, on ne
+          -- devine pas, même lorsque les deux moteurs concordent par hasard.
+          return jsonb_build_object('ok',true,'etat','inconnu','raison','reprise_ambigue');
         end if;
         v_entree:=r.check_time; v_jour:=v_jour_nouveau; v_civil_entree:=v_civil;
       else
@@ -90,9 +99,14 @@ begin
         -- la clôture virtuellement. Ne pas choisir silencieusement.
         return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
       elsif not (v_diff>=0 and v_diff<v_rebond) then
-        v_dernier_out:=r.check_time; v_jour_dernier_out:=v_civil_entree;
+        v_dernier_out:=r.check_time;
         v_entree:=null; v_jour:=null; v_civil_entree:=null;
       end if;
+    else
+      -- Une sortie sans entrée connue n'est pas une preuve que la session
+      -- précédente est fermée : l'entrée peut manquer à la fenêtre ou à la
+      -- synchronisation. Ne pas considérer l'entrée suivante isolément.
+      return jsonb_build_object('ok',true,'etat','inconnu','raison','paire_incomplete');
     end if;
   end loop;
   if v_entree is null or v_entree<p_maintenant-make_interval(secs=>(v_limite*3600)::double precision) then
