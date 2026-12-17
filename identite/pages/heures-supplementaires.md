@@ -309,3 +309,68 @@ ajoutés. Pas de recette authentifiée ni de nouvelle recette visuelle complète
 Livraison : déploiement explicitement demandé par le fondateur le 15/10/2026.
 66 tests ciblés et build réussis ; porte ESLint sans erreur. Le statut de la
 PR et du déploiement fait foi pour la publication effective.
+
+## Messager absent malgré les notifications — correctif du 15/10/2026
+
+Le fondateur signale l'absence sur Heures supplémentaires. Reproduit sur le vrai
+en-tête EnTeteBento isolé avec deux notifications fictives et mode personnage.
+Le bandeau de 76 px garde une bande de colle de 14 px en bas. La réserve du
+padding haut (16 px), ajoutée aux 5 px de garde de la colle, laissait moins que
+les 44 px requis : aucun emplacement, même pour le petit personnage.
+
+- Seul le domaine heures autorise la mesure de l'espace de papier vide dans le
+  padding haut existant ; garde de 8 px sur les bords, obstacles de commandes,
+  textes, pays/entreprise, colle et titre/double feutre conservés. Aucun CSS de
+  l'en-tête modifié, aucune dimension ou commande déplacée/agrandie.
+- Le moteur choisit toujours la plus grande présentation réellement disponible,
+  fiche compacte si possible, personnage seul sinon, rien si aucun espace sûr.
+  Un panneau ouvert continue de masquer le personnage. Pas de nouvelle marge
+  réservée et pas de remplacement du motif.
+- Aucune modification des sources, compteurs, permissions, calculs d'heures ni
+  des cibles de navigation de notifications. Le messager reste réservé aux
+  notifications non lues vérifiables, en mode personnage uniquement.
+
+### Résultat local
+
+Recette Chromium des composants réels, données fictives, clair/sombre à 1440,
+1024 et 390 px : présence du personnage dans les six configurations ; fiche
+possible à 1024, dessin seul à 1440 et 390 dans le jeu de données utilisé.
+Rectangles du cadre, titre, bandeau, zone droite et étage inférieur strictement
+identiques entre les deux modes. Pas d'intersection avec les contrôles, le
+titre/double feutre ni la colle. Voir `docs/captures/voyants-selection/recette.json`
+et les six captures `heures-*`. Ce n'est pas une recette authentifiée de toute
+la page ni une vérification de notifications réelles en production.
+
+Tests dédiés : défaut de padding reproduit, emplacement retrouvé sans écriture
+DOM/styles, cadre encombré toujours refusé et panneau ouvert toujours refusé.
+Build réussi ; porte ESLint sans erreur (9 avertissements existants), contrôle
+strict global toujours non conforme aux mêmes compteurs que la base. Travail
+local, non déployé à ce stade.
+
+Validation finale de ce chantier : **538 fichiers et 7 200 tests réussis** sur
+la suite complète. Build Vite/PWA réussi, lint ciblé propre, porte ESLint à
+0 erreur / 9 avertissements préexistants, diff sans erreur d'espacement.
+Captures et assertions navigateur conservées dans le dossier de recette cité.
+Aucun commit, PR, push ou déploiement effectué pour cette implémentation.
+
+### Retrait du compteur et de sa cloche — 15/10/2026
+
+Demande explicite : ne plus voir le lien « 🔔 2 notifications à lire » sur
+Heures supplémentaires, avec le messager comme avec le cadre clignotant.
+Le lien compteur vers le tableau de bord est retiré du JSX, dans tous les
+modes (cadre, personnage et discret), pas simplement masqué par CSS. Les
+sources, annonces accessibles de statut, état du cadre et personnage restent
+inchangés. Aucun style, dimension du cadre ou commande métier modifié.
+
+Validation de cet ajustement : 42 tests ciblés réussis sur 7 fichiers, lint
+ciblé et diff propres, build réussi. Recette navigateur actualisée en clair et
+sombre à 1440/1024/390 : lien et icône absents, messager présent, géométrie de
+l'en-tête identique entre modes. Captures `heures-*` actualisées dans
+`docs/captures/voyants-selection/`. Les 7 200 tests complets mentionnés plus haut
+concernent la version avant ce dernier retrait ; la suite complète n'a pas été
+relancée pour cet ajustement. Toujours local, non déployé.
+
+Publication explicitement demandée par le fondateur le 15/10/2026 : inclut le
+nouveau modal, le correctif d'espace du personnage et le retrait du lien
+compteur/cloche. Porte ESLint revérifiée : 0 erreur, 9 avertissements existants.
+Le statut GitHub/Vercel fait foi pour la livraison effective.

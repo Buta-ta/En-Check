@@ -1,0 +1,124 @@
+{
+  "contexte": "Composants réels isolés, données fictives, pas de session administrateur. Reduced motion activée pour les contrôles déterministes.",
+  "resultats": [
+    {
+      "type": "modal",
+      "width": 1440,
+      "theme": "light",
+      "apercu": true,
+      "stockage": true,
+      "salut": true,
+      "echapEtRetourFocus": true,
+      "sansDebordement": true
+    },
+    {
+      "type": "modal",
+      "width": 1440,
+      "theme": "dark",
+      "apercu": true,
+      "stockage": true,
+      "salut": true,
+      "echapEtRetourFocus": true,
+      "sansDebordement": true
+    },
+    {
+      "type": "modal",
+      "width": 390,
+      "theme": "light",
+      "apercu": true,
+      "stockage": true,
+      "salut": true,
+      "echapEtRetourFocus": true,
+      "sansDebordement": true
+    },
+    {
+      "type": "modal",
+      "width": 390,
+      "theme": "dark",
+      "apercu": true,
+      "stockage": true,
+      "salut": true,
+      "echapEtRetourFocus": true,
+      "sansDebordement": true
+    },
+    {
+      "type": "heures",
+      "width": 1440,
+      "theme": "light",
+      "personnage": true,
+      "slot": {
+        "x": 647.109375,
+        "y": 88,
+        "width": 63.96875,
+        "height": 44
+      },
+      "geometrieCadreEtCommandesInchangee": true
+    },
+    {
+      "type": "heures",
+      "width": 1440,
+      "theme": "dark",
+      "personnage": true,
+      "slot": {
+        "x": 647.109375,
+        "y": 88,
+        "width": 63.96875,
+        "height": 44
+      },
+      "geometrieCadreEtCommandesInchangee": true
+    },
+    {
+      "type": "heures",
+      "width": 1024,
+      "theme": "light",
+      "personnage": true,
+      "slot": {
+        "x": 563.421875,
+        "y": 87.984375,
+        "width": 232.046875,
+        "height": 43.984375
+      },
+      "geometrieCadreEtCommandesInchangee": true
+    },
+    {
+      "type": "heures",
+      "width": 1024,
+      "theme": "dark",
+      "personnage": true,
+      "slot": {
+        "x": 563.421875,
+        "y": 87.984375,
+        "width": 232.046875,
+        "height": 43.984375
+      },
+      "geometrieCadreEtCommandesInchangee": true
+    },
+    {
+      "type": "heures",
+      "width": 390,
+      "theme": "light",
+      "personnage": true,
+      "slot": {
+        "x": 269.90625,
+        "y": 148.984375,
+        "width": 87.890625,
+        "height": 63.984375
+      },
+      "geometrieCadreEtCommandesInchangee": true
+    },
+    {
+      "type": "heures",
+      "width": 390,
+      "theme": "dark",
+      "personnage": true,
+      "slot": {
+        "x": 269.90625,
+        "y": 148.984375,
+        "width": 87.890625,
+        "height": 63.984375
+      },
+      "geometrieCadreEtCommandesInchangee": true
+    }
+  ],
+  "erreurs": []
+}

@@ -1,6 +1,135 @@
-.me-voyants-modes { margin-block: var(--charte-espace-4); }
-.me-voyants-modes > p { color: var(--charte-douce); }
-.me-voyants-choix { display: flex; flex-wrap: wrap; gap: var(--charte-espace-2); }
-.me-voyants-choix button { padding: var(--charte-espace-2) var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); color: var(--charte-encre); font: inherit; cursor: pointer; }
+/* Le reset global retire la marge des dialogues : la remettre explicitement
+   avec inset pour centrer la carte dans la couche modale native. */
+.me-voyants-dialogue {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(var(--charte-modale-large), calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: auto;
+  padding: 0;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: 6px 6px 0 var(--charte-encre);
+  font-family: var(--charte-police);
+  font-size: var(--charte-taille-corps);
+  line-height: 1.5;
+}
+.me-voyants-dialogue::backdrop { background: var(--charte-modale-voile); }
+.me-voyants-entete {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  padding: var(--charte-espace-5);
+  border-bottom: var(--charte-trait) solid var(--charte-encre);
+}
+.me-voyants-icone {
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface2);
+}
+.me-voyants-surtitre {
+  margin: 0 0 var(--charte-espace-1);
+  font-family: var(--charte-mono);
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
+  color: var(--charte-douce);
+  text-transform: uppercase;
+}
+.me-voyants-entete h2 { margin: 0; font-size: var(--charte-taille-titre); line-height: 1.2; }
+.me-voyants-fermer {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  place-items: center;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+}
+.me-voyants-fermer:hover { background: var(--charte-surface2); }
+.me-voyants-fermer:focus-visible { outline: var(--charte-trait) solid var(--charte-encre); outline-offset: 2px; }
+.me-voyants-contenu { padding: var(--charte-espace-5); }
+.me-voyants-contenu > p { margin: 0; }
+.me-voyants-etats {
+  display: grid;
+  gap: var(--charte-espace-2);
+  margin: var(--charte-espace-4) 0;
+  padding: var(--charte-espace-4);
+  list-style: none;
+  border: var(--charte-trait) solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface2);
+}
+.me-voyants-etats li { display: flex; align-items: baseline; gap: var(--charte-espace-2); }
+.me-voyants-repere { flex: 0 0 10px; width: 10px; height: 10px; border-radius: var(--charte-rayon-pilule); background: var(--charte-douce); }
+.me-voyants-repere--rouge { background: var(--charte-erreur); }
+.me-voyants-repere--vert { background: var(--charte-succes); }
+.me-voyants-contenu .me-voyants-note { color: var(--charte-douce); font-size: var(--charte-taille-micro); }
+.me-voyants-contenu .me-voyants-erreur { margin-top: var(--charte-espace-3); color: var(--charte-erreur); }
+.me-voyants-pied { display: flex; justify-content: flex-end; padding: var(--charte-espace-4) var(--charte-espace-5); border-top: var(--charte-trait) solid var(--charte-encre); }
+@media (max-width: 639px) {
+  .me-voyants-dialogue { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .me-voyants-entete, .me-voyants-contenu { padding: var(--charte-espace-4); }
+  .me-voyants-pied { padding-inline: var(--charte-espace-4); }
+}
+
+/* Maquette 2 validée : un interrupteur de mode, puis le vrai personnage.
+   La sélection n'ajoute pas de préférence distincte : un seul personnage
+   disponible aujourd'hui, les futurs emplacements ne sont pas actionnables. */
+.me-voyants-contenu h3 { margin: 0 0 var(--charte-espace-2); font-size: var(--charte-taille-corps); }
+.me-voyants-contenu .me-voyants-modes { margin-block: var(--charte-espace-4); }
+.me-voyants-modes > p { margin-top: var(--charte-espace-2); color: var(--charte-douce); font-size: var(--charte-taille-micro); }
+.me-voyants-choix { display: flex; padding: var(--charte-espace-1); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); }
+.me-voyants-choix button { display: flex; align-items: center; justify-content: center; gap: var(--charte-espace-2); flex: 1; min-width: 0; min-height: 40px; padding: var(--charte-espace-2); border: var(--charte-trait) solid transparent; border-radius: var(--charte-rayon-champ); background: transparent; color: var(--charte-encre); font: inherit; cursor: pointer; }
 .me-voyants-choix button[aria-pressed='true'] { border-color: var(--charte-encre); background: var(--charte-encre); color: var(--charte-surface); }
-.me-voyants-choix button:focus-visible { outline: var(--charte-trait) solid var(--charte-texte); outline-offset: 3px; }
+.me-voyants-choix button:hover:not([aria-pressed='true']) { background: var(--charte-surface2); }
+.me-voyants-dialogue button:focus-visible, .me-voyants-legende summary:focus-visible { outline: var(--charte-trait) solid var(--charte-encre); outline-offset: 2px; }
+.me-voyants-apercu-grille { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 1.8fr); gap: var(--charte-espace-4); }
+.me-voyants-apercu { display: grid; place-items: center; min-height: 240px; padding: var(--charte-espace-2); border: var(--charte-trait) solid var(--charte-douce); border-radius: var(--charte-rayon-carte); background: var(--charte-surface2); box-shadow: 2px 2px 0 var(--charte-aplat); }
+.me-voyants-apercu .messager-personnage-svg { display: block; width: 100%; height: 240px; visibility: hidden; }
+.me-voyants-apercu .messager-personnage-svg[data-pret='oui'] { visibility: visible; }
+.me-voyants-demonstration { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: var(--charte-espace-3); min-width: 0; }
+.me-voyants-exemple { padding-top: var(--charte-espace-2); }
+.me-voyants-exemple > span { display: flex; align-items: center; gap: var(--charte-espace-2); font-weight: 700; font-size: var(--charte-taille-micro); text-transform: uppercase; }
+.me-voyants-exemple p { margin: var(--charte-espace-2) 0 var(--charte-espace-1); }
+.me-voyants-exemple small { color: var(--charte-douce); font-size: var(--charte-taille-micro); }
+.me-voyants-tester { min-height: 40px; padding: var(--charte-espace-2) var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); color: var(--charte-encre); background: var(--charte-surface); font: inherit; cursor: pointer; box-shadow: 2px 2px 0 var(--charte-aplat); }
+.me-voyants-personnages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--charte-espace-2); width: 100%; }
+.me-voyants-avatar { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--charte-espace-1); min-width: 0; min-height: 94px; padding: var(--charte-espace-2) var(--charte-espace-1); border: var(--charte-trait) solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); color: var(--charte-douce); background: var(--charte-surface); font: inherit; font-size: var(--charte-taille-micro); }
+.me-voyants-avatar[aria-pressed='true'] { border-color: var(--charte-encre); color: var(--charte-encre); box-shadow: 2px 2px 0 var(--charte-aplat); cursor: pointer; }
+.me-voyants-avatar img { width: 40px; height: 52px; object-fit: contain; }
+.me-voyants-avatar[aria-pressed='true'] > svg { position: absolute; top: var(--charte-espace-1); right: var(--charte-espace-1); }
+.me-voyants-avatar:disabled { cursor: not-allowed; background: var(--charte-surface2); }
+.me-voyants-gestes { margin: var(--charte-espace-3) 0 var(--charte-espace-1); }
+.me-voyants-legende { margin-top: var(--charte-espace-4); padding: var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-carte); }
+.me-voyants-legende summary { display: flex; justify-content: space-between; align-items: center; gap: var(--charte-espace-2); list-style: none; cursor: pointer; font-weight: 700; }
+.me-voyants-legende summary::-webkit-details-marker { display: none; }
+.me-voyants-legende[open] summary > svg { transform: rotate(180deg); }
+.me-voyants-legende > p { margin-top: var(--charte-espace-3); }
+.me-voyants-points { display: flex; gap: var(--charte-espace-2); margin-top: var(--charte-espace-2); }
+.me-voyants-legende .me-voyants-etats { margin-bottom: 0; }
+.me-voyants-contenu > .me-voyants-portee { margin-top: var(--charte-espace-4); }
+.me-voyants-pied { justify-content: center; }
+.me-voyants-pied button { padding: var(--charte-espace-2) var(--charte-espace-5); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); background: var(--charte-encre); color: var(--charte-surface); font: inherit; cursor: pointer; box-shadow: 2px 2px 0 var(--charte-aplat); }
+@media (max-width: 639px) {
+  .me-voyants-dialogue { width: 100%; }
+  .me-voyants-apercu-grille { grid-template-columns: minmax(90px, 1fr) minmax(0, 1.8fr); gap: var(--charte-espace-3); }
+  .me-voyants-apercu .messager-personnage-svg { height: 200px; }
+  .me-voyants-apercu { min-height: 200px; }
+  .me-voyants-personnages { gap: var(--charte-espace-1); }
+  .me-voyants-avatar { min-height: 84px; }
+}

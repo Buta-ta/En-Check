@@ -173,3 +173,58 @@ non déployée.
 Validation de livraison : le fondateur valide la mini-fiche A intégrée et
 autorise explicitement son déploiement le 15/10/2026. Le statut PR/Vercel fait
 foi pour la publication effective.
+
+## Modal des voyants — maquette 2 retenue (15/10/2026)
+
+Demande explicite du fondateur : implémenter la maquette 2 sélectionnée après
+comparaison de deux images. Réorganiser la fenêtre avec des boutons toggles et
+montrer le personnage choisi, en prévision d'un choix futur entre personnages.
+
+- Trois toggles exclusifs « Cadre / Messager / Discret », avec état pressé et
+  coche, sans préférence indépendante supplémentaire. La même clé personnelle
+  reste compatible avec les valeurs précédentes et isolée par compte.
+- En mode Messager : aperçu de 240 px du vrai composant articulé et de son logo
+  officiel, bouton « Tester le salut » (1 800 ms, réduction du mouvement
+  prioritaire), vignette du messager sélectionné. Deux emplacements « Bientôt »
+  sont désactivés : aucun nouveau personnage réellement disponible n'est promis.
+- L'aperçu commence en pose finale, sans jouer/consommer la séquence métier
+  d'arrivée du personnage. Le test du salut ne lit/modifie aucune notification.
+- Exemple de message explicitement désigné comme exemple ; explication séparée
+  du clic fiche (consulter) et du clic personnage (saluer), sans marquage lu.
+- Légende du cadre repliée en `details/summary`, accessible au clavier. Les trois
+  couleurs conservent leur libellé Rouge/Vert/Neutre ; explication des cinq pages
+  et de la zone libre conservée, sans long bloc au-dessus de la sélection.
+- Habillage du modal rendu autonome dans PreferenceVoyantsModes.css : jetons,
+  papier, contours, ombres dures, dialogue natif centré, largeur large du kit ;
+  plein écran mobile, défilement si nécessaire. Ni la feuille Mon entreprise,
+  ni ses réglages métier ne sont redimensionnés ou réorganisés.
+
+### Résultat local
+
+Captures des vrais composants : `docs/captures/voyants-selection/`, clair et
+sombre à 1440 et 390 px ; salut en mouvement normal dans une capture distincte.
+Tests navigateur : aperçu chargé, contrôles exclusifs et stockage, emplacements
+futurs désactivés, légende dépliable, Échap et bouton Fermer avec retour au
+bouton déclencheur. Navigation Tab native du dialogue : les commandes derrière
+la fenêtre restent inaccessibles ; le navigateur peut faire un arrêt sur son
+chrome avant de revenir au premier contrôle. Vérification à 390 × 640 : pied
+atteignable par défilement, aucun débordement horizontal du dialogue.
+
+Recette isolée avec composants réels, sans session administrateur : ni les
+captures ni l'exemple de notification ne sont des données d'entreprise réelles.
+Build et porte ESLint réussis (0 erreur, 9 avertissements existants). Audit
+strict global non conforme C1/C9/C10 préexistant, compteurs identiques au HEAD :
+3 897 couleurs en dur, 105 ombres floues, 314 rayons hors liste. Aucun nouvel
+écart de ces contrôles ajouté. Aucune conformité globale revendiquée.
+Correction locale non déployée à ce stade.
+
+Validation finale de ce chantier : **538 fichiers et 7 200 tests réussis** sur
+la suite complète. Build Vite/PWA réussi, lint ciblé propre, porte ESLint à
+0 erreur / 9 avertissements préexistants, diff sans erreur d'espacement.
+Captures et assertions navigateur conservées dans le dossier de recette cité.
+Aucun commit, PR, push ou déploiement effectué pour cette implémentation.
+
+Publication de ce chantier explicitement demandée par le fondateur le
+15/10/2026, avec le correctif du messager des heures et le retrait du lien
+compteur. Porte ESLint revérifiée : 0 erreur, 9 avertissements préexistants.
+Le statut GitHub/Vercel fait foi pour la livraison effective.
