@@ -400,3 +400,11 @@ ajoutés. Pas de recette authentifiée ni de nouvelle recette visuelle complète
 Livraison : déploiement explicitement demandé par le fondateur le 15/10/2026.
 66 tests ciblés et build réussis ; porte ESLint sans erreur. Le statut de la
 PR et du déploiement fait foi pour la publication effective.
+
+Recette de publication : la première CI de la PR 680 a signalé deux assertions
+textuelles anciennes. Le sixième changement de vue est le nouveau raccourci
+vers les demandes ; le motif est toujours avant la feuille mais dépasse le
+budget arbitraire de 220 caractères. Les tests vérifient désormais ce sixième
+voyage et bornent la recherche du motif à la vraie ouverture de la feuille,
+sans supprimer les contrôles de présence du motif ni du sélecteur unique.
+Les 61 tests de câblage/raccourcis concernés passent après correction.
