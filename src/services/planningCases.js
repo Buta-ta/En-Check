@@ -28,9 +28,11 @@ export function datesPlanning(reference, periode) {
 export function preparerCasePlanning(caseJour) {
   const n = dateMs(caseJour?.jour)
   if (!revisionOk(caseJour?.revision) || typeof caseJour?.repriseGeneral !== 'boolean') throw new Error('Case invalide')
+  if (Object.hasOwn(caseJour, 'couleur') && caseJour.couleur !== null && (typeof caseJour.couleur !== 'string' || !/^#[0-9a-f]{6}$/i.test(caseJour.couleur))) throw new Error('Couleur invalide')
+  const couleur = Object.hasOwn(caseJour, 'couleur') ? { couleur:caseJour.couleur } : {}
   if (caseJour.repriseGeneral) {
     if (caseJour.actif !== false || caseJour.debut != null || caseJour.fin != null || caseJour.pause !== false || caseJour.pauseDebut != null || caseJour.pauseFin != null) throw new Error('Retour général invalide')
-    return { jour: caseJour.jour, actif: false, debut: null, fin: null, pause: false, pauseDebut: null, pauseFin: null, repriseGeneral: true, revision: caseJour.revision }
+    return { jour: caseJour.jour, actif: false, debut: null, fin: null, pause: false, pauseDebut: null, pauseFin: null, repriseGeneral: true, revision: caseJour.revision, ...couleur }
   }
   if (typeof caseJour.actif !== 'boolean') throw new Error('Case invalide')
   const numero = new Date(n).getUTCDay() || 7
@@ -40,7 +42,7 @@ export function preparerCasePlanning(caseJour) {
   const resultat = preparerSemaine(semaine)
   if (resultat.erreurs.length) throw new Error(resultat.erreurs.join(' '))
   const { jour: _numero, ...valeurs } = resultat.jours[numero - 1]
-  return { jour: caseJour.jour, ...valeurs, repriseGeneral: false, revision: caseJour.revision }
+  return { jour: caseJour.jour, ...valeurs, repriseGeneral: false, revision: caseJour.revision, ...couleur }
 }
 
 export async function lireDonneesCasesPlanning(client, { enterpriseId, employeeIds = [], debut, fin }) {
@@ -72,14 +74,15 @@ export async function lireCasesPlanning(client, options) {
   return (await lireDonneesCasesPlanning(client, options)).lignes
 }
 
-export async function enregistrerCasesPlanning(client, { enterpriseId, employeeId = null, jours }) {
+export async function enregistrerCasesPlanning(client, { enterpriseId, employeeId = null, jours, motif = null }) {
   if (!client || typeof client.rpc !== 'function' || !enterpriseId || (employeeId !== null && !employeeId) ||
       !Array.isArray(jours) || jours.length < 1 || jours.length > 31) throw new Error('Planning indisponible')
+  if (motif !== null && (typeof motif !== 'string' || motif.trim().length > 500)) throw new Error('Motif invalide')
   const preparees = jours.map(preparerCasePlanning)
   if (employeeId === null && preparees.some(j => j.repriseGeneral)) throw new Error('Retour général réservé aux employés')
   if (new Set(preparees.map(j => j.jour)).size !== preparees.length) throw new Error('Jour répété')
   let resultat
-  try { resultat = await client.rpc('encheck_planning_cases_ecrire', { p_enterprise: enterpriseId, p_employee: employeeId, p_jours: preparees }) }
+  try { resultat = await client.rpc('encheck_planning_cases_ecrire', { p_enterprise: enterpriseId, p_employee: employeeId, p_jours: preparees, p_motif: motif?.trim() || null }) }
   catch { throw new Error('Enregistrement impossible') }
   if (resultat?.error || resultat?.data !== preparees.length) throw new Error('Enregistrement impossible')
   return resultat.data

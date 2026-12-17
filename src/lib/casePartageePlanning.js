@@ -17,6 +17,7 @@ export function choisirCasePartagee({ personnelle, generale, affectation, overri
 }
 
 export function shiftDepuisCasePartagee(caseJour, source, teinte) {
+  teinte = caseJour.couleur || teinte
   if (!caseJour.actif) return { isRest: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', color: teinte, partage: true }
   const nuit = caseJour.debut >= '19:00' || caseJour.fin <= '07:00'
   return {

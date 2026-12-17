@@ -27,6 +27,7 @@ import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaire
 import ModalePlanningPeriode from "../components/planning/ModalePlanningPeriode";
 import { useCasesPlanning } from "../components/planning/useCasesPlanning";
 import { choisirCasePartagee, shiftDepuisCasePartagee } from "../lib/casePartageePlanning";
+import { enregistrerCasesPlanning, lireDonneesCasesPlanning } from "../services/planningCases";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
 import { usePausesPointagesTransition } from "../components/planning/preparation/usePausesPointagesTransition";
@@ -561,6 +562,8 @@ export default function Planning({ semaineVersionneeInterne = false, casesPartag
   const [editingEmployeeSchedule, setEditingEmployeeSchedule] = useState(null);
   // Contexte de la case en cours d'édition (permet de personnaliser la couleur de la case)
   const [cellEditContext, setCellEditContext] = useState(null);
+  const [motifCase, setMotifCase] = useState("");
+  const [ecritureCaseEnCours, setEcritureCaseEnCours] = useState(false);
 
   const [holidaysByEnterprise, setHolidaysByEnterprise] = useState({})
   //  Pauses SUPPRIMÉES (corbeille) par case « employé | jour » : une pause
@@ -1942,6 +1945,34 @@ export default function Planning({ semaineVersionneeInterne = false, casesPartag
 
   const handleDropOnCell = async (e, targetEmp, targetDay, payloadExplicite = null) => {
     e.preventDefault();
+    if (utiliserCasesPartagees) {
+      const payload = payloadExplicite || draggedPayload;
+      setDropTargetCell(null); setDraggedPayload(null);
+      const tpl = payload?.sourceType === 'dock' ? payload.template : null;
+      if (!tpl || !['shift', 'rest'].includes(tpl.kind)) {
+        toast.error('Ce geste ne peut pas encore être enregistré dans les cases partagées.'); return;
+      }
+      try {
+        if (lecturesCases.etat !== 'disponible' || !isPlanningModuleEnabled(targetEmp)) throw new Error('Planning indisponible.');
+        const entrepriseId = targetEmp.enterprise_id, dateStr = targetDay.dateStr;
+        const attendu = lecturesCases.entreprises?.[entrepriseId]?.personnelles?.[targetEmp.id]?.[dateStr]?.revision ?? null;
+        const lecture = await lireDonneesCasesPlanning(supabase, { enterpriseId:entrepriseId, employeeIds:[targetEmp.id], debut:dateStr, fin:dateStr });
+        if ((lecture.lignes.find(l => l.employee_id === targetEmp.id)?.revision ?? null) !== attendu) throw new Error('Cette case a changé. Rechargez le planning.');
+        const motif = dateStr < lecture.dateMinimale ? window.prompt('Motif obligatoire de la correction. Les pointages et paies déjà établis ne seront pas recalculés automatiquement.') : null;
+        if (dateStr < lecture.dateMinimale && !motif?.trim()) throw new Error('Motif de correction requis.');
+        const repos = tpl.kind === 'rest';
+        if (!repos && typeof tpl.has_break !== 'boolean') throw new Error('La pause du modèle doit être précisée.');
+        const h = x => typeof x === 'string' ? x.slice(0,5) : null;
+        await enregistrerCasesPlanning(supabase, { enterpriseId:entrepriseId, employeeId:targetEmp.id, motif, jours:[{
+          jour:dateStr, actif:!repos, debut:repos ? null : h(tpl.start_time), fin:repos ? null : h(tpl.end_time),
+          pause:repos ? false : tpl.has_break, pauseDebut:!repos && tpl.has_break ? h(tpl.break_start) : null,
+          pauseFin:!repos && tpl.has_break ? h(tpl.break_end) : null, repriseGeneral:false, revision:attendu,
+          couleur:normaliserTeinte(tpl.color).teinte,
+        }] });
+        lecturesCases.actualiser(); toast.success('Case enregistrée et partagée.');
+      } catch (error) { toast.error(error?.message || 'Enregistrement impossible.'); }
+      return;
+    }
     if (bloquerAncienneEcriture()) return;
     const duplicateMode = Boolean(e.altKey || e.ctrlKey || e.metaKey || isAltPressed);
     const payload = payloadExplicite || draggedPayload;
@@ -3084,9 +3115,12 @@ export default function Planning({ semaineVersionneeInterne = false, casesPartag
   const openCellEditorModal = (emp, dayItem = null, currentShift = null) => {
     if (utiliserCasesPartagees) {
       if (!entreprises.some(e => e.id === emp.enterprise_id && e.module_planning === true) || lecturesCases.etat !== 'disponible') { toast.error('Planning indisponible.'); return; }
-      setCasesPartageesCible({ enterpriseId: emp.enterprise_id, employeeId: emp.id,
-        nom: `${emp.first_name || ''} ${emp.last_name || ''}`.trim(), date: dayItem?.dateStr || toIsoDateLocal(calendarDate) });
-      return;
+      if (!dayItem) {
+        setCasesPartageesCible({ enterpriseId: emp.enterprise_id, employeeId: emp.id,
+          nom: `${emp.first_name || ''} ${emp.last_name || ''}`.trim(), date: toIsoDateLocal(calendarDate) });
+        return;
+      }
+      setMotifCase("");
     }
     if (semaineVersionneeInterne) {
       const jours = lecturesTransition.personnes?.[emp.id]?.jours;
@@ -3106,6 +3140,8 @@ export default function Planning({ semaineVersionneeInterne = false, casesPartag
             dateStr: dayItem.dateStr,
             dayNum: dayItem.dayNum,
             shiftName: currentShift?.name,
+            ...(utiliserCasesPartagees ? { enterpriseId: emp.enterprise_id,
+              revision: lecturesCases.entreprises?.[emp.enterprise_id]?.personnelles?.[emp.id]?.[dayItem.dateStr]?.revision ?? null } : {}),
           }
         : null
     );
@@ -3119,6 +3155,7 @@ export default function Planning({ semaineVersionneeInterne = false, casesPartag
       ? existingES?.custom_day_colors?.[dayItem.dateStr]
       : undefined;
     const teinteEnCours =
+      (utiliserCasesPartagees && dayItem ? currentShift?.color : null) ||
       teinteDeja ||
       currentShift?.color ||
       existingES?.custom_color ||
@@ -3169,6 +3206,34 @@ export default function Planning({ semaineVersionneeInterne = false, casesPartag
   };
 
   const handleSaveEmployeeSchedule = async () => {
+    if (utiliserCasesPartagees && cellEditContext?.dateStr) {
+      if (ecritureCaseEnCours) return;
+      setEcritureCaseEnCours(true);
+      try {
+        const { empId, enterpriseId, dateStr, revision } = cellEditContext;
+        if (employeeScheduleForm.employee_id !== empId) throw new Error('Le collaborateur a changé : rouvrez la case.');
+        const lecture = await lireDonneesCasesPlanning(supabase, { enterpriseId, employeeIds:[empId], debut:dateStr, fin:dateStr });
+        const versionActuelle = lecture.lignes.find(l => l.employee_id === empId)?.revision ?? null;
+        if (versionActuelle !== revision) throw new Error('Cette case a changé. Fermez et rouvrez-la avant de réessayer.');
+        if (dateStr < lecture.dateMinimale && !motifCase.trim()) throw new Error('Indiquez le motif de la correction.');
+        const modele = !employeeScheduleForm.use_custom_hours && plannings.find(p => p.id === employeeScheduleForm.schedule_id && p.enterprise_id === enterpriseId);
+        if (!employeeScheduleForm.use_custom_hours && !modele) throw new Error('Sélectionnez un modèle de cette entreprise.');
+        const source = modele || { start_time:employeeScheduleForm.custom_start_time, end_time:employeeScheduleForm.custom_end_time,
+          has_break:employeeScheduleForm.custom_has_break, break_start:employeeScheduleForm.custom_break_start, break_end:employeeScheduleForm.custom_break_end };
+        const h = x => typeof x === 'string' ? x.slice(0,5) : null;
+        if (typeof source.has_break !== 'boolean') throw new Error('Précisez la pause du modèle.');
+        await enregistrerCasesPlanning(supabase, { enterpriseId, employeeId:empId, motif:motifCase, jours:[{
+          jour:dateStr, actif:true, debut:h(source.start_time), fin:h(source.end_time), pause:source.has_break,
+          pauseDebut:source.has_break ? h(source.break_start) : null, pauseFin:source.has_break ? h(source.break_end) : null,
+          repriseGeneral:false, revision, couleur:normaliserTeinte(employeeScheduleForm.custom_color).teinte,
+        }] });
+        setShowEmployeeScheduleModal(false);
+        lecturesCases.actualiser();
+        toast.success('Case enregistrée et partagée.');
+      } catch (error) { toast.error(error?.message || 'Enregistrement impossible.'); }
+      finally { setEcritureCaseEnCours(false); }
+      return;
+    }
     if (bloquerAncienneEcriture()) return;
     try {
       if (!employeeScheduleForm.employee_id) {
@@ -6176,7 +6241,7 @@ export default function Planning({ semaineVersionneeInterne = false, casesPartag
           onClose={() => setSemaineVersionneeCible(null)} onEnregistre={lecturesTransition.actualiser} />)}
 
       {/* ═══ MODAL ÉDITION CRÉNEAU / PLANNING COLLABORATEUR (employee_schedules) ═══ */}
-      <ModaleHoraireCollaborateur showEmployeeScheduleModal={showEmployeeScheduleModal} setShowEmployeeScheduleModal={setShowEmployeeScheduleModal} editingEmployeeSchedule={editingEmployeeSchedule} cellEditContext={cellEditContext} jourViseParLaCase={jourViseParLaCase} employeeScheduleForm={employeeScheduleForm} setEmployeeScheduleForm={setEmployeeScheduleForm} filteredEmployees={filteredEmployees} filteredPlannings={filteredPlannings} formatTime={formatTime} formatDuration={formatDuration} joursSemaine={joursSemaine} toggleCustomJour={toggleCustomJour} ENCHECK_COLOR_PALETTE={ENCHECK_COLOR_PALETTE} TEINTE_PAR_DEFAUT={TEINTE_PAR_DEFAUT} handleRetirerTeinteDeLaCase={handleRetirerTeinteDeLaCase} handleSaveEmployeeSchedule={handleSaveEmployeeSchedule} />
+      <ModaleHoraireCollaborateur showEmployeeScheduleModal={showEmployeeScheduleModal} setShowEmployeeScheduleModal={setShowEmployeeScheduleModal} editingEmployeeSchedule={editingEmployeeSchedule} cellEditContext={cellEditContext} jourViseParLaCase={jourViseParLaCase} employeeScheduleForm={employeeScheduleForm} setEmployeeScheduleForm={setEmployeeScheduleForm} filteredEmployees={filteredEmployees} filteredPlannings={filteredPlannings} formatTime={formatTime} formatDuration={formatDuration} joursSemaine={joursSemaine} toggleCustomJour={toggleCustomJour} ENCHECK_COLOR_PALETTE={ENCHECK_COLOR_PALETTE} TEINTE_PAR_DEFAUT={TEINTE_PAR_DEFAUT} handleRetirerTeinteDeLaCase={handleRetirerTeinteDeLaCase} handleSaveEmployeeSchedule={handleSaveEmployeeSchedule} casePartagee={Boolean(utiliserCasesPartagees && cellEditContext?.dateStr)} motifCase={motifCase} setMotifCase={setMotifCase} ecritureCaseEnCours={ecritureCaseEnCours} />
 
       {/* ═══ MODAL CRÉATION / ÉDITION D'UN MODÈLE PERSONNALISÉ EN-CHECK ═══ */}
       {showModelModal && (

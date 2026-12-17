@@ -20,7 +20,7 @@ describe('édition groupée des cases du Planning', () => {
     const jours = [horaire('2028-02-28'),horaire('2028-02-29',{ debut:'09:00', revision:'9007199254740999' })]
     await expect(enregistrerCasesPlanning(client,{ enterpriseId:'ent',employeeId:'emp',jours })).resolves.toBe(2)
     expect(client.rpc).toHaveBeenCalledOnce()
-    expect(client.rpc).toHaveBeenCalledWith('encheck_planning_cases_ecrire',{ p_enterprise:'ent',p_employee:'emp',p_jours:jours })
+    expect(client.rpc).toHaveBeenCalledWith('encheck_planning_cases_ecrire',{ p_enterprise:'ent',p_employee:'emp',p_jours:jours,p_motif:null })
     await expect(enregistrerCasesPlanning(client,{ enterpriseId:'ent',employeeId:'emp',jours:[jours[0],jours[0]] })).rejects.toThrow(/répété/)
   })
   it('distingue un retour au général d’un repos et le réserve aux employés', async () => {

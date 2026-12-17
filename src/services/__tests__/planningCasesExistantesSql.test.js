@@ -89,6 +89,14 @@ describe('cases Planning partagées', () => {
     await refuse(() => ecrire(emp,[jour(dates[1]),jour(dates[2],{ pauseDebut:'18:00',pauseFin:'19:00' })]), /Pause hors/)
     expect((await lire()).lignes).toHaveLength(1)
   })
+  it('conserve la couleur d’une case lors d’une modification groupée puis permet de la retirer', async () => {
+    await ecrire(emp,[jour(dates[0],{ couleur:'#aabbcc' })])
+    expect((await lire()).lignes[0].couleur).toBe('#aabbcc')
+    await ecrire(emp,[jour(dates[0],{ revision:'1', debut:'09:00' })])
+    expect((await lire()).lignes[0]).toMatchObject({ debut:'09:00',couleur:'#aabbcc',revision:'2' })
+    await ecrire(emp,[jour(dates[0],{ revision:'2', couleur:null })])
+    expect((await lire()).lignes[0]).not.toHaveProperty('couleur')
+  })
   it('enregistre le retour au général distinctement d’un repos et conserve la révision', async () => {
     const general = jour(dates[0], { actif: false, debut: null, fin: null, pause: false, pauseDebut: null, pauseFin: null, repriseGeneral: true })
     await refuse(() => ecrire(null,[general]), /Retour général invalide/)
@@ -108,11 +116,13 @@ describe('cases Planning partagées', () => {
     await refuse(() => ecrire(emp,[jour(dates[0])]), /indisponible/)
     await refuse(() => lire(), /indisponible/)
   })
-  it('refuse des dates passées, des doublons et les droits directs', async () => {
+  it('exige un motif pour les corrections, refuse les doublons et les droits directs', async () => {
     const hier = (await db.query("select (current_date-1)::text d")).rows[0].d
-    await refuse(() => ecrire(emp,[jour(hier)]), /date passée/)
+    await refuse(() => ecrire(emp,[jour(hier)]), /Motif de correction requis/)
+    await db.query('select encheck_planning_cases_ecrire($1,$2,$3,$4)', [ent,emp,[jour(hier)],'  Correction du relevé  '])
+    expect((await db.query('select auteur_id,motif_correction from encheck_planning_cases where jour=$1',[hier])).rows[0]).toEqual({ auteur_id:emp,motif_correction:'Correction du relevé' })
     await refuse(() => ecrire(emp,[jour(dates[0]),jour(dates[0])]), /Jour répété/)
-    const droits = (await db.query("select has_function_privilege('anon','encheck_planning_cases_ecrire(uuid,uuid,jsonb)','execute') a, has_function_privilege('authenticated','encheck_planning_cases_ecrire(uuid,uuid,jsonb)','execute') b, has_table_privilege('authenticated','encheck_planning_cases','select') c")).rows[0]
+    const droits = (await db.query("select has_function_privilege('anon','encheck_planning_cases_ecrire(uuid,uuid,jsonb,text)','execute') a, has_function_privilege('authenticated','encheck_planning_cases_ecrire(uuid,uuid,jsonb,text)','execute') b, has_table_privilege('authenticated','encheck_planning_cases','select') c")).rows[0]
     expect(droits).toEqual({ a:false,b:false,c:false })
   })
 })

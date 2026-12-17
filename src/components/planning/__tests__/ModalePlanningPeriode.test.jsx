@@ -8,7 +8,7 @@ let node, root
 beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; node = document.createElement('div'); document.body.append(node); root = createRoot(node) })
 afterEach(async () => { await act(async () => root.unmount()); node.remove() })
 function change(el, value) {
-  const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype
+  const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
   el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }))
 }
@@ -66,14 +66,17 @@ describe('modale de période préparatoire', () => {
       { jour: '2028-02-28', actif: false, debut: null, fin: null, pause: false, pauseDebut: null, pauseFin: null, repriseGeneral: true, revision: null },
     ])
   })
-  it('n’autorise que les dates futures annoncées par le serveur', async () => {
-    const client = { rpc:vi.fn().mockResolvedValue({ data:{ enterprise_id:'ent', date_minimale:'2028-03-01', lignes:[] }, error:null }) }
+  it('demande et transmet un motif pour aujourd’hui et le passé', async () => {
+    const client = { rpc:vi.fn().mockImplementation(nom => Promise.resolve(nom.endsWith('_lire')
+      ? { data:{ enterprise_id:'ent', date_minimale:'2028-03-01', lignes:[] }, error:null } : { data:1,error:null })) }
     await render({ client })
-    expect(node.querySelector('[aria-label="Action 2028-02-28"]').closest('fieldset').disabled).toBe(true)
-    expect(node.querySelector('[aria-label="Action 2028-03-01"]').closest('fieldset').disabled).toBe(false)
-    await act(async () => [...node.querySelectorAll('button')].find(b => b.textContent.includes('Marquer les jours modifiables')).click())
-    expect(node.querySelector('[aria-label="Action 2028-02-28"]').value).toBe('conserver')
-    expect(node.querySelector('[aria-label="Action 2028-03-01"]').value).toBe('travaille')
+    await act(async () => change(node.querySelector('[aria-label="Action 2028-02-28"]'),'repos'))
+    await submit()
+    expect(node.querySelector('[role="alert"]').textContent).toContain('motif')
+    expect(client.rpc).toHaveBeenCalledTimes(1)
+    await act(async () => change(node.querySelector('[aria-label="Motif de correction"]'),'Rectification'))
+    await submit()
+    expect(client.rpc.mock.calls[1][1].p_motif).toBe('Rectification')
   })
   it('protège les modifications non enregistrées à la fermeture et au changement de période', async () => {
     const fermer = vi.fn(); const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)

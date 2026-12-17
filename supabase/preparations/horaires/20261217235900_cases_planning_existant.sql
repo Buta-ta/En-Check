@@ -14,8 +14,10 @@ create table public.encheck_planning_cases (
   pause boolean not null,
   pause_debut time,
   pause_fin time,
+  couleur text check (couleur is null or couleur ~ '^#[0-9a-fA-F]{6}$'),
   revision bigint not null default 1 check (revision > 0),
   auteur_id uuid not null,
+  motif_correction text check (motif_correction is null or (length(btrim(motif_correction)) between 1 and 500)),
   modifie_le timestamptz not null default clock_timestamp(),
   -- Chaque décision est conservée ; une révision ne remplace jamais l'autre.
   unique nulls not distinct (enterprise_id, employee_id, jour, revision),
@@ -44,9 +46,11 @@ declare v_tz text;
 begin
   select e.timezone into v_tz from public.enterprises e
     where e.id=new.enterprise_id and e.module_planning is true and e.is_active is true for share;
-  if v_tz is null or not exists(select 1 from pg_timezone_names where name=v_tz)
-      or new.jour <= (clock_timestamp() at time zone v_tz)::date then
-    raise exception 'Date future et Planning actif requis' using errcode='22023';
+  if v_tz is null or not exists(select 1 from pg_timezone_names where name=v_tz) then
+    raise exception 'Fuseau et Planning actif requis' using errcode='22023';
+  end if;
+  if new.jour <= (clock_timestamp() at time zone v_tz)::date and nullif(btrim(new.motif_correction),'') is null then
+    raise exception 'Motif de correction requis pour aujourd’hui ou une date passée' using errcode='22023';
   end if;
   if new.employee_id is not null then
     perform 1 from public.employees e where e.id=new.employee_id and e.enterprise_id=new.enterprise_id and e.is_active is true for share;
@@ -92,6 +96,7 @@ begin
     'actif',c.actif,'repriseGeneral',c.reprise_general,'debut',to_char(c.debut,'HH24:MI'),'fin',to_char(c.fin,'HH24:MI'),
     'pause',c.pause,'pauseDebut',to_char(c.pause_debut,'HH24:MI'),
     'pauseFin',to_char(c.pause_fin,'HH24:MI'),'revision',c.revision::text)
+    || case when c.couleur is null then '{}'::jsonb else jsonb_build_object('couleur',c.couleur) end
     order by c.jour,c.employee_id nulls first),'[]'::jsonb)
     into v_lignes from (
       select distinct on (c0.employee_id,c0.jour) c0.*
@@ -107,12 +112,13 @@ end $$;
 -- révision lue par l'utilisateur (null si aucune ligne) : une écriture
 -- concurrente refuse tout le lot au lieu d'écraser une autre décision.
 create function public.encheck_planning_cases_ecrire(
-  p_enterprise uuid,p_employee uuid,p_jours jsonb
+  p_enterprise uuid,p_employee uuid,p_jours jsonb,p_motif text default null
 ) returns integer language plpgsql volatile security definer
 set search_path=pg_catalog,public set row_security=off as $$
 declare v_acteur uuid; v_tz text; v_item jsonb; v_date date; v_debut time; v_fin time;
   v_pd time; v_pf time; v_pause boolean; v_actif boolean; v_general boolean; v_revision bigint;
   v_attendu bigint; v_nb integer:=0; v_duree integer; v_position integer; v_pause_duree integer;
+  v_motif text:=nullif(btrim(p_motif),''); v_couleur text; v_couleur_precedente text;
 begin
   v_acteur:=public.current_admin_id();
   if p_enterprise is null or v_acteur is null
@@ -127,6 +133,7 @@ begin
   if v_tz is null or not exists(select 1 from pg_timezone_names where name=v_tz) then
     raise exception 'Fuseau indisponible' using errcode='22023';
   end if;
+  if length(v_motif)>500 then raise exception 'Motif trop long' using errcode='22023'; end if;
   if current_setting('transaction_isolation')<>'read committed' then
     raise exception 'Transaction incompatible' using errcode='55000';
   end if;
@@ -138,7 +145,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('planning-cases:'||p_enterprise::text,0));
   for v_item in select x from jsonb_array_elements(p_jours) x order by x->>'jour' loop
     if jsonb_typeof(v_item) is distinct from 'object'
-      or v_item-array['jour','actif','debut','fin','pause','pauseDebut','pauseFin','repriseGeneral','revision']<>'{}'::jsonb
+      or v_item-array['jour','actif','debut','fin','pause','pauseDebut','pauseFin','repriseGeneral','revision','couleur']<>'{}'::jsonb
       or not (v_item ?& array['jour','actif','debut','fin','pause','pauseDebut','pauseFin','repriseGeneral','revision'])
       or jsonb_typeof(v_item->'jour') is distinct from 'string'
       or v_item->>'jour' !~ '^\d{4}-\d{2}-\d{2}$'
@@ -150,10 +157,10 @@ begin
     begin v_date:=(v_item->>'jour')::date;
     exception when others then raise exception 'Date invalide' using errcode='22023'; end;
     if to_char(v_date,'YYYY-MM-DD')<>v_item->>'jour' then raise exception 'Date invalide' using errcode='22023'; end if;
-    -- Comme les semaines versionnées, ne pas modifier un jour déjà commencé :
-    -- une session ou un calcul peut déjà avoir utilisé sa configuration.
-    if v_date <= (clock_timestamp() at time zone v_tz)::date then
-      raise exception 'Une date passée ou en cours ne peut pas être modifiée' using errcode='22023';
+    -- Une session ou un calcul peut déjà avoir utilisé la configuration :
+    -- les corrections d'un jour commencé exigent donc un motif historisé.
+    if v_date <= (clock_timestamp() at time zone v_tz)::date and v_motif is null then
+      raise exception 'Motif de correction requis pour aujourd’hui ou une date passée' using errcode='22023';
     end if;
     if v_item->'revision'='null'::jsonb then v_attendu:=null;
     elsif jsonb_typeof(v_item->'revision')='string' and v_item->>'revision' ~ '^[1-9][0-9]{0,18}$' then
@@ -189,16 +196,22 @@ begin
     elsif v_item->>'pauseDebut' is not null or v_item->>'pauseFin' is not null then
       raise exception 'Pause invalide' using errcode='22023';
     end if;
-    select c.revision into v_revision from public.encheck_planning_cases c
+    select c.revision,c.couleur into v_revision,v_couleur_precedente from public.encheck_planning_cases c
       where c.enterprise_id=p_enterprise and c.employee_id is not distinct from p_employee and c.jour=v_date
       order by c.revision desc limit 1;
     if v_revision is distinct from v_attendu then raise exception 'Le planning a changé. Rechargez puis réessayez.' using errcode='40001'; end if;
-    insert into public.encheck_planning_cases(enterprise_id,employee_id,jour,actif,reprise_general,debut,fin,pause,pause_debut,pause_fin,revision,auteur_id)
-      values(p_enterprise,p_employee,v_date,v_actif,v_general,v_debut,v_fin,v_pause,v_pd,v_pf,coalesce(v_revision,0)+1,v_acteur);
+    if v_item ? 'couleur' then
+      if v_item->'couleur' <> 'null'::jsonb and (jsonb_typeof(v_item->'couleur') is distinct from 'string' or v_item->>'couleur' !~ '^#[0-9a-fA-F]{6}$') then
+        raise exception 'Couleur invalide' using errcode='22023';
+      end if;
+      v_couleur:=v_item->>'couleur';
+    else v_couleur:=v_couleur_precedente; end if;
+    insert into public.encheck_planning_cases(enterprise_id,employee_id,jour,actif,reprise_general,debut,fin,pause,pause_debut,pause_fin,couleur,revision,auteur_id,motif_correction)
+      values(p_enterprise,p_employee,v_date,v_actif,v_general,v_debut,v_fin,v_pause,v_pd,v_pf,v_couleur,coalesce(v_revision,0)+1,v_acteur,case when v_date <= (clock_timestamp() at time zone v_tz)::date then v_motif else null end);
     v_nb:=v_nb+1;
   end loop;
   return v_nb;
 end $$;
-revoke all on function public.encheck_planning_cases_lire(uuid,uuid[],date,date), public.encheck_planning_cases_ecrire(uuid,uuid,jsonb) from public,anon,authenticated;
+revoke all on function public.encheck_planning_cases_lire(uuid,uuid[],date,date), public.encheck_planning_cases_ecrire(uuid,uuid,jsonb,text) from public,anon,authenticated;
 -- Les droits clients seront accordés uniquement avec le raccordement complet.
 commit;

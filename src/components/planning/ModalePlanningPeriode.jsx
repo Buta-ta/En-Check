@@ -14,6 +14,7 @@ export default function ModalePlanningPeriode({ client, enterpriseId, employeeId
   const [lecture, setLecture] = useState(null)
   const [cases, setCases] = useState([])
   const [erreur, setErreur] = useState('')
+  const [motif, setMotif] = useState('')
   const [enCours, setEnCours] = useState(false)
   const verrou = useRef(false)
   const closeRef = useRef(null)
@@ -40,6 +41,7 @@ export default function ModalePlanningPeriode({ client, enterpriseId, employeeId
     return () => { actif = false }
   }, [client, enterpriseId, employeeId, cle, dates])
   const disponible = lecture?.cle === cle && lecture.ok
+  const correction = disponible && cases.some(c => c.action !== 'conserver' && c.jour < lecture.dateMinimale)
   const quitter = () => {
     if (enCours) return
     if (cases.some(c => c.action !== 'conserver') && !window.confirm('Fermer sans enregistrer les modifications ?')) return
@@ -73,10 +75,10 @@ export default function ModalePlanningPeriode({ client, enterpriseId, employeeId
       pauseFin: c.action === 'travaille' && c.pause ? c.pauseFin : null, repriseGeneral: c.action === 'general', revision: c.revision,
     }))
     if (!selection.length) { setErreur('Choisissez au moins un jour à modifier.'); return }
-    if (selection.some(c => c.jour < lecture.dateMinimale)) { setErreur('Un jour choisi ne peut plus être modifié. Rechargez le planning.'); return }
+    if (correction && !motif.trim()) { setErreur('Indiquez le motif de la correction.'); return }
     verrou.current = true; setEnCours(true); setErreur('')
     try {
-      await enregistrerCasesPlanning(client, { enterpriseId, employeeId, jours: selection })
+      await enregistrerCasesPlanning(client, { enterpriseId, employeeId, jours: selection, motif: correction ? motif : null })
       onClose()
       try { Promise.resolve(onEnregistre?.()).catch(() => {}) } catch { /* l'écriture a réussi */ }
     } catch (echec) { setErreur(echec?.message || 'Enregistrement impossible.') }
@@ -92,13 +94,13 @@ export default function ModalePlanningPeriode({ client, enterpriseId, employeeId
             <label><input type="radio" name={`${uid}-periode`} checked={periode === 'mois'} onChange={() => changerPeriode(() => setPeriode('mois'))} /> Mois</label>
             <label>Date <input type="date" value={reference} onChange={e => { const valeur = e.target.value; changerPeriode(() => setReference(valeur)) }} /></label>
           </fieldset>
-          <p>Seuls les jours modifiés seront enregistrés. Le jour en cours et les dates passées ne peuvent pas être modifiés.{disponible && ` Première date modifiable : ${libelle(lecture.dateMinimale)}.`}</p>
+          <p>Seuls les jours modifiés seront enregistrés. Toute correction d’aujourd’hui ou du passé nécessite un motif. Les pointages, pauses et paies déjà établis ne sont pas recalculés automatiquement.</p>
           {disponible && <div className="sem-actions-periode">
-            <button type="button" disabled={enCours || !cases.some(c => c.jour >= lecture.dateMinimale)} onClick={() => setCases(lignes => lignes.map(c => c.jour >= lecture.dateMinimale ? { ...c, action: 'travaille' } : c))}>Marquer les jours modifiables travaillés</button>
+            <button type="button" disabled={enCours} onClick={() => setCases(lignes => lignes.map(c => ({ ...c, action: 'travaille' })))}>Marquer tous les jours travaillés</button>
             <button type="button" disabled={enCours || cases.filter(c => c.action === 'travaille').length < 2} onClick={copierHeures}>Copier les heures du premier jour travaillé</button>
           </div>}
-          {!disponible ? <p role={lecture?.cle === cle && !lecture.ok ? 'alert' : 'status'}>{!dates.length ? 'Choisissez une date valide.' : lecture?.cle === cle && !lecture.ok ? 'Impossible de charger le planning. Fermez puis réessayez.' : 'Chargement du planning…'}</p> : cases.map(c => <fieldset className="sem-jour" key={c.jour} disabled={enCours || c.jour < lecture.dateMinimale}>
-            <legend>{libelle(c.jour)}{c.jour < lecture.dateMinimale ? ' — non modifiable' : ''}</legend>
+          {!disponible ? <p role={lecture?.cle === cle && !lecture.ok ? 'alert' : 'status'}>{!dates.length ? 'Choisissez une date valide.' : lecture?.cle === cle && !lecture.ok ? 'Impossible de charger le planning. Fermez puis réessayez.' : 'Chargement du planning…'}</p> : cases.map(c => <fieldset className="sem-jour" key={c.jour} disabled={enCours}>
+            <legend>{libelle(c.jour)}{c.jour < lecture.dateMinimale ? ' — correction' : ''}</legend>
             <label>Action <select aria-label={`Action ${c.jour}`} value={c.action} onChange={e => changer(c.jour, { action: e.target.value })}>
               <option value="conserver">Ne pas modifier</option><option value="travaille">Travaillé</option><option value="repos">Repos</option>{employeeId && <option value="general">Reprendre l’horaire général</option>}
             </select></label>
@@ -111,6 +113,7 @@ export default function ModalePlanningPeriode({ client, enterpriseId, employeeId
               {c.pause && <><label>Début pause <input type="time" aria-label={`Début pause ${c.jour}`} value={c.pauseDebut} onChange={e => changer(c.jour, { pauseDebut: e.target.value })} /></label><label>Fin pause <input type="time" aria-label={`Fin pause ${c.jour}`} value={c.pauseFin} onChange={e => changer(c.jour, { pauseFin: e.target.value })} /></label></>}
             </div>}
           </fieldset>)}
+          {correction && <label>Motif de correction obligatoire <textarea aria-label="Motif de correction" maxLength={500} value={motif} onChange={e => setMotif(e.target.value)} disabled={enCours} /></label>}
           {erreur && <p role="alert" className="sem-erreurs">{erreur}</p>}
         </div>
         <footer className="sem-pied"><button type="button" disabled={enCours} onClick={quitter}>Annuler</button><button type="submit" className="sem-enregistrer" disabled={!disponible || enCours}>{enCours ? 'Enregistrement…' : 'Appliquer les jours choisis'}</button></footer>

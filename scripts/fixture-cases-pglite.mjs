@@ -19,7 +19,7 @@ try {
     try {
       let result
       if (nom === 'encheck_planning_cases_lire') result = await db.query('select encheck_planning_cases_lire($1,$2,$3,$4) r',[args.p_enterprise,args.p_employees,args.p_debut,args.p_fin])
-      else if (nom === 'encheck_planning_cases_ecrire') result = await db.query('select encheck_planning_cases_ecrire($1,$2,$3) r',[args.p_enterprise,args.p_employee,args.p_jours])
+      else if (nom === 'encheck_planning_cases_ecrire') result = await db.query('select encheck_planning_cases_ecrire($1,$2,$3,$4) r',[args.p_enterprise,args.p_employee,args.p_jours,args.p_motif])
       else throw new Error('RPC interdite')
       process.send?.({ id, data:result.rows[0].r })
     } catch (error) { process.send?.({ id, error:String(error.message) }) }

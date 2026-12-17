@@ -28,7 +28,6 @@ import {
   verifierTauxPayable,
 } from '../lib/valorisationHeuresComplementaires'
 import { lignesAttenteHeuresComplementaires } from '../lib/detteEnAttente'
-import { chargerTauxHeuresComplementaires } from './tauxHeuresComplementairesService'
 /*  ⚖️ LE PLANCHER LÉGAL DANS LA PAIE (13/12/2026).
     ⚠️ `calculateOvertimePay` lisait `overtimeSettings?.rate_normal ?? 25` —
        c'est-à-dire le taux STOCKÉ, quel qu'il soit. Un réglage à 10 % refusé
