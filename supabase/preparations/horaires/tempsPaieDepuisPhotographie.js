@@ -3,7 +3,7 @@
 // une même requête autorisée ; leur présence ne prouve pas leur complétude.
 // Ne produit aucun montant ni bulletin et ne donne aucune autorisation.
 import { calculerPointagesTransition, fenetrePointagesTransition } from '../../../src/components/planning/preparation/pointagesTransition.js'
-import { construirePauses, minutesPausesDeductibles } from '../../../src/services/pausesService.js'
+import { construirePauses, estPausePresumee, minutesPausesDeductibles } from '../../../src/services/pausesService.js'
 import { isValidTimezone } from '../../../src/utils/timezoneUtils.js'
 import { jourEntreeTransition } from './jourTravailTransition.js'
 
@@ -55,13 +55,22 @@ export function simulerTempsPaieDepuisPhotographie({ photographie, enterpriseId,
   }
   const pauses = construirePauses(photographie.pauses).paies
   for (const pause of pauses) {
-    if (!minutesPausesDeductibles([pause], badges).minutes) continue
+    if (pause.statut === 'ecartee' || (estPausePresumee(pause) && pause.statut !== 'validee')) continue
     const p1 = Date.parse(pause.debutISO), p2 = Date.parse(pause.finISO)
-    let inclusions = 0
+    // Le lecteur commun arrondit les durées à la minute : ne pas convertir
+    // une pause courte mais réelle en zéro pour cette simulation stricte.
+    if (p2 - p1 < 30000) throw new Error('Pause sans session certaine')
+    const deductible = minutesPausesDeductibles([pause], badges).minutes > 0
+    let inclusions = 0, chevauchements = 0
     for (let i = 0; i < badges.length; i += 2) {
-      if (p1 >= Date.parse(badges[i].check_time) && p2 <= Date.parse(badges[i + 1].check_time)) inclusions++
+      const entree = Date.parse(badges[i].check_time), sortie = Date.parse(badges[i + 1].check_time)
+      if (p1 >= entree && p2 <= sortie) inclusions++
+      if (p1 < sortie && p2 > entree) chevauchements++
     }
-    if (inclusions !== 1) throw new Error('Pause sans session certaine')
+    // La tolérance du lecteur historique peut qualifier une pause comme déjà
+    // matérialisée par sortie/entrée alors qu'elle chevauche encore du travail.
+    // Ne pas faire disparaître ces minutes en silence dans la simulation.
+    if ((!deductible && chevauchements > 0) || (deductible && inclusions !== 1)) throw new Error('Pause sans session certaine')
   }
   const jours = []
   for (let ms = debutMs; ms <= finMs; ms += 86400000) {

@@ -640,7 +640,34 @@ n'ont pas été qualifiés : une revue de volume et de sécurité demeure néces
 avant toute exposition. PostgreSQL local synthétique vérifie aussi un commit
 concurrent des seuils et versions pays ; ce n'est pas une validation réelle.
 
-CI : la PR web était verte à `68e1725`. La suite locale lancée sur `29db505`
-s'est achevée avec 555 fichiers / 7 332 tests réussis ; elle ne contient pas
-les modifications suivantes. Pointage #105 à `6fc598a` : captures, APK et
-compilation Web réussis, `web-test` ignoré ; aucune recette appareil.
+### Audit statique des droits et défaut d'ordre juridique
+
+La lecture des métadonnées Supabase, sans appel métier ni test de production,
+confirme les colonnes utilisées pour pays, seuils et versions, et constate RLS
+activée, FORCE RLS désactivée et propriétaire `postgres` sur les six tables
+`employees`, `enterprises`, `attendances`, `encheck_pauses`,
+`encheck_reglages_pointage` et `encheck_pays_config_versions`. Les privilèges
+SELECT et politiques diffèrent selon les rôles ; un GRANT ne signifie pas que
+toutes les lignes sont visibles. Les fonctions privées de photographie et de
+session candidate ne sont pas installées. Cet inventaire ne prouve pas les
+droits effectifs d'un acteur ni la sécurité de la future fonction : propriétaire,
+fonctions appelées, périmètre et politiques exigent toujours une revue complète.
+Aucune modification de base n'a été faite pour cet audit.
+
+La CI sur `b8fc5ae` a échoué sur le test de résolution des règles juridiques à
+date égale (attendu 39, obtenu 40). Le tri existant finit par un UUID aléatoire
+si date d'effet et horodatage sont identiques : une régression déterministe
+`it.fails` montre que cela peut choisir l'ancienne version malgré le chaînage.
+La cause exacte du run CI n'est pas confirmée. Ce défaut n'est **pas corrigé** ;
+il faut résoudre l'ordre et la concurrence des écritures sans inventer l'ordre
+historique avant d'utiliser ce mécanisme pour une paie. Ne pas considérer le
+test en échec attendu comme une validation. La suite locale sur `b8fc5ae`
+a néanmoins réussi : 559 fichiers / 7 349 tests ; elle précède les ajouts de
+ce contrôle et de la garde ci-dessous.
+
+Dans la simulation de temps, une pause réputée déjà matérialisée par une sortie
+et une entrée ne peut plus masquer un chevauchement avec du travail à cause de
+la tolérance historique ; le calcul refuse aussi une pause réelle trop courte
+pour être déduite en minutes alors qu'elle chevauche une session. Cela reste
+hors paie. Pointage #105 à `6fc598a` : captures, APK et compilation Web réussis,
+`web-test` ignoré ; aucune recette appareil.

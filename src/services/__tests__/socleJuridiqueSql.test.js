@@ -251,6 +251,19 @@ describe('3. Résolution : la version applicable, et pas une autre', () => {
     expect(Number((await aLaDate()).valeur)).toBe(39)
   })
 
+  // Défaut connu : à horodatage égal, un UUID aléatoire ne représente pas
+  // l'ordre d'écriture. Test intentionnellement en échec jusqu'à correction
+  // transactionnelle de la résolution et des écritures concurrentes.
+  it.fails('à horodatage égal, suit la version chaînée au lieu de trier les UUID', async () => {
+    await db.exec('reset role')
+    await db.query(`insert into public.encheck_socle_regles
+      (id,pays_code,domaine,cle,nature_regle,valeur,date_effet,maj_le,remplace_id)
+      values ('ffffffff-ffff-4fff-8fff-ffffffffffff','BJ','temps_travail','duree_hebdomadaire','legale',40,'2026-01-01','2026-01-01T10:00:00Z',null),
+             ('00000000-0000-4000-8000-000000000001','BJ','temps_travail','duree_hebdomadaire','legale',39,'2026-01-01','2026-01-01T10:00:00Z','ffffffff-ffff-4fff-8fff-ffffffffffff')`)
+    await endosser(SUPER)
+    expect(Number((await aLaDate()).valeur)).toBe(39)
+  })
+
   it('une règle d’un autre domaine ne contamine pas la réponse', async () => {
     await endosser(SUPER)
     await ecrire({ domaine: 'conges', cle: 'duree_hebdomadaire', valeur: 99 })

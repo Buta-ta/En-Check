@@ -25,6 +25,14 @@ describe('pont privé de temps travaillé pour une simulation de paie', () => {
     expect(r).not.toHaveProperty('payable')
     expect(r).not.toHaveProperty('montant')
   })
+  it('refuse une pause arrondie aux badges si elle chevauche encore une session', () => {
+    const pause = { ...photographie.pauses[0], debut: '2027-01-06T04:58:00Z', fin: '2027-01-06T05:30:00Z' }
+    expect(() => simulerTempsPaieDepuisPhotographie({ ...args, photographie: { ...photographie, pauses: [pause] } })).toThrow('Pause sans session certaine')
+    const dejaSortie = { ...pause, debut: '2027-01-06T05:00:00Z' }
+    expect(simulerTempsPaieDepuisPhotographie({ ...args, photographie: { ...photographie, pauses: [dejaSortie] } }).jours[0].totalWorkedSeconds).toBe(25200)
+    const courte = { ...pause, debut: '2027-01-06T01:00:00Z', fin: '2027-01-06T01:00:20Z' }
+    expect(() => simulerTempsPaieDepuisPhotographie({ ...args, photographie: { ...photographie, pauses: [courte] } })).toThrow('Pause sans session certaine')
+  })
   it('refuse fenêtre trop courte, source indisponible ou périmètre étranger', () => {
     expect(() => simulerTempsPaieDepuisPhotographie({ ...args, photographie: { ...photographie, fin_exclusive: '2027-01-07T00:00:00Z' } })).toThrow('Photographie incomplète')
     expect(() => simulerTempsPaieDepuisPhotographie({ ...args, photographie: { ...photographie, ok: false } })).toThrow('Photographie incomplète')
