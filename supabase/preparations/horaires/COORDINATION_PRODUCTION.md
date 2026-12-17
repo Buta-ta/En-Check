@@ -567,3 +567,36 @@ concurrence multi-connexions ni les permissions réelles Supabase.
 La revue de la PR Pointage #105 à `9e497cf` a identifié deux gardes restantes
 sur l'état ancien inconnu et les refus de synchronisation persistants ; elles
 ont été transmises via [Pointage #113](https://github.com/Buta-ta/En-Check-App-Pointage/issues/113).
+
+### PostgreSQL local réel et préparation de la paie
+
+`scripts/test-photographie-postgres.mjs` a été exécuté sur PostgreSQL 17.12
+jetable, uniquement par socket Unix local. Deux connexions ont synchronisé un
+commit de badge et pause pendant une lecture bloquée : la photographie en cours
+voit l'état avant le commit, la suivante voit les deux écritures. Les rôles
+`anon` et `authenticated` synthétiques sont refusés par défaut ; un GRANT
+EXECUTE seul ne donne pas accès aux tables. Une politique RLS synthétique a
+confirmé qu'une pause masquée devient silencieusement une liste vide : le
+prototype invoker actuel ne prouve donc **pas** la complétude et ne doit pas
+être ouvert aux clients. Aucun contrôle réel des droits Supabase n'a été fait.
+Le test est reproductible avec un cluster jetable isolé sous
+`/tmp/encheck-postgresql`, le module `pg` local, et les variables
+`ENCHECK_PG_SOCKET`, `ENCHECK_PG_MODULE` et `ENCHECK_PG_PORT` ; il refuse les
+connexions TCP et une base située hors du répertoire autorisé.
+
+`tempsPaieDepuisPhotographie.js` prépare uniquement une **simulation hors
+paie** : il vérifie fenêtre, identité, seuils explicites, appariements et
+pauses ; une nuit et une nouvelle session sont rattachées à leurs jours métier.
+Il refuse les sources anciennes, pauses ouvertes et paires ambiguës. Il ne
+certifie pas les lignes masquées par RLS, ni un snapshot commun des horaires et
+badges, ni taux, majorations ou conformité juridique. Ce pont n'est raccordé à
+aucun bulletin ou écran. Le parcours paie existant lit les badges séparément et
+`minutesTravailleesParJour` ne déduit pas les pauses ; cet écart doit être
+résolu avant toute bascule vers la paie versionnée, sans modifier implicitement
+les entreprises historiques.
+
+Pointage a corrigé la priorité `inconnu` dans la PR #105 à `6fc598a`. Il reste
+le contrôle d'identité sur cette réponse et la persistance des erreurs de file,
+suivis dans [#114](https://github.com/Buta-ta/En-Check-App-Pointage/issues/114)
+et [#113](https://github.com/Buta-ta/En-Check-App-Pointage/issues/113). Le plan
+préparatoire est dans `docs/plan-bascule-semaine-personnalisee.md`.

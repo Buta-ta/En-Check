@@ -10,3 +10,5 @@ Avant toute activation :
 4. Vérifier la version finale du contrat salarié/borne, les files et changements d'identité/réseau ; le snapshot SQL web préparatoire est privé et ne remplace pas les RPC Pointage.
 
 Tests locaux et CI seulement. Le fondateur réalisera lui-même tous les tests en production et sur tablette réelle **après achèvement et fusion**, avec commit et APK consignés. Ne pas activer le lecteur session avant que la bascule complète soit prête.
+
+Mise à jour : la tête `6fc598abdcbc54aaa75ef231574254fa9ff9f534` traite l'état `inconnu` avant l'aiguillage ancien. Le contrôle d'une identité explicitement contradictoire sur ce chemin fait l'objet de [#114](https://github.com/Buta-ta/En-Check-App-Pointage/issues/114) ; la persistance des échecs de synchronisation reste suivie dans #113. CI de cette tête en cours lors du contrôle ; aucun essai tablette ou production.
