@@ -431,3 +431,31 @@ lecteurs et droits réels n'ont pas été vérifiés. En cas d'erreur de sélect
 il ne faut pas assimiler cette erreur à une permission de repli historique
 après bascule. La table et ses fonctions ne publient pas encore le contrat final
 de lecture des pauses ni ne règlent l'historisation des pauses anciennes.
+
+## Garde de session et arrêt sans repli
+
+La migration `20261217171338_mode_pause_retrait_sans_repli` est installée.
+Le contrat de sélection connaît aussi `mode:'indisponible'` : après une future
+bascule, retirer l'autorisation ou désactiver Planning ne prétend pas que le
+lecteur historique est sûr. Le marqueur de bascule ne peut être supprimé ou
+réinitialisé par une écriture ordinaire ; la suppression en cascade de
+l'entreprise reste possible (testée en PGlite). Aucun retour arrière vers
+l'historique n'est encore implémenté : une procédure de réconciliation est
+nécessaire. Le verrou technique demeure fermé, aucune autorisation persistée,
+et les deux pilotes renvoient encore `historique`. En production une simulation
+d'autorisation dans une transaction **annulée** a renvoyé `indisponible` ;
+aucune donnée de test n'a été conservée.
+
+`20261221220000_semaine_pause_garde_entreprise.sql` prépare les deux RPC de
+session, mais n'est **pas déployé**. Chaque appel vérifiera le jeton puis le
+mode serveur de l'entreprise, dans la même instruction que sa lecture ; après
+révocation ou refus : `{ok:false}`, sans repli. Un test PGlite utilise les rôles
+client, des jetons simulés et une levée de verrou purement locale, puis vérifie
+refus inter-entreprises, révocation, Planning désactivé et salarié inactif.
+Comme tout snapshot PostgreSQL, une lecture déjà commencée avant une révocation
+concurrente n'est pas annulée rétroactivement. Droits réels et concurrence ne
+sont pas prouvés par PGlite. Le contrat de session, l'historisation ancienne et
+l'intégration web/Flutter restent à finaliser avant tout accès client ou pilote.
+
+L'équipe Pointage a été informée du nouveau mode via
+[issue #110](https://github.com/Buta-ta/En-Check-App-Pointage/issues/110).

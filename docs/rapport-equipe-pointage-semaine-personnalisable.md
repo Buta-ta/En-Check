@@ -243,3 +243,12 @@ Rien n'a activé la semaine personnalisable. Les tests avec vrais jetons,
 l'intégration du sélecteur dans l'app, les gardes serveur des futures RPC de
 session et le retour arrière restent à faire. Coordination :
 [Pointage #109](https://github.com/Buta-ta/En-Check-App-Pointage/issues/109).
+
+**Complément déployé** : le sélecteur peut également renvoyer
+`mode:'indisponible'` lorsqu'une entreprise est en cours de bascule ou lorsque
+l'autorisation a été retirée après bascule. Ce mode interdit un retour silencieux
+à l'ancien lecteur et tout rappel supposé ; les pilotes renvoient actuellement
+`historique`. Les futures RPC de session vérifient elles-mêmes le mode dans le
+prototype privé et renvoient `{ok:false}` lorsqu'il est refusé ; ces RPC ne sont
+pas installées ni accessibles aux clients. Détails :
+[Pointage #110](https://github.com/Buta-ta/En-Check-App-Pointage/issues/110).

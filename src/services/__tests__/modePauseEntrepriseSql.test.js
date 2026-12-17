@@ -67,6 +67,29 @@ describe('choix serveur de lecture de pause par entreprise', () => {
     expect(await borne('borne2')).toMatchObject({ enterprise_id: autre, mode: 'historique' })
     await expect(db.query('select * from encheck_mode_pause_entreprise')).rejects.toThrow(/permission denied/i)
   })
+  it('après bascule une révocation bloque la lecture au lieu de revenir silencieusement à l’historique', async () => {
+    const sql = readFileSync('supabase/migrations/20261217171338_mode_pause_retrait_sans_repli.sql', 'utf8')
+      .replace(/^begin;$/m, '').replace(/^commit;$/m, '')
+    await db.exec(sql)
+    expect(await salarie('salarie1')).toMatchObject({ mode: 'historique' })
+    await db.query('insert into encheck_mode_pause_entreprise(enterprise_id,session_autorisee) values($1,true)', [ent])
+    expect(await salarie('salarie1')).toMatchObject({ mode: 'indisponible' })
+    await db.query('update encheck_mode_pause_entreprise set bascule_effectuee=true where enterprise_id=$1', [ent])
+    expect(await borne('borne1')).toMatchObject({ mode: 'indisponible' })
+    await db.exec('create or replace function public.encheck_mode_pause_session_prete() returns boolean language sql immutable as $$ select true $$')
+    expect(await salarie('salarie1')).toMatchObject({ mode: 'session' })
+    await db.query('update encheck_mode_pause_entreprise set session_autorisee=false where enterprise_id=$1', [ent])
+    expect(await borne('borne1')).toMatchObject({ mode: 'indisponible' })
+    await db.exec('savepoint refus_effacement')
+    await expect(db.query('delete from encheck_mode_pause_entreprise where enterprise_id=$1', [ent])).rejects.toThrow(/suppression interdite/)
+    await db.exec('rollback to savepoint refus_effacement; release savepoint refus_effacement; savepoint refus_historique')
+    await expect(db.query('update encheck_mode_pause_entreprise set bascule_effectuee=false where enterprise_id=$1', [ent])).rejects.toThrow(/retour historique non automatique/)
+    await db.exec('rollback to savepoint refus_historique; release savepoint refus_historique')
+    expect(await salarie('salarie1')).toMatchObject({ mode: 'indisponible' })
+    // Le garde-fou ne doit pas bloquer la suppression en cascade de l'entreprise.
+    await db.query('delete from enterprises where id=$1', [ent])
+    expect((await db.query('select count(*)::int n from encheck_mode_pause_entreprise')).rows[0].n).toBe(0)
+  })
   it('ne rend ni la fonction interne ni le verrou exécutables par les clients', async () => {
     const p = (await db.query(`select has_function_privilege('anon','encheck_mode_pause_interne(uuid)','execute') a,
       has_function_privilege('authenticated','encheck_mode_pause_session_prete()','execute') b`)).rows[0]

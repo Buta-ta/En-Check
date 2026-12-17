@@ -676,6 +676,44 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect((await db.query("select encheck_semaine_observation_salarie('salarie-valide') r")).rows[0].r).toEqual({ ok: false })
     expect((await db.query("select encheck_semaine_observation_borne('borne-valide',$1) r", [emp])).rows[0].r).toEqual({ ok: false })
   })
+  it('impose l’autorisation entreprise dans chaque lecture de session, même si le client la contourne', async () => {
+    await init()
+    const sansTransaction = path => readFileSync(path, 'utf8').replace(/^begin;$/m, '').replace(/^commit;$/m, '')
+    await db.exec(sansTransaction('supabase/migrations/20261217170550_mode_pause_entreprise_pointage.sql'))
+    await db.exec(sansTransaction('supabase/migrations/20261217171338_mode_pause_retrait_sans_repli.sql'))
+    await db.exec(sansTransaction('supabase/preparations/horaires/20261221220000_semaine_pause_garde_entreprise.sql'))
+    await db.query("insert into attendances (enterprise_id,employee_id,check_time,check_type) values($1,$2,statement_timestamp()-interval '1 hour','in')", [ent,emp])
+    const salarie = async t => (await db.query('select encheck_semaine_pause_session_salarie($1) r', [t])).rows[0].r
+    const borne = async (t, p) => (await db.query('select encheck_semaine_pause_session_borne($1,$2) r', [t,p])).rows[0].r
+    // La ligne seule ne suffit pas : le verrou serveur est fermé.
+    await db.query('insert into encheck_mode_pause_entreprise(enterprise_id,session_autorisee,bascule_effectuee) values($1,true,true)', [ent])
+    expect(await salarie('salarie-valide')).toEqual({ ok: false })
+    expect(await borne('borne-valide',emp)).toEqual({ ok: false })
+    // Simulation locale de la future mise en service, jamais appliquée en production.
+    await db.exec('create or replace function public.encheck_mode_pause_session_prete() returns boolean language sql immutable as $$ select true $$')
+    await db.exec('grant execute on function encheck_semaine_pause_session_salarie(text), encheck_semaine_pause_session_borne(text,uuid) to anon,authenticated')
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec(`savepoint role_session; set local role ${role}`)
+      expect(await salarie('salarie-valide')).toMatchObject({ ok: true, systeme: 'ancien', enterprise_id: ent, employee_id: emp })
+      expect(await borne('borne-valide',emp)).toMatchObject({ ok: true, systeme: 'ancien', enterprise_id: ent, employee_id: emp })
+      expect(await salarie('invalide')).toEqual({ ok: false })
+      expect(await borne('invalide',emp)).toEqual({ ok: false })
+      expect(await borne('borne-valide',autre)).toEqual({ ok: false })
+      await db.exec('rollback to savepoint role_session; release savepoint role_session')
+    }
+    // La révocation s'applique à l'appel suivant, sans retour vers l'ancien lecteur.
+    await db.query('update encheck_mode_pause_entreprise set session_autorisee=false where enterprise_id=$1', [ent])
+    expect(await salarie('salarie-valide')).toEqual({ ok: false })
+    expect(await borne('borne-valide',emp)).toEqual({ ok: false })
+    await db.query('update encheck_mode_pause_entreprise set session_autorisee=true where enterprise_id=$1', [ent])
+    await db.query('update enterprises set module_planning=false where id=$1', [ent])
+    expect(await salarie('salarie-valide')).toEqual({ ok: false })
+    expect(await borne('borne-valide',emp)).toEqual({ ok: false })
+    await db.query('update enterprises set module_planning=true where id=$1', [ent])
+    await db.query('update employees set is_active=false where id=$1', [emp])
+    expect(await salarie('salarie-valide')).toEqual({ ok: false })
+    expect(await borne('borne-valide',emp)).toEqual({ ok: false })
+  })
   it('lie le périmètre des réponses de session aux jetons salarié et borne validés', async () => {
     await init(); await activer(); await reprise()
     const salarie = async jeton => (await db.query('select encheck_semaine_pause_session_salarie($1) r', [jeton])).rows[0].r
