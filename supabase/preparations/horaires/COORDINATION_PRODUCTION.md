@@ -26,7 +26,7 @@ erroné sans que l'utilisateur en soit averti.
 | Périmètre | État exact | Travail avant activation |
 | --- | --- | --- |
 | Nouvelle fiche | Un brouillon versionné existe dans le mode interne ; sa sauvegarde suit la création de la personne dans un second appel et les échecs sont signalés. | Tester le parcours complet et la reprise des échecs, décider si une transaction atomique est requise ; traiter les paramètres initialement inconnus et la date minimale parfois trop restrictive. |
-| App Pointage Flutter | PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105), commit `dfa2f6a`, ouverte : option versionnée désactivée, contrôle du titulaire salarié, refus de confondre l'absence historique avec une donnée connue. CI `apercu` et `compiler` réussies ; Android et publication PWA ignorés. `main` inspecté précédemment au commit `78d8ca7c5069b1f022237e50cded1c1184a15e48` reste l'état de référence antérieur. | Finaliser le jour métier et le contrat, tester les appareils anciens et les parcours réels salarié/borne avant activation. Aucun changement Flutter n'a été effectué dans ce dépôt. |
+| App Pointage Flutter | PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105), commit `02b0397`, ouverte : option versionnée désactivée, lecture historique en ligne rétablie, réponses contradictoires rejetées. Analyse ciblée, tests, aperçu PWA, build web et APK réussis. | Vérifier les différences hors ligne et le formatage, puis tester salarié/borne sur tablette réelle. Finaliser le contrat de session ancienne avant activation. Aucun changement Flutter n'a été effectué dans ce dépôt. |
 | Cache Pointage | La PR #105 supprime la relecture du cache journalier en ligne, non encore fusionnée ; l'ancien `main` relisait ce cache. | Vérifier les conséquences et définir le comportement hors ligne ; ne pas transformer une absence de données en absence de pause. |
 | Calculs et page Pointages | L'attribution des badges et l'horaire daté sont raccordés aux modes de recette de Planning et Pointages ; les routes restent historiques. Les ponts de calcul, fériés et heures supplémentaires restent expérimentaux. | Traiter la coupure mixte, les pauses réelles et les calculs dépendants, puis vérifier les écrans avant utilisation opérationnelle ou paie. |
 | Base et droits | Le 8 novembre 2026, contrôle en lecture seule : `encheck_pause_prevue` est `SECURITY DEFINER`, exécutable par `anon` et `authenticated` ; aucune fonction `encheck_semaine_%` n'était présente en production. | Revue sécurité, concurrence réelle, sauvegarde et retour arrière, tests de comptes et jetons légitimes, isolation entreprises et plan de retrait de l'ancien accès. Ne pas révoquer l'ancien accès avant migration des clients. |
@@ -225,10 +225,12 @@ n'est fabriquée depuis l'ancien horaire. Les appels pour un jour ancien sans
 badges mixtes conservent le moteur historique. La pagination n'est pas une
 photographie atomique : les modifications concurrentes et les badges hors
 ligne restent à résoudre. Les fenêtres mixtes peuvent aussi être refusées même
-sans badge dans la partie ancienne. Les clés de lecture limitent l'affichage de
-réponses périmées, mais les courses entre chargements complets et reprises en
-arrière-plan des pages restent à tester et sécuriser de bout en bout. Les
-routes normales restent inchangées.
+sans badge dans la partie ancienne. Les chargements complets de Planning sont
+protégés par génération et périmètre ; les reprises en cours sont différées.
+Pointages masque ses données pendant une reprise et écarte une réponse ou
+une erreur devenue périmée. Des tests montent les deux pages avec des réponses
+simulées, mais ils ne prouvent ni l'atomicité serveur ni la concurrence de
+plusieurs appareils. Les routes normales restent sur le parcours historique.
 
 Sur Pointages, l'horaire et la pause prévus viennent de la même lecture que
 Planning. En recette, la page refuse une entreprise dont le module heures

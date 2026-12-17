@@ -28,6 +28,7 @@ import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesT
 import ModaleSemaineConnectee from "../components/planning/preparation/ModaleSemaineConnectee";
 import ModaleExceptionConnectee from "../components/planning/preparation/ModaleExceptionConnectee";
 import { grilleTransitionComplete } from "../components/planning/preparation/disponibiliteGrille";
+import { creerControleChargementTransition } from "../components/planning/preparation/controleChargementTransition";
 import { chargerSeuilsPointage } from "../services/seuilsPointage";
 import {
   normaliserHeure,
@@ -382,6 +383,12 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [attendances, setAttendances] = useState([]);
   const [etatBadgesTransition, setEtatBadgesTransition] = useState(null);
   const sequenceBadgesTransition = useRef(0);
+  const controleChargement = useRef(creerControleChargementTransition());
+  const chargementCompletTransition = useRef(null);
+  const chargementCompletValide = useRef(null);
+  const repriseTransitionEnAttente = useRef(false);
+  const rafraichirPointagesRef = useRef(null);
+  const cleBadgesActuelle = useRef(null);
   // Seuils de pointage et grilles horaires par entreprise (même moteur que Pointages)
   const [seuilsByEnterprise, setSeuilsByEnterprise] = useState({});
   const [allSchedules, setAllSchedules] = useState([]);
@@ -678,7 +685,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // écriture : `loadData`, et la reprise en second plan déclenchée par le canal —
   // qui ne doit surtout pas demander d'autres colonnes que la première.
   const cleBadgesTransition = JSON.stringify([admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id, selectedEntreprise, fenetreAffichee.cle]);
-  const chargerPointages = async (idsEmployes) => {
+  cleBadgesActuelle.current = cleBadgesTransition;
+  const chargerPointages = async (idsEmployes, { publicationDifferee = false } = {}) => {
     if (semaineVersionneeInterne) {
       const sequence = ++sequenceBadgesTransition.current;
       setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'chargement' });
@@ -686,11 +694,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         const badges = await chargerBadgesTransition(supabase, {
           employeeIds: idsEmployes || [], debut: fenetreAffichee.debutISO, fin: fenetreAffichee.finISO, colonnes: COLONNES_POINTAGES,
         });
-        if (sequence !== sequenceBadgesTransition.current) throw new Error('Pointages périmés');
-        setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'disponible', badges });
+        if (sequence !== sequenceBadgesTransition.current || cleBadgesActuelle.current !== cleBadgesTransition) throw new Error('Pointages périmés');
+        if (!publicationDifferee) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'disponible', badges });
         return badges;
       } catch (erreur) {
-        if (sequence === sequenceBadgesTransition.current) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'erreur' });
+        if (!publicationDifferee && sequence === sequenceBadgesTransition.current && cleBadgesActuelle.current === cleBadgesTransition) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'erreur' });
         throw erreur;
       }
     }
@@ -719,9 +727,20 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     // train de charger » aurait fait basculer une vraie première feuille en
     // second plan dès que `loading` est rouge — le plein écran disparaissait au
     // changement d'entreprise, ce qui n'était demandé par personne.
+    const ticket = semaineVersionneeInterne ? controleChargement.current.commencer(cleBadgesTransition) : null;
+    const perime = Symbol('chargement périmé');
+    const verifier = () => {
+      if (ticket && !controleChargement.current.estCourant(ticket, cleBadgesActuelle.current)) throw perime;
+    };
+    if (ticket) {
+      chargementCompletTransition.current = ticket;
+      chargementCompletValide.current = null;
+      sequenceBadgesTransition.current++;
+      setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'chargement' });
+    }
     if (enFond) setRechargement(true);
     else setLoading(true);
-    if (semaineVersionneeInterne) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'chargement' });
+    let chargementReussi = false;
     try {
       const isSuperAdmin = adminData.role === "super_admin";
       const enterpriseId = adminData.selectedEnterprise?.id || adminData.enterprise_id;
@@ -734,6 +753,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       if (!isSuperAdmin && enterpriseId)
         entreprisesQuery = entreprisesQuery.eq("id", enterpriseId);
       const { data: entreprisesData, error: entreprisesError } = await entreprisesQuery;
+      verifier();
       if (semaineVersionneeInterne && (entreprisesError || !Array.isArray(entreprisesData))) throw new Error('Entreprises indisponibles');
       setEntreprises(entreprisesData || []);
 
@@ -747,6 +767,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       else if (isSuperAdmin && selectedEntreprise !== "all")
         planningsQuery = planningsQuery.eq("enterprise_id", selectedEntreprise);
       const { data: planningsData } = await planningsQuery;
+      verifier();
       setPlannings(planningsData || []);
 
       let employeesQuery = supabase
@@ -762,6 +783,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       else if (isSuperAdmin && selectedEntreprise !== "all")
         employeesQuery = employeesQuery.eq("enterprise_id", selectedEntreprise);
       const { data: employeesData, error: employeesError, count: employeesCount } = await employeesQuery;
+      verifier();
       if (semaineVersionneeInterne && (employeesError || !Array.isArray(employeesData) || employeesCount !== employeesData.length)) throw new Error('Collaborateurs indisponibles');
       setEmployees(employeesData || []);
 
@@ -778,6 +800,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       const cleEquipes = idsEquipes.slice().sort().join("|");
       if (cleEquipes !== equipesCleRef.current) {
         const { data: equipesData } = await getTeamsPourPlanning(idsEquipes);
+        verifier();
         setEquipesFormees(equipesData || []);
         equipesCleRef.current = cleEquipes;
       }
@@ -794,6 +817,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           )
           .in("employee_id", employeeIds)
           .eq("is_active", true);
+        verifier();
         setEmployeeSchedules(esData || []);
       } else {
         setEmployeeSchedules([]);
@@ -816,6 +840,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       }
 
       const { data: requestsData } = await scheduleRequestsQuery;
+      verifier();
       setScheduleRequests(requestsData || []);
 
       // Chargement des absences validées sur la période pour affichage sur la grille En-Check
@@ -837,14 +862,18 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         absQuery = absQuery.eq("enterprise_id", selectedEntreprise);
       }
       const { data: absData } = await absQuery;
+      verifier();
       setAbsences(absData || []);
 
       // Les motifs de CHAQUE entreprise visible : en vue « Toutes entreprises »
       // une absence doit garder l'emoji choisi par sa propre maison
       try {
         const motifsMaison = await MotifsAbsenceService.listerTout();
+        verifier();
         if (motifsMaison && motifsMaison.length > 0) setMotifs(motifsMaison);
       } catch (err) {
+        if (err === perime) throw err;
+        verifier();
         // La base ne répond pas : on garde les 7 motifs d'origine
         console.error("[planning] motifs indisponibles", err);
       }
@@ -853,7 +882,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       // c'est `fenetreAffichee`, la même pour la reprise complète et pour celle du
       // direct. Sept lignes de dates recopiées à cet endroit, c'est deux fenêtres
       // qui peuvent cesser d'être la même — et la seconde n'aurait aucun témoin.
-      setAttendances(await chargerPointages(employeeIds));
+      const badgesCharges = await chargerPointages(employeeIds, { publicationDifferee: semaineVersionneeInterne });
+      verifier();
+      setAttendances(badgesCharges);
 
       // Grilles horaires entreprise + seuils de pointage (identiques à Pointages)
       const entIdsForConfig = isSuperAdmin
@@ -869,6 +900,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           idsForConfig.map(async (entId) => [entId, await chargerSeuilsPointage(entId)])
         ),
       ]);
+      verifier();
       setAllSchedules(schedulesData || []);
       setSeuilsByEnterprise(Object.fromEntries(seuilsEntries));
 
@@ -888,6 +920,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           hMaps[entId] = HolidayService.buildHolidayMap(active);
         })
       );
+      verifier();
       setHolidaysByEnterprise(hSets);
       setHolidayMapsByEnterprise(hMaps);
 
@@ -902,6 +935,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           "encheck_pauses_archives_lire",
           { p_enterprise: entArgCorbeille, p_du: rangeStart, p_au: rangeEnd },
         );
+        verifier();
         const parCase = {};
         for (const ligne of errArch ? [] : archivesData || []) {
           if (!ligne?.employe_id || !ligne?.jour) continue;
@@ -910,16 +944,35 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           parCase[cle].push(ligne);
         }
         setPausesSupprimees(parCase);
-      } catch {
+      } catch (erreurArchives) {
+        if (erreurArchives === perime) throw erreurArchives;
+        verifier();
         setPausesSupprimees({});
       }
+      verifier();
+      if (ticket) {
+        chargementCompletValide.current = cleBadgesTransition;
+        // Un événement arrivé pendant le chargement peut concerner un badge
+        // lu avant sa modification. Masquer la grille jusqu'à sa reprise.
+        setEtatBadgesTransition(repriseTransitionEnAttente.current && employeeIds.length > 0
+          ? { cle: cleBadgesTransition, etat: 'chargement' }
+          : { cle: cleBadgesTransition, etat: 'disponible', badges: badgesCharges });
+      }
+      chargementReussi = true;
     } catch (error) {
-      if (semaineVersionneeInterne) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'erreur' });
+      if (ticket && (error === perime || !controleChargement.current.estCourant(ticket, cleBadgesActuelle.current))) return;
+      if (ticket) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'erreur' });
       console.error("Erreur chargement:", error);
       toast.error("Erreur lors du chargement");
     }
+    if (ticket && !controleChargement.current.estCourant(ticket, cleBadgesActuelle.current)) return;
+    if (ticket) chargementCompletTransition.current = null;
     setLoading(false);
     setRechargement(false);
+    if (ticket && repriseTransitionEnAttente.current) {
+      repriseTransitionEnAttente.current = false;
+      if (chargementReussi) window.setTimeout(() => rafraichirPointagesRef.current?.(), 0);
+    }
   };
 
   // LA REPRISE DÉPEND DE LA PÉRIODE, PAS DU CURSEUR. C'était `calendarDate` :
@@ -951,7 +1004,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const idsPointagesRef = useRef([]);
   const idsPointagesScopeRef = useRef(null);
   const rafraichirPointages = async () => {
-    if (idsPointagesRef.current.length === 0 || (semaineVersionneeInterne && idsPointagesScopeRef.current !== cleBadgesTransition)) return;
+    if (semaineVersionneeInterne && chargementCompletTransition.current) {
+      repriseTransitionEnAttente.current = true;
+      return;
+    }
+    if (idsPointagesRef.current.length === 0 || (semaineVersionneeInterne && (idsPointagesScopeRef.current !== cleBadgesTransition || chargementCompletValide.current !== cleBadgesTransition))) return;
     setRechargement(true);
     try {
       setAttendances(await chargerPointages(idsPointagesRef.current));
@@ -963,6 +1020,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     }
     setRechargement(false);
   };
+  rafraichirPointagesRef.current = rafraichirPointages;
   const { etat: etatDirect } = useDirectPointages({
     enterpriseId: selectedEntreprise,
     onChangement: rafraichirPointages,

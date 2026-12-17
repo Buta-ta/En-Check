@@ -57,16 +57,15 @@ recette, pas les routes activées. Rien ici n'autorise une coupure en production
 
 Les noms de RPC et formats ci-dessous sont des **propositions existantes dans le code**, pas une API publiée ni stabilisée. Toutes les nouvelles fonctions décrites sont privées (`REVOKE` pour `public`, `anon` et `authenticated`) dans le prototype : elles sont inaccessibles aux clients tant qu’une migration, une revue et des autorisations adéquates ne les ont pas rendues disponibles.
 
-## Retour Pointage : session et synchronisation (non vérifié)
+## Retour Pointage : session et synchronisation
 
-L’équipe indique avoir préparé, sur `arena/c77910f9-en-check-app-pointage`,
-une lecture par session avec synchronisation de la file, contrôle de ses
-instantanés et du périmètre, états incertains explicites et rappels suspendus
-sur lecture incertaine. Elle indique également que la voie fondée sur un jour
-calculé sur la tablette est neutralisée et que la nouvelle intégration reste
-désactivée. Ce retour est déclaratif : les changements ne sont pas poussés, et
-les tests, l'analyse et le formatage Flutter n'ont pas été exécutés. Ils ne sont
-donc pas vérifiés ici.
+La PR #105 est ouverte au commit `02b0397` : elle prépare une lecture par
+session avec synchronisation de la file, contrôle de ses instantanés et du
+périmètre, états incertains explicites et rappels suspendus sur lecture
+incertaine. La nouvelle intégration reste désactivée. Pour ce commit, les jobs GitHub d'analyse ciblée, tests, aperçu PWA,
+compilation web et APK ont réussi ; le job distinct de publication PWA est
+ignoré. Cela ne démontre pas une recette sur tablette réelle. Le formatage Dart
+n'a pas été confirmé.
 
 **Point de contrat à ne pas masquer :** les RPC privées de session du prototype
 `20261221190000` ne renvoient actuellement pas d'aiguillage `systeme: ancien`
@@ -78,17 +77,23 @@ l'ancienne RPC sans preuve. Toute prise en charge du cas ancien doit être conç
 et testée côté serveur, y compris les sessions traversant la coupure et les
 courses entre aiguillage et lecture.
 
-**Compatibilité option coupée :** le retour indique que le nouveau service
-renvoie « planning désactivé » sans RPC. Cela ne démontre pas à lui seul que
-les pauses et rappels du parcours historique restent disponibles : vérifier les
-appelants salarié et borne, en ligne et hors ligne, et préserver explicitement
-le parcours historique existant hors du nouveau service. Ne pas fusionner sur la
-seule base des tests du nouveau service.
+**Compatibilité option coupée :** la régression observée à `cf8d3fa` a été
+corrigée dans le code de `02b0397` : l'option technique coupée choisit à nouveau
+une lecture historique explicite en ligne, et une pause connue peut alimenter
+son rappel. Ce n'est pas un repli après échec du lecteur versionné. L'ancien
+cache journalier n'est plus réutilisé ; hors ligne, en cas d'erreur ou lorsque
+l'ancienne RPC répond `trouvee:false`, la prévision reste incertaine : le
+comportement n'est donc pas identique à l'ancien parcours dans tous les cas et
+une recette salarié/borne est nécessaire.
 
-À faire avant validation : pousser les changements Flutter sur leur branche pour
-revue, exécuter `dart format` en vérification, l'analyse et les tests Flutter,
-puis tester Android et web. Confronter les contrats et les parcours réels aux
-lectures serveur, sans activer ni déployer les prototypes avant revue coordonnée.
+Le nouveau décodeur fait désormais primer `ok:false` sur `etat:desactive` :
+une réponse contradictoire n'est pas traitée comme une désactivation autorisant
+un rappel générique. Vérifier les tests CI du commit courant avant toute fusion.
+
+À faire avant validation : vérifier les résultats CI et `dart format`, puis
+réaliser une recette sur tablette Android réelle, en ligne et hors ligne.
+Confronter les contrats et les parcours aux lectures serveur, sans activer ni
+déployer les prototypes avant revue coordonnée.
 
 ## Mise à jour après retour de l’équipe Pointage
 
@@ -106,7 +111,7 @@ Ce n'est **pas encore le contrat de la PR #105**, ni une fonction installée. Le
 
 ## Retour Pointage vérifié
 
-La PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105) est ouverte au commit `dfa2f6a` : contrôles GitHub `apercu` et `compiler` réussis ; compilation Android et publication PWA non exécutées (statut ignoré). Le nouveau lecteur est toujours désactivé. L'identité du salarié et son entreprise sont contrôlées via son jeton avant lecture ; l'ancienne réponse sans pause trouvée devient `inconnu`.
+La PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105) est ouverte au commit `02b0397` : les vérifications et limites actuelles sont détaillées ci-dessus. Les constats suivants concernaient le commit antérieur `dfa2f6a` et ne suffisent pas à valider la version actuelle.
 
 La vérification du jeton s'applique même sans activer la semaine versionnée. Tester avec des sessions réelles tous les chemins déjà en service, dont l'historique et les bornes, afin de détecter une perte d'affichage de la pause prévue. Le mode borne option coupée conserve l'ancienne RPC et doit faire l'objet d'une vérification de périmètre distincte. Cela ne confirme pas la compatibilité complète des appareils actuels.
 

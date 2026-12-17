@@ -130,9 +130,9 @@ function reducer(state, action) {
     case 'SET_ADMINS_MAP':
       return { ...state, adminsMap: action.payload }
     case 'SET_LOADING':
-      return { ...state, loading: action.payload }
+      return { ...state, loading: action.payload, error: action.effacerErreur ? null : state.error }
     case 'SET_ERROR':
-      return { ...state, error: action.payload, loading: false }
+      return { ...state, error: action.payload, cleErreurTransition: action.cleTransition ?? null, loading: false }
     case 'SET_ONLINE':
       return { ...state, isOnline: action.payload }
     case 'OPEN_DELETE_MODAL':
@@ -697,7 +697,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   // Filtres persistés dans l'URL
   const selectedDate = searchParams.get('date') || jourLocal(new Date()) || new Date().toISOString().split('T')[0]
   const selectedEntrepriseId = searchParams.get('entreprise') || 'all'
-  const cleLectureTransition = `${admin?.id || ''}|${admin?.selectedEnterprise?.id || admin?.enterprise_id || ''}|${selectedEntrepriseId}|${selectedDate}`
+  const cleLectureTransition = JSON.stringify([admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id, selectedEntrepriseId, selectedDate])
+  const cleLectureActuelle = useRef(null)
+  cleLectureActuelle.current = cleLectureTransition
 
   // un import doit viser UNE entreprise précise. Quand le
   // filtre est sur « toutes », on retombe sur l'entreprise de l'administrateur.
@@ -1049,11 +1051,12 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       return
     }
     if (!state.isOnline) {
+      if (semaineVersionneeInterne) dispatch({ type: 'SET_ERROR', payload: 'Impossible de charger — vous êtes hors-ligne', cleTransition: cleLectureTransition })
       toast.error('Impossible de charger — vous êtes hors-ligne')
       return
     }
     loadingRef.current = true
-    dispatch({ type: 'SET_LOADING', payload: true })
+    dispatch({ type: 'SET_LOADING', payload: true, effacerErreur: semaineVersionneeInterne })
 
     try {
       let targetEid = selectedEntrepriseId
@@ -1471,11 +1474,15 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
 
       // Les propositions historiques ne sont pas calculées avec la nouvelle
       // grille ; ne pas les mélanger aux journées de recette versionnées.
-      dispatch({ type: 'SET_POINTAGES', payload: semaineVersionneeInterne ? pointagesData : await enrichirPropositions(pointagesData), cleTransition: semaineVersionneeInterne ? cleLectureTransition : null })
+      if (!semaineVersionneeInterne || (cleLectureActuelle.current === cleLectureTransition && !rechargementEnAttente.current)) {
+        dispatch({ type: 'SET_POINTAGES', payload: semaineVersionneeInterne ? pointagesData : await enrichirPropositions(pointagesData), cleTransition: semaineVersionneeInterne ? cleLectureTransition : null })
+      }
     } catch (error) {
-      console.error('Erreur chargement pointages:', error)
-      dispatch({ type: 'SET_ERROR', payload: error.message || 'Erreur lors du chargement' })
-      toast.error('Erreur lors du chargement')
+      if (!semaineVersionneeInterne || (cleLectureActuelle.current === cleLectureTransition && !rechargementEnAttente.current)) {
+        console.error('Erreur chargement pointages:', error)
+        dispatch({ type: 'SET_ERROR', payload: error.message || 'Erreur lors du chargement', cleTransition: semaineVersionneeInterne ? cleLectureTransition : null })
+        toast.error('Erreur lors du chargement')
+      }
     }
     loadingRef.current = false
     if (rechargementEnAttente.current) {
@@ -1894,23 +1901,29 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   // 🎨 RENDER
   // ═══════════════════════════════════════════════════════════
 
+  // Les erreurs appartiennent elles aussi à une identité, entreprise et date.
+  const erreurAffichee = semaineVersionneeInterne && state.cleErreurTransition !== cleLectureTransition ? null : state.error
   // First-visit illustration only; real requests and errors never wait for the artwork.
-  if (!state.error && semaineVersionneeInterne && (state.loading || state.cleLectureTransition !== cleLectureTransition)) {
+  if (!erreurAffichee && semaineVersionneeInterne && (state.loading || state.cleLectureTransition !== cleLectureTransition)) {
     return <PointagesLoadingScreen darkMode={darkMode} dataReady={false} onIntroDone={minLoadingDone ? undefined : finishLoadingIntro} onSkip={minLoadingDone ? undefined : finishLoadingIntro} />
   }
-  if (!state.error && ((state.loading && !state.pointages.length) || !minLoadingDone)) {
-    return <PointagesLoadingScreen darkMode={darkMode} dataReady={!state.loading} onIntroDone={minLoadingDone ? undefined : finishLoadingIntro} onSkip={minLoadingDone ? undefined : finishLoadingIntro} />
+  if (!semaineVersionneeInterne) {
+    if (!state.error && ((state.loading && !state.pointages.length) || !minLoadingDone)) {
+      return <PointagesLoadingScreen darkMode={darkMode} dataReady={!state.loading} onIntroDone={minLoadingDone ? undefined : finishLoadingIntro} onSkip={minLoadingDone ? undefined : finishLoadingIntro} />
+    }
+  } else if (!erreurAffichee && !minLoadingDone) {
+    return <PointagesLoadingScreen darkMode={darkMode} dataReady={!state.loading} onIntroDone={finishLoadingIntro} onSkip={finishLoadingIntro} />
   }
 
   // État d'erreur
-  if (state.error) {
+  if (erreurAffichee) {
     return (
       <div className="pointages-afrotech-shell" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
         <main style={styles.main}>
           <div style={styles.errorContainer}>
             <div style={styles.errorIcon}><AlertTriangle size={48} color="#EF4444" /></div>
             <h2 style={styles.errorTitle}>Erreur de chargement</h2>
-            <p style={styles.errorMessage}>{state.error}</p>
+            <p style={styles.errorMessage}>{erreurAffichee}</p>
             <button onClick={loadPointages} style={styles.retryBtn}>
               <RefreshCw size={18} />
               <span>Réessayer</span>
