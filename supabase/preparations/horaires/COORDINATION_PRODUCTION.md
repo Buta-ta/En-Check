@@ -340,3 +340,32 @@ avant coupure et les calculs, puis documenter les résultats et donner une
 validation explicite avant toute activation réelle. Les tests locaux actuels ne
 valent pas validation de cette recette. Aucun test d'écriture en production
 n'a été effectué pour cette fonctionnalité.
+
+## Contrôle privé de la configuration de pause ancienne
+
+La migration `20261217165756_pause_ancienne_configuration_stricte` a été
+appliquée en production. Elle ajoute uniquement une fonction **privée**, sans
+modifier les données ni la RPC historique ; elle n'est pas appelée par les
+clients. Les droits `anon` et `authenticated` ont été vérifiés absents ; la
+fonction est `SECURITY INVOKER`. La migration correspondante est suivie dans
+`supabase/migrations/20261217165756_pause_ancienne_configuration_stricte.sql`.
+
+Cette lecture distingue explicitement absence de pause, données incomplètes et
+échec SQL. Elle indique `configuration_actuelle_non_historisee` : l'affectation
+historique de production n'a pas de dates de validité, donc la réponse ne prouve
+pas quelle configuration s'appliquait à un ancien badge. Elle ne suffit pas à
+elle seule pour activer une session ancienne. Les tests PGlite couvrent huit
+cas, dont repli, plage de nuit, erreurs et périmètre. Contrôle en lecture seule
+sur les salariés actifs des entreprises Planning : 4 lectures prévues sur 4,
+aucune divergence de créneau avec la RPC historique sur ces quatre lectures ;
+30 périmètres inter-entreprises refusés sur 30. Ce petit échantillon ne prouve
+pas la compatibilité générale ni les droits de vrais jetons.
+
+Retour arrière, tant qu'aucune dépendance ne l'appelle :
+`DROP FUNCTION public.encheck_pause_ancienne_configuration_stricte(uuid,uuid,date);`
+L'historique Supabase doit rester cohérent avec la migration de retrait employée.
+
+Attention pilote : les deux entreprises Planning actives ont également les
+modules heures supplémentaires et fiches de paie actifs. Le pilote sans ces
+modules ne peut donc pas être obtenu en les coupant sans affecter leurs usages :
+il faut une entreprise de test ou un garde-fou plus fin pour le pilote.
