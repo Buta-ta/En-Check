@@ -340,7 +340,7 @@ export default function Retards() {
             le motif ne se voit qu'en lisière (décision du 25/11). Le cadre ne
             porte aucun mot et ne boit aucun clic (D-004). */}
         <div className={`rt-cadre ${classesVoyant(voyantRetards)}`}>
-          <VoyantCloche etat={voyantRetards.etat} />
+          <VoyantCloche {...voyantRetards} surface=".rt-planche" />
           <PageCulturalBand pathname="/retards" placement="cadre" />
           <div className="rt-planche">
             <div className="rt-bandeau-ligne">

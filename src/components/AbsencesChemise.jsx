@@ -86,7 +86,7 @@ export default function AbsencesChemise({
         </nav>
 
         <div className={`abs-chemise-feuille ${classesVoyant(voyant)}`}>
-          <VoyantCloche etat={voyant?.etat} />
+          <VoyantCloche {...voyant} />
           {/* La flèche de retour, à la recette de la maison (`.e360-retour`, `.empv3-fleche`) :
               34 px, pilule, encre 2 px. Son GESTE non plus ne se réinvente pas : `surRetour`
               vient de `cibleRetour()`, donc on repart d'où on vient — un `navigate('/dashboard')`

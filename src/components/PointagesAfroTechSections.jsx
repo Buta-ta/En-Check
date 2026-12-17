@@ -221,7 +221,7 @@ export function PointagesCulturalHero({
 }) {
   return (
     <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="En-tête Pointages En-Check">
-      <VoyantCloche etat={voyant?.etat} />
+      <VoyantCloche {...voyant} />
       <PageCulturalBand pathname="/pointages"/>
       <div className="pointages-cultural-hero-row">
         <div className="pointages-cultural-brand">

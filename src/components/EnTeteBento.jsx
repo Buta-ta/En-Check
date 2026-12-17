@@ -25,6 +25,7 @@
 //     est exactement celle de Paie.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import VoyantCloche from './VoyantCloche'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Download } from 'lucide-react'
 import PageCulturalBand from './PageCulturalBand'
@@ -55,12 +56,14 @@ export default function EnTeteBento({
   notifications = 0,
   notificationsDisponibles = null,
   clignotement = true,
+  modeSignal = 'cadre',
+  cleSignal,
 }) {
   const navigate = useNavigate()
   const revenir = retour?.onClick || (() => navigate(-1))
   const Icone = action?.icone || Download
   // Une liste inconnue ou inaccessible n'est pas une liste vide confirmée.
-  const etatNotifications = notificationsDisponibles === true
+  const etatNotifications = modeSignal !== 'personnage' && notificationsDisponibles === true
     ? (notifications > 0 ? ' eb-cadre--notifications' : ' eb-cadre--aucune-notification')
     : ''
 
@@ -75,6 +78,7 @@ export default function EnTeteBento({
       <div className="eb-planche">
         {/* ═══ ÉTAGE DU HAUT ═══ */}
         <header className="eb-bandeau">
+          <VoyantCloche mode={modeSignal} cleSignal={cleSignal} etat={notificationsDisponibles === true ? (notifications > 0 ? 'rouge' : 'vert') : 'neutre'} />
           <button
             type="button"
             className="eb-retour"
