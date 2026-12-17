@@ -144,6 +144,23 @@ export function pausesDesPairesVersionnees(pauses, paires, badges, toleranceMinu
   return retenues
 }
 
+// Présentation versionnée : utiliser les mêmes paires que le calcul, et non
+// `pause.jour` (qui peut différer de la journée d'entrée après minuit).
+// La sélection ne détermine ni la visibilité finale ni la déduction : ces
+// règles restent confiées aux services historiques selon le statut de pause.
+export function pausesAfficheesDesPairesVersionnees(pauses, paires) {
+  if (!Array.isArray(pauses) || !Array.isArray(paires)) throw new Error('Pauses indisponibles')
+  return pauses.filter(pause => {
+    const debut = Date.parse(pause?.debutISO || pause?.debut)
+    const fin = Date.parse(pause?.finISO || pause?.fin)
+    if (!Number.isFinite(debut) || !Number.isFinite(fin) || fin <= debut) return false
+    return paires.some(paire => {
+      const entree = Date.parse(paire?.in?.check_time), sortie = Date.parse(paire?.out?.check_time)
+      return Number.isFinite(entree) && Number.isFinite(sortie) && debut >= entree && fin <= sortie
+    })
+  })
+}
+
 export function calculerPointagesTransition({ raw, date, periode, fuseau, options }) {
   if (!Array.isArray(raw) || periode?.etat !== 'disponible' || !periode.jours || !periode.jours[date]) throw new Error('Pointages indisponibles')
   const jour = periode.jours[date]

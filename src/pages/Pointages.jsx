@@ -59,7 +59,7 @@ import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
-import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition } from '../components/planning/preparation/pointagesTransition'
+import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
 import { horairePointagesTransition } from '../components/planning/preparation/horairePointagesTransition'
 import {
   construirePauses,
@@ -1444,7 +1444,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         }
 
         const employeePauses = fusionnerPausesEmploye({
-          pausesTable: pausesByEmployee[employee.id] || [],
+          pausesTable: estJourVersionne
+            ? pausesAfficheesDesPairesVersionnees(pausesTransition[employee.id] || [], validPairs)
+            : (pausesByEmployee[employee.id] || []),
           validPairs,
           employee,
           scheduleInfo,

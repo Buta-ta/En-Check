@@ -528,9 +528,9 @@ fenêtre élargie, avec pagination ordonnée et compte exact. Pour une journée
 versionnée il ne déduit que les pauses comprises dans une paire de badges de
 cette journée ; chevauchements partiels, pauses déductibles superposées,
 lecture tronquée et pause réelle ouverte rendent le total indisponible. Le
-parcours historique normal demeure inchangé. Pointages conserve pour l'instant
-son affichage des pauses du jour civil : une pause nocturne déduite peut donc
-ne pas apparaître dans sa liste et cette incohérence reste à corriger.
+parcours historique normal demeure inchangé. Dans Pointages, la sélection des
+pauses affichables utilise désormais les mêmes paires que le calcul versionné,
+y compris après minuit ; le filtrage final des statuts reste inchangé.
 
 Ce raccordement est un **candidat de recette interne**, pas une preuve de
 complétude : le compte exact porte uniquement sur les lignes retournées par la
@@ -542,3 +542,28 @@ lecture serveur bornée aux sessions, avec périmètre, droits et cohérence
 transactionnelle démontrés avant activation ou usage paie. Il reste également
 à valider les courses et le raccordement des deux écrans avec des données
 réalistes. Aucun repli historique ne doit masquer ces incertitudes.
+
+### Candidat privé de photographie
+
+`20261221230000_pointages_pauses_photographie.sql` prépare une fonction SQL
+**privée, non déployée, sans droits clients** : elle renvoie dans le même
+snapshot PostgreSQL d'une invocation STABLE les badges et les pauses qui
+chevauchent une fenêtre d'instants, y compris si `pause.jour` est incohérent ou
+si la pause est ouverte avant la fenêtre. Le périmètre et le volume sont
+bornés ; un dépassement ou une incohérence inter-entreprises refuse la lecture.
+Les données sensibles non nécessaires à ce prototype sont exclues.
+
+Le prototype n'est pas raccordé aux écrans ni au calcul de paie et n'ouvre pas
+le verrou. La propriété de snapshot SQL ne garantit pas un résultat à jour
+après la réponse, ni la synchronisation d'autres appareils, ni l'absence de
+lignes masquées par les RLS de l'appelant. Les horaires, versions, seuils,
+fériés, photos et champs complémentaires n'y figurent pas. Avant raccordement,
+il faut une enveloppe d'autorisation complète, déterminer la fenêtre et le
+périmètre exhaustifs, inclure ou réconcilier les autres données de calcul,
+tester concurrence PostgreSQL et performances, et aligner les deux écrans.
+Les tests PGlite valident la sélection et les refus mais pas une véritable
+concurrence multi-connexions ni les permissions réelles Supabase.
+
+La revue de la PR Pointage #105 à `9e497cf` a identifié deux gardes restantes
+sur l'état ancien inconnu et les refus de synchronisation persistants ; elles
+ont été transmises via [Pointage #113](https://github.com/Buta-ta/En-Check-App-Pointage/issues/113).

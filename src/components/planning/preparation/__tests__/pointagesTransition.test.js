@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../../../lib/supabase', () => ({ supabase: {}, supabaseEmployee: {}, default: {} }))
-import { fenetrePointagesTransition, chargerBadgesTransition, chargerPausesPointagesTransition, calculerPointagesTransition } from '../pointagesTransition'
+import { fenetrePointagesTransition, chargerBadgesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../pointagesTransition'
 
 const revision = { type: 'semaine', id: '8' }
 const ligne = { systeme: 'versionne', horaire: { etat: 'connu', source: 'general', revision }, parametres: { etat: 'connu', source: 'general', bascule: '04:00:00', tolerance_minutes: 0, revision } }
@@ -92,6 +92,16 @@ describe('raccordement des pointages à la lecture versionnée', () => {
     expect(nuit.pauseDeduitesSecondes).toBe(30 * 60)
     expect(matin.totalSecondes).toBe(3.75 * 3600)
     expect(matin.pauseDeduitesSecondes).toBe(15 * 60)
+    expect(pausesAfficheesDesPairesVersionnees(pauses, nuit.validPairs).map(p => p.id)).toEqual(['nuit'])
+    expect(pausesAfficheesDesPairesVersionnees(pauses, matin.validPairs).map(p => p.id)).toEqual(['matin'])
+    expect(nuit.pausesDeductibles.map(p => p.id)).toEqual(['nuit'])
+    expect(matin.pausesDeductibles.map(p => p.id)).toEqual(['matin'])
+  })
+  it('sélectionne les pauses des paires sans faire déduire une pause présumée', () => {
+    const pauses = [{ id: 'presumee', debut: '2027-01-06T01:00:00Z', fin: '2027-01-06T01:30:00Z', statut: 'presumee', source: 'presumee' }]
+    const resultat = calculerPointagesTransition({ raw: badges, date: '2027-01-05', periode, fuseau: 'UTC', options: { ...options, pauses } })
+    expect(pausesAfficheesDesPairesVersionnees(pauses, resultat.validPairs).map(p => p.id)).toEqual(['presumee'])
+    expect(resultat.pauseDeduitesSecondes).toBe(0)
   })
   it('refuse une pause partiellement hors session ou deux pauses qui se chevauchent', () => {
     const pause = (debut, fin) => ({ debut, fin, statut: 'reelle', source: 'pointee' })
