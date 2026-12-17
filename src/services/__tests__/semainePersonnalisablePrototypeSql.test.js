@@ -8,6 +8,7 @@ import { chargerSemaineAdmin, chargerTransitionAdmin, chargerTransitionSalarie, 
 import { analyserParametresPointage } from '../../../supabase/preparations/horaires/parametresCalcul'
 import { preparerContexteCalculTransition } from '../../../supabase/preparations/horaires/contexteCalculTransition'
 import { verifierConcordanceSession } from '../../../supabase/preparations/horaires/revisionsTransition'
+import { jourEntreeTransition } from '../../../supabase/preparations/horaires/jourTravailTransition'
 import { __internal } from '../hoursCalculator'
 import { horaireCelluleTransition } from '../../lib/horaireCellulePlanning'
 
@@ -465,6 +466,18 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(await salarie('salarie-valide', mardi, '00:30')).toMatchObject(attendu)
     expect(await borne('borne-valide', emp, mardi, '03:59:59')).toMatchObject(attendu)
     expect(await salarie('salarie-valide', mardi, '04:00')).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi, etat: 'prevue', source: 'general', trouvee: true, debut: '12:00', fin: '13:00', minutes: 60 })
+    const client = { rpc: async (_nom, a) => {
+      const { rows } = await db.query('select encheck_semaine_transition_periode_admin($1,$2,$3,$4) r', [a.p_enterprise,a.p_employee,a.p_debut,a.p_fin])
+      return { data: rows[0].r, error: null }
+    } }
+    const lecture = await chargerTransitionAdmin(client, { enterpriseId: ent, employeeId: emp, debut: lundi, fin: mardi })
+    for (const heure of ['00:30:00','03:59:59','04:00:00','05:30:00']) {
+      const resolution = jourEntreeTransition({ instant: `${mardi}T${heure}Z`, fuseau: 'UTC', lecture })
+      const coteSql = await salarie('salarie-valide', mardi, heure)
+      expect(resolution).toMatchObject({ etat: 'connu', jour: coteSql.jour, revisionHoraire: coteSql.revision_horaire })
+      expect(resolution.revisionsParametres[coteSql.jour]).toEqual(coteSql.revision_parametres)
+      expect(__internal.cleJourDeTravail(new Date(`${mardi}T${heure}Z`), resolution.basculeMinutes, 'UTC')).toBe(coteSql.jour)
+    }
     const versionHeritee = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp])).rows[0].id
     await ecrire(ent,emp,mardi,'semaine','personnel',semaine(),versionHeritee)
     expect(await salarie('salarie-valide', mardi, '00:30')).toEqual({ ok: true, etat: 'inconnu', raison: 'parametres' })
@@ -477,6 +490,24 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
       has_function_privilege('authenticated','encheck_semaine_pause_instant_borne(text,uuid,timestamptz)','execute') d,
       has_function_privilege('anon','encheck_semaine_pause_instant_interne(uuid,uuid,timestamptz)','execute') e`)
     expect(droits.rows[0]).toEqual({ a: false, b: false, c: false, d: false, e: false })
+  })
+  it('refuse une session avant bascule tant que Pointages et calcul divergent', async () => {
+    await init()
+    await db.query("update work_schedules set bascule='04:00' where id=$1", [modele])
+    await activer(); await reprise()
+    const mercredi = (await db.query('select ($1::date+1)::text jour', [mardi])).rows[0].jour
+    await db.query("insert into attendances (enterprise_id,employee_id,check_time,check_type,anomalie,is_auto_closed) values($1,$2,($3::date+time '03:00') at time zone 'UTC','in',null,false)", [ent,emp,mercredi])
+    const pause = (await db.query("select encheck_semaine_pause_session_identifiee($1,$2,($3::date+time '03:30') at time zone 'UTC') r", [ent,emp,mercredi])).rows[0].r
+    expect(pause).toMatchObject({ ok: true, etat: 'inconnu', raison: 'appariement_divergent' })
+    const client = { rpc: async (_nom, a) => {
+      const { rows } = await db.query('select encheck_semaine_transition_periode_admin($1,$2,$3,$4) r', [a.p_enterprise,a.p_employee,a.p_debut,a.p_fin])
+      return { data: rows[0].r, error: null }
+    } }
+    const periode = await chargerTransitionAdmin(client, { enterpriseId: ent, employeeId: emp, debut: mardi, fin: mercredi })
+    const instantane = { enterpriseId: ent, employeeId: emp, jour: mardi, fuseau: 'UTC', lecture: periode.jours[mardi], periode }
+    const file = { enLigne: true, etat: 'synchronise', enAttente: 0, instance: 'test', generation: 1 }
+    expect(jourEntreeTransition({ instant: `${mercredi}T03:00:00Z`, fuseau: 'UTC', lecture: periode })).toMatchObject({ etat: 'connu', jour: mardi })
+    expect(verifierConcordanceSession({ avant: instantane, apres: structuredClone(instantane), pause, fileAvant: file, fileApres: { ...file } })).toEqual({ etat: 'inconnu', raison: 'pause_indisponible' })
   })
   it('aligne Planning, pause Pointage et calcul sur la date du début de la garde même après la bascule', async () => {
     await init()
@@ -492,7 +523,7 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
       const { rows } = await db.query('select encheck_semaine_transition_periode_admin($1,$2,$3,$4) r', [a.p_enterprise,a.p_employee,a.p_debut,a.p_fin])
       return { data: rows[0].r, error: null }
     } }
-    const lecture = await chargerTransitionAdmin(client, { enterpriseId: ent, employeeId: emp, debut: mardi, fin: mardi })
+    const lecture = await chargerTransitionAdmin(client, { enterpriseId: ent, employeeId: emp, debut: lundi, fin: mardi })
     expect(lecture.jours[mardi]).toMatchObject({ systeme: 'versionne', horaire: { source: 'exception', plan: { start_time: '22:00', break_start: '23:30' } } })
     const contexte = preparerContexteCalculTransition(lecture, null, { debut: mardi, fin: mardi })
     expect(__internal.computeExpectedForDay(mardi, contexte.plansParJour[mardi])).toBe(7 * 3600)
@@ -505,7 +536,7 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(cellule.shift.revision).toEqual(pauseLue.revision_horaire)
     expect(contexte.revisionsParJour[mardi]).toEqual({ systeme: 'versionne', horaire: pauseLue.revision_horaire, parametres: pauseLue.revision_parametres })
     expect(pauseLue.revision_horaire).toMatchObject({ type: 'exception', id: expect.stringMatching(/^[1-9]\d*$/) })
-    const instantane = { enterpriseId: ent, employeeId: emp, jour: mardi, lecture: lecture.jours[mardi] }
+    const instantane = { enterpriseId: ent, employeeId: emp, jour: mardi, fuseau: 'UTC', lecture: lecture.jours[mardi], periode: lecture }
     const file = { enLigne: true, etat: 'synchronise', enAttente: 0, instance: 'test', generation: 1 }
     const controle = { avant: instantane, apres: structuredClone(instantane), pause: pauseLue, fileAvant: file, fileApres: { ...file } }
     expect(verifierConcordanceSession(controle)).toEqual({ etat: 'revisions_concordantes', session: 'non_verifiee' })
@@ -712,10 +743,17 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(await lire('04:00')).toMatchObject({ ok: true, systeme: 'versionne', jour })
     const automne = (await db.query(`select d::text jour, (d-1)::text veille from
       (select x - extract(dow from x)::int d from (select make_date(extract(year from current_date)::int+3,10,31) x) a) b`)).rows[0]
+    const client = { rpc: async (_nom, a) => {
+      const { rows } = await db.query('select encheck_semaine_transition_periode_admin($1,$2,$3,$4) r', [a.p_enterprise,a.p_employee,a.p_debut,a.p_fin])
+      return { data: rows[0].r, error: null }
+    } }
+    const lecture = await chargerTransitionAdmin(client, { enterpriseId: ent, employeeId: emp, debut: automne.veille, fin: automne.jour })
     // Les deux occurrences locales de 02:30 appartiennent à la veille.
     for (const heure of ['00:30','01:30']) {
       const r = await db.query("select encheck_semaine_pause_instant_salarie('salarie-valide',($1::date+$2::time) at time zone 'UTC') r", [automne.jour,heure])
       expect(r.rows[0].r).toMatchObject({ ok: true, systeme: 'versionne', jour: automne.veille })
+      const web = jourEntreeTransition({ instant: `${automne.jour}T${heure}:00Z`, fuseau: 'Europe/Paris', lecture })
+      expect(web).toMatchObject({ etat: 'connu', jour: r.rows[0].r.jour, revisionHoraire: r.rows[0].r.revision_horaire })
     }
     await db.query("update enterprises set timezone='invalide' where id=$1", [ent])
     expect(await lire('04:00')).toEqual({ ok: true, etat: 'inconnu', raison: 'fuseau' })

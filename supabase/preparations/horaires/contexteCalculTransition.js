@@ -4,7 +4,7 @@
 // autorisé : ils ne sont ni inventés, ni remplacés par des valeurs actuelles.
 import { preparerAttendusTransition } from './plansCalcul.js'
 import { analyserParametresPointage } from './parametresCalcul.js'
-import { revisionValide } from './revisionsTransition.js'
+import { revisionValide } from './revisionUtils.js'
 
 export function preparerContexteCalculTransition(transition, ancienne, periode) {
   const attendus = preparerAttendusTransition(transition, ancienne, periode)

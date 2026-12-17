@@ -139,7 +139,10 @@ begin
   if v_entree is null or v_entree<p_maintenant-make_interval(secs=>(v_limite*3600)::double precision) then
     return jsonb_build_object('ok',true,'etat','inconnu','raison','session_indisponible');
   end if;
-  return public.encheck_semaine_pause_instant_interne(p_enterprise,p_employee,v_entree);
+  -- L'instant provient du badge enregistré ; le client peut ainsi vérifier le
+  -- jour et les versions, sans choisir lui-même une date civile.
+  return public.encheck_semaine_pause_instant_interne(p_enterprise,p_employee,v_entree)
+    || jsonb_build_object('entree',v_entree);
 end $$;
 revoke all on function public.encheck_semaine_pause_session_interne(uuid,uuid,timestamptz) from public,anon,authenticated;
 

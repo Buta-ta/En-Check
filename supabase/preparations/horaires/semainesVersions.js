@@ -1,7 +1,7 @@
 // Adaptateur préparatoire : aucune RPC de ce fichier n'est ouverte ni déployée.
 // L'état inconnu reste explicite : aucune lecture de l'état courant en secours.
 import { semaineVide, validerSemaine } from '../../../src/components/planning/preparation/semaine.js'
-import { revisionValide } from './revisionsTransition.js'
+import { revisionValide } from './revisionUtils.js'
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 function lireDate(s) {
   if (!DATE.test(s || '')) throw new Error('Période indisponible')

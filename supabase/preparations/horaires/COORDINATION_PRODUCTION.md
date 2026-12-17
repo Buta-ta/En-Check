@@ -52,8 +52,17 @@ clients de production ne font pas encore ce contrôle.
 
 Le contrôleur préparatoire `revisionsTransition.js` compare le périmètre, le
 jour et les deux révisions d'une lecture avant, d'une réponse de pause et d'une
-lecture après. Il rejette les dates invalides, les révisions absentes ou
-modifiées, les réponses de pause inconnues et une file non synchronisée. Deux
+lecture après. La réponse prototype de session transmet l'instant du badge
+d'entrée retenu par le serveur. `jourTravailTransition.js` recalcule son jour
+avec le fuseau et les paramètres versionnés de la veille et du jour civil :
+les deux lectures et leurs révisions sont exigées, et des bascules différentes
+ou imprécises produisent `inconnu`. Le contrôleur vérifie ce résultat et les
+révisions des deux jours avant de comparer la pause. Une chaîne d'instant sans
+fuseau est refusée. Les tests locaux comparent cette résolution au calcul web
+et au SQL, y compris aux frontières de bascule et au changement d'heure.
+
+Il rejette les dates invalides, les révisions absentes ou modifiées, les
+réponses de pause inconnues et une file non synchronisée. Deux
 instantanés de file sont exigés ; leur identifiant d'instance et leur compteur
 de génération doivent rester identiques, pour détecter une mutation même si
 la file est ensuite redevenue vide. **Ce compteur et sa monotonie ne sont pas
@@ -65,8 +74,12 @@ seconde lecture. La réponse prototype de session porte `enterprise_id` et
 et de son entreprise ; le contrôleur refuse un périmètre absent ou différent.
 Il doit recevoir la réponse directement de la RPC authentifiée : une simple
 comparaison d'identifiants n'authentifie pas un objet fourni par l'appelant.
-Les deux RPC et leur enveloppe interne restent privées. Ne pas utiliser ce
-résultat comme autorisation de pause ou de pointage.
+Le fuseau lui aussi doit provenir d'une source d'entreprise autorisée ; le
+contrôleur ne l'authentifie pas. Le calcul d'un jour d'entrée ne résout pas
+une reprise après sortie ni ne prouve l'absence d'autres badges. Les deux RPC
+et leur enveloppe interne restent privées ; les pages web et Flutter ne sont
+pas raccordées à ce contrôleur. Ne pas utiliser ce résultat comme autorisation
+de pause ou de pointage.
 
 Un contexte de calcul `etat: 'complet'` indique seulement que ses données sont
 complètes : le champ `revisions` indique `presentes` ou `non_verifiees`, sans

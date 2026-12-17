@@ -3,12 +3,9 @@
 // second instantané. Le client réel doit encore garantir le périmètre, la
 // monotonie de la génération et la synchronisation de tous les appareils.
 
-export function revisionValide(revision, source) {
-  const type = source === 'exception' ? 'exception'
-    : source === 'modele' ? 'modele'
-      : ['personnel', 'general'].includes(source) ? 'semaine' : null
-  return !!type && revision?.type === type && typeof revision.id === 'string' && /^[1-9]\d*$/.test(revision.id)
-}
+import { revisionValide } from './revisionUtils.js'
+import { jourEntreeTransition } from './jourTravailTransition.js'
+export { revisionValide } from './revisionUtils.js'
 
 function memeRevision(a, b) {
   return !!a && !!b && a.type === b.type && a.id === b.id
@@ -66,6 +63,27 @@ export function verifierConcordanceSession(donnees) {
   // jeton et du périmètre, jamais ajoutés par l'appelant à une réponse nue.
   if (pause.enterprise_id !== avant.enterpriseId || pause.employee_id !== avant.employeeId) {
     return { etat: 'inconnu', raison: 'perimetre_pause' }
+  }
+  // Recalculer le jour de l'entrée réelle à partir de chaque lecture bornée,
+  // et non d'une date civile ou d'un jour fourni seulement par l'appelant.
+  // La période doit inclure la veille ET le jour civil de l'entrée.
+  if (!identifiant(avant.fuseau) || avant.fuseau !== apres.fuseau || !pause.entree) {
+    return { etat: 'inconnu', raison: 'jour_non_verifie' }
+  }
+  const jourAvant = jourEntreeTransition({ instant: pause.entree, fuseau: avant.fuseau, lecture: avant.periode })
+  const jourApres = jourEntreeTransition({ instant: pause.entree, fuseau: apres.fuseau, lecture: apres.periode })
+  if (jourAvant.etat !== 'connu' || jourApres.etat !== 'connu' ||
+      jourAvant.jour !== avant.jour || jourApres.jour !== avant.jour || jourAvant.jour !== pause.jour) {
+    return { etat: 'inconnu', raison: 'jour_non_verifie' }
+  }
+  const joursParametres = Object.keys(jourAvant.revisionsParametres)
+  if (joursParametres.length !== 2 || Object.keys(jourApres.revisionsParametres).length !== 2 ||
+      joursParametres.some(j => !memeRevision(jourAvant.revisionsParametres[j], jourApres.revisionsParametres[j])) ||
+      !memeRevision(jourAvant.revisionHoraire, avant.lecture.horaire.revision) ||
+      !memeRevision(jourApres.revisionHoraire, apres.lecture.horaire.revision) ||
+      !memeRevision(jourAvant.revisionsParametres[avant.jour], avant.lecture.parametres.revision) ||
+      !memeRevision(jourApres.revisionsParametres[apres.jour], apres.lecture.parametres.revision)) {
+    return { etat: 'inconnu', raison: 'revision_differente' }
   }
   if (!memeRevision(avant.lecture.horaire.revision, apres.lecture.horaire.revision) ||
       !memeRevision(avant.lecture.parametres.revision, apres.lecture.parametres.revision) ||

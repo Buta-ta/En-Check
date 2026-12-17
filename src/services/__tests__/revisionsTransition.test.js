@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { verifierConcordanceSession } from '../../../supabase/preparations/horaires/revisionsTransition'
 
-const lecture = () => ({
-  enterpriseId: 'entreprise', employeeId: 'personne', jour: '2027-01-05',
-  lecture: { systeme: 'versionne',
+const lecture = () => {
+  const actuel = { systeme: 'versionne',
     horaire: { etat: 'connu', source: 'exception', revision: { type: 'exception', id: '9007199254740993' } },
-    parametres: { etat: 'connu', source: 'general', revision: { type: 'semaine', id: '27' } },
-  },
-})
+    parametres: { etat: 'connu', source: 'general', bascule: '04:00:00', tolerance_minutes: 0, revision: { type: 'semaine', id: '27' } },
+  }
+  const veille = { systeme: 'versionne',
+    horaire: { etat: 'connu', source: 'general', revision: { type: 'semaine', id: '27' } },
+    parametres: { etat: 'connu', source: 'general', bascule: '04:00:00', tolerance_minutes: 0, revision: { type: 'semaine', id: '27' } },
+  }
+  return { enterpriseId: 'entreprise', employeeId: 'personne', jour: '2027-01-05', fuseau: 'UTC', lecture: actuel,
+    periode: { etat: 'disponible', jours: { '2027-01-04': veille, '2027-01-05': actuel } } }
+}
 const file = () => ({ enLigne: true, etat: 'synchronise', enAttente: 0, instance: 'demarrage-1', generation: 42 })
 const cas = () => ({
   avant: lecture(), apres: lecture(), fileAvant: file(), fileApres: file(),
-  pause: { ok: true, systeme: 'versionne', enterprise_id: 'entreprise', employee_id: 'personne', jour: '2027-01-05', etat: 'prevue', trouvee: true,
+  pause: { ok: true, systeme: 'versionne', enterprise_id: 'entreprise', employee_id: 'personne', jour: '2027-01-05', entree: '2027-01-05T08:00:00Z', etat: 'prevue', trouvee: true,
     revision_horaire: { type: 'exception', id: '9007199254740993' }, revision_parametres: { type: 'semaine', id: '27' } },
 })
 
@@ -49,6 +54,22 @@ describe('contrôle préparatoire des lectures de session', () => {
       const c = cas(); mutation(c)
       expect(verifierConcordanceSession(c)).toEqual({ etat: 'inconnu', raison: 'perimetre_pause' })
     }
+  })
+  it('recalcule le jour depuis le badge et refuse les périodes ou fuseaux incompatibles', () => {
+    for (const mutation of [
+      c => { delete c.pause.entree },
+      c => { c.pause.entree = '2027-01-05T03:00:00Z' }, // avant la bascule : veille, pas le jour demandé
+      c => { delete c.avant.periode },
+      c => { delete c.apres.periode.jours['2027-01-04'] },
+      c => { c.apres.fuseau = 'Europe/Paris' },
+      c => { c.avant.fuseau = 'invalide'; c.apres.fuseau = 'invalide' },
+      c => { c.avant.periode.jours['2027-01-04'].parametres.bascule = '05:00:00' },
+    ]) {
+      const c = cas(); mutation(c)
+      expect(verifierConcordanceSession(c)).toEqual({ etat: 'inconnu', raison: 'jour_non_verifie' })
+    }
+    const c = cas(); c.apres.periode.jours['2027-01-04'].parametres.revision.id = '28'
+    expect(verifierConcordanceSession(c)).toEqual({ etat: 'inconnu', raison: 'revision_differente' })
   })
   it('détecte les corrections entre les lectures ou entre lecture et pause, y compris les paramètres', () => {
     const mutations = [
