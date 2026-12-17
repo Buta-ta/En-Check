@@ -2,11 +2,10 @@
 
 ## Actions prioritaires à transmettre à l’équipe Pointage
 
-- Le contrôle `dart format --output=none --set-exit-if-changed` est poussé au
-  commit `6064830`, mais son étape CI a échoué. Examiner les journaux de ce job,
-  appliquer les corrections nécessaires avec Flutter 3.44.9 et son SDK Dart
-  de la CI, puis faire passer formatage, analyse, tests et compilations Web/Android sur
-  le **même commit**. Les tests et l'aperçu ont été ignorés après cet échec.
+- Le formatage Dart, l'analyse ciblée, les tests et les compilations Web et APK
+  ont réussi en CI sur le même commit `88c1332`. Maintenir ces contrôles sur
+  toute nouvelle tête et tester ensuite cet APK sur tablette réelle ; la
+  publication PWA distincte (`web-test`) n'a pas été exécutée.
 - Préparer un choix de mode **par entreprise** : mode historique conservé par
   défaut ; mode session seulement si l'entreprise est explicitement autorisée.
   Le serveur et les droits ne sont pas encore publiés. Ne pas activer l'option
@@ -83,16 +82,14 @@ Les noms de RPC et formats ci-dessous sont des **propositions existantes dans le
 
 ## Retour Pointage : session et synchronisation
 
-La PR #105 est ouverte au commit `6064830` : elle prépare une lecture par
+La PR #105 est ouverte au commit `88c1332` : elle prépare une lecture par
 session avec synchronisation de la file, contrôle de ses instantanés et du
 périmètre, états incertains explicites et rappels suspendus sur lecture
-incertaine. La nouvelle intégration reste désactivée. Sur ce commit, la CI a
-échoué à l'étape de vérification du formatage Dart : analyse, tests et aperçu
-ont été ignorés ensuite. La dernière étape de contraste a aussi échoué après
-l'absence de production des captures ; consulter les journaux CI pour établir
-la cause exacte. Le build web a réussi, l'APK était en cours au moment du
-contrôle, la publication PWA était ignorée. Les contrôles de `02b0397` avaient
-réussi mais ne valident pas la nouvelle tête. Pas de recette sur tablette réelle.
+incertaine. La nouvelle intégration reste désactivée. Après correction du
+formatage, les jobs `apercu` (formatage, analyse ciblée, tests et aperçu),
+`compiler` (Web) et `apk` sont réussis sur cette tête. Le job distinct de
+publication PWA `web-test` est ignoré. Ces résultats ne prouvent pas une
+recette sur tablette réelle ni la compatibilité des sessions anciennes.
 
 **Point de contrat à ne pas masquer :** les RPC privées de session du prototype
 `20261221190000` ne renvoient actuellement pas d'aiguillage `systeme: ancien`
@@ -138,7 +135,7 @@ Ce n'est **pas encore le contrat de la PR #105**, ni une fonction installée. Le
 
 ## Retour Pointage vérifié
 
-La PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105) est ouverte au commit `6064830` : les vérifications et limites actuelles sont détaillées ci-dessus. Les constats suivants concernaient le commit antérieur `dfa2f6a` et ne suffisent pas à valider la version actuelle.
+La PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105) est ouverte au commit `88c1332` : les vérifications et limites actuelles sont détaillées ci-dessus. Les constats suivants concernaient le commit antérieur `dfa2f6a` et ne suffisent pas à valider la version actuelle.
 
 La vérification du jeton s'applique même sans activer la semaine versionnée. Tester avec des sessions réelles tous les chemins déjà en service, dont l'historique et les bornes, afin de détecter une perte d'affichage de la pause prévue. Le mode borne option coupée conserve l'ancienne RPC et doit faire l'objet d'une vérification de périmètre distincte. Cela ne confirme pas la compatibilité complète des appareils actuels.
 
