@@ -269,3 +269,10 @@ préparatoire peut associer `systeme:'ancien'` à `etat:'inconnu'` et
 appel historique automatique ni rappel. Le parcours historique des entreprises
 non basculées reste inchangé. Voir
 [Pointage #112](https://github.com/Buta-ta/En-Check-App-Pointage/issues/112).
+
+**Web, préparation locale seulement :** les pauses nocturnes sont désormais
+rattachées aux paires de la journée d'entrée dans le calcul expérimental, avec
+refus des chevauchements ambigus. Cette évolution ne modifie pas encore le
+contrat de l'application Pointage : continuer à suivre #112, lecteur session
+désactivé et aucun repli sur l'incertitude. La complétude des lectures et la
+cohérence en concurrence restent à démontrer côté serveur avant activation.

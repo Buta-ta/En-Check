@@ -59,7 +59,7 @@ import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
-import { chargerBadgesTransition, chargerLecturesPointagesTransition, calculerPointagesTransition } from '../components/planning/preparation/pointagesTransition'
+import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition } from '../components/planning/preparation/pointagesTransition'
 import { horairePointagesTransition } from '../components/planning/preparation/horairePointagesTransition'
 import {
   construirePauses,
@@ -1203,7 +1203,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         empSchedulesQuery = empSchedulesQuery.in('employee_id', employeeIdsAffiches)
       }
 
-      const [allSchedules, { data: empSchedulesData }, pausesRpcRes, directPausesRes] = await Promise.all([
+      const [allSchedules, { data: empSchedulesData }, pausesRpcRes, directPausesRes, pausesTransition] = await Promise.all([
         FeatureService.loadSchedules(enterpriseIds),
         empSchedulesQuery.then((res) => res).catch(() => ({ data: [] })),
         supabase
@@ -1215,6 +1215,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           .then((res) => res)
           .catch(() => semaineVersionneeInterne ? ({ data: null, error: true }) : ({ data: [] })),
         directPausesQuery.then((res) => res).catch(() => semaineVersionneeInterne ? ({ data: null, error: true }) : ({ data: [] })),
+        semaineVersionneeInterne ? chargerPausesPointagesTransition(supabase, {
+          personnes: (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
+        }) : null,
       ])
       if (semaineVersionneeInterne && (pausesRpcRes?.error || !Array.isArray(pausesRpcRes?.data) || directPausesRes?.error || !Array.isArray(directPausesRes?.data))) {
         throw new Error('Pauses indisponibles')
@@ -1320,7 +1323,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           seuils: seuilsByEnterprise[employee.enterprise_id] || null,
           //  Le temps de pause n'est pas du travail : on le déduit du temps
           //  travaillé, donc des heures supplémentaires et des exports.
-          pauses: pausesByEmployee[employee.id] || [],
+          pauses: estJourVersionne ? (pausesTransition[employee.id] || []) : (pausesByEmployee[employee.id] || []),
+          pausesCompletes: estJourVersionne ? true : undefined,
         }
         const {
           attendances: empAttendances, validPairs, totalSecondes, totalSecondesPresumes,

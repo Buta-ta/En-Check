@@ -520,3 +520,25 @@ Pour une entreprise non basculée, le parcours historique normal est inchangé.
 Ce choix évite une pause inventée mais ne reconstitue pas le passé. Les pauses
 versionnées connues restent transmises. Pointage informé :
 [issue #112](https://github.com/Buta-ta/En-Check-App-Pointage/issues/112).
+
+## Prévisualisation web : pauses et sessions nocturnes (local uniquement)
+
+Le chemin interne Planning/Pointages lit les pauses par entreprise sur une
+fenêtre élargie, avec pagination ordonnée et compte exact. Pour une journée
+versionnée il ne déduit que les pauses comprises dans une paire de badges de
+cette journée ; chevauchements partiels, pauses déductibles superposées,
+lecture tronquée et pause réelle ouverte rendent le total indisponible. Le
+parcours historique normal demeure inchangé. Pointages conserve pour l'instant
+son affichage des pauses du jour civil : une pause nocturne déduite peut donc
+ne pas apparaître dans sa liste et cette incohérence reste à corriger.
+
+Ce raccordement est un **candidat de recette interne**, pas une preuve de
+complétude : le compte exact porte uniquement sur les lignes retournées par la
+RPC historique (filtrage par `jour` et jointures), pas sur toutes les pauses
+possibles ; badges, pauses et pages successives ne partagent pas un snapshot.
+Une donnée mal datée, une ligne masquée par une jointure ou des modifications
+concurrentes de même cardinalité peuvent échapper au contrôle. Il faut une
+lecture serveur bornée aux sessions, avec périmètre, droits et cohérence
+transactionnelle démontrés avant activation ou usage paie. Il reste également
+à valider les courses et le raccordement des deux écrans avec des données
+réalistes. Aucun repli historique ne doit masquer ces incertitudes.

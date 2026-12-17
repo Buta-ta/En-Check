@@ -3,6 +3,7 @@
 // de mois. Toute lecture ou source incertaine est une erreur, jamais une
 // journée vide. Les RPC préparatoires ne sont pas déployées.
 import { resoudrePointagesJournee } from '../../../services/hoursCalculator'
+import { construirePauses, minutesPausesDeductibles } from '../../../services/pausesService'
 import { getPartsLocaux, isValidTimezone } from '../../../utils/timezoneUtils'
 import { optionsPointagesTransition } from './optionsPointagesTransition'
 import { grouperPersonnesTransition } from './useLecturesTransitionPlanning'
@@ -67,6 +68,82 @@ export async function chargerLecturesPointagesTransition(client, { personnes, de
   return Object.assign(Object.create(null), ...reponses)
 }
 
+// Les pauses peuvent commencer après minuit alors que la session appartient à
+// la veille. Lire la même marge que les badges, avec pagination déterministe
+// et périmètre d'entreprise contrôlé. La RPC ne fournit pas un snapshot partagé
+// avec les badges : une course multi-appareil reste possible.
+export async function chargerPausesPointagesTransition(client, { personnes, debut, fin }) {
+  const fenetre = fenetrePointagesTransition(debut, fin)
+  const groupes = grouperPersonnesTransition(personnes)
+  const parEntreprise = new Map()
+  for (const { enterpriseId, employeeIds } of groupes) {
+    if (!parEntreprise.has(enterpriseId)) parEntreprise.set(enterpriseId, new Set())
+    for (const id of employeeIds) parEntreprise.get(enterpriseId).add(id)
+  }
+  if (!client || typeof client.rpc !== 'function') throw new Error('Pauses indisponibles')
+  const resultats = Object.create(null), vus = new Set()
+  for (const [enterpriseId, ids] of parEntreprise) {
+    let fini = false, total = null, nombre = 0
+    for (let page = 0; page < 200; page++) {
+      let resultat
+      try {
+        resultat = await client.rpc('encheck_pauses_lire', {
+          p_enterprise: enterpriseId, p_du: fenetre.debutBadges, p_au: fenetre.finBadgesExclusive,
+        }, { count: 'exact' }).order('jour', { ascending: true }).order('id', { ascending: true }).range(page * 500, page * 500 + 499)
+      } catch { throw new Error('Pauses indisponibles') }
+      if (resultat?.error || !Array.isArray(resultat?.data) || resultat.data.length > 500 || !Number.isSafeInteger(resultat.count) || resultat.count < 0 || (total !== null && total !== resultat.count)) throw new Error('Pauses indisponibles')
+      total = resultat.count
+      nombre += resultat.data.length
+      if (nombre > total || (resultat.data.length < 500 && nombre !== total)) throw new Error('Pauses indisponibles')
+      for (const ligne of resultat.data) {
+        const employeeId = ligne?.employe_id || ligne?.employee_id
+        if (!ligne?.id || ligne.enterprise_id !== enterpriseId || !employeeId || vus.has(ligne.id)) throw new Error('Pauses indisponibles')
+        vus.add(ligne.id)
+        if (!ids.has(employeeId)) continue
+        const debut = ligne.debut && Date.parse(ligne.debut)
+        const fin = ligne.fin && Date.parse(ligne.fin)
+        if (typeof ligne.jour !== 'string' || ligne.jour < fenetre.debutBadges || ligne.jour > fenetre.finBadgesExclusive ||
+            !Number.isFinite(debut) || (ligne.fin != null && (!Number.isFinite(fin) || fin <= debut)) ||
+            !['reelle', 'presumee', 'validee', 'ecartee'].includes(ligne.statut) || !['pointee', 'presumee', 'admin'].includes(ligne.source)) throw new Error('Pauses indisponibles')
+        if (!resultats[employeeId]) resultats[employeeId] = []
+        resultats[employeeId].push(ligne)
+      }
+      if (resultat.data.length < 500) { fini = true; break }
+    }
+    if (!fini) throw new Error('Pauses indisponibles')
+  }
+  for (const id of Object.keys(resultats)) resultats[id] = construirePauses(resultats[id]).paies
+  return resultats
+}
+
+// Une fenêtre de lecture peut contenir plusieurs jours et plusieurs sessions.
+// Ne déduire de cette journée que les pauses entièrement contenues dans une
+// paire réelle de cette journée. Un chevauchement partiel ou deux pauses
+// superposées sont ambigus : refuser plutôt que déduire deux fois ou inventer
+// une répartition. Les règles de statut et de double comptage restent celles
+// du service commun des pauses.
+export function pausesDesPairesVersionnees(pauses, paires, badges, toleranceMinutes) {
+  if (!Array.isArray(pauses) || !Array.isArray(paires) || !Array.isArray(badges)) throw new Error('Pauses indisponibles')
+  const retenues = [], intervalles = []
+  for (const pause of pauses) {
+    if (!pause || !['reelle', 'presumee', 'validee', 'ecartee'].includes(pause.statut) || !['pointee', 'presumee', 'admin'].includes(pause.source)) throw new Error('Pauses indisponibles')
+    if (!(pause.finISO || pause.fin) && pause.statut !== 'ecartee' && !(pause.statut === 'presumee')) throw new Error('Pause ouverte : total indisponible')
+    const deduction = minutesPausesDeductibles([pause], badges, { toleranceMinutes })
+    if (!deduction.minutes) continue
+    const debut = new Date(pause.debutISO || pause.debut).getTime()
+    const fin = new Date(pause.finISO || pause.fin).getTime()
+    const chevauchees = paires.map(p => ({
+      debut: new Date(p?.in?.check_time).getTime(), fin: new Date(p?.out?.check_time).getTime(),
+    })).filter(p => Number.isFinite(p.debut) && Number.isFinite(p.fin) && debut < p.fin && fin > p.debut)
+    if (!chevauchees.length) continue
+    if (chevauchees.length !== 1 || debut < chevauchees[0].debut || fin > chevauchees[0].fin ||
+        intervalles.some(p => debut < p.fin && fin > p.debut)) throw new Error('Pauses versionnées ambiguës')
+    intervalles.push({ debut, fin })
+    retenues.push(pause)
+  }
+  return retenues
+}
+
 export function calculerPointagesTransition({ raw, date, periode, fuseau, options }) {
   if (!Array.isArray(raw) || periode?.etat !== 'disponible' || !periode.jours || !periode.jours[date]) throw new Error('Pointages indisponibles')
   const jour = periode.jours[date]
@@ -80,5 +157,13 @@ export function calculerPointagesTransition({ raw, date, periode, fuseau, option
     if (periode.jours[civil]?.systeme !== jour.systeme) throw new Error('Pointages indisponibles à la coupure')
   }
   const opts = optionsPointagesTransition({ actif: true, lecture: jour, periode, fuseau, options })
-  return resoudrePointagesJournee(raw, date, opts)
+  if (jour.systeme === 'ancien') return resoudrePointagesJournee(raw, date, opts)
+  // Aucune source absente ou limitée au jour civil ne prouve l'absence de
+  // pauses sur l'ensemble de la session. Les appelants doivent raccorder la
+  // lecture complète avant de présenter un total versionné.
+  if (opts.pausesCompletes !== true || !Array.isArray(opts.pauses)) throw new Error('Pauses indisponibles')
+  const optionsStables = { ...opts, referenceNow: opts.referenceNow ?? new Date().toISOString() }
+  const sansPauses = resoudrePointagesJournee(raw, date, { ...optionsStables, pauses: [] })
+  const pauses = pausesDesPairesVersionnees(optionsStables.pauses ?? [], sansPauses.validPairs, raw, optionsStables.tolerancePauseMinutes)
+  return resoudrePointagesJournee(raw, date, { ...optionsStables, pauses })
 }

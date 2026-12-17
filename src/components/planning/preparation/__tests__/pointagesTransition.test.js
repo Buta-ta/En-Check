@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../../../lib/supabase', () => ({ supabase: {}, supabaseEmployee: {}, default: {} }))
-import { fenetrePointagesTransition, chargerBadgesTransition, calculerPointagesTransition } from '../pointagesTransition'
+import { fenetrePointagesTransition, chargerBadgesTransition, chargerPausesPointagesTransition, calculerPointagesTransition } from '../pointagesTransition'
 
 const revision = { type: 'semaine', id: '8' }
 const ligne = { systeme: 'versionne', horaire: { etat: 'connu', source: 'general', revision }, parametres: { etat: 'connu', source: 'general', bascule: '04:00:00', tolerance_minutes: 0, revision } }
@@ -10,7 +10,7 @@ const badges = [
   { id: 'b', employee_id: 'p', check_type: 'out', check_time: '2027-01-06T05:00:00Z' },
   { id: 'c', employee_id: 'p', check_type: 'in', check_time: '2027-01-06T05:30:00Z' },
 ]
-const options = { referenceNow: '2027-01-06T05:40:00Z', enableAutoClose: true }
+const options = { referenceNow: '2027-01-06T05:40:00Z', enableAutoClose: true, pauses: [], pausesCompletes: true }
 function clientReponses(reponses) {
   const appels = []
   const client = { from: vi.fn(() => {
@@ -40,12 +40,68 @@ describe('raccordement des pointages à la lecture versionnée', () => {
     const erreur = clientReponses([{ error: true }]).client
     await expect(chargerBadgesTransition(erreur, { employeeIds: ['p'], debut: '2027-01-01', fin: '2027-01-31', colonnes: 'id' })).rejects.toThrow('Pointages indisponibles')
   })
+  it('pagine les pauses par entreprise, vérifie le compte exact et refuse une lecture tronquée', async () => {
+    const appels = []
+    const lignePause = i => ({ id: String(i), employe_id: 'p', enterprise_id: 'e', jour: '2027-01-06', debut: '2027-01-06T01:00:00Z', fin: '2027-01-06T01:30:00Z', statut: 'reelle', source: 'pointee' })
+    const creerClient = reponses => ({ rpc: vi.fn((...args) => {
+      appels.push(args)
+      const q = { order: () => q, range: async () => reponses.shift() }
+      return q
+    }) })
+    const params = { personnes: [{ id: 'p', enterprise_id: 'e' }], debut: '2027-01-05', fin: '2027-01-05' }
+    const client = creerClient([{ data: Array.from({ length: 500 }, (_, i) => lignePause(i)), count: 501 }, { data: [lignePause(500)], count: 501 }])
+    expect((await chargerPausesPointagesTransition(client, params)).p).toHaveLength(501)
+    expect(appels[0]).toEqual(['encheck_pauses_lire', { p_enterprise: 'e', p_du: '2026-12-27', p_au: '2027-01-15' }, { count: 'exact' }])
+    await expect(chargerPausesPointagesTransition(creerClient([{ data: [lignePause(1)], count: 2 }]), params)).rejects.toThrow('Pauses indisponibles')
+    await expect(chargerPausesPointagesTransition(creerClient([{ data: [{ ...lignePause(1), enterprise_id: 'autre' }], count: 1 }]), params)).rejects.toThrow('Pauses indisponibles')
+    await expect(chargerPausesPointagesTransition(creerClient([{ data: [lignePause(1)], count: null }]), params)).rejects.toThrow('Pauses indisponibles')
+    await expect(chargerPausesPointagesTransition(creerClient([{ data: [{ ...lignePause(1), debut: null }], count: 1 }]), params)).rejects.toThrow('Pauses indisponibles')
+    const page = Array.from({ length: 500 }, (_, i) => lignePause(i))
+    await expect(chargerPausesPointagesTransition(creerClient([{ data: page, count: 501 }, { data: [lignePause(1)], count: 501 }]), params)).rejects.toThrow('Pauses indisponibles')
+    await expect(chargerPausesPointagesTransition(creerClient([{ data: page, count: 501 }, { data: [lignePause(500)], count: 502 }]), params)).rejects.toThrow('Pauses indisponibles')
+    const autres = await chargerPausesPointagesTransition(creerClient([{ data: [{ ...lignePause(1), employe_id: 'autre' }], count: 1 }]), params)
+    expect(Object.keys(autres)).toEqual([])
+  })
+  it('refuse un total versionné sans preuve de lecture complète ou si une pause est ouverte', () => {
+    const calculer = opts => calculerPointagesTransition({ raw: badges, date: '2027-01-05', periode, fuseau: 'UTC', options: opts })
+    expect(() => calculer({ ...options, pausesCompletes: false })).toThrow('Pauses indisponibles')
+    expect(() => calculer({ ...options, pauses: [{ debut: '2027-01-06T01:00:00Z', fin: null, statut: 'reelle', source: 'pointee' }] })).toThrow('Pause ouverte')
+    const ancien = { etat: 'disponible', jours: Object.fromEntries(Object.keys(periode.jours).map(jour => [jour, { systeme: 'ancien' }])) }
+    expect(() => calculerPointagesTransition({ raw: badges, date: '2027-01-05', periode: ancien, fuseau: 'UTC', options: { referenceNow: options.referenceNow } })).not.toThrow()
+  })
   it('fait suivre les deux journées par le même moteur et la même lecture', () => {
     const a = calculerPointagesTransition({ raw: badges, date: '2027-01-05', periode, fuseau: 'UTC', options })
     const b = calculerPointagesTransition({ raw: badges, date: '2027-01-06', periode, fuseau: 'UTC', options })
     expect(a.validPairs.map(p => [p.in.id, p.out.id])).toEqual([['a', 'b']])
     expect(a.totalSecondes).toBe(7 * 3600)
     expect(b.firstIn.id).toBe('c'); expect(b.lastOut).toBeNull()
+  })
+  it('déduit la pause nocturne de la session de son entrée, pas de la session suivante', () => {
+    const deuxSessions = [
+      ...badges,
+      { id: 'd', employee_id: 'p', check_type: 'out', check_time: '2027-01-06T09:30:00Z' },
+    ]
+    const pauses = [
+      { id: 'nuit', debut: '2027-01-06T01:00:00Z', fin: '2027-01-06T01:30:00Z', statut: 'reelle', source: 'pointee' },
+      { id: 'matin', debut: '2027-01-06T07:00:00Z', fin: '2027-01-06T07:15:00Z', statut: 'reelle', source: 'pointee' },
+    ]
+    const opts = { ...options, referenceNow: '2027-01-06T10:00:00Z', pauses }
+    const nuit = calculerPointagesTransition({ raw: deuxSessions, date: '2027-01-05', periode, fuseau: 'UTC', options: opts })
+    const matin = calculerPointagesTransition({ raw: deuxSessions, date: '2027-01-06', periode, fuseau: 'UTC', options: opts })
+    expect(nuit.totalSecondes).toBe(6.5 * 3600)
+    expect(nuit.pauseDeduitesSecondes).toBe(30 * 60)
+    expect(matin.totalSecondes).toBe(3.75 * 3600)
+    expect(matin.pauseDeduitesSecondes).toBe(15 * 60)
+  })
+  it('refuse une pause partiellement hors session ou deux pauses qui se chevauchent', () => {
+    const pause = (debut, fin) => ({ debut, fin, statut: 'reelle', source: 'pointee' })
+    const calculer = pauses => calculerPointagesTransition({ raw: badges, date: '2027-01-05', periode, fuseau: 'UTC', options: { ...options, pauses } })
+    expect(() => calculer([pause('2027-01-06T04:30:00Z', '2027-01-06T05:30:00Z')])).toThrow('Pauses versionnées ambiguës')
+    expect(() => calculer([
+      pause('2027-01-06T01:00:00Z', '2027-01-06T02:00:00Z'),
+      pause('2027-01-06T01:30:00Z', '2027-01-06T02:30:00Z'),
+    ])).toThrow('Pauses versionnées ambiguës')
+    expect(calculer([pause('2027-01-05T12:00:00Z', '2027-01-05T13:00:00Z')]).totalSecondes).toBe(7 * 3600)
   })
   it('refuse le mélange ancien/versionné et les données manquantes sans repli', () => {
     const mixte = { etat: 'disponible', jours: { ...periode.jours, '2027-01-03': { systeme: 'ancien' } } }

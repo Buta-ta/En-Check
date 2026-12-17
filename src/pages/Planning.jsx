@@ -26,6 +26,7 @@ import { resoudrePointagesJournee } from "../services/hoursCalculator";
 import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
+import { usePausesPointagesTransition } from "../components/planning/preparation/usePausesPointagesTransition";
 import ModaleSemaineConnectee from "../components/planning/preparation/ModaleSemaineConnectee";
 import ModaleExceptionConnectee from "../components/planning/preparation/ModaleExceptionConnectee";
 import { grilleTransitionComplete } from "../components/planning/preparation/disponibiliteGrille";
@@ -2548,6 +2549,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     client: supabase, personnes: personnesTransition,
     debut: fenetreTransition?.debutLectures || datesTransition[0], fin: fenetreTransition?.finLectures || datesTransition[datesTransition.length - 1], actif: semaineVersionneeInterne,
   });
+  const pausesTransition = usePausesPointagesTransition({
+    client: supabase, personnes: personnesTransition, debut: fenetreAffichee.debutISO, fin: fenetreAffichee.finISO,
+    actif: semaineVersionneeInterne && etatBadgesTransition?.cle === cleBadgesTransition && etatBadgesTransition?.etat === 'disponible',
+    generation: etatBadgesTransition,
+  });
   useEffect(() => { setSemaineVersionneeCible(null); }, [selectedEntreprise]);
   useEffect(() => {
     if (semaineVersionneeCible?.employeeId && !personnesTransition.some(p => p.id === semaineVersionneeCible.employeeId && p.enterprise_id === semaineVersionneeCible.enterpriseId)) setSemaineVersionneeCible(null);
@@ -2622,6 +2628,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             defaultSchedule: FeatureService.getApplicableSchedule(emp.enterprise_id, date, allSchedules),
             enterpriseCfg: enterpriseCfgByEnt[emp.enterprise_id] || {},
             seuils: seuilsByEnterprise[emp.enterprise_id] || null,
+            ...(semaineVersionneeInterne && lecturesTransition.personnes?.[emp.id]?.jours?.[date]?.systeme === 'versionne' && pausesTransition.etat === 'disponible' ? {
+              pauses: pausesTransition.pauses[emp.id] || [], pausesCompletes: true,
+            } : {}),
           };
           result = semaineVersionneeInterne && isPlanningModuleEnabled(emp)
             ? calculerPointagesTransition({ raw, date, periode: lecturesTransition.personnes?.[emp.id], fuseau: entreprises.find(e => e.id === emp.enterprise_id)?.timezone, options })
@@ -2664,6 +2673,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     allSchedules,
     semaineVersionneeInterne,
     lecturesTransition.personnes,
+    pausesTransition.etat,
+    pausesTransition.pauses,
   ]);
 
   const getRealAttendance = (empId, dateStr) => realAttendanceMap.get(`${empId}|${dateStr}`) || null;
@@ -3461,6 +3472,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     if (!grilleTransitionComplete(lecturesTransition, personnesTransition, datesTransition)) return <main className="sk-plan-page--postit">
       <p role="status">{lecturesTransition.etat === 'chargement' ? 'Lecture du planning…' : 'Planning incomplet ou indisponible. Aucun horaire de remplacement n’a été appliqué.'}</p>
       {lecturesTransition.etat !== 'chargement' && <button type="button" onClick={lecturesTransition.actualiser}>Réessayer</button>}
+    </main>;
+    if (etatBadgesTransition?.cle === cleBadgesTransition && etatBadgesTransition?.etat === 'disponible' && pausesTransition.etat !== 'disponible') return <main className="sk-plan-page--postit">
+      <p role="status">{pausesTransition.etat === 'chargement' ? 'Lecture des pauses…' : 'Pauses incomplètes ou indisponibles. Aucun total de remplacement n’a été appliqué.'}</p>
+      {pausesTransition.etat !== 'chargement' && <button type="button" onClick={() => loadData(admin)}>Réessayer</button>}
     </main>;
     if (etatBadgesTransition?.cle !== cleBadgesTransition || etatBadgesTransition?.etat !== 'disponible' || realAttendanceMap.transitionIndisponible) return <main className="sk-plan-page--postit">
       <p role="status">{etatBadgesTransition?.etat === 'chargement' ? 'Lecture des pointages…' : 'Pointages incomplets ou indisponibles. Aucun total de remplacement n’a été appliqué.'}</p>
