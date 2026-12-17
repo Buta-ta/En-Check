@@ -3,6 +3,7 @@
 // minuit ; aucun résultat incomplet ne doit devenir une absence de case.
 import { chargerCasesGrille, grouperPersonnesCases } from '../components/planning/useCasesPlanning'
 import { choisirCasePartagee } from '../lib/casePartageePlanning'
+import { preparerCasePlanning } from './planningCases'
 
 function datesAutour(jour) {
   if (typeof jour !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(jour)) throw new Error('Planning indisponible')
@@ -40,4 +41,27 @@ export function choisirCasePointages(lecture, { employeeId, enterpriseId, date, 
   const choix = choisirCasePartagee({ personnelle, generale, affectation, override: null })
   if (choix.type === 'indisponible') throw new Error('Planning indisponible')
   return choix
+}
+
+// Traduction d'une décision datée vers les contrats déjà consommés par
+// Pointages : présentation, estimation et seuil journalier. Un repos n'est
+// jamais converti en horaire général.
+export function contexteCasePointages(choix, date, toleranceMinutes = 0) {
+  if (!choix || !['personnelle', 'generale'].includes(choix.type)) return null
+  let c
+  try { c = preparerCasePlanning(choix.case) } catch { throw new Error('Planning indisponible') }
+  if (c.jour !== date || c.repriseGeneral || !Number.isFinite(toleranceMinutes) || toleranceMinutes < 0) throw new Error('Planning indisponible')
+  const base = { mode: c.actif ? (choix.type === 'generale' ? 'enterprise' : 'personal') : 'none',
+    label: c.actif ? (choix.type === 'generale' ? 'Planning général' : 'Horaire personnalisé') : 'Repos prévu',
+    startTime: c.actif ? c.debut : null, endTime: c.actif ? c.fin : null,
+    hasBreak: c.actif && c.pause, breakStart: c.actif ? c.pauseDebut : null,
+    breakEnd: c.actif ? c.pauseFin : null, toleranceMinutes }
+  if (!c.actif) return { scheduleInfo:base, plan:null, seuil:{ secondes:0, jourTravaille:false } }
+  const minutes = h => { const [a,b] = h.split(':').map(Number); return a * 60 + b }
+  const duree = (a,b) => (minutes(b) - minutes(a) + 1440) % 1440
+  const secondes = (duree(c.debut,c.fin) - (c.pause ? duree(c.pauseDebut,c.pauseFin) : 0)) * 60
+  if (!Number.isSafeInteger(secondes) || secondes <= 0) throw new Error('Planning indisponible')
+  const jour = new Date(`${date}T00:00:00Z`).getUTCDay() || 7
+  return { scheduleInfo:base, plan:{ start_time:c.debut, end_time:c.fin, has_break:c.pause,
+    break_start:c.pauseDebut, break_end:c.pauseFin, work_days:[jour] }, seuil:{ secondes, jourTravaille:true } }
 }

@@ -321,7 +321,7 @@ function App() {
           } />
           <Route path="/pointages" element={
             <AdminRoute>
-              <Pointages />
+              <Pointages casesPartageesInterne={import.meta.env.DEV && import.meta.env.VITE_RECETTE_CASES_PLANNING === 'true' && new URLSearchParams(window.location.search).get('recetteCases') === '1'} />
             </AdminRoute>
           } />
           <Route path="/entreprises" element={

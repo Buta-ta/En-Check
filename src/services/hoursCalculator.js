@@ -3050,7 +3050,8 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
   if (versionne && (!isValidTimezone(versionne.fuseau) || typeof versionne.resoudreEntree !== 'function' || options.enableAutoClose)) {
     throw new Error('Journée versionnée indisponible')
   }
-  const fuseau = versionne?.fuseau
+  if (options.fuseauPointages && !isValidTimezone(options.fuseauPointages)) throw new Error('Fuseau des pointages indisponible')
+  const fuseau = versionne?.fuseau || options.fuseauPointages
   const sorted = [...(rawAttendances || [])].sort(
     (a, b) => new Date(a.check_time) - new Date(b.check_time)
   )
@@ -3296,10 +3297,10 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
   // Gestion des sessions restées ouvertes sur `selectedDate` (Oubli de dépointage vs Session en cours)
   if (openInDuJour && options?.enableAutoClose) {
     const now = options.referenceNow ? new Date(options.referenceNow) : new Date()
-    const nowDayStr = jourLocal(now) || now.toISOString().split('T')[0]
+    const nowDayStr = jourLocal(now, fuseau) || now.toISOString().split('T')[0]
     const inDate = new Date(openInDuJour.check_time)
     const elapsedHours = (now - inDate) / (1000 * 60 * 60)
-    const inMinutes = minutesDepuisMinuit(openInDuJour.check_time)
+    const inMinutes = minutesDepuisMinuit(openInDuJour.check_time, fuseau)
 
     // Oubli de dépointage avéré :
     // - soit plus de `oubliSortieHeures` se sont écoulées sans sortie (jour ou nuit),
