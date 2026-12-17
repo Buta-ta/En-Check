@@ -1200,10 +1200,11 @@ class FeatureService {
       //     « 8 h (seuil de l'entreprise, planning incomplet) » et peut
       //     corriger. Rien n'est inventé en silence.
       //
-      //     ⚠️ 6 h n'est pas un seuil légal : c'est la durée au-delà de
-      //        laquelle une présence ne peut plus être une demi-journée. Le
-      //        Bénin impose 20 min de pause après 6 h consécutives
-      //        (art. 157) — en deçà, on reste dans l'épisodique.
+      //     ⚠️ 6 h n'est pas un seuil légal : c'est une heuristique produit,
+      //        la durée au-delà de laquelle une présence ne peut plus être une
+      //        demi-journée. Elle n'a aucun effet sur les droits à pause ni sur
+      //        la paie. Aucune durée de pause n'est fixée par la fiche Bénin
+      //        (l'art. 157 renvoie les jours fériés à une loi spécifique).
       const debutCustom = employeeSchedule.custom_start_time
       const finCustom = employeeSchedule.custom_end_time
 
