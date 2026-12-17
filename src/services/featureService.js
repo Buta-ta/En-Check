@@ -1430,12 +1430,24 @@ class FeatureService {
     overtimeSettings = null,
     holiday = null,
     countryCode = null,
+    // Réservé à l'adaptateur de recette : seuil issu d'un horaire daté validé.
+    // Aucun appel historique ne le fournit ; il ne remplace pas les réglages.
+    seuilVersionne = null,
     //  ⚖️ ROUND 185 — le plafond journalier de l'ENTREPRISE, s'il en a fixé
     //  un. Il ne peut que BAISSER celui du pays (voir plafondJournalierPays.js).
     plafondJourEntreprise = null,
   }) {
     const config = { ...this.getDefaultOvertimeSettings(), ...(overtimeSettings || {}) }
     const isHoliday = !!holiday
+    if (seuilVersionne !== null && (!Number.isSafeInteger(seuilVersionne.secondes) ||
+        seuilVersionne.secondes < 0 || typeof seuilVersionne.jourTravaille !== 'boolean' ||
+        (seuilVersionne.jourTravaille ? seuilVersionne.secondes === 0 : seuilVersionne.secondes !== 0) ||
+        !Number.isSafeInteger(totalWorkedSeconds) || totalWorkedSeconds < 0 ||
+        typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr) ||
+        !Number.isFinite(Date.parse(`${dateStr}T00:00:00Z`)) || new Date(`${dateStr}T00:00:00Z`).toISOString().slice(0, 10) !== dateStr ||
+        typeof countryCode !== 'string' || !countryCode.trim() || !overtimeSettings || typeof overtimeSettings !== 'object' || Array.isArray(overtimeSettings))) {
+      throw new Error('Seuil versionné indisponible')
+    }
 
     /*  ⚖️ LE PLANCHER LÉGAL S'APPLIQUE AU CALCUL, PAS SEULEMENT À LA SAISIE
         (13/12/2026).
@@ -1465,7 +1477,7 @@ class FeatureService {
            non confronté à la loi » plutôt que de laisser croire à une
            conformité qu'on n'a pas vérifiée. */
     const borne = countryCode
-      ? reglagesEffectifsPourPays(countryCode, config)
+      ? reglagesEffectifsPourPays(countryCode, config, seuilVersionne !== null ? { date: dateStr } : undefined)
       : { effectifs: config, disponible: false, releves: [], motif: null, source: null }
     const effectif = borne.disponible ? borne.effectifs : config
     const calculConfig = { ...config, ...effectif }
@@ -1510,6 +1522,22 @@ class FeatureService {
         hasOvertime: totalWorkedSeconds > 0,
         contractualSeconds: 0,
         thresholdSource: 'holiday',
+        appliedSchedule: null,
+        plafondJournalier: plafond,
+        depassementPlafond,
+      }
+    }
+
+    // Le seuil daté est fourni explicitement après validation par l'adaptateur
+    // expérimental. On garde les taux, plafonds et jours fériés de ce moteur,
+    // sans appeler sa lecture d'horaires historiques ni son seuil de secours.
+    if (seuilVersionne !== null) {
+      const settingsWithHolidayRate = isHoliday && holiday?.is_worked
+        ? { ...calculConfig, rate_holiday: Math.max(parseFloat(holiday.overtime_rate ?? 100) || 100, effectif.rate_holiday ?? 0) }
+        : calculConfig
+      return {
+        ...this.calculateOvertimeFromThreshold(totalWorkedSeconds, seuilVersionne.secondes, settingsWithHolidayRate, dateStr, 'planning_versionne'),
+        plancherTaux,
         appliedSchedule: null,
         plafondJournalier: plafond,
         depassementPlafond,

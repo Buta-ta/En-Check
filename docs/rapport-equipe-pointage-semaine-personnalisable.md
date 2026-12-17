@@ -1,5 +1,28 @@
 # Rapport à l’équipe Pointage — semaine personnalisable
 
+## Actions prioritaires à transmettre à l’équipe Pointage
+
+- Pousser le contrôle `dart format --output=none --set-exit-if-changed` sur la
+  branche de la PR #105, après avoir réconcilié les changements locaux avec sa
+  tête distante sans les écraser. Faire passer formatage, analyse, tests et
+  compilations Web/Android sur le **même commit**.
+- Préparer un choix de mode **par entreprise** : mode historique conservé par
+  défaut ; mode session seulement si l'entreprise est explicitement autorisée.
+  Le serveur et les droits ne sont pas encore publiés. Ne pas activer l'option
+  générale pour tous les appareils ni revenir à l'ancien lecteur après une
+  réponse incertaine de la nouvelle voie.
+- Maintenir la vérification d'identité et de file avant/après ; une file locale
+  vide ne prouve rien sur les autres appareils. Éprouver la compatibilité des
+  appareils anciens et le comportement hors ligne des deux modes.
+- En recette sur tablette autorisée : salarié et borne, pause connue et seuil de
+  rappel, nuit et bascule, sortie puis nouvelle entrée, réseau coupé/rétabli,
+  session ancienne ou inconnue, entreprise non activée. Conserver le numéro du
+  commit et la version de l'APK testé.
+
+Une tentative de commentaire sur la PR #105 a été rejetée par GitHub
+(`Resource not accessible by integration`) : **ces consignes n'y ont pas été
+transmises**. Elles doivent être partagées par un autre canal autorisé.
+
 ## Consignes à réaliser dans l’app Pointage
 
 **Règle décidée :** chaque session est rattachée au jour de son entrée,

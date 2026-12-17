@@ -33,6 +33,25 @@ erroné sans que l'utilisateur en soit averti.
 | Anciens clients | Une date future ne suffit pas à invalider un cache déjà rempli ni à mettre à jour un appareil ancien. | Organiser l'inventaire / mise à jour ou un mécanisme serveur de compatibilité sûr, puis vérifier explicitement les appareils encore en circulation. |
 | Transferts, nouveaux salariés, modèles | La reprise et les gardes sont des prototypes conservateurs et peuvent bloquer les opérations anciennes ; la création de nouveaux modèles et le transfert historisé ne sont pas finalisés. | Compléter et tester les parcours avant de préparer les migrations définitives. |
 
+## Nouveau prototype journalier des heures supplémentaires
+
+`heuresSupJourTransition.js` calcule, en local seulement, un seuil daté à
+partir d'un horaire versionné validé. Il sait représenter une garde de nuit et
+une pause traversant minuit, puis utilise le traitement journalier existant
+pour les taux, plafonds et fériés. Le seuil est transmis explicitement ; aucun
+repli sur la grille actuelle n'est autorisé. Un test le compare aussi au calcul
+historique sur un horaire de jour.
+
+Ce prototype n'est **pas branché aux écrans, aux exports ni à la paie** : son
+résultat est marqué `simulation_hors_paie`, car un calcul journalier ne prouve
+pas un décompte légal hebdomadaire (notamment au Bénin). Les révisions sont
+seulement présentes, pas comparées entre lectures. La lecture
+des pauses réellement effectuées, la durée lors des changements d'heure, la
+validation des règles de majoration, le calcul hebdomadaire, les paramètres
+historiques, les fériés et les autres consommateurs restent à valider ensemble.
+La garde d'indisponibilité des heures supplémentaires versionnées de Pointages
+est maintenue. Les calculs historiques n'utilisent pas le nouveau paramètre.
+
 ## Calcul web : avancement local
 
 Les lectures SQL préparatoires transmettent désormais la révision de la ligne
