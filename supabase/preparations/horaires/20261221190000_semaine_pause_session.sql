@@ -1,0 +1,126 @@
+-- PROTOTYPE PRIVÉ, NON DÉPLOYÉ. Pause d'une session de pointage enregistrée.
+-- La date d'horaire est celle de l'ENTRÉE de la session, y compris après
+-- minuit ou la bascule, comme l'appariement du calcul web. La session est
+-- déduite du serveur, jamais d'un identifiant ou d'un instant client.
+-- Refus conservateur des sessions ambiguës et anomalies. Une entrée en
+-- attente hors ligne est invisible au serveur : le client doit interdire cet
+-- appel tant que sa file n'est pas synchronisée.
+begin;
+
+create function public.encheck_semaine_pause_session_interne(p_enterprise uuid,p_employee uuid,p_maintenant timestamptz)
+returns jsonb language plpgsql stable set search_path=pg_catalog,public as $$
+declare v_limite numeric; v_rebond numeric; v_debut timestamptz; v_precedent timestamptz;
+  v_entree timestamptz; v_temps_precedent timestamptz; v_diff numeric;
+  v_jour date; v_jour_nouveau date; v_civil_entree date; v_civil date;
+  v_dernier_out timestamptz; v_jour_dernier_out date; v_web boolean; v_pointages boolean;
+  v_lecture jsonb; v_tz text; r record;
+begin
+  if p_enterprise is null or p_employee is null or p_maintenant is null then raise exception 'Planning indisponible' using errcode='22023'; end if;
+  select ent.timezone into v_tz from public.employees e join public.enterprises ent on ent.id=e.enterprise_id
+    where e.id=p_employee and e.enterprise_id=p_enterprise and e.is_active is true and ent.is_active is true;
+  if not found then return jsonb_build_object('ok',false); end if;
+  if not exists(select 1 from public.enterprises where id=p_enterprise and module_planning is true) then
+    return jsonb_build_object('ok',true,'etat','desactive');
+  end if;
+  if v_tz is null or not exists(select 1 from pg_timezone_names where name=v_tz) then
+    return jsonb_build_object('ok',true,'etat','inconnu','raison','fuseau');
+  end if;
+  v_limite:=public.encheck_seuil(p_enterprise,'appariement_heures',16);
+  v_rebond:=public.encheck_seuil(p_enterprise,'seuil_rebond_secondes',60);
+  if v_limite is null or v_limite<=0 or v_limite>168 or v_rebond is null or v_rebond<=0 or v_rebond>86400 then
+    return jsonb_build_object('ok',true,'etat','inconnu','raison','seuil');
+  end if;
+  v_debut:=p_maintenant-make_interval(secs=>(v_limite*7200)::double precision);
+  -- Aucune décision sur des données futures ou sur une fenêtre coupée dans
+  -- une séquence active : la base ne doit pas inventer une entrée initiale.
+  if exists(select 1 from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time>p_maintenant) then
+    return jsonb_build_object('ok',true,'etat','inconnu','raison','pointage_futur');
+  end if;
+  select max(a.check_time) into v_precedent from public.attendances a
+    where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time<v_debut;
+  if v_precedent is not null and exists(select 1 from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee
+       and a.check_time>=v_debut and a.check_time<=p_maintenant
+       and a.check_time-v_precedent<=make_interval(secs=>(v_limite*3600)::double precision)) then
+    return jsonb_build_object('ok',true,'etat','inconnu','raison','historique_incomplet');
+  end if;
+  for r in select a.check_time,a.check_type::text type,a.anomalie,a.is_auto_closed,a.estimation_remplacee_le
+      from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee
+        and a.check_time>=v_debut and a.check_time<=p_maintenant order by a.check_time loop
+    if v_temps_precedent=r.check_time or r.anomalie is not null or coalesce(r.is_auto_closed,false)
+       or r.estimation_remplacee_le is not null or r.type not in ('in','out') or r.type is null then
+      return jsonb_build_object('ok',true,'etat','inconnu','raison','session_ambigue');
+    end if;
+    v_temps_precedent:=r.check_time;
+    if r.type='in' then
+      -- Le jour de l'entrée doit lui-même être une décision versionnée connue
+      -- et une bascule non ambiguë. Aucun recours à l'ancien planning.
+      v_lecture:=public.encheck_semaine_pause_instant_interne(p_enterprise,p_employee,r.check_time);
+      if v_lecture->>'systeme' is distinct from 'versionne' or v_lecture->>'jour' is null then
+        return jsonb_build_object('ok',true,'etat','inconnu','raison','jour_indisponible');
+      end if;
+      v_jour_nouveau:=(v_lecture->>'jour')::date;
+      v_civil:=(r.check_time at time zone v_tz)::date;
+      if v_entree is null then
+        -- La page Pointages rattache certaines reprises avant 06 h à la
+        -- veille, même si le calcul attribue l'entrée au jour suivant.
+        if v_dernier_out is not null and v_civil>v_jour_dernier_out
+           and (r.check_time at time zone v_tz)::time < time '06:00'
+           and extract(epoch from r.check_time-v_dernier_out)>=0
+           and extract(epoch from r.check_time-v_dernier_out)<8*3600 then
+          return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
+        end if;
+        v_entree:=r.check_time; v_jour:=v_jour_nouveau; v_civil_entree:=v_civil;
+      else
+        v_diff:=extract(epoch from r.check_time-v_entree);
+        v_web:=v_diff>=0 and v_diff<=v_limite*3600 and
+          (v_jour_nouveau=v_jour or (r.check_time at time zone v_tz)::time < time '06:00');
+        v_pointages:=v_diff>=0 and v_diff<=v_limite*3600 and
+          (v_civil=v_civil_entree or (v_civil>v_civil_entree and (r.check_time at time zone v_tz)::time < time '06:00'));
+        if v_web is distinct from v_pointages then
+          return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
+        end if;
+        if not v_web then
+          v_entree:=r.check_time; v_jour:=v_jour_nouveau; v_civil_entree:=v_civil;
+        end if;
+      end if;
+    elsif v_entree is not null then
+      v_diff:=extract(epoch from r.check_time-v_entree);
+      if v_diff>v_limite*3600 then
+        -- Pointages peut encore rattacher une garde longue ; le calcul web
+        -- la clôture virtuellement. Ne pas choisir silencieusement.
+        return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
+      elsif not (v_diff>=0 and v_diff<v_rebond) then
+        v_dernier_out:=r.check_time; v_jour_dernier_out:=v_civil_entree;
+        v_entree:=null; v_jour:=null; v_civil_entree:=null;
+      end if;
+    end if;
+  end loop;
+  if v_entree is null or v_entree<p_maintenant-make_interval(secs=>(v_limite*3600)::double precision) then
+    return jsonb_build_object('ok',true,'etat','inconnu','raison','session_indisponible');
+  end if;
+  return public.encheck_semaine_pause_instant_interne(p_enterprise,p_employee,v_entree);
+end $$;
+revoke all on function public.encheck_semaine_pause_session_interne(uuid,uuid,timestamptz) from public,anon,authenticated;
+
+create function public.encheck_semaine_pause_session_salarie(p_jeton text)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare v_scope jsonb; v_employee uuid; v_enterprise uuid;
+begin
+  v_scope:=public.encheck_employe_profil(p_jeton);
+  if v_scope->>'ok' is distinct from 'true' then return jsonb_build_object('ok',false); end if;
+  v_employee:=nullif(v_scope#>>'{employee,id}','')::uuid; v_enterprise:=nullif(v_scope#>>'{employee,enterprise_id}','')::uuid;
+  return public.encheck_semaine_pause_session_interne(v_enterprise,v_employee,statement_timestamp());
+end $$;
+
+create function public.encheck_semaine_pause_session_borne(p_jeton text,p_employee uuid)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare v_scope jsonb; v_enterprise uuid;
+begin
+  v_scope:=public.encheck_borne_scope(p_jeton);
+  if v_scope->>'ok' is distinct from 'true' then return jsonb_build_object('ok',false); end if;
+  v_enterprise:=nullif(v_scope->>'enterprise_id','')::uuid;
+  return public.encheck_semaine_pause_session_interne(v_enterprise,p_employee,statement_timestamp());
+end $$;
+revoke all on function public.encheck_semaine_pause_session_salarie(text),
+  public.encheck_semaine_pause_session_borne(text,uuid) from public,anon,authenticated;
+commit;

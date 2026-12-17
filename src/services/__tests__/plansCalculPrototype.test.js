@@ -4,6 +4,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() }, supabaseEmpl
 import { __internal } from '../hoursCalculator'
 import { chargerSemaineAdmin } from '../../../supabase/preparations/horaires/semainesVersions'
 import { preparerPlansCalcul, preparerAttendusTransition } from '../../../supabase/preparations/horaires/plansCalcul'
+import { preparerContexteCalculTransition } from '../../../supabase/preparations/horaires/contexteCalculTransition'
 
 const debut = '2027-01-04', fin = '2027-01-06'
 const actif = (jour, debut, fin, pause = false, pauseDebut = null, pauseFin = null) => ({ jour, actif: true, debut, fin, pause, pauseDebut, pauseFin })
@@ -79,5 +80,76 @@ describe('heures attendues autour de la coupure préparatoire', () => {
       '2027-01-05': { systeme: 'ancien' }, [fin]: { systeme: 'ancien' },
     } }
     expect(() => preparerAttendusTransition(transition, { etat: 'disponible', jours: heures.jours }, { debut, fin })).toThrow('Planning incomplet')
+  })
+})
+
+describe('pont de calcul daté avec retards, sans activation en production', () => {
+  const params = (bascule = '04:00:00', tolerance_minutes = 15) => ({ etat: 'connu', source: 'general', bascule, tolerance_minutes })
+  async function contexte() {
+    const heures = await lire()
+    const transition = { etat: 'disponible', jours: {
+      [debut]: { systeme: 'ancien' },
+      '2027-01-05': { systeme: 'versionne', horaire: heures.jours['2027-01-05'], parametres: params() },
+      [fin]: { systeme: 'versionne', horaire: heures.jours[fin], parametres: params('04:00:00', 10) },
+    } }
+    const ancienne = { etat: 'disponible', jours: { [debut]: heures.jours[debut] }, parametresParJour: { [debut]: params() } }
+    return { transition, ancienne }
+  }
+  it('donne au moteur les attendus et les retards des bons jours, sans retard au repos', async () => {
+    const { transition, ancienne } = await contexte()
+    const resultat = preparerContexteCalculTransition(transition, ancienne, { debut, fin })
+    expect(resultat.etat).toBe('complet')
+    const attendu = __internal.computeExpectedForRange({ startDate: debut, endDate: fin, plansParJour: resultat.plansParJour, holidaysSet: new Set(), absences: [] })
+    expect(attendu.expectedSeconds).toBe(15 * 3600)
+    const delays = __internal.computeRetardsAlignedRetardsJSX({
+      attendances: [
+        { check_type: 'in', check_time: `${debut}T08:16:00Z` },
+        { check_type: 'in', check_time: '2027-01-05T10:00:00Z' },
+        { check_type: 'in', check_time: `${fin}T22:11:00Z` },
+      ],
+      scheduleResolved: resultat.scheduleResolved, schedulesParJour: resultat.schedulesParJour,
+      startDate: debut, endDate: fin, timezone: 'UTC', holidaysSet: new Set(),
+    })
+    expect(delays).toEqual({ count: 2, total_minutes: 27, ignored_no_schedule: false })
+  })
+  it('ne renvoie aucun contexte exploitable pour un jour ou des paramètres inconnus', async () => {
+    const { transition, ancienne } = await contexte()
+    transition.jours[fin].horaire = { etat: 'inconnu' }
+    expect(preparerContexteCalculTransition(transition, ancienne, { debut, fin })).toEqual({ etat: 'incomplet', joursInconnus: [fin] })
+    const autre = await contexte()
+    autre.transition.jours[fin].parametres = { etat: 'inconnu' }
+    expect(preparerContexteCalculTransition(autre.transition, autre.ancienne, { debut, fin })).toEqual({ etat: 'incomplet', joursInconnus: [fin] })
+  })
+  it('exige les paramètres historiques et refuse un changement de bascule ou une tolérance négative', async () => {
+    const { transition, ancienne } = await contexte()
+    delete ancienne.parametresParJour[debut]
+    expect(() => preparerContexteCalculTransition(transition, ancienne, { debut, fin })).toThrow('Paramètres historiques indisponibles')
+    ancienne.parametresParJour[debut] = params('03:00:00')
+    expect(preparerContexteCalculTransition(transition, ancienne, { debut, fin })).toEqual({ etat: 'incompatible', raison: 'bascules_differentes' })
+    ancienne.parametresParJour[debut] = params('04:00:00', -1)
+    expect(preparerContexteCalculTransition(transition, ancienne, { debut, fin })).toEqual({ etat: 'incompatible', raison: 'tolerance_negative', joursIncompatibles: [debut] })
+  })
+  it('respecte la tolérance zéro et refuse une bascule par jour incompatible', async () => {
+    const { transition, ancienne } = await contexte()
+    ancienne.parametresParJour[debut].tolerance_minutes = 0
+    const resultat = preparerContexteCalculTransition(transition, ancienne, { debut, fin })
+    const argumentsRetards = {
+      attendances: [{ check_type: 'in', check_time: `${debut}T08:01:00Z` }],
+      scheduleResolved: resultat.scheduleResolved, schedulesParJour: resultat.schedulesParJour,
+      startDate: debut, endDate: fin, timezone: 'UTC',
+    }
+    expect(__internal.computeRetardsAlignedRetardsJSX(argumentsRetards)).toMatchObject({ count: 1, total_minutes: 1 })
+    resultat.schedulesParJour[debut].bascule = 180
+    expect(() => __internal.computeRetardsAlignedRetardsJSX(argumentsRetards)).toThrow('Retards indisponibles')
+  })
+  it('ne retombe jamais sur une grille globale pour un jour daté manquant', async () => {
+    const { transition, ancienne } = await contexte()
+    const resultat = preparerContexteCalculTransition(transition, ancienne, { debut, fin })
+    delete resultat.schedulesParJour[debut]
+    expect(() => __internal.computeRetardsAlignedRetardsJSX({
+      attendances: [{ check_type: 'in', check_time: `${debut}T08:16:00Z` }],
+      scheduleResolved: { ...resultat.scheduleResolved, heureArrivee: '08:00', workDays: [1] },
+      schedulesParJour: resultat.schedulesParJour, startDate: debut, endDate: fin, timezone: 'UTC',
+    })).toThrow('Retards indisponibles')
   })
 })

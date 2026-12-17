@@ -747,6 +747,7 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
     holidaysSet,
     startDate: yearPeriod.startDate,
     endDate: yearPeriod.endDate,
+    timezone: enterpriseCfg.timezone,
   })
 
   const yearData = {
@@ -963,7 +964,7 @@ function buildDaySummariesStrict({
         const isConsecutiveInSameShift =
           diffHours >= 0 &&
           diffHours <= APPARIEMENT_H &&
-          (attDay === inDay || minutesDepuisMinuit(att.check_time) < 360)
+          (attDay === inDay || minutesDepuisMinuit(att.check_time, enterpriseCfg?.timezone || null) < 360)
 
         // Si ce n'est pas un double IN dans la même garde (ex: session oubliée la veille),
         // on clôture virtuellement la session oubliée de la veille avant d'ouvrir la nouvelle !
@@ -2575,52 +2576,58 @@ function detailParTaux(map) {
 // RETARDS
 // ═══════════════════════════════════════════════════════════
 
-function computeRetardsAlignedRetardsJSX({ attendances, scheduleResolved, holidaysSet, startDate, endDate }) {
-  const { heureArrivee, tolerance, bascule, workDays } = scheduleResolved || {}
-  if (!heureArrivee) {
+function computeRetardsAlignedRetardsJSX({ attendances, scheduleResolved, schedulesParJour = null, holidaysSet, startDate, endDate, timezone }) {
+  const { heureArrivee, bascule } = scheduleResolved || {}
+  if (!schedulesParJour && !heureArrivee) {
     return { count: 0, total_minutes: 0, ignored_no_schedule: true }
+  }
+  // Le moteur ne sait encore regrouper qu'avec une seule bascule par période.
+  // Le pont versionné doit l'avoir vérifiée : refuser plutôt que la deviner.
+  if (schedulesParJour && (!Number.isInteger(bascule) || bascule < 0 || bascule > 1439)) {
+    throw new Error('Retards indisponibles')
   }
 
   const inAtts = attendances
     .filter(a => a.check_type === 'in')
     .filter(a => {
-      const d = cleJourDeTravail(new Date(a.check_time), bascule)
+      const d = cleJourDeTravail(new Date(a.check_time), bascule, timezone)
       return d >= startDate && d <= endDate
     })
     .sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
 
-  //  La journée de travail, et non la date UTC : un pointage de 00h30 avec une
-  //  bascule à 04:00 appartient à la veille, pas au lendemain.
   const firstInByDay = {}
   for (const a of inAtts) {
-    const jour = cleJourDeTravail(new Date(a.check_time), bascule)
+    const jour = cleJourDeTravail(new Date(a.check_time), bascule, timezone)
     if (!firstInByDay[jour]) firstInByDay[jour] = a
   }
-
-  const [hA, mA] = heureArrivee.split(':').map(Number)
-  const arriveeCivile = hA * 60 + mA
-  const minutesArriveeBase = arriveeCivile + (arriveeCivile < (bascule || 0) ? 1440 : 0)
-  const minutesArriveeMax = minutesArriveeBase + (tolerance ?? 15)
 
   let count = 0
   let totalMinutes = 0
 
   for (const [jour, premierPointage] of Object.entries(firstInByDay)) {
     if (holidaysSet && holidaysSet.has(jour)) continue
+    let grille = scheduleResolved
+    if (schedulesParJour) {
+      if (!Object.hasOwn(schedulesParJour, jour)) throw new Error('Retards indisponibles')
+      grille = schedulesParJour[jour]
+      if (!grille || grille.bascule !== bascule || !Array.isArray(grille.workDays) ||
+          !Number.isInteger(grille.tolerance) || grille.tolerance < 0 ||
+          (grille.workDays.length > 0 && (typeof grille.heureArrivee !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(grille.heureArrivee)))) {
+        throw new Error('Retards indisponibles')
+      }
+    }
+    const { heureArrivee: arrivee, tolerance, workDays } = grille || {}
     if (!Array.isArray(workDays) || !workDays.includes(getPlanDayIndex(jour))) continue
-
-    // Le retard se calcule sur l'heure LOCALE de l'entreprise.
-    // Avant, on comparait l'heure UTC à un horaire configuré en heure locale :
-    // pour un client au Cameroun, tout le monde arrivait « à l'heure » une
-    // heure trop tard, et pour un client au Canada, tout le monde était
-    // compté 4 heures en retard.
-    const minutesCiviles = minutesDepuisMinuit(premierPointage.check_time)
+    if (!arrivee) continue
+    const [hA, mA] = arrivee.split(':').map(Number)
+    const arriveeCivile = hA * 60 + mA
+    const minutesArriveeBase = arriveeCivile + (arriveeCivile < (bascule || 0) ? 1440 : 0)
+    const minutesArriveeMax = minutesArriveeBase + (tolerance ?? 15)
+    // Le fuseau de l'entreprise calculée prime sur la session du navigateur.
+    const minutesCiviles = minutesDepuisMinuit(premierPointage.check_time, timezone)
     const minutesPointage = minutesCiviles + (minutesCiviles < (bascule || 0) ? 1440 : 0)
-
     const retardMinutes = minutesPointage - minutesArriveeBase
-    const estEnRetard = minutesPointage > minutesArriveeMax
-
-    if (estEnRetard && retardMinutes > 0) {
+    if (minutesPointage > minutesArriveeMax && retardMinutes > 0) {
       count++
       totalMinutes += retardMinutes
     }

@@ -26,12 +26,148 @@ erroné sans que l'utilisateur en soit averti.
 | Périmètre | État exact | Travail avant activation |
 | --- | --- | --- |
 | Nouvelle fiche | Un brouillon versionné existe dans le mode interne ; sa sauvegarde suit la création de la personne dans un second appel et les échecs sont signalés. | Tester le parcours complet et la reprise des échecs, décider si une transaction atomique est requise ; traiter les paramètres initialement inconnus et la date minimale parfois trop restrictive. |
-| App Pointage Flutter | La branche `main` inspectée au commit `78d8ca7c5069b1f022237e50cded1c1184a15e48` utilise encore `encheck_pause_prevue`. Elle met en cache par salarié et jour ; hors ligne ou sur erreur elle renvoie `trouvee: false`. | Migrer les parcours salarié et borne vers des appels authentifiés compatibles avec la coupure, distinguer indisponible / repos / sans pause, gérer le cache et tester mise à jour ainsi qu'anciens appareils. Aucun changement Flutter n'a été effectué dans ce dépôt. |
-| Cache Pointage | La clé actuelle ne comprend ni entreprise ni version ; le cache est relu même en ligne au cours de la journée. Une correction peut donc rester invisible. | Définir la durée de vie, l'invalidation après correction ou changement de périmètre, et le comportement hors ligne ; ne pas transformer une absence de données en absence de pause. |
+| App Pointage Flutter | PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105), commit `dfa2f6a`, ouverte : option versionnée désactivée, contrôle du titulaire salarié, refus de confondre l'absence historique avec une donnée connue. CI `apercu` et `compiler` réussies ; Android et publication PWA ignorés. `main` inspecté précédemment au commit `78d8ca7c5069b1f022237e50cded1c1184a15e48` reste l'état de référence antérieur. | Finaliser le jour métier et le contrat, tester les appareils anciens et les parcours réels salarié/borne avant activation. Aucun changement Flutter n'a été effectué dans ce dépôt. |
+| Cache Pointage | La PR #105 supprime la relecture du cache journalier en ligne, non encore fusionnée ; l'ancien `main` relisait ce cache. | Vérifier les conséquences et définir le comportement hors ligne ; ne pas transformer une absence de données en absence de pause. |
 | Calculs et page Pointages | Les adaptateurs de lectures et heures attendues sont expérimentaux ; les paramètres de bascule et tolérance, les frontières et les autres lecteurs ne sont pas harmonisés. | Relier et vérifier l'ensemble du moteur et des écrans avant toute utilisation opérationnelle ou paie. |
 | Base et droits | Le 8 novembre 2026, contrôle en lecture seule : `encheck_pause_prevue` est `SECURITY DEFINER`, exécutable par `anon` et `authenticated` ; aucune fonction `encheck_semaine_%` n'était présente en production. | Revue sécurité, concurrence réelle, sauvegarde et retour arrière, tests de comptes et jetons légitimes, isolation entreprises et plan de retrait de l'ancien accès. Ne pas révoquer l'ancien accès avant migration des clients. |
 | Anciens clients | Une date future ne suffit pas à invalider un cache déjà rempli ni à mettre à jour un appareil ancien. | Organiser l'inventaire / mise à jour ou un mécanisme serveur de compatibilité sûr, puis vérifier explicitement les appareils encore en circulation. |
 | Transferts, nouveaux salariés, modèles | La reprise et les gardes sont des prototypes conservateurs et peuvent bloquer les opérations anciennes ; la création de nouveaux modèles et le transfert historisé ne sont pas finalisés. | Compléter et tester les parcours avant de préparer les migrations définitives. |
+
+## Calcul web : avancement local
+
+`contexteCalculTransition.js` assemble les horaires et paramètres datés pour
+les heures attendues et les retards. Il ne fournit un contexte exploitable que
+si tous les jours sont connus et que le moteur reçoit une bascule unique,
+précise à la minute. Il exige une source historique explicite pour les jours
+anciens et refuse les valeurs inconnues, les bascules différentes et les
+tolérances négatives. La variante datée de `computeRetardsAlignedRetardsJSX`
+utilise pour chaque jour son heure, ses jours travaillés et sa tolérance, sans
+repli sur la grille globale. Les tests relient les prototypes SQL PGlite au
+calcul des attendus et retards, y compris une exception individuelle.
+
+`heuresSupTransition.js` prépare désormais une semaine complète de sept jours
+pour le calcul hebdomadaire existant, en fournissant une grille distincte pour
+chaque date. Il vérifie le seuil calculé par les deux moteurs et refuse les
+nuits et autres durées incompatibles plutôt que de substituer un seuil par
+défaut. Les jours fériés sont également refusés, car la majoration fériée n'est
+pas intégrée à ce calcul hebdomadaire. Ce pont est local, séparé des écrans et
+ne valide ni la paie ni les heures supplémentaires journalières.
+
+Ces raccordements restent **expérimentaux et non utilisés par les écrans**. Ils
+ne résolvent pas les paramètres historiques manquants, les périodes plus longues
+que la limite du lecteur, les nuits et fériés en heures supplémentaires, les
+gardes autour de la coupure ni les autres lecteurs/écrans. Ils ne justifient
+aucune activation.
+Le calcul historique existant des retards reçoit désormais explicitement le
+fuseau de l'entreprise calculée, plutôt que de dépendre du fuseau global de la
+session. C'est un changement du moteur de production, présent dans la branche
+seulement : il nécessite la validation et le déploiement habituels.
+
+## Proposition de contrat de transition pour Pointage
+
+Le nouveau fichier privé `20261221170000_semaine_transition_pause.sql` prépare
+`encheck_semaine_transition_pause_salarie(p_jeton,p_jour)` et
+`encheck_semaine_transition_pause_borne(p_jeton,p_employee,p_jour)` ; aucune
+fonction n'est installée ni autorisée aux clients. Les gardes de session
+réutilisent les lecteurs de transition existants. Si la session est invalide,
+la réponse est `{ok:false}` ; si le module est désactivé, elle est
+`{ok:true,etat:'desactive'}`. Pour une date antérieure à la coupure, ou sans
+coupure, elle est `{ok:true,systeme:'ancien'}` : c'est un aiguillage, **pas**
+une valeur de pause ; le client doit alors appeler l'ancien lecteur autorisé.
+
+À partir de la coupure, `systeme:'versionne'` accompagne `etat:'prevue'`,
+`sans_pause`, `repos` ou `inconnu`. Seul `prevue` contient `debut`, `fin` et
+`minutes` et met `trouvee:true`. Les autres états ont `trouvee:false` mais
+`inconnu` ne signifie jamais sans pause : lire `etat` en premier. Une réponse
+incorrecte ou une erreur est indisponible, jamais un signal de repli. Ce
+prototype ne supprime ni ne modifie `encheck_pause_prevue` et ne rend pas les
+anciens clients compatibles après une bascule. Une ancienne RPC appelée dans
+un second temps n'est pas une lecture atomique multi-appels ; les conditions de
+coupure et la gestion des courses doivent être revues avant publication.
+
+La signature prototype de la borne utilise volontairement le nom **`p_jeton`**
+(et non `p_jeton_borne`) : PostgREST exige le nom déclaré. Il s'agit du jeton de
+borne, contrôlé par `encheck_borne_scope`. Ce nom n'est pas encore une API
+publiée ; coordonner explicitement tout changement.
+
+`p_jour` est la date métier dont on veut lire l'horaire, pas un instant ; le
+prototype ne calcule pas le jour de travail. Par exemple, pour un service du
+mardi 22 h au mercredi 6 h avec une bascule à 4 h, un instant mercredi 0 h 30
+est rattaché au mardi par la règle de jour de travail existante côté web.
+Cependant les paramètres peuvent être versionnés ou inconnus autour de minuit
+et de la coupure : le choix de leur version, le rattachement aux pointages et
+le calcul partagé avec Pointage restent à concevoir et tester avant activation.
+La date civile de la PR ne règle pas ce cas ; ne pas imposer 4 h à tous.
+
+### Recherche locale : résolution d'une pause à un instant
+
+`20261221180000_semaine_pause_instant.sql` ajoute une expérimentation **privée,
+non installée** pour calculer ensemble le jour et la pause à partir d'un instant
+et du fuseau de l'entreprise. Les signatures sont
+`encheck_semaine_pause_instant_salarie(p_jeton,p_instant)` et
+`encheck_semaine_pause_instant_borne(p_jeton,p_employee,p_instant)` ; elles
+valident le périmètre via les gardes existantes et ne donnent aucun droit client.
+L'instant vient de l'appelant et n'est pas authentifié par ces fonctions.
+
+La lecture est volontairement conservatrice : la veille et le jour local doivent
+être tous deux versionnés avec des bascules connues, identiques et précises à
+la minute (NULL connu = minuit). Avant cette heure locale, on lit la veille ;
+à partir de cette heure, le jour local. Le résultat indique `jour`, `systeme`
+et l'état de la pause. Si la source est ancienne ou traverse la coupure, si le
+fuseau ou les paramètres sont inconnus, ou si les bascules diffèrent ou ne sont
+pas compatibles, la réponse est `etat:'inconnu'` avec une raison, sans repli.
+Cela évite un résultat inventé, mais **ne résout pas ces cas** : il faut encore
+un contrat métier et technique pour ces frontières, ainsi que le rattachement
+à un pointage ouvert, les exceptions et les gardes dont la fin dépasse la
+bascule. La RPC ne garantit pas qu'un service ayant commencé la veille reste
+rattaché à cette date après la bascule. La prise en compte des changements de
+fuseau et la confiance dans l'horloge doivent être définies.
+
+Le prototype `20261221190000_semaine_pause_session.sql` prépare en plus la
+lecture de la pause d'une session ouverte, en partant de son pointage d'entrée
+serveur : même après l'heure de bascule, la pause est celle du jour d'entrée.
+Il réutilise la même lecture versionnée que Planning et le calcul. Il rejoue
+les doubles entrées, sorties rapprochées et sessions successives selon le
+moteur d'heures web ; les tests comparent directement les deux pour plusieurs
+séquences. Les deux implémentations restent distinctes et ne couvrent pas
+encore les divergences avec la page Pointages : ceci n'est donc pas une source
+officielle partagée. Exemple reproduit : bascule 04 h, entrée lundi 22 h,
+sortie mardi 05 h puis nouvelle entrée mardi 05 h 30 : Pointages rattache la
+reprise au lundi, mais le calcul la rattache au mardi. Le nouveau prototype
+signale `appariement_divergent` au lieu de choisir ; l'harmonisation reste à
+faire avant la mise en service, car un changement peut modifier les résultats
+historiques. Le serveur refuse les estimations, pointages suspects ou
+simultanés et les historiques insuffisants ; la lecture est aussi indisponible
+avant ou autour d'une coupure non résolue. La lecture bornée à deux fois le
+seuil d'appariement ne remplace pas une recette de concurrence et de volume.
+Le serveur ne voit pas la file hors ligne : le client devra vérifier qu'elle
+est synchronisée. Les fonctions salarié / borne restent privées et utilisent
+l'heure du serveur ; il n'y a pas de repli si la date ou le planning est
+inconnu. Aucun contrat nouveau n'est publié.
+
+Un test local fait le parcours complet : exception de nuit en base, cellule
+Planning, pause pour une session ouverte après la bascule, et heures attendues
+sur la même date. Les tests couvrent aussi les deux côtés de minuit, les deux
+côtés de la bascule, un changement d'heure en Europe/Paris, le refus de sessions
+et les cas inconnus. Ils simulent les sessions et ne remplacent pas une recette réelle.
+Ce nouveau contrat n'est pas celui implémenté par la PR Pointage : ne pas leur
+demander de modifier le client avant arbitrage et publication coordonnée.
+
+La PR Pointage #105 reste ouverte ; au commit `dfa2f6a` le contrôle visuel a
+réussi et l'appel salarié vérifie la personne et l'entreprise via le profil du
+jeton. Cette vérification s'applique même lorsque l'option versionnée est
+coupée : vérifier la disponibilité de la pause prévue dans tous les parcours
+salarié et borne existants, notamment l'écran historique et les sessions sans
+jeton salarié. La borne, option coupée, utilise encore l'ancienne lecture :
+valider explicitement son périmètre et ses sessions réelles avant déploiement.
+Enfin la fonction ancienne de production intercepte certaines erreurs de
+lecture et peut renvoyer `trouvee:false` ou retomber sur la grille par défaut :
+ce résultat historique ne prouve donc pas à lui seul une absence de pause
+connue. Ne pas changer sa sémantique en production sans revue de compatibilité.
+
+Tests PGlite locaux uniquement : identités simulées, pas de sessions réelles ni
+de preuve de compatibilité Flutter. Les noms, droits et formats restent soumis
+à revue commune ; voir aussi le rapport d'équipe dans `docs/`.
 
 ## Recette limitée de production, en dernier recours
 
