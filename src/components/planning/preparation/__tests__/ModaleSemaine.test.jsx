@@ -60,3 +60,15 @@ describe('maquette fonctionnelle préparatoire de la semaine', () => {
     expect(save).not.toHaveBeenCalled(); expect(node.querySelector('[role="alert"]').textContent).toContain('date minimale est indisponible')
   })
 })
+
+it('en aperçu reste interactif sans proposer ni exécuter de sauvegarde', async () => {
+  const save = vi.fn()
+  await render({ apercu: true, onSave: save, dateMinimale: null })
+  expect(node.textContent).toContain('Aperçu vierge')
+  expect(node.textContent).toContain('Aucune modification n’est enregistrée')
+  expect(node.querySelector('button[type="submit"]')).toBeNull()
+  await act(async () => node.querySelector('.sem-jour input[type="checkbox"]').click())
+  expect(node.querySelector('[aria-label="Début Lundi"]')).not.toBeNull()
+  await submit()
+  expect(save).not.toHaveBeenCalled()
+})

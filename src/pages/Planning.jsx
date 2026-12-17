@@ -28,6 +28,8 @@ import { useLecturesTransitionPlanning } from "../components/planning/preparatio
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
 import { usePausesPointagesTransition } from "../components/planning/preparation/usePausesPointagesTransition";
 import ModaleSemaineConnectee from "../components/planning/preparation/ModaleSemaineConnectee";
+import ModaleSemaine from "../components/planning/preparation/ModaleSemaine";
+import { semaineVide } from "../components/planning/preparation/semaine";
 import ModaleExceptionConnectee from "../components/planning/preparation/ModaleExceptionConnectee";
 import { grilleTransitionComplete } from "../components/planning/preparation/disponibiliteGrille";
 import { creerControleChargementTransition } from "../components/planning/preparation/controleChargementTransition";
@@ -543,6 +545,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
   const [showEmployeeScheduleModal, setShowEmployeeScheduleModal] = useState(false);
   const [semaineVersionneeCible, setSemaineVersionneeCible] = useState(null);
+  const [apercuSemaineOuvert, setApercuSemaineOuvert] = useState(false);
   const bloquerAncienneEcriture = () => {
     if (!semaineVersionneeInterne) return false;
     toast.error('Ce parcours ne permet pas encore de modifier un planning versionné.');
@@ -3851,6 +3854,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           <button type="button" onClick={publishedPayslips.refresh} disabled={publishedPayslips.loading}>Actualiser les fiches</button>
         </div>
 
+        {!semaineVersionneeInterne && <div className="sk-payslip-status">
+          <span>Découvrez la nouvelle semaine personnalisable : aperçu sans enregistrement.</span>
+          <button type="button" onClick={() => setApercuSemaineOuvert(true)}>Voir la nouvelle modale</button>
+        </div>}
+
         {/* Bandeau : entreprises n'ayant pas souscrit à l'option Planning (aucun horaire inventé) */}
         {employeesWithoutPlanningOption.length > 0 && (
           <div className="sk-no-option-banner" role="status">
@@ -6098,6 +6106,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           </div>
         )}
       </main>
+
+      {apercuSemaineOuvert && <ModaleSemaine
+        titre="Aperçu de la semaine personnalisable"
+        sousTitre="Vous pouvez essayer les champs ; rien ne sera sauvegardé."
+        initialSemaine={semaineVide()}
+        apercu
+        onClose={() => setApercuSemaineOuvert(false)} />}
 
       {/* ═══ MODAL CRÉATION / ÉDITION DE MODÈLE (work_schedules) ═══ */}
       <ModaleModelePlanning showModal={showModal} setShowModal={setShowModal} editingPlanning={editingPlanning} formData={formData} setFormData={setFormData} admin={admin} entreprises={entreprises} joursSemaine={joursSemaine} toggleJour={toggleJour} confirmDelete={confirmDelete} handleSave={handleSave} />

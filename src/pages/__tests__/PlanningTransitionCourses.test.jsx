@@ -117,3 +117,21 @@ it('attend la reprise déclenchée pendant un chargement complet avant de montre
   await vider()
   expect(node.textContent).toContain('Recette interne :')
 })
+
+it('propose la nouvelle modale en aperçu sans activer la lecture versionnée ni sauvegarder', async () => {
+  const { supabase } = await import('../../lib/supabase')
+  supabase.rpc.mockClear()
+  await act(async () => root.render(<MemoryRouter><Planning /></MemoryRouter>))
+  await vider()
+  const ouvrir = [...node.querySelectorAll('button')].find(b => b.textContent === 'Voir la nouvelle modale')
+  expect(ouvrir).toBeTruthy()
+  const appelsAvant = supabase.rpc.mock.calls.length
+  await act(async () => ouvrir.click())
+  expect(node.querySelector('[role="dialog"]').textContent).toContain('Aperçu vierge')
+  expect(node.querySelectorAll('.sem-jour')).toHaveLength(7)
+  expect(node.querySelector('.sem-formulaire button[type="submit"]')).toBeNull()
+  await act(async () => node.querySelector('.sem-formulaire').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  expect(supabase.rpc).toHaveBeenCalledTimes(appelsAvant)
+  await act(async () => node.querySelector('.sem-fermer').click())
+  expect(node.querySelector('.sem-formulaire')).toBeNull()
+})

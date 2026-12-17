@@ -10,7 +10,7 @@ function dateValide(s) {
   return Number.isFinite(d.valueOf()) && d.toISOString().slice(0, 10) === s
 }
 
-export default function ModaleSemaine({ titre = 'Semaine personnalisable', sousTitre, initialSemaine, initialEffet = '', dateMinimale, onClose, onSave }) {
+export default function ModaleSemaine({ titre = 'Semaine personnalisable', sousTitre, initialSemaine, initialEffet = '', dateMinimale, onClose, onSave, apercu = false }) {
   const [semaine, setSemaine] = useState(() => initialSemaine.map(j => ({ ...j })))
   const [effet, setEffet] = useState(initialEffet)
   const [source, setSource] = useState(1)
@@ -37,7 +37,7 @@ export default function ModaleSemaine({ titre = 'Semaine personnalisable', sousT
   }
   const enregistrer = async e => {
     e.preventDefault()
-    if (sauvegardeEnCours.current) return
+    if (apercu || sauvegardeEnCours.current) return
     const resultat = preparerSemaine(semaine)
     const messages = [...resultat.erreurs]
     if (!dateValide(dateMinimale)) messages.push('La date minimale est indisponible. Réessayez après avoir rechargé.')
@@ -54,6 +54,7 @@ export default function ModaleSemaine({ titre = 'Semaine personnalisable', sousT
       <header className="sem-entete"><div><h2 id={`${uid}-titre`}>{titre}</h2>{sousTitre && <p>{sousTitre}</p>}</div><button ref={closeRef} type="button" className="sem-fermer" aria-label="Fermer" disabled={busy} onClick={onClose}>×</button></header>
       <form className="sem-formulaire" onSubmit={enregistrer} noValidate>
         <div className="sem-contenu">
+          {apercu && <p role="status">Aperçu vierge : il ne représente pas votre planning actuel. Aucune modification n’est enregistrée.</p>}
           {semaine.map(j => <fieldset className="sem-jour" key={j.jour} disabled={busy}>
             <legend>{JOURS[j.jour - 1]}</legend>
             <label className="sem-actif"><input type="checkbox" checked={j.actif} onChange={e => modifier(j.jour, { actif: e.target.checked })} /> {j.actif ? 'Ouvert / travaillé' : 'Fermé / repos'}</label>
@@ -70,10 +71,10 @@ export default function ModaleSemaine({ titre = 'Semaine personnalisable', sousT
             <button type="button" disabled={busy || !cibles.length} onClick={() => { setSemaine(s => copierJour(s, source, cibles)); setCibles([]) }}>Copier</button>
           </details>
           <label className="sem-date">Date d’effet <input type="date" value={effet} min={dateValide(dateMinimale) ? dateMinimale : undefined} onChange={e => setEffet(e.target.value)} disabled={busy} required /></label>
-          <p className="sem-avis">Les dates planifiées dans le passé ne seront pas affectées.</p>
+          {!apercu && <p className="sem-avis">Les dates planifiées dans le passé ne seront pas affectées.</p>}
           {erreurs.length > 0 && <div role="alert" className="sem-erreurs"><ul>{erreurs.map((message, i) => <li key={i}>{message}</li>)}</ul></div>}
         </div>
-        <footer className="sem-pied"><button type="button" disabled={busy} onClick={onClose}>Annuler</button><button type="submit" className="sem-enregistrer" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button></footer>
+        <footer className="sem-pied"><button type="button" disabled={busy} onClick={onClose}>{apercu ? 'Fermer' : 'Annuler'}</button>{!apercu && <button type="submit" className="sem-enregistrer" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}</footer>
       </form>
     </section>
   </div>
