@@ -22,6 +22,19 @@ describe('protection des pointages du Planning en transition interne', () => {
     expect(result.totalSecondesPresumes).toBe(0)
     expect(ancienne.enableAutoClose).toBe(true)
   })
+  it('utilise la période versionnée et le fuseau pour rattacher une entrée avant la bascule', () => {
+    const revision = { type: 'semaine', id: '42' }
+    const ligne = { systeme: 'versionne', horaire: { etat: 'connu', source: 'general', revision }, parametres: { etat: 'connu', source: 'general', bascule: '04:00:00', tolerance_minutes: 0, revision } }
+    const periode = { etat: 'disponible', jours: { '2027-01-05': ligne, '2027-01-06': ligne } }
+    const options = optionsPointagesTransition({ actif: true, lecture: ligne, periode, fuseau: 'UTC', options: ancienne })
+    const badges = [{ id: 'in', check_type: 'in', check_time: '2027-01-06T03:00:00Z' }]
+    expect(resoudrePointagesJournee(badges, '2027-01-05', options).firstIn.id).toBe('in')
+    expect(resoudrePointagesJournee(badges, '2027-01-06', options).firstIn).toBeNull()
+    const incomplete = { etat: 'disponible', jours: { '2027-01-06': ligne } }
+    const sansVeille = optionsPointagesTransition({ actif: true, lecture: ligne, periode: incomplete, fuseau: 'UTC', options: ancienne })
+    expect(() => resoudrePointagesJournee(badges, '2027-01-05', sansVeille)).toThrow('Journée versionnée indisponible')
+    expect(() => optionsPointagesTransition({ actif: true, lecture: { systeme: 'inconnu' }, periode, fuseau: 'UTC', options: ancienne })).toThrow('Journée versionnée indisponible')
+  })
   it('conserve les sorties réellement pointées et leur durée', () => {
     const options = optionsPointagesTransition({ actif: true, lecture: { systeme: 'versionne' }, options: ancienne })
     const sortie = { id: 'out', check_type: 'out', check_time: '2027-01-06T16:00:00Z' }

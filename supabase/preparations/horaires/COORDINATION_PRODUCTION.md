@@ -178,35 +178,35 @@ fuseau et la confiance dans l'horloge doivent être définies.
 Le prototype `20261221190000_semaine_pause_session.sql` prépare en plus la
 lecture de la pause d'une session ouverte, en partant de son pointage d'entrée
 serveur : même après l'heure de bascule, la pause est celle du jour d'entrée.
-Il réutilise la même lecture versionnée que Planning et le calcul. Il rejoue
-les doubles entrées, sorties rapprochées et sessions successives selon le
-moteur d'heures web ; les tests comparent directement les deux pour plusieurs
-séquences. Les deux implémentations restent distinctes et ne couvrent pas
-encore les divergences avec la page Pointages : ceci n'est donc pas une source
-officielle partagée. Exemple reproduit : bascule 04 h, entrée lundi 22 h,
-sortie mardi 05 h puis nouvelle entrée mardi 05 h 30 : Pointages rattache la
-reprise au lundi, mais le calcul la rattache au mardi. Le nouveau prototype
-signale `reprise_ambigue` au lieu de choisir. Autre divergence reproduite :
-une première entrée isolée à 03 h, avec bascule à 04 h, appartient à la veille
-pour le calcul mais au jour civil pour Pointages ; la réponse est désormais
-`appariement_divergent`. L'harmonisation reste à faire avant la mise en service,
-car un changement peut modifier les résultats historiques.
+Il réutilise la même lecture versionnée que Planning et le calcul. La règle
+retenue pour le parcours versionné est celle du calcul : journée de l'entrée
+selon fuseau et bascule ; la sortie ferme cette session ; après une sortie
+réelle, une nouvelle entrée ouvre sa propre session. Les doubles entrées et
+rebonds restent traités selon le moteur du calcul.
 
-Le serveur refuse aussi les sorties orphelines (`paire_incomplete`), toute
-reprise moins de huit heures après une sortie, les estimations, les pointages
-suspects ou simultanés et les historiques insuffisants. S'il existe des
-pointages avant la fenêtre, le prototype accepte uniquement une ancre formée
-des deux derniers badges, entrée puis sortie réelles et uniques, séparées
-d'une durée appariable et précédées d'une période sans badge supérieure aux
-seuils d'appariement et de reprise. La sortie d'ancrage est conservée pour
-refuser une reprise rapprochée au début de la fenêtre. Une entrée orpheline,
-une paire douteuse ou une date de badge nulle restent `historique_incomplet`.
-Cette expérimentation établit un état fermé à partir des seuls enregistrements
-visibles ; elle ne prouve pas que des données supprimées ou non synchronisées
-n'existent pas. Elle nécessite une revue de concurrence, de performances et de
-concordance avec tous les moteurs avant raccordement. Les huit heures
-constituent un seuil conservateur de refus du prototype, pas une règle de paie
-ni une nouvelle bascule. La lecture est aussi indisponible avant ou autour d'une
+Une option explicite `jourTravailVersionne` du moteur de Pointages applique
+localement ce contrat et exige un résolveur daté ; un jour inconnu, une clôture
+ancienne ou un appariement non pris en charge est refusé. Les anciens appels
+restent inchangés. Les tests PGlite couvrent l'entrée isolée à 03 h (veille)
+et une entrée à 22 h, sortie à 05 h puis entrée à 05 h 30 (nouveau jour),
+avec comparaison au SQL et à la lecture versionnée. Cette option n'est pas
+encore appelée par les pages : le chargement des fenêtres, les données mixtes
+et l'affichage des refus restent à raccorder avant utilisation.
+
+Le serveur refuse aussi les sorties orphelines (`paire_incomplete`), les
+estimations, les pointages suspects ou simultanés et les historiques
+insuffisants. S'il existe des pointages avant la fenêtre, le prototype accepte
+uniquement une ancre formée des deux derniers badges, entrée puis sortie
+réelles et uniques, séparées d'une durée appariable et précédées d'une période
+sans badge supérieure aux seuils d'appariement et de huit heures. Ce seuil ne
+sert qu'à vérifier l'ancre, pas à rattacher une nouvelle session à la veille.
+Une entrée orpheline, une paire douteuse ou une date de badge nulle restent
+`historique_incomplet`. Une double entrée qui exigerait une clôture virtuelle
+est désormais refusée (`appariement_incompatible`). Cette expérimentation
+établit un état fermé à partir des seuls enregistrements visibles ; elle ne
+prouve pas que des données supprimées ou non synchronisées n'existent pas.
+Elle nécessite une revue de concurrence, de performances et de concordance
+avec tous les moteurs avant raccordement. La lecture est aussi indisponible avant ou autour d'une
 coupure non résolue. Le serveur ne voit pas la file hors ligne : le client
 devra vérifier qu'elle est synchronisée. Les fonctions salarié / borne restent privées et utilisent
 l'heure du serveur ; il n'y a pas de repli si la date ou le planning est
@@ -225,8 +225,9 @@ cellule Planning, pause pour une session ouverte après la bascule, et heures
 attendues sur la même date. Les tests couvrent aussi les deux côtés de minuit, les deux
 côtés de la bascule, un changement d'heure en Europe/Paris, le refus de sessions
 et les cas inconnus. Ils simulent les sessions et ne remplacent pas une recette réelle.
-Ce nouveau contrat n'est pas celui implémenté par la PR Pointage : ne pas leur
-demander de modifier le client avant arbitrage et publication coordonnée.
+Ce contrat n'est pas encore celui implémenté par la PR Pointage : le client
+Flutter doit être adapté à la règle retenue et à la synchronisation hors ligne,
+puis testé avant toute publication coordonnée.
 
 La PR Pointage #105 reste ouverte ; au commit `dfa2f6a` le contrôle visuel a
 réussi et l'appel salarié vérifie la personne et l'entreprise via le profil du

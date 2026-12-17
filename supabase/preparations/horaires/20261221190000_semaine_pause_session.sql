@@ -12,8 +12,8 @@ returns jsonb language plpgsql stable set search_path=pg_catalog,public as $$
 declare v_limite numeric; v_rebond numeric; v_debut timestamptz; v_precedent timestamptz;
   v_ancre_in jsonb; v_ancre_out jsonb; v_avant_ancre timestamptz; v_in_ancre timestamptz;
   v_entree timestamptz; v_temps_precedent timestamptz; v_diff numeric;
-  v_jour date; v_jour_nouveau date; v_civil_entree date; v_civil date;
-  v_dernier_out timestamptz; v_web boolean; v_pointages boolean;
+  v_jour date; v_jour_nouveau date;
+  v_web boolean;
   v_lecture jsonb; v_tz text; r record;
 begin
   if p_enterprise is null or p_employee is null or p_maintenant is null then raise exception 'Planning indisponible' using errcode='22023'; end if;
@@ -68,9 +68,6 @@ begin
        or (select count(*) from public.attendances a where a.enterprise_id=p_enterprise and a.employee_id=p_employee and a.check_time=v_in_ancre)<>1 then
       return jsonb_build_object('ok',true,'etat','inconnu','raison','historique_incomplet');
     end if;
-    -- Réutiliser la sortie d'ancrage afin de refuser une éventuelle reprise
-    -- rapprochée juste après la limite de lecture.
-    v_dernier_out:=v_precedent;
   end if;
   for r in select a.check_time,a.check_type::text type,a.anomalie,a.is_auto_closed,a.estimation_remplacee_le,
       to_jsonb(a)->>'estimation_source_id' source_estimation
@@ -90,33 +87,18 @@ begin
         return jsonb_build_object('ok',true,'etat','inconnu','raison','jour_indisponible');
       end if;
       v_jour_nouveau:=(v_lecture->>'jour')::date;
-      v_civil:=(r.check_time at time zone v_tz)::date;
       if v_entree is null then
-        -- Pointages affecte une entrée isolée à sa date civile ; le calcul
-        -- peut l'affecter à la veille selon la bascule. Ne pas annoncer une
-        -- journée commune tant que ces parcours divergent.
-        if v_jour_nouveau<>v_civil then
-          return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
-        end if;
-        if v_dernier_out is not null and extract(epoch from r.check_time-v_dernier_out)>=0
-           and extract(epoch from r.check_time-v_dernier_out)<8*3600 then
-          -- Une sortie suivie rapidement d'une entrée peut être une reprise
-          -- de garde ou une nouvelle session. Sans contrat commun, on ne
-          -- devine pas, même lorsque les deux moteurs concordent par hasard.
-          return jsonb_build_object('ok',true,'etat','inconnu','raison','reprise_ambigue');
-        end if;
-        v_entree:=r.check_time; v_jour:=v_jour_nouveau; v_civil_entree:=v_civil;
+        -- Après une sortie réelle, chaque entrée ouvre sa propre session.
+        -- Son jour métier dépend du fuseau et de la bascule versionnée.
+        v_entree:=r.check_time; v_jour:=v_jour_nouveau;
       else
         v_diff:=extract(epoch from r.check_time-v_entree);
         v_web:=v_diff>=0 and v_diff<=v_limite*3600 and
           (v_jour_nouveau=v_jour or (r.check_time at time zone v_tz)::time < time '06:00');
-        v_pointages:=v_diff>=0 and v_diff<=v_limite*3600 and
-          (v_civil=v_civil_entree or (v_civil>v_civil_entree and (r.check_time at time zone v_tz)::time < time '06:00'));
-        if v_web is distinct from v_pointages then
-          return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
-        end if;
         if not v_web then
-          v_entree:=r.check_time; v_jour:=v_jour_nouveau; v_civil_entree:=v_civil;
+          -- Le calcul ancien crée une clôture virtuelle ici ; le parcours
+          -- versionné ne la suppose pas fiable sans grille vérifiée.
+          return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_incompatible');
         end if;
       end if;
     elsif v_entree is not null then
@@ -126,8 +108,7 @@ begin
         -- la clôture virtuellement. Ne pas choisir silencieusement.
         return jsonb_build_object('ok',true,'etat','inconnu','raison','appariement_divergent');
       elsif not (v_diff>=0 and v_diff<v_rebond) then
-        v_dernier_out:=r.check_time;
-        v_entree:=null; v_jour:=null; v_civil_entree:=null;
+        v_entree:=null; v_jour:=null;
       end if;
     else
       -- Une sortie sans entrée connue n'est pas une preuve que la session

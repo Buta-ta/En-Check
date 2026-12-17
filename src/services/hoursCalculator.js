@@ -19,6 +19,7 @@ import {
   minutesDepuisMinuit,
   jourLocal,
   getPartsLocaux,
+  isValidTimezone,
   heureLocaleVersUTC,
 } from '../utils/timezoneUtils'
 import {
@@ -3042,9 +3043,28 @@ function timeToMinutes(t) {
 import { minutesPausesDeductibles } from './pausesService'
 
 export function resoudrePointagesJournee(rawAttendances, selectedDate, options = {}) {
+  // Ce contrat explicite ne s'applique qu'au nouveau parcours : les anciens
+  // appels conservent leurs règles historiques. L'appelant doit fournir les
+  // lectures datées couvrant tous les badges et refuser une source inconnue.
+  const versionne = options.jourTravailVersionne
+  if (versionne && (!isValidTimezone(versionne.fuseau) || typeof versionne.resoudreEntree !== 'function' || options.enableAutoClose)) {
+    throw new Error('Journée versionnée indisponible')
+  }
+  const fuseau = versionne?.fuseau
   const sorted = [...(rawAttendances || [])].sort(
     (a, b) => new Date(a.check_time) - new Date(b.check_time)
   )
+  if (versionne) {
+    let precedent = null
+    for (const a of sorted) {
+      const t = new Date(a?.check_time).getTime()
+      if (!a?.check_time || !Number.isFinite(t) || t === precedent || !['in', 'out'].includes(a.check_type) ||
+          a.anomalie != null || a.is_auto_closed || a.estimation_source_id != null || a.estimation_remplacee_le != null || estLigneHorsCalcul(a)) {
+        throw new Error('Pointages versionnés indisponibles')
+      }
+      precedent = t
+    }
+  }
   //  ⚙️ Même contrat que le moteur SQL : les seuils viennent de la base.
   //  (Arbitrage n°2, faille 1 : la page Pointages ne passait AUCUN seuil ici —
   //  le réglage `appariement_heures = 20` écrit en base n'était jamais lu, et
@@ -3090,8 +3110,8 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
 
   for (const att of sorted) {
     const attTime = new Date(att.check_time)
-    const attDateStr = jourLocal(att.check_time) || att.check_time.split('T')[0]
-    const attMinutes = minutesDepuisMinuit(att.check_time)
+    const attDateStr = jourLocal(att.check_time, fuseau) || att.check_time.split('T')[0]
+    const attMinutes = minutesDepuisMinuit(att.check_time, fuseau)
 
     // ── LIGNE HORS CALCUL (estimation ÉCARTÉE ou REMPLACÉE) ──────────────
     //  Ces lignes restent en base pour l'audit et la mesure d'erreur, mais ce
@@ -3117,7 +3137,8 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
     //  sinon la journée se noue sur un instant qui n'est pas encore arrivé
     //  (cas Hippo 16/10 : entrée 10:57 appariée à une sortie « datée » du 17 →
     //  14h15 de service inventées + 2 fausses alertes).
-    if (attTime.getTime() > maintenantMs + TOLERANCE_FUTUR_MS) {
+    if (attTime.getTime() > maintenantMs + (versionne ? 0 : TOLERANCE_FUTUR_MS)) {
+      if (versionne) throw new Error('Pointages versionnés indisponibles')
       if (attDateStr === selectedDate) {
         attendancesDuJour.push({ ...att, __futur: true })
       }
@@ -3125,12 +3146,22 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
     }
 
     if (att.check_type === 'in') {
+      let jourEntree = attDateStr
+      if (versionne) {
+        const resolution = versionne.resoudreEntree(att.check_time)
+        const dateJour = /^\d{4}-\d{2}-\d{2}$/.test(resolution?.jour || '') ? new Date(`${resolution.jour}T00:00:00Z`) : null
+        if (resolution?.etat !== 'connu' || !dateJour || !Number.isFinite(dateJour.getTime()) || dateJour.toISOString().slice(0, 10) !== resolution.jour) {
+          throw new Error('Journée versionnée indisponible')
+        }
+        jourEntree = resolution.jour
+      }
       if (openIn) {
         const diffHoursFromOpen = (attTime - new Date(openIn.check_time)) / (1000 * 60 * 60)
         const isConsecutiveInSameShift =
           diffHoursFromOpen >= 0 &&
           diffHoursFromOpen <= APPARIEMENT_H &&
-          (attDateStr === openDay || (attDateStr > openDay && attMinutes < 360))
+          (versionne ? (jourEntree === openDay || attMinutes < 360)
+            : (attDateStr === openDay || (attDateStr > openDay && attMinutes < 360)))
 
         if (isConsecutiveInSameShift) {
           lastOpenIn = att
@@ -3139,9 +3170,10 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
           }
           continue
         }
+        if (versionne) throw new Error('Pointages versionnés indisponibles')
       }
 
-      if (!openIn && lastClosedOut && lastClosedDay === selectedDate && attDateStr > selectedDate && attMinutes < 360) {
+      if (!versionne && !openIn && lastClosedOut && lastClosedDay === selectedDate && attDateStr > selectedDate && attMinutes < 360) {
         const diffSinceLastOut = (attTime - new Date(lastClosedOut.check_time)) / (1000 * 60 * 60)
         if (diffSinceLastOut >= 0 && diffSinceLastOut < 8) {
           openIn = att
@@ -3155,13 +3187,13 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
       //  Avant d'écraser une session restée ouverte, on la met de côté pour
       //  SON jour : la règle d'auto-clôture pourra la fermer (sortie manquante)
       //  au lieu de la laisser « en cours » indéfiniment.
-      if (openIn && openDay && openDay !== attDateStr && !sessionsOuvertesAbandonnees.has(openDay)) {
+      if (openIn && openDay && openDay !== jourEntree && !sessionsOuvertesAbandonnees.has(openDay)) {
         sessionsOuvertesAbandonnees.set(openDay, openIn)
       }
 
       openIn = att
       lastOpenIn = att
-      openDay = attDateStr
+      openDay = jourEntree
       if (openDay === selectedDate) {
         attendancesDuJour.push(att)
       }
@@ -3176,7 +3208,7 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         // Anti-rebond QR Code (< 60s) : un OUT enregistré à moins de 60s de l'IN (ex: 06:32:20 -> 06:32:32)
         // est un double scan accidentel. On le conserve dans attendancesDuJour pour l'audit/modal Modifier,
         // mais il ne ferme PAS la session ouverte !
-        if (diffSecondsFromFirst >= 0 && diffSecondsFromFirst < REBOND_S && !att.is_auto_closed && !att.modifie_le) {
+        if (diffSecondsFromFirst >= 0 && diffSecondsFromFirst < REBOND_S && (versionne || (!att.is_auto_closed && !att.modifie_le))) {
           if (openDay === selectedDate) {
             attendancesDuJour.push(att)
             sortiesNonRetenues.push({ id: att.id, check_time: att.check_time, entry_id: openIn.id, ecartSecondes: diffSecondsFromFirst, seuilSecondes: REBOND_S, raison: 'anti_rebond' })
@@ -3187,8 +3219,9 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         //  R1 : tolérance d'appariement normale. R2 (arbitrage n°2) : une sortie
         //  avant 06:00 dans les GARDE_MAX_H après une entrée ouverte est la fin
         //  de la garde de la veille — deux VRAIS badges ne se perdent plus.
-        const matchedIn =
-          diffFromFirst >= 0 && diffFromFirst <= APPARIEMENT_H
+        const matchedIn = versionne
+          ? (diffFromFirst > 0 && diffFromFirst <= APPARIEMENT_H ? openIn : null)
+          : diffFromFirst >= 0 && diffFromFirst <= APPARIEMENT_H
             ? openIn
             : diffFromLast >= 0 && diffFromLast <= APPARIEMENT_H
               ? lastOpenIn
@@ -3225,6 +3258,10 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
           openDay = null
           continue
         } else {
+          // Les moteurs historiques ne réparent pas de la même manière une
+          // sortie trop lointaine. En mode versionné, ne pas afficher un total
+          // prétendument commun avant résolution explicite de ce cas.
+          if (versionne) throw new Error('Pointages versionnés indisponibles')
           //  A4 — NE JAMAIS effacer la session ouverte ici (arbitrage n°2,
           //  faille 4). Avant, ce bloc vidait `openIn` : la journée n'était ni
           //  fermée par le badge ni par l'estimation → « 0 sec » à vie. La
@@ -3238,6 +3275,7 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         }
       }
 
+      if (versionne) throw new Error('Pointages versionnés indisponibles')
       if (lastClosedOut && (attTime - new Date(lastClosedOut.check_time)) / (1000 * 60 * 60) <= 4 && attMinutes < 360) {
         if (lastClosedDay === selectedDate) {
           attendancesDuJour.push(att)
