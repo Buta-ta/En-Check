@@ -1,6 +1,7 @@
 // Adaptateur préparatoire : aucune RPC de ce fichier n'est ouverte ni déployée.
 // L'état inconnu reste explicite : aucune lecture de l'état courant en secours.
 import { semaineVide, validerSemaine } from '../../../src/components/planning/preparation/semaine.js'
+import { revisionValide } from './revisionsTransition.js'
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 function lireDate(s) {
   if (!DATE.test(s || '')) throw new Error('Période indisponible')
@@ -20,8 +21,7 @@ function jourISO(date) { return new Date(`${date}T00:00:00Z`).getUTCDay() || 7 }
 function lireRevision(objet) {
   if (!Object.hasOwn(objet, 'revision')) return {}
   const revision = objet.revision
-  const typeAttendu = objet.source === 'exception' ? 'exception' : objet.source === 'modele' ? 'modele' : 'semaine'
-  if (!revision || revision.type !== typeAttendu || typeof revision.id !== 'string' || !/^[1-9]\d*$/.test(revision.id)) throw new Error('Version indisponible')
+  if (!revisionValide(revision, objet.source)) throw new Error('Version indisponible')
   return { revision: { type: revision.type, id: revision.id } }
 }
 function lireJour(date, horaire) {

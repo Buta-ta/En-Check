@@ -50,6 +50,25 @@ encore comparer la date et les deux identifiants, gérer les modifications entre
 requêtes et synchroniser la file hors ligne avant toute décision. Les écrans et
 clients de production ne font pas encore ce contrôle.
 
+Le contrôleur préparatoire `revisionsTransition.js` compare le périmètre, le
+jour et les deux révisions d'une lecture avant, d'une réponse de pause et d'une
+lecture après. Il rejette les dates invalides, les révisions absentes ou
+modifiées, les réponses de pause inconnues et une file non synchronisée. Deux
+instantanés de file sont exigés ; leur identifiant d'instance et leur compteur
+de génération doivent rester identiques, pour détecter une mutation même si
+la file est ensuite redevenue vide. **Ce compteur et sa monotonie ne sont pas
+encore implémentés dans Flutter.** Même en cas de concordance, le contrôleur
+retourne `session: 'non_verifiee'` : il ne prouve ni le bon appariement, ni
+l'absence de pointages d'un autre appareil, ni le périmètre de la RPC, ni
+l'absence d'une course après la seconde lecture. Ne pas utiliser ce résultat
+comme autorisation de pause ou de pointage.
+
+Un contexte de calcul `etat: 'complet'` indique seulement que ses données sont
+complètes : le champ `revisions` indique `presentes` ou `non_verifiees`, sans
+prétendre que les révisions ont été comparées. `joursSansRevisions` explicite
+les dates anciennes, manquantes ou invalides. Aucun de ces statuts ne rend
+la paie ni l'interface de production utilisables avec les nouveaux horaires.
+
 `contexteCalculTransition.js` assemble les horaires et paramètres datés pour
 les heures attendues et les retards. Il ne fournit un contexte exploitable que
 si tous les jours sont connus et que le moteur reçoit une bascule unique,

@@ -112,6 +112,24 @@ describe('pont de calcul daté avec retards, sans activation en production', () 
     })
     expect(delays).toEqual({ count: 2, total_minutes: 27, ignored_no_schedule: false })
   })
+  it('distingue données complètes et révisions simplement présentes, sans prétendre les avoir comparées', async () => {
+    const { transition, ancienne } = await contexte()
+    const premier = preparerContexteCalculTransition(transition, ancienne, { debut, fin })
+    expect(premier.etat).toBe('complet')
+    expect(premier.revisions).toBe('non_verifiees')
+    expect(premier.joursSansRevisions).toEqual([debut, '2027-01-05', fin])
+    const heures = await lire()
+    transition.jours[debut] = { systeme: 'versionne', horaire: heures.jours[debut], parametres: params() }
+    for (const date of [debut, '2027-01-05', fin]) {
+      transition.jours[date].horaire.revision = { type: transition.jours[date].horaire.source === 'exception' ? 'exception' : 'semaine', id: '1' }
+      transition.jours[date].parametres.revision = { type: 'semaine', id: '2' }
+    }
+    const present = preparerContexteCalculTransition(transition, ancienne, { debut, fin })
+    expect(present.revisions).toBe('presentes')
+    expect(present.joursSansRevisions).toEqual([])
+    transition.jours[fin].parametres.revision.id = 2
+    expect(preparerContexteCalculTransition(transition, ancienne, { debut, fin })).toMatchObject({ revisions: 'non_verifiees', joursSansRevisions: [fin] })
+  })
   it('ne renvoie aucun contexte exploitable pour un jour ou des paramètres inconnus', async () => {
     const { transition, ancienne } = await contexte()
     transition.jours[fin].horaire = { etat: 'inconnu' }

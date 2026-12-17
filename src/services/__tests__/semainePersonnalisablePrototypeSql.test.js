@@ -7,6 +7,7 @@ import { chargerEditeurSemaine, enregistrerSemaine, chargerException, enregistre
 import { chargerSemaineAdmin, chargerTransitionAdmin, chargerTransitionSalarie, chargerTransitionBorne, chargerTransitionsGrille } from '../../../supabase/preparations/horaires/semainesVersions'
 import { analyserParametresPointage } from '../../../supabase/preparations/horaires/parametresCalcul'
 import { preparerContexteCalculTransition } from '../../../supabase/preparations/horaires/contexteCalculTransition'
+import { verifierConcordanceSession } from '../../../supabase/preparations/horaires/revisionsTransition'
 import { __internal } from '../hoursCalculator'
 import { horaireCelluleTransition } from '../../lib/horaireCellulePlanning'
 
@@ -482,7 +483,7 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await db.query("update work_schedules set bascule='04:00',late_tolerance_minutes=15 where id=$1", [modele])
     await activer(); await reprise()
     const nuit = semaine(); nuit[1] = { ...nuit[1], debut: '22:00', fin: '06:00', pause: true, pauseDebut: '23:30', pauseFin: '00:30' }
-    await ecrire(ent,emp,mardi,'jour','personnel',nuit)
+    const exceptionNuit = await ecrire(ent,emp,mardi,'jour','personnel',nuit)
     const mercredi = (await db.query('select ($1::date+1)::text jour', [mardi])).rows[0].jour
     await db.query("insert into attendances values($1,$2,($3::date+time '22:00') at time zone 'UTC','in',null,false)", [ent,emp,mardi])
     const pause = async (personne = emp) => (await db.query("select encheck_semaine_pause_session_interne($1,$2,($3::date+time '05:00') at time zone 'UTC') r", [ent,personne,mercredi])).rows[0].r
@@ -503,13 +504,24 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(cellule.shift.revision).toEqual(pauseLue.revision_horaire)
     expect(contexte.revisionsParJour[mardi]).toEqual({ systeme: 'versionne', horaire: pauseLue.revision_horaire, parametres: pauseLue.revision_parametres })
     expect(pauseLue.revision_horaire).toMatchObject({ type: 'exception', id: expect.stringMatching(/^[1-9]\d*$/) })
+    const instantane = { enterpriseId: ent, employeeId: emp, jour: mardi, lecture: lecture.jours[mardi] }
+    const file = { enLigne: true, etat: 'synchronise', enAttente: 0, instance: 'test', generation: 1 }
+    const controle = { avant: instantane, apres: structuredClone(instantane), pause: pauseLue, fileAvant: file, fileApres: { ...file } }
+    expect(verifierConcordanceSession(controle)).toEqual({ etat: 'revisions_concordantes', session: 'non_verifiee' })
+    expect(verifierConcordanceSession({ ...controle, fileApres: { ...file, generation: 2 } })).toEqual({ etat: 'inconnu', raison: 'synchronisation' })
+    const corrigee = structuredClone(nuit); corrigee[1].pauseDebut = '23:00'
+    await ecrire(ent,emp,mardi,'jour','personnel',corrigee,exceptionNuit.rows[0].id)
+    const nouvelleLecture = await chargerTransitionAdmin(client, { enterpriseId: ent, employeeId: emp, debut: mardi, fin: mardi })
+    expect(verifierConcordanceSession({ ...controle, apres: { ...instantane, lecture: nouvelleLecture.jours[mardi] } })).toEqual({ etat: 'inconnu', raison: 'revision_differente' })
     expect(await pause(autre)).toEqual({ ok: false })
     await db.query("insert into attendances values($1,$2,($3::date+time '23:00') at time zone 'UTC','in',null,false)", [ent,emp,mardi])
     expect(await pause()).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi, source: 'exception', etat: 'prevue' })
     await db.query('delete from attendances')
     expect(await pause()).toEqual({ ok: true, etat: 'inconnu', raison: 'session_indisponible' })
     await db.query("insert into attendances values($1,$2,($3::date+time '21:59') at time zone 'UTC','out',null,false),($1,$2,($3::date+time '22:00') at time zone 'UTC','in',null,false)", [ent,emp,mardi])
-    expect(await pause()).toEqual({ ok: true, etat: 'inconnu', raison: 'paire_incomplete' })
+    const paireIncomplete = await pause()
+    expect(paireIncomplete).toEqual({ ok: true, etat: 'inconnu', raison: 'paire_incomplete' })
+    expect(verifierConcordanceSession({ ...controle, pause: paireIncomplete })).toEqual({ etat: 'inconnu', raison: 'pause_indisponible' })
     await db.query("delete from attendances where check_type='out'")
     await db.query("update attendances set anomalie='suspect' where employee_id=$1", [emp])
     expect(await pause()).toEqual({ ok: true, etat: 'inconnu', raison: 'session_ambigue' })
