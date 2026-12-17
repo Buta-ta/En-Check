@@ -12,6 +12,8 @@ import { jourEntreeTransition } from '../../../supabase/preparations/horaires/jo
 import { __internal } from '../hoursCalculator'
 import { horaireCelluleTransition } from '../../lib/horaireCellulePlanning'
 import { optionsPointagesTransition } from '../../components/planning/preparation/optionsPointagesTransition'
+import { chargerLecturesPointagesTransition, calculerPointagesTransition } from '../../components/planning/preparation/pointagesTransition'
+import { horairePointagesTransition } from '../../components/planning/preparation/horairePointagesTransition'
 
 let db, lundi, mardi, veille
 const ent = '10000000-0000-0000-0000-000000000001'
@@ -540,6 +542,17 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(pauseLue.revision_parametres).toEqual(lecture.jours[mardi].parametres.revision)
     expect(cellule.shift.revision).toEqual(pauseLue.revision_horaire)
     expect(contexte.revisionsParJour[mardi]).toEqual({ systeme: 'versionne', horaire: pauseLue.revision_horaire, parametres: pauseLue.revision_parametres })
+    const clientGrille = { rpc: async (_nom, a) => {
+      const { rows } = await db.query('select encheck_semaine_transition_grille_admin($1,$2,$3,$4) r', [a.p_enterprise,a.p_employees,a.p_debut,a.p_fin])
+      return { data: rows[0].r, error: null }
+    } }
+    const groupe = await chargerLecturesPointagesTransition(clientGrille, { personnes: [{ id: emp, enterprise_id: ent }], debut: mardi, fin: mardi })
+    const horairePage = horairePointagesTransition({ employee: { id: emp, enterprise_id: ent }, date: mardi, lecture: groupe[emp].jours[mardi] })
+    expect(horairePage).toMatchObject({ startTime: cellule.shift.start_time, endTime: cellule.shift.end_time, breakStart: pauseLue.debut, breakEnd: pauseLue.fin })
+    const optionsPage = { referenceNow: `${mercredi}T05:00:00Z`, enableAutoClose: true }
+    const pointagePage = calculerPointagesTransition({ raw: [{ id: 'in', check_type: 'in', check_time: `${mardi}T22:00:00Z` }], date: mardi, periode: groupe[emp], fuseau: 'UTC', options: optionsPage })
+    expect(pointagePage.firstIn.id).toBe('in')
+    expect(pointagePage.lastOut).toBeNull()
     expect(pauseLue.revision_horaire).toMatchObject({ type: 'exception', id: expect.stringMatching(/^[1-9]\d*$/) })
     const instantane = { enterpriseId: ent, employeeId: emp, jour: mardi, fuseau: 'UTC', lecture: lecture.jours[mardi], periode: lecture }
     const file = { enLigne: true, etat: 'synchronise', enAttente: 0, instance: 'test', generation: 1 }

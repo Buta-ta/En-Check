@@ -1,5 +1,56 @@
 # Rapport à l’équipe Pointage — semaine personnalisable
 
+## Consignes à réaliser dans l’app Pointage
+
+**Règle décidée :** chaque session est rattachée au jour de son entrée,
+déterminé par la bascule versionnée et le fuseau de l’entreprise. Sa sortie y
+reste rattachée. Après une sortie réelle, toute nouvelle entrée ouvre une
+nouvelle session et son propre jour est recalculé. Avec une bascule à 04 h :
+entrée mardi 03 h → lundi ; entrée lundi 22 h, sortie mardi 05 h puis entrée
+mardi 05 h 30 → première session lundi, nouvelle session mardi. Ne pas forcer
+04 h : la bascule vient des paramètres datés de l'entreprise/personne.
+
+À faire sur la PR Pointage #105, sans la fusionner ou activer les nouveaux
+lecteurs avant publication coordonnée du contrat serveur :
+
+1. En ligne, pour une session ouverte, lire la pause à partir de l'entrée
+   enregistrée par le serveur, et non du jour civil ni de l'horloge du mobile.
+   Les signatures **provisoires, privées et non déployées** sont
+   `encheck_semaine_pause_session_salarie(p_jeton)` et
+   `encheck_semaine_pause_session_borne(p_jeton,p_employee)` ; le paramètre
+   `p_jeton` de la seconde est le jeton borne. Ne pas les appeler comme si elles
+   étaient déjà publiques. La réponse versionnée connue contient notamment
+   `jour`, `entree`, `revision_horaire` et `revision_parametres` ; les IDs des
+   révisions sont des chaînes, pas des nombres. Le serveur dérive et contrôle
+   le périmètre depuis le jeton.
+2. Distinguer `prevue`, `sans_pause`, `repos`, `inconnu`, module désactivé,
+   session invalide et erreur réseau. Ne pas convertir une erreur ou `inconnu`
+   en absence de pause ni revenir silencieusement à l'ancien horaire après
+   coupure. L'ancien chemin reste réservé aux dates que le serveur indique
+   explicitement comme `ancien` ; l'appel ancien n'est pas atomique avec cet
+   aiguillage et reste à valider avant publication.
+3. Synchroniser la file de pointages avant de demander une pause liée à une
+   session ; avant et après la lecture, contrôler qu'elle est vide, synchronisée,
+   en ligne, et que son identifiant d'instance et sa génération monotone (qui
+   change à chaque mutation, même si la file redevient vide) n'ont pas changé.
+   Sinon afficher « à vérifier », sans déduire une pause. Cette vérification
+   locale ne garantit ni l'absence de badges sur un autre appareil ni l'absence
+   d'une course : le contrat serveur et la stratégie multi-appareils restent à
+   finaliser avant activation.
+4. Clé de cache au minimum par entreprise, salarié, jour et deux révisions ;
+   invalider lors d'une correction de planning ou d'un changement d'identité.
+   Hors ligne, distinguer données vérifiées et indisponibles/périmées ; ne pas
+   effacer une pause ou inventer une durée lorsque la réponse manque.
+5. Tester salarié et borne, entrée avant/après bascule, garde de nuit avec
+   sortie et nouvelle entrée, passage à l'heure d'été/hiver, doublons et rebonds,
+   exception corrigée, repos et sans pause, coupure ancien/versionné, identité
+   et entreprise incorrectes, fichier hors ligne et redémarrage avec ancien cache.
+   Compiler et tester Android et web, puis confronter les résultats à Planning et
+   Pointages web avec de vraies sessions de test autorisées.
+
+Les RPC de session restent privées ; le web en branche utilise aussi un mode de
+recette, pas les routes activées. Rien ici n'autorise une coupure en production.
+
 ## Décision et état vérifié
 
 **La semaine personnalisable n’est pas active.** Le code web préparatoire a été fusionné dans la PR [#677](https://github.com/Buta-ta/En-Check/pull/677), mais ses parcours sont désactivés. Le contrôle Supabase en lecture seule de cette session a trouvé **0 table prototype** parmi les quatre tables semaine / modèle / exception / transition et **0 fonction `encheck_semaine_%`** ; deux entreprises actives ont le module Planning activé. Aucun test d’écriture de cette fonctionnalité n’a été effectué en production.

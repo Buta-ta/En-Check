@@ -24,7 +24,7 @@ import HolidayService from "../services/holidayService";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
 import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
-import { optionsPointagesTransition } from "../components/planning/preparation/optionsPointagesTransition";
+import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
 import ModaleSemaineConnectee from "../components/planning/preparation/ModaleSemaineConnectee";
 import ModaleExceptionConnectee from "../components/planning/preparation/ModaleExceptionConnectee";
 import { grilleTransitionComplete } from "../components/planning/preparation/disponibiliteGrille";
@@ -380,6 +380,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [motifs, setMotifs] = useState(MOTIFS_PAR_DEFAUT);
   // Pointages réellement effectués (table attendances) pour comparer prévu / réalisé
   const [attendances, setAttendances] = useState([]);
+  const [etatBadgesTransition, setEtatBadgesTransition] = useState(null);
+  const sequenceBadgesTransition = useRef(0);
   // Seuils de pointage et grilles horaires par entreprise (même moteur que Pointages)
   const [seuilsByEnterprise, setSeuilsByEnterprise] = useState({});
   const [allSchedules, setAllSchedules] = useState([]);
@@ -647,7 +649,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     }
     const parsedAdmin = JSON.parse(adminData);
     setAdmin(parsedAdmin);
-    loadData(parsedAdmin);
+    if (!semaineVersionneeInterne) loadData(parsedAdmin);
   }, [navigate]);
 
   // LA FENÊTRE RENDUE, calculée à un seul endroit (23/11). Elle vivait au
@@ -675,7 +677,23 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // Les pointages d'une fenêtre, pour une liste d'employés. Deux appelants, une
   // écriture : `loadData`, et la reprise en second plan déclenchée par le canal —
   // qui ne doit surtout pas demander d'autres colonnes que la première.
+  const cleBadgesTransition = JSON.stringify([admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id, selectedEntreprise, fenetreAffichee.cle]);
   const chargerPointages = async (idsEmployes) => {
+    if (semaineVersionneeInterne) {
+      const sequence = ++sequenceBadgesTransition.current;
+      setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'chargement' });
+      try {
+        const badges = await chargerBadgesTransition(supabase, {
+          employeeIds: idsEmployes || [], debut: fenetreAffichee.debutISO, fin: fenetreAffichee.finISO, colonnes: COLONNES_POINTAGES,
+        });
+        if (sequence !== sequenceBadgesTransition.current) throw new Error('Pointages périmés');
+        setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'disponible', badges });
+        return badges;
+      } catch (erreur) {
+        if (sequence === sequenceBadgesTransition.current) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'erreur' });
+        throw erreur;
+      }
+    }
     if (!idsEmployes || idsEmployes.length === 0) return [];
     const { data, error } = await supabase
       .from("attendances")
@@ -703,6 +721,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     // changement d'entreprise, ce qui n'était demandé par personne.
     if (enFond) setRechargement(true);
     else setLoading(true);
+    if (semaineVersionneeInterne) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'chargement' });
     try {
       const isSuperAdmin = adminData.role === "super_admin";
       const enterpriseId = adminData.selectedEnterprise?.id || adminData.enterprise_id;
@@ -714,7 +733,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         .order("name");
       if (!isSuperAdmin && enterpriseId)
         entreprisesQuery = entreprisesQuery.eq("id", enterpriseId);
-      const { data: entreprisesData } = await entreprisesQuery;
+      const { data: entreprisesData, error: entreprisesError } = await entreprisesQuery;
+      if (semaineVersionneeInterne && (entreprisesError || !Array.isArray(entreprisesData))) throw new Error('Entreprises indisponibles');
       setEntreprises(entreprisesData || []);
 
       let planningsQuery = supabase
@@ -732,7 +752,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from("employees")
         .select(
-          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises(name, module_planning)"
+          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises(name, module_planning)",
+          semaineVersionneeInterne ? { count: 'exact' } : undefined
         )
         .eq("is_active", true)
         .order("first_name");
@@ -740,7 +761,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         employeesQuery = employeesQuery.eq("enterprise_id", enterpriseId);
       else if (isSuperAdmin && selectedEntreprise !== "all")
         employeesQuery = employeesQuery.eq("enterprise_id", selectedEntreprise);
-      const { data: employeesData } = await employeesQuery;
+      const { data: employeesData, error: employeesError, count: employeesCount } = await employeesQuery;
+      if (semaineVersionneeInterne && (employeesError || !Array.isArray(employeesData) || employeesCount !== employeesData.length)) throw new Error('Collaborateurs indisponibles');
       setEmployees(employeesData || []);
 
       // Les équipes formées dans Employés → Équipes : ce sont elles que le
@@ -762,6 +784,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
       const employeeIds = (employeesData || []).map((e) => e.id);
       idsPointagesRef.current = employeeIds;
+      idsPointagesScopeRef.current = cleBadgesTransition;
 
       if (employeeIds.length > 0) {
         const { data: esData } = await supabase
@@ -891,6 +914,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         setPausesSupprimees({});
       }
     } catch (error) {
+      if (semaineVersionneeInterne) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'erreur' });
       console.error("Erreur chargement:", error);
       toast.error("Erreur lors du chargement");
     }
@@ -907,6 +931,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     if (admin) loadData(admin);
   }, [selectedEntreprise, fenetreAffichee.cle]);
 
+  // En recette la première lecture attend que l'identité figure dans la clé.
+  useEffect(() => {
+    if (semaineVersionneeInterne && admin) loadData(admin);
+  }, [semaineVersionneeInterne, admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id]);
+
   // ── LE PLANNING EN DIRECT (23/11) ─────────────────────────────
   // « Pourquoi le planning ne montre pas les pointages en temps réel ? » : parce
   // qu'il ne regardait rien. Les « 8h », « oubli de sortie », « en cours » sont
@@ -920,8 +949,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // retour de l'onglet comme au retour du réseau — la cause n°1 des « il faut que
   // je recharge » est là, pas dans les données.
   const idsPointagesRef = useRef([]);
+  const idsPointagesScopeRef = useRef(null);
   const rafraichirPointages = async () => {
-    if (idsPointagesRef.current.length === 0) return;
+    if (idsPointagesRef.current.length === 0 || (semaineVersionneeInterne && idsPointagesScopeRef.current !== cleBadgesTransition)) return;
     setRechargement(true);
     try {
       setAttendances(await chargerPointages(idsPointagesRef.current));
@@ -2454,9 +2484,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // incluse même en vue mois/jour car ses totaux sont toujours calculés.
   const datesTransition = [...new Set([...periodDates, ...weekDays.map(j => j.dateStr)])].sort();
   const personnesTransition = filteredEmployees.filter(isPlanningModuleEnabled);
+  const fenetreTransition = semaineVersionneeInterne ? fenetrePointagesTransition(fenetreAffichee.debutISO, fenetreAffichee.finISO) : null;
   const lecturesTransition = useLecturesTransitionPlanning({
     client: supabase, personnes: personnesTransition,
-    debut: datesTransition[0], fin: datesTransition[datesTransition.length - 1], actif: semaineVersionneeInterne,
+    debut: fenetreTransition?.debutLectures || datesTransition[0], fin: fenetreTransition?.finLectures || datesTransition[datesTransition.length - 1], actif: semaineVersionneeInterne,
   });
   useEffect(() => { setSemaineVersionneeCible(null); }, [selectedEntreprise]);
   useEffect(() => {
@@ -2499,19 +2530,25 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     return map;
   }, [entreprises]);
 
+  // La clé, l'état et les lignes sont publiés ensemble : une lecture en retard
+  // ne peut pas rendre disponible une grille calculée sur d'anciens badges.
+  const attendancesPourCalcul = semaineVersionneeInterne
+    ? (etatBadgesTransition?.cle === cleBadgesTransition && etatBadgesTransition.etat === 'disponible' ? etatBadgesTransition.badges : [])
+    : attendances;
   const attendancesByEmp = useMemo(() => {
     const map = new Map();
-    attendances.forEach((a) => {
+    attendancesPourCalcul.forEach((a) => {
       if (!a?.employee_id) return;
       if (!map.has(a.employee_id)) map.set(a.employee_id, []);
       map.get(a.employee_id).push(a);
     });
     return map;
-  }, [attendances]);
+  }, [attendancesPourCalcul]);
 
   const realAttendanceMap = useMemo(() => {
     const map = new Map();
-    if (attendances.length === 0 || scopedEmployees.length === 0) return map;
+    map.transitionIndisponible = false;
+    if (attendancesPourCalcul.length === 0 || scopedEmployees.length === 0) return map;
 
     scopedEmployees.forEach((emp) => {
       const raw = attendancesByEmp.get(emp.id) || [];
@@ -2519,23 +2556,20 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       periodDates.forEach((date) => {
         let result;
         try {
-          result = resoudrePointagesJournee(raw, date, optionsPointagesTransition({
-            actif: semaineVersionneeInterne,
-            lecture: lecturesTransition.personnes?.[emp.id]?.jours?.[date],
-            options: {
-              enableAutoClose: true,
-              employeeSchedule: employeeScheduleByEmp[emp.id] || null,
-              defaultSchedule: FeatureService.getApplicableSchedule(
-                emp.enterprise_id,
-                date,
-                allSchedules
-              ),
-              enterpriseCfg: enterpriseCfgByEnt[emp.enterprise_id] || {},
-              seuils: seuilsByEnterprise[emp.enterprise_id] || null,
-            },
-          }));
+          if (semaineVersionneeInterne && raw.some(a => a.enterprise_id !== emp.enterprise_id)) throw new Error('Périmètre de pointages indisponible');
+          const options = {
+            enableAutoClose: true,
+            employeeSchedule: employeeScheduleByEmp[emp.id] || null,
+            defaultSchedule: FeatureService.getApplicableSchedule(emp.enterprise_id, date, allSchedules),
+            enterpriseCfg: enterpriseCfgByEnt[emp.enterprise_id] || {},
+            seuils: seuilsByEnterprise[emp.enterprise_id] || null,
+          };
+          result = semaineVersionneeInterne && isPlanningModuleEnabled(emp)
+            ? calculerPointagesTransition({ raw, date, periode: lecturesTransition.personnes?.[emp.id], fuseau: entreprises.find(e => e.id === emp.enterprise_id)?.timezone, options })
+            : resoudrePointagesJournee(raw, date, options);
         } catch (err) {
-          console.warn("Planning · calcul pointage réel", err);
+          if (semaineVersionneeInterne && isPlanningModuleEnabled(emp)) map.transitionIndisponible = true;
+          else console.warn("Planning · calcul pointage réel", err);
           return;
         }
         if (!result || !result.firstIn) return;
@@ -2560,12 +2594,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     });
     return map;
   }, [
-    attendances,
+    attendancesPourCalcul,
     attendancesByEmp,
     scopedEmployees,
     periodDates,
     employeeScheduleByEmp,
     enterpriseCfgByEnt,
+    entreprises,
     seuilsByEnterprise,
     allSchedules,
     semaineVersionneeInterne,
@@ -3368,6 +3403,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       <p role="status">{lecturesTransition.etat === 'chargement' ? 'Lecture du planning…' : 'Planning incomplet ou indisponible. Aucun horaire de remplacement n’a été appliqué.'}</p>
       {lecturesTransition.etat !== 'chargement' && <button type="button" onClick={lecturesTransition.actualiser}>Réessayer</button>}
     </main>;
+    if (etatBadgesTransition?.cle !== cleBadgesTransition || etatBadgesTransition?.etat !== 'disponible' || realAttendanceMap.transitionIndisponible) return <main className="sk-plan-page--postit">
+      <p role="status">{etatBadgesTransition?.etat === 'chargement' ? 'Lecture des pointages…' : 'Pointages incomplets ou indisponibles. Aucun total de remplacement n’a été appliqué.'}</p>
+      {etatBadgesTransition?.etat !== 'chargement' && <button type="button" onClick={() => loadData(admin)}>Réessayer</button>}
+    </main>;
   }
 
   //  Deux scènes à voir : l'écran reste au moins `DUREE_MIN_CHARGEMENT_MS`,
@@ -3555,7 +3594,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       }
     >
       <div className="sk-plan-page sk-plan-page--postit" data-theme={darkMode ? "dark" : "light"}>
-      {semaineVersionneeInterne && <p role="status">Recette interne : la date des pointages peut différer de la journée de l’horaire. Pour les journées versionnées, aucune sortie manquante n’est estimée depuis l’ancien planning.</p>}
+      {semaineVersionneeInterne && <p role="status">Recette interne : les pointages versionnés suivent la journée de leur entrée. Aucune sortie manquante n’est estimée depuis l’ancien planning.</p>}
       {/* ═══ LE BANDEAU DE COMMANDE — UNE FEUILLE ENCADRÉE DE TOILE (22/11/2026) ═══
           Trois choses sont SORTIES du bandeau, à la demande du fondateur :
           · le sélecteur d'entreprise — le périmètre vient du sélecteur global

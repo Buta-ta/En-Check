@@ -28,7 +28,7 @@ erroné sans que l'utilisateur en soit averti.
 | Nouvelle fiche | Un brouillon versionné existe dans le mode interne ; sa sauvegarde suit la création de la personne dans un second appel et les échecs sont signalés. | Tester le parcours complet et la reprise des échecs, décider si une transaction atomique est requise ; traiter les paramètres initialement inconnus et la date minimale parfois trop restrictive. |
 | App Pointage Flutter | PR [#105](https://github.com/Buta-ta/En-Check-App-Pointage/pull/105), commit `dfa2f6a`, ouverte : option versionnée désactivée, contrôle du titulaire salarié, refus de confondre l'absence historique avec une donnée connue. CI `apercu` et `compiler` réussies ; Android et publication PWA ignorés. `main` inspecté précédemment au commit `78d8ca7c5069b1f022237e50cded1c1184a15e48` reste l'état de référence antérieur. | Finaliser le jour métier et le contrat, tester les appareils anciens et les parcours réels salarié/borne avant activation. Aucun changement Flutter n'a été effectué dans ce dépôt. |
 | Cache Pointage | La PR #105 supprime la relecture du cache journalier en ligne, non encore fusionnée ; l'ancien `main` relisait ce cache. | Vérifier les conséquences et définir le comportement hors ligne ; ne pas transformer une absence de données en absence de pause. |
-| Calculs et page Pointages | Les adaptateurs de lectures et heures attendues sont expérimentaux ; les paramètres de bascule et tolérance, les frontières et les autres lecteurs ne sont pas harmonisés. | Relier et vérifier l'ensemble du moteur et des écrans avant toute utilisation opérationnelle ou paie. |
+| Calculs et page Pointages | L'attribution des badges et l'horaire daté sont raccordés aux modes de recette de Planning et Pointages ; les routes restent historiques. Les ponts de calcul, fériés et heures supplémentaires restent expérimentaux. | Traiter la coupure mixte, les pauses réelles et les calculs dépendants, puis vérifier les écrans avant utilisation opérationnelle ou paie. |
 | Base et droits | Le 8 novembre 2026, contrôle en lecture seule : `encheck_pause_prevue` est `SECURITY DEFINER`, exécutable par `anon` et `authenticated` ; aucune fonction `encheck_semaine_%` n'était présente en production. | Revue sécurité, concurrence réelle, sauvegarde et retour arrière, tests de comptes et jetons légitimes, isolation entreprises et plan de retrait de l'ancien accès. Ne pas révoquer l'ancien accès avant migration des clients. |
 | Anciens clients | Une date future ne suffit pas à invalider un cache déjà rempli ni à mettre à jour un appareil ancien. | Organiser l'inventaire / mise à jour ou un mécanisme serveur de compatibilité sûr, puis vérifier explicitement les appareils encore en circulation. |
 | Transferts, nouveaux salariés, modèles | La reprise et les gardes sont des prototypes conservateurs et peuvent bloquer les opérations anciennes ; la création de nouveaux modèles et le transfert historisé ne sont pas finalisés. | Compléter et tester les parcours avant de préparer les migrations définitives. |
@@ -105,8 +105,9 @@ défaut. Les jours fériés sont également refusés, car la majoration fériée
 pas intégrée à ce calcul hebdomadaire. Ce pont est local, séparé des écrans et
 ne valide ni la paie ni les heures supplémentaires journalières.
 
-Ces raccordements restent **expérimentaux et non utilisés par les écrans**. Ils
-ne résolvent pas les paramètres historiques manquants, les périodes plus longues
+Ces ponts de calcul restent **expérimentaux et non utilisés par les écrans** ;
+seul le moteur d'attribution des badges est branché aux modes de recette décrits
+plus bas. Ils ne résolvent pas les paramètres historiques manquants, les périodes plus longues
 que la limite du lecteur, les nuits et fériés en heures supplémentaires, les
 gardes autour de la coupure ni les autres lecteurs/écrans. Ils ne justifient
 aucune activation.
@@ -189,9 +190,12 @@ localement ce contrat et exige un résolveur daté ; un jour inconnu, une clôtu
 ancienne ou un appariement non pris en charge est refusé. Les anciens appels
 restent inchangés. Les tests PGlite couvrent l'entrée isolée à 03 h (veille)
 et une entrée à 22 h, sortie à 05 h puis entrée à 05 h 30 (nouveau jour),
-avec comparaison au SQL et à la lecture versionnée. Cette option n'est pas
-encore appelée par les pages : le chargement des fenêtres, les données mixtes
-et l'affichage des refus restent à raccorder avant utilisation.
+avec comparaison au SQL et à la lecture versionnée. Les pages Planning et
+Pointages appellent maintenant ce moteur **uniquement en mode de recette
+interne**, sans activation de route. Elles chargent une fenêtre élargie et les
+lectures datées correspondantes. Les badges traversant la coupure ou une
+lecture invalide provoquent un refus explicite, pas un total supposé complet.
+Les pages n'utilisent pas encore le contrôleur de concordance de session.
 
 Le serveur refuse aussi les sorties orphelines (`paire_incomplete`), les
 estimations, les pointages suspects ou simultanés et les historiques
@@ -212,13 +216,29 @@ devra vérifier qu'elle est synchronisée. Les fonctions salarié / borne resten
 l'heure du serveur ; il n'y a pas de repli si la date ou le planning est
 inconnu. Aucun contrat nouveau n'est publié.
 
-Dans le mode de recette interne de Planning uniquement, la grille transmet à
-l'affichage des pointages une protection : pour une journée versionnée ou de
-source encore inconnue, il ne fabrique pas de sortie à partir de l'ancien
-horaire. Les badges réels restent affichés, mais leur attribution utilise
-toujours le moteur historique de la page Pointages : cette protection ne
-résout donc pas la divergence de date. Les jours explicitement anciens et le
-mode normal restent inchangés.
+Dans les modes de recette internes de Planning et Pointages, la lecture des
+badges est paginée et élargie autour de la période ; les calculs versionnés
+utilisent les paramètres datés et le fuseau de l'entreprise. Les sessions
+ambigües, badges sur les deux côtés de la coupure, estimations et erreurs de
+lecture restent indisponibles au lieu d'être comptés. Aucune sortie manquante
+n'est fabriquée depuis l'ancien horaire. Les appels pour un jour ancien sans
+badges mixtes conservent le moteur historique. La pagination n'est pas une
+photographie atomique : les modifications concurrentes et les badges hors
+ligne restent à résoudre. Les fenêtres mixtes peuvent aussi être refusées même
+sans badge dans la partie ancienne. Les clés de lecture limitent l'affichage de
+réponses périmées, mais les courses entre chargements complets et reprises en
+arrière-plan des pages restent à tester et sécuriser de bout en bout. Les
+routes normales restent inchangées.
+
+Sur Pointages, l'horaire et la pause prévus viennent de la même lecture que
+Planning. En recette, la page refuse une entreprise dont le module heures
+supplémentaires n'est pas explicitement désactivé : le calcul journalier
+historique n'est pas validé pour les nuits versionnées. La création automatique
+des conflits selon la date civile et les propositions historiques sont aussi
+neutralisées dans ce mode. Les actions de modification, suppression, import,
+partage et export de cette page sont bloquées en recette. Les pauses réellement
+enregistrées et leur date, les totaux fériés, les droits réels et les exports
+restent à valider avant activation.
 
 Un test local fait un parcours préparatoire ciblé : exception de nuit en base,
 cellule Planning, pause pour une session ouverte après la bascule, et heures

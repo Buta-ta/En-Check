@@ -58,6 +58,8 @@ import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
+import { chargerBadgesTransition, chargerLecturesPointagesTransition, calculerPointagesTransition } from '../components/planning/preparation/pointagesTransition'
+import { horairePointagesTransition } from '../components/planning/preparation/horairePointagesTransition'
 import {
   construirePauses,
   estPauseReelleEffectuee,
@@ -120,7 +122,7 @@ const initialState = {
 function reducer(state, action) {
   switch (action.type) {
     case 'SET_POINTAGES':
-      return { ...state, pointages: action.payload, loading: false, error: null, lastSync: new Date() }
+      return { ...state, pointages: action.payload, cleLectureTransition: action.cleTransition ?? null, loading: false, error: null, lastSync: new Date() }
     case 'SET_ENTREPRISES':
       return { ...state, entreprises: action.payload }
     case 'SET_CONFLICTS':
@@ -669,7 +671,9 @@ function shareOnWhatsApp(text, phoneNumber = null) {
 // ═══════════════════════════════════════════════════════════
 // 🎯 COMPOSANT PRINCIPAL
 // ═══════════════════════════════════════════════════════════
-export default function Pointages() {
+// Le parcours versionné reste une recette interne tant que les RPC et les
+// autres clients n'ont pas été publiés ensemble.
+export default function Pointages({ semaineVersionneeInterne = false }) {
   const [admin, setAdmin] = useState(null)
   const [afficherImport, setAfficherImport] = useState(false)   //
   const [inspectedPointage, setInspectedPointage] = useState(null)
@@ -684,10 +688,16 @@ export default function Pointages() {
   const loadingRef = useRef(false)
   const rechargementEnAttente = useRef(false)
   const loadPointagesRef = useRef(null)
+  const bloquerActionRecette = () => {
+    if (!semaineVersionneeInterne) return false
+    toast.error('Action indisponible pendant la recette des horaires versionnés')
+    return true
+  }
 
   // Filtres persistés dans l'URL
   const selectedDate = searchParams.get('date') || jourLocal(new Date()) || new Date().toISOString().split('T')[0]
   const selectedEntrepriseId = searchParams.get('entreprise') || 'all'
+  const cleLectureTransition = `${admin?.id || ''}|${admin?.selectedEnterprise?.id || admin?.enterprise_id || ''}|${selectedEntrepriseId}|${selectedDate}`
 
   // un import doit viser UNE entreprise précise. Quand le
   // filtre est sur « toutes », on retombe sur l'entreprise de l'administrateur.
@@ -746,6 +756,7 @@ export default function Pointages() {
   //  Les NOMS des paramètres sont le contrat avec PostgREST (leçon 404 du
   //  16/10 : `p_action` n'existait pas) ; ne pas les renommer.
   const statuerEstimation = async (ligne, action) => {
+    if (bloquerActionRecette()) return
     const attendanceId = ligne?.id || null
     //  Sortie inventée à la lecture : `virtual-out-<uuid de l'ENTRÉE>` — le
     //  uuid après le préfixe EST le pointage d'entrée (estimation_source_id).
@@ -876,6 +887,11 @@ export default function Pointages() {
     const check = async () => {
       if (!admin) return
       setCheckingPermissions(true)
+      if (semaineVersionneeInterne) {
+        setCanEditPointages(false)
+        setCheckingPermissions(false)
+        return
+      }
       if (admin.role === 'super_admin') {
         setCanEditPointages(true)
         setCheckingPermissions(false)
@@ -891,7 +907,7 @@ export default function Pointages() {
       setCheckingPermissions(false)
     }
     check()
-  }, [admin, selectedEntrepriseId])
+  }, [admin, selectedEntrepriseId, semaineVersionneeInterne])
 
   // Overtime feature check
   useEffect(() => {
@@ -933,7 +949,7 @@ export default function Pointages() {
   // Chargement principal
   useEffect(() => {
     if (admin) loadPointages()
-  }, [admin, selectedDate, selectedEntrepriseId])
+  }, [admin, selectedDate, selectedEntrepriseId, semaineVersionneeInterne])
 
   useEffect(() => {
     loadPointagesRef.current = loadPointages
@@ -1063,11 +1079,15 @@ export default function Pointages() {
 
       let employeesQuery = supabase
         .from('employees')
-        .select('*, enterprises(name, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)')
+        .select(semaineVersionneeInterne
+          ? '*, enterprises(name, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
+          : '*, enterprises(name, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
+          semaineVersionneeInterne ? { count: 'exact' } : undefined)
         .eq('is_active', true)
       if (targetEid !== 'all') employeesQuery = employeesQuery.eq('enterprise_id', targetEid)
-      const { data: employees, error: empError } = await employeesQuery
+      const { data: employees, error: empError, count: employeesCount } = await employeesQuery
       if (empError) throw empError
+      if (semaineVersionneeInterne && (!Array.isArray(employees) || employeesCount !== employees.length)) throw new Error('Collaborateurs indisponibles')
 
       // Fenêtre élargie en heure locale : de la veille (J-1) à 00:00 jusqu'au
       // lendemain (J+1) à 14:00 afin d'identifier les gardes de nuit commencées
@@ -1099,9 +1119,7 @@ export default function Pointages() {
       //    dans l'URL et PostgREST répond 400 (PGRST100 « failed to parse select
       //    parameter »), ce qui vide l'écran de pointages. C'est arrivé en prod le
       //    16/10. Aucun `//` ni `--` ne doit jamais entrer dans une chaîne select.
-      let attQuery = supabase
-        .from('attendances')
-        .select(`
+      const colonnesPointages = `
           id, employee_id, enterprise_id, check_time, check_type,
           method, is_auto_closed, location_lat, location_lng,
           anomalie, estimation_source_id, estimation_validee_le, estimation_remplacee_le,
@@ -1112,14 +1130,22 @@ export default function Pointages() {
           origine, decision_raison, modifie_par_employe,
           suspect, suspect_reason, clock_skew_seconds, device_id,
           pointages_photos (id, photo_url)
-        `)
-        .gte('check_time', queryStartISO)
-        .lte('check_time', queryEndISO)
-        .order('check_time', { ascending: true })
-
-      if (targetEid !== 'all') attQuery = attQuery.eq('enterprise_id', targetEid)
-      const { data: attendances, error: attError } = await attQuery
-      if (attError) throw attError
+        `
+      let attendances
+      if (semaineVersionneeInterne) {
+        attendances = await chargerBadgesTransition(supabase, {
+          employeeIds: (employees || []).map(e => e.id), debut: selectedDate, fin: selectedDate, colonnes: colonnesPointages,
+        })
+      } else {
+        let attQuery = supabase.from('attendances').select(colonnesPointages)
+          .gte('check_time', queryStartISO)
+          .lte('check_time', queryEndISO)
+          .order('check_time', { ascending: true })
+        if (targetEid !== 'all') attQuery = attQuery.eq('enterprise_id', targetEid)
+        const { data, error } = await attQuery
+        if (error) throw error
+        attendances = data
+      }
 
       let absQuery = supabase
         .from('absences').select('*')
@@ -1137,7 +1163,10 @@ export default function Pointages() {
       const attendancesDuJourSeul = (attendances || []).filter(
         a => (jourLocal(a.check_time) || a.check_time.split('T')[0]) === selectedDate
       )
-      await createMissingConflicts(attendancesDuJourSeul, absencesData || [], conflictsData || [])
+      // L'écriture historique des conflits repose sur la date civile. Elle
+      // n'est pas utilisable pour une recette versionnée et reste inchangée
+      // dans le parcours normal.
+      if (!semaineVersionneeInterne) await createMissingConflicts(attendancesDuJourSeul, absencesData || [], conflictsData || [])
 
       const { data: refreshedConflicts } = await conflictsQuery
       dispatch({ type: 'SET_CONFLICTS', payload: refreshedConflicts || [] })
@@ -1157,6 +1186,11 @@ export default function Pointages() {
       //  employé qui n'est plus suivi) faisait croire à un « planning
       //  personnalisé » chez une entreprise qui n'a pas souscrit au module.
       const employeeIdsAffiches = (employees || []).map((e) => e.id).filter(Boolean)
+      const lecturesTransition = semaineVersionneeInterne
+        ? await chargerLecturesPointagesTransition(supabase, {
+          personnes: (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
+        })
+        : null
       let empSchedulesQuery = supabase
         .from('employee_schedules')
         .select('*, work_schedules(*)')
@@ -1175,9 +1209,12 @@ export default function Pointages() {
             p_au: selectedDate,
           })
           .then((res) => res)
-          .catch(() => ({ data: [] })),
-        directPausesQuery.then((res) => res).catch(() => ({ data: [] })),
+          .catch(() => semaineVersionneeInterne ? ({ data: null, error: true }) : ({ data: [] })),
+        directPausesQuery.then((res) => res).catch(() => semaineVersionneeInterne ? ({ data: null, error: true }) : ({ data: [] })),
       ])
+      if (semaineVersionneeInterne && (pausesRpcRes?.error || !Array.isArray(pausesRpcRes?.data) || directPausesRes?.error || !Array.isArray(directPausesRes?.data))) {
+        throw new Error('Pauses indisponibles')
+      }
       const employeeSchedulesMap = {}
       ;(empSchedulesData || []).forEach(es => {
         if (es.employee_id) employeeSchedulesMap[es.employee_id] = es
@@ -1243,6 +1280,7 @@ export default function Pointages() {
         const isHolidayToday = employeeHolidaySet.has(selectedDate)
 
         const rawEmpAttendances = (attendances || []).filter(a => a.employee_id === employee.id)
+        if (semaineVersionneeInterne && rawEmpAttendances.some(a => a.enterprise_id !== employee.enterprise_id)) throw new Error('Périmètre de pointages indisponible')
         const defaultSchedule = FeatureService.getApplicableSchedule(
           employee.enterprise_id,
           selectedDate,
@@ -1252,23 +1290,21 @@ export default function Pointages() {
         //  `null` / `undefined` ne vaut pas « activé », sinon la page affiche
         //  un planning que l'entreprise n'a jamais acheté.
         const planningEnabledOnEnterprise = employee.enterprises?.module_planning === true
+        const periodeTransition = semaineVersionneeInterne && planningEnabledOnEnterprise ? lecturesTransition?.[employee.id] : null
+        const lectureTransition = periodeTransition?.jours?.[selectedDate]
+        const estJourVersionne = lectureTransition?.systeme === 'versionne'
+        // Le moteur journalier historique d'heures supplémentaires ne traite
+        // pas toutes les plages de nuit versionnées. Ne pas afficher ni
+        // exporter un résultat ancien ou un faux zéro en recette.
+        if (estJourVersionne && employee.enterprises?.module_heures_supplementaires !== false) {
+          throw new Error('Heures supplémentaires versionnées indisponibles pour cette entreprise')
+        }
         const enterpriseCfg = {
           autoCloseEnabled: employee.enterprises?.auto_close_enabled === true,
           autoCloseTime: (employee.enterprises?.auto_close_time || '23:59:00').slice(0, 8),
           autoCloseGraceMinutes: Number(employee.enterprises?.auto_close_grace_minutes || 0),
         }
-        const {
-          attendances: empAttendances,
-          validPairs,
-          totalSecondes,
-          totalSecondesPresumes,
-          nuitRattachee,
-          estimationEcartee,
-          sortiesNonRetenues,
-          firstIn,
-          lastOut,
-          pauseDeduitesSecondes,
-        } = resoudrePointagesJournee(rawEmpAttendances, selectedDate, {
+        const optionsPointages = {
           enableAutoClose: true,
           //  Pas de planning transmis au moteur si l'option n'est pas payée :
           //  ni retard, ni heure supplémentaire calculés sur un horaire
@@ -1281,7 +1317,13 @@ export default function Pointages() {
           //  Le temps de pause n'est pas du travail : on le déduit du temps
           //  travaillé, donc des heures supplémentaires et des exports.
           pauses: pausesByEmployee[employee.id] || [],
-        })
+        }
+        const {
+          attendances: empAttendances, validPairs, totalSecondes, totalSecondesPresumes,
+          nuitRattachee, estimationEcartee, sortiesNonRetenues, firstIn, lastOut, pauseDeduitesSecondes,
+        } = semaineVersionneeInterne && planningEnabledOnEnterprise
+          ? calculerPointagesTransition({ raw: rawEmpAttendances, date: selectedDate, periode: periodeTransition, fuseau: employee.enterprises?.timezone, options: optionsPointages })
+          : resoudrePointagesJournee(rawEmpAttendances, selectedDate, optionsPointages)
 
         const employeeAbsence = absencesData?.find(abs => abs.employee_id === employee.id)
         const employeeConflicts = (refreshedConflicts || []).filter(
@@ -1349,7 +1391,9 @@ export default function Pointages() {
         const planningGeneralValide =
           planningEnabledOnEnterprise && Boolean(defaultSchedule?.start_time && defaultSchedule?.end_time)
         let scheduleInfo
-        if (planningPersoValide) {
+        if (estJourVersionne) {
+          scheduleInfo = horairePointagesTransition({ employee, date: selectedDate, lecture: lectureTransition })
+        } else if (planningPersoValide) {
           const hasBreak = empSched.use_custom_hours ? Boolean(empSched.custom_has_break) : Boolean(empSched.work_schedules?.has_break)
           const breakStart = empSched.use_custom_hours ? empSched.custom_break_start : empSched.work_schedules?.break_start
           const breakEnd = empSched.use_custom_hours ? empSched.custom_break_end : empSched.work_schedules?.break_end
@@ -1401,7 +1445,7 @@ export default function Pointages() {
 
         // Règle anti-fraude : aucune heure supplémentaire automatique sur un oubli de dépointage (Auto-Close)
         let overtimeData = null
-        if (hasOvertimeFeature && totalSecondes > 0 && !lastOut?.is_auto_closed) {
+        if (!estJourVersionne && hasOvertimeFeature && totalSecondes > 0 && !lastOut?.is_auto_closed) {
           overtimeData = FeatureService.calculateOvertimeForEmployeeDay({
             totalWorkedSeconds: totalSecondes,
             employeeSchedule: employeeSchedulesMap[employee.id] || null,
@@ -1425,7 +1469,9 @@ export default function Pointages() {
         }
       }) || []
 
-      dispatch({ type: 'SET_POINTAGES', payload: await enrichirPropositions(pointagesData) })
+      // Les propositions historiques ne sont pas calculées avec la nouvelle
+      // grille ; ne pas les mélanger aux journées de recette versionnées.
+      dispatch({ type: 'SET_POINTAGES', payload: semaineVersionneeInterne ? pointagesData : await enrichirPropositions(pointagesData), cleTransition: semaineVersionneeInterne ? cleLectureTransition : null })
     } catch (error) {
       console.error('Erreur chargement pointages:', error)
       dispatch({ type: 'SET_ERROR', payload: error.message || 'Erreur lors du chargement' })
@@ -1613,6 +1659,7 @@ export default function Pointages() {
   }
 
   const handleDeletePhoto = async () => {
+    if (bloquerActionRecette()) return
     if (!state.photoToDelete) return
     dispatch({ type: 'SET_LOADING', payload: true })
     try {
@@ -1644,6 +1691,7 @@ export default function Pointages() {
   }
 
   const handleDelete = async () => {
+    if (bloquerActionRecette()) return
     if (!state.itemToDelete || !isDeleteConfirmed()) return
     dispatch({ type: 'SET_LOADING', payload: true })
     try {
@@ -1663,6 +1711,7 @@ export default function Pointages() {
   }
 
   const handleEditClick = async (empOrPointage) => {
+    if (bloquerActionRecette()) return
     const employeeId =
       typeof empOrPointage === 'object' && empOrPointage !== null
         ? empOrPointage.employee?.id || empOrPointage.id
@@ -1699,9 +1748,10 @@ export default function Pointages() {
   }
 
   // Conflits
-  const canManageConflict = ['admin', 'manager', 'super_admin'].includes(admin?.role)
+  const canManageConflict = !semaineVersionneeInterne && ['admin', 'manager', 'super_admin'].includes(admin?.role)
 
   const resolveConflict = async (action) => {
+    if (bloquerActionRecette()) return
     if (!state.selectedConflict?.conflictData) return
     dispatch({ type: 'SET_RESOLVING_CONFLICT', payload: true })
     try {
@@ -1747,11 +1797,13 @@ export default function Pointages() {
 
   // Partage WhatsApp
   const handleShareEmployee = (pointage) => {
+    if (bloquerActionRecette()) return
     const message = generateWhatsAppMessage(pointage, selectedDate)
     dispatch({ type: 'OPEN_SHARE_MODAL', payload: { type: 'employee', pointage, message } })
   }
 
   const handleShareDailyReport = () => {
+    if (bloquerActionRecette()) return
     const entrepriseName = selectedEntrepriseId !== 'all'
       ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name || ''
       : ''
@@ -1770,6 +1822,7 @@ export default function Pointages() {
 
   // Export CSV
   const exportCSV = () => {
+    if (bloquerActionRecette()) return
     const headers = [
       'Matricule', 'Nom', 'Prénom', 'Poste', 'Entrée', 'Sortie',
       'Temps total', 'Nb sessions', 'Statut', 'Méthode', 'Reco Faciale',
@@ -1842,6 +1895,9 @@ export default function Pointages() {
   // ═══════════════════════════════════════════════════════════
 
   // First-visit illustration only; real requests and errors never wait for the artwork.
+  if (!state.error && semaineVersionneeInterne && (state.loading || state.cleLectureTransition !== cleLectureTransition)) {
+    return <PointagesLoadingScreen darkMode={darkMode} dataReady={false} onIntroDone={minLoadingDone ? undefined : finishLoadingIntro} onSkip={minLoadingDone ? undefined : finishLoadingIntro} />
+  }
   if (!state.error && ((state.loading && !state.pointages.length) || !minLoadingDone)) {
     return <PointagesLoadingScreen darkMode={darkMode} dataReady={!state.loading} onIntroDone={minLoadingDone ? undefined : finishLoadingIntro} onSkip={minLoadingDone ? undefined : finishLoadingIntro} />
   }
@@ -1888,6 +1944,7 @@ export default function Pointages() {
         )}
 
         <main style={styles.main}>
+          {semaineVersionneeInterne && <p role="status">Recette interne en lecture seule : les calculs incomplets sont refusés et aucun export n’est disponible.</p>}
           <PointagesCulturalHero
             voyant={voyantPointages}
             formattedDate={formatDate(selectedDate)}
@@ -1993,7 +2050,7 @@ export default function Pointages() {
             onChangeDate={changeDate}
             onUpdateFilter={updateFilter}
             onExportCSV={exportCSV}
-            onImport={() => setAfficherImport(true)}
+            onImport={() => { if (!bloquerActionRecette()) setAfficherImport(true) }}
             onRefresh={loadPointages}
             onResetFilters={() => {
               setSearchParams(prev => {
@@ -2237,13 +2294,13 @@ export default function Pointages() {
 
         {/* import depuis une pointeuse (fichier USB) */}
         <ImporterPointages
-          open={afficherImport}
+          open={!semaineVersionneeInterne && afficherImport}
           onClose={() => setAfficherImport(false)}
           enterpriseId={entreprisePourImport}
           onImported={() => { loadPointages(); }}
         />
 
-        {state.showModifierModal && (() => {
+        {!semaineVersionneeInterne && state.showModifierModal && (() => {
           const employeeData = state.pointages.find(p => p.employee.id === state.pointageToModify)
           return (
             <ModifierPointage
