@@ -85,6 +85,14 @@ describe('assemblage local transactionnel du moteur de session', () => {
     expect((await db.query("select encheck_semaine_pause_session_salarie('valide') r")).rows[0].r).toEqual({ ok: false })
   })
 
+  it('installe le même assemblage en une commande SQL dynamique atomique', async () => {
+    const candidat = assemblerMigrationSession().replace(/^begin;\s*$/m, '').replace(/^commit;\s*$/m, '')
+    expect(candidat).not.toContain('$encheck_installation$')
+    expect(candidat).not.toContain('$encheck_source$')
+    await db.exec(`do $encheck_installation$ begin execute $encheck_source$${candidat}$encheck_source$; end $encheck_installation$;`)
+    expect((await db.query("select to_regprocedure('public.encheck_semaine_pause_session_identifiee(uuid,uuid,timestamp with time zone)') is not null moteur, encheck_mode_pause_session_prete() pret")).rows[0]).toEqual({ moteur: true, pret: false })
+  })
+
   it('en cas d’erreur, annule toute installation et conserve les enveloppes initiales verrouillées', async () => {
     const sql = assemblerMigrationSession().replace(/commit;\s*$/, 'select 1/0;\ncommit;')
     await expect(db.exec(sql)).rejects.toThrow(/division by zero/i)
