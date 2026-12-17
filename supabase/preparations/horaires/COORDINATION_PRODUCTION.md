@@ -694,3 +694,28 @@ pointages ni la concurrence de plusieurs appareils. 90 tests ciblés, lint cibl�
 et build sont verts après ces changements ; la suite précédente de 152 tests
 précède l'arrêt sur compte exact. La CI du commit `07a7f03` est verte ; le
 correctif de l'ordre juridique marqué `it.fails` reste à réaliser.
+
+### Durcissement partiel du chargeur de paie existant
+
+Le chargeur partagé par génération et recalcul refuse désormais une erreur de
+lecture des salariés, badges ou absences au lieu de substituer des listes vides.
+Ces trois lectures sont paginées avec un compte exact, un ordre stable et des
+contrôles de doublons et d'entreprise ; au-delà de 100 000 lignes, ou si un
+plafond serveur tronque une page, le calcul échoue. Planning, fériés et
+réglages d'heures supplémentaires sont demandés en mode strict pour leurs
+échecs de requête. Une nouvelle génération efface l'ancien aperçu et la demande
+fiscale associée avant de calculer : une erreur ne laisse pas cet ancien aperçu
+publiable comme résultat du nouveau calcul. Ces changements affectent la paie
+historique lors d'un échec de lecture ; ils ne déploient ni n'activent rien.
+
+Ce n'est **pas le raccordement à la paie versionnée** : la pagination est
+limitée aux lignes visibles sous RLS et n'est pas une photographie atomique ;
+les autres sources ne sont pas exhaustivement contrôlées, notamment planning,
+fériés, profils et variables. Le chargeur historique ne lit pas les pauses
+session ; les seuils de pointage gardent leur repli existant, les réglages pays
+peuvent encore comporter des défauts, et ils ne constituent pas un historique
+prouvé. Il n'existe toujours aucune garde transactionnelle à l'envoi contre une
+bascule concurrente. Ces contrôles ne permettent pas d'activer les pilotes :
+la reprise après bascule réelle, la réconciliation des files et appareils, la
+valorisation complète et le contrat serveur restent à construire et valider.
+Le verrou de session reste fermé.

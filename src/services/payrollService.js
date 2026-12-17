@@ -14,6 +14,7 @@ import CurrencyService from './currencyService'
 import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { minutesTravailleesParJour } from './minuteJournee'
+import { lireSourcePaie } from './lectureSourcePaie'
 import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
 //  ⚖️ ROUND 192 — LE TAUX DES HEURES COMPLÉMENTAIRES ENTRE ENFIN DANS LE BULLETIN.
 //  ⚠️ La valorisation vit dans un module pur : elle se prouve sans paie, sans
@@ -801,55 +802,56 @@ class PayrollService {
   static async loadPayrollSourceData(enterpriseId, periodStart, periodEnd) {
     try {
       const [
-        employeesRes,
-        attendancesRes,
-        absencesRes,
+        employees,
+        attendances,
+        absences,
         overtimeSettings,
         schedules,
         holidays,
       ] = await Promise.all([
-        db()
+        lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('employees')
-          .select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type')
+          .select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type', { count: 'exact' })
           .eq('enterprise_id', enterpriseId)
           .eq('is_active', true)
-          .order('last_name'),
+          .order('last_name').order('id') }),
 
-        db()
+        lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('attendances')
-          .select('*')
+          .select('*', { count: 'exact' })
           .eq('enterprise_id', enterpriseId)
           .gte('check_time', `${periodStart}T00:00:00`)
           .lte('check_time', `${periodEnd}T23:59:59`)
-          .order('check_time', { ascending: true }),
+          .order('check_time', { ascending: true }).order('id') }),
 
-        db()
+        lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('absences')
-          .select('*')
+          .select('*', { count: 'exact' })
           .eq('enterprise_id', enterpriseId)
           .lte('start_date', periodEnd)
           .gte('end_date', periodStart)
-          .eq('status', 'approuve'),
+          .eq('status', 'approuve').order('id') }),
 
         //  ⚠️ Round 168 : les réglages effectifs par entreprise, avec le
         //     plancher du pays comme défaut. `getOvertimeSettings` seul
         //     renvoyait le défaut d'usine (25/50) au lieu du taux légal.
         FeatureService.getOvertimeSettingsParEntreprise(
-          [enterpriseId],
+          [enterpriseId], { strict: true },
         ).then(m => m[enterpriseId] || null),
-        FeatureService.loadSchedules(enterpriseId),
-        HolidayService.getHolidaysForRange(enterpriseId, periodStart, periodEnd),
+        FeatureService.loadSchedules(enterpriseId, { strict: true }),
+        HolidayService.getHolidaysForRange(enterpriseId, periodStart, periodEnd, { strict: true }),
       ])
 
       //  ⚖️ ROUND 178 — LE PAYS DE L'ENTREPRISE, POUR QUE LA PAIE LE LISE.
       //  ⚠️ `country_code` est obligatoire depuis la migration
       //     `pays_obligatoire_entreprise` ; s'il manque, on rend `null` et la
       //     paie reste au jour. On ne devine pas un pays.
-      const { data: ent } = await db()
+      const { data: ent, error: entError } = await db()
         .from('enterprises')
         .select('country_code')
         .eq('id', enterpriseId)
         .maybeSingle()
+      if (entError || !ent) throw new Error('Entreprise indisponible pour la paie')
 
       //  ⚖️ LES SEUILS DE POINTAGE, CEUX QUE LA PAGE POINTAGE APPLIQUE DÉJÀ.
       //
@@ -888,9 +890,9 @@ class PayrollService {
       }
 
       return {
-        employees: employeesRes.data || [],
-        attendances: attendancesRes.data || [],
-        absences: absencesRes.data || [],
+        employees,
+        attendances,
+        absences,
         overtimeSettings,
         countryCode: ent?.country_code || null,
         //  Les seuils lus ci-dessus, transmis à la paie. `null` = valeurs par
@@ -903,17 +905,7 @@ class PayrollService {
       }
     } catch (err) {
       console.error('Erreur chargement données source paie:', err)
-      return {
-        employees: [],
-        attendances: [],
-        absences: [],
-        overtimeSettings: FeatureService.getDefaultOvertimeSettings(),
-        countryCode: null, // ⚖️ pays inconnu → la paie reste au jour
-        schedules: [],
-        holidays: [],
-        holidaySet: new Set(),
-        holidayMap: new Map(),
-      }
+      throw new Error('Données source de paie indisponibles. Aucun calcul ne peut être lancé.', { cause: err })
     }
   }
 

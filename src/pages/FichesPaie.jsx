@@ -577,6 +577,10 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     setLoadingPreview(true)
     const sendAutomatically = autoSendAfterCalculation
     const request = ++generationRequest.current
+    // Une nouvelle tentative invalide l'aperçu précédent, même en cas d'échec :
+    // il ne doit pas rester publiable comme résultat de cette tentative.
+    setPreviewRows([])
+    setTaxConfirmation(null)
     try {
       // Charger cumuls annuels
       const year = new Date(periodStart + 'T12:00:00Z').getFullYear()
@@ -632,7 +636,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       if (sendAutomatically && request === generationRequest.current) {
         await deliverRows(rows, { automatic: true, request, payrollSettings: persistedSettings, cumuls: calculatedCumuls || {}, overtime: sourceData.overtimeSettings })
       }
-    } catch (err) { console.error(err); toast.error('Erreur génération preview') }
+    } catch (err) { console.error(err); toast.error('Calcul impossible. Vérifiez les données de paie et réessayez.') }
     finally { calculationLock.current = false; setLoadingPreview(false) }
   }
 
