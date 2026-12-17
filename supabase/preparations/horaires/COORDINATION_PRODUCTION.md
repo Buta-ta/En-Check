@@ -397,3 +397,37 @@ lecture seule, sans modification de données ni activation du prototype :
 Les prototypes SQL restent privés et la semaine personnalisable n'est activée
 pour aucune des deux entreprises. Les données chiffrées ci-dessus sont une
 photographie, à recontrôler au moment du déploiement.
+
+## Contrat de sélection du lecteur Pointage publié
+
+La migration `20261217170550_mode_pause_entreprise_pointage` est installée en
+production. `encheck_mode_pause_salarie(p_jeton)` et
+`encheck_mode_pause_borne(p_jeton)` authentifient le jeton avec les fonctions
+existantes et renvoient `{ok:false}` en cas de refus ou `{ok:true,
+enterprise_id,planning_actif,mode}`. Le client doit comparer l'entreprise à son
+contexte et rejeter les réponses mal formées ou les erreurs. Le jeton borne est
+le jeton de bail ; le client ne fournit pas l'entreprise. Les modes prévus sont
+`historique` et, lors d'une future livraison coordonnée, `session`.
+
+La table d'autorisation est privée, sans ligne et protégée par RLS ; aucun rôle
+client ne peut y lire ni écrire. La fonction interne est privée ; seules les
+deux enveloppes à jeton sont ouvertes à `anon` et `authenticated`. Un verrou
+serveur retourne actuellement toujours `false` : même une ligne autorisée ne
+peut activer le mode session avant une migration ultérieure. Les deux pilotes
+sont donc toujours en mode historique. Aucun module n'a été modifié.
+
+Contrôle production : privilèges et verrou vérifiés, jetons invalides refusés
+sous le rôle `anon`, lecture interne de chaque entreprise pilote confirmée.
+Les vrais jetons salarié/borne et les accès effectifs depuis l'app ne sont pas
+encore testés. Les 66 tests SQL ciblés PGlite passent, dont 8 pour le sélecteur ;
+le test de `session` simule uniquement la levée du verrou en transaction locale.
+L'équipe Pointage a reçu le contrat dans
+[issue #109](https://github.com/Buta-ta/En-Check-App-Pointage/issues/109).
+
+La disponibilité `session` ne doit pas être activée tant que les RPC de session
+ne vérifient pas elles-mêmes l'autorisation par entreprise, que les transitions
+et le retour arrière des sessions en cours ne sont pas définis, et que les
+lecteurs et droits réels n'ont pas été vérifiés. En cas d'erreur de sélection,
+il ne faut pas assimiler cette erreur à une permission de repli historique
+après bascule. La table et ses fonctions ne publient pas encore le contrat final
+de lecture des pauses ni ne règlent l'historisation des pauses anciennes.

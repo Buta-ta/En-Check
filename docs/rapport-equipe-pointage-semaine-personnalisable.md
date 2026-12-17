@@ -226,3 +226,20 @@ Les prototypes de pause distinguent `prevue`, `sans_pause`, `repos`, `inconnu` e
 4. Choisir explicitement l’entreprise et une date future de coupure. Ne basculer qu’après validation de bout en bout ; surveiller les erreurs et pouvoir interrompre la mise en service.
 
 **Limite actuelle :** la reprise prototype active les protections anciennes dès l’insertion du marqueur, même si la coupure est future, et bloque encore des fonctionnalités existantes. Elle ne doit pas être exécutée telle quelle comme mécanisme de déploiement. Le moteur web n’est pas entièrement raccordé et une sauvegarde de nouvelle personne suivie de son planning utilise actuellement deux appels non atomiques.
+
+## Contrat publié : sélection du lecteur par entreprise
+
+La production fournit maintenant `encheck_mode_pause_salarie(p_jeton)` et
+`encheck_mode_pause_borne(p_jeton)` ; l'identité et l'entreprise proviennent du
+jeton validé, jamais d'un identifiant client. Refus : `{ok:false}` ; succès :
+`{ok:true, enterprise_id, planning_actif, mode}`. Le client compare le périmètre
+avec le contexte affiché, traite les valeurs inconnues/erreurs comme
+indisponibles, et ne réutilise pas une autorisation périmée. `planning_actif`
+reste distinct du mode. Le choix est aujourd'hui toujours `historique` ; la
+valeur future `session` nécessite une autre migration coordonnée. En cas
+d'erreur, ne pas déduire un retour historique après une éventuelle bascule.
+
+Rien n'a activé la semaine personnalisable. Les tests avec vrais jetons,
+l'intégration du sélecteur dans l'app, les gardes serveur des futures RPC de
+session et le retour arrière restent à faire. Coordination :
+[Pointage #109](https://github.com/Buta-ta/En-Check-App-Pointage/issues/109).
