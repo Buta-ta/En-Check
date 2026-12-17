@@ -22,8 +22,12 @@ export function preparerContexteCalculTransition(transition, ancienne, periode) 
   }
   const analyse = analyserParametresPointage({ etat: 'disponible', parametresParJour }, periode)
   if (analyse.etat !== 'disponible') return analyse
-  const schedulesParJour = {}
+  const schedulesParJour = {}, revisionsParJour = {}
   for (const [date, plan] of Object.entries(attendus.plansParJour)) {
+    const lecture = transition.jours[date]
+    revisionsParJour[date] = lecture.systeme === 'versionne'
+      ? { systeme: 'versionne', horaire: lecture.horaire?.revision ?? null, parametres: lecture.parametres?.revision ?? null }
+      : { systeme: 'ancien', horaire: null, parametres: null }
     const tolerance = analyse.tolerancesParJour[date] ?? 15
     // Une valeur négative est acceptée par certains schémas historiques, mais
     // sa signification métier n'est pas définie : ne pas l'interpréter ici.
@@ -38,6 +42,7 @@ export function preparerContexteCalculTransition(transition, ancienne, periode) 
   return {
     etat: 'complet',
     plansParJour: attendus.plansParJour,
+    revisionsParJour,
     // L'heure d'arrivée est choisie dans schedulesParJour, jamais ici.
     scheduleResolved: { bascule: analyse.basculeMinutes },
     schedulesParJour,

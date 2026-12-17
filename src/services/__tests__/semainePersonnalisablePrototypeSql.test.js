@@ -88,8 +88,10 @@ describe('prototype isolé de semaine versionnée', () => {
     expect((await resoudre(veille)).etat).toBe('inconnu')
     await ecrire(ent,null,lundi,'semaine','general',semaine())
     await ecrire(ent,emp,lundi,'semaine','herite',null)
-    expect(await resoudre(lundi)).toMatchObject({ etat: 'connu', source: 'general', horaire: { debut: '08:00' } })
-    expect(await resoudre(mardi)).toMatchObject({ etat: 'connu', source: 'general', horaire: { debut: '09:00' } })
+    const generalLundi = await resoudre(lundi), generalMardi = await resoudre(mardi)
+    expect(generalLundi).toMatchObject({ etat: 'connu', source: 'general', horaire: { debut: '08:00' }, revision: { type: 'semaine', id: expect.any(String) } })
+    expect(generalMardi).toMatchObject({ etat: 'connu', source: 'general', horaire: { debut: '09:00' } })
+    expect(generalMardi.revision).toEqual(generalLundi.revision)
     const diff = semaine(); diff[1] = { ...diff[1], debut: '10:00', fin: '19:00' }
     await ecrire(ent,emp,mardi,'jour','personnel',diff)
     expect(await resoudre(mardi)).toMatchObject({ source: 'exception', horaire: { debut: '10:00' } })
@@ -101,7 +103,7 @@ describe('prototype isolé de semaine versionnée', () => {
   it('attribue un modèle versionné et conserve ses versions antérieures', async () => {
     const initial = await db.query('select encheck_modele_semaine_prototype_ecrire($1,$2,$3,$4,null) id', [ent, modele, lundi, semaine()])
     await db.query('select encheck_semaine_prototype_ecrire($1,$2,$3,$4,$5,$6,$7,$8)', [ent,emp,lundi,'semaine','modele',null,null,modele])
-    expect(await resoudre(lundi)).toMatchObject({ source: 'modele', horaire: { debut: '08:00' } })
+    expect(await resoudre(lundi)).toMatchObject({ source: 'modele', horaire: { debut: '08:00' }, revision: { type: 'modele', id: String(initial.rows[0].id) } })
     const change = semaine(); change[1] = { ...change[1], debut: '10:00', fin: '19:00' }
     await db.query('select encheck_modele_semaine_prototype_ecrire($1,$2,$3,$4,$5)', [ent,modele,mardi,change,initial.rows[0].id])
     expect(await resoudre(lundi)).toMatchObject({ horaire: { debut: '08:00' } })
@@ -418,22 +420,22 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(await salarie('salarie-valide', veille)).toEqual({ ok: true, systeme: 'ancien' })
     expect(await borne('borne-valide', emp, veille)).toEqual({ ok: true, systeme: 'ancien' })
     const prevue = { ok: true, systeme: 'versionne', trouvee: true, etat: 'prevue', source: 'general', minutes: 60, debut: '12:00', fin: '13:00' }
-    expect(await salarie('salarie-valide', lundi)).toEqual(prevue)
-    expect(await borne('borne-valide', emp, lundi)).toEqual(prevue)
-    expect(await borne('borne-valide', emp3, mardi)).toEqual({ ok: true, systeme: 'versionne', trouvee: false, etat: 'repos', source: 'personnel' })
+    expect(await salarie('salarie-valide', lundi)).toMatchObject(prevue)
+    expect(await borne('borne-valide', emp, lundi)).toMatchObject(prevue)
+    expect(await borne('borne-valide', emp3, mardi)).toMatchObject({ ok: true, systeme: 'versionne', trouvee: false, etat: 'repos', source: 'personnel' })
     const sans = semaine(); sans[0] = { ...sans[0], pause: false, pauseDebut: null, pauseFin: null }
     await ecrire(ent,emp,lundi,'jour','personnel',sans)
-    expect(await salarie('salarie-valide', lundi)).toEqual({ ok: true, systeme: 'versionne', trouvee: false, etat: 'sans_pause', source: 'exception' })
+    expect(await salarie('salarie-valide', lundi)).toMatchObject({ ok: true, systeme: 'versionne', trouvee: false, etat: 'sans_pause', source: 'exception' })
     const nuit = semaine(); nuit[1] = { ...nuit[1], debut: '22:00', fin: '06:00', pause: true, pauseDebut: '23:30', pauseFin: '00:30' }
     await ecrire(ent,emp,mardi,'jour','personnel',nuit)
-    expect(await borne('borne-valide', emp, mardi)).toEqual({ ok: true, systeme: 'versionne', trouvee: true, etat: 'prevue', source: 'exception', minutes: 60, debut: '23:30', fin: '00:30' })
+    expect(await borne('borne-valide', emp, mardi)).toMatchObject({ ok: true, systeme: 'versionne', trouvee: true, etat: 'prevue', source: 'exception', minutes: 60, debut: '23:30', fin: '00:30' })
     // La RPC lit strictement la date demandée : à 00:30 le jour civil
     // suivant, envoyer mercredi au lieu de mardi donnerait une autre pause.
     const mercredi = (await db.query('select ($1::date + 1)::text j', [mardi])).rows[0].j
-    expect(await borne('borne-valide', emp, mercredi)).toEqual({ ok: true, systeme: 'versionne', trouvee: true, etat: 'prevue', source: 'general', minutes: 60, debut: '12:00', fin: '13:00' })
+    expect(await borne('borne-valide', emp, mercredi)).toMatchObject({ ok: true, systeme: 'versionne', trouvee: true, etat: 'prevue', source: 'general', minutes: 60, debut: '12:00', fin: '13:00' })
     const nouveau = '20000000-0000-0000-0000-000000000006'
     await db.query('insert into employees values($1,$2,true)', [nouveau,ent])
-    expect(await borne('borne-valide', nouveau, lundi)).toEqual({ ok: true, systeme: 'versionne', trouvee: false, etat: 'inconnu' })
+    expect(await borne('borne-valide', nouveau, lundi)).toMatchObject({ ok: true, systeme: 'versionne', trouvee: false, etat: 'inconnu' })
     await db.query('update enterprises set module_planning=false where id=$1', [ent])
     expect(await salarie('salarie-valide', lundi)).toEqual({ ok: true, etat: 'desactive' })
     await db.query('update employees set is_active=false where id=$1', [emp])
@@ -459,9 +461,9 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     const nuit = semaine(); nuit[0] = { ...nuit[0], debut: '22:00', fin: '06:00', pause: true, pauseDebut: '23:30', pauseFin: '00:30' }
     await ecrire(ent,emp,lundi,'jour','personnel',nuit)
     const attendu = { ok: true, systeme: 'versionne', jour: lundi, etat: 'prevue', source: 'exception', trouvee: true, debut: '23:30', fin: '00:30', minutes: 60 }
-    expect(await salarie('salarie-valide', mardi, '00:30')).toEqual(attendu)
-    expect(await borne('borne-valide', emp, mardi, '03:59:59')).toEqual(attendu)
-    expect(await salarie('salarie-valide', mardi, '04:00')).toEqual({ ok: true, systeme: 'versionne', jour: mardi, etat: 'prevue', source: 'general', trouvee: true, debut: '12:00', fin: '13:00', minutes: 60 })
+    expect(await salarie('salarie-valide', mardi, '00:30')).toMatchObject(attendu)
+    expect(await borne('borne-valide', emp, mardi, '03:59:59')).toMatchObject(attendu)
+    expect(await salarie('salarie-valide', mardi, '04:00')).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi, etat: 'prevue', source: 'general', trouvee: true, debut: '12:00', fin: '13:00', minutes: 60 })
     const versionHeritee = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp])).rows[0].id
     await ecrire(ent,emp,mardi,'semaine','personnel',semaine(),versionHeritee)
     expect(await salarie('salarie-valide', mardi, '00:30')).toEqual({ ok: true, etat: 'inconnu', raison: 'parametres' })
@@ -495,6 +497,12 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(__internal.computeExpectedForDay(mardi, contexte.plansParJour[mardi])).toBe(7 * 3600)
     const cellule = horaireCelluleTransition({ employee: { id: emp, enterprise_id: ent }, date: mardi, modeles: [] }, lecture.jours[mardi])
     expect(cellule).toMatchObject({ etat: 'horaire', shift: { start_time: '22:00', end_time: '06:00' } })
+    const pauseLue = await pause()
+    expect(pauseLue.revision_horaire).toEqual(lecture.jours[mardi].horaire.revision)
+    expect(pauseLue.revision_parametres).toEqual(lecture.jours[mardi].parametres.revision)
+    expect(cellule.shift.revision).toEqual(pauseLue.revision_horaire)
+    expect(contexte.revisionsParJour[mardi]).toEqual({ systeme: 'versionne', horaire: pauseLue.revision_horaire, parametres: pauseLue.revision_parametres })
+    expect(pauseLue.revision_horaire).toMatchObject({ type: 'exception', id: expect.stringMatching(/^[1-9]\d*$/) })
     expect(await pause(autre)).toEqual({ ok: false })
     await db.query("insert into attendances values($1,$2,($3::date+time '23:00') at time zone 'UTC','in',null,false)", [ent,emp,mardi])
     expect(await pause()).toMatchObject({ ok: true, systeme: 'versionne', jour: mardi, source: 'exception', etat: 'prevue' })
@@ -737,6 +745,26 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await db.query('delete from employees where id=$1', [ancien])
     expect((await db.query('select count(*)::int n from employee_schedules where employee_id=$1', [ancien])).rows[0].n).toBe(0)
   })
+  it('expose les révisions horaires et paramètres pour détecter une lecture périmée', async () => {
+    await init(); await activer(); await reprise()
+    const horaires = semaine(); horaires[1] = { ...horaires[1], debut: '22:00', fin: '06:00', pause: true, pauseDebut: '23:30', pauseFin: '00:30' }
+    const premiere = await ecrire(ent,emp,mardi,'jour','personnel',horaires)
+    const lire = async () => (await db.query('select encheck_semaine_source_prototype($1,$2,$3) r', [ent,emp,mardi])).rows[0].r
+    const pause = async () => (await db.query('select encheck_semaine_transition_pause_salarie($1,$2) r', ['salarie-valide',mardi])).rows[0].r
+    const avant = await lire(), pauseAvant = await pause()
+    expect(avant.horaire.revision).toEqual({ type: 'exception', id: String(premiere.rows[0].id) })
+    expect(pauseAvant.revision_horaire).toEqual(avant.horaire.revision)
+    expect(pauseAvant.revision_parametres).toEqual(avant.parametres.revision)
+    const corrigee = structuredClone(horaires); corrigee[1].pauseDebut = '23:00'
+    const seconde = await ecrire(ent,emp,mardi,'jour','personnel',corrigee,premiere.rows[0].id)
+    const apres = await lire(), pauseApres = await pause()
+    expect(apres.horaire.revision).toEqual({ type: 'exception', id: String(seconde.rows[0].id) })
+    expect(apres.horaire.revision).not.toEqual(avant.horaire.revision)
+    expect(pauseApres.revision_horaire).toEqual(apres.horaire.revision)
+    expect(pauseApres.revision_parametres).toEqual(avant.parametres.revision)
+    expect(pauseAvant.debut).toBe('23:30')
+    expect(pauseApres.debut).toBe('23:00')
+  })
   it('partage une correction future entre éditeur, lecture de période et pause salarié', async () => {
     await init(); await activer(); await reprise()
     const client = { rpc: async (nom, args) => {
@@ -799,27 +827,27 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     await activer(); await reprise()
     const parametres = async (personne, jour) => (await db.query('select encheck_semaine_prototype_parametres($1,$2,$3) r', [ent,personne,jour])).rows[0].r
     expect(await parametres(emp,veille)).toEqual({ etat: 'inconnu' })
-    expect(await parametres(emp,lundi)).toEqual({ etat: 'connu', source: 'general', bascule: '04:05:30', tolerance_minutes: 15 })
-    expect(await parametres(emp2,lundi)).toEqual({ etat: 'connu', source: 'modele', bascule: '04:05:30', tolerance_minutes: 15 })
-    expect(await parametres(emp3,lundi)).toEqual({ etat: 'connu', source: 'personnel', bascule: '03:00:00', tolerance_minutes: 7 })
+    expect(await parametres(emp,lundi)).toMatchObject({ etat: 'connu', source: 'general', bascule: '04:05:30', tolerance_minutes: 15 })
+    expect(await parametres(emp2,lundi)).toMatchObject({ etat: 'connu', source: 'modele', bascule: '04:05:30', tolerance_minutes: 15 })
+    expect(await parametres(emp3,lundi)).toMatchObject({ etat: 'connu', source: 'personnel', bascule: '03:00:00', tolerance_minutes: 7 })
     const client = { rpc: async (_nom, args) => {
       const { rows } = await db.query('select encheck_semaine_prototype_periode_admin($1,$2,$3,$4) r', [args.p_enterprise,args.p_employee,args.p_debut,args.p_fin])
       return { data: rows[0].r, error: null }
     } }
     const lecture = await chargerSemaineAdmin(client, { enterpriseId: ent, employeeId: emp2, debut: lundi, fin: mardi })
-    expect(lecture.parametresParJour[lundi]).toEqual({ etat: 'connu', source: 'modele', bascule: '04:05:30', tolerance_minutes: 15 })
+    expect(lecture.parametresParJour[lundi]).toMatchObject({ etat: 'connu', source: 'modele', bascule: '04:05:30', tolerance_minutes: 15 })
     expect(analyserParametresPointage(lecture, { debut: lundi, fin: mardi })).toEqual({ etat: 'incompatible', raison: 'precision_bascule', joursIncompatibles: [lundi,mardi] })
     const version = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp3])).rows[0].id
     await ecrire(ent,emp3,mardi,'semaine','personnel',semaine(),version)
     expect(await parametres(emp3,lundi)).toMatchObject({ etat: 'connu', bascule: '03:00:00' })
-    expect(await parametres(emp3,mardi)).toEqual({ etat: 'connu', source: 'personnel', bascule: '03:00:00', tolerance_minutes: 7 })
+    expect(await parametres(emp3,mardi)).toMatchObject({ etat: 'connu', source: 'personnel', bascule: '03:00:00', tolerance_minutes: 7 })
     const versionHeritee = (await db.query('select id from encheck_semaine_prototype where employee_id=$1', [emp])).rows[0].id
     await ecrire(ent,emp,mardi,'semaine','personnel',semaine(),versionHeritee)
     expect(await parametres(emp,lundi)).toMatchObject({ etat: 'connu', source: 'general' })
     expect(await parametres(emp,mardi)).toEqual({ etat: 'inconnu' })
     const versionModele = (await db.query('select id from encheck_modele_semaine_prototype where modele_id=$1', [modele])).rows[0].id
     await db.query('select encheck_modele_semaine_prototype_ecrire($1,$2,$3,$4,$5)', [ent,modele,mardi,semaine(),versionModele])
-    expect(await parametres(emp2,mardi)).toEqual({ etat: 'connu', source: 'modele', bascule: '04:05:30', tolerance_minutes: 15 })
+    expect(await parametres(emp2,mardi)).toMatchObject({ etat: 'connu', source: 'modele', bascule: '04:05:30', tolerance_minutes: 15 })
     const droits = await db.query("select has_function_privilege('anon','encheck_semaine_prototype_parametres(uuid,uuid,date)','execute') a, has_function_privilege('authenticated','encheck_semaine_prototype_parametres(uuid,uuid,date)','execute') b")
     expect(droits.rows[0]).toEqual({ a: false, b: false })
   })

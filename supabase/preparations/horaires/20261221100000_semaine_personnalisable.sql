@@ -206,25 +206,27 @@ revoke all on function public.encheck_exception_prototype_annuler(uuid,uuid,date
 -- Interne uniquement : n'affirme rien pour les jours avant la première version.
 create function public.encheck_semaine_prototype_resoudre(p_enterprise uuid,p_employee uuid,p_jour date)
 returns jsonb language plpgsql stable set search_path=pg_catalog,public as $$
-declare v_jours jsonb; v_mode text; v_ligne jsonb; v_source text; v_modele uuid; v_supprime boolean;
+declare v_jours jsonb; v_mode text; v_ligne jsonb; v_source text; v_modele uuid; v_supprime boolean; v_revision bigint; v_type_revision text;
 begin
   if p_enterprise is null or p_employee is null or p_jour is null then return jsonb_build_object('etat','inconnu'); end if;
-  select jours,supprime into v_jours,v_supprime from public.encheck_exception_prototype where enterprise_id=p_enterprise and employee_id=p_employee and jour=p_jour order by id desc limit 1;
-  if found and not v_supprime then v_source:='exception'; else
-    select mode,jours,modele_id into v_mode,v_jours,v_modele from public.encheck_semaine_prototype where enterprise_id=p_enterprise and employee_id=p_employee and effet_le<=p_jour order by effet_le desc,id desc limit 1;
+  select jours,supprime,id into v_jours,v_supprime,v_revision from public.encheck_exception_prototype where enterprise_id=p_enterprise and employee_id=p_employee and jour=p_jour order by id desc limit 1;
+  if found and not v_supprime then v_source:='exception'; v_type_revision:='exception'; else
+    select mode,jours,modele_id,id into v_mode,v_jours,v_modele,v_revision from public.encheck_semaine_prototype where enterprise_id=p_enterprise and employee_id=p_employee and effet_le<=p_jour order by effet_le desc,id desc limit 1;
     if not found then return jsonb_build_object('etat','inconnu'); end if;
+    v_type_revision:='semaine';
     if v_mode='herite' then
-      select jours into v_jours from public.encheck_semaine_prototype where enterprise_id=p_enterprise and employee_id is null and effet_le<=p_jour order by effet_le desc,id desc limit 1;
+      select jours,id into v_jours,v_revision from public.encheck_semaine_prototype where enterprise_id=p_enterprise and employee_id is null and effet_le<=p_jour order by effet_le desc,id desc limit 1;
       if not found then return jsonb_build_object('etat','inconnu'); end if;
       v_source:='general';
     elsif v_mode='modele' then
-      select jours into v_jours from public.encheck_modele_semaine_prototype where enterprise_id=p_enterprise and modele_id=v_modele and effet_le<=p_jour order by effet_le desc,id desc limit 1;
+      select jours,id into v_jours,v_revision from public.encheck_modele_semaine_prototype where enterprise_id=p_enterprise and modele_id=v_modele and effet_le<=p_jour order by effet_le desc,id desc limit 1;
       if not found then return jsonb_build_object('etat','inconnu'); end if;
-      v_source:='modele';
+      v_source:='modele'; v_type_revision:='modele';
     else v_source:='personnel'; end if;
   end if;
   select value into v_ligne from jsonb_array_elements(v_jours) where (value->>'jour')::integer=extract(isodow from p_jour)::integer;
-  return jsonb_build_object('etat',case when (v_ligne->>'actif')::boolean then 'connu' else 'repos' end,'source',v_source,'horaire',v_ligne);
+  return jsonb_build_object('etat',case when (v_ligne->>'actif')::boolean then 'connu' else 'repos' end,'source',v_source,'horaire',v_ligne,
+    'revision',jsonb_build_object('type',v_type_revision,'id',v_revision::text));
 end $$;
 revoke all on function public.encheck_semaine_prototype_resoudre(uuid,uuid,date) from public, anon, authenticated;
 
@@ -233,25 +235,27 @@ revoke all on function public.encheck_semaine_prototype_resoudre(uuid,uuid,date)
 -- Aucune valeur courante ni valeur par défaut n'est inventée en cas de trou.
 create function public.encheck_semaine_prototype_parametres(p_enterprise uuid,p_employee uuid,p_jour date)
 returns jsonb language plpgsql stable set search_path=pg_catalog,public as $$
-declare v_mode text; v_modele uuid; v_connus boolean; v_bascule time; v_tolerance integer; v_source text;
+declare v_mode text; v_modele uuid; v_connus boolean; v_bascule time; v_tolerance integer; v_source text; v_revision bigint; v_type_revision text;
 begin
   if p_enterprise is null or p_employee is null or p_jour is null then return jsonb_build_object('etat','inconnu'); end if;
-  select mode,modele_id,parametres_connus,bascule,tolerance_minutes into v_mode,v_modele,v_connus,v_bascule,v_tolerance
+  select mode,modele_id,parametres_connus,bascule,tolerance_minutes,id into v_mode,v_modele,v_connus,v_bascule,v_tolerance,v_revision
     from public.encheck_semaine_prototype where enterprise_id=p_enterprise and employee_id=p_employee and effet_le<=p_jour order by effet_le desc,id desc limit 1;
   if not found then return jsonb_build_object('etat','inconnu'); end if;
+  v_type_revision:='semaine';
   if v_mode='herite' then
-    select parametres_connus,bascule,tolerance_minutes into v_connus,v_bascule,v_tolerance
+    select parametres_connus,bascule,tolerance_minutes,id into v_connus,v_bascule,v_tolerance,v_revision
       from public.encheck_semaine_prototype where enterprise_id=p_enterprise and employee_id is null and effet_le<=p_jour order by effet_le desc,id desc limit 1;
     if not found then return jsonb_build_object('etat','inconnu'); end if;
     v_source:='general';
   elsif v_mode='modele' then
-    select parametres_connus,bascule,tolerance_minutes into v_connus,v_bascule,v_tolerance
+    select parametres_connus,bascule,tolerance_minutes,id into v_connus,v_bascule,v_tolerance,v_revision
       from public.encheck_modele_semaine_prototype where enterprise_id=p_enterprise and modele_id=v_modele and effet_le<=p_jour order by effet_le desc,id desc limit 1;
     if not found then return jsonb_build_object('etat','inconnu'); end if;
-    v_source:='modele';
+    v_source:='modele'; v_type_revision:='modele';
   else v_source:='personnel'; end if;
   if not v_connus then return jsonb_build_object('etat','inconnu'); end if;
-  return jsonb_build_object('etat','connu','source',v_source,'bascule',v_bascule,'tolerance_minutes',v_tolerance);
+  return jsonb_build_object('etat','connu','source',v_source,'bascule',v_bascule,'tolerance_minutes',v_tolerance,
+    'revision',jsonb_build_object('type',v_type_revision,'id',v_revision::text));
 end $$;
 revoke all on function public.encheck_semaine_prototype_parametres(uuid,uuid,date) from public, anon, authenticated;
 commit;

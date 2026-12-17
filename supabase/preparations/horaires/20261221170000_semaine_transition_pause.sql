@@ -27,7 +27,9 @@ begin
     raise exception 'Planning indisponible' using errcode='22023';
   end if;
   v_pause:=public.encheck_semaine_prototype_pause_depuis(v_lecture->'horaire');
-  return jsonb_build_object('ok',true,'systeme','versionne','trouvee',v_pause->>'etat'='prevue') || v_pause;
+  return jsonb_build_object('ok',true,'systeme','versionne','trouvee',v_pause->>'etat'='prevue',
+    'revision_horaire',v_lecture#>'{horaire,revision}',
+    'revision_parametres',v_lecture#>'{parametres,revision}') || v_pause;
 end $$;
 revoke all on function public.encheck_semaine_transition_pause_depuis(jsonb) from public, anon, authenticated;
 

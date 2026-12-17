@@ -35,6 +35,21 @@ erroné sans que l'utilisateur en soit averti.
 
 ## Calcul web : avancement local
 
+Les lectures SQL préparatoires transmettent désormais la révision de la ligne
+qui fournit l'horaire et celle qui fournit les paramètres : `{type, id}` avec
+un identifiant bigint encodé en texte. La pause de transition reprend les deux
+révisions ; l'adaptateur de Planning et le contexte de calcul les conservent.
+Une exception peut donc avoir une révision d'horaire différente de celle des
+paramètres. Un test PGlite compare ces valeurs entre Planning, pause et calcul,
+puis vérifie qu'une correction d'exception change l'identifiant de l'horaire.
+
+Ces identifiants permettent de **détecter** des lectures différentes ; ils ne
+rendent pas plusieurs appels atomiques et ne figent pas la version au moment du
+badge. Une lecture historique sans révision reste non vérifiée. Le client doit
+encore comparer la date et les deux identifiants, gérer les modifications entre
+requêtes et synchroniser la file hors ligne avant toute décision. Les écrans et
+clients de production ne font pas encore ce contrôle.
+
 `contexteCalculTransition.js` assemble les horaires et paramètres datés pour
 les heures attendues et les retards. Il ne fournit un contexte exploitable que
 si tous les jours sont connus et que le moteur reçoit une bascule unique,

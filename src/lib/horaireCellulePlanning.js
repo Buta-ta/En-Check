@@ -50,7 +50,7 @@ export function horaireCelluleTransition(args, lecture) {
   const h = lecture.horaire
   if (h?.etat === 'inconnu') return { etat: 'inconnu' }
   if (!['general', 'modele', 'personnel', 'exception'].includes(h?.source)) return { etat: 'indisponible' }
-  if (h.etat === 'repos') return { etat: 'repos', source: h.source }
+  if (h.etat === 'repos') return { etat: 'repos', source: h.source, ...(h.revision ? { revision: h.revision } : {}) }
   if (h.etat !== 'connu') return { etat: 'indisponible' }
   const date = args?.date
   const d = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null
@@ -67,6 +67,6 @@ export function horaireCelluleTransition(args, lecture) {
     break_start: p.has_break ? p.break_start : null, break_end: p.has_break ? p.break_end : null,
     variant: source === 'default' ? 'standard' : nuit ? 'nuit' : p.start_time >= '13:00' ? 'garde' : 'standard',
     name: h.source === 'exception' ? 'Exception du jour' : source === 'default' ? 'Planning général' : source === 'assigned_schedule' ? 'Modèle entreprise' : 'Horaire personnalisé',
-    source, color: args.teinte, versionne: true,
+    source, color: args.teinte, versionne: true, ...(h.revision ? { revision: h.revision } : {}),
   } }
 }

@@ -30,6 +30,18 @@ describe('adaptateur préparatoire des semaines versionnées', () => {
       await expect(chargerSemaineAdmin(client(incorrect), { enterpriseId: 'e', employeeId: 'p', debut, fin })).rejects.toThrow('Paramètres indisponibles')
     }
   })
+  it('préserve les identifiants de version en texte et refuse les versions mal formées', async () => {
+    const avecRevision = structuredClone(r)
+    avecRevision.jours[0].horaire.revision = { type: 'semaine', id: '9007199254740993' }
+    avecRevision.jours[0].parametres.revision = { type: 'semaine', id: '9007199254740993' }
+    const lecture = await chargerSemaineAdmin(client(avecRevision), { enterpriseId: 'e', employeeId: 'p', debut, fin })
+    expect(lecture.jours[debut].revision).toEqual({ type: 'semaine', id: '9007199254740993' })
+    expect(lecture.parametresParJour[debut].revision).toEqual(lecture.jours[debut].revision)
+    for (const revision of [{ type: 'modele', id: '1' }, { type: 'semaine', id: 1 }, { type: 'semaine', id: '0' }, null]) {
+      const incorrect = structuredClone(avecRevision); incorrect.jours[0].horaire.revision = revision
+      await expect(chargerSemaineAdmin(client(incorrect), { enterpriseId: 'e', employeeId: 'p', debut, fin })).rejects.toThrow('Version indisponible')
+    }
+  })
   it('ne retourne jamais un jeton présent dans une erreur du fournisseur', async () => {
     const jeton = 'jeton-sensible'; const c = { rpc: vi.fn(async () => { throw new Error(jeton) }) }
     await expect(chargerSemaineSalarie(c, { jeton, debut, fin })).rejects.toThrow(/^Planning indisponible$/)
