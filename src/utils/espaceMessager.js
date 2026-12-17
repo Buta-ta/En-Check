@@ -1,10 +1,12 @@
 // Read-only geometry. Never resize, pad, restyle or move the host or its content.
-export function trouverEspaceMessager(bounds, obstacles) {
+export function trouverEspaceMessager(bounds, obstacles, { avecTexte = true, compact = false } = {}) {
   const gap = 5
   const blocks = obstacles.filter(b => b.width > 0 && b.height > 0)
     .map(b => ({ left: b.left - gap, top: b.top - gap, right: b.right + gap, bottom: b.bottom + gap }))
   const sizes = [
-    { width: 220, height: 80, texte: true },
+    ...(avecTexte ? (compact
+      ? [{ width: 232, height: 44, texte: true }]
+      : [{ width: 252, height: 64, texte: true }, { width: 232, height: 44, texte: true }]) : []),
     { width: 88, height: 64, texte: false },
     { width: 72, height: 52, texte: false },
     { width: 64, height: 44, texte: false },
@@ -22,7 +24,7 @@ export function trouverEspaceMessager(bounds, obstacles) {
   return null
 }
 
-export function mesurerEspaceMessager(host) {
+export function mesurerEspaceMessager(host, options) {
   const rect = host.getBoundingClientRect()
   const style = getComputedStyle(host)
   // Do not establish a positioning context: if one does not already exist,
@@ -67,7 +69,7 @@ export function mesurerEspaceMessager(host) {
     const es = getComputedStyle(element)
     if (es.visibility !== 'hidden' && es.display !== 'none') obstacles.push(element.getBoundingClientRect())
   }
-  const space = trouverEspaceMessager(bounds, obstacles)
+  const space = trouverEspaceMessager(bounds, obstacles, options)
   if (!space) return null
   const sx = host.offsetWidth ? rect.width / host.offsetWidth : 1
   const sy = host.offsetHeight ? rect.height / host.offsetHeight : 1

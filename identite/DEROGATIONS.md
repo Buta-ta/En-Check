@@ -49,6 +49,14 @@ Règles :
 
 | DÉR-16 | — | Messager des en-têtes Heures supplémentaires, Pointages, Retards, Absences et Planning | Illustration éditoriale articulée et séquence de 7,6 s hors mouvement standard ; C1/C9/C10 globaux encore non conformes | Personnage et animation montrés puis validés explicitement ; le fondateur valide la recette et autorise le déploiement. Exception limitée au mode personnel personnage, aucune modification des cadres, réduction du mouvement prioritaire, captures et mesures dans `docs/captures/messager-cadres/` | 15/10/2026 | Nouvelle décision du fondateur ou rétro de ces cinq en-têtes |
 
+Complément DÉR-16 (15/10/2026) : le fondateur demande des textes précis liés
+aux notifications réelles, un affichage plus compact dans Retards, puis au clic
+le retrait de la lettre et un salut. Réaction de 1,8 s limitée au personnage,
+bouton clavier avec focus visible, sans lecture automatique ni ouverture de
+panneau. Aucun changement de cadres. Captures clair/sombre et limites :
+`docs/captures/messager-salut/`. Contrôle global C1/C9/C10 toujours non conforme.
+
+
 ## Dérogations levées
 
 | N° | Ancien n° | Écran | Levée le | Remarques |
@@ -60,3 +68,10 @@ Règles :
 ```
 | DÉR-0x | (ancien D-0xx) | route + fichier | l'écart, en une phrase, avec les valeurs | pourquoi, en une phrase | dd/mm/yyyy | l'événement qui la lève |
 ```
+
+
+Complément DÉR-16 — 15/10/2026 : après rejet du texte brut, le fondateur
+choisit la maquette A « Mini-fiche courrier » parmi deux rendus. Illustration
+accompagnée d'une petite fiche ivoire à enveloppe et double feutre terre.
+Contours, couleurs et rayons par jetons ; ombres dures contenues dans le calque,
+aucun changement au cadre hôte. Captures : `docs/captures/messager-courrier/`.

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DUREE_MESSAGER, poserMessager, reserverSequence } from '../animerMessager'
+import { DUREE_MESSAGER, poserMessager, reserverSequence, poserSalut, DUREE_SALUT } from '../animerMessager'
 
 function scene() {
   const noms = ['corps', 'jambe-gauche', 'jambe-droite', 'bras-gauche', 'bras-droit', 'avant-bras', 'enveloppe', 'rabat', 'lettre', 'fermeture']
   const pieces = Object.fromEntries(noms.map(nom => [nom, { dataset: { piece: nom }, style: {}, setAttribute(cle, valeur) { this[cle] = valeur } }]))
-  return { pieces, querySelectorAll: () => Object.values(pieces) }
+  return { pieces, querySelector: selector => pieces[selector.match(/"(.*?)"/)[1]], querySelectorAll: () => Object.values(pieces) }
 }
 describe('séquence finie du messager', () => {
   it('marche, lève le bras, ouvre la lettre et garde la pose finale', () => {
@@ -29,4 +29,16 @@ describe('séquence finie du messager', () => {
     expect(reserverSequence('compte-a/entreprise-b/test-notification')).toBe(true)
     expect(reserverSequence('')).toBe(false)
   })
+})
+
+it('le salut cache la lettre, agite le bras puis revient au repos sans boucle', () => {
+ const svg = scene()
+ poserSalut(svg, 400)
+ expect(svg.pieces.enveloppe.style.opacity).toBe('0')
+ const bras = svg.pieces['avant-bras'].transform
+ poserSalut(svg, 600)
+ expect(svg.pieces['avant-bras'].transform).not.toBe(bras)
+ poserSalut(svg, DUREE_SALUT)
+ expect(svg.pieces['avant-bras'].transform).toBe('rotate(0 519 505)')
+ expect(svg.pieces.enveloppe.style.opacity).toBe('0')
 })

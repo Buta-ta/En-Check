@@ -11,7 +11,7 @@ let host, root, donnees, erreurs
 const admin = { id: 'u', role: 'admin', enterprise_id: 'a' }
 function Vue({ domaine = 'absences', entreprise = 'a', autorise = true }) {
   const voyant = useVoyantCloche(admin, entreprise, domaine, autorise)
-  return <output>{voyant.etat}/{voyant.clignote ? 'anime' : 'fixe'}</output>
+  return <output data-message={voyant.message || ''}>{voyant.etat}/{voyant.clignote ? 'anime' : 'fixe'}</output>
 }
 function requete(table) {
   const q = { then: resolve => Promise.resolve({ data: donnees[table] || [], error: erreurs[table] ? { message: 'échec' } : null }).then(resolve) }
@@ -34,14 +34,17 @@ describe('voyants de la cloche', () => {
   it('congé non lu rouge puis vert après lecture inter-onglets', async () => {
     donnees.absences = [{ id: '1', created_at: '2026-12-08', employees: {} }]
     await rendre({ domaine: 'absences' }); expect(host.textContent).toBe('rouge/anime')
+    expect(host.querySelector('output').dataset.message).toBe('Une demande d’absence attend votre réponse.')
     const jour = new Date().toISOString().split('T')[0]
     localStorage.setItem('notif_read_u', JSON.stringify({ [`conges_pending_${jour}_1`]: Date.now() }))
     await act(async () => window.dispatchEvent(new StorageEvent('storage', { key: 'notif_read_u' })))
     expect(host.textContent).toBe('vert/anime')
+    expect(host.querySelector('output').dataset.message).toBe('')
   })
   it('demande planning non lue rouge sans allumer Absences', async () => {
     donnees.schedule_change_requests = [{ id: 'p1', employee_id: null, created_at: '2026-12-08' }]
     await rendre({ domaine: 'planning' }); expect(host.textContent).toBe('rouge/anime')
+    expect(host.querySelector('output').dataset.message).toBe('Une demande de modification est à consulter.')
     await rendre({ domaine: 'absences' }); expect(host.textContent).toBe('vert/anime')
   })
   it.each([['absences', 'absences'], ['planning', 'schedule_change_requests']])('%s neutre sur erreur de sa source', async (domaine, table) => {
@@ -58,6 +61,7 @@ describe('voyants de la cloche', () => {
   it('une ligne agrégée contenant un retard non lu allume Retards et sa lecture l’éteint', async () => {
     rpc.mockImplementation(async nom => ({ data: nom === 'encheck_alertes_lister' ? [{ id: 'r1', type: 'retard', gravite: 'attention' }, { id: 'h1', type: 'hors_zone', gravite: 'attention' }] : nom === 'encheck_custom_role_id' ? null : true, error: null }))
     await rendre({ domaine: 'retards' }); expect(host.textContent).toBe('rouge/anime')
+    expect(host.querySelector('output').dataset.message).toBe('Un nouveau retard a été signalé.')
     localStorage.setItem('notif_read_u', JSON.stringify({ alertes_grp_attention_h1_r1: Date.now() }))
     await act(async () => window.dispatchEvent(new StorageEvent('storage', { key: 'notif_read_u' })))
     expect(host.textContent).toBe('vert/anime')

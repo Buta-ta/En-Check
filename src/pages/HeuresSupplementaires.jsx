@@ -1,3 +1,4 @@
+import { messageMessager } from '../utils/messageMessager'
 import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import { OvertimeLoadingScreen } from '../components/OvertimeExperience'
 // ═══════════════════════════════════════════════════════════
@@ -1365,6 +1366,7 @@ export default function HeuresSupplementaires() {
         notificationsDisponibles={pointagesDisponibles}
         clignotement={clignotementVoyants}
         modeSignal={modeSignal}
+        messageSignal={pointagesDisponibles === true ? messageMessager(notificationsVoyant, 'heures') : null}
         cleSignal={JSON.stringify([admin?.id, entrepriseActiveId, 'heures', notificationsVoyant.filter(n => !n.read && notificationPointageOuHeures(n)).map(n => n.key).sort()])}
       />
       <AssistantSearchSlot />
