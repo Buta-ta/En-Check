@@ -2,13 +2,16 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Mail } from 'lucide-react'
 import { mesurerEspaceMessager } from '../utils/espaceMessager'
+import { cleFicheMessager, ficheMessagerConsultee, masquerFicheMessager } from '../utils/ficheMessagerConsultee'
 import './MessagerNotification.css'
 const Personnage = lazy(() => import('./MessagerPersonnage').catch(() => ({ default: () => null })))
 
 // This marker is absolutely positioned and has no layout dimensions. The
 // portal uses an ALREADY positioned paper surface, never the woven border.
-export default function MessagerNotification({ cleSignal, surface, message, domaine }) {
+export default function MessagerNotification({ cleSignal, surface, message, domaine, onConsulter, cible }) {
   const [salutation, setSalutation] = useState(0)
+  const cleFiche = cleFicheMessager(cleSignal, cible)
+  const [ficheMasquee, setFicheMasquee] = useState(() => ficheMessagerConsultee(cleFiche))
   const marqueur = useRef(null)
   const [placement, setPlacement] = useState(null)
   useEffect(() => {
@@ -50,10 +53,22 @@ export default function MessagerNotification({ cleSignal, surface, message, doma
         <button type="button" className="messager-notification-dessin" aria-label="Saluer le messager" onClick={() => setSalutation(n => n + 1)}>
           <Suspense fallback={null}><Personnage cleSignal={cleSignal} salutation={salutation} /></Suspense>
         </button>
-        {placement.texte && message && <span className="messager-notification-texte">
+        {placement.texte && message && !ficheMasquee && <button
+          type="button"
+          className="messager-notification-texte"
+          aria-label={`Consulter : ${message}`}
+          onClick={() => {
+            if (!onConsulter || !cible) return
+            // Remember before changing page: the destination can mount its own
+            // messenger synchronously. This is NOT a read acknowledgement.
+            masquerFicheMessager(cleFiche)
+            onConsulter(cible)
+            setFicheMasquee(true)
+          }}
+        >
           <span className="messager-notification-surtitre"><Mail size={9} aria-hidden="true" />À consulter</span>
           <span className="messager-notification-corps">{message}</span>
-        </span>}
+        </button>}
       </div>, placement.host)}
   </>
 }

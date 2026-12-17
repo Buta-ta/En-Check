@@ -59,6 +59,8 @@ export default function EnTeteBento({
   modeSignal = 'cadre',
   cleSignal,
   messageSignal,
+  cibleSignal,
+  onConsulterSignal,
 }) {
   const navigate = useNavigate()
   const revenir = retour?.onClick || (() => navigate(-1))
@@ -79,7 +81,7 @@ export default function EnTeteBento({
       <div className="eb-planche">
         {/* ═══ ÉTAGE DU HAUT ═══ */}
         <header className="eb-bandeau">
-          <VoyantCloche domaine="heures" message={messageSignal} mode={modeSignal} cleSignal={cleSignal} etat={notificationsDisponibles === true ? (notifications > 0 ? 'rouge' : 'vert') : 'neutre'} />
+          <VoyantCloche domaine="heures" message={messageSignal} cible={cibleSignal} onConsulter={onConsulterSignal} mode={modeSignal} cleSignal={cleSignal} etat={notificationsDisponibles === true ? (notifications > 0 ? 'rouge' : 'vert') : 'neutre'} />
           <button
             type="button"
             className="eb-retour"

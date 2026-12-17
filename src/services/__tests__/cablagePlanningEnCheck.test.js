@@ -848,7 +848,12 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     // section ». Une seule et même toile, quatre lisières : le placement
     // « cadre », pas une bande de plus.
     expect(cadreOuvert).toBeGreaterThan(-1)
-    expect(planningSrc.slice(cadreOuvert, cadreOuvert + 220)).toContain('placement="cadre"')
+    // Bound by the actual paper header, not an arbitrary character budget:
+    // the notification shortcut can grow without moving/removing the motif.
+    const cadreAvantFeuille = planningSrc.slice(
+      cadreOuvert, planningSrc.indexOf('<header className="sk-topbar">', cadreOuvert)
+    )
+    expect(cadreAvantFeuille).toContain('<PageCulturalBand pathname="/planning" placement="cadre" />')
     // la toile est un FOND absolu sous la feuille : elle ne boit aucun clic…
     const peau = lire('src/pages/PlanningPostIt.css')
     const bandeauCss = lire('src/components/PageCulturalBand.css')
@@ -1313,7 +1318,11 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     // le choisisseur d'une journée du mois offre « Ouvrir la journée » en pied,
     // ce qui remplace le double-clic que personne ne voyait — un voyage de plus,
     // toujours pas un second interrupteur.
-    expect(planningSrc.match(/setPlanningView\(/g)).toHaveLength(5)
+    // Sixth journey: the notification mini-note opens pending requests.
+    // It is not another four-view selector; its real callback is also executed
+    // in messagerDestinationPages.test.js.
+    expect(planningSrc).toContain("setPlanningView('demandes')")
+    expect(planningSrc.match(/setPlanningView\(/g)).toHaveLength(6)
   })
 
   it('36. porte la liste des entreprises hors de la barre, où plus rien ne la coince', () => {
