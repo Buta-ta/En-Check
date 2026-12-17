@@ -1,13 +1,25 @@
 # Semaine personnalisable — état et blocages de livraison
 
-## Décision actuelle : pas de bascule
+## État actuel : moteur installé, pas de bascule
 
-Le prototype et les parcours de recette ne sont pas déployés. Les fonctions SQL
-n'ont pas de droits d'exécution client et les routes publiques n'activent pas
-le mode interne. Aucun marqueur d'entreprise n'a été inséré. Il est dangereux
-d'activer le système pour une entreprise avant de rendre cohérents tous ses
-clients et les calculs : cela pourrait notamment donner une pause ou un total
-erroné sans que l'utilisateur en soit averti.
+À la demande du fondateur, le moteur de session a été installé en production
+par la migration `20261217212049_installation_moteur_session_verrouille`.
+Cette installation ne bascule aucune entreprise : le verrou de session reste
+fermé et les sept gardes des anciennes écritures restent désactivées. Les
+fonctions internes restent privées ; les enveloppes salarié et borne conservent
+leurs droits d'appel, mais refusent la session tant que le verrou est fermé.
+Les routes web et l'application Pointage ne sont pas raccordées en production.
+La photographie et la remise transactionnelle de paie restent des prototypes.
+Aucun test métier en production ni sur tablette n'a été effectué par l'agent.
+
+Le SQL intégral rejouable est dans `supabase/migrations/20261217212049_installation_moteur_session_verrouille.sql`.
+L'installation a chargé la source figée au commit `f033efabd270594956d7930d1505dba1da4c54bd`, après vérification de son SHA-256
+`aca94828db74e08a9805c4f755c5ba7167c6426dffb81a42c4e38ba7c24fc421`.
+Le SQL stocké par Supabase pour cette migration utilise une réponse HTTP propre
+à cette installation : il n'est pas directement rejouable ailleurs. Pour un
+rejeu, utiliser le fichier intégral du dépôt. Les sections chronologiques plus
+bas décrivent les états précédents ; toute mention selon laquelle le moteur
+n'est pas installé est désormais historique.
 
 ## Ce qui est prêt pour une recette locale
 

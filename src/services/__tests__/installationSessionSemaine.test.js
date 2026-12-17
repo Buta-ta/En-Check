@@ -33,6 +33,11 @@ beforeEach(async () => {
 afterEach(async () => { await db?.close() })
 
 describe('assemblage local transactionnel du moteur de session', () => {
+  it('conserve le SQL complet installé comme migration rejouable', () => {
+    const source = assemblerMigrationSession()
+    expect(readFileSync('supabase/preparations/horaires/20261222100000_session_assemblee.sql', 'utf8')).toBe(source)
+    expect(readFileSync('supabase/migrations/20261217212049_installation_moteur_session_verrouille.sql', 'utf8')).toContain(source)
+  })
   it('installe le moteur derrière les enveloppes gardées sans activer les anciennes protections', async () => {
     await db.exec(assemblerMigrationSession())
     const etat = (await db.query(`select
