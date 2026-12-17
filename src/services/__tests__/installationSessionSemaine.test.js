@@ -57,6 +57,34 @@ describe('assemblage local transactionnel du moteur de session', () => {
     await db.exec('reset role')
   })
 
+  it('reprend une installation interrompue sans activer les pilotes ou leurs autres modules', async () => {
+    const autre = '10000000-0000-0000-0000-000000000002'
+    await db.exec(`alter table enterprises add column module_paie boolean not null default false,
+      add column module_heures_sup boolean not null default false;
+      update enterprises set module_paie=true,module_heures_sup=true where id='${ent}';
+      insert into enterprises(id,timezone,module_planning,is_active) values('${autre}','UTC',false,true)`)
+    const candidat = assemblerMigrationSession()
+    const pointInterruption = '-- Source : 20261221160000_semaine_coupure_lecture.sql'
+    expect(candidat).toContain(pointInterruption)
+    const interrompu = candidat.replace(pointInterruption, `select 1/0;\n${pointInterruption}`)
+    await expect(db.exec(interrompu)).rejects.toThrow(/division by zero/i)
+    await db.exec('rollback')
+    expect((await db.query("select to_regclass('public.encheck_semaine_prototype') is null absent")).rows[0].absent).toBe(true)
+    expect((await db.query("select encheck_mode_pause_session_prete() pret")).rows[0].pret).toBe(false)
+
+    // Une nouvelle tentative complète après rollback doit rester une simple
+    // installation : ni levée du verrou, ni activation implicite par pilote.
+    await db.exec(candidat)
+    const resultats = (await db.query(`select id,module_planning,module_paie,module_heures_sup,
+      public.encheck_mode_pause_interne(id)->>'mode' mode from enterprises order by id`)).rows
+    expect(resultats).toEqual([
+      { id: ent, module_planning: true, module_paie: true, module_heures_sup: true, mode: 'historique' },
+      { id: autre, module_planning: false, module_paie: false, module_heures_sup: false, mode: 'historique' },
+    ])
+    expect((await db.query('select encheck_mode_pause_session_prete() pret, (select count(*)::int from encheck_semaine_transition_prototype) transitions')).rows[0]).toEqual({ pret: false, transitions: 0 })
+    expect((await db.query("select encheck_semaine_pause_session_salarie('valide') r")).rows[0].r).toEqual({ ok: false })
+  })
+
   it('en cas d’erreur, annule toute installation et conserve les enveloppes initiales verrouillées', async () => {
     const sql = assemblerMigrationSession().replace(/commit;\s*$/, 'select 1/0;\ncommit;')
     await expect(db.exec(sql)).rejects.toThrow(/division by zero/i)

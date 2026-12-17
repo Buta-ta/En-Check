@@ -30,15 +30,24 @@ describe('raccordement des pointages à la lecture versionnée', () => {
   })
   it('pagine les badges sans accepter une réponse étrangère ou incomplète', async () => {
     const cinqCents = Array.from({ length: 500 }, (_, i) => ({ id: String(i), employee_id: 'p' }))
-    const { client, appels } = clientReponses([{ data: cinqCents }, { data: [{ id: '500', employee_id: 'p' }] }])
-    const resultat = await chargerBadgesTransition(client, { employeeIds: ['p'], debut: '2027-01-01', fin: '2027-01-31', colonnes: 'id,employee_id' })
+    const { client, appels } = clientReponses([{ data: cinqCents, count: 501 }, { data: [{ id: '500', employee_id: 'p' }], count: 501 }])
+    const params = { employeeIds: ['p'], debut: '2027-01-01', fin: '2027-01-31', colonnes: 'id,employee_id' }
+    const resultat = await chargerBadgesTransition(client, params)
     expect(resultat).toHaveLength(501)
+    expect(appels).toContainEqual(['select', 'id,employee_id', { count: 'exact' }])
     expect(appels).toContainEqual(['range', 0, 499]); expect(appels).toContainEqual(['range', 500, 999])
     expect(appels).toContainEqual(['gte', 'check_time', '2026-12-23T00:00:00Z'])
-    const autre = clientReponses([{ data: [{ id: 'x', employee_id: 'autre' }] }]).client
-    await expect(chargerBadgesTransition(autre, { employeeIds: ['p'], debut: '2027-01-01', fin: '2027-01-31', colonnes: 'id' })).rejects.toThrow('Pointages indisponibles')
-    const erreur = clientReponses([{ error: true }]).client
-    await expect(chargerBadgesTransition(erreur, { employeeIds: ['p'], debut: '2027-01-01', fin: '2027-01-31', colonnes: 'id' })).rejects.toThrow('Pointages indisponibles')
+    const exacte = clientReponses([{ data: cinqCents, count: 500 }])
+    expect(await chargerBadgesTransition(exacte.client, params)).toHaveLength(500)
+    expect(exacte.appels.filter(a => a[0] === 'range')).toEqual([['range', 0, 499]])
+    for (const reponses of [
+      [{ data: [{ id: 'x', employee_id: 'autre' }], count: 1 }],
+      [{ error: true }],
+      [{ data: [{ id: 'x', employee_id: 'p' }], count: null }],
+      [{ data: [{ id: 'x', employee_id: 'p' }], count: 2 }],
+      [{ data: cinqCents, count: 501 }, { data: [{ id: '500', employee_id: 'p' }], count: 502 }],
+      [{ data: cinqCents, count: 501 }, { data: [{ id: '0', employee_id: 'p' }], count: 501 }],
+    ]) await expect(chargerBadgesTransition(clientReponses(reponses).client, params)).rejects.toThrow('Pointages indisponibles')
   })
   it('pagine les pauses par entreprise, vérifie le compte exact et refuse une lecture tronquée', async () => {
     const appels = []
@@ -52,6 +61,9 @@ describe('raccordement des pointages à la lecture versionnée', () => {
     const client = creerClient([{ data: Array.from({ length: 500 }, (_, i) => lignePause(i)), count: 501 }, { data: [lignePause(500)], count: 501 }])
     expect((await chargerPausesPointagesTransition(client, params)).p).toHaveLength(501)
     expect(appels[0]).toEqual(['encheck_pauses_lire', { p_enterprise: 'e', p_du: '2026-12-27', p_au: '2027-01-15' }, { count: 'exact' }])
+    const avant = appels.length
+    expect((await chargerPausesPointagesTransition(creerClient([{ data: Array.from({ length: 500 }, (_, i) => lignePause(i)), count: 500 }]), params)).p).toHaveLength(500)
+    expect(appels.length - avant).toBe(1)
     await expect(chargerPausesPointagesTransition(creerClient([{ data: [lignePause(1)], count: 2 }]), params)).rejects.toThrow('Pauses indisponibles')
     await expect(chargerPausesPointagesTransition(creerClient([{ data: [{ ...lignePause(1), enterprise_id: 'autre' }], count: 1 }]), params)).rejects.toThrow('Pauses indisponibles')
     await expect(chargerPausesPointagesTransition(creerClient([{ data: [lignePause(1)], count: null }]), params)).rejects.toThrow('Pauses indisponibles')
@@ -102,6 +114,20 @@ describe('raccordement des pointages à la lecture versionnée', () => {
     const resultat = calculerPointagesTransition({ raw: badges, date: '2027-01-05', periode, fuseau: 'UTC', options: { ...options, pauses } })
     expect(pausesAfficheesDesPairesVersionnees(pauses, resultat.validPairs).map(p => p.id)).toEqual(['presumee'])
     expect(resultat.pauseDeduitesSecondes).toBe(0)
+  })
+  it('ne masque pas une pause sur la session à cause de la tolérance des badges ou de l’arrondi', () => {
+    const deuxSessions = [...badges, { id: 'd', employee_id: 'p', check_type: 'out', check_time: '2027-01-06T09:30:00Z' }]
+    const pause = (debut, fin) => ({ id: 'pause', debut, fin, statut: 'reelle', source: 'pointee' })
+    const calculer = (date, p) => calculerPointagesTransition({ raw: deuxSessions, date, periode, fuseau: 'UTC', options: { ...options, referenceNow: '2027-01-06T10:00:00Z', pauses: [p] } })
+    const chevauche = pause('2027-01-06T04:58:00Z', '2027-01-06T05:30:00Z')
+    expect(() => calculer('2027-01-05', chevauche)).toThrow('Pauses versionnées ambiguës')
+    const dejaExclue = pause('2027-01-06T05:00:00Z', '2027-01-06T05:30:00Z')
+    expect(calculer('2027-01-05', dejaExclue).totalSecondes).toBe(7 * 3600)
+    expect(calculer('2027-01-06', dejaExclue).totalSecondes).toBe(4 * 3600)
+    const courte = pause('2027-01-06T07:00:00Z', '2027-01-06T07:00:20Z')
+    expect(calculer('2027-01-05', courte).totalSecondes).toBe(7 * 3600)
+    expect(() => calculer('2027-01-06', courte)).toThrow('Pauses versionnées ambiguës')
+    expect(() => calculer('2027-01-05', pause(null, '2027-01-06T05:30:00Z'))).toThrow('Pauses indisponibles')
   })
   it('refuse une pause partiellement hors session ou deux pauses qui se chevauchent', () => {
     const pause = (debut, fin) => ({ debut, fin, statut: 'reelle', source: 'pointee' })

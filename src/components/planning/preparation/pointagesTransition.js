@@ -3,7 +3,7 @@
 // de mois. Toute lecture ou source incertaine est une erreur, jamais une
 // journée vide. Les RPC préparatoires ne sont pas déployées.
 import { resoudrePointagesJournee } from '../../../services/hoursCalculator'
-import { construirePauses, minutesPausesDeductibles } from '../../../services/pausesService'
+import { construirePauses, estPausePresumee, minutesPausesDeductibles } from '../../../services/pausesService'
 import { getPartsLocaux, isValidTimezone } from '../../../utils/timezoneUtils'
 import { optionsPointagesTransition } from './optionsPointagesTransition'
 import { grouperPersonnesTransition } from './useLecturesTransitionPlanning'
@@ -28,9 +28,10 @@ export function fenetrePointagesTransition(debut, fin) {
   return resultat
 }
 
-// Pagination explicite : le plafond PostgREST ne doit pas faire apparaître un
-// résultat tronqué comme une journée complète. La pagination n'est cependant
-// pas une photographie transactionnelle lors d'écritures concurrentes.
+// Pagination et compte exact par groupe : une page tronquée ou un total qui
+// change est refusé. Le compte porte seulement sur les lignes visibles et la
+// pagination ne fournit pas un snapshot transactionnel : ni RLS ni une course
+// à total inchangé ne permettent ici de conclure à une lecture complète.
 export async function chargerBadgesTransition(client, { employeeIds, debut, fin, colonnes }) {
   if (!Array.isArray(employeeIds)) throw new Error('Pointages indisponibles')
   const ids = new Set(employeeIds)
@@ -39,20 +40,24 @@ export async function chargerBadgesTransition(client, { employeeIds, debut, fin,
   const badges = [], vus = new Set()
   for (let i = 0; i < employeeIds.length; i += 100) {
     const groupe = employeeIds.slice(i, i + 100)
-    let fini = false
+    let fini = false, total = null, nombre = 0
     for (let page = 0; page < 200; page++) {
       let resultat
       try {
-        resultat = await client.from('attendances').select(colonnes).in('employee_id', groupe)
+        resultat = await client.from('attendances').select(colonnes, { count: 'exact' }).in('employee_id', groupe)
           .gte('check_time', `${fenetre.debutBadges}T00:00:00Z`).lt('check_time', `${fenetre.finBadgesExclusive}T00:00:00Z`)
           .order('check_time', { ascending: true }).order('id', { ascending: true }).range(page * 500, page * 500 + 499)
       } catch { throw new Error('Pointages indisponibles') }
-      if (resultat?.error || !Array.isArray(resultat?.data) || resultat.data.length > 500) throw new Error('Pointages indisponibles')
+      if (resultat?.error || !Array.isArray(resultat?.data) || resultat.data.length > 500 ||
+          !Number.isSafeInteger(resultat.count) || resultat.count < 0 || (total !== null && total !== resultat.count)) throw new Error('Pointages indisponibles')
+      total = resultat.count
+      nombre += resultat.data.length
+      if (nombre > total || (resultat.data.length < 500 && nombre !== total)) throw new Error('Pointages indisponibles')
       for (const badge of resultat.data) {
         if (!groupe.includes(badge?.employee_id) || !badge.id || vus.has(badge.id)) throw new Error('Pointages indisponibles')
         vus.add(badge.id); badges.push(badge)
       }
-      if (resultat.data.length < 500) { fini = true; break }
+      if (nombre === total) { fini = true; break }
     }
     if (!fini) throw new Error('Pointages indisponibles')
   }
@@ -108,7 +113,7 @@ export async function chargerPausesPointagesTransition(client, { personnes, debu
         if (!resultats[employeeId]) resultats[employeeId] = []
         resultats[employeeId].push(ligne)
       }
-      if (resultat.data.length < 500) { fini = true; break }
+      if (nombre === total) { fini = true; break }
     }
     if (!fini) throw new Error('Pauses indisponibles')
   }
@@ -127,15 +132,22 @@ export function pausesDesPairesVersionnees(pauses, paires, badges, toleranceMinu
   const retenues = [], intervalles = []
   for (const pause of pauses) {
     if (!pause || !['reelle', 'presumee', 'validee', 'ecartee'].includes(pause.statut) || !['pointee', 'presumee', 'admin'].includes(pause.source)) throw new Error('Pauses indisponibles')
-    if (!(pause.finISO || pause.fin) && pause.statut !== 'ecartee' && !(pause.statut === 'presumee')) throw new Error('Pause ouverte : total indisponible')
-    const deduction = minutesPausesDeductibles([pause], badges, { toleranceMinutes })
-    if (!deduction.minutes) continue
-    const debut = new Date(pause.debutISO || pause.debut).getTime()
-    const fin = new Date(pause.finISO || pause.fin).getTime()
+    if (pause.statut === 'ecartee' || (estPausePresumee(pause) && pause.statut !== 'validee')) continue
+    if (!(pause.finISO || pause.fin)) throw new Error('Pause ouverte : total indisponible')
+    const debutBrut = pause.debutISO || pause.debut, finBrut = pause.finISO || pause.fin
+    const debut = debutBrut ? new Date(debutBrut).getTime() : NaN
+    const fin = finBrut ? new Date(finBrut).getTime() : NaN
+    if (!Number.isFinite(debut) || !Number.isFinite(fin) || fin <= debut) throw new Error('Pauses indisponibles')
     const chevauchees = paires.map(p => ({
-      debut: new Date(p?.in?.check_time).getTime(), fin: new Date(p?.out?.check_time).getTime(),
+      debut: p?.in?.check_time ? new Date(p.in.check_time).getTime() : NaN,
+      fin: p?.out?.check_time ? new Date(p.out.check_time).getTime() : NaN,
     })).filter(p => Number.isFinite(p.debut) && Number.isFinite(p.fin) && debut < p.fin && fin > p.debut)
     if (!chevauchees.length) continue
+    const deduction = minutesPausesDeductibles([pause], badges, { toleranceMinutes })
+    // Une tolérance sortie/entrée peut masquer une pause qui chevauche une
+    // paire, et l'arrondi à la minute peut ramener une pause courte à zéro.
+    // Ne présenter aucun total plutôt que de compter ce temps comme travaillé.
+    if (!deduction.minutes) throw new Error('Pauses versionnées ambiguës')
     if (chevauchees.length !== 1 || debut < chevauchees[0].debut || fin > chevauchees[0].fin ||
         intervalles.some(p => debut < p.fin && fin > p.debut)) throw new Error('Pauses versionnées ambiguës')
     intervalles.push({ debut, fin })

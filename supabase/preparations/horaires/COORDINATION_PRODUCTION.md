@@ -671,3 +671,26 @@ la tolérance historique ; le calcul refuse aussi une pause réelle trop courte
 pour être déduite en minutes alors qu'elle chevauche une session. Cela reste
 hors paie. Pointage #105 à `6fc598a` : captures, APK et compilation Web réussis,
 `web-test` ignoré ; aucune recette appareil.
+
+### Lecture des clients et reprise d'installation
+
+La lecture expérimentale Planning/Pointages demande maintenant un compte exact
+pour les badges, vérifie sa stabilité à chaque page et refuse une page tronquée,
+un doublon ou un total absent ; elle s'arrête au total exact, même pour une page
+pleine. La même limite de pagination exacte s'applique aux pauses. Ces comptes
+couvrent uniquement les lignes visibles : ils ne prouvent pas la complétude sous
+RLS et ne détectent pas une course qui conserve le même nombre de lignes. La
+photographie privée commune et ses droits ne sont toujours pas raccordés aux
+écrans ni à la paie. Dans le calcul expérimental, une pause déductible ignorée
+par tolérance ou arrondie à zéro mais qui chevauche la paire de la journée fait
+échouer le total ; une pause réellement exclue par une sortie/entrée n'est pas
+redéduite. Le mode historique de production n'est pas modifié.
+
+En PGlite, une panne injectée au milieu de l'installation de session est
+annulée, puis une seconde tentative complète réussit sans autoriser les pilotes
+ni modifier leurs modules Planning, paie et heures supplémentaires synthétiques.
+Ce test ne valide pas la reprise d'une bascule déjà effectuée, une file de
+pointages ni la concurrence de plusieurs appareils. 90 tests ciblés, lint ciblé
+et build sont verts après ces changements ; la suite précédente de 152 tests
+précède l'arrêt sur compte exact. La CI du commit `07a7f03` est verte ; le
+correctif de l'ordre juridique marqué `it.fails` reste à réaliser.

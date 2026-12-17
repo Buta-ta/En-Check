@@ -104,7 +104,7 @@ it('attend la reprise déclenchée pendant un chargement complet avant de montre
   const premiere = attente(), reprise = attente()
   donnees.entreprises.push(premiere.promise)
   donnees.employees = [{ id: 'emp-1', enterprise_id: 'ent-1', first_name: 'Ada', last_name: 'Test', is_active: true, enterprises: { module_planning: false } }]
-  donnees.attendances.push(Promise.resolve({ data: [], error: null }), reprise.promise)
+  donnees.attendances.push(Promise.resolve({ data: [], error: null, count: 0 }), reprise.promise)
   await act(async () => root.render(<MemoryRouter><Planning semaineVersionneeInterne /></MemoryRouter>))
   await act(async () => node.querySelector('button').click())
   await act(async () => donnees.rafraichir())
@@ -113,7 +113,7 @@ it('attend la reprise déclenchée pendant un chargement complet avant de montre
   await vider()
   expect(node.textContent).toContain('Lecture des pointages')
   expect(node.textContent).not.toContain('Recette interne :')
-  await act(async () => reprise.resolve({ data: [], error: null }))
+  await act(async () => reprise.resolve({ data: [], error: null, count: 0 }))
   await vider()
   expect(node.textContent).toContain('Recette interne :')
 })
