@@ -558,7 +558,9 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     const groupe = await chargerLecturesPointagesTransition(clientGrille, { personnes: [{ id: emp, enterprise_id: ent }], debut: mardi, fin: mardi })
     const horairePage = horairePointagesTransition({ employee: { id: emp, enterprise_id: ent }, date: mardi, lecture: groupe[emp].jours[mardi] })
     expect(horairePage).toMatchObject({ startTime: cellule.shift.start_time, endTime: cellule.shift.end_time, breakStart: pauseLue.debut, breakEnd: pauseLue.fin })
-    const optionsPage = { referenceNow: `${mercredi}T05:00:00Z`, enableAutoClose: true }
+    // Dans ce scénario, aucune pause réelle n'est fournie au calcul des
+    // badges. La pause prévue renvoyée par le serveur n'est pas à déduire.
+    const optionsPage = { referenceNow: `${mercredi}T05:00:00Z`, enableAutoClose: true, pauses: [], pausesCompletes: true }
     const pointagePage = calculerPointagesTransition({ raw: [{ id: 'in', check_type: 'in', check_time: `${mardi}T22:00:00Z` }], date: mardi, periode: groupe[emp], fuseau: 'UTC', options: optionsPage })
     expect(pointagePage.firstIn.id).toBe('in')
     expect(pointagePage.lastOut).toBeNull()
