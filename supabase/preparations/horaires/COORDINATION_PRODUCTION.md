@@ -726,3 +726,48 @@ un échec attendu juridique et deux échecs sur la limite de 2 000 lignes de
 retirées sans changer la logique ; les deux fichiers en échec et les nouveaux
 tests de lecture ont ensuite réussi ensemble (37 tests). La suite complète n'a
 pas été relancée après ce correctif ; vérifier la CI de la tête finale.
+
+### Prototype de remise transactionnelle et lecture après bascule simulée
+
+Le parcours `publishPayrollBatch` existant n'est pas atomique : il libère les
+anciens bulletins dans une requête, puis insère les nouveaux dans une autre.
+Une panne ou un refus au second appel peut laisser les anciens libérés. Le texte
+qui affirmait une transaction unique était erroné et a été corrigé ; le code
+historique, lui, n'est pas encore remplacé.
+
+Le prototype privé `20261222000000_remise_paie_atomique_privee.sql` réunit
+libération et insertion dans une transaction SQL unique. Il conserve la RLS de
+l'appelant pour les bulletins, n'écrase pas un occupant masqué, et obtient un
+verrou sur la table des marqueurs avant d'autoriser le parcours historique. La
+ligne de marqueur absente est également protégée contre une insertion concurrente.
+Ce prototype exige READ COMMITTED, refuse une entreprise autorisée ou basculée,
+limite les champs et le lot, et ne donne aucun droit client. Il n'est pas câblé
+aux écrans ni au recalcul, ne certifie aucun montant et ne règle pas le cas d'un
+résultat réseau perdu après commit. Le contrat de ses champs et ses contrôles
+d'identité/auteur et permissions doivent être validés contre le schéma et les
+politiques effectivement déployés avant toute exposition.
+
+Une seconde préparation privée `20261222010000_paie_garde_ecritures_privee.sql`
+montre comment refuser les insertions et mises à jour directes qui contourneraient
+la RPC. Elle bloque aussi les modifications administratives de paiement et ne
+traite ni DELETE ni TRUNCATE : elle ne doit pas être déployée telle quelle. Son
+verrou global par table peut affecter les autres entreprises, exige une étude de
+charge et d'interblocages, et ne remplace pas les droits. Une fois une entreprise
+basculée, ces prototypes refusent toute émission, y compris un futur calcul
+versionné : ils ne sont pas le parcours payable manquant.
+
+Les tests locaux PGlite vérifient notamment l'annulation complète d'un lot dont
+la seconde insertion échoue, les refus RLS, une ligne masquée et le contournement
+de la seule RPC par l'ancien chemin. Sur PostgreSQL 17 jetable, deux connexions
+vérifient l'attente dans les deux sens, le refus après insertion ou modification
+concurrente du marqueur, le refus d'une écriture directe sous la garde candidate
+et le refus en REPEATABLE READ. Ces résultats synthétiques ne prouvent pas la
+sécurité, les performances ou l'isolation du schéma Supabase de production.
+
+Un nouveau test PGlite crée artificiellement un état de semaine déjà entré en
+vigueur, puis simule révocation et réautorisation : indisponibilité sans repli,
+puis même réponse de session. La date passée a été injectée en désactivant
+uniquement les gardes de création dans le jeu de test ; readiness est remplacé
+par true uniquement dans cette transaction. Ce n'est ni une vraie bascule ni
+une reprise d'appareils ou de files, et les problèmes Pointage #113 et #114
+restent ouverts. Le verrou réel reste fermé et aucun pilote n'est activé.

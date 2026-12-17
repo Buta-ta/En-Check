@@ -755,6 +755,37 @@ describe('reprise atomique expérimentale des anciens horaires', () => {
     expect(await salarie('salarie-valide')).toEqual({ ok: false })
     expect(await borne('borne-valide',emp)).toEqual({ ok: false })
   })
+  it('reprend la lecture après une bascule déjà effective et une révocation temporaire (état synthétique)', async () => {
+    // Jeu préexistant, artificiellement daté dans le passé pour tester une
+    // panne APRÈS coupure : on ne prétend pas avoir attendu une date réelle.
+    const jours = preparerSemaine(semaineVide().map(j => ({ ...j, actif: true, debut: '08:00', fin: '17:00', pause: true, pauseDebut: '12:00', pauseFin: '13:00' }))).jours
+    await db.exec(`alter table encheck_semaine_prototype disable trigger encheck_semaine_prototype_garde;
+      alter table encheck_semaine_prototype disable trigger encheck_semaine_prototype_garde_differee;`)
+    await db.query("insert into encheck_semaine_transition_prototype(enterprise_id,effet_le,auteur_id) values($1,current_date-7,$2)", [ent,emp])
+    await db.query("insert into encheck_semaine_prototype(enterprise_id,employee_id,effet_le,mode,jours,auteur_id,parametres_connus,bascule) values($1,null,current_date-7,'general',$3,$2,true,'04:00'),($1,$2,current_date-7,'herite',null,$2,false,null)", [ent,emp,jours])
+    await db.exec(`alter table encheck_semaine_prototype enable trigger encheck_semaine_prototype_garde;
+      alter table encheck_semaine_prototype enable trigger encheck_semaine_prototype_garde_differee;`)
+    const sansTransaction = path => readFileSync(path, 'utf8').replace(/^begin;$/m, '').replace(/^commit;$/m, '')
+    await db.exec(sansTransaction('supabase/migrations/20261217170550_mode_pause_entreprise_pointage.sql'))
+    await db.exec(sansTransaction('supabase/migrations/20261217171338_mode_pause_retrait_sans_repli.sql'))
+    await db.exec(sansTransaction('supabase/preparations/horaires/20261221220000_semaine_pause_garde_entreprise.sql'))
+    // Remplacement exclusivement dans la transaction synthétique. Il ne lève
+    // pas le verrou de production et ne valide pas le calcul nocturne complet.
+    await db.exec('create or replace function public.encheck_mode_pause_session_prete() returns boolean language sql immutable as $$ select true $$')
+    await db.query('insert into encheck_mode_pause_entreprise(enterprise_id,session_autorisee,bascule_effectuee) values($1,true,true)', [ent])
+    await db.query("insert into attendances(enterprise_id,employee_id,check_time,check_type) values($1,$2,statement_timestamp()-interval '1 hour','in')", [ent,emp])
+    const lire = async () => (await db.query("select encheck_semaine_pause_session_salarie('salarie-valide') r")).rows[0].r
+    const initial = await lire()
+    expect(initial).toMatchObject({ ok: true, systeme: 'versionne', etat: 'prevue', debut: '12:00', fin: '13:00' })
+    await db.query('update encheck_mode_pause_entreprise set session_autorisee=false where enterprise_id=$1', [ent])
+    expect((await db.query('select encheck_mode_pause_interne($1) r',[ent])).rows[0].r.mode).toBe('indisponible')
+    expect(await lire()).toEqual({ ok: false })
+    await db.query('update encheck_mode_pause_entreprise set session_autorisee=true where enterprise_id=$1', [ent])
+    expect(await lire()).toEqual(initial)
+    await db.exec('savepoint retour_interdit')
+    await expect(db.query('update encheck_mode_pause_entreprise set bascule_effectuee=false where enterprise_id=$1', [ent])).rejects.toThrow(/retour historique non automatique/)
+    await db.exec('rollback to savepoint retour_interdit; release savepoint retour_interdit')
+  })
   it('conserve la pause versionnée et marque inconnue une session ancienne sans historique de pause', async () => {
     await init()
     await db.query("update work_schedules set bascule='04:00' where id=$1", [modele])
