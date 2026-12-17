@@ -1,3 +1,4 @@
+import { rejoindreListeMessager } from '../utils/messageMessager'
 import { ModaleHoraireCollaborateur, ModaleModelePlanning } from "../components/planning/ModalesPlanning";
 import PlanningVisibilityControls from '../components/PlanningVisibilityControls';
 import useVoyantCloche from '../hooks/useVoyantCloche'
@@ -3670,7 +3671,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           lisières de 26 px autour de la note. Elle ne prend ni texte ni clic :
           le motif fait le tour, les mots restent sur le papier (D-004). */}
       <div className={`sk-plan-encadrement ${classesVoyant(voyantPlanning)}`}>
-        <VoyantCloche etat={voyantPlanning.etat} />
+        <VoyantCloche {...voyantPlanning} surface=".sk-topbar" onConsulter={() => {
+          setPlanningView('demandes');
+          setRequestFilter('pending');
+          rejoindreListeMessager('.sk-requests-view');
+        }} />
         <PageCulturalBand pathname="/planning" placement="cadre" />
         <header className="sk-topbar">
           <div className="sk-topbar-inner">

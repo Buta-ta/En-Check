@@ -1,3 +1,4 @@
+import { messageMessager, cibleMessager } from '../utils/messageMessager'
 import useNotifications, { notificationPointageOuHeures, typeAlerteInconnu } from './useNotifications'
 import useClignotementVoyants from './useClignotementVoyants'
 
@@ -8,7 +9,7 @@ export default function useVoyantCloche(admin, entrepriseId, domaine, autorise =
     autorise && admin?.id && id ? { ...admin, enterprise_id: id, selectedEnterprise: { id } } : null,
     { voyantSeulement: true, domaineVoyant: domaine },
   )
-  const { actif } = useClignotementVoyants(admin?.id)
+  const { actif, mode } = useClignotementVoyants(admin?.id)
   let disponible = domaine === 'pointages' ? source.pointagesDisponibles
     : domaine === 'retards' ? source.sourcesPointageDisponibles : source.domaineDisponible
   let nonLus = source.domaineNonLus
@@ -31,5 +32,15 @@ export default function useVoyantCloche(admin, entrepriseId, domaine, autorise =
     const typeInconnu = groupes.some(n => !Array.isArray(n.typesAlertes) || n.typesAlertes.some(typeAlerteInconnu))
     if (typeInconnu && nonLus === 0) disponible = false
   }
-  return { etat: disponible === true ? (nonLus > 0 ? 'rouge' : 'vert') : 'neutre', clignote: actif }
+  const clesNonLues = source.notifications.filter(n => !n.read && (
+    domaine === 'pointages' ? notificationPointageOuHeures(n)
+      : n.path === `/${domaine}` || (n.key?.startsWith('alertes_grp_') && n.typesAlertes?.includes(domaine === 'absences' ? 'demande_conges' : domaine === 'retards' ? 'retard' : '__aucun__'))
+  )).map(n => n.key).sort()
+  return {
+    etat: disponible === true ? (nonLus > 0 ? 'rouge' : 'vert') : 'neutre',
+    clignote: actif, mode, domaine,
+    message: disponible === true ? messageMessager(source.notifications, domaine) : null,
+    cible: disponible === true ? cibleMessager(source.notifications, domaine, id) : null,
+    cleSignal: JSON.stringify([admin?.id, id, domaine, clesNonLues]),
+  }
 }

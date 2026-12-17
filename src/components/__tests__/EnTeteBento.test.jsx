@@ -220,3 +220,10 @@ it('le choix fixe conserve le statut du cadre', () => {
   expect(html).toContain('eb-cadre--notifications')
   expect(html).toContain('eb-cadre--fixe')
 })
+it('le personnage remplace le voyant coloré sans toucher à la planche', () => {
+  const html = rendre({ titre: 'Heures supplémentaires', modeSignal: 'personnage', notifications: 1, notificationsDisponibles: true })
+  expect(html).not.toContain('eb-cadre--notifications')
+  expect(html).not.toContain('eb-cadre--aucune-notification')
+  expect(html).toContain('eb-bandeau')
+  expect(html).toContain('Notifications non lues')
+})

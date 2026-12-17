@@ -1,3 +1,4 @@
+import { rejoindreListeMessager } from '../utils/messageMessager'
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import PageCulturalBand from '../components/PageCulturalBand'
 import PlanningPayslipBadge from '../components/PlanningPayslipBadge'
@@ -1959,7 +1960,17 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         <main style={styles.main}>
           {semaineVersionneeInterne && <p role="status">Recette interne en lecture seule : les calculs incomplets sont refusés et aucun export n’est disponible.</p>}
           <PointagesCulturalHero
-            voyant={voyantPointages}
+            voyant={{ ...voyantPointages, onConsulter: (cible) => {
+              if (cible.path.split(/[?#]/)[0] !== '/pointages') { navigate(cible.path); return }
+              setSearchParams(prev => {
+                const next = new URLSearchParams(prev)
+                for (const filtre of ['q', 'photos', 'gps', 'methode', 'status']) next.delete(filtre)
+                if (cible.date) next.set('date', cible.date)
+                return next
+              })
+              if (!state.showAlertsPanel) dispatch({ type: 'TOGGLE_ALERTS_PANEL' })
+              rejoindreListeMessager('[aria-label="Alertes du jour"], [data-pointages-liste]')
+            } }}
             formattedDate={formatDate(selectedDate)}
             checkingPermissions={checkingPermissions}
             canEditPointages={canEditPointages}
@@ -2076,7 +2087,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           />
 
           {/* ═══ LISTE HEADER (SÉLECTEUR DE VUE SANS DOUBLON) ═══ */}
-          <div style={styles.listHeader}>
+          <div style={styles.listHeader} data-pointages-liste>
             <div style={styles.listHeaderLeft}>
               <div style={styles.listHeaderIcon}>
                 <Users size={18} color="#F59E0B" />

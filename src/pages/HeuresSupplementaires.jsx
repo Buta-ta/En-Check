@@ -1,3 +1,4 @@
+import { messageMessager, cibleMessager, rejoindreListeMessager } from '../utils/messageMessager'
 import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import { OvertimeLoadingScreen } from '../components/OvertimeExperience'
 // ═══════════════════════════════════════════════════════════
@@ -63,7 +64,7 @@ import { constatHeuresComplementaires } from '../lib/constatHeuresComplementaire
 import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import './HeuresSupplementaires.css'
 import EnTeteBento from '../components/EnTeteBento'
-import useNotifications from '../hooks/useNotifications'
+import useNotifications, { notificationPointageOuHeures } from '../hooks/useNotifications'
 import useClignotementVoyants from '../hooks/useClignotementVoyants'
 import RecalculBenin from '../components/RecalculBenin'
 import {
@@ -352,8 +353,8 @@ export default function HeuresSupplementaires() {
     return id && id !== 'all' ? id : null
   })()
   // Le voyant reflète les seules lignes de pointage/heures de la cloche.
-  const { actif: clignotementVoyants } = useClignotementVoyants(admin?.id)
-  const { pointagesNonLus, pointagesDisponibles } = useNotifications(
+  const { actif: clignotementVoyants, mode: modeSignal } = useClignotementVoyants(admin?.id)
+  const { pointagesNonLus, pointagesDisponibles, notifications: notificationsVoyant = [] } = useNotifications(
     accessChecked && hasAccess && entrepriseActiveId
       ? { ...admin, enterprise_id: entrepriseActiveId, selectedEnterprise: { id: entrepriseActiveId } }
       : null,
@@ -1364,6 +1365,15 @@ export default function HeuresSupplementaires() {
         notifications={pointagesNonLus}
         notificationsDisponibles={pointagesDisponibles}
         clignotement={clignotementVoyants}
+        modeSignal={modeSignal}
+        messageSignal={pointagesDisponibles === true ? messageMessager(notificationsVoyant, 'heures') : null}
+        cibleSignal={pointagesDisponibles === true ? cibleMessager(notificationsVoyant, 'heures', entrepriseActiveId) : null}
+        onConsulterSignal={(cible) => {
+          if (cible.path.split(/[?#]/)[0] !== '/heures-supplementaires') { navigate(cible.path); return }
+          if (cible.date) { setSelectedDate(cible.date); setViewMode('daily') }
+          rejoindreListeMessager('.ot-list, .ot-main')
+        }}
+        cleSignal={JSON.stringify([admin?.id, entrepriseActiveId, 'heures', notificationsVoyant.filter(n => !n.read && notificationPointageOuHeures(n)).map(n => n.key).sort()])}
       />
       <AssistantSearchSlot />
       {/*  L'avis reste SOUS l'en-tête, à l'endroit où il tombe quand on clique :

@@ -1,0 +1,48 @@
+.messager-notification { position: absolute; display: flex; align-items: center; overflow: hidden; contain: layout paint; pointer-events: none; user-select: none; z-index: 2; box-sizing: border-box; padding-bottom: 4px; }
+.messager-notification-dessin { flex: 0 0 56px; height: 100%; min-width: 0; padding: 0; margin: 0; border: 0; background: none; color: inherit; border-radius: var(--charte-rayon-champ); cursor: pointer; pointer-events: auto; }
+.messager-notification .messager-personnage-svg { display: block; width: 100%; height: 100%; overflow: hidden; visibility: hidden; }
+.messager-notification .messager-personnage-svg[data-pret='oui'] { visibility: visible; }
+/* Mini-fiche courrier A, selected by the founder. The 4 px hard shadows
+   stay INSIDE the measured slot, never over the existing frame or controls. */
+.messager-notification .messager-notification-texte {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0 4px 0 0;
+  appearance: none;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 1px 8px;
+  border: 2px solid var(--charte-espresso);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-barre-ink);
+  color: var(--charte-espresso);
+  font: 400 var(--charte-taille-micro)/12px var(--charte-police);
+  box-shadow: 2px 2px 0 var(--charte-aplat), 3px 3px 0 var(--charte-barre-ink), 4px 4px 0 var(--charte-aplat);
+}
+.messager-notification-surtitre {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 var(--charte-taille-bouton)/10px var(--charte-police);
+  letter-spacing: .4px;
+  text-transform: uppercase;
+}
+.messager-notification-surtitre svg { flex: 0 0 9px; }
+.messager-notification-corps { display: block; }
+.messager-marque-imprimee { --charte-encre: var(--charte-espresso); --charte-sable: var(--charte-barre-ink); }
+.messager-nom-imprime { font: 700 26px var(--charte-police); fill: var(--charte-espresso); }
+.messager-enveloppe { fill: var(--charte-barre-ink); stroke: var(--charte-espresso); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.messager-enveloppe .messager-lettre-lignes { fill: none; stroke: var(--charte-aplat); stroke-width: 3; }
+/* Both actions remain inside their measured slot; the frame is untouched. */
+.messager-notification-dessin:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: -2px; }
+
+.messager-notification-texte:focus-visible { outline: 2px solid var(--charte-espresso); outline-offset: -4px; }
