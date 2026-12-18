@@ -1,5 +1,6 @@
 import { rejoindreListeMessager } from '../utils/messageMessager'
 import { ModaleHoraireCollaborateur, ModaleModelePlanning } from "../components/planning/ModalesPlanning";
+import ModaleSemaineEntreprise from "../components/planning/ModaleSemaineEntreprise";
 import PlanningVisibilityControls from '../components/PlanningVisibilityControls';
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import VoyantCloche from '../components/VoyantCloche'
@@ -479,6 +480,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
   // Modals existants
   const [showModal, setShowModal] = useState(false);
+  const [semaineEntrepriseCible, setSemaineEntrepriseCible] = useState(null);
   const [editingPlanning, setEditingPlanning] = useState(null);
 
   // ═══ MODÈLES PERSONNALISÉS (créés par l'entreprise : horaire, pause, congé, repos) ═══
@@ -3906,6 +3908,18 @@ export default function Planning({ semaineVersionneeInterne = false }) {
               <button
                 type="button"
                 className="sk-dock-add-btn"
+                onClick={() => {
+                  const cible = entrepriseActive || (admin?.role !== "super_admin" ? entreprises.find((e) => e.id === admin?.enterprise_id) : null);
+                  if (!cible) { toast.error("Sélectionnez une entreprise dans le menu latéral."); return; }
+                  setSemaineEntrepriseCible(cible);
+                }}
+                title="Configurer la semaine type de l’entreprise, sans l’appliquer aux employés"
+              >
+                <CalendarDays size={13} /> Semaine type entreprise
+              </button>
+              <button
+                type="button"
+                className="sk-dock-add-btn"
                 onClick={handleAdd}
                 title="Créer un modèle d'horaires entreprise (work_schedules)"
               >
@@ -6098,6 +6112,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           </div>
         )}
       </main>
+
+      {semaineEntrepriseCible && <ModaleSemaineEntreprise
+        key={semaineEntrepriseCible.id}
+        client={supabase}
+        entreprise={semaineEntrepriseCible}
+        onClose={() => setSemaineEntrepriseCible(null)}
+      />}
 
       {/* ═══ MODAL CRÉATION / ÉDITION DE MODÈLE (work_schedules) ═══ */}
       <ModaleModelePlanning showModal={showModal} setShowModal={setShowModal} editingPlanning={editingPlanning} formData={formData} setFormData={setFormData} admin={admin} entreprises={entreprises} joursSemaine={joursSemaine} toggleJour={toggleJour} confirmDelete={confirmDelete} handleSave={handleSave} />
