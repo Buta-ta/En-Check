@@ -25,7 +25,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import HolidayService from "../services/holidayService";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
 import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
-import { chargerExceptionsHoraireDatees } from "../services/exceptionsHoraireDatees";
+import useExceptionsHorairesPlanning from "../hooks/useExceptionsHorairesPlanning";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
 import { usePausesPointagesTransition } from "../components/planning/preparation/usePausesPointagesTransition";
@@ -377,7 +377,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const voyantPlanning = useVoyantCloche(admin, entrepriseVoyant, 'planning');
   const [plannings, setPlannings] = useState([]);
   const [employeeSchedules, setEmployeeSchedules] = useState([]);
-  const [exceptionsHoraires, setExceptionsHoraires] = useState({ statut: 'chargement', parEmploye: {} });
   const [revisionExceptionsHoraires, setRevisionExceptionsHoraires] = useState(0);
   const [employees, setEmployees] = useState([]);
   const [erreurChargementPlanning, setErreurChargementPlanning] = useState(null);
@@ -1090,12 +1089,16 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, "0")}`;
   };
 
-  const filteredPlannings = plannings.filter(
-    (p) => selectedEntreprise === "all" || p.enterprise_id === selectedEntreprise
+  const filteredPlannings = useMemo(
+    () => plannings.filter((p) => selectedEntreprise === "all" || p.enterprise_id === selectedEntreprise),
+    [plannings, selectedEntreprise]
   );
 
-  const filteredEmployees = employees.filter(
-    (e) => selectedEntreprise === "all" || e.enterprise_id === selectedEntreprise
+  // Une nouvelle référence à chaque rendu relançait toute la chaîne des
+  // groupes, puis la lecture asynchrone qui provoquait elle-même un rendu.
+  const filteredEmployees = useMemo(
+    () => employees.filter((e) => selectedEntreprise === "all" || e.enterprise_id === selectedEntreprise),
+    [employees, selectedEntreprise]
   );
 
   const filteredRequests = scheduleRequests.filter(
@@ -2580,8 +2583,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const matchesFocus = (emp) => correspondAuFocus(emp, focusFilter, membresDuGroupeFocalise);
 
   const scopedEmployees = useMemo(
-    () => visibleEmployees.filter(matchesFocus),
-    [visibleEmployees, focusFilter, teamAssignments, equipesParEmploye]
+    () => visibleEmployees.filter((emp) => correspondAuFocus(emp, focusFilter, membresDuGroupeFocalise)),
+    [visibleEmployees, focusFilter, membresDuGroupeFocalise]
   );
 
   // ═══ LE PÉRIMÈTRE D'ENTREPRISE N'A PLUS DE SÉLECTEUR DANS LE BANDEAU (22/11) ═══
@@ -2650,6 +2653,12 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     }
     return weekDays.map((d) => d.dateStr);
   }, [planningView, calendarDate, weekDays]);
+
+  const exceptionsHoraires = useExceptionsHorairesPlanning({
+    client: supabase, personnes: scopedEmployees,
+    debut: periodDates[0], fin: periodDates[periodDates.length - 1],
+    actif: !semaineVersionneeInterne, revision: revisionExceptionsHoraires,
+  });
 
   // Lecture groupée montée mais inactive en production. La semaine reste
   // incluse même en vue mois/jour car ses totaux sont toujours calculés.
@@ -2907,7 +2916,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           !shift.isRest &&
           !shift.isLeave &&
           !shift.isAbsence &&
-          !shift.isHoliday
+          !shift.isHoliday &&
+          !shift.isScheduleUnavailable &&
+          !shift.isTransitionIndisponible
         ) {
           headcount += 1;
           totalMinutes += computeShiftNetMinutes(shift);
@@ -2922,7 +2933,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         isToday: dayItem.isToday,
       };
     });
-  }, [weekDays, scopedEmployees, dayOverrides, employeeSchedules, plannings, absences, holidayMapsByEnterprise, semaineVersionneeInterne, lecturesTransition]);
+  }, [weekDays, scopedEmployees, dayOverrides, employeeSchedules, plannings, absences, holidayMapsByEnterprise, semaineVersionneeInterne, lecturesTransition, exceptionsHoraires]);
 
   // ═══ CRUD MODÈLES D'HORAIRES & AFFECTATIONS ═══
   const handleAdd = () => {
@@ -3591,45 +3602,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     holidaysByEnterprise,
     holidayMapsByEnterprise,
   ]);
-
-  // Lecture stricte des exceptions partagées pour toutes les dates visibles.
-  // Une erreur de lecture ne devient jamais une absence : seule la personne
-  // concernée sera affichée comme indisponible, sans repli sur un horaire ancien.
-  useEffect(() => {
-    if (semaineVersionneeInterne) {
-      setExceptionsHoraires({ statut: 'inactif', parEmploye: {} })
-      return undefined
-    }
-    const visibles = scopedEmployees.filter((emp) => isPlanningModuleEnabled(emp))
-    if (!visibles.length) {
-      setExceptionsHoraires({ statut: 'disponible', parEmploye: {} })
-      return undefined
-    }
-    let debut, fin
-    if (planningView === 'mois') {
-      const annee = calendarDate.getFullYear(), mois = calendarDate.getMonth()
-      debut = `${annee}-${String(mois + 1).padStart(2, '0')}-01`
-      fin = `${annee}-${String(mois + 1).padStart(2, '0')}-${String(new Date(annee, mois + 1, 0).getDate()).padStart(2, '0')}`
-    } else if (planningView === 'jour') {
-      debut = fin = toIsoDateLocal(calendarDate)
-    } else {
-      debut = weekDays[0]?.dateStr
-      fin = weekDays[6]?.dateStr
-    }
-    if (!debut || !fin) {
-      setExceptionsHoraires({ statut: 'indisponible', parEmploye: {} })
-      return undefined
-    }
-    let vivant = true
-    setExceptionsHoraires({ statut: 'chargement', parEmploye: {} })
-    chargerExceptionsHoraireDatees(supabase, visibles, debut, fin)
-      .then((resultat) => { if (vivant) setExceptionsHoraires({ statut: 'disponible', parEmploye: resultat.parEmploye }) })
-      .catch((erreur) => {
-        console.error('[planning] lecture des exceptions horaires impossible', erreur)
-        if (vivant) setExceptionsHoraires({ statut: 'indisponible', parEmploye: {} })
-      })
-    return () => { vivant = false }
-  }, [semaineVersionneeInterne, planningView, calendarDate, weekDays, scopedEmployees, revisionExceptionsHoraires]);
 
   // Le mode de recette ne montre aucun total partiel comme un total complet.
   // Il reste privé tant que le traitement des périodes inconnues n'est pas
@@ -4419,10 +4391,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           </div>
         )}
 
-        {!semaineVersionneeInterne && exceptionsHoraires.statut === 'indisponible' && (
+        {!semaineVersionneeInterne && exceptionsHoraires.erreurs.length > 0 && (
           <div role="alert" className="sk-chargement-erreur" style={{ margin: '12px 0', padding: '12px 16px', border: '2px solid #321c0b', background: '#f4ddd2', color: '#321c0b' }}>
             <strong>Les horaires datés n’ont pas pu être vérifiés.</strong>{' '}
-            Les cases restent verrouillées tant que la lecture n’est pas complète.{' '}
+            Les cases concernées restent verrouillées tant que leur lecture n’est pas complète.{' '}
             <button type="button" className="ch-btn-contour" onClick={() => setRevisionExceptionsHoraires((revision) => revision + 1)}>
               Réessayer la lecture
             </button>

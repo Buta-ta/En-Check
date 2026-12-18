@@ -270,8 +270,13 @@ describe('choisir une équipe formée filtre vraiment ses membres', () => {
   })
 
   it('le périmètre se recalcule quand les équipes arrivent', () => {
+    // Les appartenances passent par le groupe réellement focalisé. Suivre
+    // seulement les affectations pouvait garder une ancienne liste de membres.
+    expect(planning).toContain('[employeeGroups, focusFilter]')
+    expect(planning).toContain('[employeeGroups, collapsedGroups]')
+    expect(planning).toContain('[filteredEmployees, teams, teamAssignments, equipesFormees, equipesParEmploye, ordreEquipes]')
     expect(planning).toContain(
-      '[visibleEmployees, focusFilter, teamAssignments, equipesParEmploye]'
+      '[visibleEmployees, focusFilter, membresDuGroupeFocalise]'
     )
   })
 })
