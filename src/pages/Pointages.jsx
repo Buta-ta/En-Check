@@ -1195,17 +1195,20 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           personnes: (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
         })
         : null
-      let empSchedulesQuery = supabase
-        .from('employee_schedules')
-        .select('*, work_schedules(*)')
-        .eq('is_active', true)
-      if (employeeIdsAffiches.length > 0) {
-        empSchedulesQuery = empSchedulesQuery.in('employee_id', employeeIdsAffiches)
-      }
+      // Une lecture échouée ou tronquée ne signifie pas « aucune affectation ».
+      // Sans collaborateurs, ne pas lancer de lecture non filtrée.
+      const empSchedulesQuery = employeeIdsAffiches.length
+        ? supabase
+          .from('employee_schedules')
+          .select('*, work_schedules(*)', { count: 'exact' })
+          .eq('is_active', true)
+          .in('employee_id', employeeIdsAffiches)
+        : Promise.resolve({ data: [], error: null, count: 0 })
 
-      const [allSchedules, { data: empSchedulesData }, pausesRpcRes, directPausesRes, pausesTransition] = await Promise.all([
-        FeatureService.loadSchedules(enterpriseIds),
-        empSchedulesQuery.then((res) => res).catch(() => ({ data: [] })),
+      const [allSchedules, empSchedulesRes, pausesRpcRes, directPausesRes, pausesTransition] = await Promise.all([
+        FeatureService.loadSchedules(enterpriseIds, { strict: true })
+          .catch(() => { throw new Error('Horaires indisponibles. Réessayez avant de consulter les pointages.') }),
+        Promise.resolve(empSchedulesQuery).catch(() => ({ data: null, error: true, count: null })),
         supabase
           .rpc('encheck_pauses_lire', {
             p_enterprise: targetEid === 'all' ? null : targetEid,
@@ -1219,11 +1222,14 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           personnes: (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
         }) : null,
       ])
+      if (empSchedulesRes?.error || !Array.isArray(empSchedulesRes?.data) || empSchedulesRes.count !== empSchedulesRes.data.length) {
+        throw new Error('Affectations horaires indisponibles ou incomplètes. Réessayez avant de consulter les pointages.')
+      }
       if (semaineVersionneeInterne && (pausesRpcRes?.error || !Array.isArray(pausesRpcRes?.data) || directPausesRes?.error || !Array.isArray(directPausesRes?.data))) {
         throw new Error('Pauses indisponibles')
       }
       const employeeSchedulesMap = {}
-      ;(empSchedulesData || []).forEach(es => {
+      ;empSchedulesRes.data.forEach(es => {
         if (es.employee_id) employeeSchedulesMap[es.employee_id] = es
       })
       const rawPausesRows = (pausesRpcRes?.data && pausesRpcRes.data.length > 0)
