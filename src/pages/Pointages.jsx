@@ -57,6 +57,7 @@ import ImporterPointages from '../components/ImporterPointages'
 // c'est elle que lit la suppression de photo juste en dessous).
 import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
+import { chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
 import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
@@ -1092,6 +1093,21 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       const { data: employees, error: empError, count: employeesCount } = await employeesQuery
       if (empError) throw empError
       if (semaineVersionneeInterne && (!Array.isArray(employees) || employeesCount !== employees.length)) throw new Error('Collaborateurs indisponibles')
+      if (!semaineVersionneeInterne) {
+        const exceptionsHoraires = await chargerExceptionsHoraireDatees(
+          supabase,
+          (employees || []).filter((e) => e.enterprises?.module_planning !== false),
+          selectedDate,
+          selectedDate,
+        )
+        const personnesDatees = Object.values(exceptionsHoraires.parEmploye || {})
+        if (personnesDatees.some((p) => p.statut !== 'disponible')) {
+          throw new Error('Exceptions horaires indisponibles ou incomplètes. Réessayez avant de consulter les pointages.')
+        }
+        if (personnesDatees.some((p) => p.jours?.[selectedDate]?.statut === 'present')) {
+          throw new Error('Un horaire daté est actif pour cette journée. La lecture des pointages attend son raccordement sécurisé aux exceptions horaires.')
+        }
+      }
 
       // Fenêtre élargie en heure locale : de la veille (J-1) à 00:00 jusqu'au
       // lendemain (J+1) à 14:00 afin d'identifier les gardes de nuit commencées
