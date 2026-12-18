@@ -93,6 +93,14 @@ begin
   if v_revision <> p_revision_historique then
     raise exception 'Historique modifié. Actualisez avant de continuer.' using errcode = '40001';
   end if;
+  -- Une nouvelle version ne doit pas réécrire rétroactivement une période
+  -- future déjà publiée, ni inverser l'ordre d'effet des validations.
+  if exists (
+    select 1 from public.encheck_semaine_entreprise_version
+    where enterprise_id = p_enterprise and date_effet >= p_date_effet
+  ) then
+    raise exception 'La date d’effet doit suivre les versions déjà programmées.' using errcode = '22023';
+  end if;
 
   insert into public.encheck_semaine_entreprise_version
     (enterprise_id, date_effet, jours, revision_brouillon, cree_par)
