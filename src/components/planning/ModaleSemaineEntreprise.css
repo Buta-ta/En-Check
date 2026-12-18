@@ -33,3 +33,7 @@
 .sk-semaine-feuille .sk-semaine-enregistrer { color: var(--charte-blanc, #fff); background: var(--charte-aplat, #b56235); font-weight: 800; box-shadow: 3px 3px 0 var(--charte-encre, #2d1a10); }
 @media (max-width: 600px) { .sk-semaine-voile { padding: 12px; } .sk-semaine-feuille { max-height: calc(100dvh - 28px); } .sk-semaine-entete, .sk-semaine-contenu, .sk-semaine-pied { padding: 12px; } .sk-semaine-jours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-height: 360px) { .sk-semaine-feuille { overflow-y: auto; display: block; } .sk-semaine-contenu { overflow: visible; } }
+.sk-semaine-portees { display: flex; gap: 8px; margin-bottom: 16px; }
+.sk-semaine-portees button[aria-pressed=true] { background: var(--charte-aplat, #b56235); color: var(--charte-blanc, #fff); font-weight: 800; box-shadow: 3px 3px 0 var(--charte-encre, #2d1a10); }
+.sk-semaine-collaborateur { margin-bottom: 16px; }
+.sk-semaine-collaborateur select { width: 100%; }
