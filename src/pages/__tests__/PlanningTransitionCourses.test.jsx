@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 
-const donnees = vi.hoisted(() => ({ entreprises: [], plannings: [], attendances: [], employees: [], entreprisesParDefaut: [], rafraichir: null, appels: 0 }))
+const donnees = vi.hoisted(() => ({ entreprises: [], plannings: [], attendances: [], employees: [], employeeSchedules: [], entreprisesParDefaut: [], rafraichir: null, appels: 0 }))
 vi.mock('../../lib/supabase', () => {
   const client = {
     from(table) {
@@ -18,7 +18,7 @@ vi.mock('../../lib/supabase', () => {
             ? donnees.plannings.shift()
             : table === 'attendances' && donnees.attendances.length
               ? donnees.attendances.shift()
-              : Promise.resolve({ data: table === 'enterprises' ? donnees.entreprisesParDefaut : table === 'employees' ? donnees.employees : [], error: null, count: table === 'employees' ? donnees.employees.length : 0 })
+              : Promise.resolve({ data: table === 'enterprises' ? donnees.entreprisesParDefaut : table === 'employees' ? donnees.employees : table === 'employee_schedules' ? donnees.employeeSchedules : [], error: null, count: table === 'employees' ? donnees.employees.length : 0 })
         return resultat.then(resolve, reject)
       }
       query.catch = reject => query.then(x => x, reject)
@@ -38,6 +38,8 @@ vi.mock('../../hooks/usePlanningPayslips', () => ({ default: () => ({ index: new
 vi.mock('../../components/PlanningLoadingScreen', () => ({ default: ({ onSkip }) => <button onClick={onSkip}>Passer le chargement</button> }))
 
 import Planning from '../Planning'
+import { supabase } from '../../lib/supabase'
+import toast from 'react-hot-toast'
 import FeatureService from '../../services/featureService'
 import HolidayService from '../../services/holidayService'
 import MotifsAbsenceService from '../../services/motifsAbsenceService'
@@ -48,7 +50,8 @@ async function vider() { await act(async () => { for (let i = 0; i < 35; i++) aw
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   localStorage.setItem('admin', JSON.stringify({ id: 'admin-1', role: 'admin', enterprise_id: 'ent-1' }))
-  donnees.entreprises = []; donnees.plannings = []; donnees.attendances = []; donnees.employees = []; donnees.entreprisesParDefaut = []; donnees.rafraichir = null; donnees.appels = 0
+  donnees.entreprises = []; donnees.plannings = []; donnees.attendances = []; donnees.employees = []; donnees.employeeSchedules = []; donnees.entreprisesParDefaut = []; donnees.rafraichir = null; donnees.appels = 0
+  supabase.rpc.mockReset().mockResolvedValue({ data: [], error: null })
   vi.spyOn(FeatureService, 'loadSchedules').mockResolvedValue([])
   vi.spyOn(HolidayService, 'getHolidaysForRange').mockResolvedValue([])
   vi.spyOn(MotifsAbsenceService, 'listerTout').mockResolvedValue([])
@@ -124,4 +127,174 @@ it('ne montre ni le bandeau ni la modale de démonstration de la semaine personn
   expect(node.textContent).not.toContain('Découvrez la nouvelle semaine personnalisable')
   expect(node.textContent).not.toContain('Voir la nouvelle modale')
   expect(node.querySelector('.sem-formulaire')).toBeNull()
+})
+
+
+// Régression en mode de production : le vrai écran et le vrai lecteur strict,
+// seules les entrées/sorties réseau sont simulées. Aucun enregistrement.
+function preparerPlanning() {
+  donnees.entreprisesParDefaut = [{ id: 'ent-1', name: 'Entreprise fixture', is_active: true, module_planning: true }]
+  donnees.employees = [{ id: 'emp-1', enterprise_id: 'ent-1', first_name: 'Test', last_name: 'PLANNING', is_active: true, enterprises: { module_planning: true } }]
+  donnees.employeeSchedules = [{ employee_id: 'emp-1', is_active: true, use_custom_hours: true,
+    custom_start_time: '08:00:00', custom_end_time: '17:00:00', custom_has_break: false,
+    custom_work_days: [1, 2, 3, 4, 5, 6, 7], custom_color: '#7C3AED', custom_day_colors: {},
+  }]
+}
+function reponseExceptions(params, exception = null) {
+  const jours = []
+  for (let date = new Date(`${params.p_du}T00:00:00Z`); date.toISOString().slice(0, 10) <= params.p_au; date.setUTCDate(date.getUTCDate() + 1)) {
+    jours.push({ date: date.toISOString().slice(0, 10), statut: exception ? 'present' : 'absent', revision: exception ? 1 : 0, exception })
+  }
+  return { data: { complet: true, du: params.p_du, au: params.p_au, jours, nombre_exceptions: exception ? jours.length : 0 }, error: null }
+}
+const carteOrdinaire = () => node.querySelector('.sk-matrix-table tbody .sk-shift-card')
+const modaleHoraire = () => node.querySelector('[role="dialog"][aria-label="Ajuster le planning du collaborateur"]')
+const lecturesExceptions = () => supabase.rpc.mock.calls.filter(([nom]) => nom === 'encheck_horaire_exception_datee_lire')
+async function monterPlanning() {
+  await act(async () => root.render(<MemoryRouter><Planning /></MemoryRouter>))
+  await vider()
+}
+
+it('sort du chargement, restitue les couleurs et ouvre une case sans relancer les lectures à chaque rendu', async () => {
+  preparerPlanning()
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params) : { data: [], error: null })
+  await monterPlanning()
+  expect(lecturesExceptions()).toHaveLength(1)
+  expect(node.textContent).not.toContain('Planning indisponible')
+  expect(carteOrdinaire().style.getPropertyValue('--shift-teinte')).toBe('#7C3AED')
+  expect(carteOrdinaire().textContent).toContain('08:00')
+  expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
+  // Le survol et l'ouverture de la modale provoquent des rendus locaux.
+  await act(async () => carteOrdinaire().closest('td').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  await act(async () => carteOrdinaire().click())
+  expect(modaleHoraire()).not.toBeNull()
+  expect([...modaleHoraire().querySelectorAll('input')].some(i => i.value === '08:00')).toBe(true)
+  expect(lecturesExceptions()).toHaveLength(1)
+  await act(async () => modaleHoraire().querySelector('[aria-label="Fermer"]').click())
+  await act(async () => donnees.rafraichir())
+  await vider()
+  expect(lecturesExceptions()).toHaveLength(1)
+  expect(carteOrdinaire().style.getPropertyValue('--shift-teinte')).toBe('#7C3AED')
+})
+
+it('affiche une erreur individuelle et permet de réessayer avant de rouvrir la case', async () => {
+  preparerPlanning()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const toastErreur = vi.spyOn(toast, 'error')
+  let echec = true
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom !== 'encheck_horaire_exception_datee_lire') return { data: [], error: null }
+    return echec ? { data: null, error: { code: '42501', message: 'Refus fixture' } } : reponseExceptions(params)
+  })
+  await monterPlanning()
+  expect(node.textContent).toContain('Les horaires datés n’ont pas pu être vérifiés.')
+  expect(carteOrdinaire().textContent).toContain('Planning indisponible')
+  expect(node.querySelector('.sk-bottom-tampon').textContent).not.toContain('63h')
+  await act(async () => carteOrdinaire().click())
+  expect(modaleHoraire()).toBeNull()
+  expect(toastErreur).toHaveBeenCalledWith(expect.stringContaining('n’a pas pu être vérifié'))
+  echec = false
+  const retry = [...node.querySelectorAll('button')].find(b => b.textContent === 'Réessayer la lecture')
+  await act(async () => retry.click())
+  await vider()
+  expect(lecturesExceptions()).toHaveLength(2)
+  expect(node.textContent).not.toContain('Les horaires datés n’ont pas pu être vérifiés.')
+  expect(node.textContent).not.toContain('Planning indisponible')
+  expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
+  await act(async () => carteOrdinaire().click())
+  expect(modaleHoraire()).not.toBeNull()
+})
+
+it('ne compte pas les cases en chargement et actualise les totaux à réception de la lecture', async () => {
+  preparerPlanning()
+  const lecture = attente()
+  let params
+  supabase.rpc.mockImplementation((nom, p) => {
+    if (nom !== 'encheck_horaire_exception_datee_lire') return Promise.resolve({ data: [], error: null })
+    params = p
+    return lecture.promise
+  })
+  await monterPlanning()
+  expect(carteOrdinaire().textContent).toContain('Planning indisponible')
+  expect([...node.querySelectorAll('.sk-bottom-jour-chiffre')].every(el => Number.parseInt(el.textContent, 10) === 0)).toBe(true)
+  await act(async () => lecture.resolve(reponseExceptions(params)))
+  await vider()
+  expect(carteOrdinaire().textContent).not.toContain('Planning indisponible')
+  expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
+})
+
+it('conserve la protection d’une vraie exception datée au clic', async () => {
+  preparerPlanning()
+  const toastErreur = vi.spyOn(toast, 'error')
+  const exception = { etat: 'travail', horaire: { debut: '11:00', fin: '17:00', pause: false } }
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params, exception) : { data: [], error: null })
+  await monterPlanning()
+  expect(carteOrdinaire().textContent).toContain('Exception datée')
+  expect(carteOrdinaire().textContent).toContain('11:00')
+  await act(async () => carteOrdinaire().click())
+  expect(modaleHoraire()).toBeNull()
+  expect(toastErreur).toHaveBeenCalledWith(expect.stringContaining('protégée par une exception datée'))
+  expect(lecturesExceptions()).toHaveLength(1)
+})
+
+it('charge successivement les périodes semaine, jour, mois et la période suivante sans boucle', async () => {
+  preparerPlanning()
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params) : { data: [], error: null })
+  await monterPlanning()
+  const onglet = texte => [...node.querySelectorAll('[role="tablist"] button')].find(b => b.textContent.trim() === texte)
+  await act(async () => onglet('Jour').click())
+  await vider()
+  expect(lecturesExceptions()).toHaveLength(2)
+  let p = lecturesExceptions().at(-1)[1]
+  expect(p.p_du).toBe(p.p_au)
+  await act(async () => onglet('Mois').click())
+  await vider()
+  expect(lecturesExceptions()).toHaveLength(3)
+  p = lecturesExceptions().at(-1)[1]
+  expect(p.p_du.endsWith('-01')).toBe(true)
+  expect(Number(p.p_au.slice(-2))).toBeGreaterThanOrEqual(28)
+  await act(async () => node.querySelector('[aria-label="Période suivante"]').click())
+  await vider()
+  expect(lecturesExceptions()).toHaveLength(4)
+  expect(lecturesExceptions().at(-1)[1].p_du).not.toBe(p.p_du)
+  expect(node.textContent).not.toContain('Planning indisponible')
+})
+
+it('conserve la couleur propre à une date sans la propager aux autres cases', async () => {
+  preparerPlanning()
+  const lundi = new Date()
+  lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7))
+  const premiereDate = `${lundi.getFullYear()}-${String(lundi.getMonth() + 1).padStart(2, '0')}-${String(lundi.getDate()).padStart(2, '0')}`
+  donnees.employeeSchedules[0].custom_day_colors = { [premiereDate]: '#BE123C' }
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params) : { data: [], error: null })
+  await monterPlanning()
+  const cartes = [...node.querySelectorAll('.sk-matrix-table tbody .sk-shift-card')]
+  expect(cartes).toHaveLength(7)
+  expect(cartes[0].style.getPropertyValue('--shift-teinte')).toBe('#BE123C')
+  expect(cartes.slice(1).every(c => c.style.getPropertyValue('--shift-teinte') === '#7C3AED')).toBe(true)
+  await act(async () => cartes[0].click())
+  expect(modaleHoraire()).not.toBeNull()
+  expect([...modaleHoraire().querySelectorAll('input')].some(i => i.value.toLowerCase() === '#be123c')).toBe(true)
+})
+
+it('ne verrouille que le salarié en échec, pas celui dont les dates sont vérifiées', async () => {
+  preparerPlanning()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  donnees.employees.push({ ...donnees.employees[0], id: 'emp-2', first_name: 'Autre' })
+  donnees.employeeSchedules.push({ ...donnees.employeeSchedules[0], employee_id: 'emp-2' })
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom !== 'encheck_horaire_exception_datee_lire') return { data: [], error: null }
+    return params.p_employee === 'emp-1' ? { data: null, error: { code: '42501', message: 'Refus fixture' } } : reponseExceptions(params)
+  })
+  await monterPlanning()
+  const lignes = [...node.querySelectorAll('.sk-matrix-table tbody tr')].filter(tr => tr.querySelector('.sk-emp-name'))
+  const bloquee = lignes.find(tr => tr.textContent.includes('Test PLANNING'))
+  const disponible = lignes.find(tr => tr.textContent.includes('Autre PLANNING'))
+  expect(bloquee.textContent).toContain('Planning indisponible')
+  expect(disponible.textContent).not.toContain('Planning indisponible')
+  expect(node.textContent).toContain('Les cases concernées restent verrouillées')
+  expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
+  await act(async () => disponible.querySelector('.sk-shift-card').click())
+  expect(modaleHoraire()).not.toBeNull()
+  expect(lecturesExceptions()).toHaveLength(2)
 })
