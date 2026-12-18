@@ -1,0 +1,53 @@
+ERR admin_login_result :: Une connexion vérifiée est requise.
+ERR encheck_activation_alerte :: function public.admin_has_access_to_enterprise(uuid) does not exist
+ERR encheck_alerte_journaliser :: null values cannot be formatted as an SQL identifier
+ERR encheck_appliquer_modele_pays :: relation "public.enterprises" does not exist
+APPEL OK encheck_assainir_alertes_horaires (1)
+ERR encheck_borne_appareils_candidats :: function public.encheck_borne_admin_guard() does not exist
+ERR encheck_borne_delier_appareil :: function public.encheck_borne_admin_guard() does not exist
+ERR encheck_borne_lier_appareil :: function public.encheck_borne_admin_guard() does not exist
+APPEL OK encheck_bornes_compter (1)
+ERR encheck_bornes_etat :: Authentification requise.
+ERR encheck_bornes_lister :: function public.encheck_borne_admin_guard() does not exist
+ERR encheck_dashboard_synthese :: relation "public.employees" does not exist
+ERR encheck_employee_own_change_history :: function public.encheck_employe_courant() does not exist
+ERR encheck_employee_own_profile :: function public.encheck_employe_courant() does not exist
+APPEL OK encheck_export_complet (0)
+ERR encheck_fiche_horaire_lire :: function public.current_admin_id() does not exist
+ERR encheck_groupe_creer :: function public.current_admin_id() does not exist
+ERR encheck_groupe_rattacher :: function public.current_admin_id() does not exist
+ERR encheck_informations_employe :: function public.encheck_employe_courant() does not exist
+ERR encheck_informations_regle :: function public.admin_has_access_to_enterprise(uuid) does not exist
+APPEL OK encheck_journal_tracer (6)
+ERR encheck_ma_pause_fermer :: function public.encheck_session_employe(text) does not exist
+ERR encheck_ma_pause_ouvrir :: function public.encheck_session_employe(text) does not exist
+APPEL OK encheck_pause_ancienne_configuration_stricte (3)
+ERR encheck_pause_creer :: non authentifié : création de pause réservée aux administrateurs
+ERR encheck_pauses_annuler_decision :: non authentifié : annulation réservée aux administrateurs
+ERR encheck_pauses_archives_lire :: relation "public.encheck_pointages_journal" does not exist
+ERR encheck_pauses_lire :: relation "public.admins" does not exist
+ERR encheck_pauses_mes_pauses_web :: non autorisé : connexion requise
+ERR encheck_pauses_restaurer :: non authentifié : restauration réservée aux administrateurs
+ERR encheck_pauses_statuer :: non authentifié : décision réservée aux administrateurs
+ERR encheck_pauses_supprimer :: non authentifié : suppression réservée aux administrateurs
+ERR encheck_photo_upload_reserver :: function public.encheck_employe_profil(text) does not exist
+ERR encheck_regle_ecrire :: function public.current_admin_id() does not exist
+ERR encheck_regle_impact :: function public.admin_has_access_to_enterprise(uuid) does not exist
+ERR encheck_regle_resolue :: function public.admin_has_access_to_enterprise(uuid) does not exist
+ERR encheck_regles_tt_valeur :: function public.encheck_regles_tt_personnelle_verrouillee(uuid, uuid, text, date) does not exist
+ERR encheck_repare_origine_imports :: function public.admin_has_access_to_enterprise(uuid) does not exist
+ERR encheck_resoudre_grille_employe :: relation "public.work_schedules" does not exist
+ERR encheck_resume_quotidien_declencher :: relation "public.encheck_parametres" does not exist
+ERR encheck_resume_quotidien_fenetre :: Jour et fuseau IANA reconnus requis
+ERR encheck_sauvegarde_executer :: null value in column "type_sauvegarde" of relation "encheck_sauvegardes" violates not-null constraint
+APPEL OK encheck_sauvegarde_purger (1)
+APPEL OK encheck_sauvegarde_restaurer_table (3)
+ERR encheck_semaine_pause_session_borne :: function public.encheck_borne_scope(text) does not exist
+ERR encheck_semaine_pause_session_salarie :: function public.encheck_employe_profil(text) does not exist
+ERR encheck_semaine_prototype_ecrire :: function public.current_admin_id() does not exist
+ERR encheck_semaine_reprendre_general :: function public.current_admin_id() does not exist
+ERR encheck_seuil_borne :: Valeur manquante pour <NULL>
+ERR encheck_seuil_charge_ecrire :: function public.encheck_est_admin_de(uuid) does not exist
+ERR encheck_trigger_modele_pays :: trigger functions can only be called as triggers
+ERR paie_remplacer_configuration :: function public.admin_has_access_to_enterprise(uuid) does not exist
+TOTAL 52 fonctions : 7 sans erreur, 45 avec erreur

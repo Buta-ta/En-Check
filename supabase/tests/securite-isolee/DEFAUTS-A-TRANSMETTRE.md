@@ -41,3 +41,15 @@ Constats sur la référence `3a6fc8dadd68cf540dda286276c75895f2541b92`. Aucun fi
   silencieusement ignorées (blocs conditionnels) plutôt que réellement appliquées.
 - Objets créés par les 33 réussies sur base vide : 11 tables, 56 fonctions, 11 types, 8 politiques RLS,
   extension `plpgsql` seule.
+- Constat vérifié (16/12, `resultats/d6-sonde-fonctions-sortie.txt`, script `d6-sonde-fonctions.sh`) :
+  sur les 52 fonctions PL/pgSQL de `public` créées par les 33 migrations réussies, appel avec arguments NULL :
+  45 erreurs réelles, 7 sans erreur. Causes relevées : prérequis absents (fonctions `current_admin_id`,
+  `admin_has_access_to_enterprise`, `encheck_employe_courant`, `encheck_session_employe`,
+  `encheck_employe_profil`, `encheck_borne_admin_guard`, `encheck_est_admin_de`, `encheck_borne_scope`,
+  `encheck_regles_tt_personnelle_verrouillee` ; relations `enterprises`, `employees`, `admins`,
+  `work_schedules`, `encheck_pointages_journal`, `encheck_parametres`).
+  Le mappage par mots (`d6-mappage-tables-absentes.txt`) est imprécis et n'est qu'indicatif.
+  Les erreurs de garde d'authentification masquent le corps des fonctions : la sonde ne prouve pas
+  l'absence de défaut dans les branches non atteintes.
+- Migrations sans diff de schéma (aucun objet créé) : `20261024000001_publication_temps_reel_pauses`,
+  `20261123000001_alerte_hebdo_activee`, `20261205000002_droits_destructurants_retires`.

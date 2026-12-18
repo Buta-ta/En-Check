@@ -1,0 +1,56 @@
+Tables ABSENTES à l'état final : enterprises employees admins attendances employee_schedules work_schedules encheck_pauses pointage_bornes pointage_bornes_revoquees employee_sessions mobile_devices countries_payroll_config enterprise_payroll_contributions enterprise_tax_brackets payroll_settings encheck_pointages_journal encheck_parametres encheck_reglages_pointage encheck_semaine_prototype encheck_exception_prototype encheck_modele_semaine_prototype encheck_employee_change_events overtime_settings employee_payslips push_logs radar_signals encheck_taux_heures_complementaires employee_hr_documents task_attachments encheck_sauvegarde_modele_ennous
+
+migration | fonction créée | tables absentes référencées dans le corps
+----------|----------------|------------------------------------------
+20261015000001_correctif_probleme1_alertes_et_nuit | encheck_assainir_alertes_horaires |  employees
+20261015000001_correctif_probleme1_alertes_et_nuit | encheck_resoudre_grille_employe |  employee_schedules work_schedules
+20261021000003_pauses_suppression_tracee_et_corbeille | encheck_pauses_archives_lire |  employees admins encheck_pauses encheck_pointages_journal
+20261021000003_pauses_suppression_tracee_et_corbeille | encheck_pauses_restaurer |  encheck_pauses encheck_pointages_journal
+20261021000003_pauses_suppression_tracee_et_corbeille | encheck_pauses_supprimer |  encheck_pauses encheck_pointages_journal
+20261025000013_admin_login_result_verified | admin_login_result |  admins
+20261111000001_dashboard_kente_synthese | encheck_dashboard_synthese |  enterprises employees attendances
+20261112000001_dashboard_synthese_bornes_definer | encheck_bornes_compter |  pointage_bornes
+20261112000001_dashboard_synthese_bornes_definer | encheck_dashboard_synthese |  enterprises employees attendances
+20261117000001_dashboard_synthese_sante_echantillon | encheck_dashboard_synthese |  enterprises employees attendances
+20261124000002_activation_alerte_versionnee | encheck_regle_ecrire |  enterprises employees
+20261126000001_motif_fermeture_lecture_admin | encheck_pauses_lire |  enterprises employees admins encheck_pauses
+20261126000001_motif_fermeture_lecture_admin | encheck_pauses_mes_pauses_web |  employees encheck_pauses
+20261127000001_gardes_ecriture_pauses | encheck_pause_creer |  employees encheck_pauses
+20261127000001_gardes_ecriture_pauses | encheck_pauses_annuler_decision |  encheck_pauses
+20261127000001_gardes_ecriture_pauses | encheck_pauses_restaurer |  encheck_pauses encheck_pointages_journal
+20261127000001_gardes_ecriture_pauses | encheck_pauses_statuer |  encheck_pauses
+20261127000001_gardes_ecriture_pauses | encheck_pauses_supprimer |  encheck_pauses encheck_pointages_journal
+20261128000002_garde_date_effet_et_valeur | encheck_regle_ecrire |  enterprises employees
+20261130000003_plafond_seuils_paie | encheck_regle_ecrire |  enterprises employees
+20261130000004_seuils_taux_charge_reglables | encheck_seuil_charge_ecrire |  admins encheck_reglages_pointage
+20261207215450_resume_quotidien_supervision | encheck_resume_quotidien_declencher |  encheck_parametres
+20261208000003_borne_lien_montre_et_delie | encheck_borne_delier_appareil |  pointage_bornes
+20261208000003_borne_lien_montre_et_delie | encheck_borne_lier_appareil |  attendances pointage_bornes pointage_bornes_revoquees employee_sessions mobile_devices
+20261208000003_borne_lien_montre_et_delie | encheck_borne_revoquer |  pointage_bornes
+20261208000003_borne_lien_montre_et_delie | encheck_bornes_lister |  pointage_bornes
+20261208000004_supervision_veridique_et_rattachement_garde | encheck_borne_appareils_candidats |  attendances pointage_bornes employee_sessions mobile_devices
+20261208000004_supervision_veridique_et_rattachement_garde | encheck_borne_lier_appareil |  attendances pointage_bornes pointage_bornes_revoquees employee_sessions mobile_devices
+20261208000004_supervision_veridique_et_rattachement_garde | encheck_bornes_etat |  pointage_bornes
+20261209180000_origine_import_modele_pays | encheck_repare_origine_imports |  enterprises countries_payroll_config enterprise_payroll_contributions enterprise_tax_brackets
+20261209180000_origine_import_modele_pays | paie_remplacer_configuration |  enterprises countries_payroll_config enterprise_payroll_contributions enterprise_tax_brackets payroll_settings
+20261212000001_employee_profile_history_self_read | encheck_employee_own_change_history |  employees admins encheck_employee_change_events
+20261212000004_employee_own_profile_read | encheck_employee_own_profile |  employees
+20261215212551_fiche_horaire_lecture | encheck_fiche_horaire_lire |  enterprises employees employee_schedules work_schedules
+20261217165756_pause_ancienne_configuration_stricte | encheck_pause_ancienne_configuration_stricte |  enterprises employees employee_schedules work_schedules
+20261217183544_pause_session_enveloppes_verrouillees | encheck_semaine_pause_session_borne |  employees
+20261217183544_pause_session_enveloppes_verrouillees | encheck_semaine_pause_session_salarie |  employees
+20261217220000_semaine_conserver_parametres | encheck_semaine_prototype_ecrire |  enterprises employees work_schedules encheck_semaine_prototype encheck_exception_prototype encheck_modele_semaine_prototype
+20261217230000_semaine_retour_general | encheck_semaine_reprendre_general |  employees encheck_semaine_prototype encheck_modele_semaine_prototype
+
+migrations réussies sans aucune fonction à référence absente :
+  20261024000001_publication_temps_reel_pauses
+  20261026000017_pointage_photo_tickets
+  20261123000001_alerte_hebdo_activee
+  20261123000003_regles_retour_et_impact
+  20261124000001_ma_pause_fermer_par_jeton
+  20261130000002_sequence_emission_informations
+  20261205000002_droits_destructurants_retires
+  20261205000006_export_sauvegarde
+  20261207213755_resume_quotidien_fenetre
+  20261207215104_resume_quotidien_artefact_prive
+  20261207215147_resume_quotidien_artefact_politiques
