@@ -793,7 +793,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from("employees")
         .select(
-          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises(name, module_planning)",
+          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises!employees_enterprise_id_fkey(name, module_planning)",
           semaineVersionneeInterne ? { count: 'exact' } : undefined
         )
         .eq("is_active", true)

@@ -1085,8 +1085,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from('employees')
         .select(semaineVersionneeInterne
-          ? '*, enterprises(name, country_code, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
-          : '*, enterprises(name, country_code, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
+          ? '*, enterprises!employees_enterprise_id_fkey(name, country_code, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
+          : '*, enterprises!employees_enterprise_id_fkey(name, country_code, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
           semaineVersionneeInterne ? { count: 'exact' } : undefined)
         .eq('is_active', true)
       if (targetEid !== 'all') employeesQuery = employeesQuery.eq('enterprise_id', targetEid)

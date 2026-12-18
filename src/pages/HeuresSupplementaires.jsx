@@ -603,7 +603,7 @@ export default function HeuresSupplementaires() {
 
       let employeesQuery = supabase
         .from('employees')
-        .select('*, enterprises(name, module_planning, module_heures_supplementaires)')
+        .select('*, enterprises!employees_enterprise_id_fkey(name, module_planning, module_heures_supplementaires)')
         .eq('is_active', true)
         .order('id')
 
