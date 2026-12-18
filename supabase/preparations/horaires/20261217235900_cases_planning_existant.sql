@@ -213,5 +213,36 @@ begin
   return v_nb;
 end $$;
 revoke all on function public.encheck_planning_cases_lire(uuid,uuid[],date,date), public.encheck_planning_cases_ecrire(uuid,uuid,jsonb,text) from public,anon,authenticated;
+-- Si la grille historique existe, préserver sa signature et ses droits. Une
+-- grille explicitement datée de la veille et nocturne se termine aujourd'hui,
+-- même si l'entrée réelle survient après minuit. Pour tous les autres appels,
+-- conserver exactement la bascule historique. Le résolveur des cases et les
+-- appelants auto-clôture/propositions ne sont PAS encore raccordés ici.
+do $installation$
+begin
+  if to_regprocedure('public.encheck_heure_de_fin_prevue(timestamp with time zone,jsonb,text)') is not null then
+    execute $definition$
+      create or replace function public.encheck_heure_de_fin_prevue(
+        p_entree timestamptz, p_grille jsonb, p_tz text
+      ) returns timestamptz language plpgsql immutable set search_path = public, pg_temp as $fonction$
+      declare v_basc integer; v_local timestamp; v_in_loc timestamp; v_jour date;
+      begin
+        if p_grille is null or p_grille->>'end_time' is null then return null; end if;
+        v_basc := coalesce((p_grille->>'bascule_minutes')::int,0);
+        v_in_loc := (p_entree at time zone p_tz) - make_interval(mins => v_basc);
+        v_jour := v_in_loc::date;
+        if coalesce((p_grille->>'end_minutes')::int,0) < coalesce((p_grille->>'start_minutes')::int,0)
+           and p_grille->>'date_jour' = (((p_entree at time zone p_tz)::date - 1)::text) then
+          v_jour := (p_entree at time zone p_tz)::date - 1;
+        end if;
+        v_local := v_jour + (p_grille->>'end_time')::time
+          + case when coalesce((p_grille->>'end_minutes')::int,0) < coalesce((p_grille->>'start_minutes')::int,0)
+              then interval '1 day' else interval '0' end;
+        if v_local <= (p_entree at time zone p_tz) then return null; end if;
+        return v_local at time zone p_tz;
+      end $fonction$
+    $definition$;
+  end if;
+end $installation$;
 -- Les droits clients seront accordés uniquement avec le raccordement complet.
 commit;
