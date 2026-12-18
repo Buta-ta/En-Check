@@ -40,3 +40,15 @@
 .sk-semaine-version { display: grid; gap: 8px; margin: 0 0 18px; padding: 12px; border: 2px solid var(--charte-encre, #2d1a10); background: var(--charte-surface2, #f0dfc8); }
 .sk-semaine-version .sk-semaine-note { margin: 0; }
 .sk-semaine-feuille .sk-semaine-version-publier { justify-self: start; color: var(--charte-blanc, #fff); background: var(--charte-aplat, #b56235); font-weight: 800; box-shadow: 3px 3px 0 var(--charte-encre, #2d1a10); }
+.sk-semaine-application { display: grid; gap: 10px; margin: 18px 0; padding: 14px; border: 2px solid var(--charte-encre, #2d1a10); outline: 1px solid var(--charte-encre, #2d1a10); background: var(--charte-surface2, #f0dfc8); }
+.sk-semaine-application h3, .sk-semaine-application p { margin: 0; }
+.sk-semaine-application-periode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sk-semaine-application-periode label { display: grid; gap: 5px; font-weight: 700; }
+.sk-semaine-application-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.sk-semaine-application-jours label { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 2px; border: 1px solid var(--charte-encre, #2d1a10); font-weight: 800; }
+.sk-semaine-application-avertissement { padding: 9px 10px; border: 1px solid #9b4b22; background: #fbe2c7; color: #542716; font-size: .85rem; }
+.sk-semaine-apercu { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--charte-encre, #2d1a10); background: var(--charte-surface, #f9f1e5); }
+.sk-semaine-apercu ul { max-height: 180px; overflow: auto; list-style: none; margin: 0; padding: 0; }
+.sk-semaine-apercu li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(45, 26, 16, .25); }
+.sk-semaine-apercu li span { text-align: right; }
+@media (max-width: 600px) { .sk-semaine-application-periode { grid-template-columns: 1fr; } .sk-semaine-application-jours { gap: 2px; } .sk-semaine-application-jours label { flex-direction: column; font-size: .75rem; } .sk-semaine-apercu li { flex-direction: column; gap: 3px; } .sk-semaine-apercu li span { text-align: left; } }

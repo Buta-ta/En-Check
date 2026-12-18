@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import './ModaleSemaineEntreprise.css'
+import { chargerExceptionsHoraireDatees } from '../../services/exceptionsHoraireDatees'
 
 const NOMS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 const nouvelleSemaine = () => NOMS.map((_, i) => ({ jour: i + 1, etat: 'indefini' }))
@@ -39,8 +40,30 @@ function dateDansFuseau(fuseau, decalage = 0) {
     return new Date(Date.now() + decalage * 86400000).toISOString().slice(0, 10)
   }
 }
+function ajouterJoursIso(iso, n) {
+  const date = new Date(`${iso}T00:00:00Z`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== iso) return ''
+  date.setUTCDate(date.getUTCDate() + n)
+  return date.toISOString().slice(0, 10)
+}
+function prochainLundi(fuseau) {
+  const aujourdhui = dateDansFuseau(fuseau)
+  const jour = new Date(`${aujourdhui}T00:00:00Z`).getUTCDay()
+  return ajouterJoursIso(aujourdhui, jour === 1 ? 7 : (8 - jour) % 7)
+}
+function joursEntreIso(debut, fin) {
+  const a = ajouterJoursIso(debut, 0), b = ajouterJoursIso(fin, 0)
+  if (!a || !b || b < a) return null
+  const total = Math.floor((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86400000) + 1
+  if (total < 1 || total > 366) return null
+  return Array.from({ length: total }, (_, i) => ajouterJoursIso(a, i))
+}
+function jourIso(date) {
+  const jour = new Date(`${date}T00:00:00Z`).getUTCDay()
+  return Number.isFinite(jour) ? (jour || 7) : null
+}
 
-export default function ModaleSemaineEntreprise({ client, entreprise, employes, onClose }) {
+export default function ModaleSemaineEntreprise({ client, entreprise, employes, onClose, onExceptionsUpdated }) {
   const [mode, setMode] = useState('entreprise')
   const [employeId, setEmployeId] = useState('')
   const [jours, setJours] = useState(() => nouvelleSemaine())
@@ -51,6 +74,11 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
   const [publicationBloquee, setPublicationBloquee] = useState(false)
   const [publicationMessage, setPublicationMessage] = useState('')
   const [erreurHistorique, setErreurHistorique] = useState('')
+  const [periodeAppliquer, setPeriodeAppliquer] = useState(() => {
+    const debut = prochainLundi(entreprise.timezone)
+    return { debut, fin: ajouterJoursIso(debut, 6), jours: [true, true, true, true, true, false, false] }
+  })
+  const [application, setApplication] = useState({ statut: 'repos', apercu: null, erreur: '' })
   const [actif, setActif] = useState(0)
   const [chargement, setChargement] = useState(true)
   const [enregistrement, setEnregistrement] = useState(false)
@@ -61,6 +89,7 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
   const fermerRef = useRef(null)
   const enCours = useRef(false)
   const actifRef = useRef(true)
+  const applicationEnCours = application.statut === 'preparation' || application.statut === 'ecriture'
 
   useEffect(() => {
     actifRef.current = true
@@ -114,7 +143,7 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
   }, [client, entreprise.id, mode, employeId])
 
   const fermer = () => {
-    if (enregistrement || publication) return
+    if (enregistrement || publication || applicationEnCours) return
     if (modifie && !window.confirm('Fermer sans enregistrer les modifications ?')) return
     onClose()
   }
@@ -134,7 +163,7 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
   })
 
   const changerVue = (action) => {
-    if (enregistrement || publication || enCours.current) return
+    if (enregistrement || publication || applicationEnCours || enCours.current) return
     if (modifie && !window.confirm('Changer de sélection sans enregistrer les modifications ?')) return
     setRevision(null)
     setChargement(true)
@@ -142,7 +171,7 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
   }
   const changer = (valeurs) => {
     setJours((anciens) => anciens.map((j, i) => i === actif ? { ...j, ...valeurs } : j))
-    setModifie(true); setErreur(''); setMessage(''); setPublicationMessage('')
+    setModifie(true); setErreur(''); setMessage(''); setPublicationMessage(''); setApplication({ statut: 'repos', apercu: null, erreur: '' })
   }
   const enregistrer = async () => {
     if (enCours.current || revision === null) return
@@ -194,6 +223,7 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
       if (!actifRef.current) return
       setRevisionHistorique(id)
       setPublicationMessage(`Version enregistrée avec effet le ${dateEffet}. Elle n’est pas encore appliquée à la grille des employés.`)
+      onExceptionsUpdated?.()
     } catch (e) {
       if (actifRef.current) {
         if (e?.code === '22023') {
@@ -211,9 +241,98 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
     }
   }
 
+  const preparerApplication = async () => {
+    if (enCours.current || mode !== 'employe' || !employeId || revision === null || revision < 1 || modifie || reouvertureRequise) return
+    const dates = joursEntreIso(periodeAppliquer.debut, periodeAppliquer.fin)
+    if (!dates || dates.length > 31) {
+      setApplication({ statut: 'erreur', apercu: null, erreur: 'Choisissez une période valide de 31 jours maximum.' })
+      return
+    }
+    if (dates[0] <= dateDansFuseau(entreprise.timezone, 0)) {
+      setApplication({ statut: 'erreur', apercu: null, erreur: 'La période ne peut contenir que des dates futures.' })
+      return
+    }
+    const choisies = dates.filter((date) => periodeAppliquer.jours[jourIso(date) - 1])
+    if (!choisies.length) {
+      setApplication({ statut: 'erreur', apercu: null, erreur: 'Sélectionnez au moins un jour de la semaine.' })
+      return
+    }
+    enCours.current = true
+    setApplication({ statut: 'preparation', apercu: null, erreur: '' })
+    try {
+      const lecture = await chargerExceptionsHoraireDatees(client, employes.filter((e) => e.id === employeId), dates[0], dates[dates.length - 1])
+      const personne = lecture.parEmploye?.[employeId]
+      if (personne?.statut !== 'disponible') throw new Error('Exceptions datées indisponibles')
+      const lignes = []
+      let nonDefinies = 0
+      for (const date of choisies) {
+        const numeroJour = jourIso(date)
+        const modele = jours[numeroJour - 1]
+        if (!modele || modele.etat === 'indefini') { nonDefinies += 1; continue }
+        if (!['travail', 'repos', 'entreprise'].includes(modele.etat)) throw new Error('État de semaine employé invalide')
+        let horaire = null
+        if (modele.etat === 'travail') {
+          const erreurJour = verifier(modele)
+          if (erreurJour) throw new Error(`${NOMS[numeroJour - 1]} : ${erreurJour}`)
+          horaire = {
+            debut: modele.debut,
+            fin: modele.fin,
+            pause: !!modele.pause,
+            ...(modele.pause ? { pause_debut: modele.pause_debut, pause_fin: modele.pause_fin } : {}),
+          }
+        }
+        const existant = personne.jours?.[date]
+        if (!existant) throw new Error('Lecture incomplète de la période')
+        lignes.push({
+          date,
+          revision_attendue: existant.statut === 'present' ? existant.revision : 0,
+          etat: modele.etat,
+          horaire,
+          remplace: existant.statut === 'present',
+        })
+      }
+      if (!lignes.length) throw new Error('Aucun horaire défini ne correspond aux jours sélectionnés. Les jours « À définir » ne seront pas appliqués.')
+      setApplication({
+        statut: 'pret',
+        erreur: '',
+        apercu: { lignes, nonDefinies, remplacements: lignes.filter((l) => l.remplace).length },
+      })
+    } catch (e) {
+      setApplication({ statut: 'erreur', apercu: null, erreur: e?.message || 'Impossible de préparer cette application. Aucun changement n’a été écrit.' })
+    } finally {
+      enCours.current = false
+    }
+  }
+
+  const enregistrerApplication = async () => {
+    const apercu = application.apercu
+    if (enCours.current || application.statut !== 'pret' || !apercu?.lignes?.length) return
+    enCours.current = true
+    setApplication({ ...application, statut: 'ecriture', erreur: '' })
+    try {
+      const lignes = apercu.lignes.map(({ date, revision_attendue, etat, horaire }) => ({ date, revision_attendue, etat, horaire }))
+      const { data, error } = await client.rpc('encheck_horaire_exception_datee_enregistrer', {
+        p_enterprise: entreprise.id,
+        p_employee: employeId,
+        p_jours: lignes,
+      })
+      if (error) throw error
+      if (!data || data.enregistre !== true || !Array.isArray(data.jours) || data.jours.length !== lignes.length ||
+        data.jours.some((j, i) => j?.date !== lignes[i].date || !Number.isInteger(j.revision))) {
+        throw new Error('Réponse d’enregistrement illisible')
+      }
+      setApplication({ statut: 'terminee', apercu, erreur: `Horaires appliqués à ${lignes.length} date(s) future(s). Les jours « À définir » ont été laissés inchangés.` })
+      onExceptionsUpdated?.()
+    } catch {
+      setApplication({ statut: 'incertain', apercu: null, erreur: 'Enregistrement non confirmé. Fermez puis rouvrez le modal pour relire les dates avant toute nouvelle tentative.' })
+    } finally {
+      enCours.current = false
+    }
+  }
+
   const jour = jours[actif]
   const prevu = dureePrevue(jour)
-  const bloque = chargement || enregistrement || publication || revision === null || reouvertureRequise
+  const bloque = chargement || enregistrement || publication || applicationEnCours || revision === null || reouvertureRequise
 
   return <div className="sk-semaine-voile" onMouseDown={(e) => { if (e.target === e.currentTarget) fermer() }}>
     <section className="sk-semaine-feuille" role="dialog" aria-modal="true" aria-labelledby="semaine-entreprise-titre">
@@ -240,12 +359,46 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
         </section>}
         {mode === 'employe' && <div className="sk-semaine-collaborateur">
           <label className="sk-semaine-label" htmlFor="sem-collaborateur">Collaborateur</label>
-          <select id="sem-collaborateur" disabled={enregistrement} value={employeId} onChange={(e) => { const id = e.target.value; changerVue(() => setEmployeId(id)) }}>
+          <select id="sem-collaborateur" disabled={enregistrement} value={employeId} onChange={(e) => { const id = e.target.value; changerVue(() => { setEmployeId(id); setApplication({ statut: 'repos', apercu: null, erreur: '' }) }) }}>
             <option value="">Sélectionner un collaborateur</option>
             {employes.map((e) => <option key={e.id} value={e.id}>{[e.first_name, e.last_name].filter(Boolean).join(' ') || e.matricule || 'Collaborateur'}</option>)}
           </select>
           {!employes.length && <p className="sk-semaine-note">Aucun collaborateur disponible pour cette entreprise.</p>}
         </div>}
+        {mode === 'employe' && employeId && revision !== null && <section className="sk-semaine-application" aria-labelledby="sem-application-titre">
+          <h3 id="sem-application-titre">Appliquer aux dates choisies</h3>
+          <p className="sk-semaine-note">Les horaires définis seront enregistrés par date. « Suivre l’entreprise » reste lié à sa version effective ; les jours « À définir » ne seront pas appliqués.</p>
+          <div className="sk-semaine-application-periode">
+            <label>Du<input type="date" min={dateDansFuseau(entreprise.timezone, 1)} value={periodeAppliquer.debut} disabled={applicationEnCours} onChange={(e) => { setPeriodeAppliquer((p) => ({ ...p, debut: e.target.value })); setApplication({ statut: 'repos', apercu: null, erreur: '' }) }} /></label>
+            <label>Au<input type="date" min={periodeAppliquer.debut || dateDansFuseau(entreprise.timezone, 1)} value={periodeAppliquer.fin} disabled={applicationEnCours} onChange={(e) => { setPeriodeAppliquer((p) => ({ ...p, fin: e.target.value })); setApplication({ statut: 'repos', apercu: null, erreur: '' }) }} /></label>
+          </div>
+          <p className="sk-semaine-label">Jours à appliquer</p>
+          <div className="sk-semaine-application-jours">
+            {NOMS.map((nom, i) => <label key={nom}><input type="checkbox" checked={!!periodeAppliquer.jours[i]} disabled={applicationEnCours} onChange={(e) => {
+              setPeriodeAppliquer((p) => ({ ...p, jours: p.jours.map((v, index) => index === i ? e.target.checked : v) }))
+              setApplication({ statut: 'repos', apercu: null, erreur: '' })
+            }} />{nom.slice(0, 3)}</label>)}
+          </div>
+          <p className="sk-semaine-application-avertissement"><strong>À savoir :</strong> une exception datée déjà présente sera remplacée après confirmation. D’anciens choix locaux invisibles dans ce navigateur ou d’autres navigateurs peuvent être masqués, mais ne seront pas supprimés.</p>
+          {modifie && <p className="sk-semaine-note" role="status">Enregistrez d’abord la semaine type avant de la préparer pour des dates.</p>}
+          {['erreur', 'incertain'].includes(application.statut) && application.erreur && <p className="sk-semaine-erreur" role="alert">{application.erreur}</p>}
+          {application.statut === 'terminee' && <p className="sk-semaine-succes" role="status">{application.erreur}</p>}
+          {application.statut === 'pret' && application.apercu && <div className="sk-semaine-apercu" aria-label="Aperçu des horaires à appliquer">
+            <strong>{application.apercu.lignes.length} date(s) sélectionnée(s)</strong>
+            {application.apercu.remplacements > 0 && <p className="sk-semaine-application-avertissement">{application.apercu.remplacements} exception(s) datée(s) existante(s) seront remplacées.</p>}
+            {application.apercu.nonDefinies > 0 && <p className="sk-semaine-note">{application.apercu.nonDefinies} date(s) « À définir » ignorée(s), sans supposer un repos.</p>}
+            <ul>{application.apercu.lignes.map((ligne) => <li key={ligne.date}>
+              <time dateTime={ligne.date}>{new Date(`${ligne.date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</time>
+              <span>{ligne.etat === 'entreprise' ? 'Suivre l’entreprise' : ligne.etat === 'repos' ? 'Repos' : `${ligne.horaire.debut}–${ligne.horaire.fin}${ligne.horaire.pause ? ` · pause ${ligne.horaire.pause_debut}–${ligne.horaire.pause_fin}` : ''}`}</span>
+            </li>)}</ul>
+            <button type="button" className="sk-semaine-version-publier" onClick={enregistrerApplication} disabled={applicationEnCours}>
+              {applicationEnCours ? 'Enregistrement…' : application.apercu.remplacements ? 'Confirmer et remplacer les dates sélectionnées' : 'Confirmer l’application aux dates sélectionnées'}
+            </button>
+          </div>}
+          <button type="button" onClick={preparerApplication} disabled={bloque || revision < 1 || modifie || applicationEnCours || application.statut === 'incertain' || application.statut === 'terminee'}>
+            {application.statut === 'preparation' ? 'Vérification des dates…' : revision < 1 ? 'Enregistrez d’abord la semaine' : 'Prévisualiser l’application'}
+          </button>
+        </section>}
         {chargement && <p role="status">Chargement de la semaine…</p>}
         {erreur && <p className="sk-semaine-erreur" role="alert">{erreur}</p>}
         {message && <p className="sk-semaine-succes" role="status">{message}</p>}

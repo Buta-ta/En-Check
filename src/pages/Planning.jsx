@@ -378,6 +378,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [plannings, setPlannings] = useState([]);
   const [employeeSchedules, setEmployeeSchedules] = useState([]);
   const [exceptionsHoraires, setExceptionsHoraires] = useState({ statut: 'chargement', parEmploye: {} });
+  const [revisionExceptionsHoraires, setRevisionExceptionsHoraires] = useState(0);
   const [employees, setEmployees] = useState([]);
   const [entreprises, setEntreprises] = useState([]);
   const [scheduleRequests, setScheduleRequests] = useState([]);
@@ -1537,8 +1538,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       const targetEmp = filteredEmployees.find((emp) => emp.id === focusFilter.value);
       if (targetEmp) {
         const dayNum = dayNumFromDateStr(dateStr);
-        if (resolveCellShift(targetEmp, { dateStr, dayNum })?.isScheduleUnavailable) {
-          toast.error('Lecture des exceptions horaires indisponible. Aucun changement ne peut être confirmé pour cette case.');
+        const caseExistante = resolveCellShift(targetEmp, { dateStr, dayNum })
+        if (caseExistante?.isScheduleUnavailable || caseExistante?.isSharedException) {
+          toast.error('Cette case est protégée par une exception datée ou une lecture incomplète. Utilisez le parcours d’application datée.');
           return;
         }
         if (tpl.kind === "rest" || tpl.kind === "leave") {
@@ -1723,8 +1725,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       const jourDate = personne.jours?.[dateStr]
       if (!jourDate) return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true }
       if (jourDate.statut === 'present') {
-        if (jourDate.etat === 'indefini') return null
-        if (jourDate.etat === 'repos') return { isRest: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionDatee: true }
+        if (jourDate.etat === 'indefini') return { name: 'Horaire non défini pour cette date', start_time: '—', end_time: 'À définir', has_break: false, variant: 'standard', isScheduleUnavailable: true, isSharedException: true }
+        if (jourDate.etat === 'repos') return { isRest: true, isSharedException: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionDatee: true }
         if (jourDate.etat === 'travail') {
           const debut = jourDate.debut, fin = jourDate.fin
           const nuit = debut >= '19:00' || fin <= '07:00'
@@ -1734,7 +1736,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             break_end: jourDate.pause ? jourDate.pause_fin : null,
             variant: nuit ? 'nuit' : debut >= '13:00' ? 'garde' : 'standard',
             name: jourDate.source === 'entreprise' ? 'Version entreprise' : 'Exception datée',
-            source: jourDate.source, color: teinte, versionDatee: true,
+            source: jourDate.source, color: teinte, versionDatee: true, isSharedException: true,
           }
         }
       }
@@ -1933,6 +1935,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   const handleDragStartCellShift = (e, emp, dayItem, shift) => {
+    if (shift?.isSharedException || shift?.isScheduleUnavailable) {
+      e.preventDefault();
+      toast.error('Cette case datée est protégée et ne peut pas être déplacée par le glisser-déposer historique.');
+      return;
+    }
     const payload = {
       sourceType: "cell",
       fromEmpId: emp.id,
@@ -1971,8 +1978,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const handleDropOnCell = async (e, targetEmp, targetDay, payloadExplicite = null) => {
     e.preventDefault();
     if (bloquerAncienneEcriture()) return;
-    if (resolveCellShift(targetEmp, targetDay)?.isScheduleUnavailable) {
-      toast.error('Lecture des exceptions horaires indisponible. Aucun changement ne peut être confirmé pour cette case.');
+    const caseExistante = resolveCellShift(targetEmp, targetDay)
+    if (caseExistante?.isScheduleUnavailable || caseExistante?.isSharedException) {
+      toast.error('Cette case est protégée par une exception datée ou une lecture incomplète. Utilisez le parcours d’application datée.');
       return;
     }
     const duplicateMode = Boolean(e.altKey || e.ctrlKey || e.metaKey || isAltPressed);
@@ -2351,7 +2359,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           const targetDate = new Date(nextMonday);
           targetDate.setDate(nextMonday.getDate() + idx);
           const targetIso = toIsoDateLocal(targetDate);
-          if (currentShift && !currentShift.isScheduleUnavailable && !currentShift.isHoliday && !currentShift.isAbsence) {
+          if (currentShift && !currentShift.isScheduleUnavailable && !currentShift.isSharedException && !currentShift.isHoliday && !currentShift.isAbsence) {
             empNext[targetIso] = { ...currentShift };
           }
         });
@@ -2370,7 +2378,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const handlePublishPlanning = async () => {
     if (publicationEnCoursRef.current || bloquerAncienneEcriture()) return;
     const signature = (s) => {
-      if (s?.isTransitionIndisponible || s?.isScheduleUnavailable || s?.isPauseOnly) return null;
+      if (s?.isTransitionIndisponible || s?.isScheduleUnavailable || s?.isSharedException || s?.isPauseOnly) return null;
       const heure = (valeur) => {
         const h = typeof valeur === "string" ? valeur.slice(0, 5) : "";
         return /^([01]\d|2[0-3]):[0-5]\d$/.test(h) ? h : null;
@@ -3152,8 +3160,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   const openCellEditorModal = (emp, dayItem = null, currentShift = null) => {
-    if (!semaineVersionneeInterne && currentShift?.isScheduleUnavailable) {
-      toast.error('Lecture des exceptions horaires indisponible. Cette case ne peut pas être modifiée sans relecture.');
+    if (!semaineVersionneeInterne && (currentShift?.isScheduleUnavailable || currentShift?.isSharedException)) {
+      toast.error('Cette case est protégée par une exception datée. Utilisez le parcours d’application datée pour la modifier.');
       return;
     }
     if (semaineVersionneeInterne) {
@@ -3598,7 +3606,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       .then((resultat) => { if (vivant) setExceptionsHoraires({ statut: 'disponible', parEmploye: resultat.parEmploye }) })
       .catch(() => { if (vivant) setExceptionsHoraires({ statut: 'indisponible', parEmploye: {} }) })
     return () => { vivant = false }
-  }, [semaineVersionneeInterne, planningView, calendarDate, weekDays, scopedEmployees]);
+  }, [semaineVersionneeInterne, planningView, calendarDate, weekDays, scopedEmployees, revisionExceptionsHoraires]);
 
   // Le mode de recette ne montre aucun total partiel comme un total complet.
   // Il reste privé tant que le traitement des périodes inconnues n'est pas
@@ -6287,6 +6295,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         entreprise={semaineEntrepriseCible}
         employes={employees.filter((e) => e.enterprise_id === semaineEntrepriseCible.id)}
         onClose={() => setSemaineEntrepriseCible(null)}
+        onExceptionsUpdated={() => setRevisionExceptionsHoraires((r) => r + 1)}
       />}
 
       {/* ═══ MODAL CRÉATION / ÉDITION DE MODÈLE (work_schedules) ═══ */}
