@@ -2343,6 +2343,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       const debutPause = pause ? heure(s?.break_start) : null;
       const finPause = pause ? heure(s?.break_end) : null;
       if (!debut || !fin || debut === fin || (pause && (!debutPause || !finPause || debutPause === finPause))) return null;
+      if (pause) {
+        const minutes = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+        const duree = (a, b) => (minutes(b) - minutes(a) + 1440) % 1440;
+        // Pour un service de nuit, les heures après minuit appartiennent au
+        // lendemain. La pause complète doit rester à l'intérieur du service.
+        if (duree(debut, debutPause) + duree(debutPause, finPause) > duree(debut, fin)) return null;
+      }
       return JSON.stringify([s.schedule_id || null, debut, fin, pause, debutPause, finPause]);
     };
     const plans = filteredEmployees.map((emp) => {
@@ -2356,7 +2363,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       setPublicationInterrompue(blocages.map(({ emp, invalide, multiple }) => ({
         id: emp.id,
         nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
-        motif: invalide ? "Horaire incomplet ou indisponible" : multiple ? "Horaires ou modèles différents" : "À vérifier",
+        motif: invalide ? "Horaire ou pause invalide ou indisponible" : multiple ? "Horaires ou modèles différents" : "À vérifier",
       })));
       return;
     }
