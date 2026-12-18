@@ -37,6 +37,27 @@ function normalizeDay(day) {
   }
 }
 
+export function appliquerExceptionHoraireAuPlanning(planning, jour, date) {
+  if (!jour || jour.statut !== 'present' || jour.etat === 'indefini') return planning
+  if (jour.etat === 'repos') {
+    return { is_active: true, use_custom_hours: true, schedule_id: null,
+      custom_start_time: '00:00:00', custom_end_time: '00:01:00',
+      custom_has_break: false, custom_break_start: null, custom_break_end: null,
+      custom_work_days: [] }
+  }
+  if (jour.etat !== 'travail' || !ISO_TIME.test(jour.debut || '') || !ISO_TIME.test(jour.fin || '')) {
+    throw new Error('Exception horaire datée invalide')
+  }
+  const workDay = isoDayNumber(date)
+  if (!workDay) throw new Error('Date d’exception horaire invalide')
+  return { is_active: true, use_custom_hours: true, schedule_id: null,
+    custom_start_time: `${jour.debut}:00`, custom_end_time: `${jour.fin}:00`,
+    custom_has_break: jour.pause === true,
+    custom_break_start: jour.pause ? `${jour.pause_debut}:00` : null,
+    custom_break_end: jour.pause ? `${jour.pause_fin}:00` : null,
+    custom_work_days: [workDay] }
+}
+
 function isoDayNumber(date) {
   const d = new Date(`${date}T00:00:00Z`)
   const weekday = d.getUTCDay()

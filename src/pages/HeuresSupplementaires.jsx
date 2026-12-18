@@ -75,7 +75,7 @@ import { appliquerRecalcul } from '../services/recalculPays'
 import { rectifierBulletin } from '../services/rectificationBulletins'
 import BlocAccesRefuse from '../components/BlocAccesRefuse'
 import FeatureService, { FEATURES } from '../services/featureService'
-import { chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
+import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { Settings, Save, X, Lock, Info } from 'lucide-react'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
@@ -717,6 +717,7 @@ export default function HeuresSupplementaires() {
 
       // Tant que le moteur légal n'intègre pas les exceptions datées, ne pas
       // calculer ni exporter des heures sup depuis l'affectation récurrente.
+      const exceptionsParEmploye = new Map()
       const personnesHorairesDatees = (employees || []).filter((e) => e?.enterprises?.module_planning === true && e?.enterprises?.module_heures_supplementaires !== false && e?.enterprise_id)
       if (personnesHorairesDatees.length && dates.length) {
         const lectureExceptions = await chargerExceptionsHoraireDatees(supabase, personnesHorairesDatees, dates[0], dates[dates.length - 1])
@@ -724,9 +725,9 @@ export default function HeuresSupplementaires() {
         if (lignes.some((p) => p.statut !== 'disponible')) {
           throw new Error('Exceptions horaires indisponibles ou incomplètes. Aucun calcul ni export ne peut être confirmé.')
         }
-        if (lignes.some((p) => dates.some((date) => p.jours?.[date]?.statut === 'present'))) {
-          throw new Error('Des exceptions horaires datées sont actives sur cette période. Le calcul et l’export attendent leur raccordement sécurisé aux règles du pays.')
-        }
+        Object.entries(lectureExceptions.parEmploye || {}).forEach(([employeeId, lecture]) => {
+          exceptionsParEmploye.set(employeeId, lecture.jours || {})
+        })
       }
 
       /*  🚧 ROUND 185 — LE PLAFOND JOURNALIER VIENT DU PAYS (art. 146).
@@ -766,9 +767,12 @@ export default function HeuresSupplementaires() {
                 loadedHolidayMap.get(`${employee.enterprise_id}:${dateStr}`) ||
                 null
 
+              const planningEmploye = employeeScheduleMap.get(employee.id) || null
+              const exceptionJour = exceptionsParEmploye.get(employee.id)?.[dateStr]
+              const planningDate = appliquerExceptionHoraireAuPlanning(planningEmploye, exceptionJour, dateStr)
               const overtime = FeatureService.calculateOvertimeForEmployeeDay({
                 totalWorkedSeconds: totalSecondes,
-                employeeSchedule: employeeScheduleMap.get(employee.id) || null,
+                employeeSchedule: planningDate,
                 enterpriseId: employee.enterprise_id,
                 dateStr,
                 allSchedules,

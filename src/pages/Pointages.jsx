@@ -57,7 +57,7 @@ import ImporterPointages from '../components/ImporterPointages'
 // c'est elle que lit la suppression de photo juste en dessous).
 import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
-import { chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
+import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
 import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
@@ -1085,14 +1085,15 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from('employees')
         .select(semaineVersionneeInterne
-          ? '*, enterprises(name, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
-          : '*, enterprises(name, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
+          ? '*, enterprises(name, country_code, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
+          : '*, enterprises(name, country_code, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
           semaineVersionneeInterne ? { count: 'exact' } : undefined)
         .eq('is_active', true)
       if (targetEid !== 'all') employeesQuery = employeesQuery.eq('enterprise_id', targetEid)
       const { data: employees, error: empError, count: employeesCount } = await employeesQuery
       if (empError) throw empError
       if (semaineVersionneeInterne && (!Array.isArray(employees) || employeesCount !== employees.length)) throw new Error('Collaborateurs indisponibles')
+      const exceptionsParEmploye = new Map()
       if (!semaineVersionneeInterne) {
         const exceptionsHoraires = await chargerExceptionsHoraireDatees(
           supabase,
@@ -1104,9 +1105,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         if (personnesDatees.some((p) => p.statut !== 'disponible')) {
           throw new Error('Exceptions horaires indisponibles ou incomplètes. Réessayez avant de consulter les pointages.')
         }
-        if (personnesDatees.some((p) => p.jours?.[selectedDate]?.statut === 'present')) {
-          throw new Error('Un horaire daté est actif pour cette journée. La lecture des pointages attend son raccordement sécurisé aux exceptions horaires.')
-        }
+        Object.entries(exceptionsHoraires.parEmploye || {}).forEach(([employeeId, lecture]) => {
+          exceptionsParEmploye.set(employeeId, lecture.jours || {})
+        })
       }
 
       // Fenêtre élargie en heure locale : de la veille (J-1) à 00:00 jusqu'au
@@ -1478,14 +1479,21 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         // Règle anti-fraude : aucune heure supplémentaire automatique sur un oubli de dépointage (Auto-Close)
         let overtimeData = null
         if (!estJourVersionne && hasOvertimeFeature && totalSecondes > 0 && !lastOut?.is_auto_closed) {
+          const exceptionJour = exceptionsParEmploye.get(employee.id)?.[selectedDate]
+          const planningDate = appliquerExceptionHoraireAuPlanning(
+            employeeSchedulesMap[employee.id] || null,
+            exceptionJour,
+            selectedDate,
+          )
           overtimeData = FeatureService.calculateOvertimeForEmployeeDay({
             totalWorkedSeconds: totalSecondes,
-            employeeSchedule: employeeSchedulesMap[employee.id] || null,
+            employeeSchedule: planningDate,
             enterpriseId: employee.enterprise_id,
             dateStr: selectedDate,
             allSchedules,
             overtimeSettings,
             holiday: holidayToday,
+            countryCode: employee.enterprises?.country_code || null,
           })
         }
 
