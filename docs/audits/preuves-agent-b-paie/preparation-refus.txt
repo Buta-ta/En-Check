@@ -1,0 +1,12 @@
+
+ RUN  v4.1.11 /home/user/En-Check
+
+ ✓ src/pages/__tests__/FichesPaieCases.test.jsx (2 tests) 295ms
+ ✓ src/services/__tests__/compatibilitePaieRefus.test.js (12 tests | 6 todo) 27ms
+ ✓ src/services/__tests__/lectureCasesPaie.test.js (5 tests) 33ms
+ ✓ src/services/__tests__/sourcesPaieFiables.test.js (6 tests) 13ms
+
+ Test Files  4 passed (4)
+      Tests  19 passed | 6 todo (25)
+   Start at  02:56:46
+   Duration  6.48s (transform 3.25s, setup 0ms, import 4.76s, tests 369ms, environment 820ms)

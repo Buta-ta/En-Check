@@ -121,6 +121,7 @@ it('attend la reprise déclenchée pendant un chargement complet avant de montre
 it('propose la nouvelle modale en aperçu sans activer la lecture versionnée ni sauvegarder', async () => {
   const { supabase } = await import('../../lib/supabase')
   supabase.rpc.mockClear()
+  donnees.entreprisesParDefaut = [{ id: 'ent-1', name: 'Entreprise', is_active: true, module_planning: true }]
   await act(async () => root.render(<MemoryRouter><Planning /></MemoryRouter>))
   await vider()
   const ouvrir = [...node.querySelectorAll('button')].find(b => b.textContent === 'Voir la nouvelle modale')
@@ -133,5 +134,13 @@ it('propose la nouvelle modale en aperçu sans activer la lecture versionnée ni
   await act(async () => node.querySelector('.sem-formulaire').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
   expect(supabase.rpc).toHaveBeenCalledTimes(appelsAvant)
   await act(async () => node.querySelector('.sem-fermer').click())
+  expect(node.querySelector('.sem-formulaire')).toBeNull()
+})
+
+it.each([false, null])('ne propose pas la modale quand l’option Planning vaut %s', async modulePlanning => {
+  donnees.entreprisesParDefaut = [{ id: 'ent-1', name: 'Entreprise', is_active: true, module_planning: modulePlanning }]
+  await act(async () => root.render(<MemoryRouter><Planning /></MemoryRouter>))
+  await vider()
+  expect(node.textContent).not.toContain('Voir la nouvelle modale')
   expect(node.querySelector('.sem-formulaire')).toBeNull()
 })

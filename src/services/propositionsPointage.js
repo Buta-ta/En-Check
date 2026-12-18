@@ -10,6 +10,20 @@ export function sourceProposition(p) {
   return open[0]?.id || p.firstIn?.id || null
 }
 
+// Le backend historique ignore la preuve car il ne la fournit pas ; le
+// contrat avec cases la renvoie dans les détails de la sortie virtuelle.
+export function argumentsDecisionProposition({ sourceId, action, ligne, minutes, motif }) {
+  const preuve = ligne?.estimation_detail?.planning_preuve
+  return {
+    p_source: sourceId,
+    p_decision: action === 'ajuster' ? 'valider' : action,
+    p_attendue: ligne?.check_time,
+    p_ajustement_minutes: minutes,
+    p_motif: motif,
+    ...(preuve != null ? { p_planning_attendu: preuve } : {}),
+  }
+}
+
 // Modifie seulement le modèle de lecture. Le temps travaillé reste inchangé.
 export function appliquerProposition(p, context) {
   const source = sourceProposition(p)

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn() } }))
 import { supabase } from '../../lib/supabase'
-import { appliquerProposition, enrichirPropositions, sourceProposition } from '../propositionsPointage'
+import { appliquerProposition, argumentsDecisionProposition, enrichirPropositions, sourceProposition } from '../propositionsPointage'
 
 const entry = { id: 'source', employee_id: 'sara', enterprise_id: 'entreprise', check_type: 'in', check_time: '2026-05-05T08:47:42+01:00' }
 const old = { id: 'virtual-out-source', __virtual: true, is_auto_closed: true, check_type: 'out', check_time: '2026-05-05T16:47:42+01:00' }
@@ -61,5 +61,15 @@ describe('Proposition contextuelle reliée à la carte', () => {
     const [next] = await enrichirPropositions([card()])
     expect(next.lastOut.check_time).toBe(proposal.proposed_out)
     expect(supabase.rpc).toHaveBeenCalledTimes(1)
+  })
+})
+it('transmet la preuve exacte affichée pour la décision et conserve le contrat historique',()=>{
+  const preuve={actif:true,personnelle:27,generale:null}
+  const ligne=appliquerProposition(card(),{...proposal,planning_preuve:preuve}).lastOut
+  expect(argumentsDecisionProposition({sourceId:'source',action:'ajuster',ligne,minutes:-10,motif:'Correction'})).toEqual({
+    p_source:'source',p_decision:'valider',p_attendue:proposal.proposed_out,p_ajustement_minutes:-10,p_motif:'Correction',p_planning_attendu:preuve,
+  })
+  expect(argumentsDecisionProposition({sourceId:'source',action:'rejeter',ligne:old,minutes:0,motif:null})).toEqual({
+    p_source:'source',p_decision:'rejeter',p_attendue:old.check_time,p_ajustement_minutes:0,p_motif:null,
   })
 })
