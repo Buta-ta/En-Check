@@ -216,8 +216,8 @@ revoke all on function public.encheck_planning_cases_lire(uuid,uuid[],date,date)
 -- Si la grille historique existe, préserver sa signature et ses droits. Une
 -- grille explicitement datée de la veille et nocturne se termine aujourd'hui,
 -- même si l'entrée réelle survient après minuit. Pour tous les autres appels,
--- conserver exactement la bascule historique. Le résolveur des cases et les
--- appelants auto-clôture/propositions ne sont PAS encore raccordés ici.
+-- conserver exactement la bascule historique. Le raccordement direct de la
+-- lecture des propositions figure plus bas ; l'auto-clôture reste à raccorder.
 do $installation$
 begin
   if to_regprocedure('public.encheck_heure_de_fin_prevue(timestamp with time zone,jsonb,text)') is not null then
@@ -245,4 +245,161 @@ begin
   end if;
 end $installation$;
 -- Les droits clients seront accordés uniquement avec le raccordement complet.
+-- La fonction historique de proposition est remplacée sur place : elle lit
+-- les cases datées mais reste sans activation dans la recette Pointages. La
+-- décision doit encore contrôler la révision et sa concurrence avant usage.
+do $installation_proposition$
+begin
+ if to_regprocedure('public.encheck_proposer_pointage(uuid)') is not null then
+  execute $definition_proposition$
+CREATE OR REPLACE FUNCTION public.encheck_proposer_pointage(p_source uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $fonction_proposition$
+DECLARE s public.attendances%ROWTYPE; r jsonb; g jsonb; tz text; plan timestamptz;
+ candidate timestamptz; history timestamptz; tolerance numeric; days integer; minimum integer;
+ arrival_window numeric; max_hours numeric; min_minutes numeric; n integer; spread numeric;
+ median_seconds double precision; proofs jsonb; candidate_day date; entry_seconds numeric;
+ case_p public.encheck_planning_cases%ROWTYPE; case_g public.encheck_planning_cases%ROWTYPE;
+ case_choisie public.encheck_planning_cases%ROWTYPE; grille_veille jsonb;
+ case_p_veille public.encheck_planning_cases%ROWTYPE; case_g_veille public.encheck_planning_cases%ROWTYPE;
+ case_veille public.encheck_planning_cases%ROWTYPE; source_case text;
+BEGIN
+ SELECT * INTO s FROM public.attendances WHERE id=p_source;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
+ IF NOT public.encheck_est_admin_de(s.enterprise_id) THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
+ IF public.encheck_mode_estimation(s.enterprise_id)='desactive' THEN
+   RETURN jsonb_build_object('kind','desactive','eligible',false,'reason','Les estimations sont désactivées pour cette entreprise.');
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.attendances WHERE estimation_source_id=p_source) THEN
+   RETURN jsonb_build_object('kind','deja_consignee','eligible',false,'reason','Une estimation existe déjà : conserver sa décision et recharger la fiche.');
+ END IF;
+ r:=public.encheck_analyser_pointage(p_source);
+ -- Ne pas transformer un départ suspect ou une divergence en journée forfaitaire.
+ IF r->>'kind' IS DISTINCT FROM 'sortie_cohorte' THEN RETURN r||jsonb_build_object('eligible',false); END IF;
+ -- Vérifier tous les témoins retenus ; on s’abstient plutôt que sélectionner après coup.
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(r->'evidence') x
+   LEFT JOIN public.attendances a ON a.id=(x->>'entree_id')::uuid
+   WHERE a.id IS NULL
+     OR nullif(to_jsonb(a)->>'geofence_id','') IS DISTINCT FROM nullif(to_jsonb(s)->>'geofence_id','')
+     OR NOT public.encheck_perimetre_compatible(s.employee_id,a.employee_id,s.enterprise_id,s.check_time)) THEN
+   RETURN r||jsonb_build_object('kind','perimetre_incompatible','eligible',false,
+     'reason','Les collègues retenus ne partagent pas les mêmes sites/équipes renseignés. Confirmation manuelle nécessaire.');
+ END IF;
+ tz:=public.encheck_fuseau(s.enterprise_id);
+ candidate_day:=(s.check_time AT TIME ZONE tz)::date;
+ IF candidate_day >= (now() AT TIME ZONE tz)::date THEN
+   RETURN r||jsonb_build_object('kind','en_cours','eligible',false,'reason','Journée encore en cours : aucune proposition activée.');
+ END IF;
+ tolerance:=public.encheck_seuil(s.enterprise_id,'contexte_ecart_minutes',30);
+ days:=public.encheck_seuil(s.enterprise_id,'contexte_historique_jours',28)::integer;
+ minimum:=public.encheck_seuil(s.enterprise_id,'contexte_historique_min',3)::integer;
+ arrival_window:=public.encheck_seuil(s.enterprise_id,'contexte_historique_arrivee_minutes',90);
+ max_hours:=public.encheck_seuil(s.enterprise_id,'plafond_invention_heures',12);
+ min_minutes:=public.encheck_seuil(s.enterprise_id,'duree_minimale_session_minutes',30);
+ IF tolerance<=0 OR days NOT BETWEEN 1 AND 366 OR minimum<3 OR arrival_window<=0 OR max_hours<=0 OR min_minutes<=0 THEN
+   RETURN jsonb_build_object('kind','reglages_invalides','eligible',false,'reason','Réglages de contexte incohérents.');
+ END IF;
+ candidate:=(r->>'proposed_out')::timestamptz;
+ IF EXISTS(SELECT 1 FROM public.attendances a WHERE a.employee_id=s.employee_id AND a.enterprise_id=s.enterprise_id
+   AND a.check_type='in' AND a.check_time>s.check_time AND a.check_time<=candidate) THEN
+   RETURN r||jsonb_build_object('eligible',false,'reason','Une autre entrée apparaît avant la sortie proposée : vérifier les sessions.');
+ END IF;
+ g:=public.encheck_grille_au_jour(s.employee_id,s.enterprise_id,candidate_day);
+ -- Consommer directement les dernières décisions de Planning. La priorité est
+ -- identique à la grille : personnelle, affectation existante, générale.
+ IF EXISTS(SELECT 1 FROM public.enterprises e WHERE e.id=s.enterprise_id AND e.module_planning IS TRUE AND e.is_active IS TRUE) THEN
+   IF NOT EXISTS(SELECT 1 FROM public.employees e WHERE e.id=s.employee_id AND e.enterprise_id=s.enterprise_id) THEN
+     RETURN r||jsonb_build_object('kind','planning_indisponible','eligible',false,'reason','Périmètre du planning indisponible.');
+   END IF;
+   SELECT * INTO case_p FROM public.encheck_planning_cases c WHERE c.enterprise_id=s.enterprise_id AND c.employee_id=s.employee_id AND c.jour=candidate_day ORDER BY c.revision DESC LIMIT 1;
+   SELECT * INTO case_g FROM public.encheck_planning_cases c WHERE c.enterprise_id=s.enterprise_id AND c.employee_id IS NULL AND c.jour=candidate_day ORDER BY c.revision DESC LIMIT 1;
+   -- Une entrée après minuit dans une case de nuit de la veille n'identifie
+   -- pas à elle seule le jour de travail : ne pas proposer une fausse heure.
+   grille_veille:=public.encheck_grille_au_jour(s.employee_id,s.enterprise_id,candidate_day-1);
+   SELECT * INTO case_p_veille FROM public.encheck_planning_cases c WHERE c.enterprise_id=s.enterprise_id AND c.employee_id=s.employee_id AND c.jour=candidate_day-1 ORDER BY c.revision DESC LIMIT 1;
+   SELECT * INTO case_g_veille FROM public.encheck_planning_cases c WHERE c.enterprise_id=s.enterprise_id AND c.employee_id IS NULL AND c.jour=candidate_day-1 ORDER BY c.revision DESC LIMIT 1;
+   IF case_p_veille.id IS NOT NULL AND NOT case_p_veille.reprise_general THEN
+     case_veille:=case_p_veille;
+   ELSIF case_p_veille.reprise_general IS TRUE OR coalesce(grille_veille->>'source','aucune') NOT IN ('custom','liee') THEN
+     case_veille:=case_g_veille;
+   END IF;
+   IF case_veille.id IS NOT NULL AND case_veille.actif AND case_veille.fin<case_veille.debut
+      AND (s.check_time AT TIME ZONE tz)::time<case_veille.fin THEN
+     RETURN r||jsonb_build_object('kind','planning_ambigu','eligible',false,'reason','Entrée après minuit dans la nuit prévue la veille : jour de travail à vérifier.');
+   END IF;
+   IF case_p.id IS NOT NULL AND NOT case_p.reprise_general THEN
+     case_choisie:=case_p; source_case:='custom';
+   ELSIF case_p.reprise_general IS TRUE THEN
+     IF case_g.id IS NOT NULL THEN case_choisie:=case_g; source_case:='defaut';
+     ELSE g:=public.encheck_grille_au_jour(NULL,s.enterprise_id,candidate_day); END IF;
+   ELSIF coalesce(g->>'source','aucune') NOT IN ('custom','liee') AND case_g.id IS NOT NULL THEN
+     case_choisie:=case_g; source_case:='defaut';
+   END IF;
+   IF case_choisie.id IS NOT NULL THEN
+     IF NOT case_choisie.actif THEN
+       RETURN r||jsonb_build_object('kind','repos_prevu','eligible',false,'planning_case_id',case_choisie.id,'planning_case_revision',case_choisie.revision::text,'reason','Repos prévu : aucune sortie proposée automatiquement.');
+     END IF;
+     g:=jsonb_build_object('source',source_case,'start_time',to_char(case_choisie.debut,'HH24:MI'),
+       'end_time',to_char(case_choisie.fin,'HH24:MI'),
+       'start_minutes',(extract(epoch from case_choisie.debut)/60)::int,
+       'end_minutes',(extract(epoch from case_choisie.fin)/60)::int,
+       'bascule_minutes',0,'date_jour',candidate_day::text);
+     r:=r||jsonb_build_object('planning_case_id',case_choisie.id,'planning_case_revision',case_choisie.revision::text);
+   END IF;
+ END IF;
+ plan:=public.encheck_heure_de_fin_prevue(s.check_time,g,tz);
+ IF case_choisie.id IS NOT NULL AND plan IS NULL THEN
+   RETURN r||jsonb_build_object('kind','planning_ambigu','eligible',false,
+     'reason','La fin prévue de la case ne suit pas l’entrée : vérification nécessaire.');
+ END IF;
+ r:=r||jsonb_build_object('planning',plan,'planning_source',g->>'source');
+ IF plan IS NOT NULL AND abs(extract(epoch FROM plan-candidate))>tolerance*60 THEN
+   RETURN r||jsonb_build_object('kind','conflit_planning','eligible',false,
+     'reason','Le planning et les départs du groupe divergent. Aucune heure activée : vérifier avec le responsable.');
+ END IF;
+ entry_seconds:=extract(epoch FROM (s.check_time AT TIME ZONE tz)::time);
+ -- Historique PERSONNEL uniquement, sessions consécutives, avant le jour examiné.
+ WITH events AS (
+   SELECT a.*,lead(check_time) OVER w out_time,lead(check_type) OVER w out_type,
+     lead(is_auto_closed) OVER w out_auto,lead(method) OVER w out_method,
+     lead(modifie_le) OVER w out_modified,lead(anomalie) OVER w out_anomaly
+   FROM public.attendances a WHERE employee_id=s.employee_id AND enterprise_id=s.enterprise_id
+     AND check_time>=s.check_time-make_interval(days=>days)
+     AND check_time<(candidate_day::timestamp AT TIME ZONE tz)
+   WINDOW w AS (ORDER BY check_time,id)
+ ), samples AS (
+   SELECT *, (check_time AT TIME ZONE tz)::date d,
+     extract(epoch FROM (out_time AT TIME ZONE tz)-((check_time AT TIME ZONE tz)::date)::timestamp) seconds
+   FROM events WHERE check_type='in' AND out_type='out'
+     AND is_auto_closed IS NOT TRUE AND out_auto IS NOT TRUE
+     AND method IS DISTINCT FROM 'auto_close' AND out_method IS DISTINCT FROM 'auto_close'
+     AND modifie_le IS NULL AND out_modified IS NULL AND anomalie IS NULL AND out_anomaly IS NULL
+     AND extract(epoch FROM out_time-check_time) BETWEEN min_minutes*60 AND max_hours*3600
+     AND least(abs(extract(epoch FROM (check_time AT TIME ZONE tz)::time)-entry_seconds),
+       86400-abs(extract(epoch FROM (check_time AT TIME ZONE tz)::time)-entry_seconds))<=arrival_window*60
+ ), single_days AS (
+   SELECT * FROM samples WHERE d IN (SELECT d FROM samples GROUP BY d HAVING count(*)=1)
+ ) SELECT count(*),max(seconds)-min(seconds),percentile_cont(0.5) WITHIN GROUP(ORDER BY seconds::double precision),
+   jsonb_agg(jsonb_build_object('entree',check_time,'sortie',out_time)) INTO n,spread,median_seconds,proofs FROM single_days;
+ IF n>=minimum THEN
+   IF spread>tolerance*60 THEN
+     RETURN r||jsonb_build_object('kind','historique_variable','eligible',false,'history_count',n,
+       'reason','Historique personnel variable : aucune proposition activée sans vérification.');
+   END IF;
+   history:=(candidate_day::timestamp+make_interval(secs=>median_seconds)) AT TIME ZONE tz;
+   r:=r||jsonb_build_object('history_out',history,'history_count',n,'history_evidence',proofs);
+   IF abs(extract(epoch FROM history-candidate))>tolerance*60 THEN
+     RETURN r||jsonb_build_object('kind','conflit_historique','eligible',false,
+       'reason','Les habitudes personnelles et les départs du groupe divergent. Vérification nécessaire.');
+   END IF;
+ END IF;
+ IF candidate>now() OR extract(epoch FROM candidate-s.check_time) NOT BETWEEN min_minutes*60 AND max_hours*3600 THEN
+   RETURN r||jsonb_build_object('eligible',false,'reason','Proposition hors des limites de durée autorisées.');
+ END IF;
+ RETURN r||jsonb_build_object('eligible',true,'source_id',p_source,'history_count',n,'payable',false,
+   'reason','Sorties concordantes du groupe, sans contradiction détectée. Planning et historique vérifiés lorsqu’ils sont disponibles ; périmètre limité aux informations renseignées. Validation humaine requise.');
+END $fonction_proposition$;
+  $definition_proposition$;
+ end if;
+end $installation_proposition$;
+
 commit;
