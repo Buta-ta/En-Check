@@ -1,0 +1,7 @@
+Commit de référence : 3a6fc8dadd68cf540dda286276c75895f2541b92
+Commande : npx vitest run <24 fichiers ciblés : horaires*, installationSessionSemaine, moteurSemaineBranchee,
+           revocationPausesAnon, employeeAttendanceRlsSql, pauseAncienneLectureStricte, modePauseEntrepriseSql,
+           gardeAnciennesEcrituresHoraires, photographiePointagesPausesSql, observationHorairesSql, ...>
+Résultat : Test Files 24 passed (24) | Tests 201 passed (201)
+Nature de la preuve : PGlite (Postgres en WASM). Les rôles et jetons y sont SIMULÉS.
+Ne prouve pas : rôles Supabase réels, RLS avec auth.uid() réel, concurrence multi-connexions, appareils.
