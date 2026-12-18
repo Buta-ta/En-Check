@@ -1097,23 +1097,30 @@ class FeatureService {
     return actives[0] || null
   }
 
-  static async loadSchedules(enterpriseIds, { strict = false } = {}) {
+  static async loadSchedules(enterpriseIds, { strict = false, verifierComplet = false } = {}) {
     try {
       const ids = Array.isArray(enterpriseIds) ? enterpriseIds : [enterpriseIds]
       const validIds = ids.filter(id => id && id !== 'all')
       if (validIds.length === 0) return []
 
-      const { data, error } = await db()
-        .from('work_schedules')
-        .select('*')
+      const table = db().from('work_schedules')
+      const selection = verifierComplet
+        ? table.select('*', { count: 'exact' })
+        : table.select('*')
+      const { data, error, count } = await selection
         .in('enterprise_id', validIds)
         .eq('is_active', true)
         .order('is_default', { ascending: false })
 
       if (error) throw error
+      // Le compte porte uniquement sur les lignes visibles par cet utilisateur :
+      // il détecte une réponse tronquée, pas une éventuelle ligne masquée par RLS.
+      if (verifierComplet && (!Array.isArray(data) || count !== data.length)) {
+        throw new Error('Horaires généraux indisponibles ou incomplets')
+      }
       return data || []
     } catch (err) {
-      if (strict) throw err
+      if (strict || verifierComplet) throw err
       console.error('Erreur chargement plannings:', err)
       return []
     }
