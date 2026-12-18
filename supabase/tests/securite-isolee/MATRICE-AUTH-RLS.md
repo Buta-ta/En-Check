@@ -1,6 +1,6 @@
 # Matrice de vérification Auth/RLS — RPC planning, fiche et pauses par jeton
 
-Statut global : **NON EXÉCUTÉ**. Aucune ligne ci-dessous n'a de preuve. Rien ici n'est validé en production.
+Statut global : **PREUVE NON DISPONIBLE** (environnement Auth/RLS isolé absent). Aucune ligne ci-dessous n'a de preuve. Rien ici n'est validé en production.
 Référence de code : `3a6fc8d` (migrations) et `main` pour `fiche_horaire_lecture` et les migrations de pointage
 (identiques entre les deux, vérifié par `git diff`).
 
@@ -39,26 +39,55 @@ Chaque jeton doit provenir du flux produit (création de session/borne), jamais 
 
 | ID | RPC | Rôle / jeton | Entrée fictive | Résultat attendu | Source du résultat attendu | Statut |
 |---|---|---|---|---|---|---|
-| F1 | fiche_horaire_lire | ANON | (A, emp_A) | erreur de privilège (pas de grant) | grant `authenticated` seul | NON EXÉCUTÉ |
-| F2 | fiche_horaire_lire | ADM-A | (A, emp_A) | JSON `enabled` + affectations | corps de la fonction | NON EXÉCUTÉ |
-| F3 | fiche_horaire_lire | ADM-B | (A, emp_A) | `42501 Planning indisponible.` | `admin_has_access_to_enterprise` | NON EXÉCUTÉ |
-| F4 | fiche_horaire_lire | ADM-A-SANS-MFA | (A, emp_A) | `42501` | `encheck_mfa_access_allowed` | NON EXÉCUTÉ |
-| F5 | fiche_horaire_lire | ADM-A-CANAL | (A, emp_A) | `42501` | `encheck_admin_channel_allowed` | NON EXÉCUTÉ |
-| F6 | fiche_horaire_lire | ADM-A | (A, emp_B) | `42501` (employé d'une autre entreprise) | clause `employees` | NON EXÉCUTÉ |
-| F7 | fiche_horaire_lire | EMP-A | (A, emp_A) | `42501` (pas d'admin) | `current_admin_id()` null | NON EXÉCUTÉ |
-| E1 | semaine_prototype_ecrire | ANON | arguments valides | privilège refusé | revoke `anon` | NON EXÉCUTÉ |
-| E2 | semaine_prototype_ecrire | ADM-A | arguments valides | privilège refusé (EXECUTE retiré à `authenticated`) | revoke `authenticated` | NON EXÉCUTÉ |
-| E3 | semaine_reprendre_general | ADM-A | arguments valides | privilège refusé | revoke `authenticated` | NON EXÉCUTÉ |
-| P1 | pause_session_salarie | ANON | JETON-SAL-A | `{"ok": true,...}` si mode `session`, sinon `{"ok": false}` | grant `anon` | NON EXÉCUTÉ |
-| P2 | pause_session_salarie | ANON | JETON-INVALIDE | `{"ok": false}` | `encheck_employe_profil` | NON EXÉCUTÉ |
-| P3 | pause_session_salarie | authenticated | JETON-SAL-A-INACTIF | `{"ok": false}` | `e.is_active` | NON EXÉCUTÉ |
-| P4 | pause_session_salarie | ANON | jeton d'un salarié de B | ne renvoie que B, jamais A | `v_enterprise` du jeton | NON EXÉCUTÉ |
-| B1 | pause_session_borne | ANON | JETON-BORNE-A + emp_B | `{"ok": false}` | `e.enterprise_id = v_enterprise` | NON EXÉCUTÉ |
-| B2 | pause_session_borne | ANON | JETON-INVALIDE | `{"ok": false}` | `encheck_borne_scope` | NON EXÉCUTÉ |
-| B3 | pause_session_borne | ANON | JETON-BORNE-A + emp_A | contexte A uniquement | corps | NON EXÉCUTÉ |
+| F1 | fiche_horaire_lire | ANON | (A, emp_A) | erreur de privilège (pas de grant) | grant `authenticated` seul | PREUVE NON DISPONIBLE |
+| F2 | fiche_horaire_lire | ADM-A | (A, emp_A) | JSON `enabled` + affectations | corps de la fonction | PREUVE NON DISPONIBLE |
+| F3 | fiche_horaire_lire | ADM-B | (A, emp_A) | `42501 Planning indisponible.` | `admin_has_access_to_enterprise` | PREUVE NON DISPONIBLE |
+| F4 | fiche_horaire_lire | ADM-A-SANS-MFA | (A, emp_A) | `42501` | `encheck_mfa_access_allowed` | PREUVE NON DISPONIBLE |
+| F5 | fiche_horaire_lire | ADM-A-CANAL | (A, emp_A) | `42501` | `encheck_admin_channel_allowed` | PREUVE NON DISPONIBLE |
+| F6 | fiche_horaire_lire | ADM-A | (A, emp_B) | `42501` (employé d'une autre entreprise) | clause `employees` | PREUVE NON DISPONIBLE |
+| F7 | fiche_horaire_lire | EMP-A | (A, emp_A) | `42501` (pas d'admin) | `current_admin_id()` null | PREUVE NON DISPONIBLE |
+| E1 | semaine_prototype_ecrire | ANON | arguments valides | privilège refusé | revoke `anon` | PREUVE NON DISPONIBLE |
+| E2 | semaine_prototype_ecrire | ADM-A | arguments valides | privilège refusé (EXECUTE retiré à `authenticated`) | revoke `authenticated` | PREUVE NON DISPONIBLE |
+| E3 | semaine_reprendre_general | ADM-A | arguments valides | privilège refusé | revoke `authenticated` | PREUVE NON DISPONIBLE |
+| P1 | pause_session_salarie | ANON | JETON-SAL-A | `{"ok": true,...}` si mode `session`, sinon `{"ok": false}` | grant `anon` | PREUVE NON DISPONIBLE |
+| P2 | pause_session_salarie | ANON | JETON-INVALIDE | `{"ok": false}` | `encheck_employe_profil` | PREUVE NON DISPONIBLE |
+| P3 | pause_session_salarie | authenticated | JETON-SAL-A-INACTIF | `{"ok": false}` | `e.is_active` | PREUVE NON DISPONIBLE |
+| P4 | pause_session_salarie | ANON | jeton d'un salarié de B | ne renvoie que B, jamais A | `v_enterprise` du jeton | PREUVE NON DISPONIBLE |
+| B1 | pause_session_borne | ANON | JETON-BORNE-A + emp_B | `{"ok": false}` | `e.enterprise_id = v_enterprise` | PREUVE NON DISPONIBLE |
+| B2 | pause_session_borne | ANON | JETON-INVALIDE | `{"ok": false}` | `encheck_borne_scope` | PREUVE NON DISPONIBLE |
+| B3 | pause_session_borne | ANON | JETON-BORNE-A + emp_A | contexte A uniquement | corps | PREUVE NON DISPONIBLE |
 
 Attention : les résultats `{"ok": ...}` ne sont pas des preuves tant que le mode `session` et les autres
-prérequis ne sont pas réunis dans le projet isolé. Une ligne `NON EXÉCUTÉ` ne doit pas être lue comme un échec.
+prérequis ne sont pas réunis dans le projet isolé. Une ligne `PREUVE NON DISPONIBLE` ne doit pas être lue comme un échec ni comme un succès.
+
+## 3 bis. Éditeur de recette et fiches planning (ajout après `6a9cecd`)
+
+Sources : `6a9cecd9c055133232aee0d30070e812047ed6ef`. Les fonctions `…_editeur` et `…_annuler` ont **deux définitions** :
+celle de la chaîne `supabase/migrations/20261217212049` (révocations à `authenticated`) et celles de
+`supabase/preparations/horaires/` (hors chaîne, 47 fichiers non appliqués par la chaîne de 156 migrations),
+qui révoquent aussi `authenticated`. Les deux versions donnent le même grant.
+
+Décision non prise ici : si l'éditeur doit fonctionner pour un admin connecté, c'est un changement de grant à
+décider par le propriétaire. Aucun GRANT n'est proposé ni appliqué dans cette matrice.
+
+| ID | RPC | Rôle | Entrée fictive | Résultat attendu | Source (grant / garde) | Statut |
+|---|---|---|---|---|---|---|
+| ED1 | semaine_prototype_editeur | ADM-A (authenticated) | (A, emp_A) | refus de privilège (état actuel) | revoke `authenticated` (`20261217212049`:343) | PREUVE NON DISPONIBLE |
+| ED2 | semaine_prototype_editeur | ANON | (A, emp_A) | refus de privilège | revoke `anon` (`20261217212049`:343) | PREUVE NON DISPONIBLE |
+| ED3 | exception_prototype_editeur | ADM-A | (A, emp_A, date) | refus de privilège (état actuel) | revoke `authenticated` (`20261217212049`:365) | PREUVE NON DISPONIBLE |
+| ED4 | exception_prototype_annuler | ADM-A | (A, emp_A, date, id) | refus de privilège (état actuel) | revoke `authenticated` (`20261217212049`:210) | PREUVE NON DISPONIBLE |
+| ED5 | fiche_planning_catalogue | ADM-A | (A, emp_A) | JSON avec `can_create` / `can_update` selon les droits réels | grant `authenticated` (`20261215234304`:90) ; garde `autorise(read)` | PREUVE NON DISPONIBLE |
+| ED6 | fiche_planning_catalogue | ADM-B | (A, emp_A) | `42501 Planning indisponible.` | garde `autorise(read)` | PREUVE NON DISPONIBLE |
+| ED7 | fiche_planning_catalogue | EMP-A | (A, emp_A) | `42501` | `current_admin_id()` null | PREUVE NON DISPONIBLE |
+| ED8 | fiche_planning_catalogue | ANON | (A, emp_A) | refus de privilège | revoke `anon` (`20261215234304`:89) | PREUVE NON DISPONIBLE |
+| ED9 | fiche_planning_affecter | ADM-A sans droit `update` | (A, emp_A, …) | `42501 Modification du planning non autorisée.` | garde `autorise(read)` + `update`/`create` | PREUVE NON DISPONIBLE |
+| ED10 | fiche_planning_affecter | ADM-B | (A, emp_A, …) | `42501` | garde `autorise` | PREUVE NON DISPONIBLE |
+| ED11 | fiche_planning_modele_creer | ADM-A sans droit `create` | (A, modèle valide) | `42501 Création non autorisée.` | garde `autorise(create)` | PREUVE NON DISPONIBLE |
+| ED12 | fiche_planning_modele_creer | ADM-A | (A, modèle invalide : nom vide) | `22023` (valeur invalide) | validation du corps | PREUVE NON DISPONIBLE |
+| ED13 | fiche_planning_autorise | ADM-A (appel direct) | (A, 'read') | refus de privilège (revoke `authenticated`, `20261215234304`:13) | revoke | PREUVE NON DISPONIBLE |
+
+Éditeur côté client : pour ED1/ED3/ED4, l'interface reçoit une erreur que `editeurSemaine.js` remplace par
+« Planning indisponible ». Le résultat réel n'est pas observé ; c'est le comportement attendu selon les grants.
 
 ## 4. Prérequis manquants (à fournir par le propriétaire, aucun n'a été créé ici)
 
