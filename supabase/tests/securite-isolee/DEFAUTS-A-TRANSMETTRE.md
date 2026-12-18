@@ -53,3 +53,10 @@ Constats sur la référence `3a6fc8dadd68cf540dda286276c75895f2541b92`. Aucun fi
   l'absence de défaut dans les branches non atteintes.
 - Migrations sans diff de schéma (aucun objet créé) : `20261024000001_publication_temps_reel_pauses`,
   `20261123000001_alerte_hebdo_activee`, `20261205000002_droits_destructurants_retires`.
+
+## D6 (complément) — objets `semaine_*` et `fiche_horaire_lecture`
+- Voir `resultats/D6-semaine-fiche-rapport.md`. Les fonctions sont créées mais ne peuvent pas s'exécuter sur base jetable :
+  prérequis d'identité admin (`current_admin_id`, `admin_has_access_to_enterprise`) issus de `20261025000009` (KO).
+- `20261217212049_installation_moteur_session_verrouille` échoue sans `employee_schedules` ; la migration étant transactionnelle, aucune de ses tables n'existe. Les migrations suivantes créent quand même leurs fonctions.
+- Les fonctions `encheck_semaine_prototype_ecrire` et `encheck_semaine_reprendre_general` ne sont pas exécutables par `authenticated` : appel direct refusé (voulu, à confirmer par le propriétaire).
+- Substrat : le squelette `outils-sql` déclare `admins` sans `user_id` ; à compléter par le propriétaire avant toute conclusion sur le corps.

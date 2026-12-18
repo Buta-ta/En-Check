@@ -1,12 +1,16 @@
 #!/bin/bash
 # Preuve d'exécution : chaque fonction créée est appelée (args NULL) ; on relève l'erreur réelle.
+# Configuration (facultative) : D6_REF (export git archive figé, défaut /tmp/ref),
+# D6_PGBIN (dossier bin PostgreSQL), D6_PORT (défaut 55437). Dépôt : détecté depuis ce fichier.
 set -u
-REF=/tmp/ref; PGBIN=/tmp/pgvenv/lib/python3.11/site-packages/pgserver/pginstall/bin
-DATA=$(mktemp -d /tmp/pgd6d-XXXX); PORT=55437
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+REF="${D6_REF:-/tmp/ref}"
+PGBIN="${D6_PGBIN:-$(pg_config --bindir 2>/dev/null || dirname "$(command -v initdb)")}"
+DATA=$(mktemp -d /tmp/pgd6d-XXXX); PORT="${D6_PORT:-55437}"
 $PGBIN/initdb -D $DATA -U postgres -A trust >/dev/null 2>&1
 $PGBIN/pg_ctl -D $DATA -o "-k /tmp -p $PORT -c listen_addresses=''" -l $DATA/pg.log -w start >/dev/null
 P="$PGBIN/psql -X -q -h /tmp -p $PORT -U postgres -d postgres"
-$P -v ON_ERROR_STOP=1 -f /home/user/En-Check/supabase/tests/securite-isolee/boot.sql >/dev/null 2>&1
+$P -v ON_ERROR_STOP=1 -f "$HERE/boot.sql" >/dev/null 2>&1
 for f in $(ls $REF/supabase/migrations/*.sql | sort); do $P -v ON_ERROR_STOP=1 -f $f >/dev/null 2>&1 || true; done
 $P -v ON_ERROR_STOP=0 <<'SQL' 2>&1 | grep -E "^NOTICE:  (APPEL|ERR|TOTAL) " | sed 's/^NOTICE:  //'
 do $$

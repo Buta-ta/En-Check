@@ -1,0 +1,48 @@
+S1 encheck_fiche_horaire_lire
+psql:/tmp/d6-pg-5icr/scenarios.sql:5: ERROR:  function public.current_admin_id() does not exist
+LINE 1: public.current_admin_id() is null
+        ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+QUERY:  public.current_admin_id() is null
+     or public.encheck_admin_channel_allowed() is not true
+     or public.encheck_mfa_access_allowed() is not true
+     or public.admin_has_access_to_enterprise(p_enterprise) is not true
+     or (public.encheck_custom_role_id() is not null and public.encheck_custom_has_permission('planning', 'read', p_enterprise) is not true)
+     or not exists (select 1 from public.employees e where e.id = p_employee and e.enterprise_id = p_enterprise)
+CONTEXT:  PL/pgSQL function encheck_fiche_horaire_lire(uuid,uuid) line 4 at IF
+S2 encheck_semaine_prototype_ecrire
+psql:/tmp/d6-pg-5icr/scenarios.sql:7: ERROR:  permission denied for function encheck_semaine_prototype_ecrire
+S3 encheck_semaine_reprendre_general
+psql:/tmp/d6-pg-5icr/scenarios.sql:9: ERROR:  permission denied for function encheck_semaine_reprendre_general
+S4 encheck_semaine_pause_session_salarie
+psql:/tmp/d6-pg-5icr/scenarios.sql:11: ERROR:  function public.encheck_employe_profil(text) does not exist
+LINE 1: v_scope:=public.encheck_employe_profil(p_jeton)
+                 ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+QUERY:  v_scope:=public.encheck_employe_profil(p_jeton)
+CONTEXT:  PL/pgSQL function encheck_semaine_pause_session_salarie(text) line 4 at assignment
+S5 encheck_semaine_pause_session_borne
+ encheck_semaine_pause_session_borne 
+-------------------------------------
+ {"ok": false}
+(1 row)
+
+S2b encheck_semaine_prototype_ecrire comme propriétaire
+psql:/tmp/d6-pg-5icr/scenarios.sql:16: ERROR:  function public.current_admin_id() does not exist
+LINE 1: v_acteur := public.current_admin_id()
+                    ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+QUERY:  v_acteur := public.current_admin_id()
+CONTEXT:  PL/pgSQL function encheck_semaine_prototype_ecrire(uuid,uuid,date,text,text,jsonb,bigint,uuid) line 5 at assignment
+S3b encheck_semaine_reprendre_general comme propriétaire
+psql:/tmp/d6-pg-5icr/scenarios.sql:18: ERROR:  function public.current_admin_id() does not exist
+LINE 2:      or public.current_admin_id() is null
+                ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+QUERY:  p_enterprise is null or p_employee is null or p_effet is null or not isfinite(p_effet)
+     or public.current_admin_id() is null
+     or public.encheck_fiche_planning_autorise(p_enterprise,'read') is not true
+     or public.encheck_fiche_planning_autorise(p_enterprise,'create') is not true
+     or public.encheck_fiche_planning_autorise(p_enterprise,'update') is not true
+     or not exists(select 1 from public.employees e where e.id=p_employee and e.enterprise_id=p_enterprise)
+CONTEXT:  PL/pgSQL function encheck_semaine_reprendre_general(uuid,uuid,date,bigint) line 3 at IF

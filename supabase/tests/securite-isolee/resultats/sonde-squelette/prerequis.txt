@@ -1,0 +1,131 @@
+encheck_fiche_horaire_lire | admin_has_access_to_enterprise | ABSENT
+encheck_fiche_horaire_lire | current_admin_id | ABSENT
+encheck_fiche_horaire_lire | employee_schedules | relation présente
+encheck_fiche_horaire_lire | employees | relation présente
+encheck_fiche_horaire_lire | encheck_admin_channel_allowed | ABSENT
+encheck_fiche_horaire_lire | encheck_custom_has_permission | ABSENT
+encheck_fiche_horaire_lire | encheck_custom_role_id | ABSENT
+encheck_fiche_horaire_lire | encheck_mfa_access_allowed | ABSENT
+encheck_fiche_horaire_lire | enterprises | relation présente
+encheck_fiche_horaire_lire | work_schedules | relation présente
+encheck_semaine_ancienne_ecriture_interdite | employees | relation présente
+encheck_semaine_ancienne_ecriture_interdite | encheck_semaine_transition_prototype | relation présente
+encheck_semaine_convertir_ancien | encheck_semaine_valide | fonction présente
+encheck_semaine_pause_borne | encheck_semaine_prototype_pause_depuis | fonction présente
+encheck_semaine_pause_borne | encheck_semaine_prototype_periode_borne | fonction présente
+encheck_semaine_pause_instant_borne | employees | relation présente
+encheck_semaine_pause_instant_borne | encheck_borne_scope | fonction présente
+encheck_semaine_pause_instant_borne | encheck_semaine_pause_instant_interne | fonction présente
+encheck_semaine_pause_instant_borne | enterprises | relation présente
+encheck_semaine_pause_instant_interne | encheck_semaine_transition_pause_depuis | fonction présente
+encheck_semaine_pause_instant_interne | encheck_semaine_transition_periode_interne | fonction présente
+encheck_semaine_pause_instant_interne | enterprises | relation présente
+encheck_semaine_pause_instant_salarie | employees | relation présente
+encheck_semaine_pause_instant_salarie | encheck_employe_profil | ABSENT
+encheck_semaine_pause_instant_salarie | encheck_semaine_pause_instant_interne | fonction présente
+encheck_semaine_pause_instant_salarie | enterprises | relation présente
+encheck_semaine_pause_salarie | encheck_semaine_prototype_pause_depuis | fonction présente
+encheck_semaine_pause_salarie | encheck_semaine_prototype_periode_salarie | fonction présente
+encheck_semaine_pause_session_borne | employees | relation présente
+encheck_semaine_pause_session_borne | encheck_borne_scope | fonction présente
+encheck_semaine_pause_session_borne | encheck_mode_pause_interne | fonction présente
+encheck_semaine_pause_session_borne | encheck_semaine_pause_session_reponse | fonction présente
+encheck_semaine_pause_session_identifiee | encheck_semaine_pause_session_interne | fonction présente
+encheck_semaine_pause_session_interne | attendances | relation présente
+encheck_semaine_pause_session_interne | employees | relation présente
+encheck_semaine_pause_session_interne | encheck_semaine_pause_instant_interne | fonction présente
+encheck_semaine_pause_session_interne | encheck_semaine_transition_periode_interne | fonction présente
+encheck_semaine_pause_session_interne | encheck_seuil | fonction présente
+encheck_semaine_pause_session_interne | enterprises | relation présente
+encheck_semaine_pause_session_reponse | encheck_semaine_pause_session_identifiee | fonction présente
+encheck_semaine_pause_session_salarie | employees | relation présente
+encheck_semaine_pause_session_salarie | encheck_employe_profil | ABSENT
+encheck_semaine_pause_session_salarie | encheck_mode_pause_interne | fonction présente
+encheck_semaine_pause_session_salarie | encheck_semaine_pause_session_reponse | fonction présente
+encheck_semaine_prototype_ecrire | current_admin_id | ABSENT
+encheck_semaine_prototype_ecrire | employees | relation présente
+encheck_semaine_prototype_ecrire | encheck_exception_prototype | relation présente
+encheck_semaine_prototype_ecrire | encheck_fiche_planning_autorise | ABSENT
+encheck_semaine_prototype_ecrire | encheck_modele_semaine_prototype | relation présente
+encheck_semaine_prototype_ecrire | encheck_semaine_prototype | relation présente
+encheck_semaine_prototype_ecrire | encheck_semaine_prototype_parametres | fonction présente
+encheck_semaine_prototype_ecrire | encheck_semaine_valide | fonction présente
+encheck_semaine_prototype_ecrire | enterprises | relation présente
+encheck_semaine_prototype_ecrire | work_schedules | relation présente
+encheck_semaine_prototype_editeur | current_admin_id | ABSENT
+encheck_semaine_prototype_editeur | employees | relation présente
+encheck_semaine_prototype_editeur | encheck_fiche_planning_autorise | ABSENT
+encheck_semaine_prototype_editeur | encheck_semaine_prototype | relation présente
+encheck_semaine_prototype_editeur | enterprises | relation présente
+encheck_semaine_prototype_garde_insert | employees | relation présente
+encheck_semaine_prototype_garde_insert | enterprises | relation présente
+encheck_semaine_prototype_garde_insert | work_schedules | relation présente
+encheck_semaine_prototype_parametres | encheck_modele_semaine_prototype | relation présente
+encheck_semaine_prototype_parametres | encheck_semaine_prototype | relation présente
+encheck_semaine_prototype_pause | encheck_semaine_prototype_pause_depuis | fonction présente
+encheck_semaine_prototype_pause | encheck_semaine_prototype_resoudre | fonction présente
+encheck_semaine_prototype_periode_admin | current_admin_id | ABSENT
+encheck_semaine_prototype_periode_admin | employees | relation présente
+encheck_semaine_prototype_periode_admin | encheck_fiche_planning_autorise | ABSENT
+encheck_semaine_prototype_periode_admin | encheck_semaine_prototype_periode_interne | fonction présente
+encheck_semaine_prototype_periode_borne | employees | relation présente
+encheck_semaine_prototype_periode_borne | encheck_borne_scope | fonction présente
+encheck_semaine_prototype_periode_borne | encheck_semaine_prototype_periode_interne | fonction présente
+encheck_semaine_prototype_periode_borne | enterprises | relation présente
+encheck_semaine_prototype_periode_interne | encheck_semaine_prototype_parametres | fonction présente
+encheck_semaine_prototype_periode_interne | encheck_semaine_prototype_resoudre | fonction présente
+encheck_semaine_prototype_periode_interne | enterprises | relation présente
+encheck_semaine_prototype_periode_salarie | employees | relation présente
+encheck_semaine_prototype_periode_salarie | encheck_employe_profil | ABSENT
+encheck_semaine_prototype_periode_salarie | encheck_semaine_prototype_periode_interne | fonction présente
+encheck_semaine_prototype_periode_salarie | enterprises | relation présente
+encheck_semaine_prototype_resoudre | encheck_exception_prototype | relation présente
+encheck_semaine_prototype_resoudre | encheck_modele_semaine_prototype | relation présente
+encheck_semaine_prototype_resoudre | encheck_semaine_prototype | relation présente
+encheck_semaine_reprendre_ancienne | current_admin_id | ABSENT
+encheck_semaine_reprendre_ancienne | employee_schedules | relation présente
+encheck_semaine_reprendre_ancienne | employees | relation présente
+encheck_semaine_reprendre_ancienne | encheck_exception_prototype | relation présente
+encheck_semaine_reprendre_ancienne | encheck_fiche_planning_autorise | ABSENT
+encheck_semaine_reprendre_ancienne | encheck_modele_semaine_prototype | relation présente
+encheck_semaine_reprendre_ancienne | encheck_semaine_convertir_ancien | fonction présente
+encheck_semaine_reprendre_ancienne | encheck_semaine_prototype | relation présente
+encheck_semaine_reprendre_ancienne | encheck_semaine_transition_prototype | relation présente
+encheck_semaine_reprendre_ancienne | enterprises | relation présente
+encheck_semaine_reprendre_ancienne | work_schedules | relation présente
+encheck_semaine_reprendre_general | current_admin_id | ABSENT
+encheck_semaine_reprendre_general | employees | relation présente
+encheck_semaine_reprendre_general | encheck_fiche_planning_autorise | ABSENT
+encheck_semaine_reprendre_general | encheck_modele_semaine_prototype | relation présente
+encheck_semaine_reprendre_general | encheck_semaine_prototype | relation présente
+encheck_semaine_reprendre_general | encheck_semaine_prototype_ecrire | fonction présente
+encheck_semaine_source_prototype | employees | relation présente
+encheck_semaine_source_prototype | encheck_semaine_prototype_parametres | fonction présente
+encheck_semaine_source_prototype | encheck_semaine_prototype_resoudre | fonction présente
+encheck_semaine_source_prototype | encheck_semaine_transition_prototype | relation présente
+encheck_semaine_transfert_interdit | encheck_exception_prototype | relation présente
+encheck_semaine_transfert_interdit | encheck_semaine_prototype | relation présente
+encheck_semaine_transfert_interdit | encheck_semaine_transition_prototype | relation présente
+encheck_semaine_transition_grille_admin | current_admin_id | ABSENT
+encheck_semaine_transition_grille_admin | employees | relation présente
+encheck_semaine_transition_grille_admin | encheck_fiche_planning_autorise | ABSENT
+encheck_semaine_transition_grille_admin | encheck_semaine_transition_periode_interne | fonction présente
+encheck_semaine_transition_pause_borne | encheck_semaine_transition_pause_depuis | fonction présente
+encheck_semaine_transition_pause_borne | encheck_semaine_transition_periode_borne | fonction présente
+encheck_semaine_transition_pause_depuis | encheck_semaine_prototype_pause_depuis | fonction présente
+encheck_semaine_transition_pause_salarie | encheck_semaine_transition_pause_depuis | fonction présente
+encheck_semaine_transition_pause_salarie | encheck_semaine_transition_periode_salarie | fonction présente
+encheck_semaine_transition_periode_admin | current_admin_id | ABSENT
+encheck_semaine_transition_periode_admin | employees | relation présente
+encheck_semaine_transition_periode_admin | encheck_fiche_planning_autorise | ABSENT
+encheck_semaine_transition_periode_admin | encheck_semaine_transition_periode_interne | fonction présente
+encheck_semaine_transition_periode_borne | employees | relation présente
+encheck_semaine_transition_periode_borne | encheck_borne_scope | fonction présente
+encheck_semaine_transition_periode_borne | encheck_semaine_transition_periode_interne | fonction présente
+encheck_semaine_transition_periode_borne | enterprises | relation présente
+encheck_semaine_transition_periode_interne | encheck_semaine_source_prototype | fonction présente
+encheck_semaine_transition_periode_interne | enterprises | relation présente
+encheck_semaine_transition_periode_salarie | employees | relation présente
+encheck_semaine_transition_periode_salarie | encheck_employe_profil | ABSENT
+encheck_semaine_transition_periode_salarie | encheck_semaine_transition_periode_interne | fonction présente
+encheck_semaine_transition_periode_salarie | enterprises | relation présente

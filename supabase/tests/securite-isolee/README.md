@@ -27,3 +27,21 @@ Le dossier bin de PostgreSQL peut venir du paquet Python `pgserver`.
 
 Conclusion : le dépôt ne contient pas le schéma de base. Tant qu'il ne le contient pas,
 aucune preuve PostgreSQL d'installation n'est possible.
+
+## Sonde D6 : objets `semaine_*` et `fiche_horaire_lecture`
+
+Script : `sonde-semaine-fiche.sh`. Rapport : `resultats/D6-semaine-fiche-rapport.md`.
+
+Prérequis (rien de propre au poste n'est codé en dur) :
+- PostgreSQL avec `initdb`, `pg_ctl`, `psql` : `D6_PGBIN` (défaut : `pg_config --bindir`, sinon le PATH).
+- Export figé de la référence : `mkdir -p /tmp/ref && git archive 3a6fc8d | tar -x -C /tmp/ref` ; `D6_REF=/tmp/ref`
+  (défaut : dépôt courant, qui doit contenir `supabase/migrations/`).
+- Port libre : `D6_PORT` (défaut 55440) ; le script s'arrête si le port est occupé.
+- `D6_BASE=none` (défaut) ou `squelette` (ajoute `supabase/outils-sql/squelette-supabase-local.sql`).
+- Sorties dans `resultats/sonde-<base>/`. Le cluster et son dossier temporaire sont supprimés à la sortie.
+
+Exemple : `D6_REF=/tmp/ref D6_PGBIN=/chemin/bin D6_BASE=squelette ./sonde-semaine-fiche.sh`
+
+`resultats/d6-sonde-fonctions.sh` accepte les mêmes variables (`D6_REF`, `D6_PGBIN`, `D6_PORT`).
+
+Limites : `auth.jwt()`/`auth.uid()` sont simulés ; ce ne sont ni Supabase Auth ni RLS réelles.

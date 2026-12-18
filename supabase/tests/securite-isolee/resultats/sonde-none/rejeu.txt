@@ -1,0 +1,156 @@
+KO 20261012000001_radar_foundation.sql :: ERROR:  extension "pg_cron" is not available
+KO 20261014000001_email_delivery_monitor.sql :: ERROR:  relation "public.enterprises" does not exist
+OK 20261015000001_correctif_probleme1_alertes_et_nuit.sql
+KO 20261015000002_correctif_probleme2_rebonds_qr_et_oublis_sortie.sql :: ERROR:  relation "public.attendances" does not exist
+KO 20261016000001_fondations_auto_close_structure.sql :: ERROR:  relation "public.attendances" does not exist
+KO 20261016000002_garde_nuit_garde_fous_double_lecture.sql :: ERROR:  relation "public.encheck_reglages_pointage" does not exist
+KO 20261016000003_retards_source_unique_et_recalibrage_alertes.sql :: ERROR:  Préflight : fonctions introuvables (encheck_alerte_journaliser, encheck_alertes_purger, encheck_alertes_scan, encheck_colonne_existe, encheck_duree_circulaire, encheck_est_admin_de, encheck_f
+KO 20261016000004_pauses_intelligentes.sql :: ERROR:  Préflight : fonctions introuvables (encheck_alertes_scan, encheck_colonne_existe, encheck_duree_circulaire, encheck_est_admin_de, encheck_fuseau, encheck_grille_au_jour, encheck_journee_recal
+KO 20261016000005_sorties_presumees_toujours_statuables.sql :: ERROR:  Préflight : fonctions introuvables (encheck_est_admin_de, encheck_auteur_actuel, encheck_estimation_statuer, encheck_pauses_lire) — exécutez d'abord 20261016000001 puis 20261016000004, et 
+KO 20261017000006_methode_estimation.sql :: ERROR:  Préflight : table attendances absente. Rien appliqué.
+KO 20261017000007_analyse_cohorte_ombre.sql :: ERROR:  Préflight : fonctions absentes : encheck_seuil, encheck_est_admin_de
+KO 20261017000008_propositions_contextuelles.sql :: ERROR:  Préflight : fonctions absentes : encheck_analyser_pointage, encheck_grille_au_jour, encheck_heure_de_fin_prevue, encheck_mode_estimation, encheck_fuseau, encheck_seuil, encheck_est_admin_de, 
+KO 20261019000001_quota_test_ia.sql :: ERROR:  Préflight : table admins absente
+KO 20261019000002_quota_assistant_explications.sql :: ERROR:  Préflight : admins absente
+KO 20261021000001_pauses_decisions_reversibles.sql :: ERROR:  Préflight : table public.encheck_pauses absente — exécutez d'abord 20261016000004. Rien n'a été appliqué.
+KO 20261021000002_pauses_jamais_supprimees_et_restaurees.sql :: ERROR:  relation "public.encheck_pauses" does not exist
+OK 20261021000003_pauses_suppression_tracee_et_corbeille.sql
+KO 20261021000004_absence_motifs_personnalisables.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261022000001_absence_lien_demande.sql :: ERROR:  relation "public.absences" does not exist
+KO 20261024000001_admin_account_workspace.sql :: ERROR:  relation "public.admins" does not exist
+OK 20261024000001_publication_temps_reel_pauses.sql
+KO 20261024000002_admin_account_password.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261025000001_admin_security_workspace.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261025000002_admin_invitations_audit.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261025000003_admin_lifecycle.sql :: ERROR:  type "public.admins" does not exist
+KO 20261025000004_admin_temporary_password.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261025000005_admin_mfa_recovery.sql :: ERROR:  type "public.admins" does not exist
+KO 20261025000006_admin_session_alerts.sql :: ERROR:  type "auth.sessions" does not exist
+KO 20261025000007_admin_retirement.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261025000008_admin_auth_internal_creation_private.sql :: ERROR:  function public.encheck_auth_creer_compte(text, text, text, text, text, uuid) does not exist
+KO 20261025000009_admin_identity_channels.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261025000010_admin_custom_permissions.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261025000011_employees_public_invoker.sql :: ERROR:  relation "public.employees_public" does not exist
+KO 20261025000012_admin_identity_helper_private.sql :: ERROR:  function public.encheck_assurer_identite(uuid, text) does not exist
+OK 20261025000013_admin_login_result_verified.sql
+KO 20261025000014_employee_lookup_invoker.sql :: ERROR:  function public.encheck_employe_par_id(uuid) does not exist
+KO 20261025000015_pointage_profile_catalog.sql :: ERROR:  function public.encheck_session_ouvrir(uuid, uuid, text) does not exist
+KO 20261026000016_pointage_bornes_biometrics.sql :: ERROR:  relation "public.enterprises" does not exist
+OK 20261026000017_pointage_photo_tickets.sql
+KO 20261026000018_admin_mfa_core.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261026000018_paiement_bulletins.sql :: ERROR:  relation "public.employee_payslips" does not exist
+KO 20261026000019_admin_mfa_obligation.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261026000020_admin_mfa_recovery_v2.sql :: ERROR:  relation "public.admins" does not exist
+KO 20261105000001_seuils_pause_temps_travail.sql :: ERROR:  relation "public.encheck_reglages_pointage" does not exist
+OK 20261111000001_dashboard_kente_synthese.sql
+OK 20261112000001_dashboard_synthese_bornes_definer.sql
+OK 20261117000001_dashboard_synthese_sante_echantillon.sql
+KO 20261122000001_depassement_pause_trois_signaux.sql :: ERROR:  relation "public.encheck_pauses" does not exist
+KO 20261122000002_teinte_horaire_collaborateur.sql :: ERROR:  relation "public.employee_schedules" does not exist
+KO 20261122000004_teinte_case_par_case.sql :: ERROR:  relation "public.employee_schedules" does not exist
+OK 20261123000001_alerte_hebdo_activee.sql
+KO 20261123000001_contrat_serveur_app_pointage.sql :: ERROR:  relation "public.encheck_pauses" does not exist
+KO 20261123000002_encheck_regles_temps_travail.sql :: ERROR:  function public.admin_has_access_to_enterprise(uuid) does not exist
+OK 20261123000003_regles_retour_et_impact.sql
+KO 20261124000001_informations_regle.sql :: ERROR:  function public.admin_has_access_to_enterprise(uuid) does not exist
+OK 20261124000001_ma_pause_fermer_par_jeton.sql
+OK 20261124000002_activation_alerte_versionnee.sql
+KO 20261124000003_information_consultation.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261124000004_bornes_charge_reglables.sql :: ERROR:  relation "public.encheck_reglages_pointage" does not exist
+KO 20261125000001_ma_pause_ouvrir_et_bandeau.sql :: ERROR:  relation "public.encheck_pauses" does not exist
+OK 20261126000001_motif_fermeture_lecture_admin.sql
+OK 20261127000001_gardes_ecriture_pauses.sql
+KO 20261127000002_employee_profile_history.sql :: ERROR:  La table public.employees est absente.
+KO 20261127000003_employee_reporting_hierarchy.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261127000004_employee_org_rls_action_scopes.sql :: ERROR:  relation "public.employee_reporting_lines" does not exist
+KO 20261127000005_employee_org_custom_role_rls.sql :: ERROR:  relation "public.employee_reporting_lines" does not exist
+KO 20261128000001_filet_sortie_ferme_pause.sql :: ERROR:  relation "public.attendances" does not exist
+OK 20261128000002_garde_date_effet_et_valeur.sql
+KO 20261129000001_revocation_pauses_anon.sql :: ERROR:  function public.encheck_pauses_en_cours(uuid) does not exist
+KO 20261130000001_annonce_titre.sql :: ERROR:  relation "public.annonces_accueil" does not exist
+OK 20261130000002_sequence_emission_informations.sql
+OK 20261130000003_plafond_seuils_paie.sql
+OK 20261130000004_seuils_taux_charge_reglables.sql
+KO 20261201000001_employee_lecture_pointages.sql :: ERROR:  relation "public.attendances" does not exist
+KO 20261201000001_libelles_navigation.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261202000001_employee_parametres_conges.sql :: ERROR:  function public.get_current_employee() does not exist
+KO 20261203000001_informations_revoquer_anon.sql :: ERROR:  function public.encheck_employe_courant() does not exist
+KO 20261205000001_overtime_settings_acces_ferme.sql :: ERROR:  relation "public.overtime_settings" does not exist
+OK 20261205000002_droits_destructurants_retires.sql
+KO 20261205000003_lecture_anonyme_trois_tables.sql :: ERROR:  relation "public.work_schedules" does not exist
+KO 20261205000004_anon_ferme_ecritures_et_donnees_personnelles.sql :: ERROR:  RPC publiques cassées (0 / 5)
+KO 20261205000005_sauvegarde_automatique.sql :: ERROR:  schema "cron" does not exist
+OK 20261205000006_export_sauvegarde.sql
+KO 20261205000007_abonnements_rendre_acces.sql :: ERROR:  relation "public.abonnements" does not exist
+KO 20261205000010_overtime_settings_creation.sql :: ERROR:  admin_has_access_to_enterprise est absente : impossible de cloisonner overtime_settings par entreprise. Créer cette fonction d'abord (elle fait partie des 91 objets sans migration).
+KO 20261206000001_pays_code_bj_deux_lettres.sql :: ERROR:  relation "public.countries_payroll_config" does not exist
+KO 20261206000002_pays_22_deux_lettres.sql :: ERROR:  relation "public.countries_payroll_config" does not exist
+KO 20261206000003_modele_pays_automatique.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261206000004_modele_pays_origine_et_changement.sql :: ERROR:  relation "public.enterprise_payroll_contributions" does not exist
+KO 20261206100116_abonnements_super_admin.sql :: ERROR:  relation "public.abonnements" does not exist
+KO 20261207000001_simulateur_paie_regles_et_amo.sql :: ERROR:  relation "public.payroll_settings" does not exist
+KO 20261207144159_suppression_historique_push.sql :: ERROR:  push_logs doit être protégée par RLS
+KO 20261207144322_suspension_suppression_push_deploiement.sql :: ERROR:  relation "public.push_logs" does not exist
+KO 20261207144429_suppression_push_role_rls.sql :: ERROR:  relation "public.push_logs" does not exist
+KO 20261207184829_resume_quotidien_parametres.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261207184841_adresse_resume.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261207213746_resume_quotidien_file.sql :: ERROR:  relation "public.enterprises" does not exist
+OK 20261207213755_resume_quotidien_fenetre.sql
+KO 20261207213802_resume_quotidien_capacite.sql :: ERROR:  relation "public.encheck_resume_quotidien_file" does not exist
+KO 20261207214121_resume_quotidien_planification.sql :: ERROR:  schema "cron" does not exist
+OK 20261207215104_resume_quotidien_artefact_prive.sql
+OK 20261207215147_resume_quotidien_artefact_politiques.sql
+OK 20261207215450_resume_quotidien_supervision.sql
+KO 20261208000001_amo_vue_salarie.sql :: ERROR:  get_current_employee() est absente : la vue salarié de l'AMO ne peut pas déduire l'identité de la session. Migration interrompue volontairement.
+KO 20261208000002_borne_lien_appareil_et_revocation.sql :: ERROR:  relation "public.pointage_bornes" does not exist
+KO 20261208000003_borne_lien_montre_et_delie.sql :: ERROR:  function public.encheck_borne_lier_appareil(uuid, text, text) does not exist
+OK 20261208000004_supervision_veridique_et_rattachement_garde.sql
+KO 20261208000005_borne_par_reseau.sql :: ERROR:  relation "public.pointage_bornes" does not exist
+KO 20261209000001_borne_supprimee_reste_revoquee.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261209000002_lier_une_seule_version.sql :: ERROR:  function public.encheck_borne_revoquee_pour(text) does not exist
+KO 20261209120000_origine_regle_pays_surcharge_personnalisee.sql :: ERROR:  relation "public.enterprise_payroll_contributions" does not exist
+KO 20261209140000_regles_paie_versionnees.sql :: ERROR:  relation "public.countries_payroll_config" does not exist
+KO 20261209160000_groupe_entites_societe_par_pays.sql :: ERROR:  relation "public.enterprises" does not exist
+OK 20261209180000_origine_import_modele_pays.sql
+KO 20261210090000_fermer_groupes_et_versions_pays.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261210095000_groupe_ecriture.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261211090000_rectification_bulletins.sql :: ERROR:  relation "public.employee_payslips" does not exist
+KO 20261211100000_prise_en_charge_employeur.sql :: ERROR:  relation "public.employee_payslips" does not exist
+KO 20261211200000_fermer_sauvegardes_rls.sql :: ERROR:  relation "public.encheck_sauvegarde_modele_ennous" does not exist
+OK 20261212000001_employee_profile_history_self_read.sql
+KO 20261212000002_documents_private_access.sql :: ERROR:  relation "public.task_attachments" does not exist
+KO 20261212000003_employee_hr_document_vault.sql :: ERROR:  relation "public.enterprises" does not exist
+OK 20261212000004_employee_own_profile_read.sql
+KO 20261212090000_pays_obligatoire_entreprise.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261212100000_organigramme_departements_et_ordre.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261212100926_employee_hr_vault_folders_bulk_and_legal_metadata.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261213090000_plafond_journalier_entreprise.sql :: ERROR:  relation "public.overtime_settings" does not exist
+KO 20261213090000_registres_obligatoires_benin.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261213100000_organigramme_titre_personnalise.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261214090000_policy_fonctions_executables.sql :: ERROR:  function public.encheck_custom_has_permission(text, text, uuid) does not exist
+KO 20261214091000_paiement_bulletins_colonnes.sql :: ERROR:  relation "public.employee_payslips" does not exist
+KO 20261215090000_employee_profile_correction_requests.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261215090000_socle_juridique_versionne.sql :: ERROR:  function public.encheck_est_super_admin() does not exist
+KO 20261215133432_fiche_rh_confidentielle.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261215145916_fiche_rh_acces_et_protection.sql :: ERROR:  function public.current_admin_id() does not exist
+OK 20261215212551_fiche_horaire_lecture.sql
+KO 20261215234304_fiche_planning_modales.sql :: ERROR:  function public.current_admin_id() does not exist
+KO 20261216090000_enterprise_hr_vault.sql :: ERROR:  relation "public.employee_hr_documents" does not exist
+KO 20261216090000_essai_contrat_colonnes.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261217090000_socle_lecture_entreprise.sql :: ERROR:  function public.encheck_est_super_admin() does not exist
+KO 20261217100000_taux_heures_complementaires.sql :: ERROR:  relation "public.enterprises" does not exist
+OK 20261217165756_pause_ancienne_configuration_stricte.sql
+KO 20261217170550_mode_pause_entreprise_pointage.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261217171338_mode_pause_retrait_sans_repli.sql :: ERROR:  relation "public.encheck_mode_pause_entreprise" does not exist
+OK 20261217183544_pause_session_enveloppes_verrouillees.sql
+KO 20261217212049_installation_moteur_session_verrouille.sql :: ERROR:  relation "public.employee_schedules" does not exist
+OK 20261217220000_semaine_conserver_parametres.sql
+OK 20261217230000_semaine_retour_general.sql
+KO 20261218000001_radar_sept_detecteurs.sql :: ERROR:  type "public.radar_signals" does not exist
+KO 20261218000002_marche5_article_facultatif_et_origine.sql :: ERROR:  relation "public.encheck_taux_heures_complementaires" does not exist
+KO 20261218000003_changement_fondement.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261219000001_notification_entreprise.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261219100000_champs_legaux_benin_employes.sql :: ERROR:  relation "public.employees" does not exist
+KO 20261219110000_champs_legaux_entreprise.sql :: ERROR:  relation "public.enterprises" does not exist
+KO 20261219120000_enterprise_photo_url.sql :: ERROR:  relation "enterprises" does not exist
+KO 20261219130000_feries_benin_lunaires_2026.sql :: ERROR:  relation "public.public_holidays" does not exist

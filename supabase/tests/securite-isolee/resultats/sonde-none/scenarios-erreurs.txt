@@ -1,0 +1,14 @@
+S1 encheck_fiche_horaire_lire
+ERROR:  function public.current_admin_id() does not exist
+S2 encheck_semaine_prototype_ecrire
+ERROR:  permission denied for function encheck_semaine_prototype_ecrire
+S3 encheck_semaine_reprendre_general
+ERROR:  permission denied for function encheck_semaine_reprendre_general
+S4 encheck_semaine_pause_session_salarie
+ERROR:  function public.encheck_employe_profil(text) does not exist
+S5 encheck_semaine_pause_session_borne
+ERROR:  function public.encheck_borne_scope(text) does not exist
+S2b encheck_semaine_prototype_ecrire comme propriétaire
+ERROR:  function public.current_admin_id() does not exist
+S3b encheck_semaine_reprendre_general comme propriétaire
+ERROR:  function public.current_admin_id() does not exist
