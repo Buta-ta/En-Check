@@ -49,7 +49,7 @@ import {
   PERIODE_SONDAGE_MS, aChange, doitSonder, presenterEtat,
 } from '../utils/directPointages'
 import AnalysePointage from '../components/AnalysePointage'
-import { enrichirPropositions } from '../services/propositionsPointage'
+import { argumentsDecisionProposition, enrichirPropositions } from '../services/propositionsPointage'
 // import des pointages depuis une clé USB (fichier de pointeuse)
 import ImporterPointages from '../components/ImporterPointages'
 // la photo de pointage vient d'un bucket privé : cette pièce
@@ -802,13 +802,9 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
           const cible = new Date(new Date(ligne.check_time).getTime() + minutes * 60000)
           if (!Number.isFinite(cible.getTime()) || !window.confirm(`Valider la sortie présumée à ${formaterHeureLocale(cible.toISOString())} et la compter en paie ?`)) return
         }
-        reponse = await supabase.rpc('encheck_proposition_decider', {
-          p_source: sourceId,
-          p_decision: action === 'ajuster' ? 'valider' : action,
-          p_attendue: ligne.check_time,
-          p_ajustement_minutes: minutes,
-          p_motif: motif,
-        })
+        reponse = await supabase.rpc('encheck_proposition_decider', argumentsDecisionProposition({
+          sourceId, action, ligne, minutes, motif,
+        }))
       } else {
         reponse = await supabase.rpc('encheck_estimation_decider', {
         p_id: ligneEnBase,

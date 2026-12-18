@@ -12,7 +12,10 @@ beforeAll(async()=>{
   await db.exec(`create role anon; create role authenticated;
     create table enterprises(id uuid primary key,timezone text,module_planning boolean,is_active boolean);
     create table employees(id uuid primary key,enterprise_id uuid,is_active boolean);
-    create table attendances(id uuid primary key,employee_id uuid,enterprise_id uuid,check_time timestamptz,check_type text,is_auto_closed boolean,method text,modifie_le timestamptz,anomalie text,geofence_id uuid,estimation_source_id uuid);
+    create table attendances(id uuid primary key default gen_random_uuid(),employee_id uuid,enterprise_id uuid,check_time timestamptz,check_type text,is_auto_closed boolean,method text,modifie_le timestamptz,anomalie text,geofence_id uuid,estimation_source_id uuid,estimation_niveau integer,estimation_confiance text,estimation_detail jsonb,estimation_validee_le timestamptz,estimation_validee_par uuid,estimation_remplacee_le timestamptz);
+    create table employee_schedules(id uuid primary key); create table work_schedules(id uuid primary key);
+    create table encheck_pointages_journal(enterprise_id uuid,employee_id uuid,attendance_id uuid,action text,motif text,snapshot jsonb,pipeline text,auteur uuid);
+    create function encheck_auteur_actuel() returns uuid language sql as $$ select '${emp}'::uuid $$;
     create function current_admin_id() returns uuid language sql as $$ select '${emp}'::uuid $$;
     create function encheck_fiche_planning_autorise(uuid,text) returns boolean language sql as $$ select true $$;
     create function encheck_est_admin_de(uuid) returns boolean language sql as $$ select $1='${ent}'::uuid $$;
@@ -31,7 +34,9 @@ beforeAll(async()=>{
   const migration=readFileSync('supabase/migrations/20261017000008_propositions_contextuelles.sql','utf8')
   debut=migration.indexOf('CREATE OR REPLACE FUNCTION public.encheck_proposer_pointage('); fin=migration.indexOf('\nEND $$;',debut)
   await db.exec(migration.slice(debut,fin+8))
-  await db.exec('revoke all on function public.encheck_proposer_pointage(uuid) from public,anon; grant execute on function public.encheck_proposer_pointage(uuid) to authenticated;')
+  debut=migration.indexOf('CREATE OR REPLACE FUNCTION public.encheck_proposition_decider('); fin=migration.indexOf('\nEND $$;',debut)
+  await db.exec(migration.slice(debut,fin+8))
+  await db.exec('revoke all on function public.encheck_proposer_pointage(uuid) from public,anon; grant execute on function public.encheck_proposer_pointage(uuid) to authenticated; revoke all on function public.encheck_proposition_decider(uuid,text,timestamptz,integer,text) from public,anon; grant execute on function public.encheck_proposition_decider(uuid,text,timestamptz,integer,text) to authenticated;')
   await db.exec(readFileSync('supabase/preparations/horaires/20261217235900_cases_planning_existant.sql','utf8'))
 },30000)
 afterAll(async()=>db?.close())
@@ -110,4 +115,74 @@ it('ne modifie pas les privilèges de la RPC de proposition lors du remplacement
 it('ne propose pas de sortie si l’entrée est après la fin de la case du jour',async()=>{
   await ecrire(emp,{debut:'05:00',fin:'07:00'})
   expect(await proposer()).toMatchObject({kind:'planning_ambigu',eligible:false,planning_case_revision:'1'})
+})
+
+const decider = async (preuve,action='valider',ajustement=0,motif=null) => (await db.query(
+  'select encheck_proposition_decider($1,$2,$3,$4,$5,$6) r',[source,action,'2025-01-06T16:00:00Z',ajustement,motif,preuve])).rows[0].r
+it('valide une décision dont le planning affiché est inchangé et la journalise',async()=>{
+  await ecrire(emp,{fin:'16:00'})
+  const r=await proposer()
+  expect(r).toMatchObject({eligible:true,planning_case_revision:'1'})
+  expect(r.planning_preuve).toBeTruthy()
+  expect(await decider(r.planning_preuve)).toMatchObject({ok:true,statut:'valider'})
+  const rows=(await db.query('select estimation_validee_le,estimation_detail from attendances where estimation_source_id=$1',[source])).rows
+  expect(rows).toHaveLength(1)
+  expect(rows[0].estimation_validee_le).not.toBeNull()
+  expect(rows[0].estimation_detail.planning_preuve).toEqual(r.planning_preuve)
+  expect((await db.query('select action from encheck_pointages_journal')).rows).toEqual([{action:'estimation_validee'}])
+})
+it('refuse une révision modifiée même si la sortie proposée ne change pas',async()=>{
+  await ecrire(emp,{fin:'16:00'})
+  const r=await proposer()
+  await ecrire(emp,{fin:'16:00',revision:'1'})
+  expect(await proposer()).toMatchObject({eligible:true,proposed_out:r.proposed_out,planning_case_revision:'2'})
+  expect(await decider(r.planning_preuve)).toMatchObject({ok:false})
+  expect((await db.query('select count(*)::int n from attendances where estimation_source_id=$1',[source])).rows[0].n).toBe(0)
+})
+it('refuse une nouvelle case jusque-là absente ou une preuve manquante',async()=>{
+  const r=await proposer()
+  await ecrire(emp,{fin:'16:00'})
+  expect(await decider(r.planning_preuve)).toMatchObject({ok:false})
+  expect(await decider(null)).toMatchObject({ok:false})
+})
+it('préserve le rejet et son journal sans rendre la sortie payable',async()=>{
+  const r=await proposer()
+  expect(await decider(r.planning_preuve,'rejeter')).toMatchObject({ok:true,statut:'rejeter'})
+  expect((await db.query('select estimation_validee_le,estimation_remplacee_le,anomalie from attendances where estimation_source_id=$1',[source])).rows[0]).toMatchObject({estimation_validee_le:null,anomalie:'sortie_presumee_rejetee'})
+  expect((await db.query('select action from encheck_pointages_journal')).rows).toEqual([{action:'estimation_rejetee'}])
+})
+it('exige un motif pour une heure ajustée et conserve le contrat historique hors Planning',async()=>{
+  const r=await proposer()
+  expect(await decider(r.planning_preuve,'valider',-10)).toMatchObject({ok:false})
+  expect((await db.query('select encheck_proposition_decider($1,$2,$3,$4,$5) r',[source,'valider','2025-01-06T16:00:00Z',0,null])).rows[0].r).toMatchObject({ok:false})
+  await db.query('update enterprises set module_planning=false where id=$1',[ent])
+  expect((await db.query('select encheck_proposition_decider($1,$2,$3,$4,$5) r',[source,'valider','2025-01-06T16:00:00Z',0,null])).rows[0].r).toMatchObject({ok:true})
+})
+it('ne donne pas le droit de décider aux anonymes',async()=>{
+  expect((await db.query("select has_function_privilege('anon','encheck_proposition_decider(uuid,text,timestamptz,integer,text,jsonb)','execute') a,has_function_privilege('authenticated','encheck_proposition_decider(uuid,text,timestamptz,integer,text,jsonb)','execute') b")).rows[0]).toEqual({a:false,b:true})
+})
+it('refuse une preuve périmée par une case de la veille masquée et par une modification de grille',async()=>{
+  const r=await proposer()
+  await ecrire(null,{jour:'2025-01-05',debut:'08:00',fin:'16:00'})
+  expect(await decider(r.planning_preuve)).toMatchObject({ok:false})
+  const actualise=await proposer()
+  await db.exec("select set_config('test.grille_source','custom',true)")
+  expect(await decider(actualise.planning_preuve)).toMatchObject({ok:false})
+})
+it('refuse la décision en isolation repeatable read au lieu de relire un snapshot périmé',async()=>{
+  await db.exec('set transaction isolation level repeatable read')
+  const r=await proposer()
+  expect(await decider(r.planning_preuve)).toMatchObject({ok:false,erreur:'Transaction incompatible. Rechargez.'})
+})
+it('refuse la décision d’un acteur non administrateur de l’entreprise',async()=>{
+  const r=await proposer()
+  await db.exec('create or replace function encheck_est_admin_de(uuid) returns boolean language sql as $$ select false $$')
+  await expect(decider(r.planning_preuve)).rejects.toMatchObject({code:'42501'})
+})
+it('conserve les identifiants de révision sans perte de précision JavaScript',async()=>{
+  await db.exec("select setval('encheck_planning_cases_id_seq',9007199254740992)")
+  await ecrire(emp,{fin:'16:00'})
+  const r=await proposer()
+  expect(r.planning_preuve.personnelle).toBe('9007199254740993')
+  expect(await decider(r.planning_preuve)).toMatchObject({ok:true})
 })

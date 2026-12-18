@@ -262,6 +262,7 @@ DECLARE s public.attendances%ROWTYPE; r jsonb; g jsonb; tz text; plan timestampt
  case_choisie public.encheck_planning_cases%ROWTYPE; grille_veille jsonb;
  case_p_veille public.encheck_planning_cases%ROWTYPE; case_g_veille public.encheck_planning_cases%ROWTYPE;
  case_veille public.encheck_planning_cases%ROWTYPE; source_case text;
+ grille_initiale jsonb; planning_actif boolean;
 BEGIN
  SELECT * INTO s FROM public.attendances WHERE id=p_source;
  IF NOT FOUND THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
@@ -304,9 +305,11 @@ BEGIN
    RETURN r||jsonb_build_object('eligible',false,'reason','Une autre entrée apparaît avant la sortie proposée : vérifier les sessions.');
  END IF;
  g:=public.encheck_grille_au_jour(s.employee_id,s.enterprise_id,candidate_day);
+ grille_initiale:=g;
+ SELECT coalesce(e.module_planning IS TRUE AND e.is_active IS TRUE,false) INTO planning_actif FROM public.enterprises e WHERE e.id=s.enterprise_id;
  -- Consommer directement les dernières décisions de Planning. La priorité est
  -- identique à la grille : personnelle, affectation existante, générale.
- IF EXISTS(SELECT 1 FROM public.enterprises e WHERE e.id=s.enterprise_id AND e.module_planning IS TRUE AND e.is_active IS TRUE) THEN
+ IF planning_actif IS TRUE THEN
    IF NOT EXISTS(SELECT 1 FROM public.employees e WHERE e.id=s.employee_id AND e.enterprise_id=s.enterprise_id) THEN
      RETURN r||jsonb_build_object('kind','planning_indisponible','eligible',false,'reason','Périmètre du planning indisponible.');
    END IF;
@@ -351,7 +354,12 @@ BEGIN
    RETURN r||jsonb_build_object('kind','planning_ambigu','eligible',false,
      'reason','La fin prévue de la case ne suit pas l’entrée : vérification nécessaire.');
  END IF;
- r:=r||jsonb_build_object('planning',plan,'planning_source',g->>'source');
+ -- L'absence de décision est aussi une décision observable : conserver les
+ -- quatre identifiants, même masqués par une affectation ou un retour général.
+ r:=r||jsonb_build_object('planning',plan,'planning_source',g->>'source',
+   'planning_preuve',jsonb_build_object('source_id',p_source,'entree',s.check_time,'date',candidate_day,
+     'fuseau',tz,'actif',planning_actif,'initiale',grille_initiale,'veille',grille_veille,'retenue',g,
+     'personnelle',case_p.id::text,'generale',case_g.id::text,'personnelle_veille',case_p_veille.id::text,'generale_veille',case_g_veille.id::text));
  IF plan IS NOT NULL AND abs(extract(epoch FROM plan-candidate))>tolerance*60 THEN
    RETURN r||jsonb_build_object('kind','conflit_planning','eligible',false,
      'reason','Le planning et les départs du groupe divergent. Aucune heure activée : vérifier avec le responsable.');
@@ -401,5 +409,130 @@ END $fonction_proposition$;
   $definition_proposition$;
  end if;
 end $installation_proposition$;
+
+-- Décision : l'ancien contrat est conservé hors Planning actif ; quand
+-- Planning est actif une preuve précise est requise par la surcharge à 6
+-- paramètres, sans accorder d'accès direct aux cases.
+do $installation_decision$
+begin
+ if to_regprocedure('public.encheck_proposition_decider(uuid,text,timestamp with time zone,integer,text)') is not null then
+  execute $definition_ancienne$
+CREATE OR REPLACE FUNCTION public.encheck_proposition_decider(
+ p_source uuid, p_decision text, p_attendue timestamptz,
+ p_ajustement_minutes integer DEFAULT 0, p_motif text DEFAULT NULL
+) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $fonction_decision_ancienne$
+DECLARE s public.attendances%ROWTYPE; r jsonb; target timestamptz; row_id uuid;
+BEGIN
+ SELECT * INTO s FROM public.attendances WHERE id=p_source;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
+ IF NOT public.encheck_est_admin_de(s.enterprise_id) THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
+ -- Ancien client : permis si Planning n'est pas activé, sinon impossible de
+ -- vérifier la case vue. Le verrou de ligne empêche un changement d'option.
+ IF current_setting('transaction_isolation') <> 'read committed' THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Transaction incompatible. Rechargez.');
+ END IF;
+ PERFORM set_config('lock_timeout','5s',true);
+ PERFORM 1 FROM public.enterprises e WHERE e.id=s.enterprise_id FOR SHARE;
+ IF EXISTS(SELECT 1 FROM public.enterprises e WHERE e.id=s.enterprise_id AND e.module_planning IS TRUE AND e.is_active IS TRUE) THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Planning actif : rechargez la proposition avec la version actuelle.');
+ END IF;
+ IF p_decision IS NULL OR p_decision NOT IN ('valider','rejeter') OR p_ajustement_minutes IS NULL THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Décision invalide.'); END IF;
+ -- Très court verrou d’écriture : évite une arrivée QR/cron entre relecture et insertion.
+ -- Limité à 5 secondes d’attente, aucun appel réseau dans la transaction.
+ PERFORM set_config('lock_timeout','5s',true);
+ LOCK TABLE public.attendances IN SHARE ROW EXCLUSIVE MODE;
+ r:=public.encheck_proposer_pointage(p_source);
+ IF r->>'eligible' IS DISTINCT FROM 'true' OR p_attendue IS NULL
+    OR (r->>'proposed_out')::timestamptz IS DISTINCT FROM p_attendue THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Les indices ont changé ou une décision existe déjà. Rechargez la journée.'); END IF;
+ SELECT * INTO s FROM public.attendances WHERE id=p_source;
+ IF p_ajustement_minutes<>0 AND nullif(btrim(p_motif),'') IS NULL THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Un motif est requis pour ajuster l’heure.'); END IF;
+ target:=p_attendue+make_interval(mins=>p_ajustement_minutes);
+ IF target>now() OR extract(epoch FROM target-s.check_time) NOT BETWEEN
+   public.encheck_seuil(s.enterprise_id,'duree_minimale_session_minutes',30)*60
+   AND public.encheck_seuil(s.enterprise_id,'plafond_invention_heures',12)*3600 THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Heure ajustée hors des limites autorisées.'); END IF;
+ INSERT INTO public.attendances(employee_id,enterprise_id,check_time,check_type,method,is_auto_closed,
+   estimation_source_id,estimation_niveau,estimation_confiance,estimation_detail,
+   estimation_validee_le,estimation_validee_par,estimation_remplacee_le,anomalie)
+ VALUES(s.employee_id,s.enterprise_id,target,'out','auto_close',true,p_source,2,NULL,
+   r||jsonb_build_object('motif',p_motif,'ajustement_minutes',p_ajustement_minutes),
+   CASE WHEN p_decision='valider' THEN now() END,
+   CASE WHEN p_decision='valider' THEN public.encheck_auteur_actuel() END,
+   CASE WHEN p_decision='rejeter' THEN now() END,
+   CASE WHEN p_decision='rejeter' THEN 'sortie_presumee_rejetee' END) RETURNING id INTO row_id;
+ INSERT INTO public.encheck_pointages_journal(enterprise_id,employee_id,attendance_id,action,motif,snapshot,pipeline,auteur)
+ VALUES(s.enterprise_id,s.employee_id,row_id,
+   CASE WHEN p_decision='valider' THEN 'estimation_validee' ELSE 'estimation_rejetee' END,
+   coalesce(p_motif,p_decision),r||jsonb_build_object('heure_retenue',target),
+   'encheck_proposition_decider',public.encheck_auteur_actuel());
+ RETURN jsonb_build_object('ok',true,'ligne_id',row_id,'statut',p_decision);
+END $fonction_decision_ancienne$;
+  $definition_ancienne$;
+  execute $definition_case$
+CREATE OR REPLACE FUNCTION public.encheck_proposition_decider(
+ p_source uuid, p_decision text, p_attendue timestamptz,
+ p_ajustement_minutes integer, p_motif text, p_planning_attendu jsonb
+) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $fonction_decision_case$
+DECLARE s public.attendances%ROWTYPE; r jsonb; target timestamptz; row_id uuid;
+BEGIN
+ SELECT * INTO s FROM public.attendances WHERE id=p_source;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
+ IF NOT public.encheck_est_admin_de(s.enterprise_id) THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
+ IF current_setting('transaction_isolation') <> 'read committed' THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Transaction incompatible. Rechargez.');
+ END IF;
+ IF p_planning_attendu IS NULL OR jsonb_typeof(p_planning_attendu) IS DISTINCT FROM 'object' THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Planning attendu manquant. Rechargez.');
+ END IF;
+ IF p_decision IS NULL OR p_decision NOT IN ('valider','rejeter') OR p_ajustement_minutes IS NULL THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Décision invalide.'); END IF;
+ -- Très court verrou d’écriture : évite une arrivée QR/cron entre relecture et insertion.
+ -- Limité à 5 secondes d’attente, aucun appel réseau dans la transaction.
+ PERFORM set_config('lock_timeout','5s',true);
+ -- Même verrou transactionnel que les écritures de cases : la lecture
+ -- suivante voit un éventuel commit précédent et bloque les suivants.
+ PERFORM pg_advisory_xact_lock(hashtextextended('planning-cases:'||s.enterprise_id::text,0));
+ -- Les replis historiques ne sont pas couverts par le verrou de cases.
+ LOCK TABLE public.employee_schedules, public.work_schedules IN SHARE MODE;
+ PERFORM 1 FROM public.enterprises e WHERE e.id=s.enterprise_id FOR SHARE;
+ PERFORM 1 FROM public.employees e WHERE e.id=s.employee_id AND e.enterprise_id=s.enterprise_id FOR SHARE;
+ LOCK TABLE public.attendances IN SHARE ROW EXCLUSIVE MODE;
+ r:=public.encheck_proposer_pointage(p_source);
+ IF r->>'eligible' IS DISTINCT FROM 'true' OR p_attendue IS NULL
+    OR (r->>'proposed_out')::timestamptz IS DISTINCT FROM p_attendue
+    OR r->'planning_preuve' IS DISTINCT FROM p_planning_attendu THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Les indices ont changé ou une décision existe déjà. Rechargez la journée.'); END IF;
+ SELECT * INTO s FROM public.attendances WHERE id=p_source;
+ IF p_ajustement_minutes<>0 AND nullif(btrim(p_motif),'') IS NULL THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Un motif est requis pour ajuster l’heure.'); END IF;
+ target:=p_attendue+make_interval(mins=>p_ajustement_minutes);
+ IF target>now() OR extract(epoch FROM target-s.check_time) NOT BETWEEN
+   public.encheck_seuil(s.enterprise_id,'duree_minimale_session_minutes',30)*60
+   AND public.encheck_seuil(s.enterprise_id,'plafond_invention_heures',12)*3600 THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Heure ajustée hors des limites autorisées.'); END IF;
+ INSERT INTO public.attendances(employee_id,enterprise_id,check_time,check_type,method,is_auto_closed,
+   estimation_source_id,estimation_niveau,estimation_confiance,estimation_detail,
+   estimation_validee_le,estimation_validee_par,estimation_remplacee_le,anomalie)
+ VALUES(s.employee_id,s.enterprise_id,target,'out','auto_close',true,p_source,2,NULL,
+   r||jsonb_build_object('motif',p_motif,'ajustement_minutes',p_ajustement_minutes),
+   CASE WHEN p_decision='valider' THEN now() END,
+   CASE WHEN p_decision='valider' THEN public.encheck_auteur_actuel() END,
+   CASE WHEN p_decision='rejeter' THEN now() END,
+   CASE WHEN p_decision='rejeter' THEN 'sortie_presumee_rejetee' END) RETURNING id INTO row_id;
+ INSERT INTO public.encheck_pointages_journal(enterprise_id,employee_id,attendance_id,action,motif,snapshot,pipeline,auteur)
+ VALUES(s.enterprise_id,s.employee_id,row_id,
+   CASE WHEN p_decision='valider' THEN 'estimation_validee' ELSE 'estimation_rejetee' END,
+   coalesce(p_motif,p_decision),r||jsonb_build_object('heure_retenue',target),
+   'encheck_proposition_decider',public.encheck_auteur_actuel());
+ RETURN jsonb_build_object('ok',true,'ligne_id',row_id,'statut',p_decision);
+END $fonction_decision_case$;
+  $definition_case$;
+  revoke all on function public.encheck_proposition_decider(uuid,text,timestamptz,integer,text,jsonb) from public,anon;
+  grant execute on function public.encheck_proposition_decider(uuid,text,timestamptz,integer,text,jsonb) to authenticated;
+ end if;
+end $installation_decision$;
 
 commit;
