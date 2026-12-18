@@ -86,6 +86,13 @@ try {
   assert.equal(Number((await a.query('select count(*) n from attendances where estimation_source_id=$1',[source])).rows[0].n),0)
   console.log('OK : correction gagne la course, décision bloquée puis refusée sur révision modifiée')
   const frais=await proposer(a)
+  // La décision conserve encore le verrou historique de table : ce test rend
+  // explicitement visible son impact sur un badge d'un autre salarié.
+  await a.query('begin'); assert.equal((await decider(a,frais.planning_preuve)).ok,true)
+  await b.query('begin'); await b.query("set local statement_timeout='5s'")
+  const badgeAutre=b.query("insert into attendances(employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values($1,$2,'2025-01-06 08:30Z','in',false,'pin')",['20000000-0000-0000-0000-000000000002',ent])
+  await attendreVerrou(); await a.query('rollback'); await badgeAutre; await b.query('commit')
+  console.log('CONSTAT : la décision bloque encore le badge d’un autre salarié via le verrou historique de table')
   await a.query('begin')
   assert.equal((await decider(a,frais.planning_preuve)).ok,true)
   await b.query('begin'); await b.query("set local statement_timeout='5s'")

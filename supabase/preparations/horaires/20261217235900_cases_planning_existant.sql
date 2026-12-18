@@ -535,4 +535,403 @@ END $fonction_decision_case$;
  end if;
 end $installation_decision$;
 
+-- Sérialiser uniquement les badges du même employé et de la même entreprise.
+-- Les INSERT/UPDATE/DELETE existants gardent leurs permissions et leur logique.
+do $installation_cloture$
+begin
+ if to_regprocedure('public.encheck_cloturer_pivotable(uuid,timestamp with time zone,text)') is not null then
+  execute $definition_verrou$
+   create or replace function public.encheck_badge_verrou_cloture() returns trigger
+   language plpgsql security definer set search_path=pg_catalog,public as $verrou$
+   declare ancien bigint; nouveau bigint;
+   begin
+     if TG_OP <> 'INSERT' and OLD.enterprise_id is not null and OLD.employee_id is not null then
+       ancien:=hashtextextended('encheck:badge:'||OLD.enterprise_id::text||':'||OLD.employee_id::text,0);
+     end if;
+     if TG_OP <> 'DELETE' and NEW.enterprise_id is not null and NEW.employee_id is not null then
+       nouveau:=hashtextextended('encheck:badge:'||NEW.enterprise_id::text||':'||NEW.employee_id::text,0);
+     end if;
+     if ancien is not null and nouveau is not null and ancien<>nouveau then
+       perform pg_advisory_xact_lock(least(ancien,nouveau)); perform pg_advisory_xact_lock(greatest(ancien,nouveau));
+     elsif coalesce(ancien,nouveau) is not null then perform pg_advisory_xact_lock(coalesce(ancien,nouveau)); end if;
+     if TG_OP='DELETE' then return OLD; end if; return NEW;
+   end $verrou$
+  $definition_verrou$;
+  revoke all on function public.encheck_badge_verrou_cloture() from public,anon,authenticated;
+  create trigger encheck_badge_verrou_cloture before insert or update or delete on public.attendances
+    for each row execute function public.encheck_badge_verrou_cloture();
+  execute $definition_cloture$
+CREATE OR REPLACE FUNCTION public.encheck_cloturer_pivotable(
+  p_enterprise uuid,
+  p_now        timestamptz DEFAULT now(),
+  p_mode       text        DEFAULT NULL
+)
+RETURNS TABLE (
+  employee_id uuid, entree timestamptz, cible timestamptz, niveau text,
+  motif_rejet text, applique boolean, estimation_id uuid
+)
+LANGUAGE plpgsql VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $fonction_cloture$
+DECLARE
+  v_locked  boolean;
+  v_mode    text;
+  v_tz      text;
+  v_oubli   numeric;
+  v_plafond numeric;
+  v_marge   numeric;
+  v_dmin    numeric;
+  v_seuil   integer;
+  v_jours   integer;
+  v_dv      integer;
+  v_nmin    integer;
+  v_iqr     integer;
+  v_in      record;
+  v_g       jsonb;
+  v_basc    integer;
+  v_jour    date;
+  v_auj     date;
+  v_cible   timestamptz;
+  v_niveau  text;
+  v_rejet   text;
+  v_det     jsonb;
+  v_entj    jsonb;   -- ligne `enterprises` lue en jsonb (colonnes optionnelles)
+  v_loc     timestamp;
+  v_id      uuid;
+  -- Niveau 2 (variables scalaires : un `record` non affecté ne se teste pas)
+  v2_cible  timestamptz;
+  v2_niv    text;
+  v2_n      integer;
+  v2_iqr    integer;
+  v2_conf   text;
+  v2_rejet  text;
+  v2_det    jsonb;
+  v_case_p public.encheck_planning_cases%ROWTYPE; v_case_g public.encheck_planning_cases%ROWTYPE;
+  v_case_p_prec public.encheck_planning_cases%ROWTYPE; v_case_g_prec public.encheck_planning_cases%ROWTYPE;
+  v_case public.encheck_planning_cases%ROWTYPE; v_case_prec public.encheck_planning_cases%ROWTYPE;
+  v_grille_prec jsonb; v_civil date; v_source_case text; v_dernier uuid;
+BEGIN
+  -- La relecture après prise des verrous doit avoir un snapshot récent.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'Transaction incompatible avec la clôture' USING ERRCODE='55000';
+  END IF;
+  SELECT pg_try_advisory_xact_lock(hashtextextended('encheck:cloture:' || COALESCE(p_enterprise::text,'*'), 0))
+    INTO v_locked;
+  IF NOT COALESCE(v_locked, true) THEN
+    RETURN;   -- une exécution tourne déjà : ce n'est pas une erreur, c'est la preuve du verrou
+  END IF;
+
+  v_mode := lower(COALESCE(NULLIF(p_mode, ''), public.encheck_mode_estimation(p_enterprise), 'ombre'));
+  IF v_mode = 'desactive' AND (p_enterprise IS NOT NULL OR NULLIF(p_mode,'') IS NOT NULL) THEN
+    RETURN;
+  END IF;
+
+  v_tz      := public.encheck_fuseau(p_enterprise);
+  v_oubli   := public.encheck_seuil(p_enterprise, 'oubli_sortie_heures', 12);
+  v_plafond := public.encheck_seuil(p_enterprise, 'plafond_invention_heures', 12);
+  v_marge   := public.encheck_seuil(p_enterprise, 'marge_apres_sortie_estimee_minutes', 30);
+  v_dmin    := public.encheck_seuil(p_enterprise, 'duree_minimale_session_minutes', 30);
+  v_seuil   := COALESCE(public.encheck_seuil(p_enterprise, 'cluster_fenetre_minutes', 90), 90)::int;
+  v_jours   := COALESCE(public.encheck_seuil(p_enterprise, 'cluster_fenetre_jours', 28), 28)::int;
+  v_dv      := COALESCE(public.encheck_seuil(p_enterprise, 'cluster_demi_vie_jours', 14), 14)::int;
+  v_nmin    := COALESCE(public.encheck_seuil(p_enterprise, 'cluster_nb_min', 5), 5)::int;
+  v_iqr     := COALESCE(public.encheck_seuil(p_enterprise, 'cluster_iqr_max_minutes', 45), 45)::int;
+
+  -- Stabiliser les replis historiques sans verrouiller les badges. Si une
+  -- modification de grille est en cours, un prochain cycle réessaiera.
+  BEGIN
+    LOCK TABLE public.employee_schedules, public.work_schedules IN SHARE MODE NOWAIT;
+  EXCEPTION WHEN lock_not_available THEN RETURN; END;
+
+  FOR v_in IN
+    SELECT d.in_id, d.employee_id, d.enterprise_id, d.entree
+      FROM (
+        SELECT DISTINCT ON (a.enterprise_id, a.employee_id)
+               a.id AS in_id, a.employee_id, a.enterprise_id, a.check_time AS entree,
+               a.check_type, a.is_auto_closed, a.anomalie
+          FROM public.attendances a
+         WHERE (p_enterprise IS NULL OR a.enterprise_id = p_enterprise)
+           AND a.check_time >= p_now - interval '60 days'
+         ORDER BY a.enterprise_id, a.employee_id, a.check_time DESC, a.id DESC
+      ) d
+     WHERE lower(d.check_type::text) = 'in'
+       AND COALESCE(d.is_auto_closed, false) = false
+       AND d.entree <= p_now - make_interval(hours => GREATEST(1, public.encheck_seuil(d.enterprise_id, 'oubli_sortie_heures', 12))::int)
+       AND d.anomalie IS NULL          -- une entrée signalée suspecte par la pointeuse ne se clôture pas
+       AND NOT EXISTS (                -- déjà estimée : idempotence + anti-course
+             SELECT 1 FROM public.attendances x
+              WHERE x.estimation_source_id = d.in_id
+                AND x.estimation_remplacee_le IS NULL)
+     ORDER BY d.entree
+  LOOP
+    -- Même ordre que la décision : Planning puis personne. Les try-locks
+    -- n'attendent jamais une écriture de badge ou un autre calcul.
+    IF NOT pg_try_advisory_xact_lock(hashtextextended('planning-cases:'||v_in.enterprise_id::text,0)) THEN CONTINUE; END IF;
+    IF NOT pg_try_advisory_xact_lock(hashtextextended('encheck:badge:'||v_in.enterprise_id::text||':'||v_in.employee_id::text,0)) THEN CONTINUE; END IF;
+    -- La sélection du curseur peut être antérieure à un vrai badge commité.
+    SELECT a.id INTO v_dernier FROM public.attendances a
+      WHERE a.employee_id=v_in.employee_id AND a.enterprise_id=v_in.enterprise_id
+      ORDER BY a.check_time DESC,a.id DESC LIMIT 1;
+    IF v_dernier IS DISTINCT FROM v_in.in_id OR NOT EXISTS(
+      SELECT 1 FROM public.attendances a WHERE a.id=v_in.in_id AND a.employee_id=v_in.employee_id
+       AND a.enterprise_id=v_in.enterprise_id AND a.check_time=v_in.entree AND lower(a.check_type::text)='in'
+       AND coalesce(a.is_auto_closed,false)=false AND a.anomalie IS NULL)
+      OR EXISTS(SELECT 1 FROM public.attendances a WHERE a.estimation_source_id=v_in.in_id AND a.estimation_remplacee_le IS NULL)
+      THEN CONTINUE; END IF;
+    -- Le pipeline peut traiter plusieurs entreprises : fuseau, mode et seuils
+    -- doivent suivre celle de l'entrée, jamais celle du filtre global NULL.
+    v_mode:=lower(COALESCE(NULLIF(p_mode,''),public.encheck_mode_estimation(v_in.enterprise_id),'ombre'));
+    IF v_mode='desactive' THEN CONTINUE; END IF;
+    v_tz:=public.encheck_fuseau(v_in.enterprise_id);
+    v_plafond:=public.encheck_seuil(v_in.enterprise_id,'plafond_invention_heures',12);
+    v_marge:=public.encheck_seuil(v_in.enterprise_id,'marge_apres_sortie_estimee_minutes',30);
+    v_dmin:=public.encheck_seuil(v_in.enterprise_id,'duree_minimale_session_minutes',30);
+    v_seuil:=COALESCE(public.encheck_seuil(v_in.enterprise_id,'cluster_fenetre_minutes',90),90)::int;
+    v_jours:=COALESCE(public.encheck_seuil(v_in.enterprise_id,'cluster_fenetre_jours',28),28)::int;
+    v_dv:=COALESCE(public.encheck_seuil(v_in.enterprise_id,'cluster_demi_vie_jours',14),14)::int;
+    v_nmin:=COALESCE(public.encheck_seuil(v_in.enterprise_id,'cluster_nb_min',5),5)::int;
+    v_iqr:=COALESCE(public.encheck_seuil(v_in.enterprise_id,'cluster_iqr_max_minutes',45),45)::int;
+    BEGIN
+      PERFORM 1 FROM public.enterprises e WHERE e.id=v_in.enterprise_id FOR SHARE NOWAIT;
+      PERFORM 1 FROM public.employees e WHERE e.id=v_in.employee_id AND e.enterprise_id=v_in.enterprise_id FOR SHARE NOWAIT;
+      IF NOT FOUND THEN CONTINUE; END IF;
+    EXCEPTION WHEN lock_not_available THEN CONTINUE; END;
+    --  (Correctif arbitrage n°3) : réinitialisation COMPLÈTE à chaque itération.
+    --  Avant, v2_* et v_id survivaient d'une itération à l'autre : la 2e ligne
+    --  consignée d'une exécution pouvait porter les chiffres de la 1re.
+    employee_id   := v_in.employee_id;
+    entree        := v_in.entree;
+    cible         := NULL;
+    niveau        := NULL;
+    motif_rejet   := NULL;
+    estimation_id := NULL;
+    applique      := false;
+    v_cible := NULL; v_niveau := NULL; v_rejet := NULL; v_det := '{}'::jsonb;
+    v_id    := NULL;
+    v2_cible := NULL; v2_niv := NULL; v2_n := NULL; v2_iqr := NULL;
+    v2_conf := NULL; v2_rejet := NULL; v2_det := NULL;
+
+    v_civil := (v_in.entree AT TIME ZONE v_tz)::date;
+    v_case:=NULL; v_case_prec:=NULL; v_source_case:=NULL;
+    v_g := public.encheck_grille_au_jour(v_in.employee_id,v_in.enterprise_id,v_civil);
+    IF EXISTS(SELECT 1 FROM public.enterprises e WHERE e.id=v_in.enterprise_id AND e.is_active IS TRUE AND e.module_planning IS TRUE) THEN
+      SELECT * INTO v_case_p FROM public.encheck_planning_cases c WHERE c.enterprise_id=v_in.enterprise_id AND c.employee_id=v_in.employee_id AND c.jour=v_civil ORDER BY c.revision DESC LIMIT 1;
+      SELECT * INTO v_case_g FROM public.encheck_planning_cases c WHERE c.enterprise_id=v_in.enterprise_id AND c.employee_id IS NULL AND c.jour=v_civil ORDER BY c.revision DESC LIMIT 1;
+      SELECT * INTO v_case_p_prec FROM public.encheck_planning_cases c WHERE c.enterprise_id=v_in.enterprise_id AND c.employee_id=v_in.employee_id AND c.jour=v_civil-1 ORDER BY c.revision DESC LIMIT 1;
+      SELECT * INTO v_case_g_prec FROM public.encheck_planning_cases c WHERE c.enterprise_id=v_in.enterprise_id AND c.employee_id IS NULL AND c.jour=v_civil-1 ORDER BY c.revision DESC LIMIT 1;
+      v_grille_prec:=public.encheck_grille_au_jour(v_in.employee_id,v_in.enterprise_id,v_civil-1);
+      IF v_case_p_prec.id IS NOT NULL AND NOT v_case_p_prec.reprise_general THEN v_case_prec:=v_case_p_prec;
+      ELSIF v_case_p_prec.reprise_general IS TRUE OR COALESCE(v_grille_prec->>'source','aucune') NOT IN ('custom','liee') THEN v_case_prec:=v_case_g_prec; END IF;
+      IF v_case_prec.id IS NOT NULL AND v_case_prec.actif AND v_case_prec.fin<v_case_prec.debut
+         AND (v_in.entree AT TIME ZONE v_tz)::time<v_case_prec.fin THEN v_rejet:='planning_ambigu'; END IF;
+      IF v_case_p.id IS NOT NULL AND NOT v_case_p.reprise_general THEN v_case:=v_case_p; v_source_case:='custom';
+      ELSIF v_case_p.reprise_general IS TRUE THEN
+        IF v_case_g.id IS NOT NULL THEN v_case:=v_case_g; v_source_case:='defaut';
+        ELSE v_g:=public.encheck_grille_au_jour(NULL,v_in.enterprise_id,v_civil); END IF;
+      ELSIF COALESCE(v_g->>'source','aucune') NOT IN ('custom','liee') AND v_case_g.id IS NOT NULL THEN
+        v_case:=v_case_g; v_source_case:='defaut';
+      END IF;
+      IF v_case.id IS NOT NULL THEN
+        v_det:=v_det||jsonb_build_object('planning_case_id',v_case.id::text,'planning_case_revision',v_case.revision::text);
+        IF NOT v_case.actif THEN v_rejet:=COALESCE(v_rejet,'repos_prevu');
+        ELSE
+          v_g:=jsonb_build_object('source',v_source_case,'start_time',to_char(v_case.debut,'HH24:MI'),
+            'end_time',to_char(v_case.fin,'HH24:MI'),'start_minutes',(extract(epoch from v_case.debut)/60)::int,
+            'end_minutes',(extract(epoch from v_case.fin)/60)::int,'bascule_minutes',0,'date_jour',v_civil::text);
+          IF public.encheck_heure_de_fin_prevue(v_in.entree,v_g,v_tz) IS NULL THEN v_rejet:=COALESCE(v_rejet,'planning_ambigu'); END IF;
+        END IF;
+      END IF;
+    END IF;
+    v_basc := COALESCE((v_g->>'bascule_minutes')::int, 0);
+    v_jour := ((v_in.entree AT TIME ZONE v_tz) - make_interval(mins => v_basc))::date;
+    v_auj  := ((p_now      AT TIME ZONE v_tz) - make_interval(mins => v_basc))::date;
+
+    IF v_rejet IS NOT NULL THEN
+      v_niveau:='garde-fou'; cible:=NULL; niveau:=v_niveau; motif_rejet:=v_rejet;
+      INSERT INTO public.encheck_clotures_estimees
+        (enterprise_id,employee_id,attendance_in_id,jour_travail,entree,sortie_estimee,niveau,motif_rejet,applique,detail,maj_le)
+      VALUES(v_in.enterprise_id,v_in.employee_id,v_in.in_id,v_jour,v_in.entree,NULL,v_niveau,v_rejet,false,v_det,now())
+      ON CONFLICT (attendance_in_id) DO UPDATE SET motif_rejet=EXCLUDED.motif_rejet,niveau=EXCLUDED.niveau,
+        sortie_estimee=NULL,applique=false,detail=EXCLUDED.detail,maj_le=now();
+      RETURN NEXT; CONTINUE;
+    END IF;
+    IF v_jour >= v_auj THEN
+      v_rejet  := 'journee_en_cours';
+      v_niveau := 'garde-fou';
+      cible := NULL; niveau := v_niveau; motif_rejet := v_rejet;
+      INSERT INTO public.encheck_clotures_estimees
+            (enterprise_id, employee_id, attendance_in_id, jour_travail, entree,
+             sortie_estimee, niveau, motif_rejet, applique, detail, maj_le)
+      VALUES(v_in.enterprise_id, v_in.employee_id, v_in.in_id, v_jour, v_in.entree,
+             NULL, v_niveau, v_rejet, false, v_det, now())
+      ON CONFLICT (attendance_in_id) DO UPDATE
+        SET motif_rejet = EXCLUDED.motif_rejet, niveau = EXCLUDED.niveau,
+            detail = EXCLUDED.detail, maj_le = now();
+      RETURN NEXT;
+      CONTINUE;
+    END IF;
+
+    -- ── Niveau 1 : décision écrite pour cet employé (perso, ou grille qui lui est liée)
+    IF COALESCE(v_g->>'source','aucune') IN ('custom','liee') THEN
+      v_cible  := public.encheck_heure_de_fin_prevue(v_in.entree, v_g, v_tz);
+      v_niveau := '1-horaire-personnel';
+      v_det    := v_det || jsonb_build_object('grille', v_g);
+    END IF;
+
+    -- ── Niveau 2 : apprentissage comportemental (hook IA DEV 1)
+    --  B2 (arbitrage n°2) : DOUBLE LECTURE. Le hook est calculé MÊME quand le
+    --  Niveau 1 a répondu ; son résultat est consigné dans `niveau2_ombre` sans
+    --  changer la décision. Sans ça, le Niveau 2 ne tournerait jamais en
+    --  production (tous les salariés ont une grille) et l'activation se ferait
+    --  sans AUCUNE mesure. Les colonnes `nb_exemples`/`iqr_minutes` de la ligne
+    --  consignée ne décrivent que l'estimation RETENUE : on les vide si le
+    --  Niveau 1 a gagné.
+    BEGIN
+      SELECT e.sortie_estimee, e.niveau, e.nb_exemples, e.iqr_minutes, e.confiance,
+             e.motif_rejet, e.detail
+        INTO v2_cible, v2_niv, v2_n, v2_iqr, v2_conf, v2_rejet, v2_det
+        FROM public.encheck_estimer_sortie_comportementale(
+               v_in.employee_id, v_in.enterprise_id, v_in.entree,
+               v_seuil, v_jours, v_dv, v_nmin, v_iqr, v_marge::int, v_plafond) e;
+
+      IF v_cible IS NULL THEN
+        -- Niveau 1 muet : le Niveau 2 peut prendre la décision.
+        IF v2_cible IS NOT NULL THEN
+          v_cible  := v2_cible;
+          v_niveau := COALESCE('2-apprentissage-' || v2_niv, '2-apprentissage');
+          v_det    := v_det || jsonb_build_object('nb_exemples', v2_n, 'iqr_minutes', v2_iqr,
+                                                   'confiance', v2_conf, 'source_estimation', v2_det);
+        ELSIF v2_rejet IS NOT NULL THEN
+          v_niveau := '2-apprentissage';
+          v_det    := v_det || jsonb_build_object('rejet_niveau2', v2_rejet, 'detail_niveau2', v2_det);
+        END IF;
+      ELSE
+        -- Niveau 1 a répondu : consigne ombre, la décision ne change pas.
+        v_det := v_det || jsonb_build_object('niveau2_ombre', jsonb_build_object(
+                   'sortie_estimee', v2_cible, 'niveau', v2_niv,
+                   'nb_exemples', v2_n, 'iqr_minutes', v2_iqr,
+                   'confiance', v2_conf, 'motif_rejet', v2_rejet,
+                   'detail', v2_det));
+        v2_n := NULL; v2_iqr := NULL;   -- colonnes = estimation RETENUE uniquement
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      -- Une estimation qui plante ne doit jamais bloquer la clôture de sécurité :
+      -- on descend d'étage et la raison est consignée (pas avalée).
+      v_det := v_det || jsonb_build_object('erreur_niveau2', SQLERRM);
+    END;
+
+    -- ── Niveau 3 : grille par défaut de l'entreprise
+    IF v_cible IS NULL AND COALESCE(v_g->>'source','aucune') = 'defaut' THEN
+      v_cible  := public.encheck_heure_de_fin_prevue(v_in.entree, v_g, v_tz);
+      v_niveau := '3-grille-entreprise';
+      v_det    := v_det || jsonb_build_object('grille', v_g);
+    END IF;
+
+    -- ── Niveau 4 : heure auto-close de l'entreprise (config, jamais une durée)
+    IF v_cible IS NULL THEN
+      BEGIN
+        EXECUTE 'SELECT to_jsonb(e.*) FROM public.enterprises e WHERE e.id = $1 LIMIT 1'
+          INTO v_entj USING v_in.enterprise_id;
+      EXCEPTION WHEN OTHERS THEN
+        v_entj := NULL;
+      END;
+      IF COALESCE((v_entj->>'auto_close_enabled')::boolean, false)
+         AND v_entj->>'auto_close_time' IS NOT NULL THEN
+        v_loc := ((v_in.entree AT TIME ZONE v_tz)::date
+                  + left(v_entj->>'auto_close_time', 5)::time
+                  + make_interval(mins => COALESCE((v_entj->>'auto_close_grace_minutes')::int, 0)))
+                 + CASE WHEN left(v_entj->>'auto_close_time', 5)::time
+                           < COALESCE((v_g->>'start_time')::time, time '00:00')
+                        THEN interval '1 day' ELSE interval '0' END;
+        IF (v_loc AT TIME ZONE v_tz) > v_in.entree AND (v_loc AT TIME ZONE v_tz) <= p_now THEN
+          v_cible  := v_loc AT TIME ZONE v_tz;
+          v_niveau := '4-auto-close-entreprise';
+        END IF;
+      END IF;
+    END IF;
+
+    -- ── Niveau 5 : secours universel entrée + 8 h (traverse minuit sans 23:59)
+    IF v_cible IS NULL THEN
+      v_cible  := v_in.entree + interval '8 hours';
+      v_niveau := '5-secours-8h';
+    END IF;
+
+    -- ── Garde-fous transverses (§4.3)
+    IF v_cible <= v_in.entree + make_interval(mins => COALESCE(v_dmin, 30)::int) THEN
+      v_det  := v_det || jsonb_build_object('cible_ecartee', v_cible);
+      v_rejet := 'session_trop_courte';
+      v_cible := NULL;
+    ELSIF v_cible > v_in.entree + make_interval(hours => COALESCE(v_plafond, 12)::int) THEN
+      v_det  := v_det || jsonb_build_object('cible_avant_plafond', v_cible,
+                                            'plafond_heures', v_plafond, 'plafonnee', true);
+      v_cible := v_in.entree + make_interval(hours => COALESCE(v_plafond, 12)::int);
+    ELSIF v_cible > p_now THEN
+      v_det  := v_det || jsonb_build_object('cible_ecartee', v_cible);
+      v_rejet := 'cible_dans_le_futur';
+      v_cible := NULL;
+    END IF;
+
+    cible := v_cible; niveau := v_niveau; motif_rejet := v_rejet;
+
+    -- ── Écriture : seulement en mode « actif » (§5 : deux semaines d'ombre d'abord)
+    IF v_cible IS NOT NULL AND v_mode = 'actif' THEN
+      INSERT INTO public.attendances (
+        employee_id, enterprise_id, check_time, check_type,
+        method, is_auto_closed, origine, decision_raison, anomalie, notes,
+        estimation_source_id, estimation_niveau, estimation_confiance, estimation_detail
+      )
+      VALUES (
+        v_in.employee_id, v_in.enterprise_id, v_cible, 'out',
+        'auto_close',                       -- §4.1 : imposée, jamais recopiée de l'entrée
+        true, 'estimation', v_niveau, 'sortie_presumee',
+        'Sortie présumée par le pipeline En-Check — à valider par un humain. Non payée, non notifiée.',
+        v_in.in_id,
+        CASE WHEN v_niveau LIKE '1%' THEN 1 WHEN v_niveau LIKE '2%' THEN 2
+             WHEN v_niveau LIKE '3%' THEN 3 WHEN v_niveau LIKE '4%' THEN 4 ELSE 5 END::smallint,
+        COALESCE(v_det->>'confiance', 'faible'), v_det
+      )
+      RETURNING id INTO v_id;
+
+      estimation_id := v_id;
+      applique      := true;
+
+      INSERT INTO public.encheck_pointages_journal
+            (enterprise_id, employee_id, attendance_id, action, motif, snapshot, pipeline, auteur)
+      VALUES(v_in.enterprise_id, v_in.employee_id, v_id, 'estimation_inseree',
+             'oubli de dépointage — sortie présumée consignée (mode actif)',
+             jsonb_build_object('entree_id', v_in.in_id, 'entree', v_in.entree,
+                                'cible', v_cible, 'niveau', v_niveau, 'jour_travail', v_jour,
+                                'detail', v_det),
+             'encheck_cloturer_pivotable', public.encheck_auteur_actuel());
+    END IF;
+
+    INSERT INTO public.encheck_clotures_estimees
+          (enterprise_id, employee_id, attendance_in_id, jour_travail, entree,
+           sortie_estimee, niveau, nb_exemples, iqr_minutes, confiance, motif_rejet,
+           applique, estimation_id, detail, maj_le)
+    VALUES(v_in.enterprise_id, v_in.employee_id, v_in.in_id, v_jour, v_in.entree,
+           v_cible, COALESCE(v_niveau,'inconnu'), v2_n, v2_iqr, v_det->>'confiance', v_rejet,
+           applique, v_id, v_det, now())
+    ON CONFLICT (attendance_in_id) DO UPDATE
+      SET sortie_estimee = COALESCE(EXCLUDED.sortie_estimee,
+                                    public.encheck_clotures_estimees.sortie_estimee),
+          niveau         = EXCLUDED.niveau,
+          nb_exemples    = COALESCE(EXCLUDED.nb_exemples, public.encheck_clotures_estimees.nb_exemples),
+          iqr_minutes    = COALESCE(EXCLUDED.iqr_minutes, public.encheck_clotures_estimees.iqr_minutes),
+          confiance      = COALESCE(EXCLUDED.confiance,   public.encheck_clotures_estimees.confiance),
+          motif_rejet    = EXCLUDED.motif_rejet,
+          applique       = EXCLUDED.applique,
+          estimation_id  = COALESCE(EXCLUDED.estimation_id, public.encheck_clotures_estimees.estimation_id),
+          detail         = public.encheck_clotures_estimees.detail || EXCLUDED.detail,
+          maj_le         = now();
+
+    RETURN NEXT;
+  END LOOP;
+END;
+$fonction_cloture$;
+  $definition_cloture$;
+ end if;
+end $installation_cloture$;
+
 commit;
