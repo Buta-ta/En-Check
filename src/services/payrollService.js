@@ -15,6 +15,7 @@ import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { minutesTravailleesParJour } from './minuteJournee'
 import { lireSourcePaie } from './lectureSourcePaie'
+import { CONTRAT_GESTES_PAIE } from './lectureGestesPaie'
 import { chargerSourcesPlanningPaie, fenetreSourcePaieCases } from './sourcePaieCases'
 import { calculerJourneesPaieCases } from './calculPaieCases'
 import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
@@ -800,12 +801,15 @@ class PayrollService {
     return map
   }
 
-  static async loadPayrollSourceData(enterpriseId, periodStart, periodEnd, { casesPartageesInterne = false } = {}) {
+  static async loadPayrollSourceData(enterpriseId, periodStart, periodEnd, { casesPartageesInterne = false, contratLecturePaie = null } = {}) {
     try {
+      if (contratLecturePaie !== null && (contratLecturePaie !== CONTRAT_GESTES_PAIE || !casesPartageesInterne || !import.meta.env.DEV || import.meta.env.VITE_RECETTE_CASES_PLANNING !== 'true')) throw new Error('Contrat de paie inconnu ou recette désactivée')
+      const gestes = contratLecturePaie === CONTRAT_GESTES_PAIE
       let entrepriseCases = null, fenetreCases = null
       if (casesPartageesInterne) {
         const { data, error } = await db().from('enterprises').select('id, country_code, module_planning, timezone').eq('id', enterpriseId).maybeSingle()
         if (error || data?.id !== enterpriseId || typeof data.module_planning !== 'boolean') throw new Error('Option Planning de paie indisponible')
+        if (gestes && !data.module_planning) throw new Error('Contrat Planning indisponible')
         entrepriseCases = data
         if (data.module_planning) fenetreCases = fenetreSourcePaieCases(periodStart, periodEnd, data.timezone)
       }
@@ -845,7 +849,7 @@ class PayrollService {
         FeatureService.getOvertimeSettingsParEntreprise(
           [enterpriseId], { strict: true },
         ).then(m => m[enterpriseId] || null),
-        FeatureService.loadSchedules(enterpriseId, { strict: true }),
+        gestes ? Promise.resolve([]) : FeatureService.loadSchedules(enterpriseId, { strict: true }),
         HolidayService.getHolidaysForRange(enterpriseId, periodStart, periodEnd, { strict: true }),
       ])
 
@@ -898,10 +902,11 @@ class PayrollService {
 
       if (fenetreCases && (seuilsPointage?.chargement !== 'base' || !ent.country_code || !overtimeSettings)) throw new Error('Réglages de calcul de paie indisponibles')
       const planningPaie = fenetreCases ? await chargerSourcesPlanningPaie(db(), {
-        enterpriseId, employees, debut: periodStart, fin: periodEnd, fuseau: entrepriseCases.timezone,
+        enterpriseId, employees, debut: periodStart, fin: periodEnd, fuseau: entrepriseCases.timezone, contratLecturePaie,
       }) : null
       return {
         ...(casesPartageesInterne ? { recetteCases: true, planningPaie } : {}),
+        ...(gestes ? { contratLecturePaie } : {}),
         employees,
         attendances,
         absences,
@@ -924,6 +929,7 @@ class PayrollService {
   // Adaptation unique du lot chargé vers le calcul salarié ; la page ne
   // reconstruit pas elle-même un contrat de lecture des horaires.
   static calculerDepuisSourcePaie(employee, sourceData, periodStart, periodEnd, options = {}) {
+    if (sourceData.contratLecturePaie != null && (sourceData.contratLecturePaie !== CONTRAT_GESTES_PAIE || sourceData.planningPaie?.lecture?.contrat !== sourceData.contratLecturePaie)) throw new Error('Source de paie incompatible ou incomplète')
     return this.getEmployeeEnCheckData(employee, sourceData.attendances, sourceData.absences,
       sourceData.overtimeSettings, sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
       periodStart, periodEnd, { ...options,
@@ -933,9 +939,10 @@ class PayrollService {
   // Contrôle de fraîcheur avant exposition de l'aperçu. Ce n'est pas un
   // snapshot transactionnel : aucun envoi n'est permis depuis la recette.
   static async verifierPlanningPaieSource(sourceData, periodStart, periodEnd) {
+    if (sourceData?.contratLecturePaie != null && sourceData.planningPaie?.lecture?.contrat !== sourceData.contratLecturePaie) throw new Error('Source de paie incompatible ou incomplète')
     if (!sourceData?.planningPaie) return
     const { lecture } = sourceData.planningPaie
-    const actuelle = await this.loadPayrollSourceData(lecture.enterpriseId, periodStart, periodEnd, { casesPartageesInterne: true })
+    const actuelle = await this.loadPayrollSourceData(lecture.enterpriseId, periodStart, periodEnd, { casesPartageesInterne: true, ...(lecture.contrat ? { contratLecturePaie: lecture.contrat } : {}) })
     const empreinte = source => JSON.stringify({ employees: source.employees, attendances: source.attendances,
       absences: source.absences, schedules: source.schedules, holidays: source.holidays,
       overtimeSettings: source.overtimeSettings, seuils: source.seuilsPointage, countryCode: source.countryCode,

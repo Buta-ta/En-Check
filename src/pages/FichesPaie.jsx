@@ -587,7 +587,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
 
       // Always calculate from persisted settings, not a hidden editor's stale snapshot.
       const persistedSettings = await PayrollService.getPayrollSettings(enterpriseId)
-      const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd, { casesPartageesInterne })
+      const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd, { casesPartageesInterne, contratLecturePaie: new URLSearchParams(window.location.search).get('contratPaie') })
       const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
       //  ⚖️ ROUNDS 192-193 — le taux et son historique, lus UNE fois pour le lot.
       const { taux: tauxHC, historique: historiqueHC } = await contexteHC({

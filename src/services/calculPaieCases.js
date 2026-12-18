@@ -1,5 +1,6 @@
 // Paie de recette : réutilise le calcul journalier et les pauses existants.
 // Aucune estimation virtuelle ni décision n'est fabriquée pour un bulletin.
+import { CONTRAT_GESTES_PAIE, plansGestesPaie } from './lectureGestesPaie'
 import { construirePlanningsParJour, resoudrePointagesJournee } from './hoursCalculator'
 import { casesSalariePaie, decalerJourPaie, joursPaie } from './casesPaie'
 import { jourLocal, minutesDepuisMinuit } from '../utils/timezoneUtils'
@@ -20,7 +21,10 @@ export function seuilPlanPaie(plan, jour) {
 export function calculerJourneesPaieCases({ employee, attendances, affectations, schedules, lecture, pauses, debut, fin, seuils }) {
   const cases = casesSalariePaie(lecture, employee.id, employee.enterprise_id, decalerJourPaie(debut, -2), decalerJourPaie(fin, 1))
   if (!Array.isArray(attendances) || !Array.isArray(affectations) || !Array.isArray(schedules) || !Array.isArray(pauses)) throw new Error('Sources de paie incomplètes')
-  const plans = construirePlanningsParJour({ affectations: affectations.filter(a => a.employee_id === employee.id),
+  if (lecture.contrat !== undefined && lecture.contrat !== CONTRAT_GESTES_PAIE) throw new Error('Contrat de paie inconnu')
+  const gestes = lecture.contrat === CONTRAT_GESTES_PAIE
+  if (gestes && (affectations.length || schedules.length)) throw new Error('Repli historique interdit pour la paie des gestes')
+  const plans = gestes ? plansGestesPaie(cases, employee.id, debut, fin) : construirePlanningsParJour({ affectations: affectations.filter(a => a.employee_id === employee.id),
     grilles: schedules.filter(g => g.enterprise_id === employee.enterprise_id), startDate: cases.debut, endDate: cases.fin, casesPlanning: cases })
   const points = attendances.filter(a => a.employee_id === employee.id)
   if (points.some(a => a.enterprise_id !== employee.enterprise_id || !Number.isFinite(Date.parse(a.check_time)) || !['in', 'out'].includes(a.check_type))) throw new Error('Pointages de paie hors périmètre ou invalides')

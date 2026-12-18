@@ -1,4 +1,5 @@
 import { chargerCasesPaie, decalerJourPaie, joursPaie } from './casesPaie'
+import { chargerGestesPaie, CONTRAT_GESTES_PAIE } from './lectureGestesPaie'
 import { lireSourcePaie } from './lectureSourcePaie'
 import { construirePauses } from './pausesService'
 import { heureLocaleVersUTC, isValidTimezone } from '../utils/timezoneUtils'
@@ -15,12 +16,14 @@ export function fenetreSourcePaieCases(debut, fin, fuseau) {
     finExclusive: heureLocaleVersUTC(decalerJourPaie(fin, 2), 0, 0, 0, fuseau) }
 }
 
-export async function chargerSourcesPlanningPaie(client, { enterpriseId, employees, debut, fin, fuseau }) {
+export async function chargerSourcesPlanningPaie(client, { enterpriseId, employees, debut, fin, fuseau, contratLecturePaie = null }) {
+  if (contratLecturePaie !== null && contratLecturePaie !== CONTRAT_GESTES_PAIE) throw new Error('Contrat de paie inconnu')
+  const gestes = contratLecturePaie === CONTRAT_GESTES_PAIE
   const ids = employees.map(e => e.id)
   if (employees.some(e => e.enterprise_id !== enterpriseId)) throw new Error('Salarié de paie hors périmètre')
   const [lecture, affectations, pausesBrutes] = await Promise.all([
-    chargerCasesPaie(client, { enterpriseId, employeeIds: ids, debut, fin, fuseau }),
-    lireSourcePaie({ enterpriseId, construireRequete: () => client.from('employee_schedules').select('*, work_schedules(*)', { count: 'exact' })
+    (gestes ? chargerGestesPaie : chargerCasesPaie)(client, { enterpriseId, employeeIds: ids, debut, fin, fuseau }),
+    gestes ? Promise.resolve([]) : lireSourcePaie({ enterpriseId, construireRequete: () => client.from('employee_schedules').select('*, work_schedules(*)', { count: 'exact' })
       .eq('enterprise_id', enterpriseId).eq('is_active', true).order('id') }),
     lireSourcePaie({ enterpriseId, construireRequete: () => client.rpc('encheck_pauses_lire', {
       p_enterprise: enterpriseId, p_du: decalerJourPaie(debut, -1), p_au: decalerJourPaie(fin, 1),

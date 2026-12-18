@@ -63,7 +63,7 @@ async function afficherEtCalculer() {
 it('la vraie page transmet les cases au calcul et refuse la remise des aperçus de recette', async () => {
   await afficherEtCalculer()
   await vi.waitFor(() => expect(node.querySelector('.pw-calculated-card')).not.toBeNull())
-  expect(jeu.methods.loadPayrollSourceData.mock.calls[0][3]).toEqual({ casesPartageesInterne: true })
+  expect(jeu.methods.loadPayrollSourceData.mock.calls[0][3]).toEqual({ casesPartageesInterne: true, contratLecturePaie: null })
   expect(jeu.methods.calculerDepuisSourcePaie.mock.calls[0][1]).toMatchObject({ planningPaie: { lecture: {} } })
   expect(jeu.methods.verifierPlanningPaieSource).toHaveBeenCalledOnce()
   expect(node.textContent).toContain('remise désactivée')
@@ -82,5 +82,21 @@ it('une relecture périmée ne laisse aucun aperçu publiable', async () => {
   await afficherEtCalculer()
   expect(jeu.methods.verifierPlanningPaieSource).toHaveBeenCalledOnce()
   expect(node.querySelector('.pw-calculated-card')).toBeNull()
+  expect(jeu.publish).not.toHaveBeenCalled()
+})
+
+it('la page réelle transmet le contrat de lecture C au chargeur, sans activer la remise', async () => {
+  window.history.replaceState({}, '', '/paie?recetteCases=1&contratPaie=gestes-preparation-v1')
+  await afficherEtCalculer()
+  expect(jeu.methods.loadPayrollSourceData.mock.calls[0][3]).toEqual({ casesPartageesInterne: true, contratLecturePaie: 'gestes-preparation-v1' })
+  expect(jeu.publish).not.toHaveBeenCalled()
+})
+it('un refus du chargeur de contrat ne laisse pas de bulletin affiché', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  window.history.replaceState({}, '', '/paie?recetteCases=1&contratPaie=inconnu')
+  jeu.methods.loadPayrollSourceData.mockRejectedValueOnce(new Error('Contrat inconnu'))
+  await afficherEtCalculer()
+  expect(node.querySelector('.pw-calculated-card')).toBeNull()
+  expect(jeu.methods.calculerDepuisSourcePaie).not.toHaveBeenCalled()
   expect(jeu.publish).not.toHaveBeenCalled()
 })
