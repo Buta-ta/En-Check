@@ -6,7 +6,7 @@
 .sk-semaine-entete p { margin-top: 4px; }
 .sk-semaine-sur-titre { text-transform: uppercase; font-weight: 800; letter-spacing: .07em; font-size: .7rem; }
 .sk-semaine-feuille button, .sk-semaine-feuille input, .sk-semaine-feuille select { font: inherit; color: inherit; }
-.sk-semaine-feuille button, .sk-semaine-feuille input[type=time], .sk-semaine-feuille select { border: 2px solid var(--charte-encre, #2d1a10); background: var(--charte-surface, #f9f1e5); padding: 8px 10px; }
+.sk-semaine-feuille button, .sk-semaine-feuille input[type=time], .sk-semaine-feuille input[type=date], .sk-semaine-feuille select { border: 2px solid var(--charte-encre, #2d1a10); background: var(--charte-surface, #f9f1e5); padding: 8px 10px; }
 .sk-semaine-feuille button { cursor: pointer; }
 .sk-semaine-feuille button:disabled { cursor: not-allowed; opacity: .55; }
 .sk-semaine-feuille button:focus-visible, .sk-semaine-feuille select:focus-visible, .sk-semaine-feuille input:focus-visible { outline: 3px solid #bd6b2a; outline-offset: 2px; }
@@ -37,3 +37,6 @@
 .sk-semaine-portees button[aria-pressed=true] { background: var(--charte-aplat, #b56235); color: var(--charte-blanc, #fff); font-weight: 800; box-shadow: 3px 3px 0 var(--charte-encre, #2d1a10); }
 .sk-semaine-collaborateur { margin-bottom: 16px; }
 .sk-semaine-collaborateur select { width: 100%; }
+.sk-semaine-version { display: grid; gap: 8px; margin: 0 0 18px; padding: 12px; border: 2px solid var(--charte-encre, #2d1a10); background: var(--charte-surface2, #f0dfc8); }
+.sk-semaine-version .sk-semaine-note { margin: 0; }
+.sk-semaine-feuille .sk-semaine-version-publier { justify-self: start; color: var(--charte-blanc, #fff); background: var(--charte-aplat, #b56235); font-weight: 800; box-shadow: 3px 3px 0 var(--charte-encre, #2d1a10); }
