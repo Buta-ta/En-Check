@@ -116,3 +116,43 @@ it('reprend la grille générale historique quand la case personnelle le demande
   await afficher();await attendre()
   expect(resultat().schedule).toMatchObject({mode:'enterprise',startTime:'07:00',endTime:'15:00'})
 })
+
+it('une garde fractionnée après minuit ne doit pas compter sur deux journées',async()=>{
+  jeu.lignes=[ligne(veille,'emp',{debut:'22:00',fin:'06:00'}),ligne(jour,'emp',{actif:false,debut:null,fin:null})]
+  jeu.badges=[badge('in1','in',`${veille}T22:00:00Z`),badge('out1','out',`${jour}T01:00:00Z`),badge('in2','in',`${jour}T02:00:00Z`),badge('out2','out',`${jour}T05:00:00Z`)]
+  await afficher();await attendre()
+  expect(resultat()).toMatchObject({status:'nuit_rattachee',total:0,nuit:{dureeSecondes:21600,jourOrigine:veille}})
+})
+it('une deuxième entrée après 06 h reste dans la garde si la case se termine à 08 h',async()=>{
+  jeu.lignes=[ligne(veille,'emp',{debut:'22:00',fin:'08:00'}),ligne(jour,'emp',{actif:false,debut:null,fin:null})]
+  jeu.badges=[badge('in1','in',`${veille}T22:00:00Z`),badge('in2','in',`${jour}T06:10:00Z`),badge('out','out',`${jour}T08:00:00Z`)]
+  await afficher(veille);await attendre()
+  expect(resultat()).toMatchObject({first:'in1',last:'out',total:36000})
+})
+it('refuse deux cases qui revendiquent la même entrée de nuit au lieu de la compter deux fois',async()=>{
+  jeu.lignes=[ligne(veille,'emp',{debut:'22:00',fin:'06:00'}),ligne(jour,'emp',{debut:'02:00',fin:'10:00'})]
+  jeu.badges=[badge('in1','in',`${veille}T22:00:00Z`),badge('out1','out',`${jour}T01:00:00Z`),badge('in2','in',`${jour}T02:30:00Z`),badge('out2','out',`${jour}T05:00:00Z`)]
+  await afficher()
+  await vi.waitFor(()=>expect(node.textContent).toContain('Pointages nocturnes ambigus'),{timeout:5000})
+  expect(node.querySelector('[data-testid="resultat"]')).toBeNull()
+})
+
+it('la garde fractionnée est entièrement comptée sur son jour de début',async()=>{
+  jeu.lignes=[ligne(veille,'emp',{debut:'22:00',fin:'06:00'}),ligne(jour,'emp',{actif:false,debut:null,fin:null})]
+  jeu.badges=[badge('in1','in',`${veille}T22:00:00Z`),badge('out1','out',`${jour}T01:00:00Z`),badge('in2','in',`${jour}T02:00:00Z`),badge('out2','out',`${jour}T05:00:00Z`)]
+  await afficher(veille);await attendre()
+  expect(resultat()).toMatchObject({status:'present',total:21600,first:'in1',last:'out2'})
+})
+it('une entrée à la fin exacte de la nuit appartient à la nouvelle case',async()=>{
+  jeu.lignes=[ligne(veille,'emp',{debut:'22:00',fin:'06:00'}),ligne(jour,'emp',{debut:'06:00',fin:'14:00'})]
+  jeu.badges=[badge('in1','in',`${veille}T22:00:00Z`),badge('out1','out',`${jour}T05:30:00Z`),badge('in2','in',`${jour}T06:00:00Z`),badge('out2','out',`${jour}T14:00:00Z`)]
+  await afficher();await attendre()
+  expect(resultat()).toMatchObject({status:'present',total:28800,first:'in2',last:'out2'})
+})
+it('une entrée isolée pendant la nuit prévue de la veille ne devient pas silencieusement une journée civile',async()=>{
+  jeu.lignes=[ligne(veille,'emp',{debut:'22:00',fin:'06:00'}),ligne(jour,'emp',{actif:false,debut:null,fin:null})]
+  jeu.badges=[badge('in','in',`${jour}T02:00:00Z`),badge('out','out',`${jour}T05:00:00Z`)]
+  await afficher()
+  await vi.waitFor(()=>expect(node.textContent).toContain('Pointage nocturne sans entrée de la veille'),{timeout:5000})
+  expect(node.querySelector('[data-testid="resultat"]')).toBeNull()
+})

@@ -1319,7 +1319,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         if (casesPartageesInterne && !isValidTimezone(employee.enterprises?.timezone)) throw new Error('Fuseau des pointages indisponible')
         const badgesEmploye = (attendances || []).filter(a => a.employee_id === employee.id)
         if (casesPartageesInterne && badgesEmploye.some(a => !a.check_time || !Number.isFinite(Date.parse(a.check_time)))) throw new Error('Pointages indisponibles')
-        const rawEmpAttendances = badgesEmploye.filter(a => !casesPartageesInterne || lecturesCases.dates.includes(jourLocal(a.check_time, employee.enterprises.timezone)))
+        const rawEmpAttendances = badgesEmploye.filter(a => !casesPartageesInterne || lecturesCases.datesBadges.includes(jourLocal(a.check_time, employee.enterprises.timezone)))
         if (lectureProtegee && rawEmpAttendances.some(a => a.enterprise_id !== employee.enterprise_id)) throw new Error('Périmètre de pointages indisponible')
         const defaultSchedule = FeatureService.getApplicableSchedule(
           employee.enterprise_id,
@@ -1330,22 +1330,53 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         //  `null` / `undefined` ne vaut pas « activé », sinon la page affiche
         //  un planning que l'entreprise n'a jamais acheté.
         const planningEnabledOnEnterprise = employee.enterprises?.module_planning === true
-        const choixCase = casesPartageesInterne ? choisirCasePointages(lecturesCases, { employeeId:employee.id, enterpriseId:employee.enterprise_id, date:selectedDate, affectation:employeeSchedulesMap[employee.id] || null }) : null
-        const affectationJour = choixCase?.type === 'ancien_general' ? null : employeeSchedulesMap[employee.id] || null
-        let contexteCase = contexteCasePointages(choixCase, selectedDate, choixCase?.type === 'generale' ? Number(defaultSchedule?.late_tolerance_minutes || 0) : 0)
-        if (casesPartageesInterne && ['ancien', 'ancien_general'].includes(choixCase?.type)) {
-          // Même résolution de base que la grille Planning ; en particulier un
-          // retour général ignore l'affectation individuelle historique.
-          const shift = horaireCellulePlanning({ employee, affectation:affectationJour, modeles:allSchedules, date:selectedDate })
-          if (shift) {
-            contexteCase = contexteCasePointages({ type:shift.source === 'default' ? 'generale' : 'personnelle', case:{
-              jour:selectedDate, actif:true, debut:shift.start_time, fin:shift.end_time, pause:shift.has_break,
+        const affectationExistante = employeeSchedulesMap[employee.id] || null
+        // Résoudre les deux cases à la date des badges, indépendamment du
+        // jour affiché. Sinon une même reprise de nuit peut compter deux fois.
+        const contextePourDate = date => {
+          const choix = choisirCasePointages(lecturesCases, { employeeId:employee.id, enterpriseId:employee.enterprise_id, date, affectation:affectationExistante })
+          const affectation = choix.type === 'ancien_general' ? null : affectationExistante
+          const general = FeatureService.getApplicableSchedule(employee.enterprise_id, date, allSchedules)
+          let contexte = contexteCasePointages(choix, date, choix.type === 'generale' ? Number(general?.late_tolerance_minutes || 0) : 0)
+          if (['ancien', 'ancien_general'].includes(choix.type)) {
+            const shift = horaireCellulePlanning({ employee, affectation, modeles:allSchedules, date })
+            contexte = shift ? contexteCasePointages({ type:shift.source === 'default' ? 'generale' : 'personnelle', case:{
+              jour:date, actif:true, debut:shift.start_time, fin:shift.end_time, pause:shift.has_break,
               pauseDebut:shift.break_start, pauseFin:shift.break_end, repriseGeneral:false, revision:null,
-            } }, selectedDate, Number((shift.source === 'default' ? defaultSchedule : affectationJour?.work_schedules)?.late_tolerance_minutes || 0))
-          } else {
-            contexteCase = { scheduleInfo:{ mode:'none',label:'Aucun créneau En-Check assigné',startTime:null,endTime:null,hasBreak:false,breakStart:null,breakEnd:null,toleranceMinutes:0 }, plan:null, seuil:null }
+            } }, date, Number((shift.source === 'default' ? general : affectation?.work_schedules)?.late_tolerance_minutes || 0))
+              : { scheduleInfo:{ mode:'none',label:'Aucun créneau En-Check assigné',startTime:null,endTime:null,hasBreak:false,breakStart:null,breakEnd:null,toleranceMinutes:0 }, plan:null, seuil:null }
           }
+          return { choix, affectation, contexte }
         }
+        const resolutionJour = casesPartageesInterne ? contextePourDate(selectedDate) : null
+        const contexteCase = resolutionJour?.contexte || null
+        const affectationJour = resolutionJour ? resolutionJour.affectation : affectationExistante
+        const continuationCase = casesPartageesInterne && planningEnabledOnEnterprise ? ({ jourOrigine, dateEntree, instant }) => {
+          const prochain = new Date(`${jourOrigine}T00:00:00Z`)
+          prochain.setUTCDate(prochain.getUTCDate() + 1)
+          if (prochain.toISOString().slice(0,10) !== dateEntree) return false
+          const precedent = contextePourDate(jourOrigine).contexte?.plan
+          const courant = contextePourDate(dateEntree).contexte?.plan
+          const minute = minutesDepuisMinuit(instant, employee.enterprises.timezone)
+          const mins = h => { const [a,b] = h.split(':').map(Number); return a * 60 + b }
+          if (!precedent || mins(precedent.end_time) >= mins(precedent.start_time) || minute >= mins(precedent.end_time)) return false
+          if (courant && minute >= mins(courant.start_time) && (mins(courant.end_time) <= mins(courant.start_time) || minute < mins(courant.end_time))) {
+            throw new Error('Pointages nocturnes ambigus : deux créneaux se chevauchent')
+          }
+          return true
+        } : null
+        const entreeIsoleeCase = casesPartageesInterne && planningEnabledOnEnterprise ? ({ dateEntree, instant }) => {
+          const veille = new Date(`${dateEntree}T00:00:00Z`)
+          veille.setUTCDate(veille.getUTCDate() - 1)
+          const precedente = veille.toISOString().slice(0,10)
+          if (!lecturesCases.dates.includes(precedente)) throw new Error('Planning nocturne incomplet')
+          const plan = contextePourDate(precedente).contexte?.plan
+          const minute = minutesDepuisMinuit(instant, employee.enterprises.timezone)
+          const mins = h => { const [a,b] = h.split(':').map(Number); return a * 60 + b }
+          if (plan && mins(plan.end_time) < mins(plan.start_time) && minute < mins(plan.end_time)) {
+            throw new Error('Pointage nocturne sans entrée de la veille : rattachement à vérifier')
+          }
+        } : null
         const periodeTransition = semaineVersionneeInterne && planningEnabledOnEnterprise ? lecturesTransition?.[employee.id] : null
         const lectureTransition = periodeTransition?.jours?.[selectedDate]
         const estJourVersionne = lectureTransition?.systeme === 'versionne'
@@ -1362,7 +1393,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         }
         const optionsPointages = {
           enableAutoClose: !casesPartageesInterne,
-          ...(casesPartageesInterne ? { fuseauPointages:employee.enterprises?.timezone } : {}),
+          ...(casesPartageesInterne ? { fuseauPointages:employee.enterprises?.timezone, continuationNuitCase:continuationCase, entreeIsoleeNuitCase:entreeIsoleeCase } : {}),
           //  Pas de planning transmis au moteur si l'option n'est pas payée :
           //  ni retard, ni heure supplémentaire calculés sur un horaire
           //  qui n'appartient pas à l'entreprise.

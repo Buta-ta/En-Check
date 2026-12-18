@@ -1190,7 +1190,7 @@ export function calculerSortieAutoClose(inDateOrAtt, options = {}) {
 
   if (!Number.isFinite(inDate.getTime())) return new Date(now.getTime())
 
-  const inDayStr = jourLocal(inDate) || toDateKeyLocal(inDate)
+  const inDayStr = jourLocal(inDate, tz) || toDateKeyLocal(inDate)
   const nextDateObj = new Date(`${inDayStr}T00:00:00Z`)
   nextDateObj.setUTCDate(nextDateObj.getUTCDate() + 1)
   const nextDayStr = nextDateObj.toISOString().split('T')[0]
@@ -3158,11 +3158,13 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
       }
       if (openIn) {
         const diffHoursFromOpen = (attTime - new Date(openIn.check_time)) / (1000 * 60 * 60)
+        const continuation = !versionne && options.continuationNuitCase && attDateStr > openDay && diffHoursFromOpen >= 0 && diffHoursFromOpen <= APPARIEMENT_H
+          ? options.continuationNuitCase({ jourOrigine:openDay, dateEntree:attDateStr, instant:att.check_time }) : null
         const isConsecutiveInSameShift =
           diffHoursFromOpen >= 0 &&
           diffHoursFromOpen <= APPARIEMENT_H &&
           (versionne ? (jourEntree === openDay || attMinutes < 360)
-            : (attDateStr === openDay || (attDateStr > openDay && attMinutes < 360)))
+            : (attDateStr === openDay || (attDateStr > openDay && (options.continuationNuitCase ? continuation : attMinutes < 360))))
 
         if (isConsecutiveInSameShift) {
           lastOpenIn = att
@@ -3174,15 +3176,25 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         if (versionne) throw new Error('Pointages versionnés indisponibles')
       }
 
-      if (!versionne && !openIn && lastClosedOut && lastClosedDay === selectedDate && attDateStr > selectedDate && attMinutes < 360) {
+      if (!versionne && !openIn && lastClosedOut && lastClosedDay && attDateStr > lastClosedDay) {
         const diffSinceLastOut = (attTime - new Date(lastClosedOut.check_time)) / (1000 * 60 * 60)
-        if (diffSinceLastOut >= 0 && diffSinceLastOut < 8) {
+        const dansFenetre = diffSinceLastOut >= 0 && diffSinceLastOut < 8
+        const continuation = dansFenetre && (options.continuationNuitCase
+          ? options.continuationNuitCase({ jourOrigine:lastClosedDay, dateEntree:attDateStr, instant:att.check_time })
+          : lastClosedDay === selectedDate && attMinutes < 360)
+        if (continuation) {
           openIn = att
           lastOpenIn = att
-          openDay = selectedDate
-          attendancesDuJour.push(att)
+          openDay = lastClosedDay
+          if (openDay === selectedDate) attendancesDuJour.push(att)
           continue
         }
+      }
+
+      // Une entrée isolée dans la fin prévue de la veille ne prouve pas à
+      // elle seule son jour de travail : la recette refuse de deviner.
+      if (!versionne && !openIn && options.entreeIsoleeNuitCase) {
+        options.entreeIsoleeNuitCase({ dateEntree:attDateStr, instant:att.check_time })
       }
 
       //  Avant d'écraser une session restée ouverte, on la met de côté pour
@@ -3246,10 +3258,14 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
           } else if (attDateStr === selectedDate && openDay && openDay < selectedDate) {
             //  A6 — la garde de la veille s'est terminée dans la nuit de CE jour :
             //  l'écran affichera « Fin de garde de nuit » au lieu de « Absent ».
+            if (options.continuationNuitCase && nuitRattachee && nuitRattachee.jourOrigine !== openDay) {
+              throw new Error('Pointages nocturnes ambigus : plusieurs journées d’origine')
+            }
             nuitRattachee = {
               heure: att.check_time,
               jourOrigine: openDay,
-              dureeSecondes: calculerDureeSecondes(matchedIn.check_time, att.check_time),
+              dureeSecondes: calculerDureeSecondes(matchedIn.check_time, att.check_time) +
+                (options.continuationNuitCase && nuitRattachee?.jourOrigine === openDay ? nuitRattachee.dureeSecondes : 0),
             }
           }
           lastClosedOut = att
