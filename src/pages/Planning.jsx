@@ -481,6 +481,15 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // Modals existants
   const [showModal, setShowModal] = useState(false);
   const [semaineEntrepriseCible, setSemaineEntrepriseCible] = useState(null);
+  const [publicationInterrompue, setPublicationInterrompue] = useState(null);
+  useEffect(() => {
+    if (!publicationInterrompue) return undefined;
+    const surEchap = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); setPublicationInterrompue(null); }
+    };
+    document.addEventListener("keydown", surEchap);
+    return () => document.removeEventListener("keydown", surEchap);
+  }, [publicationInterrompue]);
   const [editingPlanning, setEditingPlanning] = useState(null);
 
   // ═══ MODÈLES PERSONNALISÉS (créés par l'entreprise : horaire, pause, congé, repos) ═══
@@ -2312,29 +2321,47 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     toast.success("Planning de la semaine dupliqué sur la semaine suivante !");
   };
 
-  // Action "Publier le planning"
+  // La publication historique n'écrit qu'un seul horaire par collaborateur.
+  // Vérifier toute la sélection AVANT la première écriture : sinon une semaine
+  // à plusieurs horaires serait silencieusement réduite au premier créneau.
   const handlePublishPlanning = async () => {
     if (bloquerAncienneEcriture()) return;
+    const signature = (s) => {
+      if (s?.isTransitionIndisponible || s?.isPauseOnly) return null;
+      const heure = (valeur) => {
+        const h = typeof valeur === "string" ? valeur.slice(0, 5) : "";
+        return /^([01]\d|2[0-3]):[0-5]\d$/.test(h) ? h : null;
+      };
+      const debut = heure(s?.start_time), fin = heure(s?.end_time);
+      const pause = s?.has_break ?? true;
+      const debutPause = pause ? heure(s?.break_start) : null;
+      const finPause = pause ? heure(s?.break_end) : null;
+      if (!debut || !fin || debut === fin || (pause && (!debutPause || !finPause || debutPause === finPause))) return null;
+      return JSON.stringify([s.schedule_id || null, debut, fin, pause, debutPause, finPause]);
+    };
+    const plans = filteredEmployees.map((emp) => {
+      const creneaux = weekDays.map((jour) => ({ jour, shift: resolveCellShift(emp, jour) }))
+        .filter(({ shift }) => shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave);
+      const signatures = creneaux.map(({ shift }) => signature(shift));
+      return { emp, creneaux, invalide: signatures.includes(null), multiple: new Set(signatures.filter(Boolean)).size > 1 };
+    });
+    const blocages = plans.filter((plan) => plan.invalide || plan.multiple);
+    if (blocages.length) {
+      setPublicationInterrompue(blocages.map(({ emp, invalide, multiple }) => ({
+        id: emp.id,
+        nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
+        motif: invalide ? "Horaire incomplet ou indisponible" : multiple ? "Horaires ou modèles différents" : "À vérifier",
+      })));
+      return;
+    }
     setPublishing(true);
     try {
       await Promise.all(
-        filteredEmployees.map(async (emp) => {
-          const activeDays = [];
-          let refShift = null;
-          weekDays.forEach((d) => {
-            const s = resolveCellShift(emp, d);
-            if (s && !s.isHoliday && !s.isAbsence && !s.isRest && !s.isLeave) {
-              activeDays.push(d.dayNum);
-              if (!refShift) refShift = s;
-            }
-          });
+        plans.map(async ({ emp, creneaux }) => {
+          const activeDays = creneaux.map(({ jour }) => jour.dayNum);
+          const refShift = creneaux[0]?.shift;
           if (refShift && activeDays.length > 0) {
-            await persistEmployeeShiftToSupabase(
-              emp,
-              { ...refShift, work_days: activeDays },
-              null,
-              false
-            );
+            await persistEmployeeShiftToSupabase(emp, { ...refShift, work_days: activeDays }, null, false);
           }
         })
       );
@@ -6112,6 +6139,25 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           </div>
         )}
       </main>
+
+      {publicationInterrompue && <div className="sk-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPublicationInterrompue(null); }}>
+        <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="publication-interrompue-titre">
+          <header className="sk-modal-head">
+            <div>
+              <h2 id="publication-interrompue-titre" className="sk-modal-title">Publication interrompue</h2>
+              <span className="sk-modal-sub">Horaires de la semaine à vérifier</span>
+            </div>
+            <button type="button" className="sk-back-btn" aria-label="Fermer" onClick={() => setPublicationInterrompue(null)}><X size={16} /></button>
+          </header>
+          <div className="sk-modal-body">
+            <p>La publication actuelle ne peut enregistrer qu’un seul horaire par collaborateur. Elle risquerait de remplacer des horaires différents ou incomplets.</p>
+            <p><strong>Aucun changement n’a été enregistré par cette publication.</strong> Les horaires restent visibles dans la grille.</p>
+            <p>Collaborateurs concernés :</p>
+            <ul>{publicationInterrompue.map((p) => <li key={p.id}><strong>{p.nom}</strong> — {p.motif}</li>)}</ul>
+          </div>
+          <footer className="sk-modal-foot"><button type="button" className="sk-btn-publish" autoFocus onClick={() => setPublicationInterrompue(null)}>J’ai compris</button></footer>
+        </section>
+      </div>}
 
       {semaineEntrepriseCible && <ModaleSemaineEntreprise
         key={semaineEntrepriseCible.id}
