@@ -10,7 +10,7 @@ vi.mock('../../lib/db', () => ({ db: () => ({
     for (const nom of ['select', 'eq', 'gte', 'lte', 'lt', 'order']) q[nom] = () => q
     q.range = async () => ({ data: [], count: 0, error: null })
     q.maybeSingle = async () => ({ data: table === 'enterprises'
-      ? { id: 'ent', country_code: 'BJ', module_planning: true, timezone: 'UTC' } : null, error: null })
+      ? { id: 'ent', country_code: 'BJ', module_planning: false, timezone: 'UTC' } : null, error: null })
     return q
   },
 }) }))
@@ -40,12 +40,12 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('paie : ne pas avaler un refus explicite des sources', () => {
-  it.each([false, true])('un refus de grille bloque le chargement, recette=%s, même sans salarié ni badge', async recette => {
+  it('un refus de grille bloque le chargement historique même sans salarié ni badge', async () => {
     const erreur = refus()
     FeatureService.loadSchedules.mockRejectedValueOnce(erreur)
     const calcul = vi.spyOn(PayrollService, 'getEmployeeEnCheckData')
     const bulletin = vi.spyOn(PayrollService, 'buildPayrollSlip')
-    await expect(PayrollService.loadPayrollSourceData('ent', args.debut, args.fin, { casesPartageesInterne: recette }))
+    await expect(PayrollService.loadPayrollSourceData('ent', args.debut, args.fin))
       .rejects.toMatchObject({ message: expect.stringContaining('Aucun calcul'), cause: erreur })
     expect(FeatureService.loadSchedules).toHaveBeenCalledWith('ent', { strict: true })
     expect(calcul).not.toHaveBeenCalled()
@@ -70,17 +70,14 @@ describe('paie : ne pas avaler un refus explicite des sources', () => {
   it('un refus pendant la relecture de fraîcheur interdit de valider la source initiale', async () => {
     const erreur = refus()
     vi.spyOn(PayrollService, 'loadPayrollSourceData').mockRejectedValueOnce(erreur)
-    const source = { planningPaie: { lecture: { enterpriseId: 'ent' } } }
+    const source = { planningActif: true, contratLecturePaie: 'gestes-v1', planningPaie: { lecture: { enterpriseId: 'ent', contrat: 'gestes-v1' } } }
     await expect(PayrollService.verifierPlanningPaieSource(source, args.debut, args.fin)).rejects.toBe(erreur)
   })
 })
 
-// À rendre exécutables une fois le mécanisme/version serveur publié par A.
-// Aucun champ, code SQLSTATE ou endpoint de garde n'est inventé ici.
+// Les refus du chargeur/adaptateur B sont exécutés dans paieGestesSql.test.js.
+// Les garanties serveur historiques ci-dessous restent à A/D.
 describe('contrat serveur de compatibilité : preuves encore manquantes', () => {
-  it.todo('entreprise nouveau contrat : le chargement historique direct est refusé, sans option de recette')
-  it.todo('état de contrat inconnu ou illisible : refus avant calcul, jamais traité comme désactivé')
-  it.todo('appel direct aux adaptateurs de calcul : absence de preuve compatible ne permet pas le repli historique')
   it.todo('RPC historique et SELECT direct : erreur explicite même pour zéro ligne ou plusieurs entreprises, à contre-vérifier par D')
   it.todo('accès SQL privilégié : refus du lecteur incompatible vérifié avec le mécanisme A, sans prétendre contraindre un administrateur SQL arbitraire')
   it.todo('entreprise hors nouveau contrat : résultat historique inchangé, distinct du cas état inconnu')

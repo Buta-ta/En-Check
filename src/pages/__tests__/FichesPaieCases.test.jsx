@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const jeu = vi.hoisted(() => ({ methods: {}, publish: vi.fn(), frais: true, encheck: { recetteCases: true, totalWorkedMinutes: 480 } }))
+const jeu = vi.hoisted(() => ({ methods: {}, publish: vi.fn(), frais: true, encheck: { contratPlanning: 'gestes-v1', totalWorkedMinutes: 480 } }))
 vi.mock('../../lib/supabase', () => ({ supabase: { from: table => {
   const q = {}
   const data = table === 'enterprises' ? { id: 'ent', name: 'Fictive', currency: 'XOF', country_code: 'BJ' }
@@ -33,13 +33,13 @@ import FichesPaie from '../FichesPaie'
 let node, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  vi.stubEnv('VITE_RECETTE_CASES_PLANNING', 'true')
-  window.history.replaceState({}, '', '/paie?recetteCases=1')
+  vi.stubEnv('DEV', false)
+  window.history.replaceState({}, '', '/paie')
   localStorage.setItem('admin', JSON.stringify({ id: 'admin', role: 'admin', enterprise_id: 'ent' }))
   jeu.frais = true; jeu.publish.mockReset()
   const settings = { currency: 'XOF', working_days_divisor: 22, hourly_divisor: 173.33 }
   const employee = { id: 'emp', first_name: 'Ada', last_name: 'Recette', enterprise_id: 'ent' }
-  const row = { employee, profile: { salary_type: 'monthly' }, recetteCases: true, sources: { encheck: jeu.encheck }, grossSalary: 1000, netSalary: 900, employerCost: 1100, earnings: [], deductions: [] }
+  const row = { employee, profile: { salary_type: 'monthly' }, contratPlanning: 'gestes-v1', sources: { encheck: jeu.encheck }, grossSalary: 1000, netSalary: 900, employerCost: 1100, earnings: [], deductions: [] }
   jeu.methods = {
     generatePayrollSlipPDF: vi.fn(), getDefaultPayrollSettings: () => settings, getPayrollSettings: vi.fn(async () => settings),
     getEmployeePayrollProfiles: async () => [{ employee_id: 'emp', salary_type: 'monthly', base_salary: 1000 }],
@@ -60,21 +60,14 @@ async function afficherEtCalculer() {
   const calculer = [...node.querySelectorAll('button')].find(b => b.textContent.includes('Vérifier et calculer les bulletins'))
   await act(async () => calculer.click())
 }
-it('la vraie page transmet les cases au calcul et refuse la remise des aperçus de recette', async () => {
+it('la vraie page calcule sans option de recette ni publication automatique', async () => {
   await afficherEtCalculer()
   await vi.waitFor(() => expect(node.querySelector('.pw-calculated-card')).not.toBeNull())
-  expect(jeu.methods.loadPayrollSourceData.mock.calls[0][3]).toEqual({ casesPartageesInterne: true, contratLecturePaie: null })
+  expect(jeu.methods.loadPayrollSourceData.mock.calls[0]).toHaveLength(3)
   expect(jeu.methods.calculerDepuisSourcePaie.mock.calls[0][1]).toMatchObject({ planningPaie: { lecture: {} } })
   expect(jeu.methods.verifierPlanningPaieSource).toHaveBeenCalledOnce()
-  expect(node.textContent).toContain('remise désactivée')
-  const envoyer = [...node.querySelectorAll('button')].find(b => b.textContent.includes('Envoyer 1 fiche'))
-  expect(envoyer).toBeTruthy()
-  await act(async () => envoyer.click())
+  expect(node.textContent).not.toContain('remise désactivée')
   expect(jeu.publish).not.toHaveBeenCalled()
-  const pdf = [...node.querySelectorAll('button')].find(b => b.textContent.trim() === 'PDF')
-  expect(pdf).toBeTruthy()
-  await act(async () => pdf.click())
-  expect(jeu.methods.generatePayrollSlipPDF).not.toHaveBeenCalled()
 })
 it('une relecture périmée ne laisse aucun aperçu publiable', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -85,10 +78,10 @@ it('une relecture périmée ne laisse aucun aperçu publiable', async () => {
   expect(jeu.publish).not.toHaveBeenCalled()
 })
 
-it('la page réelle transmet le contrat de lecture C au chargeur, sans activer la remise', async () => {
+it('les anciens paramètres URL ne choisissent plus le transport ou le contrat', async () => {
   window.history.replaceState({}, '', '/paie?recetteCases=1&contratPaie=gestes-preparation-v1')
   await afficherEtCalculer()
-  expect(jeu.methods.loadPayrollSourceData.mock.calls[0][3]).toEqual({ casesPartageesInterne: true, contratLecturePaie: 'gestes-preparation-v1' })
+  expect(jeu.methods.loadPayrollSourceData.mock.calls[0]).toHaveLength(3)
   expect(jeu.publish).not.toHaveBeenCalled()
 })
 it('un refus du chargeur de contrat ne laisse pas de bulletin affiché', async () => {

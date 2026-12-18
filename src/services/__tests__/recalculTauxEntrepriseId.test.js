@@ -32,7 +32,7 @@ vi.mock('../../lib/db', () => ({ db: () => ({ from: () => ({ select: () => ({ eq
 vi.mock('../payrollService', () => ({
   default: {
     getPayrollSettings: vi.fn(async () => ({})),
-    loadPayrollSourceData: vi.fn(async () => ({ employees: [] })),
+    loadPayrollSourceData: vi.fn(async () => ({ employees: [], planningActif: false })),
     getImportedVariablesMap: vi.fn(async () => ({})),
     getEmployeePayrollProfiles: vi.fn(async () => []),
   },
@@ -78,4 +78,12 @@ describe('⚠️ le taux reçoit un identifiant d’entreprise RÉEL', () => {
     expect(espion).not.toHaveBeenCalled()
     espion.mockRestore()
   })
+})
+
+const PayrollService = (await import('../payrollService')).default
+const { rectifierBulletin } = await import('../rectificationBulletins')
+it.each([true, undefined])('un état Planning actif/inconnu (%s) ne recalcule pas les bulletins remis', async planningActif => {
+  vi.mocked(PayrollService.loadPayrollSourceData).mockResolvedValueOnce({ employees: [], planningActif })
+  await expect(recalculerPeriode('ent-42', '2026-01-01', '2026-01-31')).rejects.toThrow(/bulletins établis bloqué/)
+  expect(rectifierBulletin).not.toHaveBeenCalled()
 })

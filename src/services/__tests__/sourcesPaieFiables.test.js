@@ -32,7 +32,7 @@ beforeEach(() => {
     employees: [{ data: [row('p')], count: 1 }],
     attendances: [{ data: [row('a')], count: 1 }],
     absences: [{ data: [], count: 0 }],
-    enterprises: [{ data: { country_code: 'BJ' }, error: null }],
+    enterprises: [{ data: { id: 'ent', country_code: 'BJ', module_planning: false }, error: null }],
   }
 })
 
@@ -52,7 +52,7 @@ describe('sources de paie : échec visible plutôt que listes inventées', () =>
     vi.spyOn(console, 'error').mockImplementation(() => {})
     etat.reponses[table] = [{ data: null, error: { message: 'refus' }, count: null }]
     await expect(charger()).rejects.toThrow('Données source de paie indisponibles')
-    etat.reponses = { employees: [{ data: [row('p')], count: 1 }], attendances: [{ data: [row('a')], count: 1 }], absences: [{ data: [], count: 0 }], enterprises: [{ data: { country_code: 'BJ' } }] }
+    etat.reponses = { employees: [{ data: [row('p')], count: 1 }], attendances: [{ data: [row('a')], count: 1 }], absences: [{ data: [], count: 0 }], enterprises: [{ data: { id: 'ent', country_code: 'BJ', module_planning: false } }] }
     etat.reponses[table] = [{ data: [row('x')], count: 2 }]
     await expect(charger()).rejects.toThrow('Données source de paie indisponibles')
     vi.restoreAllMocks()
@@ -69,7 +69,7 @@ describe('sources de paie : échec visible plutôt que listes inventées', () =>
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(HolidayService.getHolidaysForRange).mockRejectedValueOnce(new Error('réseau'))
     await expect(charger()).rejects.toThrow('Données source de paie indisponibles')
-    etat.reponses = { employees: [{ data: [row('p')], count: 1 }], attendances: [{ data: [row('a')], count: 1 }], absences: [{ data: [], count: 0 }], enterprises: [{ data: { country_code: 'BJ' } }] }
+    etat.reponses = { employees: [{ data: [row('p')], count: 1 }], attendances: [{ data: [row('a')], count: 1 }], absences: [{ data: [], count: 0 }], enterprises: [{ data: { id: 'ent', country_code: 'BJ', module_planning: false } }] }
     vi.mocked(FeatureService.loadSchedules).mockRejectedValueOnce(new Error('réseau'))
     await expect(charger()).rejects.toThrow('Données source de paie indisponibles')
     vi.restoreAllMocks()

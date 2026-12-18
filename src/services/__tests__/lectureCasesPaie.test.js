@@ -1,21 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { chargerCasesPaie, casesSalariePaie } from '../casesPaie'
-import { recetteCasesPaieActive } from '../sourcePaieCases'
 const general = (jour, revision = '1') => ({ employee_id: null, jour, actif: true, debut: '08:00', fin: '16:00', pause: false, pauseDebut: null, pauseFin: null, repriseGeneral: false, revision })
 const client = repondre => ({ rpc: vi.fn(async (_nom, args) => ({ data: { enterprise_id: args.p_enterprise, date_minimale: '2026-01-01', lignes: repondre(args) }, error: null })) })
 const args = { enterpriseId: 'ent', employeeIds: ['z', 'a'], debut: '2027-01-04', fin: '2027-01-31', fuseau: 'UTC' }
 describe('lecture bornée des cases pour la paie', () => {
-  it('ne permet jamais d’activer la recette dans un build de production', () => {
-    try {
-      vi.stubEnv('VITE_RECETTE_CASES_PLANNING', 'true'); vi.stubEnv('DEV', false)
-      expect(recetteCasesPaieActive('?recetteCases=1')).toBe(false)
-      vi.stubEnv('DEV', true)
-      expect(recetteCasesPaieActive('?recetteCases=1')).toBe(true)
-      expect(recetteCasesPaieActive('')).toBe(false)
-      vi.stubEnv('VITE_RECETTE_CASES_PLANNING', 'false')
-      expect(recetteCasesPaieActive('?recetteCases=1')).toBe(false)
-    } finally { vi.unstubAllEnvs() }
-  })
   it('charge aussi les marges nocturnes et conserve une absence vérifiée', async () => {
     const c = client(() => []), lecture = await chargerCasesPaie(c, args)
     expect(c.rpc).toHaveBeenCalledWith('encheck_planning_cases_lire', { p_enterprise: 'ent', p_employees: ['a', 'z'], p_debut: '2027-01-02', p_fin: '2027-02-01' })

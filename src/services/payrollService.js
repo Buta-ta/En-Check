@@ -15,7 +15,7 @@ import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { minutesTravailleesParJour } from './minuteJournee'
 import { lireSourcePaie } from './lectureSourcePaie'
-import { CONTRAT_GESTES_PAIE } from './lectureGestesPaie'
+import { CONTRAT_GESTES_PAIE, validerContratSourcePaie } from './lectureGestesPaie'
 import { chargerSourcesPlanningPaie, fenetreSourcePaieCases } from './sourcePaieCases'
 import { calculerJourneesPaieCases } from './calculPaieCases'
 import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
@@ -801,18 +801,15 @@ class PayrollService {
     return map
   }
 
-  static async loadPayrollSourceData(enterpriseId, periodStart, periodEnd, { casesPartageesInterne = false, contratLecturePaie = null } = {}) {
+  static async loadPayrollSourceData(enterpriseId, periodStart, periodEnd, options = {}) {
     try {
-      if (contratLecturePaie !== null && (contratLecturePaie !== CONTRAT_GESTES_PAIE || !casesPartageesInterne || !import.meta.env.DEV || import.meta.env.VITE_RECETTE_CASES_PLANNING !== 'true')) throw new Error('Contrat de paie inconnu ou recette désactivée')
-      const gestes = contratLecturePaie === CONTRAT_GESTES_PAIE
-      let entrepriseCases = null, fenetreCases = null
-      if (casesPartageesInterne) {
-        const { data, error } = await db().from('enterprises').select('id, country_code, module_planning, timezone').eq('id', enterpriseId).maybeSingle()
-        if (error || data?.id !== enterpriseId || typeof data.module_planning !== 'boolean') throw new Error('Option Planning de paie indisponible')
-        if (gestes && !data.module_planning) throw new Error('Contrat Planning indisponible')
-        entrepriseCases = data
-        if (data.module_planning) fenetreCases = fenetreSourcePaieCases(periodStart, periodEnd, data.timezone)
-      }
+      // La sélection n'appartient ni au navigateur ni à une option DEV.
+      if (Object.keys(options).length) throw new Error('Options de lecture paie incompatibles')
+      const { data: entrepriseCases, error: erreurEntreprise } = await db().from('enterprises')
+        .select('id, country_code, module_planning, timezone').eq('id', enterpriseId).maybeSingle()
+      if (erreurEntreprise || entrepriseCases?.id !== enterpriseId || typeof entrepriseCases.module_planning !== 'boolean') throw new Error('État Planning de paie inconnu')
+      const gestes = entrepriseCases.module_planning
+      const fenetreCases = gestes ? fenetreSourcePaieCases(periodStart, periodEnd, entrepriseCases.timezone) : null
       const [
         employees,
         attendances,
@@ -857,12 +854,7 @@ class PayrollService {
       //  ⚠️ `country_code` est obligatoire depuis la migration
       //     `pays_obligatoire_entreprise` ; s'il manque, on rend `null` et la
       //     paie reste au jour. On ne devine pas un pays.
-      const { data: ent, error: entError } = entrepriseCases ? { data: entrepriseCases, error: null } : await db()
-        .from('enterprises')
-        .select('country_code')
-        .eq('id', enterpriseId)
-        .maybeSingle()
-      if (entError || !ent) throw new Error('Entreprise indisponible pour la paie')
+      const ent = entrepriseCases
 
       //  ⚖️ LES SEUILS DE POINTAGE, CEUX QUE LA PAGE POINTAGE APPLIQUE DÉJÀ.
       //
@@ -902,11 +894,10 @@ class PayrollService {
 
       if (fenetreCases && (seuilsPointage?.chargement !== 'base' || !ent.country_code || !overtimeSettings)) throw new Error('Réglages de calcul de paie indisponibles')
       const planningPaie = fenetreCases ? await chargerSourcesPlanningPaie(db(), {
-        enterpriseId, employees, debut: periodStart, fin: periodEnd, fuseau: entrepriseCases.timezone, contratLecturePaie,
+        enterpriseId, employees, debut: periodStart, fin: periodEnd, fuseau: entrepriseCases.timezone,
       }) : null
       return {
-        ...(casesPartageesInterne ? { recetteCases: true, planningPaie } : {}),
-        ...(gestes ? { contratLecturePaie } : {}),
+        enterpriseId, planningActif: gestes, planningPaie, contratLecturePaie: gestes ? CONTRAT_GESTES_PAIE : null,
         employees,
         attendances,
         absences,
@@ -929,7 +920,7 @@ class PayrollService {
   // Adaptation unique du lot chargé vers le calcul salarié ; la page ne
   // reconstruit pas elle-même un contrat de lecture des horaires.
   static calculerDepuisSourcePaie(employee, sourceData, periodStart, periodEnd, options = {}) {
-    if (sourceData.contratLecturePaie != null && (sourceData.contratLecturePaie !== CONTRAT_GESTES_PAIE || sourceData.planningPaie?.lecture?.contrat !== sourceData.contratLecturePaie)) throw new Error('Source de paie incompatible ou incomplète')
+    validerContratSourcePaie(sourceData)
     return this.getEmployeeEnCheckData(employee, sourceData.attendances, sourceData.absences,
       sourceData.overtimeSettings, sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
       periodStart, periodEnd, { ...options,
@@ -937,16 +928,19 @@ class PayrollService {
   }
 
   // Contrôle de fraîcheur avant exposition de l'aperçu. Ce n'est pas un
-  // snapshot transactionnel : aucun envoi n'est permis depuis la recette.
+  // snapshot transactionnel couvrant tout le calcul.
   static async verifierPlanningPaieSource(sourceData, periodStart, periodEnd) {
-    if (sourceData?.contratLecturePaie != null && sourceData.planningPaie?.lecture?.contrat !== sourceData.contratLecturePaie) throw new Error('Source de paie incompatible ou incomplète')
-    if (!sourceData?.planningPaie) return
-    const { lecture } = sourceData.planningPaie
-    const actuelle = await this.loadPayrollSourceData(lecture.enterpriseId, periodStart, periodEnd, { casesPartageesInterne: true, ...(lecture.contrat ? { contratLecturePaie: lecture.contrat } : {}) })
+    validerContratSourcePaie(sourceData)
+    const enterpriseId = sourceData.enterpriseId || sourceData.planningPaie?.lecture?.enterpriseId || sourceData.employees[0]?.enterprise_id
+    if (!enterpriseId) {
+      if (sourceData.planningActif) throw new Error('Source de paie incomplète')
+      return
+    }
+    const actuelle = await this.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
     const empreinte = source => JSON.stringify({ employees: source.employees, attendances: source.attendances,
       absences: source.absences, schedules: source.schedules, holidays: source.holidays,
       overtimeSettings: source.overtimeSettings, seuils: source.seuilsPointage, countryCode: source.countryCode,
-      planning: source.planningPaie })
+      planningActif: source.planningActif, contrat: source.contratLecturePaie, planning: source.planningPaie })
     if (empreinte(actuelle) !== empreinte(sourceData)) throw new Error('Le planning ou les sources ont changé pendant le calcul. Relancez la paie.')
   }
 
@@ -1022,7 +1016,7 @@ class PayrollService {
     const employeeId = employee.id
     const enterpriseId = employee.enterprise_id
     if (casesPartageesInterne && !planningPaie) throw new Error('Lecture des cases de paie requise')
-    const journeesCases = casesPartageesInterne ? calculerJourneesPaieCases({ employee, attendances,
+    const journeesCases = (planningPaie !== null || casesPartageesInterne) ? calculerJourneesPaieCases({ employee, attendances,
       affectations: planningPaie.affectations, schedules, lecture: planningPaie.lecture,
       pauses: planningPaie.pauses?.[employeeId], debut: periodStart, fin: periodEnd, seuils }) : null
     const workedMinutesByDay = journeesCases
@@ -1328,7 +1322,7 @@ class PayrollService {
     }
 
     return {
-      ...(journeesCases ? { planningParJour: journeesCases, recetteCases: true } : {}),
+      ...(journeesCases ? { planningParJour: journeesCases, ...(planningPaie.lecture.contrat === CONTRAT_GESTES_PAIE ? { contratPlanning: CONTRAT_GESTES_PAIE } : { recetteCases: true }) } : {}),
       workedDays,
       workedHolidayDays,
       totalWorkedMinutes,
@@ -2395,6 +2389,7 @@ class PayrollService {
         parts_non_renseignees: taxCalculation.parts_non_renseignees === true,
 
         ...(enCheckData?.recetteCases ? { recetteCases: true } : {}),
+        ...(enCheckData?.contratPlanning ? { contratPlanning: enCheckData.contratPlanning } : {}),
         sources: {
           encheck: enCheckData || {},
           imported: importedData || {},
@@ -2467,6 +2462,7 @@ class PayrollService {
       // remise ou impression officielle.
       return {
         ...(enCheckData?.recetteCases ? { recetteCases: true } : {}),
+        ...(enCheckData?.contratPlanning ? { contratPlanning: enCheckData.contratPlanning } : {}),
         employee: {
           id: employee.id,
           matricule: employee.matricule,

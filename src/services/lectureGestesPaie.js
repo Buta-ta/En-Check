@@ -1,10 +1,10 @@
-// Adaptateur B du format publié par C (1df01dd5), recette isolée seulement.
+// Adaptateur paie du contrat applicatif publié par A (b3f0e022).
 // Aucun accès aux grilles historiques : un trou ne déclenche pas de repli.
 import { datePaieMs, decalerJourPaie, joursPaie } from './casesPaie'
 import { preparerCasePlanning } from './planningCases'
 import { isValidTimezone } from '../utils/timezoneUtils'
 
-export const CONTRAT_GESTES_PAIE = 'gestes-preparation-v1'
+export const CONTRAT_GESTES_PAIE = 'gestes-v1'
 const TYPES = new Set(['horaire', 'repos', 'vide', 'pause_autonome', 'conge', 'reprise_general'])
 const erreur = () => new Error('Lecture Planning incompatible ou incomplète : calcul de paie bloqué')
 const objet = x => x && typeof x === 'object' && !Array.isArray(x)
@@ -43,12 +43,13 @@ export async function chargerGestesPaie(client, { enterpriseId, employeeIds, deb
     // Lire aussi le général quand la liste des salariés est vide.
     for (let i = 0; i < Math.max(ids.length, 1); i += 500) {
       const lot = ids.slice(i, i + 500), du = dates[d], au = dates[Math.min(d + 62, dates.length - 1)]
-      const { data, error } = await client.rpc('encheck_gestes_lire_preparation', {
+      const { data, error } = await client.rpc('encheck_planning_gestes_lire', {
         p_enterprise: enterpriseId, p_employees: lot, p_debut: du, p_fin: au,
       })
-      // Le contrat C publié n'a ni état ni pagination : refuser toute forme
-      // inconnue au lieu d'ignorer un futur état/version/indicateur incomplet.
-      if (error || !cles(data, ['enterpriseId', 'lignes']) || data.enterpriseId !== enterpriseId || !Array.isArray(data.lignes)) throw erreur()
+      if (error || !cles(data, ['contrat', 'enterpriseId', 'employeeIds', 'debut', 'fin', 'complet', 'lignes']) ||
+          data.contrat !== CONTRAT_GESTES_PAIE || data.complet !== true || data.enterpriseId !== enterpriseId ||
+          !Array.isArray(data.employeeIds) || data.employeeIds.length !== lot.length ||
+          data.employeeIds.some((id, n) => id !== lot[n]) || data.debut !== du || data.fin !== au || !Array.isArray(data.lignes)) throw erreur()
       const deja = new Set(), generales = []
       for (const l of data.lignes) {
         validerLigne(l, lot, du, au)
@@ -92,4 +93,12 @@ export function plansGestesPaie(lecture, employeeId, debut, fin) {
       provenanceCase: { source, revision: l.revision, reprise, type: v.type, contrat: CONTRAT_GESTES_PAIE } }
   }
   return plans
+}
+
+// Un lot de sources sans état connu ne peut emprunter le parcours historique.
+export function validerContratSourcePaie(source) {
+  if (typeof source?.planningActif !== 'boolean') throw erreur()
+  if (source.planningActif) {
+    if (source.contratLecturePaie !== CONTRAT_GESTES_PAIE || source.planningPaie?.lecture?.contrat !== CONTRAT_GESTES_PAIE) throw erreur()
+  } else if (source.contratLecturePaie !== null || source.planningPaie !== null) throw erreur()
 }

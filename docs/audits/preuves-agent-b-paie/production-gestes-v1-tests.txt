@@ -1,0 +1,35 @@
+
+ RUN  v4.1.11 /home/user/En-Check
+
+ ✓ src/services/__tests__/hoursCalculator.test.js (15 tests) 52ms
+ ✓ src/services/__tests__/paieGestesSql.test.js (27 tests) 7856ms
+     ✓ relit dans un second client la priorité personnelle et calcule réellement heures, seuil et retard  405ms
+ ✓ src/services/__tests__/paieCases.test.js (14 tests) 91ms
+ ✓ src/services/__tests__/paieCasesSql.test.js (9 tests) 4779ms
+     ✓ relit deux cases écrites avec la RPC de Planning et leurs corrections, sans stockage navigateur  461ms
+ ✓ src/pages/__tests__/FichesPaieCases.test.jsx (4 tests) 670ms
+ ✓ src/services/__tests__/rapportsDureePaie.test.jsx (18 tests) 9ms
+stderr | src/services/__tests__/payrollService.test.js > PayrollService — Cohérence du bulletin & filet de conformité CF-2 (VD-15) > 2. marque obligatoirement le bulletin de secours comme impot_a_verifier: true si le calcul fiscal échoue
+Erreur buildPayrollSlip: Error: Pays fiscal non défini pour l’entreprise
+    at /home/user/En-Check/src/services/__tests__/payrollService.test.js:124:7
+    at file:///home/user/En-Check/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///home/user/En-Check/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+    at file:///home/user/En-Check/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///home/user/En-Check/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)
+    at file:///home/user/En-Check/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///home/user/En-Check/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)
+    at file:///home/user/En-Check/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64
+
+ ✓ src/services/__tests__/payrollService.test.js (2 tests) 17ms
+ ✓ src/services/__tests__/paieLitSeuilsPointage.test.js (7 tests) 292ms
+ ✓ src/services/__tests__/sourcesPaieFiables.test.js (6 tests) 15ms
+ ✓ src/services/__tests__/recalculTauxEntrepriseId.test.js (5 tests) 8ms
+ ✓ src/services/__tests__/lectureCasesPaie.test.js (4 tests) 51ms
+ ✓ src/services/__tests__/compatibilitePaieRefus.test.js (8 tests | 3 todo) 25ms
+
+ Test Files  12 passed (12)
+      Tests  116 passed | 3 todo (119)
+   Start at  13:18:35
+   Duration  21.40s (transform 2.27s, setup 0ms, import 5.27s, tests 13.86s, environment 440ms)

@@ -14,7 +14,6 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import FeatureService, { FEATURES } from '../services/featureService'
 import PayrollService from '../services/payrollService'
-import { recetteCasesPaieActive } from '../services/sourcePaieCases'
 import {
   contexteHeuresComplementaires as contexteHC,
   optionsHeuresComplementaires as optionsHC,
@@ -67,7 +66,6 @@ import { usePaiementsFiches } from '../hooks/usePaiementsFiches'
 // ═══════════════════════════════════════════════════════════
 
 export default function FichesPaie({ integre = false, ongletExterne = null, entrepriseIdForce = null, onOngletChange = null, onBusyChange = null, zoneHaute = 0, zoneBasse = 0 } = {}) {
-  const casesPartageesInterne = recetteCasesPaieActive(window.location.search)
   const { darkMode } = useTheme()
   const S = stylesBulletins(darkMode)
   const P = palettePaie(darkMode)
@@ -245,7 +243,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       setSelectedEmployeeId('')
     }
 
-    if (!casesPartageesInterne && (loadedAllowanceTypes.length === 0 || loadedDeductionTypes.length === 0)) {
+    if (loadedAllowanceTypes.length === 0 || loadedDeductionTypes.length === 0) {
       await PayrollService.initializeTypesFromTemplates(targetEnterpriseId, adminId)
       const [freshAllowances, freshDeductions] = await Promise.all([
         PayrollService.getAllowanceTypes(targetEnterpriseId),
@@ -575,7 +573,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     calculationLock.current = true
     setDeliveryNotice(null)
     setLoadingPreview(true)
-    const sendAutomatically = !casesPartageesInterne && autoSendAfterCalculation
+    const sendAutomatically = autoSendAfterCalculation
     const request = ++generationRequest.current
     // Invalider l'ancien aperçu même si la nouvelle génération échoue.
     setPreviewRows([])
@@ -587,7 +585,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
 
       // Always calculate from persisted settings, not a hidden editor's stale snapshot.
       const persistedSettings = await PayrollService.getPayrollSettings(enterpriseId)
-      const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd, { casesPartageesInterne, contratLecturePaie: new URLSearchParams(window.location.search).get('contratPaie') })
+      const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
       const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
       //  ⚖️ ROUNDS 192-193 — le taux et son historique, lus UNE fois pour le lot.
       const { taux: tauxHC, historique: historiqueHC } = await contexteHC({
@@ -655,7 +653,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   // ═══════════════════════════════════════════════════════════
 
   const handleExportExcel = () => {
-    if (casesPartageesInterne || previewRows.some(r => r?.recetteCases || r?.sources?.encheck?.recetteCases)) { toast.error('Recette des cases : export désactivé.'); return }; if (previewRows.length === 0) { toast.error('Aucune fiche à exporter'); return }
+    if (previewRows.some(r => r?.recetteCases || r?.sources?.encheck?.recetteCases)) { toast.error('Recette des cases : export désactivé.'); return }; if (previewRows.length === 0) { toast.error('Aucune fiche à exporter'); return }
     const data = previewRows.map(row => ({
       'Matricule': row.employee?.matricule || '', 'Nom': row.employee?.last_name || '', 'Prénom': row.employee?.first_name || '',
       'Département': row.employee?.department || '', 'Poste': row.employee?.position || '',
@@ -756,7 +754,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   })
 
   const deliverRows = async (rows, options = {}) => {
-    if (casesPartageesInterne || rows.some(row => row?.recetteCases || row?.sources?.encheck?.recetteCases)) {
+    if (rows.some(row => row?.recetteCases || row?.sources?.encheck?.recetteCases)) {
       toast.error('Recette des cases : aperçu uniquement, aucune remise de bulletin.'); return false
     }
     if (deliveryLock.current || !enterpriseId) return false
@@ -814,7 +812,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     setDeletingSlip(false)
   }
 
-  const handleDownloadSlip = async (row) => { if (casesPartageesInterne || row?.recetteCases || row?.sources?.encheck?.recetteCases) { toast.error('Recette des cases : export désactivé.'); return }
+  const handleDownloadSlip = async (row) => { if (row?.recetteCases || row?.sources?.encheck?.recetteCases) { toast.error('Recette des cases : export désactivé.'); return }
     try {
       const empCumul = annualCumuls[row.employee?.id] || null
       const empLeave = leaveBalances[row.employee?.id] || null
@@ -1018,7 +1016,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
 
   return (
     <>
-      {casesPartageesInterne && <p role="status">Recette des horaires datés : aperçu de paie uniquement, remise désactivée. Une correction ne modifie pas les bulletins déjà établis.</p>}
       {/* ⚠️ Ces règles étaient GLOBALES : `html, body, #root` repeints en
           noir, et tous les champs du SITE forcés en sombre. Elles
           débordaient de la page et imposaient l'ancien décor partout,
@@ -1121,7 +1118,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           )}
 
           <PaieSectionIntro section={activeTab}/>
-          {!casesPartageesInterne && ['preparation', 'preview'].includes(activeTab) && <PaieDeliveryControl
+          {['preparation', 'preview'].includes(activeTab) && <PaieDeliveryControl
             enabled={autoSendAfterCalculation} onChange={setAutoSendAfterCalculation}
             busy={loadingPreview || sendingSlips} notice={deliveryNotice} onOverride={activeTab === 'preview' ? handleSendAllToEmployees : undefined}/>
           }
@@ -1791,7 +1788,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                 <div style={S.sendAllBar}>
                   <div style={{ flex: 1 }}><p style={{ color: P.texte, fontSize: 14, fontWeight: 700, margin: '0 0 4px 0' }}>Publier les fiches</p><p style={{ color: P.texteDoux2, fontSize: 12, margin: 0 }}>Chaque employé pourra consulter sa fiche.{hasSignatures && ' Les signatures seront incluses.'}{hasStamp && ' Le cachet sera inclus.'}</p></div>
                   <button onClick={handleExportExcel} className="pw-settings-button"><Table size={16} /><span>Export Excel</span></button>
-                  <button onClick={handleSendAllToEmployees} className="pw-settings-button pw-settings-button-primary" disabled={sendingSlips || casesPartageesInterne}>
+                  <button onClick={handleSendAllToEmployees} className="pw-settings-button pw-settings-button-primary" disabled={sendingSlips}>
                     {sendingSlips ? <RefreshCw size={16} style={{ animation: 'spin 0.9s linear infinite' }} /> : <Send size={16} />}
                     <span>{sendingSlips ? 'Envoi...' : `Envoyer ${previewRows.length} fiche(s)`}</span>
                   </button>
@@ -1833,7 +1830,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                             <div style={S.previewActions}>
                               <div style={S.previewNet}><small className="pw-net-caption">Net à verser</small>{fmt(row.netSalary)}</div>
                               <button onClick={() => handleDownloadSlip(row)} style={S.downloadBtn}><Download size={14} /><span>PDF</span></button>
-                              <button disabled={casesPartageesInterne} onClick={() => handleSendToEmployee(row)} style={{ ...S.sendBtn, ...(isSent ? { opacity: 0.6 } : {}) }}><Send size={14} /><span>{isSent ? 'Renvoyer' : 'Envoyer'}</span></button>
+                              <button onClick={() => handleSendToEmployee(row)} style={{ ...S.sendBtn, ...(isSent ? { opacity: 0.6 } : {}) }}><Send size={14} /><span>{isSent ? 'Renvoyer' : 'Envoyer'}</span></button>
                               {isSent && (
                                 <ActionPaiement row={row} enterpriseId={enterpriseId} periodStart={periodStart} periodEnd={periodEnd} adminId={admin?.id} currency={settings.currency} isSent={isSent} paiement={paidSlips.get(row.employee?.id) || null} S={S} P={P} onPaiementChange={paiement => setPaiement(row.employee?.id, paiement)} />
                               )}
