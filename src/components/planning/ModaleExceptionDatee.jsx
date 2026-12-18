@@ -1,0 +1,191 @@
+// Variante de la fenêtre Planning pour une seule exception partagée. Elle ne
+// passe jamais par l'enregistrement historique de l'horaire récurrent.
+import { useEffect, useRef, useState } from 'react'
+import { X, Save } from 'lucide-react'
+import { chargerExceptionsHoraireDatees } from '../../services/exceptionsHoraireDatees'
+
+function aujourdHui(fuseau) {
+  if (!fuseau) return null
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+    const p = Object.fromEntries(parts.map(x => [x.type, x.value]))
+    return `${p.year}-${p.month}-${p.day}`
+  } catch { return null }
+}
+const minutes = valeur => /^([01]\d|2[0-3]):[0-5]\d$/.test(valeur || '') ? Number(valeur.slice(0, 2)) * 60 + Number(valeur.slice(3)) : null
+const duree = (a, b) => (b - a + 1440) % 1440
+function erreurHoraire(form) {
+  if (!['travail', 'repos', 'entreprise'].includes(form.etat)) return 'Choisissez un statut pour cette date.'
+  if (form.etat !== 'travail') return ''
+  const d = minutes(form.debut), f = minutes(form.fin)
+  if (d === null || f === null || d === f) return 'Renseignez une arrivée et un départ différents.'
+  if (form.pause) {
+    const pd = minutes(form.pause_debut), pf = minutes(form.pause_fin)
+    if (pd === null || pf === null || pd === pf || duree(d, pd) + duree(pd, pf) > duree(d, f)) return 'La pause doit être complète et comprise dans le service.'
+  }
+  return ''
+}
+function resumeException(version) {
+  if (!version) return 'Aucune exception datée'
+  if (version.etat === 'repos') return 'Repos'
+  if (version.etat === 'entreprise') return 'Suivre l’entreprise'
+  if (version.etat === 'travail') return `Horaire ${version.horaire?.debut || '—'}–${version.horaire?.fin || '—'}`
+  return 'État illisible'
+}
+
+export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, revisionAttendue = null, onClose, onActualiser }) {
+  const [etat, setEtat] = useState({ statut: 'chargement' })
+  const [form, setForm] = useState(null)
+  const [autorisation, setAutorisation] = useState(null)
+  const [motif, setMotif] = useState('')
+  const [confirmation, setConfirmation] = useState(false)
+  const [historique, setHistorique] = useState({ statut: 'chargement', lignes: [] })
+  const verrou = useRef(false), actif = useRef(true), fermerRef = useRef(null)
+  useEffect(() => {
+    actif.current = true
+    const precedent = document.activeElement
+    fermerRef.current?.focus()
+    return () => { actif.current = false; precedent?.focus?.() }
+  }, [])
+  useEffect(() => {
+    let vivant = true
+    chargerExceptionsHoraireDatees(client, [employe], date, date).then(resultat => {
+      const personne = resultat.parEmploye?.[employe.id], jour = personne?.jours?.[date]
+      if (personne?.statut !== 'disponible' || !jour || !Number.isInteger(jour.revision) || jour.revision < 0) throw new Error('Exception indisponible')
+      if (revisionAttendue !== null && (!Number.isInteger(revisionAttendue) || jour.statut !== 'present' || jour.revision !== revisionAttendue)) {
+        throw new Error('Exception modifiée depuis la lecture du planning')
+      }
+      if (!vivant) return
+      if (jour.statut === 'absent' && jour.revision === 0) {
+        const mode = ['travail', 'repos', 'entreprise'].includes(initial?.etat) ? initial.etat : ''
+        setForm({ etat: mode, debut: initial?.debut || '', fin: initial?.fin || '', pause: initial?.pause === true, pause_debut: initial?.pause_debut || '', pause_fin: initial?.pause_fin || '' })
+        setEtat({ statut: 'pret', revision: 0 })
+        return
+      }
+      if (jour.statut !== 'present' || jour.revision < 1) throw new Error('Exception illisible')
+      const mode = jour.source === 'entreprise' ? 'entreprise' : jour.etat
+      if (!['entreprise', 'travail', 'repos'].includes(mode)) throw new Error('Exception illisible')
+      setForm({ etat: mode, debut: jour.debut || '', fin: jour.fin || '', pause: jour.pause === true, pause_debut: jour.pause_debut || '', pause_fin: jour.pause_fin || '' })
+      setEtat({ statut: 'pret', revision: jour.revision })
+    }).catch(() => { if (vivant) setEtat({ statut: 'erreur', message: 'Impossible de relire cette exception. Fermez puis réessayez : aucune modification n’a été enregistrée.' }) })
+    return () => { vivant = false }
+  }, [client, employe, date, initial, revisionAttendue])
+  useEffect(() => {
+    let vivant = true
+    client.rpc('encheck_planning_exception_historique_lire', {
+      p_enterprise: employe.enterprise_id, p_employee: employe.id, p_du: date, p_au: date,
+    }).then(({ data, error }) => {
+      if (error || !data || data.complet !== true || data.du !== date || data.au !== date || !Array.isArray(data.historique)) throw new Error('Historique indisponible')
+      if (vivant) setHistorique({ statut: 'pret', lignes: data.historique })
+    }).catch(() => { if (vivant) setHistorique({ statut: 'indisponible', lignes: [] }) })
+    return () => { vivant = false }
+  }, [client, employe.enterprise_id, employe.id, date])
+  // Le contrat de correction n'est jamais assimilé à l'ancien : en cas de
+  // refus, absence ou réponse partielle aucune écriture passée n'est tentée.
+  const jourActuel = aujourdHui(fuseau)
+  const retroactif = !!jourActuel && date <= jourActuel
+  const cleAutorisation = JSON.stringify([employe.enterprise_id, employe.id, date])
+  useEffect(() => {
+    if (!retroactif) return undefined
+    let vivant = true
+    client.rpc('encheck_planning_correction_v1_preparer', { p_enterprise: employe.enterprise_id, p_employee: employe.id, p_jour: date }).then(({ data, error }) => {
+      if (error) throw error
+      if (!data || data.protection_active !== true || data.entreprise_id !== employe.enterprise_id || data.employee_id !== employe.id || data.jour !== date ||
+          typeof data.autorise !== 'boolean' || typeof data.motif_requis !== 'boolean' || typeof data.bulletin_protege !== 'boolean') throw new Error('Contrat non confirmé')
+      if (vivant) setAutorisation({ ...data, cle: cleAutorisation })
+    }).catch(() => { if (vivant) setAutorisation({ cle: cleAutorisation, indisponible: true }) })
+    return () => { vivant = false }
+  }, [client, employe.enterprise_id, employe.id, date, retroactif, cleAutorisation])
+  const droit = autorisation?.cle === cleAutorisation ? autorisation : null
+  const modifiable = !!jourActuel && (!retroactif || droit?.autorise === true)
+  const fermer = () => { if (!verrou.current) onClose() }
+  useEffect(() => {
+    const touche = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); fermer(); return }
+      if (e.key !== 'Tab') return
+      const dialog = fermerRef.current?.closest('[role="dialog"]')
+      const elements = [...(dialog?.querySelectorAll('button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled)') || [])]
+      if (elements.length && e.shiftKey && document.activeElement === elements[0]) { e.preventDefault(); elements[elements.length - 1].focus() }
+      else if (elements.length && !e.shiftKey && document.activeElement === elements[elements.length - 1]) { e.preventDefault(); elements[0].focus() }
+    }
+    document.addEventListener('keydown', touche)
+    return () => document.removeEventListener('keydown', touche)
+  })
+  const changer = valeurs => setForm(f => ({ ...f, ...valeurs }))
+  const enregistrer = async () => {
+    if (verrou.current || etat.statut !== 'pret' || !form || !modifiable || !aujourdHui(fuseau)) return
+    // Si la date vient de devenir courante, ne jamais emprunter l'ancien RPC.
+    const estRetroactif = date <= aujourdHui(fuseau)
+    if (estRetroactif && (!retroactif || droit?.autorise !== true)) return
+    if (estRetroactif && (date < jourActuel || droit.motif_requis || droit.bulletin_protege) && !motif.trim()) { setEtat(e => ({ ...e, message: 'Renseignez un motif pour cette correction.' })); return }
+    if (estRetroactif && droit.bulletin_protege && !confirmation) { setEtat(e => ({ ...e, message: 'Confirmez avoir pris connaissance du bulletin établi.' })); return }
+    const erreur = erreurHoraire(form)
+    if (erreur) { setEtat(e => ({ ...e, message: erreur })); return }
+    const horaire = form.etat === 'travail' ? { debut: form.debut, fin: form.fin, pause: form.pause, ...(form.pause ? { pause_debut: form.pause_debut, pause_fin: form.pause_fin } : {}) } : null
+    verrou.current = true; setEtat(e => ({ ...e, statut: 'ecriture', message: '' }))
+    try {
+      const resultat = estRetroactif
+        ? await client.rpc('encheck_planning_exception_corriger_v1', {
+          p_enterprise: employe.enterprise_id, p_employee: employe.id, p_jour: date, p_revision: etat.revision,
+          p_etat: form.etat, p_horaire: horaire, p_motif: motif.trim() || null, p_confirmation: confirmation,
+        })
+        : await client.rpc('encheck_horaire_exception_datee_enregistrer', {
+          p_enterprise: employe.enterprise_id, p_employee: employe.id,
+          p_jours: [{ date, revision_attendue: etat.revision, etat: form.etat, horaire }],
+        })
+      if (resultat.error) throw resultat.error
+      const data = resultat.data
+      const ok = estRetroactif
+        ? data?.enregistre === true && data.date === date && data.revision === etat.revision + 1
+        : data?.enregistre === true && Array.isArray(data.jours) && data.jours.length === 1 && data.jours[0]?.date === date && data.jours[0]?.revision === etat.revision + 1
+      if (!ok) throw new Error('Réponse non confirmée')
+      if (actif.current) { onActualiser(); onClose() }
+    } catch {
+      if (actif.current) {
+        onActualiser()
+        setEtat({ statut: 'incertain', message: 'Enregistrement non confirmé ou conflit. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.' })
+      }
+    } finally { verrou.current = false }
+  }
+  return <div className="sk-modal-backdrop" onClick={fermer}>
+    <div className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-label="Ajuster le planning du collaborateur" onClick={e => e.stopPropagation()}>
+      <div className="sk-modal-head"><div><h2 className="sk-modal-title">Ajuster le planning du collaborateur</h2><span className="sk-modal-sub">Exception datée · une seule date : {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</span></div><button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" onClick={fermer} disabled={etat.statut === 'ecriture'}><X size={16} /></button></div>
+      <div className="sk-modal-body">
+        <p className="sk-modal-note">{[employe.first_name, employe.last_name].filter(Boolean).join(' ')} · Cette modification concerne uniquement cette date, pas la semaine type ni les autres jours. La couleur de la case reste inchangée.</p>
+        {etat.statut === 'chargement' && <p role="status">Lecture de l’exception…</p>}
+        {etat.message && <p role="alert">{etat.message}</p>}
+        {!jourActuel && <p role="alert">Fuseau horaire de l’entreprise indisponible : modification bloquée par sécurité.</p>}
+        {retroactif && !droit && <p role="status">Vérification des droits pour cette date…</p>}
+        {retroactif && droit?.indisponible && <p role="alert">Règles de correction indisponibles. La modification reste bloquée ; les exceptions sont réservées aux dates futures tant que les protections ne sont pas confirmées.</p>}
+        {retroactif && droit && !droit.indisponible && !droit.autorise && <p role="status">Vous ne pouvez pas modifier cette date selon les règles de l’entreprise.</p>}
+        {retroactif && droit?.autorise && droit.bulletin_protege && <p role="alert">Un bulletin est établi pour cette date. Il ne sera pas recalculé automatiquement ; vérifiez les conséquences avant de confirmer.</p>}
+        <details>
+          <summary>Historique des modifications</summary>
+          {historique.statut === 'chargement' && <p role="status">Lecture de l’historique…</p>}
+          {historique.statut === 'indisponible' && <p role="alert">Historique indisponible.</p>}
+          {historique.statut === 'pret' && historique.lignes.length === 0 && <p>Aucune modification enregistrée pour cette date.</p>}
+          {historique.statut === 'pret' && historique.lignes.length > 0 && <ol>
+            {historique.lignes.map((ligne) => <li key={`${ligne.modifie_le}:${ligne.acteur}`}>
+              <strong>{new Date(ligne.modifie_le).toLocaleString('fr-FR')}</strong>
+              <p>{resumeException(ligne.avant)} → {resumeException(ligne.apres)}</p>
+              {ligne.motif && <p>Motif : {ligne.motif}</p>}
+              {ligne.bulletin_protege && <p>Bulletin établi : correction confirmée, sans recalcul.</p>}
+            </li>)}
+          </ol>}
+        </details>
+
+        {form && <fieldset disabled={etat.statut !== 'pret' || !modifiable}>
+          <label className="sk-field-label" htmlFor="exception-etat">Statut de cette date</label>
+          <select className="sk-select" id="exception-etat" value={form.etat} onChange={e => changer({ etat: e.target.value })}><option value="">Choisir pour cette date…</option><option value="travail">Horaire personnalisé</option><option value="repos">Repos</option><option value="entreprise">Suivre l’entreprise</option></select>
+          {form.etat === 'entreprise' && <p className="sk-modal-note">Cette date suit la version de l’entreprise effective à cette date.</p>}
+          {form.etat === 'travail' && <><div className="sk-row-2"><label>Arrivée<input className="sk-input" type="time" value={form.debut} onChange={e => changer({ debut: e.target.value })} /></label><label>Départ<input className="sk-input" type="time" value={form.fin} onChange={e => changer({ fin: e.target.value })} /></label></div><label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={form.pause} onChange={e => changer({ pause: e.target.checked })} /> Inclure une pause</label>{form.pause && <div className="sk-row-2"><label>Début pause<input className="sk-input" type="time" value={form.pause_debut} onChange={e => changer({ pause_debut: e.target.value })} /></label><label>Fin pause<input className="sk-input" type="time" value={form.pause_fin} onChange={e => changer({ pause_fin: e.target.value })} /></label></div>}<p className="sk-modal-note">Si le départ est avant l’arrivée, le service se termine le lendemain.</p></>}
+        </fieldset>}
+        {retroactif && droit?.autorise && <div>
+          {(date < jourActuel || droit.motif_requis || droit.bulletin_protege) && <label className="sk-field-label" htmlFor="exception-motif">Motif de la correction *<textarea id="exception-motif" value={motif} maxLength={1000} disabled={etat.statut !== 'pret'} onChange={e => setMotif(e.target.value)} /></label>}
+          {droit.bulletin_protege && <label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={confirmation} disabled={etat.statut !== 'pret'} onChange={e => setConfirmation(e.target.checked)} /> Je confirme avoir pris connaissance du bulletin établi.</label>}
+        </div>}
+      </div>
+      <div className="sk-modal-foot"><button type="button" className="sk-btn-secondary" onClick={fermer} disabled={etat.statut === 'ecriture'}>Fermer</button><button type="button" className="sk-btn-publish" onClick={enregistrer} disabled={etat.statut !== 'pret' || !modifiable || !['travail', 'repos', 'entreprise'].includes(form?.etat)}><Save size={14} /> {etat.statut === 'ecriture' ? 'Enregistrement…' : 'Enregistrer cette date'}</button></div>
+    </div>
+  </div>
+}

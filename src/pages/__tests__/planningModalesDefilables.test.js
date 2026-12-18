@@ -3,16 +3,20 @@ import { describe, expect, it } from 'vitest'
 
 const page = readFileSync(new URL('../Planning.jsx', import.meta.url), 'utf8')
 const partages = readFileSync(new URL('../../components/planning/ModalesPlanning.jsx', import.meta.url), 'utf8')
+const exceptionDatee = readFileSync(new URL('../../components/planning/ModaleExceptionDatee.jsx', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../PlanningPostIt.css', import.meta.url), 'utf8')
 // Ne pas inclure les sections indépendantes ajoutées après le défilement.
 const ajout = css.slice(css.indexOf('/* Défilement uniquement')).split('/* ── Lisibilité sombre :')[0]
 
-describe('Planning — défilement ciblé des deux formulaires', () => {
-  it('ne marque que les fenêtres planning collaborateur et modèle personnalisé', () => {
+describe('Planning — défilement des fenêtres de formulaire et de confirmation', () => {
+  it('marque les formulaires concernés, les retours de publication et l’exception datée', () => {
     expect(page).toContain('<ModaleHoraireCollaborateur')
-    expect(page.match(/sk-modal-box--defilable/g)).toHaveLength(1)
+    // Dans la page : fenêtre collaborateur et deux confirmations de publication.
+    expect(page.match(/sk-modal-box--defilable/g)).toHaveLength(3)
     expect(partages.match(/sk-modal-box--defilable/g)).toHaveLength(1)
+    expect(exceptionDatee.match(/sk-modal-box--defilable/g)).toHaveLength(1)
     expect(partages).toContain('Ajuster le planning du collaborateur')
+    expect(exceptionDatee).toContain('Exception datée · une seule date')
     expect(page).toContain('Nouveau modèle En-Check')
   })
 

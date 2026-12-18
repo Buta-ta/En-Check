@@ -213,7 +213,7 @@ export function ModaleModelePlanning({ showModal, setShowModal, editingPlanning,
   )
 }
 
-export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowEmployeeScheduleModal, editingEmployeeSchedule, cellEditContext, jourViseParLaCase, employeeScheduleForm, setEmployeeScheduleForm, filteredEmployees, filteredPlannings, formatTime, formatDuration, joursSemaine, toggleCustomJour, ENCHECK_COLOR_PALETTE, TEINTE_PAR_DEFAUT, handleRetirerTeinteDeLaCase, handleSaveEmployeeSchedule, fiche = false, ouvrirModele, brouillon = false }) {
+export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowEmployeeScheduleModal, editingEmployeeSchedule, cellEditContext, jourViseParLaCase, employeeScheduleForm, setEmployeeScheduleForm, filteredEmployees, filteredPlannings, formatTime, formatDuration, joursSemaine, toggleCustomJour, ENCHECK_COLOR_PALETTE, TEINTE_PAR_DEFAUT, handleRetirerTeinteDeLaCase, handleSaveEmployeeSchedule, ouvrirExceptionDatee, fiche = false, ouvrirModele, brouillon = false }) {
   if (!showEmployeeScheduleModal) return null
   return (
 <div
@@ -230,9 +230,7 @@ export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowE
                 </h2>
                 <span className="sk-modal-sub">
                   {cellEditContext?.dateStr
-                    ? `Une seule case — cette fenêtre ne change que le ${jourViseParLaCase(
-                        cellEditContext.dateStr
-                      )}`
+                    ? `Enregistrer ici modifie l’horaire habituel. Pour ne changer que cette date, utilisez « Modifier uniquement cette date » ci-dessous.`
                     : "Configuration individuelle En-Check"}
                 </span>
               </div>
@@ -473,6 +471,11 @@ export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowE
                   </button>
                 )}
               </div>
+              {cellEditContext?.dateStr && ouvrirExceptionDatee && !cellEditContext.exceptionInterdite && (
+                <button type="button" className="sk-btn-secondary" onClick={ouvrirExceptionDatee}>
+                  Modifier uniquement cette date
+                </button>
+              )}
             </div>
 
             <div className="sk-modal-foot">

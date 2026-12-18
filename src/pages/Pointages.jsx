@@ -1097,7 +1097,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       if (!semaineVersionneeInterne) {
         const exceptionsHoraires = await chargerExceptionsHoraireDatees(
           supabase,
-          (employees || []).filter((e) => e.enterprises?.module_planning !== false),
+          (employees || []).filter((e) => e.enterprises?.module_planning === true),
           selectedDate,
           selectedDate,
         )

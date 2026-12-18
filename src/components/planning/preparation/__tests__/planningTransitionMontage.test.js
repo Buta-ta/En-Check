@@ -28,8 +28,13 @@ describe('montage Planning réservé à la recette', () => {
       const declarations = trouver(ast, n => n.type === 'VariableDeclarator' && n.id?.name === nom)
       expect(declarations, nom).toHaveLength(1)
       const instructions = declarations[0].init.body.body
-      const index = instructions.findIndex(n => n.type === 'IfStatement' && n.test?.type === 'CallExpression' && n.test.callee?.name === 'bloquerAncienneEcriture' && n.consequent?.type === 'ReturnStatement')
+      const index = instructions.findIndex(n =>
+        n.type === 'IfStatement' &&
+        n.consequent?.type === 'ReturnStatement' &&
+        trouver(n.test, appel => appel.type === 'CallExpression' && appel.callee?.name === 'bloquerAncienneEcriture').length > 0
+      )
       // Seuls preventDefault / stopPropagation sont admis avant la garde.
+      // La publication compose légitimement le verrou avec son anti-double-clic.
       expect(index, nom).toBeGreaterThanOrEqual(0)
       for (const instruction of instructions.slice(0, index)) {
         expect(instruction.type, nom).toBe('ExpressionStatement')

@@ -140,10 +140,10 @@ function preparerPlanning() {
     custom_work_days: [1, 2, 3, 4, 5, 6, 7], custom_color: '#7C3AED', custom_day_colors: {},
   }]
 }
-function reponseExceptions(params, exception = null) {
+function reponseExceptions(params, exception = null, revision = 1) {
   const jours = []
   for (let date = new Date(`${params.p_du}T00:00:00Z`); date.toISOString().slice(0, 10) <= params.p_au; date.setUTCDate(date.getUTCDate() + 1)) {
-    jours.push({ date: date.toISOString().slice(0, 10), statut: exception ? 'present' : 'absent', revision: exception ? 1 : 0, exception })
+    jours.push({ date: date.toISOString().slice(0, 10), statut: exception ? 'present' : 'absent', revision: exception ? revision : 0, exception })
   }
   return { data: { complet: true, du: params.p_du, au: params.p_au, jours, nombre_exceptions: exception ? jours.length : 0 }, error: null }
 }
@@ -175,6 +175,24 @@ it('sort du chargement, restitue les couleurs et ouvre une case sans relancer le
   await vider()
   expect(lecturesExceptions()).toHaveLength(1)
   expect(carteOrdinaire().style.getPropertyValue('--shift-teinte')).toBe('#7C3AED')
+})
+
+it('distingue l’exception d’une seule date de la sauvegarde récurrente', async () => {
+  preparerPlanning()
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(params)
+    if (nom === 'encheck_planning_exception_historique_lire') return { data: { complet: true, du: params.p_du, au: params.p_au, historique: [] }, error: null }
+    return { data: null, error: { code: 'PGRST202' } }
+  })
+  await monterPlanning()
+  await act(async () => carteOrdinaire().click())
+  expect(modaleHoraire().textContent).toContain('Enregistrer ici modifie l’horaire habituel')
+  const boutonDate = [...modaleHoraire().querySelectorAll('button')].find(b => b.textContent.includes('Modifier uniquement cette date'))
+  expect(boutonDate).toBeTruthy()
+  await act(async () => boutonDate.click())
+  await vider()
+  expect(modaleHoraire().textContent).toContain('Exception datée · une seule date')
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
 })
 
 it('affiche une erreur individuelle et permet de réessayer avant de rouvrir la case', async () => {
@@ -223,18 +241,38 @@ it('ne compte pas les cases en chargement et actualise les totaux à réception 
   expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
 })
 
-it('conserve la protection d’une vraie exception datée au clic', async () => {
+it('ouvre la vraie exception dans une fenêtre limitée à cette date, sans écriture historique', async () => {
   preparerPlanning()
-  const toastErreur = vi.spyOn(toast, 'error')
   const exception = { etat: 'travail', horaire: { debut: '11:00', fin: '17:00', pause: false } }
   supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params, exception) : { data: [], error: null })
   await monterPlanning()
   expect(carteOrdinaire().textContent).toContain('Exception datée')
-  expect(carteOrdinaire().textContent).toContain('11:00')
   await act(async () => carteOrdinaire().click())
-  expect(modaleHoraire()).toBeNull()
-  expect(toastErreur).toHaveBeenCalledWith(expect.stringContaining('protégée par une exception datée'))
-  expect(lecturesExceptions()).toHaveLength(1)
+  expect(modaleHoraire()).not.toBeNull()
+  expect(modaleHoraire().textContent).toContain('Exception datée · une seule date')
+  expect([...modaleHoraire().querySelectorAll('input[type="time"]')].map(i => i.value)).toEqual(['11:00', '17:00'])
+  expect(lecturesExceptions()).toHaveLength(2)
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+})
+
+it('bloque l’ouverture si une exception datée disparaît depuis la lecture de la grille', async () => {
+  preparerPlanning()
+  const exception = { etat: 'travail', horaire: { debut: '11:00', fin: '17:00', pause: false } }
+  let lectures = 0
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') {
+      lectures += 1
+      return lectures === 1 ? reponseExceptions(params, exception, 1) : reponseExceptions(params, null)
+    }
+    if (nom === 'encheck_planning_exception_historique_lire') return { data: { complet: true, du: params.p_du, au: params.p_au, historique: [] }, error: null }
+    return { data: [], error: null }
+  })
+  await monterPlanning()
+  await act(async () => carteOrdinaire().click())
+  await vider()
+  expect(modaleHoraire().textContent).toContain('Impossible de relire cette exception')
+  expect(modaleHoraire().querySelector('button.sk-btn-publish').disabled).toBe(true)
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
 })
 
 it('charge successivement les périodes semaine, jour, mois et la période suivante sans boucle', async () => {
@@ -297,4 +335,17 @@ it('ne verrouille que le salarié en échec, pas celui dont les dates sont véri
   await act(async () => disponible.querySelector('.sk-shift-card').click())
   expect(modaleHoraire()).not.toBeNull()
   expect(lecturesExceptions()).toHaveLength(2)
+})
+
+it('ouvre les réglages du cadre sans inventer une règle active si le serveur ne répond pas', async () => {
+  preparerPlanning()
+  supabase.rpc.mockImplementation(async (nom, p) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(p) : { data: null, error: { code: 'PGRST202' } })
+  await monterPlanning()
+  const bouton = node.querySelector('[aria-label="Réglages du planning"]')
+  expect(bouton).not.toBeNull()
+  await act(async () => bouton.click())
+  const dialog = node.querySelector('[role="dialog"][aria-labelledby="regles-planning-titre"]')
+  expect(dialog).not.toBeNull()
+  expect(dialog.textContent).toContain('Réglage indisponible')
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_planning_regles_v1_enregistrer')).toBe(false)
 })
