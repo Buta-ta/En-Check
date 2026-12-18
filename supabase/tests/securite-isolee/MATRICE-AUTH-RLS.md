@@ -120,7 +120,17 @@ décider par le propriétaire. Aucun GRANT n'est proposé ni appliqué dans cett
   comportement attendu.
 - Un SHA d'ensemble non publié : rien ne peut être contre-vérifié tant que A ne l'a pas établi.
 
-## 7. Contre-vérification du SHA d'ensemble (à faire quand A publie)
+## 7. Contre-vérification du SHA d'ensemble
 
-Pour le SHA publié par A : relancer cette matrice dans le projet isolé, joindre pour chaque ligne la sortie SQL et la
-réponse HTTP/RPC réelle, puis remplir la colonne « Statut » avec `RÉUSSI`, `ÉCHEC` ou `PREUVE NON DISPONIBLE`.
+Décompte : **30 cas** (17 initiaux : F1–F7, E1–E3, P1–P4, B1–B3 ; 13 ajoutés : ED1–ED13). Aucun cas supplémentaire.
+
+Deux niveaux distincts, à ne pas confondre :
+
+1. **Vérification statique (faite)** : grants, migrations et gardes du SHA `6a9cecd9c055133232aee0d30070e812047ed6ef`
+   sont documentés dans `CONTRE-VERIFICATION-6a9cecd.md` (commit `d1f1dfdf`). Cette vérification ne prouve aucun
+   comportement à l'exécution.
+2. **Exécution Auth/RLS réelle (non disponible)** : relancer les 30 cas dans un projet Supabase isolé, avec jetons
+   du flux réel et entreprises fictives. Pour chaque ligne : sortie SQL ou réponse RPC réelle, puis statut
+   `RÉUSSI`, `ÉCHEC` ou `PREUVE NON DISPONIBLE`. Tant que ce projet manque, les 30 cas restent `PREUVE NON DISPONIBLE`.
+
+Aucun GRANT n'est ajouté par cette matrice. La décision sur l'accès de l'éditeur versionné appartient au propriétaire.
