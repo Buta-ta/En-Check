@@ -421,11 +421,12 @@ CREATE OR REPLACE FUNCTION public.encheck_proposition_decider(
  p_source uuid, p_decision text, p_attendue timestamptz,
  p_ajustement_minutes integer DEFAULT 0, p_motif text DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $fonction_decision_ancienne$
-DECLARE s public.attendances%ROWTYPE; r jsonb; target timestamptz; row_id uuid;
+DECLARE s public.attendances%ROWTYPE; r jsonb; r_revalide jsonb; target timestamptz; row_id uuid; v_entreprise uuid; v_employe uuid; v_verrou_cible boolean;
 BEGIN
  SELECT * INTO s FROM public.attendances WHERE id=p_source;
  IF NOT FOUND THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
  IF NOT public.encheck_est_admin_de(s.enterprise_id) THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
+ v_entreprise:=s.enterprise_id; v_employe:=s.employee_id;
  -- Ancien client : permis si Planning n'est pas activé, sinon impossible de
  -- vérifier la case vue. Le verrou de ligne empêche un changement d'option.
  IF current_setting('transaction_isolation') <> 'read committed' THEN
@@ -438,14 +439,42 @@ BEGIN
  END IF;
  IF p_decision IS NULL OR p_decision NOT IN ('valider','rejeter') OR p_ajustement_minutes IS NULL THEN
    RETURN jsonb_build_object('ok',false,'erreur','Décision invalide.'); END IF;
- -- Très court verrou d’écriture : évite une arrivée QR/cron entre relecture et insertion.
+ -- Verrou ciblé du salarié : évite une arrivée QR/cron entre relecture et insertion.
  -- Limité à 5 secondes d’attente, aucun appel réseau dans la transaction.
  PERFORM set_config('lock_timeout','5s',true);
- LOCK TABLE public.attendances IN SHARE ROW EXCLUSIVE MODE;
+ -- Le déclencheur est nécessaire : sinon garder le verrou historique sûr.
+ SELECT EXISTS(SELECT 1 FROM pg_trigger t WHERE t.tgrelid='public.attendances'::regclass
+   AND t.tgname='encheck_badge_verrou_cloture' AND NOT t.tgisinternal
+   AND t.tgfoid=to_regprocedure('public.encheck_badge_verrou_cloture()')
+   AND (t.tgtype::integer & 31)=31
+   AND (t.tgenabled='A' OR (t.tgenabled='O' AND current_setting('session_replication_role')='origin')))
+ INTO v_verrou_cible;
+ IF v_verrou_cible THEN
+   PERFORM pg_advisory_xact_lock(hashtextextended('encheck:badge:'||v_entreprise::text||':'||v_employe::text,0));
+ ELSE
+   LOCK TABLE public.attendances IN SHARE ROW EXCLUSIVE MODE;
+ END IF;
+ SELECT * INTO s FROM public.attendances WHERE id=p_source;
+ IF NOT FOUND OR s.enterprise_id IS DISTINCT FROM v_entreprise OR s.employee_id IS DISTINCT FROM v_employe THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Pointage modifié. Rechargez la journée.');
+ END IF;
  r:=public.encheck_proposer_pointage(p_source);
  IF r->>'eligible' IS DISTINCT FROM 'true' OR p_attendue IS NULL
     OR (r->>'proposed_out')::timestamptz IS DISTINCT FROM p_attendue THEN
    RETURN jsonb_build_object('ok',false,'erreur','Les indices ont changé ou une décision existe déjà. Rechargez la journée.'); END IF;
+ IF v_verrou_cible THEN
+   -- Les témoins retenus ne peuvent pas être corrigés/supprimés entre la
+   -- deuxième lecture et la consignation. Une nouvelle arrivée peut se
+   -- produire après cette lecture : la décision précède alors ce badge.
+   PERFORM a.id FROM public.attendances a WHERE a.id IN (
+     SELECT (x->>'entree_id')::uuid FROM jsonb_array_elements(COALESCE(r->'evidence','[]'::jsonb)) x
+     UNION SELECT (x->>'sortie_id')::uuid FROM jsonb_array_elements(COALESCE(r->'evidence','[]'::jsonb)) x
+   ) ORDER BY a.id FOR SHARE;
+   r_revalide:=public.encheck_proposer_pointage(p_source);
+   IF r_revalide IS DISTINCT FROM r THEN
+     RETURN jsonb_build_object('ok',false,'erreur','Les indices ont changé. Rechargez la journée.');
+   END IF;
+ END IF;
  SELECT * INTO s FROM public.attendances WHERE id=p_source;
  IF p_ajustement_minutes<>0 AND nullif(btrim(p_motif),'') IS NULL THEN
    RETURN jsonb_build_object('ok',false,'erreur','Un motif est requis pour ajuster l’heure.'); END IF;
@@ -476,11 +505,12 @@ CREATE OR REPLACE FUNCTION public.encheck_proposition_decider(
  p_source uuid, p_decision text, p_attendue timestamptz,
  p_ajustement_minutes integer, p_motif text, p_planning_attendu jsonb
 ) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $fonction_decision_case$
-DECLARE s public.attendances%ROWTYPE; r jsonb; target timestamptz; row_id uuid;
+DECLARE s public.attendances%ROWTYPE; r jsonb; r_revalide jsonb; target timestamptz; row_id uuid; v_entreprise uuid; v_employe uuid; v_verrou_cible boolean;
 BEGIN
  SELECT * INTO s FROM public.attendances WHERE id=p_source;
  IF NOT FOUND THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
  IF NOT public.encheck_est_admin_de(s.enterprise_id) THEN RAISE EXCEPTION 'Pointage inaccessible' USING ERRCODE='42501'; END IF;
+ v_entreprise:=s.enterprise_id; v_employe:=s.employee_id;
  IF current_setting('transaction_isolation') <> 'read committed' THEN
    RETURN jsonb_build_object('ok',false,'erreur','Transaction incompatible. Rechargez.');
  END IF;
@@ -489,7 +519,7 @@ BEGIN
  END IF;
  IF p_decision IS NULL OR p_decision NOT IN ('valider','rejeter') OR p_ajustement_minutes IS NULL THEN
    RETURN jsonb_build_object('ok',false,'erreur','Décision invalide.'); END IF;
- -- Très court verrou d’écriture : évite une arrivée QR/cron entre relecture et insertion.
+ -- Verrou ciblé du salarié : évite une arrivée QR/cron entre relecture et insertion.
  -- Limité à 5 secondes d’attente, aucun appel réseau dans la transaction.
  PERFORM set_config('lock_timeout','5s',true);
  -- Même verrou transactionnel que les écritures de cases : la lecture
@@ -499,12 +529,40 @@ BEGIN
  LOCK TABLE public.employee_schedules, public.work_schedules IN SHARE MODE;
  PERFORM 1 FROM public.enterprises e WHERE e.id=s.enterprise_id FOR SHARE;
  PERFORM 1 FROM public.employees e WHERE e.id=s.employee_id AND e.enterprise_id=s.enterprise_id FOR SHARE;
- LOCK TABLE public.attendances IN SHARE ROW EXCLUSIVE MODE;
+ -- Le déclencheur est nécessaire : sinon garder le verrou historique sûr.
+ SELECT EXISTS(SELECT 1 FROM pg_trigger t WHERE t.tgrelid='public.attendances'::regclass
+   AND t.tgname='encheck_badge_verrou_cloture' AND NOT t.tgisinternal
+   AND t.tgfoid=to_regprocedure('public.encheck_badge_verrou_cloture()')
+   AND (t.tgtype::integer & 31)=31
+   AND (t.tgenabled='A' OR (t.tgenabled='O' AND current_setting('session_replication_role')='origin')))
+ INTO v_verrou_cible;
+ IF v_verrou_cible THEN
+   PERFORM pg_advisory_xact_lock(hashtextextended('encheck:badge:'||v_entreprise::text||':'||v_employe::text,0));
+ ELSE
+   LOCK TABLE public.attendances IN SHARE ROW EXCLUSIVE MODE;
+ END IF;
+ SELECT * INTO s FROM public.attendances WHERE id=p_source;
+ IF NOT FOUND OR s.enterprise_id IS DISTINCT FROM v_entreprise OR s.employee_id IS DISTINCT FROM v_employe THEN
+   RETURN jsonb_build_object('ok',false,'erreur','Pointage modifié. Rechargez la journée.');
+ END IF;
  r:=public.encheck_proposer_pointage(p_source);
  IF r->>'eligible' IS DISTINCT FROM 'true' OR p_attendue IS NULL
     OR (r->>'proposed_out')::timestamptz IS DISTINCT FROM p_attendue
     OR r->'planning_preuve' IS DISTINCT FROM p_planning_attendu THEN
    RETURN jsonb_build_object('ok',false,'erreur','Les indices ont changé ou une décision existe déjà. Rechargez la journée.'); END IF;
+ IF v_verrou_cible THEN
+   -- Les témoins retenus ne peuvent pas être corrigés/supprimés entre la
+   -- deuxième lecture et la consignation. Une nouvelle arrivée peut se
+   -- produire après cette lecture : la décision précède alors ce badge.
+   PERFORM a.id FROM public.attendances a WHERE a.id IN (
+     SELECT (x->>'entree_id')::uuid FROM jsonb_array_elements(COALESCE(r->'evidence','[]'::jsonb)) x
+     UNION SELECT (x->>'sortie_id')::uuid FROM jsonb_array_elements(COALESCE(r->'evidence','[]'::jsonb)) x
+   ) ORDER BY a.id FOR SHARE;
+   r_revalide:=public.encheck_proposer_pointage(p_source);
+   IF r_revalide IS DISTINCT FROM r THEN
+     RETURN jsonb_build_object('ok',false,'erreur','Les indices ont changé. Rechargez la journée.');
+   END IF;
+ END IF;
  SELECT * INTO s FROM public.attendances WHERE id=p_source;
  IF p_ajustement_minutes<>0 AND nullif(btrim(p_motif),'') IS NULL THEN
    RETURN jsonb_build_object('ok',false,'erreur','Un motif est requis pour ajuster l’heure.'); END IF;

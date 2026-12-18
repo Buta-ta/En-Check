@@ -14,6 +14,7 @@ const ecrire=(client,revision,fin)=>client.query('select encheck_planning_cases_
 const proposer=async client=>(await client.query('select encheck_proposer_pointage($1) r',[source])).rows[0].r
 try {
   await a.connect(); await b.connect()
+  await a.query("set application_name='encheck-concurrent-a'")
   await b.query("set application_name='encheck-concurrent-b'")
   await a.query(`create role anon; create role authenticated;
     create table enterprises(id uuid primary key,timezone text,module_planning boolean,is_active boolean);
@@ -34,9 +35,19 @@ try {
     insert into enterprises values('${ent}','UTC',true,true); insert into employees values('${emp}','${ent}',true);
     insert into attendances(id,employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values('${source}','${emp}','${ent}','2025-01-06 08:00Z','in',false,'pin')`)
   const extrait=(file,nom,fin)=>{const s=readFileSync(file,'utf8'), i=s.indexOf(`CREATE OR REPLACE FUNCTION public.${nom}(`), j=s.indexOf(fin,i); if(i<0||j<0) throw new Error('Fonction introuvable'); return s.slice(i,j+fin.length)}
+  // Utiliser la vraie cohorte (pas la doublure) pour éprouver les témoins.
+  await a.query(extrait('supabase/migrations/20261017000007_analyse_cohorte_ombre.sql','encheck_analyser_pointage','\nEND $$;'))
+  await a.query(`insert into attendances(id,employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values
+    ('30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002','${ent}','2025-01-06 08:01Z','in',false,'pin'),
+    ('30000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000002','${ent}','2025-01-06 16:00Z','out',false,'pin'),
+    ('30000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000003','${ent}','2025-01-06 08:02Z','in',false,'pin'),
+    ('30000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000003','${ent}','2025-01-06 16:00Z','out',false,'pin')`)
   await a.query(extrait('supabase/migrations/20261016000001_fondations_auto_close_structure.sql','encheck_heure_de_fin_prevue','\n$$;'))
   await a.query(extrait('supabase/migrations/20261017000008_propositions_contextuelles.sql','encheck_proposer_pointage','\nEND $$;'))
   await a.query(extrait('supabase/migrations/20261017000008_propositions_contextuelles.sql','encheck_proposition_decider','\nEND $$;'))
+  // Installer la vraie signature de clôture avant le raccordement pour que
+  // celui-ci pose aussi le déclencheur de verrou par salarié.
+  await a.query(extrait('supabase/migrations/20261016000002_garde_nuit_garde_fous_double_lecture.sql','encheck_cloturer_pivotable','\n$$;'))
   await a.query(readFileSync('supabase/preparations/horaires/20261217235900_cases_planning_existant.sql','utf8'))
   assert.equal((await proposer(b)).eligible,true)
   await a.query('begin'); await ecrire(a,null,'17:00')
@@ -86,13 +97,76 @@ try {
   assert.equal(Number((await a.query('select count(*) n from attendances where estimation_source_id=$1',[source])).rows[0].n),0)
   console.log('OK : correction gagne la course, décision bloquée puis refusée sur révision modifiée')
   const frais=await proposer(a)
-  // La décision conserve encore le verrou historique de table : ce test rend
-  // explicitement visible son impact sur un badge d'un autre salarié.
+  // Les badges d'autres salariés passent tandis que la décision reste ouverte.
+  await a.query('begin'); assert.equal((await decider(a,frais.planning_preuve)).ok,true)
+  await b.query('begin'); await b.query("set local statement_timeout='1s'")
+  await b.query("insert into attendances(employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values($1,$2,'2025-01-06 08:30Z','in',false,'pin')",['20000000-0000-0000-0000-000000000004',ent])
+  await b.query("insert into attendances(employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values($1,$2,'2025-01-06 08:30Z','in',false,'pin')",['20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000002'])
+  await b.query('commit'); await a.query('rollback')
+  console.log('OK : décision ouverte sans bloquer les badges d’un autre salarié et d’une autre entreprise')
+  // Correction d'un témoin retenu : elle attend la décision ouverte.
   await a.query('begin'); assert.equal((await decider(a,frais.planning_preuve)).ok,true)
   await b.query('begin'); await b.query("set local statement_timeout='5s'")
-  const badgeAutre=b.query("insert into attendances(employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values($1,$2,'2025-01-06 08:30Z','in',false,'pin')",['20000000-0000-0000-0000-000000000002',ent])
-  await attendreVerrou(); await a.query('rollback'); await badgeAutre; await b.query('commit')
-  console.log('CONSTAT : la décision bloque encore le badge d’un autre salarié via le verrou historique de table')
+  const correctionTemoin=b.query("update attendances set modifie_le=now() where id='30000000-0000-0000-0000-000000000003'")
+  await attendreVerrou(); await a.query('rollback'); await correctionTemoin; await b.query('commit')
+  assert.notEqual((await proposer(a)).eligible,true)
+  console.log('OK : correction du témoin attend la décision ; proposition ensuite invalidée')
+  await a.query("update attendances set modifie_le=null where id='30000000-0000-0000-0000-000000000003'")
+  // Dans l'ordre inverse, la décision attend la correction puis relit.
+  await b.query('begin'); await b.query("update attendances set modifie_le=now() where id='30000000-0000-0000-0000-000000000003'")
+  const pidA=(await b.query('select pid from pg_stat_activity where pid<>pg_backend_pid() and application_name=$1',['encheck-concurrent-a'])).rows[0].pid
+  await a.query('begin'); const decisionTemoin=decider(a,frais.planning_preuve)
+  let attendTemoin=false
+  for(let i=0;i<100;i++) {
+    if((await b.query("select exists(select 1 from pg_stat_activity where pid=$1 and wait_event_type='Lock') ok",[pidA])).rows[0].ok){attendTemoin=true;break}
+    await new Promise(resolve=>setTimeout(resolve,20))
+  }
+  assert.equal(attendTemoin,true,'la décision doit attendre le témoin en cours de correction')
+  await b.query('commit'); assert.equal((await decisionTemoin).ok,false); await a.query('commit')
+  await a.query("update attendances set modifie_le=null where id='30000000-0000-0000-0000-000000000003'")
+  console.log('OK : correction du témoin préalable invalide la décision après attente')
+  // Un badge réel du salarié ne passe pas entre relecture et consignation.
+  await a.query('begin'); assert.equal((await decider(a,frais.planning_preuve)).ok,true)
+  await b.query('begin'); await b.query("set local statement_timeout='5s'")
+  const badgeMeme=b.query("insert into attendances(employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values($1,$2,'2025-01-06 16:10Z','out',false,'pin')",[emp,ent])
+  await attendreVerrou(); await a.query('rollback'); await badgeMeme; await b.query('commit')
+  assert.notEqual((await proposer(a)).eligible,true)
+  await a.query("delete from attendances where employee_id=$1 and check_type='out'",[emp])
+  console.log('OK : badge réel du salarié attend la décision puis invalide la proposition')
+  // Un déplacement de badge d'un autre salarié vers le salarié cible suit
+  // également le verrou de la nouvelle identité.
+  await a.query('begin'); assert.equal((await decider(a,frais.planning_preuve)).ok,true)
+  await b.query('begin'); await b.query("set local statement_timeout='5s'")
+  const deplacement=b.query("update attendances set employee_id=$1 where employee_id=$2 and check_time='2025-01-06 08:30Z'",[emp,'20000000-0000-0000-0000-000000000004'])
+  await attendreVerrou(); await a.query('rollback'); await deplacement; await b.query('rollback')
+  console.log('OK : changement d’identité vers le salarié ciblé attend la décision')
+  // Sans déclencheur opérationnel la compatibilité historique doit rester sûre.
+  await a.query('alter table attendances disable trigger encheck_badge_verrou_cloture')
+  await a.query('begin'); assert.equal((await decider(a,frais.planning_preuve)).ok,true)
+  await b.query('begin'); await b.query("set local statement_timeout='5s'")
+  const repli=b.query("insert into attendances(employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values($1,$2,'2025-01-06 08:40Z','in',false,'pin')",['20000000-0000-0000-0000-000000000004',ent])
+  await attendreVerrou(); await a.query('rollback'); await repli; await b.query('rollback')
+  await a.query('alter table attendances enable trigger encheck_badge_verrou_cloture')
+  console.log('OK : sans déclencheur actif, repli conservateur sur verrou de table')
+  // L'ancienne signature conserve elle aussi les verrous ciblés si Planning
+  // n'est pas actif ; elle ne peut pas contourner la preuve en mode actif.
+  assert.equal((await a.query("select encheck_proposition_decider($1,'valider','2025-01-06T16:00Z',0,null) r",[source])).rows[0].r.ok,false)
+  await a.query('update enterprises set module_planning=false where id=$1',[ent])
+  await a.query('begin')
+  assert.equal((await a.query("select encheck_proposition_decider($1,'valider','2025-01-06T16:00Z',0,null) r",[source])).rows[0].r.ok,true)
+  await b.query('begin'); await b.query("set local statement_timeout='1s'")
+  await b.query("insert into attendances(employee_id,enterprise_id,check_time,check_type,is_auto_closed,method) values($1,$2,'2025-01-06 08:50Z','in',false,'pin')",['20000000-0000-0000-0000-000000000004',ent])
+  await b.query('rollback'); await a.query('rollback')
+  await a.query('update enterprises set module_planning=true where id=$1',[ent])
+  console.log('OK : ancienne signature ciblée hors Planning, refusée sans preuve si Planning actif')
+  // Deux décisions ne peuvent consigner deux sorties.
+  await a.query('begin'); assert.equal((await decider(a,frais.planning_preuve)).ok,true)
+  await b.query('begin'); await b.query("set local statement_timeout='5s'")
+  const seconde=decider(b,frais.planning_preuve); await attendreVerrou()
+  await a.query('commit'); assert.equal((await seconde).ok,false); await b.query('commit')
+  assert.equal(Number((await a.query('select count(*) n from attendances where estimation_source_id=$1',[source])).rows[0].n),1)
+  await a.query('delete from attendances where estimation_source_id=$1',[source])
+  console.log('OK : deux décisions concurrentes ne consignent qu’une sortie')
   await a.query('begin')
   assert.equal((await decider(a,frais.planning_preuve)).ok,true)
   await b.query('begin'); await b.query("set local statement_timeout='5s'")
