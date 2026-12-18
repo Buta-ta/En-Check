@@ -34,3 +34,10 @@ Constats sur la référence `3a6fc8dadd68cf540dda286276c75895f2541b92`. Aucun fi
 ## Ce qui est vérifié
 - PGlite : 24 fichiers, 201 tests réussis (`resultats/pglite-ciblés.txt`).
 - Rejeu PostgreSQL : reproductible (`rejeu_propre.sh`), résultat identique deux fois.
+
+## D6 — « Réussie » ne veut pas dire « correcte »
+- Sur base vide, 33 migrations passent. Parmi elles, des migrations `semaine_*` et `fiche_horaire_lecture`
+  passent alors que leurs tables de référence n'existent pas. Il faut vérifier qu'elles n'ont pas été
+  silencieusement ignorées (blocs conditionnels) plutôt que réellement appliquées.
+- Objets créés par les 33 réussies sur base vide : 11 tables, 56 fonctions, 11 types, 8 politiques RLS,
+  extension `plpgsql` seule.

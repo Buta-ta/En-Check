@@ -1,0 +1,76 @@
+# Commande: npx vitest run <24 fichiers listés ci-dessous>
+# Commit de référence: 3a6fc8dadd68cf540dda286276c75895f2541b92 (snapshot git archive)
+  src/services/__tests__/employeeAttendanceRlsSql.test.js
+  src/services/__tests__/ficheHoraireLectureSql.test.js
+  src/services/__tests__/gardeAnciennesEcrituresHoraires.test.js
+  src/services/__tests__/gardeDateEffetValeurSql.test.js
+  src/services/__tests__/gardeNuitAttribution.test.js
+  src/services/__tests__/gardeNuitEtGardefous.test.js
+  src/services/__tests__/gardesEcriturePauses.test.js
+  src/services/__tests__/horairesAffecterFondation.test.js
+  src/services/__tests__/horairesGardeInsertionPassee.test.js
+  src/services/__tests__/horairesIncompletsRefus.test.js
+  src/services/__tests__/horairesMigrationsEnsemble.test.js
+  src/services/__tests__/horairesVersions.test.js
+  src/services/__tests__/horairesVersionsFondation.test.js
+  src/services/__tests__/horairesVersionsLectureSql.test.js
+  src/services/__tests__/installationSessionSemaine.test.js
+  src/services/__tests__/modePauseEntrepriseSql.test.js
+  src/services/__tests__/moteurSemaineBranchee.test.js
+  src/services/__tests__/observationHorairesSql.test.js
+  src/services/__tests__/pauseAncienneLectureStricte.test.js
+  src/services/__tests__/pausesDepointageLoading.test.jsx
+  src/services/__tests__/photographieAdminGardeSql.test.js
+  src/services/__tests__/photographiePointagesPausesSql.test.js
+  src/services/__tests__/revocationBorneCoupePointage.test.js
+  src/services/__tests__/revocationPausesAnon.test.js
+# Sortie:
+
+ RUN  v4.1.11 /tmp/ref
+
+ ✓ src/services/__tests__/photographieAdminGardeSql.test.js (6 tests) 12041ms
+     ✓ ne donne aucun droit client et conserve la sécurité du propriétaire  2649ms
+     ✓ ne laisse passer aucune identité ou autorisation partielle  1738ms
+     ✓ regroupe données et versions de planning pour simulation, avec droit paie explicite  1708ms
+     ✓ observe les seuils propres et globaux et seulement les versions pays au plus tard à la fin  2067ms
+     ✓ refuse un fuseau absent, une trop grande période et les personnes étrangères  1854ms
+     ✓ refuse les données étrangères et conserve les pauses quand le propriétaire peut lire la table  2023ms
+ ✓ src/services/__tests__/installationSessionSemaine.test.js (5 tests) 10343ms
+     ✓ conserve le SQL complet installé comme migration rejouable  2691ms
+     ✓ installe le moteur derrière les enveloppes gardées sans activer les anciennes protections  1948ms
+     ✓ reprend une installation interrompue sans activer les pilotes ou leurs autres modules  1933ms
+     ✓ installe le même assemblage en une commande SQL dynamique atomique  1832ms
+     ✓ en cas d’erreur, annule toute installation et conserve les enveloppes initiales verrouillées  1937ms
+ ✓ src/services/__tests__/photographiePointagesPausesSql.test.js (5 tests) 10056ms
+     ✓ inclut les pauses chevauchant la fenêtre, même si leur jour civil est étranger, sans exposer les colonnes internes  2587ms
+     ✓ reste inaccessible aux rôles clients  1767ms
+     ✓ refuse tout périmètre invalide, étranger, dupliqué ou trop large  1700ms
+     ✓ refuse une ligne inter-entreprises au lieu de la masquer  1793ms
+     ✓ refuse une réponse trop volumineuse plutôt que la tronquer  2207ms
+ ✓ src/services/__tests__/horairesAffecterFondation.test.js (8 tests) 3107ms
+ ✓ src/services/__tests__/horairesGardeInsertionPassee.test.js (5 tests) 3031ms
+ ✓ src/services/__tests__/horairesMigrationsEnsemble.test.js (6 tests) 3297ms
+ ✓ src/services/__tests__/gardeDateEffetValeurSql.test.js (15 tests) 2966ms
+ ✓ src/services/__tests__/horairesVersionsLectureSql.test.js (7 tests) 2841ms
+ ✓ src/services/__tests__/pauseAncienneLectureStricte.test.js (8 tests) 2603ms
+ ✓ src/services/__tests__/horairesVersionsFondation.test.js (8 tests) 2701ms
+ ✓ src/services/__tests__/modePauseEntrepriseSql.test.js (10 tests) 2616ms
+ ✓ src/services/__tests__/employeeAttendanceRlsSql.test.js (3 tests) 2638ms
+ ✓ src/services/__tests__/observationHorairesSql.test.js (5 tests) 2656ms
+ ✓ src/services/__tests__/gardeAnciennesEcrituresHoraires.test.js (4 tests) 2813ms
+ ✓ src/services/__tests__/ficheHoraireLectureSql.test.js (7 tests) 2670ms
+ ✓ src/services/__tests__/pausesDepointageLoading.test.jsx (7 tests) 126ms
+ ✓ src/services/__tests__/gardeNuitEtGardefous.test.js (20 tests) 30ms
+ ✓ src/services/__tests__/horairesIncompletsRefus.test.js (10 tests) 50ms
+ ✓ src/services/__tests__/moteurSemaineBranchee.test.js (8 tests) 25ms
+ ✓ src/services/__tests__/gardeNuitAttribution.test.js (6 tests) 34ms
+ ✓ src/services/__tests__/horairesVersions.test.js (8 tests) 14ms
+ ✓ src/services/__tests__/gardesEcriturePauses.test.js (22 tests) 10ms
+ ✓ src/services/__tests__/revocationBorneCoupePointage.test.js (8 tests) 9ms
+ ✓ src/services/__tests__/revocationPausesAnon.test.js (10 tests) 9ms
+
+ Test Files  24 passed (24)
+      Tests  201 passed (201)
+   Start at  01:39:20
+   Duration  72.02s (transform 634ms, setup 0ms, import 1.71s, tests 66.68s, environment 490ms)
+

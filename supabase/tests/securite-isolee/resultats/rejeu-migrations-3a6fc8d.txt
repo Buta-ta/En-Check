@@ -1,0 +1,140 @@
+== État AVANT bootstrap (cluster neuf) ==
+  tables public      : 0
+  fonctions public   : 0
+  schémas utilisateur: public
+  extensions         : plpgsql
+bootstrap: ok
+== État APRÈS bootstrap ==
+  tables public      : 0
+  fonctions public   : 0
+  schémas utilisateur: auth, extensions, public, storage
+  extensions         : plpgsql
+KO 20261012000001_radar_foundation.sql :: psql:/tmp/ref/supabase/migrations/20261012000001_radar_foundation.sql:12: ERROR:  extension "pg_cron" is not available
+KO 20261014000001_email_delivery_monitor.sql :: psql:/tmp/ref/supabase/migrations/20261014000001_email_delivery_monitor.sql:25: ERROR:  relation "public.enterprises" does not exist
+KO 20261015000002_correctif_probleme2_rebonds_qr_et_oublis_sortie.sql :: psql:/tmp/ref/supabase/migrations/20261015000002_correctif_probleme2_rebonds_qr_et_oublis_sortie.sql:322: ERROR:  relation "public.attendances" does not exist
+KO 20261016000001_fondations_auto_close_structure.sql :: psql:/tmp/ref/supabase/migrations/20261016000001_fondations_auto_close_structure.sql:57: ERROR:  relation "public.attendances" does not exist
+KO 20261016000002_garde_nuit_garde_fous_double_lecture.sql :: psql:/tmp/ref/supabase/migrations/20261016000002_garde_nuit_garde_fous_double_lecture.sql:38: ERROR:  relation "public.encheck_reglages_pointage" does not exist
+KO 20261016000003_retards_source_unique_et_recalibrage_alertes.sql :: psql:/tmp/ref/supabase/migrations/20261016000003_retards_source_unique_et_recalibrage_alertes.sql:79: ERROR:  Préflight : fonctions introuvables (encheck_alerte_journaliser, encheck_alertes_purger, e
+KO 20261016000004_pauses_intelligentes.sql :: psql:/tmp/ref/supabase/migrations/20261016000004_pauses_intelligentes.sql:65: ERROR:  Préflight : fonctions introuvables (encheck_alertes_scan, encheck_colonne_existe, encheck_duree_circulaire, enche
+KO 20261016000005_sorties_presumees_toujours_statuables.sql :: psql:/tmp/ref/supabase/migrations/20261016000005_sorties_presumees_toujours_statuables.sql:59: ERROR:  Préflight : fonctions introuvables (encheck_est_admin_de, encheck_auteur_actuel, encheck_estimat
+KO 20261017000006_methode_estimation.sql :: psql:/tmp/ref/supabase/migrations/20261017000006_methode_estimation.sql:57: ERROR:  Préflight : table attendances absente. Rien appliqué.
+KO 20261017000007_analyse_cohorte_ombre.sql :: psql:/tmp/ref/supabase/migrations/20261017000007_analyse_cohorte_ombre.sql:24: ERROR:  Préflight : fonctions absentes : encheck_seuil, encheck_est_admin_de
+KO 20261017000008_propositions_contextuelles.sql :: psql:/tmp/ref/supabase/migrations/20261017000008_propositions_contextuelles.sql:23: ERROR:  Préflight : fonctions absentes : encheck_analyser_pointage, encheck_grille_au_jour, encheck_heure_de_fin_pr
+KO 20261019000001_quota_test_ia.sql :: psql:/tmp/ref/supabase/migrations/20261019000001_quota_test_ia.sql:14: ERROR:  Préflight : table admins absente
+KO 20261019000002_quota_assistant_explications.sql :: psql:/tmp/ref/supabase/migrations/20261019000002_quota_assistant_explications.sql:12: ERROR:  Préflight : admins absente
+KO 20261021000001_pauses_decisions_reversibles.sql :: psql:/tmp/ref/supabase/migrations/20261021000001_pauses_decisions_reversibles.sql:56: ERROR:  Préflight : table public.encheck_pauses absente — exécutez d'abord 20261016000004. Rien n'a été appl
+KO 20261021000002_pauses_jamais_supprimees_et_restaurees.sql :: psql:/tmp/ref/supabase/migrations/20261021000002_pauses_jamais_supprimees_et_restaurees.sql:251: ERROR:  relation "public.encheck_pauses" does not exist
+KO 20261021000004_absence_motifs_personnalisables.sql :: psql:/tmp/ref/supabase/migrations/20261021000004_absence_motifs_personnalisables.sql:31: ERROR:  relation "public.enterprises" does not exist
+KO 20261022000001_absence_lien_demande.sql :: psql:/tmp/ref/supabase/migrations/20261022000001_absence_lien_demande.sql:12: ERROR:  relation "public.absences" does not exist
+KO 20261024000001_admin_account_workspace.sql :: psql:/tmp/ref/supabase/migrations/20261024000001_admin_account_workspace.sql:14: ERROR:  relation "public.admins" does not exist
+KO 20261024000002_admin_account_password.sql :: psql:/tmp/ref/supabase/migrations/20261024000002_admin_account_password.sql:36: ERROR:  relation "public.admins" does not exist
+KO 20261025000001_admin_security_workspace.sql :: psql:/tmp/ref/supabase/migrations/20261025000001_admin_security_workspace.sql:4: ERROR:  relation "public.admins" does not exist
+KO 20261025000002_admin_invitations_audit.sql :: psql:/tmp/ref/supabase/migrations/20261025000002_admin_invitations_audit.sql:8: ERROR:  relation "public.enterprises" does not exist
+KO 20261025000003_admin_lifecycle.sql :: psql:/tmp/ref/supabase/migrations/20261025000003_admin_lifecycle.sql:53: ERROR:  type "public.admins" does not exist
+KO 20261025000004_admin_temporary_password.sql :: psql:/tmp/ref/supabase/migrations/20261025000004_admin_temporary_password.sql:11: ERROR:  relation "public.admins" does not exist
+KO 20261025000005_admin_mfa_recovery.sql :: psql:/tmp/ref/supabase/migrations/20261025000005_admin_mfa_recovery.sql:26: ERROR:  type "public.admins" does not exist
+KO 20261025000006_admin_session_alerts.sql :: psql:/tmp/ref/supabase/migrations/20261025000006_admin_session_alerts.sql:20: ERROR:  type "auth.sessions" does not exist
+KO 20261025000007_admin_retirement.sql :: psql:/tmp/ref/supabase/migrations/20261025000007_admin_retirement.sql:15: ERROR:  relation "public.admins" does not exist
+KO 20261025000008_admin_auth_internal_creation_private.sql :: psql:/tmp/ref/supabase/migrations/20261025000008_admin_auth_internal_creation_private.sql:3: ERROR:  function public.encheck_auth_creer_compte(text, text, text, text, text, uuid) does not exist
+KO 20261025000009_admin_identity_channels.sql :: psql:/tmp/ref/supabase/migrations/20261025000009_admin_identity_channels.sql:6: ERROR:  relation "public.admins" does not exist
+KO 20261025000010_admin_custom_permissions.sql :: psql:/tmp/ref/supabase/migrations/20261025000010_admin_custom_permissions.sql:11: ERROR:  relation "public.admins" does not exist
+KO 20261025000011_employees_public_invoker.sql :: psql:/tmp/ref/supabase/migrations/20261025000011_employees_public_invoker.sql:3: ERROR:  relation "public.employees_public" does not exist
+KO 20261025000012_admin_identity_helper_private.sql :: psql:/tmp/ref/supabase/migrations/20261025000012_admin_identity_helper_private.sql:3: ERROR:  function public.encheck_assurer_identite(uuid, text) does not exist
+KO 20261025000014_employee_lookup_invoker.sql :: psql:/tmp/ref/supabase/migrations/20261025000014_employee_lookup_invoker.sql:3: ERROR:  function public.encheck_employe_par_id(uuid) does not exist
+KO 20261025000015_pointage_profile_catalog.sql :: psql:/tmp/ref/supabase/migrations/20261025000015_pointage_profile_catalog.sql:3: ERROR:  function public.encheck_session_ouvrir(uuid, uuid, text) does not exist
+KO 20261026000016_pointage_bornes_biometrics.sql :: psql:/tmp/ref/supabase/migrations/20261026000016_pointage_bornes_biometrics.sql:6: ERROR:  relation "public.enterprises" does not exist
+KO 20261026000018_admin_mfa_core.sql :: psql:/tmp/ref/supabase/migrations/20261026000018_admin_mfa_core.sql:43: ERROR:  relation "public.admins" does not exist
+KO 20261026000018_paiement_bulletins.sql :: psql:/tmp/ref/supabase/migrations/20261026000018_paiement_bulletins.sql:28: ERROR:  relation "public.employee_payslips" does not exist
+KO 20261026000019_admin_mfa_obligation.sql :: psql:/tmp/ref/supabase/migrations/20261026000019_admin_mfa_obligation.sql:5: ERROR:  relation "public.admins" does not exist
+KO 20261026000020_admin_mfa_recovery_v2.sql :: psql:/tmp/ref/supabase/migrations/20261026000020_admin_mfa_recovery_v2.sql:19: ERROR:  relation "public.admins" does not exist
+KO 20261105000001_seuils_pause_temps_travail.sql :: psql:/tmp/ref/supabase/migrations/20261105000001_seuils_pause_temps_travail.sql:35: ERROR:  relation "public.encheck_reglages_pointage" does not exist
+KO 20261122000001_depassement_pause_trois_signaux.sql :: psql:/tmp/ref/supabase/migrations/20261122000001_depassement_pause_trois_signaux.sql:35: ERROR:  relation "public.encheck_pauses" does not exist
+KO 20261122000002_teinte_horaire_collaborateur.sql :: psql:/tmp/ref/supabase/migrations/20261122000002_teinte_horaire_collaborateur.sql:31: ERROR:  relation "public.employee_schedules" does not exist
+KO 20261122000004_teinte_case_par_case.sql :: psql:/tmp/ref/supabase/migrations/20261122000004_teinte_case_par_case.sql:41: ERROR:  relation "public.employee_schedules" does not exist
+KO 20261123000001_contrat_serveur_app_pointage.sql :: psql:/tmp/ref/supabase/migrations/20261123000001_contrat_serveur_app_pointage.sql:26: ERROR:  relation "public.encheck_pauses" does not exist
+KO 20261123000002_encheck_regles_temps_travail.sql :: psql:/tmp/ref/supabase/migrations/20261123000002_encheck_regles_temps_travail.sql:81: ERROR:  function public.admin_has_access_to_enterprise(uuid) does not exist
+KO 20261124000001_informations_regle.sql :: psql:/tmp/ref/supabase/migrations/20261124000001_informations_regle.sql:71: ERROR:  function public.admin_has_access_to_enterprise(uuid) does not exist
+KO 20261124000003_information_consultation.sql :: psql:/tmp/ref/supabase/migrations/20261124000003_information_consultation.sql:52: ERROR:  relation "public.employees" does not exist
+KO 20261124000004_bornes_charge_reglables.sql :: psql:/tmp/ref/supabase/migrations/20261124000004_bornes_charge_reglables.sql:30: ERROR:  relation "public.encheck_reglages_pointage" does not exist
+KO 20261125000001_ma_pause_ouvrir_et_bandeau.sql :: psql:/tmp/ref/supabase/migrations/20261125000001_ma_pause_ouvrir_et_bandeau.sql:96: ERROR:  relation "public.encheck_pauses" does not exist
+KO 20261127000002_employee_profile_history.sql :: psql:/tmp/ref/supabase/migrations/20261127000002_employee_profile_history.sql:19: ERROR:  La table public.employees est absente.
+KO 20261127000003_employee_reporting_hierarchy.sql :: psql:/tmp/ref/supabase/migrations/20261127000003_employee_reporting_hierarchy.sql:8: ERROR:  relation "public.employees" does not exist
+KO 20261127000004_employee_org_rls_action_scopes.sql :: psql:/tmp/ref/supabase/migrations/20261127000004_employee_org_rls_action_scopes.sql:104: ERROR:  relation "public.employee_reporting_lines" does not exist
+KO 20261127000005_employee_org_custom_role_rls.sql :: psql:/tmp/ref/supabase/migrations/20261127000005_employee_org_custom_role_rls.sql:181: ERROR:  relation "public.employee_reporting_lines" does not exist
+KO 20261128000001_filet_sortie_ferme_pause.sql :: psql:/tmp/ref/supabase/migrations/20261128000001_filet_sortie_ferme_pause.sql:112: ERROR:  relation "public.attendances" does not exist
+KO 20261129000001_revocation_pauses_anon.sql :: psql:/tmp/ref/supabase/migrations/20261129000001_revocation_pauses_anon.sql:71: ERROR:  function public.encheck_pauses_en_cours(uuid) does not exist
+KO 20261130000001_annonce_titre.sql :: psql:/tmp/ref/supabase/migrations/20261130000001_annonce_titre.sql:45: ERROR:  relation "public.annonces_accueil" does not exist
+KO 20261201000001_employee_lecture_pointages.sql :: psql:/tmp/ref/supabase/migrations/20261201000001_employee_lecture_pointages.sql:15: ERROR:  relation "public.attendances" does not exist
+KO 20261201000001_libelles_navigation.sql :: psql:/tmp/ref/supabase/migrations/20261201000001_libelles_navigation.sql:59: ERROR:  relation "public.enterprises" does not exist
+KO 20261202000001_employee_parametres_conges.sql :: psql:/tmp/ref/supabase/migrations/20261202000001_employee_parametres_conges.sql:24: ERROR:  function public.get_current_employee() does not exist
+KO 20261203000001_informations_revoquer_anon.sql :: psql:/tmp/ref/supabase/migrations/20261203000001_informations_revoquer_anon.sql:4: ERROR:  function public.encheck_employe_courant() does not exist
+KO 20261205000001_overtime_settings_acces_ferme.sql :: psql:/tmp/ref/supabase/migrations/20261205000001_overtime_settings_acces_ferme.sql:87: ERROR:  relation "public.overtime_settings" does not exist
+KO 20261205000003_lecture_anonyme_trois_tables.sql :: psql:/tmp/ref/supabase/migrations/20261205000003_lecture_anonyme_trois_tables.sql:103: ERROR:  relation "public.work_schedules" does not exist
+KO 20261205000004_anon_ferme_ecritures_et_donnees_personnelles.sql :: psql:/tmp/ref/supabase/migrations/20261205000004_anon_ferme_ecritures_et_donnees_personnelles.sql:166: ERROR:  RPC publiques cassées (0 / 5)
+KO 20261205000005_sauvegarde_automatique.sql :: psql:/tmp/ref/supabase/migrations/20261205000005_sauvegarde_automatique.sql:313: ERROR:  schema "cron" does not exist
+KO 20261205000007_abonnements_rendre_acces.sql :: psql:/tmp/ref/supabase/migrations/20261205000007_abonnements_rendre_acces.sql:38: ERROR:  relation "public.abonnements" does not exist
+KO 20261205000010_overtime_settings_creation.sql :: psql:/tmp/ref/supabase/migrations/20261205000010_overtime_settings_creation.sql:187: ERROR:  admin_has_access_to_enterprise est absente : impossible de cloisonner overtime_settings par entreprise. Cr�
+KO 20261206000001_pays_code_bj_deux_lettres.sql :: psql:/tmp/ref/supabase/migrations/20261206000001_pays_code_bj_deux_lettres.sql:64: ERROR:  relation "public.countries_payroll_config" does not exist
+KO 20261206000002_pays_22_deux_lettres.sql :: psql:/tmp/ref/supabase/migrations/20261206000002_pays_22_deux_lettres.sql:60: ERROR:  relation "public.countries_payroll_config" does not exist
+KO 20261206000003_modele_pays_automatique.sql :: psql:/tmp/ref/supabase/migrations/20261206000003_modele_pays_automatique.sql:191: ERROR:  relation "public.enterprises" does not exist
+KO 20261206000004_modele_pays_origine_et_changement.sql :: psql:/tmp/ref/supabase/migrations/20261206000004_modele_pays_origine_et_changement.sql:44: ERROR:  relation "public.enterprise_payroll_contributions" does not exist
+KO 20261206100116_abonnements_super_admin.sql :: psql:/tmp/ref/supabase/migrations/20261206100116_abonnements_super_admin.sql:8: ERROR:  relation "public.abonnements" does not exist
+KO 20261207000001_simulateur_paie_regles_et_amo.sql :: psql:/tmp/ref/supabase/migrations/20261207000001_simulateur_paie_regles_et_amo.sql:30: ERROR:  relation "public.payroll_settings" does not exist
+KO 20261207144159_suppression_historique_push.sql :: psql:/tmp/ref/supabase/migrations/20261207144159_suppression_historique_push.sql:11: ERROR:  push_logs doit être protégée par RLS
+KO 20261207144322_suspension_suppression_push_deploiement.sql :: psql:/tmp/ref/supabase/migrations/20261207144322_suspension_suppression_push_deploiement.sql:3: ERROR:  relation "public.push_logs" does not exist
+KO 20261207144429_suppression_push_role_rls.sql :: psql:/tmp/ref/supabase/migrations/20261207144429_suppression_push_role_rls.sql:15: ERROR:  relation "public.push_logs" does not exist
+KO 20261207184829_resume_quotidien_parametres.sql :: psql:/tmp/ref/supabase/migrations/20261207184829_resume_quotidien_parametres.sql:8: ERROR:  relation "public.enterprises" does not exist
+KO 20261207184841_adresse_resume.sql :: psql:/tmp/ref/supabase/migrations/20261207184841_adresse_resume.sql:12: ERROR:  relation "public.employees" does not exist
+KO 20261207213746_resume_quotidien_file.sql :: psql:/tmp/ref/supabase/migrations/20261207213746_resume_quotidien_file.sql:15: ERROR:  relation "public.enterprises" does not exist
+KO 20261207213802_resume_quotidien_capacite.sql :: psql:/tmp/ref/supabase/migrations/20261207213802_resume_quotidien_capacite.sql:5: ERROR:  relation "public.encheck_resume_quotidien_file" does not exist
+KO 20261207214121_resume_quotidien_planification.sql :: psql:/tmp/ref/supabase/migrations/20261207214121_resume_quotidien_planification.sql:22: ERROR:  schema "cron" does not exist
+KO 20261208000001_amo_vue_salarie.sql :: psql:/tmp/ref/supabase/migrations/20261208000001_amo_vue_salarie.sql:63: ERROR:  get_current_employee() est absente : la vue salarié de l'AMO ne peut pas déduire l'identité de la session. Migration
+KO 20261208000002_borne_lien_appareil_et_revocation.sql :: psql:/tmp/ref/supabase/migrations/20261208000002_borne_lien_appareil_et_revocation.sql:61: ERROR:  relation "public.pointage_bornes" does not exist
+KO 20261208000003_borne_lien_montre_et_delie.sql :: psql:/tmp/ref/supabase/migrations/20261208000003_borne_lien_montre_et_delie.sql:122: ERROR:  function public.encheck_borne_lier_appareil(uuid, text, text) does not exist
+KO 20261208000005_borne_par_reseau.sql :: psql:/tmp/ref/supabase/migrations/20261208000005_borne_par_reseau.sql:49: ERROR:  relation "public.pointage_bornes" does not exist
+KO 20261209000001_borne_supprimee_reste_revoquee.sql :: psql:/tmp/ref/supabase/migrations/20261209000001_borne_supprimee_reste_revoquee.sql:37: ERROR:  relation "public.enterprises" does not exist
+KO 20261209000002_lier_une_seule_version.sql :: psql:/tmp/ref/supabase/migrations/20261209000002_lier_une_seule_version.sql:180: ERROR:  function public.encheck_borne_revoquee_pour(text) does not exist
+KO 20261209120000_origine_regle_pays_surcharge_personnalisee.sql :: psql:/tmp/ref/supabase/migrations/20261209120000_origine_regle_pays_surcharge_personnalisee.sql:57: ERROR:  relation "public.enterprise_payroll_contributions" does not exist
+KO 20261209140000_regles_paie_versionnees.sql :: psql:/tmp/ref/supabase/migrations/20261209140000_regles_paie_versionnees.sql:158: ERROR:  relation "public.countries_payroll_config" does not exist
+KO 20261209160000_groupe_entites_societe_par_pays.sql :: psql:/tmp/ref/supabase/migrations/20261209160000_groupe_entites_societe_par_pays.sql:71: ERROR:  relation "public.enterprises" does not exist
+KO 20261210090000_fermer_groupes_et_versions_pays.sql :: psql:/tmp/ref/supabase/migrations/20261210090000_fermer_groupes_et_versions_pays.sql:82: ERROR:  relation "public.enterprises" does not exist
+KO 20261210095000_groupe_ecriture.sql :: psql:/tmp/ref/supabase/migrations/20261210095000_groupe_ecriture.sql:239: ERROR:  relation "public.enterprises" does not exist
+KO 20261211090000_rectification_bulletins.sql :: psql:/tmp/ref/supabase/migrations/20261211090000_rectification_bulletins.sql:66: ERROR:  relation "public.employee_payslips" does not exist
+KO 20261211100000_prise_en_charge_employeur.sql :: psql:/tmp/ref/supabase/migrations/20261211100000_prise_en_charge_employeur.sql:25: ERROR:  relation "public.employee_payslips" does not exist
+KO 20261211200000_fermer_sauvegardes_rls.sql :: psql:/tmp/ref/supabase/migrations/20261211200000_fermer_sauvegardes_rls.sql:64: ERROR:  relation "public.encheck_sauvegarde_modele_ennous" does not exist
+KO 20261212000002_documents_private_access.sql :: psql:/tmp/ref/supabase/migrations/20261212000002_documents_private_access.sql:9: ERROR:  relation "public.task_attachments" does not exist
+KO 20261212000003_employee_hr_document_vault.sql :: psql:/tmp/ref/supabase/migrations/20261212000003_employee_hr_document_vault.sql:19: ERROR:  relation "public.enterprises" does not exist
+KO 20261212090000_pays_obligatoire_entreprise.sql :: psql:/tmp/ref/supabase/migrations/20261212090000_pays_obligatoire_entreprise.sql:64: ERROR:  relation "public.enterprises" does not exist
+KO 20261212100000_organigramme_departements_et_ordre.sql :: psql:/tmp/ref/supabase/migrations/20261212100000_organigramme_departements_et_ordre.sql:26: ERROR:  relation "public.employees" does not exist
+KO 20261212100926_employee_hr_vault_folders_bulk_and_legal_metadata.sql :: psql:/tmp/ref/supabase/migrations/20261212100926_employee_hr_vault_folders_bulk_and_legal_metadata.sql:21: ERROR:  relation "public.enterprises" does not exist
+KO 20261213090000_plafond_journalier_entreprise.sql :: psql:/tmp/ref/supabase/migrations/20261213090000_plafond_journalier_entreprise.sql:33: ERROR:  relation "public.overtime_settings" does not exist
+KO 20261213090000_registres_obligatoires_benin.sql :: psql:/tmp/ref/supabase/migrations/20261213090000_registres_obligatoires_benin.sql:48: ERROR:  relation "public.enterprises" does not exist
+KO 20261213100000_organigramme_titre_personnalise.sql :: psql:/tmp/ref/supabase/migrations/20261213100000_organigramme_titre_personnalise.sql:28: ERROR:  relation "public.employees" does not exist
+KO 20261214090000_policy_fonctions_executables.sql :: psql:/tmp/ref/supabase/migrations/20261214090000_policy_fonctions_executables.sql:38: ERROR:  function public.encheck_custom_has_permission(text, text, uuid) does not exist
+KO 20261214091000_paiement_bulletins_colonnes.sql :: psql:/tmp/ref/supabase/migrations/20261214091000_paiement_bulletins_colonnes.sql:43: ERROR:  relation "public.employee_payslips" does not exist
+KO 20261215090000_employee_profile_correction_requests.sql :: psql:/tmp/ref/supabase/migrations/20261215090000_employee_profile_correction_requests.sql:20: ERROR:  relation "public.employees" does not exist
+KO 20261215090000_socle_juridique_versionne.sql :: psql:/tmp/ref/supabase/migrations/20261215090000_socle_juridique_versionne.sql:203: ERROR:  function public.encheck_est_super_admin() does not exist
+KO 20261215133432_fiche_rh_confidentielle.sql :: psql:/tmp/ref/supabase/migrations/20261215133432_fiche_rh_confidentielle.sql:9: ERROR:  relation "public.employees" does not exist
+KO 20261215145916_fiche_rh_acces_et_protection.sql :: psql:/tmp/ref/supabase/migrations/20261215145916_fiche_rh_acces_et_protection.sql:11: ERROR:  function public.current_admin_id() does not exist
+KO 20261215234304_fiche_planning_modales.sql :: psql:/tmp/ref/supabase/migrations/20261215234304_fiche_planning_modales.sql:12: ERROR:  function public.current_admin_id() does not exist
+KO 20261216090000_enterprise_hr_vault.sql :: psql:/tmp/ref/supabase/migrations/20261216090000_enterprise_hr_vault.sql:6: ERROR:  relation "public.employee_hr_documents" does not exist
+KO 20261216090000_essai_contrat_colonnes.sql :: psql:/tmp/ref/supabase/migrations/20261216090000_essai_contrat_colonnes.sql:35: ERROR:  relation "public.employees" does not exist
+KO 20261217090000_socle_lecture_entreprise.sql :: psql:/tmp/ref/supabase/migrations/20261217090000_socle_lecture_entreprise.sql:75: ERROR:  function public.encheck_est_super_admin() does not exist
+KO 20261217100000_taux_heures_complementaires.sql :: psql:/tmp/ref/supabase/migrations/20261217100000_taux_heures_complementaires.sql:101: ERROR:  relation "public.enterprises" does not exist
+KO 20261217170550_mode_pause_entreprise_pointage.sql :: psql:/tmp/ref/supabase/migrations/20261217170550_mode_pause_entreprise_pointage.sql:9: ERROR:  relation "public.enterprises" does not exist
+KO 20261217171338_mode_pause_retrait_sans_repli.sql :: psql:/tmp/ref/supabase/migrations/20261217171338_mode_pause_retrait_sans_repli.sql:6: ERROR:  relation "public.encheck_mode_pause_entreprise" does not exist
+KO 20261217212049_installation_moteur_session_verrouille.sql :: psql:/tmp/ref/supabase/migrations/20261217212049_installation_moteur_session_verrouille.sql:483: ERROR:  relation "public.employee_schedules" does not exist
+KO 20261218000001_radar_sept_detecteurs.sql :: psql:/tmp/ref/supabase/migrations/20261218000001_radar_sept_detecteurs.sql:222: ERROR:  type "public.radar_signals" does not exist
+KO 20261218000002_marche5_article_facultatif_et_origine.sql :: psql:/tmp/ref/supabase/migrations/20261218000002_marche5_article_facultatif_et_origine.sql:50: ERROR:  relation "public.encheck_taux_heures_complementaires" does not exist
+KO 20261218000003_changement_fondement.sql :: psql:/tmp/ref/supabase/migrations/20261218000003_changement_fondement.sql:120: ERROR:  relation "public.enterprises" does not exist
+KO 20261219000001_notification_entreprise.sql :: psql:/tmp/ref/supabase/migrations/20261219000001_notification_entreprise.sql:88: ERROR:  relation "public.enterprises" does not exist
+KO 20261219100000_champs_legaux_benin_employes.sql :: psql:/tmp/ref/supabase/migrations/20261219100000_champs_legaux_benin_employes.sql:38: ERROR:  relation "public.employees" does not exist
+KO 20261219110000_champs_legaux_entreprise.sql :: psql:/tmp/ref/supabase/migrations/20261219110000_champs_legaux_entreprise.sql:40: ERROR:  relation "public.enterprises" does not exist
+KO 20261219120000_enterprise_photo_url.sql :: psql:/tmp/ref/supabase/migrations/20261219120000_enterprise_photo_url.sql:3: ERROR:  relation "enterprises" does not exist
+KO 20261219130000_feries_benin_lunaires_2026.sql :: psql:/tmp/ref/supabase/migrations/20261219130000_feries_benin_lunaires_2026.sql:22: ERROR:  relation "public.public_holidays" does not exist
+== État APRÈS migrations ==
+  tables public      : 11
+  fonctions public   : 56
+  schémas utilisateur: auth, extensions, public, storage
+  extensions         : plpgsql
+migrations: 156 | réussies: 33 | en échec: 123

@@ -20,7 +20,7 @@ Le dossier bin de PostgreSQL peut venir du paquet Python `pgserver`.
 
 ## Résultat constaté (3a6fc8d)
 
-- Rejeu PostgreSQL : **156 migrations, 33 réussies, 123 en échec** (`resultats/rejeu-migrations-3a6fc8d.log`).
+- Rejeu PostgreSQL : **156 migrations, 33 réussies, 123 en échec** (`resultats/rejeu-migrations-3a6fc8d.txt`).
   Cause principale : tables de base absentes du dépôt (`enterprises`, `employees`,
   `payroll_settings`, `attendances`…) et extension Supabase `pg_cron` absente.
 - PGlite : **24 fichiers, 201 tests réussis** (`resultats/pglite-ciblés.txt`).
