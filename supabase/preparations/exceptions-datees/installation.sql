@@ -46,7 +46,7 @@ begin
     'du', p_du, 'au', p_au, 'complet', true,
     'jours', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'date', d.jour,
+        'date', d.jour::date,
         'statut', case when e.date_travail is null then 'absent' else 'present' end,
         'revision', coalesce(e.revision, 0),
         'exception', case when e.date_travail is null then null else
