@@ -75,6 +75,7 @@ import { appliquerRecalcul } from '../services/recalculPays'
 import { rectifierBulletin } from '../services/rectificationBulletins'
 import BlocAccesRefuse from '../components/BlocAccesRefuse'
 import FeatureService, { FEATURES } from '../services/featureService'
+import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { Settings, Save, X, Lock, Info } from 'lucide-react'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
@@ -602,7 +603,7 @@ export default function HeuresSupplementaires() {
 
       let employeesQuery = supabase
         .from('employees')
-        .select('*, enterprises(name)')
+        .select('*, enterprises!employees_enterprise_id_fkey(name, module_planning, module_heures_supplementaires)')
         .eq('is_active', true)
         .order('id')
 
@@ -667,7 +668,12 @@ export default function HeuresSupplementaires() {
               ),
             ]
 
-      const allSchedules = await FeatureService.loadSchedules(enterpriseIds)
+      // Une erreur ou une réponse tronquée ne prouvent pas l'absence d'horaire.
+      // Une erreur de lecture détectée rend les résultats et l'export indisponibles.
+      const allSchedules = await FeatureService.loadSchedules(enterpriseIds, {
+        strict: true,
+        verifierComplet: true,
+      })
 
       // Resolve settings per company; never apply one company's rates to another.
       const settingsByEnterprise = new Map()
@@ -709,6 +715,21 @@ export default function HeuresSupplementaires() {
         employeeScheduleMap.set(es.employee_id, es)
       })
 
+      // Tant que le moteur légal n'intègre pas les exceptions datées, ne pas
+      // calculer ni exporter des heures sup depuis l'affectation récurrente.
+      const exceptionsParEmploye = new Map()
+      const personnesHorairesDatees = (employees || []).filter((e) => e?.enterprises?.module_planning === true && e?.enterprises?.module_heures_supplementaires !== false && e?.enterprise_id)
+      if (personnesHorairesDatees.length && dates.length) {
+        const lectureExceptions = await chargerExceptionsHoraireDatees(supabase, personnesHorairesDatees, dates[0], dates[dates.length - 1])
+        const lignes = Object.values(lectureExceptions.parEmploye || {})
+        if (lignes.some((p) => p.statut !== 'disponible')) {
+          throw new Error('Exceptions horaires indisponibles ou incomplètes. Aucun calcul ni export ne peut être confirmé.')
+        }
+        Object.entries(lectureExceptions.parEmploye || {}).forEach(([employeeId, lecture]) => {
+          exceptionsParEmploye.set(employeeId, lecture.jours || {})
+        })
+      }
+
       /*  🚧 ROUND 185 — LE PLAFOND JOURNALIER VIENT DU PAYS (art. 146).
           ⚠️ Le calcul appliquait un seuil de 8 h qu'AUCUN texte béninois ne
              prévoit, et facturait « 8 h 52 d'heures sup » une journée de
@@ -746,9 +767,12 @@ export default function HeuresSupplementaires() {
                 loadedHolidayMap.get(`${employee.enterprise_id}:${dateStr}`) ||
                 null
 
+              const planningEmploye = employeeScheduleMap.get(employee.id) || null
+              const exceptionJour = exceptionsParEmploye.get(employee.id)?.[dateStr]
+              const planningDate = appliquerExceptionHoraireAuPlanning(planningEmploye, exceptionJour, dateStr)
               const overtime = FeatureService.calculateOvertimeForEmployeeDay({
                 totalWorkedSeconds: totalSecondes,
-                employeeSchedule: employeeScheduleMap.get(employee.id) || null,
+                employeeSchedule: planningDate,
                 enterpriseId: employee.enterprise_id,
                 dateStr,
                 allSchedules,
@@ -791,7 +815,7 @@ export default function HeuresSupplementaires() {
       console.error('Erreur chargement heures sup:', error)
       if (request === requestId.current)
         setLoadError(
-          'Impossible de charger les pointages. Réessayez pour obtenir des résultats fiables.',
+          'Impossible de charger les données nécessaires. Réessayez pour obtenir des résultats fiables.',
         )
     }
     if (request === requestId.current) setLoading(false)

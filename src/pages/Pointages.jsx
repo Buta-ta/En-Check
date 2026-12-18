@@ -57,6 +57,7 @@ import ImporterPointages from '../components/ImporterPointages'
 // c'est elle que lit la suppression de photo juste en dessous).
 import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
+import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
 import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
@@ -1084,14 +1085,30 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from('employees')
         .select(semaineVersionneeInterne
-          ? '*, enterprises(name, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
-          : '*, enterprises(name, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
+          ? '*, enterprises!employees_enterprise_id_fkey(name, country_code, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
+          : '*, enterprises!employees_enterprise_id_fkey(name, country_code, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
           semaineVersionneeInterne ? { count: 'exact' } : undefined)
         .eq('is_active', true)
       if (targetEid !== 'all') employeesQuery = employeesQuery.eq('enterprise_id', targetEid)
       const { data: employees, error: empError, count: employeesCount } = await employeesQuery
       if (empError) throw empError
       if (semaineVersionneeInterne && (!Array.isArray(employees) || employeesCount !== employees.length)) throw new Error('Collaborateurs indisponibles')
+      const exceptionsParEmploye = new Map()
+      if (!semaineVersionneeInterne) {
+        const exceptionsHoraires = await chargerExceptionsHoraireDatees(
+          supabase,
+          (employees || []).filter((e) => e.enterprises?.module_planning !== false),
+          selectedDate,
+          selectedDate,
+        )
+        const personnesDatees = Object.values(exceptionsHoraires.parEmploye || {})
+        if (personnesDatees.some((p) => p.statut !== 'disponible')) {
+          throw new Error('Exceptions horaires indisponibles ou incomplètes. Réessayez avant de consulter les pointages.')
+        }
+        Object.entries(exceptionsHoraires.parEmploye || {}).forEach(([employeeId, lecture]) => {
+          exceptionsParEmploye.set(employeeId, lecture.jours || {})
+        })
+      }
 
       // Fenêtre élargie en heure locale : de la veille (J-1) à 00:00 jusqu'au
       // lendemain (J+1) à 14:00 afin d'identifier les gardes de nuit commencées
@@ -1195,17 +1212,20 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           personnes: (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
         })
         : null
-      let empSchedulesQuery = supabase
-        .from('employee_schedules')
-        .select('*, work_schedules(*)')
-        .eq('is_active', true)
-      if (employeeIdsAffiches.length > 0) {
-        empSchedulesQuery = empSchedulesQuery.in('employee_id', employeeIdsAffiches)
-      }
+      // Une lecture échouée ou tronquée ne signifie pas « aucune affectation ».
+      // Sans collaborateurs, ne pas lancer de lecture non filtrée.
+      const empSchedulesQuery = employeeIdsAffiches.length
+        ? supabase
+          .from('employee_schedules')
+          .select('*, work_schedules(*)', { count: 'exact' })
+          .eq('is_active', true)
+          .in('employee_id', employeeIdsAffiches)
+        : Promise.resolve({ data: [], error: null, count: 0 })
 
-      const [allSchedules, { data: empSchedulesData }, pausesRpcRes, directPausesRes, pausesTransition] = await Promise.all([
-        FeatureService.loadSchedules(enterpriseIds),
-        empSchedulesQuery.then((res) => res).catch(() => ({ data: [] })),
+      const [allSchedules, empSchedulesRes, pausesRpcRes, directPausesRes, pausesTransition] = await Promise.all([
+        FeatureService.loadSchedules(enterpriseIds, { strict: true, verifierComplet: true })
+          .catch(() => { throw new Error('Horaires indisponibles. Réessayez avant de consulter les pointages.') }),
+        Promise.resolve(empSchedulesQuery).catch(() => ({ data: null, error: true, count: null })),
         supabase
           .rpc('encheck_pauses_lire', {
             p_enterprise: targetEid === 'all' ? null : targetEid,
@@ -1219,11 +1239,14 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           personnes: (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
         }) : null,
       ])
+      if (empSchedulesRes?.error || !Array.isArray(empSchedulesRes?.data) || empSchedulesRes.count !== empSchedulesRes.data.length) {
+        throw new Error('Affectations horaires indisponibles ou incomplètes. Réessayez avant de consulter les pointages.')
+      }
       if (semaineVersionneeInterne && (pausesRpcRes?.error || !Array.isArray(pausesRpcRes?.data) || directPausesRes?.error || !Array.isArray(directPausesRes?.data))) {
         throw new Error('Pauses indisponibles')
       }
       const employeeSchedulesMap = {}
-      ;(empSchedulesData || []).forEach(es => {
+      ;empSchedulesRes.data.forEach(es => {
         if (es.employee_id) employeeSchedulesMap[es.employee_id] = es
       })
       const rawPausesRows = (pausesRpcRes?.data && pausesRpcRes.data.length > 0)
@@ -1456,14 +1479,21 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         // Règle anti-fraude : aucune heure supplémentaire automatique sur un oubli de dépointage (Auto-Close)
         let overtimeData = null
         if (!estJourVersionne && hasOvertimeFeature && totalSecondes > 0 && !lastOut?.is_auto_closed) {
+          const exceptionJour = exceptionsParEmploye.get(employee.id)?.[selectedDate]
+          const planningDate = appliquerExceptionHoraireAuPlanning(
+            employeeSchedulesMap[employee.id] || null,
+            exceptionJour,
+            selectedDate,
+          )
           overtimeData = FeatureService.calculateOvertimeForEmployeeDay({
             totalWorkedSeconds: totalSecondes,
-            employeeSchedule: employeeSchedulesMap[employee.id] || null,
+            employeeSchedule: planningDate,
             enterpriseId: employee.enterprise_id,
             dateStr: selectedDate,
             allSchedules,
             overtimeSettings,
             holiday: holidayToday,
+            countryCode: employee.enterprises?.country_code || null,
           })
         }
 

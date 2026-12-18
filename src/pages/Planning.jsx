@@ -1,5 +1,6 @@
 import { rejoindreListeMessager } from '../utils/messageMessager'
 import { ModaleHoraireCollaborateur, ModaleModelePlanning } from "../components/planning/ModalesPlanning";
+import ModaleSemaineEntreprise from "../components/planning/ModaleSemaineEntreprise";
 import PlanningVisibilityControls from '../components/PlanningVisibilityControls';
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import VoyantCloche from '../components/VoyantCloche'
@@ -24,12 +25,11 @@ import { useTheme } from "../contexts/ThemeContext";
 import HolidayService from "../services/holidayService";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
 import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
+import { chargerExceptionsHoraireDatees } from "../services/exceptionsHoraireDatees";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
 import { usePausesPointagesTransition } from "../components/planning/preparation/usePausesPointagesTransition";
 import ModaleSemaineConnectee from "../components/planning/preparation/ModaleSemaineConnectee";
-import ModaleSemaine from "../components/planning/preparation/ModaleSemaine";
-import { semaineVide } from "../components/planning/preparation/semaine";
 import ModaleExceptionConnectee from "../components/planning/preparation/ModaleExceptionConnectee";
 import { grilleTransitionComplete } from "../components/planning/preparation/disponibiliteGrille";
 import { creerControleChargementTransition } from "../components/planning/preparation/controleChargementTransition";
@@ -377,7 +377,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const voyantPlanning = useVoyantCloche(admin, entrepriseVoyant, 'planning');
   const [plannings, setPlannings] = useState([]);
   const [employeeSchedules, setEmployeeSchedules] = useState([]);
+  const [exceptionsHoraires, setExceptionsHoraires] = useState({ statut: 'chargement', parEmploye: {} });
+  const [revisionExceptionsHoraires, setRevisionExceptionsHoraires] = useState(0);
   const [employees, setEmployees] = useState([]);
+  const [erreurChargementPlanning, setErreurChargementPlanning] = useState(null);
   const [entreprises, setEntreprises] = useState([]);
   const [scheduleRequests, setScheduleRequests] = useState([]);
   const [absences, setAbsences] = useState([]);
@@ -481,6 +484,18 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
   // Modals existants
   const [showModal, setShowModal] = useState(false);
+  const [semaineEntrepriseCible, setSemaineEntrepriseCible] = useState(null);
+  const [publicationInterrompue, setPublicationInterrompue] = useState(null);
+  const [publicationNonConfirmee, setPublicationNonConfirmee] = useState(null);
+  const publicationEnCoursRef = useRef(false);
+  useEffect(() => {
+    if (!publicationInterrompue && !publicationNonConfirmee) return undefined;
+    const surEchap = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); setPublicationInterrompue(null); setPublicationNonConfirmee(null); }
+    };
+    document.addEventListener("keydown", surEchap);
+    return () => document.removeEventListener("keydown", surEchap);
+  }, [publicationInterrompue, publicationNonConfirmee]);
   const [editingPlanning, setEditingPlanning] = useState(null);
 
   // ═══ MODÈLES PERSONNALISÉS (créés par l'entreprise : horaire, pause, congé, repos) ═══
@@ -545,7 +560,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
   const [showEmployeeScheduleModal, setShowEmployeeScheduleModal] = useState(false);
   const [semaineVersionneeCible, setSemaineVersionneeCible] = useState(null);
-  const [apercuSemaineOuvert, setApercuSemaineOuvert] = useState(false);
   const bloquerAncienneEcriture = () => {
     if (!semaineVersionneeInterne) return false;
     toast.error('Ce parcours ne permet pas encore de modifier un planning versionné.');
@@ -745,6 +759,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     }
     if (enFond) setRechargement(true);
     else setLoading(true);
+    setErreurChargementPlanning(null);
     let chargementReussi = false;
     try {
       const isSuperAdmin = adminData.role === "super_admin";
@@ -778,7 +793,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from("employees")
         .select(
-          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises(name, module_planning)",
+          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises!employees_enterprise_id_fkey(name, module_planning)",
           semaineVersionneeInterne ? { count: 'exact' } : undefined
         )
         .eq("is_active", true)
@@ -789,8 +804,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         employeesQuery = employeesQuery.eq("enterprise_id", selectedEntreprise);
       const { data: employeesData, error: employeesError, count: employeesCount } = await employeesQuery;
       verifier();
-      if (semaineVersionneeInterne && (employeesError || !Array.isArray(employeesData) || employeesCount !== employeesData.length)) throw new Error('Collaborateurs indisponibles');
-      setEmployees(employeesData || []);
+      if (employeesError) {
+        console.error('[planning] lecture des collaborateurs impossible', employeesError);
+        throw new Error('Impossible de charger les collaborateurs de cette entreprise. La grille n’a pas été remplacée par une liste vide ; réessayez ou contactez le support si le problème persiste.');
+      }
+      if (!Array.isArray(employeesData)) throw new Error('La liste des collaborateurs reçue est invalide.');
+      if (semaineVersionneeInterne && employeesCount !== employeesData.length) throw new Error('Collaborateurs indisponibles');
+      setEmployees(employeesData);
 
       // Les équipes formées dans Employés → Équipes : ce sont elles que le
       // filtre du planning propose en premier. Deux requêtes, quel que soit
@@ -968,7 +988,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       if (ticket && (error === perime || !controleChargement.current.estCourant(ticket, cleBadgesActuelle.current))) return;
       if (ticket) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'erreur' });
       console.error("Erreur chargement:", error);
-      toast.error("Erreur lors du chargement");
+      setErreurChargementPlanning(error?.message || 'Impossible de charger le planning. Réessayez.');
+      toast.error(error?.message || "Erreur lors du chargement");
     }
     if (ticket && !controleChargement.current.estCourant(ticket, cleBadgesActuelle.current)) return;
     if (ticket) chargementCompletTransition.current = null;
@@ -1525,6 +1546,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       const targetEmp = filteredEmployees.find((emp) => emp.id === focusFilter.value);
       if (targetEmp) {
         const dayNum = dayNumFromDateStr(dateStr);
+        const caseExistante = resolveCellShift(targetEmp, { dateStr, dayNum })
+        if (caseExistante?.isScheduleUnavailable || caseExistante?.isSharedException) {
+          toast.error('Cette case est protégée par une exception datée ou une lecture incomplète. Utilisez le parcours d’application datée.');
+          return;
+        }
         if (tpl.kind === "rest" || tpl.kind === "leave") {
           setDayOverrides((prev) => ({
             ...prev,
@@ -1697,6 +1723,33 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       empOverrides[COULEUR_HORAIRE_CLE]?.color ||
       undefined;
 
+    // Les exceptions datées partagées priment sur les brouillons navigateur.
+    // Une lecture incomplète ne retombe jamais sur l'affectation récurrente.
+    if (!semaineVersionneeInterne && isPlanningModuleEnabled(emp)) {
+      const personne = exceptionsHoraires.parEmploye?.[emp.id]
+      if (exceptionsHoraires.statut !== 'disponible' || personne?.statut !== 'disponible') {
+        return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true }
+      }
+      const jourDate = personne.jours?.[dateStr]
+      if (!jourDate) return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true }
+      if (jourDate.statut === 'present') {
+        if (jourDate.etat === 'indefini') return { name: 'Horaire non défini pour cette date', start_time: '—', end_time: 'À définir', has_break: false, variant: 'standard', isScheduleUnavailable: true, isSharedException: true }
+        if (jourDate.etat === 'repos') return { isRest: true, isSharedException: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionDatee: true }
+        if (jourDate.etat === 'travail') {
+          const debut = jourDate.debut, fin = jourDate.fin
+          const nuit = debut >= '19:00' || fin <= '07:00'
+          return {
+            start_time: debut, end_time: fin, has_break: jourDate.pause,
+            break_start: jourDate.pause ? jourDate.pause_debut : null,
+            break_end: jourDate.pause ? jourDate.pause_fin : null,
+            variant: nuit ? 'nuit' : debut >= '13:00' ? 'garde' : 'standard',
+            name: jourDate.source === 'entreprise' ? 'Version entreprise' : 'Exception datée',
+            source: jourDate.source, color: teinte, versionDatee: true, isSharedException: true,
+          }
+        }
+      }
+    }
+
     if (override) {
       // Case explicitement vidée par l'utilisateur : aucun créneau affiché
       if (override.isEmpty) return null;
@@ -1784,7 +1837,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   // ═══ SYNCHRONISATION SUPABASE D'UN SHIFT DÉPOSÉ (DRAG & DROP) ═══
-  const persistEmployeeShiftToSupabase = async (emp, shiftData, targetDayNum, removeDay = false) => {
+  const persistEmployeeShiftToSupabase = async (emp, shiftData, targetDayNum, removeDay = false, { publication = false } = {}) => {
     try {
       const existingES = employeeSchedules.find((row) => row.employee_id === emp.id);
 
@@ -1849,26 +1902,30 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         updated_at: new Date().toISOString(),
       };
 
-      const { error } = await supabase
+      const requete = supabase
         .from("employee_schedules")
         .upsert(payload, { onConflict: "employee_id" });
+      // Pour la publication seulement, demander la ligne retournée. Une réponse
+      // vide ou illisible ne prouve pas l'enregistrement ; un refus de lecture ou
+      // une coupure peuvent aussi survenir APRÈS une écriture effective.
+      const { data, error } = await (publication ? requete.select("employee_id") : requete);
 
-      if (error) {
-        // La brique est posée à l'écran — c'est le geste du fondateur, on ne le
-        // remet pas en question — mais elle n'est pas en base. L'avaler en
-        // `console.warn` est ce qui a rendu ce dossier muet : le planning avait
-        // l'air de marcher jusqu'au rechargement, et le seul message visible
-        // était un 400 sans nom.
-        toast.error(`Le modèle est posé à l'écran, mais pas enregistré : ${causeRejetBase(error)}`);
-        return;
+      if (error || (publication && (!Array.isArray(data) || data.length !== 1 || data[0]?.employee_id !== emp.id))) {
+        // Une erreur ou une réponse de lecture vide ne confirme pas l'écriture.
+        // La publication présente un bilan séparé, car un refus de lecture ou une
+        // coupure ne prouvent pas que la base n'a rien enregistré.
+        if (!publication) toast.error(`Le modèle est posé à l'écran, mais pas enregistré : ${causeRejetBase(error)}`);
+        return { confirme: false };
       }
       setEmployeeSchedules((prev) => {
         const others = prev.filter((r) => r.employee_id !== emp.id);
         return [...others, { ...(existingES || {}), ...payload }];
       });
+      return { confirme: true };
     } catch (err) {
       console.warn("Synchronisation directe employee_schedules:", err);
-      toast.error(`Le modèle est posé à l'écran, mais pas enregistré : ${causeRejetBase(err)}`);
+      if (!publication) toast.error(`Le modèle est posé à l'écran, mais pas enregistré : ${causeRejetBase(err)}`);
+      return { confirme: false };
     }
   };
 
@@ -1886,6 +1943,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   const handleDragStartCellShift = (e, emp, dayItem, shift) => {
+    if (shift?.isSharedException || shift?.isScheduleUnavailable) {
+      e.preventDefault();
+      toast.error('Cette case datée est protégée et ne peut pas être déplacée par le glisser-déposer historique.');
+      return;
+    }
     const payload = {
       sourceType: "cell",
       fromEmpId: emp.id,
@@ -1924,6 +1986,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const handleDropOnCell = async (e, targetEmp, targetDay, payloadExplicite = null) => {
     e.preventDefault();
     if (bloquerAncienneEcriture()) return;
+    const caseExistante = resolveCellShift(targetEmp, targetDay)
+    if (caseExistante?.isScheduleUnavailable || caseExistante?.isSharedException) {
+      toast.error('Cette case est protégée par une exception datée ou une lecture incomplète. Utilisez le parcours d’application datée.');
+      return;
+    }
     const duplicateMode = Boolean(e.altKey || e.ctrlKey || e.metaKey || isAltPressed);
     const payload = payloadExplicite || draggedPayload;
     setDropTargetCell(null);
@@ -2300,7 +2367,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           const targetDate = new Date(nextMonday);
           targetDate.setDate(nextMonday.getDate() + idx);
           const targetIso = toIsoDateLocal(targetDate);
-          if (currentShift && !currentShift.isHoliday && !currentShift.isAbsence) {
+          if (currentShift && !currentShift.isScheduleUnavailable && !currentShift.isSharedException && !currentShift.isHoliday && !currentShift.isAbsence) {
             empNext[targetIso] = { ...currentShift };
           }
         });
@@ -2313,39 +2380,80 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     toast.success("Planning de la semaine dupliqué sur la semaine suivante !");
   };
 
-  // Action "Publier le planning"
+  // La publication historique n'écrit qu'un seul horaire par collaborateur.
+  // Vérifier toute la sélection AVANT la première écriture : sinon une semaine
+  // à plusieurs horaires serait silencieusement réduite au premier créneau.
   const handlePublishPlanning = async () => {
-    if (bloquerAncienneEcriture()) return;
+    if (publicationEnCoursRef.current || bloquerAncienneEcriture()) return;
+    const signature = (s) => {
+      if (s?.isTransitionIndisponible || s?.isScheduleUnavailable || s?.isSharedException || s?.isPauseOnly) return null;
+      const heure = (valeur) => {
+        const h = typeof valeur === "string" ? valeur.slice(0, 5) : "";
+        return /^([01]\d|2[0-3]):[0-5]\d$/.test(h) ? h : null;
+      };
+      const debut = heure(s?.start_time), fin = heure(s?.end_time);
+      const pause = s?.has_break ?? true;
+      const debutPause = pause ? heure(s?.break_start) : null;
+      const finPause = pause ? heure(s?.break_end) : null;
+      if (!debut || !fin || debut === fin || (pause && (!debutPause || !finPause || debutPause === finPause))) return null;
+      if (pause) {
+        const minutes = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+        const duree = (a, b) => (minutes(b) - minutes(a) + 1440) % 1440;
+        // Pour un service de nuit, les heures après minuit appartiennent au
+        // lendemain. La pause complète doit rester à l'intérieur du service.
+        if (duree(debut, debutPause) + duree(debutPause, finPause) > duree(debut, fin)) return null;
+      }
+      return JSON.stringify([s.schedule_id || null, debut, fin, pause, debutPause, finPause]);
+    };
+    const plans = filteredEmployees.map((emp) => {
+      const creneaux = weekDays.map((jour) => ({ jour, shift: resolveCellShift(emp, jour) }))
+        .filter(({ shift }) => shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave);
+      const signatures = creneaux.map(({ shift }) => signature(shift));
+      return { emp, creneaux, invalide: signatures.includes(null), multiple: new Set(signatures.filter(Boolean)).size > 1 };
+    });
+    const blocages = plans.filter((plan) => plan.invalide || plan.multiple);
+    if (blocages.length) {
+      setPublicationInterrompue(blocages.map(({ emp, invalide, multiple }) => ({
+        id: emp.id,
+        nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
+        motif: invalide ? "Horaire ou pause invalide ou indisponible" : multiple ? "Horaires ou modèles différents" : "À vérifier",
+      })));
+      return;
+    }
+    const cibles = plans.filter(({ creneaux }) => creneaux.length > 0);
+    if (cibles.length === 0) {
+      toast("Aucun horaire à publier pour la sélection.");
+      return;
+    }
+    publicationEnCoursRef.current = true;
     setPublishing(true);
     try {
-      await Promise.all(
-        filteredEmployees.map(async (emp) => {
-          const activeDays = [];
-          let refShift = null;
-          weekDays.forEach((d) => {
-            const s = resolveCellShift(emp, d);
-            if (s && !s.isHoliday && !s.isAbsence && !s.isRest && !s.isLeave) {
-              activeDays.push(d.dayNum);
-              if (!refShift) refShift = s;
-            }
-          });
-          if (refShift && activeDays.length > 0) {
-            await persistEmployeeShiftToSupabase(
-              emp,
-              { ...refShift, work_days: activeDays },
-              null,
-              false
-            );
-          }
-        })
-      );
+      // Toutes les requêtes doivent être terminées avant d'afficher le bilan :
+      // Promise.all seul peut rejeter alors que d'autres écritures continuent.
+      const resultats = await Promise.allSettled(cibles.map(async ({ emp, creneaux }) => {
+        const activeDays = creneaux.map(({ jour }) => jour.dayNum);
+        return persistEmployeeShiftToSupabase(emp, { ...creneaux[0].shift, work_days: activeDays }, null, false, { publication: true });
+      }));
+      const nonConfirmes = cibles.filter((_, i) => resultats[i].status !== "fulfilled" || resultats[i].value?.confirme !== true);
+      if (nonConfirmes.length) {
+        setPublicationNonConfirmee(nonConfirmes.map(({ emp }) => ({
+          id: emp.id,
+          nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
+        })));
+        return;
+      }
       setPendingChangesCount(0);
-      toast.success("Planning publié et synchronisé pour toute l'équipe !");
+      toast.success("Publication confirmée pour les collaborateurs avec un horaire.");
     } catch (err) {
       console.error(err);
-      toast.error("Erreur lors de la publication du planning");
+      setPublicationNonConfirmee(cibles.map(({ emp }) => ({
+        id: emp.id,
+        nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
+      })));
+    } finally {
+      publicationEnCoursRef.current = false;
+      setPublishing(false);
     }
-    setPublishing(false);
   };
 
   // ═══ GROUPEMENT DES EMPLOYÉS PAR ÉQUIPE EN-CHECK (TOUTES PLIABLES) ═══
@@ -3060,6 +3168,22 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   const openCellEditorModal = (emp, dayItem = null, currentShift = null) => {
+    // Re-résoudre depuis la lecture stricte la plus récente : un placeholder
+    // dessiné pendant le chargement ne doit pas rester bloquant après un succès.
+    if (!semaineVersionneeInterne && dayItem && exceptionsHoraires.statut === 'disponible') {
+      const personne = exceptionsHoraires.parEmploye?.[emp.id];
+      if (personne?.statut === 'disponible' && personne.jours?.[dayItem.dateStr]) {
+        currentShift = resolveCellShift(emp, dayItem);
+      }
+    }
+    if (!semaineVersionneeInterne && currentShift?.isSharedException) {
+      toast.error('Cette case est protégée par une exception datée. Utilisez le parcours d’application datée pour la modifier.');
+      return;
+    }
+    if (!semaineVersionneeInterne && currentShift?.isScheduleUnavailable) {
+      toast.error('Le planning de cette date n’a pas pu être vérifié. La modification reste bloquée par sécurité ; réessayez la lecture du Planning.');
+      return;
+    }
     if (semaineVersionneeInterne) {
       const jours = lecturesTransition.personnes?.[emp.id]?.jours;
       if (dayItem) {
@@ -3468,6 +3592,45 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     holidayMapsByEnterprise,
   ]);
 
+  // Lecture stricte des exceptions partagées pour toutes les dates visibles.
+  // Une erreur de lecture ne devient jamais une absence : seule la personne
+  // concernée sera affichée comme indisponible, sans repli sur un horaire ancien.
+  useEffect(() => {
+    if (semaineVersionneeInterne) {
+      setExceptionsHoraires({ statut: 'inactif', parEmploye: {} })
+      return undefined
+    }
+    const visibles = scopedEmployees.filter((emp) => isPlanningModuleEnabled(emp))
+    if (!visibles.length) {
+      setExceptionsHoraires({ statut: 'disponible', parEmploye: {} })
+      return undefined
+    }
+    let debut, fin
+    if (planningView === 'mois') {
+      const annee = calendarDate.getFullYear(), mois = calendarDate.getMonth()
+      debut = `${annee}-${String(mois + 1).padStart(2, '0')}-01`
+      fin = `${annee}-${String(mois + 1).padStart(2, '0')}-${String(new Date(annee, mois + 1, 0).getDate()).padStart(2, '0')}`
+    } else if (planningView === 'jour') {
+      debut = fin = toIsoDateLocal(calendarDate)
+    } else {
+      debut = weekDays[0]?.dateStr
+      fin = weekDays[6]?.dateStr
+    }
+    if (!debut || !fin) {
+      setExceptionsHoraires({ statut: 'indisponible', parEmploye: {} })
+      return undefined
+    }
+    let vivant = true
+    setExceptionsHoraires({ statut: 'chargement', parEmploye: {} })
+    chargerExceptionsHoraireDatees(supabase, visibles, debut, fin)
+      .then((resultat) => { if (vivant) setExceptionsHoraires({ statut: 'disponible', parEmploye: resultat.parEmploye }) })
+      .catch((erreur) => {
+        console.error('[planning] lecture des exceptions horaires impossible', erreur)
+        if (vivant) setExceptionsHoraires({ statut: 'indisponible', parEmploye: {} })
+      })
+    return () => { vivant = false }
+  }, [semaineVersionneeInterne, planningView, calendarDate, weekDays, scopedEmployees, revisionExceptionsHoraires]);
+
   // Le mode de recette ne montre aucun total partiel comme un total complet.
   // Il reste privé tant que le traitement des périodes inconnues n'est pas
   // raccordé à toutes les vues et à Pointage.
@@ -3854,11 +4017,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           <button type="button" onClick={publishedPayslips.refresh} disabled={publishedPayslips.loading}>Actualiser les fiches</button>
         </div>
 
-        {!semaineVersionneeInterne && <div className="sk-payslip-status">
-          <span>Découvrez la nouvelle semaine personnalisable : aperçu sans enregistrement.</span>
-          <button type="button" onClick={() => setApercuSemaineOuvert(true)}>Voir la nouvelle modale</button>
-        </div>}
-
         {/* Bandeau : entreprises n'ayant pas souscrit à l'option Planning (aucun horaire inventé) */}
         {employeesWithoutPlanningOption.length > 0 && (
           <div className="sk-no-option-banner" role="status">
@@ -3911,6 +4069,18 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                 className="sk-dock-add-btn"
                 onClick={() => setSemaineVersionneeCible({ enterpriseId: entrepriseActive?.id || admin.enterprise_id, employeeId: null })}
               >Semaine générale</button>}
+              <button
+                type="button"
+                className="sk-dock-add-btn"
+                onClick={() => {
+                  const cible = entrepriseActive || (admin?.role !== "super_admin" ? entreprises.find((e) => e.id === admin?.enterprise_id) : null);
+                  if (!cible) { toast.error("Sélectionnez une entreprise dans le menu latéral."); return; }
+                  setSemaineEntrepriseCible(cible);
+                }}
+                title="Configurer la semaine type de l’entreprise, sans l’appliquer aux employés"
+              >
+                <CalendarDays size={13} /> Semaine type entreprise
+              </button>
               <button
                 type="button"
                 className="sk-dock-add-btn"
@@ -4239,6 +4409,25 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           )}
         </section>
 
+        {erreurChargementPlanning && (
+          <div role="alert" className="sk-chargement-erreur" style={{ margin: '12px 0', padding: '12px 16px', border: '2px solid #321c0b', background: '#f4ddd2', color: '#321c0b' }}>
+            <strong>Le planning n’a pas pu être actualisé.</strong>{' '}
+            {erreurChargementPlanning}{' '}
+            <button type="button" className="ch-btn-contour" onClick={() => admin && loadData(admin)}>
+              Réessayer
+            </button>
+          </div>
+        )}
+
+        {!semaineVersionneeInterne && exceptionsHoraires.statut === 'indisponible' && (
+          <div role="alert" className="sk-chargement-erreur" style={{ margin: '12px 0', padding: '12px 16px', border: '2px solid #321c0b', background: '#f4ddd2', color: '#321c0b' }}>
+            <strong>Les horaires datés n’ont pas pu être vérifiés.</strong>{' '}
+            Les cases restent verrouillées tant que la lecture n’est pas complète.{' '}
+            <button type="button" className="ch-btn-contour" onClick={() => setRevisionExceptionsHoraires((revision) => revision + 1)}>
+              Réessayer la lecture
+            </button>
+          </div>
+        )}
         {/* 2. VUE SEMAINE (MATRICE EN-CHECK DRAG & DROP) */}
         {planningView === "semaine" && (
           <>
@@ -6107,12 +6296,49 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         )}
       </main>
 
-      {apercuSemaineOuvert && <ModaleSemaine
-        titre="Aperçu de la semaine personnalisable"
-        sousTitre="Vous pouvez essayer les champs ; rien ne sera sauvegardé."
-        initialSemaine={semaineVide()}
-        apercu
-        onClose={() => setApercuSemaineOuvert(false)} />}
+      {publicationNonConfirmee && <div className="sk-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPublicationNonConfirmee(null); }}>
+        <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="publication-non-confirmee-titre">
+          <header className="sk-modal-head">
+            <div><h2 id="publication-non-confirmee-titre" className="sk-modal-title">Publication incomplète</h2><span className="sk-modal-sub">Vérification nécessaire</span></div>
+            <button type="button" className="sk-back-btn" aria-label="Fermer" onClick={() => setPublicationNonConfirmee(null)}><X size={16} /></button>
+          </header>
+          <div className="sk-modal-body">
+            <p>Certaines modifications ont pu être enregistrées, mais au moins une n’a pas pu être confirmée. La publication ne s’enregistre pas en une seule opération.</p>
+            <p><strong>Vérifiez les horaires enregistrés avant de réessayer.</strong> L’affichage actuel peut ne pas refléter l’état de la base.</p>
+            <p>Enregistrement non confirmé pour :</p>
+            <ul>{publicationNonConfirmee.map((p) => <li key={p.id}>{p.nom}</li>)}</ul>
+          </div>
+          <footer className="sk-modal-foot"><button type="button" className="sk-btn-publish" autoFocus onClick={() => setPublicationNonConfirmee(null)}>J’ai compris</button></footer>
+        </section>
+      </div>}
+
+      {publicationInterrompue && <div className="sk-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPublicationInterrompue(null); }}>
+        <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="publication-interrompue-titre">
+          <header className="sk-modal-head">
+            <div>
+              <h2 id="publication-interrompue-titre" className="sk-modal-title">Publication interrompue</h2>
+              <span className="sk-modal-sub">Horaires de la semaine à vérifier</span>
+            </div>
+            <button type="button" className="sk-back-btn" aria-label="Fermer" onClick={() => setPublicationInterrompue(null)}><X size={16} /></button>
+          </header>
+          <div className="sk-modal-body">
+            <p>La publication actuelle ne peut enregistrer qu’un seul horaire par collaborateur. Elle risquerait de remplacer des horaires différents ou incomplets.</p>
+            <p><strong>Aucun changement n’a été enregistré par cette publication.</strong> Les horaires restent visibles dans la grille.</p>
+            <p>Collaborateurs concernés :</p>
+            <ul>{publicationInterrompue.map((p) => <li key={p.id}><strong>{p.nom}</strong> — {p.motif}</li>)}</ul>
+          </div>
+          <footer className="sk-modal-foot"><button type="button" className="sk-btn-publish" autoFocus onClick={() => setPublicationInterrompue(null)}>J’ai compris</button></footer>
+        </section>
+      </div>}
+
+      {semaineEntrepriseCible && <ModaleSemaineEntreprise
+        key={semaineEntrepriseCible.id}
+        client={supabase}
+        entreprise={semaineEntrepriseCible}
+        employes={employees.filter((e) => e.enterprise_id === semaineEntrepriseCible.id)}
+        onClose={() => setSemaineEntrepriseCible(null)}
+        onExceptionsUpdated={() => setRevisionExceptionsHoraires((r) => r + 1)}
+      />}
 
       {/* ═══ MODAL CRÉATION / ÉDITION DE MODÈLE (work_schedules) ═══ */}
       <ModaleModelePlanning showModal={showModal} setShowModal={setShowModal} editingPlanning={editingPlanning} formData={formData} setFormData={setFormData} admin={admin} entreprises={entreprises} joursSemaine={joursSemaine} toggleJour={toggleJour} confirmDelete={confirmDelete} handleSave={handleSave} />
