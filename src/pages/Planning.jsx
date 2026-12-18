@@ -6117,6 +6117,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         key={semaineEntrepriseCible.id}
         client={supabase}
         entreprise={semaineEntrepriseCible}
+        employes={employees.filter((e) => e.enterprise_id === semaineEntrepriseCible.id)}
         onClose={() => setSemaineEntrepriseCible(null)}
       />}
 

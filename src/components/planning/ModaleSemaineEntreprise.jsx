@@ -30,8 +30,10 @@ function dureePrevue(jour) {
   return `${Math.floor(valeur / 60)} h ${String(valeur % 60).padStart(2, '0')}`
 }
 
-export default function ModaleSemaineEntreprise({ client, entreprise, onClose }) {
-  const [jours, setJours] = useState(nouvelleSemaine)
+export default function ModaleSemaineEntreprise({ client, entreprise, employes, onClose }) {
+  const [mode, setMode] = useState('entreprise')
+  const [employeId, setEmployeId] = useState('')
+  const [jours, setJours] = useState(() => nouvelleSemaine())
   const [revision, setRevision] = useState(null)
   const [actif, setActif] = useState(0)
   const [chargement, setChargement] = useState(true)
@@ -48,23 +50,37 @@ export default function ModaleSemaineEntreprise({ client, entreprise, onClose })
     actifRef.current = true
     const ancienFocus = document.activeElement
     fermerRef.current?.focus()
+    return () => { actifRef.current = false; ancienFocus?.focus?.() }
+  }, [])
+
+  useEffect(() => {
+    let vivant = true
+    setChargement(true); setRevision(null); setErreur(''); setMessage('')
+    setModifie(false); setReouvertureRequise(false); setActif(0)
+    if (mode === 'employe' && !employeId) {
+      setJours(nouvelleSemaine(mode)); setChargement(false)
+      return () => { vivant = false }
+    }
     const lire = async () => {
       try {
-        const { data, error } = await client.rpc('encheck_semaine_entreprise_lire', { p_enterprise: entreprise.id })
-        if (!actifRef.current) return
+        const nom = mode === 'employe' ? 'encheck_semaine_employe_lire' : 'encheck_semaine_entreprise_lire'
+        const params = mode === 'employe' ? { p_enterprise: entreprise.id, p_employee: employeId } : { p_enterprise: entreprise.id }
+        const { data, error } = await client.rpc(nom, params)
+        if (!vivant) return
         if (error) throw error
-        if (!data || !Number.isInteger(data.revision) || (data.jours !== null && (!Array.isArray(data.jours) || data.jours.length !== 7 || data.jours.some((j, i) => !j || j.jour !== i + 1 || !['indefini', 'repos', 'travail'].includes(j.etat))))) throw new Error('Réponse illisible')
-        setJours(data.jours ?? nouvelleSemaine())
+        const etats = mode === 'employe' ? ['indefini', 'entreprise', 'repos', 'travail'] : ['indefini', 'repos', 'travail']
+        if (!data || !Number.isInteger(data.revision) || (data.jours !== null && (!Array.isArray(data.jours) || data.jours.length !== 7 || data.jours.some((j, i) => !j || j.jour !== i + 1 || !etats.includes(j.etat))))) throw new Error('Réponse illisible')
+        setJours(data.jours ?? nouvelleSemaine(mode))
         setRevision(data.revision)
       } catch {
-        if (actifRef.current) setErreur('Impossible de charger la semaine. Aucun changement ne peut être enregistré. Vérifiez vos droits ou réessayez plus tard.')
+        if (vivant) setErreur('Impossible de charger la semaine. Aucun changement ne peut être enregistré. Vérifiez vos droits ou réessayez plus tard.')
       } finally {
-        if (actifRef.current) setChargement(false)
+        if (vivant) setChargement(false)
       }
     }
     lire()
-    return () => { actifRef.current = false; ancienFocus?.focus?.() }
-  }, [client, entreprise.id])
+    return () => { vivant = false }
+  }, [client, entreprise.id, mode, employeId])
 
   const fermer = () => {
     if (enregistrement) return
@@ -86,6 +102,13 @@ export default function ModaleSemaineEntreprise({ client, entreprise, onClose })
     return () => document.removeEventListener('keydown', touche)
   })
 
+  const changerVue = (action) => {
+    if (enregistrement || enCours.current) return
+    if (modifie && !window.confirm('Changer de sélection sans enregistrer les modifications ?')) return
+    setRevision(null)
+    setChargement(true)
+    action()
+  }
   const changer = (valeurs) => {
     setJours((anciens) => anciens.map((j, i) => i === actif ? { ...j, ...valeurs } : j))
     setModifie(true); setErreur(''); setMessage('')
@@ -99,7 +122,9 @@ export default function ModaleSemaineEntreprise({ client, entreprise, onClose })
       const propres = jours.map((j) => j.etat === 'travail'
         ? { jour: j.jour, etat: j.etat, debut: j.debut, fin: j.fin, pause: !!j.pause, pause_debut: j.pause ? j.pause_debut : null, pause_fin: j.pause ? j.pause_fin : null }
         : { jour: j.jour, etat: j.etat })
-      const { data, error } = await client.rpc('encheck_semaine_entreprise_enregistrer', { p_enterprise: entreprise.id, p_jours: propres, p_revision: revision })
+      const nom = mode === 'employe' ? 'encheck_semaine_employe_enregistrer' : 'encheck_semaine_entreprise_enregistrer'
+      const params = { p_enterprise: entreprise.id, p_jours: propres, p_revision: revision, ...(mode === 'employe' ? { p_employee: employeId } : {}) }
+      const { data, error } = await client.rpc(nom, params)
       if (error) throw error
       if (!Number.isInteger(data)) throw new Error('Réponse illisible')
       if (!actifRef.current) return
@@ -121,11 +146,23 @@ export default function ModaleSemaineEntreprise({ client, entreprise, onClose })
   return <div className="sk-semaine-voile" onMouseDown={(e) => { if (e.target === e.currentTarget) fermer() }}>
     <section className="sk-semaine-feuille" role="dialog" aria-modal="true" aria-labelledby="semaine-entreprise-titre">
       <header className="sk-semaine-entete">
-        <div><p className="sk-semaine-sur-titre">Planning · Entreprise</p><h2 id="semaine-entreprise-titre">Horaires du planning</h2><p>Semaine type · {entreprise.name}</p></div>
+        <div><p className="sk-semaine-sur-titre">Planning · Semaine type</p><h2 id="semaine-entreprise-titre">Horaires du planning</h2><p>{entreprise.name}</p></div>
         <button ref={fermerRef} type="button" className="sk-semaine-fermer" onClick={fermer} disabled={enregistrement} aria-label="Fermer"><X size={19} /></button>
       </header>
       <div className="sk-semaine-contenu">
         <div className="sk-semaine-avis"><strong>Configuration séparée.</strong> Ces horaires ne sont pas encore appliqués aux employés et ne changent ni les pointages ni les heures supplémentaires.</div>
+        <div className="sk-semaine-portees" aria-label="Portée de la semaine type">
+          <button type="button" aria-pressed={mode === 'entreprise'} disabled={enregistrement} onClick={() => { if (mode !== 'entreprise') changerVue(() => setMode('entreprise')) }}>Entreprise</button>
+          <button type="button" aria-pressed={mode === 'employe'} disabled={enregistrement} onClick={() => { if (mode !== 'employe') changerVue(() => setMode('employe')) }}>Employé</button>
+        </div>
+        {mode === 'employe' && <div className="sk-semaine-collaborateur">
+          <label className="sk-semaine-label" htmlFor="sem-collaborateur">Collaborateur</label>
+          <select id="sem-collaborateur" disabled={enregistrement} value={employeId} onChange={(e) => { const id = e.target.value; changerVue(() => setEmployeId(id)) }}>
+            <option value="">Sélectionner un collaborateur</option>
+            {employes.map((e) => <option key={e.id} value={e.id}>{[e.first_name, e.last_name].filter(Boolean).join(' ') || e.matricule || 'Collaborateur'}</option>)}
+          </select>
+          {!employes.length && <p className="sk-semaine-note">Aucun collaborateur disponible pour cette entreprise.</p>}
+        </div>}
         {chargement && <p role="status">Chargement de la semaine…</p>}
         {erreur && <p className="sk-semaine-erreur" role="alert">{erreur}</p>}
         {message && <p className="sk-semaine-succes" role="status">{message}</p>}
@@ -133,14 +170,14 @@ export default function ModaleSemaineEntreprise({ client, entreprise, onClose })
           <p className="sk-semaine-label">Choisir un jour</p>
           <div className="sk-semaine-jours" aria-label="Jours de la semaine">
             {jours.map((j, i) => <button type="button" key={j.jour} disabled={enregistrement} aria-pressed={actif === i} onClick={() => setActif(i)}>
-              <strong>{NOMS[i].slice(0, 3)}</strong><span>{j.etat === 'travail' ? 'Horaire' : j.etat === 'repos' ? 'Repos' : 'À définir'}</span>
+              <strong>{NOMS[i].slice(0, 3)}</strong><span>{j.etat === 'travail' ? 'Horaire' : j.etat === 'repos' ? 'Repos' : j.etat === 'entreprise' ? 'Entreprise' : 'À définir'}</span>
             </button>)}
           </div>
           <fieldset className="sk-semaine-jour" disabled={enregistrement || reouvertureRequise}>
             <legend>{NOMS[actif]}</legend>
             <label className="sk-semaine-label" htmlFor="sem-etat">Statut du jour</label>
             <select id="sem-etat" value={jour.etat} onChange={(e) => changer({ etat: e.target.value, ...(e.target.value === 'travail' && !jour.debut ? { debut: '08:00', fin: '17:00', pause: false } : {}) })}>
-              <option value="indefini">À définir</option><option value="travail">Horaire de travail</option><option value="repos">Repos</option>
+              <option value="indefini">À définir</option>{mode === 'employe' && <option value="entreprise">Suivre l’entreprise</option>}<option value="travail">{mode === 'employe' ? 'Horaire personnalisé' : 'Horaire de travail'}</option><option value="repos">Repos</option>
             </select>
             {jour.etat === 'travail' && <>
               <div className="sk-semaine-heures">
@@ -155,7 +192,8 @@ export default function ModaleSemaineEntreprise({ client, entreprise, onClose })
               <p className="sk-semaine-duree">{prevu ? `${prevu} prévues` : 'Durée prévue à compléter'}</p>
               <p className="sk-semaine-note">Si la fin est avant le début, le service se termine le lendemain.</p>
             </>}
-            {jour.etat === 'indefini' && <p className="sk-semaine-note">Ce jour n’a pas encore été défini. Il n’est pas considéré comme un repos.</p>}
+            {jour.etat === 'indefini' && <p className="sk-semaine-note">Ce jour n’a pas encore été défini. Il ne signifie ni repos ni choix de l’horaire de l’entreprise.</p>}
+            {jour.etat === 'entreprise' && <p className="sk-semaine-note">Ce jour suivra la semaine type de l’entreprise lors d’une prochaine étape. Si le jour entreprise est à définir, aucun repos n’est supposé.</p>}
           </fieldset>
         </>}
       </div>
