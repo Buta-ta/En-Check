@@ -27,3 +27,32 @@ Aucune production, aucun GRANT ajouté ici.
 - Chaque cas se joue sur un projet Supabase isolé, avec jetons issus du flux réel et deux entreprises fictives.
 - Sans projet isolé : statut `PREUVE NON DISPONIBLE`. PGlite et les stubs ne comptent pas.
 - Toute modification de GRANT ou de RLS relève de la décision du propriétaire et d'A, pas de cette matrice.
+
+## Revue D du test `898d1aa` (`scripts/test-postgrest-coupure-lectures.mjs`, branche `arena/329875d3-en-check`)
+
+Statut : **revue par lecture, non rejouée** (binaire PostgREST et module `pg` absents de la sandbox après réinitialisation de `/tmp`).
+
+Ce que le test prouve :
+- La logique de la RPC fictive `garde_test_horaire` : acteur sans accès refusé (42501) ; entreprise `historique` relue ;
+  `nouveau` et `état inconnu` refusés explicitement. Cela vaut pour la logique de la fonction, dans une fixture.
+
+Ce que le test ne prouve pas :
+1. **Les 403 des lectures directes viennent de l'absence de GRANT**, pas d'une garde. La fixture crée les tables sans aucun
+   GRANT au rôle client (le commentaire l.103-104 le reconnaît). Le test ne distingue donc pas une garde d'un privilège
+   par défaut. Les cas « périmètre mixte » et « relation imbriquée » tombent pour la même raison.
+2. **Aucune RLS n'est activée** sur les tables de la fixture. Le test n'exerce donc aucun mécanisme RLS, alors que la
+   question posée était précisément de savoir si une politique peut faire échouer explicitement une lecture.
+3. **Le « contre-exemple G5 » repose sur la propriété de la table**, pas sur `BYPASSRLS` : sans RLS, n'importe quel rôle
+   disposant de SELECT lirait. Le commentaire l.97 et la sortie l.145 mélangent les deux mécanismes.
+4. **La base réelle est inconnue depuis le dépôt** : aucune révocation de SELECT à `authenticated` n'apparaît dans la
+   chaîne. Si `authenticated` a SELECT en production, les 403 de la fixture ne disent rien de la production.
+5. L'identité est simulée par un JWT signé localement ; ce n'est pas Supabase Auth.
+
+Ce qui manque pour une preuve utilisable :
+- un jeu de privilèges reproduisant la base réelle (lecture seule du schéma et des GRANT réellement appliqués,
+  sur un environnement isolé) ;
+- des cas avec RLS **activée** sur les tables, avec une politique qui lève une exception explicite (et non qui masque) ;
+- la décision sur le rôle propriétaire et `service_role` (G5), testée avec RLS forcée si nécessaire ;
+- la révocation de SELECT, si retenue, n'est pas testable sans migrer d'abord les anciens clients : décision A/propriétaire.
+
+Statut des cas G1 à G7 après revue : **toujours PREUVE NON DISPONIBLE** ; G1 à G4 sont seulement cohérents avec la fixture.
