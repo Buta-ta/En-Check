@@ -482,14 +482,16 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [showModal, setShowModal] = useState(false);
   const [semaineEntrepriseCible, setSemaineEntrepriseCible] = useState(null);
   const [publicationInterrompue, setPublicationInterrompue] = useState(null);
+  const [publicationNonConfirmee, setPublicationNonConfirmee] = useState(null);
+  const publicationEnCoursRef = useRef(false);
   useEffect(() => {
-    if (!publicationInterrompue) return undefined;
+    if (!publicationInterrompue && !publicationNonConfirmee) return undefined;
     const surEchap = (e) => {
-      if (e.key === "Escape") { e.preventDefault(); setPublicationInterrompue(null); }
+      if (e.key === "Escape") { e.preventDefault(); setPublicationInterrompue(null); setPublicationNonConfirmee(null); }
     };
     document.addEventListener("keydown", surEchap);
     return () => document.removeEventListener("keydown", surEchap);
-  }, [publicationInterrompue]);
+  }, [publicationInterrompue, publicationNonConfirmee]);
   const [editingPlanning, setEditingPlanning] = useState(null);
 
   // ═══ MODÈLES PERSONNALISÉS (créés par l'entreprise : horaire, pause, congé, repos) ═══
@@ -1792,7 +1794,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   // ═══ SYNCHRONISATION SUPABASE D'UN SHIFT DÉPOSÉ (DRAG & DROP) ═══
-  const persistEmployeeShiftToSupabase = async (emp, shiftData, targetDayNum, removeDay = false) => {
+  const persistEmployeeShiftToSupabase = async (emp, shiftData, targetDayNum, removeDay = false, { publication = false } = {}) => {
     try {
       const existingES = employeeSchedules.find((row) => row.employee_id === emp.id);
 
@@ -1857,26 +1859,30 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         updated_at: new Date().toISOString(),
       };
 
-      const { error } = await supabase
+      const requete = supabase
         .from("employee_schedules")
         .upsert(payload, { onConflict: "employee_id" });
+      // Pour la publication seulement, demander la ligne retournée. Une réponse
+      // vide ou illisible ne prouve pas l'enregistrement ; un refus de lecture ou
+      // une coupure peuvent aussi survenir APRÈS une écriture effective.
+      const { data, error } = await (publication ? requete.select("employee_id") : requete);
 
-      if (error) {
-        // La brique est posée à l'écran — c'est le geste du fondateur, on ne le
-        // remet pas en question — mais elle n'est pas en base. L'avaler en
-        // `console.warn` est ce qui a rendu ce dossier muet : le planning avait
-        // l'air de marcher jusqu'au rechargement, et le seul message visible
-        // était un 400 sans nom.
-        toast.error(`Le modèle est posé à l'écran, mais pas enregistré : ${causeRejetBase(error)}`);
-        return;
+      if (error || (publication && (!Array.isArray(data) || data.length !== 1 || data[0]?.employee_id !== emp.id))) {
+        // Une erreur ou une réponse de lecture vide ne confirme pas l'écriture.
+        // La publication présente un bilan séparé, car un refus de lecture ou une
+        // coupure ne prouvent pas que la base n'a rien enregistré.
+        if (!publication) toast.error(`Le modèle est posé à l'écran, mais pas enregistré : ${causeRejetBase(error)}`);
+        return { confirme: false };
       }
       setEmployeeSchedules((prev) => {
         const others = prev.filter((r) => r.employee_id !== emp.id);
         return [...others, { ...(existingES || {}), ...payload }];
       });
+      return { confirme: true };
     } catch (err) {
       console.warn("Synchronisation directe employee_schedules:", err);
-      toast.error(`Le modèle est posé à l'écran, mais pas enregistré : ${causeRejetBase(err)}`);
+      if (!publication) toast.error(`Le modèle est posé à l'écran, mais pas enregistré : ${causeRejetBase(err)}`);
+      return { confirme: false };
     }
   };
 
@@ -2325,7 +2331,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // Vérifier toute la sélection AVANT la première écriture : sinon une semaine
   // à plusieurs horaires serait silencieusement réduite au premier créneau.
   const handlePublishPlanning = async () => {
-    if (bloquerAncienneEcriture()) return;
+    if (publicationEnCoursRef.current || bloquerAncienneEcriture()) return;
     const signature = (s) => {
       if (s?.isTransitionIndisponible || s?.isPauseOnly) return null;
       const heure = (valeur) => {
@@ -2354,24 +2360,40 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       })));
       return;
     }
+    const cibles = plans.filter(({ creneaux }) => creneaux.length > 0);
+    if (cibles.length === 0) {
+      toast("Aucun horaire à publier pour la sélection.");
+      return;
+    }
+    publicationEnCoursRef.current = true;
     setPublishing(true);
     try {
-      await Promise.all(
-        plans.map(async ({ emp, creneaux }) => {
-          const activeDays = creneaux.map(({ jour }) => jour.dayNum);
-          const refShift = creneaux[0]?.shift;
-          if (refShift && activeDays.length > 0) {
-            await persistEmployeeShiftToSupabase(emp, { ...refShift, work_days: activeDays }, null, false);
-          }
-        })
-      );
+      // Toutes les requêtes doivent être terminées avant d'afficher le bilan :
+      // Promise.all seul peut rejeter alors que d'autres écritures continuent.
+      const resultats = await Promise.allSettled(cibles.map(async ({ emp, creneaux }) => {
+        const activeDays = creneaux.map(({ jour }) => jour.dayNum);
+        return persistEmployeeShiftToSupabase(emp, { ...creneaux[0].shift, work_days: activeDays }, null, false, { publication: true });
+      }));
+      const nonConfirmes = cibles.filter((_, i) => resultats[i].status !== "fulfilled" || resultats[i].value?.confirme !== true);
+      if (nonConfirmes.length) {
+        setPublicationNonConfirmee(nonConfirmes.map(({ emp }) => ({
+          id: emp.id,
+          nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
+        })));
+        return;
+      }
       setPendingChangesCount(0);
-      toast.success("Planning publié et synchronisé pour toute l'équipe !");
+      toast.success("Publication confirmée pour les collaborateurs avec un horaire.");
     } catch (err) {
       console.error(err);
-      toast.error("Erreur lors de la publication du planning");
+      setPublicationNonConfirmee(cibles.map(({ emp }) => ({
+        id: emp.id,
+        nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
+      })));
+    } finally {
+      publicationEnCoursRef.current = false;
+      setPublishing(false);
     }
-    setPublishing(false);
   };
 
   // ═══ GROUPEMENT DES EMPLOYÉS PAR ÉQUIPE EN-CHECK (TOUTES PLIABLES) ═══
@@ -6139,6 +6161,22 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           </div>
         )}
       </main>
+
+      {publicationNonConfirmee && <div className="sk-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPublicationNonConfirmee(null); }}>
+        <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="publication-non-confirmee-titre">
+          <header className="sk-modal-head">
+            <div><h2 id="publication-non-confirmee-titre" className="sk-modal-title">Publication incomplète</h2><span className="sk-modal-sub">Vérification nécessaire</span></div>
+            <button type="button" className="sk-back-btn" aria-label="Fermer" onClick={() => setPublicationNonConfirmee(null)}><X size={16} /></button>
+          </header>
+          <div className="sk-modal-body">
+            <p>Certaines modifications ont pu être enregistrées, mais au moins une n’a pas pu être confirmée. La publication ne s’enregistre pas en une seule opération.</p>
+            <p><strong>Vérifiez les horaires enregistrés avant de réessayer.</strong> L’affichage actuel peut ne pas refléter l’état de la base.</p>
+            <p>Enregistrement non confirmé pour :</p>
+            <ul>{publicationNonConfirmee.map((p) => <li key={p.id}>{p.nom}</li>)}</ul>
+          </div>
+          <footer className="sk-modal-foot"><button type="button" className="sk-btn-publish" autoFocus onClick={() => setPublicationNonConfirmee(null)}>J’ai compris</button></footer>
+        </section>
+      </div>}
 
       {publicationInterrompue && <div className="sk-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPublicationInterrompue(null); }}>
         <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="publication-interrompue-titre">
