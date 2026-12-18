@@ -46,6 +46,7 @@ import {
 import { evaluerReposQuotidien, messageRepos } from './reposQuotidien'
 import { activationAlerte as encheckActivationAlerte, resoudre as resoudreRegleTemps } from './reglesTempsTravail'
 import { lundiDeLaSemaine } from './seuilsHebdoParSemaine'
+import { resoudrePlanCasePaie } from './casesPaie'
 
 //  Aucun seuil de pointage n'est plus écrit en dur dans ce moteur : ils viennent
 //  de `encheck_reglages_pointage` (voir src/services/seuilsPointage.js). Les
@@ -1504,6 +1505,7 @@ export function construirePlanningsParJour({
   includeDefaultSchedule = true,
   planningCustomDefaults = false,
   onlyScheduledWorkdays = false,
+  casesPlanning = null,
 }) {
   const parJour = {}
   if (!startDate || !endDate) return parJour
@@ -1524,29 +1526,36 @@ export function construirePlanningsParJour({
     const affectation = affectationCustom || affectationGrille
     const grilleDuJour = affectation?.work_schedules || (includeDefaultSchedule ? choisirGrilleParDefaut(grilles, jour) : null)
 
-    if (!affectation && !grilleDuJour) continue
-
     const plan = resolvePlanForExpected(affectation, grilleDuJour, { planningCustomDefaults })
-    if (!plan) continue
-    if (onlyScheduledWorkdays && !plan.work_days.includes(getPlanDayIndex(jour))) continue
-
-    parJour[jour] = {
+    const planAncien = plan ? {
       ...plan,
       grilleId: affectation?.use_custom_hours
         ? `custom-${affectation.id || affectation.employee_id || 'emp'}`
         : (grilleDuJour?.id || null),
-      grilleNom: affectation?.use_custom_hours
-        ? 'Horaire personnalisé'
-        : (grilleDuJour?.name || null),
-      sourcePlanning: affectationCustom
-        ? 'personnalise'
-        : affectationGrille
-          ? 'affecte'
-          : grilleDuJour?.is_default
-            ? 'defaut'
-            : 'entreprise',
+      grilleNom: affectation?.use_custom_hours ? 'Horaire personnalisé' : (grilleDuJour?.name || null),
+      sourcePlanning: affectationCustom ? 'personnalise' : affectationGrille ? 'affecte' : grilleDuJour?.is_default ? 'defaut' : 'entreprise',
       valide_du: grilleDuJour?.valide_du || null,
+    } : null
+    let resolu = planAncien
+    if (casesPlanning !== null) {
+      const personnelle = (affectations || []).find(r => r && r.is_active !== false && (r.use_custom_hours || r.schedule_id)) || null
+      if (personnelle && (personnelle.employee_id !== casesPlanning.employeeId || personnelle.enterprise_id !== casesPlanning.enterpriseId)) throw new Error('Affectation de paie hors périmètre')
+      const defaut = includeDefaultSchedule ? choisirGrilleParDefaut((grilles || []).filter(g => g.is_default === true), jour) : null
+      // Pour la recette, les données absentes ne valent pas une semaine type
+      // ou une pause implicite. Le parcours historique reste inchangé.
+      const brute = personnelle?.use_custom_hours ? { jours: personnelle.custom_work_days, pause: personnelle.custom_has_break, heures: Boolean(personnelle.custom_start_time && personnelle.custom_end_time) }
+        : personnelle?.work_schedules ? { jours: personnelle.work_schedules.work_days, pause: personnelle.work_schedules.has_break } : null
+      const valideHistorique = x => !x || (Array.isArray(x.jours) && typeof x.pause === 'boolean')
+      const choixPersonnelValide = valideHistorique(brute) && brute?.heures !== false
+      const generalValide = !defaut || valideHistorique({ jours: defaut.work_days, pause: defaut.has_break })
+      resolu = resoudrePlanCasePaie({ lecture: casesPlanning, jour, affectation: personnelle,
+        planAncien: personnelle ? (choixPersonnelValide ? planAncien : null) : (generalValide ? resolvePlanForExpected(null, defaut) : null),
+        planGeneral: generalValide ? resolvePlanForExpected(null, defaut) : null,
+        basePersonnelleValide: choixPersonnelValide, baseGeneraleValide: generalValide })
+      if (!personnelle && !generalValide && !casesPlanning.generales[jour] && !casesPlanning.personnelles[jour]) throw new Error('Grille générale de paie illisible')
     }
+    if (!resolu || (onlyScheduledWorkdays && !resolu.work_days.includes(getPlanDayIndex(jour)))) continue
+    parJour[jour] = resolu
   }
 
   return parJour
