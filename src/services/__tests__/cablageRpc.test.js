@@ -166,7 +166,15 @@ function parseSignature(txt, debutParen) {
 }
 
 const SIGNATURES = new Map()
-const sqlFiles = [...readdirSync(MIGRATIONS).filter(n => n.endsWith('.sql')).map(f => join(MIGRATIONS, f)), join(DEPOT, 'supabase/outils-sql/20261023_securiser_ecritures_fiscales.sql')]
+// Les contrats explicitement préparés ici sont dans le dépôt mais hors migrations.
+// Leur présence prouve la signature seulement, jamais l'installation ni les droits.
+const sqlFiles = [...readdirSync(MIGRATIONS).filter(n => n.endsWith('.sql')).map(f => join(MIGRATIONS, f)),
+  join(DEPOT, 'supabase/outils-sql/20261023_securiser_ecritures_fiscales.sql'),
+  join(DEPOT, 'supabase/preparations/semaine-entreprise/historique_date_effet.sql'),
+  join(DEPOT, 'supabase/preparations/exceptions-datees/suivre_entreprise.sql'),
+  join(DEPOT, 'supabase/preparations/planning-regles/reglages_preparation.sql'),
+  join(DEPOT, 'supabase/preparations/planning-regles/correction_preparation.sql')]
+
 for (const f of sqlFiles) {
   const txt = readFileSync(f, 'utf8')
   const re = /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?([a-zA-Z_][\w]*)\s*\(/gi

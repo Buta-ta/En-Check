@@ -1,6 +1,8 @@
 import { rejoindreListeMessager } from '../utils/messageMessager'
 import { ModaleHoraireCollaborateur, ModaleModelePlanning } from "../components/planning/ModalesPlanning";
 import ModaleSemaineEntreprise from "../components/planning/ModaleSemaineEntreprise";
+import ModaleExceptionDatee from "../components/planning/ModaleExceptionDatee";
+import ModaleReglesPlanning from "../components/planning/ModaleReglesPlanning";
 import PlanningVisibilityControls from '../components/PlanningVisibilityControls';
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import VoyantCloche from '../components/VoyantCloche'
@@ -78,6 +80,7 @@ import {
   Palette,
   Layers,
   FileText,
+  Settings,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -484,6 +487,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // Modals existants
   const [showModal, setShowModal] = useState(false);
   const [semaineEntrepriseCible, setSemaineEntrepriseCible] = useState(null);
+  const [exceptionDateeCible, setExceptionDateeCible] = useState(null);
+  const [reglesPlanningOuvertes, setReglesPlanningOuvertes] = useState(false);
   const [publicationInterrompue, setPublicationInterrompue] = useState(null);
   const [publicationNonConfirmee, setPublicationNonConfirmee] = useState(null);
   const publicationEnCoursRef = useRef(false);
@@ -3188,7 +3193,15 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       }
     }
     if (!semaineVersionneeInterne && currentShift?.isSharedException) {
-      toast.error('Cette case est protégée par une exception datée. Utilisez le parcours d’application datée pour la modifier.');
+      const exceptionLue = exceptionsHoraires.parEmploye?.[emp.id]?.jours?.[dayItem?.dateStr]
+      if (!dayItem?.dateStr || !emp.enterprise_id || exceptionLue?.statut !== 'present' || !Number.isInteger(exceptionLue.revision)) {
+        toast.error('Cette exception ne peut pas être identifiée.'); return;
+      }
+      setExceptionDateeCible({
+        employe: emp, date: dayItem.dateStr,
+        fuseau: entreprises.find(e => e.id === emp.enterprise_id)?.timezone,
+        revisionAttendue: exceptionLue.revision,
+      });
       return;
     }
     if (!semaineVersionneeInterne && currentShift?.isScheduleUnavailable) {
@@ -3213,6 +3226,12 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             dateStr: dayItem.dateStr,
             dayNum: dayItem.dayNum,
             shiftName: currentShift?.name,
+            exceptionInterdite: !!(currentShift?.isHoliday || currentShift?.isAbsence || currentShift?.isLeave || currentShift?.isScheduleUnavailable),
+            exceptionInitial: currentShift?.isRest
+              ? { etat: 'repos' }
+              : currentShift?.start_time && currentShift?.end_time && /^([01]\d|2[0-3]):[0-5]\d/.test(currentShift.start_time) && /^([01]\d|2[0-3]):[0-5]\d/.test(currentShift.end_time)
+                ? { etat: 'travail', debut: currentShift.start_time.slice(0, 5), fin: currentShift.end_time.slice(0, 5), pause: currentShift.has_break === true, pause_debut: currentShift.has_break ? currentShift.break_start?.slice(0, 5) || '' : '', pause_fin: currentShift.has_break ? currentShift.break_end?.slice(0, 5) || '' : '' }
+                : null,
           }
         : null
     );
@@ -3273,6 +3292,22 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       });
     }
     setShowEmployeeScheduleModal(true);
+  };
+
+  const ouvrirExceptionDateeDepuisEditeur = () => {
+    const contexte = cellEditContext;
+    const employe = filteredEmployees.find((personne) => personne.id === contexte?.empId);
+    if (!employe || !contexte?.dateStr || contexte.exceptionInterdite) {
+      toast.error("Cette date ne peut pas être modifiée ici.");
+      return;
+    }
+    setShowEmployeeScheduleModal(false);
+    setExceptionDateeCible({
+      employe,
+      date: contexte.dateStr,
+      fuseau: entreprises.find((entreprise) => entreprise.id === employe.enterprise_id)?.timezone,
+      initial: contexte.exceptionInitial,
+    });
   };
 
   const handleSaveEmployeeSchedule = async () => {
@@ -3407,7 +3442,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       const { error } = await supabase
         .from("employee_schedules")
         .upsert(payload, { onConflict: "employee_id" });
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
 
       // Le brouillon local de ce navigateur suit la MÊME portée que l'écriture en
       // base, et il se FUSIONNE : remplacer la ligne entière avait pour effet
@@ -3831,6 +3868,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         }} />
         <PageCulturalBand pathname="/planning" placement="cadre" />
         <header className="sk-topbar">
+          <button type="button" className="sk-planning-reglages" aria-label="Réglages du planning" title="Réglages du planning" onClick={() => setReglesPlanningOuvertes(true)}><Settings size={18} /></button>
           <div className="sk-topbar-inner">
             {/* Gauche : la flèche retour et le titre, posés sur le papier, jamais sur la toile */}
             <div className="sk-topbar-left">
@@ -6312,6 +6350,14 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         onExceptionsUpdated={() => setRevisionExceptionsHoraires((r) => r + 1)}
       />}
 
+      {reglesPlanningOuvertes && <ModaleReglesPlanning key={entrepriseActive?.id || admin?.enterprise_id || "aucune"} client={supabase} entreprise={entrepriseActive || (admin?.role !== 'super_admin' ? entreprises.find(e => e.id === admin?.enterprise_id) : null)} onClose={() => setReglesPlanningOuvertes(false)} />}
+
+      {exceptionDateeCible && <ModaleExceptionDatee
+        client={supabase} {...exceptionDateeCible}
+        onClose={() => setExceptionDateeCible(null)}
+        onActualiser={() => setRevisionExceptionsHoraires(r => r + 1)}
+      />}
+
       {/* ═══ MODAL CRÉATION / ÉDITION DE MODÈLE (work_schedules) ═══ */}
       <ModaleModelePlanning showModal={showModal} setShowModal={setShowModal} editingPlanning={editingPlanning} formData={formData} setFormData={setFormData} admin={admin} entreprises={entreprises} joursSemaine={joursSemaine} toggleJour={toggleJour} confirmDelete={confirmDelete} handleSave={handleSave} />
 
@@ -6327,7 +6373,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           onClose={() => setSemaineVersionneeCible(null)} onEnregistre={lecturesTransition.actualiser} />)}
 
       {/* ═══ MODAL ÉDITION CRÉNEAU / PLANNING COLLABORATEUR (employee_schedules) ═══ */}
-      <ModaleHoraireCollaborateur showEmployeeScheduleModal={showEmployeeScheduleModal} setShowEmployeeScheduleModal={setShowEmployeeScheduleModal} editingEmployeeSchedule={editingEmployeeSchedule} cellEditContext={cellEditContext} jourViseParLaCase={jourViseParLaCase} employeeScheduleForm={employeeScheduleForm} setEmployeeScheduleForm={setEmployeeScheduleForm} filteredEmployees={filteredEmployees} filteredPlannings={filteredPlannings} formatTime={formatTime} formatDuration={formatDuration} joursSemaine={joursSemaine} toggleCustomJour={toggleCustomJour} ENCHECK_COLOR_PALETTE={ENCHECK_COLOR_PALETTE} TEINTE_PAR_DEFAUT={TEINTE_PAR_DEFAUT} handleRetirerTeinteDeLaCase={handleRetirerTeinteDeLaCase} handleSaveEmployeeSchedule={handleSaveEmployeeSchedule} />
+      <ModaleHoraireCollaborateur showEmployeeScheduleModal={showEmployeeScheduleModal} setShowEmployeeScheduleModal={setShowEmployeeScheduleModal} editingEmployeeSchedule={editingEmployeeSchedule} cellEditContext={cellEditContext} jourViseParLaCase={jourViseParLaCase} employeeScheduleForm={employeeScheduleForm} setEmployeeScheduleForm={setEmployeeScheduleForm} filteredEmployees={filteredEmployees} filteredPlannings={filteredPlannings} formatTime={formatTime} formatDuration={formatDuration} joursSemaine={joursSemaine} toggleCustomJour={toggleCustomJour} ENCHECK_COLOR_PALETTE={ENCHECK_COLOR_PALETTE} TEINTE_PAR_DEFAUT={TEINTE_PAR_DEFAUT} handleRetirerTeinteDeLaCase={handleRetirerTeinteDeLaCase} handleSaveEmployeeSchedule={handleSaveEmployeeSchedule} ouvrirExceptionDatee={ouvrirExceptionDateeDepuisEditeur} />
 
       {/* ═══ MODAL CRÉATION / ÉDITION D'UN MODÈLE PERSONNALISÉ EN-CHECK ═══ */}
       {showModelModal && (

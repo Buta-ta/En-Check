@@ -628,7 +628,7 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(pointagesSrc).toContain('employeeSchedule: planningEnabledOnEnterprise ?')
     expect(pointagesSrc).toContain('defaultSchedule: planningEnabledOnEnterprise ? defaultSchedule : null')
     // Et on ne lit pas les affectations d'une autre entreprise
-    expect(pointagesSrc).toContain('empSchedulesQuery.in(\'employee_id\', employeeIdsAffiches)')
+    expect(pointagesSrc).toContain(".in('employee_id', employeeIdsAffiches)")
   })
 
   it('28. ne refait pas le menu de l\u2019application dans son bandeau', () => {
@@ -1647,9 +1647,9 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
       planningSrc.indexOf('.upsert(payload, { onConflict: "employee_id" });', 1600 * 0),
       planningSrc.indexOf('// ═══ GESTIONNAIRES DRAG & DROP EN-CHECK ═══')
     )
-    expect(corps).toContain('if (error) {')
+    expect(corps).toMatch(/if \(error \|\| \(publication &&/)
     expect(corps).toContain('pas enregistré : ${causeRejetBase(error)}')
-    expect(corps).toContain('return;')
+    expect(corps).toContain('return { confirme: false }')
     expect(corps).not.toContain('if (!error) {')
     expect(synchro.length).toBeLessThan(4000) // l'ancre reste proche, tranche valide
 
