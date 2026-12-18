@@ -49,7 +49,7 @@ import {
   PERIODE_SONDAGE_MS, aChange, doitSonder, presenterEtat,
 } from '../utils/directPointages'
 import AnalysePointage from '../components/AnalysePointage'
-import { argumentsDecisionProposition, enrichirPropositions } from '../services/propositionsPointage'
+import { enrichirPropositions } from '../services/propositionsPointage'
 // import des pointages depuis une clé USB (fichier de pointeuse)
 import ImporterPointages from '../components/ImporterPointages'
 // la photo de pointage vient d'un bucket privé : cette pièce
@@ -59,10 +59,7 @@ import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
-import { chargerCasesPointages, choisirCasePointages, contexteCasePointages } from '../services/casesPointages'
-import { horaireCellulePlanning } from '../lib/horaireCellulePlanning'
-import { isValidTimezone } from '../utils/timezoneUtils'
-import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees, pausesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
+import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
 import { horairePointagesTransition } from '../components/planning/preparation/horairePointagesTransition'
 import {
   construirePauses,
@@ -120,7 +117,7 @@ const initialState = {
   showShareModal: false,
   shareData: null,
   expandedCards: {},
-  expandedGroups: { present: true, conflit_absence_pointage: true, en_conge: false, jour_ferie: false, repos: false, absent: false },
+  expandedGroups: { present: true, conflit_absence_pointage: true, en_conge: false, jour_ferie: false, absent: false },
 }
 
 function reducer(state, action) {
@@ -551,10 +548,6 @@ function generateWhatsAppMessage(pointage, selectedDate) {
       statusText = p.absenceReason === 'maladie' ? 'Maladie' : 'Congé'
       statusEmoji = '🌴'
       break
-    case 'repos':
-      statusText = 'Repos prévu'
-      statusEmoji = '🌿'
-      break
     case 'jour_ferie':
       statusText = 'Jour férié'
       statusEmoji = '🎌'
@@ -681,8 +674,7 @@ function shareOnWhatsApp(text, phoneNumber = null) {
 // ═══════════════════════════════════════════════════════════
 // Le parcours versionné reste une recette interne tant que les RPC et les
 // autres clients n'ont pas été publiés ensemble.
-export default function Pointages({ semaineVersionneeInterne = false, casesPartageesInterne = false }) {
-  const lectureProtegee = semaineVersionneeInterne || casesPartageesInterne
+export default function Pointages({ semaineVersionneeInterne = false }) {
   const [admin, setAdmin] = useState(null)
   const [afficherImport, setAfficherImport] = useState(false)   //
   const [inspectedPointage, setInspectedPointage] = useState(null)
@@ -698,8 +690,8 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
   const rechargementEnAttente = useRef(false)
   const loadPointagesRef = useRef(null)
   const bloquerActionRecette = () => {
-    if (!lectureProtegee) return false
-    toast.error('Action indisponible pendant la recette des horaires')
+    if (!semaineVersionneeInterne) return false
+    toast.error('Action indisponible pendant la recette des horaires versionnés')
     return true
   }
 
@@ -802,9 +794,13 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
           const cible = new Date(new Date(ligne.check_time).getTime() + minutes * 60000)
           if (!Number.isFinite(cible.getTime()) || !window.confirm(`Valider la sortie présumée à ${formaterHeureLocale(cible.toISOString())} et la compter en paie ?`)) return
         }
-        reponse = await supabase.rpc('encheck_proposition_decider', argumentsDecisionProposition({
-          sourceId, action, ligne, minutes, motif,
-        }))
+        reponse = await supabase.rpc('encheck_proposition_decider', {
+          p_source: sourceId,
+          p_decision: action === 'ajuster' ? 'valider' : action,
+          p_attendue: ligne.check_time,
+          p_ajustement_minutes: minutes,
+          p_motif: motif,
+        })
       } else {
         reponse = await supabase.rpc('encheck_estimation_decider', {
         p_id: ligneEnBase,
@@ -894,7 +890,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
     const check = async () => {
       if (!admin) return
       setCheckingPermissions(true)
-      if (lectureProtegee) {
+      if (semaineVersionneeInterne) {
         setCanEditPointages(false)
         setCheckingPermissions(false)
         return
@@ -914,7 +910,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
       setCheckingPermissions(false)
     }
     check()
-  }, [admin, selectedEntrepriseId, semaineVersionneeInterne, casesPartageesInterne])
+  }, [admin, selectedEntrepriseId, semaineVersionneeInterne])
 
   // Overtime feature check
   useEffect(() => {
@@ -956,7 +952,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
   // Chargement principal
   useEffect(() => {
     if (admin) loadPointages()
-  }, [admin, selectedDate, selectedEntrepriseId, semaineVersionneeInterne, casesPartageesInterne])
+  }, [admin, selectedDate, selectedEntrepriseId, semaineVersionneeInterne])
 
   useEffect(() => {
     loadPointagesRef.current = loadPointages
@@ -1056,12 +1052,12 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
       return
     }
     if (!state.isOnline) {
-      if (lectureProtegee) dispatch({ type: 'SET_ERROR', payload: 'Impossible de charger — vous êtes hors-ligne', cleTransition: cleLectureTransition })
+      if (semaineVersionneeInterne) dispatch({ type: 'SET_ERROR', payload: 'Impossible de charger — vous êtes hors-ligne', cleTransition: cleLectureTransition })
       toast.error('Impossible de charger — vous êtes hors-ligne')
       return
     }
     loadingRef.current = true
-    dispatch({ type: 'SET_LOADING', payload: true, effacerErreur: lectureProtegee })
+    dispatch({ type: 'SET_LOADING', payload: true, effacerErreur: semaineVersionneeInterne })
 
     try {
       let targetEid = selectedEntrepriseId
@@ -1087,15 +1083,15 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
 
       let employeesQuery = supabase
         .from('employees')
-        .select(lectureProtegee
-          ? '*, enterprises(name, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone, country_code)'
+        .select(semaineVersionneeInterne
+          ? '*, enterprises(name, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
           : '*, enterprises(name, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
-          lectureProtegee ? { count: 'exact' } : undefined)
+          semaineVersionneeInterne ? { count: 'exact' } : undefined)
         .eq('is_active', true)
       if (targetEid !== 'all') employeesQuery = employeesQuery.eq('enterprise_id', targetEid)
       const { data: employees, error: empError, count: employeesCount } = await employeesQuery
       if (empError) throw empError
-      if (lectureProtegee && (!Array.isArray(employees) || employeesCount !== employees.length)) throw new Error('Collaborateurs indisponibles')
+      if (semaineVersionneeInterne && (!Array.isArray(employees) || employeesCount !== employees.length)) throw new Error('Collaborateurs indisponibles')
 
       // Fenêtre élargie en heure locale : de la veille (J-1) à 00:00 jusqu'au
       // lendemain (J+1) à 14:00 afin d'identifier les gardes de nuit commencées
@@ -1140,7 +1136,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
           pointages_photos (id, photo_url)
         `
       let attendances
-      if (lectureProtegee) {
+      if (semaineVersionneeInterne) {
         attendances = await chargerBadgesTransition(supabase, {
           employeeIds: (employees || []).map(e => e.id), debut: selectedDate, fin: selectedDate, colonnes: colonnesPointages,
         })
@@ -1174,7 +1170,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
       // L'écriture historique des conflits repose sur la date civile. Elle
       // n'est pas utilisable pour une recette versionnée et reste inchangée
       // dans le parcours normal.
-      if (!lectureProtegee) await createMissingConflicts(attendancesDuJourSeul, absencesData || [], conflictsData || [])
+      if (!semaineVersionneeInterne) await createMissingConflicts(attendancesDuJourSeul, absencesData || [], conflictsData || [])
 
       const { data: refreshedConflicts } = await conflictsQuery
       dispatch({ type: 'SET_CONFLICTS', payload: refreshedConflicts || [] })
@@ -1194,26 +1190,6 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
       //  employé qui n'est plus suivi) faisait croire à un « planning
       //  personnalisé » chez une entreprise qui n'a pas souscrit au module.
       const employeeIdsAffiches = (employees || []).map((e) => e.id).filter(Boolean)
-      // En recette, ne pas dépendre du résultat asynchrone du filtre d'écran :
-      // charger les réglages par entreprise avant de calculer chaque journée.
-      const heuresSupCases = Object.create(null)
-      if (casesPartageesInterne) {
-        const configs = new Map()
-        for (const e of employees || []) {
-          const actif = e.enterprises?.module_heures_supplementaires === true
-          const pays = e.enterprises?.country_code
-          const ancien = configs.get(e.enterprise_id)
-          if (ancien && (ancien.actif !== actif || ancien.pays !== pays)) throw new Error('Options entreprise indisponibles')
-          configs.set(e.enterprise_id, { actif, pays })
-        }
-        await Promise.all([...configs].map(async ([id, config]) => {
-          if (!config.actif) return
-          if (!config.pays || !await FeatureService.hasFeature(id, FEATURES.HEURES_SUPPLEMENTAIRES)) throw new Error('Heures supplémentaires indisponibles')
-          heuresSupCases[id] = await FeatureService.getOvertimeSettings(id, { strict:true, pays:config.pays, date:selectedDate })
-          if (!heuresSupCases[id]) throw new Error('Heures supplémentaires indisponibles')
-        }))
-      }
-      const lecturesCases = casesPartageesInterne ? await chargerCasesPointages(supabase, { personnes:employees || [], jour:selectedDate }) : null
       const lecturesTransition = semaineVersionneeInterne
         ? await chargerLecturesPointagesTransition(supabase, {
           personnes: (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
@@ -1221,15 +1197,15 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         : null
       let empSchedulesQuery = supabase
         .from('employee_schedules')
-        .select('*, work_schedules(*)', casesPartageesInterne ? { count:'exact' } : undefined)
+        .select('*, work_schedules(*)')
         .eq('is_active', true)
       if (employeeIdsAffiches.length > 0) {
         empSchedulesQuery = empSchedulesQuery.in('employee_id', employeeIdsAffiches)
       }
 
-      const [allSchedules, resultatAffectations, pausesRpcRes, directPausesRes, pausesTransition] = await Promise.all([
-        FeatureService.loadSchedules(enterpriseIds, { strict:casesPartageesInterne }),
-        casesPartageesInterne && !employeeIdsAffiches.length ? Promise.resolve({ data:[], count:0 }) : empSchedulesQuery.then((res) => res).catch(() => ({ data: [], error:true })),
+      const [allSchedules, { data: empSchedulesData }, pausesRpcRes, directPausesRes, pausesTransition] = await Promise.all([
+        FeatureService.loadSchedules(enterpriseIds),
+        empSchedulesQuery.then((res) => res).catch(() => ({ data: [] })),
         supabase
           .rpc('encheck_pauses_lire', {
             p_enterprise: targetEid === 'all' ? null : targetEid,
@@ -1239,12 +1215,10 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
           .then((res) => res)
           .catch(() => semaineVersionneeInterne ? ({ data: null, error: true }) : ({ data: [] })),
         directPausesQuery.then((res) => res).catch(() => semaineVersionneeInterne ? ({ data: null, error: true }) : ({ data: [] })),
-        lectureProtegee ? chargerPausesPointagesTransition(supabase, {
-          personnes: casesPartageesInterne ? (employees || []) : (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
+        semaineVersionneeInterne ? chargerPausesPointagesTransition(supabase, {
+          personnes: (employees || []).filter(e => e.enterprises?.module_planning === true), debut: selectedDate, fin: selectedDate,
         }) : null,
       ])
-      const empSchedulesData = resultatAffectations?.data
-      if (casesPartageesInterne && (resultatAffectations?.error || !Array.isArray(empSchedulesData) || resultatAffectations.count !== empSchedulesData.length || new Set(empSchedulesData.map(es => es.employee_id)).size !== empSchedulesData.length || empSchedulesData.some(es => !employeeIdsAffiches.includes(es.employee_id)))) throw new Error('Affectations indisponibles')
       if (semaineVersionneeInterne && (pausesRpcRes?.error || !Array.isArray(pausesRpcRes?.data) || directPausesRes?.error || !Array.isArray(directPausesRes?.data))) {
         throw new Error('Pauses indisponibles')
       }
@@ -1312,11 +1286,8 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         const holidayToday = employeeHolidayMap.get(selectedDate) || null
         const isHolidayToday = employeeHolidaySet.has(selectedDate)
 
-        if (casesPartageesInterne && !isValidTimezone(employee.enterprises?.timezone)) throw new Error('Fuseau des pointages indisponible')
-        const badgesEmploye = (attendances || []).filter(a => a.employee_id === employee.id)
-        if (casesPartageesInterne && badgesEmploye.some(a => !a.check_time || !Number.isFinite(Date.parse(a.check_time)))) throw new Error('Pointages indisponibles')
-        const rawEmpAttendances = badgesEmploye.filter(a => !casesPartageesInterne || lecturesCases.datesBadges.includes(jourLocal(a.check_time, employee.enterprises.timezone)))
-        if (lectureProtegee && rawEmpAttendances.some(a => a.enterprise_id !== employee.enterprise_id)) throw new Error('Périmètre de pointages indisponible')
+        const rawEmpAttendances = (attendances || []).filter(a => a.employee_id === employee.id)
+        if (semaineVersionneeInterne && rawEmpAttendances.some(a => a.enterprise_id !== employee.enterprise_id)) throw new Error('Périmètre de pointages indisponible')
         const defaultSchedule = FeatureService.getApplicableSchedule(
           employee.enterprise_id,
           selectedDate,
@@ -1326,54 +1297,6 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         //  `null` / `undefined` ne vaut pas « activé », sinon la page affiche
         //  un planning que l'entreprise n'a jamais acheté.
         const planningEnabledOnEnterprise = employee.enterprises?.module_planning === true
-        const affectationExistante = employeeSchedulesMap[employee.id] || null
-        // Résoudre les deux cases à la date des badges, indépendamment du
-        // jour affiché. Sinon une même reprise de nuit peut compter deux fois.
-        const contextePourDate = date => {
-          const choix = choisirCasePointages(lecturesCases, { employeeId:employee.id, enterpriseId:employee.enterprise_id, date, affectation:affectationExistante })
-          const affectation = choix.type === 'ancien_general' ? null : affectationExistante
-          const general = FeatureService.getApplicableSchedule(employee.enterprise_id, date, allSchedules)
-          let contexte = contexteCasePointages(choix, date, choix.type === 'generale' ? Number(general?.late_tolerance_minutes || 0) : 0)
-          if (['ancien', 'ancien_general'].includes(choix.type)) {
-            const shift = horaireCellulePlanning({ employee, affectation, modeles:allSchedules, date })
-            contexte = shift ? contexteCasePointages({ type:shift.source === 'default' ? 'generale' : 'personnelle', case:{
-              jour:date, actif:true, debut:shift.start_time, fin:shift.end_time, pause:shift.has_break,
-              pauseDebut:shift.break_start, pauseFin:shift.break_end, repriseGeneral:false, revision:null,
-            } }, date, Number((shift.source === 'default' ? general : affectation?.work_schedules)?.late_tolerance_minutes || 0))
-              : { scheduleInfo:{ mode:'none',label:'Aucun créneau En-Check assigné',startTime:null,endTime:null,hasBreak:false,breakStart:null,breakEnd:null,toleranceMinutes:0 }, plan:null, seuil:null }
-          }
-          return { choix, affectation, contexte }
-        }
-        const resolutionJour = casesPartageesInterne ? contextePourDate(selectedDate) : null
-        const contexteCase = resolutionJour?.contexte || null
-        const affectationJour = resolutionJour ? resolutionJour.affectation : affectationExistante
-        const continuationCase = casesPartageesInterne && planningEnabledOnEnterprise ? ({ jourOrigine, dateEntree, instant }) => {
-          const prochain = new Date(`${jourOrigine}T00:00:00Z`)
-          prochain.setUTCDate(prochain.getUTCDate() + 1)
-          if (prochain.toISOString().slice(0,10) !== dateEntree) return false
-          const precedent = contextePourDate(jourOrigine).contexte?.plan
-          const courant = contextePourDate(dateEntree).contexte?.plan
-          const minute = minutesDepuisMinuit(instant, employee.enterprises.timezone)
-          const mins = h => { const [a,b] = h.split(':').map(Number); return a * 60 + b }
-          if (!precedent || mins(precedent.end_time) >= mins(precedent.start_time) || minute >= mins(precedent.end_time)) return false
-          if (courant && minute >= mins(courant.start_time) && (mins(courant.end_time) <= mins(courant.start_time) || minute < mins(courant.end_time))) {
-            throw new Error('Pointages nocturnes ambigus : deux créneaux se chevauchent')
-          }
-          return true
-        } : null
-        const entreeIsoleeCase = casesPartageesInterne && planningEnabledOnEnterprise ? ({ dateEntree, instant, termineeSansEffet }) => {
-          if (termineeSansEffet) return
-          const veille = new Date(`${dateEntree}T00:00:00Z`)
-          veille.setUTCDate(veille.getUTCDate() - 1)
-          const precedente = veille.toISOString().slice(0,10)
-          if (!lecturesCases.dates.includes(precedente)) throw new Error('Planning nocturne incomplet')
-          const plan = contextePourDate(precedente).contexte?.plan
-          const minute = minutesDepuisMinuit(instant, employee.enterprises.timezone)
-          const mins = h => { const [a,b] = h.split(':').map(Number); return a * 60 + b }
-          if (plan && mins(plan.end_time) < mins(plan.start_time) && minute < mins(plan.end_time)) {
-            throw new Error('Pointage nocturne sans entrée de la veille : rattachement à vérifier')
-          }
-        } : null
         const periodeTransition = semaineVersionneeInterne && planningEnabledOnEnterprise ? lecturesTransition?.[employee.id] : null
         const lectureTransition = periodeTransition?.jours?.[selectedDate]
         const estJourVersionne = lectureTransition?.systeme === 'versionne'
@@ -1389,13 +1312,12 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
           autoCloseGraceMinutes: Number(employee.enterprises?.auto_close_grace_minutes || 0),
         }
         const optionsPointages = {
-          enableAutoClose: !casesPartageesInterne,
-          ...(casesPartageesInterne ? { fuseauPointages:employee.enterprises?.timezone, continuationNuitCase:continuationCase, entreeIsoleeNuitCase:entreeIsoleeCase } : {}),
+          enableAutoClose: true,
           //  Pas de planning transmis au moteur si l'option n'est pas payée :
           //  ni retard, ni heure supplémentaire calculés sur un horaire
           //  qui n'appartient pas à l'entreprise.
-          employeeSchedule: planningEnabledOnEnterprise && !contexteCase ? affectationJour : null,
-          defaultSchedule: planningEnabledOnEnterprise && !contexteCase ? defaultSchedule : null,
+          employeeSchedule: planningEnabledOnEnterprise ? employeeSchedulesMap[employee.id] || null : null,
+          defaultSchedule: planningEnabledOnEnterprise ? defaultSchedule : null,
           enterpriseCfg,
           //  Arbitrage n°2, faille 1 : les seuils de la base, enfin transmis.
           seuils: seuilsByEnterprise[employee.enterprise_id] || null,
@@ -1404,16 +1326,12 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
           pauses: estJourVersionne ? (pausesTransition[employee.id] || []) : (pausesByEmployee[employee.id] || []),
           pausesCompletes: estJourVersionne ? true : undefined,
         }
-        let resultatJournalier
-        if (semaineVersionneeInterne && planningEnabledOnEnterprise) {
-          resultatJournalier = calculerPointagesTransition({ raw: rawEmpAttendances, date: selectedDate, periode: periodeTransition, fuseau: employee.enterprises?.timezone, options: optionsPointages })
-        } else if (casesPartageesInterne) {
-          const sansPauses = resoudrePointagesJournee(rawEmpAttendances, selectedDate, { ...optionsPointages, pauses:[] })
-          const pauses = pausesDesPairesVersionnees(pausesTransition[employee.id] || [], sansPauses.validPairs, rawEmpAttendances)
-          resultatJournalier = resoudrePointagesJournee(rawEmpAttendances, selectedDate, { ...optionsPointages, pauses })
-        } else resultatJournalier = resoudrePointagesJournee(rawEmpAttendances, selectedDate, optionsPointages)
-        const { attendances: empAttendances, validPairs, totalSecondes, totalSecondesPresumes,
-          nuitRattachee, estimationEcartee, sortiesNonRetenues, firstIn, lastOut, pauseDeduitesSecondes } = resultatJournalier
+        const {
+          attendances: empAttendances, validPairs, totalSecondes, totalSecondesPresumes,
+          nuitRattachee, estimationEcartee, sortiesNonRetenues, firstIn, lastOut, pauseDeduitesSecondes,
+        } = semaineVersionneeInterne && planningEnabledOnEnterprise
+          ? calculerPointagesTransition({ raw: rawEmpAttendances, date: selectedDate, periode: periodeTransition, fuseau: employee.enterprises?.timezone, options: optionsPointages })
+          : resoudrePointagesJournee(rawEmpAttendances, selectedDate, optionsPointages)
 
         const employeeAbsence = absencesData?.find(abs => abs.employee_id === employee.id)
         const employeeConflicts = (refreshedConflicts || []).filter(
@@ -1439,8 +1357,6 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
           status = 'nuit_rattachee'
         } else if (isHolidayToday) {
           status = 'jour_ferie'
-        } else if (contexteCase?.seuil?.jourTravaille === false) {
-          status = 'repos'
         }
 
         const hasPhoto = empAttendances.some(a => a.pointages_photos?.length > 0)
@@ -1470,7 +1386,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
             }
           : null
 
-        const empSched = affectationJour
+        const empSched = employeeSchedulesMap[employee.id] || null
         //  Une affectation SANS horaire n'est pas un planning : aucune heure
         //  n'est inventée (jamais de repli « 08:00 – 17:00 »).
         const persoStartRaw = empSched?.use_custom_hours ? empSched.custom_start_time : empSched?.work_schedules?.start_time
@@ -1483,9 +1399,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         const planningGeneralValide =
           planningEnabledOnEnterprise && Boolean(defaultSchedule?.start_time && defaultSchedule?.end_time)
         let scheduleInfo
-        if (contexteCase) {
-          scheduleInfo = { ...contexteCase.scheduleInfo, fuseau:employee.enterprises.timezone }
-        } else if (estJourVersionne) {
+        if (estJourVersionne) {
           scheduleInfo = horairePointagesTransition({ employee, date: selectedDate, lecture: lectureTransition })
         } else if (planningPersoValide) {
           const hasBreak = empSched.use_custom_hours ? Boolean(empSched.custom_has_break) : Boolean(empSched.work_schedules?.has_break)
@@ -1530,7 +1444,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         }
 
         const employeePauses = fusionnerPausesEmploye({
-          pausesTable: lectureProtegee
+          pausesTable: estJourVersionne
             ? pausesAfficheesDesPairesVersionnees(pausesTransition[employee.id] || [], validPairs)
             : (pausesByEmployee[employee.id] || []),
           validPairs,
@@ -1541,18 +1455,15 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
 
         // Règle anti-fraude : aucune heure supplémentaire automatique sur un oubli de dépointage (Auto-Close)
         let overtimeData = null
-        const reglagesHeuresSup = casesPartageesInterne ? heuresSupCases[employee.enterprise_id] : overtimeSettings
-        if (!estJourVersionne && (casesPartageesInterne ? Boolean(reglagesHeuresSup) : hasOvertimeFeature) && totalSecondes > 0 && !lastOut?.is_auto_closed) {
-          if (casesPartageesInterne && contexteCase && !contexteCase.seuil) throw new Error('Seuil journalier indisponible : aucun créneau résolu')
+        if (!estJourVersionne && hasOvertimeFeature && totalSecondes > 0 && !lastOut?.is_auto_closed) {
           overtimeData = FeatureService.calculateOvertimeForEmployeeDay({
             totalWorkedSeconds: totalSecondes,
-            employeeSchedule: contexteCase ? null : affectationJour,
+            employeeSchedule: employeeSchedulesMap[employee.id] || null,
             enterpriseId: employee.enterprise_id,
             dateStr: selectedDate,
             allSchedules,
-            overtimeSettings:reglagesHeuresSup,
+            overtimeSettings,
             holiday: holidayToday,
-            ...(contexteCase ? { seuilVersionne:contexteCase.seuil, countryCode:employee.enterprises?.country_code } : {}),
           })
         }
 
@@ -1570,13 +1481,13 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
 
       // Les propositions historiques ne sont pas calculées avec la nouvelle
       // grille ; ne pas les mélanger aux journées de recette versionnées.
-      if (!lectureProtegee || (cleLectureActuelle.current === cleLectureTransition && !rechargementEnAttente.current)) {
-        dispatch({ type: 'SET_POINTAGES', payload: lectureProtegee ? pointagesData : await enrichirPropositions(pointagesData), cleTransition: lectureProtegee ? cleLectureTransition : null })
+      if (!semaineVersionneeInterne || (cleLectureActuelle.current === cleLectureTransition && !rechargementEnAttente.current)) {
+        dispatch({ type: 'SET_POINTAGES', payload: semaineVersionneeInterne ? pointagesData : await enrichirPropositions(pointagesData), cleTransition: semaineVersionneeInterne ? cleLectureTransition : null })
       }
     } catch (error) {
-      if (!lectureProtegee || (cleLectureActuelle.current === cleLectureTransition && !rechargementEnAttente.current)) {
+      if (!semaineVersionneeInterne || (cleLectureActuelle.current === cleLectureTransition && !rechargementEnAttente.current)) {
         console.error('Erreur chargement pointages:', error)
-        dispatch({ type: 'SET_ERROR', payload: error.message || 'Erreur lors du chargement', cleTransition: lectureProtegee ? cleLectureTransition : null })
+        dispatch({ type: 'SET_ERROR', payload: error.message || 'Erreur lors du chargement', cleTransition: semaineVersionneeInterne ? cleLectureTransition : null })
         toast.error('Erreur lors du chargement')
       }
     }
@@ -1699,7 +1610,6 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
       conflit_absence_pointage: { label: 'Conflits RH', emoji: '⚠️', color: '#F97316', items: [] },
       en_conge: { label: 'Congés / Absences justifiées', emoji: '🌴', color: '#8B5CF6', items: [] },
       jour_ferie: { label: 'Jours fériés', emoji: '🎌', color: '#8B5CF6', items: [] },
-      repos: { label: 'Repos prévus', emoji: '🌿', color: '#059669', items: [] },
       absent: { label: 'Absents', emoji: '❌', color: '#EF4444', items: [] },
     }
     filteredAndSortedPointages.forEach(p => {
@@ -1852,7 +1762,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
   }
 
   // Conflits
-  const canManageConflict = !lectureProtegee && ['admin', 'manager', 'super_admin'].includes(admin?.role)
+  const canManageConflict = !semaineVersionneeInterne && ['admin', 'manager', 'super_admin'].includes(admin?.role)
 
   const resolveConflict = async (action) => {
     if (bloquerActionRecette()) return
@@ -1955,7 +1865,6 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         p.validPairs?.length || 0,
         escape(p.status === 'present' ? 'Présent'
           : p.status === 'en_conge' ? 'En congé'
-            : p.status === 'repos' ? 'Repos prévu'
             : p.status === 'jour_ferie' ? 'Jour férié'
               : p.status === 'conflit_absence_pointage' ? 'Conflit'
                 : p.status === 'nuit_rattachee' ? 'Fin de garde de nuit'
@@ -2000,12 +1909,12 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
   // ═══════════════════════════════════════════════════════════
 
   // Les erreurs appartiennent elles aussi à une identité, entreprise et date.
-  const erreurAffichee = lectureProtegee && state.cleErreurTransition !== cleLectureTransition ? null : state.error
+  const erreurAffichee = semaineVersionneeInterne && state.cleErreurTransition !== cleLectureTransition ? null : state.error
   // First-visit illustration only; real requests and errors never wait for the artwork.
-  if (!erreurAffichee && lectureProtegee && (state.loading || state.cleLectureTransition !== cleLectureTransition)) {
+  if (!erreurAffichee && semaineVersionneeInterne && (state.loading || state.cleLectureTransition !== cleLectureTransition)) {
     return <PointagesLoadingScreen darkMode={darkMode} dataReady={false} onIntroDone={minLoadingDone ? undefined : finishLoadingIntro} onSkip={minLoadingDone ? undefined : finishLoadingIntro} />
   }
-  if (!lectureProtegee) {
+  if (!semaineVersionneeInterne) {
     if (!state.error && ((state.loading && !state.pointages.length) || !minLoadingDone)) {
       return <PointagesLoadingScreen darkMode={darkMode} dataReady={!state.loading} onIntroDone={minLoadingDone ? undefined : finishLoadingIntro} onSkip={minLoadingDone ? undefined : finishLoadingIntro} />
     }
@@ -2055,7 +1964,7 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
         )}
 
         <main style={styles.main}>
-          {lectureProtegee && <p role="status">Recette interne en lecture seule : les calculs incomplets sont refusés et aucun export n’est disponible.</p>}
+          {semaineVersionneeInterne && <p role="status">Recette interne en lecture seule : les calculs incomplets sont refusés et aucun export n’est disponible.</p>}
           <PointagesCulturalHero
             voyant={{ ...voyantPointages, onConsulter: (cible) => {
               if (cible.path.split(/[?#]/)[0] !== '/pointages') { navigate(cible.path); return }
@@ -2415,13 +2324,13 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
 
         {/* import depuis une pointeuse (fichier USB) */}
         <ImporterPointages
-          open={!lectureProtegee && afficherImport}
+          open={!semaineVersionneeInterne && afficherImport}
           onClose={() => setAfficherImport(false)}
           enterpriseId={entreprisePourImport}
           onImported={() => { loadPointages(); }}
         />
 
-        {!lectureProtegee && state.showModifierModal && (() => {
+        {!semaineVersionneeInterne && state.showModifierModal && (() => {
           const employeeData = state.pointages.find(p => p.employee.id === state.pointageToModify)
           return (
             <ModifierPointage
@@ -2682,7 +2591,6 @@ function FiltersSection({
             <option value="en_conge">🌴 En congé</option>
             <option value="jour_ferie">🎌 Jour férié</option>
             <option value="conflit_absence_pointage">⚠ Conflits</option>
-            <option value="repos">🌿 Repos prévus</option>
           </select>
         </div>
 
@@ -2917,7 +2825,7 @@ function GroupedList({
   onToggleGroup, onToggleCard, onEdit, onDelete,
   onConflict, onPhotoClick, onShare, getMethodeDisplay, getAdminName
 }) {
-  const groupOrder = ['conflit_absence_pointage', 'present', 'en_conge', 'jour_ferie', 'repos', 'absent']
+  const groupOrder = ['conflit_absence_pointage', 'present', 'en_conge', 'jour_ferie', 'absent']
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -3068,7 +2976,6 @@ function PointageCard({
       label: `🌴 ${p.absenceReason === 'maladie' ? 'Maladie' : p.absenceReason === 'conge' ? 'Congé' : 'Absence'}`,
       dotColor: '#8B5CF6'
     },
-    repos: { color:'#059669', bg:'rgba(5,150,105,0.12)', border:'rgba(5,150,105,0.25)', label:'🌿 Repos prévu', dotColor:'#059669' },
     jour_ferie: {
       color: '#8B5CF6', bg: 'rgba(139,92,246,0.12)', border: 'rgba(139,92,246,0.25)',
       label: `🎌 ${p.holidayToday?.name || 'Jour férié'}`, dotColor: '#8B5CF6'

@@ -213,7 +213,7 @@ export function ModaleModelePlanning({ showModal, setShowModal, editingPlanning,
   )
 }
 
-export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowEmployeeScheduleModal, editingEmployeeSchedule, cellEditContext, jourViseParLaCase, employeeScheduleForm, setEmployeeScheduleForm, filteredEmployees, filteredPlannings, formatTime, formatDuration, joursSemaine, toggleCustomJour, ENCHECK_COLOR_PALETTE, TEINTE_PAR_DEFAUT, handleRetirerTeinteDeLaCase, handleSaveEmployeeSchedule, fiche = false, ouvrirModele, brouillon = false, casePartagee = false, motifCase = '', setMotifCase, ecritureCaseEnCours = false }) {
+export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowEmployeeScheduleModal, editingEmployeeSchedule, cellEditContext, jourViseParLaCase, employeeScheduleForm, setEmployeeScheduleForm, filteredEmployees, filteredPlannings, formatTime, formatDuration, joursSemaine, toggleCustomJour, ENCHECK_COLOR_PALETTE, TEINTE_PAR_DEFAUT, handleRetirerTeinteDeLaCase, handleSaveEmployeeSchedule, fiche = false, ouvrirModele, brouillon = false }) {
   if (!showEmployeeScheduleModal) return null
   return (
 <div
@@ -254,7 +254,7 @@ export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowE
                 </label>
                 <select
                   className="sk-select"
-                  disabled={fiche || casePartagee}
+                  disabled={fiche}
                   value={employeeScheduleForm.employee_id}
                   onChange={(e) =>
                     setEmployeeScheduleForm({
@@ -392,7 +392,7 @@ export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowE
                     </div>
                   )}
 
-                  {!casePartagee && <div>
+                  <div>
                     <label className="sk-field-label">Jours travaillés</label>
                     <div className="sk-days-pills">
                       {joursSemaine.map((j) => (
@@ -410,15 +410,10 @@ export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowE
                         </button>
                       ))}
                     </div>
-                  </div>}
+                  </div>
                 </>
               ))}
               {fiche && ouvrirModele && <button type="button" className="sk-btn-secondary" onClick={ouvrirModele}>Créer un modèle</button>}
-
-              {casePartagee && <label className="sk-field-label">Motif de correction (obligatoire pour aujourd’hui ou une date passée)
-                <textarea value={motifCase} maxLength={500} onChange={e => setMotifCase(e.target.value)} />
-                <span>Les pointages, pauses et paies déjà établis ne sont pas recalculés automatiquement.</span>
-              </label>}
 
               {/* Personnalisation de la couleur — la portée se dit dans le titre
                   du champ, pas dans une note qu'on ne lit pas */}
@@ -472,7 +467,7 @@ export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowE
                   <button
                     type="button"
                     className="sk-btn-secondary"
-                    onClick={casePartagee ? () => setEmployeeScheduleForm({ ...employeeScheduleForm, custom_color:null }) : handleRetirerTeinteDeLaCase}
+                    onClick={handleRetirerTeinteDeLaCase}
                   >
                     Reprendre la teinte de l'horaire
                   </button>
@@ -491,7 +486,6 @@ export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowE
               <button
                 type="button"
                 className="sk-btn-publish"
-                disabled={ecritureCaseEnCours}
                 onClick={handleSaveEmployeeSchedule}
               >
                 <Save size={14} /> Enregistrer

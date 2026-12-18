@@ -21,21 +21,6 @@ rejeu, utiliser le fichier intégral du dépôt. Les sections chronologiques plu
 bas décrivent les états précédents ; toute mention selon laquelle le moteur
 n'est pas installé est désormais historique.
 
-## Correction locale : personnalisation d'une semaine héritée
-
-La migration `20261217220000_semaine_conserver_parametres.sql` corrige un
-blocage du parcours : en créant une semaine personnelle depuis un héritage ou
-un modèle, elle conserve la bascule et la tolérance connues à la date d'effet.
-Une source inconnue reste inconnue ; une valeur connue `NULL` reste connue.
-La copie est figée au détachement. Les tables des versions sont verrouillées
-pendant la copie, ce qui sérialise temporairement les écritures de toutes les
-entreprises : cet impact doit être évalué avant déploiement. Deux connexions
-PostgreSQL jetables ont vérifié les deux ordres de concurrence et le refus de
-REPEATABLE READ. Un test local relie une écriture héritée, la lecture Planning,
-la session nocturne et le calcul web avec pause. La migration n'est pas appliquée
-et ne donne aucun droit client ; ce test ne prouve pas le fonctionnement en
-production ni le raccordement des routes ou de la paie.
-
 ## Ce qui est prêt pour une recette locale
 
 - Éditeur partagé à sept jours, date d'effet et copie sélective ; Planning et

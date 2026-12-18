@@ -596,11 +596,16 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       const rows = await Promise.all(
         sourceData.employees.map(async (emp) => {
           const profile = profiles.find(p => p.employee_id === emp.id) || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
-          const enCheckData = PayrollService.calculerDepuisSourcePaie(emp, sourceData, periodStart, periodEnd, optionsHC({
-            heuresParMois: profile?.contract_hours_per_month,
-            taux: tauxHC, historique: historiqueHC,
-            countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage,
-          }))
+          const enCheckData = PayrollService.getEmployeeEnCheckData(
+            emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings,
+            sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
+            periodStart, periodEnd,
+            optionsHC({
+              heuresParMois: profile?.contract_hours_per_month,
+              taux: tauxHC, historique: historiqueHC,
+              countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage,
+            }),
+          )
           const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([
             PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
             PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
@@ -617,7 +622,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           })
         })
       )
-      await PayrollService.verifierPlanningPaieSource(sourceData, periodStart, periodEnd)
+
       if (request !== generationRequest.current) { setLoadingPreview(false); return }
       setPreviewRows(rows)
       changerOnglet('preview')
@@ -653,7 +658,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   // ═══════════════════════════════════════════════════════════
 
   const handleExportExcel = () => {
-    if (previewRows.some(r => r?.recetteCases || r?.sources?.encheck?.recetteCases)) { toast.error('Recette des cases : export désactivé.'); return }; if (previewRows.length === 0) { toast.error('Aucune fiche à exporter'); return }
+    if (previewRows.length === 0) { toast.error('Aucune fiche à exporter'); return }
     const data = previewRows.map(row => ({
       'Matricule': row.employee?.matricule || '', 'Nom': row.employee?.last_name || '', 'Prénom': row.employee?.first_name || '',
       'Département': row.employee?.department || '', 'Poste': row.employee?.position || '',
@@ -754,9 +759,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   })
 
   const deliverRows = async (rows, options = {}) => {
-    if (rows.some(row => row?.recetteCases || row?.sources?.encheck?.recetteCases)) {
-      toast.error('Recette des cases : aperçu uniquement, aucune remise de bulletin.'); return false
-    }
     if (deliveryLock.current || !enterpriseId) return false
     deliveryLock.current = true
     setSendingSlips(true)
@@ -812,7 +814,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     setDeletingSlip(false)
   }
 
-  const handleDownloadSlip = async (row) => { if (row?.recetteCases || row?.sources?.encheck?.recetteCases) { toast.error('Recette des cases : export désactivé.'); return }
+  const handleDownloadSlip = async (row) => {
     try {
       const empCumul = annualCumuls[row.employee?.id] || null
       const empLeave = leaveBalances[row.employee?.id] || null

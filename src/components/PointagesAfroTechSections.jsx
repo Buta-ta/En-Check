@@ -1020,7 +1020,7 @@ export function PointagesLivePulseRibbon({
                   ? (late ? 'Retard' : 'Présent')
                   : p.status === 'en_conge'
                     ? 'Congé'
-                    : p.status === 'repos' ? 'Repos prévu' : 'Absent'
+                    : 'Absent'
           const initials = `${p.employee?.first_name?.[0] || ''}${p.employee?.last_name?.[0] || ''}` || 'EC'
 
           return (
@@ -1083,9 +1083,9 @@ export function PointagesPassportGrid({
           const isValidatedEstimation = Boolean(p.lastOut?.is_auto_closed && p.lastOut?.estimation_validee_le && !needsEstimation)
           const isRealExit = Boolean(p.lastOut?.check_time && !p.lastOut.is_auto_closed)
 
-          const entryLabel = p.firstIn?.check_time ? formaterHeureLocale(p.firstIn.check_time, sched.fuseau) : null
+          const entryLabel = p.firstIn?.check_time ? formaterHeureLocale(p.firstIn.check_time) : null
           const entryMethodLabel = p.firstIn ? formatMethodLabel(p.firstIn.method) : null
-          const exitLabel = p.lastOut?.check_time ? formaterHeureLocale(p.lastOut.check_time, sched.fuseau) : null
+          const exitLabel = p.lastOut?.check_time ? formaterHeureLocale(p.lastOut.check_time) : null
           const exitMethodLabel = isRealExit ? formatMethodLabel(p.lastOut.method || p.firstIn?.method) : null
 
           const progressPct = isPresent
@@ -1152,7 +1152,7 @@ export function PointagesPassportGrid({
                 <span className={`pointages-schedule-tag is-${sched.mode}`}>
                   <Calendar size={11} />
                   <span>
-                    {sched.label || 'Planning non disponible dans En-Check'}
+                    {sched.mode === 'none' ? 'Planning non disponible dans En-Check' : sched.label}
                     {hasScheduleBounds ? ` (${sched.startTime} – ${sched.endTime})` : ''}
                   </span>
                 </span>
@@ -1353,9 +1353,7 @@ export function PointagesPassportGrid({
                 </div>
               ) : (
                 <div className="pointages-passport-empty-status">
-                  {p.status === 'repos'
-                    ? '🌿 Repos prévu'
-                    : p.status === 'en_conge'
+                  {p.status === 'en_conge'
                     ? `🌴 Absence / Congé${p.absenceReason ? ` · ${p.absenceReason}` : ''}`
                     : p.status === 'nuit_rattachee'
                       ? '🌙 Fin de garde de nuit rattachée à la veille'

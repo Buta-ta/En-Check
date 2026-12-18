@@ -32,10 +32,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 
-// Le simulateur de recette utilise uniquement le proxy du serveur Vite et des
-// données fictives ; il est impossible de l'activer dans un build de production.
-const supabaseUrl = import.meta.env.DEV && import.meta.env.VITE_RECETTE_CASES_PLANNING === 'true' && import.meta.env.VITE_SUPABASE_URL === 'SAME_ORIGIN_RECETTE'
-  ? window.location.origin : import.meta.env.VITE_SUPABASE_URL
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 // Vérification : si les clés manquent, on prévient le développeur

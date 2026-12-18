@@ -18,7 +18,6 @@ import {
   pausesVisiblesDansPointages,
   estPresumeeValidee,
   minutesPausesDeductibles,
-  estPointageEnRetard,
 } from '../pausesService.js'
 
 beforeEach(() => {
@@ -299,12 +298,4 @@ describe('déduction des pauses du temps travaillé', () => {
     expect(retenues.map((r) => r.minutes)).toEqual([20, 60])
     expect(retenues[1].statut).toBe('validee')
   })
-})
-
-it('mesure le retard dans le fuseau fourni par la case, pas celui du navigateur', () => {
-  const p = { status:'present', firstIn:{ check_time:'2025-01-06T08:30:00Z' },
-    scheduleInfo:{ mode:'personal',startTime:'09:00',toleranceMinutes:0,fuseau:'Africa/Porto-Novo' } }
-  setActiveTimezone('UTC')
-  expect(estPointageEnRetard(p)).toBe(true)
-  expect(estPointageEnRetard({ ...p, scheduleInfo:{ ...p.scheduleInfo, fuseau:'UTC' } })).toBe(false)
 })

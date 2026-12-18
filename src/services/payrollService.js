@@ -15,9 +15,6 @@ import { ecrireReglesFiscales } from './reglesFiscalesEcriture'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { minutesTravailleesParJour } from './minuteJournee'
 import { lireSourcePaie } from './lectureSourcePaie'
-import { CONTRAT_GESTES_PAIE, validerContratSourcePaie } from './lectureGestesPaie'
-import { chargerSourcesPlanningPaie, fenetreSourcePaieCases } from './sourcePaieCases'
-import { calculerJourneesPaieCases } from './calculPaieCases'
 import { decouperLeMois, etatDeCloture } from '../lib/rappelCloturePaie'
 //  ⚖️ ROUND 192 — LE TAUX DES HEURES COMPLÉMENTAIRES ENTRE ENFIN DANS LE BULLETIN.
 //  ⚠️ La valorisation vit dans un module pur : elle se prouve sans paie, sans
@@ -31,6 +28,7 @@ import {
   verifierTauxPayable,
 } from '../lib/valorisationHeuresComplementaires'
 import { lignesAttenteHeuresComplementaires } from '../lib/detteEnAttente'
+import { chargerTauxHeuresComplementaires } from './tauxHeuresComplementairesService'
 /*  ⚖️ LE PLANCHER LÉGAL DANS LA PAIE (13/12/2026).
     ⚠️ `calculateOvertimePay` lisait `overtimeSettings?.rate_normal ?? 25` —
        c'est-à-dire le taux STOCKÉ, quel qu'il soit. Un réglage à 10 % refusé
@@ -801,15 +799,8 @@ class PayrollService {
     return map
   }
 
-  static async loadPayrollSourceData(enterpriseId, periodStart, periodEnd, options = {}) {
+  static async loadPayrollSourceData(enterpriseId, periodStart, periodEnd) {
     try {
-      // La sélection n'appartient ni au navigateur ni à une option DEV.
-      if (Object.keys(options).length) throw new Error('Options de lecture paie incompatibles')
-      const { data: entrepriseCases, error: erreurEntreprise } = await db().from('enterprises')
-        .select('id, country_code, module_planning, timezone').eq('id', enterpriseId).maybeSingle()
-      if (erreurEntreprise || entrepriseCases?.id !== enterpriseId || typeof entrepriseCases.module_planning !== 'boolean') throw new Error('État Planning de paie inconnu')
-      const gestes = entrepriseCases.module_planning
-      const fenetreCases = gestes ? fenetreSourcePaieCases(periodStart, periodEnd, entrepriseCases.timezone) : null
       const [
         employees,
         attendances,
@@ -825,12 +816,13 @@ class PayrollService {
           .eq('is_active', true)
           .order('last_name').order('id') }),
 
-        lireSourcePaie({ enterpriseId, construireRequete: () => {
-          const requete = db().from('attendances').select('*', { count: 'exact' }).eq('enterprise_id', enterpriseId)
-            .gte('check_time', fenetreCases?.debut || `${periodStart}T00:00:00`)
-          return (fenetreCases ? requete.lt('check_time', fenetreCases.finExclusive) : requete.lte('check_time', `${periodEnd}T23:59:59`))
-            .order('check_time', { ascending: true }).order('id')
-        } }),
+        lireSourcePaie({ enterpriseId, construireRequete: () => db()
+          .from('attendances')
+          .select('*', { count: 'exact' })
+          .eq('enterprise_id', enterpriseId)
+          .gte('check_time', `${periodStart}T00:00:00`)
+          .lte('check_time', `${periodEnd}T23:59:59`)
+          .order('check_time', { ascending: true }).order('id') }),
 
         lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('absences')
@@ -846,7 +838,7 @@ class PayrollService {
         FeatureService.getOvertimeSettingsParEntreprise(
           [enterpriseId], { strict: true },
         ).then(m => m[enterpriseId] || null),
-        gestes ? Promise.resolve([]) : FeatureService.loadSchedules(enterpriseId, { strict: true }),
+        FeatureService.loadSchedules(enterpriseId, { strict: true }),
         HolidayService.getHolidaysForRange(enterpriseId, periodStart, periodEnd, { strict: true }),
       ])
 
@@ -854,7 +846,12 @@ class PayrollService {
       //  ⚠️ `country_code` est obligatoire depuis la migration
       //     `pays_obligatoire_entreprise` ; s'il manque, on rend `null` et la
       //     paie reste au jour. On ne devine pas un pays.
-      const ent = entrepriseCases
+      const { data: ent, error: entError } = await db()
+        .from('enterprises')
+        .select('country_code')
+        .eq('id', enterpriseId)
+        .maybeSingle()
+      if (entError || !ent) throw new Error('Entreprise indisponible pour la paie')
 
       //  ⚖️ LES SEUILS DE POINTAGE, CEUX QUE LA PAGE POINTAGE APPLIQUE DÉJÀ.
       //
@@ -884,7 +881,7 @@ class PayrollService {
       let seuilsPointage = null
       try {
         const { chargerSeuilsPointage } = await import('./seuilsPointage')
-        seuilsPointage = await chargerSeuilsPointage(enterpriseId, ...(fenetreCases ? [{ force: true }] : []))
+        seuilsPointage = await chargerSeuilsPointage(enterpriseId)
       } catch (errSeuils) {
         console.warn(
           'Seuils de pointage illisibles pour', enterpriseId,
@@ -892,12 +889,7 @@ class PayrollService {
         )
       }
 
-      if (fenetreCases && (seuilsPointage?.chargement !== 'base' || !ent.country_code || !overtimeSettings)) throw new Error('Réglages de calcul de paie indisponibles')
-      const planningPaie = fenetreCases ? await chargerSourcesPlanningPaie(db(), {
-        enterpriseId, employees, debut: periodStart, fin: periodEnd, fuseau: entrepriseCases.timezone,
-      }) : null
       return {
-        enterpriseId, planningActif: gestes, planningPaie, contratLecturePaie: gestes ? CONTRAT_GESTES_PAIE : null,
         employees,
         attendances,
         absences,
@@ -915,33 +907,6 @@ class PayrollService {
       console.error('Erreur chargement données source paie:', err)
       throw new Error('Données source de paie indisponibles. Aucun calcul ne peut être lancé.', { cause: err })
     }
-  }
-
-  // Adaptation unique du lot chargé vers le calcul salarié ; la page ne
-  // reconstruit pas elle-même un contrat de lecture des horaires.
-  static calculerDepuisSourcePaie(employee, sourceData, periodStart, periodEnd, options = {}) {
-    validerContratSourcePaie(sourceData)
-    return this.getEmployeeEnCheckData(employee, sourceData.attendances, sourceData.absences,
-      sourceData.overtimeSettings, sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
-      periodStart, periodEnd, { ...options,
-        ...(sourceData.planningPaie ? { casesPartageesInterne: true, planningPaie: sourceData.planningPaie } : {}) })
-  }
-
-  // Contrôle de fraîcheur avant exposition de l'aperçu. Ce n'est pas un
-  // snapshot transactionnel couvrant tout le calcul.
-  static async verifierPlanningPaieSource(sourceData, periodStart, periodEnd) {
-    validerContratSourcePaie(sourceData)
-    const enterpriseId = sourceData.enterpriseId || sourceData.planningPaie?.lecture?.enterpriseId || sourceData.employees[0]?.enterprise_id
-    if (!enterpriseId) {
-      if (sourceData.planningActif) throw new Error('Source de paie incomplète')
-      return
-    }
-    const actuelle = await this.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
-    const empreinte = source => JSON.stringify({ employees: source.employees, attendances: source.attendances,
-      absences: source.absences, schedules: source.schedules, holidays: source.holidays,
-      overtimeSettings: source.overtimeSettings, seuils: source.seuilsPointage, countryCode: source.countryCode,
-      planningActif: source.planningActif, contrat: source.contratLecturePaie, planning: source.planningPaie })
-    if (empreinte(actuelle) !== empreinte(sourceData)) throw new Error('Le planning ou les sources ont changé pendant le calcul. Relancez la paie.')
   }
 
   //  options.seuils : seuils de pointage (`encheck_reglages_pointage`). Aucun seuil
@@ -1009,19 +974,15 @@ class PayrollService {
              comportement d'avant, sans découpage. On ne casse pas un appelant
              qui n'a pas encore migré. */
       historiqueTauxHeuresComplementaires = null,
-      casesPartageesInterne = false,
-      planningPaie = null,
     } = {}
   ) {
     const employeeId = employee.id
     const enterpriseId = employee.enterprise_id
-    if (casesPartageesInterne && !planningPaie) throw new Error('Lecture des cases de paie requise')
-    const journeesCases = (planningPaie !== null || casesPartageesInterne) ? calculerJourneesPaieCases({ employee, attendances,
-      affectations: planningPaie.affectations, schedules, lecture: planningPaie.lecture,
-      pauses: planningPaie.pauses?.[employeeId], debut: periodStart, fin: periodEnd, seuils }) : null
-    const workedMinutesByDay = journeesCases
-      ? Object.fromEntries(Object.entries(journeesCases).map(([jour, j]) => [jour, j.minutes]))
-      : this.calculateWorkedMinutesByDay(employeeId, attendances, seuils ? { seuils } : {})
+    const workedMinutesByDay = this.calculateWorkedMinutesByDay(
+      employeeId,
+      attendances,
+      seuils ? { seuils } : {},
+    )
     const allDaysWorked = Object.entries(workedMinutesByDay)
 
     let totalWorkedMinutes = 0
@@ -1092,7 +1053,6 @@ class PayrollService {
         allSchedules: schedules,
         overtimeSettings,
         holiday,
-        ...(journeesCases ? { seuilVersionne: journeesCases[dateStr].seuil } : {}),
         //  ⚖️ ROUND 185 — le pays porte le plafond journalier (12 h au Bénin).
         countryCode,
         plafondJourEntreprise: overtimeSettings?.plafond_journalier_heures ?? null,
@@ -1142,22 +1102,14 @@ class PayrollService {
     })
 
     empAbsences.forEach(abs => {
-      const days = HolidayService.countWorkingDays(
-        journeesCases && abs.start_date < periodStart ? periodStart : abs.start_date,
-        journeesCases && abs.end_date > periodEnd ? periodEnd : abs.end_date, holidaySet, true)
+      const days = HolidayService.countWorkingDays(abs.start_date, abs.end_date, holidaySet, true)
       absencesDays += days
       if (abs.reason === 'conge') congesDays += days
       if (abs.reason === 'maladie') maladieDays += days
     })
 
-    if (journeesCases) {
-      for (const [day, journee] of Object.entries(journeesCases)) {
-        if (holidayMap.get(day) && !holidayMap.get(day).is_worked) continue
-        if (journee.retardMinutes > 0) { retardsCount++; retardsMinutes += journee.retardMinutes }
-      }
-    }
     const firstInsByDay = {}
-    ;(journeesCases ? [] : empAttendances)
+    empAttendances
       .filter(a => a.check_type === 'in')
       .forEach(a => {
         const day = a.check_time.split('T')[0]
@@ -1322,7 +1274,6 @@ class PayrollService {
     }
 
     return {
-      ...(journeesCases ? { planningParJour: journeesCases, ...(planningPaie.lecture.contrat === CONTRAT_GESTES_PAIE ? { contratPlanning: CONTRAT_GESTES_PAIE } : { recetteCases: true }) } : {}),
       workedDays,
       workedHolidayDays,
       totalWorkedMinutes,
@@ -2388,8 +2339,6 @@ class PayrollService {
         fiscal_parts: taxCalculation.fiscal_parts ?? 1,
         parts_non_renseignees: taxCalculation.parts_non_renseignees === true,
 
-        ...(enCheckData?.recetteCases ? { recetteCases: true } : {}),
-        ...(enCheckData?.contratPlanning ? { contratPlanning: enCheckData.contratPlanning } : {}),
         sources: {
           encheck: enCheckData || {},
           imported: importedData || {},
@@ -2461,8 +2410,6 @@ class PayrollService {
       // avertissement explicite pour que verifierAvantRemise() bloque toute
       // remise ou impression officielle.
       return {
-        ...(enCheckData?.recetteCases ? { recetteCases: true } : {}),
-        ...(enCheckData?.contratPlanning ? { contratPlanning: enCheckData.contratPlanning } : {}),
         employee: {
           id: employee.id,
           matricule: employee.matricule,

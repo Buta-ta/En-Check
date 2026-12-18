@@ -42,30 +42,6 @@ describe('modale versionnée raccordée au contrat préparatoire', () => {
     expect(node.textContent).toContain('hérite du planning général')
     expect(node.querySelector('form')).toBeNull()
   })
-  it('permet de revenir à la semaine générale depuis la même modale', async () => {
-    const client = { rpc: vi.fn(async nom => nom.endsWith('_editeur') ? rep(version) : { data: '42', error: null }) }
-    const close = vi.fn(), enregistre = vi.fn()
-    await rendre({ client, onClose: close, onEnregistre: enregistre })
-    const general = [...node.querySelectorAll('button')].find(b => b.textContent === 'Utiliser l’horaire général')
-    await act(async () => general.click())
-    expect(client.rpc).toHaveBeenCalledTimes(1)
-    expect(node.querySelector('[role="alert"]').textContent).toContain('date d’effet')
-    await act(async () => change(node.querySelector('input[type=date]'), '2027-01-06'))
-    await act(async () => general.click())
-    expect(client.rpc).toHaveBeenLastCalledWith('encheck_semaine_reprendre_general', {
-      p_enterprise: 'ent', p_employee: 'emp', p_effet: '2027-01-06', p_attendu: version.id,
-    })
-    expect(close).toHaveBeenCalledOnce(); expect(enregistre).toHaveBeenCalledOnce()
-  })
-  it('reste ouverte si le serveur refuse le retour à l’horaire général', async () => {
-    const client = { rpc: vi.fn(async nom => nom.endsWith('_editeur') ? rep(version) : { data: null, error: { message: 'absent' } }) }
-    const close = vi.fn()
-    await rendre({ client, onClose: close })
-    await act(async () => change(node.querySelector('input[type=date]'), '2027-01-06'))
-    await act(async () => [...node.querySelectorAll('button')].find(b => b.textContent === 'Utiliser l’horaire général').click())
-    expect(node.querySelector('[role=alert]').textContent).toContain('n’a pas pu être enregistrée')
-    expect(close).not.toHaveBeenCalled()
-  })
   it('reste ouverte si le serveur refuse la sauvegarde', async () => {
     const client = { rpc: vi.fn(async nom => nom.endsWith('_editeur') ? rep(version) : { data: null, error: { message: 'refus' } }) }
     const close = vi.fn(); await rendre({ client, onClose: close })

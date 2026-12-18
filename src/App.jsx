@@ -321,7 +321,7 @@ function App() {
           } />
           <Route path="/pointages" element={
             <AdminRoute>
-              <Pointages casesPartageesInterne={import.meta.env.DEV && import.meta.env.VITE_RECETTE_CASES_PLANNING === 'true' && new URLSearchParams(window.location.search).get('recetteCases') === '1'} />
+              <Pointages />
             </AdminRoute>
           } />
           <Route path="/entreprises" element={
@@ -365,7 +365,7 @@ function App() {
           } />
           <Route path="/planning" element={
             <AdminRoute>
-              <Planning casesPartageesInterne={import.meta.env.DEV && import.meta.env.VITE_RECETTE_CASES_PLANNING === 'true' && new URLSearchParams(window.location.search).get('recetteCases') === '1'} />
+              <Planning />
             </AdminRoute>
           } />
           <Route path="/retards" element={

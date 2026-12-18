@@ -484,11 +484,11 @@ export function estServiceDeNuit (p) {
   if (!p) return false
   if (p.status === 'nuit_rattachee') return true
   if (p.firstIn?.check_time) {
-    const inParts = getHeuresMinutesLocales(p.firstIn.check_time, p.scheduleInfo?.fuseau)
+    const inParts = getHeuresMinutesLocales(p.firstIn.check_time)
     if (inParts && (inParts.heures >= 20 || inParts.heures < 5)) return true
 
     if (p.lastOut?.check_time && !p.lastOut.is_auto_closed && !p.lastOut.__virtual) {
-      const outParts = getHeuresMinutesLocales(p.lastOut.check_time, p.scheduleInfo?.fuseau)
+      const outParts = getHeuresMinutesLocales(p.lastOut.check_time)
       if (
         inParts?.jourISO &&
         outParts?.jourISO &&
@@ -514,6 +514,6 @@ export function estPointageEnRetard (p) {
   if (!Number.isFinite(h) || !Number.isFinite(m)) return false
   const startMins = h * 60 + m
   const tolerance = Number(sched.toleranceMinutes) || 0
-  const checkMins = minutesDepuisMinuit(p.firstIn.check_time, sched.fuseau)
+  const checkMins = minutesDepuisMinuit(p.firstIn.check_time)
   return typeof checkMins === 'number' && checkMins > startMins + tolerance
 }

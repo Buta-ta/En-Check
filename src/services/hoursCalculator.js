@@ -46,7 +46,6 @@ import {
 import { evaluerReposQuotidien, messageRepos } from './reposQuotidien'
 import { activationAlerte as encheckActivationAlerte, resoudre as resoudreRegleTemps } from './reglesTempsTravail'
 import { lundiDeLaSemaine } from './seuilsHebdoParSemaine'
-import { resoudrePlanCasePaie } from './casesPaie'
 
 //  Aucun seuil de pointage n'est plus écrit en dur dans ce moteur : ils viennent
 //  de `encheck_reglages_pointage` (voir src/services/seuilsPointage.js). Les
@@ -1191,7 +1190,7 @@ export function calculerSortieAutoClose(inDateOrAtt, options = {}) {
 
   if (!Number.isFinite(inDate.getTime())) return new Date(now.getTime())
 
-  const inDayStr = jourLocal(inDate, tz) || toDateKeyLocal(inDate)
+  const inDayStr = jourLocal(inDate) || toDateKeyLocal(inDate)
   const nextDateObj = new Date(`${inDayStr}T00:00:00Z`)
   nextDateObj.setUTCDate(nextDateObj.getUTCDate() + 1)
   const nextDayStr = nextDateObj.toISOString().split('T')[0]
@@ -1505,7 +1504,6 @@ export function construirePlanningsParJour({
   includeDefaultSchedule = true,
   planningCustomDefaults = false,
   onlyScheduledWorkdays = false,
-  casesPlanning = null,
 }) {
   const parJour = {}
   if (!startDate || !endDate) return parJour
@@ -1526,36 +1524,29 @@ export function construirePlanningsParJour({
     const affectation = affectationCustom || affectationGrille
     const grilleDuJour = affectation?.work_schedules || (includeDefaultSchedule ? choisirGrilleParDefaut(grilles, jour) : null)
 
+    if (!affectation && !grilleDuJour) continue
+
     const plan = resolvePlanForExpected(affectation, grilleDuJour, { planningCustomDefaults })
-    const planAncien = plan ? {
+    if (!plan) continue
+    if (onlyScheduledWorkdays && !plan.work_days.includes(getPlanDayIndex(jour))) continue
+
+    parJour[jour] = {
       ...plan,
       grilleId: affectation?.use_custom_hours
         ? `custom-${affectation.id || affectation.employee_id || 'emp'}`
         : (grilleDuJour?.id || null),
-      grilleNom: affectation?.use_custom_hours ? 'Horaire personnalisé' : (grilleDuJour?.name || null),
-      sourcePlanning: affectationCustom ? 'personnalise' : affectationGrille ? 'affecte' : grilleDuJour?.is_default ? 'defaut' : 'entreprise',
+      grilleNom: affectation?.use_custom_hours
+        ? 'Horaire personnalisé'
+        : (grilleDuJour?.name || null),
+      sourcePlanning: affectationCustom
+        ? 'personnalise'
+        : affectationGrille
+          ? 'affecte'
+          : grilleDuJour?.is_default
+            ? 'defaut'
+            : 'entreprise',
       valide_du: grilleDuJour?.valide_du || null,
-    } : null
-    let resolu = planAncien
-    if (casesPlanning !== null) {
-      const personnelle = (affectations || []).find(r => r && r.is_active !== false && (r.use_custom_hours || r.schedule_id)) || null
-      if (personnelle && (personnelle.employee_id !== casesPlanning.employeeId || personnelle.enterprise_id !== casesPlanning.enterpriseId)) throw new Error('Affectation de paie hors périmètre')
-      const defaut = includeDefaultSchedule ? choisirGrilleParDefaut((grilles || []).filter(g => g.is_default === true), jour) : null
-      // Pour la recette, les données absentes ne valent pas une semaine type
-      // ou une pause implicite. Le parcours historique reste inchangé.
-      const brute = personnelle?.use_custom_hours ? { jours: personnelle.custom_work_days, pause: personnelle.custom_has_break, heures: Boolean(personnelle.custom_start_time && personnelle.custom_end_time) }
-        : personnelle?.work_schedules ? { jours: personnelle.work_schedules.work_days, pause: personnelle.work_schedules.has_break } : null
-      const valideHistorique = x => !x || (Array.isArray(x.jours) && typeof x.pause === 'boolean')
-      const choixPersonnelValide = valideHistorique(brute) && brute?.heures !== false
-      const generalValide = !defaut || valideHistorique({ jours: defaut.work_days, pause: defaut.has_break })
-      resolu = resoudrePlanCasePaie({ lecture: casesPlanning, jour, affectation: personnelle,
-        planAncien: personnelle ? (choixPersonnelValide ? planAncien : null) : (generalValide ? resolvePlanForExpected(null, defaut) : null),
-        planGeneral: generalValide ? resolvePlanForExpected(null, defaut) : null,
-        basePersonnelleValide: choixPersonnelValide, baseGeneraleValide: generalValide })
-      if (!personnelle && !generalValide && !casesPlanning.generales[jour] && !casesPlanning.personnelles[jour]) throw new Error('Grille générale de paie illisible')
     }
-    if (!resolu || (onlyScheduledWorkdays && !resolu.work_days.includes(getPlanDayIndex(jour)))) continue
-    parJour[jour] = resolu
   }
 
   return parJour
@@ -3059,8 +3050,7 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
   if (versionne && (!isValidTimezone(versionne.fuseau) || typeof versionne.resoudreEntree !== 'function' || options.enableAutoClose)) {
     throw new Error('Journée versionnée indisponible')
   }
-  if (options.fuseauPointages && !isValidTimezone(options.fuseauPointages)) throw new Error('Fuseau des pointages indisponible')
-  const fuseau = versionne?.fuseau || options.fuseauPointages
+  const fuseau = versionne?.fuseau
   const sorted = [...(rawAttendances || [])].sort(
     (a, b) => new Date(a.check_time) - new Date(b.check_time)
   )
@@ -3118,7 +3108,7 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
   //  règle d'auto-clôture (voir plus bas).
   const sessionsOuvertesAbandonnees = new Map()
 
-  for (const [indexAtt, att] of sorted.entries()) {
+  for (const att of sorted) {
     const attTime = new Date(att.check_time)
     const attDateStr = jourLocal(att.check_time, fuseau) || att.check_time.split('T')[0]
     const attMinutes = minutesDepuisMinuit(att.check_time, fuseau)
@@ -3167,13 +3157,11 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
       }
       if (openIn) {
         const diffHoursFromOpen = (attTime - new Date(openIn.check_time)) / (1000 * 60 * 60)
-        const continuation = !versionne && options.continuationNuitCase && attDateStr > openDay && diffHoursFromOpen >= 0 && diffHoursFromOpen <= APPARIEMENT_H
-          ? options.continuationNuitCase({ jourOrigine:openDay, dateEntree:attDateStr, instant:att.check_time }) : null
         const isConsecutiveInSameShift =
           diffHoursFromOpen >= 0 &&
           diffHoursFromOpen <= APPARIEMENT_H &&
           (versionne ? (jourEntree === openDay || attMinutes < 360)
-            : (attDateStr === openDay || (attDateStr > openDay && (options.continuationNuitCase ? continuation : attMinutes < 360))))
+            : (attDateStr === openDay || (attDateStr > openDay && attMinutes < 360)))
 
         if (isConsecutiveInSameShift) {
           lastOpenIn = att
@@ -3185,33 +3173,15 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         if (versionne) throw new Error('Pointages versionnés indisponibles')
       }
 
-      if (!versionne && !openIn && lastClosedOut && lastClosedDay && attDateStr > lastClosedDay) {
+      if (!versionne && !openIn && lastClosedOut && lastClosedDay === selectedDate && attDateStr > selectedDate && attMinutes < 360) {
         const diffSinceLastOut = (attTime - new Date(lastClosedOut.check_time)) / (1000 * 60 * 60)
-        const dansFenetre = diffSinceLastOut >= 0 && diffSinceLastOut < 8
-        const continuation = dansFenetre && (options.continuationNuitCase
-          ? options.continuationNuitCase({ jourOrigine:lastClosedDay, dateEntree:attDateStr, instant:att.check_time })
-          : lastClosedDay === selectedDate && attMinutes < 360)
-        if (continuation) {
+        if (diffSinceLastOut >= 0 && diffSinceLastOut < 8) {
           openIn = att
           lastOpenIn = att
-          openDay = lastClosedDay
-          if (openDay === selectedDate) attendancesDuJour.push(att)
+          openDay = selectedDate
+          attendancesDuJour.push(att)
           continue
         }
-      }
-
-      // Une paire entièrement antérieure au jour affiché, suivie d'aucune
-      // reprise dans les 8 h, ne peut influencer ce jour par continuation.
-      // Son origine reste inconnue : on ne l'attribue pas sur cette preuve.
-      if (!versionne && !openIn && options.entreeIsoleeNuitCase) {
-        const suivant = sorted[indexAtt + 1]
-        const ecart = suivant ? (new Date(suivant.check_time) - attTime) / 1000 : NaN
-        const reprise = sorted.slice(indexAtt + 2).find(a => a.check_type === 'in' && !estLigneHorsCalcul(a))
-        const termineeSansEffet = attDateStr < selectedDate && suivant?.check_type === 'out' &&
-          !estLigneHorsCalcul(suivant) && jourLocal(suivant.check_time, fuseau) === attDateStr &&
-          ecart >= REBOND_S && ecart <= APPARIEMENT_H * 3600 &&
-          (!reprise || new Date(reprise.check_time) - new Date(suivant.check_time) >= 8 * 3600000)
-        options.entreeIsoleeNuitCase({ dateEntree:attDateStr, instant:att.check_time, termineeSansEffet })
       }
 
       //  Avant d'écraser une session restée ouverte, on la met de côté pour
@@ -3275,14 +3245,10 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
           } else if (attDateStr === selectedDate && openDay && openDay < selectedDate) {
             //  A6 — la garde de la veille s'est terminée dans la nuit de CE jour :
             //  l'écran affichera « Fin de garde de nuit » au lieu de « Absent ».
-            if (options.continuationNuitCase && nuitRattachee && nuitRattachee.jourOrigine !== openDay) {
-              throw new Error('Pointages nocturnes ambigus : plusieurs journées d’origine')
-            }
             nuitRattachee = {
               heure: att.check_time,
               jourOrigine: openDay,
-              dureeSecondes: calculerDureeSecondes(matchedIn.check_time, att.check_time) +
-                (options.continuationNuitCase && nuitRattachee?.jourOrigine === openDay ? nuitRattachee.dureeSecondes : 0),
+              dureeSecondes: calculerDureeSecondes(matchedIn.check_time, att.check_time),
             }
           }
           lastClosedOut = att
@@ -3330,10 +3296,10 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
   // Gestion des sessions restées ouvertes sur `selectedDate` (Oubli de dépointage vs Session en cours)
   if (openInDuJour && options?.enableAutoClose) {
     const now = options.referenceNow ? new Date(options.referenceNow) : new Date()
-    const nowDayStr = jourLocal(now, fuseau) || now.toISOString().split('T')[0]
+    const nowDayStr = jourLocal(now) || now.toISOString().split('T')[0]
     const inDate = new Date(openInDuJour.check_time)
     const elapsedHours = (now - inDate) / (1000 * 60 * 60)
-    const inMinutes = minutesDepuisMinuit(openInDuJour.check_time, fuseau)
+    const inMinutes = minutesDepuisMinuit(openInDuJour.check_time)
 
     // Oubli de dépointage avéré :
     // - soit plus de `oubliSortieHeures` se sont écoulées sans sortie (jour ou nuit),

@@ -95,8 +95,6 @@ export async function lirePeriodesRemises(entrepriseIds = []) {
 export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
   const settings = await PayrollService.getPayrollSettings(enterpriseId)
   const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
-  // Le nouveau Planning ne déclenche pas de rectification des bulletins remis.
-  if (sourceData.planningActif !== false) throw new Error('Recalcul des bulletins établis bloqué : contrat Planning actif ou inconnu')
   const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
   const profiles = await PayrollService.getEmployeePayrollProfiles(enterpriseId)
 

@@ -28,8 +28,3 @@
 .sem-feuille button:focus-visible, .sem-feuille input:focus-visible, .sem-feuille select:focus-visible, .sem-copier summary:focus-visible { outline: 2px solid var(--charte-texte); outline-offset: 2px; }
 @media (max-width: 560px) { .sem-voile { padding: 12px; } .sem-feuille { max-height: calc(100dvh - 32px); } .sem-entete, .sem-pied { padding: 12px; } .sem-contenu { padding: 10px 12px; } .sem-heures input[type='time'] { min-width: 0; max-width: 120px; } }
 @media (max-height: 360px) { .sem-feuille { overflow-y: auto; } .sem-formulaire { flex: 0 0 auto; } .sem-contenu { overflow: visible; } }
-.sem-mode { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 12px; border: 1px solid var(--charte-bordure); }
-.sem-mode legend { font-weight: 700; }
-.sem-mode label { display: flex; gap: 6px; align-items: center; }
-.sem-mode p { flex-basis: 100%; margin: 0; color: var(--charte-douce); font-size: .85rem; }
-.sem-feuille input[type='radio'] { accent-color: var(--charte-aplat); }
