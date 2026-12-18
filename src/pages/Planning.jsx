@@ -3168,8 +3168,20 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   const openCellEditorModal = (emp, dayItem = null, currentShift = null) => {
-    if (!semaineVersionneeInterne && (currentShift?.isScheduleUnavailable || currentShift?.isSharedException)) {
+    // Re-résoudre depuis la lecture stricte la plus récente : un placeholder
+    // dessiné pendant le chargement ne doit pas rester bloquant après un succès.
+    if (!semaineVersionneeInterne && dayItem && exceptionsHoraires.statut === 'disponible') {
+      const personne = exceptionsHoraires.parEmploye?.[emp.id];
+      if (personne?.statut === 'disponible' && personne.jours?.[dayItem.dateStr]) {
+        currentShift = resolveCellShift(emp, dayItem);
+      }
+    }
+    if (!semaineVersionneeInterne && currentShift?.isSharedException) {
       toast.error('Cette case est protégée par une exception datée. Utilisez le parcours d’application datée pour la modifier.');
+      return;
+    }
+    if (!semaineVersionneeInterne && currentShift?.isScheduleUnavailable) {
+      toast.error('Le planning de cette date n’a pas pu être vérifié. La modification reste bloquée par sécurité ; réessayez la lecture du Planning.');
       return;
     }
     if (semaineVersionneeInterne) {
@@ -3612,7 +3624,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     setExceptionsHoraires({ statut: 'chargement', parEmploye: {} })
     chargerExceptionsHoraireDatees(supabase, visibles, debut, fin)
       .then((resultat) => { if (vivant) setExceptionsHoraires({ statut: 'disponible', parEmploye: resultat.parEmploye }) })
-      .catch(() => { if (vivant) setExceptionsHoraires({ statut: 'indisponible', parEmploye: {} }) })
+      .catch((erreur) => {
+        console.error('[planning] lecture des exceptions horaires impossible', erreur)
+        if (vivant) setExceptionsHoraires({ statut: 'indisponible', parEmploye: {} })
+      })
     return () => { vivant = false }
   }, [semaineVersionneeInterne, planningView, calendarDate, weekDays, scopedEmployees, revisionExceptionsHoraires]);
 
@@ -4404,6 +4419,15 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           </div>
         )}
 
+        {!semaineVersionneeInterne && exceptionsHoraires.statut === 'indisponible' && (
+          <div role="alert" className="sk-chargement-erreur" style={{ margin: '12px 0', padding: '12px 16px', border: '2px solid #321c0b', background: '#f4ddd2', color: '#321c0b' }}>
+            <strong>Les horaires datés n’ont pas pu être vérifiés.</strong>{' '}
+            Les cases restent verrouillées tant que la lecture n’est pas complète.{' '}
+            <button type="button" className="ch-btn-contour" onClick={() => setRevisionExceptionsHoraires((revision) => revision + 1)}>
+              Réessayer la lecture
+            </button>
+          </div>
+        )}
         {/* 2. VUE SEMAINE (MATRICE EN-CHECK DRAG & DROP) */}
         {planningView === "semaine" && (
           <>
