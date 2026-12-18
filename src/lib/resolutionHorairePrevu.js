@@ -62,6 +62,11 @@ export function resoudreHorairePrevu({ exception, semaineEmploye, semaineEntrepr
   if (exception?.statut === 'present') {
     // Les exceptions ne peuvent représenter ici qu'un horaire ou un repos
     // explicite ; un autre état ne doit pas masquer une lecture incomplète.
+    if (exception.jour?.etat === 'entreprise') {
+      if (semaineEntreprise?.statut === 'absent') return indefini('entreprise')
+      if (semaineEntreprise?.statut !== 'present') return indisponible('entreprise')
+      return valeurDuJour(semaineEntreprise.jour, 'entreprise')
+    }
     if (!['travail', 'repos'].includes(exception.jour?.etat)) return indisponible('exception')
     return valeurDuJour(exception.jour, 'exception')
   }
