@@ -667,7 +667,12 @@ export default function HeuresSupplementaires() {
               ),
             ]
 
-      const allSchedules = await FeatureService.loadSchedules(enterpriseIds)
+      // Une erreur ou une réponse tronquée ne prouvent pas l'absence d'horaire.
+      // Une erreur de lecture détectée rend les résultats et l'export indisponibles.
+      const allSchedules = await FeatureService.loadSchedules(enterpriseIds, {
+        strict: true,
+        verifierComplet: true,
+      })
 
       // Resolve settings per company; never apply one company's rates to another.
       const settingsByEnterprise = new Map()
@@ -791,7 +796,7 @@ export default function HeuresSupplementaires() {
       console.error('Erreur chargement heures sup:', error)
       if (request === requestId.current)
         setLoadError(
-          'Impossible de charger les pointages. Réessayez pour obtenir des résultats fiables.',
+          'Impossible de charger les données nécessaires. Réessayez pour obtenir des résultats fiables.',
         )
     }
     if (request === requestId.current) setLoading(false)

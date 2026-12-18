@@ -1206,7 +1206,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         : Promise.resolve({ data: [], error: null, count: 0 })
 
       const [allSchedules, empSchedulesRes, pausesRpcRes, directPausesRes, pausesTransition] = await Promise.all([
-        FeatureService.loadSchedules(enterpriseIds, { strict: true })
+        FeatureService.loadSchedules(enterpriseIds, { strict: true, verifierComplet: true })
           .catch(() => { throw new Error('Horaires indisponibles. Réessayez avant de consulter les pointages.') }),
         Promise.resolve(empSchedulesQuery).catch(() => ({ data: null, error: true, count: null })),
         supabase
