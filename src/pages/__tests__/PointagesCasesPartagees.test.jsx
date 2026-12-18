@@ -156,3 +156,24 @@ it('une entrée isolée pendant la nuit prévue de la veille ne devient pas sile
   await vi.waitFor(()=>expect(node.textContent).toContain('Pointage nocturne sans entrée de la veille'),{timeout:5000})
   expect(node.querySelector('[data-testid="resultat"]')).toBeNull()
 })
+
+it('ne bloque pas une journée normale à cause d’une session nocturne terminée la veille',async()=>{
+  const avantVeille='2025-01-04'
+  jeu.lignes=[ligne(avantVeille,'emp',{debut:'22:00',fin:'06:00'}),ligne(veille,'emp',{actif:false,debut:null,fin:null}),ligne(jour,'emp',{debut:'08:00',fin:'16:00'})]
+  jeu.badges=[badge('ancienne-entree','in',`${veille}T02:00:00Z`),badge('ancienne-sortie','out',`${veille}T05:00:00Z`),badge('in','in',`${jour}T08:00:00Z`),badge('out','out',`${jour}T16:00:00Z`)]
+  await afficher();await attendre()
+  expect(resultat()).toMatchObject({total:28800,first:'in',last:'out',status:'present'})
+})
+it('ne masque pas une ambiguïté antérieure si une reprise rapide peut influencer le jour affiché',async()=>{
+  const avantVeille='2025-01-04'
+  jeu.lignes=[ligne(avantVeille,'emp',{debut:'22:00',fin:'06:00'}),ligne(veille,'emp',{debut:'22:00',fin:'06:00'}),ligne(jour,'emp',{actif:false,debut:null,fin:null})]
+  jeu.badges=[badge('in0','in',`${veille}T02:00:00Z`),badge('out0','out',`${veille}T17:00:00Z`),badge('in1','in',`${jour}T00:30:00Z`),badge('out1','out',`${jour}T05:00:00Z`)]
+  await afficher()
+  await vi.waitFor(()=>expect(node.textContent).toContain('Pointage nocturne sans entrée de la veille'),{timeout:5000})
+})
+it('deux nuits successives fermées gardent chacune leur propre journée',async()=>{
+  jeu.lignes=[ligne(veille,'emp',{debut:'22:00',fin:'06:00'}),ligne(jour,'emp',{debut:'22:00',fin:'06:00'})]
+  jeu.badges=[badge('in0','in',`${veille}T22:00:00Z`),badge('out0','out',`${jour}T06:00:00Z`),badge('in1','in',`${jour}T22:00:00Z`),badge('out1','out','2025-01-07T06:00:00Z')]
+  await afficher();await attendre()
+  expect(resultat()).toMatchObject({total:28800,first:'in1',last:'out1',nuit:{jourOrigine:veille,dureeSecondes:28800}})
+})

@@ -1365,7 +1365,8 @@ export default function Pointages({ semaineVersionneeInterne = false, casesParta
           }
           return true
         } : null
-        const entreeIsoleeCase = casesPartageesInterne && planningEnabledOnEnterprise ? ({ dateEntree, instant }) => {
+        const entreeIsoleeCase = casesPartageesInterne && planningEnabledOnEnterprise ? ({ dateEntree, instant, termineeSansEffet }) => {
+          if (termineeSansEffet) return
           const veille = new Date(`${dateEntree}T00:00:00Z`)
           veille.setUTCDate(veille.getUTCDate() - 1)
           const precedente = veille.toISOString().slice(0,10)

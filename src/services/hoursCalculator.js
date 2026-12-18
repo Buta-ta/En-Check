@@ -3109,7 +3109,7 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
   //  règle d'auto-clôture (voir plus bas).
   const sessionsOuvertesAbandonnees = new Map()
 
-  for (const att of sorted) {
+  for (const [indexAtt, att] of sorted.entries()) {
     const attTime = new Date(att.check_time)
     const attDateStr = jourLocal(att.check_time, fuseau) || att.check_time.split('T')[0]
     const attMinutes = minutesDepuisMinuit(att.check_time, fuseau)
@@ -3191,10 +3191,18 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
         }
       }
 
-      // Une entrée isolée dans la fin prévue de la veille ne prouve pas à
-      // elle seule son jour de travail : la recette refuse de deviner.
+      // Une paire entièrement antérieure au jour affiché, suivie d'aucune
+      // reprise dans les 8 h, ne peut influencer ce jour par continuation.
+      // Son origine reste inconnue : on ne l'attribue pas sur cette preuve.
       if (!versionne && !openIn && options.entreeIsoleeNuitCase) {
-        options.entreeIsoleeNuitCase({ dateEntree:attDateStr, instant:att.check_time })
+        const suivant = sorted[indexAtt + 1]
+        const ecart = suivant ? (new Date(suivant.check_time) - attTime) / 1000 : NaN
+        const reprise = sorted.slice(indexAtt + 2).find(a => a.check_type === 'in' && !estLigneHorsCalcul(a))
+        const termineeSansEffet = attDateStr < selectedDate && suivant?.check_type === 'out' &&
+          !estLigneHorsCalcul(suivant) && jourLocal(suivant.check_time, fuseau) === attDateStr &&
+          ecart >= REBOND_S && ecart <= APPARIEMENT_H * 3600 &&
+          (!reprise || new Date(reprise.check_time) - new Date(suivant.check_time) >= 8 * 3600000)
+        options.entreeIsoleeNuitCase({ dateEntree:attDateStr, instant:att.check_time, termineeSansEffet })
       }
 
       //  Avant d'écraser une session restée ouverte, on la met de côté pour
