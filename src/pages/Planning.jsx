@@ -380,6 +380,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [exceptionsHoraires, setExceptionsHoraires] = useState({ statut: 'chargement', parEmploye: {} });
   const [revisionExceptionsHoraires, setRevisionExceptionsHoraires] = useState(0);
   const [employees, setEmployees] = useState([]);
+  const [erreurChargementPlanning, setErreurChargementPlanning] = useState(null);
   const [entreprises, setEntreprises] = useState([]);
   const [scheduleRequests, setScheduleRequests] = useState([]);
   const [absences, setAbsences] = useState([]);
@@ -758,6 +759,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     }
     if (enFond) setRechargement(true);
     else setLoading(true);
+    setErreurChargementPlanning(null);
     let chargementReussi = false;
     try {
       const isSuperAdmin = adminData.role === "super_admin";
@@ -791,7 +793,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from("employees")
         .select(
-          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises(name, module_planning)",
+          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises!employees_enterprise_id_fkey(name, module_planning)",
           semaineVersionneeInterne ? { count: 'exact' } : undefined
         )
         .eq("is_active", true)
@@ -802,8 +804,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         employeesQuery = employeesQuery.eq("enterprise_id", selectedEntreprise);
       const { data: employeesData, error: employeesError, count: employeesCount } = await employeesQuery;
       verifier();
-      if (semaineVersionneeInterne && (employeesError || !Array.isArray(employeesData) || employeesCount !== employeesData.length)) throw new Error('Collaborateurs indisponibles');
-      setEmployees(employeesData || []);
+      if (employeesError) {
+        console.error('[planning] lecture des collaborateurs impossible', employeesError);
+        throw new Error('Impossible de charger les collaborateurs de cette entreprise. La grille n’a pas été remplacée par une liste vide ; réessayez ou contactez le support si le problème persiste.');
+      }
+      if (!Array.isArray(employeesData)) throw new Error('La liste des collaborateurs reçue est invalide.');
+      if (semaineVersionneeInterne && employeesCount !== employeesData.length) throw new Error('Collaborateurs indisponibles');
+      setEmployees(employeesData);
 
       // Les équipes formées dans Employés → Équipes : ce sont elles que le
       // filtre du planning propose en premier. Deux requêtes, quel que soit
@@ -981,7 +988,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       if (ticket && (error === perime || !controleChargement.current.estCourant(ticket, cleBadgesActuelle.current))) return;
       if (ticket) setEtatBadgesTransition({ cle: cleBadgesTransition, etat: 'erreur' });
       console.error("Erreur chargement:", error);
-      toast.error("Erreur lors du chargement");
+      setErreurChargementPlanning(error?.message || 'Impossible de charger le planning. Réessayez.');
+      toast.error(error?.message || "Erreur lors du chargement");
     }
     if (ticket && !controleChargement.current.estCourant(ticket, cleBadgesActuelle.current)) return;
     if (ticket) chargementCompletTransition.current = null;
@@ -4385,6 +4393,16 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             </div>
           )}
         </section>
+
+        {erreurChargementPlanning && (
+          <div role="alert" className="sk-chargement-erreur" style={{ margin: '12px 0', padding: '12px 16px', border: '2px solid #321c0b', background: '#f4ddd2', color: '#321c0b' }}>
+            <strong>Le planning n’a pas pu être actualisé.</strong>{' '}
+            {erreurChargementPlanning}{' '}
+            <button type="button" className="ch-btn-contour" onClick={() => admin && loadData(admin)}>
+              Réessayer
+            </button>
+          </div>
+        )}
 
         {/* 2. VUE SEMAINE (MATRICE EN-CHECK DRAG & DROP) */}
         {planningView === "semaine" && (

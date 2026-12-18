@@ -632,7 +632,7 @@ export default function Employes() {
 
       let employesQuery = supabase
         .from('employees')
-        .select(`*, enterprises(name, matricule_prefix, logo_url, primary_color, module_planning, module_qr_scanner, module_espace_employe)`)
+        .select(`*, enterprises!employees_enterprise_id_fkey(name, matricule_prefix, logo_url, primary_color, module_planning, module_qr_scanner, module_espace_employe)`)
         .eq('is_active', true)
         .order('created_at', { ascending: false })
 
