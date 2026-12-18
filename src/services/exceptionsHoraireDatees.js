@@ -64,6 +64,44 @@ function isoDayNumber(date) {
   return Number.isFinite(d.getTime()) ? (weekday || 7) : null
 }
 
+// Le lecteur est partagé par Planning, Pointages, les heures sup et les modales.
+// Une requête par personne lancée à huit de front, puis relancée sur un rendu,
+// épuise les connexions du navigateur. On borne globalement et on fusionne les
+// lectures identiques qui se chevauchent.
+const RPC_MAX_EN_VOL = 2
+let rpcActifs = 0
+const fileRpc = []
+const rpcEnCoursParClient = new WeakMap()
+
+async function avecLimiteRpc(action) {
+  if (rpcActifs < RPC_MAX_EN_VOL && fileRpc.length === 0) {
+    rpcActifs += 1
+  } else {
+    await new Promise((resolve) => fileRpc.push(resolve))
+  }
+  try {
+    return await action()
+  } finally {
+    const suivant = fileRpc.shift()
+    if (suivant) suivant()
+    else rpcActifs -= 1
+  }
+}
+
+function rpcCoalesce(client, nom, parametres) {
+  let requetes = rpcEnCoursParClient.get(client)
+  if (!requetes) {
+    requetes = new Map()
+    rpcEnCoursParClient.set(client, requetes)
+  }
+  const cle = `${nom}:${JSON.stringify(parametres)}`
+  if (requetes.has(cle)) return requetes.get(cle)
+  const requete = avecLimiteRpc(() => client.rpc(nom, parametres))
+    .finally(() => requetes.delete(cle))
+  requetes.set(cle, requete)
+  return requete
+}
+
 async function enLots(items, taille, action) {
   const result = []
   for (let i = 0; i < items.length; i += taille) {
@@ -85,7 +123,7 @@ export async function chargerExceptionsHoraireDatees(client, employes, debut, fi
 
   const lectures = await enLots(personnes, 8, async (employe) => {
     try {
-      const { data, error } = await client.rpc('encheck_horaire_exception_datee_lire', {
+      const { data, error } = await rpcCoalesce(client, 'encheck_horaire_exception_datee_lire', {
         p_enterprise: employe.enterprise_id,
         p_employee: employe.id,
         p_du: debut,
@@ -159,7 +197,7 @@ export async function chargerExceptionsHoraireDatees(client, employes, debut, fi
     const enterpriseId = cle.slice(0, separator)
     const date = cle.slice(separator + 1)
     try {
-      const { data, error } = await client.rpc('encheck_semaine_entreprise_version_lire', {
+      const { data, error } = await rpcCoalesce(client, 'encheck_semaine_entreprise_version_lire', {
         p_enterprise: enterpriseId,
         p_jour: date,
       })
