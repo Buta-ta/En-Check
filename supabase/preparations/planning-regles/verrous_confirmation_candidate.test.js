@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 const migrations = [
   'supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql',
   'supabase/migrations/20261219172452_planning_protections_cases_horaires.sql',
-  'supabase/migrations/20261222000000_planning_paie_verrous_confirmation.sql',
+  'supabase/migrations/20261219221725_planning_paie_verrous_confirmation.sql',
 ]
 const ENT = '10000000-0000-4000-8000-000000000001'
 const ADMIN = '20000000-0000-4000-8000-000000000001'
