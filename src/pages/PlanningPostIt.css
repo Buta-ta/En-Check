@@ -4013,3 +4013,315 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* ── Hub de portées : « Gérer le planning » ─────────────────────────────────
+   Une décision avant l’écriture : date, personne, entreprise, règles ou modèles.
+   La feuille garde le double feutre de la page et rend la portée choisie visible
+   avant d’ouvrir l’un des formulaires spécialisés. */
+.sk-plan-page--postit .sk-gestion-planning-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 3vw, 28px);
+  background: color-mix(in srgb, var(--charte-encre) 66%, transparent);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-feuille {
+  width: min(100%, 700px);
+  max-height: min(92vh, 860px);
+  overflow-y: auto;
+  padding: clamp(18px, 3vw, 28px);
+  border: 3px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow:
+    6px 6px 0 0 var(--charte-aplat),
+    11px 11px 0 0 var(--charte-indigo);
+  font-family: var(--charte-police);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-entete {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 40px;
+  align-items: start;
+  gap: var(--charte-espace-3);
+  margin-bottom: var(--charte-espace-4);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-marque {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-top: 2px;
+  color: var(--charte-aplat);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-titres h2 {
+  margin: 0;
+  color: var(--charte-encre);
+  font-size: clamp(21px, 3.6vw, 30px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-titres p {
+  margin: 8px 0 0;
+  color: var(--charte-encre);
+  font-size: clamp(14px, 2vw, 17px);
+  line-height: 1.4;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-fermer {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid transparent;
+  border-radius: var(--charte-rayon-champ);
+  background-color: transparent;
+  color: var(--charte-encre);
+  cursor: pointer;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-fermer:hover {
+  border-color: var(--charte-encre);
+  background-color: var(--charte-surface2);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-choix {
+  display: grid;
+  gap: 10px;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 12px;
+  min-height: 70px;
+  padding: 10px 14px;
+  border: 2px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option:hover {
+  transform: translate(-1px, -1px);
+  background-color: var(--charte-surface2);
+  box-shadow: 3px 3px 0 0 var(--charte-encre);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option.is-active {
+  border-color: var(--charte-aplat);
+  background-color: color-mix(in srgb, var(--charte-aplat) 10%, var(--charte-surface));
+  box-shadow: 4px 4px 0 0 var(--charte-aplat);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option.is-date.is-active {
+  outline: 1px solid var(--charte-aplat);
+  outline-offset: 2px;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option-icone {
+  justify-self: center;
+  color: var(--charte-encre);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option-texte {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option-texte strong {
+  font-size: clamp(14px, 2vw, 17px);
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option-texte > span {
+  color: var(--charte-douce);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-radio {
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  width: 25px;
+  height: 25px;
+  border: 3px solid var(--charte-encre);
+  border-radius: 50%;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-option.is-active .sk-gestion-planning-radio {
+  border-color: var(--charte-aplat);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-radio > span {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background-color: var(--charte-aplat);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-portee {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 2px solid var(--charte-succes);
+  border-radius: var(--charte-rayon-champ);
+  background-color: color-mix(in srgb, var(--charte-succes) 10%, var(--charte-surface));
+  color: var(--charte-encre);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-portee-icone {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 2px solid var(--charte-succes);
+  border-radius: 50%;
+  color: var(--charte-succes);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-portee > div {
+  display: grid;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-portee strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-portee-detail,
+.sk-plan-page--postit .sk-gestion-planning-portee-message {
+  color: var(--charte-douce);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-portee.has-warning {
+  border-color: var(--charte-alerte);
+  background-color: color-mix(in srgb, var(--charte-alerte) 10%, var(--charte-surface));
+}
+
+.sk-plan-page--postit .sk-gestion-planning-portee.has-warning .sk-gestion-planning-portee-icone {
+  border-color: var(--charte-alerte);
+  color: var(--charte-alerte);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-pied {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-pied button {
+  min-height: 48px;
+  padding: 9px 16px;
+  border: 2px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-annuler {
+  background-color: transparent;
+  color: var(--charte-encre);
+  box-shadow: 3px 3px 0 0 var(--charte-indigo);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-annuler:hover {
+  transform: translate(-1px, -1px);
+  background-color: var(--charte-surface2);
+  box-shadow: 4px 4px 0 0 var(--charte-indigo);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-continuer {
+  background-color: var(--charte-indigo);
+  color: var(--charte-blanc);
+  box-shadow: 3px 3px 0 0 var(--charte-aplat);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-continuer:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 0 var(--charte-aplat);
+}
+
+.sk-plan-page--postit .sk-gestion-planning-continuer:disabled {
+  border-color: var(--charte-bordure);
+  background-color: var(--charte-btn-desactive);
+  color: var(--charte-btn-desactive-texte);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.sk-plan-page--postit .sk-gestion-planning-feuille :is(button):focus-visible {
+  outline: 3px solid var(--charte-encre);
+  outline-offset: 3px;
+}
+
+@media (max-width: 560px) {
+  .sk-plan-page--postit .sk-gestion-planning-feuille {
+    padding: 17px 14px;
+    max-height: 94vh;
+  }
+
+  .sk-plan-page--postit .sk-gestion-planning-entete {
+    grid-template-columns: 34px minmax(0, 1fr) 36px;
+    gap: 8px;
+  }
+
+  .sk-plan-page--postit .sk-gestion-planning-marque {
+    width: 32px;
+    height: 32px;
+  }
+
+  .sk-plan-page--postit .sk-gestion-planning-option {
+    grid-template-columns: 36px minmax(0, 1fr) 28px;
+    gap: 8px;
+    min-height: 65px;
+    padding: 9px 10px;
+  }
+
+  .sk-plan-page--postit .sk-gestion-planning-option-icone {
+    width: 25px;
+    height: 25px;
+  }
+
+  .sk-plan-page--postit .sk-gestion-planning-radio {
+    width: 22px;
+    height: 22px;
+  }
+
+  .sk-plan-page--postit .sk-gestion-planning-radio > span {
+    width: 9px;
+    height: 9px;
+  }
+
+  .sk-plan-page--postit .sk-gestion-planning-pied button {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+}

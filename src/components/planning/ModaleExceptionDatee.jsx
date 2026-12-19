@@ -1,7 +1,7 @@
 // Variante de la fenêtre Planning pour une seule exception partagée. Elle ne
 // passe jamais par l'enregistrement historique de l'horaire récurrent.
 import { useEffect, useRef, useState } from 'react'
-import { X, Save } from 'lucide-react'
+import { Palette, X, Save } from 'lucide-react'
 import { chargerExceptionsHoraireDatees } from '../../services/exceptionsHoraireDatees'
 
 function aujourdHui(fuseau) {
@@ -32,10 +32,20 @@ function resumeException(version) {
   if (version.etat === 'travail') return `Horaire ${version.horaire?.debut || '—'}–${version.horaire?.fin || '—'}`
   return 'État illisible'
 }
+const teinteValide = valeur => typeof valeur === 'string' && /^#[0-9a-fA-F]{6}$/.test(valeur) ? valeur.toUpperCase() : null
+const champsFormulaire = ['etat', 'debut', 'fin', 'pause', 'pause_debut', 'pause_fin']
+function memeFormulaire(a, b) {
+  return !!a && !!b && champsFormulaire.every(cle => a[cle] === b[cle])
+}
 
-export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, revisionAttendue = null, onClose, onActualiser }) {
+export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, revisionAttendue = null, palette = [], couleurInitiale = null, couleurHabituelle = null, onEnregistrerCouleur, onClose, onActualiser }) {
   const [etat, setEtat] = useState({ statut: 'chargement' })
   const [form, setForm] = useState(null)
+  const [formInitial, setFormInitial] = useState(null)
+  const [couleurCase, setCouleurCase] = useState(() => teinteValide(couleurInitiale))
+  const [couleurEnregistree, setCouleurEnregistree] = useState(() => teinteValide(couleurInitiale))
+  const [erreurCouleur, setErreurCouleur] = useState('')
+  const [saving, setSaving] = useState(false)
   const [autorisation, setAutorisation] = useState(null)
   const [motif, setMotif] = useState('')
   const [confirmation, setConfirmation] = useState(false)
@@ -58,14 +68,16 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
       if (!vivant) return
       if (jour.statut === 'absent' && jour.revision === 0) {
         const mode = ['travail', 'repos', 'entreprise'].includes(initial?.etat) ? initial.etat : ''
-        setForm({ etat: mode, debut: initial?.debut || '', fin: initial?.fin || '', pause: initial?.pause === true, pause_debut: initial?.pause_debut || '', pause_fin: initial?.pause_fin || '' })
+        const formulaire = { etat: mode, debut: initial?.debut || '', fin: initial?.fin || '', pause: initial?.pause === true, pause_debut: initial?.pause_debut || '', pause_fin: initial?.pause_fin || '' }
+        setForm(formulaire); setFormInitial(formulaire)
         setEtat({ statut: 'pret', revision: 0 })
         return
       }
       if (jour.statut !== 'present' || jour.revision < 1) throw new Error('Exception illisible')
       const mode = jour.source === 'entreprise' ? 'entreprise' : jour.etat
       if (!['entreprise', 'travail', 'repos'].includes(mode)) throw new Error('Exception illisible')
-      setForm({ etat: mode, debut: jour.debut || '', fin: jour.fin || '', pause: jour.pause === true, pause_debut: jour.pause_debut || '', pause_fin: jour.pause_fin || '' })
+      const formulaire = { etat: mode, debut: jour.debut || '', fin: jour.fin || '', pause: jour.pause === true, pause_debut: jour.pause_debut || '', pause_fin: jour.pause_fin || '' }
+      setForm(formulaire); setFormInitial(formulaire)
       setEtat({ statut: 'pret', revision: jour.revision })
     }).catch(() => { if (vivant) setEtat({ statut: 'erreur', message: 'Impossible de relire cette exception. Fermez puis réessayez : aucune modification n’a été enregistrée.' }) })
     return () => { vivant = false }
@@ -112,53 +124,130 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     return () => document.removeEventListener('keydown', touche)
   })
   const changer = valeurs => setForm(f => ({ ...f, ...valeurs }))
+  const changerCouleur = valeur => {
+    setCouleurCase(teinteValide(valeur))
+    setErreurCouleur('')
+    setEtat(e => ({ ...e, message: '' }))
+  }
+  const formulaireModifie = form && formInitial ? !memeFormulaire(form, formInitial) : false
+  const couleurModifiee = couleurCase !== couleurEnregistree
+  // Une couleur seule ne crée pas d'exception et ne fait pas avancer sa révision.
+  // Si les horaires/statut ont aussi changé, les deux écritures restent séparées
+  // et la couleur part d'abord : un refus de couleur n'enregistre pas l'horaire.
+  const exceptionAEnregistrer = Boolean(form) && (!couleurModifiee || formulaireModifie)
+  const peutEnregistrerException = exceptionAEnregistrer && etat.statut === 'pret' && modifiable &&
+    ['travail', 'repos', 'entreprise'].includes(form?.etat)
+  const peutEnregistrerCouleurSeule = couleurModifiee && !formulaireModifie && typeof onEnregistrerCouleur === 'function'
+  const peutEnregistrer = peutEnregistrerException && (!couleurModifiee || typeof onEnregistrerCouleur === 'function') || peutEnregistrerCouleurSeule
   const enregistrer = async () => {
-    if (verrou.current || etat.statut !== 'pret' || !form || !modifiable || !aujourdHui(fuseau)) return
+    if (verrou.current) return
+    const couleurAEnregistrer = couleurCase !== couleurEnregistree
+    const formulaireAChange = form && formInitial ? !memeFormulaire(form, formInitial) : false
+    const ecrireException = Boolean(form) && (!couleurAEnregistrer || formulaireAChange)
+    if (!ecrireException && !couleurAEnregistrer) return
+    if (couleurAEnregistrer && typeof onEnregistrerCouleur !== 'function') return
+    const jourAuMomentDeLEnregistrement = aujourdHui(fuseau)
+    if (ecrireException && (etat.statut !== 'pret' || !form || !modifiable || !jourAuMomentDeLEnregistrement)) return
     // Si la date vient de devenir courante, ne jamais emprunter l'ancien RPC.
-    const estRetroactif = date <= aujourdHui(fuseau)
+    const estRetroactif = ecrireException && date <= jourAuMomentDeLEnregistrement
     if (estRetroactif && (!retroactif || droit?.autorise !== true)) return
-    if (estRetroactif && (date < jourActuel || droit.motif_requis || droit.bulletin_protege) && !motif.trim()) { setEtat(e => ({ ...e, message: 'Renseignez un motif pour cette correction.' })); return }
-    if (estRetroactif && droit.bulletin_protege && !confirmation) { setEtat(e => ({ ...e, message: 'Confirmez avoir pris connaissance du bulletin établi.' })); return }
-    const erreur = erreurHoraire(form)
-    if (erreur) { setEtat(e => ({ ...e, message: erreur })); return }
-    const horaire = form.etat === 'travail' ? { debut: form.debut, fin: form.fin, pause: form.pause, ...(form.pause ? { pause_debut: form.pause_debut, pause_fin: form.pause_fin } : {}) } : null
-    verrou.current = true; setEtat(e => ({ ...e, statut: 'ecriture', message: '' }))
+    if (ecrireException) {
+      if (estRetroactif && (date < jourActuel || droit.motif_requis || droit.bulletin_protege) && !motif.trim()) { setEtat(e => ({ ...e, message: 'Renseignez un motif pour cette correction.' })); return }
+      if (estRetroactif && droit.bulletin_protege && !confirmation) { setEtat(e => ({ ...e, message: 'Confirmez avoir pris connaissance du bulletin établi.' })); return }
+      const erreur = erreurHoraire(form)
+      if (erreur) { setEtat(e => ({ ...e, message: erreur })); return }
+    }
+    const horaire = ecrireException && form.etat === 'travail'
+      ? { debut: form.debut, fin: form.fin, pause: form.pause, ...(form.pause ? { pause_debut: form.pause_debut, pause_fin: form.pause_fin } : {}) }
+      : null
+    const etatAvant = etat
+    let couleurConfirmee = false
+    let exceptionDemarree = false
+    verrou.current = true
+    setSaving(true)
+    setErreurCouleur('')
+    if (ecrireException) setEtat(e => ({ ...e, statut: 'ecriture', message: '' }))
+    else setEtat(e => ({ ...e, message: '' }))
     try {
-      const resultat = estRetroactif
-        ? await client.rpc('encheck_planning_exception_corriger_v1', {
-          p_enterprise: employe.enterprise_id, p_employee: employe.id, p_jour: date, p_revision: etat.revision,
-          p_etat: form.etat, p_horaire: horaire, p_motif: motif.trim() || null, p_confirmation: confirmation,
-        })
-        : await client.rpc('encheck_horaire_exception_datee_enregistrer', {
-          p_enterprise: employe.enterprise_id, p_employee: employe.id,
-          p_jours: [{ date, revision_attendue: etat.revision, etat: form.etat, horaire }],
-        })
-      if (resultat.error) throw resultat.error
-      const data = resultat.data
-      const ok = estRetroactif
-        ? data?.enregistre === true && data.date === date && data.revision === etat.revision + 1
-        : data?.enregistre === true && Array.isArray(data.jours) && data.jours.length === 1 && data.jours[0]?.date === date && data.jours[0]?.revision === etat.revision + 1
-      if (!ok) throw new Error('Réponse non confirmée')
-      if (actif.current) { onActualiser(); onClose() }
-    } catch {
-      if (actif.current) {
-        onActualiser()
-        setEtat({ statut: 'incertain', message: 'Enregistrement non confirmé ou conflit. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.' })
+      if (couleurAEnregistrer) {
+        const couleurResultat = await onEnregistrerCouleur({ employeeId: employe.id, date, color: couleurCase })
+        if (couleurResultat?.ok === false) {
+          const erreur = new Error(couleurResultat.message || 'La couleur de cette case n’a pas été enregistrée.')
+          erreur.erreurCouleurPlanning = true
+          throw erreur
+        }
+        couleurConfirmee = true
+        setCouleurEnregistree(couleurCase)
       }
-    } finally { verrou.current = false }
+      if (ecrireException) {
+        exceptionDemarree = true
+        const resultat = estRetroactif
+          ? await client.rpc('encheck_planning_exception_corriger_v1', {
+            p_enterprise: employe.enterprise_id, p_employee: employe.id, p_jour: date, p_revision: etat.revision,
+            p_etat: form.etat, p_horaire: horaire, p_motif: motif.trim() || null, p_confirmation: confirmation,
+          })
+          : await client.rpc('encheck_horaire_exception_datee_enregistrer', {
+            p_enterprise: employe.enterprise_id, p_employee: employe.id,
+            p_jours: [{ date, revision_attendue: etat.revision, etat: form.etat, horaire }],
+          })
+        if (resultat.error) throw resultat.error
+        const data = resultat.data
+        const ok = estRetroactif
+          ? data?.enregistre === true && data.date === date && data.revision === etat.revision + 1
+          : data?.enregistre === true && Array.isArray(data.jours) && data.jours.length === 1 && data.jours[0]?.date === date && data.jours[0]?.revision === etat.revision + 1
+        if (!ok) throw new Error('Réponse non confirmée')
+      }
+      if (actif.current) {
+        if (ecrireException) onActualiser()
+        onClose()
+      }
+    } catch (error) {
+      if (actif.current) {
+        if (couleurAEnregistrer && !couleurConfirmee) {
+          if (ecrireException) setEtat({ ...etatAvant, message: '' })
+          setErreurCouleur(error?.erreurCouleurPlanning === true
+            ? error.message
+            : 'La couleur de cette case n’a pas été confirmée. Aucune modification de l’exception horaire n’a été envoyée.')
+        } else {
+          if (exceptionDemarree) onActualiser()
+          setEtat({
+            statut: 'incertain',
+            message: couleurConfirmee && exceptionDemarree
+              ? 'La couleur de cette case a été enregistrée séparément, mais l’exception horaire n’est pas confirmée. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.'
+              : 'Enregistrement non confirmé ou conflit. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.',
+          })
+        }
+      }
+    } finally {
+      verrou.current = false
+      if (actif.current) setSaving(false)
+    }
   }
   return <div className="sk-modal-backdrop" onClick={fermer}>
     <div className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-label="Ajuster le planning du collaborateur" onClick={e => e.stopPropagation()}>
-      <div className="sk-modal-head"><div><h2 className="sk-modal-title">Ajuster le planning du collaborateur</h2><span className="sk-modal-sub">Exception datée · une seule date : {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</span></div><button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" onClick={fermer} disabled={etat.statut === 'ecriture'}><X size={16} /></button></div>
+      <div className="sk-modal-head"><div><h2 className="sk-modal-title">Ajuster le planning du collaborateur</h2><span className="sk-modal-sub">Exception datée · une seule date : {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</span></div><button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button></div>
       <div className="sk-modal-body">
-        <p className="sk-modal-note">{[employe.first_name, employe.last_name].filter(Boolean).join(' ')} · Cette modification concerne uniquement cette date, pas la semaine type ni les autres jours. La couleur de la case reste inchangée.</p>
+        <p className="sk-modal-note">{[employe.first_name, employe.last_name].filter(Boolean).join(' ')} · Les horaires et la couleur réglés ici concernent uniquement cette date, jamais la semaine type ni les autres jours.</p>
+        {palette.length > 0 && <section aria-labelledby="exception-couleur-titre">
+          <label className="sk-field-label" id="exception-couleur-titre"><Palette size={13} /> Couleur de cette case</label>
+          <p className="sk-modal-note">Cette teinte s’applique à la case du {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} seulement. La choisir seule ne crée ni ne modifie l’exception horaire.</p>
+          <div className="sk-color-swatches" role="group" aria-labelledby="exception-couleur-titre">
+            {palette.map(c => <button key={c.id} type="button" className={`sk-color-swatch ${couleurCase === c.value ? 'active' : ''}`} style={{ '--pastille': c.value }} title={c.label} aria-label={`Choisir ${c.label} pour cette date`} aria-pressed={couleurCase === c.value} disabled={saving} onClick={() => changerCouleur(c.value)} />)}
+            <input type="color" className="sk-color-input" value={couleurCase || couleurHabituelle || palette[0].value} aria-label="Choisir une autre couleur pour cette date" title="Couleur libre pour cette date" disabled={saving} onChange={e => changerCouleur(e.target.value)} />
+          </div>
+          <p className="sk-modal-note">{couleurCase
+            ? `Couleur choisie pour cette date : ${palette.find(c => c.value.toLowerCase() === couleurCase.toLowerCase())?.label || couleurCase}.`
+            : `Couleur habituelle reprise${couleurHabituelle ? ` : ${palette.find(c => c.value.toLowerCase() === couleurHabituelle.toLowerCase())?.label || couleurHabituelle}` : ' (aucune teinte personnalisée)'}.`}</p>
+          <button type="button" className="sk-btn-secondary" disabled={!couleurCase || saving} onClick={() => changerCouleur(null)}>Reprendre la couleur habituelle</button>
+        </section>}
         {etat.statut === 'chargement' && <p role="status">Lecture de l’exception…</p>}
         {etat.message && <p role="alert">{etat.message}</p>}
-        {!jourActuel && <p role="alert">Fuseau horaire de l’entreprise indisponible : modification bloquée par sécurité.</p>}
+        {erreurCouleur && <p role="alert">{erreurCouleur}</p>}
+        {!jourActuel && <p role="alert">Fuseau horaire de l’entreprise indisponible : la modification horaire reste bloquée par sécurité. La couleur n’altère ni l’horaire ni les protections de paie.</p>}
         {retroactif && !droit && <p role="status">Vérification des droits pour cette date…</p>}
-        {retroactif && droit?.indisponible && <p role="alert">Règles de correction indisponibles. La modification reste bloquée ; les exceptions sont réservées aux dates futures tant que les protections ne sont pas confirmées.</p>}
-        {retroactif && droit && !droit.indisponible && !droit.autorise && <p role="status">Vous ne pouvez pas modifier cette date selon les règles de l’entreprise.</p>}
-        {retroactif && droit?.autorise && droit.bulletin_protege && <p role="alert">Un bulletin est établi pour cette date. Il ne sera pas recalculé automatiquement ; vérifiez les conséquences avant de confirmer.</p>}
+        {retroactif && droit?.indisponible && <p role="alert">Règles de correction indisponibles. L’exception horaire reste bloquée ; les modifications horaires sont réservées aux dates futures tant que les protections ne sont pas confirmées.</p>}
+        {retroactif && droit && !droit.indisponible && !droit.autorise && <p role="status">Vous ne pouvez pas modifier l’exception horaire de cette date selon les règles de l’entreprise.</p>}
+        {retroactif && droit?.autorise && droit.bulletin_protege && <p role="alert">Un bulletin est établi pour cette date. Il ne sera pas recalculé automatiquement ; vérifiez les conséquences avant de confirmer une modification horaire.</p>}
         <details>
           <summary>Historique des modifications</summary>
           {historique.statut === 'chargement' && <p role="status">Lecture de l’historique…</p>}
@@ -174,18 +263,18 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           </ol>}
         </details>
 
-        {form && <fieldset disabled={etat.statut !== 'pret' || !modifiable}>
+        {form && <fieldset disabled={etat.statut !== 'pret' || !modifiable || saving}>
           <label className="sk-field-label" htmlFor="exception-etat">Statut de cette date</label>
           <select className="sk-select" id="exception-etat" value={form.etat} onChange={e => changer({ etat: e.target.value })}><option value="">Choisir pour cette date…</option><option value="travail">Horaire personnalisé</option><option value="repos">Repos</option><option value="entreprise">Suivre l’entreprise</option></select>
           {form.etat === 'entreprise' && <p className="sk-modal-note">Cette date suit la version de l’entreprise effective à cette date.</p>}
           {form.etat === 'travail' && <><div className="sk-row-2"><label>Arrivée<input className="sk-input" type="time" value={form.debut} onChange={e => changer({ debut: e.target.value })} /></label><label>Départ<input className="sk-input" type="time" value={form.fin} onChange={e => changer({ fin: e.target.value })} /></label></div><label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={form.pause} onChange={e => changer({ pause: e.target.checked })} /> Inclure une pause</label>{form.pause && <div className="sk-row-2"><label>Début pause<input className="sk-input" type="time" value={form.pause_debut} onChange={e => changer({ pause_debut: e.target.value })} /></label><label>Fin pause<input className="sk-input" type="time" value={form.pause_fin} onChange={e => changer({ pause_fin: e.target.value })} /></label></div>}<p className="sk-modal-note">Si le départ est avant l’arrivée, le service se termine le lendemain.</p></>}
         </fieldset>}
         {retroactif && droit?.autorise && <div>
-          {(date < jourActuel || droit.motif_requis || droit.bulletin_protege) && <label className="sk-field-label" htmlFor="exception-motif">Motif de la correction *<textarea id="exception-motif" value={motif} maxLength={1000} disabled={etat.statut !== 'pret'} onChange={e => setMotif(e.target.value)} /></label>}
-          {droit.bulletin_protege && <label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={confirmation} disabled={etat.statut !== 'pret'} onChange={e => setConfirmation(e.target.checked)} /> Je confirme avoir pris connaissance du bulletin établi.</label>}
+          {(date < jourActuel || droit.motif_requis || droit.bulletin_protege) && <label className="sk-field-label" htmlFor="exception-motif">Motif de la correction *<textarea id="exception-motif" value={motif} maxLength={1000} disabled={etat.statut !== 'pret' || saving} onChange={e => setMotif(e.target.value)} /></label>}
+          {droit.bulletin_protege && <label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={confirmation} disabled={etat.statut !== 'pret' || saving} onChange={e => setConfirmation(e.target.checked)} /> Je confirme avoir pris connaissance du bulletin établi.</label>}
         </div>}
       </div>
-      <div className="sk-modal-foot"><button type="button" className="sk-btn-secondary" onClick={fermer} disabled={etat.statut === 'ecriture'}>Fermer</button><button type="button" className="sk-btn-publish" onClick={enregistrer} disabled={etat.statut !== 'pret' || !modifiable || !['travail', 'repos', 'entreprise'].includes(form?.etat)}><Save size={14} /> {etat.statut === 'ecriture' ? 'Enregistrement…' : 'Enregistrer cette date'}</button></div>
+      <div className="sk-modal-foot"><button type="button" className="sk-btn-secondary" onClick={fermer} disabled={saving}>Fermer</button><button type="button" className="sk-btn-publish" onClick={enregistrer} disabled={!peutEnregistrer || saving}><Save size={14} /> {saving ? 'Enregistrement…' : couleurModifiee && !formulaireModifie ? 'Enregistrer la couleur de cette date' : 'Enregistrer cette date'}</button></div>
     </div>
   </div>
 }
