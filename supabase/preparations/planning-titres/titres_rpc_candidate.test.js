@@ -4,7 +4,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 // Les RPC sont extraites de la migration candidate et exécutées sur des
 // identités synthétiques. Cela couvre les contrats métier, pas l'Auth/RLS live.
-const migration = readFileSync('supabase/migrations/20261220000002_planning_titre_carte_par_case.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/20261219032908_planning_titre_carte_par_case.sql', 'utf8')
+const migrationCorrection = readFileSync('supabase/migrations/20261219033108_planning_titre_carte_whitespace_fix.sql', 'utf8')
 const ENT = '10000000-0000-4000-8000-000000000001'
 const AUTRE_ENT = '10000000-0000-4000-8000-000000000002'
 const ADMIN = '20000000-0000-4000-8000-000000000001'
@@ -27,6 +28,13 @@ const tableTitres = migration.match(/create table if not exists public\.encheck_
 if (!tableTitres) throw new Error('Table candidate des titres absente')
 const rpcLire = extraireFonction('encheck_planning_titres_cartes_lire')
 const rpcEnregistrer = extraireFonction('encheck_planning_titre_carte_enregistrer')
+const contrainteTitreCorrigee = migrationCorrection.match(
+  /alter table public\.encheck_planning_titres_cartes\s+add constraint[\s\S]*?\n {2}\);/i,
+)?.[0]
+const rpcEnregistrerCorrige = migrationCorrection.match(
+  /create or replace function public\.encheck_planning_titre_carte_enregistrer\([\s\S]*?end \$\$;/i,
+)?.[0]
+if (!contrainteTitreCorrigee || !rpcEnregistrerCorrige) throw new Error('Correction SQL des titres absente')
 
 async function contexte({ auth = 'oui', acteur = ADMIN, custom = 'non', managerCible = 'oui', read = 'oui', create = 'oui', update = 'oui' } = {}) {
   await db.query(
@@ -92,6 +100,9 @@ beforeAll(async () => {
   await db.exec(tableTitres)
   await db.exec(rpcLire)
   await db.exec(rpcEnregistrer)
+  await db.exec('alter table public.encheck_planning_titres_cartes drop constraint encheck_planning_titres_cartes_titre_valide')
+  await db.exec(contrainteTitreCorrigee)
+  await db.exec(rpcEnregistrerCorrige)
 })
 
 beforeEach(async () => {
@@ -148,6 +159,11 @@ describe('RPC candidat des titres par carte', () => {
     const resultat = await ecrire(EMP, '2020-01-01', 'Archive paie — titre seulement')
     expect(resultat.rows[0].data).toMatchObject({ enregistre: true, employee_id: EMP, jour: '2020-01-01' })
     expect((await db.query('select count(*)::int n from public.encheck_planning_titres_cartes')).rows[0].n).toBe(1)
+  })
+
+  it('préserve les lettres adjacentes aux blancs et ne retire que les espaces de bord', async () => {
+    expect((await ecrire(EMP, date, 'nuit')).rows[0].data.titre).toBe('nuit')
+    expect((await ecrire(EMP, '2026-11-25', '  Matin  ')).rows[0].data.titre).toBe('Matin')
   })
 
   it('valide la longueur et refuse les titres sur plusieurs lignes', async () => {
