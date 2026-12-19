@@ -6,7 +6,7 @@ import ModaleExceptionDatee from '../ModaleExceptionDatee'
 
 const personne = { id: 'emp', enterprise_id: 'ent', first_name: 'Personne fictive' }
 const date = '2099-01-05'
-let root, node, client, fermer, actualiser, enregistrerCouleur
+let root, node, client, fermer, actualiser, enregistrerCouleur, enregistrerTitre
 const palette = [
   { id: 'copper', label: 'Cuivre', value: '#B56235' },
   { id: 'amber', label: 'Ambre', value: '#D97706' },
@@ -18,11 +18,12 @@ const bouton = texte => [...node.querySelectorAll('button')].find(b => b.textCon
 async function clic(texte) { const b = bouton(texte); expect(b.disabled).toBe(false); await act(async () => b.click()) }
 async function choisirCouleur(label) { const b = node.querySelector(`[aria-label="Choisir ${label} pour cette date"]`); expect(b).toBeTruthy(); await act(async () => b.click()) }
 async function change(el, value) { await act(async () => { const proto = el.tagName === 'INPUT' ? HTMLInputElement.prototype : HTMLSelectElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value); el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('input', { bubbles: true })) }) }
-async function monter(props = {}) { await act(async () => root.render(<ModaleExceptionDatee client={client} employe={personne} date={date} fuseau="UTC" palette={palette} couleurHabituelle="#B56235" onEnregistrerCouleur={enregistrerCouleur} onClose={fermer} onActualiser={actualiser} {...props} />)) }
+async function monter(props = {}) { await act(async () => root.render(<ModaleExceptionDatee client={client} employe={personne} date={date} fuseau="UTC" palette={palette} couleurHabituelle="#B56235" titreInitial="" statutTitre="pret" onEnregistrerTitre={enregistrerTitre} onEnregistrerCouleur={enregistrerCouleur} onClose={fermer} onActualiser={actualiser} {...props} />)) }
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   node = document.createElement('div'); document.body.append(node); root = createRoot(node); fermer = vi.fn(); actualiser = vi.fn()
   enregistrerCouleur = vi.fn(async () => ({ ok: true, partagee: true }))
+  enregistrerTitre = vi.fn(async ({ titre }) => ({ ok: true, titre }))
   client = { rpc: vi.fn(async (nom, p) => {
     if (nom === 'encheck_horaire_exception_datee_lire') return reponse(p)
     if (nom === 'encheck_planning_exception_historique_lire') return { data: { complet: true, du: p.p_du, au: p.p_au, historique: [] }, error: null }
@@ -272,4 +273,28 @@ it('exige aussi un motif pour une date passée si une réponse annonce motif fac
   expect(node.querySelector('#exception-motif')).not.toBeNull()
   await clic('Enregistrer cette date'); expect(node.textContent).toContain('Renseignez un motif')
   expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
+})
+
+it('enregistre un titre propre à une case sans créer ni réviser une exception horaire', async () => {
+  await monter({ titreInitial: 'Garde', statutTitre: 'pret' })
+  const champ = node.querySelector('#exception-titre-carte')
+  expect(champ.value).toBe('Garde')
+  await change(champ, 'Remplacement de nuit')
+  await clic('Enregistrer le titre')
+
+  expect(enregistrerTitre).toHaveBeenCalledWith({ employeeId: 'emp', date, titre: 'Remplacement de nuit' })
+  expect(fermer).toHaveBeenCalledOnce()
+  expect(actualiser).not.toHaveBeenCalled()
+  expect(enregistrerCouleur).not.toHaveBeenCalled()
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer' || c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
+})
+
+it('efface le titre personnalisé et laisse réapparaître le nom du modèle sans changer les heures', async () => {
+  await monter({ titreInitial: 'Équipe B', statutTitre: 'pret' })
+  await change(node.querySelector('#exception-titre-carte'), '')
+  await clic('Enregistrer le titre')
+
+  expect(enregistrerTitre).toHaveBeenCalledWith({ employeeId: 'emp', date, titre: null })
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(actualiser).not.toHaveBeenCalled()
 })

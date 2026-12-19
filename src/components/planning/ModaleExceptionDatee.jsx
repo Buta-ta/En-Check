@@ -1,8 +1,9 @@
 // Variante de la fenêtre Planning pour une seule exception partagée. Elle ne
 // passe jamais par l'enregistrement historique de l'horaire récurrent.
 import { useEffect, useRef, useState } from 'react'
-import { Palette, X, Save, CalendarRange, Repeat } from 'lucide-react'
+import { Palette, X, Save, CalendarRange, Repeat, FileText } from 'lucide-react'
 import { chargerExceptionsHoraireDatees } from '../../services/exceptionsHoraireDatees'
+import { validerTitreCartePlanning } from '../../services/titresCartesPlanning'
 
 function aujourdHui(fuseau) {
   if (!fuseau) return null
@@ -38,13 +39,18 @@ function memeFormulaire(a, b) {
   return !!a && !!b && champsFormulaire.every(cle => a[cle] === b[cle])
 }
 
-export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, horaireApplique = null, revisionAttendue = null, palette = [], couleurInitiale = null, couleurHabituelle = null, onEnregistrerCouleur, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
+export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, horaireApplique = null, revisionAttendue = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
   const [etat, setEtat] = useState({ statut: 'chargement' })
   const [form, setForm] = useState(null)
   const [formInitial, setFormInitial] = useState(null)
   const [couleurCase, setCouleurCase] = useState(() => teinteValide(couleurInitiale))
   const [couleurEnregistree, setCouleurEnregistree] = useState(() => teinteValide(couleurInitiale))
   const [erreurCouleur, setErreurCouleur] = useState('')
+  const [titreCarte, setTitreCarte] = useState(() => typeof titreInitial === 'string' ? titreInitial : '')
+  const [titreInitialEnregistre, setTitreInitialEnregistre] = useState(() => typeof titreInitial === 'string' ? titreInitial : '')
+  const [erreurTitre, setErreurTitre] = useState('')
+  const [infoTitre, setInfoTitre] = useState('')
+  const [relectureTitre, setRelectureTitre] = useState(false)
   const [saving, setSaving] = useState(false)
   const [autorisation, setAutorisation] = useState(null)
   const [motif, setMotif] = useState('')
@@ -57,6 +63,14 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     fermerRef.current?.focus()
     return () => { actif.current = false; precedent?.focus?.() }
   }, [])
+  useEffect(() => {
+    if (statutTitre !== 'pret') return
+    const valeur = typeof titreInitial === 'string' ? titreInitial : ''
+    setTitreCarte(valeur)
+    setTitreInitialEnregistre(valeur)
+    setErreurTitre('')
+    setInfoTitre('')
+  }, [statutTitre, titreInitial, employe.id, date])
   useEffect(() => {
     let vivant = true
     chargerExceptionsHoraireDatees(client, [employe], date, date).then(resultat => {
@@ -129,18 +143,39 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     setErreurCouleur('')
     setEtat(e => ({ ...e, message: '' }))
   }
+  const rechargerTitreCarte = async () => {
+    if (relectureTitre || typeof onRechargerTitre !== 'function') return
+    setRelectureTitre(true)
+    setErreurTitre('')
+    try {
+      await onRechargerTitre()
+    } catch {
+      if (actif.current) setErreurTitre('Lecture du titre impossible. Fermez puis rouvrez la case après avoir réessayé le Planning.')
+    } finally {
+      if (actif.current) setRelectureTitre(false)
+    }
+  }
   const formulaireModifie = form && formInitial ? !memeFormulaire(form, formInitial) : false
   const couleurModifiee = couleurCase !== couleurEnregistree
-  // Une couleur seule ne crée pas d'exception et ne fait pas avancer sa révision.
-  // Si les horaires/statut ont aussi changé, les deux écritures restent séparées
-  // et la couleur part d'abord : un refus de couleur n'enregistre pas l'horaire.
-  const exceptionAEnregistrer = Boolean(form) && (!couleurModifiee || formulaireModifie)
+  const titreValide = validerTitreCartePlanning(titreCarte)
+  const titreModifie = statutTitre === 'pret' && !titreValide.error &&
+    (titreValide.titre || '') !== titreInitialEnregistre
+  // Une couleur ou un titre seuls ne crée pas d'exception et ne font pas avancer
+  // sa révision. Le titre a sa propre RPC et ne change jamais les heures.
+  const exceptionAEnregistrer = Boolean(form) &&
+    (!couleurModifiee || formulaireModifie) && (!titreModifie || formulaireModifie)
   const peutEnregistrerException = exceptionAEnregistrer && etat.statut === 'pret' && modifiable &&
     ['travail', 'repos', 'entreprise'].includes(form?.etat)
   const peutEnregistrerCouleurSeule = couleurModifiee && !formulaireModifie && typeof onEnregistrerCouleur === 'function'
-  const peutEnregistrer = peutEnregistrerException && (!couleurModifiee || typeof onEnregistrerCouleur === 'function') || peutEnregistrerCouleurSeule
+  const peutEnregistrerTitre = titreModifie && typeof onEnregistrerTitre === 'function'
+  const peutEnregistrer = (!couleurModifiee || typeof onEnregistrerCouleur === 'function') &&
+    (peutEnregistrerException || peutEnregistrerCouleurSeule || peutEnregistrerTitre)
   const changerDePortee = async destination => {
     if (verrou.current || saving || etat.statut !== 'pret' || !form) return
+    if (titreCarte !== titreInitialEnregistre) {
+      setErreurTitre('Enregistrez le titre de cette case avant de changer la portée de modification.')
+      return
+    }
     if (destination === 'dates' && (!jourActuel || date <= jourActuel)) {
       setErreurCouleur('Les modifications sur plusieurs dates sont réservées aux dates futures. Utilisez cette date uniquement pour une correction protégée.')
       return
@@ -177,9 +212,18 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     if (verrou.current) return
     const couleurAEnregistrer = couleurCase !== couleurEnregistree
     const formulaireAChange = form && formInitial ? !memeFormulaire(form, formInitial) : false
-    const ecrireException = Boolean(form) && (!couleurAEnregistrer || formulaireAChange)
-    if (!ecrireException && !couleurAEnregistrer) return
+    const validationTitre = validerTitreCartePlanning(titreCarte)
+    const titreAEnregistrer = statutTitre === 'pret' && !validationTitre.error &&
+      (validationTitre.titre || '') !== titreInitialEnregistre
+    if (statutTitre === 'pret' && validationTitre.error && titreCarte !== titreInitialEnregistre) {
+      setErreurTitre(validationTitre.error)
+      return
+    }
+    const ecrireException = Boolean(form) &&
+      (!couleurAEnregistrer || Boolean(formulaireAChange)) && (!titreAEnregistrer || Boolean(formulaireAChange))
+    if (!ecrireException && !couleurAEnregistrer && !titreAEnregistrer) return
     if (couleurAEnregistrer && typeof onEnregistrerCouleur !== 'function') return
+    if (titreAEnregistrer && typeof onEnregistrerTitre !== 'function') return
     const jourAuMomentDeLEnregistrement = aujourdHui(fuseau)
     if (ecrireException && (etat.statut !== 'pret' || !form || !modifiable || !jourAuMomentDeLEnregistrement)) return
     // Si la date vient de devenir courante, ne jamais emprunter l'ancien RPC.
@@ -196,10 +240,13 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
       : null
     const etatAvant = etat
     let couleurConfirmee = false
+    let titreConfirme = false
     let exceptionDemarree = false
     verrou.current = true
     setSaving(true)
     setErreurCouleur('')
+    setErreurTitre('')
+    setInfoTitre('')
     if (ecrireException) setEtat(e => ({ ...e, statut: 'ecriture', message: '' }))
     else setEtat(e => ({ ...e, message: '' }))
     try {
@@ -212,6 +259,28 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
         }
         couleurConfirmee = true
         setCouleurEnregistree(couleurCase)
+      }
+      if (titreAEnregistrer) {
+        let resultatTitre
+        try {
+          resultatTitre = await onEnregistrerTitre({ employeeId: employe.id, date, titre: validationTitre.titre })
+        } catch (erreur) {
+          const erreurTitreCarte = new Error(erreur?.message || 'Réponse de sauvegarde du titre non confirmée.')
+          erreurTitreCarte.erreurTitreCarte = true
+          throw erreurTitreCarte
+        }
+        if (resultatTitre?.ok !== true) {
+          const erreurTitreCarte = new Error(resultatTitre?.message || 'Le titre de cette case n’a pas été confirmé. Fermez puis rouvrez la case pour vérifier avant de réessayer.')
+          erreurTitreCarte.erreurTitreCarte = true
+          throw erreurTitreCarte
+        }
+        titreConfirme = true
+        const titreConfirmeTexte = typeof resultatTitre.titre === 'string' ? resultatTitre.titre : validationTitre.titre || ''
+        setTitreCarte(titreConfirmeTexte)
+        setTitreInitialEnregistre(titreConfirmeTexte)
+        setInfoTitre(titreConfirmeTexte
+          ? 'Titre enregistré uniquement sur cette case ; le modèle partagé et les heures n’ont pas été modifiés.'
+          : 'Titre retiré de cette case ; le nom de l’horaire réapparaît. Les heures n’ont pas été modifiées.')
       }
       if (ecrireException) {
         exceptionDemarree = true
@@ -237,7 +306,11 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
       }
     } catch (error) {
       if (actif.current) {
-        if (couleurAEnregistrer && !couleurConfirmee) {
+        if (error?.erreurTitreCarte === true) {
+          setEtat(etatAvant)
+          setErreurTitre(error.message || 'Le titre de cette case n’a pas été confirmé. Fermez puis rouvrez la case pour vérifier avant de réessayer.')
+          if (couleurConfirmee) setInfoTitre('La couleur de cette date a été enregistrée séparément ; aucune modification horaire n’a été envoyée.')
+        } else if (couleurAEnregistrer && !couleurConfirmee) {
           if (ecrireException) setEtat({ ...etatAvant, message: '' })
           setErreurCouleur(error?.erreurCouleurPlanning === true
             ? error.message
@@ -246,9 +319,11 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           if (exceptionDemarree) onActualiser()
           setEtat({
             statut: 'incertain',
-            message: couleurConfirmee && exceptionDemarree
-              ? 'La couleur de cette case a été enregistrée séparément, mais l’exception horaire n’est pas confirmée. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.'
-              : 'Enregistrement non confirmé ou conflit. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.',
+            message: titreConfirme && exceptionDemarree
+              ? 'Le titre de cette case a été enregistré séparément, mais l’exception horaire n’est pas confirmée. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.'
+              : couleurConfirmee && exceptionDemarree
+                ? 'La couleur de cette case a été enregistrée séparément, mais l’exception horaire n’est pas confirmée. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.'
+                : 'Enregistrement non confirmé ou conflit. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.',
           })
         }
       }
@@ -277,7 +352,29 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           <span>{sourceAppliquee}</span>
           <strong>{horaireApplique.isRest ? 'Repos' : horaireApplique.start_time && horaireApplique.end_time ? `${horaireApplique.start_time.slice(0, 5)}–${horaireApplique.end_time.slice(0, 5)}${horaireApplique.has_break ? ` · pause ${horaireApplique.break_start?.slice(0, 5)}–${horaireApplique.break_end?.slice(0, 5)}` : ''}` : 'Aucun horaire affiché pour cette date'}</strong>
         </section>}
-        <p className="sk-modal-note">Les heures et la couleur ci-dessous sont indépendantes du modèle partagé. La couleur choisie reste attachée à cette date.</p>
+        <p className="sk-modal-note">Le titre de carte, les heures et la couleur sont indépendants du modèle partagé. Le titre et la couleur restent attachés à cette date seulement.</p>
+        <section className="sk-date-titre-carte" aria-labelledby="exception-titre-carte-label">
+          <label className="sk-field-label" id="exception-titre-carte-label" htmlFor="exception-titre-carte"><FileText size={13} /> Titre de la carte</label>
+          {statutTitre === 'chargement' && <p role="status">Lecture du titre de cette case…</p>}
+          <input
+            className="sk-input"
+            id="exception-titre-carte"
+            type="text"
+            maxLength={60}
+            value={titreCarte}
+            placeholder={horaireApplique?.name || 'Ex. : Remplacement, garde de nuit…'}
+            aria-describedby="exception-titre-carte-note"
+            aria-invalid={Boolean(titreValide.error && titreCarte !== titreInitialEnregistre)}
+            disabled={statutTitre !== 'pret' || saving}
+            onChange={e => { setTitreCarte(e.target.value); setErreurTitre(''); setInfoTitre('') }}
+          />
+          <p className="sk-modal-note" id="exception-titre-carte-note">Visible uniquement sur la carte de {dateComplete}. Laisser vide rétablit le nom de l’horaire ; le modèle partagé et les heures ne sont jamais renommés.</p>
+          {statutTitre === 'erreur' && <p role="alert">{erreurTitre || 'Lecture du titre impossible. Aucun titre existant ne sera écrasé.'}</p>}
+          {statutTitre === 'erreur' && typeof onRechargerTitre === 'function' && <button type="button" className="sk-btn-secondary" disabled={relectureTitre || saving} onClick={rechargerTitreCarte}>{relectureTitre ? 'Lecture…' : 'Réessayer la lecture du titre'}</button>}
+          {statutTitre === 'pret' && titreValide.error && titreCarte !== titreInitialEnregistre && <p role="alert">{titreValide.error}</p>}
+          {erreurTitre && statutTitre !== 'erreur' && <p role="alert">{erreurTitre}</p>}
+          {infoTitre && <p role="status">{infoTitre}</p>}
+        </section>
         {palette.length > 0 && <section aria-labelledby="exception-couleur-titre">
           <label className="sk-field-label" id="exception-couleur-titre"><Palette size={13} /> Couleur de cette case</label>
           <p className="sk-modal-note">Cette teinte s’applique à la case du {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} seulement. La choisir seule ne crée ni ne modifie l’exception horaire.</p>
@@ -341,7 +438,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           {droit.bulletin_protege && <label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={confirmation} disabled={etat.statut !== 'pret' || saving} onChange={e => setConfirmation(e.target.checked)} /> Je confirme avoir pris connaissance du bulletin établi.</label>}
         </div>}
       </div>
-      <div className="sk-modal-foot"><button type="button" className="sk-btn-secondary" onClick={fermer} disabled={saving}>Fermer</button><button type="button" className="sk-btn-publish" onClick={enregistrer} disabled={!peutEnregistrer || saving}><Save size={14} /> {saving ? 'Enregistrement…' : couleurModifiee && !formulaireModifie ? 'Enregistrer la couleur de cette date' : 'Enregistrer cette date'}</button></div>
+      <div className="sk-modal-foot"><button type="button" className="sk-btn-secondary" onClick={fermer} disabled={saving}>Fermer</button><button type="button" className="sk-btn-publish" onClick={enregistrer} disabled={!peutEnregistrer || saving}><Save size={14} /> {saving ? 'Enregistrement…' : titreModifie && !formulaireModifie && !couleurModifiee ? 'Enregistrer le titre' : couleurModifiee && !formulaireModifie ? 'Enregistrer la couleur de cette date' : 'Enregistrer cette date'}</button></div>
     </section>
   </div>
 }
