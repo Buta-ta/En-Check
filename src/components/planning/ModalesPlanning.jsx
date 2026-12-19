@@ -231,7 +231,9 @@ export function ModaleHoraireCollaborateur({ showEmployeeScheduleModal, setShowE
                 <span className="sk-modal-sub">
                   {cellEditContext?.dateStr
                     ? `Enregistrer ici modifie l’horaire habituel. Pour ne changer que cette date, utilisez « Modifier uniquement cette date » ci-dessous.`
-                    : "Horaire habituel · récurrent, pour les jours définis"}
+                    : cellEditContext?.originDate
+                      ? `Horaire habituel récurrent · depuis la case du ${jourViseParLaCase(cellEditContext.originDate)}, les heures affichées sont préremplies pour ce collaborateur.`
+                      : "Horaire habituel · récurrent, pour les jours définis"}
                 </span>
               </div>
               <button

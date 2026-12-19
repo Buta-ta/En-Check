@@ -143,7 +143,7 @@ it('ne montre ni le bandeau ni la modale de démonstration de la semaine personn
 // Régression en mode de production : le vrai écran et le vrai lecteur strict,
 // seules les entrées/sorties réseau sont simulées. Aucun enregistrement.
 function preparerPlanning() {
-  donnees.entreprisesParDefaut = [{ id: 'ent-1', name: 'Entreprise fixture', is_active: true, module_planning: true }]
+  donnees.entreprisesParDefaut = [{ id: 'ent-1', name: 'Entreprise fixture', is_active: true, module_planning: true, timezone: 'UTC' }]
   donnees.employees = [{ id: 'emp-1', enterprise_id: 'ent-1', first_name: 'Test', last_name: 'PLANNING', is_active: true, enterprises: { module_planning: true } }]
   donnees.employeeSchedules = [{ employee_id: 'emp-1', is_active: true, use_custom_hours: true,
     custom_start_time: '08:00:00', custom_end_time: '17:00:00', custom_has_break: false,
@@ -159,13 +159,16 @@ function reponseExceptions(params, exception = null, revision = 1) {
 }
 const carteOrdinaire = () => node.querySelector('.sk-matrix-table tbody .sk-shift-card')
 const modaleHoraire = () => node.querySelector('[role="dialog"][aria-label="Ajuster le planning du collaborateur"]')
-const modaleExceptionDatee = () => [...node.querySelectorAll('[role="dialog"][aria-label="Ajuster le planning du collaborateur"]')]
-  .find(dialog => dialog.textContent.includes('Exception datée · une seule date')) || null
+const modaleExceptionDatee = () => node.querySelector('[role="dialog"][aria-labelledby="exception-date-titre"]')
 const modaleGestion = () => node.querySelector('[role="dialog"][aria-labelledby="gestion-planning-titre"]')
 async function continuerGestion(scope = null) {
   const hub = modaleGestion()
   if (scope) await act(async () => hub.querySelector(`[data-scope="${scope}"]`).click())
-  await act(async () => [...hub.querySelectorAll('button')].find(button => button.textContent.trim() === 'Continuer').click())
+  await act(async () => [...hub.querySelectorAll('button')].find(button => button.textContent.trim() === 'Ouvrir').click())
+  await vider()
+}
+async function ouvrirHoraireRecurrent(modal = modaleExceptionDatee()) {
+  await act(async () => modal.querySelector('.sk-date-portee-option.is-recurring').click())
   await vider()
 }
 const lecturesExceptions = () => supabase.rpc.mock.calls.filter(([nom]) => nom === 'encheck_horaire_exception_datee_lire')
@@ -174,7 +177,7 @@ async function monterPlanning() {
   await vider()
 }
 
-it('sort du chargement, restitue les couleurs et ouvre une case sans relancer les lectures à chaque rendu', async () => {
+it('ouvre directement l’éditeur de date avec les heures réellement appliquées puis conserve le contexte vers le récurrent', async () => {
   preparerPlanning()
   supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params) : { data: [], error: null })
   await monterPlanning()
@@ -183,21 +186,47 @@ it('sort du chargement, restitue les couleurs et ouvre une case sans relancer le
   expect(carteOrdinaire().style.getPropertyValue('--shift-teinte')).toBe('#7C3AED')
   expect(carteOrdinaire().textContent).toContain('08:00')
   expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
-  // Le survol et l'ouverture de la modale provoquent des rendus locaux.
   await act(async () => carteOrdinaire().closest('td').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
   await act(async () => carteOrdinaire().click())
-  expect(modaleGestion()).not.toBeNull()
-  expect(modaleGestion().querySelector('[data-scope="date"]').getAttribute('aria-checked')).toBe('true')
-  await continuerGestion('collaborateur')
+  await vider()
+  expect(modaleGestion()).toBeNull()
+  const date = modaleExceptionDatee()
+  expect(date).not.toBeNull()
+  expect(date.textContent).toContain('08:00–17:00')
+  expect(date.textContent).toContain('Horaire habituel personnalisé du collaborateur')
+  expect(lecturesExceptions()).toHaveLength(2)
+  await ouvrirHoraireRecurrent(date)
   expect(modaleHoraire()).not.toBeNull()
-  expect(modaleHoraire().textContent).toContain('Horaire habituel · récurrent')
+  expect(modaleHoraire().textContent).toContain('Horaire habituel récurrent · depuis la case du')
   expect([...modaleHoraire().querySelectorAll('input')].some(i => i.value === '08:00')).toBe(true)
-  expect(lecturesExceptions()).toHaveLength(1)
+  expect(lecturesExceptions()).toHaveLength(2)
   await act(async () => modaleHoraire().querySelector('[aria-label="Fermer"]').click())
   await act(async () => donnees.rafraichir())
   await vider()
-  expect(lecturesExceptions()).toHaveLength(1)
+  expect(lecturesExceptions()).toHaveLength(2)
   expect(carteOrdinaire().style.getPropertyValue('--shift-teinte')).toBe('#7C3AED')
+})
+
+it('affiche les heures du modèle partagé réellement appliquées sans éditer le modèle lui-même', async () => {
+  preparerPlanning()
+  donnees.employeeSchedules = [{
+    employee_id: 'emp-1', is_active: true, use_custom_hours: false, schedule_id: 'modele-1', custom_day_colors: {},
+    work_schedules: {
+      id: 'modele-1', enterprise_id: 'ent-1', name: 'Standard partagé', is_active: true,
+      start_time: '09:30:00', end_time: '16:30:00', work_days: [1, 2, 3, 4, 5, 6, 7],
+      has_break: true, break_start: '12:00:00', break_end: '12:30:00',
+    },
+  }]
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params) : { data: [], error: null })
+  await monterPlanning()
+  expect(carteOrdinaire().textContent).toContain('09:30')
+  await act(async () => carteOrdinaire().click())
+  await vider()
+  const editeur = modaleExceptionDatee()
+  expect(editeur.textContent).toContain('Horaire repris du modèle « Standard partagé »')
+  expect(editeur.textContent).toContain('09:30–16:30')
+  expect([...editeur.querySelectorAll('input[type="time"]')].map(input => input.value)).toEqual(['09:30', '16:30', '12:00', '12:30'])
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'work_schedules' || nom === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
 })
 
 it('colore une case sans masquer son horaire ni repeindre les autres dates', async () => {
@@ -209,7 +238,7 @@ it('colore une case sans masquer son horaire ni repeindre les autres dates', asy
   lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7))
   const dateVisee = `${lundi.getFullYear()}-${String(lundi.getMonth() + 1).padStart(2, '0')}-${String(lundi.getDate()).padStart(2, '0')}`
   await act(async () => carteOrdinaire().click())
-  await continuerGestion('date')
+  await vider()
   const modaleDate = modaleExceptionDatee()
   expect(modaleDate).not.toBeNull()
   await act(async () => modaleDate.querySelector('[aria-label="Choisir Ambre pour cette date"]').click())
@@ -235,15 +264,14 @@ it('distingue l’exception d’une seule date de la sauvegarde récurrente', as
   })
   await monterPlanning()
   await act(async () => carteOrdinaire().click())
-  expect(modaleGestion().textContent).toContain('Portée : cette date uniquement')
-  await continuerGestion('date')
-  expect(modaleExceptionDatee().textContent).toContain('Exception datée · une seule date')
+  await vider()
+  const modaleDate = modaleExceptionDatee()
+  expect(modaleDate).not.toBeNull()
+  expect(modaleDate.textContent).toContain('Cette date uniquement')
+  expect([...modaleDate.querySelectorAll('input[type="time"]')].map(i => i.value)).toEqual(['08:00', '17:00'])
   expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
-  await act(async () => modaleExceptionDatee().querySelector('[aria-label="Fermer"]').click())
-
-  await act(async () => carteOrdinaire().click())
-  await continuerGestion('collaborateur')
-  expect(modaleHoraire().textContent).toContain('Horaire habituel · récurrent')
+  await ouvrirHoraireRecurrent(modaleDate)
+  expect(modaleHoraire().textContent).toContain('Horaire habituel')
   expect(donnees.employeeScheduleUpdates).toHaveLength(0)
   expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
 })
@@ -273,8 +301,9 @@ it('affiche une erreur individuelle et permet de réessayer avant de rouvrir la 
   expect(node.textContent).not.toContain('Planning indisponible')
   expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
   await act(async () => carteOrdinaire().click())
-  expect(modaleGestion()).not.toBeNull()
-  expect(modaleGestion().querySelector('[data-scope="date"]').getAttribute('aria-checked')).toBe('true')
+  await vider()
+  expect(modaleExceptionDatee()).not.toBeNull()
+  expect(modaleGestion()).toBeNull()
 })
 
 it('ne compte pas les cases en chargement et actualise les totaux à réception de la lecture', async () => {
@@ -302,9 +331,9 @@ it('ouvre la vraie exception dans une fenêtre limitée à cette date, sans écr
   await monterPlanning()
   expect(carteOrdinaire().textContent).toContain('Exception datée')
   await act(async () => carteOrdinaire().click())
-  await continuerGestion('date')
+  await vider()
   expect(modaleExceptionDatee()).not.toBeNull()
-  expect(modaleExceptionDatee().textContent).toContain('Exception datée · une seule date')
+  expect(modaleExceptionDatee().textContent).toContain('Ajuster cette date')
   expect([...modaleExceptionDatee().querySelectorAll('input[type="time"]')].map(i => i.value)).toEqual(['11:00', '17:00'])
   expect(lecturesExceptions()).toHaveLength(2)
   expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
@@ -324,7 +353,7 @@ it('bloque l’ouverture si une exception datée disparaît depuis la lecture de
   })
   await monterPlanning()
   await act(async () => carteOrdinaire().click())
-  await continuerGestion('date')
+  await vider()
   expect(modaleExceptionDatee().textContent).toContain('Impossible de relire cette exception')
   expect(modaleExceptionDatee().querySelector('button.sk-btn-publish').disabled).toBe(true)
   expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
@@ -366,7 +395,7 @@ it('conserve la couleur propre à une date sans la propager aux autres cases', a
   expect(cartes[0].style.getPropertyValue('--shift-teinte')).toBe('#BE123C')
   expect(cartes.slice(1).every(c => c.style.getPropertyValue('--shift-teinte') === '#7C3AED')).toBe(true)
   await act(async () => cartes[0].click())
-  await continuerGestion('date')
+  await vider()
   expect(modaleExceptionDatee()).not.toBeNull()
   expect([...modaleExceptionDatee().querySelectorAll('input')].some(i => i.value.toLowerCase() === '#be123c')).toBe(true)
 })
@@ -388,23 +417,22 @@ it('ne verrouille que le salarié en échec, pas celui dont les dates sont véri
   expect(disponible.textContent).not.toContain('Planning indisponible')
   expect(node.textContent).toContain('Les cases concernées restent verrouillées')
   expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
-  await act(async () => disponible.querySelector('.sk-shift-card').click())
-  await continuerGestion('collaborateur')
+  await act(async () => disponible.querySelector('.sk-td-emp').click())
+  expect(modaleGestion().querySelector('[data-scope="collaborateur"]').getAttribute('aria-checked')).toBe('true')
+  await continuerGestion()
   expect(modaleHoraire()).not.toBeNull()
   expect(lecturesExceptions()).toHaveLength(2)
 })
 
-it('ouvre les réglages du cadre sans inventer une règle active si le serveur ne répond pas', async () => {
+it('ouvre directement les réglages du planning sans passer par le hub ni inventer une règle active', async () => {
   preparerPlanning()
   supabase.rpc.mockImplementation(async (nom, p) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(p) : { data: null, error: { code: 'PGRST202' } })
   await monterPlanning()
-  const bouton = node.querySelector('[aria-label="Gérer le planning"]')
+  const bouton = node.querySelector('[aria-label="Réglages du planning"]')
   expect(bouton).not.toBeNull()
   await act(async () => bouton.click())
-  expect(modaleGestion()).not.toBeNull()
-  expect(modaleGestion().querySelector('[data-scope="regles"]').getAttribute('aria-checked')).toBe('true')
-  await continuerGestion()
   await vider()
+  expect(modaleGestion()).toBeNull()
   const dialog = node.querySelector('[role="dialog"][aria-labelledby="regles-planning-titre"]')
   expect(dialog).not.toBeNull()
   expect(dialog.textContent).toContain('Réglage indisponible')
@@ -424,7 +452,7 @@ it('route le planning général vers l’horaire appliqué par défaut de la bon
   expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_semaine_entreprise_lire')).toBe(false)
 })
 
-it('garde la semaine type entreprise comme parcours spécialisé explicite', async () => {
+it('ouvre la semaine type entreprise depuis le hub, sans bouton séparé dans le dock', async () => {
   preparerPlanning()
   supabase.rpc.mockImplementation(async (nom, p) => {
     if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(p)
@@ -433,9 +461,9 @@ it('garde la semaine type entreprise comme parcours spécialisé explicite', asy
     return { data: [], error: null }
   })
   await monterPlanning()
-  const entree = [...node.querySelectorAll('.sk-dock-add-btn')].find(button => button.textContent.includes('Semaine type entreprise'))
-  await act(async () => entree.click())
-  await vider()
+  expect([...node.querySelectorAll('.sk-dock-add-btn')].map(button => button.textContent.trim())).toEqual(['Gérer les équipes', 'Gérer le planning'])
+  await act(async () => node.querySelector('[aria-label="Gérer le planning"]').click())
+  await continuerGestion('semaine-entreprise')
   const dialog = node.querySelector('[role="dialog"][aria-labelledby="semaine-entreprise-titre"]')
   expect(dialog).not.toBeNull()
   expect(dialog.textContent).toContain('Entreprise fixture')
@@ -443,7 +471,7 @@ it('garde la semaine type entreprise comme parcours spécialisé explicite', asy
   expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_semaine_entreprise_lire')).toBe(true)
 })
 
-it('route le scope modèles vers le dock ou vers son formulaire spécialisé selon le point d’entrée', async () => {
+it('route les modèles vers le dock et leurs formulaires de création depuis le hub', async () => {
   preparerPlanning()
   supabase.rpc.mockImplementation(async (nom, p) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(p) : { data: [], error: null })
   await monterPlanning()
@@ -455,11 +483,14 @@ it('route le scope modèles vers le dock ou vers son formulaire spécialisé sel
   await continuerGestion('modeles')
   expect(node.querySelector('#sk-planning-modeles').hidden).toBe(false)
 
-  const horaireEntreprise = [...node.querySelectorAll('.sk-dock-add-btn')].find(button => button.textContent.includes('Horaires entreprise'))
-  await act(async () => horaireEntreprise.click())
-  expect(modaleGestion().querySelector('[data-scope="modeles"]').getAttribute('aria-checked')).toBe('true')
-  await continuerGestion()
-  const modele = node.querySelector('[role="dialog"][aria-label="Modèle de planning"]')
-  expect(modele).not.toBeNull()
-  expect(modele.querySelectorAll('input[type="checkbox"]')[1].checked).toBe(false)
+  await act(async () => node.querySelector('[aria-label="Gérer le planning"]').click())
+  await continuerGestion('horaire-entreprise')
+  const horaireEntreprise = node.querySelector('[role="dialog"][aria-label="Modèle de planning"]')
+  expect(horaireEntreprise).not.toBeNull()
+  expect(horaireEntreprise.querySelectorAll('input[type="checkbox"]')[1].checked).toBe(false)
+
+  await act(async () => node.querySelector('[aria-label="Fermer"]')?.click())
+  await act(async () => node.querySelector('[aria-label="Gérer le planning"]').click())
+  await continuerGestion('modele-personnalise')
+  expect(node.textContent).toContain('Nouveau modèle En-Check')
 })

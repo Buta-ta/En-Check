@@ -16,7 +16,8 @@ describe('Planning — défilement des fenêtres de formulaire et de confirmatio
     expect(partages.match(/sk-modal-box--defilable/g)).toHaveLength(1)
     expect(exceptionDatee.match(/sk-modal-box--defilable/g)).toHaveLength(1)
     expect(partages).toContain('Ajuster le planning du collaborateur')
-    expect(exceptionDatee).toContain('Exception datée · une seule date')
+    expect(exceptionDatee).toContain('Ajuster cette date')
+    expect(exceptionDatee).toContain('Où appliquer cette modification ?')
     expect(page).toContain('Nouveau modèle En-Check')
   })
 

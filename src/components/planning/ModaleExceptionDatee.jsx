@@ -1,7 +1,7 @@
 // Variante de la fenêtre Planning pour une seule exception partagée. Elle ne
 // passe jamais par l'enregistrement historique de l'horaire récurrent.
 import { useEffect, useRef, useState } from 'react'
-import { Palette, X, Save } from 'lucide-react'
+import { Palette, X, Save, CalendarRange, Repeat } from 'lucide-react'
 import { chargerExceptionsHoraireDatees } from '../../services/exceptionsHoraireDatees'
 
 function aujourdHui(fuseau) {
@@ -38,7 +38,7 @@ function memeFormulaire(a, b) {
   return !!a && !!b && champsFormulaire.every(cle => a[cle] === b[cle])
 }
 
-export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, revisionAttendue = null, palette = [], couleurInitiale = null, couleurHabituelle = null, onEnregistrerCouleur, onClose, onActualiser }) {
+export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, horaireApplique = null, revisionAttendue = null, palette = [], couleurInitiale = null, couleurHabituelle = null, onEnregistrerCouleur, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
   const [etat, setEtat] = useState({ statut: 'chargement' })
   const [form, setForm] = useState(null)
   const [formInitial, setFormInitial] = useState(null)
@@ -139,6 +139,40 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     ['travail', 'repos', 'entreprise'].includes(form?.etat)
   const peutEnregistrerCouleurSeule = couleurModifiee && !formulaireModifie && typeof onEnregistrerCouleur === 'function'
   const peutEnregistrer = peutEnregistrerException && (!couleurModifiee || typeof onEnregistrerCouleur === 'function') || peutEnregistrerCouleurSeule
+  const changerDePortee = async destination => {
+    if (verrou.current || saving || etat.statut !== 'pret' || !form) return
+    if (destination === 'dates' && (!jourActuel || date <= jourActuel)) {
+      setErreurCouleur('Les modifications sur plusieurs dates sont réservées aux dates futures. Utilisez cette date uniquement pour une correction protégée.')
+      return
+    }
+    const continuer = destination === 'dates' ? onPlusieursDates : onHoraireRecurrent
+    if (typeof continuer !== 'function') return
+    verrou.current = true
+    setSaving(true)
+    setErreurCouleur('')
+    try {
+      // La couleur choisie dans cet écran reste datée. On la confirme avant de
+      // changer de parcours, mais on ne la transforme jamais en couleur de modèle
+      // ou en couleur récurrente.
+      if (couleurModifiee) {
+        if (typeof onEnregistrerCouleur !== 'function') throw new Error('La couleur de cette date ne peut pas être confirmée ; le changement de portée n’a pas été ouvert.')
+        const resultat = await onEnregistrerCouleur({ employeeId: employe.id, date, color: couleurCase })
+        if (resultat?.ok === false) throw new Error(resultat.message || 'La couleur de cette date n’a pas été enregistrée.')
+        setCouleurEnregistree(couleurCase)
+      }
+      continuer({
+        form: { ...form },
+        date,
+        employe,
+        horaireApplique,
+      })
+    } catch (error) {
+      if (actif.current) setErreurCouleur(error?.message || 'Impossible d’ouvrir ce parcours. La couleur horaire n’a pas été propagée.')
+    } finally {
+      verrou.current = false
+      if (actif.current) setSaving(false)
+    }
+  }
   const enregistrer = async () => {
     if (verrou.current) return
     const couleurAEnregistrer = couleurCase !== couleurEnregistree
@@ -223,11 +257,27 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
       if (actif.current) setSaving(false)
     }
   }
-  return <div className="sk-modal-backdrop" onClick={fermer}>
-    <div className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-label="Ajuster le planning du collaborateur" onClick={e => e.stopPropagation()}>
-      <div className="sk-modal-head"><div><h2 className="sk-modal-title">Ajuster le planning du collaborateur</h2><span className="sk-modal-sub">Exception datée · une seule date : {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</span></div><button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button></div>
+  const dateComplete = new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  const nomEmploye = [employe.first_name, employe.last_name].filter(Boolean).join(' ')
+  const sourceAppliquee = horaireApplique?.source === 'assigned_schedule'
+    ? `Horaire repris du modèle « ${horaireApplique.name || 'Modèle entreprise'} »`
+    : horaireApplique?.source === 'default'
+      ? `Horaire repris du planning général${horaireApplique.name ? ` « ${horaireApplique.name} »` : ''}`
+    : horaireApplique?.isSharedException
+      ? 'Exception datée actuellement appliquée'
+      : horaireApplique?.source === 'custom'
+        ? 'Horaire habituel personnalisé du collaborateur'
+        : horaireApplique?.name || 'Horaire actuellement appliqué'
+  const multiDatesPossible = etat.statut === 'pret' && Boolean(jourActuel) && date > jourActuel && !saving
+  return <div className="sk-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) fermer() }}>
+    <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="exception-date-titre" onClick={e => e.stopPropagation()}>
+      <div className="sk-modal-head"><div><h2 id="exception-date-titre" className="sk-modal-title">Ajuster cette date</h2><span className="sk-modal-sub">{nomEmploye} · {dateComplete}</span></div><button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button></div>
       <div className="sk-modal-body">
-        <p className="sk-modal-note">{[employe.first_name, employe.last_name].filter(Boolean).join(' ')} · Les horaires et la couleur réglés ici concernent uniquement cette date, jamais la semaine type ni les autres jours.</p>
+        {horaireApplique && <section className="sk-date-horaire-applique" aria-label="Horaire actuellement appliqué">
+          <span>{sourceAppliquee}</span>
+          <strong>{horaireApplique.isRest ? 'Repos' : horaireApplique.start_time && horaireApplique.end_time ? `${horaireApplique.start_time.slice(0, 5)}–${horaireApplique.end_time.slice(0, 5)}${horaireApplique.has_break ? ` · pause ${horaireApplique.break_start?.slice(0, 5)}–${horaireApplique.break_end?.slice(0, 5)}` : ''}` : 'Aucun horaire affiché pour cette date'}</strong>
+        </section>}
+        <p className="sk-modal-note">Les heures et la couleur ci-dessous sont indépendantes du modèle partagé. La couleur choisie reste attachée à cette date.</p>
         {palette.length > 0 && <section aria-labelledby="exception-couleur-titre">
           <label className="sk-field-label" id="exception-couleur-titre"><Palette size={13} /> Couleur de cette case</label>
           <p className="sk-modal-note">Cette teinte s’applique à la case du {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} seulement. La choisir seule ne crée ni ne modifie l’exception horaire.</p>
@@ -269,12 +319,29 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           {form.etat === 'entreprise' && <p className="sk-modal-note">Cette date suit la version de l’entreprise effective à cette date.</p>}
           {form.etat === 'travail' && <><div className="sk-row-2"><label>Arrivée<input className="sk-input" type="time" value={form.debut} onChange={e => changer({ debut: e.target.value })} /></label><label>Départ<input className="sk-input" type="time" value={form.fin} onChange={e => changer({ fin: e.target.value })} /></label></div><label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={form.pause} onChange={e => changer({ pause: e.target.checked })} /> Inclure une pause</label>{form.pause && <div className="sk-row-2"><label>Début pause<input className="sk-input" type="time" value={form.pause_debut} onChange={e => changer({ pause_debut: e.target.value })} /></label><label>Fin pause<input className="sk-input" type="time" value={form.pause_fin} onChange={e => changer({ pause_fin: e.target.value })} /></label></div>}<p className="sk-modal-note">Si le départ est avant l’arrivée, le service se termine le lendemain.</p></>}
         </fieldset>}
+        <section className="sk-date-portee" aria-labelledby="exception-portee-titre">
+          <h3 id="exception-portee-titre">Où appliquer cette modification ?</h3>
+          <div className="sk-date-portee-choix" role="group" aria-label="Portée de la modification">
+            <div className="sk-date-portee-option is-active" aria-current="true">
+              <span className="sk-date-portee-radio" aria-hidden="true">✓</span>
+              <span><strong>Cette date uniquement</strong><small>{dateComplete} · exception ponctuelle</small></span>
+            </div>
+            <button type="button" className="sk-date-portee-option" disabled={!multiDatesPossible || typeof onPlusieursDates !== 'function'} onClick={() => changerDePortee('dates')}>
+              <span className="sk-date-portee-radio" aria-hidden="true"><CalendarRange size={14} /></span>
+              <span><strong>Plusieurs dates…</strong><small>{date > (jourActuel || '') ? 'Choisir les dates précises à modifier' : 'Disponible pour des dates futures'}</small></span>
+            </button>
+            <button type="button" className="sk-date-portee-option is-recurring" disabled={etat.statut !== 'pret' || saving || typeof onHoraireRecurrent !== 'function'} onClick={() => changerDePortee('recurrent')}>
+              <span className="sk-date-portee-radio" aria-hidden="true"><Repeat size={14} /></span>
+              <span><strong>Horaire habituel (récurrent)</strong><small>Ouvrir l’horaire de {nomEmploye} · le choix de couleur reste propre à cette date</small></span>
+            </button>
+          </div>
+        </section>
         {retroactif && droit?.autorise && <div>
           {(date < jourActuel || droit.motif_requis || droit.bulletin_protege) && <label className="sk-field-label" htmlFor="exception-motif">Motif de la correction *<textarea id="exception-motif" value={motif} maxLength={1000} disabled={etat.statut !== 'pret' || saving} onChange={e => setMotif(e.target.value)} /></label>}
           {droit.bulletin_protege && <label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={confirmation} disabled={etat.statut !== 'pret' || saving} onChange={e => setConfirmation(e.target.checked)} /> Je confirme avoir pris connaissance du bulletin établi.</label>}
         </div>}
       </div>
       <div className="sk-modal-foot"><button type="button" className="sk-btn-secondary" onClick={fermer} disabled={saving}>Fermer</button><button type="button" className="sk-btn-publish" onClick={enregistrer} disabled={!peutEnregistrer || saving}><Save size={14} /> {saving ? 'Enregistrement…' : couleurModifiee && !formulaireModifie ? 'Enregistrer la couleur de cette date' : 'Enregistrer cette date'}</button></div>
-    </div>
+    </section>
   </div>
 }

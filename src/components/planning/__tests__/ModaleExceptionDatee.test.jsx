@@ -32,6 +32,39 @@ beforeEach(() => {
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove(); vi.restoreAllMocks() })
 
+it('propose la portée date par défaut et transmet le formulaire au parcours multi-dates', async () => {
+  const plusieursDates = vi.fn()
+  const horaireApplique = { name: 'Standard partagé', source: 'assigned_schedule', start_time: '11:00', end_time: '17:00', has_break: true, break_start: '14:05', break_end: '14:30' }
+  await monter({ onPlusieursDates: plusieursDates, horaireApplique })
+  expect(node.querySelector('.sk-date-portee-option.is-active').textContent).toContain('Cette date uniquement')
+  const choix = [...node.querySelectorAll('.sk-date-portee-option')].find(button => button.textContent.includes('Plusieurs dates'))
+  expect(choix.disabled).toBe(false)
+  await act(async () => choix.click())
+  expect(plusieursDates).toHaveBeenCalledWith({
+    form: { etat: 'travail', debut: '11:00', fin: '17:00', pause: true, pause_debut: '14:05', pause_fin: '14:30' },
+    date,
+    employe: personne,
+    horaireApplique,
+  })
+})
+
+it('préserve la couleur sur la date avant d’ouvrir le récurrent sans toucher au modèle partagé', async () => {
+  const recurrent = vi.fn()
+  const horaireApplique = { name: 'Standard partagé', source: 'assigned_schedule', start_time: '11:00', end_time: '17:00', has_break: true, break_start: '14:05', break_end: '14:30' }
+  await monter({ onHoraireRecurrent: recurrent, horaireApplique })
+  await choisirCouleur('Ambre')
+  const choix = [...node.querySelectorAll('.sk-date-portee-option')].find(button => button.textContent.includes('Horaire habituel'))
+  await act(async () => choix.click())
+  expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date, color: '#D97706' })
+  expect(recurrent).toHaveBeenCalledWith({
+    form: { etat: 'travail', debut: '11:00', fin: '17:00', pause: true, pause_debut: '14:05', pause_fin: '14:30' },
+    date,
+    employe: personne,
+    horaireApplique,
+  })
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+})
+
 it('relit la date et écrit uniquement son exception avec la révision attendue', async () => {
   await monter()
   expect([...node.querySelectorAll('input[type=time]')].map(i => i.value)).toEqual(['11:00', '17:00', '14:05', '14:30'])
