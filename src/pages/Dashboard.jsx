@@ -256,11 +256,15 @@ export default function Dashboard() {
             .from('enterprises').select('*').eq('id', enterpriseId).single()
           if (entErr) throw entErr
 
+          // Les admins/responsables n’ont qu’une entreprise accessible, mais
+          // la sidebar doit tout de même en afficher le logo et le nom. Sans
+          // cette liste, SidebarUnique ne rend pas le sélecteur du tout.
+          setEntreprises(entrepriseData ? [entrepriseData] : [])
           if (entrepriseData) {
             setAdmin(prev => ({
               ...prev,
               enterprise_name: entrepriseData.name,
-              selectedEnterprise: { ...prev?.selectedEnterprise, name: entrepriseData.name },
+              selectedEnterprise: entrepriseData,
             }))
             setModulePlanning(entrepriseData.module_planning || false)
             setModuleRetards(entrepriseData.module_retards || false)

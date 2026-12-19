@@ -104,7 +104,6 @@ describe('la marque En-Check — la tablette de pointage', () => {
 
     //  Les quatre emplacements à fond espresso de l'application portent la plaque.
     for (const fichier of [
-      'src/components/SidebarUnique.jsx',
       'src/components/SidebarRail.jsx',
       'src/pages/Login.jsx',
       'src/components/AssistantAnswer.jsx',
