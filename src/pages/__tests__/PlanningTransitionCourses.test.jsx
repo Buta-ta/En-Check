@@ -494,3 +494,83 @@ it('route les modèles vers le dock et leurs formulaires de création depuis le 
   await continuerGestion('modele-personnalise')
   expect(node.textContent).toContain('Nouveau modèle En-Check')
 })
+
+it('affiche et sauvegarde un titre uniquement sur la case visée sans modifier le modèle ni les heures', async () => {
+  const enterpriseId = '10000000-0000-4000-8000-000000000001'
+  const employeeId = '30000000-0000-4000-8000-000000000001'
+  const titreInitial = 'Garde de nuit'
+  const titreFinal = 'Relève exceptionnelle'
+  const workDays = [1, 2, 3, 4, 5, 6, 7]
+  donnees.entreprisesParDefaut = [{ id: enterpriseId, name: 'Entreprise fixture', is_active: true, module_planning: true, timezone: 'UTC' }]
+  donnees.employees = [{ id: employeeId, enterprise_id: enterpriseId, first_name: 'Test', last_name: 'PLANNING', is_active: true, enterprises: { module_planning: true } }]
+  donnees.employeeSchedules = [{
+    employee_id: employeeId, is_active: true, use_custom_hours: false, schedule_id: '40000000-0000-4000-8000-000000000001', custom_day_colors: {},
+    work_schedules: {
+      id: '40000000-0000-4000-8000-000000000001', enterprise_id: enterpriseId, name: 'Modèle partagé', is_active: true,
+      start_time: '08:00:00', end_time: '17:00:00', work_days: workDays,
+      has_break: false, break_start: null, break_end: null,
+    },
+  }]
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(params)
+    if (nom === 'encheck_planning_titres_cartes_lire') return {
+      data: {
+        entreprise_id: params.p_enterprise,
+        employees: params.p_employees,
+        du: params.p_du,
+        au: params.p_au,
+        complet: true,
+        titres: [{ employee_id: employeeId, date: params.p_du, titre: titreInitial }],
+      },
+      error: null,
+    }
+    if (nom === 'encheck_planning_titre_carte_enregistrer') return {
+      data: {
+        enregistre: true, entreprise_id: params.p_enterprise, employee_id: params.p_employee,
+        jour: params.p_jour, titre: params.p_titre,
+      },
+      error: null,
+    }
+    if (nom === 'encheck_planning_exception_historique_lire') return { data: { complet: true, du: params.p_du, au: params.p_au, historique: [] }, error: null }
+    return { data: [], error: null }
+  })
+
+  await monterPlanning()
+  const cartes = [...node.querySelectorAll('.sk-matrix-table tbody .sk-shift-card')]
+  expect(cartes).toHaveLength(7)
+  expect(cartes[0].querySelector('[data-titre-carte]').textContent).toBe(titreInitial)
+  expect(cartes.slice(1).every(carte => carte.querySelector('[data-titre-carte]') === null)).toBe(true)
+  expect(cartes.slice(1).every(carte => carte.textContent.includes('Modèle partagé'))).toBe(true)
+  const totalAvant = node.querySelector('.sk-bottom-tampon').textContent
+
+  await act(async () => cartes[0].click())
+  await vider()
+  const champ = modaleExceptionDatee().querySelector('#exception-titre-carte')
+  expect(champ.value).toBe(titreInitial)
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(champ, titreFinal)
+    champ.dispatchEvent(new Event('change', { bubbles: true }))
+    champ.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => [...modaleExceptionDatee().querySelectorAll('button')].find(button => button.textContent.includes('Enregistrer le titre')).click())
+  await vider()
+
+  const ecritureTitre = supabase.rpc.mock.calls.find(([nom]) => nom === 'encheck_planning_titre_carte_enregistrer')
+  expect(ecritureTitre?.[1]).toEqual({ p_enterprise: enterpriseId, p_employee: employeeId, p_jour: ecritureTitre?.[1].p_jour, p_titre: titreFinal })
+  expect(ecritureTitre?.[1].p_jour).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_horaire_exception_datee_enregistrer' || nom === 'encheck_planning_exception_corriger_v1')).toBe(false)
+  expect(donnees.employeeScheduleUpdates).toHaveLength(0)
+  expect(node.querySelector('.sk-bottom-tampon').textContent).toBe(totalAvant)
+  const cartesApres = [...node.querySelectorAll('.sk-matrix-table tbody .sk-shift-card')]
+  expect(cartesApres[0].querySelector('[data-titre-carte]').textContent).toBe(titreFinal)
+  expect(cartesApres.slice(1).every(carte => carte.querySelector('[data-titre-carte]') === null)).toBe(true)
+  expect(cartesApres.slice(1).every(carte => carte.textContent.includes('Modèle partagé'))).toBe(true)
+
+  await act(async () => [...node.querySelectorAll('[role="tablist"] button')].find(button => button.textContent.trim() === 'Mois').click())
+  await vider()
+  const titreMois = [...node.querySelectorAll('.sk-mois-titre-carte')].find(element => element.getAttribute('data-titre-carte') === titreFinal)
+  expect(titreMois).not.toBeNull()
+  await act(async () => titreMois.closest('.sk-mois-case').querySelector('.sk-mois-ouvrir').click())
+  await vider()
+  expect(node.querySelector('.sk-day-block-label [data-titre-carte]')?.textContent).toBe(titreFinal)
+})

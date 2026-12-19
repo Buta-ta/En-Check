@@ -30,7 +30,9 @@ import HolidayService from "../services/holidayService";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
 import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
 import { enregistrerCouleurCaseDatee } from "../services/couleurCasePlanning";
+import { enregistrerTitreCartePlanning } from "../services/titresCartesPlanning";
 import useExceptionsHorairesPlanning from "../hooks/useExceptionsHorairesPlanning";
+import { useTitresCartesPlanning } from "../hooks/useTitresCartesPlanning";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
 import { usePausesPointagesTransition } from "../components/planning/preparation/usePausesPointagesTransition";
@@ -2676,6 +2678,22 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     debut: periodDates[0], fin: periodDates[periodDates.length - 1],
     actif: !semaineVersionneeInterne, revision: revisionExceptionsHoraires,
   });
+  const lectureTitresCartes = useTitresCartesPlanning({
+    personnes: scopedEmployees.filter(isPlanningModuleEnabled),
+    debut: periodDates[0], fin: periodDates[periodDates.length - 1],
+    actif: Boolean(admin), revision: revisionExceptionsHoraires,
+  });
+  const titrePourCarte = (employeeId, date) =>
+    lectureTitresCartes.titres[`${String(employeeId || '').toLowerCase()}:${date}`] || '';
+  const etatLectureTitreCarte = (employe) => {
+    const employeeId = String(employe?.id || '').toLowerCase();
+    const dansPerimetre = scopedEmployees.some(personne =>
+      personne.id === employe?.id && personne.enterprise_id === employe?.enterprise_id && isPlanningModuleEnabled(personne));
+    if (!dansPerimetre) return 'erreur';
+    if (lectureTitresCartes.titresLoading) return 'chargement';
+    if (lectureTitresCartes.erreursEmployes.includes(employeeId)) return 'erreur';
+    return 'pret';
+  };
 
   // Lecture groupée montée mais inactive en production. La semaine reste
   // incluse même en vue mois/jour car ses totaux sont toujours calculés.
@@ -3225,6 +3243,22 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       return { ...prev, [employeeId]: cetEmploye };
     });
     return resultat;
+  };
+
+  // Le libellé est stocké séparément des horaires et des couleurs. La clé serveur
+  // est l’employé + la date : enregistrer un nom ne touche ni au modèle partagé,
+  // ni à la révision de l’exception horaire, ni aux données de paie.
+  const enregistrerTitreCarteDatee = async ({ employeeId, date, titre }) => {
+    const employe = employees.find(personne => personne.id === employeeId && personne.is_active !== false);
+    if (!employe?.enterprise_id) return { ok: false, message: 'Le collaborateur de cette case n’est plus disponible.' };
+    const resultat = await enregistrerTitreCartePlanning({
+      supabase, enterpriseId: employe.enterprise_id, employeeId, date, titre,
+    });
+    if (!resultat.success) return { ok: false, message: resultat.error };
+    lectureTitresCartes.mettreAJourTitre({
+      enterpriseId: employe.enterprise_id, employeeId, date, titre: resultat.titre,
+    });
+    return { ok: true, titre: resultat.titre };
   };
 
   // Une case du mois garde deux contextes distincts : une case réglée porte
@@ -5041,6 +5075,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                     {/* 7 Colonnes Jours (Lun -> Dim) */}
                                     {weekDays.map((dayItem) => {
                                       const shift = resolveCellShift(emp, dayItem);
+                                      const titrePersonnalise = titrePourCarte(emp.id, dayItem.dateStr);
                                       const realAtt = getRealAttendance(emp.id, dayItem.dateStr);
                                       const isDropOver =
                                         dropTargetCell?.empId === emp.id &&
@@ -5176,9 +5211,12 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                                 {/* Nom du modèle déposé / appliqué */}
                                                 <div
                                                   className="sk-shift-name"
-                                                  title={shift.label || shift.name || shift.end_time || ""}
+                                                  data-titre-carte={titrePersonnalise || undefined}
+                                                  title={titrePersonnalise
+                                                    ? `Titre de cette case : ${titrePersonnalise}${shift.name ? ` · Horaire : ${shift.name}` : ''}`
+                                                    : shift.label || shift.name || shift.end_time || ""}
                                                 >
-                                                  {shift.name ||
+                                                  {titrePersonnalise || shift.name ||
                                                     (shift.isHoliday
                                                       ? "Jour férié"
                                                       : shift.isAbsence
@@ -5509,6 +5547,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                   );
                   const dayItem = { dateStr, dayNum, labelHeader: dateStr };
                   const shift = resolveCellShift(emp, dayItem);
+                  const titrePersonnalise = titrePourCarte(emp.id, dateStr);
                   const real = getRealAttendance(emp.id, dateStr);
                   const isDropOver = dayDropEmpId === emp.id;
 
@@ -5628,12 +5667,12 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                   handleDragStartCellShift(e, emp, dayItem, shift)
                                 }
                                 onClick={() => openCellEditorModal(emp, dayItem, shift)}
-                                title={`Prévu ${shift.start_time} - ${shift.end_time}${
+                                title={`${titrePersonnalise ? `Titre de cette case : ${titrePersonnalise} · ` : ''}Prévu ${shift.start_time} - ${shift.end_time}${
                                   netM ? ` · ${formatHoursCompact(netM)}` : ""
                                 }`}
                               >
                                 <span className="sk-day-block-label">
-                                  <strong>{shift.name || "Créneau"}</strong>
+                                  <strong data-titre-carte={titrePersonnalise || undefined}>{titrePersonnalise || shift.name || "Créneau"}</strong>
                                   {shift.isRest || shift.isLeave
                                     ? ` · ${shift.subtitle || "Repos"}`
                                     : ` · ${shift.start_time} - ${shift.end_time}`}
@@ -5966,6 +6005,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                             <span className="sk-mois-nom">
                               {r.emp.first_name} {r.emp.last_name}
                             </span>
+                            {titrePourCarte(r.emp.id, cell.date) && (
+                              <strong className="sk-mois-titre-carte" data-titre-carte={titrePourCarte(r.emp.id, cell.date)}>
+                                {titrePourCarte(r.emp.id, cell.date)}
+                              </strong>
+                            )}
                             <b className="sk-mois-heures">
                               {r.shift ? formatHoursCompact(r.minutes) : "pointage seul"}
                             </b>
@@ -6626,6 +6670,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       {exceptionDateeCible && <ModaleExceptionDatee
         key={`${exceptionDateeCible.employe.id}:${exceptionDateeCible.date}`}
         client={supabase} {...exceptionDateeCible}
+        titreInitial={titrePourCarte(exceptionDateeCible.employe.id, exceptionDateeCible.date)}
+        statutTitre={etatLectureTitreCarte(exceptionDateeCible.employe)}
+        onEnregistrerTitre={enregistrerTitreCarteDatee}
+        onRechargerTitre={lectureTitresCartes.refreshTitres}
         palette={ENCHECK_COLOR_PALETTE}
         onEnregistrerCouleur={enregistrerCouleurExceptionDatee}
         onPlusieursDates={ouvrirDatesMultiplesDepuisException}
