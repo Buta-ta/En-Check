@@ -9,7 +9,9 @@ self.addEventListener('push', (event) => {
   let data = { title: 'En-Check', body: 'Nouvelle notification', url: '/' }
   try {
     if (event.data) data = event.data.json()
-  } catch (_) {}
+  } catch {
+    // Une charge push mal formée garde les valeurs par défaut.
+  }
 
   const options = {
     body: data.body || '',

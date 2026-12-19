@@ -179,7 +179,7 @@ export default function EmployeeFichesPaie() {
             </div>
           ) : (
             <ul className="ef-liste" aria-label="Vos fiches de paie">
-              {payslips.map((slip, index) => {
+              {payslips.map((slip) => {
                 const isExpanded = expandedId === slip.id
                 const details = slip.details || {}
                 const taxation = details.taxation || null

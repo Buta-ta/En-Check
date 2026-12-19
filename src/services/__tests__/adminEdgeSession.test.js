@@ -4,7 +4,10 @@ import { adminSessionAllowed } from '../../../supabase/functions/_shared/admin-s
 it('checks the caller JWT through RPC, never service-role authorization', async () => {
   const rpc = vi
     .fn()
-    .mockResolvedValue({ data: { rest_guard_active: false }, error: null })
+    .mockResolvedValue({
+      data: { rest_guard_active: false, custom_role_restricted: false },
+      error: null,
+    })
   const factory = vi.fn(() => ({ rpc }))
   expect(
     await adminSessionAllowed(
@@ -28,6 +31,7 @@ it('denies missing migration, revocation, malformed responses and connection fai
     { error: { code: 'PGRST202' } },
     { error: { code: '42501' } },
     { data: {} },
+    { data: { rest_guard_active: true } },
     { data: null },
   ]) {
     expect(

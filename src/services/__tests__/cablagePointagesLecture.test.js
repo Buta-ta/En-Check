@@ -340,8 +340,9 @@ describe('Lecture de la page Pointages — heures sup, flux 24h, pauses', () => 
     //  … comme dans la vue Passeport (sinon le signal disparaît selon la vue)
     expect(sectionsSrc).toContain('pointages-pause-supprimee')
     expect(cssSrc).toContain('.pointages-pause-supprimee')
-    //  Sans le script SQL, la page continue de tourner
-    expect(pointagesSrc).toMatch(/catch \(eCorbeille\)/)
+    //  Sans le script SQL, la page continue de tourner; en développement, l'échec est visible.
+    expect(pointagesSrc).toContain('catch (error)')
+    expect(pointagesSrc).toContain("console.warn('Archive des pauses indisponible.', error)")
   })
 
   it('21. la case n’affiche JAMAIS une heure inventée — symbole + légende', () => {

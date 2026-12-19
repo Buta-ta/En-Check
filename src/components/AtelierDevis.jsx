@@ -197,7 +197,7 @@ export default function AtelierDevis({ prospects = [], devis = null, prospectIni
 
   const apercu = () => {
     try {
-      handleDownloadPDF(devisCourant(), calcul, totaux, signatureEnCheck, signatureClient, prospects)
+      handleDownloadPDF(devisCourant(), calcul, totaux, prospects)
     } catch (probleme) {
       console.error(probleme)
       setErreur('Le document n’a pas pu être préparé.')

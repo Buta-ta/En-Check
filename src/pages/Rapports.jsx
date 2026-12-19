@@ -36,7 +36,6 @@ import {
   numeroterPages,
   colonnesProportionnelles,
   largeurUtile,
-  dessinerBlason,
   nettoyerCellule,
 } from '../utils/documentsRapports'
 import './Rapports.css'
@@ -107,36 +106,6 @@ const calcBusinessDays = (startStr, endStr) => {
 // ═══════════════════════════════════════════════════════════
 // UTILITAIRES DE CONVERSION DE COULEURS
 // ═══════════════════════════════════════════════════════════
-
-const hslToHex = (h, s, l) => {
-  s /= 100
-  l /= 100
-
-  const c = (1 - Math.abs(2 * l - 1)) * s
-  const x = c * (1 - Math.abs((h / 60) % 2 - 1))
-  const m = l - c / 2
-  let r = 0, g = 0, b = 0
-
-  if (0 <= h && h < 60) {
-    r = c; g = x; b = 0
-  } else if (60 <= h && h < 120) {
-    r = x; g = c; b = 0
-  } else if (120 <= h && h < 180) {
-    r = 0; g = c; b = x
-  } else if (180 <= h && h < 240) {
-    r = 0; g = x; b = c
-  } else if (240 <= h && h < 300) {
-    r = x; g = 0; b = c
-  } else if (300 <= h && h < 360) {
-    r = c; g = 0; b = x
-  }
-
-  r = Math.round((r + m) * 255)
-  g = Math.round((g + m) * 255)
-  b = Math.round((b + m) * 255)
-
-  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)
-}
 
 const adjustColor = (color, amount) => {
   // Assurer que color est une chaîne valide
@@ -1455,7 +1424,6 @@ export default function Rapports() {
         absences,
         overtimeSettingsByEnterprise,
         allSchedules,
-        holidays,
         holidaySetByEnterprise,
         holidayMapByEnterprise,
         geofencesById,
@@ -1750,7 +1718,6 @@ export default function Rapports() {
       let totalAbsencesDays = 0
       let nbSansPlanningRetards = 0
       let totalWorkedHolidays = 0
-      let totalWorkedHolidaysMinutes = 0
 
       const filteredHolidayRows = (holidays || []).filter(h => {
         if (!includeWorkedHolidays && h.is_worked) return false
@@ -1784,7 +1751,6 @@ export default function Rapports() {
         totalHeuresSup += stats.totalHeuresSupMinutes
         totalAbsencesDays += absStats.total
         totalWorkedHolidays += stats.workedHolidaysCount
-        totalWorkedHolidaysMinutes += stats.workedHolidaysMinutes
         totalPauses += ligne.pauseMinutes
         totalEffectif += ligne.effectifMinutes
 
@@ -2186,7 +2152,7 @@ export default function Rapports() {
       }
 
       if (avecPaie) {
-        yAnnexe = ajouterAnnexePaie(doc, {
+        ajouterAnnexePaie(doc, {
           employeesData,
           periodeLongue,
           paiementConnu,

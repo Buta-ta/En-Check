@@ -13,6 +13,15 @@ import {
 import toast from 'react-hot-toast'
 
 const MAX_ENTREPRISES = 10
+const ADMIN_LIST_FIELDS = `
+  id, user_id, enterprise_id, email, username, first_name, last_name,
+  role, is_active, created_at, photo_url,
+  enterprises(name, logo_url),
+  admin_entreprises(
+    id, enterprise_id, role, is_active,
+    enterprises(id, name, logo_url)
+  )
+`
 
 export default function Admins() {
   const [currentAdmin, setCurrentAdmin] = useState(null)
@@ -66,14 +75,7 @@ export default function Admins() {
 
       const { data: adminsData } = await supabase
         .from('admins')
-        .select(`
-          *,
-          enterprises(name, logo_url),
-          admin_entreprises(
-            id, enterprise_id, role, is_active,
-            enterprises(id, name, logo_url)
-          )
-        `)
+        .select(ADMIN_LIST_FIELDS)
         .eq('is_active', true)
         .order('created_at', { ascending: false })
       setAdmins(adminsData || [])
@@ -97,7 +99,7 @@ export default function Admins() {
         .from('admin_entreprises').select('*, enterprises(*)')
         .eq('admin_id', admin.id).eq('is_active', true)
       setAdminEntreprises(data || [])
-    } catch (error) {
+    } catch {
       toast.error('Erreur lors du chargement')
     }
     setLoadingEntreprises(false)
@@ -124,7 +126,7 @@ export default function Admins() {
         .eq('admin_id', selectedAdminForEntreprises.id).eq('is_active', true)
       setAdminEntreprises(data || [])
       loadData()
-    } catch (error) {
+    } catch {
       toast.error("Erreur lors de l'ajout")
     }
   }
@@ -142,7 +144,7 @@ export default function Admins() {
         .eq('admin_id', selectedAdminForEntreprises.id).eq('is_active', true)
       setAdminEntreprises(data || [])
       loadData()
-    } catch (error) {
+    } catch {
       toast.error('Erreur lors du retrait')
     }
   }
@@ -156,7 +158,7 @@ export default function Admins() {
       const { data } = await supabase.from('admin_entreprises').select('*, enterprises(*)')
         .eq('admin_id', selectedAdminForEntreprises.id).eq('is_active', true)
       setAdminEntreprises(data || [])
-    } catch (error) {
+    } catch {
       toast.error('Erreur lors du changement')
     }
   }
@@ -396,7 +398,7 @@ export default function Admins() {
             photo_url: photoUrl || null,
             is_active: true
           })
-          .select()
+          .select('id')
           .single()
 
         if (insertError) throw insertError
@@ -458,7 +460,7 @@ export default function Admins() {
       await supabase.from('admins').update({ is_active: false }).eq('id', adminToDelete.id)
       loadData()
       toast.success('Administrateur désactivé')
-    } catch (error) {
+    } catch {
       toast.error('Erreur lors de la suppression')
     } finally {
       setShowDeleteModal(false)

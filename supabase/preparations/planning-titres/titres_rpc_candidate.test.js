@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 // identités synthétiques. Cela couvre les contrats métier, pas l'Auth/RLS live.
 const migration = readFileSync('supabase/migrations/20261219032908_planning_titre_carte_par_case.sql', 'utf8')
 const migrationCorrection = readFileSync('supabase/migrations/20261219033108_planning_titre_carte_whitespace_fix.sql', 'utf8')
+const migrationPermissions = readFileSync('supabase/migrations/20261219033200_planning_titre_carte_permissions.sql', 'utf8')
 const ENT = '10000000-0000-4000-8000-000000000001'
 const AUTRE_ENT = '10000000-0000-4000-8000-000000000002'
 const ADMIN = '20000000-0000-4000-8000-000000000001'
@@ -34,7 +35,12 @@ const contrainteTitreCorrigee = migrationCorrection.match(
 const rpcEnregistrerCorrige = migrationCorrection.match(
   /create or replace function public\.encheck_planning_titre_carte_enregistrer\([\s\S]*?end \$\$;/i,
 )?.[0]
-if (!contrainteTitreCorrigee || !rpcEnregistrerCorrige) throw new Error('Correction SQL des titres absente')
+const rpcEnregistrerPermissions = migrationPermissions.match(
+  /create or replace function public\.encheck_planning_titre_carte_enregistrer\([\s\S]*?end \$\$;/i,
+)?.[0]
+if (!contrainteTitreCorrigee || !rpcEnregistrerCorrige || !rpcEnregistrerPermissions) {
+  throw new Error('Correction SQL des titres absente')
+}
 
 async function contexte({ auth = 'oui', acteur = ADMIN, custom = 'non', managerCible = 'oui', read = 'oui', create = 'oui', update = 'oui' } = {}) {
   await db.query(
@@ -94,7 +100,8 @@ beforeAll(async () => {
         then '40000000-0000-4000-8000-000000000001'::uuid else null end $$;
     create function public.encheck_fiche_planning_autorise(p_enterprise uuid,p_action text)
       returns boolean language sql stable as $$
-      select current_setting('test.'||p_action,true) is distinct from 'non'
+      select p_enterprise='${ENT}'::uuid
+        and current_setting('test.'||p_action,true) is distinct from 'non'
         and exists(select 1 from public.enterprises e where e.id=p_enterprise and e.module_planning is true) $$;
   `)
   await db.exec(tableTitres)
@@ -103,6 +110,7 @@ beforeAll(async () => {
   await db.exec('alter table public.encheck_planning_titres_cartes drop constraint encheck_planning_titres_cartes_titre_valide')
   await db.exec(contrainteTitreCorrigee)
   await db.exec(rpcEnregistrerCorrige)
+  await db.exec(rpcEnregistrerPermissions)
 })
 
 beforeEach(async () => {
@@ -185,12 +193,20 @@ describe('RPC candidat des titres par carte', () => {
     expect((await erreurEchec(() => lecture(`{${EMP}}`))).code).toBe('42501')
   })
 
-  it('exige une identité active, les permissions Planning et le périmètre manager', async () => {
+  it('exige une identité active, les permissions Planning et l’accès à la bonne entreprise', async () => {
     expect((await erreurEchec(() => contexte({ auth: 'non' }).then(() => ecrire(EMP, date, 'Non autorisé')))).code).toBe('42501')
     expect((await erreurEchec(() => contexte({ custom: 'oui' }).then(() => ecrire(EMP, date, 'Rôle personnalisé')))).code).toBe('42501')
     expect((await erreurEchec(() => contexte({ update: 'non' }).then(() => ecrire(EMP, date, 'Lecture seule')))).code).toBe('42501')
-    expect((await erreurEchec(() => contexte({ acteur: MANAGER, managerCible: 'non' }).then(() => ecrire(EMP, date, 'Hors périmètre')))).code).toBe('42501')
-    await contexte({ acteur: MANAGER, managerCible: 'oui' })
-    expect((await ecrire(EMP, date, 'Manager direct')).rows[0].data.titre).toBe('Manager direct')
+    expect((await erreurEchec(() => db.query(
+      'select public.encheck_planning_titre_carte_enregistrer($1,$2,$3::date,$4)',
+      [AUTRE_ENT, EMP_AUTRE, date, 'Autre entreprise'],
+    ))).code).toBe('42501')
+  })
+
+  it('autorise le titre d’une carte au responsable Planning sans lien hiérarchique personnel', async () => {
+    await contexte({ acteur: MANAGER, managerCible: 'non' })
+    await db.query('update public.employees set user_id=null where id=$1', [MANAGER_EMP])
+    expect((await ecrire(EMP, date, 'Titre autorisé par le Planning')).rows[0].data.titre)
+      .toBe('Titre autorisé par le Planning')
   })
 })

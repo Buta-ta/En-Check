@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Award,
   Building2,
@@ -94,45 +94,6 @@ export default function FicheEmployeurModal({
     `${formData.name?.[0] || ''}`.toUpperCase() || 'EC'
 
   const fullNameDisplay = enterpriseName
-
-  const chargerDepuisSupabase = useCallback(async () => {
-    if (isCreate || !entreprise?.id) return
-    const { data } = await supabase
-      .from('enterprises')
-      .select('*')
-      .eq('id', entreprise.id)
-      .maybeSingle()
-    if (data) {
-      setFormData({
-        id: data.id || '',
-        name: data.name || '',
-        code: data.code || '',
-        pays: data.country_code || '',
-        devise: data.devise || data.currency || '',
-        timezone: data.timezone || '',
-        forme_juridique: data.forme_juridique || '',
-        rcs: data.rcs || '',
-        ifu: data.ifu || '',
-        niu: data.niu || '',
-        cnps_employeur: data.cnps_employeur || '',
-        convention_collective: data.convention_collective || '',
-        date_creation: data.date_creation || '',
-        adresse_postale: data.adresse_postale || '',
-        code_postal: data.code_postal || '',
-        ville: data.ville || '',
-        telephone: data.telephone || '',
-        email: data.email || '',
-        site_web: data.site_web || '',
-        nombre_employes:
-          data.nombre_employes != null ? String(data.nombre_employes) : '',
-        capital_social:
-          data.capital_social != null ? String(data.capital_social) : '',
-        photo_url: data.photo_url || data.logo_url || '',
-        logo_url: data.logo_url || '',
-      })
-      setPhotoPreview(data.photo_url || data.logo_url || null)
-    }
-  }, [isCreate, entreprise?.id])
 
   const handlePhotoSelect = (e) => {
     const file = e.target.files?.[0]

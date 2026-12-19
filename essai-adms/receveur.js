@@ -124,7 +124,7 @@ const ICI = __dirname;
 function lireJson(nom, defaut) {
   try {
     return JSON.parse(fs.readFileSync(path.join(ICI, nom), 'utf8'));
-  } catch (e) {
+  } catch {
     return defaut;
   }
 }
@@ -176,7 +176,7 @@ function journaliser(ligne) {
   if (config.journal) {
     try {
       fs.appendFileSync(path.join(ICI, config.journal), texte + '\n');
-    } catch (e) {
+    } catch {
       /* le journal ne doit JAMAIS faire tomber le service */
     }
   }
@@ -188,7 +188,7 @@ function journaliser(ligne) {
 function signalDeDelai(ms) {
   try {
     return AbortSignal.timeout(ms);
-  } catch (e) {
+  } catch {
     const c = new AbortController();
     setTimeout(() => c.abort(), ms);
     return c.signal;
@@ -217,7 +217,7 @@ async function appelerServeur(fonction, corps) {
   }
   try {
     return JSON.parse(texte);
-  } catch (e) {
+  } catch {
     return { brut: texte };
   }
 }
@@ -245,7 +245,7 @@ function chargerLaFile() {
   let brut = '';
   try {
     brut = fs.readFileSync(CHEMIN_FILE, 'utf8');
-  } catch (e) {
+  } catch {
     return;   // pas de fichier : c'est le cas normal au premier démarrage
   }
   for (const ligne of brut.split('\n')) {
@@ -254,7 +254,7 @@ function chargerLaFile() {
       const e = JSON.parse(ligne);
       if (e && e.serial && Array.isArray(e.pointages) && e.pointages.length) attente.push(e);
       else lignesIllisibles += 1;
-    } catch (err) {
+    } catch {
       lignesIllisibles += 1;
     }
   }
@@ -745,7 +745,7 @@ process.on('SIGINT', () => {
   }
   try {
     ecrireLaFile();
-  } catch (e) {
+  } catch {
     /* rien */
   }
   serveur.close(() => process.exit(0));

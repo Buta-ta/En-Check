@@ -664,7 +664,6 @@ export default function AdminAccounts() {
                     </div>
 
                     {filtres.map((admin) => {
-                      const acces = etatAcces(admin)
                       const roleSecondaire =
                         admin.role === 'super_admin' ? 'Toutes' : admin.role === 'admin' ? 'Manager' : null
                       return (

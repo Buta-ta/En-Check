@@ -47,7 +47,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import EnterpriseSwitcher from './EnterpriseSwitcher'
 import SidebarNavigation from './SidebarNavigation'
 import SidebarUnique from './SidebarUnique'
@@ -176,8 +176,6 @@ export default function DashboardExperience({
   handleEnterpriseSwitch,
   mobileMenuOpen,
   setMobileMenuOpen,
-  tabStates = {},
-  markTabAsViewed,
   canManageConflict,
   openConflictModal,
   showConflictModal,
@@ -193,7 +191,6 @@ export default function DashboardExperience({
   showSystemMessages = true,
 }) {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
   const employeeCount = Number(stats?.employes) || 0
   const presentCount = Number(stats?.presentsToday) || 0
   // Profils des employés ayant pointé aujourd’hui (photo du pointage du
@@ -252,15 +249,6 @@ export default function DashboardExperience({
     }
   }, [menuProfilOuvert])
 
-  // Une icône du rail rouvre le panneau et amène sa rubrique en vue.
-  const allerVersSection = (rubriqueId) => {
-    if (panneauReplie) setPanneauReplie(false)
-    // Le temps que la largeur du panneau retrouve sa place.
-    window.setTimeout(() => {
-      const cible = document.querySelector(`.sidebar-nav-group[data-rubrique="${rubriqueId}"]`)
-      if (cible) cible.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }, 230)
-  }
   const realPausesToday = pausesToday.filter((pa) => estPauseReelleEffectuee(pa))
   const activePauses = realPausesToday.filter((pa) => pa?.ouverte)
   const unplannedPauses = realPausesToday.filter((pa) => pa?.estNonPlanifiee)
@@ -409,13 +397,6 @@ export default function DashboardExperience({
       ],
     }] : []),
   ]
-
-  const handleNavigation = (item) => {
-    if (item.tabKey) markTabAsViewed?.(item.tabKey)
-    if (item.action) item.action()
-    else if (item.path) navigate(item.path)
-    setMobileMenuOpen(false)
-  }
 
   const reviewItems = []
   activePauses.slice(0, 3).forEach((pa) => {
@@ -743,14 +724,6 @@ export default function DashboardExperience({
     setDraggedQuickActionId(null)
   }
   const resetQuickActions = () => setQuickActionIds(defaultQuickActionIds)
-
-  const toggleDashboardCustomize = () => {
-    setIsCustomizing((value) => {
-      const next = !value
-      if (!next) setIsTopbarCustomizing(false)
-      return next
-    })
-  }
 
   const renderTopbarElement = (itemId) => {
     if (itemId === 'enterprise') {

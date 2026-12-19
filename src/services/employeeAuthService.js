@@ -80,7 +80,7 @@ class EmployeeAuthService {
   }
 
   static _cleanPhone(identifier) {
-    return (identifier || '').replace(/[\s\-\.\(\)]/g, '')
+    return (identifier || '').replace(/[\s.()-]/g, '')
   }
 
   static _getRateLimitStore() {

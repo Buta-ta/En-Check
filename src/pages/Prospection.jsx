@@ -812,11 +812,11 @@ export default function Prospection() {
     const totaux = totauxDuDevis(ligne)
     try {
       if (type === 'devis') {
-        handleDownloadPDF(ligne, calcul, totaux, signatureEnCheck, signatureClient, prospects)
+        handleDownloadPDF(ligne, calcul, totaux, prospects)
       } else if (type === 'facture') {
         handleDownloadFacture(ligne, calcul, totaux, emission, echeance, signatureEnCheck, signatureClient, false, prospects)
       } else {
-        handleDownloadEcheancier(ligne, calcul, totaux, depart, {}, signatureEnCheck, signatureClient, {}, false, prospects)
+        handleDownloadEcheancier(ligne, calcul, totaux, depart, {}, signatureEnCheck, {}, false, prospects)
       }
       setAvis({ ton: 'ok', texte: `Le ${type === 'devis' ? 'devis' : type === 'facture' ? 'facture' : 'échéancier'} s’ouvre en PDF.` })
     } catch (probleme) {

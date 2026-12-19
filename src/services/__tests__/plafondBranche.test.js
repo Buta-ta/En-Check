@@ -101,6 +101,42 @@ describe('Le calcul rend le constat de dépassement', () => {
     expect(ferie.thresholdSource).toBe('holiday')
   })
 
+  it('renvoie toujours un objet avec appliedSchedule sur les branches usuelles', () => {
+    const grilleEmploye = {
+      is_active: true,
+      use_custom_hours: true,
+      custom_start_time: '09:00',
+      custom_end_time: '17:00',
+      custom_work_days: [1, 2, 3, 4, 5],
+    }
+    const grilleEntreprise = {
+      id: 'grille-ent',
+      enterprise_id: 'ent-en-nous',
+      is_active: true,
+      is_default: true,
+      work_days: [1, 2, 3, 4, 5],
+      start_time: '09:00',
+      end_time: '17:00',
+      has_break: false,
+    }
+    const resultats = [
+      calculer(),
+      calculer({ holiday: { name: 'Fête', is_worked: false, overtime_rate: 60 } }),
+      calculer({ employeeSchedule: grilleEmploye }),
+      calculer({ allSchedules: [grilleEntreprise] }),
+      calculer({ countryCode: 'BJ', seuilVersionne: { secondes: 8 * 3600, jourTravaille: true } }),
+    ]
+    for (const resultat of resultats) {
+      expect(resultat).toBeTypeOf('object')
+      expect(resultat).toHaveProperty('appliedSchedule')
+    }
+    expect(resultats[0].appliedSchedule).toBeNull()
+    expect(resultats[1].appliedSchedule).toBeNull()
+    expect(resultats[2].appliedSchedule).toBe(grilleEmploye)
+    expect(resultats[3].appliedSchedule).toBe(grilleEntreprise)
+    expect(resultats[4].appliedSchedule).toBeNull()
+  })
+
   it('garde le motif de résolution du round 184 intact', () => {
     //  Non-régression : le chantier précédent ne doit pas être emporté.
     const r = calculer({ countryCode: 'BJ' })

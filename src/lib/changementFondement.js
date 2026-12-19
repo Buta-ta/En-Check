@@ -227,7 +227,6 @@ export function verifierApplication({
   motifSansConfirmation = null,
   dateEffet = null,
   aujourdhui = null,
-  sens = null,
 } = {}) {
   const refus = (code, phrase) => ({ ok: false, refus: code, motif: phrase, avertissement: null })
 

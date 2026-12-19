@@ -445,6 +445,17 @@ it('does not turn query errors into a zero-hours result and supports retry', asy
   expect(host.querySelector('.ot-stats')).toBeTruthy()
 })
 
+it('fails closed when the overtime engine returns no result before schedule access', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  mocks.calculate.mockReturnValueOnce(undefined)
+  await mount()
+  expect(mocks.calculate).toHaveBeenCalled()
+  expect(host.querySelector('[role="alert"]').textContent).toContain(
+    'Impossible de charger',
+  )
+  expect(host.querySelector('.ot-stats')).toBeNull()
+})
+
 it('shows the existing employee photo in overtime results', async () => {
   await mount()
   expect(host.querySelector('.ot-avatar img').getAttribute('src')).toBe(
@@ -506,6 +517,8 @@ it('monte la barre et son rail autour de la page, allumés à sa rubrique', asyn
     [...barre.querySelectorAll('.sb-rail-item.is-actif')].map((b) => b.getAttribute('aria-label')),
     'le rail ne sait pas sur quelle rubrique il est',
   ).toEqual(['Paie'])
+  expect(host.querySelector('.eb-detail')?.textContent).toContain('Bénin')
+  expect(host.querySelector('.eb-detail')?.textContent).toContain('23 octobre 2026')
 
   //  Et l'aiguille ci-dessus n'est pas une coutume : montée à une autre adresse,
   //    la même barre doit allumer AUTRE chose.

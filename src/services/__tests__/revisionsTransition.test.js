@@ -30,7 +30,7 @@ describe('contrôle préparatoire des lectures de session', () => {
     expect(verifierConcordanceSession(cas())).toEqual({ etat: 'revisions_concordantes', session: 'non_verifiee' })
   })
   it.each(['avant', 'apres'])('refuse une révision absente, mal typée ou arrondie sur %s', cote => {
-    for (const revision of [undefined, null, { type: 'semaine', id: '1' }, { type: 'exception', id: 9007199254740993 }]) {
+    for (const revision of [undefined, null, { type: 'semaine', id: '1' }, { type: 'exception', id: Number.MAX_SAFE_INTEGER + 2 }]) {
       const c = cas(); c[cote].lecture.horaire.revision = revision
       expect(verifierConcordanceSession(c)).toEqual({ etat: 'inconnu', raison: 'lecture_non_verifiee' })
     }

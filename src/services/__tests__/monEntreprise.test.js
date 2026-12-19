@@ -20,7 +20,6 @@ import {
   entreprisesVisibles,
   formaterHeures,
   libelleStatutModele,
-  modelePropose,
   propositionsAlerte,
   statutModele,
 } from '../../lib/monEntreprise'

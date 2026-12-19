@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import EnCheckBrandMark from './EnCheckBrandMark'
 import CarteCouvertureChargement from './loading/CarteCouvertureChargement'
 import './EmployesLoadingScreen.css'
@@ -84,9 +84,11 @@ export default function EmployesLoadingScreen({
   // progression : on garde le gestionnaire dans une référence et on
   // programme l'écoulement une seule fois, au montage.
   const finirRef = useRef(onIntroDone)
-  finirRef.current = onIntroDone
   const dureeRef = useRef(dureeMin)
-  dureeRef.current = dureeMin
+  useLayoutEffect(() => {
+    finirRef.current = onIntroDone
+    dureeRef.current = dureeMin
+  }, [onIntroDone, dureeMin])
 
   useEffect(() => {
     const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)')

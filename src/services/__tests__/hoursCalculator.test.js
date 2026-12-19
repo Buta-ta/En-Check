@@ -36,7 +36,6 @@ const {
   buildDaySummariesStrict,
   computeDayStrict,
   minutesDeBascule,
-  cleJourDeTravail,
   grilleValableLe,
   construirePlanningsParJour,
   computeExpectedForRange,

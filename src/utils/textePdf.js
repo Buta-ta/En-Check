@@ -15,7 +15,7 @@
 
 // Le latin-1, plus les ponctuations typographiques que cp1252 ajoute.
 const HORS_WINANSI =
-  /[^\u0000-\u00ff\u20AC\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u017D\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u017E\u0178]/gu
+  /[^\u0020-\u007e\u00a0-\u00ff\u20AC\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u017D\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u017E\u0178]/gu
 
 // Ce qui a un équivalent latin lisible. Le reste disparaît — un émoji
 // n'a rien à faire dans un bulletin, mais il ne doit pas y laisser de
@@ -43,7 +43,7 @@ const LETTRES = {
 function equivalent(caractere) {
   //  « Ọ » = « O » + point souscrit : la décomposition garde la lettre.
   const decompose = caractere.normalize('NFD').replace(/\p{M}/gu, '')
-  if (decompose && !/[^\u0000-\u00ff]/u.test(decompose)) return decompose
+  if (decompose && !/[^\u0020-\u007e\u00a0-\u00ff]/u.test(decompose)) return decompose
 
   return EQUIVALENTS[caractere] ?? LETTRES[caractere] ?? ''
 }

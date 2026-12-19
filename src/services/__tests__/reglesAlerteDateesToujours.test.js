@@ -44,7 +44,7 @@ const REGLES = {
 }
 
 vi.mock('../reglesTempsTravail', () => ({
-  resoudre: vi.fn(async ({ entrepriseId, employeId, cle, date }) => {
+  resoudre: vi.fn(async ({  employeId, cle, date }) => {
     appelsResolution.push({ cle, date, employeId: employeId ?? null })
     //  ⚠️ Réplique fidèle du SQL : `date_effet <= NULL` n'est jamais vrai.
     if (date === null || date === undefined) {
@@ -65,7 +65,7 @@ vi.mock('../reglesTempsTravail', () => ({
       regleId: 'r-' + cle,
     }
   }),
-  activationAlerte: vi.fn(async ({ entrepriseId, date }) => {
+  activationAlerte: vi.fn(async ({  date }) => {
     appelsActivation.push({ date })
     //  ⚠️ Réplique fidèle du SQL : sans date, « jamais décidée ».
     if (date === null || date === undefined) {

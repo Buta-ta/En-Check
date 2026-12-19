@@ -76,16 +76,7 @@ class ConnectionLogService {
 
         // ── Stratégie 3 : ip-api.com via HTTPS (fallback basique) ──
         try {
-          const controller3 = new AbortController()
-          const timeoutId3 = setTimeout(() => controller3.abort(), 5000)
-
-          // Utiliser ipapi.com (avec un seul 'i') — différent de ipapi.co
-          const response3 = await fetch('https://ipapi.com/ip_api.php?ip=check', {
-            signal: controller3.signal,
-          })
-          clearTimeout(timeoutId3)
-
-          // Dernier recours : au moins récupérer l'IP
+          // Dernier recours : au moins récupérer l'IP.
           const ipResponse = await fetch('https://api.ipify.org?format=json')
           const ipData = await ipResponse.json()
           return { ip: ipData.ip }

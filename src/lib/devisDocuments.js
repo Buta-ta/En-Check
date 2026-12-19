@@ -75,7 +75,7 @@ export function generateStyledPDF(htmlString, filename) {
   }, 400) // 400ms pour que les styles soient calculés
 }
 
-export function handleDownloadPDF(devisData, calculData, totauxData, signatureDateEnCheck = '', signatureDateClient = '', prospects = []) {
+export function handleDownloadPDF(devisData, calculData, totauxData, prospects = []) {
   const prospect = prospects.find(p => p.id === devisData.prospect_id)
   const lignesFixe = calculData?.lignesFixe || devisData.detail_calcul?.lignesFixe || []
   const lignesMensuel = calculData?.lignesMensuel || devisData.detail_calcul?.lignesMensuel || []
@@ -296,7 +296,7 @@ ${modeMensuel !== 'lignes' ? '<p class="table-note">Prix convenu entre les parti
       { label: 'Machines', value: devisData.config?.nb_machines || '—' },
       { label: 'Admins', value: devisData.config?.nb_admins || '—' },
       { label: 'Pointage', value: (devisData.config?.type_pointage || '—').toUpperCase() },
-      { label: 'Engagement', value: engConfig.label.replace(/[📅🔓]/g, '').trim() },
+      { label: 'Engagement', value: engConfig.label.replace(/[📅🔓]/gu, '').trim() },
       { label: 'Paiement', value: nbFois > 1 ? `${nbFois}x` : 'Comptant' },
       { label: 'Validité', value: '30 jours' },
     ].map(c => `<div class="config-item"><div class="config-item-label">${c.label}</div><div class="config-item-value">${c.value}</div></div>`).join('')}
@@ -697,7 +697,7 @@ line-height: 1.4;
 // FACTURE SIMPLIFIÉE — Lignes éditables
 // ═══════════════════════════════════════════════════════════
 
-export function handleDownloadFactureSimplifiee(devisData, totauxData, dateEmissionParam, dateEcheanceParam, signatureDateEnCheck = '', signatureDateClient = '', lignesEdit = [], applyStamp = false, prospects = []) {
+export function handleDownloadFactureSimplifiee(devisData, totauxData, dateEmissionParam, dateEcheanceParam, lignesEdit = [], applyStamp = false, prospects = []) {
   const prospect = prospects.find(p => p.id === devisData.prospect_id)
   const numeroFacture = (devisData.numero || '').replace('DEV-', 'FAC-')
   const engConfig = getEngagementConfig(totauxData?.engagement || devisData.engagement || 'annuel')
@@ -953,7 +953,7 @@ ${applyStamp ? `
 // NOUVELLE FONCTION : GÉNÉRATION ÉCHÉANCIER PDF
 // ═══════════════════════════════════════════════════════════
 
-export function handleDownloadEcheancier(devisData, calculData, totauxData, dateDepartParam, echeancesStatutsParam = {}, signatureDateEnCheck = '', signatureDateClient = '', echeancesDatesParam = {}, applyStamp = false, prospects = []) {
+export function handleDownloadEcheancier(devisData, calculData, totauxData, dateDepartParam, echeancesStatutsParam = {}, signatureDateEnCheck = '', echeancesDatesParam = {}, applyStamp = false, prospects = []) {
   const prospect = prospects.find(p => p.id === devisData.prospect_id)
   const fixeNet = totauxData?.totalFixeNet || devisData.montant_fixe_net
   const mensuelNet = totauxData?.totalMensuelNet || devisData.montant_mensuel_net
@@ -1039,7 +1039,6 @@ export function handleDownloadEcheancier(devisData, calculData, totauxData, date
   const renderLignesEch = () => lignesEcheancier.map(l => {
     // Statuts SANS émojis - badges textuels lisibles
     let statutBadge = ''
-    let statutText = ''
     let statutColor = ''
 
     if (l.statut === 'paye') {
@@ -1265,7 +1264,7 @@ ${prospect ? `
   <div class="resume-card rc-duree">
     <div class="rc-label">Durée</div>
     <div class="rc-value">${nbMois}</div>
-    <div class="rc-sub">mois · ${engConfig.label.replace(/[📅🔓]/g, '').trim()}</div>
+    <div class="rc-sub">mois · ${engConfig.label.replace(/[📅🔓]/gu, '').trim()}</div>
   </div>
 </div>
 

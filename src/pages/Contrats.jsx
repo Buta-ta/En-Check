@@ -19,7 +19,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Edit3, Eye, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -88,7 +88,7 @@ function lireAdminLocal() {
 
 /* ═══ MODALE DE CONFIRMATION DE SUPPRESSION (remplace window.confirm) ══════════ */
 
-function ConfirmationSuppression({ id, nom, onConfirmer, onAnnuler, enCours }) {
+function ConfirmationSuppression({  nom, onConfirmer, onAnnuler, enCours }) {
   return (
     <div className="contrats-confirm-voile" onClick={onAnnuler}>
       <article className="contrats-confirm-modal" onClick={(e) => e.stopPropagation()}>
@@ -121,7 +121,6 @@ function ConfirmationSuppression({ id, nom, onConfirmer, onAnnuler, enCours }) {
 }
 
 export default function Contrats() {
-  const navigate = useNavigate()
   const { entrepriseId: entrepriseIdCtx } = useEntrepriseActiveOptionnel()
 
   const [adminLocal] = useState(lireAdminLocal)

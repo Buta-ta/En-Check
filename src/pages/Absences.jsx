@@ -6,7 +6,7 @@ import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
 // Avec jours fériés intégrés + affichage calendrier corrigé
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { useState, useEffect, useMemo, useCallback, useLayoutEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { signedPrivateDocumentUrl, supprimerDocumentPrive } from '../services/privateDocumentStorage'
 import { useNavigate } from 'react-router-dom'
@@ -567,7 +567,9 @@ function FelicitationConges({ appliqueAnnuel, plancherAnnuel, article, onFin }) 
   // Le minuteur ne doit pas repartir à chaque rendu du parent : on garde la
   // dernière fonction de fermeture dans une référence, et le délai part une fois.
   const finRef = useRef(onFin)
-  finRef.current = onFin
+  useLayoutEffect(() => {
+    finRef.current = onFin
+  }, [onFin])
   useEffect(() => {
     const t = setTimeout(() => finRef.current?.(), 5000)
     return () => clearTimeout(t)

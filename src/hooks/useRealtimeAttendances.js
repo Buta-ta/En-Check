@@ -2,7 +2,7 @@
 // ⚡ HOOK TEMPS RÉEL POUR LES POINTAGES (OPTIMISÉ)
 // ═══════════════════════════════════════════════════════════
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 const useRealtimeAttendances = (enterpriseId, onNewAttendance) => {

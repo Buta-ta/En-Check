@@ -39,7 +39,6 @@ export default function LigneAnnuaire({
   portalEnabled,
   planningEnabled,
   aCompte,
-  ancienSysteme,
   onOuvrirFiche,
   onOuvrirPage,
   onBadge,

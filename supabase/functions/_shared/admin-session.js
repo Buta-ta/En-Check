@@ -21,7 +21,7 @@ export async function adminSessionAllowed(
       !error &&
       data !== null &&
       typeof data?.rest_guard_active === 'boolean' &&
-      data.custom_role_restricted !== true
+      data.custom_role_restricted === false
     )
   } catch {
     return false

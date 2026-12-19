@@ -4588,6 +4588,23 @@
   background: var(--charte-surface);
 }
 
+.sk-plan-page--postit .sk-multi-date-apercu-resume,
+.sk-plan-page--postit .sk-multi-date-apercu-protections {
+  display: grid;
+  gap: 4px;
+}
+
+.sk-plan-page--postit .sk-multi-date-apercu-protections {
+  justify-items: end;
+  text-align: right;
+}
+
+.sk-plan-page--postit .sk-multi-date-apercu-protections small {
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-micro);
+  font-weight: 750;
+}
+
 .sk-plan-page--postit .sk-multi-date-retirer {
   display: grid;
   place-items: center;

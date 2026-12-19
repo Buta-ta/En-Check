@@ -54,7 +54,6 @@ export const CLES_BAREME = Object.freeze([
  * @param {string} [options.motifLecture]       pourquoi la lecture a échoué
  */
 export function baremeAvecSocle({
-  pays,
   reglesPays = [],
   socleParCle = {},
   sourcesParCle = {},

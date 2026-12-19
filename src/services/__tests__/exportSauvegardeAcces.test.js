@@ -54,7 +54,7 @@ describe('le bouton d’export est atteignable', () => {
     expect(entree.label).toMatch(/export/i)
     expect(entree.label).toMatch(/sauvegarde/i)
     //  Pas de tiret bas, pas de slash : c'est un libellé, pas une route.
-    expect(entree.label).not.toMatch(/[\/_]/)
+    expect(entree.label).not.toMatch(/[/_]/)
   })
 
   it('a une icône, pour ne pas être une ligne de texte nue', () => {

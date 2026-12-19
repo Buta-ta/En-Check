@@ -172,7 +172,38 @@ async function ouvrirHoraireRecurrent(modal = modaleExceptionDatee()) {
   await vider()
 }
 const lecturesExceptions = () => supabase.rpc.mock.calls.filter(([nom]) => nom === 'encheck_horaire_exception_datee_lire')
+function reponseProtections(params) {
+  const jours = []
+  for (let date = new Date(`${params.p_du}T00:00:00Z`); date.toISOString().slice(0, 10) <= params.p_au; date.setUTCDate(date.getUTCDate() + 1)) {
+    const jour = date.toISOString().slice(0, 10)
+    jours.push({
+      date: jour, etat: 'libre', niveau: 'bleu', verrous_periode: [],
+      instantane: null, peut_verrouiller: true, peut_deverrouiller: false,
+    })
+  }
+  return { data: {
+    complet: true, verrous_periode_supportes: true,
+    entreprise_id: params.p_enterprise, employee_id: params.p_employee,
+    du: params.p_du, au: params.p_au, jours,
+  }, error: null }
+}
+function reponsePreparationException(params) {
+  const aujourdHui = new Date().toISOString().slice(0, 10)
+  const date = params.p_dates?.[0]
+  const result = { data: {
+    entreprise_id: params.p_enterprise, employee_id: params.p_employee,
+    aujourdhui: aujourdHui, delai_jours: 7, protection_active: true, complet: true,
+    jours: [{ date, autorise: true, motif_requis: date < aujourdHui, bulletin_protege: false, raison: null }],
+  }, error: null }
+  return result
+}
 async function monterPlanning() {
+  const implementation = supabase.rpc.getMockImplementation()
+  supabase.rpc.mockImplementation((nom, params) => nom === 'encheck_planning_protections_lire'
+    ? Promise.resolve(reponseProtections(params))
+    : nom === 'encheck_planning_exceptions_datees_v1_preparer'
+      ? Promise.resolve(reponsePreparationException(params))
+      : implementation?.(nom, params) || Promise.resolve({ data: [], error: null }))
   await act(async () => root.render(<MemoryRouter><Planning /></MemoryRouter>))
   await vider()
 }
@@ -436,7 +467,7 @@ it('ouvre directement les réglages du planning sans passer par le hub ni invent
   const dialog = node.querySelector('[role="dialog"][aria-labelledby="regles-planning-titre"]')
   expect(dialog).not.toBeNull()
   expect(dialog.textContent).toContain('Réglage indisponible')
-  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_planning_regles_v1_enregistrer')).toBe(false)
+  expect(supabase.rpc.mock.calls.some(([nom]) => ['encheck_planning_regles_v1_lire', 'encheck_planning_regles_v1_enregistrer'].includes(nom))).toBe(false)
 })
 
 it('route le planning général vers l’horaire appliqué par défaut de la bonne entreprise', async () => {

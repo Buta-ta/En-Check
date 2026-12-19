@@ -21,7 +21,7 @@
  *   n'est pas vide ».
  */
 
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll } from 'vitest'
 
 //  L'application importe Supabase, Leaflet et html2pdf ; ces modules lisent
 //  `import.meta.env` et le DOM dès l'import. On les neutralise : ce test
@@ -158,7 +158,9 @@ describe('l’application se monte au démarrage', () => {
     )
     expect(plantages, plantages.join(' | ')).toHaveLength(0)
 
-    try { racine.unmount() } catch {}
+    try { racine.unmount() } catch {
+      // La racine a pu être démontée par le rendu qui a levé l'erreur.
+    }
     hote.remove()
   })
 })

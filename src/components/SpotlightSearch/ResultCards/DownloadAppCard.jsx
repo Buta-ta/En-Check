@@ -4,7 +4,7 @@ import { Download, Smartphone, CheckCircle, Chrome, AlertCircle, Globe } from 'l
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 
-export default function DownloadAppCard({ result, isSelected, onClick }) {
+export default function DownloadAppCard({  isSelected, onClick }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null)
   const [isInstalled, setIsInstalled] = useState(false)
   const [browserInfo, setBrowserInfo] = useState({ name: '', canInstall: false })

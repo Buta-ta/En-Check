@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 // Contrats Planning extraits du candidat SQL et exécutés sur des tables et
 // identités synthétiques. Ce test ne valide ni l'installation complète, ni
 // Auth/RLS de production, ni les clients historiques.
-const migration = readFileSync('supabase/migrations/20261220000001_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
 const ENT = '10000000-0000-0000-0000-000000000001'
 const ADMIN = '20000000-0000-0000-0000-000000000001'
 const MANAGER = '20000000-0000-0000-0000-000000000002'
@@ -23,10 +23,25 @@ function extraireDerniereFonction(nom) {
 const rpcException = extraireDerniereFonction('encheck_horaire_exception_datee_enregistrer')
 const rpcExceptionsLire = extraireDerniereFonction('encheck_horaire_exception_datee_lire')
 const rpcPreparerCorrection = extraireDerniereFonction('encheck_planning_correction_v1_preparer')
+const rpcPreparerDates = extraireDerniereFonction('encheck_planning_exceptions_datees_v1_preparer')
+const rpcEnregistrerDates = extraireDerniereFonction('encheck_planning_exceptions_datees_v1_enregistrer')
 const rpcCorrigerException = extraireDerniereFonction('encheck_planning_exception_corriger_v1')
 const rpcHistoriqueLire = extraireDerniereFonction('encheck_planning_exception_historique_lire')
 const rpcReglesLire = extraireDerniereFonction('encheck_planning_regles_v1_lire')
 const rpcReglesEnregistrer = extraireDerniereFonction('encheck_planning_regles_v1_enregistrer')
+const rpcProtegerPeriode = extraireDerniereFonction('encheck_planning_periode_bulletin_proteger')
+const rpcPaieVerrouAvant = extraireDerniereFonction('encheck_planning_paie_verrou_avant')
+const rpcPaieVerrouApres = extraireDerniereFonction('encheck_planning_paie_verrou_apres')
+const rpcArchiveVerrouAvant = extraireDerniereFonction('encheck_planning_archive_verrou_avant')
+const rpcArchiveVerrouApres = extraireDerniereFonction('encheck_planning_archive_verrou_apres')
+
+function extraireDdlExceptionDatee() {
+  const table = migration.match(/create table if not exists public\.encheck_horaire_exception_datee\s*\([\s\S]*?\n\);/i)?.[0]
+  const index = migration.match(/create index if not exists encheck_horaire_exception_datee_lecture_idx[\s\S]*?;/i)?.[0]
+  const contraintes = migration.match(/alter table public\.encheck_horaire_exception_datee\s+drop constraint[\s\S]*?;\s*alter table public\.encheck_horaire_exception_datee\s+add constraint[\s\S]*?;/i)?.[0]
+  if (!table || !index || !contraintes) throw new Error('DDL de compatibilité des exceptions datées absent')
+  return [table, index, contraintes].join('\n')
+}
 
 function extraireAclPlanning() {
   const debutRevoke = migration.toLowerCase().lastIndexOf('revoke all on function public.encheck_planning_regles_v1_lire')
@@ -92,6 +107,20 @@ async function enregistrer(jours) {
   )
 }
 
+async function preparerDates(dates) {
+  return db.query(
+    'select public.encheck_planning_exceptions_datees_v1_preparer($1,$2,$3::jsonb) data',
+    [ENT, EMP, JSON.stringify(dates)],
+  )
+}
+
+async function enregistrerDates(jours, { motif = null, confirmation = false } = {}) {
+  return db.query(
+    'select public.encheck_planning_exceptions_datees_v1_enregistrer($1,$2,$3::jsonb,$4,$5) data',
+    [ENT, EMP, JSON.stringify(jours), motif, confirmation],
+  )
+}
+
 async function corriger(jour, { revision = 0, motif = 'Correction de planning', confirmation = false, etat = 'entreprise' } = {}) {
   return db.query(
     'select public.encheck_planning_exception_corriger_v1($1,$2,$3::date,$4,$5,$6::jsonb,$7,$8) data',
@@ -104,7 +133,7 @@ beforeAll(async () => {
   await db.exec(`
     create role anon;
     create role authenticated;
-    create table public.admins(id uuid primary key, role text not null, is_active boolean not null, user_id uuid);
+    create table public.admins(id uuid primary key, role text, is_active boolean not null, user_id uuid);
     create table public.enterprises(id uuid primary key, timezone text not null, module_planning boolean not null);
     create table public.employees(id uuid primary key, enterprise_id uuid not null, is_active boolean not null, user_id uuid, manager_employee_id uuid);
     create table public.encheck_planning_regles(enterprise_id uuid primary key, delai_jours integer not null, revision integer not null, modifie_par uuid, modifie_le timestamptz default clock_timestamp());
@@ -112,12 +141,25 @@ beforeAll(async () => {
       id bigint generated always as identity primary key, enterprise_id uuid not null, employee_id uuid not null,
       period_start date not null, period_end date not null, source_type text, source_id text
     );
+    create table public.employee_payslips(
+      id uuid primary key, enterprise_id uuid not null, employee_id uuid not null,
+      period_start date not null, period_end date not null, gross_salary numeric, net_salary numeric
+    );
+    create table public.employee_payslips_archive(id uuid primary key, ligne jsonb not null);
     create table public.encheck_horaire_exception_datee(
       enterprise_id uuid not null, employee_id uuid not null, date_travail date not null,
-      etat text not null check (etat in ('travail','repos','entreprise')), horaire jsonb,
-      revision integer not null, modifie_par uuid not null, modifie_le timestamptz default clock_timestamp(),
-      primary key (enterprise_id,employee_id,date_travail)
+      etat text not null constraint encheck_horaire_exception_datee_etat_check
+        check (etat in ('travail','repos','entreprise')), horaire jsonb,
+      revision integer not null check (revision>0), modifie_par uuid not null,
+      modifie_le timestamptz default clock_timestamp(),
+      primary key (enterprise_id,employee_id,date_travail),
+      constraint encheck_horaire_exception_datee_check check (
+        (etat='travail' and jsonb_typeof(horaire)='object')
+        or (etat in ('repos','entreprise') and horaire is null)
+      )
     );
+    create index encheck_horaire_exception_datee_lecture_idx
+      on public.encheck_horaire_exception_datee(enterprise_id,employee_id,date_travail);
     create table public.encheck_planning_exception_historique(
       id bigint generated always as identity primary key, enterprise_id uuid not null, employee_id uuid not null,
       jour date not null, acteur uuid not null, motif text, avant jsonb, apres jsonb not null,
@@ -133,6 +175,9 @@ beforeAll(async () => {
       ('${MANAGER}', 'manager', true, '${MANAGER}');
     insert into public.enterprises values ('${ENT}', 'UTC', true);
     insert into public.employees values ('${EMP}', '${ENT}', true, null, null);
+    revoke all on public.encheck_horaire_exception_datee, public.encheck_planning_bulletin_periodes,
+      public.encheck_planning_exception_historique, public.encheck_planning_regles,
+      public.encheck_planning_regles_historique from public,anon,authenticated;
 
     create function public.current_admin_id() returns uuid language sql stable as $$
       select case when current_setting('test.auth',true)='non' then null
@@ -143,10 +188,38 @@ beforeAll(async () => {
       returns boolean language sql stable as $$ select current_setting('test.access',true) is distinct from 'non' $$;
     create function public.encheck_planning_manager_cible_autorise(p_enterprise uuid,p_employee uuid)
       returns boolean language sql stable as $$ select current_setting('test.manager_cible',true) is distinct from 'non' $$;
+    create function public.encheck_horaire_exception_datee_lire(
+      p_enterprise uuid,p_employee uuid,p_du date,p_au date
+    ) returns jsonb language sql stable as $$ select '{}'::jsonb $$;
+    create function public.encheck_horaire_exception_datee_enregistrer(
+      p_enterprise uuid,p_employee uuid,p_jours jsonb
+    ) returns jsonb language sql as $$ select '{}'::jsonb $$;
+  `)
+  await db.exec(extraireDdlExceptionDatee())
+  await db.exec(rpcProtegerPeriode)
+  await db.exec(rpcPaieVerrouAvant)
+  await db.exec(rpcPaieVerrouApres)
+  await db.exec(rpcArchiveVerrouAvant)
+  await db.exec(rpcArchiveVerrouApres)
+  await db.exec(`
+    create trigger encheck_00_planning_paie_verrou_avant_trg
+      before insert or update or delete on public.employee_payslips
+      for each row execute function public.encheck_planning_paie_verrou_avant();
+    create trigger encheck_planning_paie_verrou_apres_trg
+      after insert or update or delete on public.employee_payslips
+      for each row execute function public.encheck_planning_paie_verrou_apres();
+    create trigger encheck_planning_archive_verrou_avant_trg
+      before insert on public.employee_payslips_archive
+      for each row execute function public.encheck_planning_archive_verrou_avant();
+    create trigger encheck_planning_archive_verrou_apres_trg
+      after insert on public.employee_payslips_archive
+      for each row execute function public.encheck_planning_archive_verrou_apres();
   `)
   await db.exec(rpcException)
   await db.exec(rpcExceptionsLire)
   await db.exec(rpcPreparerCorrection)
+  await db.exec(rpcPreparerDates)
+  await db.exec(rpcEnregistrerDates)
   await db.exec(rpcCorrigerException)
   await db.exec(rpcHistoriqueLire)
   await db.exec(rpcReglesLire)
@@ -215,6 +288,147 @@ describe('RPC Planning extraites du candidat, sans Auth/RLS réels', () => {
     )
     expect(await codeEchec(() => enregistrer([{ date: future, revision_attendue: 0, etat: 'repos', horaire: null }]))).toBe('23505')
     expect((await db.query('select count(*)::int n from public.encheck_horaire_exception_datee')).rows[0].n).toBe(0)
+  })
+
+  it('prépare ensemble aujourd’hui, le futur et la frontière rétroactive selon le fuseau et le réglage', async () => {
+    const today = await aujourdhui(), hier = decalageDate(today, -1), demain = decalageDate(today, 1)
+    const resultat = (await preparerDates([hier, today, demain])).rows[0].data
+    expect(resultat).toMatchObject({
+      entreprise_id: ENT, employee_id: EMP, aujourdhui: today,
+      delai_jours: 7, protection_active: true, complet: true,
+    })
+    expect(resultat.jours).toEqual([
+      { date: hier, autorise: true, motif_requis: true, bulletin_protege: false, raison: null },
+      { date: today, autorise: true, motif_requis: false, bulletin_protege: false, raison: null },
+      { date: demain, autorise: true, motif_requis: false, bulletin_protege: false, raison: null },
+    ])
+  })
+
+  it('applique atomiquement une sélection passée, courante et future avec un seul motif et journal avant/après', async () => {
+    const today = await aujourdhui(), hier = decalageDate(today, -1), demain = decalageDate(today, 1)
+    const horaire = { debut: '05:50', fin: '17:00', pause: true, pause_debut: '12:00', pause_fin: '13:00' }
+    const resultat = await enregistrerDates([
+      { date: hier, revision_attendue: 0, etat: 'travail', horaire },
+      { date: today, revision_attendue: 0, etat: 'repos', horaire: null },
+      { date: demain, revision_attendue: 0, etat: 'entreprise', horaire: null },
+    ], { motif: 'Correction du planning' })
+    expect(resultat.rows[0].data).toEqual({ enregistre: true, jours: [
+      { date: hier, revision: 1 }, { date: today, revision: 1 }, { date: demain, revision: 1 },
+    ] })
+    const historique = await db.query('select jour::text jour,motif,bulletin_protege,avant,apres from public.encheck_planning_exception_historique order by jour')
+    expect(historique.rows).toHaveLength(3)
+    expect(historique.rows.map(ligne => [ligne.jour, ligne.motif, ligne.bulletin_protege])).toEqual([
+      [hier, 'Correction du planning', false], [today, 'Correction du planning', false], [demain, 'Correction du planning', false],
+    ])
+    expect(historique.rows[0].avant).toBeNull()
+    expect(historique.rows[0].apres).toMatchObject({ etat: 'travail', revision: 1, horaire })
+  })
+
+  it('refuse en lot les dates hors fenêtre et le passé sans motif, sans aucune écriture', async () => {
+    const today = await aujourdhui(), horsLimite = decalageDate(today, -8), hier = decalageDate(today, -1)
+    expect((await preparerDates([horsLimite])).rows[0].data.jours[0]).toMatchObject({ autorise: false, raison: 'hors_limite' })
+    expect(await codeEchec(() => enregistrerDates([
+      { date: horsLimite, revision_attendue: 0, etat: 'repos', horaire: null },
+    ], { motif: 'Trop ancien' }))).toBe('22023')
+    expect(await codeEchec(() => enregistrerDates([
+      { date: hier, revision_attendue: 0, etat: 'repos', horaire: null },
+    ]))).toBe('22023')
+    expect((await db.query('select count(*)::int n from public.encheck_horaire_exception_datee')).rows[0].n).toBe(0)
+    expect((await db.query('select count(*)::int n from public.encheck_planning_exception_historique')).rows[0].n).toBe(0)
+  })
+
+  it('refuse les doublons et une révision périmée sans appliquer les autres dates du lot', async () => {
+    const today = await aujourdhui(), premiere = decalageDate(today, 1), seconde = decalageDate(today, 2)
+    const valeur = { date: premiere, revision_attendue: 0, etat: 'repos', horaire: null }
+    expect(await codeEchec(() => enregistrerDates([valeur, valeur]))).toBe('22023')
+    await db.query(
+      `insert into public.encheck_horaire_exception_datee values ($1,$2,$3,'repos',null,4,$4,clock_timestamp())`,
+      [ENT, EMP, seconde, ADMIN],
+    )
+    expect(await codeEchec(() => enregistrerDates([
+      valeur,
+      { date: seconde, revision_attendue: 3, etat: 'entreprise', horaire: null },
+    ]))).toBe('40001')
+    expect((await db.query('select date_travail::text as date_travail,revision from public.encheck_horaire_exception_datee order by date_travail')).rows)
+      .toEqual([{ date_travail: seconde, revision: 4 }])
+    expect((await db.query('select count(*)::int n from public.encheck_planning_exception_historique')).rows[0].n).toBe(0)
+  })
+
+  it('enregistre les périodes des bulletins et archives par déclencheur avant/après', async () => {
+    const today = await aujourdhui(), demain = decalageDate(today, 1)
+    const payslipId = '50000000-0000-0000-0000-000000000001'
+    await db.query(
+      'insert into public.employee_payslips(id,enterprise_id,employee_id,period_start,period_end,gross_salary,net_salary) values($1,$2,$3,$4,$5,250000,225000)',
+      [payslipId, ENT, EMP, today, demain],
+    )
+    expect((await db.query('select source_type,source_id,period_start::text,period_end::text from public.encheck_planning_bulletin_periodes')).rows)
+      .toEqual([{ source_type: 'bulletin', source_id: payslipId, period_start: today, period_end: demain }])
+    expect((await preparerDates([today])).rows[0].data.jours[0]).toMatchObject({
+      autorise: true, motif_requis: true, bulletin_protege: true,
+    })
+    const jourProtege = [{ date: today, revision_attendue: 0, etat: 'repos', horaire: null }]
+    await contexte({ acteur: MANAGER, cible: 'oui' })
+    expect(await codeEchec(() => enregistrerDates(jourProtege, { motif: 'Correction connue', confirmation: true }))).toBe('42501')
+    await contexte()
+    expect((await enregistrerDates(jourProtege, { motif: 'Correction confirmée', confirmation: true })).rows[0].data.enregistre).toBe(true)
+    const paieApresCorrection = (await db.query(
+      'select gross_salary,net_salary,period_start::text,period_end::text from public.employee_payslips where id=$1', [payslipId],
+    )).rows[0]
+    expect(Number(paieApresCorrection.gross_salary)).toBe(250000)
+    expect(Number(paieApresCorrection.net_salary)).toBe(225000)
+    expect(paieApresCorrection).toMatchObject({ period_start: today, period_end: demain })
+
+    const archiveStart = decalageDate(today, 3), archiveEnd = decalageDate(today, 4)
+    const archiveId = '60000000-0000-0000-0000-000000000001'
+    await db.query(
+      'insert into public.employee_payslips_archive(id,ligne) values($1,$2::jsonb)',
+      [archiveId, JSON.stringify({ enterprise_id: ENT, employee_id: EMP, period_start: archiveStart, period_end: archiveEnd })],
+    )
+    expect((await db.query(
+      "select source_type,source_id,period_start::text,period_end::text from public.encheck_planning_bulletin_periodes where source_type='archive'",
+    )).rows).toEqual([{ source_type: 'archive', source_id: archiveId, period_start: archiveStart, period_end: archiveEnd }])
+    expect((await preparerDates([archiveStart])).rows[0].data.jours[0]).toMatchObject({
+      autorise: true, motif_requis: true, bulletin_protege: true,
+    })
+  })
+
+  it('protège en lot une période de bulletin : manager refusé, admin avec motif et confirmation, sans recalcul', async () => {
+    const today = await aujourdhui()
+    await db.query(
+      "insert into public.encheck_planning_bulletin_periodes(enterprise_id,employee_id,period_start,period_end,source_type,source_id) values($1,$2,$3,$3,'etablissement','preuve')",
+      [ENT, EMP, today],
+    )
+    expect((await preparerDates([today])).rows[0].data.jours[0]).toMatchObject({
+      autorise: true, motif_requis: true, bulletin_protege: true,
+    })
+    await contexte({ acteur: MANAGER, cible: 'oui' })
+    expect((await preparerDates([today])).rows[0].data.jours[0]).toMatchObject({
+      autorise: false, motif_requis: true, bulletin_protege: true, raison: 'bulletin_protege',
+    })
+    expect(await codeEchec(() => enregistrerDates([
+      { date: today, revision_attendue: 0, etat: 'repos', horaire: null },
+    ], { motif: 'Correction' }))).toBe('42501')
+    await contexte()
+    const cible = [{ date: today, revision_attendue: 0, etat: 'repos', horaire: null }]
+    expect(await codeEchec(() => enregistrerDates(cible, { motif: 'Correction' }))).toBe('22023')
+    expect((await enregistrerDates(cible, { motif: 'Correction validée', confirmation: true })).rows[0].data.enregistre).toBe(true)
+    expect((await db.query('select bulletin_protege,motif from public.encheck_planning_exception_historique')).rows)
+      .toEqual([{ bulletin_protege: true, motif: 'Correction validée' }])
+  })
+
+  it('respecte le réglage 30 jours, les permissions et le périmètre manager', async () => {
+    const today = await aujourdhui(), trente = decalageDate(today, -30), trenteEtUn = decalageDate(today, -31)
+    await db.query('insert into public.encheck_planning_regles(enterprise_id,delai_jours,revision,modifie_par) values($1,30,1,$2)', [ENT, ADMIN])
+    expect((await preparerDates([trente])).rows[0].data.jours[0]).toMatchObject({ autorise: true, motif_requis: true })
+    expect((await preparerDates([trenteEtUn])).rows[0].data.jours[0]).toMatchObject({ autorise: false, raison: 'hors_limite' })
+    await contexte({ acteur: MANAGER, cible: 'non' })
+    expect(await codeEchec(() => preparerDates([today]))).toBe('42501')
+    await contexte({ custom: 'oui' })
+    expect(await codeEchec(() => preparerDates([today]))).toBe('42501')
+    await contexte({ auth: 'non' })
+    expect(await codeEchec(() => enregistrerDates([
+      { date: today, revision_attendue: 0, etat: 'repos', horaire: null },
+    ]))).toBe('42501')
   })
 
   it('prépare les limites inclusives selon l’horloge et le rôle du serveur', async () => {
@@ -299,13 +513,18 @@ describe('RPC Planning extraites du candidat, sans Auth/RLS réels', () => {
       [debut, 'absent', 0], [today, 'present', 1], [fin, 'absent', 0],
     ])
     expect(resultat.jours[1].exception).toMatchObject({ etat: 'travail', horaire: { debut: '09:00', fin: '17:00', pause: false } })
+    const lire = () => db.query(
+      'select public.encheck_horaire_exception_datee_lire($1,$2,$3::date,$4::date) data', [ENT, EMP, debut, fin],
+    )
     expect(await codeEchec(() => db.query(
       'select public.encheck_horaire_exception_datee_lire($1,$2,$3::date,$4::date)', [ENT, EMP, fin, debut],
     ))).toBe('22023')
+    await contexte({ acteur: MANAGER, cible: 'non' })
+    expect(await codeEchec(lire)).toBe('42501')
+    await contexte({ acteur: MANAGER, cible: 'oui' })
+    expect((await lire()).rows[0].data).toMatchObject({ complet: true, nombre_exceptions: 1 })
     await contexte({ auth: 'non' })
-    expect(await codeEchec(() => db.query(
-      'select public.encheck_horaire_exception_datee_lire($1,$2,$3::date,$4::date)', [ENT, EMP, debut, fin],
-    ))).toBe('42501')
+    expect(await codeEchec(lire)).toBe('42501')
   })
 
   it('limite la lecture de l’historique au rôle et au périmètre serveur', async () => {
@@ -346,9 +565,84 @@ describe('RPC Planning extraites du candidat, sans Auth/RLS réels', () => {
     expect(await codeEchec(() => lireParAdmin(7, 1))).toBe('42501')
   })
 
+  it('refuse toute écriture directe sur les exceptions et le registre de paie protégé', async () => {
+    const sql = migration.replace(/\s+/g, ' ').toLowerCase()
+    expect(sql).toContain('revoke all on public.encheck_horaire_exception_datee from public, anon, authenticated;')
+    expect(sql).toContain('public.encheck_planning_bulletin_periodes from public,anon,authenticated;')
+
+    const droits = await db.query(`
+      select has_table_privilege('authenticated','public.encheck_horaire_exception_datee','insert') as exception_insert,
+        has_table_privilege('authenticated','public.encheck_horaire_exception_datee','update') as exception_update,
+        has_table_privilege('authenticated','public.encheck_horaire_exception_datee','delete') as exception_delete,
+        has_table_privilege('authenticated','public.encheck_planning_bulletin_periodes','insert') as paie_insert
+    `)
+    expect(droits.rows[0]).toEqual({ exception_insert: false, exception_update: false, exception_delete: false, paie_insert: false })
+
+    await db.exec('set local role authenticated')
+    const insert = await erreurEchec(() => db.query(
+      `insert into public.encheck_horaire_exception_datee(enterprise_id,employee_id,date_travail,etat,horaire,revision,modifie_par)
+       values($1,$2,current_date,'repos',null,1,$3)`, [ENT, EMP, ADMIN],
+    ))
+    expect(insert.code).toBe('42501')
+    expect(await codeEchec(() => db.query('update public.encheck_horaire_exception_datee set etat=\'repos\''))).toBe('42501')
+    expect(await codeEchec(() => db.query('delete from public.encheck_horaire_exception_datee'))).toBe('42501')
+    expect(await codeEchec(() => db.query(
+      `insert into public.encheck_planning_bulletin_periodes(enterprise_id,employee_id,period_start,period_end,source_type,source_id)
+       values($1,$2,current_date,current_date,'bulletin','direct')`, [ENT, EMP],
+    ))).toBe('42501')
+    await db.exec('reset role')
+  })
+
+  it('refuse un administrateur actif sans rôle explicite dans les RPC Planning', async () => {
+    await db.exec(`update public.admins set role=null where id='${ADMIN}'`)
+    const future = decalageDate(await aujourdhui(), 1)
+    expect(await codeEchec(() => enregistrer([
+      { date: future, revision_attendue: 0, etat: 'repos', horaire: null },
+    ]))).toBe('42501')
+    expect(await codeEchec(() => db.query(
+      'select public.encheck_horaire_exception_datee_lire($1,$2,$3::date,$4::date)',
+      [ENT, EMP, future, future],
+    ))).toBe('42501')
+    expect(await codeEchec(() => db.query(
+      'select public.encheck_planning_regles_v1_lire($1)', [ENT],
+    ))).toBe('42501')
+    expect(await codeEchec(() => db.query(
+      'select public.encheck_planning_regles_v1_enregistrer($1,30,0)', [ENT],
+    ))).toBe('42501')
+    expect(await codeEchec(() => db.query(
+      'select public.encheck_planning_exception_historique_lire($1,$2,$3::date,$4::date)',
+      [ENT, EMP, future, future],
+    ))).toBe('42501')
+  })
+
+  it('met à jour les fonctions, index et contraintes d’exceptions déjà présents en production', async () => {
+    const sql = migration.replace(/\s+/g, ' ').toLowerCase()
+    expect(sql).toContain('create index if not exists encheck_horaire_exception_datee_lecture_idx')
+    const lire = [...migration.matchAll(/create(?:\s+or\s+replace)?\s+function public\.encheck_horaire_exception_datee_lire\(/gi)]
+    const enregistrer = [...migration.matchAll(/create(?:\s+or\s+replace)?\s+function public\.encheck_horaire_exception_datee_enregistrer\(/gi)]
+    expect(lire).toHaveLength(1)
+    expect(lire[0][0].replace(/\s+/g, ' ').toLowerCase().startsWith('create or replace function')).toBe(true)
+    expect(enregistrer).toHaveLength(1)
+    expect(enregistrer[0][0].replace(/\s+/g, ' ').toLowerCase().startsWith('create or replace function')).toBe(true)
+
+    const index = await db.query("select indexname from pg_indexes where schemaname='public' and tablename='encheck_horaire_exception_datee'")
+    expect(index.rows.map(row => row.indexname)).toContain('encheck_horaire_exception_datee_lecture_idx')
+    const contraintes = await db.query(
+      "select conname,pg_get_constraintdef(oid) definition from pg_constraint where conrelid='public.encheck_horaire_exception_datee'::regclass",
+    )
+    expect(contraintes.rows.map(row => row.conname)).toContain('encheck_horaire_exception_datee_etat_check')
+    expect(contraintes.rows.find(row => row.conname === 'encheck_horaire_exception_datee_etat_check').definition).toContain('entreprise')
+  })
+
+  it('acquiert le verrou paie avant le trigger historique qui archive les bulletins', () => {
+    const verrou = 'encheck_00_planning_paie_verrou_avant_trg'
+    expect(verrou < 'encheck_archiver_bulletin_trg').toBe(true)
+    expect(migration).toContain(`create trigger ${verrou}\n  before insert or update or delete on public.employee_payslips`)
+  })
+
   it('accorde les RPC Planning candidates à authenticated, pas à anon/Public', async () => {
     const { signatures } = extraireAclPlanning()
-    expect(signatures).toHaveLength(7)
+    expect(signatures).toHaveLength(9)
     for (const signature of signatures) {
       const droits = await db.query(
         "select has_function_privilege('anon',$1,'execute') as anon, has_function_privilege('authenticated',$1,'execute') as authentifie",

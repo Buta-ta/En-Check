@@ -5,7 +5,7 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 
-export async function exportAnalyticsToPDF(stats, fileName = 'analytics-landing-page.pdf') {
+export async function exportAnalyticsToPDF(stats) {
   try {
     const doc = new jsPDF({
       orientation: 'portrait',
@@ -269,7 +269,7 @@ function formatCTAName(cta) {
 
 // ─── Export CSV (Excel natif) ──────────────────────────────
 
-export function exportAnalyticsToCSV(stats, fileName = 'analytics-landing-page.csv') {
+export function exportAnalyticsToCSV(stats) {
   try {
     // UTF-8 BOM pour Excel
     let csv = '\ufeff'

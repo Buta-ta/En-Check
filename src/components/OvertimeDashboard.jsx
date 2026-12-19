@@ -1,7 +1,7 @@
 import EmployeeProfilePhoto from './EmployeeProfilePhoto'
 import PageCulturalBand from './PageCulturalBand'
 import { OvertimeLoadingScreen } from './OvertimeExperience'
-import { useState, useRef, useEffect } from 'react'
+import { createElement, useState, useRef, useEffect } from 'react'
 import {
   Clock,
   Users,
@@ -27,27 +27,6 @@ import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
-
-/*  ⚠️ DEUX FORMATS, DEUX USAGES — et les confondre ferait mentir l'écran.
-      `duration` reçoit des SECONDES (la table journalière en produit).
-      `heuresEtMinutes` reçoit des HEURES décimales (le constat hebdomadaire
-      en rend : 12,467 h). Passer 12,467 à `duration` afficherait « 12sec ». */
-const heuresEtMinutes = (heures) => {
-  const total = Math.round((Number(heures) || 0) * 60)
-  if (total <= 0) return '0 h'
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
-}
-
-/*  Un lundi `AAAA-MM-JJ` est une ÉTIQUETTE de calendrier, pas un instant :
-      `new Date('2026-12-07')` la lit en UTC, et l'afficher dans le fuseau du
-      navigateur peut reculer d'un jour. On formate donc en UTC, en clair. */
-const formaterDateCourte = (iso) => {
-  if (typeof iso !== 'string' || iso.length < 10) return '—'
-  const [annee, mois, jour] = iso.slice(0, 10).split('-')
-  return `${jour}/${mois}/${annee}`
-}
 
 /*  Le tiroir ne connaît plus le thème : il ne PEUT pas le connaître. Sa feuille
     est la feuille de la page, qui lit les jetons de la maison, et `[data-theme]`
@@ -412,7 +391,7 @@ export default function OvertimeDashboard({
             ].map(([Icon, label, value]) => (
               <article key={label}>
                 <span className="ot-coin">
-                  <Icon size={25} />
+                  {createElement(Icon, { size: 25 })}
                 </span>
                 <div>
                   <p>{label}</p>

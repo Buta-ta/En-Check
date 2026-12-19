@@ -471,7 +471,7 @@ function SelecteurMois({ mois, annee, dateCourante, onChoisir }) {
 
    En vue du jour — une seule journée chargée — le rail montre la semaine qui
    contient le jour choisi, pour situer le jour dans la période. */
-function RailDesJours({ dates, retards, selectedDate, onSelect, mode, onSauter }) {
+function RailDesJours({ dates, retards, selectedDate, onSelect, onSauter }) {
   const liste = useRef(null)
   const jours = useMemo(() => {
     if (dates && dates.length > 1) return dates

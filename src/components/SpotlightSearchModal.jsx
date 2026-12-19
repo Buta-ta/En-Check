@@ -1,6 +1,6 @@
 // src/components/SpotlightSearchModal.jsx
 
-import { useState, useEffect, useRef } from 'react'
+import {  useEffect, useRef } from 'react'
 import { X, Sparkles } from 'lucide-react'
 import EnCheckBrandMark from './EnCheckBrandMark'
 import { useNavigate } from 'react-router-dom'

@@ -11,7 +11,7 @@
  *    3. AUCUN CARACTÈRE QUE LA POLICE NE SAIT PAS DESSINER (WinAnsi).
  */
 
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ecrireOrganigrammePdf, nomFichierOrganigramme } from '../organigrammePdf'
 
 const fauxCtor = (recu) => {

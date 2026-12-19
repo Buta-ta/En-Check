@@ -9,7 +9,7 @@ import { PRIORITY_STYLES } from '../utils/animationConfig'
 
 const AnimatedTabButton = ({ 
   tabState, 
-  icon: Icon, 
+  icon: Icon,
   label, 
   path, 
   onClick,
@@ -109,7 +109,7 @@ const AnimatedTabButton = ({
     setTimeout(() => {
       isClickingRef.current = false
     }, 300)
-  }, [hasValidTabState, tabState?.tabKey, onClick, path, navigate])
+  }, [hasValidTabState, tabState, onClick, path, navigate])
 
   // ═══ RENDU BOUTON NORMAL (non animé) ═══
   if (!hasValidTabState || !isAnimating || tabState.viewed) {

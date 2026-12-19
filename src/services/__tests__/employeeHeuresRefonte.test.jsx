@@ -52,8 +52,11 @@ vi.mock('../../services/holidayService', async importOriginal => {
     buildHolidayMap: holidays => original.buildHolidayMap(holidays),
   } }
 })
-let host, root, path
-function Observer() { path=useLocation().pathname; return null }
+let host, root
+function Observer() {
+  return <span data-testid="location-observer" data-path={useLocation().pathname} hidden />
+}
+const currentPath = () => host.querySelector('[data-testid="location-observer"]')?.dataset.path
 async function render() { await act(async () => root.render(<ThemeProvider><MemoryRouter initialEntries={['/employee/heures']}><Observer /><EmployeeHeures /></MemoryRouter></ThemeProvider>)) }
 const click = async selector => act(async () => host.querySelector(selector).click())
 const at = (day, time, type) => ({ check_time:`2026-11-${day}T${time}:00.000Z`, check_type:type })
@@ -123,6 +126,6 @@ describe('Heures supplémentaires — portail employé', () => {
   it('masque la section de pauses indisponibles et protège la route', async () => {
     mock.rpcError = new Error('pauses indisponibles'); await render(); expect(host.querySelector('.eh-pauses')).toBeNull(); expect(host.textContent).toContain('14h00')
     mock.employee.features.heures_supplementaires=false
-    await act(async () => root.unmount()); root=createRoot(host); await render(); expect(path).toBe('/employee/dashboard')
+    await act(async () => root.unmount()); root=createRoot(host); await render(); expect(currentPath()).toBe('/employee/dashboard')
   })
 })

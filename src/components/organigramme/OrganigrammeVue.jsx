@@ -222,7 +222,7 @@ export default function OrganigrammeVue({
   const [personneGlissee, setPersonneGlissee] = useState(personneVide)
   const [etat, setEtat] = useState('saved')
   const [erreur, setErreur] = useState('')
-  const [ficheCible, setFicheCible] = useState('')
+  const [, setFicheCible] = useState('')
   const [donnees, setDonnees] = useState(null)
   const [chargement, setChargement] = useState(Boolean(enterpriseId))
   const [lectureImpossible, setLectureImpossible] = useState(false)

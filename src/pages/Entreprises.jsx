@@ -185,7 +185,6 @@ export default function Entreprises() {
   //  Décision du fondateur du 24/10/2026 : option B.
   const [couture, setCouture] = useState(null)
   const [choixModele, setChoixModele] = useState(null)
-  const [modeleEnCours, setModeleEnCours] = useState(false)
   const [formData, setFormData] = useState({ ...VIDE })
   const [logoPreview, setLogoPreview] = useState(null)
   const [logoFile, setLogoFile] = useState(null)

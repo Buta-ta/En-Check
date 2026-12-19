@@ -43,11 +43,7 @@ function toMinutesFromSeconds(seconds) {
   return round((Number(seconds || 0) / 60), 2)
 }
 
-function severityFromRatio(ratio) {
-  if (ratio >= 1.4) return 'critical'
-  if (ratio >= 1.1) return 'warning'
-  return 'info'
-}
+
 
 function workloadSeverity(hours) {
   if (hours >= 8) return 'critical'
@@ -313,7 +309,6 @@ export async function getEmployeeWorkloadPredictions(enterpriseId) {
   try {
     const base = await loadPredictionBaseData(enterpriseId)
 
-    const employeeMap = new Map(base.employees.map(emp => [emp.id, emp]))
     const historicalTasks = base.tasks.filter(t =>
       t.assigned_employee_id &&
       COMPLETED_TASK_STATUSES.includes(t.status) &&

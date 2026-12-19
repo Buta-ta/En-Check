@@ -563,7 +563,7 @@ export const calculatePayrollTriggers = async (enterpriseId) => {
 
       if (error) throw error
       payrollRuns = data || []
-    } catch (err) {
+    } catch {
       console.warn('⚠️ Table payroll_runs inexistante ou inaccessible')
       return {
         missing_slips: 0,
@@ -621,7 +621,7 @@ export const calculatePayrollTriggers = async (enterpriseId) => {
 /**
  * Calcule les déclencheurs pour l'onglet PLANNING
  */
-export const calculatePlanningTriggers = async (enterpriseId, lastCheck) => {
+export const calculatePlanningTriggers = async (enterpriseId) => {
   try {
     // Employés sans horaire (count)
     const { count: withoutSchedule } = await supabase
@@ -662,7 +662,7 @@ export const calculatePlanningTriggers = async (enterpriseId, lastCheck) => {
         scheduleRequestsData = requests || []
         scheduleRequests = scheduleRequestsData.length
       }
-    } catch (e) {
+    } catch {
       console.warn('⚠️ Table schedule_change_requests inexistante')
     }
 

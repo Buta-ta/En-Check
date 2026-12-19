@@ -32,19 +32,6 @@ const avril = {
   },
 }
 
-/** Avril 2026 — la version corrigée : les 5 tranches béninoises. */
-const avrilCorrige = {
-  ...avril,
-  details: {
-    taxation: {
-      config: {
-        countryCode: 'BEN',
-        taxBrackets: [1, 2, 3, 4, 5].map((o) => ({ bracket_order: o })),
-      },
-    },
-  },
-}
-
 /** Octobre 2026 — BIYOKILA, calculé au Bénin, 5 tranches. */
 const octobre = {
   status: 'sent',
