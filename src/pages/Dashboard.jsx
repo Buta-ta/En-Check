@@ -1045,7 +1045,32 @@ export default function Dashboard() {
     navigate('/login')
   }
 
-  const handleEnterpriseSwitch = () => window.location.reload()
+  const handleEnterpriseSwitch = (entreprise) => {
+    // Le sélecteur transmet le choix, mais l’ancien handler l’ignorait et
+    // rechargeait la session inchangée : Dashboard reprenait donc l’entreprise
+    // précédente. Persister d’abord le choix permet à `loadData` de charger la
+    // bonne entreprise après le rechargement.
+    if (!admin) return
+    const entrepriseChoisie = entreprise || null
+    const adminMisAJour = {
+      ...admin,
+      selectedEnterprise: entrepriseChoisie,
+      enterprise_id: entrepriseChoisie?.id || null,
+      isMultiEntreprise: entreprises.length > 1,
+    }
+    localStorage.setItem('admin', JSON.stringify(adminMisAJour))
+    if (admin.id) {
+      const cleEntreprise = `last_enterprise_id_${admin.id}`
+      if (entrepriseChoisie?.id) {
+        localStorage.setItem(cleEntreprise, entrepriseChoisie.id)
+        localStorage.setItem('last_enterprise_id', entrepriseChoisie.id)
+      } else {
+        localStorage.removeItem(cleEntreprise)
+        localStorage.removeItem('last_enterprise_id')
+      }
+    }
+    window.location.reload()
+  }
 
   const isSuperAdmin = admin?.role === 'super_admin'
   const isMultiEntreprise = admin?.isMultiEntreprise || (admin?.entreprises?.length > 1)
