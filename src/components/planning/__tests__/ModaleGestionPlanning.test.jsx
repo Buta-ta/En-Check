@@ -6,7 +6,7 @@ import ModaleGestionPlanning from '../ModaleGestionPlanning'
 
 let root, node, fermer, continuer
 const option = scope => node.querySelector(`[data-scope="${scope}"]`)
-const boutonContinuer = () => [...node.querySelectorAll('button')].find(button => button.textContent.trim() === 'Continuer')
+const boutonOuvrir = () => [...node.querySelectorAll('button')].find(button => button.textContent.trim() === 'Ouvrir')
 async function monter(props = {}) {
   await act(async () => root.render(
     <ModaleGestionPlanning onClose={fermer} onContinue={continuer} {...props} />
@@ -28,82 +28,74 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-it('préselectionne « Cette date » depuis une case et transmet sa portée après confirmation', async () => {
+it('ouvre le planning habituel du collaborateur déjà transmis par la ligne', async () => {
   await monter({
-    initialScope: 'date',
-    contexte: { employeeId: 'emp-1', employeeName: 'Ada Test', date: '2026-11-24' },
+    initialScope: 'collaborateur',
+    contexte: { employeeId: 'emp-1', employeeName: 'Ada Test', enterpriseId: 'ent-1' },
   })
 
   expect(node.querySelector('[role="dialog"]').textContent).toContain('Gérer le planning')
-  expect(node.querySelector('[role="dialog"]').textContent).toContain('Exception pour mar. 24 nov.')
-  expect(option('date').getAttribute('aria-checked')).toBe('true')
-  expect(node.textContent).toContain('Portée : cette date uniquement')
-  expect(boutonContinuer().disabled).toBe(false)
+  expect(option('collaborateur').getAttribute('aria-checked')).toBe('true')
+  expect(node.textContent).toContain('Collaborateur déjà sélectionné : Ada Test')
+  expect(node.textContent).not.toContain('ouvrez cette fenêtre depuis la ligne')
+  expect(boutonOuvrir().disabled).toBe(false)
 
-  await act(async () => boutonContinuer().click())
-  expect(continuer).toHaveBeenCalledWith('date')
+  await act(async () => boutonOuvrir().click())
+  expect(continuer).toHaveBeenCalledWith('collaborateur', { employeeId: 'emp-1' })
 })
 
-it('n’autorise pas une date seule sans contexte collaborateur/date et indique comment l’ouvrir', async () => {
-  await monter({ initialScope: 'date' })
-
-  expect(node.textContent).toContain('ouvrez cette fenêtre depuis une case de collaborateur')
-  expect(boutonContinuer().disabled).toBe(true)
-  await act(async () => option('regles').click())
-  expect(boutonContinuer().disabled).toBe(false)
-  await act(async () => boutonContinuer().click())
-  expect(continuer).toHaveBeenCalledWith('regles')
-})
-
-it('refuse une date mal formée même si un collaborateur est sélectionné', async () => {
+it('permet de choisir directement un collaborateur depuis le hub, sans demander de rouvrir la ligne', async () => {
   await monter({
-    initialScope: 'date',
-    contexte: { employeeId: 'emp-1', employeeName: 'Ada Test', date: '2026-02-31' },
+    initialScope: 'collaborateur',
+    employes: [{ id: 'emp-2', first_name: 'Noa', last_name: 'Test' }],
   })
 
-  expect(node.textContent).toContain('La date de cette case est illisible')
-  expect(boutonContinuer().disabled).toBe(true)
+  expect(node.textContent).toContain('Sélectionnez un collaborateur')
+  expect(node.querySelector('#gestion-planning-employe').value).toBe('')
+  expect(boutonOuvrir().disabled).toBe(true)
+  await act(async () => {
+    node.querySelector('#gestion-planning-employe').value = 'emp-2'
+    node.querySelector('#gestion-planning-employe').dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(boutonOuvrir().disabled).toBe(false)
+  await act(async () => boutonOuvrir().click())
+  expect(continuer).toHaveBeenCalledWith('collaborateur', { employeeId: 'emp-2' })
 })
 
-it('verrouille le planning général sans entreprise, mais laisse accessibles les modèles', async () => {
-  await monter({ initialScope: 'entreprise', entrepriseDisponible: false })
+it('ne sélectionne aucune destination par défaut et exige une entreprise pour ses réglages', async () => {
+  await monter({ entrepriseDisponible: false })
 
+  expect(node.textContent).toContain('Choisissez une destination')
+  expect(boutonOuvrir().disabled).toBe(true)
+  await act(async () => option('semaine-entreprise').click())
   expect(node.textContent).toContain('Sélectionnez une entreprise dans la barre latérale')
-  expect(boutonContinuer().disabled).toBe(true)
+  expect(boutonOuvrir().disabled).toBe(true)
   await act(async () => option('modeles').click())
-  expect(node.textContent).toContain('Modèles à appliquer, sans changer le planning général')
-  expect(boutonContinuer().disabled).toBe(false)
-  await act(async () => boutonContinuer().click())
-  expect(continuer).toHaveBeenCalledWith('modeles')
+  expect(boutonOuvrir().disabled).toBe(false)
+  await act(async () => boutonOuvrir().click())
+  expect(continuer).toHaveBeenCalledWith('modeles', {})
 })
 
-it('exige une entreprise pour créer un horaire entreprise, sans bloquer le dock de modèles génériques', async () => {
-  await monter({
-    initialScope: 'modeles',
-    entrepriseDisponible: false,
-    modelesNecessitentEntreprise: true,
-  })
-
-  expect(node.textContent).toContain('Sélectionnez une entreprise dans la barre latérale avant de créer un modèle')
-  expect(boutonContinuer().disabled).toBe(true)
+it('route semaine type, planning général, règles et création des modèles vers leur portée exacte', async () => {
+  await monter({ entrepriseDisponible: true })
+  for (const scope of ['semaine-entreprise', 'entreprise', 'regles', 'horaire-entreprise', 'modele-personnalise']) {
+    await act(async () => option(scope).click())
+    await act(async () => boutonOuvrir().click())
+    expect(continuer).toHaveBeenLastCalledWith(scope, {})
+  }
 })
 
-it('empêche d’ouvrir une exception datée protégée par un congé ou un jour férié', async () => {
-  await monter({
-    initialScope: 'date',
-    contexte: { employeeId: 'emp-1', employeeName: 'Ada Test', date: '2026-11-24', dateInterdite: true },
-  })
-
-  expect(node.textContent).toContain('protégée par un jour férié, un congé ou une absence')
-  expect(boutonContinuer().disabled).toBe(true)
-  await act(async () => option('collaborateur').click())
-  expect(boutonContinuer().disabled).toBe(false)
-  await act(async () => boutonContinuer().click())
-  expect(continuer).toHaveBeenCalledWith('collaborateur')
+it('n’affiche la semaine versionnée que lorsqu’elle est disponible', async () => {
+  await monter({ semaineVersionneeDisponible: false })
+  expect(option('semaine-versionnee')).toBeNull()
+  await monter({ semaineVersionneeDisponible: true, entrepriseDisponible: true })
+  expect(option('semaine-versionnee')).not.toBeNull()
+  await act(async () => option('semaine-versionnee').click())
+  expect(boutonOuvrir().disabled).toBe(false)
 })
 
-it('ferme par Annuler ou Échap sans choisir de portée', async () => {
-  await monter({ initialScope: 'regles' })
+it('ferme par Annuler ou Échap sans ouvrir une destination', async () => {
+  await monter()
   const annuler = [...node.querySelectorAll('button')].find(button => button.textContent.trim() === 'Annuler')
   await act(async () => annuler.click())
   expect(fermer).toHaveBeenCalledOnce()

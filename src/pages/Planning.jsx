@@ -2,6 +2,7 @@ import { rejoindreListeMessager } from '../utils/messageMessager'
 import { ModaleHoraireCollaborateur, ModaleModelePlanning } from "../components/planning/ModalesPlanning";
 import ModaleSemaineEntreprise from "../components/planning/ModaleSemaineEntreprise";
 import ModaleExceptionDatee from "../components/planning/ModaleExceptionDatee";
+import ModaleDatesMultiples from "../components/planning/ModaleDatesMultiples";
 import ModaleReglesPlanning from "../components/planning/ModaleReglesPlanning";
 import ModaleGestionPlanning from "../components/planning/ModaleGestionPlanning";
 import PlanningVisibilityControls from '../components/PlanningVisibilityControls';
@@ -490,9 +491,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [showModal, setShowModal] = useState(false);
   const [semaineEntrepriseCible, setSemaineEntrepriseCible] = useState(null);
   const [exceptionDateeCible, setExceptionDateeCible] = useState(null);
+  const [datesMultiplesCible, setDatesMultiplesCible] = useState(null);
   const [reglesPlanningOuvertes, setReglesPlanningOuvertes] = useState(false);
   const [gestionPlanningOuverte, setGestionPlanningOuverte] = useState(false);
-  const [porteeGestionPlanningInitiale, setPorteeGestionPlanningInitiale] = useState('regles');
+  const [porteeGestionPlanningInitiale, setPorteeGestionPlanningInitiale] = useState(null);
   const [contexteGestionPlanning, setContexteGestionPlanning] = useState(null);
   const [intentionGestionPlanning, setIntentionGestionPlanning] = useState(null);
   const [publicationInterrompue, setPublicationInterrompue] = useState(null);
@@ -3241,14 +3243,55 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     else setCaseVide({ emp, dayItem });
   };
 
-  const ouvrirGestionPlanning = ({ scope = 'regles', contexte = null, intention = null } = {}) => {
+  const ouvrirGestionPlanning = ({ scope = null, contexte = null, intention = null } = {}) => {
     setContexteGestionPlanning(contexte);
     setPorteeGestionPlanningInitiale(scope);
     setIntentionGestionPlanning(intention);
     setGestionPlanningOuverte(true);
   };
 
-  const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false } = {}) => {
+  const convertirShiftEnFormulaire = (shift) => shift?.isRest
+    ? { etat: 'repos' }
+    : shift?.start_time && shift?.end_time && /^([01]\d|2[0-3]):[0-5]\d/.test(shift.start_time) && /^([01]\d|2[0-3]):[0-5]\d/.test(shift.end_time)
+      ? { etat: 'travail', debut: shift.start_time.slice(0, 5), fin: shift.end_time.slice(0, 5), pause: shift.has_break === true, pause_debut: shift.has_break ? shift.break_start?.slice(0, 5) || '' : '', pause_fin: shift.has_break ? shift.break_end?.slice(0, 5) || '' : '' }
+      : null;
+
+  const ouvrirEditeurDateeDirect = (emp, dayItem, currentShift, exceptionLue) => {
+    if (!emp.enterprise_id) {
+      toast.error('Le collaborateur ne possède pas d’entreprise associée.');
+      return;
+    }
+    if (currentShift?.isHoliday || currentShift?.isAbsence || currentShift?.isLeave) {
+      toast.error('Cette date est protégée par un jour férié, un congé ou une absence.');
+      return;
+    }
+    const revisionAttendue = currentShift?.isSharedException ? exceptionLue?.revision : undefined;
+    if (currentShift?.isSharedException && !Number.isInteger(revisionAttendue)) {
+      toast.error('Cette exception ne peut pas être identifiée.');
+      return;
+    }
+    setExceptionDateeCible({
+      employe: emp,
+      date: dayItem.dateStr,
+      fuseau: entreprises.find(entreprise => entreprise.id === emp.enterprise_id)?.timezone,
+      initial: convertirShiftEnFormulaire(currentShift),
+      horaireApplique: currentShift ? {
+        name: currentShift.name,
+        source: currentShift.source,
+        isRest: currentShift.isRest === true,
+        isSharedException: currentShift.isSharedException === true,
+        start_time: currentShift.start_time,
+        end_time: currentShift.end_time,
+        has_break: currentShift.has_break === true,
+        break_start: currentShift.break_start,
+        break_end: currentShift.break_end,
+      } : null,
+      ...(revisionAttendue === undefined ? {} : { revisionAttendue }),
+      ...obtenirTeintesCase(emp.id, dayItem.dateStr, dayItem.dayNum),
+    });
+  };
+
+  const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false, origine = null, forceCustomHours = false } = {}) => {
     // Re-résoudre depuis la lecture stricte la plus récente : un placeholder
     // dessiné pendant le chargement ne doit pas rester bloquant après un succès.
     if (!semaineVersionneeInterne && dayItem && exceptionsHoraires.statut === 'disponible') {
@@ -3280,41 +3323,27 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       setSemaineVersionneeCible({ employeeId: emp.id, enterpriseId: emp.enterprise_id });
       return;
     }
+    if (dayItem) {
+      ouvrirEditeurDateeDirect(emp, dayItem, currentShift, exceptionLue);
+      return;
+    }
     if (!bypassHub) {
       const contexte = {
         employeeId: emp.id,
         employeeName: [emp.first_name, emp.last_name].filter(Boolean).join(' '),
         enterpriseId: emp.enterprise_id,
-        ...(dayItem ? {
-          date: dayItem.dateStr,
-          dayNum: dayItem.dayNum,
-          dateInterdite: Boolean(currentShift?.isHoliday || currentShift?.isAbsence || currentShift?.isLeave),
-          initial: currentShift?.isRest
-            ? { etat: 'repos' }
-            : currentShift?.start_time && currentShift?.end_time && /^([01]\d|2[0-3]):[0-5]\d/.test(currentShift.start_time) && /^([01]\d|2[0-3]):[0-5]\d/.test(currentShift.end_time)
-              ? { etat: 'travail', debut: currentShift.start_time.slice(0, 5), fin: currentShift.end_time.slice(0, 5), pause: currentShift.has_break === true, pause_debut: currentShift.has_break ? currentShift.break_start?.slice(0, 5) || '' : '', pause_fin: currentShift.has_break ? currentShift.break_end?.slice(0, 5) || '' : '' }
-              : null,
-          ...(currentShift?.isSharedException ? { revisionAttendue: exceptionLue.revision } : {}),
-        } : {}),
       };
-      ouvrirGestionPlanning({ scope: dayItem ? 'date' : 'collaborateur', contexte });
+      ouvrirGestionPlanning({ scope: 'collaborateur', contexte });
       return;
     }
-    setCellEditContext(
-      dayItem
-        ? {
-            empId: emp.id,
-            dateStr: dayItem.dateStr,
-            dayNum: dayItem.dayNum,
-            shiftName: currentShift?.name,
-            exceptionInterdite: !!(currentShift?.isHoliday || currentShift?.isAbsence || currentShift?.isLeave || currentShift?.isScheduleUnavailable),
-            exceptionInitial: currentShift?.isRest
-              ? { etat: 'repos' }
-              : currentShift?.start_time && currentShift?.end_time && /^([01]\d|2[0-3]):[0-5]\d/.test(currentShift.start_time) && /^([01]\d|2[0-3]):[0-5]\d/.test(currentShift.end_time)
-                ? { etat: 'travail', debut: currentShift.start_time.slice(0, 5), fin: currentShift.end_time.slice(0, 5), pause: currentShift.has_break === true, pause_debut: currentShift.has_break ? currentShift.break_start?.slice(0, 5) || '' : '', pause_fin: currentShift.has_break ? currentShift.break_end?.slice(0, 5) || '' : '' }
-                : null,
-          }
-        : null
+    setCellEditContext(origine
+      ? {
+          empId: emp.id,
+          originDate: origine.date,
+          originDayNum: origine.dayNum,
+          shiftName: currentShift?.name,
+        }
+      : null
     );
     // La fenêtre doit montrer la teinte EN PLACE, pas repartir de zéro : sans cette
     // relecture, un enregistrement effaçait la couleur choisie la fois précédente.
@@ -3322,6 +3351,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     // (base jour par jour) avant ce que la LIGNE a choisi. Sinon, peindre un mardi
     // ferait croire au fondateur que le choix du lundi a disparu.
     const existingES = employeeSchedules.find((es) => es.employee_id === emp.id);
+    const joursInitiaux = [...new Set([1, 2, 3, 4, 5, ...(origine?.dayNum ? [origine.dayNum] : [])])].sort();
+    const joursRecurrents = existingES?.custom_work_days || joursInitiaux;
+    const joursPersonnalises = forceCustomHours && origine?.dayNum
+      ? [...new Set([...joursRecurrents, origine.dayNum])].sort()
+      : joursRecurrents;
     const teinteDeja = dayItem
       ? existingES?.custom_day_colors?.[dayItem.dateStr]
       : undefined;
@@ -3336,7 +3370,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       setEmployeeScheduleForm({
         employee_id: emp.id,
         schedule_id: existingES.schedule_id || "",
-        use_custom_hours: existingES.use_custom_hours || Boolean(currentShift),
+        use_custom_hours: forceCustomHours || existingES.use_custom_hours === true || (!existingES.schedule_id && Boolean(currentShift)),
         custom_start_time:
           currentShift?.start_time?.slice(0, 5) ||
           existingES.custom_start_time?.slice(0, 5) ||
@@ -3354,7 +3388,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           existingES.custom_break_end?.slice(0, 5) ||
           "13:00",
         custom_has_break: currentShift?.has_break ?? existingES.custom_has_break ?? true,
-        custom_work_days: existingES.custom_work_days || [1, 2, 3, 4, 5],
+        custom_work_days: joursPersonnalises,
         custom_color: teinteEnCours,
       });
     } else {
@@ -3368,11 +3402,53 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         custom_break_start: currentShift?.break_start?.slice(0, 5) || "12:00",
         custom_break_end: currentShift?.break_end?.slice(0, 5) || "13:00",
         custom_has_break: currentShift?.has_break ?? true,
-        custom_work_days: dayItem ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5],
+        custom_work_days: joursInitiaux,
         custom_color: teinteEnCours,
       });
     }
     setShowEmployeeScheduleModal(true);
+  };
+
+  const jourSemaineDepuisIso = (date) => {
+    const d = new Date(`${date}T00:00:00Z`);
+    const jour = d.getUTCDay();
+    return Number.isFinite(d.getTime()) ? (jour || 7) : null;
+  };
+
+  const ouvrirDatesMultiplesDepuisException = ({ form, date, employe, horaireApplique }) => {
+    if (!employe?.enterprise_id || !date) return;
+    setExceptionDateeCible(null);
+    setDatesMultiplesCible({
+      employe,
+      date,
+      fuseau: entreprises.find(entreprise => entreprise.id === employe.enterprise_id)?.timezone,
+      initial: form,
+      horaireApplique,
+    });
+  };
+
+  const ouvrirHoraireRecurrentDepuisException = ({ form, date, employe, horaireApplique }) => {
+    if (!employe?.enterprise_id || !date) return;
+    const shiftFormulaire = form?.etat === 'travail'
+      ? {
+          name: horaireApplique?.name || 'Horaire personnalisé',
+          start_time: form.debut,
+          end_time: form.fin,
+          has_break: form.pause === true,
+          break_start: form.pause ? form.pause_debut : null,
+          break_end: form.pause ? form.pause_fin : null,
+          variant: 'standard',
+          source: 'custom',
+        }
+      : horaireApplique?.isRest
+        ? null
+        : horaireApplique;
+    setExceptionDateeCible(null);
+    openCellEditorModal(employe, null, shiftFormulaire, {
+      bypassHub: true,
+      forceCustomHours: form?.etat === 'travail',
+      origine: { date, dayNum: jourSemaineDepuisIso(date) },
+    });
   };
 
   const ouvrirExceptionDateeDepuisEditeur = () => {
@@ -3383,17 +3459,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       return;
     }
     setShowEmployeeScheduleModal(false);
-    ouvrirGestionPlanning({
-      scope: 'date',
-      contexte: {
-        employeeId: employe.id,
-        employeeName: [employe.first_name, employe.last_name].filter(Boolean).join(' '),
-        enterpriseId: employe.enterprise_id,
-        date: contexte.dateStr,
-        dayNum: contexte.dayNum,
-        initial: contexte.exceptionInitial,
-      },
-    });
+    const dayItem = { dateStr: contexte.dateStr, dayNum: contexte.dayNum };
+    const exceptionLue = exceptionsHoraires.parEmploye?.[employe.id]?.jours?.[contexte.dateStr];
+    const shift = resolveCellShift(employe, dayItem);
+    ouvrirEditeurDateeDirect(employe, dayItem, shift, exceptionLue);
   };
 
   const handleSaveEmployeeSchedule = async () => {
@@ -3913,7 +3982,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     setIntentionGestionPlanning(null);
   };
 
-  const continuerGestionPlanning = (scope) => {
+  const continuerGestionPlanning = (scope, selection = {}) => {
     const contexte = contexteGestionPlanning;
     const intention = intentionGestionPlanning;
     fermerGestionPlanning();
@@ -3940,13 +4009,48 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     }
 
     if (scope === 'collaborateur') {
-      if (!contexte?.employeeId) return;
-      const employe = employees.find((personne) => personne.id === contexte.employeeId);
+      const employeeId = contexte?.employeeId || selection?.employeeId;
+      if (!employeeId) return;
+      const employe = employees.find((personne) => personne.id === employeeId);
       if (!employe) {
         toast.error('Le collaborateur n’est plus disponible dans le Planning.');
         return;
       }
       openCellEditorModal(employe, null, null, { bypassHub: true });
+      return;
+    }
+
+    if (scope === 'semaine-entreprise') {
+      const cible = entreprisePourGestionPlanning;
+      if (!cible) {
+        toast.error('Sélectionnez une entreprise dans la barre latérale.');
+        return;
+      }
+      setSemaineEntrepriseCible(cible);
+      return;
+    }
+
+    if (scope === 'semaine-versionnee') {
+      const enterpriseId = entreprisePourGestionPlanning?.id;
+      if (!semaineVersionneeInterne || !enterpriseId) {
+        toast.error('La semaine versionnée n’est pas disponible pour cette entreprise.');
+        return;
+      }
+      setSemaineVersionneeCible({ enterpriseId, employeeId: null });
+      return;
+    }
+
+    if (scope === 'horaire-entreprise') {
+      if (!entreprisePourGestionPlanning) {
+        toast.error('Sélectionnez une entreprise dans la barre latérale pour créer un horaire entreprise.');
+        return;
+      }
+      handleAdd({ enterpriseId: entreprisePourGestionPlanning.id, isDefault: false });
+      return;
+    }
+
+    if (scope === 'modele-personnalise') {
+      openNewModelModal();
       return;
     }
 
@@ -4041,7 +4145,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         }} />
         <PageCulturalBand pathname="/planning" placement="cadre" />
         <header className="sk-topbar">
-          <button type="button" className="sk-planning-reglages" aria-label="Gérer le planning" aria-haspopup="dialog" title="Gérer le planning" onClick={() => ouvrirGestionPlanning({ scope: 'regles' })}><Settings size={18} /></button>
+          <button type="button" className="sk-planning-reglages" aria-label="Réglages du planning" aria-haspopup="dialog" title="Règles de modification" onClick={() => setReglesPlanningOuvertes(true)}><Settings size={18} /></button>
           <div className="sk-topbar-inner">
             {/* Gauche : la flèche retour et le titre, posés sur le papier, jamais sur la toile */}
             <div className="sk-topbar-left">
@@ -4247,40 +4351,16 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                 <Users size={13} />
                 Gérer les équipes
               </button>
-              {semaineVersionneeInterne && (entrepriseActive?.id || (admin?.role !== 'super_admin' && admin?.enterprise_id)) && <button
-                type="button"
-                className="sk-dock-add-btn"
-                onClick={() => setSemaineVersionneeCible({ enterpriseId: entrepriseActive?.id || admin.enterprise_id, employeeId: null })}
-              >Semaine générale</button>}
               <button
                 type="button"
                 className="sk-dock-add-btn"
-                onClick={() => {
-                  const cible = entrepriseActive || (admin?.role !== "super_admin" ? entreprises.find((e) => e.id === admin?.enterprise_id) : null);
-                  if (!cible) { toast.error("Sélectionnez une entreprise dans le menu latéral."); return; }
-                  setSemaineEntrepriseCible(cible);
-                }}
-                title="Configurer la semaine type de l’entreprise, sans l’appliquer aux employés"
+                aria-label="Gérer le planning"
+                aria-haspopup="dialog"
+                onClick={() => ouvrirGestionPlanning()}
+                title="Accéder aux réglages, horaires, modèles et semaines du planning"
               >
-                <CalendarDays size={13} /> Semaine type entreprise
-              </button>
-              <button
-                type="button"
-                className="sk-dock-add-btn"
-                onClick={() => ouvrirGestionPlanning({ scope: 'modeles', intention: 'horaire-entreprise' })}
-                title="Créer un modèle d'horaires entreprise (work_schedules)"
-              >
-                <Briefcase size={13} />
-                Horaires entreprise
-              </button>
-              <button
-                type="button"
-                className="sk-dock-add-btn"
-                onClick={() => ouvrirGestionPlanning({ scope: 'modeles', intention: 'modele-personnalise' })}
-                title="Créer votre propre modèle En-Check (horaire, pause, congé, repos)"
-              >
-                <Plus size={13} />
-                Nouveau modèle
+                <CalendarDays size={13} />
+                Gérer le planning
               </button>
             </div>
 
@@ -6515,11 +6595,12 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       </div>}
 
       {gestionPlanningOuverte && <ModaleGestionPlanning
-        key={`${porteeGestionPlanningInitiale}:${contexteGestionPlanning?.employeeId || ''}:${contexteGestionPlanning?.date || ''}:${intentionGestionPlanning || ''}`}
+        key={`${porteeGestionPlanningInitiale || 'aucune'}:${contexteGestionPlanning?.employeeId || ''}:${intentionGestionPlanning || ''}`}
         initialScope={porteeGestionPlanningInitiale}
         contexte={contexteGestionPlanning}
+        employes={filteredEmployees}
         entrepriseDisponible={Boolean(entreprisePourGestionPlanning?.id)}
-        modelesNecessitentEntreprise={intentionGestionPlanning === 'horaire-entreprise'}
+        semaineVersionneeDisponible={Boolean(semaineVersionneeInterne && entreprisePourGestionPlanning?.id)}
         onClose={fermerGestionPlanning}
         onContinue={continuerGestionPlanning}
       />}
@@ -6535,11 +6616,20 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
       {reglesPlanningOuvertes && <ModaleReglesPlanning key={entrepriseActive?.id || admin?.enterprise_id || "aucune"} client={supabase} entreprise={entrepriseActive || (admin?.role !== 'super_admin' ? entreprises.find(e => e.id === admin?.enterprise_id) : null)} onClose={() => setReglesPlanningOuvertes(false)} />}
 
+      {datesMultiplesCible && <ModaleDatesMultiples
+        key={`${datesMultiplesCible.employe.id}:${datesMultiplesCible.date}`}
+        client={supabase} {...datesMultiplesCible}
+        onClose={() => setDatesMultiplesCible(null)}
+        onActualiser={() => setRevisionExceptionsHoraires(r => r + 1)}
+      />}
+
       {exceptionDateeCible && <ModaleExceptionDatee
         key={`${exceptionDateeCible.employe.id}:${exceptionDateeCible.date}`}
         client={supabase} {...exceptionDateeCible}
         palette={ENCHECK_COLOR_PALETTE}
         onEnregistrerCouleur={enregistrerCouleurExceptionDatee}
+        onPlusieursDates={ouvrirDatesMultiplesDepuisException}
+        onHoraireRecurrent={ouvrirHoraireRecurrentDepuisException}
         onClose={() => setExceptionDateeCible(null)}
         onActualiser={() => setRevisionExceptionsHoraires(r => r + 1)}
       />}
