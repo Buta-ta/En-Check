@@ -169,7 +169,7 @@ function rendreAvec(taux, { dateReference = null } = {}) {
         qu'il puisse enfin dire ce qu'il veut dire. */
     dateReference,
   })
-  //  eslint-disable-next-line no-unused-expressions
+
   return (async () => { await rendre(constat); return texte() })()
 }
 

@@ -4,6 +4,8 @@ import PageCulturalBand from '../components/PageCulturalBand'
 import PlanningPayslipBadge from '../components/PlanningPayslipBadge'
 import PayslipIndicatorStatus from '../components/PayslipIndicatorStatus'
 import useEmployeePayslipIndicators from '../hooks/useEmployeePayslipIndicators'
+import useProtectionsPlanningPaie from '../hooks/useProtectionsPlanningPaie'
+import PlanningProtectionBadge from '../components/PlanningProtectionBadge'
 // ═══════════════════════════════════════════════════════════
 // 📊 PAGE POINTAGES AFROFUTURISTE V3
 // + ALERTES INTELLIGENTES + STATS ENRICHIES + RECHERCHE
@@ -76,6 +78,14 @@ import { useTheme } from '../contexts/ThemeContext'
 import ExaminerEstimationModal from '../components/ExaminerEstimationModal'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import PointagesLoadingScreen from '../components/PointagesLoadingScreen'
+
+function decalageDateIso(dateStr, jours) {
+  const date = new Date(`${dateStr}T00:00:00Z`)
+  if (!Number.isFinite(date.getTime())) return null
+  date.setUTCDate(date.getUTCDate() + jours)
+  return date.toISOString().slice(0, 10)
+}
+
 import {
   PointagesAnalyticsCharts,
   PointagesCulturalHero,
@@ -235,7 +245,6 @@ function raisonGrave(raison) {
     || s.includes('delai_au_dela')
 }
 
-export { resoudrePointagesJournee }
 
 // ═══════════════════════════════════════════════════════════
 // 🔍 DÉTECTION D'ANOMALIES
@@ -467,7 +476,7 @@ function detectAnomalies(pointages) {
 // ═══════════════════════════════════════════════════════════
 // 📊 CALCUL STATS ENRICHIES
 // ═══════════════════════════════════════════════════════════
-function calculateEnrichedStats(pointages, hasOvertimeFeature) {
+function calculateEnrichedStats(pointages) {
   const presents = pointages.filter(p => p.status === 'present')
   const totalEmployees = pointages.length
   const presentWithTime = presents.filter(p => p.totalSecondes > 0)
@@ -698,6 +707,29 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
 
   // Filtres persistés dans l'URL
   const selectedDate = searchParams.get('date') || jourLocal(new Date()) || new Date().toISOString().split('T')[0]
+  const dateDebutProtections = decalageDateIso(selectedDate, -1)
+  const dateFinProtections = decalageDateIso(selectedDate, 1)
+  const personnesProtections = useMemo(() => state.pointages.map(pointage => pointage.employee).filter(personne => personne?.id && personne?.enterprise_id), [state.pointages])
+  const protectionsPlanningPaie = useProtectionsPlanningPaie({
+    client: supabase,
+    personnes: personnesProtections,
+    debut: dateDebutProtections,
+    fin: dateFinProtections,
+    actif: Boolean(admin) && !semaineVersionneeInterne,
+  })
+  const protectionPourDatePointage = useCallback((employeeId, date = selectedDate) => {
+    const personne = protectionsPlanningPaie.parEmploye?.[employeeId]
+    const protection = personne?.statut === 'disponible' ? personne.jours?.[date] : null
+    return protection || { date, etat: 'indisponible', niveau: 'gris', bloque: true, peutVerrouiller: false, peutDeverrouiller: false }
+  }, [protectionsPlanningPaie, selectedDate])
+  const correctionPointageBloquee = useCallback(employeeId => {
+    const personne = protectionsPlanningPaie.parEmploye?.[employeeId]
+    if (protectionsPlanningPaie.statut === 'inactif' || personne?.statut !== 'disponible') return true
+    return [dateDebutProtections, selectedDate, dateFinProtections].some(date => {
+      const protection = personne.jours?.[date]
+      return !protection || protection.etat === 'indisponible' || protection.bloque === true
+    })
+  }, [protectionsPlanningPaie, dateDebutProtections, selectedDate, dateFinProtections])
   const selectedEntrepriseId = searchParams.get('entreprise') || 'all'
   const cleLectureTransition = JSON.stringify([admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id, selectedEntrepriseId, selectedDate])
   const cleLectureActuelle = useRef(null)
@@ -848,8 +880,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   const [checkingPermissions, setCheckingPermissions] = useState(true)
   const [hasOvertimeFeature, setHasOvertimeFeature] = useState(false)
   const [overtimeSettings, setOvertimeSettings] = useState(null)
-  const [holidaysByEnterprise, setHolidaysByEnterprise] = useState({})
-  const [holidayMapsByEnterprise, setHolidayMapsByEnterprise] = useState({})
 
   // Détection online/offline
   useEffect(() => {
@@ -1280,8 +1310,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           if (!pausesSupprimeesByEmployee[ligne.employe_id]) pausesSupprimeesByEmployee[ligne.employe_id] = []
           pausesSupprimeesByEmployee[ligne.employe_id].push(ligne)
         }
-      } catch (eCorbeille) {
-        //  Fonction absente : aucune trace affichée, aucun blocage.
+      } catch (error) {
+        // Cette lecture d'archive est optionnelle : elle ne bloque pas les pointages.
+        if (import.meta.env.DEV) console.warn('Archive des pauses indisponible.', error)
       }
 
       const holidaySets = {}
@@ -1300,8 +1331,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           seuilsByEnterprise[entId] = await chargerSeuilsPointage(entId)
         })
       )
-      setHolidaysByEnterprise(holidaySets)
-      setHolidayMapsByEnterprise(holidayMaps)
 
       const pointagesData = employees?.map(employee => {
         const employeeHolidaySet = holidaySets[employee.enterprise_id] || new Set()
@@ -1620,9 +1649,10 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           return b.totalSecondes - a.totalSecondes
         case 'duration_asc':
           return a.totalSecondes - b.totalSecondes
-        case 'status':
+        case 'status': {
           const statusOrder = { conflit_absence_pointage: 0, present: 1, en_conge: 2, jour_ferie: 3, absent: 4 }
           return (statusOrder[a.status] || 5) - (statusOrder[b.status] || 5)
+        }
         case 'overtime_desc':
           return (b.overtimeData?.totalOvertimeSeconds || 0) - (a.overtimeData?.totalOvertimeSeconds || 0)
         default:
@@ -1630,8 +1660,13 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       }
     })
 
-    return result.map(p => ({ ...p, payslipEntries: payslipIndicators.entriesFor(p.employee) }))
-  }, [state.pointages, searchQuery, filterStatus, filterPhotos, filterGPS, filterMethode, sortBy, payslipIndicators.entriesFor])
+    return result.map(p => ({
+      ...p,
+      payslipEntries: payslipIndicators.entriesFor(p.employee),
+      protection: protectionPourDatePointage(p.employee.id),
+      protectionEcritureBloquee: correctionPointageBloquee(p.employee.id),
+    }))
+  }, [state.pointages, searchQuery, filterStatus, filterPhotos, filterGPS, filterMethode, sortBy, payslipIndicators.entriesFor, protectionPourDatePointage, correctionPointageBloquee])
 
   // Groupement par statut
   const groupedPointages = useMemo(() => {
@@ -1655,8 +1690,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
 
   // Stats
   const stats = useMemo(
-    () => calculateEnrichedStats(state.pointages, hasOvertimeFeature),
-    [state.pointages, hasOvertimeFeature]
+    () => calculateEnrichedStats(state.pointages),
+    [state.pointages]
   )
 
   // ═══════════════════════════════════════════════════════════
@@ -1737,6 +1772,11 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   const handleDelete = async () => {
     if (bloquerActionRecette()) return
     if (!state.itemToDelete || !isDeleteConfirmed()) return
+    if (correctionPointageBloquee(state.itemToDelete)) {
+      toast.error('Protection paie active ou indisponible : la suppression du jour est bloquée.')
+      dispatch({ type: 'CLOSE_DELETE_MODAL' })
+      return
+    }
     dispatch({ type: 'SET_LOADING', payload: true })
     try {
       const startOfDay = `${selectedDate}T00:00:00`
@@ -1762,11 +1802,15 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         : empOrPointage
 
     if (!employeeId) return
+    const p = state.pointages.find(p => p.employee.id === employeeId)
+    if (correctionPointageBloquee(employeeId)) {
+      toast.error('Protection paie active ou indisponible : aucune correction n’a été ouverte.')
+      return
+    }
     if (!canEditPointages) {
       dispatch({ type: 'OPEN_UPGRADE_MODAL', payload: 'Modification des Pointages' })
       return
     }
-    const p = state.pointages.find(p => p.employee.id === employeeId)
     if (p && p.attendances.length > 0) {
       const modifiedAtts = p.attendances.filter(a => a.modifie_le)
       if (modifiedAtts.length > 0) {
@@ -1785,7 +1829,11 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             loadPointages()
             return
           }
-        } catch { }
+          if (!freshAtt) throw new Error('Pointage introuvable pendant la vérification')
+        } catch {
+          toast.error('Impossible de vérifier le pointage. Réessayez après actualisation.', { duration: 4000 })
+          return
+        }
       }
     }
     dispatch({ type: 'OPEN_MODIFIER_MODAL', payload: employeeId })
@@ -1797,6 +1845,11 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   const resolveConflict = async (action) => {
     if (bloquerActionRecette()) return
     if (!state.selectedConflict?.conflictData) return
+    const employeeId = state.selectedConflict.employee?.id || state.selectedConflict.employeeId
+    if (employeeId && correctionPointageBloquee(employeeId)) {
+      toast.error('Protection paie active ou indisponible : la résolution de ce conflit est bloquée.')
+      return
+    }
     dispatch({ type: 'SET_RESOLVING_CONFLICT', payload: true })
     try {
       const conflictId = state.selectedConflict.conflictData.id
@@ -1978,7 +2031,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   ].filter(Boolean).length
 
   const anomaliesCritical = anomalies.filter(a => a.severity === 'critical')
-  const anomaliesWarning = anomalies.filter(a => a.severity === 'warning')
 
   return (
     <>
@@ -2101,7 +2153,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             filterPhotos={filterPhotos}
             filterGPS={filterGPS}
             sortBy={sortBy}
-            viewMode={viewMode}
             entreprises={state.entreprises}
             admin={admin}
             hasOvertimeFeature={hasOvertimeFeature}
@@ -2207,7 +2258,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               groups={groupedPointages}
               expandedGroups={state.expandedGroups}
               expandedCards={state.expandedCards}
-              adminsMap={state.adminsMap}
               canEdit={canEditPointages}
               statuerEstimation={statuerEstimation}
               estimationEnCours={estimationEnCours}
@@ -2228,7 +2278,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             <FlatList
               pointages={filteredAndSortedPointages}
               expandedCards={state.expandedCards}
-              adminsMap={state.adminsMap}
               canEdit={canEditPointages}
               statuerEstimation={statuerEstimation}
               estimationEnCours={estimationEnCours}
@@ -2369,6 +2418,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               enterpriseId={employeeData?.employee?.enterprise_id || entreprisePourImport}
               selectedDate={selectedDate}
               pointagesJournee={employeeData?.attendances || []}
+              protectionBloquee={correctionPointageBloquee(state.pointageToModify)}
               onClose={() => dispatch({ type: 'CLOSE_MODIFIER_MODAL' })}
               onSuccess={loadPointages}
             />
@@ -2499,16 +2549,10 @@ function AlertsPanel({ anomalies, onClose }) {
 function FiltersSection({
   selectedDate, selectedEntrepriseId, searchQuery,
   filterStatus, filterMethode, filterPhotos, filterGPS,
-  sortBy, viewMode, entreprises, admin, hasOvertimeFeature,
+  sortBy, entreprises, admin, hasOvertimeFeature,
   activeFiltersCount, loading,
   onChangeDate, onUpdateFilter, onExportCSV, onImport, onRefresh, onResetFilters
 }) {
-  const formatDateShort = (dateStr) => {
-    return new Date(dateStr).toLocaleDateString('fr-FR', {
-      weekday: 'short', day: 'numeric', month: 'short'
-    })
-  }
-
   return (
     <div style={styles.filtersContainer}>
       {/* Navigation date */}
@@ -2849,7 +2893,7 @@ function EmptyState({ searchQuery, activeFiltersCount, onResetFilters }) {
 
 // ═══════════════════════════════════════════════════════════
 function GroupedList({
-  groups, expandedGroups, expandedCards, adminsMap,
+  groups, expandedGroups, expandedCards,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleGroup, onToggleCard, onEdit, onDelete,
@@ -2911,7 +2955,6 @@ function GroupedList({
                     pointage={p}
                     index={index}
                     expanded={!!expandedCards[p.employee.id]}
-                    adminsMap={adminsMap}
                     canEdit={canEdit}
                     canManageConflict={canManageConflict}
                     hasOvertimeFeature={hasOvertimeFeature}
@@ -2939,7 +2982,7 @@ function GroupedList({
 
 // ═══════════════════════════════════════════════════════════
 function FlatList({
-  pointages, expandedCards, adminsMap,
+  pointages, expandedCards,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleCard, onEdit, onDelete,
@@ -2953,7 +2996,6 @@ function FlatList({
           pointage={p}
           index={index}
           expanded={!!expandedCards[p.employee.id]}
-          adminsMap={adminsMap}
           canEdit={canEdit}
           canManageConflict={canManageConflict}
           hasOvertimeFeature={hasOvertimeFeature}
@@ -2982,7 +3024,7 @@ function FlatList({
 // comme `vite build` ne le voyaient pas : voir src/services/__tests__/
 // cablagePointageCard.test.js et eslint.gate.config.js).
 function PointageCard({
-  pointage: p, index, expanded, adminsMap,
+  pointage: p, index, expanded,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleExpand, onEdit, onDelete, onConflict, onPhotoClick, onShare,
@@ -3082,6 +3124,14 @@ function PointageCard({
 
           <div style={styles.employeeInfo}>
             <PlanningPayslipBadge entries={p.payslipEntries || []}/>
+            <PlanningProtectionBadge protection={p.protection} />
+            {p.protectionEcritureBloquee && (
+              <p role="status" style={{ color: '#9f1239', fontSize: 11, lineHeight: 1.4, margin: '4px 0' }}>
+                {p.protection?.etat === 'indisponible'
+                  ? 'Protection non vérifiable : les corrections et suppressions restent bloquées.'
+                  : p.protection?.libelle || 'Une date liée à cette journée est protégée ; les corrections ordinaires restent bloquées.'}
+              </p>
+            )}
             <div style={styles.employeeNameRow}>
               <span style={styles.employeeName}>
                 {p.employee.first_name} {p.employee.last_name}
@@ -3692,24 +3742,28 @@ function PointageCard({
               )}
 
               <button
-                className={`afro-action-btn ${!canEdit ? 'afro-locked-btn' : ''}`}
+                className={`afro-action-btn ${!canEdit || p.protectionEcritureBloquee ? 'afro-locked-btn' : ''}`}
                 onClick={onEdit}
-                style={{ ...styles.editBtn, ...(canEdit ? {} : styles.editBtnLocked) }}
-                aria-label={canEdit ? 'Modifier' : 'Verrouillé'}
+                disabled={p.protectionEcritureBloquee}
+                title={p.protectionEcritureBloquee ? 'Protection paie active ou indisponible : correction bloquée' : undefined}
+                style={{ ...styles.editBtn, ...(!canEdit || p.protectionEcritureBloquee ? styles.editBtnLocked : {}) }}
+                aria-label={p.protectionEcritureBloquee ? 'Correction bloquée par la protection paie' : canEdit ? 'Modifier' : 'Verrouillé'}
               >
-                {canEdit ? <Edit size={15} /> : <Lock size={15} />}
+                {canEdit && !p.protectionEcritureBloquee ? <Edit size={15} /> : <Lock size={15} />}
                 <span className="desktop-only">
-                  {canEdit ? 'Modifier' : 'Verrouillé'}
+                  {p.protectionEcritureBloquee ? 'Protégé' : canEdit ? 'Modifier' : 'Verrouillé'}
                 </span>
-                {!canEdit && <Sparkles size={10} color="#F59E0B" />}
+                {!canEdit && !p.protectionEcritureBloquee && <Sparkles size={10} color="#F59E0B" />}
               </button>
 
               {(p.status === 'present' || p.status === 'conflit_absence_pointage') && (
                 <button
                   className="afro-delete-btn"
                   onClick={onDelete}
+                  disabled={p.protectionEcritureBloquee}
+                  title={p.protectionEcritureBloquee ? 'Protection paie active ou indisponible : suppression bloquée' : undefined}
                   style={styles.deleteBtn}
-                  aria-label="Supprimer"
+                  aria-label={p.protectionEcritureBloquee ? 'Suppression bloquée par la protection paie' : 'Supprimer'}
                 >
                   <Trash2 size={15} />
                   <span className="desktop-only">Supprimer</span>
@@ -4133,7 +4187,7 @@ const skeletonCSS = `
   .skeleton-bar-badge { height: 28px; width: 90px; border-radius: 14px; }
 `
 
-const componentCSS = `
+const componentCSS = skeletonCSS + `
   @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(16px); }
     to { opacity: 1; transform: translateY(0); }

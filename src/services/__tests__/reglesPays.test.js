@@ -41,7 +41,6 @@ import {
   REGLES,
   bilanParEtat,
   comparerMontants,
-  manquesParPays,
   messageRefus,
   peutFinaliserBulletin,
   regleApplicable,

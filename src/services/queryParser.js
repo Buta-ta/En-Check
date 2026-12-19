@@ -4,7 +4,7 @@
 // - commandes naturelles absents/retards/stats
 // - évite le bug "tout devient EMPLOYEE_SEARCH"
 
-export function parseQuery(query, admin) {
+export function parseQuery(query) {
   const original = String(query || '').trim()
   const q = original.toLowerCase().trim()
 

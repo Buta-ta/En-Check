@@ -52,11 +52,6 @@ import {
 } from '../lib/navigationPerso'
 import './SidebarNavigation.css'
 
-function signatureSections(sections) {
-  return sections
-    .map((section) => `${section.label}:${(section.items || []).map((item) => `${item.path}:${item.show ? 1 : 0}`).join(',')}`)
-    .join('|')
-}
 
 function teinteVersRgba(teinte, alpha) {
   return teinteRgba(teinte, alpha)
@@ -122,8 +117,7 @@ export default function SidebarNavigation({
   surBasculerCartes = () => {},
 }) {
   const { pathname } = useLocation()
-  const signature = signatureSections(sections)
-  const index = useMemo(() => indexerPages(sections), [signature]) // eslint-disable-line react-hooks/exhaustive-deps
+  const index = useMemo(() => indexerPages(sections), [sections])
 
   const [modele, setModele] = useState(() => chargerNavigation(null, idAdministrateur, sections))
   const [personnalisation, setPersonnalisation] = useState(false)
@@ -140,7 +134,7 @@ export default function SidebarNavigation({
 
   // Les pages et les groupes du code peuvent changer (module éteint,
   // nouvelle page) : on rapproche sans jamais perdre l'ordre choisi.
-  const modeleAffiche = useMemo(() => fusionnerModele(modele, sections), [modele, signature]) // eslint-disable-line react-hooks/exhaustive-deps
+  const modeleAffiche = useMemo(() => fusionnerModele(modele, sections), [modele, sections])
 
   useEffect(() => {
     sauvegarderNavigation(null, idAdministrateur, modele)

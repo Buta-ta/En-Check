@@ -2,12 +2,13 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'fs'
+import { env } from 'node:process'
 
 export default defineConfig({
   // Vite n'expose pas les variables Vercel à l'app par défaut : on ne transmet
   // que l'environnement non sensible, pour activer la démo sur les Preview.
   define: {
-    'import.meta.env.VITE_VERCEL_ENV': JSON.stringify(process.env.VERCEL_ENV || ''),
+    'import.meta.env.VITE_VERCEL_ENV': JSON.stringify(env.VERCEL_ENV || ''),
   },
   plugins: [
     react(),
@@ -193,6 +194,12 @@ export default defineConfig({
   //      en local  → .cert/ présent  → HTTPS activé  (comme avant, aucun changement)
   //      sur Vercel→ .cert/ absent   → HTTPS ignoré  (le build passe enfin)
   test: {
+    // Les tests qui construisent le client Supabase reçoivent des valeurs
+    // factices limitées à localhost : aucun .env ni accès à un projet live.
+    env: {
+      VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+      VITE_SUPABASE_ANON_KEY: 'test-placeholder',
+    },
     //  25 s : le temps de démarrer PGlite sur un runner CI chargé, avec une
     //  marge nette au-dessus des ~3 s mesurés en local. Voir l'en-tête.
     testTimeout: 25_000,

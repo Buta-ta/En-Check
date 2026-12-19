@@ -17,22 +17,24 @@ export default function FeatureGate({
   fallback = null,
   showUpgradeModal = true 
 }) {
-  const [hasAccess, setHasAccess] = useState(null) // null = loading
+  const [resultatAcces, setResultatAcces] = useState(null)
   const [showModal, setShowModal] = useState(false)
+  const hasAccess = !enterpriseId || !featureCode
+    ? false
+    : resultatAcces?.enterpriseId === enterpriseId
+      && resultatAcces?.featureCode === featureCode
+      ? resultatAcces.hasAccess
+      : null
 
   useEffect(() => {
-    checkAccess()
-  }, [enterpriseId, featureCode])
-
-  const checkAccess = async () => {
-    if (!enterpriseId || !featureCode) {
-      setHasAccess(false)
-      return
+    if (!enterpriseId || !featureCode) return undefined
+    let actif = true
+    const enregistrer = (access) => {
+      if (actif) setResultatAcces({ enterpriseId, featureCode, hasAccess: Boolean(access) })
     }
-
-    const access = await FeatureService.hasFeature(enterpriseId, featureCode)
-    setHasAccess(access)
-  }
+    FeatureService.hasFeature(enterpriseId, featureCode).then(enregistrer).catch(() => enregistrer(false))
+    return () => { actif = false }
+  }, [enterpriseId, featureCode])
 
   // Loading
   if (hasAccess === null) {

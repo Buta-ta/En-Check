@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 // sont fictives : ce test ne valide ni une migration installée, ni RLS/Auth
 // réels, ni le calcul de paie faisant autorité.
 const migration = readFileSync('supabase/migrations/20261220000001_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
+const archiveMigration = readFileSync('supabase/migrations/20261219033300_employee_payslips_archive_access_hardening.sql', 'utf8')
 const ENT = '10000000-0000-0000-0000-000000000001'
 const ADMIN = '20000000-0000-0000-0000-000000000001'
 const EMP = '30000000-0000-0000-0000-000000000001'
@@ -46,8 +47,8 @@ function extraireAcl(type, preposition) {
   }
 }
 
-function extraireAclArchive() {
-  const statements = migration.replace(/^\s*--.*$/gm, '').split(';')
+function extraireAclArchive(source = archiveMigration) {
+  const statements = source.replace(/^\s*--.*$/gm, '').split(';')
   const revoke = statements.find(statement => statement.toLowerCase().includes(
     'revoke all privileges on table public.employee_payslips_archive',
   ))
@@ -59,8 +60,8 @@ function extraireAclArchive() {
 }
 
 
-function extrairePolicyArchive() {
-  const sql = migration.replace(/^\s*--.*$/gm, '')
+function extrairePolicyArchive(source = archiveMigration) {
+  const sql = source.replace(/^\s*--.*$/gm, '')
   const rls = sql.match(/alter table public\.employee_payslips_archive enable row level security\s*;/i)
   const debut = sql.toLowerCase().indexOf('create policy employee_payslips_archive_admin_only')
   const fin = sql.indexOf(';', debut)
@@ -154,6 +155,12 @@ beforeAll(async () => {
       select current_setting('test.access',true)='oui' $$;
   `)
 
+  await db.exec(`
+    create policy employee_payslips_archive_lecture on public.employee_payslips_archive
+      for select to authenticated using (true);
+  `)
+  await db.exec(archiveMigration)
+
   await db.exec(extraireTable('encheck_planning_bulletin_periodes'))
   await db.exec(extraireTable('encheck_paie_bulletins_etablis'))
   await db.exec(extraireTable('encheck_paie_bulletins_remis'))
@@ -199,6 +206,14 @@ beforeEach(async () => {
 afterEach(async () => db.exec('rollback'))
 
 describe('RPC Paie extraites du candidat, avec Auth simulé et sans calculs réels', () => {
+  it('garde le durcissement d’archive identique dans le correctif autonome et le candidat Planning', () => {
+    const normaliser = source => source.toLowerCase().replace(/\s+/g, ' ').replace(/\s+\(/g, '(').replace(/\(\s+/g, '(').replace(/\s*\)/g, ')').trim()
+    expect(normaliser(extraireAclArchive(migration))).toBe(normaliser(extraireAclArchive(archiveMigration)))
+    expect(normaliser(extrairePolicyArchive(migration))).toBe(normaliser(extrairePolicyArchive(archiveMigration)))
+    expect(extrairePolicyArchive(archiveMigration).toLowerCase()).toContain('public.encheck_mfa_access_allowed() is true')
+    expect(extrairePolicyArchive(archiveMigration).toLowerCase()).not.toContain("auth.jwt()->>'aal'='aal2'")
+  })
+
   it('accorde EXECUTE seulement à authenticated et ne donne aucun accès direct aux photographies', async () => {
     const droits = await db.query(`select
       has_function_privilege('authenticated','${SIGNATURES[0]}','execute') as etablir,
@@ -240,6 +255,7 @@ describe('RPC Paie extraites du candidat, avec Auth simulé et sans calculs rée
 
   it('restreint la lecture directe de l’archive aux admins dans le canal autorisé avec MFA', async () => {
     await db.exec('reset role')
+    await db.exec('drop policy if exists employee_payslips_archive_admin_only on public.employee_payslips_archive')
     await db.exec(`grant select on public.admins,public.employee_payslips_archive to authenticated;
       create policy employee_payslips_archive_lecture_test on public.employee_payslips_archive
         for select to authenticated using (true);`)
@@ -300,6 +316,25 @@ describe('RPC Paie extraites du candidat, avec Auth simulé et sans calculs rée
     expect(await codeEchec(() => etablir())).toBe('42501')
     await contexte({ mfa: 'non' })
     expect(await codeEchec(() => etablir())).toBe('42501')
+  })
+
+  it('refuse la Paie si une session admin active porte un rôle NULL', async () => {
+    await db.exec('reset role')
+    await db.exec("update public.admins set role='admin'")
+    await db.exec('set local role authenticated')
+    const etablissement = (await etablir()).rows[0].data
+
+    await db.exec('reset role')
+    await db.exec('update public.admins set role=null')
+    await db.exec('set local role authenticated')
+    expect(await codeEchec(() => etablir())).toBe('42501')
+    expect(await codeEchec(() => db.query(
+      'select public.encheck_paie_etablissements_lire_v1($1,$2::date,$3::date)',
+      [ENT, '2026-10-01', '2026-10-31'],
+    ))).toBe('42501')
+    expect(await codeEchec(() => db.query(
+      'select public.encheck_paie_etablissement_remettre_v1($1,$2)', [ENT, etablissement.id],
+    ))).toBe('42501')
   })
 
   it('refuse les mutations directes d’une photographie établie', async () => {

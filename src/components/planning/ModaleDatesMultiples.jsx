@@ -15,10 +15,10 @@ function aujourdHui(fuseau) {
     return `${p.year}-${p.month}-${p.day}`
   } catch { return null }
 }
-function lendemain(date) {
+function decalageDate(date, jours) {
   if (!ISO_DATE.test(date || '')) return ''
   const valeur = new Date(`${date}T00:00:00Z`)
-  valeur.setUTCDate(valeur.getUTCDate() + 1)
+  valeur.setUTCDate(valeur.getUTCDate() + jours)
   return valeur.toISOString().slice(0, 10)
 }
 function dansDouzeMois(date) {
@@ -32,6 +32,7 @@ function dansDouzeMois(date) {
   limite.setUTCDate(Math.min(jour, dernierJour))
   return limite.toISOString().slice(0, 10)
 }
+const ecartJours = (debut, fin) => Math.floor((new Date(`${fin}T00:00:00Z`) - new Date(`${debut}T00:00:00Z`)) / 86400000)
 const duree = (a, b) => (b - a + 1440) % 1440
 const minutes = heure => ISO_TIME.test(heure || '') ? Number(heure.slice(0, 2)) * 60 + Number(heure.slice(3)) : null
 function erreurFormulaire(form) {
@@ -66,24 +67,62 @@ function horairesDuForm(form) {
     : null
 }
 
+async function lireDatesSelectionnees(client, employe, dates) {
+  // Le lecteur de plage accepte au plus 366 jours. Une sélection peut combiner
+  // le bord rétroactif (30 jours) et l’horizon futur d’un an : la découper évite
+  // d’élargir la plage SQL ou de rendre l’aperçu incomplet.
+  const groupes = []
+  let groupe = []
+  for (const date of dates) {
+    if (groupe.length && ecartJours(groupe[0], date) > 365) {
+      groupes.push(groupe)
+      groupe = []
+    }
+    groupe.push(date)
+  }
+  if (groupe.length) groupes.push(groupe)
+  const resultat = {}
+  for (const datesGroupe of groupes) {
+    const lecture = await chargerExceptionsHoraireDatees(client, [employe], datesGroupe[0], datesGroupe.at(-1))
+    const personne = lecture.parEmploye?.[employe.id]
+    if (personne?.statut !== 'disponible') {
+      throw new Error('La lecture des exceptions de ces dates est incomplète ou indisponible. Aucun changement n’a été enregistré.')
+    }
+    for (const date of datesGroupe) {
+      const jour = personne.jours?.[date]
+      if (!jour || !Number.isInteger(jour.revision) || !['absent', 'present'].includes(jour.statut)) {
+        throw new Error('La lecture d’une des dates est incomplète. Aucun changement n’a été enregistré.')
+      }
+      resultat[date] = jour
+    }
+  }
+  return resultat
+}
+
 export default function ModaleDatesMultiples({ client, employe, date, fuseau, initial = null, horaireApplique = null, onClose, onActualiser }) {
   const aujourdhui = aujourdHui(fuseau)
-  const demain = lendemain(aujourdhui)
+  const demain = decalageDate(aujourdhui, 1)
   const dateLimite = useMemo(() => dansDouzeMois(aujourdhui), [aujourdhui])
+  const [regles, setRegles] = useState({ statut: 'chargement', delai_jours: null })
+  const dateMin = regles.statut === 'pret' ? decalageDate(aujourdhui, -regles.delai_jours) : ''
   const origineDansLaPeriode = Boolean(
-    ISO_DATE.test(date || '') && aujourdhui && date > aujourdhui && date <= dateLimite,
+    ISO_DATE.test(date || '') && dateMin && aujourdhui && date >= dateMin && date <= dateLimite,
   )
-  const [dates, setDates] = useState(() => origineDansLaPeriode ? [date] : [])
-  const [dateAAjouter, setDateAAjouter] = useState(() => origineDansLaPeriode ? date : demain)
+  const [dates, setDates] = useState([])
+  const [dateAAjouter, setDateAAjouter] = useState('')
   const [form, setForm] = useState(() => formDepuis(initial, horaireApplique))
   const [apercu, setApercu] = useState(null)
+  const [motif, setMotif] = useState('')
+  const [confirmation, setConfirmation] = useState(false)
   const [erreur, setErreur] = useState('')
   const [statut, setStatut] = useState('pret')
   const fermetureRef = useRef(null)
   const verrou = useRef(false)
   const actif = useRef(true)
+  const initialisationDates = useRef(false)
   const nomEmploye = [employe?.first_name, employe?.last_name].filter(Boolean).join(' ') || 'Collaborateur'
   const busy = statut === 'preparation' || statut === 'enregistrement'
+  const reglesDisponibles = regles.statut === 'pret'
 
   useEffect(() => {
     actif.current = true
@@ -91,6 +130,40 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
     fermetureRef.current?.focus()
     return () => { actif.current = false; precedent?.focus?.() }
   }, [])
+
+  useEffect(() => {
+    let vivant = true
+    if (!aujourdhui || !employe?.enterprise_id || !employe?.id) {
+      setRegles({ statut: 'indisponible', delai_jours: null })
+      return () => { vivant = false }
+    }
+    client.rpc('encheck_planning_exceptions_datees_v1_preparer', {
+      p_enterprise: employe.enterprise_id,
+      p_employee: employe.id,
+      p_dates: [aujourdhui],
+    }).then(({ data, error: erreurRpc }) => {
+      if (erreurRpc) throw erreurRpc
+      const jour = data?.jours?.[0]
+      if (!data || data.protection_active !== true || data.complet !== true ||
+        data.entreprise_id !== employe.enterprise_id || data.employee_id !== employe.id ||
+        ![7, 30].includes(Number(data.delai_jours)) || !Array.isArray(data.jours) || data.jours.length !== 1 ||
+        jour?.date !== aujourdhui || typeof jour.autorise !== 'boolean' ||
+        typeof jour.motif_requis !== 'boolean' || typeof jour.bulletin_protege !== 'boolean') {
+        throw new Error('Réponse des protections Planning incomplète')
+      }
+      if (vivant) setRegles({ statut: 'pret', delai_jours: Number(data.delai_jours) })
+    }).catch(() => {
+      if (vivant) setRegles({ statut: 'indisponible', delai_jours: null })
+    })
+    return () => { vivant = false }
+  }, [client, employe?.enterprise_id, employe?.id, aujourdhui])
+
+  useEffect(() => {
+    if (regles.statut !== 'pret' || initialisationDates.current) return
+    initialisationDates.current = true
+    setDateAAjouter(demain || '')
+    if (origineDansLaPeriode) setDates([date])
+  }, [regles.statut, demain, origineDansLaPeriode, date])
 
   const fermer = () => {
     if (!verrou.current) onClose?.()
@@ -100,7 +173,7 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); return }
       if (e.key !== 'Tab') return
       const dialog = fermetureRef.current?.closest('[role="dialog"]')
-      const elements = [...(dialog?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)') || [])]
+      const elements = [...(dialog?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)') || [])]
       if (elements.length && e.shiftKey && document.activeElement === elements[0]) { e.preventDefault(); elements.at(-1).focus() }
       else if (elements.length && !e.shiftKey && document.activeElement === elements.at(-1)) { e.preventDefault(); elements[0].focus() }
     }
@@ -108,9 +181,15 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
     return () => document.removeEventListener('keydown', touche)
   })
 
+  const effacerApercu = () => {
+    setApercu(null)
+    setMotif('')
+    setConfirmation(false)
+  }
   const ajouterDate = () => {
-    if (!ISO_DATE.test(dateAAjouter) || !aujourdhui || dateAAjouter <= aujourdhui || dateAAjouter > dateLimite) {
-      setErreur('Choisissez une date future dans les douze prochains mois.')
+    if (!reglesDisponibles || !ISO_DATE.test(dateAAjouter || '') || !dateMin || !dateLimite ||
+      dateAAjouter < dateMin || dateAAjouter > dateLimite) {
+      setErreur(`Choisissez une date entre le ${fmtDate(dateMin)} et le ${fmtDate(dateLimite)}.`)
       return
     }
     if (dates.includes(dateAAjouter)) {
@@ -121,33 +200,26 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
       setErreur('Sélectionnez au maximum 31 dates à la fois.')
       return
     }
-    const candidates = [...dates, dateAAjouter].sort()
-    const ecart = Math.floor((new Date(`${candidates.at(-1)}T00:00:00Z`) - new Date(`${candidates[0]}T00:00:00Z`)) / 86400000)
-    if (ecart > 365) {
-      setErreur('Choisissez des dates dans une même période de douze mois pour pouvoir les vérifier ensemble.')
-      return
-    }
-    setDates(candidates)
+    setDates(ancien => [...ancien, dateAAjouter].sort())
     setErreur('')
-    setApercu(null)
+    effacerApercu()
   }
   const retirerDate = cible => {
     setDates(ancien => ancien.filter(d => d !== cible))
     setErreur('')
-    setApercu(null)
+    effacerApercu()
   }
   const changer = valeurs => {
     setForm(ancien => ({ ...ancien, ...valeurs }))
     setErreur('')
-    setApercu(null)
+    effacerApercu()
   }
 
   const preparer = async () => {
-    if (verrou.current || !aujourdhui || !dates.length || dates.length > 31) return
+    if (verrou.current || !reglesDisponibles || !aujourdhui || !dateMin || !dates.length || dates.length > 31) return
     const datesTriees = [...new Set(dates)].sort()
-    const ecartJours = Math.floor((new Date(`${datesTriees.at(-1)}T00:00:00Z`) - new Date(`${datesTriees[0]}T00:00:00Z`)) / 86400000)
-    if (datesTriees.some(d => !ISO_DATE.test(d) || d <= aujourdhui || d > dateLimite) || ecartJours > 365) {
-      setErreur('Toutes les dates doivent être futures et tenir dans une même période de douze mois.')
+    if (datesTriees.length !== dates.length || datesTriees.some(d => !ISO_DATE.test(d) || d < dateMin || d > dateLimite)) {
+      setErreur(`Toutes les dates doivent respecter la fenêtre rétroactive de ${regles.delai_jours} jours et l’horizon affiché.`)
       return
     }
     const probleme = erreurFormulaire(form)
@@ -155,24 +227,61 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
     verrou.current = true
     setStatut('preparation')
     setErreur('')
-    setApercu(null)
+    effacerApercu()
     try {
-      const lecture = await chargerExceptionsHoraireDatees(client, [employe], datesTriees[0], datesTriees.at(-1))
+      const { data: droits, error: erreurDroits } = await client.rpc('encheck_planning_exceptions_datees_v1_preparer', {
+        p_enterprise: employe.enterprise_id,
+        p_employee: employe.id,
+        p_dates: datesTriees,
+      })
+      if (erreurDroits) throw new Error('Les droits et protections des dates ne peuvent pas être vérifiés.')
+      if (!droits || droits.protection_active !== true || droits.complet !== true ||
+        droits.entreprise_id !== employe.enterprise_id || droits.employee_id !== employe.id ||
+        ![7, 30].includes(Number(droits.delai_jours)) || Number(droits.delai_jours) !== regles.delai_jours ||
+        droits.aujourdhui !== aujourdhui || !Array.isArray(droits.jours) || droits.jours.length !== datesTriees.length) {
+        throw new Error('Les règles de date ont changé ou sont incomplètes. Fermez puis rouvrez la fenêtre avant de réessayer.')
+      }
+      const autorisations = datesTriees.map((dateCible, index) => {
+        const ligne = droits.jours[index]
+        if (!ligne || ligne.date !== dateCible || typeof ligne.autorise !== 'boolean' ||
+          typeof ligne.motif_requis !== 'boolean' || typeof ligne.bulletin_protege !== 'boolean') {
+          throw new Error('La vérification d’une date est incomplète. Aucun changement n’a été enregistré.')
+        }
+        return ligne
+      })
+      const dateRefusee = autorisations.find(ligne => !ligne.autorise)
+      if (dateRefusee) {
+        if (dateRefusee.raison === 'hors_limite') throw new Error(`Une date dépasse la limite rétroactive de ${regles.delai_jours} jours.`)
+        if (dateRefusee.raison === 'bulletin_protege') throw new Error('Une période est protégée par un bulletin et ne peut pas être modifiée par votre rôle.')
+        throw new Error('Une ou plusieurs dates ne sont pas modifiables selon les droits Planning.')
+      }
+
+      const exceptions = await lireDatesSelectionnees(client, employe, datesTriees)
       if (!actif.current) return
-      const personne = lecture.parEmploye?.[employe.id]
-      if (personne?.statut !== 'disponible') throw new Error('Les exceptions de ces dates ne peuvent pas être vérifiées. Aucun changement n’a été enregistré.')
+      const droitsParDate = new Map(autorisations.map(ligne => [ligne.date, {
+        motif_requis: ligne.motif_requis || ligne.date < droits.aujourdhui,
+        bulletin_protege: ligne.bulletin_protege,
+      }]))
       const lignes = datesTriees.map(jour => {
-        const lu = personne.jours?.[jour]
-        if (!lu || !Number.isInteger(lu.revision) || !['absent', 'present'].includes(lu.statut)) throw new Error('La lecture d’une des dates est incomplète. Aucun changement n’a été enregistré.')
+        const lu = exceptions[jour]
+        const protection = droitsParDate.get(jour)
         return {
           date: jour,
           revision_attendue: lu.statut === 'present' ? lu.revision : 0,
           etat: form.etat,
           horaire: horairesDuForm(form),
           remplace: lu.statut === 'present',
+          motif_requis: protection.motif_requis,
+          bulletin_protege: protection.bulletin_protege,
         }
       })
-      setApercu({ lignes, remplacements: lignes.filter(l => l.remplace).length })
+      setApercu({
+        lignes,
+        remplacements: compterRemplacements(lignes),
+        motif_requis: lignes.some(ligne => ligne.motif_requis),
+        bulletin_protege: lignes.some(ligne => ligne.bulletin_protege),
+        delai_jours: regles.delai_jours,
+      })
       setStatut('pret')
     } catch (e) {
       if (actif.current) {
@@ -186,15 +295,25 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
 
   const enregistrer = async () => {
     if (verrou.current || statut !== 'pret' || !apercu?.lignes?.length) return
+    if (apercu.motif_requis && !motif.trim()) {
+      setErreur('Renseignez un motif pour les dates passées ou protégées.')
+      return
+    }
+    if (apercu.bulletin_protege && !confirmation) {
+      setErreur('Confirmez avoir pris connaissance des périodes couvertes par un bulletin établi.')
+      return
+    }
     verrou.current = true
     setStatut('enregistrement')
     setErreur('')
     try {
       const lignes = apercu.lignes.map(({ date: jour, revision_attendue, etat, horaire }) => ({ date: jour, revision_attendue, etat, horaire }))
-      const { data, error: erreurRpc } = await client.rpc('encheck_horaire_exception_datee_enregistrer', {
+      const { data, error: erreurRpc } = await client.rpc('encheck_planning_exceptions_datees_v1_enregistrer', {
         p_enterprise: employe.enterprise_id,
         p_employee: employe.id,
         p_jours: lignes,
+        p_motif: motif.trim() || null,
+        p_confirmation: confirmation === true,
       })
       if (erreurRpc) throw erreurRpc
       if (!actif.current) return
@@ -227,24 +346,25 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
           <strong>{horaireApplique.name || (horaireApplique.isRest ? 'Repos' : 'Horaire appliqué')}</strong>
           <span>{horaireApplique.isRest ? 'Repos' : horaireApplique.start_time && horaireApplique.end_time ? `${horaireApplique.start_time.slice(0, 5)}–${horaireApplique.end_time.slice(0, 5)}${horaireApplique.has_break ? ` · pause ${horaireApplique.break_start?.slice(0, 5)}–${horaireApplique.break_end?.slice(0, 5)}` : ''}` : 'Aucun créneau actuellement appliqué'}</span>
         </section>}
-        <p className="sk-modal-note">Le statut et les heures saisis ci-dessous seront appliqués uniquement aux dates futures sélectionnées. La couleur choisie dans l’éditeur précédent reste propre à sa date et n’est pas copiée sur les autres cases.</p>
+        <p className="sk-modal-note">L’horaire saisi sera appliqué uniquement aux dates sélectionnées : aujourd’hui, le futur et le passé dans la limite de {reglesDisponibles ? `${regles.delai_jours} jours` : 'la règle entreprise'}. Les modifications passées exigent un motif. Les périodes de paie protégées ne sont jamais recalculées automatiquement.</p>
+        {regles.statut === 'chargement' && <p role="status">Vérification des règles et protections Planning…</p>}
+        {regles.statut === 'indisponible' && <p role="alert">Règles de modification indisponibles. La sélection et toute écriture horaire restent bloquées tant que les protections serveur ne sont pas confirmées.</p>}
         {!aujourdhui && <p role="alert">Fuseau horaire indisponible : aucune exception datée ne peut être enregistrée.</p>}
-        {ISO_DATE.test(date || '') && date <= (aujourdhui || '') && <p className="sk-modal-note">La date de départ est passée ou correspond à aujourd’hui : elle reste conservée comme contexte, mais seules des dates futures peuvent être ajoutées.</p>}
-        {ISO_DATE.test(date || '') && date > dateLimite && <p className="sk-modal-note">La date de départ dépasse la fenêtre de douze mois. Choisissez des dates futures dans les douze prochains mois pour continuer.</p>}
+        {reglesDisponibles && ISO_DATE.test(date || '') && !origineDansLaPeriode && <p className="sk-modal-note">La date de départ reste le contexte de l’éditeur; elle n’est pas sélectionnée car elle se trouve hors de la fenêtre autorisée. Vous pouvez choisir d’autres dates permises.</p>}
         <section className="sk-multi-dates-selection" aria-labelledby="multi-dates-selection-titre">
           <h3 id="multi-dates-selection-titre"><CalendarPlus size={16} /> Dates sélectionnées</h3>
           <div className="sk-multi-dates-ajout">
             <label htmlFor="multi-date-ajouter">Ajouter une date
-              <input id="multi-date-ajouter" className="sk-input" type="date" min={demain || undefined} max={dateLimite || undefined} value={dateAAjouter} disabled={busy || statut === 'incertain' || statut === 'terminee' || !demain} onChange={e => setDateAAjouter(e.target.value)} />
+              <input id="multi-date-ajouter" className="sk-input" type="date" min={dateMin || undefined} max={dateLimite || undefined} value={dateAAjouter} disabled={busy || statut === 'incertain' || statut === 'terminee' || !reglesDisponibles || !dateMin} onChange={e => setDateAAjouter(e.target.value)} />
             </label>
-            <button type="button" className="sk-btn-secondary" onClick={ajouterDate} disabled={busy || statut === 'incertain' || statut === 'terminee'}><Plus size={14} /> Ajouter</button>
+            <button type="button" className="sk-btn-secondary" onClick={ajouterDate} disabled={busy || statut === 'incertain' || statut === 'terminee' || !reglesDisponibles}><Plus size={14} /> Ajouter</button>
           </div>
           {dates.length ? <ul className="sk-multi-dates-liste">{dates.map(jour => <li key={jour}>
             <time dateTime={jour}>{fmtDate(jour)}</time>
             <button type="button" className="sk-multi-date-retirer" aria-label={`Retirer le ${fmtDate(jour)}`} disabled={busy || statut === 'incertain' || statut === 'terminee'} onClick={() => retirerDate(jour)}><X size={14} /></button>
-          </li>)}</ul> : <p className="sk-modal-note">Ajoutez au moins une date future pour continuer.</p>}
+          </li>)}</ul> : <p className="sk-modal-note">Sélectionnez au moins une date autorisée.</p>}
         </section>
-        <fieldset className="sk-multi-dates-form" disabled={busy || statut === 'incertain' || statut === 'terminee'}>
+        <fieldset className="sk-multi-dates-form" disabled={busy || statut === 'incertain' || statut === 'terminee' || !reglesDisponibles}>
           <legend>Modification à appliquer</legend>
           <label className="sk-field-label" htmlFor="multi-dates-etat">Statut des dates</label>
           <select className="sk-select" id="multi-dates-etat" value={form.etat} onChange={e => changer({ etat: e.target.value })}>
@@ -262,16 +382,35 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
         {apercu && <section className="sk-multi-dates-apercu" aria-label="Aperçu des dates">
           <strong>{apercu.lignes.length} date(s) sélectionnée(s)</strong>
           {apercu.remplacements > 0 && <p>{apercu.remplacements} exception(s) déjà enregistrée(s) seront remplacées.</p>}
-          <ul>{apercu.lignes.map(ligne => <li key={ligne.date}><time dateTime={ligne.date}>{fmtDate(ligne.date)}</time><span>{ligne.etat === 'repos' ? 'Repos' : ligne.etat === 'entreprise' ? 'Suivre l’entreprise' : `${ligne.horaire.debut}–${ligne.horaire.fin}${ligne.horaire.pause ? ` · pause ${ligne.horaire.pause_debut}–${ligne.horaire.pause_fin}` : ''}`}</span></li>)}</ul>
-          <button type="button" className="sk-btn-publish" disabled={statut !== 'pret'} onClick={enregistrer}><Save size={14} /> Confirmer et enregistrer {apercu.lignes.length} date(s)</button>
+          {apercu.bulletin_protege && <p>Une ou plusieurs dates sont couvertes par un bulletin établi. La période protégée ne sera pas recalculée automatiquement; une confirmation administrateur est requise.</p>}
+          <ul>{apercu.lignes.map(ligne => <li key={ligne.date}>
+            <span className="sk-multi-date-apercu-resume">
+              <time dateTime={ligne.date}>{fmtDate(ligne.date)}</time>
+              <span>{ligne.etat === 'repos' ? 'Repos' : ligne.etat === 'entreprise' ? 'Suivre l’entreprise' : `${ligne.horaire.debut}–${ligne.horaire.fin}${ligne.horaire.pause ? ` · pause ${ligne.horaire.pause_debut}–${ligne.horaire.pause_fin}` : ''}`}</span>
+            </span>
+            <span className="sk-multi-date-apercu-protections">
+              {ligne.motif_requis && <small>Motif requis</small>}
+              {ligne.bulletin_protege && <small>Bulletin établi · confirmation requise</small>}
+              {!ligne.motif_requis && !ligne.bulletin_protege && <small>Aucune protection de paie détectée</small>}
+            </span>
+          </li>)}</ul>
+          {apercu.motif_requis && <label className="sk-field-label" htmlFor="multi-dates-motif">Motif requis pour les dates passées ou protégées
+            <textarea id="multi-dates-motif" value={motif} maxLength={1000} disabled={busy} onChange={e => { setMotif(e.target.value); setErreur('') }} />
+          </label>}
+          {apercu.bulletin_protege && <label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={confirmation} disabled={busy} onChange={e => { setConfirmation(e.target.checked); setErreur('') }} /> Je confirme avoir pris connaissance des périodes protégées.</label>}
+          <button type="button" className="sk-btn-publish" disabled={statut !== 'pret' || (apercu.motif_requis && !motif.trim()) || (apercu.bulletin_protege && !confirmation)} onClick={enregistrer}><Save size={14} /> Confirmer et enregistrer {apercu.lignes.length} date(s)</button>
         </section>}
       </div>
       <footer className="sk-modal-foot">
         <button type="button" className="sk-btn-secondary" onClick={fermer} disabled={busy}>Fermer</button>
-        <button type="button" className="sk-btn-publish" onClick={preparer} disabled={busy || statut === 'incertain' || statut === 'terminee' || !dates.length || !aujourdhui}>
+        <button type="button" className="sk-btn-publish" onClick={preparer} disabled={busy || statut === 'incertain' || statut === 'terminee' || !dates.length || !reglesDisponibles || !aujourdhui}>
           {statut === 'preparation' ? 'Vérification des dates…' : statut === 'enregistrement' ? 'Enregistrement…' : statut === 'terminee' ? 'Enregistré' : 'Prévisualiser'}
         </button>
       </footer>
     </section>
   </div>
+}
+
+function compterRemplacements(lignes) {
+  return lignes.filter(ligne => ligne.remplace).length
 }

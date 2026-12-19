@@ -323,7 +323,6 @@ export function ecrireOrganigrammePdf(arbreGlobal = [], contexte = {}, { jsPDFCt
      *  On cherche donc d'abord le CENTRE `c` qui laisse la marge à gauche,
      *  puis on en déduit le bord gauche de la carte. */
     const bornes = bornesHorizontales(racine, 0)
-    const largeurDessin = bornes.max - bornes.min
     const centre = Math.max(
       MARGE - bornes.min,
       largeurPage / 2 - (bornes.min + bornes.max) / 2,

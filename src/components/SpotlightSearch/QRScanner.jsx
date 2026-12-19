@@ -27,7 +27,9 @@ export default function QRScanner({ onClose, onScan }) {
         hasScannedRef.current = true
 
         try {
-          try { await scannerRef.current?.clear() } catch {}
+          try { await scannerRef.current?.clear() } catch {
+            // Le lecteur a parfois déjà arrêté son flux après la détection.
+          }
           scannerRef.current = null
 
           onClose?.()
@@ -42,7 +44,9 @@ export default function QRScanner({ onClose, onScan }) {
     )
 
     return () => {
-      try { scannerRef.current?.clear() } catch {}
+      try { scannerRef.current?.clear() } catch {
+        // Le démontage doit rester sûr si le lecteur s’est déjà arrêté.
+      }
       scannerRef.current = null
     }
   }, [onClose, onScan])

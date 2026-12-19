@@ -784,13 +784,19 @@ export default function HeuresSupplementaires() {
                 countryCode: paysParEntreprise.get(employee.enterprise_id) || null,
                 plafondJourEntreprise: plafondParEntreprise.get(employee.enterprise_id)?.valeur ?? null,
               })
+              // Le moteur réel renvoie toujours un objet, mais une régression
+              // ou un adaptateur incomplet ne doit pas provoquer un accès
+              // implicite à `undefined.appliedSchedule` ni produire un export partiel.
+              if (!overtime || typeof overtime !== 'object' || Array.isArray(overtime)) {
+                throw new Error('Résultat du calcul des heures supplémentaires indisponible.')
+              }
 
               return {
                 employee,
                 dateStr,
                 totalSecondes,
                 overtime,
-                schedule: overtime.appliedSchedule || null,
+                schedule: overtime.appliedSchedule ?? null,
                 attendanceCount: empAttendances.length,
                 isHoliday: !!holiday,
                 holidayName: holiday?.name || null,
@@ -1377,6 +1383,7 @@ export default function HeuresSupplementaires() {
           `EnTeteBento` reprend donc l'anatomie de `pw-cadre`. */}
       <EnTeteBento
         titre="Heures supplémentaires"
+        detail={detailEntete}
         pays={entrepriseActive?.country_code || null}
         devise={entrepriseActive?.currency || null}
         entreprise={entrepriseActive}

@@ -14,11 +14,40 @@ const palette = [
 ]
 const horaire = { debut: '11:00', fin: '17:00', pause: true, pause_debut: '14:05', pause_fin: '14:30' }
 const reponse = (p, exception = { etat: 'travail', horaire }, revision = 2) => ({ data: { complet: true, du: p.p_du, au: p.p_au, nombre_exceptions: 1, jours: [{ date: p.p_du, statut: 'present', revision, exception }] }, error: null })
+const dateAujourdhui = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+  const p = Object.fromEntries(parts.map(part => [part.type, part.value]))
+  return `${p.year}-${p.month}-${p.day}`
+}
+const dateDansJours = nombre => {
+  const valeur = new Date(`${dateAujourdhui()}T00:00:00Z`)
+  valeur.setUTCDate(valeur.getUTCDate() + nombre)
+  return valeur.toISOString().slice(0, 10)
+}
+function reponsePreparation(p, options = {}) {
+  const aujourd_hui = options.aujourdhui || dateAujourdhui()
+  const jour = p.p_dates?.[0]
+  const delai_jours = options.delai_jours ?? 7
+  const horsLimite = jour < new Date(`${aujourd_hui}T00:00:00Z`).toISOString().slice(0, 10) &&
+    Math.floor((new Date(`${aujourd_hui}T00:00:00Z`) - new Date(`${jour}T00:00:00Z`)) / 86400000) > delai_jours
+  return { data: {
+    entreprise_id: options.entreprise_id || 'ent', employee_id: options.employee_id || 'emp',
+    aujourdhui: aujourd_hui, delai_jours, protection_active: options.protection_active ?? true, complet: true,
+    jours: [{ date: jour, autorise: options.autorise ?? !horsLimite,
+      motif_requis: options.motif_requis ?? jour < aujourd_hui,
+      bulletin_protege: options.bulletin_protege ?? false,
+      raison: options.raison ?? (horsLimite ? 'hors_limite' : null) }],
+  }, error: null }
+}
 const bouton = texte => [...node.querySelectorAll('button')].find(b => b.textContent.includes(texte))
 async function clic(texte) { const b = bouton(texte); expect(b.disabled).toBe(false); await act(async () => b.click()) }
 async function choisirCouleur(label) { const b = node.querySelector(`[aria-label="Choisir ${label} pour cette date"]`); expect(b).toBeTruthy(); await act(async () => b.click()) }
 async function change(el, value) { await act(async () => { const proto = el.tagName === 'INPUT' ? HTMLInputElement.prototype : HTMLSelectElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value); el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('input', { bubbles: true })) }) }
-async function monter(props = {}) { await act(async () => root.render(<ModaleExceptionDatee client={client} employe={personne} date={date} fuseau="UTC" palette={palette} couleurHabituelle="#B56235" titreInitial="" statutTitre="pret" onEnregistrerTitre={enregistrerTitre} onEnregistrerCouleur={enregistrerCouleur} onClose={fermer} onActualiser={actualiser} {...props} />)) }
+async function monter(props = {}) {
+  const protection = { etat: 'libre', niveau: 'bleu', bloque: false, peutVerrouiller: true, peutDeverrouiller: false, verrousPeriode: [] }
+  await act(async () => root.render(<ModaleExceptionDatee client={client} employe={personne} date={date} fuseau="UTC" palette={palette} couleurHabituelle="#B56235" titreInitial="" statutTitre="pret" protection={protection} onEnregistrerTitre={enregistrerTitre} onEnregistrerCouleur={enregistrerCouleur} onClose={fermer} onActualiser={actualiser} {...props} />))
+  await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve() })
+}
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   node = document.createElement('div'); document.body.append(node); root = createRoot(node); fermer = vi.fn(); actualiser = vi.fn()
@@ -27,16 +56,18 @@ beforeEach(() => {
   client = { rpc: vi.fn(async (nom, p) => {
     if (nom === 'encheck_horaire_exception_datee_lire') return reponse(p)
     if (nom === 'encheck_planning_exception_historique_lire') return { data: { complet: true, du: p.p_du, au: p.p_au, historique: [] }, error: null }
-    if (nom === 'encheck_horaire_exception_datee_enregistrer') return { data: { enregistre: true, jours: [{ date, revision: 3 }] }, error: null }
+    if (nom === 'encheck_planning_exceptions_datees_v1_preparer') return reponsePreparation(p)
+    if (nom === 'encheck_planning_exceptions_datees_v1_enregistrer') return { data: { enregistre: true, jours: p.p_jours.map(j => ({ date: j.date, revision: j.revision_attendue + 1 })) }, error: null }
     throw new Error(`RPC inattendue ${nom}`)
   }) }
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove(); vi.restoreAllMocks() })
 
-it('propose la portée date par défaut et transmet le formulaire au parcours multi-dates', async () => {
+it('propose la portée date par défaut et transmet le formulaire au parcours multi-dates depuis aujourd’hui', async () => {
   const plusieursDates = vi.fn()
+  const date = dateAujourdhui()
   const horaireApplique = { name: 'Standard partagé', source: 'assigned_schedule', start_time: '11:00', end_time: '17:00', has_break: true, break_start: '14:05', break_end: '14:30' }
-  await monter({ onPlusieursDates: plusieursDates, horaireApplique })
+  await monter({ onPlusieursDates: plusieursDates, horaireApplique, date })
   expect(node.querySelector('.sk-date-portee-option.is-active').textContent).toContain('Cette date uniquement')
   const choix = [...node.querySelectorAll('.sk-date-portee-option')].find(button => button.textContent.includes('Plusieurs dates'))
   expect(choix.disabled).toBe(false)
@@ -47,6 +78,16 @@ it('propose la portée date par défaut et transmet le formulaire au parcours mu
     employe: personne,
     horaireApplique,
   })
+})
+
+it('permet aussi d’ouvrir le parcours multi-dates depuis une date passée autorisée', async () => {
+  const plusieursDates = vi.fn()
+  const datePasse = dateDansJours(-3)
+  await monter({ date: datePasse, onPlusieursDates: plusieursDates })
+  const choix = [...node.querySelectorAll('.sk-date-portee-option')].find(button => button.textContent.includes('Plusieurs dates'))
+  expect(choix.disabled).toBe(false)
+  await act(async () => choix.click())
+  expect(plusieursDates).toHaveBeenCalledWith(expect.objectContaining({ date: datePasse, employe: personne }))
 })
 
 it('préserve la couleur sur la date avant d’ouvrir le récurrent sans toucher au modèle partagé', async () => {
@@ -63,7 +104,7 @@ it('préserve la couleur sur la date avant d’ouvrir le récurrent sans toucher
     employe: personne,
     horaireApplique,
   })
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
 })
 
 it('relit la date et écrit uniquement son exception avec la révision attendue', async () => {
@@ -71,7 +112,10 @@ it('relit la date et écrit uniquement son exception avec la révision attendue'
   expect([...node.querySelectorAll('input[type=time]')].map(i => i.value)).toEqual(['11:00', '17:00', '14:05', '14:30'])
   await change(node.querySelectorAll('input[type=time]')[1], '18:00')
   await clic('Enregistrer cette date')
-  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toEqual(['encheck_horaire_exception_datee_enregistrer', { p_enterprise: 'ent', p_employee: 'emp', p_jours: [{ date, revision_attendue: 2, etat: 'travail', horaire: { ...horaire, fin: '18:00' } }] }])
+  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toEqual(['encheck_planning_exceptions_datees_v1_enregistrer', {
+    p_enterprise: 'ent', p_employee: 'emp', p_jours: [{ date, revision_attendue: 2, etat: 'travail', horaire: { ...horaire, fin: '18:00' } }],
+    p_motif: null, p_confirmation: false,
+  }])
   expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).toHaveBeenCalledOnce()
 })
 
@@ -80,7 +124,7 @@ it('enregistre une couleur de case sans créer ni réviser une exception horaire
   await choisirCouleur('Ambre')
   await clic('Enregistrer la couleur de cette date')
   expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date, color: '#D97706' })
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
   expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).not.toHaveBeenCalled()
 })
 
@@ -89,7 +133,7 @@ it('autorise une couleur purement visuelle même si la correction horaire passé
   await choisirCouleur('Ambre')
   await clic('Enregistrer la couleur de cette date')
   expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date: ancienneDate, color: '#D97706' })
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1' || c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1' || c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
   expect(fermer).toHaveBeenCalledOnce()
 })
 
@@ -98,7 +142,7 @@ it('permet de rendre à une date sa couleur habituelle sans effacer les autres j
   await clic('Reprendre la couleur habituelle')
   await clic('Enregistrer la couleur de cette date')
   expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date, color: null })
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
 })
 
 it('enregistre séparément la teinte de la date puis l’exception si les deux ont changé', async () => {
@@ -107,7 +151,7 @@ it('enregistre séparément la teinte de la date puis l’exception si les deux 
   await change(node.querySelectorAll('input[type=time]')[1], '18:00')
   await clic('Enregistrer cette date')
   expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date, color: '#D97706' })
-  const ecriture = client.rpc.mock.calls.find(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')
+  const ecriture = client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')
   expect(ecriture[1].p_jours[0]).toMatchObject({ date, etat: 'travail' })
   expect(ecriture[1].p_jours[0].horaire).not.toHaveProperty('color')
   expect(fermer).toHaveBeenCalledOnce()
@@ -117,13 +161,13 @@ it('n’envoie pas l’exception quand l’enregistrement de la couleur échoue'
   enregistrerCouleur.mockResolvedValue({ ok: false, message: 'La carte de couleur a été refusée.' })
   await monter(); await choisirCouleur('Ambre'); await clic('Enregistrer la couleur de cette date')
   expect(node.textContent).toContain('La carte de couleur a été refusée.')
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
   expect(fermer).not.toHaveBeenCalled(); expect(actualiser).not.toHaveBeenCalled()
 })
 
 it('signale explicitement une sauvegarde partielle si la couleur réussit mais pas l’exception', async () => {
   const original = client.rpc.getMockImplementation()
-  client.rpc.mockImplementation((nom, p) => nom === 'encheck_horaire_exception_datee_enregistrer' ? Promise.resolve({ data: null, error: { code: '40001' } }) : original(nom, p))
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer' ? Promise.resolve({ data: null, error: { code: '40001' } }) : original(nom, p))
   await monter(); await choisirCouleur('Ambre')
   await change(node.querySelectorAll('input[type=time]')[1], '18:00')
   await clic('Enregistrer cette date')
@@ -134,28 +178,30 @@ it('signale explicitement une sauvegarde partielle si la couleur réussit mais p
 })
 
 it('préserve le choix suivre entreprise sans le convertir en horaire personnel', async () => {
-  client.rpc.mockImplementation(async (nom, p) => {
-    if (nom === 'encheck_horaire_exception_datee_lire') return reponse(p, { etat: 'entreprise', horaire: null })
-    if (nom === 'encheck_semaine_entreprise_version_lire') return { data: { revision_historique: '1', version: null }, error: null }
-    return { data: { enregistre: true, jours: [{ date, revision: 3 }] }, error: null }
+  const original = client.rpc.getMockImplementation()
+  client.rpc.mockImplementation((nom, p) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') return Promise.resolve(reponse(p, { etat: 'entreprise', horaire: null }))
+    if (nom === 'encheck_semaine_entreprise_version_lire') return Promise.resolve({ data: { revision_historique: '1', version: null }, error: null })
+    return original(nom, p)
   })
   await monter(); expect(node.querySelector('#exception-etat').value).toBe('entreprise')
   await clic('Enregistrer cette date')
-  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')[1].p_jours[0]).toEqual({ date, revision_attendue: 2, etat: 'entreprise', horaire: null })
+  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')[1].p_jours[0]).toEqual({ date, revision_attendue: 2, etat: 'entreprise', horaire: null })
 })
 
 it('lit et enregistre explicitement un repos', async () => {
-  client.rpc.mockImplementation(async (nom, p) => nom === 'encheck_horaire_exception_datee_lire' ? reponse(p, { etat: 'repos', horaire: null }) : { data: { enregistre: true, jours: [{ date, revision: 3 }] }, error: null })
+  const original = client.rpc.getMockImplementation()
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_horaire_exception_datee_lire' ? Promise.resolve(reponse(p, { etat: 'repos', horaire: null })) : original(nom, p))
   await monter(); expect(node.querySelector('#exception-etat').value).toBe('repos'); await clic('Enregistrer cette date')
-  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')[1].p_jours[0]).toMatchObject({ etat: 'repos', horaire: null })
+  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')[1].p_jours[0]).toMatchObject({ etat: 'repos', horaire: null })
 })
 
-it('bloque une date passée ou le jour courant sans appeler la fonction d’écriture', async () => {
+it('bloque une date passée au-delà de la limite sans appeler la fonction d’écriture', async () => {
   await monter({ date: '2000-01-01' })
-  expect(node.textContent).toContain('Règles de correction indisponibles')
+  expect(node.textContent).toContain('dépasse la limite rétroactive configurée de 7 jours')
   expect(bouton('Enregistrer cette date').disabled).toBe(true)
-  expect(client.rpc.mock.calls.map(c => c[0])).toContain('encheck_planning_correction_v1_preparer')
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.map(c => c[0])).toContain('encheck_planning_exceptions_datees_v1_preparer')
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
 })
 
 it('verrouille la modification quand le fuseau est absent', async () => {
@@ -170,7 +216,7 @@ it('refuse une lecture défaillante ou une exception devenue absente', async () 
 
 it('signale un conflit et impose la réouverture au lieu de réessayer à l’aveugle', async () => {
   const original = client.rpc.getMockImplementation()
-  client.rpc.mockImplementation((nom, p) => nom === 'encheck_horaire_exception_datee_enregistrer' ? Promise.resolve({ data: null, error: { code: '40001' } }) : original(nom, p))
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer' ? Promise.resolve({ data: null, error: { code: '40001' } }) : original(nom, p))
   await monter(); await clic('Enregistrer cette date')
   expect(node.textContent).toContain('Enregistrement non confirmé ou conflit')
   expect(bouton('Enregistrer cette date').disabled).toBe(true)
@@ -179,7 +225,7 @@ it('signale un conflit et impose la réouverture au lieu de réessayer à l’av
 
 it('ne confirme pas une réponse de sauvegarde incomplète', async () => {
   const original = client.rpc.getMockImplementation()
-  client.rpc.mockImplementation((nom, p) => nom === 'encheck_horaire_exception_datee_enregistrer' ? Promise.resolve({ data: { enregistre: true, jours: [] }, error: null }) : original(nom, p))
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer' ? Promise.resolve({ data: { enregistre: true, jours: [] }, error: null }) : original(nom, p))
   await monter(); await clic('Enregistrer cette date')
   expect(node.textContent).toContain('Enregistrement non confirmé ou conflit'); expect(fermer).not.toHaveBeenCalled()
 })
@@ -189,7 +235,7 @@ it('refuse une pause hors service sans lancer d’écriture', async () => {
   await clic('Enregistrer cette date')
   expect(node.textContent).toContain('La pause doit être complète')
   expect(client.rpc.mock.calls.filter(c => c[0] === 'encheck_horaire_exception_datee_lire')).toHaveLength(1)
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
 })
 
 it('refuse une exception disparue depuis la lecture de la grille', async () => {
@@ -205,22 +251,35 @@ it('empêche un double enregistrement et la fermeture pendant une écriture', as
   let resoudre
   const reponseEcriture = new Promise(r => { resoudre = r })
   const original = client.rpc.getMockImplementation()
-  client.rpc.mockImplementation((nom, p) => nom === 'encheck_horaire_exception_datee_enregistrer' ? reponseEcriture : original(nom, p))
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer' ? reponseEcriture : original(nom, p))
   await monter(); await clic('Enregistrer cette date')
   expect(bouton('Enregistrement…').disabled).toBe(true)
   expect(node.querySelector('[aria-label="Fermer"]').disabled).toBe(true)
   await act(async () => resoudre({ data: { enregistre: true, jours: [{ date, revision: 3 }] }, error: null }))
-  expect(client.rpc.mock.calls.filter(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toHaveLength(1)
+  expect(client.rpc.mock.calls.filter(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toHaveLength(1)
   expect(fermer).toHaveBeenCalledOnce()
 })
 
 
-const ancienneDate = '2000-01-01'
+const ancienneDate = (() => {
+  const valeur = new Date(`${dateAujourdhui()}T00:00:00Z`)
+  valeur.setUTCDate(valeur.getUTCDate() - 3)
+  return valeur.toISOString().slice(0, 10)
+})()
 function preparerRetroactif({ protege = false, autorise = true, actif = true, employee = 'emp', echec = false, motifRequis = true } = {}) {
   const original = client.rpc.getMockImplementation()
   client.rpc.mockImplementation(async (nom, p) => {
-    if (nom === 'encheck_planning_correction_v1_preparer') return echec ? { data: null, error: { code: '42501' } } : { data: { entreprise_id: 'ent', employee_id: employee, jour: ancienneDate, protection_active: actif, autorise, motif_requis: motifRequis, bulletin_protege: protege }, error: null }
-    if (nom === 'encheck_planning_exception_corriger_v1') return { data: { enregistre: true, date: p.p_jour, revision: p.p_revision + 1 }, error: null }
+    if (nom === 'encheck_planning_exceptions_datees_v1_preparer') {
+      if (echec) return { data: null, error: { code: '42501' } }
+      return reponsePreparation(p, {
+        entreprise_id: 'ent', employee_id: employee, aujourd_hui: dateAujourdhui(),
+        protection_active: actif, autorise, motif_requis: motifRequis,
+        bulletin_protege: protege, raison: autorise ? null : 'droits',
+      })
+    }
+    if (nom === 'encheck_planning_exceptions_datees_v1_enregistrer') return {
+      data: { enregistre: true, jours: p.p_jours.map(j => ({ date: j.date, revision: j.revision_attendue + 1 })) }, error: null,
+    }
     return original(nom, p)
   })
 }
@@ -228,14 +287,17 @@ async function ecrireMotif(valeur) {
   const el = node.querySelector('#exception-motif'); expect(el).toBeTruthy()
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, valeur); el.dispatchEvent(new Event('input', { bubbles: true })) })
 }
-it('avec droits confirmés, une date passée exige un motif et utilise uniquement le nouveau contrat', async () => {
+it('avec droits confirmés, une date passée exige un motif et utilise la RPC atomique partagée', async () => {
   preparerRetroactif(); await monter({ date: ancienneDate })
   expect(bouton('Enregistrer cette date').disabled).toBe(false)
   await clic('Enregistrer cette date'); expect(node.textContent).toContain('Renseignez un motif')
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
   await ecrireMotif('Correction terrain'); await clic('Enregistrer cette date')
-  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exception_corriger_v1')[1]).toMatchObject({ p_enterprise:'ent', p_employee:'emp', p_jour:ancienneDate, p_revision:2, p_motif:'Correction terrain', p_confirmation:false })
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')[1]).toMatchObject({
+    p_enterprise:'ent', p_employee:'emp', p_motif:'Correction terrain', p_confirmation:false,
+    p_jours:[{ date:ancienneDate, revision_attendue:2, etat:'travail', horaire }],
+  })
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1' || c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
   expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).toHaveBeenCalledOnce()
 })
 it('demande une confirmation explicite en présence d’un bulletin protégé', async () => {
@@ -244,7 +306,7 @@ it('demande une confirmation explicite en présence d’un bulletin protégé', 
   await clic('Enregistrer cette date'); expect(node.textContent).toContain('Confirmez avoir pris connaissance')
   const checkbox = [...node.querySelectorAll('input[type=checkbox]')].at(-1)
   await act(async () => checkbox.click()); await clic('Enregistrer cette date')
-  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exception_corriger_v1')[1].p_confirmation).toBe(true)
+  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')[1]).toMatchObject({ p_confirmation:true, p_motif:'Erreur constatée' })
 })
 it('refuse tout contournement si le serveur refuse ou ne confirme pas les droits', async () => {
   preparerRetroactif({ autorise:false }); await monter({ date: ancienneDate })
@@ -253,26 +315,26 @@ it('refuse tout contournement si le serveur refuse ou ne confirme pas les droits
 })
 it('rejette une autorisation provenant d’un autre salarié', async () => {
   preparerRetroactif({ employee:'autre' }); await monter({ date: ancienneDate })
-  expect(node.textContent).toContain('Règles de correction indisponibles'); expect(bouton('Enregistrer cette date').disabled).toBe(true)
+  expect(node.textContent).toContain('Règles de modification indisponibles'); expect(bouton('Enregistrer cette date').disabled).toBe(true)
 })
 it('si le nouveau contrat est absent, aucun repli vers l’ancien enregistrement', async () => {
   preparerRetroactif({ echec:true }); await monter({ date: ancienneDate })
-  expect(node.textContent).toContain('Règles de correction indisponibles')
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer' || c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
+  expect(node.textContent).toContain('Règles de modification indisponibles')
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer' || c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
 })
 
 
 it('garde l’écriture bloquée si les protections ne sont pas activées', async () => {
   preparerRetroactif({ actif:false }); await monter({ date:ancienneDate })
-  expect(node.textContent).toContain('Règles de correction indisponibles')
+  expect(node.textContent).toContain('Règles de modification indisponibles')
   expect(bouton('Enregistrer cette date').disabled).toBe(true)
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
 })
 it('exige aussi un motif pour une date passée si une réponse annonce motif facultatif', async () => {
   preparerRetroactif({ motifRequis:false }); await monter({ date:ancienneDate })
   expect(node.querySelector('#exception-motif')).not.toBeNull()
   await clic('Enregistrer cette date'); expect(node.textContent).toContain('Renseignez un motif')
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
 })
 
 it('enregistre un titre propre à une case sans créer ni réviser une exception horaire', async () => {
@@ -286,7 +348,7 @@ it('enregistre un titre propre à une case sans créer ni réviser une exception
   expect(fermer).toHaveBeenCalledOnce()
   expect(actualiser).not.toHaveBeenCalled()
   expect(enregistrerCouleur).not.toHaveBeenCalled()
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer' || c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer' || c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
 })
 
 it('efface le titre personnalisé et laisse réapparaître le nom du modèle sans changer les heures', async () => {
@@ -295,6 +357,6 @@ it('efface le titre personnalisé et laisse réapparaître le nom du modèle san
   await clic('Enregistrer le titre')
 
   expect(enregistrerTitre).toHaveBeenCalledWith({ employeeId: 'emp', date, titre: null })
-  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
   expect(actualiser).not.toHaveBeenCalled()
 })

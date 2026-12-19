@@ -219,6 +219,16 @@ describe("rejet de la base : une phrase, pas un code nu", () => {
     expect(causeRejetBase({ code: "23503" })).toContain("horaire d'entreprise");
   });
 
+  it("explique le refus de périmètre direct sans recopier le message brut du serveur", () => {
+    const r = causeRejetBase({
+      code: "42501",
+      message: "Ce salarié ne relève pas de votre périmètre direct.",
+    });
+    expect(r).toContain("périmètre direct");
+    expect(r).toContain("responsable direct");
+    expect(r).not.toContain("Ce salarié ne relève pas");
+  });
+
   it("ne laisse jamais un refus sans phrase", () => {
     for (const vague of [null, {}, { status: 400 }, { message: "boom" }]) {
       const r = causeRejetBase(vague);

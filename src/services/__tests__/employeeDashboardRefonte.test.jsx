@@ -27,8 +27,10 @@ vi.mock('../../lib/db', () => ({ db: () => ({ from: (table) => {
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn() } }))
 
 let host, root
-let chemin
-function LocationObserver() { chemin = useLocation().pathname; return null }
+function LocationObserver() {
+  return <span data-testid="location-observer" data-path={useLocation().pathname} hidden />
+}
+const chemin = () => host.querySelector('[data-testid="location-observer"]')?.dataset.path
 async function render() {
   await act(async () => root.render(<ThemeProvider><MemoryRouter initialEntries={['/employee/dashboard']}><LocationObserver /><EmployeeDashboard /></MemoryRouter></ThemeProvider>))
 }
@@ -150,10 +152,10 @@ describe('Tableau de bord de l’espace employé', () => {
   it('navigue et permet de se déconnecter', async () => {
     await render()
     await act(async () => button('Mes informations').click())
-    expect(chemin).toBe('/employee/informations')
+    expect(chemin()).toBe('/employee/informations')
     await act(async () => button('Déconnexion').click())
     expect(mock.logout).toHaveBeenCalledOnce()
-    expect(chemin).toBe('/employee/login')
+    expect(chemin()).toBe('/employee/login')
   })
 
   it('bascule le thème et affiche la navigation mobile', async () => {

@@ -47,7 +47,6 @@ export function manquesDUneFiche(salarie = {}) {
   const type = renseigne(salarie.contract_type)
   const debut = renseigne(salarie.hire_date)
   const fin = renseigne(salarie.contract_end_date)
-  const essai = renseigne(salarie.essai_jours)
 
   //  ⚠️ Le type d'abord : sans lui, les trois autres questions changent de
   //     sens. Un CDD sans terme n'est pas « incomplet », il est impossible.

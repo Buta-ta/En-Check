@@ -7,7 +7,7 @@
 // entreprise — plus besoin de la resélectionner d'une page à l'autre.
 // ══════════════════════════════════════════════════════════════════════════════════
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 
 const CLE_LOCALSTORAGE = 'last_enterprise_id'
 

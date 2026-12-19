@@ -337,7 +337,7 @@ class FeatureService {
       if (abonnement.date_expiration
           && new Date(abonnement.date_expiration) < new Date()) {
         return raison('abonnement_expire',
-          `L\'abonnement a expiré le ${abonnement.date_expiration}.`)
+          `L'abonnement a expiré le ${abonnement.date_expiration}.`)
       }
 
       const planFeatures = PLANS_CONFIG[abonnement.plan]?.features || []

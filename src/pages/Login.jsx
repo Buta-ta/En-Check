@@ -45,7 +45,9 @@ function setRateLimitData(identifier, attempts, blockedUntil = null) {
     const data = raw ? JSON.parse(raw) : {}
     data[identifier] = { attempts, blockedUntil, lastAttempt: Date.now() }
     localStorage.setItem(SECURITY.RATE_LIMIT_KEY, JSON.stringify(data))
-  } catch { }
+  } catch {
+    // Le stockage peut être indisponible; le flux de connexion reste accessible.
+  }
 }
 
 function clearRateLimitData(identifier) {
@@ -55,7 +57,9 @@ function clearRateLimitData(identifier) {
     const data = JSON.parse(raw)
     delete data[identifier]
     localStorage.setItem(SECURITY.RATE_LIMIT_KEY, JSON.stringify(data))
-  } catch { }
+  } catch {
+    // La suppression locale ne bloque pas une tentative de connexion.
+  }
 }
 
 function isBlocked(identifier) {

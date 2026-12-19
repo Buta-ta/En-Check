@@ -59,7 +59,7 @@ const MESSAGE_REFUS = 'La modification n’a pas été appliquée : vos droits s
 const MESSAGE_ECHEC = 'La modification n’a pas pu être enregistrée. Rien n’a changé — réessayez.'
 const MESSAGE_RESEAU = 'La base n’a pas répondu. Vérifiez votre connexion, puis réessayez : rien n’a changé.'
 
-const texteErreur = (error, repli = MESSAGE_ECHEC, chaineFautive = '') => {
+const texteErreur = (error, chaineFautive = '') => {
   const message = String(error?.message || '')
 
   //  ⚠️ « VOS DROITS NE LE PERMETTENT PAS » EST UNE ACCUSATION.
@@ -94,7 +94,7 @@ const texteErreur = (error, repli = MESSAGE_ECHEC, chaineFautive = '') => {
   }
 
   //  Tout le reste garde sa phrase — c'est elle qui aidera à réparer.
-  return `${message} Rien n’a changé.` || repli
+  return `${message} Rien n’a changé.`
 }
 
 function Avatar({ personne, taille = 42 }) {
@@ -231,7 +231,6 @@ export default function RattachementPanneau({
   )
   const mesGens = useMemo(() => (moi ? index.parChef.get(moi.id) || [] : []), [index, moi])
   const monChemin = useMemo(() => (moi ? cheminHierarchique(index, moi) : []), [index, moi])
-  const mesNiveauxEnDessous = useMemo(() => (moi ? descendantsDe(index, moi) : []), [index, moi])
   const monDepartement = moi?.department || ''
   const cleMonDepartement = cleDepartement(monDepartement)
   const mesLiens = useMemo(
@@ -285,7 +284,7 @@ export default function RattachementPanneau({
       return resultat
     } catch (error) {
       setEtat('error')
-      setErreur(texteErreur(error, 'Impossible d’enregistrer cette modification.', chaineFautiveProposee()))
+      setErreur(texteErreur(error, chaineFautiveProposee()))
       return null
     }
   }

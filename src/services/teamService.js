@@ -361,7 +361,7 @@ export async function updateTeam(teamId, updates, adminId) {
   sanitizedUpdates.updated_by = adminId;
   sanitizedUpdates.updated_at = new Date().toISOString();
 
-  const { data, error } = await supabase
+  const {  error } = await supabase
     .from('teams')
     .update(sanitizedUpdates)
     .eq('id', teamId)
@@ -920,11 +920,10 @@ export async function getTeamHealthMetrics(enterpriseId, dateRange = 30) {
 
       // Score de santé global (0-100)
       let healthScore = 0;
-      let factors = 0;
-      if (presenceRate > 0) { healthScore += presenceRate * 0.3; factors++; }
-      if (geoCompliance > 0) { healthScore += geoCompliance * 0.15; factors++; }
-      if (taskCompletionRate !== null) { healthScore += taskCompletionRate * 0.25; factors++; }
-      healthScore += (100 - Math.min(absenceRate * 2, 100)) * 0.15; factors++;
+      if (presenceRate > 0) { healthScore += presenceRate * 0.3;; }
+      if (geoCompliance > 0) { healthScore += geoCompliance * 0.15;; }
+      if (taskCompletionRate !== null) { healthScore += taskCompletionRate * 0.25;; }
+      healthScore += (100 - Math.min(absenceRate * 2, 100)) * 0.15;;
       if (team.leader_employee_id) { healthScore += 15; }
       healthScore = Math.min(100, Math.max(0, Math.round(healthScore)));
 

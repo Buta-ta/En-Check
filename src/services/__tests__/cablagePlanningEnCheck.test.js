@@ -960,7 +960,7 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(planningSrc).toContain('sk-legend')
     expect(planningSrc).toContain('sk-legend-swatch')
     // Choix du jour (Lun, Mar, Mer...) en plus de Auj. / Sem.
-    expect(planningSrc).toMatch(/`day-\$\{j\.id\}`|`day-\$\{dayId\}`|\"day-\" \+/)
+    expect(planningSrc).toMatch(/`day-\$\{j\.id\}`|`day-\$\{dayId\}`|"day-" \+/)
     expect(planningSrc).toContain('openAvailabilityModal')
     expect(planningSrc).toContain('sk-avail-day-row')
     expect(planningSrc).toContain('sk-avail-days')
@@ -1754,9 +1754,10 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     // borne glissait dès qu'un commentaire s'allongeait — un contrat qui casse
     // parce qu'une phrase a dix mots de plus ne teste rien.
     expect(mois.match(/if \(unSeulRang\) \{/g)).toHaveLength(2)
-    // quatre, et c'est le compte juste : deux dans la case (souris, clavier) et
-    // deux dans le choisisseur (un rang déjà placé, une case encore vide)
-    expect(mois.match(/ouvrirLaCaseDuJour\(/g)).toHaveLength(4)
+    // cinq : deux portes souris/clavier dans la case, la commande tactile du
+    // badge de protection et deux choix dans le sélecteur (rang placé ou vide).
+    expect(mois.match(/ouvrirLaCaseDuJour\(/g)).toHaveLength(5)
+    expect(mois).toContain('<PlanningProtectionBadge protection={r.protection} onActivate={() => ouvrirLaCaseDuJour(r.emp, cell.date, cellDayNum, r.shift, cell.day)} />')
     expect(mois.match(/const r = jour\.rangs\[0\];/g)).toHaveLength(2)
     // la souris et le clavier ouvrent la même porte
     expect(mois).toContain('// la même porte, au clavier')

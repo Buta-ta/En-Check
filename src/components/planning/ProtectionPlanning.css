@@ -1,0 +1,77 @@
+.sk-protection-strike {
+  text-decoration-line: line-through !important;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: #9f1d1d;
+}
+
+.sk-shift-card.is-paie-protegee {
+  opacity: .88;
+  filter: saturate(.78);
+}
+
+.sk-day-block.is-paie-protegee {
+  opacity: .88;
+  filter: saturate(.78);
+}
+
+.sk-mois-rang.is-paie-protegee {
+  outline: 1px solid rgba(153, 27, 27, .28);
+  outline-offset: 1px;
+}
+
+.sk-date-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sk-date-protection-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  max-width: min(250px, 46vw);
+  padding: 6px 9px;
+  border: 1px solid #166534;
+  border-radius: 8px;
+  background: #dcfce7;
+  color: #14532d;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.sk-date-protection-toggle.is-locked {
+  border-color: #9f1239;
+  background: #fff1f2;
+  color: #881337;
+}
+
+.sk-date-protection-toggle:disabled {
+  opacity: .58;
+  cursor: not-allowed;
+}
+
+.sk-date-protection-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, .045);
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+@media (max-width: 540px) {
+  .sk-date-head-actions { gap: 5px; }
+  .sk-date-protection-toggle { max-width: 44vw; padding: 5px 6px; font-size: 10px; }
+  .sk-date-protection-toggle svg { flex: 0 0 auto; }
+  .sk-date-protection-toggle { white-space: normal; }
+}

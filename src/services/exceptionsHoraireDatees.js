@@ -38,30 +38,39 @@ function normalizeDay(day) {
 }
 
 export function appliquerExceptionHoraireAuPlanning(planning, jour, date) {
-  if (!jour || jour.statut !== 'present' || jour.etat === 'indefini') return planning
+  if (!jour || jour.statut === 'absent') return planning
+  if (jour.statut !== 'present') throw new Error('Exception horaire indisponible')
+  // « Indéfini » est un choix explicite de suivre l'horaire d'entreprise,
+  // pas une autorisation de retomber sur l'affectation récurrente du salarié.
+  // Le moteur central peut alors chercher la grille générale de l'entreprise.
+  if (jour.etat === 'indefini') return null
   if (jour.etat === 'repos') {
     return { is_active: true, use_custom_hours: true, schedule_id: null,
       custom_start_time: '00:00:00', custom_end_time: '00:01:00',
       custom_has_break: false, custom_break_start: null, custom_break_end: null,
       custom_work_days: [] }
   }
-  if (jour.etat !== 'travail' || !ISO_TIME.test(jour.debut || '') || !ISO_TIME.test(jour.fin || '')) {
-    throw new Error('Exception horaire datée invalide')
-  }
   const workDay = isoDayNumber(date)
   if (!workDay) throw new Error('Date d’exception horaire invalide')
+  const horaire = normalizeDay({
+    ...jour,
+    jour: workDay,
+  })
+  if (!horaire || horaire.etat !== 'travail') throw new Error('Exception horaire datée invalide')
   return { is_active: true, use_custom_hours: true, schedule_id: null,
-    custom_start_time: `${jour.debut}:00`, custom_end_time: `${jour.fin}:00`,
-    custom_has_break: jour.pause === true,
-    custom_break_start: jour.pause ? `${jour.pause_debut}:00` : null,
-    custom_break_end: jour.pause ? `${jour.pause_fin}:00` : null,
+    custom_start_time: `${horaire.debut}:00`, custom_end_time: `${horaire.fin}:00`,
+    custom_has_break: horaire.pause,
+    custom_break_start: horaire.pause ? `${horaire.pause_debut}:00` : null,
+    custom_break_end: horaire.pause ? `${horaire.pause_fin}:00` : null,
     custom_work_days: [workDay] }
 }
 
 function isoDayNumber(date) {
+  if (!ISO_DATE.test(date || '')) return null
   const d = new Date(`${date}T00:00:00Z`)
+  if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== date) return null
   const weekday = d.getUTCDay()
-  return Number.isFinite(d.getTime()) ? (weekday || 7) : null
+  return weekday || 7
 }
 
 // Le lecteur est partagé par Planning, Pointages, les heures sup et les modales.

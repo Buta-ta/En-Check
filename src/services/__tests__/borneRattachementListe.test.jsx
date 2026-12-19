@@ -13,12 +13,11 @@
 // et aucun test ne l'avait vu parce qu'aucun test ne regardait le rendu.
 // ═══════════════════════════════════════════════════════════
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import {
   appareilsObservés,
   POURQUOI_PAS_DE_CERTITUDE,
-  verifierIdentifiantAppareil,
 } from '../bornesSupervision'
 
 const MIGRATION = 'supabase/migrations/20261208000005_borne_par_reseau.sql'

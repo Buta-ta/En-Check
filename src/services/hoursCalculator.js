@@ -25,11 +25,9 @@ import {
 import {
   SEUILS_PAR_DEFAUT,
   chargerSeuilsPointage,
-  validerCibleEstimation,
   estEstimationNonValidee,
   estEstimationEcartee,
   estLigneHorsCalcul,
-  estRebondNeutralise,
 } from './seuilsPointage'
 import {
   resoudreMajorationFerie,
@@ -479,7 +477,6 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
   }
 
   let monthExpectedSeconds = null
-  let monthExpectedDaysCount = null
   let monthAbsenceSeconds = 0
 
   if (plan) {
@@ -492,7 +489,6 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
       absences,
     })
     monthExpectedSeconds = exp.expectedSeconds
-    monthExpectedDaysCount = exp.expectedDaysCount
     monthAbsenceSeconds = exp.absenceSeconds
   }
 
@@ -722,7 +718,6 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
 
   const avgPerDaySeconds = yearPresenceDays > 0 ? Math.round(yearWorkedSeconds / yearPresenceDays) : 0
 
-  let yearExpectedSeconds = null
   let yearExpectedDaysCount = null
 
   if (plan) {
@@ -734,7 +729,6 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
       holidaysSet,
       absences,
     })
-    yearExpectedSeconds = exp.expectedSeconds
     yearExpectedDaysCount = exp.expectedDaysCount
   }
 
@@ -2150,10 +2144,7 @@ function lundisDeLaPeriode({ debutSemaines, finSemaines, lundiReference = null }
  *    dit non ». La différence est celle que G5-bis rend visible à l'écran, et
  *    c'est pour ça que la fonction rend l'objet entier plutôt qu'un booléen.
  */
-async function activationAlerteRegle(entrepriseId) {
-  const etat = await encheckActivationAlerte({ entrepriseId })
-  return etat && etat.active !== null ? etat : null
-}
+
 
 /**
  * Les règles d'alerte, résolues POUR UN EMPLOYÉ ET POUR DES LUNDIS.

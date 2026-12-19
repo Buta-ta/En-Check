@@ -18,7 +18,6 @@ import {
   contexteHeuresComplementaires as contexteHC,
   optionsHeuresComplementaires as optionsHC,
 } from '../services/tauxHeuresComplementairesService'
-import { heuresHebdomadairesDepuisMensuel } from '../lib/contratTravail'
 import CurrencyService from '../services/currencyService'
 import { publishPayrollBatch, PayrollDeliveryBlocked, PayrollTaxReviewRequired } from '../services/payrollDelivery'
 import PaieDeliveryControl from '../components/PaieDeliveryControl'
@@ -60,6 +59,9 @@ import {
 import { ActionPaiement, BadgePaiement } from '../components/PaiementFiche'
 import { etatPaiementExport } from '../services/paiementBulletins'
 import { usePaiementsFiches } from '../hooks/usePaiementsFiches'
+import useProtectionsPlanningPaie from '../hooks/useProtectionsPlanningPaie'
+import ActionsProtectionPlanningPaie from '../components/paie/ActionsProtectionPlanningPaie'
+import ApercuSignaturesPaie from '../components/paie/ApercuSignaturesPaie'
 
 // ═══════════════════════════════════════════════════════════
 // PAGE PRINCIPALE
@@ -142,7 +144,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
 
   const [importFileName, setImportFileName] = useState('')
   const [importPreviewRows, setImportPreviewRows] = useState([])
-  const [importColumns, setImportColumns] = useState([])
+  const [, setImportColumns] = useState([])
   const [importingFile, setImportingFile] = useState(false)
   const [savingImport, setSavingImport] = useState(false)
 
@@ -160,7 +162,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
 
   // Cumuls annuels
   const [annualCumuls, setAnnualCumuls] = useState({})
-  const [loadingCumuls, setLoadingCumuls] = useState(false)
+  const [, setLoadingCumuls] = useState(false)
 
   // Solde congés
   const [leaveBalances, setLeaveBalances] = useState({})
@@ -925,8 +927,18 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     return { totalNet, totalGross, totalCost, totalEmployees, alreadySent, paidCount }
   }, [previewRows, sentSlips, paidSlips])
 
-  const fmt = (amount, currency = settings.currency) => PayrollService.formatMoney(amount, currency); const payrollCurrency = CurrencyService.resolveCurrency({ enterprise: enterpriseData, settings })
+  const employeesForProtection = useMemo(() => previewRows
+    .map(({ employee }) => employee && ({ ...employee, enterprise_id: employee.enterprise_id || enterpriseId }))
+    .filter(Boolean), [previewRows, enterpriseId])
+  const protectionsPaie = useProtectionsPlanningPaie({
+    client: supabase,
+    personnes: employeesForProtection,
+    debut: periodStart,
+    fin: periodEnd,
+    actif: Boolean(admin && enterpriseId && periodStart && periodEnd && activeTab === 'preview'),
+  })
 
+  const fmt = (amount, currency = settings.currency) => PayrollService.formatMoney(amount, currency); const payrollCurrency = CurrencyService.resolveCurrency({ enterprise: enterpriseData, settings })
 
   // ═══════════════════════════════════════════════════════════
   // PRÉ-VALIDATION
@@ -1124,6 +1136,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             enabled={autoSendAfterCalculation} onChange={setAutoSendAfterCalculation}
             busy={loadingPreview || sendingSlips} notice={deliveryNotice} onOverride={activeTab === 'preview' ? handleSendAllToEmployees : undefined}/>
           }
+          {activeTab === 'preview' && <p role="note" style={{ margin: '8px 0 14px', padding: '10px 12px', borderRadius: 9, border: `1px solid ${P.voile5}`, background: P.voile2, color: P.texteDoux2, fontSize: 12, lineHeight: 1.5 }}>Calculer crée un aperçu local. « Verrouiller pour paie » gèle les écritures ordinaires ; « Établir durablement » conserve un instantané immuable après confirmation explicite. L’envoi au salarié et le paiement restent des actions distinctes.</p>}
           {taxConfirmation && activeTab === 'preview' && <PaieTaxOverrideDialog rows={taxConfirmation.rows} periodStart={periodStart} periodEnd={periodEnd}
             onCancel={() => setTaxConfirmation(null)} onConfirm={() => { const pending = taxConfirmation; setTaxConfirmation(null); return deliverRows(pending.rows, { ...pending.options, taxOverride: { acknowledged: true, confirmedBy: admin?.id } }) }}/>}
           {integre && activeTab === 'preparation' && <PaiePayrollChart key={`${enterpriseId}:${payrollCurrency}`} enterpriseId={enterpriseId} currency={payrollCurrency} revision={sentSlips}/>}
@@ -1832,6 +1845,12 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                             <div style={S.previewActions}>
                               <div style={S.previewNet}><small className="pw-net-caption">Net à verser</small>{fmt(row.netSalary)}</div>
                               <button onClick={() => handleDownloadSlip(row)} style={S.downloadBtn}><Download size={14} /><span>PDF</span></button>
+                              <ActionsProtectionPlanningPaie
+                                client={supabase} employee={row.employee} enterpriseId={enterpriseId}
+                                periodStart={periodStart} periodEnd={periodEnd} protectionsPaie={protectionsPaie}
+                                row={row} previewRows={previewRows} requestId={generationRequest.current}
+                                buildPayslipData={buildPayslipData} formatAmount={fmt} S={S} P={P}
+                              />
                               <button onClick={() => handleSendToEmployee(row)} style={{ ...S.sendBtn, ...(isSent ? { opacity: 0.6 } : {}) }}><Send size={14} /><span>{isSent ? 'Renvoyer' : 'Envoyer'}</span></button>
                               {isSent && (
                                 <ActionPaiement row={row} enterpriseId={enterpriseId} periodStart={periodStart} periodEnd={periodEnd} adminId={admin?.id} currency={settings.currency} isSent={isSent} paiement={paidSlips.get(row.employee?.id) || null} S={S} P={P} onPaiementChange={paiement => setPaiement(row.employee?.id, paiement)} />
@@ -1877,39 +1896,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                             </div>
                           )}
 
-                          {/* Zone signatures + cachet */}
-                          {(settings.signatory1_signature || settings.signatory2_signature || settings.company_stamp) && (
-                            <div style={S.signaturePreviewBlock}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 20, flexWrap: 'wrap' }}>
-                                {settings.signatory1_signature && (
-                                  <div style={{ textAlign: 'center', flex: 1, minWidth: 100 }}>
-                                    <img src={settings.signatory1_signature} alt="Sig1" style={{ maxWidth: 120, maxHeight: 50, objectFit: 'contain' }} />
-                                    {settings.signatory1_name && <p style={{ color: P.texteDoux2, fontSize: 10, fontWeight: 600, margin: '4px 0 0 0', borderTop: `1px solid ${P.voile6}`, paddingTop: 4 }}>{settings.signatory1_name}</p>}
-                                    {settings.signatory1_title && <p style={{ color: P.texteFaint, fontSize: 9, margin: '2px 0 0 0' }}>{settings.signatory1_title}</p>}
-                                  </div>
-                                )}
-                                {settings.company_stamp && (
-                                  <div style={{ textAlign: 'center', flex: '0 0 auto' }}>
-                                    <img src={settings.company_stamp} alt="Cachet" style={{ maxWidth: 80, maxHeight: 80, objectFit: 'contain', opacity: 0.8 }} />
-                                  </div>
-                                )}
-                                {settings.signatory2_signature && (
-                                  <div style={{ textAlign: 'center', flex: 1, minWidth: 100 }}>
-                                    <img src={settings.signatory2_signature} alt="Sig2" style={{ maxWidth: 120, maxHeight: 50, objectFit: 'contain' }} />
-                                    {settings.signatory2_name && <p style={{ color: P.texteDoux2, fontSize: 10, fontWeight: 600, margin: '4px 0 0 0', borderTop: `1px solid ${P.voile6}`, paddingTop: 4 }}>{settings.signatory2_name}</p>}
-                                    {settings.signatory2_title && <p style={{ color: P.texteFaint, fontSize: 9, margin: '2px 0 0 0' }}>{settings.signatory2_title}</p>}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Mention légale */}
-                          {settings.legal_mention && (
-                            <div style={{ marginTop: 8, padding: '8px 12px', borderRadius: 8, background: P.voile1, border: `1px solid ${P.voile3}` }}>
-                              <p style={{ color: P.texteFaint, fontSize: 9, margin: 0, fontStyle: 'italic', lineHeight: 1.4 }}>{settings.legal_mention}</p>
-                            </div>
-                          )}
+                          <ApercuSignaturesPaie settings={settings} S={S} P={P} />
                         </div>
                       )
                     })}

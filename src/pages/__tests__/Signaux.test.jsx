@@ -12,9 +12,9 @@
 //   3. Le budget d'attention est affiché comme PROVISOIRE (D4 non tranchée).
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { createElement as h } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, it, expect, vi } from 'vitest'
+
+
 
 const lireSignaux = vi.hoisted(() => vi.fn())
 vi.mock('../../services/signauxService', async (orig) => {

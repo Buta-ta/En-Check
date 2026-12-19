@@ -66,7 +66,7 @@ import {
   Globe,
   Radio,
 } from 'lucide-react'
-import { formaterHeureLocale, minutesDepuisMinuit, jourLocal } from '../utils/timezoneUtils'
+import { formaterHeureLocale, jourLocal } from '../utils/timezoneUtils'
 import { compterRetardsDuJour } from '../services/hoursCalculator'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import { construirePresentsAujourdhui } from '../lib/etatPresence'
@@ -103,8 +103,8 @@ export default function Dashboard() {
   const [moduleRemunerations, setModuleRemunerations] = useState(false)
   const [moduleCoutSalarial, setModuleCoutSalarial] = useState(false)
   const [moduleConfigFiscale, setModuleConfigFiscale] = useState(false)
-  const [moduleAlertesTelephone, setModuleAlertesTelephone] = useState(false)
-  const [moduleAlertesCourrier, setModuleAlertesCourrier] = useState(false)
+  const [, setModuleAlertesTelephone] = useState(false)
+  const [, setModuleAlertesCourrier] = useState(false)
 
   const [stats, setStats] = useState({
     entreprises: 0, employes: 0, pointages: 0, presentsToday: 0,
@@ -114,7 +114,7 @@ export default function Dashboard() {
   })
 
   const [recentActivity, setRecentActivity] = useState([])
-  const [alerts, setAlerts] = useState([])
+  const [, setAlerts] = useState([])
   const [topEntreprises, setTopEntreprises] = useState([])
 
   const [conflictsPending, setConflictsPending] = useState([])
@@ -122,7 +122,6 @@ export default function Dashboard() {
   const [selectedConflict, setSelectedConflict] = useState(null)
   const [conflictNote, setConflictNote] = useState('')
   const [resolvingConflict, setResolvingConflict] = useState(false)
-  const [conflictEmployees, setConflictEmployees] = useState({})
 
   const [scheduleRequestsPending, setScheduleRequestsPending] = useState([])
   const [processingScheduleRequestId, setProcessingScheduleRequestId] = useState(null)
@@ -171,22 +170,11 @@ export default function Dashboard() {
 
   const {
     tabStates,
-    isCalculating,
-    markTabAsViewed,
-    clearTab,
-    refreshAllTriggers,
   } = useTabAnimations(
     admin,
     admin?.selectedEnterprise?.id || admin?.enterprise_id,
     enabledModulesForTabs
   )
-
-  // ═══ HANDLER : Marquer onglet comme vu ═══
-  const handleTabClick = (tabKey) => {
-    if (tabKey) {
-      markTabAsViewed(tabKey)
-    }
-  }
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000)
@@ -1116,7 +1104,6 @@ export default function Dashboard() {
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
         tabStates={tabStates}
-        markTabAsViewed={markTabAsViewed}
         canManageConflict={canManageConflict}
         openConflictModal={openConflictModal}
         showConflictModal={showConflictModal}

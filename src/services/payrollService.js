@@ -28,7 +28,7 @@ import {
   verifierTauxPayable,
 } from '../lib/valorisationHeuresComplementaires'
 import { lignesAttenteHeuresComplementaires } from '../lib/detteEnAttente'
-import { chargerTauxHeuresComplementaires } from './tauxHeuresComplementairesService'
+
 /*  ⚖️ LE PLANCHER LÉGAL DANS LA PAIE (13/12/2026).
     ⚠️ `calculateOvertimePay` lisait `overtimeSettings?.rate_normal ?? 25` —
        c'est-à-dire le taux STOCKÉ, quel qu'il soit. Un réglage à 10 % refusé
@@ -41,7 +41,7 @@ import { reglagesEffectifsPourPays } from '../lib/conformiteMajorations'
 //  Une seule règle, un seul endroit — c'est la leçon du round 184.
 import jsPDF from 'jspdf'
 import { texteImprimable } from '../utils/textePdf'
-import autoTable from 'jspdf-autotable'
+import 'jspdf-autotable'
 import { provenanceBulletin } from '../lib/provenanceBulletin'
 
 class PayrollService {
@@ -1432,7 +1432,7 @@ class PayrollService {
            n'ont pas le pays : dans ce cas, `tauxApplicables` rend les taux
            stockés et `plancher.applique: false` — aucune conformité n'est
            affirmée. Les deux appelants internes le transmettent. */
-    const { taux: tauxPayes, releves: tauxReleves, plancher: tauxPlancher } =
+    const { taux: tauxPayes } =
       this.tauxApplicables(overtimeSettings, countryCode)
     const hourlyDivisor = this.safeNumber(settings.hourly_divisor) || 173.33
     const hourlyRate = baseSalary / hourlyDivisor
@@ -2521,12 +2521,6 @@ class PayrollService {
         settings,
       })
 
-      // (variable non utilisée aujourd'hui : plus de repli 'CMR' silencieux)
-      const countryCode =
-        enterpriseData?.country_code ||
-        slip?.details?.enterprise_data?.country_code ||
-        null
-
       const socialOrgLabel = this.getSocialLabel(settings)
 
       let logoLoaded = false
@@ -3126,7 +3120,7 @@ class PayrollService {
     }
   }
 
-  static async initializeTypesFromTemplates(enterpriseId, adminId) {
+  static async initializeTypesFromTemplates(enterpriseId) {
     try {
       const { allowanceTemplates, deductionTemplates } = await this.getTemplatesForEnterprise()
 

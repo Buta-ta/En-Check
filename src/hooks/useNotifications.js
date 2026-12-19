@@ -265,7 +265,9 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
         log("⚠️ envoi de l'alerte impossible:", e?.message)
       }
     }
-    try { localStorage.setItem(cle, JSON.stringify(dejaPoussees)) } catch {}
+    try { localStorage.setItem(cle, JSON.stringify(dejaPoussees)) } catch {
+      // Le cache local ne doit pas empêcher l'affichage des alertes.
+    }
   }, [adminParams.id, adminParams.selectedEnterpriseId, adminParams.enterprise_id])
 
   // ✅ fetchNotifications optimisé

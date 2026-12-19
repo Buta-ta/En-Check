@@ -141,7 +141,7 @@ describe('3. Des lignes → nom, libellé, état en MOTS', () => {
     const appjsx = readFileSync(path.resolve(__dirname, '../../App.jsx'), 'utf8')
     for (const lien of liens) {
       const chemin = lien.split('?')[0]
-      expect(appjsx, `${lien} ne mène nulle part`).toContain(`path=\"${chemin}\"`)
+      expect(appjsx, `${lien} ne mène nulle part`).toContain(`path="${chemin}"`)
     }
   })
 })

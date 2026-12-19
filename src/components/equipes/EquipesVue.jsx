@@ -769,19 +769,6 @@ export default function EquipesVue({ enterpriseId: enterpriseIdProp, employes = 
     [equipes],
   )
   const totalChefs = useMemo(() => equipes.filter((t) => t.leader_employee_id).length, [equipes])
-  const equipesAvecMembres = useMemo(
-    () => equipes.filter((t) => (t.member_count || t.members?.length || 0) > 0).length,
-    [equipes],
-  )
-  // L'effectif de l'entreprise : celui de l'annuaire s'il est chargé,
-  // sinon le plus grand des deux totaux connus. On ne divise jamais
-  // par zéro, et l'écran dit « — » au lieu d'inventer.
-  const effectifConnu = useMemo(
-    () => Math.max(employes.length, totalMembres, 0),
-    [employes.length, totalMembres],
-  )
-  const pourcent = (morceau, total) => (total > 0 ? `${Math.round((morceau / total) * 100)} %` : '—')
-
   if (raison === 'sansEntreprise') {
     return (
       <div className="emp-vues eqv2 eqv2--postit">

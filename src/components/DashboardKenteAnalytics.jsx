@@ -221,7 +221,7 @@ function notePrevision({ heatmap, jours }) {
   return `Sur ${jours} jours, le flux est le plus dense le ${JOURS_SEMAINE[jourMax]} ; le week-end pèse ${pctWeekend} % du total des pointages.`
 }
 
-function noteSante({ sante, serie }) {
+function noteSante({ sante }) {
   if (!sante) return null
   const { assiduite, regularite } = sante
   // Moins de 3 jours d'activité : aucune valeur calculable — pas de note.

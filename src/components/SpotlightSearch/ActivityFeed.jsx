@@ -132,7 +132,7 @@ export default function ActivityFeed({ admin, onActivityClick }) {
           table: 'attendances',
           filter: enterpriseId ? `enterprise_id=eq.${enterpriseId}` : undefined,
         },
-        (payload) => {
+        () => {
           // Recharger l'activité quand nouveau pointage
           loadRecentActivity()
         }

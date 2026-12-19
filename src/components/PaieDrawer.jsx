@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useTheme } from '../contexts/ThemeContext'
@@ -12,9 +12,11 @@ export default function PaieDrawer({ title, help, example, onClose, busy = false
   const panel = useRef(null)
   const layer = useRef(null)
   const close = useRef(onClose)
-  close.current = onClose
   const pending = useRef(busy)
-  pending.current = busy
+  useLayoutEffect(() => {
+    close.current = onClose
+    pending.current = busy
+  }, [onClose, busy])
   useEffect(() => {
     const previous = document.activeElement
     const overflow = document.body.style.overflow

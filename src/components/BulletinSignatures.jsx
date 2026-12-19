@@ -117,7 +117,7 @@ export function SingleSignatureManager({ label, signature, onSignatureChange, si
       if (signature && signature.startsWith('http')) {
         try { const oldPath = signature.split('/storage/v1/object/public/payroll-assets/')[1]; if (oldPath) await supabase.storage.from('payroll-assets').remove([oldPath]) } catch (e) { console.warn(e) }
       }
-      const { data, error } = await supabase.storage.from('payroll-assets').upload(fileName, blob, { contentType: 'image/png', upsert: true })
+      const {  error } = await supabase.storage.from('payroll-assets').upload(fileName, blob, { contentType: 'image/png', upsert: true })
       if (error) { console.warn('Storage non disponible, utilisation base64:', error); setUploading(false); return base64Data }
       const { data: publicData } = supabase.storage.from('payroll-assets').getPublicUrl(fileName)
       setUploading(false)

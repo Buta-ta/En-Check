@@ -4,7 +4,6 @@ import {
   cleDepartement,
   comparerPersonnes,
   construireArbre,
-  construireIndex,
   chefDe,
   cheminHierarchique,
   creeraitUneBoucle,

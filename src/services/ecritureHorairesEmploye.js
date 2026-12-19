@@ -199,7 +199,7 @@ const CAUSES = {
     "La base refuse le lien vers un horaire d'entreprise qui n'existe plus. Choisissez-en un autre, ou passez par des heures personnalisées.",
   "23505": "Un autre enregistrement porte déjà cette valeur.",
   "42501":
-    "Les droits de la base refusent cette écriture pour ce compte (politique de ligne, ou canal de session non autorisé).",
+    "La base a refusé cette écriture pour ce compte : vérifiez la session, les droits Planning, le périmètre et la politique de ligne.",
   "PGRST400":
     "L'API de la base a refusé la requête : la colonne ou la vue visée n'est pas dans son cache de schéma.",
   "PGRST204":
@@ -248,6 +248,12 @@ export function causeRejetBase(error) {
 
   const code = error?.code ? String(error.code) : null;
   const detail = `${error?.details ?? ""} ${error?.message ?? ""}`;
+
+  // La RPC Planning connaît ce refus précis. On traduit uniquement cette phrase
+  // serveur stable, sans recopier librement un message Postgres à l'écran.
+  if (code === "42501" && /Ce salarié ne relève pas de votre périmètre direct\./i.test(detail)) {
+    return "Cette personne n’est pas rattachée à votre périmètre direct dans l’organigramme. Vérifiez son responsable direct avant de réessayer.";
+  }
 
   // une colonne inconnue se détecte au motif : c'est le seul cas où l'API
   // écrit elle-même le nom de la colonne, et c'est précisément ce qu'il faut

@@ -48,6 +48,7 @@ export default function ModifierPointage({
   pointagesJournee,
   onClose,
   onSuccess,
+  protectionBloquee = false,
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
   const [hasAccess, setHasAccess] = useState(null)
@@ -234,6 +235,11 @@ export default function ModifierPointage({
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+
+    if (protectionBloquee) {
+      toast.error('Protection paie active ou indisponible : aucune correction n’a été envoyée.')
+      return
+    }
 
     if (!hasAccess) {
       toast.error('Cette fonctionnalité nécessite un abonnement premium')
@@ -505,6 +511,9 @@ export default function ModifierPointage({
         </header>
 
         <form onSubmit={handleSubmit} style={{ display: 'contents' }}>
+          {protectionBloquee && <p role="alert" style={{ margin: '12px 20px 0', padding: 10, borderRadius: 8, background: '#fff1f2', color: '#881337', fontSize: 12 }}>
+            Protection de paie active ou indisponible. Les corrections ordinaires sont bloquées ; une correction autorisée d’une période passée exige un motif et une trace serveur.
+          </p>}
           <div className="modif-pt-v2-body">
             {/* Bandeau récapitulatif de l'employé + Durée calculée en direct */}
             <div className="modif-pt-v2-emp-banner">
@@ -737,7 +746,7 @@ export default function ModifierPointage({
             <button
               type="submit"
               className="fiche-v2-btn-save"
-              disabled={loading || !motif.trim()}
+              disabled={loading || !motif.trim() || protectionBloquee}
             >
               <Save size={16} />
               <span>

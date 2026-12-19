@@ -39,6 +39,16 @@ import { formaterHeureLocale, getHeuresMinutesLocales, jourLocal } from '../util
 import '../pages/PointagesAfroTech.css'
 import './PausesHero.css'
 
+function useLiveNowMs(providedNowMs) {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    if (providedNowMs != null) return undefined
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [providedNowMs])
+  return providedNowMs ?? nowMs
+}
+
 function formatPeriodRangeLabel(selectedDate, viewMode = 'semaine') {
   if (!selectedDate) return ''
   const parsed = new Date(`${selectedDate}T12:00:00`)
@@ -96,7 +106,6 @@ function formatTableRowDate(dateStr) {
 }
 
 export function PausesCulturalHero({
-  darkMode = true,
   viewMode = 'semaine',
   onViewModeChange,
   selectedDate,
@@ -107,9 +116,7 @@ export function PausesCulturalHero({
   onSelectEnterprise,
   isSuperAdmin = false,
   admin = null,
-  onToggleTheme,
   onBackDashboard,
-  onNavigate,
   onToggleAddForm,
   showAddForm = false,
   onExportCsv,
@@ -473,8 +480,9 @@ export function PausesExecutiveKpis({
   subFilter = 'all',
   onSelectTab,
   onSelectSubFilter,
-  nowMs = Date.now(),
+  nowMs,
 }) {
+  const currentNowMs = useLiveNowMs(nowMs)
   const activeRecords = useMemo(() => paies.filter((p) => p.statut !== 'ecartee'), [paies])
   const realPauses = useMemo(() => paies.filter((p) => estPauseReelleEffectuee(p)), [paies])
   const openPauses = useMemo(() => realPauses.filter((p) => p.ouverte), [realPauses])
@@ -485,12 +493,12 @@ export function PausesExecutiveKpis({
     () =>
       realPauses.reduce((acc, p) => {
         if (p.ouverte && p.debutISO) {
-          const elapsedMin = Math.max(0, Math.round((nowMs - new Date(p.debutISO).getTime()) / 60000))
+          const elapsedMin = Math.max(0, Math.round((currentNowMs - new Date(p.debutISO).getTime()) / 60000))
           return acc + elapsedMin
         }
         return acc + (Number(p.dureeMinutes) || 0)
       }, 0),
-    [realPauses, nowMs]
+    [realPauses, currentNowMs]
   )
 
   const totalBase = Math.max(1, activeRecords.length)
@@ -564,7 +572,7 @@ export function PausesExecutiveKpis({
                 {op.matricule && <span style={{ opacity: 0.72 }}>({op.matricule})</span>}
                 <span style={{ opacity: 0.8 }}>depuis {op.debutHHMM}</span>
                 <span className="pauses-v2-live-timer-mono">
-                  ⏱️ {formaterTempsPauseEnDirect(op, nowMs)}
+                  ⏱️ {formaterTempsPauseEnDirect(op, currentNowMs)}
                 </span>
               </span>
             ))}
@@ -612,7 +620,7 @@ export function PausesExecutiveKpis({
                 <span className="pauses-v2-kpi-live-sub">
                   <Timer size={12} />
                   <span>
-                    {openPauses[0].employe} · {formaterTempsPauseEnDirect(openPauses[0], nowMs)} (depuis {openPauses[0].debutHHMM})
+                    {openPauses[0].employe} · {formaterTempsPauseEnDirect(openPauses[0], currentNowMs)} (depuis {openPauses[0].debutHHMM})
                   </span>
                 </span>
               )}
@@ -915,7 +923,6 @@ export function PausesAnalyticsCharts({ paies = [], onSelectTab }) {
             const slotWidth = 524 / Math.max(1, slots.length)
             const slotX = 38 + idx * slotWidth
             const xCenter = slotX + slotWidth / 2
-            const barWidth = Math.min(28, Math.max(14, slotWidth * 0.56))
             const baseLine = 146
             const maxBarHeight = 116
             const rawHeight = (slot.count / chartTopVal) * maxBarHeight
@@ -1432,8 +1439,9 @@ export function PausesCollaborateursSection({
   //  en a une. « Pareil pour le cercle du superadmin, fais apparaître son
   //  image », 26/11.
   admin = null,
-  nowMs = Date.now(),
+  nowMs,
 }) {
+  const currentNowMs = useLiveNowMs(nowMs)
   const realPauses = useMemo(() => paies.filter((p) => estPauseReelleEffectuee(p)), [paies])
   const presumedPauses = useMemo(() => paies.filter((p) => estPausePresumee(p) && p.statut !== 'ecartee'), [paies])
   const presumedPending = useMemo(() => presumedPauses.filter((p) => p.statut === 'presumee'), [presumedPauses])
@@ -1700,7 +1708,7 @@ export function PausesCollaborateursSection({
                 const motifFermeture = badgeMotifFermeture(p)
                 const isPresumed = estPausePresumee(p)
                 const isReal = estPauseReelleEffectuee(p)
-                const liveElapsed = p.ouverte ? formaterTempsPauseEnDirect(p, nowMs) : null
+                const liveElapsed = p.ouverte ? formaterTempsPauseEnDirect(p, currentNowMs) : null
 
                 return (
                   <tr key={p.id} className={p.ouverte ? 'is-live-row' : undefined}>

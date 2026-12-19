@@ -52,3 +52,7 @@
 .sk-semaine-apercu li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(45, 26, 16, .25); }
 .sk-semaine-apercu li span { text-align: right; }
 @media (max-width: 600px) { .sk-semaine-application-periode { grid-template-columns: 1fr; } .sk-semaine-application-jours { gap: 2px; } .sk-semaine-application-jours label { flex-direction: column; font-size: .75rem; } .sk-semaine-apercu li { flex-direction: column; gap: 3px; } .sk-semaine-apercu li span { text-align: left; } }
+.sk-regles-planning-identifiant { font-size: .86rem; }
+.sk-regles-planning-identifiant strong { margin-left: 4px; }
+.sk-semaine-regles h3, .sk-semaine-regles p { margin: 0; }
+.sk-regles-planning-liste { display: grid; gap: 8px; margin: 0; padding-left: 20px; line-height: 1.5; }

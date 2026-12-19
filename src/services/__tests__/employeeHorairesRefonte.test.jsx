@@ -23,8 +23,11 @@ vi.mock('../../services/holidayService', () => ({ default: {
   buildHolidaySet: hs => new Set(hs.map(h => h.date)),
   buildHolidayMap: hs => new Map(hs.map(h => [h.date, h])),
 } }))
-let host, root, path
-function Observer() { path = useLocation().pathname; return null }
+let host, root
+function Observer() {
+  return <span data-testid="location-observer" data-path={useLocation().pathname} hidden />
+}
+const currentPath = () => host.querySelector('[data-testid="location-observer"]')?.dataset.path
 async function render() { await act(async () => root.render(<ThemeProvider><MemoryRouter initialEntries={['/employee/horaires']}><Observer /><EmployeeHoraires /></MemoryRouter></ThemeProvider>)) }
 const click = async el => { expect(el).toBeTruthy(); await act(async () => el.click()) }
 const byText = text => [...host.querySelectorAll('button')].find(el => el.textContent.trim() === text)
@@ -74,7 +77,7 @@ describe('Mes horaires : présentation et fonctions existantes', () => {
   })
   it('conserve la déconnexion de la coque partagée', async () => {
     await render(); await click(byText('Déconnexion'))
-    expect(mock.logout).toHaveBeenCalledOnce(); expect(path).toBe('/employee/login')
+    expect(mock.logout).toHaveBeenCalledOnce(); expect(currentPath()).toBe('/employee/login')
   })
   it('bascule en vue semaine sans perdre les horaires', async () => {
     await render(); await click(byText('Semaine'))
@@ -104,6 +107,6 @@ describe('Mes horaires : présentation et fonctions existantes', () => {
   it('garde les états sans planning et le verrou de fonctionnalité', async () => {
     mock.schedule=null; await render(); expect(host.textContent).toContain('Aucun horaire défini')
     await act(async () => root.unmount()); root=createRoot(host); mock.employee.features.planning=false
-    await render(); expect(path).toBe('/employee/dashboard')
+    await render(); expect(currentPath()).toBe('/employee/dashboard')
   })
 })

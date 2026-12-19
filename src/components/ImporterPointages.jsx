@@ -396,7 +396,7 @@ export default function ImporterPointages({ open, onClose, enterpriseId, onImpor
         let XLSX
         try {
           XLSX = await import('xlsx')
-        } catch (e) {
+        } catch {
           toast.error(
             'Lecture des fichiers Excel indisponible hors connexion. ' +
             'Exportez plutôt en CSV ou TXT depuis la pointeuse.',
