@@ -21,6 +21,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Moon, Search, Sun, Users } from 'lucide-react'
+import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import RegistreRepli from './RegistreRepli'
 import SelecteurEntreprise from './SelecteurEntreprise'
 import { useSidebarRepliee } from '../hooks/useSidebarRepliee.jsx'

@@ -16,7 +16,9 @@ describe('accès par le logo — remplacement du dock permanent', () => {
     }
     // Le logo de recherche ne doit plus occuper le haut du rail partagé :
     // cette place revient au sélecteur d’entreprise pour tous les rôles.
-    expect(lire('../../components/SidebarUnique.jsx')).not.toContain('EnCheckSearchTrigger')
+    const sidebar = lire('../../components/SidebarUnique.jsx')
+    expect(sidebar).not.toContain('sb-rail-logo--search')
+    expect(sidebar).toContain('<EnCheckSearchTrigger size={22} plaque />')
     expect(lire('../../pages/PaieFiscalite.jsx')).toContain('<EnCheckSearchTrigger')
     for (const file of ['EmployesLoadingScreen', 'AdminsLoadingScreen', 'RemunerationsLoading', 'BadgeEmploye', 'AssistantAnswer']) {
       expect(lire(`../../components/${file}.jsx`), file).not.toContain('EnCheckSearchTrigger')
