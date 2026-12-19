@@ -21,7 +21,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Moon, Search, Sun, Users } from 'lucide-react'
-import EnCheckSearchTrigger from './EnCheckSearchTrigger'
 import RegistreRepli from './RegistreRepli'
 import SelecteurEntreprise from './SelecteurEntreprise'
 import { useSidebarRepliee } from '../hooks/useSidebarRepliee.jsx'
@@ -182,9 +181,6 @@ export default function SidebarUnique({
         {/* ═══ LA BANDE D'ENTREPRISE — le dos du registre ═══
             Son nom s'écrit à la verticale. Un clic fait SORTIR la liste du
             cadre, et la navigation reste fermée. */}
-        <span className="sb-rail-logo sb-rail-logo--search">
-          <EnCheckSearchTrigger size={26} plaque />
-        </span>
         {entreprisesDisponibles.length > 0 && (
           <SelecteurEntreprise
             entreprises={entreprisesDisponibles}

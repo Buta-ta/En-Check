@@ -11,9 +11,12 @@ describe('accès par le logo — remplacement du dock permanent', () => {
     expect(lire('../../styles/assistantDock.css')).not.toMatch(/ec-assistant-space|ec-assistant-dock/)
   })
   it('active explicitement les logos de navigation sans rendre tous les SVG cliquables', () => {
-    for (const file of ['SidebarUnique', 'SidebarRail', 'PageHeader', 'EnTeteBento', 'AbsencesChemise', 'RetardsPresentation', 'PointagesAfroTechSections', 'PausesAfroTechSections']) {
+    for (const file of ['SidebarRail', 'PageHeader', 'EnTeteBento', 'AbsencesChemise', 'RetardsPresentation', 'PointagesAfroTechSections', 'PausesAfroTechSections']) {
       expect(lire(`../../components/${file}.jsx`), file).toContain('<EnCheckSearchTrigger')
     }
+    // Le logo de recherche ne doit plus occuper le haut du rail partagé :
+    // cette place revient au sélecteur d’entreprise pour tous les rôles.
+    expect(lire('../../components/SidebarUnique.jsx')).not.toContain('EnCheckSearchTrigger')
     expect(lire('../../pages/PaieFiscalite.jsx')).toContain('<EnCheckSearchTrigger')
     for (const file of ['EmployesLoadingScreen', 'AdminsLoadingScreen', 'RemunerationsLoading', 'BadgeEmploye', 'AssistantAnswer']) {
       expect(lire(`../../components/${file}.jsx`), file).not.toContain('EnCheckSearchTrigger')
