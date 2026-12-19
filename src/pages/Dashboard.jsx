@@ -200,7 +200,7 @@ export default function Dashboard() {
       if (isSuperAdmin) {
         const { data: entreprisesData, error: entErr } = await supabase
           .from('enterprises')
-          .select('*, employees(count)')
+          .select('*, employees!employees_enterprise_id_fkey(count)')
           .eq('is_active', true)
           .order('name')
         if (entErr) throw entErr
@@ -352,7 +352,7 @@ export default function Dashboard() {
       supabase.from('attendances').select(`id, employee_id, enterprise_id, check_time, check_type, is_auto_closed, employees (id, first_name, last_name, matricule, photo_url), pointages_photos (id, photo_url)`).eq('enterprise_id', enterpriseId).gte('check_time', startOfDay).lte('check_time', endOfDay).order('check_time', { ascending: false }).limit(16),
       supabase.from('attendances').select(`id, pointages_photos(id)`).eq('enterprise_id', enterpriseId).gte('check_time', startOfDay).lte('check_time', endOfDay),
       supabase.from('attendances').select(`id, employee_id, enterprise_id, check_time, check_type`).eq('enterprise_id', enterpriseId).eq('check_type', 'in').gte('check_time', startOfDay).lte('check_time', endOfDay).order('check_time', { ascending: true }),
-      supabase.from('enterprises').select('id, name, logo_url, employees(count)').eq('is_active', true).order('name'),
+      supabase.from('enterprises').select('id, name, logo_url, employees!employees_enterprise_id_fkey(count)').eq('is_active', true).order('name'),
       supabase.from('attendances').select('id, employee_id, enterprise_id').gte('check_time', startOfDay).lte('check_time', endOfDay).limit(5000),
       supabase.from('employee_schedules').select('*, work_schedules(*)').eq('is_active', true),
       supabase.from('work_schedules').select('*').eq('enterprise_id', enterpriseId).eq('is_default', true).eq('is_active', true),
