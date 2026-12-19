@@ -6,16 +6,23 @@ import ModaleExceptionDatee from '../ModaleExceptionDatee'
 
 const personne = { id: 'emp', enterprise_id: 'ent', first_name: 'Personne fictive' }
 const date = '2099-01-05'
-let root, node, client, fermer, actualiser
+let root, node, client, fermer, actualiser, enregistrerCouleur
+const palette = [
+  { id: 'copper', label: 'Cuivre', value: '#B56235' },
+  { id: 'amber', label: 'Ambre', value: '#D97706' },
+  { id: 'emerald', label: 'Émeraude', value: '#10B981' },
+]
 const horaire = { debut: '11:00', fin: '17:00', pause: true, pause_debut: '14:05', pause_fin: '14:30' }
 const reponse = (p, exception = { etat: 'travail', horaire }, revision = 2) => ({ data: { complet: true, du: p.p_du, au: p.p_au, nombre_exceptions: 1, jours: [{ date: p.p_du, statut: 'present', revision, exception }] }, error: null })
 const bouton = texte => [...node.querySelectorAll('button')].find(b => b.textContent.includes(texte))
 async function clic(texte) { const b = bouton(texte); expect(b.disabled).toBe(false); await act(async () => b.click()) }
+async function choisirCouleur(label) { const b = node.querySelector(`[aria-label="Choisir ${label} pour cette date"]`); expect(b).toBeTruthy(); await act(async () => b.click()) }
 async function change(el, value) { await act(async () => { const proto = el.tagName === 'INPUT' ? HTMLInputElement.prototype : HTMLSelectElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value); el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('input', { bubbles: true })) }) }
-async function monter(props = {}) { await act(async () => root.render(<ModaleExceptionDatee client={client} employe={personne} date={date} fuseau="UTC" onClose={fermer} onActualiser={actualiser} {...props} />)) }
+async function monter(props = {}) { await act(async () => root.render(<ModaleExceptionDatee client={client} employe={personne} date={date} fuseau="UTC" palette={palette} couleurHabituelle="#B56235" onEnregistrerCouleur={enregistrerCouleur} onClose={fermer} onActualiser={actualiser} {...props} />)) }
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   node = document.createElement('div'); document.body.append(node); root = createRoot(node); fermer = vi.fn(); actualiser = vi.fn()
+  enregistrerCouleur = vi.fn(async () => ({ ok: true, partagee: true }))
   client = { rpc: vi.fn(async (nom, p) => {
     if (nom === 'encheck_horaire_exception_datee_lire') return reponse(p)
     if (nom === 'encheck_planning_exception_historique_lire') return { data: { complet: true, du: p.p_du, au: p.p_au, historique: [] }, error: null }
@@ -32,6 +39,64 @@ it('relit la date et écrit uniquement son exception avec la révision attendue'
   await clic('Enregistrer cette date')
   expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toEqual(['encheck_horaire_exception_datee_enregistrer', { p_enterprise: 'ent', p_employee: 'emp', p_jours: [{ date, revision_attendue: 2, etat: 'travail', horaire: { ...horaire, fin: '18:00' } }] }])
   expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).toHaveBeenCalledOnce()
+})
+
+it('enregistre une couleur de case sans créer ni réviser une exception horaire', async () => {
+  await monter()
+  await choisirCouleur('Ambre')
+  await clic('Enregistrer la couleur de cette date')
+  expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date, color: '#D97706' })
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).not.toHaveBeenCalled()
+})
+
+it('autorise une couleur purement visuelle même si la correction horaire passée est refusée', async () => {
+  preparerRetroactif({ autorise: false }); await monter({ date: ancienneDate })
+  await choisirCouleur('Ambre')
+  await clic('Enregistrer la couleur de cette date')
+  expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date: ancienneDate, color: '#D97706' })
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1' || c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(fermer).toHaveBeenCalledOnce()
+})
+
+it('permet de rendre à une date sa couleur habituelle sans effacer les autres jours', async () => {
+  await monter({ couleurInitiale: '#4F46E5' })
+  await clic('Reprendre la couleur habituelle')
+  await clic('Enregistrer la couleur de cette date')
+  expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date, color: null })
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+})
+
+it('enregistre séparément la teinte de la date puis l’exception si les deux ont changé', async () => {
+  await monter()
+  await choisirCouleur('Ambre')
+  await change(node.querySelectorAll('input[type=time]')[1], '18:00')
+  await clic('Enregistrer cette date')
+  expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date, color: '#D97706' })
+  const ecriture = client.rpc.mock.calls.find(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')
+  expect(ecriture[1].p_jours[0]).toMatchObject({ date, etat: 'travail' })
+  expect(ecriture[1].p_jours[0].horaire).not.toHaveProperty('color')
+  expect(fermer).toHaveBeenCalledOnce()
+})
+
+it('n’envoie pas l’exception quand l’enregistrement de la couleur échoue', async () => {
+  enregistrerCouleur.mockResolvedValue({ ok: false, message: 'La carte de couleur a été refusée.' })
+  await monter(); await choisirCouleur('Ambre'); await clic('Enregistrer la couleur de cette date')
+  expect(node.textContent).toContain('La carte de couleur a été refusée.')
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+  expect(fermer).not.toHaveBeenCalled(); expect(actualiser).not.toHaveBeenCalled()
+})
+
+it('signale explicitement une sauvegarde partielle si la couleur réussit mais pas l’exception', async () => {
+  const original = client.rpc.getMockImplementation()
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_horaire_exception_datee_enregistrer' ? Promise.resolve({ data: null, error: { code: '40001' } }) : original(nom, p))
+  await monter(); await choisirCouleur('Ambre')
+  await change(node.querySelectorAll('input[type=time]')[1], '18:00')
+  await clic('Enregistrer cette date')
+  expect(node.textContent).toContain('La couleur de cette case a été enregistrée séparément')
+  expect(enregistrerCouleur).toHaveBeenCalledOnce()
+  expect(fermer).not.toHaveBeenCalled(); expect(actualiser).toHaveBeenCalledOnce()
+  expect(bouton('Enregistrer cette date').disabled).toBe(true)
 })
 
 it('préserve le choix suivre entreprise sans le convertir en horaire personnel', async () => {
@@ -149,7 +214,7 @@ it('demande une confirmation explicite en présence d’un bulletin protégé', 
 })
 it('refuse tout contournement si le serveur refuse ou ne confirme pas les droits', async () => {
   preparerRetroactif({ autorise:false }); await monter({ date: ancienneDate })
-  expect(node.textContent).toContain('Vous ne pouvez pas modifier cette date'); expect(bouton('Enregistrer cette date').disabled).toBe(true)
+  expect(node.textContent).toContain('Vous ne pouvez pas modifier l’exception horaire de cette date'); expect(bouton('Enregistrer cette date').disabled).toBe(true)
   expect(client.rpc.mock.calls.some(c => c[0].includes('_enregistrer') || c[0] === 'encheck_planning_exception_corriger_v1')).toBe(false)
 })
 it('rejette une autorisation provenant d’un autre salarié', async () => {
