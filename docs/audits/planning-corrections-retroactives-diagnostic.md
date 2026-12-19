@@ -11,6 +11,8 @@
 
 Ce document n'active aucune règle et ne remplace pas une validation métier ou Auth/RLS.
 
+**Actualisation de statut :** le registre live comprend les versions `20261219171916`, `20261219172413` et `20261219172452`. La définition live de lecture des exceptions manque encore le contrôle de périmètre manager; la migration candidate `20261222000000` le réconcilie. Cette information supersède les mentions ci-dessous selon lesquelles les migrations historiques n'étaient pas installées. Voir [`planning-paie-candidate-security-review.md`](./planning-paie-candidate-security-review.md) pour l'état détaillé; aucune migration n'a été appliquée pendant cette actualisation.
+
 ## Constats dans le dépôt
 
 ### Verrou actuel et exception
@@ -78,7 +80,7 @@ Commande : `npx vitest run supabase/preparations/planning-regles/politique.refer
 
 ## État candidat sur la branche actuelle — non activé
 
-Les composants Planning locaux (`src/pages/Planning.jsx` et les deux modales dédiées) appellent les RPC déclarées dans `supabase/migrations/20261220000001_planning_exception_dates_et_protection_bulletins.sql`. Cette migration candidate contient le registre de périodes, l'historique et les RPC de réglage, d'exception/correction, ainsi que les événements distincts d'établissement et de remise des bulletins. Les préparations privées et leurs verrous restent séparés et inchangés.
+Les composants Planning locaux (`src/pages/Planning.jsx` et les deux modales dédiées) appellent les RPC déclarées dans `supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql`. Cette migration candidate contient le registre de périodes, l'historique et les RPC de réglage, d'exception/correction, ainsi que les événements distincts d'établissement et de remise des bulletins. Les préparations privées et leurs verrous restent séparés et inchangés.
 
 La migration est datée du **20 décembre 2026**, donc postérieure à la date courante du **15 octobre 2026**. Elle n'a pas été appliquée à une base de recette ou de production. Le chemin Planning est câblé dans le dépôt, mais son installation, ses droits effectifs, Auth/RLS réels et sa compatibilité avec les clients historiques ne sont pas démontrés. Une erreur de RPC doit rester bloquante, sans repli silencieux.
 

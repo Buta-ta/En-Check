@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 // Contrats Planning extraits du candidat SQL et exécutés sur des tables et
 // identités synthétiques. Ce test ne valide ni l'installation complète, ni
 // Auth/RLS de production, ni les clients historiques.
-const migration = readFileSync('supabase/migrations/20261220000001_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
 const ENT = '10000000-0000-0000-0000-000000000001'
 const ADMIN = '20000000-0000-0000-0000-000000000001'
 const MANAGER = '20000000-0000-0000-0000-000000000002'

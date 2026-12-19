@@ -2,6 +2,8 @@
 
 État : revue du dépôt et inspection en lecture seule des métadonnées du seul projet Supabase accessible; aucun enregistrement de paie n'a été lu, aucune écriture n'a été faite et l'utilisateur confirme qu'il s'agit de la production. Cet inventaire n'est pas une preuve que tous les clients ou processus externes ont été identifiés. Ne pas activer les réglages à partir de cette liste seule.
 
+**Actualisation de statut :** le registre live comprend maintenant les versions `20261219171916`, `20261219172413` et `20261219172452`. La définition live de lecture des exceptions manque toujours le contrôle manager direct; la migration candidate `20261222000000` le réconcilie. Cette information récente supersède les mentions ci-dessous selon lesquelles ces migrations historiques n'étaient pas installées. Voir [`planning-paie-candidate-security-review.md`](./planning-paie-candidate-security-review.md) pour l'état détaillé; aucune migration n'a été appliquée pendant cette actualisation.
+
 ## Constat bloquant
 
 La limite et la protection d'un bulletin ne peuvent pas être garanties en modifiant seulement l'éditeur d'une exception : plusieurs parcours historiques écrivent ailleurs. Les règles 7/30 jours ne sont **pas actuellement appliquées** à ces parcours. À l'inverse, l'actuel refus des dates aujourd'hui/passées concerne l'API d'**exception datée**, et ne démontre pas que chaque ancien parcours historique interdit ces dates.
@@ -65,7 +67,7 @@ L'archive est maintenant considérée dans le prototype isolé ; une identité d
 
 ## État candidat sur la branche actuelle — non activé
 
-Les composants Planning locaux (`src/pages/Planning.jsx` et les deux modales dédiées) appellent les RPC déclarées dans `supabase/migrations/20261220000001_planning_exception_dates_et_protection_bulletins.sql`. Cette migration candidate contient le registre de périodes, l'historique et les RPC de réglage, d'exception/correction, ainsi que les événements distincts d'établissement et de remise des bulletins. Les préparations privées et leurs verrous restent séparés et inchangés.
+Les composants Planning locaux (`src/pages/Planning.jsx` et les deux modales dédiées) appellent les RPC déclarées dans `supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql`. Cette migration candidate contient le registre de périodes, l'historique et les RPC de réglage, d'exception/correction, ainsi que les événements distincts d'établissement et de remise des bulletins. Les préparations privées et leurs verrous restent séparés et inchangés.
 
 La migration est datée du **20 décembre 2026**, donc postérieure à la date courante du **15 octobre 2026**. Elle n'a pas été appliquée à une base de recette ou de production. Le chemin Planning est câblé dans le dépôt, mais son installation, ses droits effectifs, Auth/RLS réels et sa compatibilité avec les clients historiques ne sont pas démontrés. Une erreur de RPC doit rester bloquante, sans repli silencieux.
 

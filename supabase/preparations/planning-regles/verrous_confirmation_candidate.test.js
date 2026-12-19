@@ -5,12 +5,13 @@ import { readFileSync } from 'node:fs'
 // Exécution locale de la chaîne candidate sur un schéma synthétique. Elle
 // vérifie les contrats SQL et les déclencheurs, pas Auth/RLS/PostgREST live.
 const migrations = [
-  'supabase/migrations/20261220000001_planning_exception_dates_et_protection_bulletins.sql',
-  'supabase/migrations/20261221000000_planning_protections_cases_horaires.sql',
+  'supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql',
+  'supabase/migrations/20261219172452_planning_protections_cases_horaires.sql',
   'supabase/migrations/20261222000000_planning_paie_verrous_confirmation.sql',
 ]
 const ENT = '10000000-0000-4000-8000-000000000001'
 const ADMIN = '20000000-0000-4000-8000-000000000001'
+const MANAGER = '20000000-0000-4000-8000-000000000002'
 const EMP = '30000000-0000-4000-8000-000000000001'
 const SCHEDULE = '40000000-0000-4000-8000-000000000001'
 const candidateSql = readFileSync(migrations[2], 'utf8')
@@ -170,6 +171,40 @@ beforeEach(async () => {
 afterEach(async () => db.exec('rollback'))
 
 describe('protections Planning/Paie — migration candidate, fixtures PGlite uniquement', () => {
+  it('réconcilie la lecture directe des exceptions avec le périmètre manager de production', () => {
+    const lecture = fonctionCandidate('encheck_horaire_exception_datee_lire').toLowerCase()
+    expect(lecture).toContain("v_role='manager'")
+    expect(lecture).toContain('encheck_planning_manager_cible_autorise(p_enterprise,p_employee)')
+  })
+
+  it('refuse par la RPC de lecture un manager hors de son périmètre', async () => {
+    const periode = await dates(1)
+    await commeProprietaire(async () => {
+      await db.query(
+        "insert into public.admins(id,role,is_active,user_id,enterprise_id) values($1,'manager',true,$1,$2)",
+        [MANAGER, ENT],
+      )
+      await db.query(
+        'insert into public.employees(id,enterprise_id,is_active,user_id) values($1,$2,true,$1)',
+        [MANAGER, ENT],
+      )
+    })
+    await db.query("select set_config('test.admin',$1,true),set_config('test.uid',$1,true)", [MANAGER])
+    expect(await attendEchec(() => db.query(
+      'select public.encheck_horaire_exception_datee_lire($1,$2,$3::date,$4::date)',
+      [ENT, EMP, periode.debut, periode.fin],
+    ), '42501')).toBeDefined()
+
+    await commeProprietaire(() => db.query(
+      'update public.employees set manager_employee_id=$1 where id=$2', [MANAGER, EMP],
+    ))
+    const lecture = await db.query(
+      'select public.encheck_horaire_exception_datee_lire($1,$2,$3::date,$4::date) data',
+      [ENT, EMP, periode.debut, periode.fin],
+    )
+    expect(lecture.rows[0].data).toMatchObject({ du: periode.debut, au: periode.fin, complet: true })
+  })
+
   it('limite les RPC aux rôles authentifiés prévus et garde les tables privées', async () => {
     const nomsFonctions = [
       'encheck_planning_protection_historique_immuable', 'encheck_planning_jour_protege',

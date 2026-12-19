@@ -1,7 +1,7 @@
 -- Verrouillage de période Paie, confirmation de Planning invalidable et
 -- gardes serveur communes aux horaires, titres, pointages et bulletins.
--- Candidat dépendant des migrations 20261220000001 et 20261221000000.
--- Ne pas appliquer au live sans validation explicite.
+-- Dépend des migrations Planning déjà présentes dans l'historique Supabase.
+-- CANDIDAT : ne pas appliquer en production sans validation explicite.
 begin;
 
 create table if not exists public.encheck_planning_paie_periode_verrous (
@@ -995,5 +995,54 @@ grant execute on function public.encheck_planning_protections_lire(uuid,uuid,dat
   public.encheck_planning_exception_corriger_v1(uuid,uuid,date,integer,text,jsonb,text,boolean),
   public.encheck_paie_bulletin_etablir_v2(uuid,uuid,date,date,jsonb,boolean)
   to authenticated;
+
+-- La version enregistrée en production sous un identifiant historique ne
+-- borne pas la lecture des exceptions d'un manager à ses collaborateurs directs.
+-- Réconcilier cette RPC ici afin que le correctif soit appliqué avec les verrous.
+create or replace function public.encheck_horaire_exception_datee_lire(
+  p_enterprise uuid, p_employee uuid, p_du date, p_au date
+) returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare
+  v_n integer;
+  v_admin uuid;
+  v_role text;
+begin
+  v_admin := public.current_admin_id();
+  select a.role into v_role from public.admins a where a.id=v_admin and a.is_active is true;
+  if v_admin is null or v_role is null or v_role not in ('admin','super_admin','manager')
+    or p_enterprise is null or p_employee is null
+    or public.encheck_fiche_planning_autorise(p_enterprise, 'read') is not true
+    or (v_role='manager' and public.encheck_planning_manager_cible_autorise(p_enterprise,p_employee) is not true)
+    or not exists (select 1 from public.employees where id = p_employee and enterprise_id = p_enterprise) then
+    raise exception 'Planning indisponible.' using errcode = '42501';
+  end if;
+  if p_du is null or p_au is null or not isfinite(p_du) or not isfinite(p_au)
+    or p_au < p_du or p_au - p_du > 365 then
+    raise exception 'Plage de dates invalide (maximum 366 jours).'
+      using errcode = '22023';
+  end if;
+
+  select count(*) into v_n from public.encheck_horaire_exception_datee
+    where enterprise_id = p_enterprise and employee_id = p_employee
+      and date_travail between p_du and p_au;
+  return jsonb_build_object(
+    'du', p_du, 'au', p_au, 'complet', true,
+    'jours', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'date', d.jour::date,
+        'statut', case when e.date_travail is null then 'absent' else 'present' end,
+        'revision', coalesce(e.revision, 0),
+        'exception', case when e.date_travail is null then null else
+          jsonb_build_object('etat', e.etat, 'horaire', e.horaire, 'modifie_le', e.modifie_le)
+        end
+      ) order by d.jour)
+      from generate_series(p_du, p_au, interval '1 day') as d(jour)
+      left join public.encheck_horaire_exception_datee e
+        on e.enterprise_id = p_enterprise and e.employee_id = p_employee
+        and e.date_travail = d.jour::date
+    ), '[]'::jsonb),
+    'nombre_exceptions', v_n
+  );
+end $$;
 notify pgrst,'reload schema';
 commit;

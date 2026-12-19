@@ -1,6 +1,6 @@
 -- Verrouillage à la case (salarié + date), affichage de la paie établie,
 -- historique des bascules et garde serveur des corrections d'horaires/pointages.
--- Dépend de 20261220000001_planning_exception_dates_et_protection_bulletins.sql.
+-- Dépend de 20261219172413_planning_exception_dates_et_protection_bulletins.sql.
 -- Candidat de migration : ne pas appliquer au live sans validation explicite.
 begin;
 

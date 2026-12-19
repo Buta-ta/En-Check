@@ -6,8 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 // métier sont extraites du fichier candidat, mais les tables de base et Auth
 // sont fictives : ce test ne valide ni une migration installée, ni RLS/Auth
 // réels, ni le calcul de paie faisant autorité.
-const migration = readFileSync('supabase/migrations/20261220000001_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
-const archiveMigration = readFileSync('supabase/migrations/20261219033300_employee_payslips_archive_access_hardening.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
+const archiveMigration = readFileSync('supabase/migrations/20261219171916_employee_payslips_archive_access_hardening.sql', 'utf8')
 const ENT = '10000000-0000-0000-0000-000000000001'
 const ADMIN = '20000000-0000-0000-0000-000000000001'
 const EMP = '30000000-0000-0000-0000-000000000001'
