@@ -248,3 +248,195 @@
     transition: none;
   }
 }
+
+/* Le motif de correction est un vrai bloc de justification : la raison,
+   l’obligation, l’historique et la limite sont visibles sans ouvrir d’aide. */
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason {
+  box-sizing: border-box;
+  display: grid;
+  align-items: stretch;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 15px;
+  border: 2px solid var(--charte-encre);
+  background: var(--charte-surface2);
+  box-shadow: 4px 4px 0 var(--charte-encre);
+  color: var(--charte-encre);
+  text-align: left;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__intro {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 9px;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--charte-encre);
+  background: var(--charte-aplat);
+  color: var(--charte-blanc);
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__title {
+  margin: 0;
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-bouton, .9rem);
+  font-weight: 900;
+  line-height: 1.3;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__hint {
+  margin: 4px 0 0;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro, .78rem);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__required {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 7px;
+  border: 1px solid var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+  color: var(--charte-erreur);
+  font-size: .67rem;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 0;
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-micro, .78rem);
+  font-weight: 800;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__label > span {
+  color: var(--charte-erreur);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  padding: 11px 12px;
+  border: 2px solid var(--charte-encre);
+  border-radius: 0;
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: 2px 2px 0 var(--charte-encre);
+  font: inherit;
+  font-size: var(--charte-taille-corps, .92rem);
+  line-height: 1.5;
+  resize: vertical;
+  transition: box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__input::placeholder {
+  color: var(--charte-douce);
+  opacity: .86;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__input:focus-visible {
+  outline: 3px solid var(--charte-aplat);
+  outline-offset: 3px;
+  box-shadow: 4px 4px 0 var(--charte-encre);
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__input[aria-invalid='true'] {
+  border-color: var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 7%, var(--charte-surface));
+  box-shadow: 2px 2px 0 var(--charte-erreur);
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__input:disabled {
+  background: color-mix(in srgb, var(--charte-surface) 76%, var(--charte-encre));
+  cursor: not-allowed;
+  opacity: .72;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro, .75rem);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__count {
+  flex: 0 0 auto;
+  color: var(--charte-encre);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__count.is-near-limit {
+  color: var(--charte-alerte);
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__error {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--charte-erreur);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+  color: var(--charte-erreur);
+  font-size: var(--charte-taille-micro, .78rem);
+  font-weight: 800;
+  line-height: 1.4;
+  text-transform: none;
+}
+
+@media (max-width: 540px) {
+  .sk-plan-page--postit .sk-modal-box .sk-date-correction-reason {
+    padding: 12px;
+  }
+
+  .sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__intro {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__required {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__meta {
+    flex-direction: column;
+    gap: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-plan-page--postit .sk-modal-box .sk-date-correction-reason__input {
+    transition: none;
+  }
+}
