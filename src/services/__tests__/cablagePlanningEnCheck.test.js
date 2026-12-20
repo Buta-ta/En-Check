@@ -1757,7 +1757,7 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     // cinq : deux portes souris/clavier dans la case, la commande tactile du
     // badge de protection et deux choix dans le sélecteur (rang placé ou vide).
     expect(mois.match(/ouvrirLaCaseDuJour\(/g)).toHaveLength(5)
-    expect(mois).toContain('<PlanningProtectionBadge protection={r.protection} onActivate={() => ouvrirLaCaseDuJour(r.emp, cell.date, cellDayNum, r.shift, cell.day)} />')
+    expect(mois).toMatch(/<PlanningProtectionBadge compact=\{r\.protection\?\.etat === 'verrouillee'\} protection=\{r\.protection\} onActivate=\{\(\) => ouvrirLaCaseDuJour\(r\.emp, cell\.date, cellDayNum, r\.shift, cell\.day\)\} \/>/)
     expect(mois.match(/const r = jour\.rangs\[0\];/g)).toHaveLength(2)
     // la souris et le clavier ouvrent la même porte
     expect(mois).toContain('// la même porte, au clavier')
