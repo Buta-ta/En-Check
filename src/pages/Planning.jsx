@@ -499,6 +499,16 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         if (!surcharges || typeof surcharges !== "object") continue;
         const reste = { ...surcharges };
         delete reste[COULEUR_HORAIRE_CLE];
+        // Les anciens retraits écrivaient `isEmpty` seulement dans ce navigateur,
+        // avant l'appel serveur. Ce marqueur n'est pas une suppression persistée :
+        // au prochain chargement, laisser la lecture Supabase faire foi.
+        for (const [date, surcharge] of Object.entries(reste)) {
+          if (!surcharge || typeof surcharge !== "object" || surcharge.isEmpty !== true) continue;
+          const sansRetraitLocal = { ...surcharge };
+          delete sansRetraitLocal.isEmpty;
+          if (Object.keys(sansRetraitLocal).length > 0) reste[date] = sansRetraitLocal;
+          else delete reste[date];
+        }
         if (Object.keys(reste).length > 0) nettoye[cle] = reste;
       }
       return nettoye;
@@ -2389,28 +2399,23 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     toast.success(`Modèle "${tpl.label}" appliqué sur la semaine de ${targetEmp.first_name}`);
   };
 
-  // Retire réellement un créneau (Semaine, Mois ou Jour) : la case redevient vide
-  const clearShiftForDate = async (emp, dateStr, dayNum) => {
-    setDayOverrides((prev) => ({
-      ...prev,
-      [emp.id]: {
-        ...(prev[emp.id] || {}),
-        [dateStr]: { isEmpty: true },
-      },
-    }));
-    setPendingChangesCount((c) => c + 1);
-    await persistEmployeeShiftToSupabase(emp, null, dayNum, true);
-  };
-
-  const handleClearCellShift = async (e, emp, dayItem) => {
+  // Un retrait daté devient un état « repos » partagé, jamais un marqueur vide
+  // uniquement local ni une modification des jours récurrents de l'affectation.
+  const handleClearCellShift = (e, emp, dayItem) => {
     e.stopPropagation();
     if (bloquerAncienneEcriture()) return;
-    if (protectionDeCaseBloque(emp.id, dayItem.dateStr)) {
-      toast.error('Cette date est verrouillée ou sa protection paie ne peut pas être vérifiée. Aucun changement n’a été enregistré.');
+    const protection = protectionPourCase(emp.id, dayItem.dateStr);
+    if (protection.etat === 'indisponible' || protection.etat === 'historique_a_verifier') {
+      toast.error('La protection de cette date est indisponible ou doit être vérifiée. Le retrait n’a pas été enregistré.');
       return;
     }
-    await clearShiftForDate(emp, dayItem.dateStr, dayItem.dayNum);
-    toast.success(`Créneau retiré (${emp.first_name} · ${dayItem.labelHeader})`);
+    const currentShift = resolveCellShift(emp, dayItem);
+    if (!currentShift || currentShift.isHoliday || currentShift.isAbsence || currentShift.isLeave) return;
+    const intention = currentShift.isRest ? null : 'retrait';
+    openCellEditorModal(emp, dayItem, currentShift, {
+      etatInitialForce: intention ? 'repos' : null,
+      intention,
+    });
   };
 
   // Action "Dupliquer la semaine"
@@ -3377,7 +3382,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       ? { etat: 'travail', debut: shift.start_time.slice(0, 5), fin: shift.end_time.slice(0, 5), pause: shift.has_break === true, pause_debut: shift.has_break ? shift.break_start?.slice(0, 5) || '' : '', pause_fin: shift.has_break ? shift.break_end?.slice(0, 5) || '' : '' }
       : null;
 
-  const ouvrirEditeurDateeDirect = (emp, dayItem, currentShift, exceptionLue) => {
+  const ouvrirEditeurDateeDirect = (emp, dayItem, currentShift, exceptionLue, { etatInitialForce = null, intention = null } = {}) => {
     if (!emp.enterprise_id) {
       toast.error('Le collaborateur ne possède pas d’entreprise associée.');
       return;
@@ -3396,6 +3401,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       date: dayItem.dateStr,
       fuseau: entreprises.find(entreprise => entreprise.id === emp.enterprise_id)?.timezone,
       initial: convertirShiftEnFormulaire(currentShift),
+      etatInitialForce: etatInitialForce === 'repos' ? 'repos' : null,
+      intention,
+      libelleJour: dayItem.labelHeader || null,
       horaireApplique: currentShift ? {
         name: currentShift.name,
         source: currentShift.source,
@@ -3438,7 +3446,17 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     return resultat;
   };
 
-  const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false, origine = null, forceCustomHours = false } = {}) => {
+  const annoncerExceptionDateeEnregistree = ({ etat } = {}) => {
+    const cible = exceptionDateeCible;
+    if (cible?.intention !== 'retrait') return;
+    const nom = cible.employe?.first_name || 'Collaborateur';
+    const jour = cible.libelleJour || jourViseParLaCase(cible.date);
+    toast.success(etat === 'repos'
+      ? `Créneau retiré (${nom} · ${jour})`
+      : `Exception horaire enregistrée (${nom} · ${jour})`);
+  };
+
+  const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false, origine = null, forceCustomHours = false, etatInitialForce = null, intention = null } = {}) => {
     // Re-résoudre depuis la lecture stricte la plus récente : un placeholder
     // dessiné pendant le chargement ne doit pas rester bloquant après un succès.
     if (!semaineVersionneeInterne && dayItem && exceptionsHoraires.statut === 'disponible') {
@@ -3471,7 +3489,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       return;
     }
     if (dayItem) {
-      ouvrirEditeurDateeDirect(emp, dayItem, currentShift, exceptionLue);
+      ouvrirEditeurDateeDirect(emp, dayItem, currentShift, exceptionLue, { etatInitialForce, intention });
       return;
     }
     if (!bypassHub) {
@@ -5329,11 +5347,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                                       <button
                                                         type="button"
                                                         className="sk-shift-del-btn"
-                                                        disabled={protectionBloquante || protectionIndisponible}
+                                                        disabled={protectionIndisponible || protection.etat === 'historique_a_verifier'}
                                                         onClick={(e) =>
                                                           handleClearCellShift(e, emp, dayItem)
                                                         }
-                                                        title="Passer ce jour en repos"
+                                                        title={protectionBloquante
+                                                          ? 'Ouvrir le parcours protégé pour passer cette date en repos'
+                                                          : 'Retirer ce créneau de cette date uniquement'}
                                                       >
                                                         <X size={11} />
                                                       </button>
@@ -5923,8 +5943,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                           <button
                             type="button"
                             className="sk-shift-del-btn"
+                            disabled={protectionIndisponible || protection.etat === 'historique_a_verifier'}
                             onClick={(e) => handleClearCellShift(e, emp, dayItem)}
-                            title="Retirer ce créneau"
+                            title={protectionBloquante
+                              ? 'Ouvrir le parcours protégé pour passer cette date en repos'
+                              : 'Retirer ce créneau de cette date uniquement'}
                           >
                             <X size={12} />
                           </button>
@@ -6828,6 +6851,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         onRechargerTitre={lectureTitresCartes.refreshTitres}
         palette={ENCHECK_COLOR_PALETTE}
         onEnregistrerCouleur={enregistrerCouleurExceptionDatee}
+        onExceptionEnregistree={annoncerExceptionDateeEnregistree}
         onToggleProtection={basculerVerrouPlanningDatee}
         onPlusieursDates={ouvrirDatesMultiplesDepuisException}
         onHoraireRecurrent={ouvrirHoraireRecurrentDepuisException}
