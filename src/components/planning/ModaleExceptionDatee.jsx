@@ -56,11 +56,12 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
   const [saving, setSaving] = useState(false)
   const [autorisation, setAutorisation] = useState(null)
   const [motif, setMotif] = useState('')
+  const [erreurMotif, setErreurMotif] = useState('')
   const [motifDeverrouillage, setMotifDeverrouillage] = useState('')
   const [erreurProtection, setErreurProtection] = useState('')
   const [confirmation, setConfirmation] = useState(false)
   const [historique, setHistorique] = useState({ statut: 'chargement', lignes: [] })
-  const verrou = useRef(false), actif = useRef(true), fermerRef = useRef(null)
+  const verrou = useRef(false), actif = useRef(true), fermerRef = useRef(null), motifRef = useRef(null)
   useEffect(() => {
     actif.current = true
     const precedent = document.activeElement
@@ -135,6 +136,14 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     return () => { vivant = false }
   }, [client, employe.enterprise_id, employe.id, date, jourActuel, cleAutorisation])
   const droit = autorisation?.cle === cleAutorisation ? autorisation : null
+  const motifRequis = Boolean(
+    (droit?.aujourd_hui && date < droit.aujourd_hui) ||
+    (jourActuel && date < jourActuel) ||
+    droit?.motif_requis === true || droit?.bulletin_protege === true
+  )
+  useEffect(() => {
+    if (erreurMotif) motifRef.current?.focus()
+  }, [erreurMotif, motifRequis])
   const etatProtection = protection?.etat || 'indisponible'
   const protectionDisponible = ['libre', 'confirmee', 'verrouillee', 'etablie', 'historique_a_verifier'].includes(etatProtection)
   const verrouPaieActif = ['verrouillee', 'historique_a_verifier', 'indisponible'].includes(etatProtection)
@@ -160,6 +169,10 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     return () => document.removeEventListener('keydown', touche)
   })
   const changer = valeurs => setForm(f => ({ ...f, ...valeurs }))
+  const changerMotif = valeur => {
+    setMotif(valeur)
+    if (valeur.trim()) setErreurMotif('')
+  }
   const changerCouleur = valeur => {
     setCouleurCase(teinteValide(valeur))
     setErreurCouleur('')
@@ -253,9 +266,19 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     if (titreAEnregistrer && typeof onEnregistrerTitre !== 'function') return
     const jourAuMomentDeLEnregistrement = aujourdHui(fuseau)
     if (ecrireException && (etat.statut !== 'pret' || !form || !modifiable || !jourAuMomentDeLEnregistrement || droit?.autorise !== true)) return
-    const datePasse = Boolean(droit?.aujourd_hui && date < droit.aujourd_hui)
+    const motifObligatoireAuMoment = Boolean(
+      (droit?.aujourd_hui && date < droit.aujourd_hui) ||
+      (jourAuMomentDeLEnregistrement && date < jourAuMomentDeLEnregistrement) ||
+      droit?.motif_requis === true || droit?.bulletin_protege === true
+    )
     if (ecrireException) {
-      if ((datePasse || droit?.motif_requis === true) && !motif.trim()) { setEtat(e => ({ ...e, message: 'Renseignez un motif pour cette correction.' })); return }
+      if (motifObligatoireAuMoment && !motif.trim()) {
+        const message = 'Renseignez un motif pour cette correction.'
+        setErreurMotif(message)
+        setEtat(e => ({ ...e, message: '' }))
+        motifRef.current?.focus()
+        return
+      }
       if (droit?.bulletin_protege === true && !confirmation) { setEtat(e => ({ ...e, message: 'Confirmez avoir pris connaissance du bulletin établi.' })); return }
       const erreur = erreurHoraire(form)
       if (erreur) { setEtat(e => ({ ...e, message: erreur })); return }
@@ -548,10 +571,38 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
             </button>
           </div>
         </section>
-        {droit?.autorise && <div>
-          {(date < droit.aujourd_hui || droit.motif_requis || droit.bulletin_protege) && <label className="sk-field-label" htmlFor="exception-motif">Motif de la correction *<textarea id="exception-motif" value={motif} maxLength={1000} disabled={etat.statut !== 'pret' || saving} onChange={e => setMotif(e.target.value)} /></label>}
+        {droit?.autorise && motifRequis && <section className="sk-date-correction-reason" aria-labelledby="exception-motif-titre">
+          <div className="sk-date-correction-reason__intro">
+            <span className="sk-date-correction-reason__icon" aria-hidden="true"><FileText size={16} /></span>
+            <div>
+              <h3 className="sk-date-correction-reason__title" id="exception-motif-titre">Justifier cette correction</h3>
+              <p className="sk-date-correction-reason__hint" id="exception-motif-aide">Expliquez brièvement ce qui a été vérifié et pourquoi cette date doit être corrigée. Le motif sera conservé dans l’historique.</p>
+            </div>
+            <span className="sk-date-correction-reason__required">Obligatoire</span>
+          </div>
+          <label className="sk-date-correction-reason__label" htmlFor="exception-motif">Motif de la correction <span aria-hidden="true">*</span></label>
+          <textarea
+            ref={motifRef}
+            className="sk-date-correction-reason__input"
+            id="exception-motif"
+            value={motif}
+            maxLength={1000}
+            rows={4}
+            required
+            aria-required="true"
+            aria-invalid={Boolean(erreurMotif)}
+            aria-describedby={`exception-motif-aide exception-motif-compteur${erreurMotif ? ' exception-motif-erreur' : ''}`}
+            placeholder="Ex. : correction après vérification du pointage ou des consignes."
+            disabled={etat.statut !== 'pret' || saving}
+            onChange={e => changerMotif(e.target.value)}
+          />
+          <div className="sk-date-correction-reason__meta">
+            <span>Restez factuel et évitez les données sensibles.</span>
+            <span className={`sk-date-correction-reason__count${motif.length >= 900 ? ' is-near-limit' : ''}`} id="exception-motif-compteur">{motif.length} / 1000 caractères</span>
+          </div>
+          {erreurMotif && <p className="sk-date-correction-reason__error" id="exception-motif-erreur" role="alert">{erreurMotif}</p>}
           {droit.bulletin_protege && <label className="sk-field-label sk-field-label--geste"><input type="checkbox" checked={confirmation} disabled={etat.statut !== 'pret' || saving} onChange={e => setConfirmation(e.target.checked)} /> Je confirme avoir pris connaissance du bulletin établi.</label>}
-        </div>}
+        </section>}
       </div>
       <div className="sk-modal-foot"><button type="button" className="sk-btn-secondary" onClick={fermer} disabled={saving}>Fermer</button><button type="button" className="sk-btn-publish" onClick={enregistrer} disabled={!peutEnregistrer || saving}><Save size={14} /> {saving ? 'Enregistrement…' : titreModifie && !formulaireModifie && !couleurModifiee ? 'Enregistrer le titre' : couleurModifiee && !formulaireModifie ? 'Enregistrer la couleur de cette date' : 'Enregistrer cette date'}</button></div>
     </section>

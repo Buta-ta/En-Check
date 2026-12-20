@@ -289,10 +289,26 @@ async function ecrireMotif(valeur) {
 }
 it('avec droits confirmés, une date passée exige un motif et utilise la RPC atomique partagée', async () => {
   preparerRetroactif(); await monter({ date: ancienneDate })
+  const champ = node.querySelector('#exception-motif')
   expect(bouton('Enregistrer cette date').disabled).toBe(false)
-  await clic('Enregistrer cette date'); expect(node.textContent).toContain('Renseignez un motif')
+  expect(champ).not.toBeNull()
+  expect(champ.required).toBe(true)
+  expect(champ.getAttribute('aria-required')).toBe('true')
+  expect(champ.getAttribute('aria-describedby')).toContain('exception-motif-aide')
+  expect(node.querySelector('#exception-motif-compteur').textContent).toBe('0 / 1000 caractères')
+  expect(node.querySelector('.sk-date-correction-reason__hint').textContent).toContain('conservé dans l’historique')
+
+  await clic('Enregistrer cette date')
+  expect(node.querySelector('[role="alert"]')?.textContent).toBe('Renseignez un motif pour cette correction.')
+  expect(champ.getAttribute('aria-invalid')).toBe('true')
+  expect(champ.getAttribute('aria-describedby')).toContain('exception-motif-erreur')
+  expect(document.activeElement).toBe(champ)
   expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
-  await ecrireMotif('Correction terrain'); await clic('Enregistrer cette date')
+
+  await ecrireMotif('  Correction terrain  ')
+  expect(champ.getAttribute('aria-invalid')).toBe('false')
+  expect(node.querySelector('#exception-motif-compteur').textContent).toBe(`${'  Correction terrain  '.length} / 1000 caractères`)
+  await clic('Enregistrer cette date')
   expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')[1]).toMatchObject({
     p_enterprise:'ent', p_employee:'emp', p_motif:'Correction terrain', p_confirmation:false,
     p_jours:[{ date:ancienneDate, revision_attendue:2, etat:'travail', horaire }],
@@ -300,8 +316,19 @@ it('avec droits confirmés, une date passée exige un motif et utilise la RPC at
   expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exception_corriger_v1' || c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
   expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).toHaveBeenCalledOnce()
 })
-it('demande une confirmation explicite en présence d’un bulletin protégé', async () => {
-  preparerRetroactif({ protege:true }); await monter({ date: ancienneDate }); await ecrireMotif('Erreur constatée')
+it('n’affiche pas de motif pour une date future quand aucune règle ne l’exige', async () => {
+  await monter()
+  expect(node.querySelector('#exception-motif')).toBeNull()
+})
+it('affiche le motif si les règles le demandent, même pour aujourd’hui', async () => {
+  preparerRetroactif({ motifRequis:true }); await monter({ date:dateAujourdhui() })
+  expect(node.querySelector('#exception-motif')).not.toBeNull()
+  expect(node.querySelector('.sk-date-correction-reason__required').textContent).toBe('Obligatoire')
+})
+it('demande une confirmation explicite et un motif en présence d’un bulletin protégé', async () => {
+  preparerRetroactif({ protege:true, motifRequis:false }); await monter({ date:dateAujourdhui() })
+  expect(node.querySelector('#exception-motif')).not.toBeNull()
+  await ecrireMotif('Erreur constatée')
   expect(node.textContent).toContain('Il ne sera pas recalculé automatiquement')
   await clic('Enregistrer cette date'); expect(node.textContent).toContain('Confirmez avoir pris connaissance')
   const checkbox = [...node.querySelectorAll('input[type=checkbox]')].at(-1)
