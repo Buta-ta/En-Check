@@ -64,6 +64,7 @@ import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
 import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
 import { horairePointagesTransition } from '../components/planning/preparation/horairePointagesTransition'
+import { horairePointagesExceptionDatee } from '../components/planning/preparation/horairePointagesExceptionDatee'
 import {
   construirePauses,
   estPauseReelleEffectuee,
@@ -1349,6 +1350,18 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         //  `null` / `undefined` ne vaut pas « activé », sinon la page affiche
         //  un planning que l'entreprise n'a jamais acheté.
         const planningEnabledOnEnterprise = employee.enterprises?.module_planning === true
+        const employeeSchedule = employeeSchedulesMap[employee.id] || null
+        const exceptionJour = !semaineVersionneeInterne
+          ? exceptionsParEmploye.get(employee.id)?.[selectedDate]
+          : null
+        // Les exceptions datées remplacent l'affectation récurrente également
+        // pour l'auto-clôture des Pointages; le marqueur retiré a zéro jour
+        // ouvré et ne fournit jamais 00:00–00:01 comme horaire réel.
+        const planningDate = planningEnabledOnEnterprise
+          ? !semaineVersionneeInterne
+            ? appliquerExceptionHoraireAuPlanning(employeeSchedule, exceptionJour, selectedDate)
+            : employeeSchedule
+          : null
         const periodeTransition = semaineVersionneeInterne && planningEnabledOnEnterprise ? lecturesTransition?.[employee.id] : null
         const lectureTransition = periodeTransition?.jours?.[selectedDate]
         const estJourVersionne = lectureTransition?.systeme === 'versionne'
@@ -1368,7 +1381,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           //  Pas de planning transmis au moteur si l'option n'est pas payée :
           //  ni retard, ni heure supplémentaire calculés sur un horaire
           //  qui n'appartient pas à l'entreprise.
-          employeeSchedule: planningEnabledOnEnterprise ? employeeSchedulesMap[employee.id] || null : null,
+          employeeSchedule: planningDate,
           defaultSchedule: planningEnabledOnEnterprise ? defaultSchedule : null,
           enterpriseCfg,
           //  Arbitrage n°2, faille 1 : les seuils de la base, enfin transmis.
@@ -1438,7 +1451,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             }
           : null
 
-        const empSched = employeeSchedulesMap[employee.id] || null
+        const empSched = employeeSchedule
         //  Une affectation SANS horaire n'est pas un planning : aucune heure
         //  n'est inventée (jamais de repli « 08:00 – 17:00 »).
         const persoStartRaw = empSched?.use_custom_hours ? empSched.custom_start_time : empSched?.work_schedules?.start_time
@@ -1453,6 +1466,11 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         let scheduleInfo
         if (estJourVersionne) {
           scheduleInfo = horairePointagesTransition({ employee, date: selectedDate, lecture: lectureTransition })
+        } else if (exceptionJour?.statut === 'present') {
+          scheduleInfo = horairePointagesExceptionDatee(exceptionJour, {
+            employeeSchedule: empSched,
+            defaultSchedule,
+          })
         } else if (planningPersoValide) {
           const hasBreak = empSched.use_custom_hours ? Boolean(empSched.custom_has_break) : Boolean(empSched.work_schedules?.has_break)
           const breakStart = empSched.use_custom_hours ? empSched.custom_break_start : empSched.work_schedules?.break_start
@@ -1508,12 +1526,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         // Règle anti-fraude : aucune heure supplémentaire automatique sur un oubli de dépointage (Auto-Close)
         let overtimeData = null
         if (!estJourVersionne && hasOvertimeFeature && totalSecondes > 0 && !lastOut?.is_auto_closed) {
-          const exceptionJour = exceptionsParEmploye.get(employee.id)?.[selectedDate]
-          const planningDate = appliquerExceptionHoraireAuPlanning(
-            employeeSchedulesMap[employee.id] || null,
-            exceptionJour,
-            selectedDate,
-          )
           overtimeData = FeatureService.calculateOvertimeForEmployeeDay({
             totalWorkedSeconds: totalSecondes,
             employeeSchedule: planningDate,

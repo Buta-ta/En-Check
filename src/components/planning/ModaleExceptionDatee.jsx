@@ -18,9 +18,6 @@ function aujourdHui(fuseau) {
 }
 const minutes = valeur => /^([01]\d|2[0-3]):[0-5]\d$/.test(valeur || '') ? Number(valeur.slice(0, 2)) * 60 + Number(valeur.slice(3)) : null
 const duree = (a, b) => (b - a + 1440) % 1440
-function avecEtatInitialForce(formulaire, etatInitialForce) {
-  return etatInitialForce === 'repos' ? { ...formulaire, etat: 'repos' } : formulaire
-}
 function erreurHoraire(form) {
   if (!['travail', 'repos', 'entreprise'].includes(form.etat)) return 'Choisissez un statut pour cette date.'
   if (form.etat !== 'travail') return ''
@@ -34,6 +31,7 @@ function erreurHoraire(form) {
 }
 function resumeException(version) {
   if (!version) return 'Aucune exception datée'
+  if (version.etat === 'retire') return 'Créneau retiré'
   if (version.etat === 'repos') return 'Repos'
   if (version.etat === 'entreprise') return 'Suivre l’entreprise'
   if (version.etat === 'travail') return `Horaire ${version.horaire?.debut || '—'}–${version.horaire?.fin || '—'}`
@@ -45,7 +43,7 @@ function memeFormulaire(a, b) {
   return !!a && !!b && champsFormulaire.every(cle => a[cle] === b[cle])
 }
 
-export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, etatInitialForce = null, intention = null, horaireApplique = null, revisionAttendue = null, protection = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onExceptionEnregistree, onToggleProtection, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
+export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, horaireApplique = null, revisionAttendue = null, protection = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onToggleProtection, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
   const [etat, setEtat] = useState({ statut: 'chargement' })
   const [form, setForm] = useState(null)
   const [formInitial, setFormInitial] = useState(null)
@@ -92,19 +90,25 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
       if (jour.statut === 'absent' && jour.revision === 0) {
         const mode = ['travail', 'repos', 'entreprise'].includes(initial?.etat) ? initial.etat : ''
         const formulaire = { etat: mode, debut: initial?.debut || '', fin: initial?.fin || '', pause: initial?.pause === true, pause_debut: initial?.pause_debut || '', pause_fin: initial?.pause_fin || '' }
-        setForm(avecEtatInitialForce(formulaire, etatInitialForce)); setFormInitial(formulaire)
+        setForm(formulaire); setFormInitial(formulaire)
         setEtat({ statut: 'pret', revision: 0 })
         return
       }
       if (jour.statut !== 'present' || jour.revision < 1) throw new Error('Exception illisible')
       const mode = jour.source === 'entreprise' ? 'entreprise' : jour.etat
+      if (mode === 'retire') {
+        const formulaire = { etat: '', debut: '', fin: '', pause: false, pause_debut: '', pause_fin: '' }
+        setForm(formulaire); setFormInitial(formulaire)
+        setEtat({ statut: 'pret', revision: jour.revision, exceptionRetiree: true })
+        return
+      }
       if (!['entreprise', 'travail', 'repos'].includes(mode)) throw new Error('Exception illisible')
       const formulaire = { etat: mode, debut: jour.debut || '', fin: jour.fin || '', pause: jour.pause === true, pause_debut: jour.pause_debut || '', pause_fin: jour.pause_fin || '' }
-      setForm(avecEtatInitialForce(formulaire, etatInitialForce)); setFormInitial(formulaire)
+      setForm(formulaire); setFormInitial(formulaire)
       setEtat({ statut: 'pret', revision: jour.revision })
     }).catch(() => { if (vivant) setEtat({ statut: 'erreur', message: 'Impossible de relire cette exception. Fermez puis réessayez : aucune modification n’a été enregistrée.' }) })
     return () => { vivant = false }
-  }, [client, employe, date, initial, revisionAttendue, etatInitialForce])
+  }, [client, employe, date, initial, revisionAttendue])
   useEffect(() => {
     let vivant = true
     client.rpc('encheck_planning_exception_historique_lire', {
@@ -362,17 +366,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
         exceptionConfirmee = true
       }
       if (actif.current) {
-        if (ecrireException) {
-          actualiserSansPropager()
-          try {
-            onExceptionEnregistree?.({ date, etat: form.etat, revision: etat.revision + 1 })
-          } catch (erreurCallback) {
-            console.error('[planning] Notification locale de confirmation impossible', {
-              name: erreurCallback?.name ?? null,
-              message: erreurCallback?.message ?? null,
-            })
-          }
-        }
+        if (ecrireException) actualiserSansPropager()
         onClose()
       }
     } catch (error) {
@@ -495,9 +489,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
         <button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" title="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button>
       </div>
       <div className="sk-modal-body">
-        {intention === 'retrait' && <p className="sk-modal-note" role="status">{!form || form.etat === 'repos'
-          ? 'Le retrait enregistrera un repos pour cette date uniquement. L’horaire habituel et les autres jours récurrents resteront inchangés ; confirmez avec « Enregistrer cette date ».'
-          : 'Vous avez choisi un autre état : seule cette date sera modifiée. L’horaire habituel et les autres jours récurrents resteront inchangés.'}</p>}
+        {etat.exceptionRetiree && <p className="sk-modal-note" role="status">Aucun créneau n’est prévu à cette date. Choisissez un horaire, un repos ou la grille de l’entreprise pour y rétablir une exception datée.</p>}
         {horaireApplique && <section className="sk-date-horaire-applique" aria-label="Horaire actuellement appliqué">
           <span>{sourceAppliquee}</span>
           <strong>{horaireApplique.isRest ? 'Repos' : horaireApplique.start_time && horaireApplique.end_time ? `${horaireApplique.start_time.slice(0, 5)}–${horaireApplique.end_time.slice(0, 5)}${horaireApplique.has_break ? ` · pause ${horaireApplique.break_start?.slice(0, 5)}–${horaireApplique.break_end?.slice(0, 5)}` : ''}` : 'Aucun horaire affiché pour cette date'}</strong>

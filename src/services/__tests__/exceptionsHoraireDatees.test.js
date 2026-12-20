@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { appliquerExceptionHoraireAuPlanning } from '../exceptionsHoraireDatees'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  appliquerExceptionHoraireAuPlanning,
+  chargerExceptionsHoraireDatees,
+} from '../exceptionsHoraireDatees'
 
 describe('appliquerExceptionHoraireAuPlanning', () => {
   const recurrent = { schedule_id: 'schedule-1', use_custom_hours: false }
@@ -43,6 +46,25 @@ describe('appliquerExceptionHoraireAuPlanning', () => {
     })
   })
 
+  it('applique un retrait explicite sans retomber sur le récurrent ni le nommer repos', () => {
+    expect(appliquerExceptionHoraireAuPlanning(
+      recurrent,
+      { statut: 'present', etat: 'retire', source: 'exception' },
+      '2026-12-15',
+    )).toEqual({
+      is_active: true,
+      use_custom_hours: true,
+      schedule_id: null,
+      custom_start_time: '00:00:00',
+      custom_end_time: '00:01:00',
+      custom_has_break: false,
+      custom_break_start: null,
+      custom_break_end: null,
+      custom_work_days: [],
+      exception_date_etat: 'retire',
+    })
+  })
+
   it('refuse les horaires datés incomplets et les dates calendaires invalides', () => {
     expect(() => appliquerExceptionHoraireAuPlanning(
       recurrent,
@@ -63,4 +85,41 @@ describe('appliquerExceptionHoraireAuPlanning', () => {
       '2026-12-15',
     )).toThrow('Exception horaire indisponible')
   })
+})
+
+it('lit le retrait daté comme exception prioritaire et non comme repos', async () => {
+  const date = '2026-12-15'
+  const client = {
+    rpc: vi.fn(async () => ({
+      data: {
+        complet: true,
+        du: date,
+        au: date,
+        nombre_exceptions: 1,
+        jours: [{
+          date,
+          statut: 'present',
+          revision: 3,
+          exception: { etat: 'retire', horaire: null },
+        }],
+      },
+      error: null,
+    })),
+  }
+
+  const lecture = await chargerExceptionsHoraireDatees(
+    client,
+    [{ id: 'emp-1', enterprise_id: 'ent-1' }],
+    date,
+    date,
+  )
+
+  expect(lecture.parEmploye['emp-1'].jours[date]).toEqual({
+    statut: 'present', revision: 3, source: 'exception', etat: 'retire',
+  })
+  expect(appliquerExceptionHoraireAuPlanning(
+    { schedule_id: 'recurrent', use_custom_hours: false },
+    lecture.parEmploye['emp-1'].jours[date],
+    date,
+  )).toMatchObject({ custom_work_days: [], exception_date_etat: 'retire' })
 })
