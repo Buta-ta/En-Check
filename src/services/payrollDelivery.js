@@ -58,15 +58,37 @@ export class PayrollPeriodOccupied extends PayrollDeliveryBlocked {
   constructor(message) { super(message); this.name = 'PayrollPeriodOccupied' }
 }
 
+const UUID_CANONIQUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+export function nouvelleCleRemise() {
+  const cryptoApi = globalThis.crypto
+  if (typeof cryptoApi?.getRandomValues !== 'function') {
+    throw new PayrollDeliveryBlocked('Le navigateur ne peut pas sécuriser la clé de remise. Rechargez la page avant de réessayer.')
+  }
+  const octets = cryptoApi.getRandomValues(new Uint8Array(16))
+  octets[6] = (octets[6] & 0x0f) | 0x40
+  octets[8] = (octets[8] & 0x3f) | 0x80
+  const hex = [...octets].map(v => v.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 /** verifierAvantRemise succeeds with void, and rejects by throwing — never a result object.
- * Les vérifications précèdent les écritures, mais la libération des anciens
- * bulletins et l'insertion sont deux requêtes distinctes : elles ne forment
- * pas une transaction atomique. Le prototype privé de remplacement n'est pas
- * raccordé ; ne pas utiliser ce chemin pour une entreprise basculée. */
+ * La lecture client n'est qu'un précontrôle d'interface. La RPC serveur verrouille,
+ * revalide les occupants, libère les originaux et insère le lot dans une transaction.
+ * Une clé stable permet de rejouer sans créer une seconde rectification après un
+ * délai réseau; le serveur refuse la même clé si le contenu du lot a changé. */
 export async function publishPayrollBatch(rows, buildPayload, {
   automatic = false, taxOverride = null, isCurrent = () => true, rectifier = true,
+  requestId = null, deliveryTimestamp = null,
 } = {}) {
   if (!rows.length) throw new PayrollDeliveryBlocked('Aucune fiche calculée à envoyer.')
+  const requestKey = requestId ?? nouvelleCleRemise()
+  if (typeof requestKey !== 'string' || !UUID_CANONIQUE.test(requestKey)) {
+    throw new PayrollDeliveryBlocked('Clé de remise invalide. Recalculez les fiches avant de réessayer.')
+  }
+  const horodatageRemise = typeof deliveryTimestamp === 'string' && Number.isFinite(Date.parse(deliveryTimestamp))
+    ? new Date(deliveryTimestamp).toISOString()
+    : new Date().toISOString()
   const identities = new Set()
   const payloads = rows.map((row, index) => {
     if (!row?.employee?.id) throw new PayrollDeliveryBlocked('Une fiche ne possède pas de salarié identifié. Recalculez les bulletins.')
@@ -112,11 +134,11 @@ export async function publishPayrollBatch(rows, buildPayload, {
     if ((row.periodStart && row.periodStart !== payload.period_start) || (row.periodEnd && row.periodEnd !== payload.period_end)) {
       throw new PayrollDeliveryBlocked('La période du bulletin ne correspond plus à la période sélectionnée. Recalculez avant envoi.')
     }
-    const key = `${payload.enterprise_id}:${payload.employee_id}:${payload.period_start}:${payload.period_end}`
-    if (identities.has(key)) throw new PayrollDeliveryBlocked('Le lot contient deux fiches pour le même salarié et la même période. Recalculez avant envoi.')
+    const key = `${payload.enterprise_id}:${payload.employee_id}`
+    if (identities.has(key)) throw new PayrollDeliveryBlocked('Le lot contient plusieurs fiches pour le même salarié. Recalculez avant envoi.')
     identities.add(key)
     if (taxUnverified) payload.details = { ...payload.details, impot_a_verifier: true, tax_delivery_override: {
-      acknowledged: true, confirmed_by: taxOverride.confirmedBy, confirmed_at: new Date().toISOString(),
+      acknowledged: true, confirmed_by: taxOverride.confirmedBy, confirmed_at: horodatageRemise,
       warning: 'Envoi exceptionnel malgré des règles fiscales non vérifiées. Cette confirmation ne valide pas le calcul fiscal.',
     } }
     return payload
@@ -133,17 +155,23 @@ export async function publishPayrollBatch(rows, buildPayload, {
     parEntreprise.set(p.enterprise_id, liste)
   }
 
+  if (parEntreprise.size !== 1) {
+    throw new PayrollDeliveryBlocked('Chaque remise doit concerner une seule entreprise. Aucun bulletin n’a été envoyé.')
+  }
+
   const occupations = []
   for (const [enterpriseId, lot] of parEntreprise) {
     const employes = [...new Set(lot.map(p => p.employee_id))]
-    const periodes = [...new Set(lot.map(p => p.period_start))]
+    const periodesDebut = [...new Set(lot.map(p => p.period_start))]
+    const periodesFin = [...new Set(lot.map(p => p.period_end))]
     const { data, error } = await supabase
       .from('employee_payslips')
       .select('id, employee_id, period_start, period_end, slip_number, sent_at')
       .eq('enterprise_id', enterpriseId)
       .eq('est_vivant', true)
       .in('employee_id', employes)
-      .in('period_start', periodes)
+      .in('period_start', periodesDebut)
+      .in('period_end', periodesFin)
     //  ⚠️ On ne devine PAS « personne n'occupe la place » quand la lecture
     //     échoue. C'est le seul endroit où une erreur silencieuse effacerait
     //     un bulletin remis.
@@ -153,16 +181,17 @@ export async function publishPayrollBatch(rows, buildPayload, {
     occupations.push(...(data || []))
   }
 
+  const cleOccupant = value => `${value.employee_id}:${value.period_start}:${value.period_end}`
   const occupantDe = new Map()
-  for (const o of occupations) occupantDe.set(`${o.employee_id}:${o.period_start}`, o)
+  for (const o of occupations) occupantDe.set(cleOccupant(o), o)
 
   //  ⚠️ SI L'ON NE DOIT PAS RECTIFIER, ON REFUSE AVANT D'ÉCRIRE.
   //     Un « renvoi » silencieux d'un bulletin déjà remis doit être une
   //     décision, pas un effet de bord.
   if (!rectifier) {
-    const deja = payloads.find(p => occupantDe.has(`${p.employee_id}:${p.period_start}`))
+    const deja = payloads.find(p => occupantDe.has(cleOccupant(p)))
     if (deja) {
-      const o = occupantDe.get(`${deja.employee_id}:${deja.period_start}`)
+      const o = occupantDe.get(cleOccupant(deja))
       throw new PayrollPeriodOccupied(
         `Un bulletin a déjà été remis pour cette période${o?.slip_number ? ` (${o.slip_number})` : ''}. `
         + 'Le remplacer crée une rectification : l’original est conservé. Confirmez la rectification pour continuer.',
@@ -170,39 +199,60 @@ export async function publishPayrollBatch(rows, buildPayload, {
     }
   }
 
-  // ── ① LIBÉRER LA PLACE, SANS EFFACER ───────────────────────────────────
-  if (occupantDe.size > 0) {
-    const aLiberer = [...occupantDe.values()].map(o => o.id)
-    const { error: liberationError } = await supabase
-      .from('employee_payslips')
-      .update({ est_vivant: false })
-      .in('id', aLiberer)
-    if (liberationError) throw new PayrollDeliveryBlocked(
-      `Impossible de libérer la période des bulletins à rectifier (${liberationError.message}). Aucun envoi n'a été effectué.`,
-    )
+  // ── CONSTRUIRE LE LOT PUIS DÉLÉGUER L'ACTE ATOMIQUE AU SERVEUR ─────────
+  // La RPC seule décide des colonnes de workflow et de l'original d'une rectification.
+  const aEnvoyer = payloads.map(payload => Object.fromEntries(
+    Object.entries(payload).filter(([column]) => !COLONNES_WORKFLOW.has(column)),
+  ))
+  if (!isCurrent()) throw new PayrollDeliveryBlocked('Le contexte de calcul a changé. Recalculez avant envoi.')
+  const enterpriseId = aEnvoyer[0]?.enterprise_id
+  const { data, error } = await supabase.rpc('encheck_paie_remettre_lot_v1', {
+    p_enterprise: enterpriseId,
+    p_request: requestKey,
+    p_lot: aEnvoyer,
+    p_rectifier: rectifier,
+  })
+  if (error) throw new PayrollDeliveryBlocked(
+    `Remise atomique refusée (${error.message}). Consultez l’historique avant de réessayer.`,
+  )
+  const idsRetournes = Array.isArray(data) ? data : []
+  const attendus = new Set(aEnvoyer.map(p => p.employee_id))
+  if (idsRetournes.length !== attendus.size || idsRetournes.some(id => !attendus.has(id))) {
+    throw new PayrollDeliveryBlocked('La réponse de remise est incomplète. Vérifiez l’historique avant de réessayer.')
   }
+  return aEnvoyer.map(p => p.employee_id)
+}
 
-  // ── ② INSÉRER LE NOUVEAU, À CÔTÉ DE L'ORIGINAL ─────────────────────────
-  const aEnvoyer = payloads.map(p => {
-    const o = occupantDe.get(`${p.employee_id}:${p.period_start}`)
-    if (!o) return p
-    return {
-      ...p,
-      //  Le nouveau document DIT qu'il corrige. Sans ces deux champs, la
-      //  base refuserait (déclencheur) et la chaîne de preuve serait rompue.
-      is_rectification: true,
-      original_payslip_id: o.id,
-      rectification_reason: p.rectification_reason
-        || 'Recalcul du bulletin avec les règles du pays de l’entreprise.',
-    }
-  })
+const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/
+const COLONNES_WORKFLOW = new Set([
+  'is_deleted', 'deleted_at', 'deleted_by', 'status', 'is_rectification', 'original_payslip_id',
+])
 
-  //  L'upsert est groupé, mais une erreur ici ne restaure PAS les lignes
-  //  libérées par l'UPDATE précédent : les deux appels ne sont pas atomiques.
-  //  Il faut une transaction serveur avant d'autoriser la bascule.
-  const { error } = await supabase.from('employee_payslips').upsert(aEnvoyer, {
-    onConflict: 'enterprise_id,employee_id,period_start,period_end,est_vivant',
-  })
-  if (error) throw error
-  return aEnvoyer.map(payload => payload.employee_id)
+export async function retirerBulletinRemis(client, { enterpriseId, employeeId, periodStart, periodEnd }) {
+  const dateValide = date => {
+    if (typeof date !== 'string' || !DATE_ISO.test(date)) return false
+    const parsed = new Date(`${date}T00:00:00Z`)
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+  }
+  if (!enterpriseId || !employeeId || !dateValide(periodStart) || !dateValide(periodEnd) || periodStart > periodEnd) {
+    throw new PayrollDeliveryBlocked('Entreprise, salarié ou période de retrait invalide.')
+  }
+  let resultat
+  try {
+    resultat = await (client || supabase).rpc('encheck_paie_bulletin_retirer_v1', {
+      p_enterprise: enterpriseId,
+      p_employee: employeeId,
+      p_debut: periodStart,
+      p_fin: periodEnd,
+    })
+  } catch {
+    throw new PayrollDeliveryBlocked('Retrait non confirmé. Consultez l’historique avant de réessayer.')
+  }
+  if (!resultat || resultat.error) {
+    throw new PayrollDeliveryBlocked('Retrait refusé. Vérifiez les droits et consultez l’historique avant de réessayer.')
+  }
+  if (resultat.data?.retiree !== true || typeof resultat.data.deja_retiree !== 'boolean') {
+    throw new PayrollDeliveryBlocked('La réponse de retrait est illisible. Vérifiez l’historique avant de réessayer.')
+  }
+  return resultat.data
 }

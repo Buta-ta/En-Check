@@ -1,9 +1,31 @@
--- PROTOTYPE PRIVÉ, NON DÉPLOYÉ ET NON RACCORDÉ AUX CLIENTS.
--- Ce parcours conserve la RLS de l'appelant pour les bulletins. La garde
--- lit seulement le marqueur privé avec les droits de son propriétaire.
--- Il ne produit ni ne valide un calcul de paie et interdit le parcours
--- historique pour toute entreprise autorisée ou déjà basculée.
+-- PROTOTYPE PRIVÉ, NON DÉPLOYÉ. Remise atomique des fiches de paie.
+-- Le calcul reste côté client; un exécuteur NOLOGIN membre d'authenticated
+-- conserve les mêmes politiques RLS sans devenir propriétaire des bulletins ni
+-- disposer de BYPASSRLS. Les helpers privés ne sont pas appelables par Auth.
 begin;
+
+-- Exécuteur sans connexion, membre d'authenticated pour conserver les mêmes
+-- privilèges de table et politiques RLS, mais distinct afin que les helpers
+-- privés ne deviennent pas exécutables directement par les sessions Auth.
+do $$
+begin
+  if not exists (select 1 from pg_catalog.pg_roles where rolname='encheck_paie_rpc_executor') then
+    create role encheck_paie_rpc_executor nologin inherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+  elsif exists (
+    select 1 from pg_catalog.pg_roles
+    where rolname='encheck_paie_rpc_executor'
+      and (rolcanlogin or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls or not rolinherit)
+  ) then
+    raise exception 'Le rôle encheck_paie_rpc_executor existant ne respecte pas les privilèges attendus';
+  end if;
+end $$;
+revoke encheck_paie_rpc_executor from authenticated;
+grant authenticated to encheck_paie_rpc_executor;
+grant create on schema public to encheck_paie_rpc_executor;
+-- Adhésion temporaire de l’acteur de migration pour transférer les deux RPC;
+-- elle est retirée après les ALTER FUNCTION OWNER.
+grant encheck_paie_rpc_executor to postgres with set true;
+
 create function public.encheck_paie_verrou_historique_prive(p_enterprise uuid)
 returns void language plpgsql volatile security definer
 set search_path=pg_catalog,public set row_security=off as $$
@@ -34,16 +56,83 @@ begin
 end $$;
 revoke all on function public.encheck_paie_verrou_historique_prive(uuid) from public,anon,authenticated;
 
-create function public.encheck_paie_remettre_lot_prive(p_enterprise uuid,p_lot jsonb,p_rectifier boolean)
-returns uuid[] language plpgsql volatile security invoker set search_path=pg_catalog,public as $$
-declare v_item jsonb; v_ligne public.employee_payslips%rowtype;
-  v_original public.employee_payslips%rowtype; v_count integer; v_ids uuid[]:='{}';
+-- Le reçu ne contient aucun montant ni détail de paie. Il permet à une
+-- répétition de la même requête, après une réponse réseau ambiguë, de retourner
+-- les mêmes salariés sans créer une nouvelle rectification.
+create table public.encheck_paie_remise_requetes_privees (
+  enterprise_id uuid not null,
+  acteur_id uuid not null,
+  request_id uuid not null,
+  empreinte text not null check (empreinte ~ '^[0-9a-f]{32}$'),
+  employee_ids uuid[] not null check (cardinality(employee_ids) between 1 and 100),
+  cree_le timestamptz not null default clock_timestamp(),
+  primary key (enterprise_id,acteur_id,request_id)
+);
+alter table public.encheck_paie_remise_requetes_privees enable row level security;
+revoke all on public.encheck_paie_remise_requetes_privees from public,anon,authenticated;
+
+create function public.encheck_paie_remise_requete_lire_prive(p_enterprise uuid,p_request uuid)
+returns jsonb language plpgsql volatile security definer
+set search_path=pg_catalog,public set row_security=off as $$
+declare v_admin uuid; v_resultat jsonb;
 begin
-  if p_enterprise is null or p_rectifier is null or jsonb_typeof(p_lot) is distinct from 'array'
+  perform public.encheck_paie_verrou_historique_prive(p_enterprise);
+  v_admin:=public.current_admin_id();
+  if p_request is null then raise exception 'Requête de remise invalide' using errcode='22023'; end if;
+  select jsonb_build_object('empreinte',r.empreinte,'employee_ids',to_jsonb(r.employee_ids))
+    into v_resultat
+    from public.encheck_paie_remise_requetes_privees r
+    where r.enterprise_id=p_enterprise and r.acteur_id=v_admin and r.request_id=p_request;
+  return v_resultat;
+end $$;
+revoke all on function public.encheck_paie_remise_requete_lire_prive(uuid,uuid) from public,anon,authenticated;
+
+create function public.encheck_paie_remise_requete_ecrire_prive(
+  p_enterprise uuid,p_request uuid,p_empreinte text,p_employee_ids uuid[]
+) returns void language plpgsql volatile security definer
+set search_path=pg_catalog,public set row_security=off as $$
+declare v_admin uuid; v_lignes integer;
+begin
+  perform public.encheck_paie_verrou_historique_prive(p_enterprise);
+  v_admin:=public.current_admin_id();
+  if p_request is null or p_empreinte is null or p_empreinte !~ '^[0-9a-f]{32}$'
+    or p_employee_ids is null or cardinality(p_employee_ids) not between 1 and 100
+    or array_position(p_employee_ids,null::uuid) is not null then
+    raise exception 'Reçu de remise invalide' using errcode='22023';
+  end if;
+  select count(*)::integer into v_lignes from unnest(p_employee_ids) x;
+  if v_lignes<>(select count(distinct x) from unnest(p_employee_ids) x) then
+    raise exception 'Reçu de remise invalide' using errcode='22023';
+  end if;
+  insert into public.encheck_paie_remise_requetes_privees
+    (enterprise_id,acteur_id,request_id,empreinte,employee_ids)
+  values(p_enterprise,v_admin,p_request,p_empreinte,p_employee_ids);
+end $$;
+revoke all on function public.encheck_paie_remise_requete_ecrire_prive(uuid,uuid,text,uuid[]) from public,anon,authenticated;
+
+-- Une RPC transactionnelle unique : libération et insertion d'une rectification
+-- sont annulées ensemble en cas d'erreur. Son propriétaire dédié hérite du rôle
+-- authenticated sans BYPASSRLS ni propriété des tables : les politiques RLS
+-- des bulletins restent donc actives. Seul cet exécuteur peut appeler les
+-- helpers privilégiés du reçu.
+create function public.encheck_paie_remettre_lot_v1(
+  p_enterprise uuid,p_request uuid,p_lot jsonb,p_rectifier boolean
+) returns uuid[] language plpgsql volatile security definer
+set search_path=pg_catalog,public as $$
+declare
+  v_item jsonb;
+  v_ligne public.employee_payslips%rowtype;
+  v_original public.employee_payslips%rowtype;
+  v_count integer;
+  v_ids uuid[]:='{}';
+  v_fingerprint text;
+  v_rejeu jsonb;
+begin
+  if p_enterprise is null or p_request is null or p_rectifier is null
+    or jsonb_typeof(p_lot) is distinct from 'array'
     or jsonb_array_length(p_lot) not between 1 and 100 then
     raise exception 'Lot invalide' using errcode='22023';
   end if;
-  perform public.encheck_paie_verrou_historique_prive(p_enterprise);
   if exists(select 1 from jsonb_array_elements(p_lot) x
     where jsonb_typeof(x) is distinct from 'object'
       or exists(select 1 from jsonb_object_keys(x) k where k <> all(array[
@@ -55,10 +144,29 @@ begin
     raise exception 'Lot invalide' using errcode='22023';
   end if;
   if exists(select 1 from jsonb_array_elements(p_lot) x
-    group by x->>'employee_id',x->>'period_start',x->>'period_end' having count(*)>1) then
+    group by x->>'employee_id' having count(*)>1) then
     raise exception 'Doublon dans le lot' using errcode='22023';
   end if;
-  -- Un ordre global limite les interblocages entre lots concurrents.
+
+  perform public.encheck_paie_verrou_historique_prive(p_enterprise);
+  -- Même request_id sérialisé : deux réponses réseau simultanées ne peuvent
+  -- pas transformer un seul envoi en deux bulletins.
+  perform pg_advisory_xact_lock(hashtextextended(
+    'paie-remise:'||p_enterprise::text||':'||public.current_admin_id()::text||':'||p_request::text,0));
+  v_fingerprint:=md5(p_lot::text||':'||p_rectifier::text);
+  v_rejeu:=public.encheck_paie_remise_requete_lire_prive(p_enterprise,p_request);
+  if v_rejeu is not null then
+    if v_rejeu->>'empreinte' is distinct from v_fingerprint
+      or jsonb_typeof(v_rejeu->'employee_ids') is distinct from 'array'
+      or jsonb_array_length(v_rejeu->'employee_ids') not between 1 and 100 then
+      raise exception 'Cette demande de remise a déjà été utilisée avec un autre contenu.' using errcode='23505';
+    end if;
+    select coalesce(array_agg(x.valeur::uuid order by x.ordinalite),'{}'::uuid[])
+      into v_ids
+      from jsonb_array_elements_text(v_rejeu->'employee_ids') with ordinality as x(valeur,ordinalite);
+    return v_ids;
+  end if;
+
   for v_item in select x from jsonb_array_elements(p_lot) x
     order by x->>'employee_id',x->>'period_start',x->>'period_end' loop
     v_ligne:=jsonb_populate_record(null::public.employee_payslips,v_item);
@@ -102,7 +210,97 @@ begin
     );
     v_ids:=array_append(v_ids,v_ligne.employee_id);
   end loop;
+
+  perform public.encheck_paie_remise_requete_ecrire_prive(
+    p_enterprise,p_request,v_fingerprint,v_ids);
   return v_ids;
 end $$;
-revoke all on function public.encheck_paie_remettre_lot_prive(uuid,jsonb,boolean) from public,anon,authenticated;
+revoke all on function public.encheck_paie_remettre_lot_v1(uuid,uuid,jsonb,boolean) from public,anon,authenticated;
+
+-- Retrait par RPC unique au lieu d'un DML client. Le rôle propriétaire est
+-- le même exécuteur limité, afin de conserver les politiques RLS des bulletins.
+create function public.encheck_paie_bulletin_retirer_v1(
+  p_enterprise uuid,p_employee uuid,p_debut date,p_fin date
+) returns jsonb language plpgsql volatile security definer
+set search_path=pg_catalog,public as $$
+declare v_admin uuid; v_id uuid; v_supprime boolean; v_vivant boolean; v_count integer;
+begin
+  if p_enterprise is null or p_employee is null or p_debut is null or p_fin is null
+    or not isfinite(p_debut) or not isfinite(p_fin) or p_debut>p_fin then
+    raise exception 'Fiche indisponible' using errcode='22023';
+  end if;
+  perform public.encheck_paie_verrou_historique_prive(p_enterprise);
+  v_admin:=public.current_admin_id();
+  select p.id,p.is_deleted,p.est_vivant into v_id,v_supprime,v_vivant
+    from public.employee_payslips p
+    where p.enterprise_id=p_enterprise and p.employee_id=p_employee
+      and p.period_start=p_debut and p.period_end=p_fin
+    order by p.est_vivant desc,p.sent_at desc nulls last,p.id desc
+    limit 1 for update;
+  if not found then raise exception 'Fiche indisponible' using errcode='42501'; end if;
+  if v_supprime is true then
+    return jsonb_build_object('retiree',true,'deja_retiree',true,'id',v_id);
+  end if;
+  if v_vivant is not true then
+    raise exception 'Fiche remplacée : retirez le bulletin courant de la période.' using errcode='55000';
+  end if;
+  update public.employee_payslips
+    set is_deleted=true,deleted_at=clock_timestamp(),deleted_by=v_admin
+    where id=v_id and is_deleted is distinct from true;
+  get diagnostics v_count=row_count;
+  if v_count<>1 then raise exception 'Retrait de fiche non confirmé' using errcode='42501'; end if;
+  return jsonb_build_object('retiree',true,'deja_retiree',false,'id',v_id);
+end $$;
+revoke all on function public.encheck_paie_bulletin_retirer_v1(uuid,uuid,date,date) from public,anon,authenticated;
+
+-- Les helpers SECURITY DEFINER lisent le marqueur et le registre privé. Ils
+-- appartiennent au propriétaire DB et ne sont exécutables que par le rôle
+-- sans login utilisé par les deux RPC; authenticated ne peut donc pas forger
+-- un reçu en appelant directement l'écriture du registre.
+revoke all on function
+  public.encheck_paie_verrou_historique_prive(uuid),
+  public.encheck_paie_remise_requete_lire_prive(uuid,uuid),
+  public.encheck_paie_remise_requete_ecrire_prive(uuid,uuid,text,uuid[])
+from public,anon,authenticated;
+alter function public.encheck_paie_verrou_historique_prive(uuid) owner to postgres;
+alter function public.encheck_paie_remise_requete_lire_prive(uuid,uuid) owner to postgres;
+alter function public.encheck_paie_remise_requete_ecrire_prive(uuid,uuid,text,uuid[]) owner to postgres;
+grant execute on function
+  public.encheck_paie_verrou_historique_prive(uuid),
+  public.encheck_paie_remise_requete_lire_prive(uuid,uuid),
+  public.encheck_paie_remise_requete_ecrire_prive(uuid,uuid,text,uuid[])
+to encheck_paie_rpc_executor;
+
+-- Ces fonctions SECURITY DEFINER n'appartiennent ni à un rôle Auth ni à un
+-- propriétaire de table, et ne contournent donc pas la RLS de employee_payslips.
+revoke all on function
+  public.encheck_paie_remettre_lot_v1(uuid,uuid,jsonb,boolean),
+  public.encheck_paie_bulletin_retirer_v1(uuid,uuid,date,date)
+from public,anon,authenticated;
+alter function public.encheck_paie_remettre_lot_v1(uuid,uuid,jsonb,boolean) owner to encheck_paie_rpc_executor;
+alter function public.encheck_paie_bulletin_retirer_v1(uuid,uuid,date,date) owner to encheck_paie_rpc_executor;
+-- Après le transfert, seule l'ACL accordée par le propriétaire persiste.
+set role encheck_paie_rpc_executor;
+grant execute on function
+  public.encheck_paie_remettre_lot_v1(uuid,uuid,jsonb,boolean),
+  public.encheck_paie_bulletin_retirer_v1(uuid,uuid,date,date)
+to authenticated;
+reset role;
+grant encheck_paie_rpc_executor to postgres with set false;
+revoke create on schema public from encheck_paie_rpc_executor;
+
+-- Les rôles personnalisés refusent les RPC non répertoriées. Enregistrer les
+-- deux points d'entrée après définition afin que seuls leurs corps revus passent.
+do $$ begin
+  if to_regclass('public.admin_permission_rpc_reviews') is not null then
+    insert into public.admin_permission_rpc_reviews(name,fingerprint)
+    select p.proname,md5(pg_get_functiondef(p.oid))
+      from pg_proc p
+      where p.pronamespace='public'::regnamespace
+        and p.proname in ('encheck_paie_remettre_lot_v1','encheck_paie_bulletin_retirer_v1')
+    on conflict(name) do update set fingerprint=excluded.fingerprint;
+  end if;
+end $$;
+
+notify pgrst,'reload schema';
 commit;

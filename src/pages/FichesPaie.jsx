@@ -19,7 +19,7 @@ import {
   optionsHeuresComplementaires as optionsHC,
 } from '../services/tauxHeuresComplementairesService'
 import CurrencyService from '../services/currencyService'
-import { publishPayrollBatch, PayrollDeliveryBlocked, PayrollTaxReviewRequired } from '../services/payrollDelivery'
+import { publishPayrollBatch, nouvelleCleRemise, retirerBulletinRemis, PayrollDeliveryBlocked, PayrollTaxReviewRequired } from '../services/payrollDelivery'
 import PaieDeliveryControl from '../components/PaieDeliveryControl'
 import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
@@ -134,8 +134,17 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   const [showGenerateConfirm, setShowGenerateConfirm] = useState(false)
 
   const generationRequest = useRef(0)
+  const deliveryAttempts = useRef(new Map()) // Réutiliser la clé après un délai réseau ambigu.
   const calculationLock = useRef(false)
   const deliveryLock = useRef(false)
+  const obtenirTentativeRemise = (request) => {
+    const precedente = deliveryAttempts.current.get(request)
+    if (precedente) return precedente
+    const nouvelle = { requestId: nouvelleCleRemise(), sentAt: new Date().toISOString() }
+    deliveryAttempts.current.clear()
+    deliveryAttempts.current.set(request, nouvelle)
+    return nouvelle
+  }
   const [autoSendAfterCalculation, setAutoSendAfterCalculation] = useState(false)
   const [deliveryNotice, setDeliveryNotice] = useState(null)
   const [taxConfirmation, setTaxConfirmation] = useState(null)
@@ -708,7 +717,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   //   « FCFA » mais ne sont pas la même monnaie : deviner, c'est produire
   //   un bulletin faux sans qu'aucun écran ne s'en aperçoive. Si la devise
   //   n'est pas déterminable, on refuse d'enregistrer et on le dit.
-  const buildPayslipData = (row, { payrollSettings = settings, cumuls = annualCumuls, overtime = overtimeSettings } = {}) => ({
+  const buildPayslipData = (row, { payrollSettings = settings, cumuls = annualCumuls, overtime = overtimeSettings, sentAt } = {}) => ({
     enterprise_id: enterpriseId, employee_id: row.employee.id,
     period_start: periodStart, period_end: periodEnd,
     gross_salary: row.grossSalary || 0, net_salary: row.netSalary || 0,
@@ -757,7 +766,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       working_days_in_month: getWorkingDaysInMonth,
     },
     is_deleted: false, deleted_at: null, deleted_by: null,
-    sent_by: admin?.id || null, status: 'sent', sent_at: new Date().toISOString(),
+    sent_by: admin?.id || null, status: 'sent', sent_at: sentAt || new Date().toISOString(),
   })
 
   const deliverRows = async (rows, options = {}) => {
@@ -767,10 +776,15 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     setDeliveryNotice(null)
     const request = options.request ?? generationRequest.current
     try {
-      const ids = await publishPayrollBatch(rows, row => buildPayslipData(row, options), {
+      const tentative = obtenirTentativeRemise(request)
+      const ids = await publishPayrollBatch(rows, row => buildPayslipData(row, {
+        ...options, sentAt: tentative.sentAt,
+      }), {
         automatic: options.automatic, taxOverride: options.taxOverride,
+        requestId: tentative.requestId, deliveryTimestamp: tentative.sentAt,
         isCurrent: () => request === generationRequest.current,
       })
+      deliveryAttempts.current.delete(request)
       marquerEnvoyees(ids)
       const text = `${ids.length} fiche(s) ${options.automatic ? 'envoyée(s) automatiquement' : 'envoyée(s)'} dans les espaces salariés.`
       setDeliveryNotice({ error: false, text })
@@ -805,14 +819,14 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     if (!enterpriseId || !slipToDelete?.employee?.id) return
     setDeletingSlip(true)
     try {
-      const { error } = await supabase.from('employee_payslips')
-        .update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: admin?.id || null })
-        .eq('enterprise_id', enterpriseId).eq('employee_id', slipToDelete.employee.id)
-        .eq('period_start', periodStart).eq('period_end', periodEnd)
-      if (error) throw error
+      await retirerBulletinRemis(supabase, {
+        enterpriseId, employeeId: slipToDelete.employee.id, periodStart, periodEnd,
+      })
       retirerEnvoyee(slipToDelete.employee.id)
       toast.success('Fiche retirée'); setShowDeleteModal(false); setSlipToDelete(null)
-    } catch { toast.error('Erreur suppression fiche') }
+    } catch (error) {
+      toast.error(error instanceof PayrollDeliveryBlocked ? error.message : 'Retrait non confirmé. Consultez l’historique avant de réessayer.')
+    }
     setDeletingSlip(false)
   }
 
@@ -999,11 +1013,11 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     onBusyChange?.(saving || loadingPreview || sendingSlips || savingImport)
   }, [saving, loadingPreview, sendingSlips, savingImport, onBusyChange])
 
-  useEffect(() => { setAutoSendAfterCalculation(false); setDeliveryNotice(null) }, [enterpriseId, periodStart, periodEnd])
+  useEffect(() => { deliveryAttempts.current.clear(); setAutoSendAfterCalculation(false); setDeliveryNotice(null) }, [enterpriseId, periodStart, periodEnd])
 
   useEffect(() => { if (activeTab !== 'preview') setTaxConfirmation(null) }, [activeTab])
   // Calculs invalidés dès qu'une entrée change : jamais de graphique d'une autre période.
-  useEffect(() => { generationRequest.current += 1; setPreviewRows([]); setTaxConfirmation(null) }, [enterpriseId, periodStart, periodEnd, profiles, settings, periodBonuses, periodDeductions])
+  useEffect(() => { generationRequest.current += 1; deliveryAttempts.current.clear(); setPreviewRows([]); setTaxConfirmation(null) }, [enterpriseId, periodStart, periodEnd, profiles, settings, periodBonuses, periodDeductions])
   useEffect(() => {
     const prevent = event => { event.preventDefault(); event.returnValue = '' }
     window.addEventListener('beforeunload', prevent)
