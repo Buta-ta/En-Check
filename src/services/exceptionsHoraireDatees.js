@@ -44,6 +44,14 @@ export function appliquerExceptionHoraireAuPlanning(planning, jour, date) {
   // pas une autorisation de retomber sur l'affectation récurrente du salarié.
   // Le moteur central peut alors chercher la grille générale de l'entreprise.
   if (jour.etat === 'indefini') return null
+  if (jour.etat === 'retire') {
+    // Un retrait daté masque bien l'affectation récurrente pour les calculs
+    // horaires, mais reste distinct d'un jour de repos dans les données Planning.
+    return { is_active: true, use_custom_hours: true, schedule_id: null,
+      custom_start_time: '00:00:00', custom_end_time: '00:01:00',
+      custom_has_break: false, custom_break_start: null, custom_break_end: null,
+      custom_work_days: [], exception_date_etat: 'retire' }
+  }
   if (jour.etat === 'repos') {
     return { is_active: true, use_custom_hours: true, schedule_id: null,
       custom_start_time: '00:00:00', custom_end_time: '00:01:00',
@@ -151,7 +159,7 @@ export async function chargerExceptionsHoraireDatees(client, employes, debut, fi
           continue
         }
         const exception = lu.exception
-        if (!exception || !['travail', 'repos', 'entreprise'].includes(exception.etat)) throw new Error('Exception illisible')
+        if (!exception || !['travail', 'repos', 'entreprise', 'retire'].includes(exception.etat)) throw new Error('Exception illisible')
         if (exception.etat === 'travail') {
           const horaire = normalizeDay({
             jour: isoDayNumber(lu.date), etat: 'travail',
@@ -165,6 +173,8 @@ export async function chargerExceptionsHoraireDatees(client, employes, debut, fi
           throw new Error('Exception sans horaire attendue')
         } else if (exception.etat === 'repos') {
           jours[lu.date] = { statut: 'present', revision: lu.revision, source: 'exception', etat: 'repos' }
+        } else if (exception.etat === 'retire') {
+          jours[lu.date] = { statut: 'present', revision: lu.revision, source: 'exception', etat: 'retire' }
         } else {
           jours[lu.date] = { statut: 'a_resoudre_entreprise', revision: lu.revision }
         }

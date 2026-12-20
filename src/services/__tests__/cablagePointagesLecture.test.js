@@ -15,6 +15,7 @@ const ROOT = path.resolve(import.meta.dirname, '../../..')
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
 const pointagesSrc = lire('src/pages/Pointages.jsx')
+const heuresSupSrc = lire('src/pages/HeuresSupplementaires.jsx')
 const sectionsSrc = lire('src/components/PointagesAfroTechSections.jsx')
 const cssSrc = lire('src/pages/PointagesAfroTech.css')
 const hoursCalcSrc = lire('src/services/hoursCalculator.js')
@@ -30,6 +31,25 @@ const migrationRestaurSql = lire('supabase/migrations/20261021000002_pauses_jama
 const migrationCorbeilleSql = lire('supabase/migrations/20261021000003_pauses_suppression_tracee_et_corbeille.sql')
 
 describe('Lecture de la page Pointages — heures sup, flux 24h, pauses', () => {
+  it('le retrait daté masque le récurrent à l’écran et dans le moteur d’auto-clôture', () => {
+    expect(pointagesSrc).toContain("import { horairePointagesExceptionDatee }")
+    expect(pointagesSrc).toContain('employeeSchedule: planningDate')
+    expect(pointagesSrc).toContain('appliquerExceptionHoraireAuPlanning(employeeSchedule, exceptionJour, selectedDate)')
+    expect(pointagesSrc).toContain('overtimeData = FeatureService.calculateOvertimeForEmployeeDay({')
+    expect(pointagesSrc).toContain('horairePointagesExceptionDatee(exceptionJour, {')
+    const exceptionVisible = pointagesSrc.indexOf("else if (exceptionJour?.statut === 'present')")
+    const recurrentVisible = pointagesSrc.indexOf('else if (planningPersoValide)', exceptionVisible)
+    expect(exceptionVisible).toBeGreaterThan(-1)
+    expect(recurrentVisible).toBeGreaterThan(exceptionVisible)
+  })
+
+  it('le calcul Heures supplémentaires remplace aussi le récurrent par l’exception lue', () => {
+    expect(heuresSupSrc).toContain('chargerExceptionsHoraireDatees(supabase, personnesHorairesDatees')
+    expect(heuresSupSrc).toContain('const exceptionJour = exceptionsParEmploye.get(employee.id)?.[dateStr]')
+    expect(heuresSupSrc).toContain('const planningDate = appliquerExceptionHoraireAuPlanning(planningEmploye, exceptionJour, dateStr)')
+    expect(heuresSupSrc).toContain('employeeSchedule: planningDate')
+  })
+
   it('1. les heures supplémentaires sont affichées en mode Passeport', () => {
     // La grille Passeport reçoit l'option et l'affiche
     expect(sectionsSrc).toMatch(/export function PointagesPassportGrid\(\{[\s\S]*?hasOvertimeFeature = false/)

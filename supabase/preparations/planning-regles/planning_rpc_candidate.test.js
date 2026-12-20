@@ -7,6 +7,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 // Auth/RLS de production, ni les clients historiques.
 const migration = readFileSync('supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
 const migrationReglesAdminOnly = readFileSync('supabase/migrations/20261220113655_planning_regles_admin_only.sql', 'utf8')
+const migrationPaieVerrous = readFileSync('supabase/migrations/20261219221725_planning_paie_verrous_confirmation.sql', 'utf8')
+const migrationRetraitDate = readFileSync('supabase/migrations/20261221100000_planning_retrait_exception_datee.sql', 'utf8')
 const ENT = '10000000-0000-0000-0000-000000000001'
 const ADMIN = '20000000-0000-0000-0000-000000000001'
 const MANAGER = '20000000-0000-0000-0000-000000000002'
@@ -18,7 +20,15 @@ function extraireDerniereFonction(nom) {
     `create\\s+(?:or\\s+replace\\s+)?function public\\.${nom}\\([\\s\\S]*?end \\$\\$;`, 'gi',
   ))]
   if (!matches.length) throw new Error(`Fonction candidate absente : ${nom}`)
-  return matches.at(-1)[0].replace(/^create\s+(?:or\s+replace\s+)?function /i, 'create or replace function ')
+  return matches.at(-1)[0].replace(/^create\\s+(?:or\\s+replace\\s+)?function /i, 'create or replace function ')
+}
+
+function extraireFonctionDepuis(source, nom) {
+  const match = source.match(new RegExp(
+    `create\\s+(?:or\\s+replace\\s+)?function public\\.${nom}\\([\\s\\S]*?end \\$\\$;`, 'i',
+  ))
+  if (!match) throw new Error(`Fonction candidate absente : ${nom}`)
+  return match[0].replace(/^create\\s+(?:or\\s+replace\\s+)?function /i, 'create or replace function ')
 }
 
 const rpcException = extraireDerniereFonction('encheck_horaire_exception_datee_enregistrer')
@@ -35,6 +45,10 @@ const rpcPaieVerrouAvant = extraireDerniereFonction('encheck_planning_paie_verro
 const rpcPaieVerrouApres = extraireDerniereFonction('encheck_planning_paie_verrou_apres')
 const rpcArchiveVerrouAvant = extraireDerniereFonction('encheck_planning_archive_verrou_avant')
 const rpcArchiveVerrouApres = extraireDerniereFonction('encheck_planning_archive_verrou_apres')
+const rpcEnregistrerDatesEnveloppe = extraireFonctionDepuis(
+  migrationPaieVerrous,
+  'encheck_planning_exceptions_datees_v1_enregistrer',
+)
 
 function extraireDdlExceptionDatee() {
   const table = migration.match(/create table if not exists public\.encheck_horaire_exception_datee\s*\([\s\S]*?\n\);/i)?.[0]
@@ -108,6 +122,13 @@ async function enregistrer(jours) {
   )
 }
 
+async function retirer(jour, revision = 0) {
+  return db.query(
+    'select public.encheck_planning_exception_retirer_v1($1,$2,$3::date,$4) data',
+    [ENT, EMP, jour, revision],
+  )
+}
+
 async function preparerDates(dates) {
   return db.query(
     'select public.encheck_planning_exceptions_datees_v1_preparer($1,$2,$3::jsonb) data',
@@ -166,6 +187,12 @@ beforeAll(async () => {
       id bigint generated always as identity primary key, enterprise_id uuid not null, employee_id uuid not null,
       jour date not null, acteur uuid not null, motif text, avant jsonb, apres jsonb not null,
       bulletin_protege boolean not null, modifie_le timestamptz default clock_timestamp()
+    );
+    create table public.encheck_planning_exception_write_context (
+      transaction_id bigint not null, admin_id uuid not null, enterprise_id uuid not null,
+      employee_id uuid not null, jour date not null, motif text, confirmation boolean not null,
+      cree_le timestamptz default clock_timestamp(),
+      primary key (transaction_id,enterprise_id,employee_id,jour), check (isfinite(jour))
     );
     create table public.encheck_planning_regles_historique(
       id bigint generated always as identity primary key, enterprise_id uuid not null, acteur uuid not null,
@@ -228,6 +255,14 @@ beforeAll(async () => {
   await db.exec(rpcReglesEnregistrer)
   await db.exec(extraireAclPlanning().sql)
   await db.exec(migrationReglesAdminOnly)
+  await db.exec(`alter function public.encheck_planning_exceptions_datees_v1_enregistrer(uuid,uuid,jsonb,text,boolean)
+    rename to encheck_planning_exceptions_datees_v1_enregistrer_interne`)
+  await db.exec(rpcEnregistrerDatesEnveloppe)
+  await db.exec(`revoke all on function public.encheck_planning_exceptions_datees_v1_enregistrer(uuid,uuid,jsonb,text,boolean)
+    from public,anon,authenticated;
+    grant execute on function public.encheck_planning_exceptions_datees_v1_enregistrer(uuid,uuid,jsonb,text,boolean)
+    to authenticated;`)
+  await db.exec(migrationRetraitDate)
 })
 
 beforeEach(async () => {
@@ -246,6 +281,62 @@ describe('RPC Planning extraites du candidat, sans Auth/RLS réels', () => {
     const historique = await db.query('select motif,bulletin_protege,apres from public.encheck_planning_exception_historique')
     expect(ligne.rows).toEqual([{ etat: 'entreprise', revision: 1 }])
     expect(historique.rows[0]).toMatchObject({ motif: null, bulletin_protege: false, apres: { etat: 'entreprise', revision: 1 } })
+  })
+
+  it('retire une carte comme état distinct, historisé et limité à sa date', async () => {
+    const future = decalageDate(await aujourdhui(), 1)
+    const resultat = await retirer(future)
+
+    expect(resultat.rows[0].data).toEqual({
+      enregistre: true,
+      intention: 'retrait',
+      etat: 'retire',
+      jours: [{ date: future, revision: 1 }],
+    })
+    expect((await db.query('select etat,horaire,revision from public.encheck_horaire_exception_datee')).rows)
+      .toEqual([{ etat: 'retire', horaire: null, revision: 1 }])
+    expect((await db.query('select apres from public.encheck_planning_exception_historique')).rows)
+      .toEqual([{ apres: { etat: 'retire', horaire: null, revision: 1 } }])
+    expect((await db.query('select count(*)::int n from public.encheck_planning_exception_write_context')).rows[0].n).toBe(0)
+  })
+
+  it('refuse une révision périmée sans réécrire le retrait daté', async () => {
+    const future = decalageDate(await aujourdhui(), 1)
+    await retirer(future)
+
+    const erreur = await erreurEchec(() => retirer(future, 0))
+
+    expect(erreur.code).toBe('40001')
+    expect((await db.query('select etat,revision from public.encheck_horaire_exception_datee')).rows)
+      .toEqual([{ etat: 'retire', revision: 1 }])
+    expect((await db.query('select count(*)::int n from public.encheck_planning_exception_historique')).rows[0].n).toBe(1)
+  })
+
+  it('réserve l’état retire à la RPC dédiée et refuse le générique repos/travail/entreprise', async () => {
+    const future = decalageDate(await aujourdhui(), 1)
+
+    const erreur = await erreurEchec(() => enregistrer([
+      { date: future, revision_attendue: 0, etat: 'retire', horaire: null },
+    ]))
+
+    expect(erreur.code).toBe('22023')
+    expect(erreur.message).toContain('Exception datée invalide.')
+    expect((await db.query('select count(*)::int n from public.encheck_horaire_exception_datee')).rows[0].n).toBe(0)
+  })
+
+  it('refuse un retrait daté couvert par un bulletin sans motif ni confirmation', async () => {
+    const future = decalageDate(await aujourdhui(), 1)
+    await db.query(
+      "insert into public.encheck_planning_bulletin_periodes(enterprise_id,employee_id,period_start,period_end,source_type,source_id) values($1,$2,$3,$3,'etablissement','preuve')",
+      [ENT, EMP, future],
+    )
+
+    const erreur = await erreurEchec(() => retirer(future))
+
+    expect(erreur.code).toBe('22023')
+    expect(erreur.message).toContain('Motif requis.')
+    expect((await db.query('select count(*)::int n from public.encheck_horaire_exception_datee')).rows[0].n).toBe(0)
+    expect((await db.query('select count(*)::int n from public.encheck_planning_exception_historique')).rows[0].n).toBe(0)
   })
 
   it('sépare le refus d’une révision invalide de celui d’une date passée', async () => {
@@ -670,6 +761,10 @@ describe('RPC Planning extraites du candidat, sans Auth/RLS réels', () => {
       )
       expect(droits.rows[0], signature).toEqual({ anon: false, authentifie: true })
     }
+    const droitsRetrait = await db.query(
+      "select has_function_privilege('anon','public.encheck_planning_exception_retirer_v1(uuid,uuid,date,integer)','execute') as anon, has_function_privilege('authenticated','public.encheck_planning_exception_retirer_v1(uuid,uuid,date,integer)','execute') as authentifie",
+    )
+    expect(droitsRetrait.rows[0]).toEqual({ anon: false, authentifie: true })
 
     const droitsRegles = await db.query(`
       select has_function_privilege('anon',p.oid,'execute') as anon,

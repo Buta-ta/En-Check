@@ -433,19 +433,33 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(planningSrc).toContain('variant: "conge"')
   })
 
-  it("18. enregistre un retrait comme exception datée confirmée, pas comme brouillon vide local", () => {
+  it("18. le X retire directement cette date, masque durablement le récurrent et n'ouvre jamais l'éditeur", () => {
     expect(planningSrc).toContain('if (override.isEmpty) return null;')
-    // Le geste X ouvre le parcours date uniquement et préremplit « repos ».
     const retrait = planningSrc.slice(
       planningSrc.indexOf('const handleClearCellShift ='),
       planningSrc.indexOf('// Action "Dupliquer la semaine"')
     )
-    expect(retrait).toContain('openCellEditorModal(emp, dayItem, currentShift')
-    expect(retrait).toContain("etatInitialForce: intention ? 'repos' : null")
-    expect(retrait).not.toContain('persistEmployeeShiftToSupabase')
+    expect(retrait).toContain('retirerExceptionHoraireDatee(supabase, {')
+    expect(retrait).toContain('revisionAttendue: exceptionLue.revision')
+    expect(retrait).not.toContain('openCellEditorModal')
+    expect(retrait).not.toContain('etatInitialForce')
     expect(retrait).not.toContain('setDayOverrides')
     expect(retrait).not.toContain('setPendingChangesCount')
-    expect(planningSrc).toContain('onExceptionEnregistree={annoncerExceptionDateeEnregistree}')
+    expect(retrait.indexOf('resultat?.ok !== true')).toBeGreaterThan(-1)
+    expect(retrait.indexOf('setRevisionExceptionsHoraires')).toBeGreaterThan(retrait.indexOf('resultat?.ok !== true'))
+    expect(retrait.indexOf('toast.success')).toBeGreaterThan(retrait.indexOf('resultat?.ok !== true'))
+    expect(planningSrc).toContain("if (jourDate.etat === 'retire') retraitDatee = true;")
+    expect(planningSrc).toContain('if (retraitDatee) return null;')
+    const resolutionCase = planningSrc.indexOf('const resolveCellShift =')
+    const ferieAvantRetrait = planningSrc.indexOf('// Jour férié non travaillé ?', resolutionCase)
+    const absenceAvantRetrait = planningSrc.indexOf('// Absence / Congé couvrant ce jour ?', ferieAvantRetrait)
+    const retraitApresAbsence = planningSrc.indexOf('if (retraitDatee) return null;', absenceAvantRetrait)
+    expect(ferieAvantRetrait).toBeGreaterThan(resolutionCase)
+    expect(absenceAvantRetrait).toBeGreaterThan(ferieAvantRetrait)
+    expect(retraitApresAbsence).toBeGreaterThan(absenceAvantRetrait)
+    expect(planningSrc).toContain('"Sans pause"')
+    expect(planningSrc).not.toContain('"Continu"')
+    expect(planningSrc).not.toContain('onExceptionEnregistree={annoncerExceptionDateeEnregistree}')
     expect(planningSrc).toContain('sansRetraitLocal')
     // Le déplacement simple conserve son marqueur local source jusqu'à son propre parcours.
     expect(planningSrc).toContain('[payload.fromDateStr]: { isEmpty: true }')
@@ -629,8 +643,9 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     // Aucun horaire inventé en repli
     expect(pointagesSrc).not.toMatch(/: '08:00',/)
     expect(pointagesSrc).not.toMatch(/: '18:00',/)
-    // Le moteur ne reçoit plus de planning non souscrit (ni retard, ni écart calculé dessus)
-    expect(pointagesSrc).toContain('employeeSchedule: planningEnabledOnEnterprise ?')
+    // Le moteur reçoit l’affectation date-spécifique, seulement si le module est activé.
+    expect(pointagesSrc).toContain('const planningDate = planningEnabledOnEnterprise')
+    expect(pointagesSrc).toContain('employeeSchedule: planningDate')
     expect(pointagesSrc).toContain('defaultSchedule: planningEnabledOnEnterprise ? defaultSchedule : null')
     // Et on ne lit pas les affectations d'une autre entreprise
     expect(pointagesSrc).toContain(".in('employee_id', employeeIdsAffiches)")

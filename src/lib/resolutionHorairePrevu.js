@@ -23,6 +23,7 @@ function duree(debut, fin) {
 function valeurDuJour(jour, source) {
   if (!jour || typeof jour !== 'object' || Array.isArray(jour)) return indisponible(source)
   if (jour.etat === 'indefini') return indefini(source)
+  if (jour.etat === 'retire') return { etat: 'retire', source, minutes_prevues: 0 }
   if (jour.etat === 'repos') return { etat: 'repos', source }
   if (jour.etat !== 'travail' || typeof jour.pause !== 'boolean') return indisponible(source)
 
@@ -60,14 +61,14 @@ function valeurDuJour(jour, source) {
  */
 export function resoudreHorairePrevu({ exception, semaineEmploye, semaineEntreprise } = {}) {
   if (exception?.statut === 'present') {
-    // Les exceptions ne peuvent représenter ici qu'un horaire ou un repos
-    // explicite ; un autre état ne doit pas masquer une lecture incomplète.
+    // Les exceptions peuvent représenter un horaire, un repos, ou un retrait
+    // explicite. Un autre état ne doit pas masquer une lecture incomplète.
     if (exception.jour?.etat === 'entreprise') {
       if (semaineEntreprise?.statut === 'absent') return indefini('entreprise')
       if (semaineEntreprise?.statut !== 'present') return indisponible('entreprise')
       return valeurDuJour(semaineEntreprise.jour, 'entreprise')
     }
-    if (!['travail', 'repos'].includes(exception.jour?.etat)) return indisponible('exception')
+    if (!['travail', 'repos', 'retire'].includes(exception.jour?.etat)) return indisponible('exception')
     return valeurDuJour(exception.jour, 'exception')
   }
   if (exception?.statut !== 'absent') return indisponible('exception')

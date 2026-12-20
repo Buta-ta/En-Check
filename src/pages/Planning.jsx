@@ -32,6 +32,7 @@ import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaire
 import { enregistrerCouleurCaseDatee } from "../services/couleurCasePlanning";
 import { enregistrerTitreCartePlanning } from "../services/titresCartesPlanning";
 import useExceptionsHorairesPlanning from "../hooks/useExceptionsHorairesPlanning";
+import { retirerExceptionHoraireDatee } from "../services/retraitExceptionHoraireDatee";
 import { useTitresCartesPlanning } from "../hooks/useTitresCartesPlanning";
 import useProtectionsPlanningPaie from "../hooks/useProtectionsPlanningPaie";
 import PlanningProtectionBadge from "../components/PlanningProtectionBadge";
@@ -404,6 +405,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [employeeSchedules, setEmployeeSchedules] = useState([]);
   const [revisionExceptionsHoraires, setRevisionExceptionsHoraires] = useState(0);
   const [revisionProtectionPlanning, setRevisionProtectionPlanning] = useState(0);
+  const retraitsExceptionsHorairesEnCours = useRef(new Set());
   const [employees, setEmployees] = useState([]);
   const [erreurChargementPlanning, setErreurChargementPlanning] = useState(null);
   const [entreprises, setEntreprises] = useState([]);
@@ -1779,6 +1781,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
     // Les exceptions datées partagées priment sur les brouillons navigateur.
     // Une lecture incomplète ne retombe jamais sur l'affectation récurrente.
+    let retraitDatee = false;
     if (!semaineVersionneeInterne && isPlanningModuleEnabled(emp)) {
       const personne = exceptionsHoraires.parEmploye?.[emp.id]
       if (exceptionsHoraires.statut !== 'disponible' || personne?.statut !== 'disponible') {
@@ -1787,6 +1790,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       const jourDate = personne.jours?.[dateStr]
       if (!jourDate) return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true }
       if (jourDate.statut === 'present') {
+        if (jourDate.etat === 'retire') retraitDatee = true;
         if (jourDate.etat === 'indefini') return { name: 'Horaire non défini pour cette date', start_time: '—', end_time: 'À définir', has_break: false, variant: 'standard', isScheduleUnavailable: true, isSharedException: true }
         if (jourDate.etat === 'repos') return { isRest: true, isSharedException: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionDatee: true }
         if (jourDate.etat === 'travail') {
@@ -1804,7 +1808,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       }
     }
 
-    if (overrideHoraire) {
+    if (overrideHoraire && !retraitDatee) {
       // Case explicitement vidée par l'utilisateur : aucun créneau affiché
       if (override.isEmpty) return null;
 
@@ -1874,6 +1878,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         label: `${motifAbs.emoji} ${motifAbs.label}`,
       };
     }
+
+    // Le marqueur de retrait masque les brouillons et le récurrent sans se
+    // transformer en carte « repos ». Les fériés et absences restent visibles.
+    if (retraitDatee) return null;
 
     // Option Planning non souscrite par l'entreprise : aucun horaire affiché
     if (!isPlanningModuleEnabled(emp)) return null;
@@ -2399,23 +2407,91 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     toast.success(`Modèle "${tpl.label}" appliqué sur la semaine de ${targetEmp.first_name}`);
   };
 
-  // Un retrait daté devient un état « repos » partagé, jamais un marqueur vide
-  // uniquement local ni une modification des jours récurrents de l'affectation.
-  const handleClearCellShift = (e, emp, dayItem) => {
+  // Le X pose une exception durable « retire » sur une date seulement. La RPC
+  // confirme l'écriture avant tout toast de succès ou rafraîchissement; aucun
+  // horaire récurrent ni brouillon local n'est modifié.
+  const handleClearCellShift = async (e, emp, dayItem) => {
     e.stopPropagation();
     if (bloquerAncienneEcriture()) return;
-    const protection = protectionPourCase(emp.id, dayItem.dateStr);
-    if (protection.etat === 'indisponible' || protection.etat === 'historique_a_verifier') {
-      toast.error('La protection de cette date est indisponible ou doit être vérifiée. Le retrait n’a pas été enregistré.');
+    if (!emp?.enterprise_id || !dayItem?.dateStr) {
+      toast.error('Le collaborateur ou la date de cette case n’est plus disponible.');
       return;
     }
+
+    const protection = protectionPourCase(emp.id, dayItem.dateStr);
+    if (!['libre', 'confirmee'].includes(protection.etat) || protection.bloque === true) {
+      const message = protection.etat === 'verrouillee'
+        ? 'Cette case est verrouillée pour la paie. Déverrouillez-la avec un motif avant de la retirer.'
+        : protection.etat === 'etablie'
+          ? 'La paie est établie pour cette date. Le retrait direct est bloqué; toute correction exige le parcours autorisé avec motif et confirmation.'
+          : protection.etat === 'historique_a_verifier'
+            ? 'L’historique de paie de cette date doit être vérifié avant toute modification.'
+            : 'La protection de cette date est indisponible. Le retrait reste bloqué par sécurité.';
+      toast.error(message);
+      return;
+    }
+
     const currentShift = resolveCellShift(emp, dayItem);
-    if (!currentShift || currentShift.isHoliday || currentShift.isAbsence || currentShift.isLeave) return;
-    const intention = currentShift.isRest ? null : 'retrait';
-    openCellEditorModal(emp, dayItem, currentShift, {
-      etatInitialForce: intention ? 'repos' : null,
-      intention,
-    });
+    if (!currentShift) {
+      toast.error('Ce créneau n’est plus présent sur cette date. Rechargez le Planning avant de réessayer.');
+      return;
+    }
+    if (currentShift.isHoliday || currentShift.isAbsence || currentShift.isLeave) {
+      toast.error('Cette date est protégée par un jour férié, un congé ou une absence.');
+      return;
+    }
+    if (currentShift.isScheduleUnavailable || currentShift.isTransitionIndisponible) {
+      toast.error('Le planning de cette date n’a pas pu être vérifié. Aucun retrait n’a été envoyé.');
+      return;
+    }
+
+    const personne = exceptionsHoraires.parEmploye?.[emp.id];
+    const exceptionLue = personne?.jours?.[dayItem.dateStr];
+    if (exceptionsHoraires.statut !== 'disponible' || personne?.statut !== 'disponible' ||
+        !exceptionLue || !['absent', 'present'].includes(exceptionLue.statut) ||
+        !Number.isInteger(exceptionLue.revision) || exceptionLue.revision < 0 ||
+        (exceptionLue.statut === 'absent' && exceptionLue.revision !== 0)) {
+      toast.error('La révision de cette date n’est pas vérifiable. Aucun retrait n’a été envoyé.');
+      return;
+    }
+
+    const cle = `${emp.id}:${dayItem.dateStr}`;
+    if (retraitsExceptionsHorairesEnCours.current.has(cle)) return;
+    retraitsExceptionsHorairesEnCours.current.add(cle);
+    try {
+      const resultat = await retirerExceptionHoraireDatee(supabase, {
+        enterpriseId: emp.enterprise_id,
+        employeeId: emp.id,
+        date: dayItem.dateStr,
+        revisionAttendue: exceptionLue.revision,
+      });
+      if (resultat?.ok !== true) {
+        toast.error('Le serveur n’a pas confirmé le retrait. Rechargez le Planning pour vérifier avant de réessayer.');
+        return;
+      }
+      setRevisionExceptionsHoraires(revision => revision + 1);
+      const nom = [emp.first_name, emp.last_name].filter(Boolean).join(' ') || 'Collaborateur';
+      toast.success(`Créneau retiré (${nom} · ${dayItem.dateStr})`);
+    } catch (error) {
+      console.error('[planning] Retrait de case datée refusé ou non confirmé', {
+        code: error?.code ?? null,
+        status: error?.status ?? error?.statusCode ?? null,
+        message: error?.message ?? null,
+        details: error?.details ?? null,
+        hint: error?.hint ?? null,
+      });
+      const detail = `${error?.details ?? ''} ${error?.message ?? ''}`;
+      const message = error?.code === '40001'
+        ? 'Cette date a changé ailleurs. Rechargez le Planning avant de réessayer.'
+        : error?.code === '22023' && /Motif requis|Motif et confirmation requis/i.test(detail)
+          ? 'Cette date exige un motif ou une confirmation. Le retrait direct est bloqué et rien n’a été confirmé.'
+          : error?.code === '55000'
+            ? 'Une protection serveur a bloqué le retrait. Aucun succès n’a été confirmé.'
+            : `Le retrait n’a pas été confirmé. ${causeRejetBase(error)}`;
+      toast.error(message);
+    } finally {
+      retraitsExceptionsHorairesEnCours.current.delete(cle);
+    }
   };
 
   // Action "Dupliquer la semaine"
@@ -3382,7 +3458,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       ? { etat: 'travail', debut: shift.start_time.slice(0, 5), fin: shift.end_time.slice(0, 5), pause: shift.has_break === true, pause_debut: shift.has_break ? shift.break_start?.slice(0, 5) || '' : '', pause_fin: shift.has_break ? shift.break_end?.slice(0, 5) || '' : '' }
       : null;
 
-  const ouvrirEditeurDateeDirect = (emp, dayItem, currentShift, exceptionLue, { etatInitialForce = null, intention = null } = {}) => {
+  const ouvrirEditeurDateeDirect = (emp, dayItem, currentShift, exceptionLue) => {
     if (!emp.enterprise_id) {
       toast.error('Le collaborateur ne possède pas d’entreprise associée.');
       return;
@@ -3401,9 +3477,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       date: dayItem.dateStr,
       fuseau: entreprises.find(entreprise => entreprise.id === emp.enterprise_id)?.timezone,
       initial: convertirShiftEnFormulaire(currentShift),
-      etatInitialForce: etatInitialForce === 'repos' ? 'repos' : null,
-      intention,
-      libelleJour: dayItem.labelHeader || null,
       horaireApplique: currentShift ? {
         name: currentShift.name,
         source: currentShift.source,
@@ -3446,17 +3519,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     return resultat;
   };
 
-  const annoncerExceptionDateeEnregistree = ({ etat } = {}) => {
-    const cible = exceptionDateeCible;
-    if (cible?.intention !== 'retrait') return;
-    const nom = cible.employe?.first_name || 'Collaborateur';
-    const jour = cible.libelleJour || jourViseParLaCase(cible.date);
-    toast.success(etat === 'repos'
-      ? `Créneau retiré (${nom} · ${jour})`
-      : `Exception horaire enregistrée (${nom} · ${jour})`);
-  };
-
-  const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false, origine = null, forceCustomHours = false, etatInitialForce = null, intention = null } = {}) => {
+  const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false, origine = null, forceCustomHours = false } = {}) => {
     // Re-résoudre depuis la lecture stricte la plus récente : un placeholder
     // dessiné pendant le chargement ne doit pas rester bloquant après un succès.
     if (!semaineVersionneeInterne && dayItem && exceptionsHoraires.statut === 'disponible') {
@@ -3489,7 +3552,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       return;
     }
     if (dayItem) {
-      ouvrirEditeurDateeDirect(emp, dayItem, currentShift, exceptionLue, { etatInitialForce, intention });
+      ouvrirEditeurDateeDirect(emp, dayItem, currentShift, exceptionLue);
       return;
     }
     if (!bypassHub) {
@@ -5418,7 +5481,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                                         ? "🎌 Officiel"
                                                         : shift.isAbsence
                                                         ? "🌴 Validé"
-                                                        : "Continu"}
+                                                        : "Sans pause"}
                                                     </span>
                                                   )}
                                                   {netLabel && !isDropOver && (
@@ -6851,7 +6914,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         onRechargerTitre={lectureTitresCartes.refreshTitres}
         palette={ENCHECK_COLOR_PALETTE}
         onEnregistrerCouleur={enregistrerCouleurExceptionDatee}
-        onExceptionEnregistree={annoncerExceptionDateeEnregistree}
         onToggleProtection={basculerVerrouPlanningDatee}
         onPlusieursDates={ouvrirDatesMultiplesDepuisException}
         onHoraireRecurrent={ouvrirHoraireRecurrentDepuisException}
