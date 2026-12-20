@@ -434,7 +434,7 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
   })
 
   it("18. le X retire directement cette date, masque durablement le récurrent et n'ouvre jamais l'éditeur", () => {
-    expect(planningSrc).toContain('if (override.isEmpty) return null;')
+    expect(planningSrc).toContain('if (override.isEmpty) return avecFerie(null);')
     const retrait = planningSrc.slice(
       planningSrc.indexOf('const handleClearCellShift ='),
       planningSrc.indexOf('// Action "Dupliquer la semaine"')
@@ -449,14 +449,14 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(retrait.indexOf('setRevisionExceptionsHoraires')).toBeGreaterThan(retrait.indexOf('resultat?.ok !== true'))
     expect(retrait.indexOf('toast.success')).toBeGreaterThan(retrait.indexOf('resultat?.ok !== true'))
     expect(planningSrc).toContain("if (jourDate.etat === 'retire') retraitDatee = true;")
-    expect(planningSrc).toContain('if (retraitDatee) return null;')
     const resolutionCase = planningSrc.indexOf('const resolveCellShift =')
-    const ferieAvantRetrait = planningSrc.indexOf('// Jour férié non travaillé ?', resolutionCase)
-    const absenceAvantRetrait = planningSrc.indexOf('// Absence / Congé couvrant ce jour ?', ferieAvantRetrait)
-    const retraitApresAbsence = planningSrc.indexOf('if (retraitDatee) return null;', absenceAvantRetrait)
-    expect(ferieAvantRetrait).toBeGreaterThan(resolutionCase)
-    expect(absenceAvantRetrait).toBeGreaterThan(ferieAvantRetrait)
+    const ferieResolu = planningSrc.indexOf('const ferie = getHolidayMap(emp.enterprise_id).get(dateStr) || null;', resolutionCase)
+    const absenceAvantRetrait = planningSrc.indexOf('// Absence / Congé couvrant ce jour ?', ferieResolu)
+    const retraitApresAbsence = planningSrc.indexOf('if (retraitDatee) return avecFerie(null);', absenceAvantRetrait)
+    expect(ferieResolu).toBeGreaterThan(resolutionCase)
+    expect(absenceAvantRetrait).toBeGreaterThan(ferieResolu)
     expect(retraitApresAbsence).toBeGreaterThan(absenceAvantRetrait)
+    expect(planningSrc).toContain('const avecFerie = horaire => associerFerieAuPlanning(horaire, ferie);')
     expect(planningSrc).toContain('"Sans pause"')
     expect(planningSrc).not.toContain('"Continu"')
     expect(planningSrc).not.toContain('onExceptionEnregistree={annoncerExceptionDateeEnregistree}')
