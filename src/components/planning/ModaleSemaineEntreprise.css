@@ -56,3 +56,11 @@
 .sk-regles-planning-identifiant strong { margin-left: 4px; }
 .sk-semaine-regles h3, .sk-semaine-regles p { margin: 0; }
 .sk-regles-planning-liste { display: grid; gap: 8px; margin: 0; padding-left: 20px; line-height: 1.5; }
+.sk-semaine-feuille .sk-regles-planning-choix { display: grid; gap: 8px; margin: 2px 0 6px; padding: 12px; border: 1px solid var(--charte-encre, #2d1a10); }
+.sk-regles-planning-choix legend { padding: 0 5px; font-weight: 800; }
+.sk-regles-planning-option { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid rgba(45, 26, 16, .35); background: var(--charte-surface, #f9f1e5); cursor: pointer; font-weight: 700; }
+.sk-regles-planning-option input { accent-color: var(--charte-aplat, #b56235); }
+.sk-regles-planning-option.is-selected { outline: 2px solid var(--charte-aplat, #b56235); outline-offset: 1px; }
+.sk-semaine-feuille .sk-regles-planning-reessayer { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 14px; font-weight: 700; }
+.sk-semaine-feuille .sk-semaine-enregistrer { display: inline-flex; align-items: center; gap: 7px; }
+@media (max-width: 600px) { .sk-regles-planning-option { align-items: flex-start; } }

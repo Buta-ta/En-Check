@@ -44,6 +44,14 @@ it('ouvre le planning habituel du collaborateur déjà transmis par la ligne', a
   expect(continuer).toHaveBeenCalledWith('collaborateur', { employeeId: 'emp-1' })
 })
 
+it('masque les règles de planification tant que le rôle ne les autorise pas', async () => {
+  await monter()
+  expect(option('regles')).toBeNull()
+
+  await monter({ peutGererRegles: true })
+  expect(option('regles')).not.toBeNull()
+})
+
 it('permet de choisir directement un collaborateur depuis le hub, sans demander de rouvrir la ligne', async () => {
   await monter({
     initialScope: 'collaborateur',
@@ -76,8 +84,8 @@ it('ne sélectionne aucune destination par défaut et exige une entreprise pour 
   expect(continuer).toHaveBeenCalledWith('modeles', {})
 })
 
-it('route semaine type, planning général, règles et création des modèles vers leur portée exacte', async () => {
-  await monter({ entrepriseDisponible: true })
+it('route semaine type, planning général, règles autorisées et création des modèles vers leur portée exacte', async () => {
+  await monter({ entrepriseDisponible: true, peutGererRegles: true })
   for (const scope of ['semaine-entreprise', 'entreprise', 'regles', 'horaire-entreprise', 'modele-personnalise']) {
     await act(async () => option(scope).click())
     await act(async () => boutonOuvrir().click())

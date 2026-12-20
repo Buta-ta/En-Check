@@ -75,3 +75,176 @@
   .sk-date-protection-toggle svg { flex: 0 0 auto; }
   .sk-date-protection-toggle { white-space: normal; }
 }
+
+/* Dans la modale date, le déverrouillage devient un geste iconique à côté du ×.
+   Le libellé reste disponible au survol, au focus clavier et pour les lecteurs
+   d’écran, sans élargir l’en-tête. */
+.sk-plan-page--postit .sk-modal-head > .sk-date-head-actions.is-unlock {
+  position: absolute;
+  z-index: 5;
+  top: var(--charte-espace-2, 8px);
+  right: calc(var(--charte-espace-2, 8px) + 28px + var(--charte-espace-2, 8px));
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  gap: 0;
+  padding: 0;
+}
+
+.sk-date-unlock-tooltip {
+  position: relative;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+}
+
+.sk-date-unlock-tooltip[data-tooltip]::after {
+  position: absolute;
+  z-index: 1501;
+  top: calc(100% + 7px);
+  right: 0;
+  width: max-content;
+  max-width: min(220px, 72vw);
+  padding: 7px 9px;
+  border: 2px solid var(--charte-encre, #2d1a10);
+  background: var(--charte-surface, #f9f1e5);
+  color: var(--charte-encre, #2d1a10);
+  box-shadow: 3px 3px 0 var(--charte-encre, #2d1a10);
+  content: attr(data-tooltip);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.sk-date-unlock-tooltip:hover::after,
+.sk-date-unlock-tooltip:focus-within::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-protection-toggle.is-icon-only {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-width: 28px;
+  max-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid var(--charte-encre, #2d1a10);
+  border-radius: var(--charte-rayon-champ, 0);
+  background: var(--charte-surface, #f9f1e5);
+  color: var(--charte-texte, #2d1a10);
+  box-shadow: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-protection-toggle.is-icon-only:hover:not(:disabled) {
+  background: var(--charte-surface2, #f0dfc8);
+  color: var(--charte-encre, #2d1a10);
+  transform: none;
+}
+
+/* Champ de justification : encre épaisse, papier chaud et ombre dure, dans la
+   même grammaire néobrutaliste que le reste de la feuille. */
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason {
+  display: grid;
+  align-items: stretch;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 14px;
+  border: 2px solid var(--charte-encre, #2d1a10);
+  background: var(--charte-surface2, #f0dfc8);
+  box-shadow: 4px 4px 0 var(--charte-encre, #2d1a10);
+  color: var(--charte-encre, #2d1a10);
+  font-size: var(--charte-taille-micro, .78rem);
+  font-weight: 700;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--charte-encre, #2d1a10);
+  font-size: var(--charte-taille-bouton, .9rem);
+  font-weight: 900;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__title > span {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--charte-encre, #2d1a10);
+  background: var(--charte-aplat, #b56235);
+  color: var(--charte-blanc, #fff);
+  font-size: .82rem;
+  line-height: 1;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__hint,
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__note {
+  color: var(--charte-douce, #5c4b3b);
+  font-size: var(--charte-taille-micro, .78rem);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  padding: 11px 12px;
+  border: 2px solid var(--charte-encre, #2d1a10);
+  border-radius: 0;
+  background: var(--charte-surface, #f9f1e5);
+  color: var(--charte-encre, #2d1a10);
+  box-shadow: 2px 2px 0 var(--charte-encre, #2d1a10);
+  font: inherit;
+  font-size: var(--charte-taille-corps, .92rem);
+  line-height: 1.5;
+  resize: vertical;
+  transition: box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__input::placeholder {
+  color: var(--charte-douce, #756252);
+  opacity: .82;
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__input:focus-visible {
+  outline: 3px solid var(--charte-aplat, #b56235);
+  outline-offset: 3px;
+  box-shadow: 4px 4px 0 var(--charte-encre, #2d1a10);
+}
+
+.sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__input:disabled {
+  background: color-mix(in srgb, var(--charte-surface) 76%, var(--charte-encre));
+  cursor: not-allowed;
+  opacity: .72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-date-unlock-tooltip[data-tooltip]::after,
+  .sk-plan-page--postit .sk-modal-box .sk-date-unlock-reason__input {
+    transition: none;
+  }
+}
