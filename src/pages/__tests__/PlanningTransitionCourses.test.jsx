@@ -51,7 +51,7 @@ import Planning from '../Planning'
 import { supabase } from '../../lib/supabase'
 import toast from 'react-hot-toast'
 import FeatureService from '../../services/featureService'
-import HolidayService from '../../services/holidayService'
+import HolidayService, { EVENEMENT_JOURS_FERIES_MODIFIES } from '../../services/holidayService'
 import MotifsAbsenceService from '../../services/motifsAbsenceService'
 
 let root, node
@@ -645,4 +645,115 @@ it('affiche et sauvegarde un titre uniquement sur la case visée sans modifier l
   await act(async () => titreMois.closest('.sk-mois-case').querySelector('.sk-mois-ouvrir').click())
   await vider()
   expect(node.querySelector('.sk-day-block-label [data-titre-carte]')?.textContent).toBe(titreFinal)
+})
+
+function dateLundiCourant() {
+  const lundi = new Date()
+  lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7))
+  return `${lundi.getFullYear()}-${String(lundi.getMonth() + 1).padStart(2, '0')}-${String(lundi.getDate()).padStart(2, '0')}`
+}
+
+it('affiche un férié travaillé avec les horaires conservés et permet leur édition', async () => {
+  preparerPlanning()
+  const holiday = { id: 'holiday-pays', date: dateLundiCourant(), name: 'Fête nationale', is_worked: true, overtime_rate: 100 }
+  HolidayService.getHolidaysForRange.mockResolvedValue([holiday])
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire'
+    ? reponseExceptions(params)
+    : { data: [], error: null })
+
+  await monterPlanning()
+
+  const carte = carteOrdinaire()
+  expect(carte.textContent).toContain('Fête nationale')
+  expect(carte.textContent).toContain('Travaillé')
+  expect(carte.textContent).toContain('08:00')
+  expect(carte.getAttribute('draggable')).toBe('true')
+  expect(node.querySelector('.sk-bottom-tampon').textContent).toContain('63h')
+
+  await act(async () => carte.click())
+  await vider()
+  expect(modaleExceptionDatee()).not.toBeNull()
+  expect(modaleGestion()).toBeNull()
+})
+
+it('laisse choisir un horaire sur une date fériée encore vide', async () => {
+  preparerPlanning()
+  donnees.employeeSchedules[0].custom_work_days = [2, 3, 4, 5, 6, 7]
+  const holiday = { id: 'holiday-entreprise', date: dateLundiCourant(), name: 'Jour de l’entreprise', is_worked: false }
+  HolidayService.getHolidaysForRange.mockResolvedValue([holiday])
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire'
+    ? reponseExceptions(params)
+    : { data: [], error: null })
+
+  await monterPlanning()
+
+  const carte = carteOrdinaire()
+  expect(carte.textContent).toContain('Jour de l’entreprise')
+  expect(carte.textContent).not.toContain('08:00')
+  await act(async () => carte.click())
+  await vider()
+
+  const modal = modaleExceptionDatee()
+  const select = modal?.querySelector('#exception-etat')
+  expect(select).not.toBeNull()
+  expect(select.disabled).toBe(false)
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'travail')
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await vider()
+  expect([...modal.querySelectorAll('input[type="time"]')]).toHaveLength(2)
+})
+
+it('déplace un horaire depuis une autre case vers le jour férié sans perdre son repère', async () => {
+  preparerPlanning()
+  const holiday = { id: 'holiday-dnd', date: dateLundiCourant(), name: 'Fête déplacée', is_worked: false }
+  HolidayService.getHolidaysForRange.mockResolvedValue([holiday])
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire'
+    ? reponseExceptions(params)
+    : { data: [], error: null })
+
+  await monterPlanning()
+  const ligne = [...node.querySelectorAll('.sk-matrix-table tbody tr')].find(tr => tr.querySelector('.sk-emp-name'))
+  const cellules = [...ligne.querySelectorAll('.sk-td-cell')]
+  const cibleFeriee = cellules[0]
+  const sourceOrdinaire = cellules[1]
+  const carteSource = sourceOrdinaire.querySelector('.sk-shift-card')
+  expect(carteOrdinaire().textContent).toContain('Fête déplacée')
+  expect(carteSource.getAttribute('draggable')).toBe('true')
+
+  await act(async () => carteSource.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true })))
+  await act(async () => cibleFeriee.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true })))
+  await vider()
+
+  expect(cibleFeriee.querySelector('.sk-shift-card')?.textContent).toContain('Fête déplacée')
+  expect(cibleFeriee.querySelector('.sk-shift-card')?.textContent).toContain('08:00')
+  expect(sourceOrdinaire.querySelector('.sk-shift-card')).toBeNull()
+})
+
+it('relit le registre après une modification signalée depuis Jours fériés, sans recharger tout le Planning', async () => {
+  preparerPlanning()
+  HolidayService.getHolidaysForRange.mockResolvedValue([])
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire'
+    ? reponseExceptions(params)
+    : { data: [], error: null })
+
+  await monterPlanning()
+  const appelsEntreprises = donnees.appels
+  const appelsFeries = HolidayService.getHolidaysForRange.mock.calls.length
+  expect(carteOrdinaire().textContent).not.toContain('Fête du registre')
+
+  HolidayService.getHolidaysForRange.mockResolvedValue([{
+    id: 'holiday-refresh', date: dateLundiCourant(), name: 'Fête du registre', is_worked: true,
+  }])
+  await act(async () => window.dispatchEvent(new CustomEvent(EVENEMENT_JOURS_FERIES_MODIFIES, {
+    detail: { enterpriseId: 'ent-1', revision: 'test' },
+  })))
+  await vider()
+
+  expect(HolidayService.getHolidaysForRange).toHaveBeenCalledTimes(appelsFeries + 1)
+  expect(HolidayService.getHolidaysForRange).toHaveBeenLastCalledWith('ent-1', expect.any(String), expect.any(String), { strict: true })
+  expect(donnees.appels).toBe(appelsEntreprises)
+  expect(carteOrdinaire().textContent).toContain('Fête du registre')
 })

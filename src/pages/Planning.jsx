@@ -22,11 +22,12 @@ import { legendeDesDeuxSources } from "../lib/controleDisponible";
 // + Disponibilités + Vues Semaine/Mois/Jour + Demandes
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { supabase } from "../lib/supabase";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
 import HolidayService from "../services/holidayService";
+import { associerFerieAuPlanning, indexerFeriesPlanning, retirerMarqueurFeriePlanning } from "../services/planningFeries";
 import { resoudrePointagesJournee } from "../services/hoursCalculator";
 import { horaireCellulePlanning, horaireCelluleTransition } from "../lib/horaireCellulePlanning";
 import { enregistrerCouleurCaseDatee } from "../services/couleurCasePlanning";
@@ -613,11 +614,12 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // Contexte de la case en cours d'édition (permet de personnaliser la couleur de la case)
   const [cellEditContext, setCellEditContext] = useState(null);
 
-  const [holidaysByEnterprise, setHolidaysByEnterprise] = useState({})
+  const [holidayMapsByEnterprise, setHolidayMapsByEnterprise] = useState({});
+  const [erreurChargementFeries, setErreurChargementFeries] = useState(null);
+  const sequenceChargementFeries = useRef(0);
   //  Pauses SUPPRIMÉES (corbeille) par case « employé | jour » : une pause
   //  retirée doit rester visible sur le planning, sinon la case ment.
   const [pausesSupprimees, setPausesSupprimees] = useState({});
-  const [holidayMapsByEnterprise, setHolidayMapsByEnterprise] = useState({});
 
   const [showReviewRequestModal, setShowReviewRequestModal] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
@@ -776,6 +778,39 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     if (error) throw error;
     return data || [];
   };
+
+  const idsEntreprisesPourFeries = useCallback((adminData, entreprisesDisponibles, entrepriseChoisie) => {
+    const ids = adminData?.role === "super_admin"
+      ? entrepriseChoisie !== "all"
+        ? [entrepriseChoisie]
+        : (entreprisesDisponibles || []).map((entreprise) => entreprise.id)
+      : [adminData?.selectedEnterprise?.id || adminData?.enterprise_id];
+    return [...new Set(ids.filter(Boolean))];
+  }, []);
+
+  const chargerFeriesPlanning = useCallback(async (enterpriseIds, startDate, endDate) => {
+    const sequence = ++sequenceChargementFeries.current;
+    const hMaps = {};
+    try {
+      await Promise.all(
+        [...new Set((enterpriseIds || []).filter(Boolean))].map(async (entId) => {
+          const holidays = await HolidayService.getHolidaysForRange(entId, startDate, endDate, { strict: true });
+          if (!Array.isArray(holidays)) throw new Error("La liste des jours fériés reçue est invalide.");
+          const index = indexerFeriesPlanning(holidays);
+          hMaps[entId] = index.parDate;
+        })
+      );
+      if (sequence !== sequenceChargementFeries.current) return false;
+      setHolidayMapsByEnterprise(hMaps);
+      setErreurChargementFeries(null);
+      return true;
+    } catch (error) {
+      if (sequence !== sequenceChargementFeries.current) return false;
+      console.error("[planning] chargement des jours fériés impossible", error);
+      setErreurChargementFeries("Les jours fériés n’ont pas pu être actualisés. Le dernier calendrier chargé est conservé.");
+      return false;
+    }
+  }, []);
 
   const loadData = async (adminData, { enFond = false } = {}) => {
     // LE PLEIN ÉCRAN N'EST QUE POUR LA PREMIÈRE FEUILLE (23/11). Remettre
@@ -973,25 +1008,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       setAllSchedules(schedulesData || []);
       setSeuilsByEnterprise(Object.fromEntries(seuilsEntries));
 
-      const enterpriseIdsToLoad = isSuperAdmin
-        ? selectedEntreprise !== "all"
-          ? [selectedEntreprise]
-          : (entreprisesData || []).map((e) => e.id)
-        : [enterpriseId];
-
-      const hSets = {},
-        hMaps = {};
-      await Promise.all(
-        enterpriseIdsToLoad.filter(Boolean).map(async (entId) => {
-          const holidays = await HolidayService.getHolidaysForRange(entId, rangeStart, rangeEnd);
-          const active = holidays.filter((h) => !h.is_worked);
-          hSets[entId] = HolidayService.buildHolidaySet(active);
-          hMaps[entId] = HolidayService.buildHolidayMap(active);
-        })
-      );
+      // Les jours fériés couvrent la fenêtre réellement affichée (semaine + mois),
+      // y compris les jours de semaine qui tombent au bord du mois. Tous les jours
+      // appliqués restent visibles ; `is_worked` décrit le travail, pas l’existence
+      // du férié dans le calendrier.
+      const enterpriseIdsToLoad = idsEntreprisesPourFeries(adminData, entreprisesData, selectedEntreprise);
+      await chargerFeriesPlanning(enterpriseIdsToLoad, fenetreAffichee.debutISO, fenetreAffichee.finISO);
       verifier();
-      setHolidaysByEnterprise(hSets);
-      setHolidayMapsByEnterprise(hMaps);
 
       //  Corbeille des pauses : ce qui a été SUPPRIMÉ reste signalé sur la case
       //  du jour. Fonction optionnelle : sans le script SQL du 21/10, la map
@@ -1058,6 +1081,47 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   useEffect(() => {
     if (semaineVersionneeInterne && admin) loadData(admin);
   }, [semaineVersionneeInterne, admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id]);
+
+  // La page Jours fériés publie ses écritures après confirmation. Le signal local
+  // met à jour un Planning déjà ouvert ; le signal de stockage couvre les autres
+  // onglets. Au retour de veille/réseau, une relecture stricte réconcilie aussi les
+  // changements faits depuis un autre appareil. Seul le registre est rechargé.
+  useEffect(() => {
+    if (!admin) return undefined;
+    let vivant = true;
+    let relectureProgrammee = false;
+    const ids = idsEntreprisesPourFeries(admin, entreprises, selectedEntreprise);
+    const relire = () => {
+      if (!vivant || !ids.length) return;
+      void chargerFeriesPlanning(ids, fenetreAffichee.debutISO, fenetreAffichee.finISO);
+    };
+    const programmerRelecture = () => {
+      if (relectureProgrammee) return;
+      relectureProgrammee = true;
+      Promise.resolve().then(() => {
+        relectureProgrammee = false;
+        relire();
+      });
+    };
+    const surChangement = detail => {
+      if (detail?.enterpriseId && !ids.includes(detail.enterpriseId)) return;
+      programmerRelecture();
+    };
+    const unsubscribe = HolidayService.subscribeToChanges(surChangement);
+    const surRetour = () => {
+      if (document.visibilityState === 'visible') programmerRelecture();
+    };
+    window.addEventListener('focus', surRetour);
+    window.addEventListener('online', surRetour);
+    document.addEventListener('visibilitychange', surRetour);
+    return () => {
+      vivant = false;
+      unsubscribe();
+      window.removeEventListener('focus', surRetour);
+      window.removeEventListener('online', surRetour);
+      document.removeEventListener('visibilitychange', surRetour);
+    };
+  }, [admin, admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id, selectedEntreprise, entreprises, fenetreAffichee.cle, fenetreAffichee.debutISO, fenetreAffichee.finISO, idsEntreprisesPourFeries, chargerFeriesPlanning]);
 
   // ── LE PLANNING EN DIRECT (23/11) ─────────────────────────────
   // « Pourquoi le planning ne montre pas les pointages en temps réel ? » : parce
@@ -1172,7 +1236,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     });
   }, [filteredRequests, requestFilter]);
 
-  const getHolidaySet = (id) => holidaysByEnterprise[id] || new Set();
   const getHolidayMap = (id) => holidayMapsByEnterprise[id] || new Map();
 
   // Date locale (YYYY-MM-DD) d'un horodatage Supabase
@@ -1743,11 +1806,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // ═══ RÉSOLUTION DU SHIFT D'UN EMPLOYÉ SUR UN JOUR DONNÉ ═══
   const resolveCellShift = (emp, dayItem) => {
     const { dateStr, dayNum } = dayItem;
+    const ferie = getHolidayMap(emp.enterprise_id).get(dateStr) || null;
+    const avecFerie = horaire => associerFerieAuPlanning(horaire, ferie);
     const empOverrides = dayOverrides[emp.id] || {};
     const periodeLue = semaineVersionneeInterne ? lecturesTransition.personnes?.[emp.id] : null;
     const lectureDate = periodeLue?.jours?.[dateStr];
     if (semaineVersionneeInterne && isPlanningModuleEnabled(emp) && (lecturesTransition.etat !== 'disponible' || !lectureDate)) {
-      return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true };
+      return avecFerie({ name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true });
     }
     const nouvelleSource = semaineVersionneeInterne && lectureDate?.systeme === 'versionne';
     // Une surcharge localStorage n'est pas une exception partagée. Elle ne
@@ -1785,37 +1850,38 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     if (!semaineVersionneeInterne && isPlanningModuleEnabled(emp)) {
       const personne = exceptionsHoraires.parEmploye?.[emp.id]
       if (exceptionsHoraires.statut !== 'disponible' || personne?.statut !== 'disponible') {
-        return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true }
+        return avecFerie({ name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true });
       }
       const jourDate = personne.jours?.[dateStr]
-      if (!jourDate) return { name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true }
+      if (!jourDate) return avecFerie({ name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true });
       if (jourDate.statut === 'present') {
         if (jourDate.etat === 'retire') retraitDatee = true;
-        if (jourDate.etat === 'indefini') return { name: 'Horaire non défini pour cette date', start_time: '—', end_time: 'À définir', has_break: false, variant: 'standard', isScheduleUnavailable: true, isSharedException: true }
-        if (jourDate.etat === 'repos') return { isRest: true, isSharedException: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionDatee: true }
+        if (jourDate.etat === 'indefini') return avecFerie({ name: 'Horaire non défini pour cette date', start_time: '—', end_time: 'À définir', has_break: false, variant: 'standard', isScheduleUnavailable: true, isSharedException: true });
+        if (jourDate.etat === 'repos') return avecFerie({ isRest: true, isSharedException: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionDatee: true });
         if (jourDate.etat === 'travail') {
           const debut = jourDate.debut, fin = jourDate.fin
           const nuit = debut >= '19:00' || fin <= '07:00'
-          return {
+          return avecFerie({
             start_time: debut, end_time: fin, has_break: jourDate.pause,
             break_start: jourDate.pause ? jourDate.pause_debut : null,
             break_end: jourDate.pause ? jourDate.pause_fin : null,
             variant: nuit ? 'nuit' : debut >= '13:00' ? 'garde' : 'standard',
             name: jourDate.source === 'entreprise' ? 'Version entreprise' : 'Exception datée',
             source: jourDate.source, color: teinte, versionDatee: true, isSharedException: true,
-          }
+          });
         }
       }
     }
 
     if (overrideHoraire && !retraitDatee) {
-      // Case explicitement vidée par l'utilisateur : aucun créneau affiché
-      if (override.isEmpty) return null;
+      // Case explicitement vidée par l'utilisateur : aucun horaire, mais le
+      // repère du férié reste présent s'il s'agit d'une date du registre.
+      if (override.isEmpty) return avecFerie(null);
 
-      // Un repos / congé déposé doit rester VISIBLE dans la case (carte dédiée)
+      // Un repos / congé déposé reste distinct du férié éventuel de la date.
       if (override.isRest) {
         const nomModele = override.name || override.label || "Repos";
-        return {
+        return avecFerie({
           isRest: true,
           // Le nom du modele (ex. « maladie ») doit traverser la resolution,
           // sinon l'interface retombait sur le libelle generique « Repos ».
@@ -1831,29 +1897,14 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           variant: override.variant || "conge",
           color: override.color,
           kind: override.kind || "rest",
-        };
+        });
       }
       // Une case surchargée garde LA SIENNE. Elle ne prend la teinte de la ligne
-      // que si elle n'en a jamais choisi — c'est précisément ce débordement qui a
-      // fait dire au fondateur « non, pas à toutes les cases de la ligne ».
-      return {
+      // que si elle n'en a jamais choisi — le marqueur férié reste indépendant.
+      return avecFerie({
         ...override,
         color: teinte,
-      };
-    }
-
-    // Jour férié non travaillé ?
-    const hMap = getHolidayMap(emp.enterprise_id);
-    if (hMap.has(dateStr)) {
-      const hol = hMap.get(dateStr);
-      return {
-        start_time: "Férié",
-        end_time: hol?.name || "Jour férié",
-        has_break: false,
-        variant: "ferie",
-        isHoliday: true,
-        label: hol?.name || "Jour férié",
-      };
+      });
     }
 
     // Absence / Congé couvrant ce jour ?
@@ -1866,7 +1917,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     );
     if (empAbs) {
       const motifAbs = motifDe(empAbs);
-      return {
+      return avecFerie({
         // La ligne forte de la case : l'emoji du motif, comme dans le calendrier des absences
         name: `${motifAbs.emoji} ${motifAbs.label}`,
         start_time: "Congé",
@@ -1876,26 +1927,27 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         isAbsence: true,
         motifColor: motifAbs.color,
         label: `${motifAbs.emoji} ${motifAbs.label}`,
-      };
+      });
     }
 
-    // Le marqueur de retrait masque les brouillons et le récurrent sans se
-    // transformer en carte « repos ». Les fériés et absences restent visibles.
-    if (retraitDatee) return null;
+    // Le marqueur de retrait masque le brouillon et le récurrent, jamais le férié.
+    if (retraitDatee) return avecFerie(null);
 
-    // Option Planning non souscrite par l'entreprise : aucun horaire affiché
-    if (!isPlanningModuleEnabled(emp)) return null;
+    // Option Planning non souscrite : aucune grille horaire, mais un férié reste
+    // consultable dans la case et dans le calendrier mensuel.
+    if (!isPlanningModuleEnabled(emp)) return avecFerie(null);
 
     // Une date versionnée ne consulte ni la surcharge locale ni la grille
     // courante, y compris en cas de repos ou de valeur inconnue.
     if (nouvelleSource) {
       const resultat = horaireCelluleTransition({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte }, lectureDate);
-      if (resultat.etat === 'horaire') return resultat.shift;
-      if (resultat.etat === 'repos') return { isRest: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionne: true };
-      return { name: 'Planning inconnu', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true };
+      if (resultat.etat === 'horaire') return avecFerie(resultat.shift);
+      if (resultat.etat === 'repos') return avecFerie({ isRest: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionne: true });
+      return avecFerie({ name: 'Planning inconnu', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true });
     }
-    // Les absences et dérogations de case sont traitées avant l'horaire de base.
-    return horaireCellulePlanning({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte });
+    // L’horaire et le férié sont deux informations séparées : l’une n’empêche
+    // plus l’édition ou le déplacement de l’autre.
+    return avecFerie(horaireCellulePlanning({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte }));
   };
 
   // ═══ SYNCHRONISATION SUPABASE D'UN SHIFT DÉPOSÉ (DRAG & DROP) ═══
@@ -2209,8 +2261,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       }
 
       const movedShift = {
-        ...payload.shift,
-        isHoliday: false,
+        ...retirerMarqueurFeriePlanning(payload.shift),
         isAbsence: false,
       };
 
@@ -2516,7 +2567,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           targetDate.setDate(nextMonday.getDate() + idx);
           const targetIso = toIsoDateLocal(targetDate);
           if (currentShift && !currentShift.isScheduleUnavailable && !currentShift.isSharedException && !currentShift.isHoliday && !currentShift.isAbsence) {
-            empNext[targetIso] = { ...currentShift };
+            empNext[targetIso] = retirerMarqueurFeriePlanning(currentShift);
           }
         });
         next[emp.id] = empNext;
@@ -3463,8 +3514,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       toast.error('Le collaborateur ne possède pas d’entreprise associée.');
       return;
     }
-    if (currentShift?.isHoliday || currentShift?.isAbsence || currentShift?.isLeave) {
-      toast.error('Cette date est protégée par un jour férié, un congé ou une absence.');
+    if (currentShift?.isAbsence || currentShift?.isLeave) {
+      toast.error('Cette date est protégée par un congé ou une absence.');
       return;
     }
     const revisionAttendue = currentShift?.isSharedException ? exceptionLue?.revision : undefined;
@@ -3520,6 +3571,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false, origine = null, forceCustomHours = false } = {}) => {
+    if (dayItem && !isPlanningModuleEnabled(emp)) {
+      toast.error('Cette entreprise ne dispose pas de l’option Planning ; le jour férié reste visible, mais aucun horaire ne peut être planifié ici.');
+      return;
+    }
     // Re-résoudre depuis la lecture stricte la plus récente : un placeholder
     // dessiné pendant le chargement ne doit pas rester bloquant après un succès.
     if (!semaineVersionneeInterne && dayItem && exceptionsHoraires.statut === 'disponible') {
@@ -3966,18 +4021,19 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     const daysInMonth = getDaysInMonth(year, month);
     const offset = getMondayOffset(year, month);
 
-    let hSet = new Set(),
-      hMap = new Map();
-    if (admin?.role === "super_admin") {
-      if (selectedEntreprise !== "all") {
-        hSet = getHolidaySet(selectedEntreprise);
-        hMap = getHolidayMap(selectedEntreprise);
-      }
-    } else {
-      const eid = admin?.selectedEnterprise?.id || admin?.enterprise_id;
-      hSet = getHolidaySet(eid);
-      hMap = getHolidayMap(eid);
-    }
+    const enterpriseIdsForCalendar = admin?.role === "super_admin"
+      ? selectedEntreprise !== "all"
+        ? [selectedEntreprise]
+        : Object.keys(holidayMapsByEnterprise)
+      : [admin?.selectedEnterprise?.id || admin?.enterprise_id];
+    const holidaysByDate = new Map();
+    enterpriseIdsForCalendar.filter(Boolean).forEach((enterpriseId) => {
+      getHolidayMap(enterpriseId).forEach((holiday, date) => {
+        const rows = holidaysByDate.get(date) || [];
+        if (!rows.some((row) => row.id && row.id === holiday.id)) rows.push(holiday);
+        holidaysByDate.set(date, rows);
+      });
+    });
 
     const allCells = [];
     for (let i = 0; i < offset; i++) {
@@ -3996,6 +4052,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           ? es.custom_work_days?.includes(pDay)
           : es.work_schedules?.work_days?.includes(pDay);
       });
+      const holidayRows = holidaysByDate.get(dateStr) || [];
       allCells.push({
         type: "day",
         id: `d-${dateStr}`,
@@ -4004,8 +4061,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         pDay,
         schPlannings,
         actES,
-        isHoliday: hSet.has(dateStr),
-        holiday: hMap.get(dateStr) || null,
+        isHoliday: holidayRows.length > 0,
+        holiday: holidayRows[0] || null,
+        holidays: holidayRows,
       });
     }
     const rem = allCells.length % 7;
@@ -4025,7 +4083,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     employeeSchedules,
     selectedEntreprise,
     admin,
-    holidaysByEnterprise,
     holidayMapsByEnterprise,
   ]);
 
@@ -4129,9 +4186,16 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           etat,
         });
       }
+      const postesPlanifies = rangs.filter(({ shift }) => shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave && !shift.isPauseOnly && !shift.isScheduleUnavailable && !shift.isTransitionIndisponible).length;
+      const minutesPlanifiees = rangs.reduce((somme, rang) => {
+        const shift = rang.shift;
+        return somme + (shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave && !shift.isPauseOnly && !shift.isScheduleUnavailable && !shift.isTransitionIndisponible ? rang.minutes : 0);
+      }, 0);
       carte.set(cellule.date, {
         rangs,
         minutes: rangs.reduce((somme, r) => somme + r.minutes, 0),
+        postesPlanifies,
+        minutesPlanifiees,
         anomalies: rangs.filter((r) => r.etat && r.etat.espece !== "heure").length,
       });
     }
@@ -4557,6 +4621,22 @@ export default function Planning({ semaineVersionneeInterne = false }) {
               Activez l&apos;option Planning sur la fiche entreprise pour planifier ces
               équipes.
             </span>
+          </div>
+        )}
+
+        {erreurChargementFeries && (
+          <div className="sk-feries-indisponibles" role="status">
+            <span>{erreurChargementFeries}</span>
+            <button
+              type="button"
+              onClick={() => chargerFeriesPlanning(
+                idsEntreprisesPourFeries(admin, entreprises, selectedEntreprise),
+                fenetreAffichee.debutISO,
+                fenetreAffichee.finISO,
+              )}
+            >
+              Réessayer
+            </button>
           </div>
         )}
 
@@ -5424,6 +5504,16 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                                   )}
                                                 </div>
 
+                                                {shift.holiday && !shift.isHoliday && (
+                                                  <div
+                                                    className="sk-shift-holiday-marker"
+                                                    title={`Jour férié : ${shift.holiday.name || 'Jour férié'} · ${shift.holiday.is_worked === true ? 'travaillé' : 'non travaillé'}`}
+                                                    aria-label={`Jour férié : ${shift.holiday.name || 'Jour férié'} · ${shift.holiday.is_worked === true ? 'travaillé' : 'non travaillé'}`}
+                                                  >
+                                                    🎌 {shift.holiday.name || 'Jour férié'} · {shift.holiday.is_worked === true ? 'Travaillé' : 'Non travaillé'}
+                                                  </div>
+                                                )}
+
                                                 {/* Nom du modèle déposé / appliqué */}
                                                 <div
                                                   className={`sk-shift-name${protectionBloquante ? ' sk-protection-strike' : ''}`}
@@ -5478,7 +5568,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                                       }
                                                     >
                                                       {shift.isHoliday
-                                                        ? "🎌 Officiel"
+                                                        ? `🎌 ${shift.holiday?.is_worked === true ? 'Travaillé' : 'Non travaillé'}`
                                                         : shift.isAbsence
                                                         ? "🌴 Validé"
                                                         : "Sans pause"}
@@ -5858,6 +5948,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                             {emp.first_name} {emp.last_name}
                           </strong>
                           <span>{emp.matricule || emp.position || "—"}</span>
+                          {shift?.holiday && (
+                            <span className="sk-day-holiday-marker" title={`${shift.holiday.name || 'Jour férié'} · ${shift.holiday.is_worked === true ? 'travaillé' : 'non travaillé'}`}>
+                              🎌 {shift.holiday.name || 'Jour férié'} · {shift.holiday.is_worked === true ? 'Travaillé' : 'Non travaillé'}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <PlanningProtectionBadge compact={protection?.etat === 'verrouillee'} protection={protection} onActivate={() => openCellEditorModal(emp, dayItem, shift)} />
@@ -6152,7 +6247,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                           {cell.day}
                         </span>
                         <span className="sk-cal-cell-head-right">
-                          {cell.isHoliday && <span title={cell.holiday?.name}>🎌</span>}
+                          {cell.isHoliday && <span title={(cell.holidays || [cell.holiday]).filter(Boolean).map((holiday) => holiday.name).join(' · ')}>🎌</span>}
                           {isToday && <span className="sk-today-pill">Aujourd&apos;hui</span>}
                         </span>
                       </div>
@@ -6175,10 +6270,18 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                       )}
 
                       <div className="sk-cal-summary sk-mois-chiffre">
-                        {cell.isHoliday && cell.holiday?.name ? (
+                        {cell.isHoliday && (
                           <span className="sk-cal-holiday sk-mois-tampon" data-espece="ferie">
-                            {cell.holiday.name}
+                            {(cell.holidays || [cell.holiday]).filter(Boolean).map((holiday) => holiday.name).filter(Boolean).filter((name, index, names) => names.indexOf(name) === index).join(' · ') || 'Jour férié'}
                           </span>
+                        )}
+                        {cell.isHoliday ? jour.postesPlanifies > 0 ? (
+                          <span className="sk-mois-postes-ferie">
+                            <b>{jour.postesPlanifies}</b>
+                            {` poste${jour.postesPlanifies > 1 ? "s" : ""} · ${formatHoursCompact(jour.minutesPlanifiees)}`}
+                          </span>
+                        ) : (
+                          <span className="sk-mois-vide">Aucun poste planifié</span>
                         ) : jour.rangs.length ? (
                           <>
                             <b>{jour.rangs.length}</b>

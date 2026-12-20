@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { requests } = vi.hoisted(() => ({ requests: [] }))
 vi.mock('../../lib/db', () => ({ db: () => ({ from: table => {
@@ -12,7 +13,7 @@ vi.mock('../../lib/db', () => ({ db: () => ({ from: table => {
 } }) }))
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 import HolidayService from '../holidayService'
-beforeEach(() => { requests.length = 0; vi.stubGlobal('localStorage', { getItem: () => '{"id":"admin-1"}' }) })
+beforeEach(() => { requests.length = 0; HolidayService._invalidateCache(); vi.stubGlobal('localStorage', { getItem: () => '{"id":"admin-1"}', setItem: vi.fn() }) })
 afterEach(() => vi.unstubAllGlobals())
 describe('écritures du registre', () => {
   it('crée dans l’entreprise fournie, en conservant une majoration zéro', async () => {
@@ -27,5 +28,19 @@ describe('écritures du registre', () => {
   it('borne la suppression à l’ID et à l’entreprise', async () => {
     await HolidayService.deleteHoliday('p1', 'e1')
     expect(requests[0]).toMatchObject({ delete: true, filters: [['id', 'p1'], ['enterprise_id', 'e1']] })
+  })
+  it('invalide le cache ciblé et notifie les plannings après une écriture confirmée', async () => {
+    HolidayService._cache.set('e1_2026', [{ date: '2026-01-01' }])
+    HolidayService._cache.set('e10_2026', [{ date: '2026-01-01' }])
+    const changement = vi.fn()
+    const unsubscribe = HolidayService.subscribeToChanges(changement)
+
+    await HolidayService.updateHoliday('p1', 'e1', { name: 'Maison', date: '2026-10-16' })
+    unsubscribe()
+
+    expect(HolidayService._cache.has('e1_2026')).toBe(false)
+    expect(HolidayService._cache.has('e10_2026')).toBe(true)
+    expect(changement).toHaveBeenCalledWith(expect.objectContaining({ enterpriseId: 'e1' }))
+    expect(localStorage.setItem).toHaveBeenCalledWith('encheck:jours-feries:revision', expect.stringContaining('"enterpriseId":"e1"'))
   })
 })
