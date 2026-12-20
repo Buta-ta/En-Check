@@ -310,7 +310,7 @@
   border: 1px solid var(--charte-erreur);
   background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
   color: var(--charte-erreur);
-  font-size: .67rem;
+  font-size: var(--charte-taille-micro);
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: .04em;
@@ -343,7 +343,7 @@
   min-height: 112px;
   padding: 11px 12px;
   border: 2px solid var(--charte-encre);
-  border-radius: 0;
+  border-radius: var(--charte-rayon-champ);
   background: var(--charte-surface);
   color: var(--charte-encre);
   box-shadow: 2px 2px 0 var(--charte-encre);
