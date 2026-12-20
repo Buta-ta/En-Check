@@ -42,7 +42,7 @@ function reponsePreparation(p, options = {}) {
 const bouton = texte => [...node.querySelectorAll('button')].find(b => b.textContent.includes(texte))
 async function clic(texte) { const b = bouton(texte); expect(b.disabled).toBe(false); await act(async () => b.click()) }
 async function choisirCouleur(label) { const b = node.querySelector(`[aria-label="Choisir ${label} pour cette date"]`); expect(b).toBeTruthy(); await act(async () => b.click()) }
-async function change(el, value) { await act(async () => { const proto = el.tagName === 'INPUT' ? HTMLInputElement.prototype : HTMLSelectElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value); el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('input', { bubbles: true })) }) }
+async function change(el, value) { await act(async () => { const proto = el.tagName === 'INPUT' ? HTMLInputElement.prototype : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLSelectElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value); el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('input', { bubbles: true })) }) }
 async function monter(props = {}) {
   const protection = { etat: 'libre', niveau: 'bleu', bloque: false, peutVerrouiller: true, peutDeverrouiller: false, verrousPeriode: [] }
   await act(async () => root.render(<ModaleExceptionDatee client={client} employe={personne} date={date} fuseau="UTC" palette={palette} couleurHabituelle="#B56235" titreInitial="" statutTitre="pret" protection={protection} onEnregistrerTitre={enregistrerTitre} onEnregistrerCouleur={enregistrerCouleur} onClose={fermer} onActualiser={actualiser} {...props} />))
@@ -117,6 +117,60 @@ it('relit la date et écrit uniquement son exception avec la révision attendue'
     p_motif: null, p_confirmation: false,
   }])
   expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).toHaveBeenCalledOnce()
+})
+
+it('prépare le retrait comme repos daté et ne confirme qu’après la réponse RPC', async () => {
+  const confirme = vi.fn()
+  await monter({ etatInitialForce: 'repos', intention: 'retrait', onExceptionEnregistree: confirme })
+  expect(node.querySelector('#exception-etat').value).toBe('repos')
+  expect(node.textContent).toContain('repos pour cette date uniquement')
+  await clic('Enregistrer cette date')
+  expect(client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')[1]).toMatchObject({
+    p_enterprise: 'ent', p_employee: 'emp',
+    p_jours: [{ date, revision_attendue: 2, etat: 'repos', horaire: null }],
+    p_motif: null, p_confirmation: false,
+  })
+  expect(confirme).toHaveBeenCalledWith({ date, etat: 'repos', revision: 3 })
+  expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).toHaveBeenCalledOnce()
+})
+
+it('conserve motif et confirmation pour un retrait dans une période de bulletin', async () => {
+  const original = client.rpc.getMockImplementation()
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_planning_exceptions_datees_v1_preparer'
+    ? Promise.resolve(reponsePreparation(p, { bulletin_protege: true, motif_requis: true }))
+    : original(nom, p))
+  const aujourdHui = dateAujourdhui()
+  await monter({
+    date: aujourdHui,
+    etatInitialForce: 'repos',
+    intention: 'retrait',
+    protection: { etat: 'etablie', niveau: 'rouge', bloque: true, peutVerrouiller: false, peutDeverrouiller: false, verrousPeriode: [] },
+  })
+  expect(node.querySelector('#exception-etat').value).toBe('repos')
+  await change(node.querySelector('#exception-motif'), 'Retrait vérifié avec le bulletin')
+  await act(async () => node.querySelector('input[type="checkbox"]').click())
+  await clic('Enregistrer cette date')
+  const ecriture = client.rpc.mock.calls.find(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')
+  expect(ecriture[1]).toMatchObject({
+    p_jours: [{ date: aujourdHui, revision_attendue: 2, etat: 'repos', horaire: null }],
+    p_motif: 'Retrait vérifié avec le bulletin', p_confirmation: true,
+  })
+  expect(fermer).toHaveBeenCalledOnce()
+})
+
+it('n’annonce pas un retrait si le serveur renvoie le refus SQLSTATE 55000', async () => {
+  const original = client.rpc.getMockImplementation()
+  const confirme = vi.fn()
+  const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer'
+    ? Promise.resolve({ data: null, error: { code: '55000', message: 'Affectation horaire protégée par la paie : écriture bloquée.' } })
+    : original(nom, p))
+  await monter({ etatInitialForce: 'repos', intention: 'retrait', onExceptionEnregistree: confirme })
+  await clic('Enregistrer cette date')
+  expect(node.textContent).toContain('horaire est protégée par la paie')
+  expect(node.textContent).toContain('code 55000')
+  expect(journal).toHaveBeenCalledWith('[planning] Écriture de l’exception datée refusée ou non confirmée', expect.objectContaining({ code: '55000' }))
+  expect(confirme).not.toHaveBeenCalled(); expect(fermer).not.toHaveBeenCalled()
 })
 
 it('enregistre une couleur de case sans créer ni réviser une exception horaire', async () => {

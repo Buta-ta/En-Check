@@ -433,17 +433,22 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(planningSrc).toContain('variant: "conge"')
   })
 
-  it("18. retire réellement un modèle d'une case (plus de faux repos résiduel)", () => {
-    // Marqueur de case vidée : resolveCellShift renvoie null (case réellement vide)
-    expect(planningSrc).toContain('isEmpty: true')
+  it("18. enregistre un retrait comme exception datée confirmée, pas comme brouillon vide local", () => {
     expect(planningSrc).toContain('if (override.isEmpty) return null;')
-    // Le retrait passe par une fonction dédiée utilisée en Semaine, Mois et Jour
-    expect(planningSrc).toContain('clearShiftForDate')
-    expect(planningSrc).toContain('handleClearCellShift')
-    // Le déplacement (sans Alt) vide la case source au lieu d'y laisser un repos
+    // Le geste X ouvre le parcours date uniquement et préremplit « repos ».
+    const retrait = planningSrc.slice(
+      planningSrc.indexOf('const handleClearCellShift ='),
+      planningSrc.indexOf('// Action "Dupliquer la semaine"')
+    )
+    expect(retrait).toContain('openCellEditorModal(emp, dayItem, currentShift')
+    expect(retrait).toContain("etatInitialForce: intention ? 'repos' : null")
+    expect(retrait).not.toContain('persistEmployeeShiftToSupabase')
+    expect(retrait).not.toContain('setDayOverrides')
+    expect(retrait).not.toContain('setPendingChangesCount')
+    expect(planningSrc).toContain('onExceptionEnregistree={annoncerExceptionDateeEnregistree}')
+    expect(planningSrc).toContain('sansRetraitLocal')
+    // Le déplacement simple conserve son marqueur local source jusqu'à son propre parcours.
     expect(planningSrc).toContain('[payload.fromDateStr]: { isEmpty: true }')
-    // Aucun horaire inventé en base lors d'un retrait sur grille entreprise
-    expect(planningSrc).toContain('removeDay && !shiftData && existingES')
   })
 
   it("19. sauvegarde l'état plié / déplié de chaque équipe", () => {

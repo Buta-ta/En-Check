@@ -6,6 +6,7 @@ import { chargerExceptionsHoraireDatees } from '../../services/exceptionsHoraire
 import { validerTitreCartePlanning } from '../../services/titresCartesPlanning'
 import PlanningProtectionBadge from '../PlanningProtectionBadge'
 import { presenterProtectionPlanning } from '../../services/protectionsPlanningPaie'
+import { causeRejetBase } from '../../services/ecritureHorairesEmploye'
 
 function aujourdHui(fuseau) {
   if (!fuseau) return null
@@ -17,6 +18,9 @@ function aujourdHui(fuseau) {
 }
 const minutes = valeur => /^([01]\d|2[0-3]):[0-5]\d$/.test(valeur || '') ? Number(valeur.slice(0, 2)) * 60 + Number(valeur.slice(3)) : null
 const duree = (a, b) => (b - a + 1440) % 1440
+function avecEtatInitialForce(formulaire, etatInitialForce) {
+  return etatInitialForce === 'repos' ? { ...formulaire, etat: 'repos' } : formulaire
+}
 function erreurHoraire(form) {
   if (!['travail', 'repos', 'entreprise'].includes(form.etat)) return 'Choisissez un statut pour cette date.'
   if (form.etat !== 'travail') return ''
@@ -41,7 +45,7 @@ function memeFormulaire(a, b) {
   return !!a && !!b && champsFormulaire.every(cle => a[cle] === b[cle])
 }
 
-export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, horaireApplique = null, revisionAttendue = null, protection = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onToggleProtection, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
+export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, etatInitialForce = null, intention = null, horaireApplique = null, revisionAttendue = null, protection = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onExceptionEnregistree, onToggleProtection, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
   const [etat, setEtat] = useState({ statut: 'chargement' })
   const [form, setForm] = useState(null)
   const [formInitial, setFormInitial] = useState(null)
@@ -88,7 +92,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
       if (jour.statut === 'absent' && jour.revision === 0) {
         const mode = ['travail', 'repos', 'entreprise'].includes(initial?.etat) ? initial.etat : ''
         const formulaire = { etat: mode, debut: initial?.debut || '', fin: initial?.fin || '', pause: initial?.pause === true, pause_debut: initial?.pause_debut || '', pause_fin: initial?.pause_fin || '' }
-        setForm(formulaire); setFormInitial(formulaire)
+        setForm(avecEtatInitialForce(formulaire, etatInitialForce)); setFormInitial(formulaire)
         setEtat({ statut: 'pret', revision: 0 })
         return
       }
@@ -96,11 +100,11 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
       const mode = jour.source === 'entreprise' ? 'entreprise' : jour.etat
       if (!['entreprise', 'travail', 'repos'].includes(mode)) throw new Error('Exception illisible')
       const formulaire = { etat: mode, debut: jour.debut || '', fin: jour.fin || '', pause: jour.pause === true, pause_debut: jour.pause_debut || '', pause_fin: jour.pause_fin || '' }
-      setForm(formulaire); setFormInitial(formulaire)
+      setForm(avecEtatInitialForce(formulaire, etatInitialForce)); setFormInitial(formulaire)
       setEtat({ statut: 'pret', revision: jour.revision })
     }).catch(() => { if (vivant) setEtat({ statut: 'erreur', message: 'Impossible de relire cette exception. Fermez puis réessayez : aucune modification n’a été enregistrée.' }) })
     return () => { vivant = false }
-  }, [client, employe, date, initial, revisionAttendue])
+  }, [client, employe, date, initial, revisionAttendue, etatInitialForce])
   useEffect(() => {
     let vivant = true
     client.rpc('encheck_planning_exception_historique_lire', {
@@ -156,6 +160,16 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     !['libre', 'confirmee', 'verrouillee'].includes(etatProtection) ||
     (etatProtection === 'verrouillee' && !motifDeverrouillage.trim())
   const fermer = () => { if (!verrou.current) onClose() }
+  const actualiserSansPropager = () => {
+    try {
+      onActualiser?.()
+    } catch (erreur) {
+      console.error('[planning] Relecture après écriture datée impossible', {
+        name: erreur?.name ?? null,
+        message: erreur?.message ?? null,
+      })
+    }
+  }
   useEffect(() => {
     const touche = e => {
       if (e.key === 'Escape') { e.stopPropagation(); fermer(); return }
@@ -290,6 +304,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     let couleurConfirmee = false
     let titreConfirme = false
     let exceptionDemarree = false
+    let exceptionConfirmee = false
     verrou.current = true
     setSaving(true)
     setErreurCouleur('')
@@ -344,12 +359,34 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
         const ok = data?.enregistre === true && Array.isArray(data.jours) && data.jours.length === 1 &&
           data.jours[0]?.date === date && data.jours[0]?.revision === etat.revision + 1
         if (!ok) throw new Error('Réponse non confirmée')
+        exceptionConfirmee = true
       }
       if (actif.current) {
-        if (ecrireException) onActualiser()
+        if (ecrireException) {
+          actualiserSansPropager()
+          try {
+            onExceptionEnregistree?.({ date, etat: form.etat, revision: etat.revision + 1 })
+          } catch (erreurCallback) {
+            console.error('[planning] Notification locale de confirmation impossible', {
+              name: erreurCallback?.name ?? null,
+              message: erreurCallback?.message ?? null,
+            })
+          }
+        }
         onClose()
       }
     } catch (error) {
+      if (exceptionDemarree && !exceptionConfirmee) {
+        console.error('[planning] Écriture de l’exception datée refusée ou non confirmée', {
+          code: error?.code ?? null,
+          status: error?.status ?? error?.statusCode ?? null,
+          message: error?.message ?? null,
+          details: error?.details ?? null,
+          hint: error?.hint ?? null,
+        })
+      }
+      const messageCause = causeRejetBase(error)
+      const messageEcriture = `Enregistrement non confirmé ou conflit. ${messageCause} Fermez puis rouvrez la case pour vérifier son état avant de réessayer.`
       if (actif.current) {
         if (error?.erreurTitreCarte === true) {
           setEtat(etatAvant)
@@ -361,14 +398,14 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
             ? error.message
             : 'La couleur de cette case n’a pas été confirmée. Aucune modification de l’exception horaire n’a été envoyée.')
         } else {
-          if (exceptionDemarree) onActualiser()
+          if (exceptionDemarree) actualiserSansPropager()
           setEtat({
             statut: 'incertain',
             message: titreConfirme && exceptionDemarree
-              ? 'Le titre de cette case a été enregistré séparément, mais l’exception horaire n’est pas confirmée. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.'
+              ? `Le titre de cette case a été enregistré séparément, mais l’exception horaire n’est pas confirmée. ${messageCause} Fermez puis rouvrez la case pour vérifier son état avant de réessayer.`
               : couleurConfirmee && exceptionDemarree
-                ? 'La couleur de cette case a été enregistrée séparément, mais l’exception horaire n’est pas confirmée. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.'
-                : 'Enregistrement non confirmé ou conflit. Fermez puis rouvrez la case pour vérifier son état avant de réessayer.',
+                ? `La couleur de cette case a été enregistrée séparément, mais l’exception horaire n’est pas confirmée. ${messageCause} Fermez puis rouvrez la case pour vérifier son état avant de réessayer.`
+                : messageEcriture,
           })
         }
       }
@@ -458,6 +495,9 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
         <button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" title="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button>
       </div>
       <div className="sk-modal-body">
+        {intention === 'retrait' && <p className="sk-modal-note" role="status">{!form || form.etat === 'repos'
+          ? 'Le retrait enregistrera un repos pour cette date uniquement. L’horaire habituel et les autres jours récurrents resteront inchangés ; confirmez avec « Enregistrer cette date ».'
+          : 'Vous avez choisi un autre état : seule cette date sera modifiée. L’horaire habituel et les autres jours récurrents resteront inchangés.'}</p>}
         {horaireApplique && <section className="sk-date-horaire-applique" aria-label="Horaire actuellement appliqué">
           <span>{sourceAppliquee}</span>
           <strong>{horaireApplique.isRest ? 'Repos' : horaireApplique.start_time && horaireApplique.end_time ? `${horaireApplique.start_time.slice(0, 5)}–${horaireApplique.end_time.slice(0, 5)}${horaireApplique.has_break ? ` · pause ${horaireApplique.break_start?.slice(0, 5)}–${horaireApplique.break_end?.slice(0, 5)}` : ''}` : 'Aucun horaire affiché pour cette date'}</strong>

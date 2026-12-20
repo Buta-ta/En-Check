@@ -212,6 +212,24 @@ describe("rejet de la base : une phrase, pas un code nu", () => {
     expect(r).not.toContain("new row for relation");
   });
 
+  it("traduit explicitement le SQLSTATE 55000 du garde-fou paie sans recopier le message brut", () => {
+    const r = causeRejetBase({
+      code: "55000",
+      message: "Affectation horaire protégée par la paie : écriture bloquée.",
+    });
+    expect(r).toContain("affectation horaire est protégée par la paie");
+    expect(r).toContain("code 55000");
+    expect(r).toContain("motif et sa confirmation");
+    expect(r).not.toContain("Affectation horaire protégée par la paie : écriture bloquée.");
+    expect(r).not.toContain("sans code d'erreur");
+  });
+
+  it("cite aussi un code Postgres inconnu au lieu de prétendre qu'il manque", () => {
+    const r = causeRejetBase({ code: "XX000" });
+    expect(r).toContain("code XX000");
+    expect(r).not.toContain("sans code d'erreur");
+  });
+
   it("traduit les rejets attendus sans inventer de cause", () => {
     expect(causeRejetBase({ code: "22007" })).toContain("heure");
     expect(causeRejetBase({ code: "42501" })).toContain("droits");

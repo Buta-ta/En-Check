@@ -200,6 +200,8 @@ const CAUSES = {
   "23505": "Un autre enregistrement porte déjà cette valeur.",
   "42501":
     "La base a refusé cette écriture pour ce compte : vérifiez la session, les droits Planning, le périmètre et la politique de ligne.",
+  "55000":
+    "La base bloque cette écriture : une protection ou une règle métier interdit cette modification dans l’état actuel.",
   "PGRST400":
     "L'API de la base a refusé la requête : la colonne ou la vue visée n'est pas dans son cache de schéma.",
   "PGRST204":
@@ -272,11 +274,18 @@ export function causeRejetBase(error) {
     return `${CONTRAINTES[contrainte[1]]} (contrainte ${contrainte[1]})`;
   }
 
+  if (code === "55000" && /Affectation horaire protégée par la paie\s*:\s*écriture bloquée\.?/i.test(detail)) {
+    return "Cette affectation horaire est protégée par la paie. La base a bloqué l’écriture (code 55000) ; vérifiez vos droits et, si une correction est permise, son motif et sa confirmation.";
+  }
+
   if (code && CAUSES[code]) return `${CAUSES[code]} (code ${code})`;
 
   const statut = error?.status ?? error?.statusCode ?? null;
-  if (statut) {
-    return `La base a refusé l'écriture (HTTP ${statut}). Le détail — code et contrainte — est dans la console du navigateur, et c'est lui qu'il faut transmettre.`;
+  if (statut || code) {
+    const signature = [statut ? `HTTP ${statut}` : null, code ? `code ${code}` : null]
+      .filter(Boolean)
+      .join(", ");
+    return `La base a refusé l'écriture (${signature}). Le détail est dans la console du navigateur, et c'est lui qu'il faut transmettre.`;
   }
   return "La base a refusé l'écriture, sans code d'erreur. Le détail est dans la console du navigateur.";
 }
