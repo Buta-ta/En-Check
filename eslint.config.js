@@ -5,7 +5,9 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // Bundles compilés : le code source est la référence pour ESLint, pas le
+  // fichier minifié d’assemblage de cette Edge Function.
+  globalIgnores(['dist', 'supabase/functions/resume-quotidien/deploiement.js']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
