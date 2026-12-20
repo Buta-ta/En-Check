@@ -1578,6 +1578,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+.sk-plan-page--postit .sk-shift-holiday-marker,
+.sk-plan-page--postit .sk-day-holiday-marker {
+  display: block;
+  color: var(--charte-douce);
+  font-size: var(--charte-taille-micro);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sk-plan-page--postit .sk-shift-holiday-marker {
+  margin: 0 0 var(--charte-espace-1);
+  white-space: nowrap;
+}
+
+.sk-plan-page--postit .sk-day-holiday-marker {
+  max-width: 185px;
+}
+
 .sk-plan-page--postit .sk-matrix-card .sk-shift-meta,
 .sk-plan-page--postit .sk-matrix-card .sk-shift-real {
   color: color-mix(in srgb, var(--charte-encre) 74%, var(--charte-surface));
@@ -2867,6 +2887,7 @@
 .sk-plan-page--postit .sk-cal-summary.sk-mois-chiffre {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   gap: var(--charte-espace-1);
   color: var(--charte-douce);
   font-size: var(--charte-taille-micro);
@@ -2885,6 +2906,34 @@
 .sk-plan-page--postit .sk-mois-vide {
   color: color-mix(in srgb, var(--charte-douce) 68%, var(--charte-surface));
   font-weight: 400;
+}
+
+.sk-plan-page--postit .sk-mois-postes-ferie {
+  color: var(--charte-encre);
+  font-weight: 700;
+}
+
+.sk-plan-page--postit .sk-feries-indisponibles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-2);
+  margin: 0 0 var(--charte-espace-3);
+  padding: var(--charte-espace-2) var(--charte-espace-3);
+  border: var(--charte-trait-fort) solid var(--charte-erreur);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-size: var(--charte-taille-bouton);
+}
+
+.sk-plan-page--postit .sk-feries-indisponibles button {
+  flex: 0 0 auto;
+  border: var(--charte-trait) solid var(--charte-encre);
+  padding: var(--charte-espace-1) var(--charte-espace-2);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font-weight: 800;
+  cursor: pointer;
 }
 
 /* QUI EST LÀ. Un rang par collaborateur : un repère de teinte dans le trait, le

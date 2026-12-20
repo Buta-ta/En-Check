@@ -1,5 +1,8 @@
 import { normaliserPays } from './paysCodes'
 
+export const EVENEMENT_JOURS_FERIES_MODIFIES = 'encheck:jours-feries:modifies'
+const CLE_STOCKAGE_CHANGEMENT_FERIES = 'encheck:jours-feries:revision'
+
 // src/services/holidayService.js
 // ══════════════════════════════════════════════════════════
 // 📅 SERVICE JOURS FÉRIÉS — Multi-tenant, multi-pays
@@ -43,6 +46,55 @@ class HolidayService {
   static _cache = new Map()
   static _cacheExpiry = new Map()
   static CACHE_TTL = 5 * 60 * 1000 // 5 min
+
+  /**
+   * Les écritures du registre invalident le cache ET préviennent les plannings
+   * montés dans ce navigateur. Le signal localStorage est réservé aux autres
+   * onglets : il ne contient aucune donnée de registre, seulement le périmètre
+   * et une révision pour déclencher une relecture.
+   */
+  static subscribeToChanges(callback) {
+    if (typeof window === 'undefined' || typeof callback !== 'function') return () => {}
+
+    const surEvenementLocal = event => callback(event?.detail || {})
+    const surStockage = event => {
+      if (event.key !== CLE_STOCKAGE_CHANGEMENT_FERIES || !event.newValue) return
+      try {
+        const detail = JSON.parse(event.newValue)
+        this._invalidateCache(detail?.enterpriseId ?? null)
+        callback(detail)
+      } catch {
+        // Une valeur de stockage illisible n'altère pas le registre ni le cache.
+      }
+    }
+
+    window.addEventListener(EVENEMENT_JOURS_FERIES_MODIFIES, surEvenementLocal)
+    window.addEventListener('storage', surStockage)
+    return () => {
+      window.removeEventListener(EVENEMENT_JOURS_FERIES_MODIFIES, surEvenementLocal)
+      window.removeEventListener('storage', surStockage)
+    }
+  }
+
+  static _notifierChangement(enterpriseId = null) {
+    this._invalidateCache(enterpriseId)
+    if (typeof window === 'undefined') return
+
+    const detail = {
+      enterpriseId: enterpriseId || null,
+      revision: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    }
+    try {
+      window.dispatchEvent(new CustomEvent(EVENEMENT_JOURS_FERIES_MODIFIES, { detail }))
+    } catch {
+      // En contexte sans CustomEvent (tests/SSR), l'écriture reste réussie.
+    }
+    try {
+      window.localStorage?.setItem(CLE_STOCKAGE_CHANGEMENT_FERIES, JSON.stringify(detail))
+    } catch {
+      // Le signal inter-onglets est optionnel ; la lecture serveur reste la source.
+    }
+  }
 
   // ════════════════════════════════════════════════════════
   // LECTURE
@@ -203,7 +255,7 @@ class HolidayService {
         })
 
       if (error) throw error
-      this._invalidateCache(enterpriseId)
+      this._notifierChangement(enterpriseId)
       return { success: true }
     } catch (err) {
       console.error('HolidayService.createHoliday:', err)
@@ -227,7 +279,7 @@ class HolidayService {
         .eq('enterprise_id', enterpriseId) // Sécurité : ne peut modifier que les siens
 
       if (error) throw error
-      this._invalidateCache(enterpriseId)
+      this._notifierChangement(enterpriseId)
       return { success: true }
     } catch (err) {
       console.error('HolidayService.updateHoliday:', err)
@@ -244,7 +296,7 @@ class HolidayService {
         .eq('enterprise_id', enterpriseId) // Sécurité
 
       if (error) throw error
-      this._invalidateCache(enterpriseId)
+      this._notifierChangement(enterpriseId)
       return { success: true }
     } catch (err) {
       console.error('HolidayService.deleteHoliday:', err)
@@ -275,7 +327,7 @@ class HolidayService {
         )
 
       if (error) throw error
-      this._invalidateCache(enterpriseId)
+      this._notifierChangement(enterpriseId)
       return { success: true }
     } catch (err) {
       console.error('HolidayService.toggleGlobalHoliday:', err)
@@ -307,7 +359,7 @@ class HolidayService {
         )
 
       if (error) throw error
-      this._invalidateCache(enterpriseId)
+      this._notifierChangement(enterpriseId)
       return { success: true }
     } catch (err) {
       console.error('HolidayService.overrideGlobalHoliday:', err)
@@ -385,7 +437,7 @@ class HolidayService {
   static _invalidateCache(enterpriseId = null) {
     if (enterpriseId) {
       for (const key of this._cache.keys()) {
-        if (key.startsWith(enterpriseId)) {
+        if (key.startsWith(`${enterpriseId}_`)) {
           this._cache.delete(key)
           this._cacheExpiry.delete(key)
         }
