@@ -35,7 +35,7 @@ import useExceptionsHorairesPlanning from "../hooks/useExceptionsHorairesPlannin
 import { useTitresCartesPlanning } from "../hooks/useTitresCartesPlanning";
 import useProtectionsPlanningPaie from "../hooks/useProtectionsPlanningPaie";
 import PlanningProtectionBadge from "../components/PlanningProtectionBadge";
-import { snapshotHoraireCase } from "../services/protectionsPlanningPaie";
+import { presenterProtectionPlanning, snapshotHoraireCase } from "../services/protectionsPlanningPaie";
 import { confirmerPlanningEmploye, modifierVerrouCasePlanning } from "../services/ecritureProtectionPlanning";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
@@ -120,6 +120,10 @@ import "../components/planning/ProtectionPlanning.css";
 import CoqueAdmin from "../components/coque/CoqueAdmin";
 import SidebarUnique from "../components/SidebarUnique";
 import { sectionsNavAdmin } from "../components/coque/sectionsNavAdmin";
+
+const texteSurvolVerrouPaie = (protection) => protection?.etat === 'verrouillee'
+  ? presenterProtectionPlanning(protection)?.infobulle || 'Verrouillée pour la paie — les modifications ordinaires sont bloquées.'
+  : undefined;
 
 const OVERRIDES_STORAGE_KEY = "encheck_planning_day_overrides_v1";
 const CUSTOM_MODELS_STORAGE_KEY = "encheck_planning_custom_models_v1";
@@ -393,6 +397,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const navigate = useNavigate();
 
   const [admin, setAdmin] = useState(null);
+  const peutGererReglesPlanning = admin?.role === 'admin' || admin?.role === 'super_admin';
   const entrepriseVoyant = admin?.role === 'super_admin' ? admin?.selectedEnterprise?.id : (admin?.selectedEnterprise?.id || admin?.enterprise_id);
   const voyantPlanning = useVoyantCloche(admin, entrepriseVoyant, 'planning');
   const [plannings, setPlannings] = useState([]);
@@ -4218,6 +4223,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     }
 
     if (scope === 'regles') {
+      if (!peutGererReglesPlanning) {
+        toast.error('Ces réglages sont réservés à un administrateur autorisé.');
+        return;
+      }
       setReglesPlanningOuvertes(true);
       return;
     }
@@ -4295,7 +4304,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         }} />
         <PageCulturalBand pathname="/planning" placement="cadre" />
         <header className="sk-topbar">
-          <button type="button" className="sk-planning-reglages" aria-label="Réglages du planning" aria-haspopup="dialog" title="Règles de modification" onClick={() => setReglesPlanningOuvertes(true)}><Settings size={18} /></button>
+          {peutGererReglesPlanning && <button type="button" className="sk-planning-reglages" aria-label="Réglages du planning" aria-haspopup="dialog" title="Règles de modification" onClick={() => setReglesPlanningOuvertes(true)}><Settings size={18} /></button>}
           <div className="sk-topbar-inner">
             {/* Gauche : la flèche retour et le titre, posés sur le papier, jamais sur la toile */}
             <div className="sk-topbar-left">
@@ -5194,6 +5203,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                       const protection = protectionPourCase(emp.id, dayItem.dateStr);
                                       const protectionBloquante = ['verrouillee', 'etablie', 'historique_a_verifier'].includes(protection.etat);
                                       const protectionIndisponible = protection.etat === 'indisponible';
+                                      const protectionSurvol = texteSurvolVerrouPaie(protection);
                                       const titrePersonnalise = titrePourCarte(emp.id, dayItem.dateStr);
                                       const realAtt = getRealAttendance(emp.id, dayItem.dateStr);
                                       const isDropOver =
@@ -5226,6 +5236,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                               ? "is-cible-collage"
                                               : ""
                                           }`}
+                                          title={protectionSurvol}
                                           onDragOver={(e) => handleDragOverCell(e, emp, dayItem)}
                                           onDragLeave={() => setDropTargetCell(null)}
                                           onDrop={(e) => handleDropOnCell(e, emp, dayItem)}
@@ -5242,7 +5253,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                           }}
                                         >
                                           <PlanningPayslipBadge entries={payslipEntries([emp], dayItem.dateStr)} />
-                                          <PlanningProtectionBadge protection={protection} onActivate={() => openCellEditorModal(emp, dayItem, shift)} />
+                                          <PlanningProtectionBadge compact={protection?.etat === 'verrouillee'} protection={protection} onActivate={() => openCellEditorModal(emp, dayItem, shift)} />
                                           {modeleCopie && (
                                             <button
                                               type="button"
@@ -5272,6 +5283,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                                 className={`sk-shift-card variant-${
                                                   shift.variant || "standard"
                                                 }${protectionBloquante ? ' is-paie-protegee' : ''}`}
+                                                title={protectionSurvol}
                                                 style={{
                                                   // la teinte nue, pour la peau post-it (lavée sur papier)
                                                   "--shift-teinte": shift.color || undefined,
@@ -5333,9 +5345,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                                 <div
                                                   className={`sk-shift-name${protectionBloquante ? ' sk-protection-strike' : ''}`}
                                                   data-titre-carte={titrePersonnalise || undefined}
-                                                  title={titrePersonnalise
+                                                  title={`${titrePersonnalise
                                                     ? `Titre de cette case : ${titrePersonnalise}${shift.name ? ` · Horaire : ${shift.name}` : ''}`
-                                                    : shift.label || shift.name || shift.end_time || ""}
+                                                    : shift.label || shift.name || shift.end_time || ""}${protectionSurvol ? ` · ${protectionSurvol}` : ''}`}
                                                 >
                                                   {titrePersonnalise || shift.name ||
                                                     (shift.isHoliday
@@ -5671,6 +5683,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                   const protection = protectionPourCase(emp.id, dateStr);
                   const protectionBloquante = ['verrouillee', 'etablie', 'historique_a_verifier'].includes(protection.etat);
                   const protectionIndisponible = protection.etat === 'indisponible';
+                  const protectionSurvol = texteSurvolVerrouPaie(protection);
                   const titrePersonnalise = titrePourCarte(emp.id, dateStr);
                   const real = getRealAttendance(emp.id, dateStr);
                   const isDropOver = dayDropEmpId === emp.id;
@@ -5764,7 +5777,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                           <span>{emp.matricule || emp.position || "—"}</span>
                         </div>
                       </div>
-                      <PlanningProtectionBadge protection={protection} onActivate={() => openCellEditorModal(emp, dayItem, shift)} />
+                      <PlanningProtectionBadge compact={protection?.etat === 'verrouillee'} protection={protection} onActivate={() => openCellEditorModal(emp, dayItem, shift)} />
 
                       <div className="sk-day-lanes">
                         {/* PISTE 1 — PRÉVU */}
@@ -5794,7 +5807,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                 onClick={() => openCellEditorModal(emp, dayItem, shift)}
                                 title={`${titrePersonnalise ? `Titre de cette case : ${titrePersonnalise} · ` : ''}Prévu ${shift.start_time} - ${shift.end_time}${
                                   netM ? ` · ${formatHoursCompact(netM)}` : ""
-                                }`}
+                                }${protectionSurvol ? ` · ${protectionSurvol}` : ''}`}
                               >
                                 <span className={`sk-day-block-label${protectionBloquante ? ' sk-protection-strike' : ''}`}>
                                   <strong data-titre-carte={titrePersonnalise || undefined}>{titrePersonnalise || shift.name || "Créneau"}</strong>
@@ -6103,6 +6116,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                         {jour.rangs.slice(0, 4).map((r) => {
                           const protectionBloquante = ['verrouillee', 'etablie', 'historique_a_verifier'].includes(r.protection?.etat);
                           const protectionIndisponible = r.protection?.etat === 'indisponible';
+                          const protectionSurvol = texteSurvolVerrouPaie(r.protection);
                           return (
                           <span
                             key={r.emp.id}
@@ -6124,13 +6138,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                               r.shift
                                 ? `${r.shift.name || "poste"} · ${r.shift.start_time}-${r.shift.end_time}`
                                 : "aucun poste planifié, pointage seul"
-                            }${r.real?.firstIn ? ` · ${titreReelDuJour(r.real)}` : ""}`}
+                            }${r.real?.firstIn ? ` · ${titreReelDuJour(r.real)}` : ""}${protectionSurvol ? ` · ${protectionSurvol}` : ''}`}
                           >
                             <i
                               aria-hidden="true"
                               style={r.teinte ? { "--teinte-du-rang": r.teinte } : undefined}
                             />
-                            <PlanningProtectionBadge protection={r.protection} onActivate={() => ouvrirLaCaseDuJour(r.emp, cell.date, cellDayNum, r.shift, cell.day)} />
+                            <PlanningProtectionBadge compact={r.protection?.etat === 'verrouillee'} protection={r.protection} onActivate={() => ouvrirLaCaseDuJour(r.emp, cell.date, cellDayNum, r.shift, cell.day)} />
                             <span className="sk-mois-nom">
                               {r.emp.first_name} {r.emp.last_name}
                             </span>
@@ -6775,6 +6789,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         employes={filteredEmployees}
         entrepriseDisponible={Boolean(entreprisePourGestionPlanning?.id)}
         semaineVersionneeDisponible={Boolean(semaineVersionneeInterne && entreprisePourGestionPlanning?.id)}
+        peutGererRegles={peutGererReglesPlanning}
         onClose={fermerGestionPlanning}
         onContinue={continuerGestionPlanning}
       />}
@@ -6788,7 +6803,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         onExceptionsUpdated={() => setRevisionExceptionsHoraires((r) => r + 1)}
       />}
 
-      {reglesPlanningOuvertes && <ModaleReglesPlanning key={entrepriseActive?.id || admin?.enterprise_id || "aucune"} entreprise={entrepriseActive || (admin?.role !== 'super_admin' ? entreprises.find(e => e.id === admin?.enterprise_id) : null)} onClose={() => setReglesPlanningOuvertes(false)} />}
+      {reglesPlanningOuvertes && peutGererReglesPlanning && <ModaleReglesPlanning
+        key={entrepriseActive?.id || admin?.enterprise_id || "aucune"}
+        client={supabase}
+        role={admin?.role}
+        entreprise={entrepriseActive || (admin?.role !== 'super_admin' ? entreprises.find(e => e.id === admin?.enterprise_id) : null)}
+        onClose={() => setReglesPlanningOuvertes(false)}
+      />}
 
       {datesMultiplesCible && <ModaleDatesMultiples
         key={`${datesMultiplesCible.employe.id}:${datesMultiplesCible.date}`}

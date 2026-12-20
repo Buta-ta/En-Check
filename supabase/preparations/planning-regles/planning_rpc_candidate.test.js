@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 // identités synthétiques. Ce test ne valide ni l'installation complète, ni
 // Auth/RLS de production, ni les clients historiques.
 const migration = readFileSync('supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql', 'utf8')
+const migrationReglesAdminOnly = readFileSync('supabase/migrations/20261220113655_planning_regles_admin_only.sql', 'utf8')
 const ENT = '10000000-0000-0000-0000-000000000001'
 const ADMIN = '20000000-0000-0000-0000-000000000001'
 const MANAGER = '20000000-0000-0000-0000-000000000002'
@@ -133,6 +134,7 @@ beforeAll(async () => {
   await db.exec(`
     create role anon;
     create role authenticated;
+    create role service_role;
     create table public.admins(id uuid primary key, role text, is_active boolean not null, user_id uuid);
     create table public.enterprises(id uuid primary key, timezone text not null, module_planning boolean not null);
     create table public.employees(id uuid primary key, enterprise_id uuid not null, is_active boolean not null, user_id uuid, manager_employee_id uuid);
@@ -225,6 +227,7 @@ beforeAll(async () => {
   await db.exec(rpcReglesLire)
   await db.exec(rpcReglesEnregistrer)
   await db.exec(extraireAclPlanning().sql)
+  await db.exec(migrationReglesAdminOnly)
 })
 
 beforeEach(async () => {
@@ -431,6 +434,23 @@ describe('RPC Planning extraites du candidat, sans Auth/RLS réels', () => {
     ]))).toBe('42501')
   })
 
+  it('limite les écritures d’exception datée du manager à ses collaborateurs directs', async () => {
+    const today = await aujourdhui()
+    const future = decalageDate(today, 1)
+    const hier = decalageDate(today, -1)
+    const selection = [{ date: future, revision_attendue: 0, etat: 'repos', horaire: null }]
+
+    await contexte({ acteur: MANAGER, cible: 'non' })
+    expect(await codeEchec(() => preparerDates([future]))).toBe('42501')
+    expect(await codeEchec(() => enregistrerDates(selection))).toBe('42501')
+    expect(await codeEchec(() => corriger(hier))).toBe('42501')
+
+    await contexte({ acteur: MANAGER, cible: 'oui' })
+    expect((await preparerDates([future])).rows[0].data.jours[0]).toMatchObject({ autorise: true })
+    expect((await enregistrerDates(selection)).rows[0].data.enregistre).toBe(true)
+    expect((await corriger(hier)).rows[0].data).toMatchObject({ enregistre: true, date: hier })
+  })
+
   it('prépare les limites inclusives selon l’horloge et le rôle du serveur', async () => {
     const today = await aujourdhui()
     const lire = async jour => (await db.query(
@@ -559,7 +579,7 @@ describe('RPC Planning extraites du candidat, sans Auth/RLS réels', () => {
       .toEqual([{ delai_avant: 7, delai_apres: 30, revision: 1 }])
     expect(await codeEchec(() => lireParAdmin(7, 0))).toBe('40001')
     await contexte({ acteur: MANAGER })
-    expect((await lire()).rows[0].data).toMatchObject({ delai_jours: 30, revision: 1, peut_modifier: false })
+    expect(await codeEchec(lire)).toBe('42501')
     expect(await codeEchec(() => lireParAdmin(7, 1))).toBe('42501')
     await contexte({ custom: 'oui' })
     expect(await codeEchec(() => lireParAdmin(7, 1))).toBe('42501')
@@ -650,6 +670,17 @@ describe('RPC Planning extraites du candidat, sans Auth/RLS réels', () => {
       )
       expect(droits.rows[0], signature).toEqual({ anon: false, authentifie: true })
     }
+
+    const droitsRegles = await db.query(`
+      select has_function_privilege('anon',p.oid,'execute') as anon,
+        has_function_privilege('authenticated',p.oid,'execute') as authentifie,
+        has_function_privilege('service_role',p.oid,'execute') as service
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where n.nspname='public' and p.proname='encheck_planning_regles_v1_lire'
+    `)
+    expect(droitsRegles.rows).toEqual([{ anon: false, authentifie: true, service: true }])
+    expect(migrationReglesAdminOnly.toLowerCase()).toContain("v_role not in ('admin','super_admin')")
+    expect(migrationReglesAdminOnly.toLowerCase()).not.toContain("'manager'")
   })
 
   it('réévalue la date locale après les verrous et avant les écritures', () => {

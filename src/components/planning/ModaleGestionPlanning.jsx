@@ -52,12 +52,16 @@ export default function ModaleGestionPlanning({
   employes = [],
   entrepriseDisponible = true,
   semaineVersionneeDisponible = false,
+  peutGererRegles = false,
   onClose,
   onContinue,
 }) {
   const portees = useMemo(
-    () => PORTÉES.filter(portee => !portee.interne || semaineVersionneeDisponible),
-    [semaineVersionneeDisponible],
+    () => PORTÉES.filter(portee =>
+      (!portee.interne || semaineVersionneeDisponible) &&
+      (portee.id !== 'regles' || peutGererRegles),
+    ),
+    [semaineVersionneeDisponible, peutGererRegles],
   )
   const porteeInitiale = portees.some(portee => portee.id === initialScope) ? initialScope : ''
   const [selection, setSelection] = useState(porteeInitiale)

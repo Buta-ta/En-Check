@@ -315,6 +315,43 @@ describe('protections Planning/Paie — migration candidate, fixtures PGlite uni
     expect(lecture.rows[0].data).toMatchObject({ complet: true, employee_id: EMP })
   })
 
+  it('réserve le verrou Paie à l’admin et borne le verrou de case au manager direct', async () => {
+    const jour = await dates(75)
+    const periode = await dates(80, 1)
+    await commeProprietaire(async () => {
+      await db.query(
+        "insert into public.admins(id,role,is_active,user_id,enterprise_id) values($1,'manager',true,$1,$2)",
+        [MANAGER, ENT],
+      )
+      await db.query(
+        'insert into public.employees(id,enterprise_id,is_active,user_id) values($1,$2,true,$1)',
+        [MANAGER, ENT],
+      )
+    })
+    await db.query("select set_config('test.admin',$1,true),set_config('test.uid',$1,true)", [MANAGER])
+
+    await attendEchec(() => db.query(
+      'select public.encheck_planning_paie_verrouiller_v1($1,$2,$3::date,$4::date,true,$5)',
+      [ENT, EMP, periode.debut, periode.fin, 'Fermeture manager'],
+    ), '42501')
+    await attendEchec(() => db.query(
+      'select public.encheck_planning_verrou_case_ecrire($1,$2,$3::date,true,$4::jsonb,null)',
+      [ENT, EMP, jour.debut, JSON.stringify({ etat: 'repos' })],
+    ), '42501')
+
+    await commeProprietaire(() => db.query(
+      'update public.employees set manager_employee_id=$1 where id=$2', [MANAGER, EMP],
+    ))
+    const verrouCase = await db.query(
+      'select public.encheck_planning_verrou_case_ecrire($1,$2,$3::date,true,$4::jsonb,null) data',
+      [ENT, EMP, jour.debut, JSON.stringify({ etat: 'repos' })],
+    )
+    expect(verrouCase.rows[0].data).toMatchObject({ enregistre: true, etat: 'verrouillee' })
+    expect((await commeProprietaire(() => db.query(
+      'select count(*)::int n from public.encheck_planning_paie_periode_verrous',
+    ))).rows[0].n).toBe(0)
+  })
+
   it('confirme une grille générale et invalide la confirmation après changement de source', async () => {
     const premiere = await dates(30, 2)
     const confirmee = await db.query(

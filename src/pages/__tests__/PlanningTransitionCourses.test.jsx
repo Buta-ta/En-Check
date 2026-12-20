@@ -172,13 +172,14 @@ async function ouvrirHoraireRecurrent(modal = modaleExceptionDatee()) {
   await vider()
 }
 const lecturesExceptions = () => supabase.rpc.mock.calls.filter(([nom]) => nom === 'encheck_horaire_exception_datee_lire')
-function reponseProtections(params) {
+function reponseProtections(params, etat = 'libre') {
+  const verrouillee = etat === 'verrouillee'
   const jours = []
   for (let date = new Date(`${params.p_du}T00:00:00Z`); date.toISOString().slice(0, 10) <= params.p_au; date.setUTCDate(date.getUTCDate() + 1)) {
     const jour = date.toISOString().slice(0, 10)
     jours.push({
-      date: jour, etat: 'libre', niveau: 'bleu', verrous_periode: [],
-      instantane: null, peut_verrouiller: true, peut_deverrouiller: false,
+      date: jour, etat, niveau: verrouillee ? 'vert' : 'bleu', verrous_periode: [],
+      instantane: null, peut_verrouiller: !verrouillee, peut_deverrouiller: verrouillee,
     })
   }
   return { data: {
@@ -197,10 +198,10 @@ function reponsePreparationException(params) {
   }, error: null }
   return result
 }
-async function monterPlanning() {
+async function monterPlanning(protectionEtat = 'libre') {
   const implementation = supabase.rpc.getMockImplementation()
   supabase.rpc.mockImplementation((nom, params) => nom === 'encheck_planning_protections_lire'
-    ? Promise.resolve(reponseProtections(params))
+    ? Promise.resolve(reponseProtections(params, protectionEtat))
     : nom === 'encheck_planning_exceptions_datees_v1_preparer'
       ? Promise.resolve(reponsePreparationException(params))
       : implementation?.(nom, params) || Promise.resolve({ data: [], error: null }))
@@ -455,9 +456,47 @@ it('ne verrouille que le salarié en échec, pas celui dont les dates sont véri
   expect(lecturesExceptions()).toHaveLength(2)
 })
 
-it('ouvre directement les réglages du planning sans passer par le hub ni inventer une règle active', async () => {
+it('cache le libellé de verrouillage dans la grille et le montre au survol de la case horaire', async () => {
   preparerPlanning()
-  supabase.rpc.mockImplementation(async (nom, p) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(p) : { data: null, error: { code: 'PGRST202' } })
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire'
+    ? reponseExceptions(params)
+    : { data: [], error: null })
+  await monterPlanning('verrouillee')
+
+  const carte = carteOrdinaire()
+  const cellule = carte.closest('.sk-td-cell')
+  const badge = cellule.querySelector('.sk-protection-badge')
+  expect(badge).not.toBeNull()
+  expect(badge.classList.contains('is-compact')).toBe(true)
+  expect(badge.textContent.trim()).toBe('')
+  expect(cellule.title).toContain('Verrouillée pour la paie')
+  expect(carte.title).toContain('Verrouillée pour la paie')
+  expect(node.textContent).not.toContain('Verrouillée pour la paie')
+})
+
+it('masque le réglage au responsable dans le bandeau et le hub sans appeler la RPC des règles', async () => {
+  preparerPlanning()
+  localStorage.setItem('admin', JSON.stringify({ id: 'admin-1', role: 'manager', enterprise_id: 'ent-1' }))
+  supabase.rpc.mockImplementation(async (nom, p) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(p)
+    return { data: null, error: { code: 'PGRST202' } }
+  })
+  await monterPlanning()
+  expect(node.querySelector('[aria-label="Réglages du planning"]')).toBeNull()
+  await act(async () => node.querySelector('[aria-label="Gérer le planning"]').click())
+  expect(modaleGestion().querySelector('[data-scope="regles"]')).toBeNull()
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom.startsWith('encheck_planning_regles_v1_'))).toBe(false)
+})
+
+it('ouvre les règles directement depuis le bandeau et lit la configuration de l’entreprise active', async () => {
+  preparerPlanning()
+  supabase.rpc.mockImplementation(async (nom, p) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(p)
+    if (nom === 'encheck_planning_regles_v1_lire') return { data: {
+      entreprise_id: p.p_enterprise, protection_active: true, delai_jours: 30, revision: 2, peut_modifier: true,
+    }, error: null }
+    return { data: null, error: { code: 'PGRST202' } }
+  })
   await monterPlanning()
   const bouton = node.querySelector('[aria-label="Réglages du planning"]')
   expect(bouton).not.toBeNull()
@@ -466,8 +505,10 @@ it('ouvre directement les réglages du planning sans passer par le hub ni invent
   expect(modaleGestion()).toBeNull()
   const dialog = node.querySelector('[role="dialog"][aria-labelledby="regles-planning-titre"]')
   expect(dialog).not.toBeNull()
-  expect(dialog.textContent).toContain('Réglage indisponible')
-  expect(supabase.rpc.mock.calls.some(([nom]) => ['encheck_planning_regles_v1_lire', 'encheck_planning_regles_v1_enregistrer'].includes(nom))).toBe(false)
+  expect(dialog.textContent).toContain('Protections serveur confirmées.')
+  expect(dialog.textContent).toContain('Délai actuellement actif : 30 jours.')
+  expect(supabase.rpc).toHaveBeenCalledWith('encheck_planning_regles_v1_lire', { p_enterprise: 'ent-1' })
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_planning_regles_v1_enregistrer')).toBe(false)
 })
 
 it('route le planning général vers l’horaire appliqué par défaut de la bonne entreprise', async () => {

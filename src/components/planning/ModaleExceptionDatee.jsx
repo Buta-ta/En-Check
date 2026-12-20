@@ -141,6 +141,11 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
   const modifiable = Boolean(jourActuel && protectionDisponible && !verrouPaieActif && droit?.autorise === true)
   const modifierMetaAutorise = ['libre', 'confirmee'].includes(etatProtection)
   const protectionPresentation = presenterProtectionPlanning(protection)
+  const protectionActionDesactivee = saving || !protectionDisponible || !onToggleProtection ||
+    (['libre', 'confirmee'].includes(etatProtection) && protection?.peutVerrouiller !== true) ||
+    (etatProtection === 'verrouillee' && protection?.peutDeverrouiller !== true) ||
+    !['libre', 'confirmee', 'verrouillee'].includes(etatProtection) ||
+    (etatProtection === 'verrouillee' && !motifDeverrouillage.trim())
   const fermer = () => { if (!verrou.current) onClose() }
   useEffect(() => {
     const touche = e => {
@@ -399,24 +404,35 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="exception-date-titre" onClick={e => e.stopPropagation()}>
       <div className="sk-modal-head">
         <div><h2 id="exception-date-titre" className="sk-modal-title">Ajuster cette date</h2><span className="sk-modal-sub">{nomEmploye} · {dateComplete}</span></div>
-        <div className="sk-date-head-actions">
-          <button
-            type="button"
-            className={`sk-date-protection-toggle${etatProtection === 'verrouillee' ? ' is-locked' : ''}`}
-            onClick={basculerVerrouPaie}
-            disabled={saving || !protectionDisponible || !onToggleProtection ||
-              (['libre', 'confirmee'].includes(etatProtection) && protection?.peutVerrouiller !== true) ||
-              (etatProtection === 'verrouillee' && protection?.peutDeverrouiller !== true) ||
-              !['libre', 'confirmee', 'verrouillee'].includes(etatProtection) ||
-              (etatProtection === 'verrouillee' && !motifDeverrouillage.trim())}
-            title={protectionPresentation?.infobulle || 'Protection de paie indisponible'}
-          >
-            {etatProtection === 'verrouillee' ? <><Unlock size={14} /> Déverrouiller</> :
-              ['libre', 'confirmee'].includes(etatProtection) ? <><Lock size={14} /> Verrouiller pour la paie</> :
+        <div className={`sk-date-head-actions${etatProtection === 'verrouillee' ? ' is-unlock' : ''}`}>
+          {etatProtection === 'verrouillee' ? (
+            <span className="sk-date-unlock-tooltip" data-tooltip="Déverrouiller" title="Déverrouiller">
+              <button
+                type="button"
+                className="sk-date-protection-toggle is-locked is-icon-only"
+                onClick={basculerVerrouPaie}
+                disabled={protectionActionDesactivee}
+                aria-label="Déverrouiller la protection de paie"
+                title="Déverrouiller"
+              >
+                <Unlock size={14} aria-hidden="true" />
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="sk-date-protection-toggle"
+              onClick={basculerVerrouPaie}
+              disabled={protectionActionDesactivee}
+              aria-label={['libre', 'confirmee'].includes(etatProtection) ? 'Verrouiller pour la paie' : etatProtection === 'etablie' ? 'Paie établie' : 'Protection indisponible'}
+              title={protectionPresentation?.infobulle || 'Protection de paie indisponible'}
+            >
+              {['libre', 'confirmee'].includes(etatProtection) ? <><Lock size={14} /> Verrouiller pour la paie</> :
                 etatProtection === 'etablie' ? <><ShieldCheck size={14} /> Paie établie</> : <><Lock size={14} /> Protection indisponible</>}
-          </button>
-          <button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button>
+            </button>
+          )}
         </div>
+        <button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" title="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button>
       </div>
       <div className="sk-modal-body">
         {horaireApplique && <section className="sk-date-horaire-applique" aria-label="Horaire actuellement appliqué">
@@ -427,8 +443,21 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           <PlanningProtectionBadge protection={protection} />
           <span>{protectionPresentation.infobulle}</span>
         </section>}
-        {etatProtection === 'verrouillee' && <label className="sk-field-label" htmlFor="motif-deverrouillage">Motif du déverrouillage *
-          <textarea id="motif-deverrouillage" value={motifDeverrouillage} maxLength={1000} disabled={saving || protection?.peutDeverrouiller !== true} onChange={e => { setMotifDeverrouillage(e.target.value); setErreurProtection('') }} />
+        {etatProtection === 'verrouillee' && <label className="sk-field-label sk-date-unlock-reason" htmlFor="motif-deverrouillage">
+          <span className="sk-date-unlock-reason__title">Motif du déverrouillage <span aria-hidden="true">*</span></span>
+          <span className="sk-date-unlock-reason__hint">Indiquez brièvement pourquoi cette date doit être déverrouillée.</span>
+          <textarea
+            className="sk-date-unlock-reason__input"
+            id="motif-deverrouillage"
+            value={motifDeverrouillage}
+            maxLength={1000}
+            rows={3}
+            placeholder="Ex. : correction d’une erreur de saisie…"
+            aria-describedby="motif-deverrouillage-aide"
+            disabled={saving || protection?.peutDeverrouiller !== true}
+            onChange={e => { setMotifDeverrouillage(e.target.value); setErreurProtection('') }}
+          />
+          <span className="sk-date-unlock-reason__note" id="motif-deverrouillage-aide">Ce motif est obligatoire pour confirmer le déverrouillage.</span>
         </label>}
         {etatProtection === 'indisponible' && <p role="alert">La protection paie n’a pas pu être vérifiée. Les modifications restent bloquées jusqu’à une nouvelle lecture.</p>}
         {etatProtection === 'historique_a_verifier' && <p role="alert">Cette date est couverte par un bulletin ou une archive dont l’état d’établissement n’est pas confirmé. Le déverrouillage et les modifications ordinaires sont bloqués.</p>}

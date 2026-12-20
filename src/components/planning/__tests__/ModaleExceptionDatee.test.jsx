@@ -337,6 +337,28 @@ it('exige aussi un motif pour une date passée si une réponse annonce motif fac
   expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
 })
 
+it('garde le déverrouillage compact à côté de la fermeture et donne au motif un champ dédié', async () => {
+  const protection = {
+    etat: 'verrouillee', niveau: 'vert', bloque: true,
+    peutVerrouiller: false, peutDeverrouiller: true, verrousPeriode: [],
+  }
+  await monter({ protection, onToggleProtection: vi.fn(async () => ({ ok: true })) })
+
+  const actions = node.querySelector('.sk-date-head-actions')
+  const deverrouiller = node.querySelector('.sk-date-protection-toggle')
+  const fermer = node.querySelector('.sk-modal-head .sk-back-btn')
+  expect(actions.classList.contains('is-unlock')).toBe(true)
+  expect(deverrouiller.textContent.trim()).toBe('')
+  expect(deverrouiller.getAttribute('aria-label')).toBe('Déverrouiller la protection de paie')
+  expect(actions.querySelector('.sk-date-unlock-tooltip')?.getAttribute('data-tooltip')).toBe('Déverrouiller')
+  expect(fermer).not.toBeNull()
+
+  const motif = node.querySelector('#motif-deverrouillage')
+  expect(motif.classList.contains('sk-date-unlock-reason__input')).toBe(true)
+  expect(motif.getAttribute('placeholder')).toContain('correction d’une erreur de saisie')
+  expect(motif.closest('label')?.classList.contains('sk-date-unlock-reason')).toBe(true)
+})
+
 it('enregistre un titre propre à une case sans créer ni réviser une exception horaire', async () => {
   await monter({ titreInitial: 'Garde', statutTitre: 'pret' })
   const champ = node.querySelector('#exception-titre-carte')
