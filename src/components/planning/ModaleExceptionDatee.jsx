@@ -157,6 +157,9 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
   const verrouPaieActif = ['verrouillee', 'historique_a_verifier', 'indisponible'].includes(etatProtection)
   const modifiable = Boolean(jourActuel && protectionDisponible && !verrouPaieActif && droit?.autorise === true)
   const modifierMetaAutorise = ['libre', 'confirmee'].includes(etatProtection)
+  // Une couleur ne change pas l’horaire ni la paie : elle peut rester modifiable
+  // avec un état de protection connu, sans ouvrir les autres données protégées.
+  const modifierCouleurAutorise = protectionDisponible && typeof onEnregistrerCouleur === 'function'
   const protectionPresentation = presenterProtectionPlanning(protection)
   const protectionActionDesactivee = saving || !protectionDisponible || !onToggleProtection ||
     (['libre', 'confirmee'].includes(etatProtection) && protection?.peutVerrouiller !== true) ||
@@ -219,10 +222,10 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     (!couleurModifiee || formulaireModifie) && (!titreModifie || formulaireModifie)
   const peutEnregistrerException = exceptionAEnregistrer && etat.statut === 'pret' && modifiable &&
     ['travail', 'repos', 'entreprise'].includes(form?.etat)
-  const peutEnregistrerCouleurSeule = couleurModifiee && !formulaireModifie && modifierMetaAutorise && typeof onEnregistrerCouleur === 'function'
+  const peutEnregistrerCouleurSeule = couleurModifiee && !formulaireModifie && modifierCouleurAutorise
   const peutEnregistrerTitre = titreModifie && modifierMetaAutorise && typeof onEnregistrerTitre === 'function'
-  const metadataProtegee = !modifierMetaAutorise && (couleurModifiee || titreModifie)
-  const peutEnregistrer = !metadataProtegee && (!couleurModifiee || typeof onEnregistrerCouleur === 'function') &&
+  const metadataProtegee = (couleurModifiee && !protectionDisponible) || (titreModifie && !modifierMetaAutorise)
+  const peutEnregistrer = !metadataProtegee && (!couleurModifiee || modifierCouleurAutorise) &&
     (peutEnregistrerException || peutEnregistrerCouleurSeule || peutEnregistrerTitre)
   const changerDePortee = async destination => {
     if (verrou.current || saving || etat.statut !== 'pret' || !form || !modifiable || !modifierMetaAutorise) return
@@ -276,8 +279,12 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     const ecrireException = Boolean(form) &&
       (!couleurAEnregistrer || Boolean(formulaireAChange)) && (!titreAEnregistrer || Boolean(formulaireAChange))
     if (!ecrireException && !couleurAEnregistrer && !titreAEnregistrer) return
-    if ((couleurAEnregistrer || titreAEnregistrer) && !modifierMetaAutorise) {
-      setErreurProtection('Les titres et couleurs ne peuvent pas être modifiés pendant une protection de paie.')
+    if (couleurAEnregistrer && !protectionDisponible) {
+      setErreurProtection('La couleur ne peut pas être modifiée tant que l’état de protection de cette date n’a pas pu être vérifié.')
+      return
+    }
+    if (titreAEnregistrer && !modifierMetaAutorise) {
+      setErreurProtection('Le titre ne peut pas être modifié pendant une protection de paie.')
       return
     }
     if (couleurAEnregistrer && typeof onEnregistrerCouleur !== 'function') return
@@ -547,13 +554,13 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           <label className="sk-field-label" id="exception-couleur-titre"><Palette size={13} /> Couleur de cette case</label>
           <p className="sk-modal-note">Cette teinte s’applique à la case du {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} seulement. La choisir seule ne crée ni ne modifie l’exception horaire.</p>
           <div className="sk-color-swatches" role="group" aria-labelledby="exception-couleur-titre">
-            {palette.map(c => <button key={c.id} type="button" className={`sk-color-swatch ${couleurCase === c.value ? 'active' : ''}`} style={{ '--pastille': c.value }} title={c.label} aria-label={`Choisir ${c.label} pour cette date`} aria-pressed={couleurCase === c.value} disabled={saving || !modifierMetaAutorise} onClick={() => changerCouleur(c.value)} />)}
-            <input type="color" className="sk-color-input" value={couleurCase || couleurHabituelle || palette[0].value} aria-label="Choisir une autre couleur pour cette date" title="Couleur libre pour cette date" disabled={saving || !modifierMetaAutorise} onChange={e => changerCouleur(e.target.value)} />
+            {palette.map(c => <button key={c.id} type="button" className={`sk-color-swatch ${couleurCase === c.value ? 'active' : ''}`} style={{ '--pastille': c.value }} title={c.label} aria-label={`Choisir ${c.label} pour cette date`} aria-pressed={couleurCase === c.value} disabled={saving || !modifierCouleurAutorise} onClick={() => changerCouleur(c.value)} />)}
+            <input type="color" className="sk-color-input" value={couleurCase || couleurHabituelle || palette[0].value} aria-label="Choisir une autre couleur pour cette date" title="Couleur libre pour cette date" disabled={saving || !modifierCouleurAutorise} onChange={e => changerCouleur(e.target.value)} />
           </div>
           <p className="sk-modal-note">{couleurCase
             ? `Couleur choisie pour cette date : ${palette.find(c => c.value.toLowerCase() === couleurCase.toLowerCase())?.label || couleurCase}.`
             : `Couleur habituelle reprise${couleurHabituelle ? ` : ${palette.find(c => c.value.toLowerCase() === couleurHabituelle.toLowerCase())?.label || couleurHabituelle}` : ' (aucune teinte personnalisée)'}.`}</p>
-          <button type="button" className="sk-btn-secondary" disabled={!couleurCase || saving} onClick={() => changerCouleur(null)}>Reprendre la couleur habituelle</button>
+          <button type="button" className="sk-btn-secondary" disabled={!couleurCase || saving || !modifierCouleurAutorise} onClick={() => changerCouleur(null)}>Reprendre la couleur habituelle</button>
         </section>}
         {etat.statut === 'chargement' && <p role="status">Lecture de l’exception…</p>}
         {etat.message && <p role="alert">{etat.message}</p>}

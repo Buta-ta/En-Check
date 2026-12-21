@@ -470,6 +470,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     readStorage(GROUPS_ORDER_STORAGE_KEY, [])
   );
   const [selectedEntreprise, setSelectedEntreprise] = useState("all");
+  const ancienneEntrepriseChargee = useRef(selectedEntreprise);
   const [calendarDate, setCalendarDate] = useState(new Date());
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(null);
 
@@ -1068,13 +1069,17 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     }
   };
 
-  // LA REPRISE DÉPEND DE LA PÉRIODE, PAS DU CURSEUR. C'était `calendarDate` :
-  // choisir un jour du mois déjà chargé, ou poser un modèle sur une case,
-  // repartait pour sept requêtes alors que les bornes demandées étaient
-  // identiques. Passer à la semaine d'à côté change `cle` (l'union semaine/mois
-  // se déplace) et reprend bien ; cliquer dans le mois ne la change plus.
+  // Les déplacements dans la fenêtre déjà lue restent locaux : changer de jour,
+  // de vue ou de filtre ne relance aucune requête. Quand la fenêtre de dates
+  // change, ses absences, pointages et jours fériés doivent être relus, mais en
+  // arrière-plan pour garder la grille visible. Un changement d'entreprise
+  // modifie aussi les personnes, leurs horaires et leurs droits : cette lecture
+  // complète reste au premier plan. Si les deux changent ensemble, le périmètre
+  // d'entreprise prime.
   useEffect(() => {
-    if (admin) loadData(admin);
+    const entrepriseChangee = ancienneEntrepriseChargee.current !== selectedEntreprise;
+    ancienneEntrepriseChargee.current = selectedEntreprise;
+    if (admin) loadData(admin, { enFond: !entrepriseChangee });
   }, [selectedEntreprise, fenetreAffichee.cle]);
 
   // En recette la première lecture attend que l'identité figure dans la clé.

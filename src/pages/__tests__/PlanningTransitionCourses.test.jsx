@@ -139,6 +139,46 @@ it('ne montre ni le bandeau ni la modale de démonstration de la semaine personn
   expect(node.querySelector('.sem-formulaire')).toBeNull()
 })
 
+it('garde la navigation dans la fenêtre locale et lit une nouvelle période en arrière-plan', async () => {
+  preparerPlanning()
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire'
+    ? reponseExceptions(params, null)
+    : { data: [], error: null })
+  await act(async () => root.render(<MemoryRouter><Planning /></MemoryRouter>))
+  await vider()
+  await act(async () => node.querySelector('[data-testid="sk-period-label"]').click())
+  await act(async () => {
+    const champ = node.querySelector('[data-testid="choix-periode-date"]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(champ, '2026-03-15')
+    champ.dispatchEvent(new Event('input', { bubbles: true }))
+    champ.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await vider()
+  expect(node.querySelector('.sk-workspace')).not.toBeNull()
+  const lecturesInitiales = donnees.appels
+
+  await act(async () => node.querySelector('[aria-label="Période suivante"]').click())
+  await vider()
+  expect(donnees.appels).toBe(lecturesInitiales)
+
+  await act(async () => [...node.querySelectorAll('[role="tab"]')].find(b => b.textContent.includes('Mois')).click())
+  const nouvelleLecture = attente()
+  donnees.entreprises.push(nouvelleLecture.promise)
+  await act(async () => node.querySelector('[aria-label="Période suivante"]').click())
+
+  expect(node.querySelector('.sk-workspace')).not.toBeNull()
+  expect(node.querySelector('[data-reprise="oui"]')).not.toBeNull()
+  expect(node.textContent).not.toContain('Passer le chargement')
+  expect(donnees.appels).toBe(lecturesInitiales + 1)
+
+  await act(async () => nouvelleLecture.resolve({
+    data: [{ id: 'ent-1', name: 'Entreprise fixture', is_active: true, module_planning: true, timezone: 'UTC' }],
+    error: null,
+  }))
+  await vider()
+  expect(node.querySelector('.sk-workspace')).not.toBeNull()
+})
+
 
 // Régression en mode de production : le vrai écran et le vrai lecteur strict,
 // seules les entrées/sorties réseau sont simulées. Aucun enregistrement.
@@ -547,8 +587,9 @@ it('ouvre les règles directement depuis le bandeau et lit la configuration de l
   expect(modaleGestion()).toBeNull()
   const dialog = node.querySelector('[role="dialog"][aria-labelledby="regles-planning-titre"]')
   expect(dialog).not.toBeNull()
-  expect(dialog.textContent).toContain('Protections serveur confirmées.')
-  expect(dialog.textContent).toContain('Délai actuellement actif : 30 jours.')
+  expect(dialog.textContent).toContain('Règles vérifiées.')
+  expect(dialog.textContent).toContain('Délai actif : 30 jours.')
+  expect(dialog.textContent).not.toMatch(/serveur|révision/i)
   expect(supabase.rpc).toHaveBeenCalledWith('encheck_planning_regles_v1_lire', { p_enterprise: 'ent-1' })
   expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_planning_regles_v1_enregistrer')).toBe(false)
 })

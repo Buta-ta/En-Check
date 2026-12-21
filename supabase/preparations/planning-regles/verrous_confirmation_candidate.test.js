@@ -8,6 +8,7 @@ const migrations = [
   'supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql',
   'supabase/migrations/20261219172452_planning_protections_cases_horaires.sql',
   'supabase/migrations/20261219221725_planning_paie_verrous_confirmation.sql',
+  'supabase/migrations/20261222000001_planning_couleurs_cases_protegees.sql',
 ]
 const ENT = '10000000-0000-4000-8000-000000000001'
 const ADMIN = '20000000-0000-4000-8000-000000000001'
@@ -118,7 +119,8 @@ beforeAll(async () => {
       id uuid primary key default gen_random_uuid(), employee_id uuid, schedule_id uuid,
       is_active boolean default true, use_custom_hours boolean,
       custom_start_time time, custom_end_time time, custom_has_break boolean,
-      custom_break_start time, custom_break_end time, custom_work_days integer[]
+      custom_break_start time, custom_break_end time, custom_work_days integer[],
+      custom_color text, custom_day_colors jsonb, updated_at timestamptz
     );
     create table public.encheck_planning_titres_cartes(
       enterprise_id uuid, employee_id uuid, date_travail date, titre text,
@@ -379,6 +381,47 @@ describe('protections Planning/Paie — migration candidate, fixtures PGlite uni
     expect((await commeProprietaire(() => db.query(
       'select count(*)::int n from public.encheck_planning_confirmations',
     ))).rows[0].n).toBe(0)
+  })
+
+  it('permet une couleur seule sous verrou paie sans débloquer les horaires ni invalider une confirmation', async () => {
+    const periodeConfirmee = await dates(30, 2)
+    await db.query(
+      'insert into public.employee_schedules(employee_id,schedule_id,is_active) values($1,$2,true)',
+      [EMP, SCHEDULE],
+    )
+    await db.query(
+      'select public.encheck_planning_confirmer_v1($1,$2,$3::date,$4::date)',
+      [ENT, EMP, periodeConfirmee.debut, periodeConfirmee.fin],
+    )
+
+    const periodeVerrouillee = await dates(40, 2)
+    await db.query(
+      'select public.encheck_planning_paie_verrouiller_v1($1,$2,$3::date,$4::date,true,$5)',
+      [ENT, EMP, periodeVerrouillee.debut, periodeVerrouillee.fin, 'Clôture de la période'],
+    )
+
+    await db.query(
+      `update public.employee_schedules
+       set custom_day_colors=$1::jsonb, updated_at=now()
+       where employee_id=$2`,
+      [JSON.stringify({ [periodeVerrouillee.debut]: '#D97706' }), EMP],
+    )
+    expect((await commeProprietaire(() => db.query(
+      'select custom_day_colors from public.employee_schedules where employee_id=$1', [EMP],
+    ))).rows[0].custom_day_colors).toEqual({ [periodeVerrouillee.debut]: '#D97706' })
+    expect((await commeProprietaire(() => db.query(
+      'select count(*)::int n from public.encheck_planning_confirmations where employee_id=$1', [EMP],
+    ))).rows[0].n).toBe(1)
+
+    await attendEchec(() => db.query(
+      'update public.employee_schedules set use_custom_hours=true where employee_id=$1', [EMP],
+    ), '55000')
+    await attendEchec(() => db.query(
+      "update public.employee_schedules set custom_color='#123456' where employee_id=$1", [EMP],
+    ), '55000')
+    expect((await commeProprietaire(() => db.query(
+      'select count(*)::int n from public.encheck_planning_confirmations where employee_id=$1', [EMP],
+    ))).rows[0].n).toBe(1)
   })
 
   it('exige une confirmation serveur, refuse les verrous partiels et consomme le verrou exact', async () => {
