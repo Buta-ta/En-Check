@@ -1856,7 +1856,19 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       if (!jourDate) return avecFerie({ name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true });
       if (jourDate.statut === 'present') {
         if (jourDate.etat === 'retire') retraitDatee = true;
-        if (jourDate.etat === 'indefini') return avecFerie({ name: 'Horaire non défini pour cette date', start_time: '—', end_time: 'À définir', has_break: false, variant: 'standard', isScheduleUnavailable: true, isSharedException: true });
+        if (jourDate.etat === 'indefini') {
+          // Seul un état entreprise explicitement résolu est une donnée exploitable.
+          // Une source absente/inattendue reste indisponible par sécurité.
+          if (jourDate.source !== 'entreprise') {
+            return avecFerie({ name: 'Planning indisponible', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isScheduleUnavailable: true });
+          }
+          // L'exception partagée reste protégée du parcours historique de déplacement.
+          return avecFerie({
+            name: 'Horaire non défini pour cette date', start_time: '—', end_time: 'À définir',
+            has_break: false, variant: 'standard', isScheduleUnavailable: false,
+            isScheduleUndefined: true, isSharedException: true,
+          });
+        }
         if (jourDate.etat === 'repos') return avecFerie({ isRest: true, isSharedException: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionDatee: true });
         if (jourDate.etat === 'travail') {
           const debut = jourDate.debut, fin = jourDate.fin
@@ -3172,6 +3184,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           !shift.isAbsence &&
           !shift.isHoliday &&
           !shift.isScheduleUnavailable &&
+          !shift.isScheduleUndefined &&
           !shift.isTransitionIndisponible
         ) {
           headcount += 1;
@@ -3533,6 +3546,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         source: currentShift.source,
         isRest: currentShift.isRest === true,
         isSharedException: currentShift.isSharedException === true,
+        isScheduleUndefined: currentShift.isScheduleUndefined === true,
         start_time: currentShift.start_time,
         end_time: currentShift.end_time,
         has_break: currentShift.has_break === true,
@@ -4186,10 +4200,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           etat,
         });
       }
-      const postesPlanifies = rangs.filter(({ shift }) => shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave && !shift.isPauseOnly && !shift.isScheduleUnavailable && !shift.isTransitionIndisponible).length;
+      const postesPlanifies = rangs.filter(({ shift }) => shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave && !shift.isPauseOnly && !shift.isScheduleUnavailable && !shift.isScheduleUndefined && !shift.isTransitionIndisponible).length;
       const minutesPlanifiees = rangs.reduce((somme, rang) => {
         const shift = rang.shift;
-        return somme + (shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave && !shift.isPauseOnly && !shift.isScheduleUnavailable && !shift.isTransitionIndisponible ? rang.minutes : 0);
+        return somme + (shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave && !shift.isPauseOnly && !shift.isScheduleUnavailable && !shift.isScheduleUndefined && !shift.isTransitionIndisponible ? rang.minutes : 0);
       }, 0);
       carte.set(cellule.date, {
         rangs,

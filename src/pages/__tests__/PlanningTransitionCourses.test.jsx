@@ -239,6 +239,48 @@ it('ouvre directement l’éditeur de date avec les heures réellement appliqué
   expect(carteOrdinaire().style.getPropertyValue('--shift-teinte')).toBe('#7C3AED')
 })
 
+it('permet d’ouvrir une exception Suivre l’entreprise quand la lecture confirme un horaire indéfini', async () => {
+  preparerPlanning()
+  const toastErreur = vi.spyOn(toast, 'error')
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(params, { etat: 'entreprise', horaire: null })
+    if (nom === 'encheck_semaine_entreprise_version_lire') return { data: { revision_historique: '1', version: null }, error: null }
+    if (nom === 'encheck_planning_exception_historique_lire') return { data: { complet: true, du: params.p_du, au: params.p_au, historique: [] }, error: null }
+    return { data: [], error: null }
+  })
+
+  await monterPlanning()
+  expect(carteOrdinaire().textContent).toContain('À définir')
+  expect(carteOrdinaire().textContent).not.toContain('Planning indisponible')
+  expect([...node.querySelectorAll('.sk-bottom-jour-chiffre')].every(el => Number.parseInt(el.textContent, 10) === 0)).toBe(true)
+  await act(async () => carteOrdinaire().click())
+  await vider()
+
+  const editeur = modaleExceptionDatee()
+  expect(editeur).not.toBeNull()
+  expect(editeur.querySelector('#exception-etat').value).toBe('entreprise')
+  expect(editeur.textContent).toContain('Suivre l’entreprise · aucun horaire défini pour cette date')
+  expect(toastErreur).not.toHaveBeenCalledWith(expect.stringContaining('n’a pas pu être vérifié'))
+})
+
+it('continue de bloquer l’édition si la lecture de la version entreprise échoue', async () => {
+  preparerPlanning()
+  const toastErreur = vi.spyOn(toast, 'error')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(params, { etat: 'entreprise', horaire: null })
+    if (nom === 'encheck_semaine_entreprise_version_lire') return { data: null, error: { code: '42501' } }
+    return { data: [], error: null }
+  })
+
+  await monterPlanning()
+  expect(carteOrdinaire().textContent).toContain('Planning indisponible')
+  expect(carteOrdinaire().textContent).toContain('À vérifier')
+  await act(async () => carteOrdinaire().click())
+  expect(modaleExceptionDatee()).toBeNull()
+  expect(toastErreur).toHaveBeenCalledWith(expect.stringContaining('n’a pas pu être vérifié'))
+})
+
 it('affiche les heures du modèle partagé réellement appliquées sans éditer le modèle lui-même', async () => {
   preparerPlanning()
   donnees.employeeSchedules = [{

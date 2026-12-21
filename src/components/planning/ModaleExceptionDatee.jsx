@@ -448,6 +448,8 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     ? `Horaire repris du modèle « ${horaireApplique.name || 'Modèle entreprise'} »`
     : horaireApplique?.source === 'default'
       ? `Horaire repris du planning général${horaireApplique.name ? ` « ${horaireApplique.name} »` : ''}`
+    : horaireApplique?.isScheduleUndefined
+      ? 'Suivre l’entreprise · aucun horaire défini pour cette date'
     : horaireApplique?.isSharedException
       ? 'Exception datée actuellement appliquée'
       : horaireApplique?.source === 'custom'
