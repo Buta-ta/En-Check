@@ -64,7 +64,13 @@ export default function SidebarUnique({
            elle, savait quelle entreprise était ouverte : deux sources, deux
            réponses, et le client voit la mauvaise.
       Le repli disparaîtra quand toutes les pages écriront le contexte. */
-  const activeDuContexte = entreprises.find((e) => e && e.id === entrepriseId) || null
+  // Le dashboard transmet normalement la liste chargée depuis la base. En
+  // superadmin, la session contient aussi les entreprises autorisées : ce repli
+  // évite de perdre le sélecteur lors d’un rendu où la prop est vide.
+  const entreprisesDisponibles = entreprises.length > 0
+    ? entreprises
+    : (admin?.role === 'super_admin' && Array.isArray(admin?.entreprises) ? admin.entreprises : [])
+  const activeDuContexte = entreprisesDisponibles.find((e) => e && e.id === entrepriseId) || null
   /*  Si la PAGE change de choix (son propre sélecteur, la barre du haut), le
       contexte reste sur l'ancien et gagnerait toujours : on le réaligne. Le
       contexte est la mémoire ; il ne doit pas être une opinion figée. */
@@ -175,14 +181,11 @@ export default function SidebarUnique({
         {/* ═══ LA BANDE D'ENTREPRISE — le dos du registre ═══
             Son nom s'écrit à la verticale. Un clic fait SORTIR la liste du
             cadre, et la navigation reste fermée. */}
-        <span className="sb-rail-logo sb-rail-logo--search">
-          <EnCheckSearchTrigger size={26} plaque />
-        </span>
-        {entreprises.length > 0 && (
+        {entreprisesDisponibles.length > 0 && (
           <SelecteurEntreprise
-            entreprises={entreprises}
+            entreprises={entreprisesDisponibles}
             active={entrepriseActiveDuContexte}
-            multi={entreprises.length > 1 || !entrepriseActiveDuContexte}
+            multi={entreprisesDisponibles.length > 1 || !entrepriseActiveDuContexte}
             vueConsolidee={vueConsolidee}
             surChoix={(entreprise) => {
               /*  09/12 — PR #511 a fait du contexte la source de vérité, mais a

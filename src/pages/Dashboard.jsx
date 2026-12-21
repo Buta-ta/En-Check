@@ -200,7 +200,7 @@ export default function Dashboard() {
       if (isSuperAdmin) {
         const { data: entreprisesData, error: entErr } = await supabase
           .from('enterprises')
-          .select('*, employees(count)')
+          .select('*, employees!employees_enterprise_id_fkey(count)')
           .eq('is_active', true)
           .order('name')
         if (entErr) throw entErr
@@ -256,11 +256,14 @@ export default function Dashboard() {
             .from('enterprises').select('*').eq('id', enterpriseId).single()
           if (entErr) throw entErr
 
+          // Une entreprise reste affichée dans la barre pour les admins et
+          // responsables rattachés à un seul établissement.
+          setEntreprises(entrepriseData ? [entrepriseData] : [])
           if (entrepriseData) {
             setAdmin(prev => ({
               ...prev,
               enterprise_name: entrepriseData.name,
-              selectedEnterprise: { ...prev?.selectedEnterprise, name: entrepriseData.name },
+              selectedEnterprise: entrepriseData,
             }))
             setModulePlanning(entrepriseData.module_planning || false)
             setModuleRetards(entrepriseData.module_retards || false)
@@ -352,7 +355,7 @@ export default function Dashboard() {
       supabase.from('attendances').select(`id, employee_id, enterprise_id, check_time, check_type, is_auto_closed, employees (id, first_name, last_name, matricule, photo_url), pointages_photos (id, photo_url)`).eq('enterprise_id', enterpriseId).gte('check_time', startOfDay).lte('check_time', endOfDay).order('check_time', { ascending: false }).limit(16),
       supabase.from('attendances').select(`id, pointages_photos(id)`).eq('enterprise_id', enterpriseId).gte('check_time', startOfDay).lte('check_time', endOfDay),
       supabase.from('attendances').select(`id, employee_id, enterprise_id, check_time, check_type`).eq('enterprise_id', enterpriseId).eq('check_type', 'in').gte('check_time', startOfDay).lte('check_time', endOfDay).order('check_time', { ascending: true }),
-      supabase.from('enterprises').select('id, name, logo_url, employees(count)').eq('is_active', true).order('name'),
+      supabase.from('enterprises').select('id, name, logo_url, employees!employees_enterprise_id_fkey(count)').eq('is_active', true).order('name'),
       supabase.from('attendances').select('id, employee_id, enterprise_id').gte('check_time', startOfDay).lte('check_time', endOfDay).limit(5000),
       supabase.from('employee_schedules').select('*, work_schedules(*)').eq('is_active', true),
       supabase.from('work_schedules').select('*').eq('enterprise_id', enterpriseId).eq('is_default', true).eq('is_active', true),
@@ -1033,7 +1036,28 @@ export default function Dashboard() {
     navigate('/login')
   }
 
-  const handleEnterpriseSwitch = () => window.location.reload()
+  const handleEnterpriseSwitch = (entreprise) => {
+    if (!admin) return
+    const entrepriseChoisie = entreprise || null
+    const adminMisAJour = {
+      ...admin,
+      selectedEnterprise: entrepriseChoisie,
+      enterprise_id: entrepriseChoisie?.id || null,
+      isMultiEntreprise: entreprises.length > 1,
+    }
+    localStorage.setItem('admin', JSON.stringify(adminMisAJour))
+    if (admin.id) {
+      const cleEntreprise = `last_enterprise_id_${admin.id}`
+      if (entrepriseChoisie?.id) {
+        localStorage.setItem(cleEntreprise, entrepriseChoisie.id)
+        localStorage.setItem('last_enterprise_id', entrepriseChoisie.id)
+      } else {
+        localStorage.removeItem(cleEntreprise)
+        localStorage.removeItem('last_enterprise_id')
+      }
+    }
+    window.location.reload()
+  }
 
   const isSuperAdmin = admin?.role === 'super_admin'
   const isMultiEntreprise = admin?.isMultiEntreprise || (admin?.entreprises?.length > 1)
