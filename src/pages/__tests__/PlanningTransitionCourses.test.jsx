@@ -369,6 +369,32 @@ it('colore une case sans masquer son horaire ni repeindre les autres dates', asy
   expect(supabase.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
 })
 
+it('affiche sur un repos daté la couleur que la fenêtre vient de confirmer', async () => {
+  preparerPlanning()
+  const aujourdhui = new Date()
+  const lundi = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate())
+  lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7))
+  const dateVisee = `${lundi.getFullYear()}-${String(lundi.getMonth() + 1).padStart(2, '0')}-${String(lundi.getDate()).padStart(2, '0')}`
+  supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire'
+    ? reponseExceptions(params, { etat: 'repos' })
+    : { data: [], error: null })
+
+  await monterPlanning()
+  expect(carteOrdinaire().textContent).toContain('Jour de repos daté')
+  await act(async () => carteOrdinaire().click())
+  await vider()
+  const modaleDate = modaleExceptionDatee()
+  expect(modaleDate).not.toBeNull()
+  await act(async () => modaleDate.querySelector('[aria-label="Choisir Ambre pour cette date"]').click())
+  await act(async () => [...modaleDate.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer la couleur de cette date')).click())
+  await vider()
+
+  expect(carteOrdinaire().textContent).toContain('Jour de repos daté')
+  expect(carteOrdinaire().style.getPropertyValue('--shift-teinte')).toBe('#D97706')
+  expect(donnees.employeeScheduleUpdates[0]).toMatchObject({ custom_day_colors: { [dateVisee]: '#D97706' } })
+  expect(supabase.rpc.mock.calls.some(c => c[0] === 'encheck_horaire_exception_datee_enregistrer')).toBe(false)
+})
+
 it('distingue l’exception d’une seule date de la sauvegarde récurrente', async () => {
   preparerPlanning()
   supabase.rpc.mockImplementation(async (nom, params) => {

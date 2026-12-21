@@ -1870,11 +1870,15 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           // L'exception partagée reste protégée du parcours historique de déplacement.
           return avecFerie({
             name: 'Horaire non défini pour cette date', start_time: '—', end_time: 'À définir',
-            has_break: false, variant: 'standard', isScheduleUnavailable: false,
+            has_break: false, variant: 'standard', color: teinte, isScheduleUnavailable: false,
             isScheduleUndefined: true, isSharedException: true,
           });
         }
-        if (jourDate.etat === 'repos') return avecFerie({ isRest: true, isSharedException: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionDatee: true });
+        if (jourDate.etat === 'repos') return avecFerie({
+          isRest: true, isSharedException: true, name: 'Repos', label: 'Repos',
+          subtitle: 'Jour de repos daté', start_time: 'Repos', end_time: 'Repos',
+          has_break: false, variant: 'conge', color: teinte, versionDatee: true,
+        });
         if (jourDate.etat === 'travail') {
           const debut = jourDate.debut, fin = jourDate.fin
           const nuit = debut >= '19:00' || fin <= '07:00'
@@ -1912,7 +1916,9 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           end_time: override.reason || "Repos",
           has_break: false,
           variant: override.variant || "conge",
-          color: override.color,
+          // `teinte` conserve le choix de cette case en base (ou celui de la
+          // ligne si elle n'a pas de choix propre), même sur un repos local.
+          color: teinte,
           kind: override.kind || "rest",
         });
       }
@@ -1959,7 +1965,11 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     if (nouvelleSource) {
       const resultat = horaireCelluleTransition({ employee: emp, affectation: es, modeles: plannings, date: dateStr, teinte }, lectureDate);
       if (resultat.etat === 'horaire') return avecFerie(resultat.shift);
-      if (resultat.etat === 'repos') return avecFerie({ isRest: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos', start_time: 'Repos', end_time: 'Repos', has_break: false, variant: 'conge', versionne: true });
+      if (resultat.etat === 'repos') return avecFerie({
+        isRest: true, name: 'Repos', label: 'Repos', subtitle: 'Jour de repos',
+        start_time: 'Repos', end_time: 'Repos', has_break: false,
+        variant: 'conge', color: teinte, versionne: true,
+      });
       return avecFerie({ name: 'Planning inconnu', start_time: '—', end_time: 'À vérifier', has_break: false, variant: 'standard', isTransitionIndisponible: true });
     }
     // L’horaire et le férié sont deux informations séparées : l’une n’empêche
