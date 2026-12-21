@@ -1873,7 +1873,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             break_start: jourDate.pause ? jourDate.pause_debut : null,
             break_end: jourDate.pause ? jourDate.pause_fin : null,
             variant: nuit ? 'nuit' : debut >= '13:00' ? 'garde' : 'standard',
-            name: jourDate.source === 'entreprise' ? 'Version entreprise' : 'Exception datée',
+            name: jourDate.source === 'entreprise' ? 'Version entreprise' : 'Horaire',
             source: jourDate.source, color: teinte, versionDatee: true, isSharedException: true,
           });
         }

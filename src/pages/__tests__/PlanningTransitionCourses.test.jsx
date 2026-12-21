@@ -481,7 +481,7 @@ it('ouvre la vraie exception dans une fenêtre limitée à cette date, sans écr
   const exception = { etat: 'travail', horaire: { debut: '11:00', fin: '17:00', pause: false } }
   supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params, exception) : { data: [], error: null })
   await monterPlanning()
-  expect(carteOrdinaire().textContent).toContain('Exception datée')
+  expect(carteOrdinaire().textContent).toContain('Horaire')
   await act(async () => carteOrdinaire().click())
   await vider()
   expect(modaleExceptionDatee()).not.toBeNull()
@@ -888,6 +888,8 @@ it('préremplit une case vide avec un modèle via l’exception datée puis perm
   })
   expect(donnees.employeeScheduleUpserts).toHaveLength(0)
   const carteEnregistree = celluleCible.querySelector('.sk-shift-card')
+  expect(carteEnregistree?.textContent).toContain('Horaire')
+  expect(carteEnregistree?.textContent).not.toContain('Exception datée')
   expect(carteEnregistree?.textContent).toContain('18:00')
 
   await act(async () => carteEnregistree.click())
