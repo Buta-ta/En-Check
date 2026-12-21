@@ -138,6 +138,18 @@ it('rouvre une date retirée sans la préremplir en repos et permet un choix exp
   expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).toHaveBeenCalledOnce()
 })
 
+it('préremplit un modèle choisi quand une ancienne exception a été retirée', async () => {
+  const original = client.rpc.getMockImplementation()
+  client.rpc.mockImplementation((nom, p) => nom === 'encheck_horaire_exception_datee_lire'
+    ? Promise.resolve(reponse(p, { etat: 'retire', horaire: null }, 3))
+    : original(nom, p))
+  const initial = { etat: 'travail', debut: '20:00', fin: '06:00', pause: true, pause_debut: '01:00', pause_fin: '01:30' }
+  await monter({ initial })
+  expect(node.querySelector('#exception-etat').value).toBe('travail')
+  expect([...node.querySelectorAll('input[type="time"]')].map(input => input.value)).toEqual(['20:00', '06:00', '01:00', '01:30'])
+  expect(node.textContent).toContain('Aucun créneau n’est prévu à cette date')
+})
+
 it('conserve motif et confirmation pour une correction dans une période de bulletin', async () => {
   const original = client.rpc.getMockImplementation()
   client.rpc.mockImplementation((nom, p) => nom === 'encheck_horaire_exception_datee_lire'

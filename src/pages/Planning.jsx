@@ -184,6 +184,45 @@ const MODEL_KINDS = [
   { id: "leave", label: "Congé / Absence" },
 ];
 
+const heureModeleVersFormulaireDate = (valeur) => {
+  const heure = typeof valeur === "string" ? valeur.slice(0, 5) : "";
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(heure) ? heure : "";
+};
+
+// Un modèle déposé sur UNE date devient une proposition d'exception datée,
+// jamais une modification de la grille récurrente employee_schedules.
+const formulaireDateDepuisModele = (modele, horaireActuel = null) => {
+  if (modele?.kind === "rest") {
+    return { etat: "repos", debut: "", fin: "", pause: false, pause_debut: "", pause_fin: "" };
+  }
+  if (modele?.kind === "break_only") {
+    const debutActuel = heureModeleVersFormulaireDate(horaireActuel?.start_time);
+    const finActuelle = heureModeleVersFormulaireDate(horaireActuel?.end_time);
+    const serviceExistant = Boolean(
+      horaireActuel && !horaireActuel.isRest && !horaireActuel.isLeave &&
+      !horaireActuel.isAbsence && !horaireActuel.isPauseOnly && debutActuel && finActuelle
+    );
+    return {
+      etat: "travail",
+      debut: serviceExistant ? debutActuel : "",
+      fin: serviceExistant ? finActuelle : "",
+      pause: true,
+      pause_debut: heureModeleVersFormulaireDate(modele.break_start),
+      pause_fin: heureModeleVersFormulaireDate(modele.break_end),
+    };
+  }
+  if (!["shift", "work_schedule"].includes(modele?.kind)) return null;
+  const pause = modele.has_break === true;
+  return {
+    etat: "travail",
+    debut: heureModeleVersFormulaireDate(modele.start_time),
+    fin: heureModeleVersFormulaireDate(modele.end_time),
+    pause,
+    pause_debut: pause ? heureModeleVersFormulaireDate(modele.break_start) : "",
+    pause_fin: pause ? heureModeleVersFormulaireDate(modele.break_end) : "",
+  };
+};
+
 // Briques par défaut du Dock En-Check (fidèles à la maquette validée)
 const DEFAULT_DOCK_TEMPLATES = [
   {
@@ -1310,20 +1349,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     return true;
   };
 
-  // Poser un modèle choisi DANS LA FENÊTRE DE LA CASE (08/12) : le même chemin
-  // que la brique glissée — un payload `{ sourceType: "dock", template }` et
-  // `handleDropOnCell`, qui tient déjà le repos, le congé, la pause autonome,
-  // la surcharge d'horaire, le compteur de modifications et le toast. Réécrire
-  // une application ici aurait fait DEUX règles de pose : celle du glisser et
-  // celle du clic, et l'une des deux aurait fini par mentir.
+  // Un modèle choisi dans la fenêtre devient une proposition à confirmer dans
+  // l'éditeur daté. Aucun horaire local ne s'affiche comme enregistré avant la
+  // RPC protégée, et la grille récurrente du salarié n'est jamais écrite ici.
   const poserModeleSurLaCase = (tpl) => {
     if (!caseVide) return;
     const { emp, dayItem } = caseVide;
-    setCaseVide(null);
-    handleDropOnCell({ preventDefault: () => {}, altKey: false }, emp, dayItem, {
-      sourceType: "dock",
-      template: tpl,
-    });
+    if (ouvrirEditeurDateeAvecModele(emp, dayItem, tpl)) setCaseVide(null);
   };
 
   // Application du modèle sélectionné au doigt sur une case du calendrier (Mois)
@@ -1657,64 +1689,18 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
     if (!tpl) return;
 
-    // Affectation réelle au collaborateur ciblé par le focus
+    // En vue Mois, la sélection du collaborateur ne rend pas un modèle
+    // récurrent : la date passe par le même éditeur d'exception protégée que
+    // la case vide de la grille Semaine/Jour.
     if (focusFilter.type === "employee") {
       const targetEmp = filteredEmployees.find((emp) => emp.id === focusFilter.value);
       if (targetEmp) {
-        if (protectionDeCaseBloque(targetEmp.id, dateStr)) {
-          toast.error('Cette date est verrouillée ou sa protection paie ne peut pas être vérifiée. Aucun changement n’a été enregistré.');
-          return;
-        }
         const dayNum = dayNumFromDateStr(dateStr);
-        const caseExistante = resolveCellShift(targetEmp, { dateStr, dayNum })
-        if (caseExistante?.isScheduleUnavailable || caseExistante?.isSharedException) {
-          toast.error('Cette case est protégée par une exception datée ou une lecture incomplète. Utilisez le parcours d’application datée.');
-          return;
-        }
-        if (tpl.kind === "rest" || tpl.kind === "leave") {
-          setDayOverrides((prev) => ({
-            ...prev,
-            [targetEmp.id]: {
-              ...(prev[targetEmp.id] || {}),
-              [dateStr]: {
-                isRest: true,
-                label: tpl.name || (tpl.kind === "leave" ? "Congé" : "Repos"),
-                name: tpl.name || (tpl.kind === "leave" ? "Congé" : "Repos"),
-                subtitle: tpl.kind === "leave" ? "Congé / Absence" : "Repos",
-                reason: tpl.kind === "leave" ? "Congé" : "Repos",
-                variant: "conge",
-                color: tpl.color || "#2D5A43",
-                kind: tpl.kind,
-              },
-            },
-          }));
-          setPendingChangesCount((c) => c + 1);
-          persistEmployeeShiftToSupabase(targetEmp, null, dayNum, true);
-        } else {
-          const newShift = {
-            start_time: tpl.start_time,
-            end_time: tpl.end_time,
-            has_break: tpl.has_break ?? true,
-            break_start: tpl.break_start,
-            break_end: tpl.break_end,
-            variant: tpl.variant || "standard",
-            color: tpl.color,
-            schedule_id: tpl.schedule_id || null,
-            name: tpl.name,
-          };
-          setDayOverrides((prev) => ({
-            ...prev,
-            [targetEmp.id]: {
-              ...(prev[targetEmp.id] || {}),
-              [dateStr]: newShift,
-            },
-          }));
-          setPendingChangesCount((c) => c + 1);
-          persistEmployeeShiftToSupabase(targetEmp, newShift, dayNum, false);
-        }
-        toast.success(
-          `« ${tpl.name || "Modèle"} » affecté à ${targetEmp.first_name} le ${dateStr}`
-        );
+        ouvrirEditeurDateeAvecModele(targetEmp, {
+          dateStr,
+          dayNum,
+          labelHeader: dateStr,
+        }, tpl);
         return;
       }
     }
@@ -2127,6 +2113,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const handleDropOnCell = async (e, targetEmp, targetDay, payloadExplicite = null) => {
     e.preventDefault();
     if (bloquerAncienneEcriture()) return;
+    const payload = payloadExplicite || draggedPayload;
+    if (payload?.sourceType === "dock") {
+      setDropTargetCell(null);
+      setDraggedPayload(null);
+      ouvrirEditeurDateeAvecModele(targetEmp, targetDay, payload.template);
+      return;
+    }
     if (protectionDeCaseBloque(targetEmp.id, targetDay.dateStr)) {
       toast.error('Cette date est verrouillée ou sa protection paie ne peut pas être vérifiée. Aucun changement n’a été enregistré.');
       return;
@@ -2137,7 +2130,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       return;
     }
     const duplicateMode = Boolean(e.altKey || e.ctrlKey || e.metaKey || isAltPressed);
-    const payload = payloadExplicite || draggedPayload;
     setDropTargetCell(null);
     setDraggedPayload(null);
 
@@ -2145,136 +2137,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     if (payload.sourceType === 'cell' && !duplicateMode &&
         protectionDeCaseBloque(payload.fromEmpId, payload.fromDateStr)) {
       toast.error('La case source est verrouillée ou sa protection paie est indisponible ; le déplacement est annulé.');
-      return;
-    }
-
-    // 1. Dépôt depuis le Dock de modèles
-    if (payload.sourceType === "dock") {
-      const tpl = payload.template;
-      if (tpl.kind === "rest" || tpl.kind === "leave") {
-        const estConge = tpl.kind === "leave";
-        setDayOverrides((prev) => ({
-          ...prev,
-          [targetEmp.id]: {
-            ...(prev[targetEmp.id] || {}),
-            [targetDay.dateStr]: {
-              isRest: true,
-              name: tpl.name || (estConge ? "Congé" : "Repos"),
-              label: tpl.name || (estConge ? "Congé" : "Repos"),
-              subtitle: estConge ? "Congé / Absence" : "Repos",
-              reason: estConge ? "Congé" : "Repos",
-              variant: "conge",
-              color: tpl.color || "#2D5A43",
-              kind: tpl.kind,
-            },
-          },
-        }));
-        setPendingChangesCount((c) => c + 1);
-        await persistEmployeeShiftToSupabase(targetEmp, null, targetDay.dayNum, true);
-        toast.success(
-          `« ${tpl.name || (estConge ? "Congé" : "Repos")} » placé sur ${
-            targetDay.labelHeader
-          } (${targetEmp.first_name})`
-        );
-        return;
-      }
-
-      if (tpl.kind === "leave") {
-        setDayOverrides((prev) => ({
-          ...prev,
-          [targetEmp.id]: {
-            ...(prev[targetEmp.id] || {}),
-            [targetDay.dateStr]: {
-              isLeave: true,
-              name: tpl.name || "Congé",
-              label: tpl.name || "Congé",
-              subtitle: "Congé / Absence",
-              start_time: tpl.name || "Congé",
-              end_time: "Congé / Absence",
-              has_break: false,
-              variant: "conge",
-              color: tpl.color,
-            },
-          },
-        }));
-        setPendingChangesCount((c) => c + 1);
-        await persistEmployeeShiftToSupabase(targetEmp, null, targetDay.dayNum, true);
-        toast.success(
-          `« ${tpl.name} » appliqué pour ${targetEmp.first_name} (${targetDay.labelHeader})`
-        );
-        return;
-      }
-
-      if (tpl.kind === "break_only") {
-        const currentShift = resolveCellShift(targetEmp, targetDay);
-        // Sans horaire sur la case : on affiche la pause comme une carte autonome
-        if (!currentShift || currentShift.isHoliday || currentShift.isAbsence || currentShift.isRest) {
-          const standalonePause = {
-            isPauseOnly: true,
-            start_time: tpl.break_start || "12:00",
-            end_time: tpl.break_end || "13:00",
-            has_break: true,
-            break_start: tpl.break_start || "12:00",
-            break_end: tpl.break_end || "13:00",
-            variant: "pause",
-            color: tpl.color || "#0E7490",
-            name: tpl.name || "Pause",
-          };
-          setDayOverrides((prev) => ({
-            ...prev,
-            [targetEmp.id]: {
-              ...(prev[targetEmp.id] || {}),
-              [targetDay.dateStr]: standalonePause,
-            },
-          }));
-          setPendingChangesCount((c) => c + 1);
-          toast.success(
-            `« ${tpl.name || "Pause"} » affiché sur ${targetDay.labelHeader} (${targetEmp.first_name})`
-          );
-          return;
-        }
-        const updatedShift = {
-          ...currentShift,
-          has_break: true,
-          break_start: tpl.break_start || "12:00",
-          break_end: tpl.break_end || "13:00",
-        };
-        setDayOverrides((prev) => ({
-          ...prev,
-          [targetEmp.id]: {
-            ...(prev[targetEmp.id] || {}),
-            [targetDay.dateStr]: updatedShift,
-          },
-        }));
-        setPendingChangesCount((c) => c + 1);
-        await persistEmployeeShiftToSupabase(targetEmp, updatedShift, targetDay.dayNum, false);
-        toast.success(`Pause 12:00–13:00 ajoutée sur ${targetDay.labelHeader}`);
-        return;
-      }
-
-      const newShift = {
-        start_time: tpl.start_time,
-        end_time: tpl.end_time,
-        has_break: tpl.has_break,
-        break_start: tpl.break_start,
-        break_end: tpl.break_end,
-        variant: tpl.variant || "standard",
-        schedule_id: tpl.schedule_id || null,
-        name: tpl.name,
-      };
-
-      setDayOverrides((prev) => ({
-        ...prev,
-        [targetEmp.id]: {
-          ...(prev[targetEmp.id] || {}),
-          [targetDay.dateStr]: newShift,
-        },
-      }));
-      setPendingChangesCount((c) => c + 1);
-      await persistEmployeeShiftToSupabase(targetEmp, newShift, targetDay.dayNum, false);
-      toast.success(
-        `${tpl.name} (${tpl.start_time}–${tpl.end_time}) affecté à ${targetEmp.first_name} (${targetDay.labelHeader})`
-      );
       return;
     }
 
@@ -3537,7 +3399,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       ? { etat: 'travail', debut: shift.start_time.slice(0, 5), fin: shift.end_time.slice(0, 5), pause: shift.has_break === true, pause_debut: shift.has_break ? shift.break_start?.slice(0, 5) || '' : '', pause_fin: shift.has_break ? shift.break_end?.slice(0, 5) || '' : '' }
       : null;
 
-  const ouvrirEditeurDateeDirect = (emp, dayItem, currentShift, exceptionLue) => {
+  const ouvrirEditeurDateeDirect = (emp, dayItem, currentShift, exceptionLue, { initialException = null, modelePropose = null } = {}) => {
     if (!emp.enterprise_id) {
       toast.error('Le collaborateur ne possède pas d’entreprise associée.');
       return;
@@ -3555,7 +3417,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       employe: emp,
       date: dayItem.dateStr,
       fuseau: entreprises.find(entreprise => entreprise.id === emp.enterprise_id)?.timezone,
-      initial: convertirShiftEnFormulaire(currentShift),
+      initial: initialException || convertirShiftEnFormulaire(currentShift),
+      modelePropose,
       horaireApplique: currentShift ? {
         name: currentShift.name,
         source: currentShift.source,
@@ -3599,7 +3462,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     return resultat;
   };
 
-  const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false, origine = null, forceCustomHours = false } = {}) => {
+  const openCellEditorModal = (emp, dayItem = null, currentShift = null, { bypassHub = false, origine = null, forceCustomHours = false, initialException = null, modelePropose = null } = {}) => {
     if (dayItem && !isPlanningModuleEnabled(emp)) {
       toast.error('Cette entreprise ne dispose pas de l’option Planning ; le jour férié reste visible, mais aucun horaire ne peut être planifié ici.');
       return;
@@ -3636,7 +3499,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       return;
     }
     if (dayItem) {
-      ouvrirEditeurDateeDirect(emp, dayItem, currentShift, exceptionLue);
+      ouvrirEditeurDateeDirect(emp, dayItem, currentShift, exceptionLue, { initialException, modelePropose });
       return;
     }
     if (!bypassHub) {
@@ -3719,6 +3582,47 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       });
     }
     setShowEmployeeScheduleModal(true);
+  };
+
+  const ouvrirEditeurDateeAvecModele = (emp, dayItem, modele) => {
+    if (semaineVersionneeInterne) {
+      toast.error('Les modèles ne peuvent pas encore être enregistrés comme exception dans le planning versionné. Aucun horaire n’a été modifié.');
+      return false;
+    }
+    if (!emp?.enterprise_id) {
+      toast.error('Le collaborateur ne possède pas d’entreprise associée.');
+      return false;
+    }
+    if (!isPlanningModuleEnabled(emp)) {
+      toast.error('Cette entreprise ne dispose pas de l’option Planning ; aucun horaire ne peut être affecté ici.');
+      return false;
+    }
+    if (modele?.kind === 'leave') {
+      toast.error('Un congé ou une absence doit être créé dans le parcours Absences ; il ne peut pas être enregistré comme un horaire daté.');
+      return false;
+    }
+
+    const horaireActuel = resolveCellShift(emp, dayItem);
+    const initialException = formulaireDateDepuisModele(modele, horaireActuel);
+    if (!initialException) {
+      toast.error('Ce type de modèle ne peut pas être affecté à une date dans le Planning.');
+      return false;
+    }
+    const modeleNom = modele.name || modele.label || 'Modèle';
+    const heuresIncompletes = initialException.etat === 'travail' &&
+      (!initialException.debut || !initialException.fin ||
+        (initialException.pause && (!initialException.pause_debut || !initialException.pause_fin)));
+    const aide = modele.kind === 'break_only' && heuresIncompletes
+      ? 'Ce modèle ne définit qu’une pause. Renseignez aussi les heures d’arrivée et de départ pour enregistrer un service sur cette date.'
+      : modele.kind === 'rest'
+        ? 'Le repos est proposé pour cette date uniquement.'
+        : 'Les heures sont préremplies pour cette date uniquement ; le planning récurrent reste inchangé.';
+
+    openCellEditorModal(emp, dayItem, horaireActuel, {
+      initialException,
+      modelePropose: { label: modeleNom, aide },
+    });
+    return true;
   };
 
   const jourSemaineDepuisIso = (date) => {
@@ -7473,8 +7377,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                   {caseVide.dayItem.labelHeader}
                 </h2>
                 <span className="sk-modal-sub">
-                  Cette case est vide : posez un modèle, créez celui qui manque,
-                  ou ajustez l&apos;horaire à la main
+                  Cette case est vide : choisissez un modèle à préremplir,
+                  créez celui qui manque ou ajustez l&apos;horaire à la main
                 </span>
               </div>
               <button
@@ -7489,10 +7393,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
             <div className="sk-modal-body">
               <p className="sk-choix-legende">
-                Choisir un modèle · {dockTemplates.length} disponible
-                {dockTemplates.length > 1 ? "s" : ""} — jour, pause, garde de
-                nuit, repos
-                {touchDragPayload ? " (une brique est déjà tenue au doigt : la poser suffit)" : ""}
+                Préremplir avec un modèle · {dockTemplates.length} disponible
+                {dockTemplates.length > 1 ? "s" : ""} — horaires, garde de nuit,
+                repos ; une pause seule nécessite aussi un horaire de travail
+                {touchDragPayload ? " (une brique est déjà tenue au doigt : elle préremplit l’éditeur avant confirmation)" : ""}
               </p>
 
               <div className="sk-choix-modeles" role="group" aria-label="Modèles à poser sur cette case">
@@ -7502,7 +7406,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                     type="button"
                     className="sk-brick sk-brick--choix"
                     style={{ "--brick-color": tpl.color || undefined }}
-                    title={`Poser « ${tpl.label} » sur cette case`}
+                    title={`Préremplir avec « ${tpl.label} » pour cette date`}
                     onClick={() => poserModeleSurLaCase(tpl)}
                   >
                     <span className="sk-brick-title">

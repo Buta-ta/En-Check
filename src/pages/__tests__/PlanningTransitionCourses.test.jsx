@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 
-const donnees = vi.hoisted(() => ({ entreprises: [], plannings: [], attendances: [], employees: [], employeeSchedules: [], employeeScheduleUpdates: [], entreprisesParDefaut: [], rafraichir: null, appels: 0 }))
+const donnees = vi.hoisted(() => ({ entreprises: [], plannings: [], attendances: [], employees: [], employeeSchedules: [], employeeScheduleUpdates: [], employeeScheduleUpserts: [], entreprisesParDefaut: [], rafraichir: null, appels: 0 }))
 vi.mock('../../lib/supabase', () => {
   const client = {
     from(table) {
@@ -15,6 +15,7 @@ vi.mock('../../lib/supabase', () => {
       query.eq = (cle, valeur) => { filtres[cle] = valeur; return query }
       for (const nom of ['in', 'gte', 'lte', 'lt', 'order', 'range', 'is', 'not', 'or', 'abortSignal']) query[nom] = () => query
       query.update = (payload) => { payloadUpdate = payload; donnees.employeeScheduleUpdates.push(payload); return query }
+      query.upsert = (payload) => { if (table === 'employee_schedules') donnees.employeeScheduleUpserts.push(payload); return query }
       query.maybeSingle = async () => {
         const ligne = donnees.employeeSchedules.find(row => row.employee_id === filtres.employee_id && (filtres.is_active === undefined || row.is_active === filtres.is_active))
         if (!ligne) return { data: null, error: null }
@@ -57,10 +58,18 @@ import MotifsAbsenceService from '../../services/motifsAbsenceService'
 let root, node
 const attente = () => { let resolve, reject; const promise = new Promise((r, j) => { resolve = r; reject = j }); return { promise, resolve, reject } }
 async function vider() { await act(async () => { for (let i = 0; i < 35; i++) await Promise.resolve() }) }
+async function changerChamp(element, valeur) {
+  await act(async () => {
+    const prototype = element.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, valeur)
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   localStorage.setItem('admin', JSON.stringify({ id: 'admin-1', role: 'admin', enterprise_id: 'ent-1' }))
-  donnees.entreprises = []; donnees.plannings = []; donnees.attendances = []; donnees.employees = []; donnees.employeeSchedules = []; donnees.employeeScheduleUpdates = []; donnees.entreprisesParDefaut = []; donnees.rafraichir = null; donnees.appels = 0
+  donnees.entreprises = []; donnees.plannings = []; donnees.attendances = []; donnees.employees = []; donnees.employeeSchedules = []; donnees.employeeScheduleUpdates = []; donnees.employeeScheduleUpserts = []; donnees.entreprisesParDefaut = []; donnees.rafraichir = null; donnees.appels = 0
   supabase.rpc.mockReset().mockResolvedValue({ data: [], error: null })
   vi.spyOn(FeatureService, 'loadSchedules').mockResolvedValue([])
   vi.spyOn(HolidayService, 'getHolidaysForRange').mockResolvedValue([])
@@ -213,13 +222,13 @@ async function ouvrirHoraireRecurrent(modal = modaleExceptionDatee()) {
 }
 const lecturesExceptions = () => supabase.rpc.mock.calls.filter(([nom]) => nom === 'encheck_horaire_exception_datee_lire')
 function reponseProtections(params, etat = 'libre') {
-  const verrouillee = etat === 'verrouillee'
+  const niveaux = { libre: 'bleu', confirmee: 'bleu', verrouillee: 'vert', etablie: 'rouge', historique_a_verifier: 'gris' }
   const jours = []
   for (let date = new Date(`${params.p_du}T00:00:00Z`); date.toISOString().slice(0, 10) <= params.p_au; date.setUTCDate(date.getUTCDate() + 1)) {
     const jour = date.toISOString().slice(0, 10)
     jours.push({
-      date: jour, etat, niveau: verrouillee ? 'vert' : 'bleu', verrous_periode: [],
-      instantane: null, peut_verrouiller: !verrouillee, peut_deverrouiller: verrouillee,
+      date: jour, etat, niveau: niveaux[etat] || 'gris', verrous_periode: [],
+      instantane: null, peut_verrouiller: ['libre', 'confirmee'].includes(etat), peut_deverrouiller: etat === 'verrouillee',
     })
   }
   return { data: {
@@ -228,22 +237,25 @@ function reponseProtections(params, etat = 'libre') {
     du: params.p_du, au: params.p_au, jours,
   }, error: null }
 }
-function reponsePreparationException(params) {
+function reponsePreparationException(params, options = {}) {
   const aujourdHui = new Date().toISOString().slice(0, 10)
   const date = params.p_dates?.[0]
+  const bulletinProtege = options.bulletin_protege === true
   const result = { data: {
     entreprise_id: params.p_enterprise, employee_id: params.p_employee,
     aujourdhui: aujourdHui, delai_jours: 7, protection_active: true, complet: true,
-    jours: [{ date, autorise: true, motif_requis: date < aujourdHui, bulletin_protege: false, raison: null }],
+    jours: [{ date, autorise: options.autorise ?? true,
+      motif_requis: options.motif_requis ?? (date < aujourdHui || bulletinProtege),
+      bulletin_protege: bulletinProtege, raison: null }],
   }, error: null }
   return result
 }
-async function monterPlanning(protectionEtat = 'libre') {
+async function monterPlanning(protectionEtat = 'libre', preparationOptions = {}) {
   const implementation = supabase.rpc.getMockImplementation()
   supabase.rpc.mockImplementation((nom, params) => nom === 'encheck_planning_protections_lire'
     ? Promise.resolve(reponseProtections(params, protectionEtat))
     : nom === 'encheck_planning_exceptions_datees_v1_preparer'
-      ? Promise.resolve(reponsePreparationException(params))
+      ? Promise.resolve(reponsePreparationException(params, preparationOptions))
       : implementation?.(nom, params) || Promise.resolve({ data: [], error: null }))
   await act(async () => root.render(<MemoryRouter><Planning /></MemoryRouter>))
   await vider()
@@ -812,6 +824,131 @@ it('laisse choisir un horaire sur une date fériée encore vide', async () => {
   })
   await vider()
   expect([...modal.querySelectorAll('input[type="time"]')]).toHaveLength(2)
+})
+
+it('préremplit une case vide avec un modèle via l’exception datée puis permet de la corriger', async () => {
+  preparerPlanning()
+  donnees.employeeSchedules[0].custom_work_days = [2, 3, 4, 5, 6, 7]
+  const dateCible = dateLundiCourant()
+  let exceptionEnregistree = null
+  let revisionEnregistree = 0
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') {
+      const jours = []
+      for (let date = new Date(`${params.p_du}T00:00:00Z`); date.toISOString().slice(0, 10) <= params.p_au; date.setUTCDate(date.getUTCDate() + 1)) {
+        const iso = date.toISOString().slice(0, 10)
+        const exception = iso === dateCible ? exceptionEnregistree : null
+        jours.push({ date: iso, statut: exception ? 'present' : 'absent', revision: exception ? revisionEnregistree : 0, exception })
+      }
+      return { data: {
+        complet: true, du: params.p_du, au: params.p_au, jours,
+        nombre_exceptions: jours.filter(jour => jour.statut === 'present').length,
+      }, error: null }
+    }
+    if (nom === 'encheck_planning_exception_historique_lire') {
+      return { data: { complet: true, du: params.p_du, au: params.p_au, historique: [] }, error: null }
+    }
+    if (nom === 'encheck_planning_exceptions_datees_v1_enregistrer') {
+      const jour = params.p_jours[0]
+      exceptionEnregistree = { etat: jour.etat, horaire: jour.horaire }
+      revisionEnregistree = jour.revision_attendue + 1
+      return { data: { enregistre: true, jours: [{ date: jour.date, revision: revisionEnregistree }] }, error: null }
+    }
+    return { data: [], error: null }
+  })
+
+  await monterPlanning()
+  const ligne = [...node.querySelectorAll('.sk-matrix-table tbody tr')].find(tr => tr.querySelector('.sk-emp-name'))
+  const celluleCible = ligne.querySelector('.sk-td-cell')
+  expect(celluleCible.querySelector('.sk-empty-cell')).not.toBeNull()
+  await act(async () => celluleCible.querySelector('.sk-empty-cell').click())
+  await vider()
+  expect(node.querySelector('.sk-choix-modeles')).not.toBeNull()
+  await act(async () => node.querySelector('.sk-brick--choix').click())
+  await vider()
+
+  let modal = modaleExceptionDatee()
+  expect(modal).not.toBeNull()
+  expect(modal.textContent).toContain('Modèle « Matin » sélectionné')
+  expect([...modal.querySelectorAll('input[type="time"]')].map(input => input.value)).toEqual(['08:00', '17:00', '12:00', '13:00'])
+  expect(donnees.employeeScheduleUpserts).toHaveLength(0)
+
+  await changerChamp(modal.querySelectorAll('input[type="time"]')[1], '18:00')
+  const motif = modal.querySelector('#exception-motif')
+  if (motif) await changerChamp(motif, 'Horaire vérifié et corrigé')
+  const enregistrer = [...modal.querySelectorAll('button')].find(button => button.textContent.includes('Enregistrer cette date'))
+  expect(enregistrer.disabled).toBe(false)
+  await act(async () => enregistrer.click())
+  await vider()
+
+  const premiereEcriture = supabase.rpc.mock.calls.find(([nom]) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer')
+  expect(premiereEcriture?.[1].p_jours[0]).toMatchObject({
+    date: dateCible, revision_attendue: 0, etat: 'travail',
+    horaire: { debut: '08:00', fin: '18:00', pause: true, pause_debut: '12:00', pause_fin: '13:00' },
+  })
+  expect(donnees.employeeScheduleUpserts).toHaveLength(0)
+  const carteEnregistree = celluleCible.querySelector('.sk-shift-card')
+  expect(carteEnregistree?.textContent).toContain('18:00')
+
+  await act(async () => carteEnregistree.click())
+  await vider()
+  modal = modaleExceptionDatee()
+  expect([...modal.querySelectorAll('input[type="time"]')].map(input => input.value)).toEqual(['08:00', '18:00', '12:00', '13:00'])
+  await changerChamp(modal.querySelectorAll('input[type="time"]')[1], '19:00')
+  const motifCorrection = modal.querySelector('#exception-motif')
+  if (motifCorrection) await changerChamp(motifCorrection, 'Correction après vérification')
+  await act(async () => [...modal.querySelectorAll('button')].find(button => button.textContent.includes('Enregistrer cette date')).click())
+  await vider()
+
+  const ecritures = supabase.rpc.mock.calls.filter(([nom]) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer')
+  expect(ecritures).toHaveLength(2)
+  expect(ecritures[1][1].p_jours[0]).toMatchObject({ date: dateCible, revision_attendue: 1, horaire: { fin: '19:00' } })
+  expect(donnees.employeeScheduleUpserts).toHaveLength(0)
+})
+
+it('exige motif et confirmation paie avant d’enregistrer un modèle prérempli sur une date établie', async () => {
+  preparerPlanning()
+  donnees.employeeSchedules[0].custom_work_days = [2, 3, 4, 5, 6, 7]
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(params)
+    if (nom === 'encheck_planning_exception_historique_lire') {
+      return { data: { complet: true, du: params.p_du, au: params.p_au, historique: [] }, error: null }
+    }
+    if (nom === 'encheck_planning_exceptions_datees_v1_enregistrer') {
+      const jour = params.p_jours[0]
+      return { data: { enregistre: true, jours: [{ date: jour.date, revision: jour.revision_attendue + 1 }] }, error: null }
+    }
+    return { data: [], error: null }
+  })
+
+  await monterPlanning('etablie', { bulletin_protege: true })
+  const celluleVide = node.querySelector('.sk-matrix-table tbody .sk-empty-cell')
+  await act(async () => celluleVide.click())
+  await vider()
+  await act(async () => node.querySelector('.sk-brick--choix').click())
+  await vider()
+
+  const modal = modaleExceptionDatee()
+  const motif = modal.querySelector('#exception-motif')
+  const confirmation = modal.querySelector('.sk-date-correction-reason input[type="checkbox"]')
+  const enregistrer = [...modal.querySelectorAll('button')].find(button => button.textContent.includes('Enregistrer cette date'))
+  expect(modal.textContent).toContain('Un bulletin est établi')
+  expect(motif).not.toBeNull()
+  expect(confirmation).not.toBeNull()
+
+  await act(async () => enregistrer.click())
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
+  await changerChamp(motif, 'Correction paie vérifiée')
+  await act(async () => enregistrer.click())
+  expect(supabase.rpc.mock.calls.some(([nom]) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
+
+  await act(async () => confirmation.click())
+  expect(confirmation.checked).toBe(true)
+  await act(async () => [...modal.querySelectorAll('button')].find(button => button.textContent.includes('Enregistrer cette date')).click())
+  await vider()
+  const ecriture = supabase.rpc.mock.calls.find(([nom]) => nom === 'encheck_planning_exceptions_datees_v1_enregistrer')
+  expect(ecriture?.[1]).toMatchObject({ p_motif: 'Correction paie vérifiée', p_confirmation: true })
+  expect(donnees.employeeScheduleUpserts).toHaveLength(0)
 })
 
 it('déplace un horaire depuis une autre case vers le jour férié sans perdre son repère', async () => {
