@@ -43,7 +43,7 @@ function memeFormulaire(a, b) {
   return !!a && !!b && champsFormulaire.every(cle => a[cle] === b[cle])
 }
 
-export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, horaireApplique = null, revisionAttendue = null, protection = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onToggleProtection, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
+export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, modelePropose = null, horaireApplique = null, revisionAttendue = null, protection = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onToggleProtection, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
   const [etat, setEtat] = useState({ statut: 'chargement' })
   const [form, setForm] = useState(null)
   const [formInitial, setFormInitial] = useState(null)
@@ -97,7 +97,15 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
       if (jour.statut !== 'present' || jour.revision < 1) throw new Error('Exception illisible')
       const mode = jour.source === 'entreprise' ? 'entreprise' : jour.etat
       if (mode === 'retire') {
-        const formulaire = { etat: '', debut: '', fin: '', pause: false, pause_debut: '', pause_fin: '' }
+        const modeInitial = ['travail', 'repos', 'entreprise'].includes(initial?.etat) ? initial.etat : ''
+        const formulaire = {
+          etat: modeInitial,
+          debut: initial?.debut || '',
+          fin: initial?.fin || '',
+          pause: initial?.pause === true,
+          pause_debut: initial?.pause_debut || '',
+          pause_fin: initial?.pause_fin || '',
+        }
         setForm(formulaire); setFormInitial(formulaire)
         setEtat({ statut: 'pret', revision: jour.revision, exceptionRetiree: true })
         return
@@ -498,6 +506,9 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
         <button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" title="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button>
       </div>
       <div className="sk-modal-body">
+        {modelePropose?.label && <p className="sk-modal-note" role="status">
+          Modèle « {modelePropose.label} » sélectionné. {modelePropose.aide || 'Vérifiez la proposition puis enregistrez cette date.'} Rien n’est écrit avant votre confirmation ; les protections paie, droits, motif et confirmation restent applicables.
+        </p>}
         {etat.exceptionRetiree && <p className="sk-modal-note" role="status">Aucun créneau n’est prévu à cette date. Choisissez un horaire, un repos ou la grille de l’entreprise pour y rétablir une exception datée.</p>}
         {horaireApplique && <section className="sk-date-horaire-applique" aria-label="Horaire actuellement appliqué">
           <span>{sourceAppliquee}</span>

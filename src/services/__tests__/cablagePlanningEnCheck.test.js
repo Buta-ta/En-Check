@@ -426,11 +426,14 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     // Le repos/congé n'est plus masqué : resolveCellShift renvoie une carte visible
     expect(planningSrc).toContain('override.isRest)')
     expect(planningSrc).not.toMatch(/if \(override\.isRest\) return null;/)
-    // Pause déposée sur une case vide = carte autonome (plus de simple message d'erreur)
-    expect(planningSrc).toContain('isPauseOnly')
-    expect(planningSrc).toContain('standalonePause')
-    // Le modèle déposé garde son nom et sa couleur pour être identifiable dans la case
-    expect(planningSrc).toContain('variant: "conge"')
+    // Un modèle sur une seule date devient une proposition préremplie, jamais
+    // une carte locale qui prétendrait être enregistrée sans écriture confirmée.
+    expect(planningSrc).toContain('formulaireDateDepuisModele')
+    expect(planningSrc).toContain('modele?.kind === "break_only"')
+    expect(planningSrc).not.toContain('const standalonePause')
+    expect(planningSrc).toContain('initialException')
+    // Un congé reste dans le parcours Absences : il n'est pas maquillé en repos.
+    expect(planningSrc).toContain("modele?.kind === 'leave'")
   })
 
   it("18. le X retire directement cette date, masque durablement le récurrent et n'ouvre jamais l'éditeur", () => {
@@ -511,13 +514,16 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(planningCss).toContain('.sk-day-block-label strong')
   })
 
-  it("23. conserve le nom du modèle déposé (un modèle « maladie » ne s'affiche pas « Repos »)", () => {
-    // resolveCellShift propage le nom / libellé / sous-titre du modèle
+  it("23. conserve le nom du modèle sélectionné pendant la confirmation de l'affectation datée", () => {
+    // resolveCellShift propage le nom / libellé / sous-titre des surcharges historiques.
     expect(planningSrc).toContain('const nomModele = override.name || override.label || "Repos"')
     expect(planningSrc).toContain('name: nomModele,')
     expect(planningSrc).toContain('subtitle:')
-    // Chaque dépôt mémorise le nom du modèle
-    expect(planningSrc).toMatch(/name:\s*tpl\.name \|\| \(estConge \? "Congé" : "Repos"\)/)
+    // Une exception datée ne prétend pas enregistrer une identité de modèle
+    // récurrent : l’éditeur montre explicitement le modèle choisi et copie ses heures.
+    expect(planningSrc).toContain('const modeleNom = modele.name || modele.label || \'Modèle\'')
+    expect(planningSrc).toContain('modelePropose: { label: modeleNom, aide }')
+    expect(lire('src/components/planning/ModaleExceptionDatee.jsx')).toContain('Modèle « {modelePropose.label} » sélectionné.')
     // Les vues affichent le sous-titre du modèle pour un repos / congé
     expect(planningSrc).toContain('shift.isRest || shift.isLeave')
     expect(planningSrc).toContain('shift.subtitle || "Repos"')
@@ -1521,19 +1527,35 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(fenetre).toContain('className="sk-modal-foot"')
     expect(fenetre).toContain('onClick={() => setCaseVide(null)}')
 
-    // POSER un modèle depuis la fenêtre, c'est DÉPOSER une brique : le même
-    // chemin, pas une seconde écriture de l'application (qui aurait fini par
-    // mentir sur la pause autonome, le repos ou le compteur de modifications)
+    // Le clic et le glisser d'un modèle ouvrent la même exception datée
+    // préremplie. Aucune surcharge locale ni écriture récurrente n'est annoncée
+    // comme réussie avant la confirmation protégée de l'éditeur.
     const poser = planningSrc.slice(
       planningSrc.indexOf('const poserModeleSurLaCase = (tpl) => {'),
       planningSrc.indexOf('// Application du modèle sélectionné au doigt sur une case du calendrier')
     )
-    expect(poser).toContain('handleDropOnCell(')
-    expect(poser).toContain('sourceType: "dock"')
-    expect(poser).toContain('template: tpl')
+    expect(poser).toContain('ouvrirEditeurDateeAvecModele(emp, dayItem, tpl)')
     expect(poser).toContain('setCaseVide(null)')
-    // une seule application des modèles dans toute la page
-    expect(planningSrc.match(/sourceType: "dock",\s*\n\s*template: tpl/g)).toHaveLength(2) // handleDragStartTemplate + la fenêtre
+    expect(poser).not.toContain('handleDropOnCell(')
+    const proposition = planningSrc.slice(
+      planningSrc.indexOf('const ouvrirEditeurDateeAvecModele = (emp, dayItem, modele) => {'),
+      planningSrc.indexOf('const jourSemaineDepuisIso =')
+    )
+    expect(proposition).toContain('formulaireDateDepuisModele(modele, horaireActuel)')
+    expect(proposition).toContain('initialException')
+    expect(proposition).toContain('openCellEditorModal(emp, dayItem, horaireActuel')
+    expect(proposition).toContain("modele?.kind === 'leave'")
+    const depotCellule = planningSrc.slice(
+      planningSrc.indexOf('const handleDropOnCell = async ('),
+      planningSrc.indexOf('// 2. Dépôt d\'une cellule vers une autre cellule')
+    )
+    expect(depotCellule).toContain('payload?.sourceType === "dock"')
+    expect(depotCellule).toContain('ouvrirEditeurDateeAvecModele(targetEmp, targetDay, payload.template)')
+    expect(depotCellule).not.toContain('persistEmployeeShiftToSupabase')
+    expect(depotCellule).not.toContain('setDayOverrides')
+    // Le dock déclare son payload une seule fois ; la fenêtre ne simule plus
+    // un dépôt optimiste au clic.
+    expect(planningSrc.match(/sourceType: "dock",\s*\n\s*template: tpl/g)).toHaveLength(1)
     expect(planningSrc.match(/const poserModeleSurLaCase = /g)).toHaveLength(1)
 
     // le sous-titre d'un modèle est ÉCRIT UNE FOIS et lu par les deux endroits
