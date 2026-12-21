@@ -90,8 +90,9 @@ it('lit la règle active et enregistre le nouveau délai avec la révision serve
   expect(dialog.textContent).toContain('Planning · Paramètres')
   expect(dialog.textContent).toContain('Règles de modification')
   expect(dialog.textContent).toContain('Entreprise : EN-NOUS')
-  expect(dialog.textContent).toContain('Protections serveur confirmées.')
-  expect(dialog.textContent).toContain('Délai actuellement actif : 7 jours.')
+  expect(dialog.textContent).toContain('Règles vérifiées.')
+  expect(dialog.textContent).toContain('Délai actif : 7 jours.')
+  expect(dialog.textContent).not.toMatch(/serveur|révision/i)
   expect(dialog.textContent).toContain('Un motif est obligatoire pour toute modification d’une date passée.')
   expect(dialog.querySelectorAll('input[type="radio"]')).toHaveLength(2)
   expect(dialog.querySelector('input[value="7"]').checked).toBe(true)
@@ -106,15 +107,15 @@ it('lit la règle active et enregistre le nouveau délai avec la révision serve
   expect(client.rpc).toHaveBeenNthCalledWith(2, 'encheck_planning_regles_v1_enregistrer', {
     p_enterprise: 'ent-ennous', p_delai_jours: 30, p_revision: 0,
   })
-  expect(dialogue().textContent).toContain('Délai actuellement actif : 30 jours.')
-  expect(dialogue().textContent).toContain('Révision serveur : 1.')
+  expect(dialogue().textContent).toContain('Délai actif : 30 jours.')
+  expect(dialogue().textContent).not.toMatch(/serveur|révision/i)
   expect(dialogue().textContent).toContain('Règle enregistrée : les modifications rétroactives sont limitées à 30 jours.')
 })
 
 it('reste en consultation seule quand le serveur refuse la modification', async () => {
   regles = { ...regles, peut_modifier: false }
   await monter()
-  expect(dialogue().textContent).toContain('Délai actuellement actif : 7 jours.')
+  expect(dialogue().textContent).toContain('Délai actif : 7 jours.')
   expect(dialogue().textContent).toContain('Consultation seule')
   expect(dialogue().querySelectorAll('input[type="radio"]')).toHaveLength(0)
   expect(bouton('Enregistrer')).toBeUndefined()
@@ -142,7 +143,7 @@ it('recharge la valeur actuelle après un conflit de révision sans réessayer l
   expect(client.rpc.mock.calls.filter(([nom]) => nom === 'encheck_planning_regles_v1_enregistrer')).toHaveLength(1)
   expect(client.rpc.mock.calls.filter(([nom]) => nom === 'encheck_planning_regles_v1_lire')).toHaveLength(2)
   expect(dialogue().textContent).toContain('Les règles ont changé depuis leur lecture')
-  expect(dialogue().textContent).toContain('Délai actuellement actif : 30 jours.')
+  expect(dialogue().textContent).toContain('Délai actif : 30 jours.')
   expect(dialogue().querySelector('input[value="30"]')?.checked).toBe(true)
 })
 

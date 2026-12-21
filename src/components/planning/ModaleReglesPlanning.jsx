@@ -155,7 +155,7 @@ export default function ModaleReglesPlanning({ client, entreprise, role, onClose
         setDelaiChoisi(relecture.delai_jours)
         setErreur(conflit
           ? 'Les règles ont changé depuis leur lecture. La valeur actuelle a été rechargée; vérifiez-la avant de réessayer.'
-          : 'L’enregistrement n’a pas été confirmé. La valeur actuelle a été relue sur le serveur; vérifiez-la avant toute nouvelle tentative.')
+          : 'L’enregistrement n’a pas été confirmé. Les règles ont été relues; vérifiez la valeur avant de réessayer.')
       } catch {
         if (!monte.current) return
         setEtat({ statut: 'indisponible' })
@@ -184,7 +184,7 @@ export default function ModaleReglesPlanning({ client, entreprise, role, onClose
       <div className="sk-semaine-contenu">
         {!entreprise?.id && <p className="sk-semaine-avis" role="status">Sélectionnez une entreprise dans la barre latérale pour consulter ses règles.</p>}
         {etat.statut === 'interdit' && <p className="sk-semaine-erreur" role="alert">Accès réservé à un administrateur autorisé. Ces réglages ne sont pas disponibles pour votre rôle.</p>}
-        {etat.statut === 'chargement' && entreprise?.id && autoriseLocalement && <p role="status">Lecture des règles et vérification des protections serveur…</p>}
+        {etat.statut === 'chargement' && entreprise?.id && autoriseLocalement && <p role="status">Lecture des règles et vérification des protections…</p>}
         {etat.statut === 'indisponible' && <>
           <p className="sk-semaine-erreur" role="alert">{erreur || MESSAGE_INDISPONIBLE}</p>
           {entreprise?.id && autoriseLocalement && <button type="button" className="sk-regles-planning-reessayer" onClick={reessayerLecture} disabled={enregistrement}><RefreshCw size={15}/> Réessayer la lecture</button>}
@@ -192,7 +192,7 @@ export default function ModaleReglesPlanning({ client, entreprise, role, onClose
 
         {etat.statut === 'pret' && <section className="sk-semaine-version sk-regles-planning" aria-labelledby="regles-planning-etat">
           <h3 id="regles-planning-etat">État des règles</h3>
-          <p className="sk-semaine-note" role="status"><strong>Protections serveur confirmées.</strong> Délai actuellement actif : {etat.delai_jours} jours.</p>
+          <p className="sk-semaine-note" role="status"><strong>Règles vérifiées.</strong> Délai actif : {etat.delai_jours} jours.</p>
           {etat.peut_modifier ? <fieldset className="sk-regles-planning-choix" disabled={enregistrement}>
             <legend>Nouveau délai de modification rétroactive</legend>
             {[7, 30].map(delai => <label key={delai} className={`sk-regles-planning-option${delaiChoisi === delai ? ' is-selected' : ''}`}>
@@ -208,11 +208,10 @@ export default function ModaleReglesPlanning({ client, entreprise, role, onClose
           </fieldset> : <p className="sk-semaine-note" role="status">Consultation seule : vos droits ne permettent pas de modifier ce réglage.</p>}
           <ul className="sk-regles-planning-liste">
             <li>Un motif est obligatoire pour toute modification d’une date passée.</li>
-            <li>Les contrôles serveur continuent de protéger les périodes couvertes par la paie et d’exiger les confirmations prévues. Aucun bulletin établi n’est recalculé automatiquement.</li>
+            <li>Les périodes de paie restent protégées et les confirmations prévues restent obligatoires. Aucun bulletin établi n’est recalculé automatiquement.</li>
           </ul>
           {erreur && <p className="sk-semaine-erreur" role="alert">{erreur}</p>}
           {message && <p className="sk-semaine-succes" role="status">{message}</p>}
-          <p className="sk-semaine-note">Révision serveur : {etat.revision}.</p>
         </section>}
       </div>
       <footer className="sk-semaine-pied">

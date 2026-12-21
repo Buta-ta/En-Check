@@ -187,6 +187,34 @@ it('enregistre une couleur de case sans créer ni réviser une exception horaire
   expect(fermer).toHaveBeenCalledOnce(); expect(actualiser).not.toHaveBeenCalled()
 })
 
+it('permet une couleur autorisée sur une date protégée sans ouvrir les horaires ni le titre', async () => {
+  const protection = {
+    etat: 'verrouillee', niveau: 'vert', bloque: true,
+    peutVerrouiller: false, peutDeverrouiller: false, verrousPeriode: [],
+  }
+  await monter({ protection })
+
+  expect(node.querySelector('fieldset').disabled).toBe(true)
+  expect(node.querySelector('#exception-titre-carte').disabled).toBe(true)
+  expect(node.querySelector('[aria-label="Choisir Ambre pour cette date"]').disabled).toBe(false)
+
+  await choisirCouleur('Ambre')
+  await clic('Enregistrer la couleur de cette date')
+  expect(enregistrerCouleur).toHaveBeenCalledWith({ employeeId: 'emp', date, color: '#D97706' })
+  expect(client.rpc.mock.calls.some(c => c[0] === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
+  expect(fermer).toHaveBeenCalledOnce()
+})
+
+it('garde la couleur bloquée quand la protection de paie ne peut pas être vérifiée', async () => {
+  const protection = {
+    etat: 'indisponible', niveau: 'gris', bloque: true,
+    peutVerrouiller: false, peutDeverrouiller: false, verrousPeriode: [],
+  }
+  await monter({ protection })
+  expect(node.querySelector('[aria-label="Choisir Ambre pour cette date"]').disabled).toBe(true)
+  expect(bouton('Enregistrer cette date').disabled).toBe(true)
+})
+
 it('autorise une couleur purement visuelle même si la correction horaire passée est refusée', async () => {
   preparerRetroactif({ autorise: false }); await monter({ date: ancienneDate })
   await choisirCouleur('Ambre')
