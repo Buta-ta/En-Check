@@ -205,7 +205,7 @@ const buildDynamicSparkPoints = (progress = 0, hasActivity = true) => {
   return xs.map((x, idx) => `${x},${ys[idx]}`).join(' ')
 }
 
-export function PointagesCulturalHero({ voyant, formattedDate, companyName, displayPointage, displayMode = 'live', onBack }) {
+export function PointagesCulturalHero({ voyant, formattedDate, companyName, displayPointage, displayMode = 'live', onBack, isCurrentDay = true }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 15000)
@@ -213,11 +213,15 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, disp
   }, [])
 
   const employee = displayPointage?.employee
-  const isOpen = Boolean(displayPointage?.openSessionIn && !displayPointage?.lastOut)
+  const hasOpenSession = Boolean(displayPointage?.openSessionIn && !displayPointage?.lastOut)
+  const possibleOpenStartRaw = hasOpenSession ? (displayPointage?.openSessionIn?.check_time || displayPointage?.firstIn?.check_time) : null
+  const possibleOpenStartMs = possibleOpenStartRaw ? new Date(possibleOpenStartRaw).getTime() : null
+  const possibleElapsedSeconds = Number.isFinite(possibleOpenStartMs) ? Math.max(0, Math.floor((nowMs - possibleOpenStartMs) / 1000)) : 0
+  const isOpen = hasOpenSession && isCurrentDay && Number.isFinite(possibleOpenStartMs) && possibleElapsedSeconds <= 18 * 3600
+  const hasUnclosedPastSession = hasOpenSession && !isOpen
   const latestOut = displayPointage?.lastOut?.check_time
-  const openStartRaw = isOpen ? (displayPointage?.openSessionIn?.check_time || displayPointage?.firstIn?.check_time) : null
-  const openStartMs = openStartRaw ? new Date(openStartRaw).getTime() : null
-  const openElapsedSeconds = Number.isFinite(openStartMs) ? Math.max(0, Math.floor((nowMs - openStartMs) / 1000)) : 0
+  const openStartMs = isOpen ? possibleOpenStartMs : null
+  const openElapsedSeconds = isOpen ? possibleElapsedSeconds : 0
   const pausesInsideOpenSession = (displayPointage?.pauses || []).reduce((sum, pause) => {
     if (!pause.estReelleEffectuee || !openStartMs) return sum
     const pauseStart = new Date(pause.debutISO || pause.debut || '').getTime()
@@ -229,22 +233,26 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, disp
   }, 0)
   const workedSeconds = Math.max(0, Number(displayPointage?.totalSecondes) || 0) + Math.max(0, openElapsedSeconds - pausesInsideOpenSession)
   const hourlyRate = Number(displayPointage?.hourlyRate)
-  const estimate = Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate * workedSeconds / 3600 : null
+  const estimate = !hasUnclosedPastSession && Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate * workedSeconds / 3600 : null
   const amount = estimate == null ? null : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(estimate))
   const hourlyAmount = Number.isFinite(hourlyRate) && hourlyRate > 0 ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(hourlyRate)) : null
   const currencyLabel = ['XOF', 'XAF'].includes(displayPointage?.currency) ? 'FCFA' : displayPointage?.currency
   const initials = employee ? `${employee.first_name?.[0] || ''}${employee.last_name?.[0] || ''}`.toUpperCase() : ''
   const photo = employee?.photo_url || employee?.avatar_url || employee?.profile_photo_url
   const liveTime = `${Math.floor(workedSeconds / 3600)} h ${String(Math.floor((workedSeconds % 3600) / 60)).padStart(2, '0')}`
-  const employeeStatus = isOpen
-    ? `En activité · ${liveTime} travaillées`
-    : latestOut
+  const employeeStatus = hasUnclosedPastSession
+    ? 'Sortie manquante · journée à régulariser'
+    : isOpen
+      ? `En activité · ${liveTime} travaillées`
+      : latestOut
       ? `Dépointé à ${formaterHeureLocale(latestOut)} · ${liveTime} travaillées`
       : displayPointage?.firstIn
         ? `Pointé · ${liveTime} travaillées`
         : 'Aucun pointage aujourd’hui'
   const labelMode = displayMode === 'selected' ? 'Employé sélectionné' : displayMode === 'recent' ? 'Dernier pointage' : 'Journée en direct'
-  const estimateUnavailableReason = displayPointage?.estimateUnavailableReason || 'Base de calcul indisponible'
+  const estimateUnavailableReason = hasUnclosedPastSession
+    ? 'Sortie manquante : durée à vérifier avant estimation'
+    : displayPointage?.estimateUnavailableReason || 'Base de calcul indisponible'
 
   return (
     <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="En-tête Pointages">

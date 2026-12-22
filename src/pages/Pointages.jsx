@@ -712,6 +712,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
 
   // Filtres persistés dans l'URL
   const selectedDate = searchParams.get('date') || jourLocal(new Date()) || new Date().toISOString().split('T')[0]
+  const selectedDateIsToday = selectedDate === (jourLocal(new Date()) || new Date().toISOString().split('T')[0])
   const dateDebutProtections = decalageDateIso(selectedDate, -1)
   const dateFinProtections = decalageDateIso(selectedDate, 1)
   const personnesProtections = useMemo(() => state.pointages.map(pointage => pointage.employee).filter(personne => personne?.id && personne?.enterprise_id), [state.pointages])
@@ -736,9 +737,19 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     })
   }, [protectionsPlanningPaie, dateDebutProtections, selectedDate, dateFinProtections])
   const selectedEntrepriseId = searchParams.get('entreprise') || 'all'
+  const entreprisesSidebar = useMemo(() => {
+    const candidates = [
+      ...state.entreprises,
+      ...(Array.isArray(admin?.entreprises) ? admin.entreprises : []),
+      ...(admin?.selectedEnterprise ? [admin.selectedEnterprise] : []),
+    ].filter(entreprise => entreprise?.id)
+    return [...new Map(candidates.map(entreprise => [entreprise.id, entreprise])).values()]
+  }, [admin?.entreprises, admin?.selectedEnterprise, state.entreprises])
   const entrepriseActivePointages = selectedEntrepriseId !== 'all'
-    ? state.entreprises.find(entreprise => entreprise.id === selectedEntrepriseId) || null
-    : state.entreprises.find(entreprise => entreprise.id === (admin?.selectedEnterprise?.id || admin?.enterprise_id)) || admin?.selectedEnterprise || null
+    ? entreprisesSidebar.find(entreprise => entreprise.id === selectedEntrepriseId) || null
+    : admin?.role === 'super_admin'
+      ? null
+      : entreprisesSidebar.find(entreprise => entreprise.id === (admin?.selectedEnterprise?.id || admin?.enterprise_id)) || admin?.selectedEnterprise || null
   const moduleActifPourSidebar = champ => admin?.role === 'super_admin' || Boolean(entrepriseActivePointages?.[champ])
   const sectionsNavigationPointages = sectionsNavAdmin({ admin, moduleActif: moduleActifPourSidebar })
   const selectionnerEntrepriseSidebar = entreprise => {
@@ -1094,7 +1105,16 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       const { data } = await supabase
         .from('enterprises').select('*').eq('is_active', true).order('name')
       dispatch({ type: 'SET_ENTREPRISES', payload: data || [] })
+      return
     }
+
+    const enterpriseId = adminData.selectedEnterprise?.id || adminData.enterprise_id
+    if (!enterpriseId) {
+      dispatch({ type: 'SET_ENTREPRISES', payload: adminData.selectedEnterprise ? [adminData.selectedEnterprise] : [] })
+      return
+    }
+    const { data } = await supabase.from('enterprises').select('*').eq('id', enterpriseId).maybeSingle()
+    dispatch({ type: 'SET_ENTREPRISES', payload: data ? [data] : (adminData.selectedEnterprise ? [adminData.selectedEnterprise] : []) })
   }
 
   const loadPointages = async () => {
@@ -1753,9 +1773,17 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   // Anomalies
   const anomalies = useMemo(() => detectAnomalies(state.pointages), [state.pointages])
   const livePointage = useMemo(() => state.pointages
-    .filter(pointage => pointage.status === 'present' && !pointage.lastOut && (pointage.openSessionIn || pointage.firstIn))
+    .filter(pointage => {
+      const session = pointage.openSessionIn
+      if (!selectedDateIsToday || pointage.status !== 'present' || pointage.lastOut || !session) return false
+      const startMs = new Date(session.check_time).getTime()
+      const ageSeconds = (Date.now() - startMs) / 1000
+      // Une session ouverte depuis plus de 18 h est une anomalie à régulariser,
+      // pas un chronomètre qu'on doit laisser courir dans le bandeau.
+      return Number.isFinite(startMs) && ageSeconds >= 0 && ageSeconds <= 18 * 3600
+    })
     .sort((a, b) => new Date(b.openSessionIn?.check_time || b.firstIn?.check_time || 0).getTime() - new Date(a.openSessionIn?.check_time || a.firstIn?.check_time || 0).getTime())[0] || null,
-  [state.pointages])
+  [selectedDateIsToday, state.pointages])
   const selectedPointage = useMemo(() => selectedHeroEmployeeId
     ? state.pointages.find(pointage => pointage.employee?.id === selectedHeroEmployeeId) || inspectedPointage
     : null,
@@ -2132,7 +2160,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           darkMode={darkMode}
           surTheme={toggleTheme}
           surDeconnexion={deconnecterDepuisSidebar}
-          entreprises={state.entreprises}
+          entreprises={entreprisesSidebar}
           entrepriseActive={entrepriseActivePointages}
           surEntreprise={selectionnerEntrepriseSidebar}
         />
@@ -2147,7 +2175,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         <main style={styles.main}>
           {semaineVersionneeInterne && <p role="status">Recette interne en lecture seule : les calculs incomplets sont refusés et aucun export n’est disponible.</p>}
           <PointagesCulturalHero
-            voyant={{ ...voyantPointages, onConsulter: (cible) => {
+            voyant={{ ...voyantPointages, surface: '.pointages-binder-title', onConsulter: (cible) => {
               if (cible.path.split(/[?#]/)[0] !== '/pointages') { navigate(cible.path); return }
               setSearchParams(prev => {
                 const next = new URLSearchParams(prev)
@@ -2162,6 +2190,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             companyName={pointageForHero?.employee?.enterprises?.name || admin?.selectedEnterprise?.name || (selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : '')}
             displayPointage={pointageForHero}
             displayMode={pointageHeroMode}
+            isCurrentDay={selectedDateIsToday}
             onBack={() => navigate(-1)}
           />
 
