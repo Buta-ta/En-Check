@@ -1409,7 +1409,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         }
         const {
           attendances: empAttendances, validPairs, totalSecondes, totalSecondesPresumes,
-          nuitRattachee, estimationEcartee, sortiesNonRetenues, firstIn, lastOut, pauseDeduitesSecondes,
+          nuitRattachee, estimationEcartee, sortiesNonRetenues, firstIn, lastOut, openSessionIn, pauseDeduitesSecondes,
         } = semaineVersionneeInterne && planningEnabledOnEnterprise
           ? calculerPointagesTransition({ raw: rawEmpAttendances, date: selectedDate, periode: periodeTransition, fuseau: employee.enterprises?.timezone, options: optionsPointages })
           : resoudrePointagesJournee(rawEmpAttendances, selectedDate, optionsPointages)
@@ -1563,7 +1563,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           : null
 
         return {
-          employee, firstIn, lastOut, totalSecondes, status, pauseDeduitesSecondes,
+          employee, firstIn, lastOut, openSessionIn, totalSecondes, status, pauseDeduitesSecondes,
           hourlyRate, currency,
           pausesSupprimees: pausesSupprimeesByEmployee[employee.id] || [],
           totalSecondesPresumes, nuitRattachee, estimationEcartee, sortiesNonRetenues,
@@ -2101,7 +2101,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               rejoindreListeMessager('[aria-label="Alertes du jour"], [data-pointages-liste]')
             } }}
             formattedDate={formatDate(selectedDate)}
-            lastSync={state.lastSync}
             companyName={livePointage?.employee?.enterprises?.name || admin?.selectedEnterprise?.name || (selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : '')}
             livePointage={livePointage}
           />

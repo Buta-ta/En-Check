@@ -205,7 +205,7 @@ const buildDynamicSparkPoints = (progress = 0, hasActivity = true) => {
   return xs.map((x, idx) => `${x},${ys[idx]}`).join(' ')
 }
 
-export function PointagesCulturalHero({ voyant, formattedDate, companyName, livePointage, lastSync }) {
+export function PointagesCulturalHero({ voyant, formattedDate, companyName, livePointage }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 15000)
@@ -213,11 +213,20 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, live
   }, [])
 
   const employee = livePointage?.employee
-  const isOnBreak = Boolean(livePointage?.pauses?.some(pause => pause.ouverte ?? (!pause.finISO && !pause.fin && !pause.finHHMM)))
-  const elapsedSinceSync = livePointage && !isOnBreak && lastSync
-    ? Math.max(0, Math.floor((nowMs - new Date(lastSync).getTime()) / 1000))
-    : 0
-  const workedSeconds = Math.max(0, Number(livePointage?.totalSecondes) || 0) + elapsedSinceSync
+  const openStartRaw = livePointage?.openSessionIn?.check_time
+    || (livePointage?.lastOut == null ? livePointage?.firstIn?.check_time : null)
+  const openStartMs = openStartRaw ? new Date(openStartRaw).getTime() : null
+  const openElapsedSeconds = Number.isFinite(openStartMs) ? Math.max(0, Math.floor((nowMs - openStartMs) / 1000)) : 0
+  const pausesInsideOpenSession = (livePointage?.pauses || []).reduce((sum, pause) => {
+    if (!pause.estReelleEffectuee || !openStartMs) return sum
+    const pauseStart = new Date(pause.debutISO || pause.debut || '').getTime()
+    if (!Number.isFinite(pauseStart)) return sum
+    const pauseEnd = new Date(pause.finISO || pause.fin || nowMs).getTime()
+    if (!Number.isFinite(pauseEnd)) return sum
+    const overlap = Math.max(0, Math.min(nowMs, pauseEnd) - Math.max(openStartMs, pauseStart))
+    return sum + Math.floor(overlap / 1000)
+  }, 0)
+  const workedSeconds = Math.max(0, Number(livePointage?.totalSecondes) || 0) + Math.max(0, openElapsedSeconds - pausesInsideOpenSession)
   const hourlyRate = Number(livePointage?.hourlyRate)
   const estimate = Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate * workedSeconds / 3600 : null
   const amount = estimate == null ? null : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(estimate))

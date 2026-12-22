@@ -3383,9 +3383,12 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
   const pauseDeduitesSecondes = Math.max(0, deduction.minutes) * 60
   const totalSecondesNet = Math.max(0, totalSecondes - pauseDeduitesSecondes)
 
+  const openSessionIn = openIn || (openInDuJour && !openInDuJourFermee ? openInDuJour : null)
+
   return {
     attendances: attendancesDuJour,
     validPairs,
+    openSessionIn,
     totalSecondes: totalSecondesNet,
     totalSecondesBrut: totalSecondes,
     pauseDeduitesSecondes,
