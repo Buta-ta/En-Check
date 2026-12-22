@@ -4,7 +4,7 @@
 // Avec demande de modification d'horaires / planning
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Calendar,
@@ -29,6 +29,7 @@ import {
 import { db } from '../../lib/db'
 import EmployeeAuthService from '../../services/employeeAuthService'
 import HolidayService from '../../services/holidayService'
+import { chargerPlanningPublieEmploye } from '../../services/planningPublicationSemaine'
 import EmployeeLayout from '../../components/EmployeeLayout'
 import toast from 'react-hot-toast'
 import './EmployeeHoraires.css'
@@ -55,12 +56,77 @@ function formatDateShortUTC(dateStr) {
   })
 }
 
+function datePourCalendrier(date) {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`
+}
+
+const joursSemaine = [
+  { id: 1, nom: 'Lundi', court: 'Lun' },
+  { id: 2, nom: 'Mardi', court: 'Mar' },
+  { id: 3, nom: 'Mercredi', court: 'Mer' },
+  { id: 4, nom: 'Jeudi', court: 'Jeu' },
+  { id: 5, nom: 'Vendredi', court: 'Ven' },
+  { id: 6, nom: 'Samedi', court: 'Sam' },
+  { id: 7, nom: 'Dimanche', court: 'Dim' },
+]
+
+function planJourneeAffichee({ date, planningDay, publication, schedule, workSchedule, holiday }) {
+  const joursHabituels = !schedule ? [] : schedule.use_custom_hours
+    ? (schedule.custom_work_days || [])
+    : (workSchedule?.work_days || [])
+  const travailleHabituellement = joursHabituels.includes(planningDay)
+  const horaireHabituel = schedule?.use_custom_hours
+    ? {
+        debut: schedule.custom_start_time?.slice(0, 5) || null,
+        fin: schedule.custom_end_time?.slice(0, 5) || null,
+        pause: schedule.custom_has_break === true,
+        pause_debut: schedule.custom_break_start?.slice(0, 5) || null,
+        pause_fin: schedule.custom_break_end?.slice(0, 5) || null,
+      }
+    : {
+        debut: workSchedule?.start_time?.slice(0, 5) || null,
+        fin: workSchedule?.end_time?.slice(0, 5) || null,
+        pause: workSchedule?.has_break === true,
+        pause_debut: workSchedule?.break_start?.slice(0, 5) || null,
+        pause_fin: workSchedule?.break_end?.slice(0, 5) || null,
+      }
+
+  if (!publication) {
+    return {
+      date, planningDay, etat: travailleHabituellement ? 'travail' : 'repos',
+      isWorkDay: travailleHabituellement, published: false,
+      ...horaireHabituel, holiday,
+      isHoliday: Boolean(holiday),
+      titre: travailleHabituellement ? (workSchedule?.name || 'Horaire') : 'Repos',
+    }
+  }
+
+  const holidayName = publication.ferie || holiday?.name || null
+  const titre = publication.titre || ({
+    travail: 'Horaire', repos: 'Repos', absence: 'Absence', conge: 'Congé',
+    ferie: holidayName || 'Jour férié', pause: 'Pause', sans_horaire: 'Aucun horaire publié',
+  })[publication.etat]
+  return {
+    ...publication,
+    date,
+    planningDay,
+    published: true,
+    isWorkDay: publication.etat === 'travail',
+    isHoliday: publication.etat === 'ferie' || Boolean(holidayName),
+    holiday: holiday || (holidayName ? { name: holidayName } : null),
+    titre,
+  }
+}
+
 export default function EmployeeHoraires() {
   const [employee, setEmployee] = useState(null)
   const [schedule, setSchedule] = useState(null)
   const [workSchedule, setWorkSchedule] = useState(null)
   const [availableSchedules, setAvailableSchedules] = useState([])
   const [loading, setLoading] = useState(true)
+  const [publishedDays, setPublishedDays] = useState({})
+  const [publishedStatus, setPublishedStatus] = useState('chargement')
+  const publicationReadSequence = useRef(0)
 
   const [calendarDate, setCalendarDate] = useState(new Date())
   const [viewMode, setViewMode] = useState('calendar')
@@ -89,16 +155,6 @@ export default function EmployeeHoraires() {
 
   const navigate = useNavigate()
 
-  const joursSemaine = [
-    { id: 1, nom: 'Lundi', court: 'Lun' },
-    { id: 2, nom: 'Mardi', court: 'Mar' },
-    { id: 3, nom: 'Mercredi', court: 'Mer' },
-    { id: 4, nom: 'Jeudi', court: 'Jeu' },
-    { id: 5, nom: 'Vendredi', court: 'Ven' },
-    { id: 6, nom: 'Samedi', court: 'Sam' },
-    { id: 7, nom: 'Dimanche', court: 'Dim' },
-  ]
-
   useEffect(() => {
     const emp = EmployeeAuthService.getEmployee()
     if (!emp) { navigate('/employee/login'); return }
@@ -106,10 +162,6 @@ export default function EmployeeHoraires() {
     setEmployee(emp)
     loadInitialData(emp)
   }, [navigate])
-
-  useEffect(() => {
-    if (employee) loadHolidays(employee)
-  }, [employee, calendarDate])
 
   useEffect(() => {
     if (!showRequestModal) return undefined
@@ -192,7 +244,7 @@ export default function EmployeeHoraires() {
     setChangeRequests(data || [])
   }
 
-  const loadHolidays = async (emp) => {
+  const loadHolidays = useCallback(async (emp) => {
     try {
       const year = calendarDate.getFullYear()
       const holidays = await HolidayService.getHolidaysForEnterprise(emp.enterprise_id, year)
@@ -203,7 +255,53 @@ export default function EmployeeHoraires() {
     } catch (err) {
       console.error('Erreur chargement jours fériés:', err)
     }
-  }
+  }, [calendarDate])
+
+  const loadPublishedSchedule = useCallback(async () => {
+    const sequence = ++publicationReadSequence.current
+    if (employee?.method !== 'supabase') {
+      setPublishedDays({})
+      setPublishedStatus('session_requise')
+      return
+    }
+    const year = calendarDate.getFullYear()
+    const month = calendarDate.getMonth()
+    const first = new Date(Date.UTC(year, month, 1))
+    const last = new Date(Date.UTC(year, month + 1, 0))
+    first.setUTCDate(first.getUTCDate() - 6)
+    last.setUTCDate(last.getUTCDate() + 6)
+    const debut = datePourCalendrier(first)
+    const fin = datePourCalendrier(last)
+    setPublishedStatus('chargement')
+    try {
+      const result = await chargerPlanningPublieEmploye(db(), debut, fin)
+      if (sequence !== publicationReadSequence.current) return
+      setPublishedDays(result)
+      setPublishedStatus('disponible')
+    } catch (err) {
+      if (sequence !== publicationReadSequence.current) return
+      console.error('Erreur chargement du planning publié:', err)
+      setPublishedDays({})
+      setPublishedStatus('indisponible')
+    }
+  }, [calendarDate, employee])
+
+  useEffect(() => {
+    if (!employee) return undefined
+    loadHolidays(employee)
+    loadPublishedSchedule()
+    const actualiserPublication = () => {
+      if (document.visibilityState !== 'hidden') loadPublishedSchedule()
+    }
+    window.addEventListener('focus', actualiserPublication)
+    window.addEventListener('encheck:planning-publication-change', actualiserPublication)
+    const timer = window.setInterval(actualiserPublication, 60000)
+    return () => {
+      window.removeEventListener('focus', actualiserPublication)
+      window.removeEventListener('encheck:planning-publication-change', actualiserPublication)
+      window.clearInterval(timer)
+    }
+  }, [employee, loadHolidays, loadPublishedSchedule])
 
   const getWorkDays = () => {
     if (!schedule) return []
@@ -258,8 +356,6 @@ export default function EmployeeHoraires() {
     return schedule.use_custom_hours ? 'Planning spécifique à votre profil' : 'Planning général de l’entreprise'
   }
 
-  const today = new Date()
-  const todayId = today.getDay() === 0 ? 7 : today.getDay()
   const todayStr = new Date().toISOString().split('T')[0]
 
   const upcomingHolidays = companyHolidays
@@ -267,43 +363,67 @@ export default function EmployeeHoraires() {
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 6)
 
+  const hasPublishedSchedules = Object.keys(publishedDays).length > 0
+
   const monthlyCalendar = useMemo(() => {
     const year = calendarDate.getFullYear()
     const month = calendarDate.getMonth()
     const daysInMonth = getDaysInMonth(year, month)
     const firstDayUTC = new Date(Date.UTC(year, month, 1)).getUTCDay()
     const offset = firstDayUTC === 0 ? 6 : firstDayUTC - 1
-
     const cells = []
 
-    for (let i = 0; i < offset; i++) {
-      cells.push({ empty: true, key: `empty-${i}` })
-    }
+    for (let i = 0; i < offset; i++) cells.push({ empty: true, key: `empty-${i}` })
 
     for (let d = 1; d <= daysInMonth; d++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
       const jsDay = new Date(dateStr + 'T12:00:00Z').getUTCDay()
       const planningDay = jsDay === 0 ? 7 : jsDay
-      const isWorkDay = getWorkDays().includes(planningDay)
-      const isToday = dateStr === todayStr
-      const isHoliday = holidaySet.has(dateStr)
       const holiday = holidayMap.get(dateStr) || null
-
+      const plan = planJourneeAffichee({
+        date: dateStr, planningDay, publication: publishedDays[dateStr], schedule, workSchedule, holiday,
+      })
       cells.push({
+        ...plan,
         empty: false,
         key: dateStr,
-        date: dateStr,
         day: d,
-        planningDay,
-        isWorkDay,
-        isToday,
-        isHoliday,
-        holiday,
+        isToday: dateStr === todayStr,
+        isHoliday: plan.isHoliday || holidaySet.has(dateStr),
       })
     }
 
     return cells
-  }, [calendarDate, schedule, workSchedule, holidaySet, holidayMap])
+  }, [calendarDate, schedule, workSchedule, holidaySet, holidayMap, publishedDays, todayStr])
+
+  const weeklyCalendar = useMemo(() => {
+    const monday = new Date(Date.UTC(calendarDate.getFullYear(), calendarDate.getMonth(), calendarDate.getDate()))
+    const offset = (monday.getUTCDay() + 6) % 7
+    monday.setUTCDate(monday.getUTCDate() - offset)
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(monday)
+      date.setUTCDate(monday.getUTCDate() + index)
+      const dateStr = datePourCalendrier(date)
+      const jsDay = date.getUTCDay()
+      const planningDay = jsDay === 0 ? 7 : jsDay
+      const holiday = holidayMap.get(dateStr) || null
+      const plan = planJourneeAffichee({
+        date: dateStr, planningDay, publication: publishedDays[dateStr], schedule, workSchedule, holiday,
+      })
+      return {
+        ...plan,
+        day: date.getUTCDate(),
+        dayName: joursSemaine[planningDay - 1].nom,
+        isToday: dateStr === todayStr,
+        isHoliday: plan.isHoliday || holidaySet.has(dateStr),
+      }
+    })
+  }, [calendarDate, schedule, workSchedule, holidaySet, holidayMap, publishedDays, todayStr])
+
+  const naviguerSemaine = (decalage) => {
+    setCalendarDate(prev => new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + decalage * 7))
+    setSelectedCalendarDay(null)
+  }
 
   const previousMonth = () => {
     setCalendarDate(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
@@ -440,16 +560,20 @@ export default function EmployeeHoraires() {
 
         </div>
 
-        {loading ? (
+        {loading || (!schedule && publishedStatus === 'chargement') ? (
           <div className="hor-loading" role="status" aria-label="Chargement des horaires">
             <div className="hor-spinner"></div>
           </div>
-        ) : !schedule ? (
+        ) : !schedule && !hasPublishedSchedules ? (
           <div className="hor-empty">
             <Calendar size={48} />
             <h3 className="hor-emptyTitle">Aucun horaire défini</h3>
             <p className="hor-emptyText">
-              Votre administrateur n'a pas encore défini vos horaires de travail.
+              {publishedStatus === 'session_requise'
+                ? 'Le planning publié n’est pas accessible avec cette méthode de connexion. Demandez à votre administrateur d’activer votre compte employé sécurisé.'
+                : publishedStatus === 'indisponible'
+                  ? 'Le planning publié n’a pas pu être vérifié. Réessayez de charger la page ou contactez votre administrateur.'
+                  : 'Votre administrateur n’a pas encore défini vos horaires de travail.'}
             </p>
           </div>
         ) : (
@@ -468,6 +592,7 @@ export default function EmployeeHoraires() {
               </div>
             )}
 
+            {schedule && <>
             <div className="hor-summaryGrid employee-planning-summary">
               <div className="hor-summaryCard">
                 <div className="hor-summaryIcon">
@@ -475,7 +600,7 @@ export default function EmployeeHoraires() {
                 </div>
                 <div>
                   <span className="hor-summaryValue">{getStartTime()} - {getEndTime()}</span>
-                  <span className="hor-summaryLabel">Horaires</span>
+                  <span className="hor-summaryLabel">Horaire habituel</span>
                 </div>
               </div>
 
@@ -485,7 +610,7 @@ export default function EmployeeHoraires() {
                 </div>
                 <div>
                   <span className="hor-summaryValue">{hasBreak() ? `${getBreakStart()} - ${getBreakEnd()}` : 'Aucune'}</span>
-                  <span className="hor-summaryLabel">Pause</span>
+                  <span className="hor-summaryLabel">Pause habituelle</span>
                 </div>
               </div>
 
@@ -509,66 +634,97 @@ export default function EmployeeHoraires() {
                 </div>
               </div>
             </div>
+            </>}
 
-            <div className="hor-infoBanner">
-              <div className="hor-infoBannerIcon">
-                <Sparkles size={18} />
+            {schedule ? (
+              <div className="hor-infoBanner">
+                <div className="hor-infoBannerIcon"><Sparkles size={18} /></div>
+                <div>
+                  <div className="hor-infoTitle">{getScheduleTypeLabel()}</div>
+                  <div className="hor-infoText">{getScheduleTypeSubtitle()}</div>
+                </div>
               </div>
-              <div>
-                <div className="hor-infoTitle">{getScheduleTypeLabel()}</div>
-                <div className="hor-infoText">{getScheduleTypeSubtitle()}</div>
+            ) : hasPublishedSchedules && (
+              <div className="hor-infoBanner">
+                <div className="hor-infoBannerIcon"><CalendarDays size={18} /></div>
+                <div>
+                  <div className="hor-infoTitle">Planning publié</div>
+                  <div className="hor-infoText">Les horaires de la semaine sont affichés par date dans votre calendrier.</div>
+                </div>
               </div>
-            </div>
+            )}
+            {publishedStatus === 'session_requise' && <p className="hor-pendingBannerText" role="alert">
+              Le planning publié n’est pas accessible avec cette méthode de connexion. Demandez à votre administrateur d’activer votre compte employé sécurisé.
+            </p>}
+            {publishedStatus === 'indisponible' && <p className="hor-pendingBannerText" role="alert">
+              Le planning publié n’a pas pu être vérifié. Les horaires récurrents affichés peuvent ne pas refléter la dernière publication.
+            </p>}
+            {publishedStatus === 'chargement' && schedule && <p className="hor-pendingBannerText" role="status">Vérification du planning publié…</p>}
+            {hasPublishedSchedules && <p className="hor-pendingBannerText" role="status">
+              Les horaires affichés comme « Publié » correspondent à la semaine envoyée par votre administrateur.
+            </p>}
 
             <div className="hor-mainGrid employee-planning-grid">
               <div className="hor-mainCol">
                 {viewMode === 'weekly' && (
                   <div className="hor-card">
-                    <div className="hor-cardHeader">
-                      <div className="hor-cardHeaderLeft">
-                        <div className="hor-cardHeaderIcon">
-                          <Clock size={18} />
-                        </div>
-                        <div>
-                          <h3 className="hor-cardTitle">Vue hebdomadaire</h3>
-                          <p className="hor-cardSub">Vos jours de travail et horaires associés</p>
-                        </div>
+                    <div className="hor-calendarHeader">
+                      <button type="button" aria-label="Semaine précédente" onClick={() => naviguerSemaine(-1)} className="hor-calendarNavBtn">
+                        <ChevronLeft size={18} />
+                      </button>
+                      <div className="hor-centered">
+                        <h3 className="hor-cardTitle">Vue hebdomadaire</h3>
+                        <p className="hor-cardSub">
+                          {weeklyCalendar[0] && weeklyCalendar[6]
+                            ? `${formatDateShortUTC(weeklyCalendar[0].date)} – ${formatDateLongUTC(weeklyCalendar[6].date)}`
+                            : 'Horaires publiés par date'}
+                        </p>
                       </div>
+                      <button type="button" aria-label="Semaine suivante" onClick={() => naviguerSemaine(1)} className="hor-calendarNavBtn">
+                        <ChevronRight size={18} />
+                      </button>
                     </div>
 
                     <div className="hor-weekList">
-                      {joursSemaine.map((jour) => {
-                        const isWorkDay = getWorkDays().includes(jour.id)
-                        const isToday = jour.id === todayId
+                      {weeklyCalendar.map((jour) => {
+                        const statutJour = jour.etat === 'repos' ? 'Jour de repos'
+                          : jour.etat === 'absence' ? `Absence${jour.titre ? ` : ${jour.titre}` : ''}`
+                            : jour.etat === 'conge' ? `Congé${jour.titre ? ` : ${jour.titre}` : ''}`
+                              : jour.etat === 'ferie' ? `Jour férié${jour.titre ? ` : ${jour.titre}` : ''}`
+                                : jour.etat === 'pause' ? `Pause ${jour.debut} – ${jour.fin}`
+                                  : jour.etat === 'sans_horaire' ? jour.titre || 'Aucun horaire publié'
+                                    : 'Aucun horaire prévu'
                         return (
                           <div
-                            key={jour.id}
-                            className={`hor-weekCard ${isWorkDay ? 'is-work' : ''} ${isToday ? 'is-today' : ''}`}
+                            key={jour.date}
+                            className={`hor-weekCard ${jour.isWorkDay ? 'is-work' : ''} ${jour.isToday ? 'is-today' : ''}`}
                           >
                             <div className="hor-weekCardHeader">
                               <div>
-                                <span className="hor-weekDayName">
-                                  {jour.nom}
-                                </span>
-                                {isToday && <span className="hor-todayBadge">Aujourd'hui</span>}
+                                <span className="hor-weekDayName">{jour.dayName} {jour.day}</span>
+                                {jour.isToday && <span className="hor-todayBadge">Aujourd'hui</span>}
+                                {jour.published && <span className="hor-todayBadge">Publié</span>}
                               </div>
                             </div>
+                            {jour.isHoliday && jour.etat !== 'ferie' && (
+                              <div className="hor-calendarHolidayName">Férié : {jour.holiday?.name || jour.ferie}</div>
+                            )}
 
-                            {isWorkDay ? (
+                            {jour.isWorkDay ? (
                               <div className="hor-weekInfo">
                                 <div className="hor-weekInfoRow">
                                   <Sun size={15} />
-                                  <span className="hor-weekInfoText">{getStartTime()} → {getEndTime()}</span>
+                                  <span className="hor-weekInfoText">{jour.debut || '--:--'} → {jour.fin || '--:--'}</span>
                                 </div>
-                                {hasBreak() && (
+                                {jour.pause && (
                                   <div className="hor-weekInfoRow">
                                     <Coffee size={15} />
-                                    <span className="hor-weekInfoText">Pause {getBreakStart()} - {getBreakEnd()}</span>
+                                    <span className="hor-weekInfoText">Pause {jour.pause_debut} - {jour.pause_fin}</span>
                                   </div>
                                 )}
                               </div>
                             ) : (
-                              <div className="hor-weekOff">Jour de repos</div>
+                              <div className="hor-weekOff">{statutJour}</div>
                             )}
                           </div>
                         )
@@ -608,6 +764,13 @@ export default function EmployeeHoraires() {
                         }
 
                         const isSelected = selectedCalendarDay?.date === cell.date
+                        const libelleJour = cell.isWorkDay
+                          ? `travail de ${cell.debut || '--:--'} à ${cell.fin || '--:--'}`
+                          : cell.etat === 'absence' ? `absence ${cell.titre || ''}`
+                            : cell.etat === 'conge' ? `congé ${cell.titre || ''}`
+                              : cell.etat === 'ferie' ? `jour férié ${cell.titre || ''}`
+                                : cell.etat === 'pause' ? `pause ${cell.debut} à ${cell.fin}`
+                                  : cell.etat === 'sans_horaire' ? 'aucun horaire publié' : 'repos'
 
                         return (
                           <button
@@ -615,26 +778,27 @@ export default function EmployeeHoraires() {
                             className={`hor-calendarCell ${cell.isWorkDay ? 'is-work' : ''} ${cell.isToday ? 'is-today' : ''} ${cell.isHoliday ? 'is-holiday' : ''} ${isSelected ? 'is-selected' : ''}`}
                             type="button"
                             aria-pressed={isSelected}
-                            aria-label={`${formatDateLongUTC(cell.date)}${cell.isToday ? ', aujourd’hui' : ''}${cell.isHoliday ? `, jour férié ${cell.holiday?.name || ''}` : ''}, ${cell.isWorkDay ? `travail à ${getStartTime()}` : 'repos'}`}
+                            aria-label={`${formatDateLongUTC(cell.date)}${cell.isToday ? ', aujourd’hui' : ''}${cell.isHoliday ? `, jour férié ${cell.holiday?.name || ''}` : ''}, ${libelleJour}${cell.published ? ', planning publié' : ''}`}
                             onClick={() => setSelectedCalendarDay(isSelected ? null : cell)}
                           >
                             <div className="hor-calendarCellTop">
                               <span className="hor-calendarCellDay">{cell.day}{cell.isToday && <span className="hor-calendarToday"> · Aujourd’hui</span>}</span>
                               {cell.isHoliday && <CalendarDays size={14} aria-hidden="true" />}
+                              {cell.published && <span className="hor-todayBadge">Publié</span>}
                             </div>
 
                             {cell.isHoliday && (
                               <div className="hor-calendarHolidayName">
-                                Férié : {cell.holiday?.name}
+                                Férié : {cell.holiday?.name || cell.ferie || cell.titre}
                               </div>
                             )}
 
                             {cell.isWorkDay ? (
                               <div className="hor-calendarShiftChip">
-                                {getStartTime()}
+                                {cell.debut || '--:--'} – {cell.fin || '--:--'}
                               </div>
                             ) : (
-                              <div className="hor-calendarRestChip">Repos</div>
+                              <div className="hor-calendarRestChip">{cell.titre || libelleJour}</div>
                             )}
                           </button>
                         )
@@ -709,7 +873,7 @@ export default function EmployeeHoraires() {
                         <div className="hor-dayHighlightHoliday">
                           <CalendarDays size={18} aria-hidden="true" />
                           <div>
-                            <div className="hor-dayHighlightTitle">{selectedCalendarDay.holiday?.name}</div>
+                            <div className="hor-dayHighlightTitle">{selectedCalendarDay.holiday?.name || selectedCalendarDay.ferie || selectedCalendarDay.titre}</div>
                             <div className="hor-dayHighlightSub">Jour férié entreprise</div>
                           </div>
                         </div>
@@ -719,10 +883,10 @@ export default function EmployeeHoraires() {
                         <div className="hor-dayHighlightWork">
                           <CheckCircle size={18} />
                           <div>
-                            <div className="hor-dayHighlightTitle">Jour travaillé</div>
+                            <div className="hor-dayHighlightTitle">{selectedCalendarDay.titre || 'Jour travaillé'}</div>
                             <div className="hor-dayHighlightSub">
-                              {getStartTime()} → {getEndTime()}
-                              {hasBreak() && ` • Pause ${getBreakStart()} - ${getBreakEnd()}`}
+                              {selectedCalendarDay.debut || '--:--'} → {selectedCalendarDay.fin || '--:--'}
+                              {selectedCalendarDay.pause && ` • Pause ${selectedCalendarDay.pause_debut} - ${selectedCalendarDay.pause_fin}`}
                             </div>
                           </div>
                         </div>
@@ -730,8 +894,16 @@ export default function EmployeeHoraires() {
                         <div className="hor-dayHighlightRest">
                           <Calendar size={18} />
                           <div>
-                            <div className="hor-dayHighlightTitle">Jour de repos</div>
-                            <div className="hor-dayHighlightSub">Aucun horaire prévu</div>
+                            <div className="hor-dayHighlightTitle">{selectedCalendarDay.etat === 'absence' ? 'Absence'
+                              : selectedCalendarDay.etat === 'conge' ? 'Congé'
+                                : selectedCalendarDay.etat === 'ferie' ? 'Jour férié'
+                                  : selectedCalendarDay.etat === 'pause' ? 'Pause planifiée'
+                                    : selectedCalendarDay.etat === 'sans_horaire' ? 'Aucun horaire publié' : 'Jour de repos'}</div>
+                            <div className="hor-dayHighlightSub">
+                              {selectedCalendarDay.etat === 'pause'
+                                ? `${selectedCalendarDay.debut} → ${selectedCalendarDay.fin}`
+                                : selectedCalendarDay.titre || 'Aucun horaire prévu'}
+                            </div>
                           </div>
                         </div>
                       )}
@@ -739,12 +911,12 @@ export default function EmployeeHoraires() {
                       <div className="hor-dayMiniGrid">
                         <div className="hor-dayMiniCard">
                           <span className="hor-dayMiniLabel">Type</span>
-                          <span className="hor-dayMiniValue">{schedule.use_custom_hours ? 'Personnalisé' : 'Entreprise'}</span>
+                          <span className="hor-dayMiniValue">{selectedCalendarDay.published ? 'Planning publié' : schedule?.use_custom_hours ? 'Personnalisé' : 'Entreprise'}</span>
                         </div>
-                        <div className="hor-dayMiniCard">
+                        {schedule && <div className="hor-dayMiniCard">
                           <span className="hor-dayMiniLabel">Tolérance</span>
                           <span className="hor-dayMiniValue">{getLateTolerance()} min</span>
-                        </div>
+                        </div>}
                       </div>
                     </div>
                   </div>

@@ -38,7 +38,8 @@ import { useTitresCartesPlanning } from "../hooks/useTitresCartesPlanning";
 import useProtectionsPlanningPaie from "../hooks/useProtectionsPlanningPaie";
 import PlanningProtectionBadge from "../components/PlanningProtectionBadge";
 import { presenterProtectionPlanning, snapshotHoraireCase } from "../services/protectionsPlanningPaie";
-import { confirmerPlanningEmploye, modifierVerrouCasePlanning } from "../services/ecritureProtectionPlanning";
+import { modifierVerrouCasePlanning } from "../services/ecritureProtectionPlanning";
+import { creerJourPublicationPlanning } from "../services/planningPublicationSemaine";
 import { useLecturesTransitionPlanning } from "../components/planning/preparation/useLecturesTransitionPlanning";
 import { calculerPointagesTransition, chargerBadgesTransition, fenetrePointagesTransition } from "../components/planning/preparation/pointagesTransition";
 import { usePausesPointagesTransition } from "../components/planning/preparation/usePausesPointagesTransition";
@@ -2487,93 +2488,84 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     toast.success("Planning de la semaine dupliqué sur la semaine suivante !");
   };
 
-  // La publication historique n'écrit qu'un seul horaire par collaborateur.
-  // Vérifier toute la sélection AVANT la première écriture : sinon une semaine
-  // à plusieurs horaires serait silencieusement réduite au premier créneau.
+  // Publier est un instantané date par date du calendrier, pas une réduction
+  // à un horaire récurrent unique. La RPC valide et écrit la semaine entière
+  // dans une transaction, puis l’espace « Mes horaires » la lit par date.
   const handlePublishPlanning = async () => {
     if (publicationEnCoursRef.current || bloquerAncienneEcriture()) return;
-    const signature = (s) => {
-      if (s?.isTransitionIndisponible || s?.isScheduleUnavailable || s?.isSharedException || s?.isPauseOnly) return null;
-      const heure = (valeur) => {
-        const h = typeof valeur === "string" ? valeur.slice(0, 5) : "";
-        return /^([01]\d|2[0-3]):[0-5]\d$/.test(h) ? h : null;
-      };
-      const debut = heure(s?.start_time), fin = heure(s?.end_time);
-      const pause = s?.has_break ?? true;
-      const debutPause = pause ? heure(s?.break_start) : null;
-      const finPause = pause ? heure(s?.break_end) : null;
-      if (!debut || !fin || debut === fin || (pause && (!debutPause || !finPause || debutPause === finPause))) return null;
-      if (pause) {
-        const minutes = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
-        const duree = (a, b) => (minutes(b) - minutes(a) + 1440) % 1440;
-        // Pour un service de nuit, les heures après minuit appartiennent au
-        // lendemain. La pause complète doit rester à l'intérieur du service.
-        if (duree(debut, debutPause) + duree(debutPause, finPause) > duree(debut, fin)) return null;
-      }
-      return JSON.stringify([s.schedule_id || null, debut, fin, pause, debutPause, finPause]);
-    };
-    const plans = filteredEmployees.map((emp) => {
-      const cases = weekDays.map((jour) => ({ jour, shift: resolveCellShift(emp, jour) }));
-      const creneaux = cases.filter(({ shift }) => shift && !shift.isHoliday && !shift.isAbsence && !shift.isRest && !shift.isLeave);
-      const signatures = creneaux.map(({ shift }) => signature(shift));
-      const protege = cases.some(({ jour }) => protectionDeCaseBloque(emp.id, jour.dateStr));
-      return { emp, creneaux, protege, invalide: signatures.includes(null), multiple: new Set(signatures.filter(Boolean)).size > 1 };
+    const debutPublication = weekDays[0]?.dateStr;
+    const finPublication = weekDays[weekDays.length - 1]?.dateStr;
+    const cibles = filteredEmployees.filter(isPlanningModuleEnabled);
+    if (!debutPublication || !finPublication || weekDays.length !== 7 || cibles.length === 0) {
+      toast.error("Aucun planning complet à publier dans le périmètre sélectionné.");
+      return;
+    }
+
+    const blocages = [];
+    const plannings = cibles.map((emp) => {
+      const jours = weekDays.map((jour) => {
+        if (!semaineVersionneeInterne) {
+          const protection = protectionPourCase(emp.id, jour.dateStr);
+          if (protection.etat === 'indisponible' || protection.bloque === true) {
+            blocages.push({
+              id: emp.id,
+              date: jour.dateStr,
+              nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
+              motif: "Protection paie active ou statut de protection indisponible",
+            });
+          }
+        }
+        try {
+          return creerJourPublicationPlanning(
+            resolveCellShift(emp, jour),
+            jour.dateStr,
+            titrePourCarte(emp.id, jour.dateStr),
+          );
+        } catch (erreur) {
+          blocages.push({
+            id: emp.id,
+            date: jour.dateStr,
+            nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
+            motif: erreur?.message || "Horaire ou pause à vérifier",
+          });
+          return null;
+        }
+      });
+      return { enterprise_id: emp.enterprise_id, employee_id: emp.id, jours };
     });
-    const blocages = plans.filter((plan) => plan.invalide || plan.multiple || plan.protege);
+
     if (blocages.length) {
-      setPublicationInterrompue(blocages.map(({ emp, invalide, multiple, protege }) => ({
-        id: emp.id,
-        nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
-        motif: protege ? "Protection paie active ou statut de protection indisponible" : invalide ? "Horaire ou pause invalide ou indisponible" : multiple ? "Horaires ou modèles différents" : "À vérifier",
-      })));
+      setPublicationInterrompue(blocages);
       return;
     }
-    const cibles = plans.filter(({ creneaux }) => creneaux.length > 0);
-    if (cibles.length === 0) {
-      toast("Aucun horaire à publier pour la sélection.");
-      return;
-    }
+
     publicationEnCoursRef.current = true;
     setPublishing(true);
     try {
-      // Toutes les requêtes doivent être terminées avant d'afficher le bilan :
-      // Promise.all seul peut rejeter alors que d'autres écritures continuent.
-      const resultats = await Promise.allSettled(cibles.map(async ({ emp, creneaux }) => {
-        const activeDays = creneaux.map(({ jour }) => jour.dayNum);
-        return persistEmployeeShiftToSupabase(emp, { ...creneaux[0].shift, work_days: activeDays }, null, false, { publication: true });
-      }));
-      const nonConfirmes = cibles.filter((_, i) => resultats[i].status !== "fulfilled" || resultats[i].value?.confirme !== true);
-      if (nonConfirmes.length) {
-        setPublicationNonConfirmee(nonConfirmes.map(({ emp }) => ({
-          id: emp.id,
-          nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
-        })));
-        return;
+      const { data, error } = await supabase.rpc('encheck_planning_semaine_publier_v1', {
+        p_du: debutPublication,
+        p_au: finPublication,
+        p_plannings: plannings,
+      });
+      if (error) throw error;
+      const publications = data?.publications;
+      const idsConfirmes = new Set(Array.isArray(publications)
+        ? publications.map((publication) => `${publication.enterprise_id}:${publication.employee_id}`)
+        : []);
+      const tousConfirmes = plannings.every((planning) => idsConfirmes.has(`${planning.enterprise_id}:${planning.employee_id}`));
+      if (data?.enregistre !== true || data?.complet !== true || data?.du !== debutPublication ||
+        data?.au !== finPublication || data?.nombre_employes !== plannings.length ||
+        !Array.isArray(publications) || publications.length !== plannings.length || !tousConfirmes) {
+        throw new Error('Le serveur n’a pas confirmé la publication complète de la semaine.');
       }
-      const debutPublication = weekDays[0]?.dateStr;
-      const finPublication = weekDays[weekDays.length - 1]?.dateStr;
-      const confirmations = await Promise.allSettled(cibles.map(({ emp }) =>
-        confirmerPlanningEmploye(supabase, {
-          enterpriseId: emp.enterprise_id, employeeId: emp.id,
-          debut: debutPublication, fin: finPublication,
-        })
-      ));
-      const confirmationsManquantes = cibles.filter((_, index) =>
-        confirmations[index].status !== 'fulfilled' || confirmations[index].value?.ok !== true
-      );
-      if (confirmationsManquantes.length) {
-        setPublicationNonConfirmee(confirmationsManquantes.map(({ emp }) => ({
-          id: emp.id,
-          nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
-        })));
-        return;
-      }
+
       notifierChangementProtection();
+      window.dispatchEvent(new Event('encheck:planning-publication-change'));
       setPendingChangesCount(0);
-      toast.success("Publication confirmée pour les collaborateurs avec un horaire.");
+      toast.success("Planning publié dans les espaces employés.");
     } catch (err) {
       console.error(err);
-      setPublicationNonConfirmee(cibles.map(({ emp }) => ({
+      setPublicationNonConfirmee(cibles.map((emp) => ({
         id: emp.id,
         nom: [emp.first_name, emp.last_name].filter(Boolean).join(" ") || emp.matricule || "Collaborateur",
       })));
@@ -4487,6 +4479,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                 className="sk-btn-publish"
                 onClick={handlePublishPlanning}
                 disabled={publishing}
+                title="Publier les horaires de chaque jour de cette semaine dans les espaces « Mes horaires » des employés"
               >
                 {publishing
                   ? "Publication..."
@@ -6907,13 +6900,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       {publicationNonConfirmee && <div className="sk-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPublicationNonConfirmee(null); }}>
         <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="publication-non-confirmee-titre">
           <header className="sk-modal-head">
-            <div><h2 id="publication-non-confirmee-titre" className="sk-modal-title">Publication incomplète</h2><span className="sk-modal-sub">Vérification nécessaire</span></div>
+            <div><h2 id="publication-non-confirmee-titre" className="sk-modal-title">Publication à vérifier</h2><span className="sk-modal-sub">Confirmation du serveur manquante</span></div>
             <button type="button" className="sk-back-btn" aria-label="Fermer" onClick={() => setPublicationNonConfirmee(null)}><X size={16} /></button>
           </header>
           <div className="sk-modal-body">
-            <p>Certaines modifications ont pu être enregistrées, mais au moins une n’a pas pu être confirmée. La publication ne s’enregistre pas en une seule opération.</p>
-            <p><strong>Vérifiez les horaires enregistrés avant de réessayer.</strong> L’affichage actuel peut ne pas refléter l’état de la base.</p>
-            <p>Enregistrement non confirmé pour :</p>
+            <p>Le serveur n’a pas renvoyé une confirmation complète. La publication est traitée en une seule transaction, mais une coupure de connexion peut rendre son résultat incertain.</p>
+            <p><strong>Vérifiez la semaine dans « Mes horaires » avant de relancer la publication.</strong></p>
+            <p>Collaborateurs concernés :</p>
             <ul>{publicationNonConfirmee.map((p) => <li key={p.id}>{p.nom}</li>)}</ul>
           </div>
           <footer className="sk-modal-foot"><button type="button" className="sk-btn-publish" autoFocus onClick={() => setPublicationNonConfirmee(null)}>J’ai compris</button></footer>
@@ -6925,15 +6918,17 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           <header className="sk-modal-head">
             <div>
               <h2 id="publication-interrompue-titre" className="sk-modal-title">Publication interrompue</h2>
-              <span className="sk-modal-sub">Horaires de la semaine à vérifier</span>
+              <span className="sk-modal-sub">Certaines journées doivent être vérifiées</span>
             </div>
             <button type="button" className="sk-back-btn" aria-label="Fermer" onClick={() => setPublicationInterrompue(null)}><X size={16} /></button>
           </header>
           <div className="sk-modal-body">
-            <p>La publication actuelle ne peut enregistrer qu’un seul horaire par collaborateur. Elle risquerait de remplacer des horaires différents ou incomplets.</p>
-            <p><strong>Aucun changement n’a été enregistré par cette publication.</strong> Les horaires restent visibles dans la grille.</p>
-            <p>Collaborateurs concernés :</p>
-            <ul>{publicationInterrompue.map((p) => <li key={p.id}><strong>{p.nom}</strong> — {p.motif}</li>)}</ul>
+            <p>La publication copie les horaires affichés pour chaque date vers l’espace « Mes horaires » de chaque employé. Elle est suspendue si une case est illisible ou protégée, plutôt que d’envoyer un horaire incertain.</p>
+            <p><strong>Aucun changement n’a été enregistré par cette tentative.</strong> Les horaires restent visibles dans la grille.</p>
+            <p>Journées à vérifier :</p>
+            <ul>{publicationInterrompue.map((p, index) => <li key={`${p.id}:${p.date}:${index}`}>
+              <strong>{p.nom}</strong> — <time dateTime={p.date}>{p.date}</time> — {p.motif}
+            </li>)}</ul>
           </div>
           <footer className="sk-modal-foot"><button type="button" className="sk-btn-publish" autoFocus onClick={() => setPublicationInterrompue(null)}>J’ai compris</button></footer>
         </section>
