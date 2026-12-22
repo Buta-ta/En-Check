@@ -2492,7 +2492,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   // à un horaire récurrent unique. La RPC valide et écrit la semaine entière
   // dans une transaction, puis l’espace « Mes horaires » la lit par date.
   const handlePublishPlanning = async () => {
-    if (publicationEnCoursRef.current) return;
+    if (publicationEnCoursRef.current || bloquerAncienneEcriture()) return;
     const debutPublication = weekDays[0]?.dateStr;
     const finPublication = weekDays[weekDays.length - 1]?.dateStr;
     const cibles = filteredEmployees.filter(isPlanningModuleEnabled);
