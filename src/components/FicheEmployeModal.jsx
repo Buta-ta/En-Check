@@ -124,6 +124,7 @@ async function hasherPinEmploye(pin) {
 export default function FicheEmployeModal({
   employee = null,
   champInitial = null,
+  libelleAnnulation = null,
   mode,
   scheduleInfo = null,
   entreprises = [],
@@ -2955,7 +2956,7 @@ export default function FicheEmployeModal({
                 className="fiche-v2-btn-cancel"
                 onClick={onClose}
               >
-                Annuler
+                {libelleAnnulation || 'Annuler'}
               </button>
               {effectiveCanEdit && (
                 <button
