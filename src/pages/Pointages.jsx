@@ -1561,10 +1561,17 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         const hourlyRate = payrollSettingsReadable && salaryBase > 0 && hourlyDivisor > 0 && currency
           ? salaryBase / hourlyDivisor
           : null
+        const estimateUnavailableReason = !payrollSettingsReadable
+          ? 'Paramètres de paie indisponibles'
+          : !(salaryBase > 0)
+            ? 'Salaire de base manquant'
+            : !currency
+              ? 'Devise non définie'
+              : null
 
         return {
           employee, firstIn, lastOut, openSessionIn, totalSecondes, status, pauseDeduitesSecondes,
-          hourlyRate, currency,
+          hourlyRate, currency, estimateUnavailableReason,
           pausesSupprimees: pausesSupprimeesByEmployee[employee.id] || [],
           totalSecondesPresumes, nuitRattachee, estimationEcartee, sortiesNonRetenues,
           absenceReason, attendances: empAttendances, hasPhoto,
@@ -1725,9 +1732,24 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   // Anomalies
   const anomalies = useMemo(() => detectAnomalies(state.pointages), [state.pointages])
   const livePointage = useMemo(() => state.pointages
-    .filter(pointage => pointage.status === 'present' && pointage.firstIn && !pointage.lastOut)
-    .sort((a, b) => new Date(b.firstIn?.check_time || 0).getTime() - new Date(a.firstIn?.check_time || 0).getTime())[0] || null,
+    .filter(pointage => pointage.status === 'present' && !pointage.lastOut && (pointage.openSessionIn || pointage.firstIn))
+    .sort((a, b) => new Date(b.openSessionIn?.check_time || b.firstIn?.check_time || 0).getTime() - new Date(a.openSessionIn?.check_time || a.firstIn?.check_time || 0).getTime())[0] || null,
   [state.pointages])
+  const selectedPointage = useMemo(() => {
+    const selectedEmployeeId = inspectedPointage?.employee?.id
+    return selectedEmployeeId
+      ? state.pointages.find(pointage => pointage.employee?.id === selectedEmployeeId) || inspectedPointage
+      : null
+  }, [inspectedPointage, state.pointages])
+  const mostRecentPointage = useMemo(() => {
+    const timestampFor = pointage => (pointage.attendances || [])
+      .reduce((latest, attendance) => Math.max(latest, new Date(attendance.check_time || 0).getTime()), 0)
+    return state.pointages
+      .filter(pointage => (pointage.attendances || []).length > 0 || pointage.firstIn || pointage.lastOut)
+      .sort((a, b) => timestampFor(b) - timestampFor(a))[0] || null
+  }, [state.pointages])
+  const pointageForHero = selectedPointage || livePointage || mostRecentPointage
+  const pointageHeroMode = selectedPointage ? 'selected' : livePointage ? 'live' : 'recent'
 
   // Stats
   const stats = useMemo(
@@ -2101,8 +2123,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               rejoindreListeMessager('[aria-label="Alertes du jour"], [data-pointages-liste]')
             } }}
             formattedDate={formatDate(selectedDate)}
-            companyName={livePointage?.employee?.enterprises?.name || admin?.selectedEnterprise?.name || (selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : '')}
-            livePointage={livePointage}
+            companyName={pointageForHero?.employee?.enterprises?.name || admin?.selectedEnterprise?.name || (selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : '')}
+            displayPointage={pointageForHero}
+            displayMode={pointageHeroMode}
           />
 
           {/* ═══ TÉMOIN DU DIRECT ═══
@@ -2299,6 +2322,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               anomalies={anomalies}
               onToggleGroup={(status) => dispatch({ type: 'TOGGLE_GROUP_EXPANDED', payload: status })}
               onToggleCard={(id) => dispatch({ type: 'TOGGLE_CARD_EXPANDED', payload: id })}
+              selectedEmployeeId={inspectedPointage?.employee?.id || null}
+              onSelectPointage={setInspectedPointage}
               onEdit={handleEditClick}
               onDelete={(id) => dispatch({ type: 'OPEN_DELETE_MODAL', payload: id })}
               onConflict={(p) => dispatch({ type: 'OPEN_CONFLICT_MODAL', payload: p })}
@@ -2318,6 +2343,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               hasOvertimeFeature={hasOvertimeFeature}
               anomalies={anomalies}
               onToggleCard={(id) => dispatch({ type: 'TOGGLE_CARD_EXPANDED', payload: id })}
+              selectedEmployeeId={inspectedPointage?.employee?.id || null}
+              onSelectPointage={setInspectedPointage}
               onEdit={handleEditClick}
               onDelete={(id) => dispatch({ type: 'OPEN_DELETE_MODAL', payload: id })}
               onConflict={(p) => dispatch({ type: 'OPEN_CONFLICT_MODAL', payload: p })}
@@ -2926,7 +2953,7 @@ function EmptyState({ searchQuery, activeFiltersCount, onResetFilters }) {
 
 // ═══════════════════════════════════════════════════════════
 function GroupedList({
-  groups, expandedGroups, expandedCards,
+  groups, expandedGroups, expandedCards, selectedEmployeeId, onSelectPointage,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleGroup, onToggleCard, onEdit, onDelete,
@@ -2986,6 +3013,8 @@ function GroupedList({
                   <PointageCard
                     key={p.employee.id}
                     pointage={p}
+                    selected={selectedEmployeeId === p.employee.id}
+                    onSelect={() => onSelectPointage(p)}
                     index={index}
                     expanded={!!expandedCards[p.employee.id]}
                     canEdit={canEdit}
@@ -3015,7 +3044,7 @@ function GroupedList({
 
 // ═══════════════════════════════════════════════════════════
 function FlatList({
-  pointages, expandedCards,
+  pointages, expandedCards, selectedEmployeeId, onSelectPointage,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleCard, onEdit, onDelete,
@@ -3027,6 +3056,8 @@ function FlatList({
         <PointageCard
           key={p.employee.id}
           pointage={p}
+          selected={selectedEmployeeId === p.employee.id}
+          onSelect={() => onSelectPointage(p)}
           index={index}
           expanded={!!expandedCards[p.employee.id]}
           canEdit={canEdit}
@@ -3057,7 +3088,7 @@ function FlatList({
 // comme `vite build` ne le voyaient pas : voir src/services/__tests__/
 // cablagePointageCard.test.js et eslint.gate.config.js).
 function PointageCard({
-  pointage: p, index, expanded,
+  pointage: p, index, expanded, selected, onSelect,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleExpand, onEdit, onDelete, onConflict, onPhotoClick, onShare,
@@ -3139,7 +3170,11 @@ function PointageCard({
               ? 'rgba(99,102,241,0.15)'
               : 'rgba(255,255,255,0.06)',
       }}
-      role="listitem"
+      role="button"
+      tabIndex={0}
+      aria-pressed={Boolean(selected)}
+      onClick={(event) => { if (!event.target.closest('button, a, input, select, textarea')) onSelect?.() }}
+      onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button, a, input, select, textarea')) { event.preventDefault(); onSelect?.() } }}
     >
       {/* TOP ROW */}
       <div style={styles.cardTopRow}>
@@ -3737,8 +3772,8 @@ function PointageCard({
         p.status === 'conflit_absence_pointage' || p.status === 'jour_ferie') && (
           <div style={styles.actionsRow}>
             <button
-              onClick={onToggleExpand}
-              style={styles.expandBtn}
+              onClick={(event) => { onSelect?.(); onToggleExpand(event) }}
+              style={{ ...styles.expandBtn, ...(selected ? { outline: '2px solid #C88A2B', outlineOffset: 2 } : {}) }}
               aria-label={expanded ? 'Réduire' : 'Voir détails'}
               aria-expanded={expanded}
             >
