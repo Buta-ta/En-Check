@@ -24,7 +24,7 @@ const PORTÉES = [
 ]
 
 function messageDisponibilite(selection, contexte, entrepriseDisponible, employeId, semaineVersionneeDisponible) {
-  if (selection === 'collaborateur' && !contexte?.employeeId && !employeId) {
+  if (selection === 'collaborateur' && !contexte?.employeeId && !contexte?.collaborateurEnCreation && !employeId) {
     return 'Sélectionnez un collaborateur pour ouvrir son horaire habituel.'
   }
   if (['semaine-entreprise', 'entreprise', 'horaire-entreprise'].includes(selection) && !entrepriseDisponible) {
@@ -53,15 +53,17 @@ export default function ModaleGestionPlanning({
   entrepriseDisponible = true,
   semaineVersionneeDisponible = false,
   peutGererRegles = false,
+  scopesDisponibles = null,
   onClose,
   onContinue,
 }) {
   const portees = useMemo(
     () => PORTÉES.filter(portee =>
+      (!Array.isArray(scopesDisponibles) || scopesDisponibles.includes(portee.id)) &&
       (!portee.interne || semaineVersionneeDisponible) &&
       (portee.id !== 'regles' || peutGererRegles),
     ),
-    [semaineVersionneeDisponible, peutGererRegles],
+    [scopesDisponibles, semaineVersionneeDisponible, peutGererRegles],
   )
   const porteeInitiale = portees.some(portee => portee.id === initialScope) ? initialScope : ''
   const [selection, setSelection] = useState(porteeInitiale)
@@ -186,7 +188,7 @@ export default function ModaleGestionPlanning({
           })}
         </div>
 
-        {selection === 'collaborateur' && !contexte?.employeeId && (
+        {selection === 'collaborateur' && !contexte?.employeeId && !contexte?.collaborateurEnCreation && (
           <div className="sk-gestion-planning-employe">
             <label htmlFor="gestion-planning-employe">Collaborateur</label>
             <select id="gestion-planning-employe" value={employeId} onChange={event => setEmployeId(event.target.value)}>

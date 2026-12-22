@@ -1137,6 +1137,7 @@
 .fiche-equipes-brouillon { display: grid; gap: 8px; padding: 14px; margin-bottom: 20px; border: 1px solid var(--charte-bordure); }
 .fiche-equipes-brouillon h3, .fiche-equipes-brouillon p { margin: 0; }
 .fiche-equipes-brouillon label { display: flex; gap: 8px; align-items: center; }
+.sk-plan-page--postit.fiche-gestion-planning-fiche .sk-gestion-planning-voile { z-index: 1310; }
 .fiche-planning-partage .sk-modal-backdrop { z-index: 1300; }
 .fiche-planning-partage .fiche-planning-modele .sk-modal-backdrop { z-index: 1310; }
 .fiche-planning-partage .sk-modal-box { max-width: min(560px, 100%); }
