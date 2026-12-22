@@ -4516,6 +4516,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
               la feuille à droite — le nom de l'entreprise, le numéro de semaine,
               le compte des collaborateurs vus. */}
           <div className="sk-topbar-vues">
+            <div className="sk-vues-gauche">
             <div className="sk-view-Inline" role="tablist" aria-label="Vues du planning">
               {["semaine", "mois", "jour", "demandes"].map((vue) => (
                 <button
@@ -4533,19 +4534,21 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              role="switch"
+              className="sk-cadre-switch"
+              aria-checked={!cadreMasque}
+              aria-label={cadreMasque ? "Afficher le cadre" : "Masquer le cadre"}
+              title={cadreMasque ? "Afficher le cadre" : "Masquer le cadre"}
+              onClick={() => setCadreMasque((v) => !v)}
+              data-etat={cadreMasque ? "masque" : "affiche"}
+            >
+              <span className="sk-cadre-switch-pastille" aria-hidden="true" />
+            </button>
+            </div>
 
             <div className="sk-vues-droite">
-              <button
-                type="button"
-                className="sk-cadre-toggle"
-                onClick={() => setCadreMasque((v) => !v)}
-                aria-pressed={cadreMasque}
-                aria-label={cadreMasque ? "Afficher le cadre" : "Masquer le cadre"}
-                title={cadreMasque ? "Afficher le cadre" : "Masquer le cadre"}
-              >
-                {cadreMasque ? <ChevronsDown size={16} aria-hidden="true" /> : <ChevronsUp size={16} aria-hidden="true" />}
-                <span>{cadreMasque ? "Afficher le cadre" : "Masquer le cadre"}</span>
-              </button>
             <p
               className="sk-topbar-etat"
               aria-live="polite"
