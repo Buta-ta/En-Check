@@ -271,26 +271,46 @@
   cursor: pointer;
 }
 
-/* Classeur de registre avec tranche bogolan et intercalaires */
-.pointages-cultural-hero { position: relative; margin: 0 0 20px; padding: 0 0 0 48px; }
-.pointages-binder { position: relative; display: flex; min-height: 150px; overflow: visible; border: 1px solid #d4c2a4; border-radius: 5px 15px 15px 5px; background: linear-gradient(115deg,#fffdf7,#f8f0df); box-shadow: 0 12px 28px rgba(61,43,31,.14), inset 0 0 0 5px rgba(255,255,255,.52); }
-.pointages-binder-spine { position: absolute; inset: 0 auto 0 -48px; width: 48px; border-radius: 7px 0 0 7px; background: #2b1b11 url('/images/bogolan-vertical.webp') center/100% auto repeat-y; box-shadow: inset -4px 0 8px rgba(0,0,0,.2); }
-.pointages-binder-spine::after { content: ''; position: absolute; inset: 16px 5px; background: radial-gradient(ellipse at center, #d9c7a5 0 4px, #594533 5px 7px, transparent 8px) center top/18px 37px repeat-y; opacity: .9; }
-.pointages-binder-page { display:flex; flex:1; align-items:center; justify-content:space-between; gap:24px; padding:24px 30px; }
-.pointages-binder-title { min-width:0; }
-.pointages-binder-eyebrow { color:#89613c; font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
-.pointages-binder-title h1 { margin:5px 0 0; color:#302116; font:700 clamp(27px,4vw,38px)/1 Georgia,serif; letter-spacing:-.035em; }
-.pointages-binder-title p { margin:7px 0 0; color:#70583d; font:italic 16px Georgia,serif; }
-.pointages-binder-meta { display:grid; justify-items:end; gap:9px; color:#594631; font-size:12px; font-weight:700; text-align:right; }
-.pointages-binder-date { text-transform:capitalize; }
-.pointages-binder-sync { display:inline-flex; align-items:center; gap:7px; color:#26734d; }
-.pointages-binder-sync i { width:8px; height:8px; border-radius:50%; background:#399361; box-shadow:0 0 0 3px rgba(57,147,97,.15); }
-.pointages-binder-alerts { display:inline-flex; align-items:center; gap:7px; padding:8px 12px; color:#895216; border:1px solid #e4c98f; border-radius:5px; background:#fff6df; font:700 11px inherit; cursor:pointer; }
-.pointages-binder-tabs { position:absolute; top:-12px; right:22px; display:flex; gap:5px; transform:translateY(-2px); }
-.pointages-binder-tabs span { padding:6px 13px 8px; color:#fffaf1; border-radius:7px 7px 0 0; background:#8b5733; box-shadow:0 -2px 5px rgba(61,43,31,.1); font-size:10px; font-weight:800; }
-.pointages-binder-tabs span:nth-child(2) { background:#a76b34; }
-.pointages-binder-tabs span:nth-child(3) { background:#786444; }
-@media(max-width:640px) { .pointages-cultural-hero{padding-left:30px}.pointages-binder-spine{left:-30px;width:30px}.pointages-binder-page{align-items:flex-start;flex-direction:column;gap:14px;padding:24px 18px 18px}.pointages-binder-meta{justify-items:start;text-align:left}.pointages-binder-tabs{right:10px}.pointages-binder-tabs span{padding:5px 8px;font-size:9px} }
+/* ═══ EN-TÊTE POINTAGES · BOGOLAN FIN ET INDICATEUR LIVE DISCRET ═══ */
+.pointages-cultural-hero {
+  position: relative; margin: 0 0 14px; padding: 13px; border-radius: 11px;
+  background-color: #332015;
+  background-image: url('/images/paie-bogolan-haut.webp'), url('/images/paie-bogolan-haut.webp'), url('/images/bogolan-vertical.webp'), url('/images/bogolan-vertical.webp');
+  background-position: center top, center bottom, left center, right center;
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-size: auto 13px, auto 13px, 13px auto, 13px auto;
+  box-shadow: 0 8px 22px rgba(35,25,17,.14);
+}
+.pointages-binder {
+  display: grid; min-height: 104px; grid-template-columns: minmax(230px,1.05fr) minmax(190px,.85fr) minmax(340px,1.1fr);
+  align-items: center; gap: 16px; box-sizing: border-box; padding: 13px 20px;
+  border: 1px solid rgba(111,80,48,.19); border-radius: 5px; background: #fbf5e9; color: #30271f;
+}
+.pointages-binder-title { display:flex; min-width:0; align-items:center; gap:12px; }
+.pointages-binder-mark { display:grid; width:42px; height:42px; flex:0 0 42px; place-items:center; color:#49311f; border:1.5px solid #49311f; border-radius:50%; }
+.pointages-binder-title > div { min-width:0; }
+.pointages-binder-eyebrow { display:block; overflow:hidden; color:#89613c; font-size:9px; font-weight:800; letter-spacing:.1em; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; }
+.pointages-binder-title h1 { margin:2px 0 0; color:#30271f; font-family:'Plus Jakarta Sans','Inter',-apple-system,BlinkMacSystemFont,sans-serif; font-size:clamp(21px,2vw,25px); font-weight:800; letter-spacing:-.045em; line-height:1.1; }
+.pointages-binder-title p { margin:3px 0 0; color:#705f4e; font-size:11px; }
+.pointages-binder-meta { display:flex; min-width:0; align-items:stretch; gap:18px; padding-left:18px; border-left:1px solid rgba(111,80,48,.2); }
+.pointages-binder-meta > div { display:grid; min-width:0; align-content:center; gap:4px; }
+.pointages-binder-meta span { color:#7f6c58; font-size:10px; }
+.pointages-binder-meta strong { overflow:hidden; color:#382a1e; font-size:14px; font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+.pointages-live-employee { display:grid; min-width:0; gap:6px; padding:8px 12px; border:1px solid rgba(132,99,60,.17); border-radius:5px; background:rgba(241,232,214,.67); }
+.pointages-live-label { display:flex; align-items:center; gap:6px; color:#80694d; font-size:9px; font-weight:800; letter-spacing:.065em; text-transform:uppercase; }
+.pointages-live-label i { width:6px; height:6px; border-radius:50%; background:#2f8b57; box-shadow:0 0 0 2px rgba(47,139,87,.13); }
+.pointages-live-content { display:flex; min-width:0; align-items:center; gap:9px; }
+.pointages-live-avatar { display:grid; width:34px; height:34px; flex:0 0 34px; place-items:center; object-fit:cover; color:#fff8ed; border:1px solid rgba(110,73,42,.22); border-radius:50%; background:#80583a; font-size:10px; font-weight:800; }
+.pointages-live-avatar.is-initials { display:inline-grid; }
+.pointages-live-person { display:grid; min-width:0; flex:1; gap:3px; }
+.pointages-live-person strong { overflow:hidden; color:#37291d; font-size:11px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.pointages-live-person span { overflow:hidden; color:#76634d; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.pointages-live-amount { display:grid; flex:0 0 auto; justify-items:end; gap:2px; padding-left:9px; border-left:1px solid rgba(111,80,48,.2); }
+.pointages-live-amount strong { color:#79431f; font-size:15px; font-variant-numeric:tabular-nums; font-weight:850; letter-spacing:-.025em; white-space:nowrap; }
+.pointages-live-amount span { color:#80694d; font-size:8px; text-align:right; white-space:nowrap; }
+.pointages-live-empty { color:#76634d; font-size:10px; }
+@media (max-width:880px) { .pointages-binder{grid-template-columns:minmax(210px,1fr) minmax(180px,.9fr);gap:10px 15px}.pointages-live-employee{grid-column:1/-1} }
+@media (max-width:560px) { .pointages-cultural-hero{margin-bottom:12px;padding:9px;background-size:auto 9px,auto 9px,9px auto,9px auto}.pointages-binder{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}.pointages-binder-title{gap:9px}.pointages-binder-mark{width:36px;height:36px;flex-basis:36px}.pointages-binder-meta{gap:15px;padding:8px 0 0;border-top:1px solid rgba(111,80,48,.2);border-left:0}.pointages-live-employee{grid-column:auto}.pointages-live-content{gap:7px}.pointages-live-amount{padding-left:7px}.pointages-live-amount strong{font-size:13px} }
 
 .pointages-cultural-brand {
   display: flex;
