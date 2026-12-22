@@ -303,8 +303,8 @@ describe('4. Le Congo n’est pas rempli avec du Bénin', () => {
   it('ne dépend pas de la migration de date béninoise pour le Congo', async () => {
     pays = 'CG'
     await monter({ signal: /ne peut pas encore produire/ })
+    await vi.waitFor(() => expect(selections.filter(s => s.table === 'employees').length).toBeGreaterThan(0))
     const employes = selections.filter(s => s.table === 'employees')
-    expect(employes.length).toBeGreaterThan(0)
     expect(employes.every(s => !s.colonnes.includes('date_depart_effectif'))).toBe(true)
   })
 
