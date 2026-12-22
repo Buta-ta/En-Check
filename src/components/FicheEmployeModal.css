@@ -340,6 +340,22 @@
   color: var(--fv-muted);
 }
 
+.fiche-v2--postit .fiche-v2-lien-section {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--charte-encre);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.fiche-v2--postit .fiche-v2-lien-section:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 3px;
+}
+
 /* ── le pied de la feuille ───────────────────────────────────────────────── */
 
 .fiche-v2--postit .fiche-v2-footer {

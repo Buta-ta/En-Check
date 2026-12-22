@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Award,
   Building2,
@@ -48,18 +48,10 @@ export default function FicheEmployeurModal({
 
   const [activeTab, setActiveTab] = useState('identite')
   const [saving, setSaving] = useState(false)
+  const [confirmerNumeroCnss, setConfirmerNumeroCnss] = useState(false)
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(entreprise?.photo_url || entreprise?.logo_url || null)
   const fileInputRef = useRef(null)
-
-  /*  ⚖️ LE PAYS DE L'ENTREPRISE, pas « le Bénin » en dur. Les sections
-      spécifiques ne s'affichent que pour country_code = 'BJ'. */
-  const codePays = useMemo(
-    () =>
-      entreprise?.country_code || null,
-    [entreprise?.country_code],
-  )
-  const isBJ = codePays === 'BJ'
 
   const [formData, setFormData] = useState(() => ({
     id: entreprise?.id || '',
@@ -89,11 +81,19 @@ export default function FicheEmployeurModal({
     logo_url: entreprise?.logo_url || '',
   }))
 
+  // Les sections suivent le pays sélectionné, y compris pendant la création.
+  const codePays = formData.pays || null
+  const isBJ = codePays === 'BJ'
+
   const enterpriseName = formData.name || 'Entreprise En-Check'
   const initials =
     `${formData.name?.[0] || ''}`.toUpperCase() || 'EC'
 
   const fullNameDisplay = enterpriseName
+  const ancienNumeroCnss = (entreprise?.cnss_employer_number || '').trim()
+  const numeroFicheInitial = (entreprise?.cnps_employeur || '').trim()
+  const numeroFiche = formData.cnps_employeur.trim()
+  const conflitNumeroCnss = isBJ && Boolean(ancienNumeroCnss && numeroFiche && ancienNumeroCnss !== numeroFiche)
 
   const handlePhotoSelect = (e) => {
     const file = e.target.files?.[0]
@@ -144,6 +144,17 @@ export default function FicheEmployeurModal({
       return
     }
 
+    if (isBJ && !isCreate && (!Object.hasOwn(entreprise, 'cnps_employeur') || !Object.hasOwn(entreprise, 'cnss_employer_number'))) {
+      toast.error('Les numéros CNSS n’ont pas pu être vérifiés. Rechargez la fiche avant de l’enregistrer.')
+      return false
+    }
+
+    if (conflitNumeroCnss && numeroFiche !== numeroFicheInitial && !confirmerNumeroCnss) {
+      toast.error('Confirmez la correction du numéro CNSS historique avant de l’enregistrer.')
+      setActiveTab('legal_bj')
+      return false
+    }
+
     setSaving(true)
     try {
       const photoUrl = await uploadPhotoIfNeeded()
@@ -189,11 +200,25 @@ export default function FicheEmployeurModal({
         if (error) throw error
         toast.success('Entreprise enregistrée')
       } else {
-        const { error } = await supabase
-          .from('enterprises')
-          .update(payload)
-          .eq('id', entreprise.id)
-        if (error) throw error
+        // Comparer les deux sources même sans réconciliation : une autre
+        // session a pu modifier le numéro pendant que la fiche était ouverte.
+        if (isBJ) {
+          const payloadBJ = conflitNumeroCnss && confirmerNumeroCnss
+            ? { ...payload, cnss_employer_number: numeroFiche } : payload
+          let requete = supabase.from('enterprises').update(payloadBJ).eq('id', entreprise.id)
+          requete = entreprise.cnss_employer_number == null
+            ? requete.is('cnss_employer_number', null)
+            : requete.eq('cnss_employer_number', entreprise.cnss_employer_number)
+          requete = entreprise.cnps_employeur == null
+            ? requete.is('cnps_employeur', null)
+            : requete.eq('cnps_employeur', entreprise.cnps_employeur)
+          const { data, error } = await requete.select('id').maybeSingle()
+          if (error) throw error
+          if (!data) throw new Error('Les numéros ont changé ou ne sont pas accessibles. Rouvrez la fiche avant de confirmer.')
+        } else {
+          const { error } = await supabase.from('enterprises').update(payload).eq('id', entreprise.id)
+          if (error) throw error
+        }
         toast.success('Fiche employeur mise à jour')
       }
 
@@ -405,6 +430,7 @@ export default function FicheEmployeurModal({
                           devise, jours fériés, temps de travail).
                         </small>
                       </div>
+                      {!isBJ ? <>
                       <div className="fiche-v2-field">
                         <label>
                           <FileText size={13} strokeWidth={2} /> Forme juridique *
@@ -466,7 +492,7 @@ export default function FicheEmployeurModal({
                           type="text"
                           disabled={!canEdit}
                           value={formData.cnps_employeur}
-                          onChange={(e) => setFormData({ ...formData, cnps_employeur: e.target.value })}
+                          onChange={(e) => { setConfirmerNumeroCnss(false); setFormData({ ...formData, cnps_employeur: e.target.value }) }}
                           placeholder="Immatriculation CNSS"
                         />
                       </div>
@@ -481,6 +507,7 @@ export default function FicheEmployeurModal({
                           onChange={(e) => setFormData({ ...formData, date_creation: e.target.value })}
                         />
                       </div>
+                      </> : <p className="fiche-v2-field is-full">Les informations légales sont regroupées dans <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab('legal_bj')}>Légal Bénin</button>.</p>}
                       <div className="fiche-v2-field">
                         <label>
                           <CreditCard size={13} strokeWidth={2} /> Devise
@@ -697,16 +724,24 @@ export default function FicheEmployeurModal({
                     <div className="fiche-v2-section-grid">
                       <div className="fiche-v2-field">
                         <label>
-                          <Shield size={13} strokeWidth={2} /> CNPS employeur
+                          <Shield size={13} strokeWidth={2} /> CNSS employeur
                         </label>
                         <input
                           type="text"
                           disabled={!canEdit}
                           value={formData.cnps_employeur}
-                          onChange={(e) => setFormData({ ...formData, cnps_employeur: e.target.value })}
+                          onChange={(e) => { setConfirmerNumeroCnss(false); setFormData({ ...formData, cnps_employeur: e.target.value }) }}
                           placeholder="Immatriculation CNSS"
                         />
                         <small>Déclaration sociale périodique (CNSS).</small>
+                        {conflitNumeroCnss && <div role="alert">
+                          <small>Un numéro historique différent existe : {ancienNumeroCnss}. Vérifiez-le avant de corriger.</small>
+                          <label>
+                            <input type="checkbox" checked={confirmerNumeroCnss} disabled={!canEdit}
+                              onChange={(e) => setConfirmerNumeroCnss(e.target.checked)} />
+                            Je confirme utiliser le numéro de cette fiche et corriger le numéro historique.
+                          </label>
+                        </div>}
                       </div>
                       <div className="fiche-v2-field">
                         <label>
@@ -762,12 +797,15 @@ export default function FicheEmployeurModal({
                         <label>
                           <CreditCard size={13} strokeWidth={2} /> Forme juridique
                         </label>
-                        <input
-                          type="text"
+                        <select
                           disabled={!canEdit}
                           value={formData.forme_juridique}
                           onChange={(e) => setFormData({ ...formData, forme_juridique: e.target.value })}
-                        />
+                        >
+                          <option value="">Non précisé</option>
+                          {formData.forme_juridique && !FORMES_JURIDIQUES_SUGGEREES.includes(formData.forme_juridique) && <option value={formData.forme_juridique}>{formData.forme_juridique}</option>}
+                          {FORMES_JURIDIQUES_SUGGEREES.map((f) => <option key={f} value={f}>{f}</option>)}
+                        </select>
                         <small>SARL, SA, SAS, EURL, GIE…</small>
                       </div>
                       <div className="fiche-v2-field">

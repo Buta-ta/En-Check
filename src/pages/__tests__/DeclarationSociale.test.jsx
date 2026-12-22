@@ -35,9 +35,13 @@ const BULLETINS = [
 ]
 
 let pays = 'BJ'
+let numeroFiche = '10101010'
+let numeroHistorique = '10101010'
+let dateDepart = null
+let selections = []
 const countryCodeCourant = () => pays
 const EMPLOYES_SIMULES = () => [
-  { id: 's1', first_name: 'Hippo', last_name: 'BIYOKILA', matricule: 'M1', cnps_number: '23536363', hire_date: '2026-09-24', contract_end_date: null, is_active: true },
+  { id: 's1', first_name: 'Hippo', last_name: 'BIYOKILA', matricule: 'M1', cnps_number: '23536363', hire_date: '2026-09-24', contract_end_date: '2027-12-31', date_depart_effectif: dateDepart, is_active: true },
   { id: 's2', first_name: 'Emma', last_name: 'BAYLE', matricule: 'M2', cnps_number: null, hire_date: null, contract_end_date: null, is_active: true },
 ]
 const BULLETINS_SIMULES = () => [
@@ -52,6 +56,7 @@ const BULLETINS_SIMULES = () => [
 //     On passe donc par des fonctions, jamais par des valeurs capturées.
 vi.mock('../../lib/supabase', () => ({
   supabase: {
+    rpc: () => Promise.resolve({ data: { bulletins: BULLETINS_SIMULES(), salaries: EMPLOYES_SIMULES() }, error: null }),
     from: (t) => {
       const nom = String(t)
       const donnees = () => {
@@ -61,7 +66,7 @@ vi.mock('../../lib/supabase', () => ({
             //  ⚠️ `countryCodeCourant()` lit la variable AU MOMENT de
             //     l'appel : un test peut donc simuler le Congo sans remocker.
             country_code: countryCodeCourant(),
-            cnss_employer_number: '10101010',
+            cnss_employer_number: numeroHistorique, cnps_employeur: numeroFiche,
           }]
         }
         if (nom === 'employees') return EMPLOYES_SIMULES()
@@ -69,10 +74,11 @@ vi.mock('../../lib/supabase', () => ({
         if (nom === 'cnss_contributions') return [{ rate_employee: 3.6, rate_employer: 15.4, is_active: true }]
         return []
       }
-      const r = () => ({ data: donnees(), error: null })
+      let apres = null
+      const r = () => ({ data: apres === null ? donnees() : donnees().filter(x => x.id > apres), error: null })
       const c = {
-        select: () => c, eq: () => c, gte: () => c, lte: () => c,
-        order: () => Promise.resolve(r()), or: () => c, limit: () => c,
+        select: (colonnes) => { selections.push({ table: nom, colonnes }); return c }, eq: () => c, gte: () => c, lte: () => c,
+        order: () => c, gt: (col, val) => { if (col === 'id') apres = val; return c }, or: () => c, limit: () => c,
         single: () => Promise.resolve(r()), maybeSingle: () => Promise.resolve(r()),
         //  ⚠️ Une promesse NEUVE à chaque `then`, jamais une constante
         //     partagée : la même promesse réutilisée peut être ré-attendue en
@@ -104,6 +110,8 @@ let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   pays = 'BJ'
+  selections = []
+  numeroFiche = '10101010'; numeroHistorique = '10101010'; dateDepart = null
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', enterprise_id: 'ent-1' }))
   host = document.createElement('div')
   document.body.append(host)
@@ -137,7 +145,7 @@ const texte = () => N(host.textContent || '')
  *    On rend donc sans `act` et on attend un SIGNAL dans le DOM. C'est moins
  *    élégant, c'est vrai : le test observe ce que l'utilisateur verrait.
  */
-async function monter({ signal = /Travailleurs déclarés/ } = {}) {
+async function monter({ signal = /Travailleurs — aperçu historique non vérifié/ } = {}) {
   root.render(<DeclarationSociale />)
   await vi.waitFor(() => {
     expect(host.textContent || '').toMatch(signal)
@@ -171,6 +179,80 @@ describe('1. L’écran affiche ce que la fiche déclare, sans le savoir', () =>
   })
 })
 
+describe('annexe DGI–CNSS à venir', () => {
+  it('annonce la fonctionnalité sans la confondre avec les brouillons CNSS', async () => {
+    await monter()
+    const section = host.querySelector('[aria-label="Déclaration DGI–CNSS à venir"]')
+    expect(section).toBeTruthy()
+    expect(N(section.textContent)).toContain('À venir')
+    expect(N(section.textContent)).toContain('format officiel reste à confirmer')
+    expect(N(section.textContent)).toContain('ne constituent pas cette annexe')
+    expect(section.querySelector('button, a')).toBeNull()
+  })
+  it('ne présente pas cette fonctionnalité béninoise au Congo', async () => {
+    pays = 'CG'
+    await monter({ signal: /Ce pays ne peut pas encore produire sa déclaration/ })
+    expect(host.querySelector('[aria-label="Déclaration DGI–CNSS à venir"]')).toBeNull()
+  })
+})
+
+describe('tableau de préparation', () => {
+  it('affiche les salariés visibles, leurs bulletins et un état de contrôle sans certification', async () => {
+    await monter()
+    const tableau = host.querySelector('#decl-salaries')
+    expect(tableau).toBeTruthy()
+    expect(N(tableau.textContent)).toContain('Hippo BIYOKILA')
+    expect(N(tableau.textContent)).toContain('Emma BAYLE')
+    expect(N(tableau.textContent)).toContain('À vérifier')
+    expect(N(host.querySelector('.decl-lecture-limite').textContent)).toContain('ne garantissent pas l’exhaustivité'.replace('’', "'"))
+    expect(host.querySelector('.decl-etat').textContent).toContain('Brouillon à vérifier')
+  })
+})
+
+describe('raccordement des sources béninoises', () => {
+  it('donne accès aux périodes historiques jusqu’en 2000', async () => {
+    await monter()
+    const select = [...host.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === '2000'))
+    expect(select).toBeTruthy()
+  })
+
+  it('affiche un diagnostic bloquant et ne présente pas de montants ni jours non vérifiés', async () => {
+    await monter()
+    expect(texte()).toContain('Diagnostic des sources CNSS')
+    expect(texte()).toContain('vérifier les brouillons avant toute utilisation')
+    expect(texte()).toContain('aperçu historique non vérifié')
+    const cells = [...host.querySelectorAll('.decl-table-historique tbody tr')].find(tr => tr.textContent.includes('BIYOKILA')).querySelectorAll('td')
+    expect(N(cells[6].textContent)).toBe('—')
+    expect(N(cells[7].textContent)).toBe('—')
+  })
+
+  it('utilise la lecture serveur pour les salariés béninois', async () => {
+    dateDepart = '2026-11-15'
+    await monter()
+    expect(texte()).toContain('15/11/2026')
+    expect(selections.filter(s => s.table === 'employees')).toHaveLength(0)
+  })
+
+  it('utilise la date de départ effectif plutôt que le terme prévu', async () => {
+    dateDepart = '2026-11-15'
+    await monter()
+    const cells = [...host.querySelectorAll('.decl-table-historique tbody tr')].find(tr => tr.textContent.includes('BIYOKILA')).querySelectorAll('td')
+    expect(N(cells[5].textContent)).toBe('15/11/2026')
+    expect(texte()).not.toContain('31/12/2027')
+  })
+  it('ne reporte pas une date prévue comme départ effectif', async () => {
+    await monter()
+    const cells = [...host.querySelectorAll('.decl-table-historique tbody tr')].find(tr => tr.textContent.includes('BIYOKILA')).querySelectorAll('td')
+    expect(N(cells[5].textContent)).toBe('—')
+  })
+  it('ne substitue pas silencieusement le numéro historique à une fiche vide', async () => {
+    numeroFiche = ''
+    await monter()
+    expect(texte()).not.toContain('10101010')
+    expect(texte()).toContain('La déclaration CNSS certifiée reste indisponible')
+  })
+})
+
 describe('2. Une cellule manquante reste vide, jamais zéro', () => {
   it('le brut inconnu n’est pas affiché comme 0,00', async () => {
     await monter()
@@ -179,20 +261,15 @@ describe('2. Une cellule manquante reste vide, jamais zéro', () => {
       N(tr.textContent))
     const bayle = lignes.find(l => l.includes('BAYLE'))
     expect(bayle).toBeTruthy()
-    /*  ⚠️ La ligne contient BIEN un « 0.00 » — et c'est CORRECT : c'est la
-        colonne M (« autres primes »), dont la valeur réelle est zéro. Ce qui
-        ne doit jamais arriver, c'est un zéro en colonne H (« salaire brut »)
-        là où le bulletin n'a pas de brut : ce serait une valeur DÉCLARÉE.
-
-        On vérifie donc la cellule, pas la ligne : H est la 8e colonne. */
-    const cellules = [...host.querySelectorAll('tbody tr')]
+    // Les montants non ventilés ne sont pas présentés comme des montants déclarables.
+    const cellules = [...host.querySelectorAll('.decl-table-historique tbody tr')]
       .filter(tr => N(tr.textContent).includes('BAYLE'))
       .flatMap(tr => [...tr.querySelectorAll('td')])
       .map(td => N(td.textContent))
     //  La seconde table est celle des travailleurs : 13 colonnes A..M.
     expect(cellules).toHaveLength(13)
     expect(cellules[7]).toBe('—')   // H — salaire brut : VIDE
-    expect(cellules[12]).toBe('0.00') // M — autres primes : zéro réel
+    expect(cellules[12]).toBe('—') // M — ventilation non vérifiée
   })
 
   it('l’écran explique pourquoi les cellules restent vides', async () => {
@@ -213,28 +290,20 @@ describe('3. Une déclaration incomplète n’est pas exportable', () => {
   })
 })
 
-describe('Annexe DGI–CNSS à venir', () => {
-  it('annonce l’annexe sans la confondre avec la déclaration sociale au Bénin', async () => {
-    await monter()
-    const annexe = host.querySelector('[aria-label="Déclaration DGI–CNSS à venir"]')
-    expect(annexe?.textContent).toContain('À venir')
-    expect(annexe?.textContent).toContain('format officiel reste à confirmer')
-    expect(annexe?.textContent).toContain('distincte de cette annexe')
-  })
-
-  it('ne présente pas l’annexe béninoise pour le Congo', async () => {
-    pays = 'CG'
-    await monter({ signal: /ne peut pas encore produire/ })
-    expect(host.querySelector('[aria-label="Déclaration DGI–CNSS à venir"]')).toBeNull()
-  })
-})
-
 describe('4. Le Congo n’est pas rempli avec du Bénin', () => {
   it('l’écran refuse et donne le motif du pays', async () => {
     pays = 'CG'
     await monter({ signal: /ne peut pas encore produire/ })
     expect(texte()).toContain('ne peut pas encore produire sa déclaration')
     expect(texte()).toMatch(/INCONNU|45-75/)
+  })
+
+  it('ne dépend pas de la migration de date béninoise pour le Congo', async () => {
+    pays = 'CG'
+    await monter({ signal: /ne peut pas encore produire/ })
+    const employes = selections.filter(s => s.table === 'employees')
+    expect(employes.length).toBeGreaterThan(0)
+    expect(employes.every(s => !s.colonnes.includes('date_depart_effectif'))).toBe(true)
   })
 
   it('aucune colonne béninoise n’apparaît pour le Congo', async () => {
@@ -252,8 +321,9 @@ describe('5. Ce qui impose et ce qui formate', () => {
     expect(texte()).toContain('non lu')
   })
 
-  it('dit que le contrôle des taux est indicatif', async () => {
+  it('ne présente pas les taux actuels comme ceux de la période', async () => {
     await monter()
-    expect(texte()).toMatch(/INDICATIF/)
+    expect(texte()).not.toMatch(/INDICATIF/)
+    expect(texte()).toContain('La déclaration CNSS certifiée reste indisponible')
   })
 })

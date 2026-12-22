@@ -1,13 +1,7 @@
+import { enrichirBulletinCnss } from '../lib/enrichirBulletinCnss'
 import PaiePayrollChart from '../components/PaiePayrollChart'
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { PaieSectionIntro } from '../components/PaieInteriorSections'
-// src/pages/FichesPaie.jsx
-// ═══════════════════════════════════════════════════════════
-// 💰 PAGE FICHES DE PAIE V5
-// Améliorations : 2 signataires, cachet/tampon, infos entreprise
-// enrichies, logo, cumuls annuels, solde congés, net imposable,
-// mention légale, jours ouvrables
-// ═══════════════════════════════════════════════════════════
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -606,7 +600,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       })
       const rows = await Promise.all(
         sourceData.employees.map(async (emp) => {
-          const profile = profiles.find(p => p.employee_id === emp.id) || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
+          const profilObserve = profiles.find(p => p.employee_id === emp.id)
+          const profile = profilObserve || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
           const enCheckData = PayrollService.getEmployeeEnCheckData(
             emp, sourceData.attendances, sourceData.absences, sourceData.overtimeSettings,
             sourceData.schedules, sourceData.holidaySet, sourceData.holidayMap,
@@ -623,7 +618,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             PayrollService.getPayrollBonuses(enterpriseId, periodStart, periodEnd, emp.id),
             PayrollService.getPayrollDeductions(enterpriseId, periodStart, periodEnd, emp.id),
           ])
-          return await PayrollService.buildPayrollSlip({
+          const slip = await PayrollService.buildPayrollSlip({
             employee: emp, profile, settings: persistedSettings, enCheckData,
             importedData: importedMap.get(emp.id) || {},
             periodStart, periodEnd,
@@ -631,6 +626,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             recurringAllowances, periodBonuses: pBonuses,
             recurringDeductions, periodDeductions: pDeductions,
           })
+          return enrichirBulletinCnss({ slip, sourceData, profilObserve, employeeId: emp.id })
         })
       )
 
@@ -903,7 +899,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   // PRIMES & RETENUES
   // ═══════════════════════════════════════════════════════════
 
-  const handleSaveAllowance = async (d) => { setSaving(true); try { const ok = await PayrollService.saveEmployeeAllowance({ ...d, enterprise_id: enterpriseId, created_by: admin?.id }); if (!ok) throw new Error(); await loadEmployeeAllowancesAndDeductions(selectedEmployeeId); toast.success('Prime enregistrée'); setShowAllowanceModal(false); setEditingAllowance(null) } catch { toast.error('Erreur') } setSaving(false) }
+  const handleSaveAllowance = async (d) => { setSaving(true); try { const ok = await PayrollService.saveEmployeeAllowance({ ...d, enterprise_id: enterpriseId, created_by: admin?.id }); if (!ok) throw new Error(); await loadEmployeeAllowancesAndDeductions(selectedEmployeeId); toast.success('Prime enregistrée'); setShowAllowanceModal(false); setEditingAllowance(null) } catch { toast.error('Enregistrement non confirmé. Vérifiez la prime avant de réessayer.') } setSaving(false) }
   const handleDeleteAllowance = async (id) => { setSaving(true); try { const ok = await PayrollService.deleteEmployeeAllowance(id); if (!ok) throw new Error(); await loadEmployeeAllowancesAndDeductions(selectedEmployeeId); toast.success('Prime supprimée') } catch { toast.error('Erreur') } setSaving(false) }
   const handleSaveDeduction = async (d) => { setSaving(true); try { const ok = await PayrollService.saveEmployeeDeduction({ ...d, enterprise_id: enterpriseId, created_by: admin?.id }); if (!ok) throw new Error(); await loadEmployeeAllowancesAndDeductions(selectedEmployeeId); toast.success('Retenue enregistrée'); setShowDeductionModal(false); setShowLoanModal(false); setEditingDeduction(null); await PayrollService.logAuditAction({ enterpriseId, action: d.category === 'loan' ? 'loan_created' : 'deduction_added', entityType: 'deduction', employeeId: d.employee_id, metadata: { name: d.name, amount: d.monthly_amount }, performedBy: admin?.id }) } catch { toast.error('Erreur') } setSaving(false) }
   const handleSaveBonus = async (d) => { setSaving(true); try { const ok = await PayrollService.savePayrollBonus({ ...d, enterprise_id: enterpriseId, period_start: periodStart, period_end: periodEnd, created_by: admin?.id }); if (!ok) throw new Error(); await loadPeriodBonusesAndDeductions(); toast.success('Prime ponctuelle enregistrée'); setShowBonusModal(false) } catch { toast.error('Erreur') } setSaving(false) }
@@ -1921,10 +1917,10 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           )}
 
           {/* ═══ MODALES ═══ */}
-          {showAllowanceModal && <AllowanceModal allowance={editingAllowance} employeeId={selectedEmployeeId} employees={employees} allowanceTypes={allowanceTypes} currency={settings.currency} onSave={handleSaveAllowance} onClose={() => { setShowAllowanceModal(false); setEditingAllowance(null) }} saving={saving} />}
+          {showAllowanceModal && <AllowanceModal isBenin={enterpriseData?.country_code === 'BJ'} allowance={editingAllowance} employeeId={selectedEmployeeId} employees={employees} allowanceTypes={allowanceTypes} currency={settings.currency} onSave={handleSaveAllowance} onClose={() => { setShowAllowanceModal(false); setEditingAllowance(null) }} saving={saving} />}
           {showDeductionModal && <DeductionModal deduction={editingDeduction} employeeId={selectedEmployeeId} employees={employees} deductionTypes={deductionTypes} currency={settings.currency} onSave={handleSaveDeduction} onClose={() => { setShowDeductionModal(false); setEditingDeduction(null) }} saving={saving} />}
           {showLoanModal && <LoanModal employeeId={selectedEmployeeId} employees={employees} currency={settings.currency} onSave={handleSaveDeduction} onClose={() => setShowLoanModal(false)} saving={saving} />}
-          {showBonusModal && <BonusModal employees={employees} allowanceTypes={allowanceTypes} defaultEmployeeId={selectedBonusEmployeeId} currency={settings.currency} periodStart={periodStart} periodEnd={periodEnd} onSave={handleSaveBonus} onClose={() => setShowBonusModal(false)} saving={saving} />}
+          {showBonusModal && <BonusModal isBenin={enterpriseData?.country_code === 'BJ'} employees={employees} allowanceTypes={allowanceTypes} defaultEmployeeId={selectedBonusEmployeeId} currency={settings.currency} periodStart={periodStart} periodEnd={periodEnd} onSave={handleSaveBonus} onClose={() => setShowBonusModal(false)} saving={saving} />}
           {showPeriodDeductionModal && <PeriodDeductionModal employees={employees} deductionTypes={deductionTypes} defaultEmployeeId={selectedDeductionEmployeeId} currency={settings.currency} onSave={handleSavePeriodDeduction} onClose={() => setShowPeriodDeductionModal(false)} saving={saving} />}
 
           {/* Modale suppression */}

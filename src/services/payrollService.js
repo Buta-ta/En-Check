@@ -28,7 +28,6 @@ import {
   verifierTauxPayable,
 } from '../lib/valorisationHeuresComplementaires'
 import { lignesAttenteHeuresComplementaires } from '../lib/detteEnAttente'
-
 /*  ⚖️ LE PLANCHER LÉGAL DANS LA PAIE (13/12/2026).
     ⚠️ `calculateOvertimePay` lisait `overtimeSettings?.rate_normal ?? 25` —
        c'est-à-dire le taux STOCKÉ, quel qu'il soit. Un réglage à 10 % refusé
@@ -371,17 +370,34 @@ class PayrollService {
         updated_at: new Date().toISOString(),
       }
 
+      const qualificationDemandee = Object.hasOwn(allowance, 'cnss_rubrique')
+      if (qualificationDemandee) payload.cnss_rubrique = allowance.cnss_rubrique || null
+
       if (allowance.id) {
-        const { error } = await db()
-          .from('employee_allowances')
-          .update(payload)
-          .eq('id', allowance.id)
-        if (error) throw error
+        if (qualificationDemandee && (!Object.hasOwn(allowance, 'cnss_rubrique_initiale') || allowance.cnss_rubrique_initiale === undefined)) {
+          throw new Error('Qualification initiale non chargée ; rouvrez la prime.')
+        }
+        let requete = db().from('employee_allowances').update(payload).eq('id', allowance.id)
+        if (qualificationDemandee) {
+          requete = requete.eq('enterprise_id', allowance.enterprise_id)
+          requete = allowance.cnss_rubrique_initiale === null
+            ? requete.is('cnss_rubrique', null)
+            : requete.eq('cnss_rubrique', allowance.cnss_rubrique_initiale)
+          const { data, error } = await requete.select('id').maybeSingle()
+          if (error || !data) throw error || new Error('Prime modifiée ou inaccessible ; rouvrez-la.')
+        } else {
+          const { error } = await requete
+          if (error) throw error
+        }
       } else {
-        const { error } = await db()
-          .from('employee_allowances')
-          .insert({ ...payload, created_at: new Date().toISOString() })
-        if (error) throw error
+        let requete = db().from('employee_allowances').insert({ ...payload, created_at: new Date().toISOString() })
+        if (qualificationDemandee) {
+          const { data, error } = await requete.select('id').maybeSingle()
+          if (error || !data) throw error || new Error('Prime créée non accessible.')
+        } else {
+          const { error } = await requete
+          if (error) throw error
+        }
       }
 
       return true
@@ -496,6 +512,13 @@ class PayrollService {
         status: bonus.status || 'pending',
         created_by: bonus.created_by || null,
         updated_at: new Date().toISOString(),
+      }
+
+      // Qualification optionnelle : aucun classement rétroactif par défaut.
+      if (Object.hasOwn(bonus, 'cnss_rubrique')) {
+        payload.cnss_rubrique = bonus.cnss_rubrique || null
+        payload.cnss_periodes_rappel = bonus.cnss_rubrique === 'rappel'
+          ? bonus.cnss_periodes_rappel : null
       }
 
       if (bonus.id) {
@@ -892,6 +915,7 @@ class PayrollService {
       return {
         employees,
         attendances,
+        lecturePointagesCnss: 'reussie',
         absences,
         overtimeSettings,
         countryCode: ent?.country_code || null,
@@ -1933,6 +1957,7 @@ class PayrollService {
             source: 'recurring_allowance',
             allowance_id: allowance.id,
             is_taxable: allowance.is_taxable,
+            cnss_rubrique: allowance.cnss_rubrique || null,
           })
           grossSalary += amount
         }
@@ -1948,6 +1973,8 @@ class PayrollService {
             bonus_id: bonus.id,
             is_taxable: bonus.is_taxable,
             reason: bonus.reason,
+            cnss_rubrique: bonus.cnss_rubrique || null,
+            cnss_periodes_rappel: bonus.cnss_periodes_rappel || null,
           })
           grossSalary += this.safeNumber(bonus.amount)
         }
