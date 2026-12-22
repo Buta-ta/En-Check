@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const migration = readFileSync('supabase/migrations/20261222040000_cnss_validations_tracees.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/20261222114153_cnss_validations_tracees.sql', 'utf8')
 const ent = '10000000-0000-0000-0000-000000000001'
 const ent2 = '10000000-0000-0000-0000-000000000002'
 const emp = '20000000-0000-0000-0000-000000000001'

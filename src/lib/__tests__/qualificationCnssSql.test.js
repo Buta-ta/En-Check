@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 
-const migration = readFileSync('supabase/migrations/20261222030000_paie_qualification_cnss.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/20261222114055_paie_qualification_cnss.sql', 'utf8')
 describe('qualification CNSS des primes : migration isolée', () => {
   it('conserve les anciennes lignes et refuse les rappels mal datés', async () => {
     const db = new PGlite()

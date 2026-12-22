@@ -19,7 +19,7 @@ it('enregistre une confirmation tracée et refuse les données périmées ou che
       insert into employee_payslips values
       ('${a}','${e}','${s}','2026-11-01','2026-11-15',false,true,false,'sent','2026-12-01',1,100,10,80,'{"earnings":[{"amount":100,"cnss_rubrique":"brut"}],"profile":{"salary_type":"monthly"}}'),
       ('${b}','${e}','${s}','2026-11-16','2026-11-30',false,true,false,'sent','2026-12-01',1,200,10,80,'{"earnings":[{"amount":200,"cnss_rubrique":"brut"}],"profile":{"salary_type":"monthly"}}');`)
-    await db.exec(readFileSync('supabase/migrations/20261222050000_cnss_regroupements_tracees.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261222114228_cnss_regroupements_tracees.sql', 'utf8'))
     const refs = [attendu(a, '2026-11-01', '2026-11-15', 100), attendu(b, '2026-11-16', '2026-11-30', 200)]
     const appeler = (bs, confirmation = true) => db.query('select encheck_cnss_confirmer_regroupement($1,$2,$3,$4,$5::jsonb,$6,$7)', [e, s, '2026-11-01', '2026-11-30', JSON.stringify(bs), 'Confirmation employeur', confirmation])
     await db.exec('set role authenticated')

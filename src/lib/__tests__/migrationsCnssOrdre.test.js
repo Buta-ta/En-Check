@@ -7,12 +7,12 @@ import { expect, it } from 'vitest'
 it('applique les six migrations CNSS dans l’ordre avec historique transactionnel simulé', async () => {
   const db = new PGlite()
   const migrations = [
-    '20261220200000_cnss_declarations_acces',
-    '20261222010000_benin_date_depart_effectif',
-    '20261222030000_paie_qualification_cnss',
-    '20261222040000_cnss_validations_tracees',
-    '20261222050000_cnss_regroupements_tracees',
-    '20261222060000_cnss_lecture_periode',
+    '20261222114017_cnss_declarations_acces',
+    '20261222114038_benin_date_depart_effectif',
+    '20261222114055_paie_qualification_cnss',
+    '20261222114153_cnss_validations_tracees',
+    '20261222114228_cnss_regroupements_tracees',
+    '20261222114247_cnss_lecture_periode',
   ]
   try {
     await db.exec(`

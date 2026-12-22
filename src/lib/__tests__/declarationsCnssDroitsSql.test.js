@@ -20,7 +20,7 @@ it('ferme le registre CNSS aux sessions anonymes, sans droit ou sans MFA', async
       create policy cnss_declarations_update on public.cnss_declarations for update using (true);
       insert into public.cnss_declarations values (1,'11111111-1111-4111-8111-111111111111');
     `)
-    await db.exec(readFileSync('supabase/migrations/20261220200000_cnss_declarations_acces.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261222114017_cnss_declarations_acces.sql', 'utf8'))
     await db.exec('set role anon')
     await expect(db.query('select * from cnss_declarations')).rejects.toThrow(/permission denied/)
     await expect(db.exec("insert into cnss_declarations values (2,'11111111-1111-4111-8111-111111111111')")).rejects.toThrow(/permission denied/)

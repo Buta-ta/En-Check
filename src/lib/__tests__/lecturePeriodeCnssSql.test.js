@@ -17,7 +17,7 @@ it('lit salariés et bulletins en une requête sous les droits et RLS du demande
       create policy employees_read on employees for select to authenticated using (enterprise_id::text = current_setting('test.entreprise',true));
       create policy slips_read on employee_payslips for select to authenticated using (enterprise_id::text = current_setting('test.entreprise',true));
       grant select on employees,employee_payslips to authenticated;`)
-    await db.exec(readFileSync('supabase/migrations/20261222060000_cnss_lecture_periode.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261222114247_cnss_lecture_periode.sql', 'utf8'))
     const lire = id => db.query('select encheck_cnss_lire_periode($1,$2,$3) as lecture', [id, '2026-11-01', '2026-11-30'])
     await db.exec('set role anon')
     await expect(lire(entreprise)).rejects.toThrow(/permission denied/)
