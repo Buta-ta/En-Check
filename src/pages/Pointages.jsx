@@ -690,6 +690,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   const [admin, setAdmin] = useState(null)
   const [afficherImport, setAfficherImport] = useState(false)   //
   const [inspectedPointage, setInspectedPointage] = useState(null)
+  const [selectedHeroEmployeeId, setSelectedHeroEmployeeId] = useState(null)
   const [estimationModalTarget, setEstimationModalTarget] = useState(null)
   const [ficheEmployeeTarget, setFicheEmployeeTarget] = useState(null)
   const [minLoadingDone, setMinLoadingDone] = useState(false)
@@ -1735,12 +1736,15 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     .filter(pointage => pointage.status === 'present' && !pointage.lastOut && (pointage.openSessionIn || pointage.firstIn))
     .sort((a, b) => new Date(b.openSessionIn?.check_time || b.firstIn?.check_time || 0).getTime() - new Date(a.openSessionIn?.check_time || a.firstIn?.check_time || 0).getTime())[0] || null,
   [state.pointages])
-  const selectedPointage = useMemo(() => {
-    const selectedEmployeeId = inspectedPointage?.employee?.id
-    return selectedEmployeeId
-      ? state.pointages.find(pointage => pointage.employee?.id === selectedEmployeeId) || inspectedPointage
-      : null
-  }, [inspectedPointage, state.pointages])
+  const selectedPointage = useMemo(() => selectedHeroEmployeeId
+    ? state.pointages.find(pointage => pointage.employee?.id === selectedHeroEmployeeId) || inspectedPointage
+    : null,
+  [inspectedPointage, selectedHeroEmployeeId, state.pointages])
+  const handleSelectPointage = useCallback(pointage => {
+    if (!pointage?.employee?.id) return
+    setSelectedHeroEmployeeId(pointage.employee.id)
+    setInspectedPointage(pointage)
+  }, [])
   const mostRecentPointage = useMemo(() => {
     const timestampFor = pointage => (pointage.attendances || [])
       .reduce((latest, attendance) => Math.max(latest, new Date(attendance.check_time || 0).getTime()), 0)
@@ -2187,8 +2191,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           <PointagesLivePulseRibbon
             pointages={filteredAndSortedPointages}
             selectedDate={selectedDate}
-            selectedEmployeeId={inspectedPointage?.employee?.id || null}
-            onSelectPointage={(p) => setInspectedPointage(p)}
+            selectedEmployeeId={selectedHeroEmployeeId}
+            onSelectPointage={handleSelectPointage}
           />
 
           {/* ═══ PANNEAU ALERTES ═══ */}
@@ -2303,9 +2307,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             <PointagesPassportGrid
               pointages={filteredAndSortedPointages}
               selectedDate={selectedDate}
-              selectedEmployeeId={inspectedPointage?.employee?.id || null}
+              selectedEmployeeId={selectedHeroEmployeeId}
               hasOvertimeFeature={hasOvertimeFeature}
-              onSelectPointage={(p) => setInspectedPointage(p)}
+              onSelectPointage={handleSelectPointage}
               onOpenEmployeeFiche={(p) => setFicheEmployeeTarget(p)}
               onExamineEstimation={(p) => setEstimationModalTarget(p)}
             />
@@ -2322,8 +2326,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               anomalies={anomalies}
               onToggleGroup={(status) => dispatch({ type: 'TOGGLE_GROUP_EXPANDED', payload: status })}
               onToggleCard={(id) => dispatch({ type: 'TOGGLE_CARD_EXPANDED', payload: id })}
-              selectedEmployeeId={inspectedPointage?.employee?.id || null}
-              onSelectPointage={setInspectedPointage}
+              selectedEmployeeId={selectedHeroEmployeeId}
+              onSelectPointage={handleSelectPointage}
               onEdit={handleEditClick}
               onDelete={(id) => dispatch({ type: 'OPEN_DELETE_MODAL', payload: id })}
               onConflict={(p) => dispatch({ type: 'OPEN_CONFLICT_MODAL', payload: p })}
@@ -2343,8 +2347,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               hasOvertimeFeature={hasOvertimeFeature}
               anomalies={anomalies}
               onToggleCard={(id) => dispatch({ type: 'TOGGLE_CARD_EXPANDED', payload: id })}
-              selectedEmployeeId={inspectedPointage?.employee?.id || null}
-              onSelectPointage={setInspectedPointage}
+              selectedEmployeeId={selectedHeroEmployeeId}
+              onSelectPointage={handleSelectPointage}
               onEdit={handleEditClick}
               onDelete={(id) => dispatch({ type: 'OPEN_DELETE_MODAL', payload: id })}
               onConflict={(p) => dispatch({ type: 'OPEN_CONFLICT_MODAL', payload: p })}
