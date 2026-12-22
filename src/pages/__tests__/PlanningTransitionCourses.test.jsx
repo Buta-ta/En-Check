@@ -261,6 +261,69 @@ async function monterPlanning(protectionEtat = 'libre', preparationOptions = {})
   await vider()
 }
 
+it('publie en une RPC les sept journées résolues avec leurs horaires et pauses propres', async () => {
+  preparerPlanning()
+  const horairesParJour = [
+    { debut: '07:00', fin: '15:00', pause: false },
+    { debut: '08:00', fin: '16:00', pause: true, pause_debut: '12:00', pause_fin: '12:30' },
+    { debut: '09:00', fin: '17:00', pause: true, pause_debut: '13:00', pause_fin: '14:00' },
+    { debut: '10:00', fin: '18:00', pause: false },
+    { debut: '06:00', fin: '14:00', pause: true, pause_debut: '10:00', pause_fin: '10:30' },
+    { debut: '11:00', fin: '19:00', pause: false },
+    { debut: '12:00', fin: '20:00', pause: true, pause_debut: '16:00', pause_fin: '16:15' },
+  ]
+  supabase.rpc.mockImplementation(async (nom, params) => {
+    if (nom === 'encheck_horaire_exception_datee_lire') {
+      const jours = []
+      for (let date = new Date(`${params.p_du}T00:00:00Z`); date.toISOString().slice(0, 10) <= params.p_au; date.setUTCDate(date.getUTCDate() + 1)) {
+        const dateStr = date.toISOString().slice(0, 10)
+        const planningDay = date.getUTCDay() || 7
+        const horaire = horairesParJour[planningDay - 1]
+        jours.push({
+          date: dateStr, statut: 'present', revision: 1,
+          exception: { etat: 'travail', horaire },
+        })
+      }
+      return { data: { complet: true, du: params.p_du, au: params.p_au, jours, nombre_exceptions: jours.length }, error: null }
+    }
+    if (nom === 'encheck_planning_semaine_publier_v1') {
+      return { data: {
+        enregistre: true, complet: true, du: params.p_du, au: params.p_au,
+        nombre_employes: params.p_plannings.length,
+        publications: params.p_plannings.map(({ enterprise_id, employee_id }) => ({ enterprise_id, employee_id })),
+      }, error: null }
+    }
+    return { data: [], error: null }
+  })
+
+  await monterPlanning()
+  const boutonPublier = [...node.querySelectorAll('button')].find(button => button.textContent.trim() === 'Publier le planning')
+  expect(boutonPublier).not.toBeNull()
+  await act(async () => boutonPublier.click())
+  await vider()
+
+  const publication = supabase.rpc.mock.calls.find(([nom]) => nom === 'encheck_planning_semaine_publier_v1')
+  expect(publication).toBeDefined()
+  const { p_du, p_au, p_plannings } = publication[1]
+  expect(p_plannings).toHaveLength(1)
+  expect(p_plannings[0]).toMatchObject({ enterprise_id: 'ent-1', employee_id: 'emp-1' })
+  expect(p_plannings[0].jours).toHaveLength(7)
+  expect(p_plannings[0].jours.map(({ debut, fin }) => [debut, fin])).toEqual(
+    horairesParJour.map(({ debut, fin }) => [debut, fin]),
+  )
+  expect(p_plannings[0].jours.map(({ pause }) => pause)).toEqual(horairesParJour.map(({ pause }) => pause))
+  expect(p_plannings[0].jours[1]).toMatchObject({ pause_debut: '12:00', pause_fin: '12:30' })
+  expect(p_plannings[0].jours[6]).toMatchObject({ pause_debut: '16:00', pause_fin: '16:15' })
+  expect(p_plannings[0].jours.map(({ date }) => date)).toEqual(Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(`${p_du}T00:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + index)
+    return date.toISOString().slice(0, 10)
+  }))
+  expect(p_au).toBe(p_plannings[0].jours[6].date)
+  expect(donnees.employeeScheduleUpdates).toHaveLength(0)
+  expect(donnees.employeeScheduleUpserts).toHaveLength(0)
+})
+
 it('ouvre directement l’éditeur de date avec les heures réellement appliquées puis conserve le contexte vers le récurrent', async () => {
   preparerPlanning()
   supabase.rpc.mockImplementation(async (nom, params) => nom === 'encheck_horaire_exception_datee_lire' ? reponseExceptions(params) : { data: [], error: null })
