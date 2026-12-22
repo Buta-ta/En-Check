@@ -308,6 +308,14 @@ export default function DeclarationSociale() {
           </div>
         )}
 
+        {codePays === 'BJ' && (
+          <section className="decl-carte" aria-label="Déclaration DGI–CNSS à venir">
+            <h2><Landmark size={17} /> Déclaration DGI–CNSS <span className="decl-pastille decl-pastille-non-lue">À venir</span></h2>
+            <p>La préparation de l’annexe de déclaration unique sera proposée ultérieurement. Son format officiel reste à confirmer.</p>
+            <p>La déclaration sociale affichée ici est distincte de cette annexe et aucun dépôt automatique n’est effectué.</p>
+          </section>
+        )}
+
         {/* ── La période ── */}
         <section className="decl-carte">
           <div className="decl-champs">

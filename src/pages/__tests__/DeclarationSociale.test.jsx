@@ -213,6 +213,22 @@ describe('3. Une déclaration incomplète n’est pas exportable', () => {
   })
 })
 
+describe('Annexe DGI–CNSS à venir', () => {
+  it('annonce l’annexe sans la confondre avec la déclaration sociale au Bénin', async () => {
+    await monter()
+    const annexe = host.querySelector('[aria-label="Déclaration DGI–CNSS à venir"]')
+    expect(annexe?.textContent).toContain('À venir')
+    expect(annexe?.textContent).toContain('format officiel reste à confirmer')
+    expect(annexe?.textContent).toContain('distincte de cette annexe')
+  })
+
+  it('ne présente pas l’annexe béninoise pour le Congo', async () => {
+    pays = 'CG'
+    await monter({ signal: /ne peut pas encore produire/ })
+    expect(host.querySelector('[aria-label="Déclaration DGI–CNSS à venir"]')).toBeNull()
+  })
+})
+
 describe('4. Le Congo n’est pas rempli avec du Bénin', () => {
   it('l’écran refuse et donne le motif du pays', async () => {
     pays = 'CG'
