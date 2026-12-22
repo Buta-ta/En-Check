@@ -44,6 +44,7 @@ const enterprise = { id: 'e1', name: 'Entreprise', country_code: 'BJ' }
 const employee = { id: 'p1', enterprise_id: 'e1', first_name: 'Awa', last_name: 'TEST', gender: 'F', matricule: 'E001', contract_type: 'CDI', hire_date: '2020-01-01', date_depart_effectif: null, cnps_number: null, enterprises: enterprise }
 const button = (text) => [...node.querySelectorAll('button')].find(x => x.textContent.includes(text))
 const click = async text => { const el = button(text); expect(el).toBeTruthy(); await act(async () => el.click()) }
+const ouvrirPlanning = async () => { await click('Gérer le planning'); expect(node.querySelector('.sk-gestion-planning-feuille')).toBeTruthy(); await click('Ouvrir') }
 function change(el, value) {
   const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
@@ -112,13 +113,22 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect(node.querySelector('.fiche-v2-planning-info').textContent).toContain('Horaire habituel indisponible')
     expect(node.querySelector('.fiche-v2-planning-info').textContent).not.toContain('Aucun horaire')
   })
-  it('ne présente pas un horaire supposé et ouvre le planning sans fermer la fiche', async () => {
+  it('ne présente pas un horaire supposé, limite le hub au collaborateur et ouvre son planning sans fermer la fiche', async () => {
     const onClose = vi.fn()
     await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} onSaved={vi.fn()} />))
     await click('Poste & Contrat')
     const bloc = node.querySelector('.fiche-v2-planning-info')
     expect(bloc.textContent).toContain('Aucun horaire habituel confirmé')
-    await click('Consulter le planning')
+    await click('Gérer le planning')
+    const hub = node.querySelector('.sk-gestion-planning-feuille')
+    expect(hub).toBeTruthy()
+    expect(hub.querySelectorAll('[data-scope]')).toHaveLength(1)
+    expect(hub.querySelector('[data-scope="collaborateur"]').getAttribute('aria-checked')).toBe('true')
+    expect(hub.textContent).toContain('Collaborateur déjà sélectionné : Awa TEST')
+    await act(async () => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(node.querySelector('.sk-gestion-planning-feuille')).toBeNull()
+    expect(node.querySelector('.fiche-v2-modal')).toBeTruthy()
+    await ouvrirPlanning()
     expect(node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')).toBeTruthy()
     expect(node.querySelector('#fiche-mode-horaire').value).toBe('')
     expect(bloc.textContent).toContain('horaire habituel')
@@ -154,7 +164,7 @@ describe('fiche salarié : données RH confidentielles', () => {
   })
   it('respecte un refus serveur de lecture du planning dans la fenêtre', async () => {
     m.horaireError = new Error('refus'); m.catalogError = new Error('refus'); m.horaire = null
-    await render(); await click('Poste & Contrat'); await click('Consulter le planning')
+    await render(); await click('Poste & Contrat'); await ouvrirPlanning()
     const fenetre = node.querySelector('[aria-label="Planning de la personne"]')
     expect(fenetre.textContent).toContain('Planning indisponible avec ce compte')
     expect(fenetre.textContent).not.toContain('Aucun modèle visible')
@@ -169,7 +179,10 @@ describe('fiche salarié : données RH confidentielles', () => {
     await click('Poste & Contrat')
     const bloc = node.querySelector('.fiche-v2-planning-info')
     expect(bloc.textContent).toContain('Définissez les horaires maintenant')
-    await click('Consulter le planning')
+    await click('Gérer le planning')
+    expect(node.querySelector('#gestion-planning-employe')).toBeNull()
+    expect(button('Ouvrir').disabled).toBe(false)
+    await click('Ouvrir')
     await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'personnel'))
     const inputs = node.querySelectorAll('[aria-label="Ajuster le planning du collaborateur"] input[type="time"]')
     await act(async () => { change(inputs[0], '09:00'); change(inputs[1], '17:00') })
@@ -178,7 +191,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     await act(async () => [...modal.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer')).click())
     expect(node.textContent).toContain('Choix d’horaires prêt à être enregistré avec la fiche')
     expect(m.calls.some(c => c.name === 'encheck_fiche_planning_affecter')).toBe(false)
-    await click('Consulter le planning')
+    await ouvrirPlanning()
     expect(node.querySelector('#fiche-mode-horaire').value).toBe('personnel')
     expect(node.querySelector('[aria-label="Ajuster le planning du collaborateur"] input[type="time"]').value).toBe('09:00')
   })
@@ -186,7 +199,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     m.horaire.models = [{ id: 'm1', enterprise_id: 'e1', name: 'Matin', start_time: '08:00', end_time: '16:00', is_active: true }]
     const onClose = vi.fn()
     await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} />))
-    await click('Poste & Contrat'); await click('Consulter le planning')
+    await click('Poste & Contrat'); await ouvrirPlanning()
     await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'modele'))
     const modal = node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')
     const choix = [...modal.querySelectorAll('select')].find(el => [...el.options].some(o => o.value === 'm1'))
@@ -208,7 +221,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     await act(async () => change(genre, 'F'))
     await click('Poste & Contrat')
     await act(async () => change(node.querySelector('#contrat-type-poste'), 'CDI'))
-    await click('Consulter le planning')
+    await ouvrirPlanning()
     await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'modele'))
     let modal = node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')
     await act(async () => change([...modal.querySelectorAll('select')].find(el => [...el.options].some(o => o.value === 'm1')), 'm1'))
@@ -248,7 +261,7 @@ describe('fiche salarié : données RH confidentielles', () => {
   })
   it('ne permet pas de modifier le planning depuis une fiche en lecture seule', async () => {
     await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} canEdit={false} onClose={vi.fn()} />))
-    await click('Poste & Contrat'); await click('Consulter le planning')
+    await click('Poste & Contrat'); await ouvrirPlanning()
     expect(node.querySelector('[aria-label="Planning de la personne"]').textContent).toContain('Vous ne disposez pas du droit')
     expect(node.querySelector('#fiche-mode-horaire')).toBeNull()
     expect(m.calls.some(c => c.name === 'encheck_fiche_planning_affecter')).toBe(false)
