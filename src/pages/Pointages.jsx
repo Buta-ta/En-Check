@@ -2072,16 +2072,10 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               rejoindreListeMessager('[aria-label="Alertes du jour"], [data-pointages-liste]')
             } }}
             formattedDate={formatDate(selectedDate)}
-            checkingPermissions={checkingPermissions}
-            canEditPointages={canEditPointages}
+            lastSync={state.lastSync}
+            companyName={selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : ''}
             anomaliesCount={anomalies.length}
-            criticalAnomaliesCount={anomaliesCritical.length}
-            darkMode={darkMode}
-            onToggleTheme={toggleTheme}
-            onBackDashboard={() => navigate('/dashboard')}
-            onNavigate={(path) => navigate(path)}
             onToggleAlerts={() => dispatch({ type: 'TOGGLE_ALERTS_PANEL' })}
-            onShareWhatsApp={handleShareDailyReport}
           />
 
           {/* ═══ TÉMOIN DU DIRECT ═══

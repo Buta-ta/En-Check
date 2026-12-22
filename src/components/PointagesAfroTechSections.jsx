@@ -205,113 +205,30 @@ const buildDynamicSparkPoints = (progress = 0, hasActivity = true) => {
   return xs.map((x, idx) => `${x},${ys[idx]}`).join(' ')
 }
 
-export function PointagesCulturalHero({
-  voyant,
-  formattedDate,
-  checkingPermissions,
-  canEditPointages,
-  anomaliesCount = 0,
-  criticalAnomaliesCount = 0,
-  darkMode = true,
-  onToggleTheme,
-  onBackDashboard,
-  onNavigate,
-  onToggleAlerts,
-  onShareWhatsApp,
-}) {
+export function PointagesCulturalHero({ voyant, formattedDate, anomaliesCount = 0, lastSync, companyName, onToggleAlerts }) {
+  const syncLabel = lastSync
+    ? `Synchronisé à ${new Date(lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    : 'En attente de synchronisation'
   return (
-    <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="En-tête Pointages En-Check">
+    <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="Registre des présences">
       <VoyantCloche {...voyant} />
-      <PageCulturalBand pathname="/pointages"/>
-      <div className="pointages-cultural-hero-row">
-        <div className="pointages-cultural-brand">
-          {onBackDashboard && (
-            <button
-              type="button"
-              className="pointages-back-dashboard-btn"
-              onClick={onBackDashboard}
-              title="Retour au Dashboard"
-              aria-label="Retour au Dashboard"
-            >
-              <ArrowLeft size={17} />
+      <div className="pointages-binder">
+        <div className="pointages-binder-spine" aria-hidden="true" />
+        <div className="pointages-binder-page">
+          <div className="pointages-binder-title">
+            <span className="pointages-binder-eyebrow">En-Check{companyName ? ` · ${companyName}` : ''}</span>
+            <h1>Pointages</h1>
+            <p>Registre des présences</p>
+          </div>
+          <div className="pointages-binder-meta">
+            <span className="pointages-binder-date">{formattedDate}</span>
+            <span className="pointages-binder-sync"><i aria-hidden="true" />{syncLabel}</span>
+            <button type="button" className="pointages-binder-alerts" onClick={onToggleAlerts}>
+              <AlertTriangle size={15} /> {anomaliesCount} vérification{anomaliesCount === 1 ? '' : 's'} à examiner
             </button>
-          )}
-          <EnCheckSearchTrigger size={44} />
-          <div className="pointages-cultural-copy">
-            <strong>En-Check · Pointages</strong>
-            <span>On gère ! · Analyse 24h, plannings, pauses en direct, GPS & reco faciale</span>
           </div>
         </div>
-
-        {onNavigate && (
-          <nav className="pointages-quick-nav" aria-label="Navigation rapide En-Check">
-            <button type="button" onClick={() => onNavigate('/dashboard')}>Dashboard</button>
-            <button type="button" className="is-active" aria-current="page">Pointages</button>
-            <button type="button" onClick={() => onNavigate('/employes')}>Employés</button>
-            <button type="button" onClick={() => onNavigate('/pauses')}>Pauses</button>
-            <button type="button" onClick={() => onNavigate('/planning')}>Planning</button>
-          </nav>
-        )}
-
-        <div className="pointages-cultural-right">
-          <span className="pointages-cultural-date">{formattedDate}</span>
-
-          {onToggleTheme && (
-            <button
-              type="button"
-              className="pointages-cultural-date"
-              onClick={onToggleTheme}
-              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}
-              title={darkMode ? 'Passer en mode clair' : 'Passer en mode sombre'}
-            >
-              {darkMode ? <Sun size={12} /> : <Moon size={12} />}
-              <span>{darkMode ? 'Clair' : 'Sombre'}</span>
-            </button>
-          )}
-
-          {!checkingPermissions && (
-            <span
-              className="pointages-cultural-date"
-              style={{
-                color: canEditPointages ? 'var(--pt-good)' : 'var(--pt-copper)',
-                borderColor: canEditPointages ? 'rgba(38,115,77,0.28)' : 'rgba(184,107,53,0.28)',
-              }}
-            >
-              {canEditPointages ? (
-                <>
-                  <Edit size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                  Modif. ON
-                </>
-              ) : (
-                <>
-                  <Lock size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                  Lecture
-                </>
-              )}
-            </span>
-          )}
-
-          {anomaliesCount > 0 && (
-            <button
-              type="button"
-              className="pointages-cultural-date"
-              onClick={onToggleAlerts}
-              style={{
-                cursor: 'pointer',
-                color: criticalAnomaliesCount > 0 ? 'var(--pt-danger)' : 'var(--pt-amber)',
-                borderColor: criticalAnomaliesCount > 0 ? 'rgba(194,59,43,0.32)' : 'rgba(201,122,22,0.32)',
-              }}
-            >
-              <AlertTriangle size={12} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-              {anomaliesCount} alerte{anomaliesCount > 1 ? 's' : ''}
-            </button>
-          )}
-
-          <button type="button" className="pointages-whatsapp-btn" onClick={onShareWhatsApp}>
-            <MessageCircle size={14} />
-            <span>Partager sur WhatsApp</span>
-          </button>
-        </div>
+        <div className="pointages-binder-tabs" aria-hidden="true"><span>Présences</span><span>Vérifications</span><span>Journal</span></div>
       </div>
     </header><AssistantSearchSlot /></>
   )
