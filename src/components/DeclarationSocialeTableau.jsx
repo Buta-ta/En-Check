@@ -1,9 +1,10 @@
+import EmployeeProfilePhoto from './EmployeeProfilePhoto'
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardCheck, FileSpreadsheet, Layers, Search, Users } from 'lucide-react'
 
 // Ces indicateurs décrivent uniquement les données visibles : ils ne certifient
 // ni le périmètre de paie, ni une déclaration officielle.
-export default function DeclarationSocialeTableau({ donnees, diagnostic, controle, peutValider }) {
+export default function DeclarationSocialeTableau({ donnees, diagnostic, controle, peutValider, ouvrirModale, ouvrirSalarie }) {
   const [recherche, setRecherche] = useState('')
   const [filtre, setFiltre] = useState('tous')
   const lignes = useMemo(() => {
@@ -24,13 +25,12 @@ export default function DeclarationSocialeTableau({ donnees, diagnostic, control
     return nom.includes(recherche.trim().toLocaleLowerCase('fr')) && (filtre === 'tous' || (filtre === 'a-verifier' ? !l.prepare : l.prepare))
   })
   const messages = diagnostic?.anomalies?.length || 0
-  const cibleValidation = peutValider ? '#decl-validations' : '#decl-diagnostic'
 
   return <div className="decl-tableau-bord">
     <section className="decl-etat" aria-label="État du brouillon">
       <span className="decl-etat-icone"><AlertTriangle size={20} aria-hidden="true" /></span>
       <div><strong>Brouillon à vérifier</strong><p>Les informations visibles doivent être contrôlées avant toute utilisation.</p></div>
-      <a className="decl-btn" href="#decl-diagnostic">Voir les vérifications <ArrowRight size={15} aria-hidden="true" /></a>
+      <button type="button" className="decl-btn" onClick={() => ouvrirModale("verifications")}>Voir les vérifications <ArrowRight size={15} aria-hidden="true" /></button>
     </section>
 
     <div className="decl-indicateurs" aria-label="Synthèse des données visibles">
@@ -42,8 +42,8 @@ export default function DeclarationSocialeTableau({ donnees, diagnostic, control
 
     <nav className="decl-parcours" aria-label="Étapes de préparation">
       <a href="#decl-salaries"><span>1</span><div><strong>Salariés et bulletins</strong><small>Examiner les données visibles</small></div></a>
-      <a href={cibleValidation}><span>2</span><div><strong>Vérifications</strong><small>Vérifier et confirmer les sources</small></div></a>
-      <a href="#decl-brouillons"><span>3</span><div><strong>Brouillons CNSS</strong><small>Préparer les listes à contrôler</small></div></a>
+      <button type="button" onClick={() => ouvrirModale("verifications")}><span>2</span><div><strong>Vérifications</strong><small>Vérifier et confirmer les sources</small></div></button>
+      <button type="button" onClick={() => ouvrirModale("generer")}><span>3</span><div><strong>Brouillons CNSS</strong><small>Préparer les listes à contrôler</small></div></button>
     </nav>
 
     <div className="decl-vue-principale">
@@ -55,18 +55,18 @@ export default function DeclarationSocialeTableau({ donnees, diagnostic, control
         </div>
         <div className="decl-salaries-scroll"><table className="decl-table decl-liste"><thead><tr><th>Salarié</th><th>Bulletin</th><th>Information</th><th>État</th><th>Action</th></tr></thead>
           <tbody>{filtres.map(({ salarie, bulletins, diagnostic: ligne, prepare }) => <tr key={salarie.id}>
-            <td><strong>{[salarie.first_name, salarie.last_name].filter(Boolean).join(' ') || 'Nom non renseigné'}</strong><small>{salarie.matricule || 'Matricule non renseigné'}</small></td>
+            <td><div className="decl-identite"><EmployeeProfilePhoto employee={salarie} className="decl-avatar" /><div><strong>{[salarie.first_name, salarie.last_name].filter(Boolean).join(' ') || 'Nom non renseigné'}</strong><small>{salarie.matricule || 'Matricule non renseigné'}</small></div></div></td>
             <td>{bulletins.length === 0 ? 'Aucun bulletin visible' : bulletins.length === 1 ? (bulletins[0].slip_number || '1 bulletin visible') : `${bulletins.length} bulletins visibles`}</td>
             <td>{prepare ? `${ligne?.type === 'monthly' ? 'Jours' : 'Heures'} confirmés : ${ligne?.quantiteConfirmee?.valeur ?? '—'}` : 'Données à vérifier'}</td>
-            <td><span className={`decl-statut ${prepare ? 'decl-statut-prepare' : 'decl-statut-verifier'}`}>{prepare ? 'Préparé pour contrôle' : 'À vérifier'}</span></td>
-            <td><a className="decl-lien-action" href={cibleValidation}>{prepare ? 'Contrôler' : 'Vérifier'} <ArrowRight size={13} aria-hidden="true" /></a></td>
+            <td><button type="button" className={`decl-statut ${prepare ? 'decl-statut-prepare' : 'decl-statut-verifier'}`} onClick={() => ouvrirSalarie(salarie)}>{prepare ? 'Préparé pour contrôle' : 'À vérifier'}</button></td>
+            <td><button type="button" className="decl-lien-action" onClick={() => ouvrirSalarie(salarie)}>{prepare ? 'Contrôler' : 'Vérifier'} <ArrowRight size={13} aria-hidden="true" /></button></td>
           </tr>)}</tbody></table></div>
         {!filtres.length && <p className="decl-vide-table">Aucun salarié ne correspond à cette recherche.</p>}
         <p className="decl-tableau-pied">{lignes.length} salarié(s) à examiner · {aVerifier} à vérifier · {preparees} ligne(s) préparée(s)</p>
       </section>
       <aside className="decl-aide-colonne">
-        <section className="decl-carte"><span className="decl-icone"><Layers size={20} /></span><h2>Bulletins partiels</h2><p>Les périodes distinctes peuvent être regroupées après confirmation de l'employeur.</p>{peutValider && <a className="decl-btn" href="#decl-regroupements">Voir le regroupement <ArrowRight size={14} aria-hidden="true" /></a>}</section>
-        <section className="decl-carte decl-rappel"><span className="decl-icone"><CheckCircle2 size={20} /></span><h2>Brouillon non déposé</h2><p>Ces listes sont provisoires. Vérifiez le périmètre et les montants avant toute utilisation.</p>{peutValider && <a className="decl-btn" href="#decl-brouillons">Voir les brouillons <ArrowRight size={14} aria-hidden="true" /></a>}</section>
+        <section className="decl-carte"><span className="decl-icone"><Layers size={20} /></span><h2>Bulletins partiels</h2><p>Les périodes distinctes peuvent être regroupées après confirmation de l'employeur.</p>{peutValider && <button type="button" className="decl-btn" onClick={() => ouvrirModale('regroupements')}>Voir le regroupement <ArrowRight size={14} aria-hidden="true" /></button>}</section>
+        <section className="decl-carte decl-rappel"><span className="decl-icone"><CheckCircle2 size={20} /></span><h2>Brouillon non déposé</h2><p>Ces listes sont provisoires. Vérifiez le périmètre et les montants avant toute utilisation.</p>{peutValider && <button type="button" className="decl-btn" onClick={() => ouvrirModale('generer')}>Voir les brouillons <ArrowRight size={14} aria-hidden="true" /></button>}</section>
       </aside>
     </div>
     <p className="decl-lecture-limite">Les données affichées dépendent de vos droits d'accès et ne garantissent pas l'exhaustivité des salariés ou bulletins.</p>

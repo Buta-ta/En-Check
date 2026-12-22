@@ -32,6 +32,9 @@ import {
   Building2, Landmark, Scale, ShieldQuestion, RefreshCw,
 } from 'lucide-react'
 
+import ModaleDeclaration from '../components/ModaleDeclaration'
+import FicheEmployeModal from '../components/FicheEmployeModal'
+import FicheEmployeurModal from '../components/FicheEmployeurModal'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
@@ -81,8 +84,13 @@ export default function DeclarationSociale() {
   const { darkMode, toggleTheme } = useTheme()
 
   // ── L'administration et les entreprises accessibles ──
+  const [modale, setModale] = useState(null)
+  const [salarieSelectionne, setSalarieSelectionne] = useState(null)
+  const [fiche, setFiche] = useState(null)
+  const [photos, setPhotos] = useState({})
   const [context, setContext] = useState(null)
   const [erreurChargement, setErreurChargement] = useState(null)
+  const [erreurLecture, setErreurLecture] = useState(null)
   const [entrepriseId, setEntrepriseId] = useState(null)
 
   // ── La période et la variante ──
@@ -102,6 +110,19 @@ export default function DeclarationSociale() {
 
   const entreprise = context?.enterprises.find(e => e.id === entrepriseId) || null
   const codePays = entreprise?.country_code || null
+
+  // Les photos sont une lecture décorative séparée : elles ne modifient pas
+  // la photographie CNSS, et une erreur de droits ne bloque pas le diagnostic.
+  useEffect(() => {
+    let annule = false
+    setPhotos({})
+    if (codePays === 'BJ' && entrepriseId) {
+      Promise.resolve(supabase.from('employees').select('id, photo_url').eq('enterprise_id', entrepriseId)).then(({ data, error }) => {
+        if (!annule && !error && Array.isArray(data)) setPhotos(Object.fromEntries(data.map(s => [s.id, s.photo_url])))
+      }).catch(() => {})
+    }
+    return () => { annule = true }
+  }, [entrepriseId, codePays])
 
   // ── 1. Charger l'administration et les entreprises ──
   useEffect(() => {
@@ -154,6 +175,7 @@ export default function DeclarationSociale() {
     if (!entrepriseId || !codePays) return
     const lecture = ++lectureEnCours.current
     setChargement(true)
+    setErreurLecture(null)
     setDonnees(null)
     setDeclaration(null)
     setEcart(null)
@@ -224,7 +246,7 @@ export default function DeclarationSociale() {
         variante,
       })
     } catch (err) {
-      if (lecture === lectureEnCours.current) toast.error(err.message || 'Lecture impossible.')
+      if (lecture === lectureEnCours.current) { setErreurLecture(err.message || 'Lecture impossible.'); toast.error(err.message || 'Lecture impossible.') }
     } finally {
       if (lecture === lectureEnCours.current) setChargement(false)
     }
@@ -352,7 +374,7 @@ export default function DeclarationSociale() {
             <button type="button" className="decl-btn" onClick={charger} disabled={chargement}>
               <RefreshCw size={15} className={chargement ? 'decl-tourne' : ''} /> Relire
             </button>
-            {codePays === 'BJ' && context?.admin?.role === 'super_admin' ? <a className="decl-btn decl-btn-primaire" href="#decl-brouillons"><Download size={15} /> Voir les brouillons</a> : codePays !== 'BJ' && <button
+            {codePays === 'BJ' ? <button type="button" className="decl-btn decl-btn-primaire decl-generer-fixe" onClick={() => setModale('generer')}><Download size={15} /> Générer la déclaration</button> : <button
               type="button"
               className="decl-btn decl-btn-primaire"
               onClick={exporter}
@@ -416,8 +438,10 @@ export default function DeclarationSociale() {
         )}
 
         {codePays === 'BJ' && donnees && diagnosticCnss && controlePreparation && <DeclarationSocialeTableau
-          donnees={donnees} diagnostic={diagnosticCnss} controle={controlePreparation} peutValider={context?.admin?.role === 'super_admin'} />}
+          donnees={{ ...donnees, salaries: donnees.salaries.map(s => ({ ...s, photo_url: photos[s.id] || s.photo_url })) }} diagnostic={diagnosticCnss} controle={controlePreparation} peutValider={context?.admin?.role === 'super_admin'}
+          ouvrirModale={setModale} ouvrirSalarie={s => { setSalarieSelectionne(s); setModale('salarie') }} />}
 
+        <ModaleDeclaration ouverte={modale === 'verifications'} titre="Vérifications et sources" onClose={() => setModale(null)}>
         {diagnosticCnss && (
           <section id="decl-diagnostic" className="decl-carte" aria-label="Diagnostic des sources CNSS">
             <h2><AlertTriangle size={17} /> Diagnostic des sources CNSS</h2>
@@ -453,11 +477,23 @@ export default function DeclarationSociale() {
             salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setValidationsCnss} />
         )}
 
+        </ModaleDeclaration>
+        <ModaleDeclaration ouverte={modale === 'regroupements'} titre="Bulletins partiels" onClose={() => setModale(null)}>
         {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && context?.admin?.role === 'super_admin' && (
           <RegroupementsCnss key={`regroupement-${entrepriseId}-${annee}-${mois}`} entrepriseId={entrepriseId} debut={donnees.periode.debut} fin={donnees.periode.fin}
             salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setRegroupementsCnss} />
         )}
 
+        </ModaleDeclaration>
+        <ModaleDeclaration ouverte={modale === 'generer'} titre="Générer la déclaration" onClose={() => setModale(null)}>
+          <p>Les fichiers sont des brouillons Excel non certifiés et ne sont pas déposés automatiquement. Les listes mensuelle et horaire restent distinctes.</p>
+          {chargement && <p>Lecture en cours…</p>}
+          {(erreurLecture || erreurChargement) && <p role="alert">{erreurLecture || erreurChargement}</p>}
+          {!donnees && !chargement && <p>La lecture de la période est nécessaire avant la génération.</p>}
+          {context?.admin?.role !== 'super_admin' && <p>La préparation des brouillons est réservée aux super-administrateurs.</p>}
+          {codePays === 'BJ' && entreprise && (!entreprise.cnps_employeur || (entreprise.cnss_employer_number && entreprise.cnps_employeur !== entreprise.cnss_employer_number)) && <button type="button" className="decl-btn" onClick={() => { setModale(null); setFiche({ type: 'employeur', champ: 'cnps_employeur' }) }}>Vérifier le numéro CNSS employeur</button>}
+          {controlePreparation?.anomalies.length > 0 && <><h3>Éléments à vérifier</h3><ul className="decl-alertes">{controlePreparation.anomalies.map((a, i) => <li className="decl-alerte" key={i}>{a}</li>)}</ul></>}
+          <button type="button" className="decl-btn" onClick={() => setModale('verifications')}>Ouvrir les vérifications</button>
         {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && context?.admin?.role === 'super_admin' && (
           <BrouillonListesCnss key={`brouillon-${entrepriseId}-${annee}-${mois}`} entrepriseId={entrepriseId} annee={annee} mois={mois}
             numeroEmployeur={donnees.employeur.cnss_employer_number} salaries={donnees.salaries} bulletins={donnees.bulletins}
@@ -465,6 +501,23 @@ export default function DeclarationSociale() {
             diagnostic={diagnosticCnss} controle={controlePreparation} />
         )}
 
+        </ModaleDeclaration>
+        <ModaleDeclaration ouverte={modale === 'salarie'} titre="Informations à vérifier" onClose={() => setModale(null)}>
+          {salarieSelectionne && <>
+            <h3>{[salarieSelectionne.first_name, salarieSelectionne.last_name].filter(Boolean).join(' ')}</h3>
+            {(diagnosticCnss?.anomaliesParSalarie?.[salarieSelectionne.id] || []).length === 0 && <p>Aucune anomalie individuelle signalée par ce diagnostic. Contrôlez aussi les sources et l’exhaustivité.</p>}
+            <ul className="decl-alertes">{(diagnosticCnss?.anomaliesParSalarie?.[salarieSelectionne.id] || []).map((a, i) => <li className="decl-alerte" key={i}>{a}
+              {a.startsWith('date d’embauche absente') && <button type="button" className="decl-btn" onClick={() => { setModale(null); setFiche({ type: 'salarie', salarie: salarieSelectionne, champ: 'hire_date' }) }}>Corriger la date d’embauche</button>}
+              {a.startsWith('numéro CNSS manquant') && <button type="button" className="decl-btn" onClick={() => { setModale(null); setFiche({ type: 'salarie', salarie: salarieSelectionne, champ: 'cnps_number' }) }}>Corriger le numéro CNSS</button>}
+            </li>)}</ul>
+            <button type="button" className="decl-btn" onClick={() => setModale('verifications')}>Vérifier les sources de paie</button>
+            <Link className="decl-btn" to="/paie?onglet=fiches">Ouvrir la paie</Link>
+          </>}
+        </ModaleDeclaration>
+        {fiche?.type === 'salarie' && <FicheEmployeModal employee={fiche.salarie} mode="edit" champInitial={fiche.champ} entreprises={context?.enterprises || []} defaultEnterpriseId={entrepriseId} isSuperAdmin={context?.admin?.role === 'super_admin'} canEdit={context?.admin?.role === 'super_admin'} onClose={() => { setFiche(null); setModale('salarie') }} onSaved={async () => { await charger() }} />}
+        {fiche?.type === 'employeur' && <FicheEmployeurModal entreprise={entreprise} champInitial={fiche.champ} canEdit={context?.admin?.role === 'super_admin'} onClose={() => { setFiche(null); setModale('generer') }} onSaved={async () => { const { data } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle(); if (data) setContext(c => ({ ...c, enterprises: c.enterprises.map(e => e.id === data.id ? { ...e, ...data } : e) })); setModale('generer') }} />}
+        {codePays === 'BJ' && <div className="decl-actions decl-options"><button type="button" className="decl-btn" onClick={() => setModale('sources')}>Sources et aperçu historique</button></div>}
+        <ModaleDeclaration inline={codePays !== 'BJ'} ouverte={modale === 'sources'} titre="Sources et aperçu historique" onClose={() => setModale(null)}>
         {/* ── Ce qu'on regarde : la loi, puis la pratique ── */}
         {references.length > 0 && (
           <section className="decl-carte">
@@ -660,6 +713,7 @@ export default function DeclarationSociale() {
             </p>
           </section>
         )}
+        </ModaleDeclaration>
       </main>
     </CoqueAdmin>
   )
