@@ -55,7 +55,10 @@ import EnterpriseHrVaultModal from './EnterpriseHrVaultModal'
 import { getEmployeeTeams, addTeamMembers, getTeams } from '../services/teamService'
 import { enregistrerBrouillonPlanning } from './planning/choixPlanningFiche'
 import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
+import ModaleGestionPlanning from './planning/ModaleGestionPlanning'
 import FicheSousModale from './FicheSousModale'
+
+const SCOPES_GESTION_PLANNING_FICHE = Object.freeze(['collaborateur'])
 
 // Les noms de pays sont fournis par le navigateur ; les anciennes nationalités
 // saisies librement restent visibles et ne sont jamais converties silencieusement.
@@ -180,6 +183,7 @@ export default function FicheEmployeModal({
   const [equipesOfficielles, setEquipesOfficielles] = useState({ cle: '', statut: 'loading', noms: [] })
   const [brouillonPlanning, setBrouillonPlanning] = useState(null)
   const [equipeDraft, setEquipeDraft] = useState(null)
+  const [gestionPlanningOuverte, setGestionPlanningOuverte] = useState(false)
   const [sousModale, setSousModale] = useState(null)
   const [revisionSousModale, setRevisionSousModale] = useState(0)
   const [horaireFiche, setHoraireFiche] = useState({ cle: '', statut: 'loading', resume: '' })
@@ -202,12 +206,12 @@ export default function FicheEmployeModal({
   // seule touche fermerait les deux couches d'un coup.
   useEffect(() => {
     const surTouche = (evenement) => {
-      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement || sousModale) return
+      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement || gestionPlanningOuverte || sousModale) return
       onClose?.()
     }
     document.addEventListener('keydown', surTouche)
     return () => document.removeEventListener('keydown', surTouche)
-  }, [onClose, showBadgeModal, showRattachement, sousModale])
+  }, [onClose, showBadgeModal, showRattachement, gestionPlanningOuverte, sousModale])
 
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
@@ -687,6 +691,8 @@ export default function FicheEmployeModal({
 
   /*  L'organigramme : la page le fait quand elle sait, la fiche s'en charge
       sinon. Un seul point d'entrée, deux implémentations — jamais zéro. */
+  const ouvrirGestionPlanning = () => setGestionPlanningOuverte(true)
+
   const ouvrirOrganigramme = () => {
     const enterpriseId = employee?.enterprise_id || formData.enterprise_id
     if (onOpenOrganigramme) {
@@ -1716,7 +1722,7 @@ export default function FicheEmployeModal({
                         <p>{horaireFiche.cle !== `${formData.enterprise_id}:${employee?.id}` || horaireFiche.statut === 'loading' ? 'Lecture de l’horaire habituel…' : horaireFiche.statut === 'error' ? 'Horaire habituel indisponible avec ce compte. Réessayez plus tard.' : horaireFiche.resume}</p>
                         <small>Horaire habituel enregistré, hors absences et adaptations d’une journée.</small>
                       </>}
-                      <button type="button" className="ch-btn-contour" disabled={!formData.enterprise_id || (!isCreate && formData.enterprise_id !== employee?.enterprise_id)} onClick={() => setSousModale('planning')}>Consulter le planning</button>
+                      <button type="button" className="ch-btn-contour" disabled={!formData.enterprise_id || (!isCreate && formData.enterprise_id !== employee?.enterprise_id)} aria-haspopup="dialog" aria-label="Gérer le planning du collaborateur" onClick={ouvrirGestionPlanning}>Gérer le planning</button>
                       {!isCreate && formData.enterprise_id !== employee?.enterprise_id && <small>Enregistrez d’abord le changement d’entreprise.</small>}
                     </div>
                     <div className="fiche-v2-field is-full fiche-v2-planning-info">
@@ -2983,6 +2989,32 @@ export default function FicheEmployeModal({
         <FicheSousModale type={sousModale} enterpriseId={formData.enterprise_id} employeeId={employee?.id || null} employeeName={`${formData.first_name} ${formData.last_name}`.trim()} darkMode={darkMode} canEdit={effectiveCanEdit} semaineVersionneeInterne={semaineVersionneeInterne}
           brouillonPlanning={(brouillonPlanning?.type === 'versionne' ? brouillonPlanning.enterpriseId : brouillonPlanning?.payload?.p_enterprise) === formData.enterprise_id ? brouillonPlanning : null} onDraftPlanning={setBrouillonPlanning} equipeDraft={equipeDraft} onEquipeDraft={setEquipeDraft}
           onClose={() => { setSousModale(null); setRevisionSousModale(n => n + 1) }} />
+      )}
+
+      {gestionPlanningOuverte && formData.enterprise_id && (
+        <div className="sk-plan-page--postit fiche-gestion-planning-fiche" data-theme={darkMode ? 'dark' : 'light'}>
+          <ModaleGestionPlanning
+            key={`fiche:${formData.enterprise_id}:${employee?.id || 'brouillon'}`}
+            initialScope="collaborateur"
+            scopesDisponibles={SCOPES_GESTION_PLANNING_FICHE}
+            semaineVersionneeDisponible={false}
+            peutGererRegles={false}
+            contexte={{
+              employeeId: employee?.id || null,
+              employeeName: fullNameDisplay,
+              enterpriseId: formData.enterprise_id,
+              collaborateurEnCreation: isCreate,
+            }}
+            employes={employee ? [employee] : employes}
+            entrepriseDisponible={Boolean(formData.enterprise_id)}
+            onClose={() => setGestionPlanningOuverte(false)}
+            onContinue={(scope) => {
+              if (scope !== 'collaborateur') return
+              setGestionPlanningOuverte(false)
+              setSousModale('planning')
+            }}
+          />
+        </div>
       )}
 
       {showBadgeModal && employee && (
