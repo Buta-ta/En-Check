@@ -332,7 +332,7 @@ class EmployeeAuthService {
         .from('employees')
         .select(`
           *,
-          enterprises (
+          enterprises!employees_enterprise_id_fkey(
             id, name, code, logo_url, primary_color, timezone, is_active,
             module_conges, module_heures_supplementaires,
             module_planning, module_espace_employe,
@@ -343,8 +343,17 @@ class EmployeeAuthService {
         .eq('user_id', authData.user.id)
         .maybeSingle()
 
-      if (readError || !employees) {
-        console.error('Fiche employé introuvable pour ce compte:', readError?.message)
+      if (readError) {
+        console.error('Erreur de lecture de la fiche employé après authentification:', readError.message)
+        await supabaseEmployee.auth.signOut().catch(() => {})
+        return {
+          success: false,
+          error: "Impossible de charger votre fiche employé. Réessayez plus tard ou contactez votre administrateur.",
+        }
+      }
+
+      if (!employees) {
+        console.error('Fiche employé introuvable pour ce compte')
         await supabaseEmployee.auth.signOut().catch(() => {})
         return {
           success: false,
@@ -478,7 +487,7 @@ class EmployeeAuthService {
         .from('employees')
         .select(`
           *,
-          enterprises (
+          enterprises!employees_enterprise_id_fkey(
             id, name, code, logo_url, primary_color, timezone, is_active,
             module_conges, module_heures_supplementaires,
             module_planning, module_espace_employe,
