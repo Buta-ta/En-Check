@@ -4693,3 +4693,61 @@
   border: 1px solid var(--charte-alerte);
   background: color-mix(in srgb, var(--charte-alerte) 12%, var(--charte-surface));
 }
+
+/* ── cadre d'en-tête replié (bouton à côté de Semaine · Mois · Jour · Demandes) ── */
+
+.sk-plan-page--postit .sk-vues-droite {
+  display: flex;
+  align-items: center;
+  gap: var(--charte-espace-3);
+  margin-left: auto;
+}
+
+.sk-plan-page--postit .sk-cadre-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: 0;
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+}
+
+.sk-plan-page--postit .sk-cadre-toggle[aria-pressed="true"] {
+  background-color: var(--charte-encre);
+  color: var(--charte-surface);
+}
+
+.sk-plan-page--postit .sk-cadre-toggle:focus-visible {
+  outline: 2px solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+/* replié : le cadre, sa toile, la rangée titre/période/actions et l'état disparaissent ;
+   il ne reste que la ligne des vues et le bouton */
+.sk-plan-encadrement--masque {
+  position: static;
+  margin: 8px 14px 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background-color: transparent;
+}
+
+.sk-plan-encadrement--masque .ec-cultural-band,
+.sk-plan-encadrement--masque .sk-topbar-inner,
+.sk-plan-encadrement--masque .sk-topbar-etat {
+  display: none;
+}
+
+.sk-plan-encadrement--masque .sk-topbar {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  box-shadow: none;
+}

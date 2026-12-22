@@ -74,6 +74,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  ChevronsUp,
+  ChevronsDown,
   ClipboardCheck,
   ClipboardCopy,
   ClipboardPaste,
@@ -498,6 +500,22 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [dockOpen, setDockOpen] = useState(true);
   const [modelesMasques, setModelesMasques] = useState(false);
   const [filtresMasques, setFiltresMasques] = useState(false);
+  // Cadre d'en-tête replié : seule la ligne Semaine · Mois · Jour · Demandes
+  // reste à l'écran, avec le bouton qui le rétablit. Choix mémorisé par navigateur.
+  const [cadreMasque, setCadreMasque] = useState(() => {
+    try {
+      return window.localStorage.getItem("planning_cadre_masque") === "true";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("planning_cadre_masque", String(cadreMasque));
+    } catch {
+      /* stockage indisponible : le choix vaut pour la session */
+    }
+  }, [cadreMasque]);
   // État plié / déplié de chaque équipe, sauvegardé d'une visite à l'autre
   const [collapsedGroups, setCollapsedGroups] = useState(() =>
     readStorage(COLLAPSED_GROUPS_STORAGE_KEY, {})
@@ -4374,7 +4392,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           cette section »). Une seule et même toile, `placement="cadre"`, quatre
           lisières de 26 px autour de la note. Elle ne prend ni texte ni clic :
           le motif fait le tour, les mots restent sur le papier (D-004). */}
-      <div className={`sk-plan-encadrement ${classesVoyant(voyantPlanning)}`}>
+      <div className={`sk-plan-encadrement ${classesVoyant(voyantPlanning)}${cadreMasque ? " sk-plan-encadrement--masque" : ""}`}>
         <VoyantCloche {...voyantPlanning} surface=".sk-topbar" onConsulter={() => {
           setPlanningView('demandes');
           setRequestFilter('pending');
@@ -4515,6 +4533,17 @@ export default function Planning({ semaineVersionneeInterne = false }) {
               ))}
             </div>
 
+            <div className="sk-vues-droite">
+              <button
+                type="button"
+                className="sk-cadre-toggle"
+                onClick={() => setCadreMasque((v) => !v)}
+                aria-pressed={cadreMasque}
+                aria-label={cadreMasque ? "Afficher le cadre" : "Masquer le cadre"}
+                title={cadreMasque ? "Afficher le cadre" : "Masquer le cadre"}
+              >
+                {cadreMasque ? <ChevronsDown size={16} aria-hidden="true" /> : <ChevronsUp size={16} aria-hidden="true" />}
+              </button>
             <p
               className="sk-topbar-etat"
               aria-live="polite"
@@ -4528,6 +4557,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             >
               {etatFeuille}
             </p>
+            </div>
           </div>
         </header>
       </div>
