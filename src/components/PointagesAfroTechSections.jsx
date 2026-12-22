@@ -205,19 +205,20 @@ const buildDynamicSparkPoints = (progress = 0, hasActivity = true) => {
   return xs.map((x, idx) => `${x},${ys[idx]}`).join(' ')
 }
 
-export function PointagesCulturalHero({ voyant, formattedDate, companyName, livePointage }) {
+export function PointagesCulturalHero({ voyant, formattedDate, companyName, displayPointage, displayMode = 'live' }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 15000)
     return () => window.clearInterval(timer)
   }, [])
 
-  const employee = livePointage?.employee
-  const openStartRaw = livePointage?.openSessionIn?.check_time
-    || (livePointage?.lastOut == null ? livePointage?.firstIn?.check_time : null)
+  const employee = displayPointage?.employee
+  const isOpen = Boolean(displayPointage?.openSessionIn && !displayPointage?.lastOut)
+  const latestOut = displayPointage?.lastOut?.check_time
+  const openStartRaw = isOpen ? (displayPointage?.openSessionIn?.check_time || displayPointage?.firstIn?.check_time) : null
   const openStartMs = openStartRaw ? new Date(openStartRaw).getTime() : null
   const openElapsedSeconds = Number.isFinite(openStartMs) ? Math.max(0, Math.floor((nowMs - openStartMs) / 1000)) : 0
-  const pausesInsideOpenSession = (livePointage?.pauses || []).reduce((sum, pause) => {
+  const pausesInsideOpenSession = (displayPointage?.pauses || []).reduce((sum, pause) => {
     if (!pause.estReelleEffectuee || !openStartMs) return sum
     const pauseStart = new Date(pause.debutISO || pause.debut || '').getTime()
     if (!Number.isFinite(pauseStart)) return sum
@@ -226,15 +227,24 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, live
     const overlap = Math.max(0, Math.min(nowMs, pauseEnd) - Math.max(openStartMs, pauseStart))
     return sum + Math.floor(overlap / 1000)
   }, 0)
-  const workedSeconds = Math.max(0, Number(livePointage?.totalSecondes) || 0) + Math.max(0, openElapsedSeconds - pausesInsideOpenSession)
-  const hourlyRate = Number(livePointage?.hourlyRate)
+  const workedSeconds = Math.max(0, Number(displayPointage?.totalSecondes) || 0) + Math.max(0, openElapsedSeconds - pausesInsideOpenSession)
+  const hourlyRate = Number(displayPointage?.hourlyRate)
   const estimate = Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate * workedSeconds / 3600 : null
   const amount = estimate == null ? null : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(estimate))
   const hourlyAmount = Number.isFinite(hourlyRate) && hourlyRate > 0 ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(hourlyRate)) : null
-  const currencyLabel = ['XOF', 'XAF'].includes(livePointage?.currency) ? 'FCFA' : livePointage?.currency
+  const currencyLabel = ['XOF', 'XAF'].includes(displayPointage?.currency) ? 'FCFA' : displayPointage?.currency
   const initials = employee ? `${employee.first_name?.[0] || ''}${employee.last_name?.[0] || ''}`.toUpperCase() : ''
   const photo = employee?.photo_url || employee?.avatar_url || employee?.profile_photo_url
   const liveTime = `${Math.floor(workedSeconds / 3600)} h ${String(Math.floor((workedSeconds % 3600) / 60)).padStart(2, '0')}`
+  const employeeStatus = isOpen
+    ? `En activité · ${liveTime} travaillées`
+    : latestOut
+      ? `Dépointé à ${formaterHeureLocale(latestOut)} · ${liveTime} travaillées`
+      : displayPointage?.firstIn
+        ? `Pointé · ${liveTime} travaillées`
+        : 'Aucun pointage aujourd’hui'
+  const labelMode = displayMode === 'selected' ? 'Employé sélectionné' : displayMode === 'recent' ? 'Dernier pointage' : 'Journée en direct'
+  const estimateUnavailableReason = displayPointage?.estimateUnavailableReason || 'Base de calcul indisponible'
 
   return (
     <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="En-tête Pointages">
@@ -253,20 +263,20 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, live
           <div><span>Date</span><strong>{formattedDate}</strong></div>
         </div>
         <aside className={`pointages-live-employee${employee ? ' is-active' : ''}`} aria-label="Journée en direct">
-          <span className="pointages-live-label"><i aria-hidden="true" /> Journée en direct</span>
+          <span className="pointages-live-label"><i aria-hidden="true" /> {labelMode}</span>
           {employee ? (
             <div className="pointages-live-content">
               {photo ? <img className="pointages-live-avatar" src={photo} alt="" /> : <span className="pointages-live-avatar is-initials" aria-hidden="true">{initials || <UserCheck size={17} />}</span>}
               <div className="pointages-live-person">
                 <strong>{employee.first_name} {employee.last_name}</strong>
-                <span>En activité · {liveTime} travaillées</span>
+                <span>{employeeStatus}</span>
               </div>
               <div className="pointages-live-amount">
                 <strong>{amount == null ? '—' : `${amount}${currencyLabel ? ` ${currencyLabel}` : ''}`}</strong>
-                <span>{amount == null ? 'Estimation indisponible' : `brut estimé · ${hourlyAmount ? `≈ ${hourlyAmount}/h · ` : ''}aujourd’hui`}</span>
+                <span title={amount == null ? estimateUnavailableReason : undefined}>{amount == null ? estimateUnavailableReason : `brut estimé · ${hourlyAmount ? `≈ ${hourlyAmount}/h · ` : ''}aujourd’hui`}</span>
               </div>
             </div>
-          ) : <span className="pointages-live-empty">Aucun pointage actif pour le moment</span>}
+          ) : <span className="pointages-live-empty">Sélectionnez un employé pour voir sa journée et son estimation.</span>}
         </aside>
       </div>
     </header><AssistantSearchSlot /></>
