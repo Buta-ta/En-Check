@@ -287,6 +287,9 @@
   border: 1px solid rgba(111,80,48,.19); border-radius: 5px; background: #fbf5e9; color: #30271f;
 }
 .pointages-binder-title { display:flex; min-width:0; align-items:center; gap:12px; }
+.pointages-back-button { display:grid; width:30px; height:30px; flex:0 0 30px; place-items:center; color:#60442e; background:#fffaf2; border:1px solid rgba(96,68,46,.28); border-radius:999px; cursor:pointer; transition:background .16s ease, transform .16s ease, border-color .16s ease; }
+.pointages-back-button:hover { background:#efe2cf; border-color:#9c6b3f; transform:translateX(-2px); }
+.pointages-back-button:focus-visible { outline:2px solid #b86b35; outline-offset:2px; }
 .pointages-binder-mark { display:grid; width:42px; height:42px; flex:0 0 42px; place-items:center; color:#49311f; border:1.5px solid #49311f; border-radius:50%; }
 .pointages-binder-title > div { min-width:0; }
 .pointages-binder-eyebrow { display:block; overflow:hidden; color:#89613c; font-size:9px; font-weight:800; letter-spacing:.1em; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; }
@@ -7949,4 +7952,18 @@
     lit comme une empreinte, pas comme un dessin posé à plat. */
 .pauses-v2-sceau {
   background: color-mix(in srgb, var(--charte-sable) 72%, var(--charte-surface2));
+}
+
+/* La page Pointages reprend la coque partagée rail + registre dépliable. */
+.pointages-afrotech-shell.empv2-layout {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  overflow: visible;
+}
+.pointages-afrotech-shell.empv2-layout > main {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
 }

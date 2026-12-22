@@ -205,7 +205,7 @@ const buildDynamicSparkPoints = (progress = 0, hasActivity = true) => {
   return xs.map((x, idx) => `${x},${ys[idx]}`).join(' ')
 }
 
-export function PointagesCulturalHero({ voyant, formattedDate, companyName, displayPointage, displayMode = 'live' }) {
+export function PointagesCulturalHero({ voyant, formattedDate, companyName, displayPointage, displayMode = 'live', onBack }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 15000)
@@ -251,6 +251,17 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, disp
       <VoyantCloche {...voyant} />
       <div className="pointages-binder">
         <div className="pointages-binder-title">
+          {onBack && (
+            <button
+              type="button"
+              className="pointages-back-button"
+              onClick={onBack}
+              aria-label="Retour à la page précédente"
+              title="Retour"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+            </button>
+          )}
           <span className="pointages-binder-mark"><EnCheckSearchTrigger size={34} /></span>
           <div>
             <span className="pointages-binder-eyebrow">EN-CHECK{companyName ? ` · ${companyName}` : ''}</span>

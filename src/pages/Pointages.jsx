@@ -16,6 +16,8 @@ import { useState, useEffect, useMemo, useReducer, useCallback, useRef } from 'r
 import { supabase } from '../lib/supabase'
 import CurrencyService from '../services/currencyService'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import PageHeader from '../components/PageHeader'
 import {
   Footprints, Calendar, Building2, Download, Users, Clock,
@@ -734,6 +736,24 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     })
   }, [protectionsPlanningPaie, dateDebutProtections, selectedDate, dateFinProtections])
   const selectedEntrepriseId = searchParams.get('entreprise') || 'all'
+  const entrepriseActivePointages = selectedEntrepriseId !== 'all'
+    ? state.entreprises.find(entreprise => entreprise.id === selectedEntrepriseId) || null
+    : state.entreprises.find(entreprise => entreprise.id === (admin?.selectedEnterprise?.id || admin?.enterprise_id)) || admin?.selectedEnterprise || null
+  const moduleActifPourSidebar = champ => admin?.role === 'super_admin' || Boolean(entrepriseActivePointages?.[champ])
+  const sectionsNavigationPointages = sectionsNavAdmin({ admin, moduleActif: moduleActifPourSidebar })
+  const selectionnerEntrepriseSidebar = entreprise => {
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous)
+      if (entreprise?.id) next.set('entreprise', entreprise.id)
+      else next.delete('entreprise')
+      return next
+    })
+  }
+  const deconnecterDepuisSidebar = () => {
+    localStorage.removeItem('admin')
+    localStorage.removeItem('last_enterprise_id')
+    navigate('/login')
+  }
   const cleLectureTransition = JSON.stringify([admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id, selectedEntrepriseId, selectedDate])
   const cleLectureActuelle = useRef(null)
   cleLectureActuelle.current = cleLectureTransition
@@ -2103,7 +2123,19 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     <>
       <style>{componentCSS}</style>
 
-      <div className="pointages-afrotech-shell" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
+      <div className="pointages-afrotech-shell empv2-layout" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
+        <SidebarUnique
+          admin={admin}
+          sections={sectionsNavigationPointages}
+          nomAdmin={admin?.name || admin?.email || 'Administrateur'}
+          initialeAdmin={(admin?.name || admin?.email || 'A').charAt(0).toUpperCase()}
+          darkMode={darkMode}
+          surTheme={toggleTheme}
+          surDeconnexion={deconnecterDepuisSidebar}
+          entreprises={state.entreprises}
+          entrepriseActive={entrepriseActivePointages}
+          surEntreprise={selectionnerEntrepriseSidebar}
+        />
         {/* Offline banner */}
         {!state.isOnline && (
           <div style={styles.offlineBanner} role="alert">
@@ -2130,6 +2162,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             companyName={pointageForHero?.employee?.enterprises?.name || admin?.selectedEnterprise?.name || (selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : '')}
             displayPointage={pointageForHero}
             displayMode={pointageHeroMode}
+            onBack={() => navigate(-1)}
           />
 
           {/* ═══ TÉMOIN DU DIRECT ═══
@@ -4330,8 +4363,8 @@ const componentCSS = skeletonCSS + `
 // ═══════════════════════════════════════════════════════════
 const styles = {
   container: {
-    minHeight: '100vh', background: 'var(--pt-canvas)',
-    position: 'relative', overflow: 'hidden'
+    minHeight: '100vh', background: 'var(--pt-canvas)', display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap',
+    position: 'relative', overflow: 'visible'
   },
   bgPattern: {
     position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -4358,7 +4391,7 @@ const styles = {
 
   main: {
     padding: 'clamp(12px, 3vw, 24px)',
-    maxWidth: '1400px', margin: '0 auto',
+    maxWidth: 'none', flex: '1 1 0', minWidth: 0, margin: '0 auto',
     position: 'relative', zIndex: 1
   },
 
