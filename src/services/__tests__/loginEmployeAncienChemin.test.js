@@ -69,6 +69,11 @@ describe('l’ancien chemin de connexion employé', () => {
     expect(bloc).toMatch(/password_hash/)
   })
 
+  it('qualifie sans ambiguïté la relation entreprise dans les deux chemins de connexion', () => {
+    const relations = [...source.matchAll(/enterprises!employees_enterprise_id_fkey\(/g)]
+    expect(relations).toHaveLength(2)
+  })
+
   it('utilise le client ADMINISTRATEUR, pas le client employé', () => {
     //  `db()` renvoie le client admin hors des routes /employee. Sur
     //  `/employee/login` il renvoie le client employé — mais les deux sont
