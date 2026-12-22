@@ -14,7 +14,12 @@ export function bulletinsApercuBenin(bulletins) {
 export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bulletins, validations = null, regroupements = null }) {
   const anomalies = []
   const lignes = []
-  const signaler = (nom, message) => anomalies.push(`${nom} : ${message}`)
+  const anomaliesParSalarie = {}
+  let salarieCourant = null
+  const signaler = (nom, message) => {
+    anomalies.push(`${nom} : ${message}`)
+    if (salarieCourant) (anomaliesParSalarie[salarieCourant] ||= []).push(message)
+  }
   if (!Array.isArray(salaries) || !Array.isArray(bulletins)) return { lignes, anomalies: ['Lecture du périmètre indisponible.'], complet: false }
   const employes = new Map(salaries.map(s => [s.id, s]))
   const parEmploye = new Map()
@@ -25,6 +30,7 @@ export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bul
     liste.push(b); parEmploye.set(b.employee_id, liste)
   }
   for (const s of salaries) {
+    salarieCourant = s.id
     const nom = [s.first_name, s.last_name].filter(Boolean).join(' ') || s.id || 'Salarié sans identité'
     const bs = parEmploye.get(s.id) || []
     // Une date d'embauche ou de départ historique n'est pas forcément connue.
@@ -141,5 +147,5 @@ export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bul
     lignes.push({ employeeId: s.id, nom, type: type || null, profilHistoriqueVerifie, sourceProfil: profil.etat === 'confirme' ? profil.source : profilHistoriqueVerifie ? 'Profil historique vérifié dans le bulletin' : null, bulletinId: b.id, quantiteConfirmee, ventilation: ventilation.ok ? ventilation.ventilation : null })
   }
   anomalies.push('Exhaustivité des salariés et des bulletins non démontrée par une lecture navigateur ; vérifier les brouillons avant toute utilisation.')
-  return { lignes, anomalies, complet: false }
+  return { lignes, anomalies, anomaliesParSalarie, complet: false }
 }

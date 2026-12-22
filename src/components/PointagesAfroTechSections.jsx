@@ -216,6 +216,7 @@ export function PointagesCulturalHero({ voyant, formattedDate, anomaliesCount = 
         <div className="pointages-binder-spine" aria-hidden="true" />
         <div className="pointages-binder-page">
           <div className="pointages-binder-title">
+            <EnCheckSearchTrigger size={28} />
             <span className="pointages-binder-eyebrow">En-Check{companyName ? ` · ${companyName}` : ''}</span>
             <h1>Pointages</h1>
             <p>Registre des présences</p>

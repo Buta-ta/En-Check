@@ -98,6 +98,8 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../../components/coque/CoqueAdmin', () => ({ default: ({ children }) => <div>{children}</div> }))
 vi.mock('../../components/coque/SidebarUnique', () => ({ default: () => null }))
 vi.mock('../../components/coque/sectionsNavAdmin', () => ({ sectionsNavAdmin: () => [] }))
+vi.mock('../../components/FicheEmployeModal', () => ({ default: ({ employee, champInitial, onClose }) => <div role="dialog" aria-label="Fiche employé">{employee.id} : {champInitial}<button onClick={onClose}>Fermer fiche</button></div> }))
+vi.mock('../../components/FicheEmployeurModal', () => ({ default: ({ champInitial }) => <div role="dialog" aria-label="Fiche employeur">{champInitial}</div> }))
 vi.mock('react-hot-toast', () => {
   const t = () => {}
   return { default: { success: t, error: t } }
@@ -230,7 +232,7 @@ describe('raccordement des sources béninoises', () => {
     dateDepart = '2026-11-15'
     await monter()
     expect(texte()).toContain('15/11/2026')
-    expect(selections.filter(s => s.table === 'employees')).toHaveLength(0)
+    expect(selections.filter(s => s.table === 'employees').map(s => s.colonnes)).toEqual(['id, photo_url'])
   })
 
   it('utilise la date de départ effectif plutôt que le terme prévu', async () => {
@@ -301,8 +303,8 @@ describe('4. Le Congo n’est pas rempli avec du Bénin', () => {
   it('ne dépend pas de la migration de date béninoise pour le Congo', async () => {
     pays = 'CG'
     await monter({ signal: /ne peut pas encore produire/ })
+    await vi.waitFor(() => expect(selections.filter(s => s.table === 'employees').length).toBeGreaterThan(0))
     const employes = selections.filter(s => s.table === 'employees')
-    expect(employes.length).toBeGreaterThan(0)
     expect(employes.every(s => !s.colonnes.includes('date_depart_effectif'))).toBe(true)
   })
 
@@ -325,5 +327,29 @@ describe('5. Ce qui impose et ce qui formate', () => {
     await monter()
     expect(texte()).not.toMatch(/INDICATIF/)
     expect(texte()).toContain('La déclaration CNSS certifiée reste indisponible')
+  })
+})
+
+
+describe('Parcours de préparation CNSS', () => {
+  it('ouvre les anomalies du salarié puis la fiche au champ concerné', async () => {
+    await monter()
+    const ligne = [...host.querySelectorAll('#decl-salaries tbody tr')].find(tr => tr.textContent.includes('BAYLE'))
+    ligne.querySelector('.decl-statut').click()
+    await vi.waitFor(() => expect(host.querySelector('dialog[aria-label="Informations à vérifier"]').open).toBe(true))
+    const modale = host.querySelector('dialog[aria-label="Informations à vérifier"]')
+    expect(modale.textContent).toContain('numéro CNSS manquant')
+    expect(modale.textContent).toContain('date d’embauche absente')
+    ;[...modale.querySelectorAll('button')].find(b => b.textContent.includes('Corriger le numéro')).click()
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Fiche employé"]').textContent).toContain('s2 : cnps_number'))
+  })
+  it('explique les limites dans la modale de génération', async () => {
+    await monter()
+    ;[...host.querySelectorAll('button')].find(b => b.textContent.includes('Générer la déclaration')).click()
+    await vi.waitFor(() => expect(host.querySelector('dialog[aria-label="Générer la déclaration"]').open).toBe(true))
+    const texteModale = host.querySelector('dialog[aria-label="Générer la déclaration"]').textContent
+    expect(texteModale).toContain('non certifiés')
+    expect(texteModale).toContain('ne sont pas déposés automatiquement')
+    expect(texteModale).toContain('Brouillons des listes CNSS')
   })
 })

@@ -123,6 +123,7 @@ async function hasherPinEmploye(pin) {
 
 export default function FicheEmployeModal({
   employee = null,
+  champInitial = null,
   mode,
   scheduleInfo = null,
   entreprises = [],
@@ -164,7 +165,7 @@ export default function FicheEmployeModal({
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
-  const [activeTab, setActiveTab] = useState('identite')
+  const [activeTab, setActiveTab] = useState(champInitial === 'hire_date' ? 'contrat' : champInitial === 'cnps_number' ? 'legal_paye' : 'identite')
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
@@ -1517,6 +1518,7 @@ export default function FicheEmployeModal({
                       </label>
                       <input
                         type="date"
+                        autoFocus={champInitial === 'hire_date'}
                         disabled={!effectiveCanEdit}
                         value={formData.hire_date}
                         onChange={(e) =>
@@ -2315,6 +2317,7 @@ export default function FicheEmployeModal({
                         </label>
                         <input
                           type="text"
+                          autoFocus={champInitial === 'cnps_number'}
                           disabled={!effectiveCanEdit}
                           value={formData.cnps_number}
                           onChange={(e) =>

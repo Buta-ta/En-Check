@@ -37,6 +37,7 @@ const FORMES_JURIDIQUES_SUGGEREES = [
 
 export default function FicheEmployeurModal({
   entreprise = null,
+  champInitial = null,
   mode = 'edit',
   canEdit = true,
   onClose,
@@ -46,7 +47,7 @@ export default function FicheEmployeurModal({
 
   const isCreate = mode === 'create' || !entreprise?.id
 
-  const [activeTab, setActiveTab] = useState('identite')
+  const [activeTab, setActiveTab] = useState(champInitial === 'cnps_employeur' ? 'legal_bj' : 'identite')
   const [saving, setSaving] = useState(false)
   const [confirmerNumeroCnss, setConfirmerNumeroCnss] = useState(false)
   const [photoFile, setPhotoFile] = useState(null)
@@ -728,6 +729,7 @@ export default function FicheEmployeurModal({
                         </label>
                         <input
                           type="text"
+                          autoFocus={champInitial === 'cnps_employeur'}
                           disabled={!canEdit}
                           value={formData.cnps_employeur}
                           onChange={(e) => { setConfirmerNumeroCnss(false); setFormData({ ...formData, cnps_employeur: e.target.value }) }}

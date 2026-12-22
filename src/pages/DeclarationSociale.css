@@ -111,3 +111,27 @@
 @media (max-width: 1100px) { .decl-indicateurs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .decl-vue-principale { grid-template-columns: 1fr; } .decl-aide-colonne { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
 @media (max-width: 720px) { .decl-page { padding: 18px 14px 80px; } .decl-actions, .decl-etat { width: 100%; } .decl-etat { flex-wrap: wrap; } .decl-etat .decl-btn { width: 100%; } .decl-parcours { grid-template-columns: 1fr; } .decl-aide-colonne { grid-template-columns: 1fr; gap: 0; } .decl-tableau-filtres, .decl-recherche { width: 100%; } .decl-recherche input { width: 100%; } }
 @media (max-width: 390px) { .decl-indicateurs { grid-template-columns: 1fr; } }
+
+/* Fenêtres de travail : la page conserve l'essentiel, les détails restent accessibles. */
+.decl-modale { width: min(900px, calc(100vw - 28px)); max-height: min(85vh, 900px); padding: 0; border: 2px solid var(--charte-encre); border-radius: var(--charte-rayon-tuile); background: var(--charte-surface); color: var(--charte-encre); box-shadow: 7px 7px 0 var(--charte-encre); font-family: var(--charte-police); }
+.decl-modale::backdrop { background: rgb(0 0 0 / .55); }
+.decl-modale-entete { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1; padding: 18px 22px; background: var(--charte-surface); border-bottom: 2px solid var(--charte-encre); }
+.decl-modale-entete span { color: var(--charte-douce); font-size: .8rem; }
+.decl-modale-entete h2 { margin: 4px 0 0; font-size: 1.2rem; }
+.decl-modale-fermer { border: 1px solid var(--charte-encre); border-radius: 5px; background: var(--charte-surface2); color: var(--charte-encre); cursor: pointer; padding: 6px; }
+.decl-modale-contenu { padding: 22px; line-height: 1.5; }
+.decl-modale-contenu .decl-btn { margin: 6px; }
+.decl-modale-contenu .decl-alerte .decl-btn { display: flex; }
+.decl-parcours button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; border: var(--charte-trait) solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); color: var(--charte-encre); font: inherit; text-align: left; cursor: pointer; }
+.decl-parcours button:hover { border-color: var(--charte-encre); background: var(--charte-surface2); }
+.decl-parcours button > span { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: var(--charte-rayon-pilule); background: var(--charte-aplat); color: var(--charte-blanc); font-weight: 700; }
+.decl-parcours button div { display: flex; flex-direction: column; gap: 3px; }
+.decl-statut, button.decl-lien-action { cursor: pointer; font-family: inherit; }
+button.decl-lien-action { border: 0; background: transparent; color: var(--charte-texte); }
+.decl-identite { display: flex; align-items: center; gap: 10px; }
+.decl-avatar { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; overflow: hidden; border: 1px solid var(--charte-encre); border-radius: 50%; background: var(--charte-surface2); font-size: .75rem; font-weight: 700; }
+.decl-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.decl-options { margin: 0 0 16px; }
+.decl-entete .decl-actions { position: sticky; top: 8px; z-index: 2; }
+.decl-generer-fixe { position: fixed; right: 24px; bottom: 20px; z-index: 20; }
+@media (max-width: 720px) { .decl-generer-fixe { right: 14px; bottom: 12px; } }
