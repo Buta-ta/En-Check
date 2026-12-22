@@ -4232,22 +4232,26 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     fermerGestionPlanning();
 
     if (scope === 'date') {
-      if (!contexte?.employeeId || !contexte.date || contexte.dateInterdite) return;
-      const employe = employees.find((personne) => personne.id === contexte.employeeId);
+      const employeeId = contexte?.employeeId || selection?.employeeId;
+      const date = selection?.date || contexte?.date;
+      const memeDateDuContexte = date === contexte?.date;
+      if (!employeeId || !date || (memeDateDuContexte && contexte?.dateInterdite)) return;
+      const employe = employees.find((personne) => personne.id === employeeId);
       if (!employe || !employe.enterprise_id) {
         toast.error('Le collaborateur de cette date n’est plus disponible dans le Planning.');
         return;
       }
-      const revisionAttendue = Number.isInteger(contexte.revisionAttendue)
+      const revisionAttendue = memeDateDuContexte && Number.isInteger(contexte?.revisionAttendue)
         ? contexte.revisionAttendue
         : undefined;
       setExceptionDateeCible({
         employe,
-        date: contexte.date,
+        date,
         fuseau: entreprises.find((entreprise) => entreprise.id === employe.enterprise_id)?.timezone,
-        initial: contexte.initial || null,
+        initial: memeDateDuContexte ? contexte?.initial || null : null,
+        horaireApplique: memeDateDuContexte ? contexte?.horaireApplique || null : null,
         ...(revisionAttendue === undefined ? {} : { revisionAttendue }),
-        ...obtenirTeintesCase(employe.id, contexte.date, contexte.dayNum),
+        ...obtenirTeintesCase(employe.id, date, memeDateDuContexte ? contexte?.dayNum : undefined),
       });
       return;
     }
@@ -6935,7 +6939,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       </div>}
 
       {gestionPlanningOuverte && <ModaleGestionPlanning
-        key={`${porteeGestionPlanningInitiale || 'aucune'}:${contexteGestionPlanning?.employeeId || ''}:${intentionGestionPlanning || ''}`}
+        key={`${porteeGestionPlanningInitiale || 'aucune'}:${contexteGestionPlanning?.employeeId || ''}:${contexteGestionPlanning?.date || ''}:${intentionGestionPlanning || ''}`}
         initialScope={porteeGestionPlanningInitiale}
         contexte={contexteGestionPlanning}
         employes={filteredEmployees}

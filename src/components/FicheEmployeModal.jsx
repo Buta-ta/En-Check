@@ -56,9 +56,10 @@ import { getEmployeeTeams, addTeamMembers, getTeams } from '../services/teamServ
 import { enregistrerBrouillonPlanning } from './planning/choixPlanningFiche'
 import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
 import ModaleGestionPlanning from './planning/ModaleGestionPlanning'
+import ExceptionDateeDepuisFiche from './planning/ExceptionDateeDepuisFiche'
 import FicheSousModale from './FicheSousModale'
 
-const SCOPES_GESTION_PLANNING_FICHE = Object.freeze(['collaborateur'])
+const SCOPES_GESTION_PLANNING_FICHE = Object.freeze(['collaborateur', 'date'])
 
 // Les noms de pays sont fournis par le navigateur ; les anciennes nationalités
 // saisies librement restent visibles et ne sont jamais converties silencieusement.
@@ -173,6 +174,8 @@ export default function FicheEmployeModal({
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
+  const [employeeReadError, setEmployeeReadError] = useState(false)
+  const [employeeReadRevision, setEmployeeReadRevision] = useState(0)
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
   const [showDocumentsModal, setShowDocumentsModal] = useState(false)
@@ -184,6 +187,7 @@ export default function FicheEmployeModal({
   const [brouillonPlanning, setBrouillonPlanning] = useState(null)
   const [equipeDraft, setEquipeDraft] = useState(null)
   const [gestionPlanningOuverte, setGestionPlanningOuverte] = useState(false)
+  const [exceptionDateeFiche, setExceptionDateeFiche] = useState(null)
   const [sousModale, setSousModale] = useState(null)
   const [revisionSousModale, setRevisionSousModale] = useState(0)
   const [horaireFiche, setHoraireFiche] = useState({ cle: '', statut: 'loading', resume: '' })
@@ -206,12 +210,12 @@ export default function FicheEmployeModal({
   // seule touche fermerait les deux couches d'un coup.
   useEffect(() => {
     const surTouche = (evenement) => {
-      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement || gestionPlanningOuverte || sousModale) return
+      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement || gestionPlanningOuverte || exceptionDateeFiche || sousModale) return
       onClose?.()
     }
     document.addEventListener('keydown', surTouche)
     return () => document.removeEventListener('keydown', surTouche)
-  }, [onClose, showBadgeModal, showRattachement, gestionPlanningOuverte, sousModale])
+  }, [onClose, showBadgeModal, showRattachement, gestionPlanningOuverte, exceptionDateeFiche, sousModale])
 
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
@@ -322,13 +326,19 @@ export default function FicheEmployeModal({
   //     Posé avant la déclaration, il jetait « Cannot access 'formData'
   //     before initialization » et la fiche s'ouvrait BLANCHE. Le pays se
   //     dérive donc du formulaire, après lui.
-  const codePaysModal = useMemo(
-    () =>
-      enterpriseList.find((e) => e.id === formData.enterprise_id)?.country_code ||
-      (enterpriseMeta?.id === formData.enterprise_id ? enterpriseMeta.country_code : null) ||
-      (employee?.enterprises?.id === formData.enterprise_id ? employee.enterprises.country_code : null) ||
-      null,
-    [enterpriseList, enterpriseMeta, formData.enterprise_id, employee?.enterprises?.id, employee?.enterprises?.country_code],
+  const entreprisePourFiche = useMemo(() => {
+    const sources = [
+      enterpriseList.find((e) => e.id === formData.enterprise_id),
+      enterpriseMeta?.id === formData.enterprise_id ? enterpriseMeta : null,
+      employee?.enterprises?.id === formData.enterprise_id ? employee.enterprises : null,
+    ].filter(Boolean)
+    return sources.find(entreprise => entreprise.country_code) ||
+      sources.find(entreprise => Object.hasOwn(entreprise, 'country_code')) ||
+      sources[0] || null
+  }, [enterpriseList, enterpriseMeta, formData.enterprise_id, employee?.enterprises])
+  const codePaysModal = entreprisePourFiche?.country_code || null
+  const paysEntrepriseVerifie = Boolean(
+    entreprisePourFiche && Object.hasOwn(entreprisePourFiche, 'country_code'),
   )
 
   /*  ⚖️ LES SECTIONS LÉGALES BÉNIN N'APPARAISENT QUE POUR LES ENTREPRISES
@@ -345,7 +355,7 @@ export default function FicheEmployeModal({
     let cancelled = false
     supabase
       .from('enterprises')
-      .select('id, name, code, matricule_prefix, logo_url, primary_color, country_code')
+      .select('id, name, code, matricule_prefix, logo_url, primary_color, country_code, timezone')
       .eq('is_active', true)
       .order('name')
       .then(({ data }) => {
@@ -358,6 +368,49 @@ export default function FicheEmployeModal({
       cancelled = true
     }
   }, [entreprises])
+
+  // La fiche employé et ses métadonnées d’entreprise sont lues séparément.
+  // Une relation embarquée ne doit pas conditionner la lecture des champs RH,
+  // mais le pays et le fuseau restent nécessaires aux règles et au planning.
+  useEffect(() => {
+    const enterpriseId = formData.enterprise_id
+    if (!enterpriseId) {
+      setEnterpriseMeta(null)
+      return undefined
+    }
+    const depuisLaListe = enterpriseList.find(entreprise => entreprise.id === enterpriseId)
+    const depuisLaFiche = employee?.enterprises?.id === enterpriseId ? employee.enterprises : null
+    const entrepriseConnue = depuisLaListe || depuisLaFiche
+    setEnterpriseMeta(entrepriseConnue || null)
+    if (entrepriseConnue?.country_code && entrepriseConnue?.timezone) return undefined
+
+    let cancelled = false
+    const chargerMetadonneesEntreprise = async () => {
+      try {
+        const lecture = await supabase
+          .from('enterprises')
+          .select('id, name, code, matricule_prefix, logo_url, primary_color, country_code, timezone')
+          .eq('id', enterpriseId)
+          .maybeSingle()
+        if (lecture.error) throw lecture.error
+        if (!cancelled && lecture.data?.id === enterpriseId) setEnterpriseMeta(lecture.data)
+        else if (!cancelled) console.warn('[fiche] Métadonnées de l’entreprise absentes ou inattendues', { enterpriseId })
+      } catch (error) {
+        if (!cancelled) {
+          console.error('[fiche] Lecture des métadonnées de l’entreprise impossible', {
+            enterpriseId,
+            code: error?.code ?? null,
+            status: error?.status ?? error?.statusCode ?? null,
+            message: error?.message ?? null,
+            details: error?.details ?? null,
+            hint: error?.hint ?? null,
+          })
+        }
+      }
+    }
+    chargerMetadonneesEntreprise()
+    return () => { cancelled = true }
+  }, [formData.enterprise_id, enterpriseList, employee?.id, employee?.enterprises, employeeReadRevision])
 
   // Les services déjà utilisés dans l’entreprise deviennent des suggestions
   // déroulantes, sans empêcher la saisie d’un intitulé personnalisé.
@@ -384,13 +437,39 @@ export default function FicheEmployeModal({
     dateEmbaucheInitialeRef.current = undefined
     numeroCnssInitialRef.current = undefined
     setLoadingFullEmployee(true)
-    supabase
-      .from('employees')
-      .select('*, enterprises(id, name, code, matricule_prefix, logo_url, primary_color, country_code)')
-      .eq('id', employee.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled || !data) return
+    setEmployeeReadError(false)
+    const chargerFicheComplete = async () => {
+      try {
+        const lecture = await supabase
+          .from('employees')
+          // Les métadonnées d’entreprise sont lues séparément : une relation
+          // embarquée refusée ou absente ne doit pas masquer la fiche employé.
+          .select('*')
+          .eq('id', employee.id)
+          .maybeSingle()
+        if (lecture.error) throw lecture.error
+        if (cancelled) return
+        let data = lecture.data
+        if (!data || data.id !== employee.id) throw new Error('La lecture Supabase n’a renvoyé aucune fiche correspondant à cet identifiant.')
+
+        const referencesLues = ['hire_date', 'date_depart_effectif', 'cnps_number']
+          .every(cle => Object.hasOwn(data, cle) && data[cle] !== undefined)
+        if (isBJ && !referencesLues) {
+          const verification = await supabase
+            .from('employees')
+            .select('id, hire_date, date_depart_effectif, cnps_number')
+            .eq('id', employee.id)
+            .maybeSingle()
+          if (verification.error) throw verification.error
+          const reference = verification.data
+          if (!reference || reference.id !== employee.id ||
+              !['hire_date', 'date_depart_effectif', 'cnps_number']
+                .every(cle => Object.hasOwn(reference, cle) && reference[cle] !== undefined)) {
+            throw new Error('La lecture des dates et du numéro CNSS est incomplète.')
+          }
+          data = { ...data, ...reference }
+        }
+        if (cancelled) return
         dateDepartInitialeRef.current = Object.hasOwn(data, 'date_depart_effectif')
           ? data.date_depart_effectif : undefined
         dateEmbaucheInitialeRef.current = Object.hasOwn(data, 'hire_date')
@@ -399,7 +478,6 @@ export default function FicheEmployeModal({
           ? data.cnps_number : undefined
         initialMachinePinRef.current =
           data.machine_pin != null ? String(data.machine_pin) : ''
-        if (data.enterprises) setEnterpriseMeta(data.enterprises)
         if (data.photo_url) setPhotoPreview(data.photo_url)
         setFormData((prev) => ({
           ...prev,
@@ -477,15 +555,27 @@ export default function FicheEmployeModal({
           } : {}),
           /* ═══ FIN NOUVEAUX CHAMPS ═══ */
         }))
-      })
-      .catch(() => null)
-      .finally(() => {
+      } catch (error) {
+        if (!cancelled) {
+          setEmployeeReadError(true)
+          console.error('[fiche] Lecture complète du dossier employé impossible', {
+            employeeId: employee.id,
+            code: error?.code ?? null,
+            status: error?.status ?? error?.statusCode ?? null,
+            message: error?.message ?? null,
+            details: error?.details ?? null,
+            hint: error?.hint ?? null,
+          })
+        }
+      } finally {
         if (!cancelled) setLoadingFullEmployee(false)
-      })
+      }
+    }
+    chargerFicheComplete()
     return () => {
       cancelled = true
     }
-  }, [isCreate, employee?.id])
+  }, [isCreate, employee?.id, isBJ, employeeReadRevision])
 
   // Ces informations ne transitent jamais par SELECT * sur employees.
   useEffect(() => {
@@ -647,8 +737,8 @@ export default function FicheEmployeModal({
 
   const resolvedEnterprise =
     enterpriseList.find((e) => e.id === formData.enterprise_id) ||
-    enterpriseMeta ||
-    employee?.enterprises ||
+    (enterpriseMeta?.id === formData.enterprise_id ? enterpriseMeta : null) ||
+    (employee?.enterprises?.id === formData.enterprise_id ? employee.enterprises : null) ||
     null
   const enterpriseName = resolvedEnterprise?.name || 'Entreprise En-Check'
 
@@ -713,6 +803,16 @@ export default function FicheEmployeModal({
     }
     if (event) event.preventDefault()
     if (!effectiveCanEdit) return false
+    if (!isCreate && (loadingFullEmployee || employeeReadError)) {
+      toast.error(loadingFullEmployee
+        ? 'La fiche est encore en cours de lecture. Réessayez après la fin du chargement.'
+        : 'La fiche complète n’a pas pu être relue. Réessayez la lecture avant d’enregistrer.')
+      return false
+    }
+    if (!isCreate && formData.enterprise_id && !paysEntrepriseVerifie) {
+      toast.error('Le pays de l’entreprise n’a pas été confirmé par Supabase. Réessayez la lecture avant d’enregistrer.')
+      return false
+    }
 
     if (!formData.first_name.trim() || !formData.last_name.trim()) {
       toast.error('Le prénom et le nom sont obligatoires')
@@ -1089,7 +1189,7 @@ export default function FicheEmployeModal({
                 <span>
                   {isCreate
                     ? 'Création de dossier collaborateur En-Check'
-                    : `Dossier RH, accès pointage & sécurité sociale${loadingFullEmployee ? ' · synchronisation…' : ''}`}
+                    : `Dossier RH, accès pointage & sécurité sociale${loadingFullEmployee ? ' · synchronisation…' : employeeReadError ? ' · lecture à réessayer' : ''}`}
                 </span>
               </div>
             </div>
@@ -1140,6 +1240,18 @@ export default function FicheEmployeModal({
 
           {/* Corps en 2 colonnes : Carte Passeport à gauche + Onglets à droite */}
           <form onSubmit={handleSave} style={{ display: 'contents' }}>
+            {employeeReadError && !isCreate && <div className="fiche-v2-read-warning" role="alert">
+              <span>La lecture Supabase n’a pas confirmé les données initiales de cette fiche. Aucun changement ne sera envoyé afin d’éviter d’écraser des champs non chargés. Réessayez la lecture ; le code et les détails techniques sont consignés dans la console.</span>
+              <button type="button" className="ch-btn-contour" onClick={() => setEmployeeReadRevision(revision => revision + 1)} disabled={loadingFullEmployee}>
+                {loadingFullEmployee ? 'Lecture…' : 'Réessayer la lecture'}
+              </button>
+            </div>}
+            {!isCreate && formData.enterprise_id && !paysEntrepriseVerifie && <div className="fiche-v2-read-warning" role="alert">
+              <span>Le pays de l’entreprise n’a pas encore été confirmé par la réponse Supabase. Aucune règle nationale ne sera présumée et l’enregistrement reste bloqué jusqu’à cette vérification ; en cas d’échec, le code et le détail de lecture sont visibles dans la console.</span>
+              <button type="button" className="ch-btn-contour" onClick={() => setEmployeeReadRevision(revision => revision + 1)} disabled={loadingFullEmployee}>
+                {loadingFullEmployee ? 'Lecture…' : 'Réessayer la lecture'}
+              </button>
+            </div>}
             <div className="fiche-v2-layout">
               {/* COLONNE GAUCHE : CARTE PASSEPORT IDENTITÉ */}
               <aside className="fiche-v2-passport-col">
@@ -2968,7 +3080,7 @@ export default function FicheEmployeModal({
                 <button
                   type="submit"
                   className="fiche-v2-btn-save"
-                  disabled={saving}
+                  disabled={saving || (!isCreate && (loadingFullEmployee || employeeReadError || !paysEntrepriseVerifie))}
                 >
                   {isCreate ? <UserPlus size={16} /> : <CheckSquare size={16} />}
                   <span>
@@ -2996,7 +3108,7 @@ export default function FicheEmployeModal({
           <ModaleGestionPlanning
             key={`fiche:${formData.enterprise_id}:${employee?.id || 'brouillon'}`}
             initialScope="collaborateur"
-            scopesDisponibles={SCOPES_GESTION_PLANNING_FICHE}
+            scopesDisponibles={isCreate ? ['collaborateur'] : SCOPES_GESTION_PLANNING_FICHE}
             semaineVersionneeDisponible={false}
             peutGererRegles={false}
             contexte={{
@@ -3008,11 +3120,33 @@ export default function FicheEmployeModal({
             employes={employee ? [employee] : employes}
             entrepriseDisponible={Boolean(formData.enterprise_id)}
             onClose={() => setGestionPlanningOuverte(false)}
-            onContinue={(scope) => {
-              if (scope !== 'collaborateur') return
-              setGestionPlanningOuverte(false)
-              setSousModale('planning')
+            onContinue={(scope, selection = {}) => {
+              if (scope === 'collaborateur') {
+                setGestionPlanningOuverte(false)
+                setSousModale('planning')
+                return
+              }
+              if (scope === 'date' && !isCreate && employee?.id &&
+                  selection.employeeId === employee.id && selection.date &&
+                  employee.enterprise_id === formData.enterprise_id) {
+                setGestionPlanningOuverte(false)
+                setExceptionDateeFiche({ date: selection.date })
+              }
             }}
+          />
+        </div>
+      )}
+
+      {exceptionDateeFiche && employee?.id && employee.enterprise_id && (
+        <div className="sk-plan-page--postit fiche-planning-exception" data-theme={darkMode ? 'dark' : 'light'}>
+          <ExceptionDateeDepuisFiche
+            key={`${employee.id}:${exceptionDateeFiche.date}`}
+            client={supabase}
+            employe={employee}
+            date={exceptionDateeFiche.date}
+            fuseau={enterpriseList?.find(entreprise => entreprise.id === employee.enterprise_id)?.timezone || enterpriseMeta?.timezone || employee.enterprises?.timezone || null}
+            onClose={() => setExceptionDateeFiche(null)}
+            onActualiser={() => setRevisionSousModale(revision => revision + 1)}
           />
         </div>
       )}

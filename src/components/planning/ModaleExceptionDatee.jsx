@@ -43,7 +43,7 @@ function memeFormulaire(a, b) {
   return !!a && !!b && champsFormulaire.every(cle => a[cle] === b[cle])
 }
 
-export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, modelePropose = null, horaireApplique = null, revisionAttendue = null, protection = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onToggleProtection, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
+export default function ModaleExceptionDatee({ client, employe, date, fuseau, initial = null, modelePropose = null, horaireApplique = null, revisionAttendue = null, protection = null, palette = [], couleurInitiale = null, couleurHabituelle = null, titreInitial = '', statutTitre = 'chargement', afficherActionsProtection = true, afficherTitreCarte = true, afficherChangementPortee = true, onEnregistrerTitre, onRechargerTitre, onEnregistrerCouleur, onToggleProtection, onPlusieursDates, onHoraireRecurrent, onClose, onActualiser }) {
   const [etat, setEtat] = useState({ statut: 'chargement' })
   const [form, setForm] = useState(null)
   const [formInitial, setFormInitial] = useState(null)
@@ -475,7 +475,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
     <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="exception-date-titre" onClick={e => e.stopPropagation()}>
       <div className="sk-modal-head">
         <div><h2 id="exception-date-titre" className="sk-modal-title">Ajuster cette date</h2><span className="sk-modal-sub">{nomEmploye} · {dateComplete}</span></div>
-        <div className={`sk-date-head-actions${etatProtection === 'verrouillee' ? ' is-unlock' : ''}`}>
+        {afficherActionsProtection && <div className={`sk-date-head-actions${etatProtection === 'verrouillee' ? ' is-unlock' : ''}`}>
           {etatProtection === 'verrouillee' ? (
             <span className="sk-date-unlock-tooltip" data-tooltip="Déverrouiller" title="Déverrouiller">
               <button
@@ -502,7 +502,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
                 etatProtection === 'etablie' ? <><ShieldCheck size={14} /> Paie établie</> : <><Lock size={14} /> Protection indisponible</>}
             </button>
           )}
-        </div>
+        </div>}
         <button ref={fermerRef} type="button" className="sk-back-btn" aria-label="Fermer" title="Fermer" onClick={fermer} disabled={saving}><X size={16} /></button>
       </div>
       <div className="sk-modal-body">
@@ -518,7 +518,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           <PlanningProtectionBadge protection={protection} />
           <span>{protectionPresentation.infobulle}</span>
         </section>}
-        {etatProtection === 'verrouillee' && <label className="sk-field-label sk-date-unlock-reason" htmlFor="motif-deverrouillage">
+        {afficherActionsProtection && etatProtection === 'verrouillee' && <label className="sk-field-label sk-date-unlock-reason" htmlFor="motif-deverrouillage">
           <span className="sk-date-unlock-reason__title">Motif du déverrouillage <span aria-hidden="true">*</span></span>
           <span className="sk-date-unlock-reason__hint">Indiquez brièvement pourquoi cette date doit être déverrouillée.</span>
           <textarea
@@ -538,6 +538,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
         {etatProtection === 'historique_a_verifier' && <p role="alert">Cette date est couverte par un bulletin ou une archive dont l’état d’établissement n’est pas confirmé. Le déverrouillage et les modifications ordinaires sont bloqués.</p>}
         {etatProtection === 'etablie' && <p role="alert">Paie établie : aucun recalcul ou paiement automatique ne sera déclenché. Toute correction d’horaire passe par le parcours admin avec motif, confirmation et historique.</p>}
         {erreurProtection && <p role="alert">{erreurProtection}</p>}
+        {afficherTitreCarte && <>
         <p className="sk-modal-note">Le titre de carte, les heures et la couleur sont indépendants du modèle partagé. Le titre et la couleur restent attachés à cette date seulement.</p>
         <section className="sk-date-titre-carte" aria-labelledby="exception-titre-carte-label">
           <label className="sk-field-label" id="exception-titre-carte-label" htmlFor="exception-titre-carte"><FileText size={13} /> Titre de la carte</label>
@@ -561,6 +562,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           {erreurTitre && statutTitre !== 'erreur' && <p role="alert">{erreurTitre}</p>}
           {infoTitre && <p role="status">{infoTitre}</p>}
         </section>
+        </>}
         {palette.length > 0 && <section aria-labelledby="exception-couleur-titre">
           <label className="sk-field-label" id="exception-couleur-titre"><Palette size={13} /> Couleur de cette case</label>
           <p className="sk-modal-note">Cette teinte s’applique à la case du {new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} seulement. La choisir seule ne crée ni ne modifie l’exception horaire.</p>
@@ -613,14 +615,16 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
               <span className="sk-date-portee-radio" aria-hidden="true">✓</span>
               <span><strong>Cette date uniquement</strong><small>{dateComplete} · exception ponctuelle</small></span>
             </div>
-            <button type="button" className="sk-date-portee-option" disabled={!multiDatesPossible || !modifierMetaAutorise || typeof onPlusieursDates !== 'function'} onClick={() => changerDePortee('dates')}>
-              <span className="sk-date-portee-radio" aria-hidden="true"><CalendarRange size={14} /></span>
-              <span><strong>Plusieurs dates…</strong><small>Choisir aujourd’hui, des dates futures ou le passé dans la limite autorisée</small></span>
-            </button>
-            <button type="button" className="sk-date-portee-option is-recurring" disabled={etat.statut !== 'pret' || saving || !modifiable || !modifierMetaAutorise || typeof onHoraireRecurrent !== 'function'} onClick={() => changerDePortee('recurrent')}>
-              <span className="sk-date-portee-radio" aria-hidden="true"><Repeat size={14} /></span>
-              <span><strong>Horaire habituel (récurrent)</strong><small>Ouvrir l’horaire de {nomEmploye} · le choix de couleur reste propre à cette date</small></span>
-            </button>
+            {afficherChangementPortee && <>
+              <button type="button" className="sk-date-portee-option" disabled={!multiDatesPossible || !modifierMetaAutorise || typeof onPlusieursDates !== 'function'} onClick={() => changerDePortee('dates')}>
+                <span className="sk-date-portee-radio" aria-hidden="true"><CalendarRange size={14} /></span>
+                <span><strong>Plusieurs dates…</strong><small>Choisir aujourd’hui, des dates futures ou le passé dans la limite autorisée</small></span>
+              </button>
+              <button type="button" className="sk-date-portee-option is-recurring" disabled={etat.statut !== 'pret' || saving || !modifiable || !modifierMetaAutorise || typeof onHoraireRecurrent !== 'function'} onClick={() => changerDePortee('recurrent')}>
+                <span className="sk-date-portee-radio" aria-hidden="true"><Repeat size={14} /></span>
+                <span><strong>Horaire habituel (récurrent)</strong><small>Ouvrir l’horaire de {nomEmploye} · le choix de couleur reste propre à cette date</small></span>
+              </button>
+            </>}
           </div>
         </section>
         {droit?.autorise && motifRequis && <section className="sk-date-correction-reason" aria-labelledby="exception-motif-titre">

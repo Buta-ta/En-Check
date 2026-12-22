@@ -14,6 +14,7 @@ import {
 
 const PORTÉES = [
   { id: 'collaborateur', titre: 'Horaire habituel du collaborateur', Icone: Clock3, description: 'Rythme récurrent d’une personne' },
+  { id: 'date', titre: 'Horaire non récurrent', Icone: CalendarDays, description: 'Une date uniquement, sans modifier l’horaire habituel' },
   { id: 'semaine-entreprise', titre: 'Semaine type entreprise', Icone: CalendarRange, description: 'Définir la semaine de référence' },
   { id: 'entreprise', titre: 'Planning général de l’entreprise', Icone: Building2, description: 'Horaire appliqué par défaut' },
   { id: 'regles', titre: 'Règles de planification', Icone: Settings2, description: 'Délais et protections de modification' },
@@ -23,9 +24,24 @@ const PORTÉES = [
   { id: 'semaine-versionnee', titre: 'Semaine générale versionnée', Icone: CalendarDays, description: 'Consulter les versions datées de l’entreprise', interne: true },
 ]
 
-function messageDisponibilite(selection, contexte, entrepriseDisponible, employeId, semaineVersionneeDisponible) {
+function dateIsoValide(date) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  const valeur = new Date(`${date}T00:00:00.000Z`)
+  return Number.isFinite(valeur.getTime()) && valeur.toISOString().slice(0, 10) === date
+}
+
+function messageDisponibilite(selection, contexte, entrepriseDisponible, employeId, semaineVersionneeDisponible, dateSelectionnee) {
   if (selection === 'collaborateur' && !contexte?.employeeId && !contexte?.collaborateurEnCreation && !employeId) {
     return 'Sélectionnez un collaborateur pour ouvrir son horaire habituel.'
+  }
+  if (selection === 'date' && contexte?.collaborateurEnCreation) {
+    return 'Enregistrez d’abord la fiche avant de créer une exception sur une date.'
+  }
+  if (selection === 'date' && !contexte?.employeeId && !employeId) {
+    return 'Sélectionnez un collaborateur pour créer un horaire non récurrent.'
+  }
+  if (selection === 'date' && !dateIsoValide(dateSelectionnee)) {
+    return 'Choisissez une date pour cet horaire non récurrent.'
   }
   if (['semaine-entreprise', 'entreprise', 'horaire-entreprise'].includes(selection) && !entrepriseDisponible) {
     return 'Sélectionnez une entreprise dans la barre latérale avant de continuer.'
@@ -41,6 +57,10 @@ function nomPortee(selection, contexte, employeSelectionne) {
   if (selection === 'collaborateur') {
     const nom = contexte?.employeeName || employeSelectionne
     return nom ? `l’horaire habituel de ${nom}` : 'l’horaire habituel d’un collaborateur'
+  }
+  if (selection === 'date') {
+    const nom = contexte?.employeeName || employeSelectionne
+    return nom ? `un horaire non récurrent pour ${nom}` : 'un horaire non récurrent pour un collaborateur'
   }
   const portee = PORTÉES.find(option => option.id === selection)
   return portee?.titre.toLocaleLowerCase('fr-FR') || 'le planning'
@@ -68,11 +88,12 @@ export default function ModaleGestionPlanning({
   const porteeInitiale = portees.some(portee => portee.id === initialScope) ? initialScope : ''
   const [selection, setSelection] = useState(porteeInitiale)
   const [employeId, setEmployeId] = useState(contexte?.employeeId || '')
+  const [dateSelectionnee, setDateSelectionnee] = useState(contexte?.date || '')
   const fermetureRef = useRef(null)
   const optionsRef = useRef({})
   const employe = employes.find(personne => personne.id === employeId)
   const nomEmploye = contexte?.employeeName || [employe?.first_name, employe?.last_name].filter(Boolean).join(' ')
-  const raisonIndisponible = messageDisponibilite(selection, contexte, entrepriseDisponible, employeId, semaineVersionneeDisponible)
+  const raisonIndisponible = messageDisponibilite(selection, contexte, entrepriseDisponible, employeId, semaineVersionneeDisponible, dateSelectionnee)
   const peutContinuer = Boolean(selection) && !raisonIndisponible
 
   useEffect(() => {
@@ -120,7 +141,15 @@ export default function ModaleGestionPlanning({
 
   const ouvrir = () => {
     if (!peutContinuer) return
-    onContinue?.(selection, selection === 'collaborateur' ? { employeeId: contexte?.employeeId || employeId } : {})
+    if (selection === 'collaborateur') {
+      onContinue?.(selection, { employeeId: contexte?.employeeId || employeId })
+      return
+    }
+    if (selection === 'date') {
+      onContinue?.(selection, { employeeId: contexte?.employeeId || employeId, date: dateSelectionnee })
+      return
+    }
+    onContinue?.(selection, {})
   }
 
   const fermerDepuisFond = (event) => {
@@ -161,7 +190,9 @@ export default function ModaleGestionPlanning({
               ? nomEmploye
                 ? `Pour ${nomEmploye} · récurrent`
                 : description
-              : description
+              : id === 'date' && nomEmploye
+                ? `Pour ${nomEmploye} · une date uniquement`
+                : description
 
             return (
               <button
@@ -188,7 +219,7 @@ export default function ModaleGestionPlanning({
           })}
         </div>
 
-        {selection === 'collaborateur' && !contexte?.employeeId && !contexte?.collaborateurEnCreation && (
+        {['collaborateur', 'date'].includes(selection) && !contexte?.employeeId && !contexte?.collaborateurEnCreation && (
           <div className="sk-gestion-planning-employe">
             <label htmlFor="gestion-planning-employe">Collaborateur</label>
             <select id="gestion-planning-employe" value={employeId} onChange={event => setEmployeId(event.target.value)}>
@@ -201,13 +232,27 @@ export default function ModaleGestionPlanning({
           </div>
         )}
 
+        {selection === 'date' && !contexte?.collaborateurEnCreation && (
+          <div className="sk-gestion-planning-employe sk-gestion-planning-date">
+            <label htmlFor="gestion-planning-date">Date concernée</label>
+            <input
+              id="gestion-planning-date"
+              type="date"
+              value={dateSelectionnee}
+              aria-describedby="gestion-planning-date-aide"
+              onChange={event => setDateSelectionnee(event.target.value)}
+            />
+            <span id="gestion-planning-date-aide">Cette modification ne changera pas l’horaire habituel. Les droits, délais et protections de paie seront vérifiés avant l’enregistrement.</span>
+          </div>
+        )}
+
         <div className={`sk-gestion-planning-portee${raisonIndisponible ? ' has-warning' : ''}`} aria-live="polite">
           <span className="sk-gestion-planning-portee-icone" aria-hidden="true">
             <Check size={18} strokeWidth={3} />
           </span>
           <div>
             <strong>{selection ? `Destination : ${detailsPortee}` : detailsPortee}</strong>
-            {nomEmploye && selection === 'collaborateur' && (
+            {nomEmploye && ['collaborateur', 'date'].includes(selection) && (
               <span className="sk-gestion-planning-portee-detail">Collaborateur déjà sélectionné : {nomEmploye}</span>
             )}
             {raisonIndisponible && <span className="sk-gestion-planning-portee-message">{raisonIndisponible}</span>}
