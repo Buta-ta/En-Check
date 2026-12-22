@@ -205,31 +205,69 @@ const buildDynamicSparkPoints = (progress = 0, hasActivity = true) => {
   return xs.map((x, idx) => `${x},${ys[idx]}`).join(' ')
 }
 
-export function PointagesCulturalHero({ voyant, formattedDate, anomaliesCount = 0, lastSync, companyName, onToggleAlerts }) {
-  const syncLabel = lastSync
-    ? `Synchronisé à ${new Date(lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
-    : 'En attente de synchronisation'
+export function PointagesCulturalHero({ voyant, formattedDate, companyName, livePointage }) {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 15000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const employee = livePointage?.employee
+  const openStartRaw = livePointage?.openSessionIn?.check_time
+    || (livePointage?.lastOut == null ? livePointage?.firstIn?.check_time : null)
+  const openStartMs = openStartRaw ? new Date(openStartRaw).getTime() : null
+  const openElapsedSeconds = Number.isFinite(openStartMs) ? Math.max(0, Math.floor((nowMs - openStartMs) / 1000)) : 0
+  const pausesInsideOpenSession = (livePointage?.pauses || []).reduce((sum, pause) => {
+    if (!pause.estReelleEffectuee || !openStartMs) return sum
+    const pauseStart = new Date(pause.debutISO || pause.debut || '').getTime()
+    if (!Number.isFinite(pauseStart)) return sum
+    const pauseEnd = new Date(pause.finISO || pause.fin || nowMs).getTime()
+    if (!Number.isFinite(pauseEnd)) return sum
+    const overlap = Math.max(0, Math.min(nowMs, pauseEnd) - Math.max(openStartMs, pauseStart))
+    return sum + Math.floor(overlap / 1000)
+  }, 0)
+  const workedSeconds = Math.max(0, Number(livePointage?.totalSecondes) || 0) + Math.max(0, openElapsedSeconds - pausesInsideOpenSession)
+  const hourlyRate = Number(livePointage?.hourlyRate)
+  const estimate = Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate * workedSeconds / 3600 : null
+  const amount = estimate == null ? null : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(estimate))
+  const hourlyAmount = Number.isFinite(hourlyRate) && hourlyRate > 0 ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(hourlyRate)) : null
+  const currencyLabel = ['XOF', 'XAF'].includes(livePointage?.currency) ? 'FCFA' : livePointage?.currency
+  const initials = employee ? `${employee.first_name?.[0] || ''}${employee.last_name?.[0] || ''}`.toUpperCase() : ''
+  const photo = employee?.photo_url || employee?.avatar_url || employee?.profile_photo_url
+  const liveTime = `${Math.floor(workedSeconds / 3600)} h ${String(Math.floor((workedSeconds % 3600) / 60)).padStart(2, '0')}`
+
   return (
-    <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="Registre des présences">
+    <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="En-tête Pointages">
       <VoyantCloche {...voyant} />
       <div className="pointages-binder">
-        <div className="pointages-binder-spine" aria-hidden="true" />
-        <div className="pointages-binder-page">
-          <div className="pointages-binder-title">
-            <EnCheckSearchTrigger size={28} />
-            <span className="pointages-binder-eyebrow">En-Check{companyName ? ` · ${companyName}` : ''}</span>
+        <div className="pointages-binder-title">
+          <span className="pointages-binder-mark"><EnCheckSearchTrigger size={34} /></span>
+          <div>
+            <span className="pointages-binder-eyebrow">EN-CHECK{companyName ? ` · ${companyName}` : ''}</span>
             <h1>Pointages</h1>
             <p>Registre des présences</p>
           </div>
-          <div className="pointages-binder-meta">
-            <span className="pointages-binder-date">{formattedDate}</span>
-            <span className="pointages-binder-sync"><i aria-hidden="true" />{syncLabel}</span>
-            <button type="button" className="pointages-binder-alerts" onClick={onToggleAlerts}>
-              <AlertTriangle size={15} /> {anomaliesCount} vérification{anomaliesCount === 1 ? '' : 's'} à examiner
-            </button>
-          </div>
         </div>
-        <div className="pointages-binder-tabs" aria-hidden="true"><span>Présences</span><span>Vérifications</span><span>Journal</span></div>
+        <div className="pointages-binder-meta">
+          {companyName && <div><span>Entreprise</span><strong>{companyName}</strong></div>}
+          <div><span>Date</span><strong>{formattedDate}</strong></div>
+        </div>
+        <aside className={`pointages-live-employee${employee ? ' is-active' : ''}`} aria-label="Journée en direct">
+          <span className="pointages-live-label"><i aria-hidden="true" /> Journée en direct</span>
+          {employee ? (
+            <div className="pointages-live-content">
+              {photo ? <img className="pointages-live-avatar" src={photo} alt="" /> : <span className="pointages-live-avatar is-initials" aria-hidden="true">{initials || <UserCheck size={17} />}</span>}
+              <div className="pointages-live-person">
+                <strong>{employee.first_name} {employee.last_name}</strong>
+                <span>En activité · {liveTime} travaillées</span>
+              </div>
+              <div className="pointages-live-amount">
+                <strong>{amount == null ? '—' : `${amount}${currencyLabel ? ` ${currencyLabel}` : ''}`}</strong>
+                <span>{amount == null ? 'Estimation indisponible' : `brut estimé · ${hourlyAmount ? `≈ ${hourlyAmount}/h · ` : ''}aujourd’hui`}</span>
+              </div>
+            </div>
+          ) : <span className="pointages-live-empty">Aucun pointage actif pour le moment</span>}
+        </aside>
       </div>
     </header><AssistantSearchSlot /></>
   )

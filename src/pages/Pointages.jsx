@@ -14,6 +14,7 @@ import PlanningProtectionBadge from '../components/PlanningProtectionBadge'
 // ═══════════════════════════════════════════════════════════
 import { useState, useEffect, useMemo, useReducer, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import CurrencyService from '../services/currencyService'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import {
@@ -1116,8 +1117,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from('employees')
         .select(semaineVersionneeInterne
-          ? '*, enterprises!employees_enterprise_id_fkey(name, country_code, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
-          : '*, enterprises!employees_enterprise_id_fkey(name, country_code, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
+          ? '*, enterprises!employees_enterprise_id_fkey(name, country_code, currency, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
+          : '*, enterprises!employees_enterprise_id_fkey(name, country_code, currency, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
           semaineVersionneeInterne ? { count: 'exact' } : undefined)
         .eq('is_active', true)
       if (targetEid !== 'all') employeesQuery = employeesQuery.eq('enterprise_id', targetEid)
@@ -1226,6 +1227,21 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       const enterpriseIds = targetEid !== 'all'
         ? [targetEid]
         : [...new Set(employees?.map(e => e.enterprise_id).filter(Boolean) || [])]
+      const payrollSettingsByEnterprise = {}
+      let payrollSettingsReadable = true
+      if (enterpriseIds.length) {
+        try {
+          const { data: payrollSettings, error: payrollSettingsError } = await supabase
+            .from('payroll_settings')
+            .select('enterprise_id, currency, hourly_divisor')
+            .in('enterprise_id', enterpriseIds)
+          if (payrollSettingsError) throw payrollSettingsError
+          for (const settings of payrollSettings || []) payrollSettingsByEnterprise[settings.enterprise_id] = settings
+        } catch (settingsError) {
+          payrollSettingsReadable = false
+          if (import.meta.env.DEV) console.warn('Estimation live de rémunération indisponible : paramètres de paie non lisibles.', settingsError)
+        }
+      }
 
       let directPausesQuery = supabase
         .from('encheck_pauses')
@@ -1393,7 +1409,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         }
         const {
           attendances: empAttendances, validPairs, totalSecondes, totalSecondesPresumes,
-          nuitRattachee, estimationEcartee, sortiesNonRetenues, firstIn, lastOut, pauseDeduitesSecondes,
+          nuitRattachee, estimationEcartee, sortiesNonRetenues, firstIn, lastOut, openSessionIn, pauseDeduitesSecondes,
         } = semaineVersionneeInterne && planningEnabledOnEnterprise
           ? calculerPointagesTransition({ raw: rawEmpAttendances, date: selectedDate, periode: periodeTransition, fuseau: employee.enterprises?.timezone, options: optionsPointages })
           : resoudrePointagesJournee(rawEmpAttendances, selectedDate, optionsPointages)
@@ -1538,8 +1554,17 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           })
         }
 
+        const payrollSettings = payrollSettingsByEnterprise[employee.enterprise_id] || null
+        const hourlyDivisor = Number(payrollSettings?.hourly_divisor) || 173.33
+        const salaryBase = Number(employee.salaire_base)
+        const currency = CurrencyService.resolveCurrency({ enterprise: employee.enterprises, settings: payrollSettings })
+        const hourlyRate = payrollSettingsReadable && salaryBase > 0 && hourlyDivisor > 0 && currency
+          ? salaryBase / hourlyDivisor
+          : null
+
         return {
-          employee, firstIn, lastOut, totalSecondes, status, pauseDeduitesSecondes,
+          employee, firstIn, lastOut, openSessionIn, totalSecondes, status, pauseDeduitesSecondes,
+          hourlyRate, currency,
           pausesSupprimees: pausesSupprimeesByEmployee[employee.id] || [],
           totalSecondesPresumes, nuitRattachee, estimationEcartee, sortiesNonRetenues,
           absenceReason, attendances: empAttendances, hasPhoto,
@@ -1699,6 +1724,10 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
 
   // Anomalies
   const anomalies = useMemo(() => detectAnomalies(state.pointages), [state.pointages])
+  const livePointage = useMemo(() => state.pointages
+    .filter(pointage => pointage.status === 'present' && pointage.firstIn && !pointage.lastOut)
+    .sort((a, b) => new Date(b.firstIn?.check_time || 0).getTime() - new Date(a.firstIn?.check_time || 0).getTime())[0] || null,
+  [state.pointages])
 
   // Stats
   const stats = useMemo(
@@ -2072,10 +2101,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               rejoindreListeMessager('[aria-label="Alertes du jour"], [data-pointages-liste]')
             } }}
             formattedDate={formatDate(selectedDate)}
-            lastSync={state.lastSync}
-            companyName={selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : ''}
-            anomaliesCount={anomalies.length}
-            onToggleAlerts={() => dispatch({ type: 'TOGGLE_ALERTS_PANEL' })}
+            companyName={livePointage?.employee?.enterprises?.name || admin?.selectedEnterprise?.name || (selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : '')}
+            livePointage={livePointage}
           />
 
           {/* ═══ TÉMOIN DU DIRECT ═══

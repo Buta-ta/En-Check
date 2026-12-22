@@ -382,6 +382,7 @@ describe('hoursCalculator — Fonctions pures de calcul des heures (VD-15)', () 
       referenceNow: '2026-10-15T09:00:00.000Z',
     })
     expect(enCours.firstIn?.id).toBe('j1')
+    expect(enCours.openSessionIn?.id).toBe('j1')
     expect(enCours.lastOut).toBeNull()
     expect(enCours.totalSecondes).toBe(0)
     expect(enCours.attendances.map(a => a.id)).toEqual(['j1', 'j2', 'j3'])
