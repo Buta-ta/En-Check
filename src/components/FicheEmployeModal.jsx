@@ -210,6 +210,9 @@ export default function FicheEmployeModal({
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
   const fileInputRef = useRef(null)
+  const dateDepartInitialeRef = useRef(undefined)
+  const dateEmbaucheInitialeRef = useRef(undefined)
+  const numeroCnssInitialRef = useRef(undefined)
   const initialMachinePinRef = useRef(
     employee?.machine_pin != null ? String(employee.machine_pin) : ''
   )
@@ -243,6 +246,7 @@ export default function FicheEmployeModal({
       (isCreate ? new Date().toISOString().split('T')[0] : ''),
     contract_type: employee?.contract_type || '',
     contract_end_date: employee?.contract_end_date || '',
+    date_depart_effectif: employee?.date_depart_effectif || '',
     /* ═══ NOUVEAUX CHAMPS — Parcours salarié (pays-indépendants) ═══ */
     iban: employee?.iban || '',
     bic: employee?.bic || '',
@@ -370,6 +374,9 @@ export default function FicheEmployeModal({
   useEffect(() => {
     if (isCreate || !employee?.id) return undefined
     let cancelled = false
+    dateDepartInitialeRef.current = undefined
+    dateEmbaucheInitialeRef.current = undefined
+    numeroCnssInitialRef.current = undefined
     setLoadingFullEmployee(true)
     supabase
       .from('employees')
@@ -378,6 +385,12 @@ export default function FicheEmployeModal({
       .maybeSingle()
       .then(({ data }) => {
         if (cancelled || !data) return
+        dateDepartInitialeRef.current = Object.hasOwn(data, 'date_depart_effectif')
+          ? data.date_depart_effectif : undefined
+        dateEmbaucheInitialeRef.current = Object.hasOwn(data, 'hire_date')
+          ? data.hire_date : undefined
+        numeroCnssInitialRef.current = Object.hasOwn(data, 'cnps_number')
+          ? data.cnps_number : undefined
         initialMachinePinRef.current =
           data.machine_pin != null ? String(data.machine_pin) : ''
         if (data.enterprises) setEnterpriseMeta(data.enterprises)
@@ -405,6 +418,7 @@ export default function FicheEmployeModal({
           hire_date: data.hire_date || '',
           contract_type: data.contract_type || '',
           contract_end_date: data.contract_end_date || '',
+          date_depart_effectif: data.date_depart_effectif || '',
           essai_jours: data.essai_jours ?? '',
           essai_renouvele: data.essai_renouvele === true,
           professional_category: data.professional_category || '',
@@ -642,7 +656,7 @@ export default function FicheEmployeModal({
     { cle: 'nationality', label: 'Nationalité', obligatoire: true },
     { cle: 'hire_date', label: 'Date d\'embauche', obligatoire: true },
     { cle: 'contract_type', label: 'Type de contrat', obligatoire: true },
-    { cle: 'cnps_number', label: 'N° CNPS', obligatoire: isBJ },
+    { cle: 'cnps_number', label: isBJ ? 'N° CNSS' : 'N° CNPS', obligatoire: isBJ },
     { cle: 'iban', label: 'IBAN / Compte bancaire', obligatoire: false },
     { cle: 'mobile_money_number', label: 'Numéro Mobile Money', obligatoire: false },
     { cle: 'salaire_base', label: 'Salaire de base', obligatoire: isBJ },
@@ -745,6 +759,15 @@ export default function FicheEmployeModal({
       setActiveTab('contrat')
       return false
     }
+    if (isBJ && !isCreate && (loadingFullEmployee || dateDepartInitialeRef.current === undefined || dateEmbaucheInitialeRef.current === undefined || numeroCnssInitialRef.current === undefined)) {
+      toast.error('Les dates ou le numéro CNSS n’ont pas pu être vérifiés. Rechargez la fiche avant de l’enregistrer.')
+      return false
+    }
+    if (isBJ && formData.date_depart_effectif && formData.hire_date && formData.date_depart_effectif < formData.hire_date) {
+      toast.error('La date de départ effectif ne peut pas précéder la date d’embauche.')
+      setActiveTab('legal_contrat')
+      return false
+    }
     if (hrAccess.loading) {
       toast.error('Les informations RH ne sont pas disponibles. Fermez la fiche puis réessayez avant d’enregistrer.')
       return false
@@ -780,6 +803,7 @@ export default function FicheEmployeModal({
         dependents_count: parseInt(formData.dependents_count, 10) || 0,
         national_id_number: formData.national_id_number.trim() || null,
         hire_date: formData.hire_date || null,
+        ...(isBJ ? { date_depart_effectif: formData.date_depart_effectif || null } : {}),
         contract_type: formData.contract_type || null,
         contract_end_date: formData.contract_end_date || null,
         essai_jours: formData.essai_jours === '' || formData.essai_jours === null
@@ -841,6 +865,7 @@ export default function FicheEmployeModal({
           .from('employees')
           .insert({
             ...basePayload,
+            ...(isBJ ? beninPayload : {}),
             enterprise_id: formData.enterprise_id,
             matricule: formData.matricule,
             pin_hash: pinHash,
@@ -853,14 +878,14 @@ export default function FicheEmployeModal({
 
         /* Sauvegarde des champs légaux BJ séparément (colonne peut manquer en base) */
         let beninOk = true
-        if (targetEmployeeId) {
+        if (!isBJ && targetEmployeeId) {
           try {
-            const { error } = await supabase.from('employees').update(beninPayload).eq('id', targetEmployeeId)
-            if (error) throw error
+            const { data, error } = await supabase.from('employees').update(beninPayload).eq('id', targetEmployeeId).select('id').maybeSingle()
+            if (error || !data) throw error || new Error('Fiche non accessible après création')
           } catch (beninErr) {
             beninOk = false
-            /* Colonne légale BJ absente en base — on ignore, les colonnes de base sont déjà sauvées */
-            console.warn('Champs légaux BJ non persistés (colonne absente en base):', beninErr?.message)
+            /* La fiche principale est déjà sauvée : signaler l'échec séparé. */
+            console.warn('Champs légaux non persistés :', beninErr?.message)
           }
         }
         if (!beninOk) {
@@ -871,23 +896,45 @@ export default function FicheEmployeModal({
         }
       } else {
         /* Sauvegarde des colonnes de base (toujours présentes en base) */
-        const baseUpdatePayload = { ...basePayload }
+        const baseUpdatePayload = { ...basePayload, ...(isBJ ? beninPayload : {}) }
         if (pinHash) baseUpdatePayload.pin_hash = pinHash
-        const { error: updateErr } = await supabase
-          .from('employees')
-          .update(baseUpdatePayload)
-          .eq('id', employee.id)
-        if (updateErr) throw updateErr
+        let miseAJour = supabase.from('employees').update(baseUpdatePayload).eq('id', employee.id)
+        if (isBJ) {
+          // Comparaison atomique : ne pas écraser un départ saisi entre-temps.
+          miseAJour = dateDepartInitialeRef.current === null
+            ? miseAJour.is('date_depart_effectif', null)
+            : miseAJour.eq('date_depart_effectif', dateDepartInitialeRef.current)
+          miseAJour = dateEmbaucheInitialeRef.current === null
+            ? miseAJour.is('hire_date', null)
+            : miseAJour.eq('hire_date', dateEmbaucheInitialeRef.current)
+          miseAJour = numeroCnssInitialRef.current === null
+            ? miseAJour.is('cnps_number', null)
+            : miseAJour.eq('cnps_number', numeroCnssInitialRef.current)
+          const { data, error } = await miseAJour.select('id').maybeSingle()
+          if (error) throw error
+          if (!data) {
+            toast.error('Les dates ou le numéro CNSS ont changé, ou la fiche n’est plus accessible. Rouvrez-la avant d’enregistrer.')
+            return false
+          }
+          dateDepartInitialeRef.current = formData.date_depart_effectif || null
+          dateEmbaucheInitialeRef.current = formData.hire_date || null
+          numeroCnssInitialRef.current = formData.cnps_number.trim() || null
+        } else {
+          const { error } = await miseAJour
+          if (error) throw error
+        }
 
         /* Sauvegarde des champs légaux BJ séparément (colonne peut manquer en base) */
         let beninOk = true
-        try {
-          const { error } = await supabase.from('employees').update(beninPayload).eq('id', employee.id)
-          if (error) throw error
-        } catch (beninErr) {
-          beninOk = false
-          /* Colonne légale BJ absente en base — on ignore, les colonnes de base sont déjà sauvées */
-          console.warn('Champs légaux BJ non persistés (colonne absente en base):', beninErr?.message)
+        if (!isBJ) {
+          try {
+            const { data, error } = await supabase.from('employees').update(beninPayload).eq('id', employee.id).select('id').maybeSingle()
+            if (error || !data) throw error || new Error('Fiche légale non accessible')
+          } catch (beninErr) {
+            beninOk = false
+            /* La fiche principale est déjà sauvée : signaler l'échec séparé. */
+            console.warn('Champs légaux non persistés :', beninErr?.message)
+          }
         }
         if (!beninOk) {
           sauvegardePartielle = true
@@ -974,6 +1021,13 @@ export default function FicheEmployeModal({
       }
 
       if (onSaved) await onSaved()
+      if (sauvegardePartielle) {
+        // En création, la fiche existe déjà : refermer pour éviter une seconde
+        // insertion, puis la rouvrir. En modification, conserver la saisie des
+        // champs légaux afin de permettre une nouvelle tentative.
+        if (isCreate) onClose()
+        return false
+      }
       onClose()
       options.afterSave?.(targetEmployeeId)
       return true
@@ -1855,6 +1909,7 @@ export default function FicheEmployeModal({
                     </>
                     {!hrAccess.read && <p className="fiche-v2-field is-full" role="status">{hrAccess.loading ? 'Chargement des informations RH confidentielles…' : hrAccess.error ? 'Les informations RH confidentielles sont momentanément indisponibles.' : 'Les informations RH confidentielles sont réservées aux administrateurs autorisés.'}</p>}
 
+                    {!isBJ ? <>
                     <div className="fiche-v2-field">
                       <label>
                         <Shield size={13} /> N° CNPS / Sécurité sociale
@@ -1884,6 +1939,7 @@ export default function FicheEmployeModal({
                         placeholder="Identifiant fiscal"
                       />
                     </div>
+                    </> : <p className="fiche-v2-field is-full">Les numéros CNSS et fiscaux se renseignent dans la section <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab('legal_paye')}>Légal BJ — Rémunération & Signature</button>.</p>}
                   </div>
                 )}
 
@@ -1943,6 +1999,20 @@ export default function FicheEmployeModal({
                               hire_date: e.target.value,
                             })}
                         />
+                      </div>
+
+                      <div className="fiche-v2-field">
+                        <label htmlFor="bj-date-depart-effectif">
+                          <Calendar size={13} strokeWidth={2} /> Date de départ effectif
+                        </label>
+                        <input
+                          id="bj-date-depart-effectif"
+                          type="date"
+                          disabled={!effectiveCanEdit || loadingFullEmployee}
+                          value={formData.date_depart_effectif}
+                          onChange={(e) => setFormData({ ...formData, date_depart_effectif: e.target.value })}
+                        />
+                        <small>À renseigner seulement après le départ réel, distinct de la fin de contrat prévue.</small>
                       </div>
 
                       <div className="fiche-v2-field">
@@ -2241,7 +2311,7 @@ export default function FicheEmployeModal({
 
                       <div className="fiche-v2-field">
                         <label>
-                          <Shield size={13} strokeWidth={2} /> N° CNPS
+                          <Shield size={13} strokeWidth={2} /> N° CNSS
                         </label>
                         <input
                           type="text"

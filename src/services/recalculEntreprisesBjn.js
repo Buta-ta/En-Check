@@ -1,3 +1,6 @@
+import { diagnostiquerPointagesCnss } from '../lib/diagnosticPointagesCnss'
+import { qualifierGainsConnusCnss } from '../lib/ventilationCnss'
+import { qualiteSourcesCnss } from '../lib/qualiteSourcesCnss'
 // src/services/recalculEntreprisesBjn.js
 // ═══════════════════════════════════════════════════════════════════════════
 //  LE RECALCUL DES ENTREPRISES BÉNINOISES — TOUTES LES PÉRIODES POSSIBLES
@@ -127,8 +130,8 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
 
   for (const emp of sourceData.employees || []) {
     try {
-      const profile = (profiles || []).find((p) => p.employee_id === emp.id)
-        || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
+      const profilObserve = (profiles || []).find((p) => p.employee_id === emp.id)
+      const profile = profilObserve || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
 
       /*  ⚖️ ROUND 192 — LE RECALCUL PAIE COMME LA PAIE.
           ⚠️ Ce chemin produit de vrais bulletins (rectification d'un mois
@@ -170,6 +173,14 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
         recurringDeductions, periodDeductions: pDeductions,
       })
 
+      slip.earnings = qualifierGainsConnusCnss(slip.earnings, sourceData.countryCode)
+      slip.sources = { ...slip.sources, cnss_qualite: qualiteSourcesCnss({
+        pointages: sourceData.lecturePointagesCnss, profilObserve: Boolean(profilObserve),
+        diagnosticPointages: sourceData.countryCode === 'BJ' ? diagnostiquerPointagesCnss({
+          attendances: sourceData.lecturePointagesCnss === 'reussie' ? sourceData.attendances : null,
+          employeeId: emp.id, seuils: sourceData.seuilsPointage,
+        }) : null,
+      }) }
       lignes.push({ employee: emp, slip })
     } catch (e) {
       //  ⚠️ Un salarié qui échoue n'empêche pas les autres — mais il sort du

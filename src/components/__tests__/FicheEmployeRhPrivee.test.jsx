@@ -3,9 +3,9 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], emp: null, docs: [], folders: [], docError: false, teams: [] , teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [] }))
+const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], filters: [], errors: [], successes: [], writeResult: true, legalWriteResult: true, emp: null, docs: [], folders: [], docError: false, teams: [], teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [] }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false }) }))
-vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(msg => m.successes.push(msg)), error: vi.fn(msg => m.errors.push(msg)) } }))
 vi.mock('../../lib/supabase', () => ({ supabase: {
   rpc: vi.fn((name, args) => {
     m.calls.push({ name, args })
@@ -16,8 +16,10 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     return Promise.resolve({ data: null, error: null })
   }),
   from: () => {
-    const q = { select: () => q, eq: () => q, order: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: (payload) => { m.updates.push(payload); return q },
-      maybeSingle: () => Promise.resolve({ data: m.emp, error: null }),
+    let updated = false
+    let legal = false
+    const q = { select: () => q, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
+      maybeSingle: () => Promise.resolve({ data: updated ? ((legal ? m.legalWriteResult : m.writeResult) ? { id: 'p1' } : null) : m.emp, error: null }),
       then: resolve => Promise.resolve({ data: [], error: null }).then(resolve) }
     return q
   },
@@ -39,7 +41,7 @@ import toast from 'react-hot-toast'
 
 let node, root
 const enterprise = { id: 'e1', name: 'Entreprise', country_code: 'BJ' }
-const employee = { id: 'p1', enterprise_id: 'e1', first_name: 'Awa', last_name: 'TEST', gender: 'F', matricule: 'E001', contract_type: 'CDI', hire_date: '2020-01-01', enterprises: enterprise }
+const employee = { id: 'p1', enterprise_id: 'e1', first_name: 'Awa', last_name: 'TEST', gender: 'F', matricule: 'E001', contract_type: 'CDI', hire_date: '2020-01-01', date_depart_effectif: null, cnps_number: null, enterprises: enterprise }
 const button = (text) => [...node.querySelectorAll('button')].find(x => x.textContent.includes(text))
 const click = async text => { const el = button(text); expect(el).toBeTruthy(); await act(async () => el.click()) }
 function change(el, value) {
@@ -49,7 +51,7 @@ function change(el, value) {
 }
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  m.emp = employee; m.calls = []; m.updates = []; m.inserted = []; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
+  m.emp = employee; m.calls = []; m.updates = []; m.inserted = []; m.filters = []; m.errors = []; m.successes = []; m.writeResult = true; m.legalWriteResult = true; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
   node = document.createElement('div'); document.body.append(node); root = createRoot(node)
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove(); localStorage.removeItem('admin'); vi.unstubAllGlobals() })
@@ -386,5 +388,88 @@ describe('fiche salarié : données RH confidentielles', () => {
     await render(); await click('Documents')
     expect(node.textContent).toContain('Vérification indisponible')
     expect(node.textContent).not.toContain('Aucun document classé')
+  })
+})
+
+
+describe('fiche salarié : départ effectif Bénin', () => {
+  it('renseigne le départ réel sans modifier la fin contractuelle prévue', async () => {
+    m.emp = { ...employee, contract_end_date: '2026-12-31' }
+    await render(); await click('Légal BJ — Emploi')
+    const date = node.querySelector('#bj-date-depart-effectif')
+    expect(date).not.toBeNull()
+    await act(async () => change(date, '2026-10-15'))
+    await click('Enregistrer')
+    expect(m.updates.some(x => x.date_depart_effectif === '2026-10-15')).toBe(true)
+    expect(m.updates.some(x => x.contract_end_date === '2026-12-31')).toBe(true)
+  })
+  it('enregistre embauche et départ dans la même écriture avec comparaison de la valeur initiale', async () => {
+    await render(); await click('Légal BJ — Emploi')
+    await act(async () => change(node.querySelector('#bj-date-depart-effectif'), '2026-10-15'))
+    await click('Enregistrer')
+    expect(m.updates[0]).toMatchObject({ hire_date: '2020-01-01', date_depart_effectif: '2026-10-15' })
+    expect(m.filters).toContainEqual(['date_depart_effectif', null])
+    expect(m.filters).toContainEqual(['hire_date', '2020-01-01'])
+    expect(m.filters).toContainEqual(['cnps_number', null])
+    expect(m.updates).toHaveLength(1)
+    expect(m.updates[0]).toHaveProperty('lieu_travail')
+  })
+  it('refuse une fiche modifiée entre la lecture et l’enregistrement', async () => {
+    m.writeResult = false
+    await render(); await click('Légal BJ — Emploi')
+    await act(async () => change(node.querySelector('#bj-date-depart-effectif'), '2026-10-15'))
+    await click('Enregistrer')
+    expect(m.updates).toHaveLength(1)
+    expect(m.calls.some(c => c.name === 'encheck_hr_profile_save')).toBe(false)
+  })
+  it('ne valide aucun changement BJ si l’écriture unique échoue', async () => {
+    m.writeResult = false
+    const fermer = vi.fn(), actualiser = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={fermer} onSaved={actualiser} />))
+    await click('Enregistrer')
+    expect(m.updates).toHaveLength(1)
+    expect(m.updates[0]).toHaveProperty('lieu_travail')
+    expect(m.updates[0]).toHaveProperty('date_depart_effectif')
+    expect(m.successes).toHaveLength(0)
+    expect(fermer).not.toHaveBeenCalled()
+    expect(actualiser).not.toHaveBeenCalled()
+  })
+  it('ne sauve pas une fiche Bénin si la colonne de départ n’a pas pu être lue', async () => {
+    m.emp = { ...employee }; delete m.emp.date_depart_effectif
+    await render(); await click('Enregistrer')
+    expect(m.updates).toHaveLength(0)
+  })
+  it('refuse une fiche si le numéro CNSS initial n’a pas été lu', async () => {
+    m.emp = { ...employee }; delete m.emp.cnps_number
+    await render(); await click('Enregistrer')
+    expect(m.updates).toHaveLength(0)
+    expect(m.errors.join()).toMatch(/numéro CNSS/)
+  })
+  it('compare le numéro CNSS existant avant toute mise à jour béninoise', async () => {
+    m.emp = { ...employee, cnps_number: 'OLD' }
+    await act(async () => root.render(<FicheEmployeModal employee={m.emp} entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    await click('Enregistrer')
+    expect(m.filters).toContainEqual(['cnps_number', 'OLD'])
+  })
+  it('regroupe les identifiants béninois dans la section légale', async () => {
+    await render(); await click('État civil & CNPS')
+    expect(node.textContent).toContain('Les numéros CNSS et fiscaux se renseignent')
+    expect(node.textContent).not.toContain('N° CNPS / Sécurité sociale')
+    await click('Légal BJ — Rémunération')
+    expect(node.textContent).toContain('N° CNSS')
+    expect(node.textContent).toContain('N° identifiant')
+  })
+  it('refuse une date de départ antérieure à l’embauche', async () => {
+    await render(); await click('Légal BJ — Emploi')
+    await act(async () => change(node.querySelector('#bj-date-depart-effectif'), '2019-12-31'))
+    await click('Enregistrer')
+    expect(m.updates).toHaveLength(0)
+  })
+  it('ne montre pas la section Bénin à une entreprise congolaise', async () => {
+    const cg = { ...enterprise, country_code: 'CG' }
+    m.emp = { ...employee, enterprises: cg }
+    await act(async () => root.render(<FicheEmployeModal employee={m.emp} entreprises={[cg]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    expect(node.textContent).not.toContain('Légal BJ')
+    expect(node.querySelector('#bj-date-depart-effectif')).toBeNull()
   })
 })

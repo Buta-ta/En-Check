@@ -24,7 +24,7 @@
 //      décret n'a été lu, il le qualifie d'INDICATIF.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
@@ -37,6 +37,12 @@ import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useTheme } from '../contexts/ThemeContext'
 import { supabase } from '../lib/supabase'
+import { diagnostiquerCnssBenin, bulletinsApercuBenin } from '../lib/diagnosticCnssBenin'
+import DeclarationSocialeTableau from '../components/DeclarationSocialeTableau'
+import ValidationsCnss from '../components/ValidationsCnss'
+import RegroupementsCnss from '../components/RegroupementsCnss'
+import BrouillonListesCnss from '../components/BrouillonListesCnss'
+import { controlePreparationCnss } from '../lib/controlePreparationCnss'
 
 import {
   gabaritPourPays,
@@ -90,6 +96,9 @@ export default function DeclarationSociale() {
   const [donnees, setDonnees] = useState(null)
   const [declaration, setDeclaration] = useState(null)
   const [ecart, setEcart] = useState(null)
+  const [validationsCnss, setValidationsCnss] = useState(null)
+  const [regroupementsCnss, setRegroupementsCnss] = useState(null)
+  const lectureEnCours = useRef(0)
 
   const entreprise = context?.enterprises.find(e => e.id === entrepriseId) || null
   const codePays = entreprise?.country_code || null
@@ -104,10 +113,8 @@ export default function DeclarationSociale() {
 
         const { data, error } = await supabase
           .from('enterprises')
-          //  ⚠️ `cnss_employer_number` est demandé ici et pas ailleurs : c'est
-          //     lui qui remplit la colonne A. S'il manque, la déclaration est
-          //     bloquée AVANT l'export, avec le nom de la colonne.
-          .select('id, name, country_code, currency, logo_url, cnss_employer_number')
+          // Les deux champs sont lus pour détecter un éventuel conflit historique.
+          .select('id, name, country_code, currency, logo_url, cnss_employer_number, cnps_employeur')
           .eq('is_active', true)
           .order('name')
         if (error) throw error
@@ -145,6 +152,7 @@ export default function DeclarationSociale() {
   // ── 3. Lire les données de la période ──
   const charger = useCallback(async () => {
     if (!entrepriseId || !codePays) return
+    const lecture = ++lectureEnCours.current
     setChargement(true)
     setDonnees(null)
     setDeclaration(null)
@@ -152,23 +160,46 @@ export default function DeclarationSociale() {
     try {
       const { debut, fin } = bornesDuMois(annee, mois)
 
-      const { data: bulletins, error: errB } = await supabase
-        .from('employee_payslips')
-        .select('id, employee_id, gross_salary, base_salary, net_salary, worked_days, worked_hours, bonuses_total, period_start, period_end, currency')
+      const construireLectureBulletins = () => {
+        let requete = supabase.from('employee_payslips')
+          .select(codePays === 'BJ'
+            ? 'id, enterprise_id, employee_id, slip_number, gross_salary, net_salary, worked_days, worked_hours, bonuses_total, period_start, period_end, currency, details, status, sent_at, is_deleted, est_vivant, is_rectification, original_payslip_id, version'
+            : 'id, employee_id, gross_salary, net_salary, worked_days, worked_hours, bonuses_total, period_start, period_end, currency')
+          .eq('enterprise_id', entrepriseId)
+        return codePays === 'BJ'
+          ? requete.gte('period_end', debut).lte('period_start', fin)
+          : requete.gte('period_start', debut).lte('period_end', fin).or('is_deleted.is.null,is_deleted.eq.false')
+      }
+      const construireLectureSalaries = () => supabase.from('employees')
+        .select(codePays === 'BJ'
+          ? 'id, first_name, last_name, matricule, cnps_number, hire_date, contract_end_date, date_depart_effectif, is_active'
+          : 'id, first_name, last_name, matricule, cnps_number, hire_date, contract_end_date, is_active')
         .eq('enterprise_id', entrepriseId)
-        .gte('period_start', debut)
-        .lte('period_end', fin)
-        .or('is_deleted.is.null,is_deleted.eq.false')
-      if (errB) throw errB
+      let bulletins, salaries
+      if (codePays === 'BJ') {
+        const { data, error } = await supabase.rpc('encheck_cnss_lire_periode', { p_entreprise: entrepriseId, p_debut: debut, p_fin: fin })
+        if (error) throw error
+        if (!Array.isArray(data?.bulletins) || !Array.isArray(data?.salaries)) throw new Error('Lecture CNSS indisponible ou incomplète.')
+        ;({ bulletins, salaries } = data)
+      } else {
+        const [reponseBulletins, reponseSalaries] = await Promise.all([construireLectureBulletins(), construireLectureSalaries()])
+        if (reponseBulletins.error) throw reponseBulletins.error
+        if (reponseSalaries.error) throw reponseSalaries.error
+        bulletins = reponseBulletins.data
+        salaries = reponseSalaries.data
+      }
 
-      const { data: salaries, error: errS } = await supabase
-        .from('employees')
-        .select('id, first_name, last_name, matricule, cnps_number, hire_date, contract_end_date, is_active')
-        .eq('enterprise_id', entrepriseId)
-      if (errS) throw errS
+      // Pour le Bénin, le numéro saisi en fiche fait référence. Un désaccord
+      // historique n'est jamais résolu en écrasant ou en choisissant au hasard.
+      const numeroFiche = entreprise?.cnps_employeur?.trim() || null
+      const numeroAncien = entreprise?.cnss_employer_number?.trim() || null
+      if (codePays === 'BJ' && numeroFiche && numeroAncien && numeroFiche !== numeroAncien) {
+        throw new Error('Numéros CNSS employeur différents : vérifiez la fiche employeur avant de préparer la déclaration.')
+      }
 
-      const { data: cotisations, error: errC } = await supabase
-        .from('cnss_contributions')
+      const { data: cotisations, error: errC } = codePays === 'BJ'
+        ? { data: [], error: null } // Les taux actuels ne prouvent pas les montants historiques.
+        : await supabase.from('cnss_contributions')
         .select('rate_employee, rate_employer, is_active')
         .eq('enterprise_id', entrepriseId)
         .or('is_deleted.is.null,is_deleted.eq.false')
@@ -178,9 +209,11 @@ export default function DeclarationSociale() {
       //     transforme pas un contrôle facultatif en panne bloquante.
       if (errC && errC.code !== '42P01') throw errC
 
+      if (lecture !== lectureEnCours.current) return
       setDonnees({
+        entrepriseId,
         employeur: {
-          cnss_employer_number: entreprise?.cnss_employer_number || null,
+          cnss_employer_number: codePays === 'BJ' ? numeroFiche : numeroAncien,
           nom: entreprise?.name || null,
           devise: entreprise?.currency || null,
         },
@@ -191,18 +224,42 @@ export default function DeclarationSociale() {
         variante,
       })
     } catch (err) {
-      toast.error(err.message || 'Lecture impossible.')
+      if (lecture === lectureEnCours.current) toast.error(err.message || 'Lecture impossible.')
     } finally {
-      setChargement(false)
+      if (lecture === lectureEnCours.current) setChargement(false)
     }
   }, [entrepriseId, codePays, annee, mois, variante, entreprise])
 
-  useEffect(() => { charger() }, [charger])
+  useEffect(() => {
+    charger()
+    return () => { lectureEnCours.current += 1 }
+  }, [charger])
+
+  const diagnosticCnss = useMemo(() => codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois
+    ? diagnostiquerCnssBenin({ enterpriseId: entrepriseId, debut: donnees.periode.debut, fin: donnees.periode.fin,
+      salaries: donnees.salaries, bulletins: donnees.bulletins,
+      validations: validationsCnss?.entrepriseId === entrepriseId && validationsCnss?.debut === donnees.periode.debut && validationsCnss?.fin === donnees.periode.fin ? validationsCnss.lignes : null,
+      regroupements: regroupementsCnss?.entrepriseId === entrepriseId && regroupementsCnss?.debut === donnees.periode.debut && regroupementsCnss?.fin === donnees.periode.fin ? regroupementsCnss.lignes : null })
+    : null, [codePays, donnees, entrepriseId, annee, mois, validationsCnss, regroupementsCnss])
+
+  const controlePreparation = useMemo(() => codePays === 'BJ' && donnees && diagnosticCnss
+    ? controlePreparationCnss({ diagnostic: diagnosticCnss, salaries: donnees.salaries, bulletins: donnees.bulletins,
+      numeroEmployeur: donnees.employeur.cnss_employer_number, annee: donnees.periode.annee, mois: donnees.periode.mois })
+    : null, [codePays, donnees, diagnosticCnss])
 
   // ── 4. Construire — le moteur, pas l'écran ──
   useEffect(() => {
     if (!codePays || !donnees) { setDeclaration(null); return }
-    setDeclaration(construireDeclarationPays(codePays, donnees))
+    const resultat = construireDeclarationPays(codePays, codePays === 'BJ'
+      ? { ...donnees, bulletins: bulletinsApercuBenin(donnees.bulletins), salaries: donnees.salaries.map(s => ({ ...s, contract_end_date: s.date_depart_effectif || null })) }
+      : donnees)
+    // Le moteur historique ne sépare ni les types de paie ni les montants.
+    // Ne jamais qualifier son aperçu de déclaration CNSS déposable.
+    setDeclaration(codePays === 'BJ' && resultat.ok ? {
+      ...resultat,
+      deposable: false,
+      alertes: [...resultat.alertes, { gravite: 'bloquant', texte: 'La déclaration CNSS certifiée reste indisponible. Les brouillons de contrôle sont préparés séparément.' }],
+    } : resultat)
     setEcart(ecartTauxPays(codePays, donnees.cotisations))
   }, [codePays, donnees])
 
@@ -226,6 +283,10 @@ export default function DeclarationSociale() {
 
   // ── 6. L'export ──
   const exporter = () => {
+    if (codePays === 'BJ') {
+      toast.error('La déclaration CNSS certifiée est indisponible. Utilisez les brouillons de contrôle ci-dessous.')
+      return
+    }
     if (!declaration?.ok) return
     if (!declaration.deposable) {
       //  ⚠️ Le bouton reste actif, mais il REFUSE. Un bouton grisé n'explique
@@ -291,14 +352,14 @@ export default function DeclarationSociale() {
             <button type="button" className="decl-btn" onClick={charger} disabled={chargement}>
               <RefreshCw size={15} className={chargement ? 'decl-tourne' : ''} /> Relire
             </button>
-            <button
+            {codePays === 'BJ' && context?.admin?.role === 'super_admin' ? <a className="decl-btn decl-btn-primaire" href="#decl-brouillons"><Download size={15} /> Voir les brouillons</a> : codePays !== 'BJ' && <button
               type="button"
               className="decl-btn decl-btn-primaire"
               onClick={exporter}
               disabled={!declaration?.ok}
             >
               <Download size={15} /> Exporter
-            </button>
+            </button>}
           </div>
         </header>
 
@@ -306,14 +367,6 @@ export default function DeclarationSociale() {
           <div className="decl-bandeau decl-bandeau-rouge">
             <AlertTriangle size={16} /> {erreurChargement}
           </div>
-        )}
-
-        {codePays === 'BJ' && (
-          <section className="decl-carte" aria-label="Déclaration DGI–CNSS à venir">
-            <h2><Landmark size={17} /> Déclaration DGI–CNSS <span className="decl-pastille decl-pastille-non-lue">À venir</span></h2>
-            <p>La préparation de l’annexe de déclaration unique sera proposée ultérieurement. Son format officiel reste à confirmer.</p>
-            <p>La déclaration sociale affichée ici est distincte de cette annexe et aucun dépôt automatique n’est effectué.</p>
-          </section>
         )}
 
         {/* ── La période ── */}
@@ -328,7 +381,7 @@ export default function DeclarationSociale() {
             <label>
               Année
               <select value={annee} onChange={e => setAnnee(Number(e.target.value))}>
-                {[0, 1, 2, 3].map(d => {
+                {Array.from({ length: codePays === 'BJ' ? Math.max(4, maintenant.getFullYear() - 2000 + 1) : 4 }, (_, d) => d).map(d => {
                   const a = maintenant.getFullYear() - d
                   return <option key={a} value={a}>{a}</option>
                 })}
@@ -351,6 +404,66 @@ export default function DeclarationSociale() {
             </p>
           )}
         </section>
+
+        {codePays === 'BJ' && (
+          <section className="decl-carte decl-a-venir" aria-label="Déclaration DGI–CNSS à venir">
+            <div>
+              <h2><Landmark size={17} /> Déclaration DGI–CNSS <span className="decl-pastille decl-pastille-avenir">À venir</span></h2>
+              <p>La préparation de l’annexe de déclaration unique sera proposée ultérieurement. Son format officiel reste à confirmer.</p>
+              <p>Les brouillons de listes CNSS ci-dessous sont distincts : ils ne constituent pas cette annexe et ne sont pas déposés automatiquement.</p>
+            </div>
+          </section>
+        )}
+
+        {codePays === 'BJ' && donnees && diagnosticCnss && controlePreparation && <DeclarationSocialeTableau
+          donnees={donnees} diagnostic={diagnosticCnss} controle={controlePreparation} peutValider={context?.admin?.role === 'super_admin'} />}
+
+        {diagnosticCnss && (
+          <section id="decl-diagnostic" className="decl-carte" aria-label="Diagnostic des sources CNSS">
+            <h2><AlertTriangle size={17} /> Diagnostic des sources CNSS</h2>
+            <p className="decl-note">Aperçu de contrôle uniquement : les lectures dépendent de vos droits et ne prouvent pas une déclaration complète.</p>
+            <ul className="decl-alertes">{diagnosticCnss.anomalies.map((anomalie, i) =>
+              <li className="decl-alerte decl-alerte-bloquant" key={`${i}-${anomalie}`}>{anomalie}</li>)}</ul>
+            {diagnosticCnss.lignes.some(l => l.quantiteConfirmee) && <>
+              <h3>Quantités confirmées à contrôler</h3>
+              <p className="decl-note">Lecture indicative de validations humaines ; elles ne certifient pas la déclaration ; un brouillon peut être proposé pour contrôle.</p>
+              <ul>{diagnosticCnss.lignes.filter(l => l.quantiteConfirmee).map(l => <li key={l.employeeId}>
+                {l.nom} — {l.quantiteConfirmee.valeur} {l.type === 'monthly' ? 'jours' : 'heures'} — source : {l.quantiteConfirmee.source}
+              </li>)}</ul>
+            </>}
+          </section>
+        )}
+
+        {controlePreparation && <section className="decl-carte" aria-label="Contrôle de préparation CNSS">
+          <h2>Contrôle de préparation CNSS</h2>
+          <p className="decl-note">Aperçu indicatif des bulletins retenus, des quantités confirmées et des types de paie marqués comme vérifiés. Il peut manquer des personnes ; il ne constitue pas une déclaration certifiée. Un brouillon peut être téléchargé pour contrôle après vérification.</p>
+          {controlePreparation.anomalies.length > 0 && <ul className="decl-alertes">{controlePreparation.anomalies.map((a, i) =>
+            <li className="decl-alerte decl-alerte-bloquant" key={`${i}-${a}`}>{a}</li>)}</ul>}
+          {['mois', 'heure'].map(type => <div key={type}>
+            <h3>{type === 'mois' ? 'Salariés mensuels' : 'Salariés horaires ou journaliers'}</h3>
+            {controlePreparation.groupes[type].length === 0 ? <p>Aucune ligne prête pour ce contrôle.</p> : <ul>
+              {controlePreparation.groupes[type].map(l => <li key={l.id}>{l.nom} {l.prenoms} — {l.quantite} {type === 'mois' ? 'jours' : 'heures'} — brut {l.brut} — rappel {l.rappel} — retraite {l.retraite} — licenciement {l.licenciement} — autres {l.autres} — source quantité : {l.source}{l.sourceProfil ? ` — source type : ${l.sourceProfil}` : ''}</li>)}
+            </ul>}
+          </div>)}
+        </section>}
+
+        {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && context?.admin?.role === 'super_admin' && (
+          <ValidationsCnss key={`${entrepriseId}-${donnees.periode.debut}`} entrepriseId={entrepriseId}
+            debut={donnees.periode.debut} fin={donnees.periode.fin}
+            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setValidationsCnss} />
+        )}
+
+        {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && context?.admin?.role === 'super_admin' && (
+          <RegroupementsCnss key={`regroupement-${entrepriseId}-${annee}-${mois}`} entrepriseId={entrepriseId} debut={donnees.periode.debut} fin={donnees.periode.fin}
+            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setRegroupementsCnss} />
+        )}
+
+        {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && context?.admin?.role === 'super_admin' && (
+          <BrouillonListesCnss key={`brouillon-${entrepriseId}-${annee}-${mois}`} entrepriseId={entrepriseId} annee={annee} mois={mois}
+            numeroEmployeur={donnees.employeur.cnss_employer_number} salaries={donnees.salaries} bulletins={donnees.bulletins}
+            validations={validationsCnss?.entrepriseId === entrepriseId && validationsCnss?.debut === donnees.periode.debut && validationsCnss?.fin === donnees.periode.fin ? validationsCnss.lignes : null}
+            diagnostic={diagnosticCnss} controle={controlePreparation} />
+        )}
 
         {/* ── Ce qu'on regarde : la loi, puis la pratique ── */}
         {references.length > 0 && (
@@ -401,7 +514,7 @@ export default function DeclarationSociale() {
           <>
             <section className="decl-carte">
               <h2>
-                <Landmark size={17} /> En-tête
+                <Landmark size={17} /> {codePays === 'BJ' ? 'En-tête — aperçu historique non vérifié' : 'En-tête'}
                 {dimensions?.ok && (
                   <span className="decl-dim">
                     {dimensions.entete} colonne(s) d'en-tête · {dimensions.lignes} de ligne
@@ -414,9 +527,9 @@ export default function DeclarationSociale() {
                     <tr key={c.cle}>
                       <th>{c.colonne}</th>
                       <td className="decl-libelle">{c.libelle}</td>
-                      <td className={declaration.entete[c.cle] === '' ? 'decl-vide' : 'decl-valeur'}>
-                        {declaration.entete[c.cle] === ''
-                          ? <span>— vide —</span>
+                      <td className={(codePays === 'BJ' && ['D', 'E'].includes(c.colonne)) || declaration.entete[c.cle] === '' ? 'decl-vide' : 'decl-valeur'}>
+                        {(codePays === 'BJ' && ['D', 'E'].includes(c.colonne)) || declaration.entete[c.cle] === ''
+                          ? <span>— non vérifié —</span>
                           : declaration.entete[c.cle]}
                       </td>
                     </tr>
@@ -427,19 +540,18 @@ export default function DeclarationSociale() {
 
             <section className="decl-carte">
               <h2>
-                <Building2 size={17} /> Travailleurs déclarés
+                <Building2 size={17} /> {codePays === 'BJ' ? 'Travailleurs — aperçu historique non vérifié' : 'Travailleurs déclarés'}
                 <span className="decl-dim">
                   {declaration.totaux.travailleurs} ligne(s)
                 </span>
               </h2>
               {declaration.lignes.length === 0 ? (
                 <p className="decl-note">
-                  <Info size={14} /> Aucun bulletin sur la période. Une déclaration à zéro
-                  travailleur n'est pas une déclaration vide : c'est un mois sans paie.
+                  <Info size={14} /> {codePays === 'BJ' ? 'Aucun bulletin visible : cela ne prouve pas que le mois est sans paie.' : "Aucun bulletin sur la période. Une déclaration à zéro travailleur n'est pas une déclaration vide : c'est un mois sans paie."}
                 </p>
               ) : (
                 <div className="decl-scroll">
-                  <table className="decl-table">
+                  <table className="decl-table decl-table-historique">
                     <thead>
                       <tr>
                         {declaration.colonnes.lignes.map(c => (
@@ -451,8 +563,8 @@ export default function DeclarationSociale() {
                       {declaration.lignes.map((ligne, i) => (
                         <tr key={i}>
                           {declaration.colonnes.lignes.map(c => (
-                            <td key={c.cle} className={ligne[c.cle] === '' ? 'decl-vide' : ''}>
-                              {ligne[c.cle] === '' ? '—' : ligne[c.cle]}
+                            <td key={c.cle} className={(codePays === 'BJ' && ['G', 'H', 'I', 'J', 'K', 'L', 'M'].includes(c.colonne)) || ligne[c.cle] === '' ? 'decl-vide' : ''}>
+                              {(codePays === 'BJ' && ['G', 'H', 'I', 'J', 'K', 'L', 'M'].includes(c.colonne)) || ligne[c.cle] === '' ? '—' : ligne[c.cle]}
                             </td>
                           ))}
                         </tr>
