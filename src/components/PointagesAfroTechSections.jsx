@@ -232,7 +232,7 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, live
       <VoyantCloche {...voyant} />
       <div className="pointages-binder">
         <div className="pointages-binder-title">
-          <span className="pointages-binder-mark"><Calendar size={19} aria-hidden="true" /></span>
+          <span className="pointages-binder-mark"><EnCheckSearchTrigger size={34} /></span>
           <div>
             <span className="pointages-binder-eyebrow">EN-CHECK{companyName ? ` · ${companyName}` : ''}</span>
             <h1>Pointages</h1>
