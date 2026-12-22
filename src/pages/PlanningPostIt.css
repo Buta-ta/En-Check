@@ -4707,9 +4707,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
+  gap: var(--charte-espace-2);
   height: 32px;
-  padding: 0;
+  padding: 0 var(--charte-espace-3);
+  font: inherit;
+  white-space: nowrap;
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: 0;
   background-color: var(--charte-surface);
@@ -4728,26 +4730,40 @@
 }
 
 /* replié : le cadre, sa toile, la rangée titre/période/actions et l'état disparaissent ;
-   il ne reste que la ligne des vues et le bouton */
-.sk-plan-encadrement--masque {
+   il ne reste que la ligne des vues et le bouton. Sélecteurs à spécificité
+   suffisante : les règles de mise en page ci-dessus les battraient sinon. */
+.sk-plan-page--postit .sk-plan-encadrement.sk-plan-encadrement--masque {
   position: static;
   margin: 8px 14px 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
   box-shadow: none;
   background-color: transparent;
 }
 
-.sk-plan-encadrement--masque .ec-cultural-band,
-.sk-plan-encadrement--masque .sk-topbar-inner,
-.sk-plan-encadrement--masque .sk-topbar-etat {
+.sk-plan-page--postit .sk-plan-encadrement.sk-plan-encadrement--masque .ec-cultural-band,
+.sk-plan-page--postit .sk-plan-encadrement.sk-plan-encadrement--masque .sk-topbar-inner,
+.sk-plan-page--postit .sk-plan-encadrement.sk-plan-encadrement--masque .sk-topbar-etat {
   display: none;
 }
 
-.sk-plan-encadrement--masque .sk-topbar {
+.sk-plan-page--postit .sk-plan-encadrement.sk-plan-encadrement--masque .sk-topbar {
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background-color: transparent;
+  background-image: none;
   box-shadow: none;
+}
+
+.sk-plan-page--postit .sk-plan-encadrement.sk-plan-encadrement--masque .sk-topbar::after {
+  display: none;
+}
+
+.sk-plan-page--postit .sk-plan-encadrement.sk-plan-encadrement--masque .sk-topbar-vues {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
