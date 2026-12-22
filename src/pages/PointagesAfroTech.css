@@ -283,10 +283,10 @@
 }
 .pointages-binder {
   display: grid; min-height: 104px; grid-template-columns: minmax(230px,1.05fr) minmax(190px,.85fr) minmax(340px,1.1fr);
-  align-items: center; gap: 16px; box-sizing: border-box; padding: 13px 20px;
+  position: relative; align-items: center; gap: 16px; box-sizing: border-box; padding: 13px 20px;
   border: 1px solid rgba(111,80,48,.19); border-radius: 5px; background: #fbf5e9; color: #30271f;
 }
-.pointages-binder-title { display:flex; min-width:0; align-items:center; gap:12px; }
+.pointages-binder-title { position:relative; display:flex; min-width:0; align-items:center; gap:12px; }
 .pointages-back-button { display:grid; width:30px; height:30px; flex:0 0 30px; place-items:center; color:#60442e; background:#fffaf2; border:1px solid rgba(96,68,46,.28); border-radius:999px; cursor:pointer; transition:background .16s ease, transform .16s ease, border-color .16s ease; }
 .pointages-back-button:hover { background:#efe2cf; border-color:#9c6b3f; transform:translateX(-2px); }
 .pointages-back-button:focus-visible { outline:2px solid #b86b35; outline-offset:2px; }
@@ -7967,3 +7967,37 @@
   max-width: none;
   margin: 0;
 }
+
+/* Le cadre Pointages suit le thème global, sans éclaircir le bogolan. */
+.pointages-afrotech-shell[data-theme="dark"] .pointages-binder {
+  color: #f4eadb;
+  border-color: rgba(225, 194, 156, .22);
+  background: #211a14;
+}
+.pointages-afrotech-shell[data-theme="dark"] .pointages-back-button {
+  color: #f0d9bd;
+  border-color: rgba(225, 194, 156, .35);
+  background: #302419;
+}
+.pointages-afrotech-shell[data-theme="dark"] .pointages-back-button:hover { background: #493522; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-binder-mark {
+  color: #e8cfad;
+  border-color: #b99569;
+}
+.pointages-afrotech-shell[data-theme="dark"] .pointages-binder-eyebrow,
+.pointages-afrotech-shell[data-theme="dark"] .pointages-binder-meta span,
+.pointages-afrotech-shell[data-theme="dark"] .pointages-binder-title p { color: #bba58b; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-binder-title h1,
+.pointages-afrotech-shell[data-theme="dark"] .pointages-binder-meta strong { color: #f5ead9; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-binder-meta { border-color: rgba(225, 194, 156, .2); }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-live-employee {
+  border-color: rgba(225, 194, 156, .2);
+  background: rgba(55, 42, 29, .92);
+}
+.pointages-afrotech-shell[data-theme="dark"] .pointages-live-label,
+.pointages-afrotech-shell[data-theme="dark"] .pointages-live-person span,
+.pointages-afrotech-shell[data-theme="dark"] .pointages-live-amount span,
+.pointages-afrotech-shell[data-theme="dark"] .pointages-live-empty { color: #c5b096; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-live-person strong { color: #fff3e1; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-live-amount { border-color: rgba(225, 194, 156, .2); }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-live-amount strong { color: #f0b776; }
