@@ -295,6 +295,7 @@ export function PointagesExecutiveKpis({
   pointages = [],
   filterStatus = 'tous',
   selectedDateIsToday = true,
+  moduleVisibility = {},
   onUpdateFilter,
 }) {
   const total = Number(stats.total ?? pointages.length) || 0
@@ -340,6 +341,26 @@ export function PointagesExecutiveKpis({
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [pausesSummary.activeCount])
+
+  const proofRows = useMemo(() => {
+    let pin = 0, qr = 0, gps = 0, face = 0, photo = 0, pauseCount = 0, unplanned = 0
+    for (const p of pointages) {
+      const method = String(p.firstIn?.method || '').toLowerCase()
+      if (method.includes('qr')) qr += 1
+      else if (method.includes('pin') || method.includes('code') || method.includes('poste')) pin += 1
+      if (p.hasGPS) gps += 1
+      if (p.hasFaceRecognition) face += 1
+      if (p.hasPhoto) photo += 1
+      const pauses = (p.pauses || []).filter(estPauseReelleEffectuee)
+      pauseCount += pauses.length
+      unplanned += pauses.filter((pause) => pause.estNonPlanifiee).length
+    }
+    return [
+      ['Code PIN / Poste', pin, 'codePinPoste'], ['QR Code', qr, 'qr'],
+      ['Géolocalisation', gps, 'gps'], ['Reconnaissance faciale', face, 'face'],
+      ['Photos signées', photo, 'photo'], [`Pauses${unplanned ? ` · ${unplanned} hors planning` : ''}`, pauseCount, 'pauses'],
+    ].filter(([, , key]) => key === 'pauses' || moduleVisibility[key] === true)
+  }, [pointages, moduleVisibility])
 
   const scheduleBreakdown = useMemo(() => {
     let personal = 0
@@ -493,12 +514,26 @@ export function PointagesExecutiveKpis({
           </button>
         )
       })}
+        <article className="pointages-kpi-card pointages-kpi-proof-card is-copper" aria-label="Preuves et pauses des modules actifs">
+          <AdinkraWatermarkSvg className="pointages-kpi-watermark" />
+          <div className="pointages-kpi-top">
+            <span className="pointages-kpi-title">4. Preuves & pauses</span>
+            <span className="pointages-kpi-icon"><CulturalCalabashPauseSvg size={20} /></span>
+          </div>
+          <span className="pointages-kpi-detail">Modules actifs de l’entreprise</span>
+          <div className="pointages-kpi-proof-list">
+            {proofRows.map(([label, count]) => (
+              <div className="pointages-kpi-proof-row" key={label}><span>{label}</span><strong>{count}</strong></div>
+            ))}
+            {proofRows.length === 0 && <span className="pointages-kpi-subtitle">Aucun module de preuve actif</span>}
+          </div>
+        </article>
       </section>
     </>
   )
 }
 
-export function PointagesAnalyticsCharts({ pointages = [], stats = {}, moduleVisibility = {} }) {
+export function PointagesAnalyticsCharts({ pointages = [] }) {
   //  Heure actuellement parcourue dans le flux 24h (null = aucun filtre).
   //  Les données sont relues à chaque changement de `pointages` : le panneau
   //  de détail est donc toujours synchronisé avec la journée affichée.
@@ -564,43 +599,6 @@ export function PointagesAnalyticsCharts({ pointages = [], stats = {}, moduleVis
     [activeHour, hourlyBuckets]
   )
 
-  const methodStats = useMemo(() => {
-    let pinCount = 0
-    let qrCount = 0
-    let photoCount = 0
-    let gpsCount = 0
-    let faceCount = 0
-    let pausesCount = 0
-    let unplannedPausesCount = 0
-
-    for (const p of pointages) {
-      const realPauses = (p.pauses || []).filter((pause) => estPauseReelleEffectuee(pause))
-      pausesCount += realPauses.length
-      unplannedPausesCount += realPauses.filter((pause) => pause.estNonPlanifiee).length
-      if (p.status !== 'present' && p.status !== 'conflit_absence_pointage' && p.status !== 'nuit_rattachee') continue
-      const method = String(p.firstIn?.method || '').toLowerCase()
-      if (method.includes('qr')) qrCount += 1
-      else if (method.includes('pin') || method.includes('code') || method.includes('poste')) pinCount += 1
-      if (p.hasPhoto) photoCount += 1
-      if (p.hasGPS) gpsCount += 1
-      if (p.hasFaceRecognition) faceCount += 1
-    }
-
-    const base = Math.max(1, Number(stats.presents) || pinCount + qrCount || 1)
-    const row = (id, label, count, color, Icon, moduleKey) => ({
-      id, label, count: String(count), pct: Math.min(100, Math.round((count / base) * 100)), color, Icon, moduleKey,
-    })
-    return [
-      row('pin', 'Code PIN / Poste', pinCount, '#B86B35', Smartphone, 'codePinPoste'),
-      row('qr', 'Scan QR Code', qrCount, '#26734D', QrCode, 'qr'),
-      row('gps', 'Géolocalisation GPS', gpsCount, '#0EA5E9', MapPin, 'gps'),
-      row('face', 'Reconnaissance faciale', faceCount, '#7C5CFC', ScanFace, 'face'),
-      row('photo', 'Photo signée', photoCount, '#D4AF37', Camera, 'photo'),
-      {
-        ...row('pauses', `Pauses (${unplannedPausesCount} hors planning)`, pausesCount, '#E58D4B', Coffee, 'pauses'),
-      },
-    ].filter((item) => item.moduleKey === 'pauses' || moduleVisibility[item.moduleKey] === true)
-  }, [pointages, stats.presents, moduleVisibility])
 
   return (
     <section className="pointages-charts-grid" aria-label="Graphiques d’analyse 24h des pointages">
@@ -780,42 +778,7 @@ export function PointagesAnalyticsCharts({ pointages = [], stats = {}, moduleVis
         </div>
       </article>
 
-      <article className="pointages-chart-card pointages-module-proof-card">
-        <div className="pointages-chart-header">
-          <div>
-            <h3>Preuves & pauses — modules actifs</h3>
-            <p>{moduleVisibility.isSuperAdmin
-              ? 'Vue superadministrateur : tous les canaux et modules sont visibles.'
-              : 'Seuls les modules activés pour cette entreprise apparaissent.'}</p>
-          </div>
-        </div>
 
-        {methodStats.length > 0 ? (
-          <div className="pointages-methods-layout">
-            <div className="pointages-methods-bars">
-              {methodStats.map((method) => {
-                const Icon = method.Icon
-                return (
-                  <div className="pointages-method-row" key={method.id}>
-                    <div className="pointages-method-label">
-                      <span>
-                        <Icon size={13} aria-hidden="true" />
-                        {method.label}
-                      </span>
-                      <strong>{method.count}</strong>
-                    </div>
-                    <div className="pointages-method-track" aria-hidden="true">
-                      <span style={{ width: `${Math.max(0, method.pct)}%`, background: method.color }} />
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        ) : (
-          <p className="pointages-modules-empty">Aucun module de preuve actif pour cette entreprise.</p>
-        )}
-      </article>
     </section>
   )
 }
