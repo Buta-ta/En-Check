@@ -501,10 +501,10 @@ export default function OvertimeDashboard({
                     {Number(dureePeriode.heuresSupplementairesAnneeEstimees).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h estimées / {Number(dureePeriode.contingentAnnuelHeures).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h
                   </span>
                   <div className="ot-contingent-signaux">
-                    <button type="button" aria-label={`Expliquer le calcul annuel pour ${employee.first_name} ${employee.last_name}`} title="Calcul du cumul annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'calcul' })}>
+                    <button className="ch-btn-contour" type="button" aria-label={`Expliquer le calcul annuel pour ${employee.first_name} ${employee.last_name}`} title="Calcul du cumul annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'calcul' })}>
                       <Horloge taille={15} epaisseur={2} />
                     </button>
-                    <button type="button" aria-label={`Expliquer le droit au contingent annuel pour ${employee.first_name} ${employee.last_name}`} title="Règle du contingent annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'droit' })}>
+                    <button className="ch-btn-contour" type="button" aria-label={`Expliquer le droit au contingent annuel pour ${employee.first_name} ${employee.last_name}`} title="Règle du contingent annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'droit' })}>
                       <Balance taille={15} epaisseur={2} />
                     </button>
                   </div>
