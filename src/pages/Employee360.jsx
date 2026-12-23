@@ -943,19 +943,6 @@ suivre('taches',
                 </button>
               )}
               <div className="e360-carrousel-avec-nom">
-                <div className="e360-carrousel-meta">
-                  <span className="e360-carrousel-surtitre">Fiche active</span>
-                  {employesEnt.length > 1 && (
-                    <span
-                      className="e360-carrousel-compteur"
-                      aria-label={`Collaborateur ${Math.max(0, indexActif) + 1} sur ${employesEnt.length}`}
-                    >
-                      {String(Math.max(0, indexActif) + 1).padStart(2, '0')}
-                      <span aria-hidden="true"> / </span>
-                      {String(employesEnt.length).padStart(2, '0')}
-                    </span>
-                  )}
-                </div>
                 <h2 className="e360-carrousel-nom-actif">
                   {[employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || 'Sans nom'}
                 </h2>

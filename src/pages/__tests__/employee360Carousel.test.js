@@ -15,11 +15,14 @@ describe('fiche collaborateur — carrousel néobrutaliste', () => {
     expect(STYLE_CARROUSEL).not.toMatch(/#(?:ff0000|ffff00)/i)
   })
 
-  it('annonce la navigation, le collaborateur actif et son rang', () => {
+  it('garde la navigation accessible sans surtitre ni compteur visibles', () => {
     expect(PAGE).toContain('aria-label="Navigation entre les collaborateurs"')
-    expect(PAGE).toContain('className="e360-carrousel-surtitre">Fiche active</span>')
     expect(PAGE).toContain('aria-current={actif ? \'true\' : undefined}')
-    expect(PAGE).toContain('Collaborateur ${Math.max(0, indexActif) + 1} sur ${employesEnt.length}')
+    expect(PAGE).not.toContain('Fiche active')
+    expect(PAGE).not.toContain('e360-carrousel-compteur')
+    expect(PAGE).not.toContain('e360-carrousel-surtitre')
+    expect(CSS).not.toContain('.e360-carrousel-compteur')
+    expect(CSS).not.toContain('.e360-carrousel-surtitre')
   })
 
   it('garde le sélecteur visible et utilisable dans les mises en page étroites', () => {
