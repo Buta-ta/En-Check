@@ -64,8 +64,8 @@ describe('Préparation de la paie', () => {
     await render({ enterprise: { country_code: 'BJ', timezone: 'UTC', module_heures_supplementaires: true } })
     expect(el.textContent).toContain('Contingent annuel estimé dépassé')
     await act(async () => el.querySelector('[aria-label="Expliquer le calcul de durée pour Emma Bayle"]').click())
-    expect(el.querySelector('[role="dialog"]')?.textContent).toContain('Cumul annuel')
-    expect(el.querySelector('[role="dialog"]')?.textContent).toContain('244 h')
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Cumul annuel')
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('244 h')
   })
   it('affiche un message lisible en cas de problème de chargement', async () => {
     mocks.error = { message: 'column employees.iban does not exist' }

@@ -9,6 +9,7 @@
 
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
+import { createPortal } from 'react-dom'
 /*  ⚠️ LA FEUILLE EST IMPORTÉE ICI, PAS SUPPOSÉE CHARGÉE AILLEURS.
     Elle vivait dans `pages/MessagesSysteme.css` : le cadre s'affichait
     transparent partout où cette page n'était pas ouverte. Voir l'en-tête de
@@ -65,7 +66,7 @@ export default function FenetreModale({
     }
   }
 
-  return (
+  const contenu = (
     <div
       className="fm-voile"
       onMouseDown={(evenement) => { if (evenement.target === evenement.currentTarget) surFermer() }}
@@ -93,4 +94,5 @@ export default function FenetreModale({
       </div>
     </div>
   )
+  return typeof document === 'undefined' ? contenu : createPortal(contenu, document.body)
 }
