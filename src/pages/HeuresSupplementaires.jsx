@@ -807,9 +807,16 @@ export default function HeuresSupplementaires() {
               const joursPlanifies = planningDate?.use_custom_hours
                 ? planningDate.custom_work_days
                 : planningDate?.work_schedules?.work_days
-              const absenceDeJoursPlanifies = overtime.thresholdSource === 'employee_non_work_day'
-                && Array.isArray(joursPlanifies) && joursPlanifies.length === 0
-                && !exceptionJour
+              const absenceDeJoursPlanifies = !holiday && (
+                (overtime.thresholdSource === 'employee_non_work_day'
+                  && Array.isArray(joursPlanifies) && joursPlanifies.length === 0
+                  && !exceptionJour)
+                // Si aucun planning n'est résolu et que le moteur a malgré tout
+                // renvoyé zéro comme seuil, c'est un manque de donnée, pas une
+                // confirmation que toute présence est une heure supplémentaire.
+                || (Number(overtime.contractualSeconds) === 0
+                  && !planningDate && !overtime.appliedSchedule)
+              )
               if (absenceDeJoursPlanifies) {
                 overtime = {
                   ...overtime,
