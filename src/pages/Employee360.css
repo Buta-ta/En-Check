@@ -65,8 +65,8 @@
    la tête, la bande la recouvrirait.
 
    Mesures, pas d'à-peu-près :
-   • la bande est ramenée à 12 px ; avec le trait et l'ombre dure, elle reste
-     bien à l'intérieur de la gouttière de 28 px de `.e360-conteneur` ;
+   • le bloc est plafonné à 900 px : sur écran large, le cadre reste compact
+     au lieu de s'étirer ; sa bande de 12 px reste dans la gouttière de 28 px ;
    • les deux images du dépôt font 77 px d'épaisseur native (`paie-bogolan-haut.webp`
      = 1537 × 77, `bogolan-vertical.webp` = 77 × 1537, mesuré dans les en-têtes
      RIFF). `auto 12px` / `12px auto` conserve leur ratio : le bogolan se répète
@@ -81,11 +81,11 @@
   isolation: isolate;
   display: flex;
   align-items: center;
-  width: min(100%, 1120px);
+  width: min(100%, 900px);
   box-sizing: border-box;
-  gap: 12px;
-  margin: 14px auto 24px;
-  padding: 8px 12px;
+  gap: 10px;
+  margin: 10px auto 20px;
+  padding: 6px 10px;
 }
 
 /* la bande UNIQUE qui entoure le bloc + le feutre double */
@@ -131,15 +131,17 @@
 .e360-tete-gauche {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+  min-width: 0;
 }
 
 /* la flèche de retour : la recette de `.empv3-fleche` de l'annuaire, au format
    d'une tête de page (34 px, pilule, contour 2 px d'encre, papier). Le liseré
    pâle de 1 px `--rg-hair` sur fond transparent ne se voyait plus sur le sable. */
 .e360-retour {
-  width: 34px;
-  height: 34px;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--charte-rayon-pilule);
   border: var(--charte-trait) solid var(--charte-encre);
   background: var(--charte-surface);
@@ -156,8 +158,9 @@
 
 .e360-titre {
   margin: 0;
+  min-width: 0;
   font-family: var(--charte-police);
-  font-size: var(--charte-taille-titre);
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.2px;
   color: var(--rg-ink);
@@ -340,7 +343,7 @@
 
 .e360-actions {
   display: flex;
-  gap: 10px;
+  gap: 6px;
   margin-left: auto;
 }
 
@@ -353,9 +356,9 @@
 .e360-bouton {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 13px;
+  gap: 5px;
+  height: 32px;
+  padding: 0 8px;
   border-radius: var(--charte-rayon-champ);
   border: var(--charte-trait) solid var(--charte-encre);
   background: var(--charte-surface);
@@ -1750,7 +1753,7 @@
   }
 }
 
-@container fiche (min-width: 701px) and (max-width: 1159px) {
+@container fiche (min-width: 701px) and (max-width: 879px) {
   .e360-tete {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1778,19 +1781,29 @@
   }
 }
 
-@container fiche (min-width: 1160px) {
+@container fiche (min-width: 880px) {
   .e360-tete {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
+    column-gap: 10px;
+  }
+
+  .e360-tete-gauche {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   .e360-tete .e360-carrousel {
+    grid-column: 2;
+    grid-row: 1;
     margin: 0;
     justify-self: center;
   }
 
   .e360-tete .e360-actions {
+    grid-column: 3;
+    grid-row: 1;
     margin-left: 0;
     justify-self: end;
   }
