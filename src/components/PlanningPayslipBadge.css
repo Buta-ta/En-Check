@@ -6,10 +6,97 @@
 .sk-payslip-badge svg path, .sk-payslip-badge svg circle { fill: none; }
 .sk-payslip-info { padding: 9px; margin-top: 5px; background: #fffaf0; border: 1px solid #b2894d; border-radius: 8px; color: #3d2c1d; overflow-wrap: anywhere; white-space: normal; line-height: 1.6; max-height: 200px; overflow-y: auto; }
 .sk-payslip-info > div { padding-top: 7px; }.sk-payslip-info b,.sk-payslip-info span { display: block; }.sk-payslip-info p { margin: 8px 0 0; }
-.sk-payslip-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; font-size: 12px; color: var(--sk-text-soft); }.sk-payslip-status button { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+.sk-payslip-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; font-size: 12px; color: var(--sk-text-soft); }
+.sk-payslip-status button { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+
+/* Rappel compact du Planning : visible sans s'étaler sur toute la largeur. */
+.sk-plan-page .sk-payslip-status--planning {
+  box-sizing: border-box;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sk-border);
+  border-left-width: 4px;
+  border-left-color: var(--sk-accent-warm);
+  border-radius: 10px;
+  background: var(--sk-bg-elevated);
+  color: var(--sk-text);
+  box-shadow: var(--sk-shadow);
+}
+
+.sk-plan-page .sk-payslip-status-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.sk-plan-page .sk-payslip-status-icon {
+  display: block;
+  flex: 0 0 auto;
+  fill: #eac57c;
+  stroke: #654018;
+  stroke-width: 1.2;
+  animation: sk-banknote 3s ease-in-out infinite;
+}
+
+.sk-plan-page .sk-payslip-status-icon path,
+.sk-plan-page .sk-payslip-status-icon circle { fill: none; }
+
+.sk-plan-page .sk-payslip-status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sk-plan-page .sk-payslip-status-copy strong { color: var(--sk-text); font-weight: 700; }
+.sk-plan-page .sk-payslip-status-note { color: var(--sk-text-muted); font-size: 11px; font-weight: 600; }
+
+.sk-plan-page .sk-payslip-status-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--sk-border-strong);
+  border-radius: 8px;
+  background: var(--sk-bg-panel);
+  color: var(--sk-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.sk-plan-page .sk-payslip-status-refresh:hover:not(:disabled) {
+  border-color: var(--sk-accent);
+  background: var(--sk-bg-hover);
+}
+
+.sk-plan-page .sk-payslip-status-refresh:focus-visible {
+  outline: 3px solid var(--sk-accent);
+  outline-offset: 2px;
+}
+
+.sk-plan-page .sk-payslip-status-refresh:disabled { cursor: wait; }
+.sk-plan-page .sk-payslip-status-refresh:disabled svg { animation: sk-payslip-refresh-spin 1s linear infinite; }
+
+@keyframes sk-payslip-refresh-spin { to { transform: rotate(360deg); } }
 .sk-cal-cell .sk-payslip-badge summary { padding: 2px; }.sk-cal-cell .sk-payslip-badge summary span { font-size: 9px; }
 @keyframes sk-banknote { 0%,65%,100% { transform: translateY(0) rotate(0deg); } 75% { transform: translateY(-2px) rotate(-6deg); } 85% { transform: translateY(0) rotate(4deg); } }
-@media(prefers-reduced-motion:reduce) { .sk-payslip-badge svg { animation: none; } }
+@media(prefers-reduced-motion:reduce) { .sk-payslip-badge svg, .sk-payslip-status-icon, .sk-payslip-status-refresh:disabled svg { animation: none; } }
 .sk-payslip-count { display: none; }
 .sk-cal-cell .sk-payslip-caption { display: none; }
 .sk-cal-cell .sk-payslip-count { display: inline; }
