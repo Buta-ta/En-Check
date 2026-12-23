@@ -1084,6 +1084,7 @@ export default function Dashboard() {
       <NotificationPermissionPrompt userType="admin" />
       <DashboardWidgets
         admin={admin}
+        enterpriseId={admin?.selectedEnterprise?.id || admin?.enterprise_id || null}
         stats={stats}
         recentActivity={recentActivity}
         demandesEnAttente={scheduleRequestsPending.length}

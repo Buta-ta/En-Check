@@ -2,9 +2,11 @@
 // présence en direct, équipe pointée, boîte de réception et semaine.
 // Les chiffres viennent uniquement des données déjà chargées par Dashboard ;
 // rien n'est inventé : sans donnée, le widget affiche « — ».
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Bell, Settings, Clock, BarChart3, Mail, CheckCircle2, CalendarDays } from 'lucide-react'
+import { supabase } from '../lib/supabase'
 import EnCheckBrandMark from './EnCheckBrandMark'
+import { coutMensuelRemuneration } from '../services/coutMensuelRemuneration'
 import './DashboardWidgets.css'
 
 const JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
@@ -22,7 +24,34 @@ function heureCourte(valeur) {
   return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
 
-export default function DashboardWidgets({ admin, stats, recentActivity = [], demandesEnAttente = 0, conflitsEnAttente = 0 }) {
+const nombreFr = (n) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(n))
+
+export default function DashboardWidgets({ admin, enterpriseId, stats, recentActivity = [], demandesEnAttente = 0, conflitsEnAttente = 0 }) {
+  // masse salariale et équipe : salariés actifs de l'entreprise affichée
+  const [equipeActive, setEquipeActive] = useState(null)
+  const [masse, setMasse] = useState(null)
+  useEffect(() => {
+    if (!enterpriseId) return undefined
+    let annule = false
+    Promise.all([
+      supabase.from('employees').select('id, first_name, last_name, photo_url').eq('enterprise_id', enterpriseId).eq('is_active', true).order('last_name'),
+      supabase.from('employee_payroll_profiles').select('*').eq('enterprise_id', enterpriseId).eq('is_active', true),
+    ]).then(([resEmp, resProfils]) => {
+      if (annule) return
+      if (resEmp.error || resProfils.error) {
+        setEquipeActive([])
+        setMasse(null)
+        return
+      }
+      const employes = resEmp.data || []
+      const profilsParEmploye = {}
+      ;(resProfils.data || []).forEach((p) => { profilsParEmploye[p.employee_id] = p })
+      setEquipeActive(employes)
+      setMasse(employes.reduce((acc, e) => acc + coutMensuelRemuneration(profilsParEmploye[e.id]), 0))
+    })
+    return () => { annule = true }
+  }, [enterpriseId])
+
   const prenom = admin?.first_name || admin?.name || admin?.email?.split('@')[0] || 'vous'
   const aujourdhui = new Date()
   const jourIndex = (aujourdhui.getDay() + 6) % 7
@@ -46,6 +75,7 @@ export default function DashboardWidgets({ admin, stats, recentActivity = [], de
   const badge = demandesEnAttente + conflitsEnAttente
 
   const dateLongue = aujourdhui.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+  const moisCourant = aujourdhui.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
   const heure = heureCourte(aujourdhui)
 
   return (
@@ -105,6 +135,20 @@ export default function DashboardWidgets({ admin, stats, recentActivity = [], de
               </span>
             ))}
             {equipe.length > 5 && <span className="dw-plus">+{equipe.length - 5}</span>}
+          </div>
+        </article>
+
+        <article className="dw-carte dw-masse">
+          <header><h3>Masse salariale</h3><span className="dw-icone"><BarChart3 size={18} /></span></header>
+          <p className="dw-grand">{masse == null ? '—' : nombreFr(masse)}<small> FCFA</small></p>
+          <p className="dw-legende">total mensuel des contrats · {moisCourant}</p>
+          <div className="dw-photos">
+            {(equipeActive || []).slice(0, 5).map((emp) => (
+              <span key={emp.id} className="dw-photo" title={`${emp.first_name || ''} ${emp.last_name || ''}`.trim()}>
+                {emp.photo_url ? <img src={emp.photo_url} alt="" /> : <span className="dw-initiales">{initiales(emp)}</span>}
+              </span>
+            ))}
+            {(equipeActive || []).length > 5 && <span className="dw-plus">+{equipeActive.length - 5}</span>}
           </div>
         </article>
 
