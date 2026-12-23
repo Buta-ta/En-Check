@@ -787,7 +787,7 @@ export default function HeuresSupplementaires() {
               const planningEmploye = employeeScheduleMap.get(employee.id) || null
               const exceptionJour = exceptionsParEmploye.get(employee.id)?.[dateStr]
               const planningDate = appliquerExceptionHoraireAuPlanning(planningEmploye, exceptionJour, dateStr)
-              const overtime = FeatureService.calculateOvertimeForEmployeeDay({
+              let overtime = FeatureService.calculateOvertimeForEmployeeDay({
                 totalWorkedSeconds: totalSecondes,
                 employeeSchedule: planningDate,
                 enterpriseId: employee.enterprise_id,
@@ -801,6 +801,30 @@ export default function HeuresSupplementaires() {
                 countryCode: paysParEntreprise.get(employee.enterprise_id) || null,
                 plafondJourEntreprise: plafondParEntreprise.get(employee.enterprise_id)?.valeur ?? null,
               })
+              // Un objet d'affectation sans aucun jour ouvré résolu ne prouve
+              // pas que le seuil contractuel du jour est zéro. Ne pas convertir
+              // ce manque de planning en HS sur la totalité de la présence.
+              const joursPlanifies = planningDate?.use_custom_hours
+                ? planningDate.custom_work_days
+                : planningDate?.work_schedules?.work_days
+              const absenceDeJoursPlanifies = overtime.thresholdSource === 'employee_non_work_day'
+                && Array.isArray(joursPlanifies) && joursPlanifies.length === 0
+                && !exceptionJour
+              if (absenceDeJoursPlanifies) {
+                overtime = {
+                  ...overtime,
+                  refus: true,
+                  refusReason: 'planning_or_daily_threshold_unavailable',
+                  overtimeSeconds: 0,
+                  overtimeMajorSeconds: 0,
+                  totalOvertimeSeconds: 0,
+                  contractualSeconds: null,
+                  thresholdSource: 'none',
+                  rateApplied: null,
+                  rateMajorApplied: null,
+                  hasOvertime: false,
+                }
+              }
               // Le moteur réel renvoie toujours un objet, mais une régression
               // ou un adaptateur incomplet ne doit pas provoquer un accès
               // implicite à `undefined.appliedSchedule` ni produire un export partiel.
