@@ -251,6 +251,22 @@ describe('Résolution par semaine — vraie RPC dans Postgres', () => {
     expect(semaine.depasse).toBe(false)
   })
 
+  it('un lundi déjà exprimé comme date calendrier ne glisse pas dans un fuseau à l’ouest de UTC', async () => {
+    TABLES.enterprises = [{
+      id: ENT, timezone: 'America/Los_Angeles', currency: 'XAF', auto_close_enabled: false,
+    }]
+    TABLES.attendances = []
+    await semerRegle({ cle: 'alerte_hebdo_heures', valeur: 40, date: '2026-01-01' })
+    await semerRegle({ cle: 'alerte_hebdo_activee', valeur: 1, date: '2026-01-01' })
+    await semerRegle({ cle: 'alerte_hebdo_heures', valeur: 45, date: '2026-10-19' })
+
+    const res = await calculateEmployeeHours(EMP.sans, ENT, new Date('2026-10-24T18:00:00Z'))
+    const semaine19 = semaineDu(res, '2026-10-19')
+
+    expect(semaine19.lundi_regle).toBe('2026-10-19')
+    expect(semaine19.seuil_applique).toBe(45)
+  })
+
   it('3. une règle du mercredi ne s’applique qu’au lundi suivant (vraies dates d’effet)', async () => {
     TABLES.attendances = badgeages(EMP.sans, ['19', '20', '21', '22', '23'])
     await semerRegle({ cle: 'alerte_hebdo_heures', valeur: 40, date: '2026-01-01' })
