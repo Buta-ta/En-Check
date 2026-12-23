@@ -91,9 +91,15 @@ export default function SimulateurPaieComplet({
   amo = null,
   onTauxRisquesEnregistre = null,
   adminId = null,
+  onBusyChange = null,
   devise = 'FCFA',
 }) {
   const [brut, setBrut] = useState(250000)
+  const [elements, setElements] = useState([])
+  const [confirmerApplication, setConfirmerApplication] = useState(false)
+  const [confirmerTaux, setConfirmerTaux] = useState(false)
+  const totalGains = elements.filter(e => e.type !== 'retenue').reduce((n, e) => n + Math.max(0, Number(e.montant) || 0), 0)
+  const totalRetenues = elements.filter(e => e.type === 'retenue').reduce((n, e) => n + Math.max(0, Number(e.montant) || 0), 0)
   const [mois, setMois] = useState(new Date().getMonth() + 1)
   const [choix, setChoix] = useState(choixParDefaut())
   const [situation, setSituation] = useState('')
@@ -110,13 +116,13 @@ export default function SimulateurPaieComplet({
   const tauxOk = tauxRisquesValide(taux)
 
   const params = useMemo(() => ({
-    brut: Number(brut),
+    brut: Number(brut) + totalGains,
     mois: Number(mois),
     config,
     tauxRisques: tauxOk ? taux : null,
     amo,
     employe: { marital_status: situation, dependents_count: enfants },
-  }), [brut, mois, config, tauxOk, taux, amo, situation, enfants])
+  }), [brut, totalGains, mois, config, tauxOk, taux, amo, situation, enfants])
 
   const bulletin = useMemo(() => calculerBulletin({ ...params, choix }), [params, choix])
 
@@ -145,19 +151,26 @@ export default function SimulateurPaieComplet({
   }, [])
 
   const enregistrerTaux = async () => {
+    if (!tauxOk || !piece.trim()) return
     setErreurTaux('')
+    setConfirmerTaux(false)
+    onBusyChange?.(true)
     try {
-      await enregistrerTauxRisques(entrepriseId, taux, { piece: piece || null })
+      await enregistrerTauxRisques(entrepriseId, taux, { piece: piece.trim() })
       // La valeur enregistrée devient la référence : on abandonne le brouillon.
       setBrouillonTaux(undefined)
       if (onTauxRisquesEnregistre) onTauxRisquesEnregistre(Number(taux))
     } catch (e) {
       setErreurTaux(e.message)
+    } finally {
+      onBusyChange?.(false)
     }
   }
 
   const appliquer = async () => {
+    setConfirmerApplication(false)
     setApplicationEnCours(true)
+    onBusyChange?.(true)
     setMessageApplique(null)
     try {
       const enriched = {}
@@ -168,7 +181,7 @@ export default function SimulateurPaieComplet({
             ecartIts: ecarts[cle]?.ecartIts ?? 0,
             ecartNet: ecarts[cle]?.ecartNet ?? 0,
             ecartCout: ecarts[cle]?.ecartCout ?? 0,
-            brutReference: Number(brut),
+            brutReference: Number(brut) + totalGains,
             moisReference: Number(mois),
           },
         }
@@ -220,33 +233,23 @@ export default function SimulateurPaieComplet({
       setMessageApplique({ ok: false, texte: e.message })
     }
     setApplicationEnCours(false)
+    onBusyChange?.(false)
   }
 
-  if (bulletin.bloque) {
-    return (
-      <div style={S.carte} role="alert">
-        <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-          <AlertTriangle size={18} color="#c0392b" />
-          <strong>{bulletin.message}</strong>
-        </div>
-      </div>
-    )
-  }
 
 
   return (
-    <div>
+    <div className="simulation-grille">
       {/* ── ENTRÉES ─────────────────────────────────────────────────── */}
-      <div style={S.carte}>
+      <div className="simulation-entrees" style={S.carte}>
         <h3 style={S.titre}>Simuler ma paie</h3>
         <p style={S.sousTitre}>
-          Le résultat ne touche à aucune paie réelle. Rien n’est écrit avant
-          le bouton « Appliquer », en bas de l’écran.
+          Aucun bulletin n’est créé. Les variantes proposées au départ ne reflètent pas nécessairement les décisions enregistrées : consultez le registre. Les écritures de configuration demandent une confirmation distincte.
         </p>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 16 }}>
           <div>
-            <label style={S.label} htmlFor="sim-brut">Salaire brut mensuel ({devise})</label>
+            <label style={S.label} htmlFor="sim-brut">Salaire de base brut mensuel ({devise})</label>
             <input
               id="sim-brut" type="number" style={S.input} value={brut}
               onChange={e => setBrut(e.target.value)} min="0" step="1000"
@@ -280,10 +283,20 @@ export default function SimulateurPaieComplet({
             />
           </div>
         </div>
+        <div className="sim-elements"><h4>Primes, heures supplémentaires et retenues</h4>
+          <p className="sim-precision">Saisissez les montants déjà calculés. Les gains sont ajoutés au brut soumis aux mêmes assiettes ; les retenues sont déduites du net. Les exonérations, plafonds propres et majorations d’heures ne sont pas calculés ici.</p>
+          {elements.map((e, i) => <div className="sim-ligne" key={e.id}>
+            <label>Type<select aria-label={`Type élément ${i + 1}`} value={e.type} onChange={ev => setElements(es => es.map(x => x.id === e.id ? { ...x, type: ev.target.value } : x))}><option value="prime">Prime</option><option value="heures">Heures supplémentaires</option><option value="autre">Autre gain</option><option value="retenue">Retenue sur net</option></select></label>
+            <label>Libellé<input aria-label={`Libellé élément ${i + 1}`} value={e.libelle} onChange={ev => setElements(es => es.map(x => x.id === e.id ? { ...x, libelle: ev.target.value } : x))} /></label>
+            <label>Montant<input type="number" min="0" aria-label={`Montant élément ${i + 1}`} value={e.montant} onChange={ev => setElements(es => es.map(x => x.id === e.id ? { ...x, montant: ev.target.value } : x))} /></label>
+            <button className="sim-action" type="button" aria-label={`Supprimer élément ${i + 1}`} onClick={() => setElements(es => es.filter(x => x.id !== e.id))}>×</button>
+          </div>)}
+          <button type="button" className="sim-action" onClick={() => setElements(es => [...es, { id: crypto.randomUUID(), type: 'prime', libelle: '', montant: '' }])}>+ Ajouter un élément</button>
+        </div>
       </div>
 
       {/* ── LE TAUX DE RISQUES : SAISIE, PAS CHOIX ───────────────────── */}
-      <div style={S.carte}>
+      <div className="simulation-risques" style={S.carte}>
         <div style={{ display: 'flex', gap: 9, alignItems: 'center', marginBottom: 4 }}>
           <ShieldAlert size={17} color="#c77d00" />
           <h3 style={S.titre}>Taux de risques professionnels</h3>
@@ -317,17 +330,18 @@ export default function SimulateurPaieComplet({
             />
           </div>
           <button
-            type="button" className="paie-btn" onClick={enregistrerTaux} disabled={!tauxOk}
+            type="button" className="paie-btn" onClick={() => setConfirmerTaux(true)} disabled={!tauxOk || !piece.trim()}
             style={{ height: 38, opacity: tauxOk ? 1 : 0.5 }}
           >
             Enregistrer
           </button>
         </div>
+        {confirmerTaux && <div className="sim-confirmation" role="alert"><p>Enregistrer le taux attribué de {taux} % et la référence « {piece} » dans la configuration de l’entreprise ? Cette action modifie les données de paie.</p><button type="button" className="sim-action" onClick={enregistrerTaux}>Confirmer l’enregistrement</button> <button type="button" className="sim-action" onClick={() => setConfirmerTaux(false)}>Annuler</button></div>}
         {erreurTaux && <div style={{ ...S.note, color: '#c0392b' }}><span>{erreurTaux}</span></div>}
       </div>
 
       {/* ── LES RÈGLES CHOISISSABLES ─────────────────────────────────── */}
-      <div style={S.carte}>
+      <div className="simulation-regles" style={S.carte}>
         <h3 style={S.titre}>Règles appliquées à cette simulation</h3>
         <p style={S.sousTitre}>
           Là où la loi est muette, c’est vous qui tranchez — et l’écart est
@@ -434,7 +448,8 @@ export default function SimulateurPaieComplet({
       </div>
 
       {/* ── LE RÉSULTAT ──────────────────────────────────────────────── */}
-      <div style={S.carte}>
+      <div className="simulation-resultat" style={S.carte}>
+        {bulletin.bloque ? <p role="alert">{bulletin.message}</p> : <>
         <h3 style={S.titre}>Résultat</h3>
 
         <div style={{ marginTop: 12 }}>
@@ -444,7 +459,8 @@ export default function SimulateurPaieComplet({
           {bulletin.redevance > 0 && (
             <div style={S.ligne}><span>− ORTB (redevance du mois)</span><span>−{f(bulletin.redevance)}</span></div>
           )}
-          <div style={S.ligneTotal}><span>= Net à payer</span><span>{f(bulletin.net)}</span></div>
+          {totalRetenues > 0 && <div style={S.ligne}><span>− Retenues sur net</span><span>−{f(totalRetenues)}</span></div>}
+          <div style={S.ligneTotal}><span>= Net estimé à payer</span><span>{f(bulletin.net - totalRetenues)}</span></div>
         </div>
 
         <div style={{ marginTop: 22 }}>
@@ -516,24 +532,26 @@ export default function SimulateurPaieComplet({
             <span>{bulletin.avertissement}</span>
           </div>
         )}
+        </>}
       </div>
 
       {/* ── APPLIQUER : un geste distinct ────────────────────────────── */}
-      <div style={S.carte}>
+      <div className="simulation-appliquer" style={S.carte}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <button
-            type="button" className="paie-btn" onClick={appliquer}
-            disabled={applicationEnCours}
+            type="button" className="paie-btn" onClick={() => setConfirmerApplication(true)}
+            disabled={applicationEnCours || bulletin.bloque}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
           >
             <ArrowRight size={15} />
-            {applicationEnCours ? 'Enregistrement…' : 'Appliquer ces règles à ma paie'}
+            {applicationEnCours ? 'Enregistrement…' : 'Appliquer ces règles aux prochaines paies'}
           </button>
           <span style={{ fontSize: 12, color: '#6b7488' }}>
-            Vaut pour les bulletins suivants. Aucun bulletin remis n’est recalculé.
+            Seule la base ITS peut modifier les bulletins suivants ; les autres choix sont tracés. Aucun bulletin remis n’est recalculé.
           </span>
         </div>
 
+        {confirmerApplication && <div className="sim-confirmation" role="alert"><p>Confirmer l’enregistrement ? Seul le choix de base ITS peut modifier les prochaines paies ; les autres variantes sont tracées mais ne modifient pas leur calcul. Aucun bulletin remis ne sera recalculé. Vérifiez les sources et les écarts ci-dessus.</p><button type="button" className="sim-action" onClick={appliquer} disabled={applicationEnCours}>Confirmer l’application</button> <button type="button" className="sim-action" onClick={() => setConfirmerApplication(false)}>Annuler</button></div>}
         {messageApplique && (
           <div
             style={{

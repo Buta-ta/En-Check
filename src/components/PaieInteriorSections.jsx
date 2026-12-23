@@ -11,7 +11,7 @@ const GUIDES = {
   contributions: ['Les cotisations, en clair', 'Distinguez les retenues salariales des charges payées par l’employeur.', 'Exemple : un taux de 5 % sur une base de 100 000 donne 5 000, hors plafond.'],
   taxes: ['Un barème facile à parcourir', 'Chaque ligne représente une plage de revenu et son taux. Ouvrez-la pour la modifier.', 'Exemple progressif : seule la part du revenu située dans une tranche reçoit son taux.'],
   rules: ['Du brut au revenu imposable', 'Retrouvez les abattements, les charges déductibles et la méthode d’imposition.', 'Exemple : un abattement réduit la base imposable ; il ne correspond pas à une prime versée.'],
-  simulation: ['Comprendre un résultat avant de l’appliquer', 'Essayez un salaire et les paramètres familiaux disponibles sans créer de bulletin.', 'Exemple : comparer deux salaires bruts avec la configuration enregistrée.'],
+  simulation: ['Comprendre un résultat avant de l’appliquer', 'Essayez un salaire et les paramètres familiaux disponibles sans créer de bulletin.', 'Exemple : comparer deux salaires bruts avec les variantes proposées pour la simulation.'],
 }
 export function PaieSectionIntro({ section }) {
   const guide = GUIDES[section]

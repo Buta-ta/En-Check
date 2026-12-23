@@ -3,3 +3,5 @@
 @keyframes pw-deposit{0%{transform:translateY(-18px);opacity:0}15%,30%{transform:translateY(0);opacity:1}65%,85%{transform:translateY(65px);opacity:1}100%{transform:translateY(65px);opacity:0}}
 @media(max-width:380px){.paie-page.pw-wallet-loading{padding:14px}.pw-wallet-animation{width:80px}}
 @media(prefers-reduced-motion:reduce){.pw-wallet-coin{animation:none;transform:none}}
+
+.pw-calcul-voile{position:fixed;inset:0;z-index:899;background:rgba(28,17,9,.45);cursor:wait}
