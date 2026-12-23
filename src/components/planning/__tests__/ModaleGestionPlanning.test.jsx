@@ -44,6 +44,32 @@ it('ouvre le planning habituel du collaborateur déjà transmis par la ligne', a
   expect(continuer).toHaveBeenCalledWith('collaborateur', { employeeId: 'emp-1' })
 })
 
+it('demande une date et transmet le parcours non récurrent pour le collaborateur déjà sélectionné', async () => {
+  await monter({
+    initialScope: 'date',
+    contexte: { employeeId: 'emp-1', employeeName: 'Ada Test', enterpriseId: 'ent-1' },
+  })
+
+  expect(option('date').getAttribute('aria-checked')).toBe('true')
+  expect(node.textContent).toContain('ne changera pas l’horaire habituel')
+  const champDate = node.querySelector('#gestion-planning-date')
+  expect(champDate.value).toBe('')
+  expect(boutonOuvrir().disabled).toBe(true)
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(champDate, '2099-01-05')
+    champDate.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(boutonOuvrir().disabled).toBe(false)
+  await act(async () => boutonOuvrir().click())
+  expect(continuer).toHaveBeenCalledWith('date', { employeeId: 'emp-1', date: '2099-01-05' })
+})
+
+it('respecte les portées limitées, notamment avant la création d’un collaborateur', async () => {
+  await monter({ scopesDisponibles: ['collaborateur'] })
+  expect(option('collaborateur')).not.toBeNull()
+  expect(option('date')).toBeNull()
+})
+
 it('masque les règles de planification tant que le rôle ne les autorise pas', async () => {
   await monter()
   expect(option('regles')).toBeNull()

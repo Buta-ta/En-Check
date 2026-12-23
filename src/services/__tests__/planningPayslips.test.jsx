@@ -10,7 +10,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: { from(table) {
   return { select(fields) { call.fields = fields; return this }, eq(k,v) { call[k] = v; return this }, not() { return this }, or() { return this }, lte(k,v) { call.lte = [k,v]; return this }, gte(k,v) { call.gte = [k,v]; return this }, order() { return this }, range(a,b) { call.range = [a,b]; return this }, abortSignal(signal) { call.signal = signal; return Promise.resolve(mock.pages.shift() || { data: [] }) } }
 } } }))
 import usePlanningPayslips, { indexPublishedPayslips, payslipsForDay } from '../../hooks/usePlanningPayslips'
-import PlanningPayslipBadge from '../../components/PlanningPayslipBadge'
+import PlanningPayslipBadge, { PlanningPayslipIcon } from '../../components/PlanningPayslipBadge'
 import useEmployeePayslipIndicators from '../../hooks/useEmployeePayslipIndicators'
 import RaccourcisPages from '../../components/RaccourcisPages'
 const employee = { id: 'e', enterprise_id: 'a', first_name: 'Awa', last_name: 'Test' }
@@ -63,16 +63,32 @@ it('le badge ne se montre pas pour un calcul seul et explique publication versus
   await render(<PlanningPayslipBadge entries={[{employee,slips:[slip({})]}]}/>); expect(host.querySelector('summary').getAttribute('aria-label')).toBe('Fiche de paie envoyée')
   expect(host.textContent).toContain('01/10/2026'); expect(host.textContent).toContain('ni le paiement'); expect(host.querySelector('svg').getAttribute('aria-hidden')).toBe('true')
 })
+it('réutilise exactement le billet animé du calendrier dans la mention du planning', async () => {
+  await render(<div>
+    <PlanningPayslipIcon className="sk-payslip-status-icon" width={19} height={13} />
+    <PlanningPayslipBadge entries={[{employee,slips:[slip({})]}]} />
+  </div>)
+  const [mention, calendrier] = host.querySelectorAll('svg')
+  expect(mention.innerHTML).toBe(calendrier.innerHTML)
+  expect(mention.getAttribute('viewBox')).toBe(calendrier.getAttribute('viewBox'))
+  expect(calendrier.getAttribute('width')).toBe('25')
+  expect(calendrier.getAttribute('height')).toBe('19')
+})
 it('retire le raccourci de la coque paie, mais garde Planning et les autres pages', async () => {
   await render(<MemoryRouter initialEntries={['/paie']}><RaccourcisPages excludePaths={['/paie']}/></MemoryRouter>)
   expect(host.querySelector('a[href^="/paie"]')).toBeNull(); expect(host.querySelector('a[href="/planning"]')).not.toBeNull(); expect(host.querySelectorAll('a')).toHaveLength(5)
 })
-it('câblage : accueil paie depuis Planning et billet dans les trois vues', () => {
+it('câblage : retire le bouton Fiches de paie du Planning et garde les billets dans les trois vues', () => {
   const source=readFileSync('src/pages/Planning.jsx','utf8')
-  // Le 22/11, la bande de raccourcis est sortie du bandeau : le voyage se fait
-  // sur un seul bouton, « Fiches de paie », et il reste nu — pas d'onglet imposé.
-  expect(source).toContain('navigate("/paie")'); expect(source).toContain('<FileText size={14} />')
-  expect(source).not.toContain('path: "/paie?onglet=fiches"')
+  // L'accès à la paie reste dans la navigation globale ; le bandeau Planning
+  // garde la place pour publier et gérer le planning, sans raccourci redondant.
+  expect(source).not.toContain('navigate("/paie")')
+  expect(source).not.toContain('<FileText size={14} />')
+  expect(source).not.toContain('Fiches de paie')
+  expect(source).toContain('className="sk-payslip-status sk-payslip-status--planning"')
+  expect(source).toContain('PlanningPayslipIcon className="sk-payslip-status-icon"')
+  expect(source).toContain('Pas une preuve de paiement.')
+  expect(source).toContain('Actualiser les fiches')
   expect(source.match(/<PlanningPayslipBadge entries=/g)).toHaveLength(3)
   //  Le 27/11, la bande de raccourcis a quitté la page Paie elle aussi : plus
   //  besoin d'en exclure l'adresse, la page ne les monte plus du tout.

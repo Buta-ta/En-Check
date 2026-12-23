@@ -665,7 +665,7 @@ it('masque le réglage au responsable dans le bandeau et le hub sans appeler la 
     return { data: null, error: { code: 'PGRST202' } }
   })
   await monterPlanning()
-  expect(node.querySelector('[aria-label="Réglages du planning"]')).toBeNull()
+  expect(node.querySelector('.sk-planning-reglages')).toBeNull()
   await act(async () => node.querySelector('[aria-label="Gérer le planning"]').click())
   expect(modaleGestion().querySelector('[data-scope="regles"]')).toBeNull()
   expect(supabase.rpc.mock.calls.some(([nom]) => nom.startsWith('encheck_planning_regles_v1_'))).toBe(false)
@@ -681,8 +681,9 @@ it('ouvre les règles directement depuis le bandeau et lit la configuration de l
     return { data: null, error: { code: 'PGRST202' } }
   })
   await monterPlanning()
-  const bouton = node.querySelector('[aria-label="Réglages du planning"]')
+  const bouton = node.querySelector('.sk-planning-reglages')
   expect(bouton).not.toBeNull()
+  expect(bouton.textContent).toContain('Règles de modification')
   await act(async () => bouton.click())
   await vider()
   expect(modaleGestion()).toBeNull()

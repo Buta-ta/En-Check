@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], filters: [], errors: [], successes: [], writeResult: true, legalWriteResult: true, emp: null, docs: [], folders: [], docError: false, teams: [], teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [] }))
+const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], filters: [], selects: [], errors: [], successes: [], writeResult: true, legalWriteResult: true, emp: null, referenceRead: null, employeeReadError: null, enterpriseReadError: null, enterpriseRead: null, protectionError: null, docs: [], folders: [], docError: false, teams: [], teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [] }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(msg => m.successes.push(msg)), error: vi.fn(msg => m.errors.push(msg)) } }))
 vi.mock('../../lib/supabase', () => ({ supabase: {
@@ -13,14 +13,41 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     if (name === 'encheck_fiche_horaire_lire') return Promise.resolve({ data: m.horaire, error: m.horaireError })
     if (name === 'encheck_fiche_planning_catalogue') return Promise.resolve({ data: m.catalogError ? null : { models: m.horaire?.models || [], assignment: null, can_create: true, can_update: true }, error: m.catalogError })
     if (name === 'encheck_hr_vault_actor') return Promise.resolve({ data: 'admin-1', error: null })
+    if (name === 'encheck_planning_protections_lire') return Promise.resolve({ data: m.protectionError ? null : {
+      complet: true, verrous_periode_supportes: true, entreprise_id: args.p_enterprise,
+      employee_id: args.p_employee, du: args.p_du, au: args.p_au,
+      jours: [{ date: args.p_du, etat: 'libre', niveau: 'bleu', verrous_periode: [], peut_verrouiller: true, peut_deverrouiller: true, instantane: null }],
+    }, error: m.protectionError })
+    if (name === 'encheck_horaire_exception_datee_lire') return Promise.resolve({ data: {
+      complet: true, du: args.p_du, au: args.p_au, nombre_exceptions: 0,
+      jours: [{ date: args.p_du, statut: 'absent', revision: 0 }],
+    }, error: null })
+    if (name === 'encheck_planning_exception_historique_lire') return Promise.resolve({ data: {
+      complet: true, du: args.p_du, au: args.p_au, historique: [],
+    }, error: null })
+    if (name === 'encheck_planning_exceptions_datees_v1_preparer') return Promise.resolve({ data: {
+      protection_active: true, complet: true, entreprise_id: args.p_enterprise, employee_id: args.p_employee,
+      aujourdhui: m.dateActuelle, delai_jours: '7',
+      jours: [{ date: args.p_dates[0], autorise: true, motif_requis: false, bulletin_protege: false, raison: null }],
+    }, error: null })
+    if (name === 'encheck_planning_exceptions_datees_v1_enregistrer') return Promise.resolve({ data: {
+      enregistre: true, jours: args.p_jours.map(jour => ({ date: jour.date, revision: jour.revision_attendue + 1 })),
+    }, error: null })
     return Promise.resolve({ data: null, error: null })
   }),
-  from: () => {
+  from: table => {
     let updated = false
     let legal = false
-    const q = { select: () => q, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
-      maybeSingle: () => Promise.resolve({ data: updated ? ((legal ? m.legalWriteResult : m.writeResult) ? { id: 'p1' } : null) : m.emp, error: null }),
-      then: resolve => Promise.resolve({ data: [], error: null }).then(resolve) }
+    let selection = ''
+    const q = { select: value => { selection = value || ''; m.selects.push(selection); return q }, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
+      maybeSingle: () => Promise.resolve({
+        data: updated
+          ? ((legal ? m.legalWriteResult : m.writeResult) ? { id: 'p1' } : null)
+          : table === 'enterprises' ? m.enterpriseRead
+            : selection === 'id, hire_date, date_depart_effectif, cnps_number' ? (m.referenceRead || m.emp) : m.emp,
+        error: updated ? null : table === 'enterprises' ? m.enterpriseReadError : m.employeeReadError,
+      }),
+      then: resolve => Promise.resolve({ data: table === 'enterprises' && m.enterpriseRead ? [m.enterpriseRead] : [], error: null }).then(resolve) }
     return q
   },
 } }))
@@ -40,10 +67,16 @@ import { getEmployeeTeams, getTeams, addTeamMembers } from '../../services/teamS
 import toast from 'react-hot-toast'
 
 let node, root
-const enterprise = { id: 'e1', name: 'Entreprise', country_code: 'BJ' }
+const enterprise = { id: 'e1', name: 'Entreprise', country_code: 'BJ', timezone: 'Africa/Porto-Novo' }
 const employee = { id: 'p1', enterprise_id: 'e1', first_name: 'Awa', last_name: 'TEST', gender: 'F', matricule: 'E001', contract_type: 'CDI', hire_date: '2020-01-01', date_depart_effectif: null, cnps_number: null, enterprises: enterprise }
+const dateBureau = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Porto-Novo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+  const valeurs = Object.fromEntries(parts.map(part => [part.type, part.value]))
+  return `${valeurs.year}-${valeurs.month}-${valeurs.day}`
+}
 const button = (text) => [...node.querySelectorAll('button')].find(x => x.textContent.includes(text))
 const click = async text => { const el = button(text); expect(el).toBeTruthy(); await act(async () => el.click()) }
+const ouvrirPlanning = async () => { await click('Gérer le planning'); expect(node.querySelector('.sk-gestion-planning-feuille')).toBeTruthy(); await click('Ouvrir') }
 function change(el, value) {
   const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
@@ -51,10 +84,10 @@ function change(el, value) {
 }
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  m.emp = employee; m.calls = []; m.updates = []; m.inserted = []; m.filters = []; m.errors = []; m.successes = []; m.writeResult = true; m.legalWriteResult = true; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
+  m.emp = employee; m.referenceRead = null; m.employeeReadError = null; m.enterpriseReadError = null; m.enterpriseRead = enterprise; m.protectionError = null; m.dateActuelle = dateBureau(); m.calls = []; m.updates = []; m.inserted = []; m.filters = []; m.selects = []; m.errors = []; m.successes = []; m.writeResult = true; m.legalWriteResult = true; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
   node = document.createElement('div'); document.body.append(node); root = createRoot(node)
 })
-afterEach(async () => { await act(async () => root.unmount()); node.remove(); localStorage.removeItem('admin'); vi.unstubAllGlobals() })
+afterEach(async () => { await act(async () => root.unmount()); node.remove(); localStorage.removeItem('admin'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 async function render() { await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />)) }
 
 describe('fiche salarié : données RH confidentielles', () => {
@@ -112,17 +145,73 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect(node.querySelector('.fiche-v2-planning-info').textContent).toContain('Horaire habituel indisponible')
     expect(node.querySelector('.fiche-v2-planning-info').textContent).not.toContain('Aucun horaire')
   })
-  it('ne présente pas un horaire supposé et ouvre le planning sans fermer la fiche', async () => {
+  it('ne présente pas un horaire supposé, limite le hub au collaborateur et ouvre son planning sans fermer la fiche', async () => {
     const onClose = vi.fn()
     await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} onSaved={vi.fn()} />))
     await click('Poste & Contrat')
     const bloc = node.querySelector('.fiche-v2-planning-info')
     expect(bloc.textContent).toContain('Aucun horaire habituel confirmé')
-    await click('Consulter le planning')
+    await click('Gérer le planning')
+    const hub = node.querySelector('.sk-gestion-planning-feuille')
+    expect(hub).toBeTruthy()
+    expect(hub.querySelectorAll('[data-scope]')).toHaveLength(2)
+    expect(hub.querySelector('[data-scope="collaborateur"]').getAttribute('aria-checked')).toBe('true')
+    expect(hub.querySelector('[data-scope="date"]')).toBeTruthy()
+    expect(hub.textContent).toContain('Collaborateur déjà sélectionné : Awa TEST')
+    await act(async () => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(node.querySelector('.sk-gestion-planning-feuille')).toBeNull()
+    expect(node.querySelector('.fiche-v2-modal')).toBeTruthy()
+    await ouvrirPlanning()
     expect(node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')).toBeTruthy()
     expect(node.querySelector('#fiche-mode-horaire').value).toBe('')
     expect(bloc.textContent).toContain('horaire habituel')
     expect(onClose).not.toHaveBeenCalled()
+  })
+  it('crée depuis la fiche une exception sur une date sans toucher à l’horaire récurrent', async () => {
+    const onClose = vi.fn()
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} onSaved={vi.fn()} />))
+    await click('Poste & Contrat')
+    await click('Gérer le planning')
+    await act(async () => node.querySelector('[data-scope="date"]').click())
+    const date = node.querySelector('#gestion-planning-date')
+    expect(date).toBeTruthy()
+    expect(button('Ouvrir').disabled).toBe(true)
+    await act(async () => change(date, m.dateActuelle))
+    expect(button('Ouvrir').disabled).toBe(false)
+    await click('Ouvrir')
+
+    await act(async () => { for (let index = 0; index < 20; index += 1) await Promise.resolve() })
+    expect(node.querySelector('#exception-etat')).toBeTruthy()
+    expect(node.querySelector('.sk-date-portee-option.is-active').textContent).toContain('Cette date uniquement')
+    expect(node.querySelector('#exception-etat').disabled).toBe(false)
+    await act(async () => change(node.querySelector('#exception-etat'), 'travail'))
+    const heures = node.querySelectorAll('.sk-modal-box input[type="time"]')
+    await act(async () => { change(heures[0], '09:00'); change(heures[1], '17:00') })
+    await click('Enregistrer cette date')
+
+    const ecriture = m.calls.find(call => call.name === 'encheck_planning_exceptions_datees_v1_enregistrer')
+    expect(ecriture.args).toMatchObject({
+      p_enterprise: 'e1', p_employee: 'p1', p_jours: [{ date: m.dateActuelle, revision_attendue: 0, etat: 'travail', horaire: { debut: '09:00', fin: '17:00', pause: false } }],
+      p_motif: null, p_confirmation: false,
+    })
+    expect(m.calls.some(call => call.name === 'encheck_fiche_planning_affecter')).toBe(false)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(node.querySelector('.fiche-v2-modal')).toBeTruthy()
+  })
+  it('bloque une exception datée quand la lecture des protections de paie échoue', async () => {
+    m.protectionError = { code: 'XX000', message: 'Lecture des protections indisponible' }
+    await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    await click('Poste & Contrat')
+    await click('Gérer le planning')
+    await act(async () => node.querySelector('[data-scope="date"]').click())
+    await act(async () => change(node.querySelector('#gestion-planning-date'), m.dateActuelle))
+    await click('Ouvrir')
+    await act(async () => { for (let index = 0; index < 20; index += 1) await Promise.resolve() })
+
+    expect(node.textContent).toContain('Protection indisponible')
+    expect(node.textContent).toContain('Les modifications restent bloquées')
+    expect(button('Enregistrer cette date').disabled).toBe(true)
+    expect(m.calls.some(call => call.name === 'encheck_planning_exceptions_datees_v1_enregistrer')).toBe(false)
   })
   it('garde la saisie et recharge les résumés après fermeture des fenêtres', async () => {
     const onClose = vi.fn()
@@ -154,7 +243,7 @@ describe('fiche salarié : données RH confidentielles', () => {
   })
   it('respecte un refus serveur de lecture du planning dans la fenêtre', async () => {
     m.horaireError = new Error('refus'); m.catalogError = new Error('refus'); m.horaire = null
-    await render(); await click('Poste & Contrat'); await click('Consulter le planning')
+    await render(); await click('Poste & Contrat'); await ouvrirPlanning()
     const fenetre = node.querySelector('[aria-label="Planning de la personne"]')
     expect(fenetre.textContent).toContain('Planning indisponible avec ce compte')
     expect(fenetre.textContent).not.toContain('Aucun modèle visible')
@@ -169,7 +258,10 @@ describe('fiche salarié : données RH confidentielles', () => {
     await click('Poste & Contrat')
     const bloc = node.querySelector('.fiche-v2-planning-info')
     expect(bloc.textContent).toContain('Définissez les horaires maintenant')
-    await click('Consulter le planning')
+    await click('Gérer le planning')
+    expect(node.querySelector('#gestion-planning-employe')).toBeNull()
+    expect(button('Ouvrir').disabled).toBe(false)
+    await click('Ouvrir')
     await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'personnel'))
     const inputs = node.querySelectorAll('[aria-label="Ajuster le planning du collaborateur"] input[type="time"]')
     await act(async () => { change(inputs[0], '09:00'); change(inputs[1], '17:00') })
@@ -178,7 +270,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     await act(async () => [...modal.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer')).click())
     expect(node.textContent).toContain('Choix d’horaires prêt à être enregistré avec la fiche')
     expect(m.calls.some(c => c.name === 'encheck_fiche_planning_affecter')).toBe(false)
-    await click('Consulter le planning')
+    await ouvrirPlanning()
     expect(node.querySelector('#fiche-mode-horaire').value).toBe('personnel')
     expect(node.querySelector('[aria-label="Ajuster le planning du collaborateur"] input[type="time"]').value).toBe('09:00')
   })
@@ -186,7 +278,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     m.horaire.models = [{ id: 'm1', enterprise_id: 'e1', name: 'Matin', start_time: '08:00', end_time: '16:00', is_active: true }]
     const onClose = vi.fn()
     await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={onClose} />))
-    await click('Poste & Contrat'); await click('Consulter le planning')
+    await click('Poste & Contrat'); await ouvrirPlanning()
     await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'modele'))
     const modal = node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')
     const choix = [...modal.querySelectorAll('select')].find(el => [...el.options].some(o => o.value === 'm1'))
@@ -208,7 +300,7 @@ describe('fiche salarié : données RH confidentielles', () => {
     await act(async () => change(genre, 'F'))
     await click('Poste & Contrat')
     await act(async () => change(node.querySelector('#contrat-type-poste'), 'CDI'))
-    await click('Consulter le planning')
+    await ouvrirPlanning()
     await act(async () => change(node.querySelector('#fiche-mode-horaire'), 'modele'))
     let modal = node.querySelector('[aria-label="Ajuster le planning du collaborateur"]')
     await act(async () => change([...modal.querySelectorAll('select')].find(el => [...el.options].some(o => o.value === 'm1')), 'm1'))
@@ -248,7 +340,7 @@ describe('fiche salarié : données RH confidentielles', () => {
   })
   it('ne permet pas de modifier le planning depuis une fiche en lecture seule', async () => {
     await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} canEdit={false} onClose={vi.fn()} />))
-    await click('Poste & Contrat'); await click('Consulter le planning')
+    await click('Poste & Contrat'); await ouvrirPlanning()
     expect(node.querySelector('[aria-label="Planning de la personne"]').textContent).toContain('Vous ne disposez pas du droit')
     expect(node.querySelector('#fiche-mode-horaire')).toBeNull()
     expect(m.calls.some(c => c.name === 'encheck_fiche_planning_affecter')).toBe(false)
@@ -414,6 +506,50 @@ describe('fiche salarié : départ effectif Bénin', () => {
     expect(m.updates).toHaveLength(1)
     expect(m.updates[0]).toHaveProperty('lieu_travail')
   })
+  it('attend la lecture Supabase du pays avant d’activer la sauvegarde d’une fiche existante', async () => {
+    const personneSansRelation = { ...employee }
+    delete personneSansRelation.enterprises
+    m.emp = { ...employee }
+    delete m.emp.hire_date
+    delete m.emp.date_depart_effectif
+    delete m.emp.cnps_number
+    m.enterpriseRead = null
+    m.referenceRead = { id: 'p1', hire_date: '2020-01-01', date_depart_effectif: null, cnps_number: 'CNSS-TEST' }
+
+    await act(async () => root.render(<FicheEmployeModal employee={personneSansRelation} entreprises={[]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    expect(button('Enregistrer').disabled).toBe(true)
+    expect(node.querySelector('.fiche-v2-read-warning').textContent).toContain('pays de l’entreprise')
+
+    m.enterpriseRead = enterprise
+    await click('Réessayer la lecture')
+    await act(async () => { for (let index = 0; index < 20; index += 1) await Promise.resolve() })
+    expect(m.selects).toContain('id, hire_date, date_depart_effectif, cnps_number')
+    expect(button('Enregistrer').disabled).toBe(false)
+    await click('Enregistrer')
+    expect(m.updates).toHaveLength(1)
+    expect(m.updates[0]).toMatchObject({ hire_date: '2020-01-01', cnps_number: 'CNSS-TEST' })
+  })
+  it.each(['admin', 'super_admin'])('relit explicitement dates et CNSS avant l’enregistrement pour %s', async role => {
+    localStorage.setItem('admin', JSON.stringify({ role }))
+    m.emp = { ...employee }
+    delete m.emp.hire_date
+    delete m.emp.date_depart_effectif
+    delete m.emp.cnps_number
+    m.referenceRead = { id: 'p1', hire_date: '2020-01-01', date_depart_effectif: null, cnps_number: 'CNSS-TEST' }
+
+    await render()
+    expect(m.selects).toContain('id, hire_date, date_depart_effectif, cnps_number')
+    await click('Légal BJ — Emploi')
+    expect(node.querySelector('#bj-date-depart-effectif').value).toBe('')
+    await act(async () => change(node.querySelector('#bj-date-depart-effectif'), '2026-10-15'))
+    await click('Enregistrer')
+
+    expect(m.updates).toHaveLength(1)
+    expect(m.updates[0]).toMatchObject({ hire_date: '2020-01-01', date_depart_effectif: '2026-10-15', cnps_number: 'CNSS-TEST' })
+    expect(m.filters).toContainEqual(['hire_date', '2020-01-01'])
+    expect(m.filters).toContainEqual(['date_depart_effectif', null])
+    expect(m.filters).toContainEqual(['cnps_number', 'CNSS-TEST'])
+  })
   it('refuse une fiche modifiée entre la lecture et l’enregistrement', async () => {
     m.writeResult = false
     await render(); await click('Légal BJ — Emploi')
@@ -434,16 +570,46 @@ describe('fiche salarié : départ effectif Bénin', () => {
     expect(fermer).not.toHaveBeenCalled()
     expect(actualiser).not.toHaveBeenCalled()
   })
-  it('ne sauve pas une fiche Bénin si la colonne de départ n’a pas pu être lue', async () => {
+  it('bloque une sauvegarde si la lecture ciblée des dates n’a pas renvoyé la colonne de départ', async () => {
     m.emp = { ...employee }; delete m.emp.date_depart_effectif
-    await render(); await click('Enregistrer')
+    m.referenceRead = { id: 'p1', hire_date: employee.hire_date, cnps_number: employee.cnps_number }
+    await render()
+    expect(node.querySelector('.fiche-v2-read-warning')).toBeTruthy()
+    expect(button('Enregistrer').disabled).toBe(true)
     expect(m.updates).toHaveLength(0)
   })
-  it('refuse une fiche si le numéro CNSS initial n’a pas été lu', async () => {
+  it('bloque une fiche si le numéro CNSS initial n’a été renvoyé par aucune lecture', async () => {
     m.emp = { ...employee }; delete m.emp.cnps_number
-    await render(); await click('Enregistrer')
+    m.referenceRead = { id: 'p1', hire_date: employee.hire_date, date_depart_effectif: null }
+    await render()
+    expect(node.querySelector('.fiche-v2-read-warning')).toBeTruthy()
+    expect(button('Enregistrer').disabled).toBe(true)
     expect(m.updates).toHaveLength(0)
-    expect(m.errors.join()).toMatch(/numéro CNSS/)
+  })
+  it('journalise la réponse de lecture Supabase sans qualifier à tort sa cause', async () => {
+    const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => {})
+    m.employeeReadError = { code: 'XX000', message: 'Erreur de requête simulée' }
+    await render()
+
+    expect(diagnostic).toHaveBeenCalledWith('[fiche] Lecture complète du dossier employé impossible', expect.objectContaining({
+      employeeId: 'p1', code: 'XX000', message: 'Erreur de requête simulée',
+    }))
+    expect(node.querySelector('.fiche-v2-read-warning').textContent).toContain('lecture Supabase')
+    expect(button('Enregistrer').disabled).toBe(true)
+    expect(m.updates).toHaveLength(0)
+  })
+  it('propose une nouvelle lecture de la fiche après une réponse Supabase vide', async () => {
+    m.emp = null
+    await render()
+    expect(node.querySelector('.fiche-v2-read-warning').textContent).toContain('Réessayer la lecture')
+    expect(button('Enregistrer').disabled).toBe(true)
+
+    m.emp = employee
+    await click('Réessayer la lecture')
+    expect(node.querySelector('.fiche-v2-read-warning')).toBeNull()
+    expect(button('Enregistrer').disabled).toBe(false)
+    await click('Enregistrer')
+    expect(m.updates).toHaveLength(1)
   })
   it('compare le numéro CNSS existant avant toute mise à jour béninoise', async () => {
     m.emp = { ...employee, cnps_number: 'OLD' }

@@ -16,6 +16,9 @@ import { useState, useEffect, useMemo, useReducer, useCallback, useRef } from 'r
 import { supabase } from '../lib/supabase'
 import CurrencyService from '../services/currencyService'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import SidebarUnique from '../components/SidebarUnique'
+import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { estSessionOuverteARegulariser } from '../utils/staleOpenAttendance'
 import PageHeader from '../components/PageHeader'
 import {
   Footprints, Calendar, Building2, Download, Users, Clock,
@@ -690,6 +693,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   const [admin, setAdmin] = useState(null)
   const [afficherImport, setAfficherImport] = useState(false)   //
   const [inspectedPointage, setInspectedPointage] = useState(null)
+  const [selectedHeroEmployeeId, setSelectedHeroEmployeeId] = useState(null)
   const [estimationModalTarget, setEstimationModalTarget] = useState(null)
   const [ficheEmployeeTarget, setFicheEmployeeTarget] = useState(null)
   const [minLoadingDone, setMinLoadingDone] = useState(false)
@@ -709,6 +713,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
 
   // Filtres persistés dans l'URL
   const selectedDate = searchParams.get('date') || jourLocal(new Date()) || new Date().toISOString().split('T')[0]
+  const selectedDateIsToday = selectedDate === (jourLocal(new Date()) || new Date().toISOString().split('T')[0])
   const dateDebutProtections = decalageDateIso(selectedDate, -1)
   const dateFinProtections = decalageDateIso(selectedDate, 1)
   const personnesProtections = useMemo(() => state.pointages.map(pointage => pointage.employee).filter(personne => personne?.id && personne?.enterprise_id), [state.pointages])
@@ -733,6 +738,44 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     })
   }, [protectionsPlanningPaie, dateDebutProtections, selectedDate, dateFinProtections])
   const selectedEntrepriseId = searchParams.get('entreprise') || 'all'
+  const entreprisesSidebar = useMemo(() => {
+    const candidates = [
+      ...state.entreprises,
+      ...(Array.isArray(admin?.entreprises) ? admin.entreprises : []),
+      ...(admin?.selectedEnterprise ? [admin.selectedEnterprise] : []),
+    ].filter(entreprise => entreprise?.id)
+    return [...new Map(candidates.map(entreprise => [entreprise.id, entreprise])).values()]
+  }, [admin?.entreprises, admin?.selectedEnterprise, state.entreprises])
+  const entrepriseModulesId = admin?.role === 'super_admin'
+    ? selectedEntrepriseId
+    : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+  const entrepriseActivePointages = entrepriseModulesId && entrepriseModulesId !== 'all'
+    ? entreprisesSidebar.find(entreprise => entreprise.id === entrepriseModulesId) || null
+    : null
+  const moduleActifPourSidebar = champ => admin?.role === 'super_admin' || Boolean(entrepriseActivePointages?.[champ])
+  const modulesAnalysePointages = {
+    codePinPoste: moduleActifPourSidebar('module_poste_pointage'),
+    qr: moduleActifPourSidebar('module_qr_scanner'),
+    gps: admin?.role === 'super_admin' || Boolean(entrepriseActivePointages?.module_geolocalisation || entrepriseActivePointages?.module_carte_temps_reel),
+    face: moduleActifPourSidebar('module_reconnaissance_faciale'),
+    photo: moduleActifPourSidebar('module_photo_pointage'),
+    pauses: true,
+    isSuperAdmin: admin?.role === 'super_admin',
+  }
+  const sectionsNavigationPointages = sectionsNavAdmin({ admin, moduleActif: moduleActifPourSidebar })
+  const selectionnerEntrepriseSidebar = entreprise => {
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous)
+      if (entreprise?.id) next.set('entreprise', entreprise.id)
+      else next.delete('entreprise')
+      return next
+    })
+  }
+  const deconnecterDepuisSidebar = () => {
+    localStorage.removeItem('admin')
+    localStorage.removeItem('last_enterprise_id')
+    navigate('/login')
+  }
   const cleLectureTransition = JSON.stringify([admin?.id, admin?.role, admin?.selectedEnterprise?.id, admin?.enterprise_id, selectedEntrepriseId, selectedDate])
   const cleLectureActuelle = useRef(null)
   cleLectureActuelle.current = cleLectureTransition
@@ -908,9 +951,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     if (!adminData) { navigate('/login'); return }
     const parsed = JSON.parse(adminData)
     setAdmin(parsed)
-    if (parsed.role === 'super_admin') {
-      loadEntreprises(parsed)
-    } else {
+    loadEntreprises(parsed)
+    if (parsed.role !== 'super_admin') {
       const activeId = parsed.selectedEnterprise?.id || parsed.enterprise_id
       if (!searchParams.get('entreprise')) {
         updateFilter('entreprise', activeId)
@@ -1073,7 +1115,16 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       const { data } = await supabase
         .from('enterprises').select('*').eq('is_active', true).order('name')
       dispatch({ type: 'SET_ENTREPRISES', payload: data || [] })
+      return
     }
+
+    const enterpriseId = adminData.selectedEnterprise?.id || adminData.enterprise_id
+    if (!enterpriseId) {
+      dispatch({ type: 'SET_ENTREPRISES', payload: adminData.selectedEnterprise ? [adminData.selectedEnterprise] : [] })
+      return
+    }
+    const { data } = await supabase.from('enterprises').select('*').eq('id', enterpriseId).maybeSingle()
+    dispatch({ type: 'SET_ENTREPRISES', payload: data ? [data] : (adminData.selectedEnterprise ? [adminData.selectedEnterprise] : []) })
   }
 
   const loadPointages = async () => {
@@ -1561,10 +1612,17 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         const hourlyRate = payrollSettingsReadable && salaryBase > 0 && hourlyDivisor > 0 && currency
           ? salaryBase / hourlyDivisor
           : null
+        const estimateUnavailableReason = !payrollSettingsReadable
+          ? 'Paramètres de paie indisponibles'
+          : !(salaryBase > 0)
+            ? 'Salaire de base manquant'
+            : !currency
+              ? 'Devise non définie'
+              : null
 
         return {
           employee, firstIn, lastOut, openSessionIn, totalSecondes, status, pauseDeduitesSecondes,
-          hourlyRate, currency,
+          hourlyRate, currency, estimateUnavailableReason,
           pausesSupprimees: pausesSupprimeesByEmployee[employee.id] || [],
           totalSecondesPresumes, nuitRattachee, estimationEcartee, sortiesNonRetenues,
           absenceReason, attendances: empAttendances, hasPhoto,
@@ -1653,6 +1711,12 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         result = result.filter(p => (p.pauses || []).some(pa => pa.ouverte))
       } else if (filterStatus === 'sortie_presumee') {
         result = result.filter(p => Boolean(p.lastOut && estEstimationAStatuer(p.lastOut)))
+      } else if (filterStatus === 'sortie_manquante') {
+        result = result.filter(p => estSessionOuverteARegulariser(p, { jourCourant: selectedDateIsToday }))
+      } else if (filterStatus === 'a_verifier') {
+        result = result.filter(p => p.status === 'conflit_absence_pointage'
+          || estSessionOuverteARegulariser(p, { jourCourant: selectedDateIsToday })
+          || Boolean(p.lastOut && estEstimationAStatuer(p.lastOut)))
       } else {
         result = result.filter(p => p.status === filterStatus)
       }
@@ -1703,7 +1767,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       protection: protectionPourDatePointage(p.employee.id),
       protectionEcritureBloquee: correctionPointageBloquee(p.employee.id),
     }))
-  }, [state.pointages, searchQuery, filterStatus, filterPhotos, filterGPS, filterMethode, sortBy, payslipIndicators.entriesFor, protectionPourDatePointage, correctionPointageBloquee])
+  }, [state.pointages, searchQuery, filterStatus, filterPhotos, filterGPS, filterMethode, sortBy, selectedDateIsToday, payslipIndicators.entriesFor, protectionPourDatePointage, correctionPointageBloquee])
 
   // Groupement par statut
   const groupedPointages = useMemo(() => {
@@ -1725,9 +1789,35 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   // Anomalies
   const anomalies = useMemo(() => detectAnomalies(state.pointages), [state.pointages])
   const livePointage = useMemo(() => state.pointages
-    .filter(pointage => pointage.status === 'present' && pointage.firstIn && !pointage.lastOut)
-    .sort((a, b) => new Date(b.firstIn?.check_time || 0).getTime() - new Date(a.firstIn?.check_time || 0).getTime())[0] || null,
-  [state.pointages])
+    .filter(pointage => {
+      const session = pointage.openSessionIn
+      if (!selectedDateIsToday || pointage.status !== 'present' || pointage.lastOut || !session) return false
+      const startMs = new Date(session.check_time).getTime()
+      const ageSeconds = (Date.now() - startMs) / 1000
+      // Une session ouverte depuis plus de 18 h est une anomalie à régulariser,
+      // pas un chronomètre qu'on doit laisser courir dans le bandeau.
+      return Number.isFinite(startMs) && ageSeconds >= 0 && ageSeconds <= 18 * 3600
+    })
+    .sort((a, b) => new Date(b.openSessionIn?.check_time || b.firstIn?.check_time || 0).getTime() - new Date(a.openSessionIn?.check_time || a.firstIn?.check_time || 0).getTime())[0] || null,
+  [selectedDateIsToday, state.pointages])
+  const selectedPointage = useMemo(() => selectedHeroEmployeeId
+    ? state.pointages.find(pointage => pointage.employee?.id === selectedHeroEmployeeId) || inspectedPointage
+    : null,
+  [inspectedPointage, selectedHeroEmployeeId, state.pointages])
+  const handleSelectPointage = useCallback(pointage => {
+    if (!pointage?.employee?.id) return
+    setSelectedHeroEmployeeId(pointage.employee.id)
+    setInspectedPointage(pointage)
+  }, [])
+  const mostRecentPointage = useMemo(() => {
+    const timestampFor = pointage => (pointage.attendances || [])
+      .reduce((latest, attendance) => Math.max(latest, new Date(attendance.check_time || 0).getTime()), 0)
+    return state.pointages
+      .filter(pointage => (pointage.attendances || []).length > 0 || pointage.firstIn || pointage.lastOut)
+      .sort((a, b) => timestampFor(b) - timestampFor(a))[0] || null
+  }, [state.pointages])
+  const pointageForHero = selectedPointage || livePointage || mostRecentPointage
+  const pointageHeroMode = selectedPointage ? 'selected' : livePointage ? 'live' : 'recent'
 
   // Stats
   const stats = useMemo(
@@ -2077,7 +2167,19 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     <>
       <style>{componentCSS}</style>
 
-      <div className="pointages-afrotech-shell" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
+      <div className="pointages-afrotech-shell empv2-layout" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
+        <SidebarUnique
+          admin={admin}
+          sections={sectionsNavigationPointages}
+          nomAdmin={admin?.name || admin?.email || 'Administrateur'}
+          initialeAdmin={(admin?.name || admin?.email || 'A').charAt(0).toUpperCase()}
+          darkMode={darkMode}
+          surTheme={toggleTheme}
+          surDeconnexion={deconnecterDepuisSidebar}
+          entreprises={entreprisesSidebar}
+          entrepriseActive={entrepriseActivePointages}
+          surEntreprise={selectionnerEntrepriseSidebar}
+        />
         {/* Offline banner */}
         {!state.isOnline && (
           <div style={styles.offlineBanner} role="alert">
@@ -2089,7 +2191,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         <main style={styles.main}>
           {semaineVersionneeInterne && <p role="status">Recette interne en lecture seule : les calculs incomplets sont refusés et aucun export n’est disponible.</p>}
           <PointagesCulturalHero
-            voyant={{ ...voyantPointages, onConsulter: (cible) => {
+            voyant={{ ...voyantPointages, surface: '.pointages-binder', onConsulter: (cible) => {
               if (cible.path.split(/[?#]/)[0] !== '/pointages') { navigate(cible.path); return }
               setSearchParams(prev => {
                 const next = new URLSearchParams(prev)
@@ -2101,8 +2203,11 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               rejoindreListeMessager('[aria-label="Alertes du jour"], [data-pointages-liste]')
             } }}
             formattedDate={formatDate(selectedDate)}
-            companyName={livePointage?.employee?.enterprises?.name || admin?.selectedEnterprise?.name || (selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : '')}
-            livePointage={livePointage}
+            companyName={pointageForHero?.employee?.enterprises?.name || admin?.selectedEnterprise?.name || (selectedEntrepriseId !== 'all' ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name : '')}
+            displayPointage={pointageForHero}
+            displayMode={pointageHeroMode}
+            isCurrentDay={selectedDateIsToday}
+            onBack={() => navigate(-1)}
           />
 
           {/* ═══ TÉMOIN DU DIRECT ═══
@@ -2144,28 +2249,26 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             {presenterEtat(etatDirect).libelle}
           </div>
 
-          {/* ═══ 4 VRAIES CARTES KPI AVEC ICÔNES SVG CULTURELLES & SPARKLINES ═══ */}
+          {/* ═══ 4 KPI OPÉRATIONNELS ET FILTRABLES ═══ */}
           <PointagesExecutiveKpis
             stats={stats}
             pointages={state.pointages}
-            selectedDate={selectedDate}
+            selectedDateIsToday={selectedDateIsToday}
             filterStatus={filterStatus}
-            filterPhotos={filterPhotos}
+            moduleVisibility={modulesAnalysePointages}
             onUpdateFilter={updateFilter}
-            onToggleAlerts={() => dispatch({ type: 'TOGGLE_ALERTS_PANEL' })}
           />
 
           {/* ═══ 2 VRAIS GRAPHIQUES D'ANALYSE (FLUX HORAIRE & MÉTHODES) ═══ */}
           <PointagesAnalyticsCharts
             pointages={state.pointages}
-            stats={stats}
           />
 
           <PointagesLivePulseRibbon
             pointages={filteredAndSortedPointages}
             selectedDate={selectedDate}
-            selectedEmployeeId={inspectedPointage?.employee?.id || null}
-            onSelectPointage={(p) => setInspectedPointage(p)}
+            selectedEmployeeId={selectedHeroEmployeeId}
+            onSelectPointage={handleSelectPointage}
           />
 
           {/* ═══ PANNEAU ALERTES ═══ */}
@@ -2280,9 +2383,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             <PointagesPassportGrid
               pointages={filteredAndSortedPointages}
               selectedDate={selectedDate}
-              selectedEmployeeId={inspectedPointage?.employee?.id || null}
+              selectedEmployeeId={selectedHeroEmployeeId}
               hasOvertimeFeature={hasOvertimeFeature}
-              onSelectPointage={(p) => setInspectedPointage(p)}
+              onSelectPointage={handleSelectPointage}
               onOpenEmployeeFiche={(p) => setFicheEmployeeTarget(p)}
               onExamineEstimation={(p) => setEstimationModalTarget(p)}
             />
@@ -2299,6 +2402,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               anomalies={anomalies}
               onToggleGroup={(status) => dispatch({ type: 'TOGGLE_GROUP_EXPANDED', payload: status })}
               onToggleCard={(id) => dispatch({ type: 'TOGGLE_CARD_EXPANDED', payload: id })}
+              selectedEmployeeId={selectedHeroEmployeeId}
+              onSelectPointage={handleSelectPointage}
               onEdit={handleEditClick}
               onDelete={(id) => dispatch({ type: 'OPEN_DELETE_MODAL', payload: id })}
               onConflict={(p) => dispatch({ type: 'OPEN_CONFLICT_MODAL', payload: p })}
@@ -2318,6 +2423,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               hasOvertimeFeature={hasOvertimeFeature}
               anomalies={anomalies}
               onToggleCard={(id) => dispatch({ type: 'TOGGLE_CARD_EXPANDED', payload: id })}
+              selectedEmployeeId={selectedHeroEmployeeId}
+              onSelectPointage={handleSelectPointage}
               onEdit={handleEditClick}
               onDelete={(id) => dispatch({ type: 'OPEN_DELETE_MODAL', payload: id })}
               onConflict={(p) => dispatch({ type: 'OPEN_CONFLICT_MODAL', payload: p })}
@@ -2926,7 +3033,7 @@ function EmptyState({ searchQuery, activeFiltersCount, onResetFilters }) {
 
 // ═══════════════════════════════════════════════════════════
 function GroupedList({
-  groups, expandedGroups, expandedCards,
+  groups, expandedGroups, expandedCards, selectedEmployeeId, onSelectPointage,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleGroup, onToggleCard, onEdit, onDelete,
@@ -2986,6 +3093,8 @@ function GroupedList({
                   <PointageCard
                     key={p.employee.id}
                     pointage={p}
+                    selected={selectedEmployeeId === p.employee.id}
+                    onSelect={() => onSelectPointage(p)}
                     index={index}
                     expanded={!!expandedCards[p.employee.id]}
                     canEdit={canEdit}
@@ -3015,7 +3124,7 @@ function GroupedList({
 
 // ═══════════════════════════════════════════════════════════
 function FlatList({
-  pointages, expandedCards,
+  pointages, expandedCards, selectedEmployeeId, onSelectPointage,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleCard, onEdit, onDelete,
@@ -3027,6 +3136,8 @@ function FlatList({
         <PointageCard
           key={p.employee.id}
           pointage={p}
+          selected={selectedEmployeeId === p.employee.id}
+          onSelect={() => onSelectPointage(p)}
           index={index}
           expanded={!!expandedCards[p.employee.id]}
           canEdit={canEdit}
@@ -3057,7 +3168,7 @@ function FlatList({
 // comme `vite build` ne le voyaient pas : voir src/services/__tests__/
 // cablagePointageCard.test.js et eslint.gate.config.js).
 function PointageCard({
-  pointage: p, index, expanded,
+  pointage: p, index, expanded, selected, onSelect,
   canEdit, canManageConflict, hasOvertimeFeature, anomalies,
   statuerEstimation, estimationEnCours,
   onToggleExpand, onEdit, onDelete, onConflict, onPhotoClick, onShare,
@@ -3139,7 +3250,11 @@ function PointageCard({
               ? 'rgba(99,102,241,0.15)'
               : 'rgba(255,255,255,0.06)',
       }}
-      role="listitem"
+      role="button"
+      tabIndex={0}
+      aria-pressed={Boolean(selected)}
+      onClick={(event) => { if (!event.target.closest('button, a, input, select, textarea')) onSelect?.() }}
+      onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button, a, input, select, textarea')) { event.preventDefault(); onSelect?.() } }}
     >
       {/* TOP ROW */}
       <div style={styles.cardTopRow}>
@@ -3737,8 +3852,8 @@ function PointageCard({
         p.status === 'conflit_absence_pointage' || p.status === 'jour_ferie') && (
           <div style={styles.actionsRow}>
             <button
-              onClick={onToggleExpand}
-              style={styles.expandBtn}
+              onClick={(event) => { onSelect?.(); onToggleExpand(event) }}
+              style={{ ...styles.expandBtn, ...(selected ? { outline: '2px solid #C88A2B', outlineOffset: 2 } : {}) }}
               aria-label={expanded ? 'Réduire' : 'Voir détails'}
               aria-expanded={expanded}
             >
@@ -4291,8 +4406,8 @@ const componentCSS = skeletonCSS + `
 // ═══════════════════════════════════════════════════════════
 const styles = {
   container: {
-    minHeight: '100vh', background: 'var(--pt-canvas)',
-    position: 'relative', overflow: 'hidden'
+    minHeight: '100vh', background: 'var(--pt-canvas)', display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap',
+    position: 'relative', overflow: 'visible'
   },
   bgPattern: {
     position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -4319,7 +4434,7 @@ const styles = {
 
   main: {
     padding: 'clamp(12px, 3vw, 24px)',
-    maxWidth: '1400px', margin: '0 auto',
+    maxWidth: 'none', flex: '1 1 0', minWidth: 0, margin: '0 auto',
     position: 'relative', zIndex: 1
   },
 

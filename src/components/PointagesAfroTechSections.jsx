@@ -36,7 +36,6 @@ import {
   AdinkraWatermarkSvg,
   CulturalCalabashPauseSvg,
   CulturalPresenceSvg,
-  CulturalProofSvg,
   CulturalShieldSvg,
   CulturalTimeDrumSvg,
 } from './AfroCulturalSvg'
@@ -51,6 +50,7 @@ import {
 } from '../services/pausesService'
 import FeatureService from '../services/featureService'
 import { estEstimationAStatuer } from '../services/seuilsPointage'
+import { estSessionOuverteARegulariser } from '../utils/staleOpenAttendance'
 import {
   formaterDureeComplete,
   formaterHeureLocale,
@@ -193,31 +193,24 @@ function PointageInlineMap({ gps, attendances = [], employeeName = 'Employé' })
   )
 }
 
-const buildDynamicSparkPoints = (progress = 0, hasActivity = true) => {
-  if (!hasActivity || progress <= 0) {
-    return '4,23 18,23 32,23 46,23 60,23 74,23 88,23'
-  }
-  const ratio = Math.max(0.08, Math.min(1, progress / 100))
-  const ys = [0.25, 0.4, 0.35, 0.6, 0.72, 0.88, 1].map((step) =>
-    Math.round(23 - step * ratio * 18)
-  )
-  const xs = [4, 18, 32, 46, 60, 74, 88]
-  return xs.map((x, idx) => `${x},${ys[idx]}`).join(' ')
-}
-
-export function PointagesCulturalHero({ voyant, formattedDate, companyName, livePointage }) {
+export function PointagesCulturalHero({ voyant, formattedDate, companyName, displayPointage, displayMode = 'live', onBack, isCurrentDay = true }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 15000)
     return () => window.clearInterval(timer)
   }, [])
 
-  const employee = livePointage?.employee
-  const openStartRaw = livePointage?.openSessionIn?.check_time
-    || (livePointage?.lastOut == null ? livePointage?.firstIn?.check_time : null)
-  const openStartMs = openStartRaw ? new Date(openStartRaw).getTime() : null
-  const openElapsedSeconds = Number.isFinite(openStartMs) ? Math.max(0, Math.floor((nowMs - openStartMs) / 1000)) : 0
-  const pausesInsideOpenSession = (livePointage?.pauses || []).reduce((sum, pause) => {
+  const employee = displayPointage?.employee
+  const hasOpenSession = Boolean(displayPointage?.openSessionIn && !displayPointage?.lastOut)
+  const possibleOpenStartRaw = hasOpenSession ? (displayPointage?.openSessionIn?.check_time || displayPointage?.firstIn?.check_time) : null
+  const possibleOpenStartMs = possibleOpenStartRaw ? new Date(possibleOpenStartRaw).getTime() : null
+  const possibleElapsedSeconds = Number.isFinite(possibleOpenStartMs) ? Math.max(0, Math.floor((nowMs - possibleOpenStartMs) / 1000)) : 0
+  const isOpen = hasOpenSession && isCurrentDay && Number.isFinite(possibleOpenStartMs) && possibleElapsedSeconds <= 18 * 3600
+  const hasUnclosedPastSession = hasOpenSession && !isOpen
+  const latestOut = displayPointage?.lastOut?.check_time
+  const openStartMs = isOpen ? possibleOpenStartMs : null
+  const openElapsedSeconds = isOpen ? possibleElapsedSeconds : 0
+  const pausesInsideOpenSession = (displayPointage?.pauses || []).reduce((sum, pause) => {
     if (!pause.estReelleEffectuee || !openStartMs) return sum
     const pauseStart = new Date(pause.debutISO || pause.debut || '').getTime()
     if (!Number.isFinite(pauseStart)) return sum
@@ -226,21 +219,45 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, live
     const overlap = Math.max(0, Math.min(nowMs, pauseEnd) - Math.max(openStartMs, pauseStart))
     return sum + Math.floor(overlap / 1000)
   }, 0)
-  const workedSeconds = Math.max(0, Number(livePointage?.totalSecondes) || 0) + Math.max(0, openElapsedSeconds - pausesInsideOpenSession)
-  const hourlyRate = Number(livePointage?.hourlyRate)
-  const estimate = Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate * workedSeconds / 3600 : null
+  const workedSeconds = Math.max(0, Number(displayPointage?.totalSecondes) || 0) + Math.max(0, openElapsedSeconds - pausesInsideOpenSession)
+  const hourlyRate = Number(displayPointage?.hourlyRate)
+  const estimate = !hasUnclosedPastSession && Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate * workedSeconds / 3600 : null
   const amount = estimate == null ? null : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(estimate))
   const hourlyAmount = Number.isFinite(hourlyRate) && hourlyRate > 0 ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(hourlyRate)) : null
-  const currencyLabel = ['XOF', 'XAF'].includes(livePointage?.currency) ? 'FCFA' : livePointage?.currency
+  const currencyLabel = ['XOF', 'XAF'].includes(displayPointage?.currency) ? 'FCFA' : displayPointage?.currency
   const initials = employee ? `${employee.first_name?.[0] || ''}${employee.last_name?.[0] || ''}`.toUpperCase() : ''
   const photo = employee?.photo_url || employee?.avatar_url || employee?.profile_photo_url
   const liveTime = `${Math.floor(workedSeconds / 3600)} h ${String(Math.floor((workedSeconds % 3600) / 60)).padStart(2, '0')}`
+  const employeeStatus = hasUnclosedPastSession
+    ? 'Sortie manquante · journée à régulariser'
+    : isOpen
+      ? `En activité · ${liveTime} travaillées`
+      : latestOut
+      ? `Dépointé à ${formaterHeureLocale(latestOut)} · ${liveTime} travaillées`
+      : displayPointage?.firstIn
+        ? `Pointé · ${liveTime} travaillées`
+        : 'Aucun pointage aujourd’hui'
+  const labelMode = displayMode === 'selected' ? 'Employé sélectionné' : displayMode === 'recent' ? 'Dernier pointage' : 'Journée en direct'
+  const estimateUnavailableReason = hasUnclosedPastSession
+    ? 'Sortie manquante : durée à vérifier avant estimation'
+    : displayPointage?.estimateUnavailableReason || 'Base de calcul indisponible'
 
   return (
     <><header className={`pointages-cultural-hero ${classesVoyant(voyant)}`} aria-label="En-tête Pointages">
       <VoyantCloche {...voyant} />
       <div className="pointages-binder">
         <div className="pointages-binder-title">
+          {onBack && (
+            <button
+              type="button"
+              className="pointages-back-button"
+              onClick={onBack}
+              aria-label="Retour à la page précédente"
+              title="Retour"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+            </button>
+          )}
           <span className="pointages-binder-mark"><EnCheckSearchTrigger size={34} /></span>
           <div>
             <span className="pointages-binder-eyebrow">EN-CHECK{companyName ? ` · ${companyName}` : ''}</span>
@@ -253,20 +270,20 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, live
           <div><span>Date</span><strong>{formattedDate}</strong></div>
         </div>
         <aside className={`pointages-live-employee${employee ? ' is-active' : ''}`} aria-label="Journée en direct">
-          <span className="pointages-live-label"><i aria-hidden="true" /> Journée en direct</span>
+          <span className="pointages-live-label"><i aria-hidden="true" /> {labelMode}</span>
           {employee ? (
             <div className="pointages-live-content">
               {photo ? <img className="pointages-live-avatar" src={photo} alt="" /> : <span className="pointages-live-avatar is-initials" aria-hidden="true">{initials || <UserCheck size={17} />}</span>}
               <div className="pointages-live-person">
                 <strong>{employee.first_name} {employee.last_name}</strong>
-                <span>En activité · {liveTime} travaillées</span>
+                <span>{employeeStatus}</span>
               </div>
               <div className="pointages-live-amount">
                 <strong>{amount == null ? '—' : `${amount}${currencyLabel ? ` ${currencyLabel}` : ''}`}</strong>
-                <span>{amount == null ? 'Estimation indisponible' : `brut estimé · ${hourlyAmount ? `≈ ${hourlyAmount}/h · ` : ''}aujourd’hui`}</span>
+                <span title={amount == null ? estimateUnavailableReason : undefined}>{amount == null ? estimateUnavailableReason : `brut estimé · ${hourlyAmount ? `≈ ${hourlyAmount}/h · ` : ''}aujourd’hui`}</span>
               </div>
             </div>
-          ) : <span className="pointages-live-empty">Aucun pointage actif pour le moment</span>}
+          ) : <span className="pointages-live-empty">Sélectionnez un employé pour voir sa journée et son estimation.</span>}
         </aside>
       </div>
     </header><AssistantSearchSlot /></>
@@ -277,31 +294,27 @@ export function PointagesExecutiveKpis({
   stats = {},
   pointages = [],
   filterStatus = 'tous',
-  filterPhotos = 'all',
+  selectedDateIsToday = true,
+  moduleVisibility = {},
   onUpdateFilter,
 }) {
-  const total = Number(stats.total) || pointages.length || 0
+  const total = Number(stats.total ?? pointages.length) || 0
   const presents = Number(stats.presents) || 0
   const absents = Number(stats.absents) || 0
   const conges = Number(stats.en_conge) || 0
   const conflits = Number(stats.conflits) || 0
-  const avecPhoto = Number(stats.avecPhoto) || 0
 
   const lateCount = useMemo(
-    () => pointages.filter((p) => isLatePointage(p)).length,
-    [pointages]
-  )
-  const nightCount = useMemo(
-    () => pointages.filter((p) => isNightShiftPointage(p)).length,
-    [pointages]
-  )
-  const rattachedNightCount = useMemo(
-    () => pointages.filter((p) => p.status === 'nuit_rattachee').length,
+    () => pointages.filter((pointage) => isLatePointage(pointage)).length,
     [pointages]
   )
   const presumedCount = useMemo(
-    () => pointages.filter((p) => p.lastOut && estEstimationAStatuer(p.lastOut)).length,
+    () => pointages.filter((pointage) => pointage.lastOut && estEstimationAStatuer(pointage.lastOut)).length,
     [pointages]
+  )
+  const missingExitCount = useMemo(
+    () => pointages.filter((pointage) => estSessionOuverteARegulariser(pointage, { jourCourant: selectedDateIsToday })).length,
+    [pointages, selectedDateIsToday]
   )
   const [nowMs, setNowMs] = useState(() => Date.now())
   const pausesSummary = useMemo(() => {
@@ -320,13 +333,7 @@ export function PointagesExecutiveKpis({
         if (pa.estNonPlanifiee) unplannedCount += 1
       }
     }
-    return {
-      totalCount,
-      activeCount,
-      unplannedCount,
-      activeItems,
-      firstActivePause: activeItems[0]?.pause || null,
-    }
+    return { totalCount, activeCount, unplannedCount, activeItems, firstActivePause: activeItems[0]?.pause || null }
   }, [pointages])
 
   useEffect(() => {
@@ -335,32 +342,43 @@ export function PointagesExecutiveKpis({
     return () => window.clearInterval(timer)
   }, [pausesSummary.activeCount])
 
-  const gpsCount = useMemo(
-    () => pointages.filter((p) => p.hasGPS).length,
-    [pointages]
-  )
-  const faceCount = useMemo(
-    () => pointages.filter((p) => p.hasFaceRecognition).length,
-    [pointages]
-  )
+  const proofRows = useMemo(() => {
+    let pin = 0, qr = 0, gps = 0, face = 0, photo = 0, pauseCount = 0, unplanned = 0
+    for (const p of pointages) {
+      const method = String(p.firstIn?.method || '').toLowerCase()
+      if (method.includes('qr')) qr += 1
+      else if (method.includes('pin') || method.includes('code') || method.includes('poste')) pin += 1
+      if (p.hasGPS) gps += 1
+      if (p.hasFaceRecognition) face += 1
+      if (p.hasPhoto) photo += 1
+      const pauses = (p.pauses || []).filter(estPauseReelleEffectuee)
+      pauseCount += pauses.length
+      unplanned += pauses.filter((pause) => pause.estNonPlanifiee).length
+    }
+    return [
+      ['Code PIN / Poste', pin, 'codePinPoste'], ['QR Code', qr, 'qr'],
+      ['Géolocalisation', gps, 'gps'], ['Reconnaissance faciale', face, 'face'],
+      ['Photos signées', photo, 'photo'], [`Pauses${unplanned ? ` · ${unplanned} hors planning` : ''}`, pauseCount, 'pauses'],
+    ].filter(([, , key]) => key === 'pauses' || moduleVisibility[key] === true)
+  }, [pointages, moduleVisibility])
+
   const scheduleBreakdown = useMemo(() => {
     let personal = 0
     let enterprise = 0
     let free = 0
     for (const p of pointages) {
-      const m = p.scheduleInfo?.mode
-      if (m === 'personal') personal += 1
-      else if (m === 'enterprise') enterprise += 1
+      const mode = p.scheduleInfo?.mode
+      if (mode === 'personal') personal += 1
+      else if (mode === 'enterprise') enterprise += 1
       else free += 1
     }
     return { personal, enterprise, free }
   }, [pointages])
 
+  const plannedCount = scheduleBreakdown.personal + scheduleBreakdown.enterprise
   const presenceRate = total > 0 ? Math.round((presents / total) * 100) : 0
-  const onTimeCount = Math.max(0, presents - lateCount)
-  const punctualityRate = presents > 0 ? Math.round((onTimeCount / presents) * 100) : 100
-  const verifiedTotal = gpsCount + faceCount + avecPhoto
-
+  const punctualityRate = plannedCount > 0 ? Math.max(0, Math.round(((plannedCount - lateCount) / plannedCount) * 100)) : null
+  const exceptionCount = missingExitCount + conflits + presumedCount
   const cards = [
     {
       id: 'presence',
@@ -368,96 +386,42 @@ export function PointagesExecutiveKpis({
       value: `${presents} / ${total}`,
       badge: `${presenceRate}% présents`,
       subtitle: `${absents} absent${absents > 1 ? 's' : ''} · ${conges} en congé`,
-      progress: presenceRate,
       tone: 'good',
       active: filterStatus === 'present',
       onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === 'present' ? 'tous' : 'present'),
       IconSvg: CulturalPresenceSvg,
-      sparkPoints: buildDynamicSparkPoints(presenceRate, presents > 0),
     },
     {
       id: 'punctuality',
-      title: '2. Plannings & Retards',
-      value: String(lateCount).padStart(2, '0'),
-      badge: scheduleBreakdown.personal + scheduleBreakdown.enterprise > 0
-        ? `${punctualityRate}% à l’heure`
-        : 'Planning non disponible',
-      subtitle: `${lateCount} en retard · ${scheduleBreakdown.personal} perso · ${scheduleBreakdown.enterprise} général · ${scheduleBreakdown.free} sans planning`,
-      progress: lateCount > 0 ? Math.min(100, Math.round((lateCount / Math.max(1, presents)) * 100)) : punctualityRate,
+      title: '2. Plannings & retards',
+      value: `${lateCount} retard${lateCount > 1 ? 's' : ''}`,
+      badge: plannedCount > 0 ? `${lateCount} / ${plannedCount} planifiés` : 'Aucun planning actif',
+      subtitle: `${scheduleBreakdown.personal} planning${scheduleBreakdown.personal > 1 ? 's' : ''} individuel${scheduleBreakdown.personal > 1 ? 's' : ''} · ${scheduleBreakdown.enterprise} d’entreprise · ${scheduleBreakdown.free} sans planning`,
       tone: 'amber',
       active: filterStatus === 'retard',
       onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === 'retard' ? 'tous' : 'retard'),
       IconSvg: CulturalTimeDrumSvg,
-      sparkPoints: buildDynamicSparkPoints(
-        lateCount > 0 ? Math.min(100, Math.round((lateCount / Math.max(1, presents)) * 100)) : (presents > 0 ? punctualityRate : 0),
-        presents > 0 || lateCount > 0
-      ),
+      detail: punctualityRate == null ? 'Pas de planning à évaluer' : `${punctualityRate}% sans retard`,
     },
     {
-      id: 'night-and-breaks',
-      title: '3. Services de nuit, Pauses & Sorties',
-      value: `${nightCount} 🌙 · ${presumedCount} ⏳`,
-      badge: pausesSummary.activeCount > 0 && pausesSummary.firstActivePause
-        ? `⏱️ ${pausesSummary.activeCount} pause(s) en cours · ${formaterTempsPauseEnDirect(pausesSummary.firstActivePause, nowMs)}`
-        : presumedCount > 0
-          ? `${presumedCount} sortie(s) présumée(s)`
-          : `${nightCount} service(s) de nuit`,
-      subtitle: 'Chaque sous-compteur ci-dessous active son propre filtre :',
-      progress: nightCount + pausesSummary.totalCount + presumedCount > 0
-        ? Math.min(100, Math.max(18, (nightCount + pausesSummary.totalCount + presumedCount) * 16))
-        : 0,
-      tone: pausesSummary.activeCount > 0 || presumedCount + conflits > 0 ? 'danger' : 'copper',
-      active: ['service_nuit', 'nuit_rattachee', 'pause_en_cours', 'sortie_presumee'].includes(filterStatus),
-      onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === 'service_nuit' ? 'tous' : 'service_nuit'),
+      id: 'review',
+      title: '3. À vérifier',
+      value: `${exceptionCount} situation${exceptionCount === 1 ? '' : 's'}`,
+      badge: exceptionCount === 0 ? 'Aucune anomalie à traiter' : 'Pointages à régulariser',
+      subtitle: 'Sorties manquantes · conflits · sorties présumées',
+      tone: exceptionCount > 0 ? 'danger' : 'copper',
+      active: filterStatus === 'a_verifier',
+      onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === 'a_verifier' ? 'tous' : 'a_verifier'),
       IconSvg: CulturalShieldSvg,
-      sparkPoints: buildDynamicSparkPoints(
-        Math.min(100, (nightCount + pausesSummary.totalCount + presumedCount) * 20),
-        nightCount + pausesSummary.totalCount + presumedCount > 0
-      ),
       subFilters: [
-        {
-          id: 'service_nuit',
-          label: `🌙 Services de nuit (${nightCount})`,
-          active: filterStatus === 'service_nuit',
-          onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === 'service_nuit' ? 'tous' : 'service_nuit'),
-        },
-        {
-          id: 'nuit_rattachee',
-          label: `↩️ Fins garde J-1 (${rattachedNightCount})`,
-          active: filterStatus === 'nuit_rattachee',
-          onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === 'nuit_rattachee' ? 'tous' : 'nuit_rattachee'),
-        },
-        {
-          id: 'pause_en_cours',
-          label: pausesSummary.activeCount > 0 && pausesSummary.firstActivePause
-            ? `☕ Pauses en cours (${pausesSummary.activeCount} · ⏱️ ${formaterTempsPauseEnDirect(pausesSummary.firstActivePause, nowMs)})`
-            : `☕ Pauses en cours (${pausesSummary.activeCount})`,
-          active: filterStatus === 'pause_en_cours',
-          onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === 'pause_en_cours' ? 'tous' : 'pause_en_cours'),
-        },
-        {
-          id: 'sortie_presumee',
-          label: `⏳ Sorties présumées (${presumedCount})`,
-          active: filterStatus === 'sortie_presumee',
-          onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === 'sortie_presumee' ? 'tous' : 'sortie_presumee'),
-        },
-      ],
-    },
-    {
-      id: 'proofs',
-      title: '4. Géoloc, Reco Faciale & Photos',
-      value: String(verifiedTotal).padStart(2, '0'),
-      badge: `${gpsCount} GPS · ${faceCount} Reco · ${avecPhoto} Photos`,
-      subtitle: 'Cliquez sur un employé pour voir la carte GPS & sa fiche',
-      progress: presents > 0 ? Math.min(100, Math.round((verifiedTotal / presents) * 100)) : 0,
-      tone: 'copper',
-      active: filterPhotos === 'with',
-      onClick: () => onUpdateFilter && onUpdateFilter('photos', filterPhotos === 'with' ? 'all' : 'with'),
-      IconSvg: CulturalProofSvg,
-      sparkPoints: buildDynamicSparkPoints(
-        presents > 0 ? Math.min(100, Math.round((verifiedTotal / presents) * 100)) : 0,
-        verifiedTotal > 0
-      ),
+        { id: 'sortie_manquante', label: `${missingExitCount} sortie${missingExitCount === 1 ? '' : 's'} manquante${missingExitCount === 1 ? '' : 's'}` },
+        { id: 'conflit_absence_pointage', label: `${conflits} conflit${conflits === 1 ? '' : 's'}` },
+        { id: 'sortie_presumee', label: `${presumedCount} sortie${presumedCount === 1 ? '' : 's'} présumée${presumedCount === 1 ? '' : 's'}` },
+      ].map((item) => ({
+        ...item,
+        active: filterStatus === item.id,
+        onClick: () => onUpdateFilter && onUpdateFilter('status', filterStatus === item.id ? 'tous' : item.id),
+      })),
     },
   ]
 
@@ -516,26 +480,12 @@ export function PointagesExecutiveKpis({
             </div>
 
             <div className="pointages-kpi-main">
-              <div>
-                <strong className="pointages-kpi-value">{card.value}</strong>
-                <span className="pointages-kpi-badge">{card.badge}</span>
-              </div>
-              <svg className="pointages-kpi-sparkline" viewBox="0 0 92 26" fill="none" aria-hidden="true">
-                <polyline
-                  points={card.sparkPoints}
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-
-            <div className="pointages-kpi-progress" aria-hidden="true">
-              <span style={{ width: `${Math.max(6, Math.min(100, card.progress))}%` }} />
+              <strong className="pointages-kpi-value">{card.value}</strong>
+              <span className="pointages-kpi-badge">{card.badge}</span>
             </div>
 
             <span className="pointages-kpi-subtitle">{card.subtitle}</span>
+            {card.detail && <span className="pointages-kpi-detail">{card.detail}</span>}
 
             {card.subFilters && (
               <div
@@ -564,12 +514,26 @@ export function PointagesExecutiveKpis({
           </button>
         )
       })}
+        <article className="pointages-kpi-card pointages-kpi-proof-card is-copper" aria-label="Preuves et pauses des modules actifs">
+          <AdinkraWatermarkSvg className="pointages-kpi-watermark" />
+          <div className="pointages-kpi-top">
+            <span className="pointages-kpi-title">4. Preuves & pauses</span>
+            <span className="pointages-kpi-icon"><CulturalCalabashPauseSvg size={20} /></span>
+          </div>
+          <span className="pointages-kpi-detail">Modules actifs de l’entreprise</span>
+          <div className="pointages-kpi-proof-list">
+            {proofRows.map(([label, count]) => (
+              <div className="pointages-kpi-proof-row" key={label}><span>{label}</span><strong>{count}</strong></div>
+            ))}
+            {proofRows.length === 0 && <span className="pointages-kpi-subtitle">Aucun module de preuve actif</span>}
+          </div>
+        </article>
       </section>
     </>
   )
 }
 
-export function PointagesAnalyticsCharts({ pointages = [], stats = {} }) {
+export function PointagesAnalyticsCharts({ pointages = [] }) {
   //  Heure actuellement parcourue dans le flux 24h (null = aucun filtre).
   //  Les données sont relues à chaque changement de `pointages` : le panneau
   //  de détail est donc toujours synchronisé avec la journée affichée.
@@ -635,52 +599,6 @@ export function PointagesAnalyticsCharts({ pointages = [], stats = {} }) {
     [activeHour, hourlyBuckets]
   )
 
-  const methodStats = useMemo(() => {
-    let pinCount = 0
-    let qrCount = 0
-    let photoCount = 0
-    let gpsCount = 0
-    let faceCount = 0
-    let pausesCount = 0
-    let unplannedPausesCount = 0
-
-    for (const p of pointages) {
-      const realPauses = (p.pauses || []).filter((pa) => estPauseReelleEffectuee(pa))
-      if (realPauses.length) {
-        pausesCount += realPauses.length
-        unplannedPausesCount += realPauses.filter((pa) => pa.estNonPlanifiee).length
-      }
-      if (p.status !== 'present' && p.status !== 'conflit_absence_pointage' && p.status !== 'nuit_rattachee') continue
-      const m = String(p.firstIn?.method || '').toLowerCase()
-      if (m.includes('qr')) qrCount += 1
-      else if (p.firstIn) pinCount += 1
-      if (p.hasPhoto) photoCount += 1
-      if (p.hasGPS) gpsCount += 1
-      if (p.hasFaceRecognition) faceCount += 1
-    }
-
-    const base = Math.max(1, Number(stats.presents) || pinCount + qrCount || 1)
-    return [
-      { id: 'pin', label: 'Code PIN / Poste', count: `${pinCount}`, pct: Math.min(100, Math.round((pinCount / base) * 100)), color: '#B86B35', Icon: Smartphone },
-      { id: 'qr', label: 'Scan QR Code', count: `${qrCount}`, pct: Math.min(100, Math.round((qrCount / base) * 100)), color: '#26734D', Icon: QrCode },
-      { id: 'gps', label: 'Géolocalisation GPS', count: `${gpsCount}`, pct: Math.min(100, Math.round((gpsCount / base) * 100)), color: '#0EA5E9', Icon: MapPin },
-      { id: 'face', label: 'Reconnaissance faciale', count: `${faceCount}`, pct: Math.min(100, Math.round((faceCount / base) * 100)), color: '#7C5CFC', Icon: ScanFace },
-      { id: 'photo', label: 'Photo signée', count: `${photoCount}`, pct: Math.min(100, Math.round((photoCount / base) * 100)), color: '#D4AF37', Icon: Camera },
-      {
-        id: 'pauses',
-        label: `Pauses (${unplannedPausesCount} hors planning)`,
-        count: `${pausesCount}`,
-        pct: Math.min(100, Math.round((pausesCount / base) * 100)),
-        color: '#E58D4B',
-        Icon: Coffee,
-      },
-    ]
-  }, [pointages, stats.presents])
-
-  const totalTeam = Math.max(1, Number(stats.total) || pointages.length || 1)
-  const presentShare = Math.round(((Number(stats.presents) || 0) / totalTeam) * 100)
-  const circumference = 2 * Math.PI * 36
-  const presentStroke = (presentShare / 100) * circumference
 
   return (
     <section className="pointages-charts-grid" aria-label="Graphiques d’analyse 24h des pointages">
@@ -860,57 +778,7 @@ export function PointagesAnalyticsCharts({ pointages = [], stats = {} }) {
         </div>
       </article>
 
-      <article className="pointages-chart-card">
-        <div className="pointages-chart-header">
-          <div>
-            <h3>Canaux, Géolocalisation, Reco Faciale & Pauses</h3>
-            <p>Preuves terrain et pauses (planifiées ou non) sur la journée</p>
-          </div>
-        </div>
 
-        <div className="pointages-methods-layout">
-          <div className="pointages-donut-wrap">
-            <svg viewBox="0 0 100 100" className="pointages-donut-svg" aria-hidden="true">
-              <circle cx="50" cy="50" r="36" fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="10" />
-              <circle
-                cx="50"
-                cy="50"
-                r="36"
-                fill="none"
-                stroke="#26734D"
-                strokeWidth="10"
-                strokeLinecap="round"
-                strokeDasharray={`${presentStroke} ${circumference}`}
-                transform="rotate(-90 50 50)"
-              />
-            </svg>
-            <div className="pointages-donut-center">
-              <strong>{presentShare}%</strong>
-              <span>Présence</span>
-            </div>
-          </div>
-
-          <div className="pointages-methods-bars">
-            {methodStats.map((m) => {
-              const Icon = m.Icon
-              return (
-                <div className="pointages-method-row" key={m.id}>
-                  <div className="pointages-method-label">
-                    <span>
-                      <Icon size={12} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-                      {m.label}
-                    </span>
-                    <strong>{m.count}</strong>
-                  </div>
-                  <div className="pointages-method-track">
-                    <span style={{ width: `${Math.max(5, m.pct)}%`, background: m.color }} />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </article>
     </section>
   )
 }

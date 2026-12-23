@@ -11,7 +11,7 @@ import VoyantCloche from '../components/VoyantCloche'
 import { classesVoyant } from '../utils/voyantCloche'
 import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import PageCulturalBand from "../components/PageCulturalBand";
-import PlanningPayslipBadge from "../components/PlanningPayslipBadge";
+import PlanningPayslipBadge, { PlanningPayslipIcon } from "../components/PlanningPayslipBadge";
 import usePlanningPayslips, { payslipsForDay } from "../hooks/usePlanningPayslips";
 import useDirectPointages from "../hooks/useDirectPointages";
 import { presenterEtat } from "../utils/directPointages";
@@ -89,11 +89,11 @@ import {
   MessageSquare,
   Send,
   Ban,
+  RefreshCw,
   Copy,
   Sparkles,
   Palette,
   Layers,
-  FileText,
   Settings,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -161,6 +161,8 @@ const COLONNES_POINTAGES =
   "id, employee_id, enterprise_id, check_time, check_type, method, is_auto_closed, anomalie, estimation_source_id, estimation_validee_le, estimation_remplacee_le, estimation_niveau, estimation_confiance, notes, modifie_le, modifie_par, created_at, origine, decision_raison, modifie_par_employe, suspect, suspect_reason";
 const COLLAPSED_GROUPS_STORAGE_KEY = "encheck_planning_teams_collapsed_v1";
 const GROUPS_ORDER_STORAGE_KEY = "encheck_planning_teams_ordre_v1";
+const MODELES_DOCK_OPEN_STORAGE_KEY = "encheck_planning_modeles_dock_open_v1";
+const MODELES_PANEL_HIDDEN_STORAGE_KEY = "encheck_planning_modeles_hidden_v1";
 
 // Raccourcis En-Check : rejoindre les autres modules sans repasser par le Dashboard
 // Palette de couleurs personnalisables En-Check (modèles & cases)
@@ -498,8 +500,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
   // Vues En-Check : "semaine" (défaut) | "mois" | "jour" | "demandes"
   const [planningView, setPlanningView] = useState("semaine");
-  const [dockOpen, setDockOpen] = useState(true);
-  const [modelesMasques, setModelesMasques] = useState(false);
+  // L'ouverture du dock (et sa visibilité) sont des préférences de l'utilisateur,
+  // conservées même après un rechargement ou un retour sur la page.
+  const [dockOpen, setDockOpen] = useState(() => readStorage(MODELES_DOCK_OPEN_STORAGE_KEY, true) !== false);
+  const [modelesMasques, setModelesMasques] = useState(() => readStorage(MODELES_PANEL_HIDDEN_STORAGE_KEY, false) === true);
   const [filtresMasques, setFiltresMasques] = useState(false);
   // Cadre d'en-tête replié : seule la ligne Semaine · Mois · Jour · Demandes
   // reste à l'écran, avec le bouton qui le rétablit. Choix mémorisé par navigateur.
@@ -744,6 +748,14 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   useEffect(() => {
     writeStorage(OVERRIDES_STORAGE_KEY, dayOverrides);
   }, [dayOverrides]);
+
+  useEffect(() => {
+    writeStorage(MODELES_DOCK_OPEN_STORAGE_KEY, dockOpen);
+  }, [dockOpen]);
+
+  useEffect(() => {
+    writeStorage(MODELES_PANEL_HIDDEN_STORAGE_KEY, modelesMasques);
+  }, [modelesMasques]);
 
   useEffect(() => {
     writeStorage(CUSTOM_MODELS_STORAGE_KEY, customModels);
@@ -4232,22 +4244,26 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     fermerGestionPlanning();
 
     if (scope === 'date') {
-      if (!contexte?.employeeId || !contexte.date || contexte.dateInterdite) return;
-      const employe = employees.find((personne) => personne.id === contexte.employeeId);
+      const employeeId = contexte?.employeeId || selection?.employeeId;
+      const date = selection?.date || contexte?.date;
+      const memeDateDuContexte = date === contexte?.date;
+      if (!employeeId || !date || (memeDateDuContexte && contexte?.dateInterdite)) return;
+      const employe = employees.find((personne) => personne.id === employeeId);
       if (!employe || !employe.enterprise_id) {
         toast.error('Le collaborateur de cette date n’est plus disponible dans le Planning.');
         return;
       }
-      const revisionAttendue = Number.isInteger(contexte.revisionAttendue)
+      const revisionAttendue = memeDateDuContexte && Number.isInteger(contexte?.revisionAttendue)
         ? contexte.revisionAttendue
         : undefined;
       setExceptionDateeCible({
         employe,
-        date: contexte.date,
+        date,
         fuseau: entreprises.find((entreprise) => entreprise.id === employe.enterprise_id)?.timezone,
-        initial: contexte.initial || null,
+        initial: memeDateDuContexte ? contexte?.initial || null : null,
+        horaireApplique: memeDateDuContexte ? contexte?.horaireApplique || null : null,
         ...(revisionAttendue === undefined ? {} : { revisionAttendue }),
-        ...obtenirTeintesCase(employe.id, contexte.date, contexte.dayNum),
+        ...obtenirTeintesCase(employe.id, date, memeDateDuContexte ? contexte?.dayNum : undefined),
       });
       return;
     }
@@ -4393,7 +4409,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         }} />
         <PageCulturalBand pathname="/planning" placement="cadre" />
         <header className="sk-topbar">
-          {peutGererReglesPlanning && <button type="button" className="sk-planning-reglages" aria-label="Réglages du planning" aria-haspopup="dialog" title="Règles de modification" onClick={() => setReglesPlanningOuvertes(true)}><Settings size={18} /></button>}
           <div className="sk-topbar-inner">
             {/* Gauche : la flèche retour et le titre, posés sur le papier, jamais sur la toile */}
             <div className="sk-topbar-left">
@@ -4412,7 +4427,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
               </div>
             </div>
 
-            {/* Droite : la période, puis les deux seuls gestes du bandeau */}
+            {/* Droite : la période et les actions de planification disponibles */}
             <div className="sk-topbar-right">
               <div className="sk-period-nav">
                 <button
@@ -4464,6 +4479,19 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                 </button>
               </div>
 
+              {peutGererReglesPlanning && (
+                <button
+                  type="button"
+                  className="sk-planning-reglages sk-btn-secondary"
+                  aria-haspopup="dialog"
+                  title="Consulter les règles qui encadrent les modifications du planning"
+                  onClick={() => setReglesPlanningOuvertes(true)}
+                >
+                  <Settings size={14} aria-hidden="true" />
+                  <span>Règles de modification</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 className="sk-btn-secondary"
@@ -4488,20 +4516,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                   : "Publier le planning"}
               </button>
 
-              {/* Un seul voyage hors de la page, et c'est le vrai : la fiche de
-                  paie du jour se lit dans l'île Paie. Les quatre tuiles « Aller à »
-                  sont parties le 22/11 — le rail fait déjà ces voyages ; celui-ci
-                  reste parce qu'il prolonge l'acte publié : publier la semaine,
-                  puis vérifier qu'elle est bien sortie sur les fiches. */}
-              <button
-                type="button"
-                className="sk-btn-secondary"
-                onClick={() => navigate("/paie")}
-                title="Voir les fiches de paie dans l'île Paie"
-              >
-                <FileText size={14} />
-                <span>Fiches de paie</span>
-              </button>
             </div>
           </div>
 
@@ -4564,9 +4578,32 @@ export default function Planning({ semaineVersionneeInterne = false }) {
 
       {/* ═══ ESPACE DE TRAVAIL PRINCIPAL EN-CHECK ═══ */}
       <main className="sk-workspace">
-        <div className="sk-payslip-status" role="status">
-          <span>{publishedPayslips.loading ? 'Vérification des fiches envoyées…' : publishedPayslips.error || 'Billet animé : jour couvert par une fiche envoyée au salarié (pas une preuve de paiement).'}</span>
-          <button type="button" onClick={publishedPayslips.refresh} disabled={publishedPayslips.loading}>Actualiser les fiches</button>
+        <div className="sk-payslip-status sk-payslip-status--planning" role="status" aria-live="polite">
+          <span className="sk-payslip-status-message">
+            <PlanningPayslipIcon className="sk-payslip-status-icon" width={19} height={13} />
+            <span className="sk-payslip-status-copy">
+              {publishedPayslips.loading ? (
+                'Vérification des fiches envoyées…'
+              ) : publishedPayslips.error ? (
+                publishedPayslips.error
+              ) : (
+                <>
+                  <span><strong>Jour couvert</strong> par une fiche envoyée au salarié.</span>
+                  <span className="sk-payslip-status-note">Pas une preuve de paiement.</span>
+                </>
+              )}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="sk-payslip-status-refresh"
+            onClick={publishedPayslips.refresh}
+            disabled={publishedPayslips.loading}
+            title="Actualiser le statut des fiches envoyées"
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Actualiser les fiches</span>
+          </button>
         </div>
 
         {/* Bandeau : entreprises n'ayant pas souscrit à l'option Planning (aucun horaire inventé) */}
@@ -4614,6 +4651,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             <button
               type="button"
               className="sk-dock-toggle"
+              aria-expanded={dockOpen}
               onClick={() => setDockOpen((o) => !o)}
             >
               <span className={`sk-dock-caret ${dockOpen ? "" : "collapsed"}`}>▼</span>
@@ -6935,7 +6973,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       </div>}
 
       {gestionPlanningOuverte && <ModaleGestionPlanning
-        key={`${porteeGestionPlanningInitiale || 'aucune'}:${contexteGestionPlanning?.employeeId || ''}:${intentionGestionPlanning || ''}`}
+        key={`${porteeGestionPlanningInitiale || 'aucune'}:${contexteGestionPlanning?.employeeId || ''}:${contexteGestionPlanning?.date || ''}:${intentionGestionPlanning || ''}`}
         initialScope={porteeGestionPlanningInitiale}
         contexte={contexteGestionPlanning}
         employes={filteredEmployees}
