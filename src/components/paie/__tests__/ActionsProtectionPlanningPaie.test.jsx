@@ -95,4 +95,22 @@ describe('commandes de protection depuis l’aperçu Paie', () => {
     expect(client.rpc).not.toHaveBeenCalledWith('encheck_paie_bulletin_etablir_v1', expect.anything())
     expect(toastMock.success).toHaveBeenCalledWith(expect.stringContaining('Il n’a pas été envoyé ni payé.'))
   })
+  it('ne propose l’établissement sur historique qu’après une réponse serveur complète et favorable', async () => {
+    const historique = { ...protectionsPaie, parEmploye: { [employeeId]: { statut: 'disponible', jours: Object.fromEntries([periodStart, periodEnd].map(date => [date, { date, etat: 'historique_a_verifier', verrousPeriode: [] }])) } } }
+    client.rpc.mockImplementation(async nom => nom === 'encheck_paie_conflit_etablissement_possible_v1'
+      ? { data: { enterprise_id: enterpriseId, employee_id: employeeId, debut: periodStart, fin: periodEnd, possible: false } }
+      : { data: dataBulletin })
+    await act(async () => root.render(<ActionsProtectionPlanningPaie {...props()} protectionsPaie={historique} />))
+    await flush()
+    expect(bouton('Établir durablement').disabled).toBe(true)
+    client.rpc.mockImplementation(async nom => nom === 'encheck_paie_conflit_etablissement_possible_v1'
+      ? { data: { enterprise_id: enterpriseId, employee_id: employeeId, debut: periodStart, fin: periodEnd, possible: true } }
+      : { data: dataBulletin })
+    await act(async () => window.dispatchEvent(new Event('encheck:planning-protection-change')))
+    await flush()
+    expect(bouton('Établir durablement').disabled).toBe(false)
+    await act(async () => bouton('Établir durablement').click())
+    expect(bouton('Confirmer l’établissement durable').disabled).toBe(true)
+  })
+
 })

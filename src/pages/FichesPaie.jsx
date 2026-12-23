@@ -55,6 +55,8 @@ import { etatPaiementExport } from '../services/paiementBulletins'
 import { usePaiementsFiches } from '../hooks/usePaiementsFiches'
 import useProtectionsPlanningPaie from '../hooks/useProtectionsPlanningPaie'
 import ActionsProtectionPlanningPaie from '../components/paie/ActionsProtectionPlanningPaie'
+import ConflitPaie from '../components/paie/ConflitPaie'
+import { protectionPeriodePaie } from '../services/protectionPeriodePaie'
 import ApercuSignaturesPaie from '../components/paie/ApercuSignaturesPaie'
 
 // ═══════════════════════════════════════════════════════════
@@ -1844,6 +1846,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                                 {row.employee?.classification && <Badge color={P.violet}>{row.employee.classification}</Badge>}
                                 {isSent && <span style={S.sentBadge}><CheckCircle2 size={12} /> Envoyée</span>}
                                 <BadgePaiement paiement={paidSlips.get(row.employee?.id)} S={S} P={P} />
+                                {protectionPeriodePaie(protectionsPaie, row.employee?.id, periodStart, periodEnd).etat === 'historique_a_verifier' && <ConflitPaie client={supabase} employee={row.employee} enterpriseId={enterpriseId} periodStart={periodStart} periodEnd={periodEnd} row={row} previewRows={previewRows} requestId={generationRequest.current} buildPayslipData={buildPayslipData} />}
                               </div>
                               <div style={S.previewSub}>
                                 {row.employee?.matricule} • {row.employee?.position || row.employee?.department || 'Employé'}

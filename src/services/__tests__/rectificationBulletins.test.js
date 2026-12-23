@@ -10,7 +10,7 @@
 import { it, expect, vi, beforeEach } from 'vitest'
 
 const mock = vi.hoisted(() => ({
-  select: vi.fn(), insert: vi.fn(), eq: vi.fn(), single: vi.fn(), from: vi.fn(),
+  select: vi.fn(), insert: vi.fn(), eq: vi.fn(), single: vi.fn(), from: vi.fn(), rpc: vi.fn(),
   //  ⚠️ `vi.mock` est hissé au-dessus des déclarations : la valeur d'insertion
   //     doit vivre DANS l'objet hoisté, sinon le faux client lit `undefined`.
   insertion: { value: { data: { id: 'rectif-1' }, error: null } },
@@ -18,6 +18,7 @@ const mock = vi.hoisted(() => ({
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
+    rpc: (...args) => { mock.rpc(...args); return Promise.resolve(mock.insertion.value) },
     from: (...args) => {
       mock.from(...args)
       return {
@@ -45,7 +46,8 @@ beforeEach(() => {
   mock.from.mockClear()
   mock.insert.mockClear()
   mock.single.mockReset().mockResolvedValue({ data: ORIGINAL, error: null })
-  mock.insertion.value = { data: { id: 'rectif-1' }, error: null }
+  mock.insertion.value = { data: 'rectif-1', error: null }
+  mock.rpc.mockClear()
 })
 
 it('écrit la rectification À CÔTÉ, sans toucher à l’original', async () => {
@@ -54,15 +56,11 @@ it('écrit la rectification À CÔTÉ, sans toucher à l’original', async () =
   })
   expect(id).toBe('rectif-1')
 
-  const ligne = mock.insert.mock.calls[0][0]
-  expect(ligne.is_rectification).toBe(true)
-  expect(ligne.original_payslip_id).toBe('orig-1')
-  expect(ligne.rectification_reason).toMatch(/barème béninois/)
-  //  ⚠️ Elle ne prétend pas occuper la période : l'original la garde.
-  expect(ligne.est_vivant).toBe(false)
-  //  Et elle reprend l'identité de l'original, pas celle qu'on lui donne.
-  expect(ligne.employee_id).toBe('emp-1')
-  expect(ligne.period_start).toBe('2026-04-01')
+  expect(mock.rpc).toHaveBeenCalledWith('encheck_paie_rectification_historique_v1', {
+    p_original: 'orig-1', p_champs: { gross_salary: 264791, income_tax: 26660 },
+    p_motif: 'Barème maison à 50 % au lieu du barème béninois (5 tranches).',
+  })
+  expect(mock.insert).not.toHaveBeenCalled()
 })
 
 it('refuse un motif vide — un écart sans explication est invérifiable', async () => {

@@ -7,7 +7,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { it, expect } from 'vitest'
-import { bulletinsAVoir, originalDe } from '../bulletinsAVoir'
+import { bulletinRectificatifNonRemis, bulletinsAVoir, originalDe } from '../bulletinsAVoir'
 
 const AVRIL = { period_start: '2026-04-01', period_end: '2026-04-30' }
 const OCT = { period_start: '2026-10-01', period_end: '2026-10-31' }
@@ -60,4 +60,13 @@ it('originalDe retrouve l’original, ou ne rend rien', () => {
   expect(originalDe(RECTIF, [RECTIF])).toBeNull()
   expect(originalDe(ORIGINAL, [ORIGINAL])).toBeNull()
   expect(originalDe(null, [ORIGINAL])).toBeNull()
+})
+
+ it('une rectification établie non remise ne remplace pas l’original et ne doit pas être notifiée', () => {
+  const nonRemise = { ...RECTIF, status: 'established' }
+  expect(bulletinRectificatifNonRemis(nonRemise)).toBe(true)
+  expect(bulletinsAVoir([ORIGINAL, nonRemise])).toEqual([ORIGINAL])
+  expect(bulletinsAVoir([nonRemise, ORIGINAL])).toEqual([ORIGINAL])
+  expect(bulletinRectificatifNonRemis({ ...RECTIF, status: 'sent' })).toBe(false)
+  expect(bulletinRectificatifNonRemis(null)).toBe(false)
 })
