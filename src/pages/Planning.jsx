@@ -2039,21 +2039,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     };
   };
 
-  const alertesDureePlanifiees = planningView === 'semaine'
-    ? filteredEmployees.map(alerteDureePlanifiee).filter(Boolean)
-    : [];
-  const alertePourMessager = alertesDureePlanifiees[0] || null;
-  const voyantPlanningAvecDuree = alertePourMessager
-    ? {
-        ...voyantPlanning,
-        etat: 'rouge',
-        mode: 'personnage',
-        message: `Durée prévue à vérifier pour ${alertePourMessager.employee.first_name} ${alertePourMessager.employee.last_name}.`,
-        cible: { key: `duree_planification_${alertePourMessager.employee.id}_${alertePourMessager.debut}`, path: '/planning', employeeId: alertePourMessager.employee.id, debut: alertePourMessager.debut },
-        cleSignal: JSON.stringify([admin?.id, entrepriseVoyant, 'planning-duree', alertePourMessager.employee.id, alertePourMessager.debut]),
-      }
-    : voyantPlanning;
-
   // ═══ SYNCHRONISATION SUPABASE D'UN SHIFT DÉPOSÉ (DRAG & DROP) ═══
   const persistEmployeeShiftToSupabase = async (emp, shiftData, targetDayNum, removeDay = false, { publication = false } = {}) => {
     try {
@@ -2846,6 +2831,21 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     debut: periodDates[0], fin: periodDates[periodDates.length - 1],
     actif: !semaineVersionneeInterne, revision: revisionExceptionsHoraires,
   });
+
+  const alertesDureePlanifiees = planningView === 'semaine'
+    ? filteredEmployees.map(alerteDureePlanifiee).filter(Boolean)
+    : [];
+  const alertePourMessager = alertesDureePlanifiees[0] || null;
+  const voyantPlanningAvecDuree = alertePourMessager
+    ? {
+        ...voyantPlanning,
+        etat: 'rouge',
+        mode: 'personnage',
+        message: `Durée prévue à vérifier pour ${alertePourMessager.employee.first_name} ${alertePourMessager.employee.last_name}.`,
+        cible: { key: `duree_planification_${alertePourMessager.employee.id}_${alertePourMessager.debut}`, path: '/planning', employeeId: alertePourMessager.employee.id, debut: alertePourMessager.debut },
+        cleSignal: JSON.stringify([admin?.id, entrepriseVoyant, 'planning-duree', alertePourMessager.employee.id, alertePourMessager.debut]),
+      }
+    : voyantPlanning;
   const prochaineSemaineFin = decalageIso(weekDays[weekDays.length - 1]?.dateStr, 7);
   const datesPerimetreProtection = [...periodDates, ...weekDays.map(j => j.dateStr), prochaineSemaineFin].filter(Boolean).sort();
   const protectionsPlanning = useProtectionsPlanningPaie({
