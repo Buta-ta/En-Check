@@ -35,6 +35,8 @@ import { supabase } from '../lib/supabase'
 import TaxationService from '../services/taxationService'
 import SimulateurPaieComplet from '../components/SimulateurPaieComplet'
 import RegistreReglesPaie from '../components/RegistreReglesPaie'
+import './PaieSimulation.css'
+import { normaliserPays } from '../services/paysCodes'
 import { lireTauxRisques } from '../services/simulateurPaieService'
 import FeatureService, { FEATURES } from '../services/featureService'
 import CurrencyService from '../services/currencyService'
@@ -105,6 +107,10 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
   const [showAddContribution, setShowAddContribution] = useState(false)
   const [showAddBracket, setShowAddBracket] = useState(false)
   const [showRulesModal, setShowRulesModal] = useState(false)
+  const [showSimulation, setShowSimulation] = useState(false)
+  const [simulationBusy, setSimulationBusy] = useState(false)
+  const [simulationVersion, setSimulationVersion] = useState(0)
+  const [showRegistre, setShowRegistre] = useState(false)
 
   const [confirmModal, setConfirmModal] = useState({
     open: false,
@@ -1234,24 +1240,16 @@ export default function ConfigurationFiscale({ integre = false, ongletExterne = 
           )}
 
           {activeTab === 'preview' && (
-            <>
-              <SimulateurPaieComplet
-                entrepriseId={entrepriseFiscaleId}
-                config={{ contributions, taxBrackets, calculationRules }}
-                reglesFiscales={calculationRules}
-                tauxRisques={tauxRisques}
-                onTauxRisquesEnregistre={setTauxRisques}
-                adminId={admin?.id || null}
-                devise={pendingCurrency}
-              />
-              {/* ── LE REGISTRE, SOUS LE SIMULATEUR ──────────────────────
-                  Le simulateur écrit ses décisions ; ce bloc les relit, avec
-                  leur source et leur écart en francs. Sans lui, la trace
-                  existait en base et personne ne pouvait la produire. */}
-              <div style={{ marginTop: 24 }}>
-                <RegistreReglesPaie entrepriseId={entrepriseFiscaleId} />
+            <section className="simulation-accueil" aria-label="Atelier de simulation de paie">
+              <div className="simulation-actions">
+                <article><Calculator size={22} /><h3>Simuler une paie</h3><p>Composez un scénario sans créer de bulletin ni modifier les données de paie.</p><button type="button" className="paie-btn" onClick={() => setShowSimulation(true)}>Simuler ma paie</button></article>
+                <article><FileText size={22} /><h3>Consulter les règles de paie</h3><p>Retrouvez les décisions enregistrées, leurs sources et leurs écarts.</p><button type="button" className="paie-btn" onClick={() => setShowRegistre(v => !v)} aria-expanded={showRegistre}>{showRegistre ? 'Masquer le registre' : 'Consulter le registre'}</button></article>
               </div>
-            </>
+              {showRegistre && (normaliserPays(currentCountryCode) === 'BJ' ? <div className="simulation-registre"><RegistreReglesPaie key={simulationVersion} entrepriseId={entrepriseFiscaleId} /></div> : <p className="simulation-information">Le registre des décisions de simulation présenté ici concerne le Bénin. Les règles configurées restent accessibles dans les rubriques fiscales.</p>)}
+              {showSimulation && <PaieDrawer className="simulation-modale" title="Simuler une paie" help="Essayez les éléments de paie sans créer de bulletin. La simulation n’enregistre aucune fiche." busy={simulationBusy} onClose={() => { setShowSimulation(false); setSimulationVersion(v => v + 1) }}>
+                {normaliserPays(currentCountryCode) === 'BJ' ? <SimulateurPaieComplet key={entrepriseFiscaleId} entrepriseId={entrepriseFiscaleId} config={{ contributions, taxBrackets, calculationRules }} reglesFiscales={calculationRules} tauxRisques={tauxRisques} onTauxRisquesEnregistre={setTauxRisques} adminId={admin?.id || null} onBusyChange={setSimulationBusy} devise={currentCurrency || 'devise non renseignée'} /> : <div className="simulation-information" role="status"><strong>Simulation adaptée au pays non disponible.</strong><p>La simulation détaillée du Bénin n’est pas appliquée à un autre pays. Consultez les cotisations et règles fiscales configurées pour cette entreprise.</p></div>}
+              </PaieDrawer>}
+            </section>
           )}
 
           {(showAddContribution || editingContribution) && (

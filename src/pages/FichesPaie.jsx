@@ -1082,6 +1082,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
         }
       `}</style>
 
+      {loadingPreview && <div className="pw-calcul-voile"><PaieWalletLoader label="Calcul des bulletins en cours…" /></div>}
       <fieldset disabled={loadingPreview || sendingSlips}
         className="pay-volet paie-page"
         data-theme={darkMode ? 'dark' : 'light'}
