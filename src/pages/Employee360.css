@@ -53,7 +53,7 @@
    « une seule bande [de bogolan] qui entoure le bloc », pas trois.
 
    Trois couches, deux pseudo-éléments, AUCUN changement dans le JSX :
-     1. `::before` à `inset: -18px`  = la bande de tissu qui fait le tour ;
+     1. `::before` à `inset: -12px`  = la bande de tissu qui fait le tour ;
         c'est elle qui porte l'ombre décalée, donc l'encre n'est épaisse qu'en
         bas et à droite — le « double passage de feutre » de la maquette ;
      2. `::after` à `inset: 0`       = la plaque de papier qui porte le contenu ;
@@ -65,11 +65,11 @@
    la tête, la bande la recouvrirait.
 
    Mesures, pas d'à-peu-près :
-   • la bande est ramenée à 18 px, comme celle de l'annuaire ; avec le trait et
-     l'ombre dure, elle reste dans la gouttière de 28 px de `.e360-conteneur` ;
+   • la bande est ramenée à 12 px ; avec le trait et l'ombre dure, elle reste
+     bien à l'intérieur de la gouttière de 28 px de `.e360-conteneur` ;
    • les deux images du dépôt font 77 px d'épaisseur native (`paie-bogolan-haut.webp`
      = 1537 × 77, `bogolan-vertical.webp` = 77 × 1537, mesuré dans les en-têtes
-     RIFF). `auto 18px` / `18px auto` conserve leur ratio : le bogolan se répète
+     RIFF). `auto 12px` / `12px auto` conserve leur ratio : le bogolan se répète
      à sa taille naturelle au lieu de s'étirer sur toute la largeur ;
    • les quatre coins, là où les deux images se rejoignent, sont remplis par
      `--charte-tissu`, le fond du bogolan. Les deux usages de l'annuaire
@@ -81,18 +81,18 @@
   isolation: isolate;
   display: flex;
   align-items: center;
-  width: min(100%, 1380px);
+  width: min(100%, 1120px);
   box-sizing: border-box;
-  gap: 16px;
-  margin: 18px auto 32px;
-  padding: 10px 16px;
+  gap: 12px;
+  margin: 14px auto 24px;
+  padding: 8px 12px;
 }
 
 /* la bande UNIQUE qui entoure le bloc + le feutre double */
 .e360-tete::before {
   content: '';
   position: absolute;
-  inset: -18px;
+  inset: -12px;
   z-index: -2;
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-pilule);
@@ -104,7 +104,7 @@
     url('/images/bogolan-vertical.webp');
   background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
   background-position: left top, left bottom, left top, right top;
-  background-size: auto 18px, auto 18px, 18px auto, 18px auto;
+  background-size: auto 12px, auto 12px, 12px auto, 12px auto;
   /* une seule ombre, à flou zéro : le jeton de l'annuaire, pas un 4px maison.
      En clair il vaut `3px 3px 0 0 var(--charte-encre)` — le trait épais en bas
      et à droite, le « double passage de feutre » de la maquette. En sombre, le
@@ -163,25 +163,24 @@
   color: var(--rg-ink);
 }
 
-/* ── carrousel des collègues : mini-registre néobrutaliste ── */
+/* ── carrousel des collègues : contrôles flottants, sans carte englobante ── */
 
 .e360-carrousel {
-  width: clamp(248px, 23vw, 300px);
+  width: clamp(220px, 22vw, 260px);
   box-sizing: border-box;
   max-width: 100%;
   min-width: 0;
   margin: 0 auto;
-  padding: var(--charte-espace-2);
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: var(--charte-trait) solid var(--charte-encre);
-  border-top: 5px solid var(--charte-aplat);
-  border-radius: var(--charte-rayon-carte);
-  background: var(--charte-surface);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--charte-encre);
-  box-shadow: var(--charte-ombre-dure);
+  box-shadow: none;
 }
 
 .e360-carrousel-nav {
@@ -229,7 +228,7 @@
   min-width: 0;
   display: grid;
   justify-items: center;
-  gap: var(--charte-espace-2);
+  gap: 6px;
 }
 
 .e360-carrousel-meta {
@@ -328,9 +327,9 @@
 }
 
 .e360-carrousel-avatar.is-actif {
-  flex-basis: 42px;
-  width: 42px;
-  height: 42px;
+  flex-basis: 40px;
+  width: 40px;
+  height: 40px;
   border: var(--charte-trait) solid var(--charte-encre);
   background: var(--charte-aplat);
   color: var(--charte-blanc);
@@ -1734,7 +1733,7 @@
 
   .e360-carrousel {
     order: 2;
-    width: min(100%, 300px);
+    width: min(100%, 260px);
     margin: 0 auto;
   }
 
