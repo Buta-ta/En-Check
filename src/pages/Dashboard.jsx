@@ -8,7 +8,6 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import DashboardExperience from '../components/DashboardExperience'
-import DashboardWidgets from '../components/DashboardWidgets'
 import EnCheckBrandMark from '../components/EnCheckBrandMark'
 import { useNavigate } from 'react-router-dom'
 import useNotifications from '../hooks/useNotifications'
@@ -1082,14 +1081,6 @@ export default function Dashboard() {
   return (
     <>
       <NotificationPermissionPrompt userType="admin" />
-      <DashboardWidgets
-        admin={admin}
-        enterpriseId={admin?.selectedEnterprise?.id || admin?.enterprise_id || null}
-        stats={stats}
-        recentActivity={recentActivity}
-        demandesEnAttente={scheduleRequestsPending.length}
-        conflitsEnAttente={conflictsPending.length}
-      />
       <DashboardExperience
         admin={admin}
         entreprises={entreprises}
