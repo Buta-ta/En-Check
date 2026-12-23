@@ -18,6 +18,7 @@ import CurrencyService from '../services/currencyService'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { estSessionOuverteARegulariser } from '../utils/staleOpenAttendance'
 import PageHeader from '../components/PageHeader'
 import {
   Footprints, Calendar, Building2, Download, Users, Clock,
@@ -751,6 +752,15 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       ? null
       : entreprisesSidebar.find(entreprise => entreprise.id === (admin?.selectedEnterprise?.id || admin?.enterprise_id)) || admin?.selectedEnterprise || null
   const moduleActifPourSidebar = champ => admin?.role === 'super_admin' || Boolean(entrepriseActivePointages?.[champ])
+  const modulesAnalysePointages = {
+    codePinPoste: moduleActifPourSidebar('module_poste_pointage'),
+    qr: moduleActifPourSidebar('module_qr_scanner'),
+    gps: admin?.role === 'super_admin' || Boolean(entrepriseActivePointages?.module_geolocalisation || entrepriseActivePointages?.module_carte_temps_reel),
+    face: moduleActifPourSidebar('module_reconnaissance_faciale'),
+    photo: moduleActifPourSidebar('module_photo_pointage'),
+    pauses: true,
+    isSuperAdmin: admin?.role === 'super_admin',
+  }
   const sectionsNavigationPointages = sectionsNavAdmin({ admin, moduleActif: moduleActifPourSidebar })
   const selectionnerEntrepriseSidebar = entreprise => {
     setSearchParams(previous => {
@@ -1701,6 +1711,12 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         result = result.filter(p => (p.pauses || []).some(pa => pa.ouverte))
       } else if (filterStatus === 'sortie_presumee') {
         result = result.filter(p => Boolean(p.lastOut && estEstimationAStatuer(p.lastOut)))
+      } else if (filterStatus === 'sortie_manquante') {
+        result = result.filter(p => estSessionOuverteARegulariser(p, { jourCourant: selectedDateIsToday }))
+      } else if (filterStatus === 'a_verifier') {
+        result = result.filter(p => p.status === 'conflit_absence_pointage'
+          || estSessionOuverteARegulariser(p, { jourCourant: selectedDateIsToday })
+          || Boolean(p.lastOut && estEstimationAStatuer(p.lastOut)))
       } else {
         result = result.filter(p => p.status === filterStatus)
       }
@@ -1751,7 +1767,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       protection: protectionPourDatePointage(p.employee.id),
       protectionEcritureBloquee: correctionPointageBloquee(p.employee.id),
     }))
-  }, [state.pointages, searchQuery, filterStatus, filterPhotos, filterGPS, filterMethode, sortBy, payslipIndicators.entriesFor, protectionPourDatePointage, correctionPointageBloquee])
+  }, [state.pointages, searchQuery, filterStatus, filterPhotos, filterGPS, filterMethode, sortBy, selectedDateIsToday, payslipIndicators.entriesFor, protectionPourDatePointage, correctionPointageBloquee])
 
   // Groupement par statut
   const groupedPointages = useMemo(() => {
@@ -2233,21 +2249,20 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             {presenterEtat(etatDirect).libelle}
           </div>
 
-          {/* ═══ 4 VRAIES CARTES KPI AVEC ICÔNES SVG CULTURELLES & SPARKLINES ═══ */}
+          {/* ═══ 3 INDICATEURS OPÉRATIONNELS ET FILTRABLES ═══ */}
           <PointagesExecutiveKpis
             stats={stats}
             pointages={state.pointages}
-            selectedDate={selectedDate}
+            selectedDateIsToday={selectedDateIsToday}
             filterStatus={filterStatus}
-            filterPhotos={filterPhotos}
             onUpdateFilter={updateFilter}
-            onToggleAlerts={() => dispatch({ type: 'TOGGLE_ALERTS_PANEL' })}
           />
 
           {/* ═══ 2 VRAIS GRAPHIQUES D'ANALYSE (FLUX HORAIRE & MÉTHODES) ═══ */}
           <PointagesAnalyticsCharts
             pointages={state.pointages}
             stats={stats}
+            moduleVisibility={modulesAnalysePointages}
           />
 
           <PointagesLivePulseRibbon
