@@ -3381,19 +3381,18 @@
   }
 }
 
-/* Réglages Planning : geste discret dans le coin du cadre, sans déplacer le bandeau. */
+/* Les règles sont nommées et visibles dans la rangée d'actions, pas cachées
+   derrière une icône flottante dans le coin du bandeau. */
 .sk-plan-page .sk-planning-reglages {
-  position: absolute;
-  top: 2px;
-  right: 3px;
-  z-index: 3;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  color: var(--sk-text);
-  background: var(--sk-bg-elevated);
-  border: 1px solid var(--sk-border);
-  cursor: pointer;
+  position: static;
+  z-index: auto;
+  width: auto;
+  height: auto;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 .sk-plan-page .sk-planning-reglages:focus-visible { outline: 3px solid var(--sk-accent); outline-offset: 2px; }

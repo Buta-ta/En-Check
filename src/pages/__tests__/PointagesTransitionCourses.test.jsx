@@ -10,6 +10,7 @@ vi.mock('../../lib/supabase', () => {
     from(table) {
       const query = {}
       for (const nom of ['select', 'eq', 'in', 'gte', 'lte', 'order', 'range']) query[nom] = () => query
+      query.maybeSingle = async () => ({ data: null, error: null })
       query.then = (resolve, reject) => {
         const resultat = table === 'admins' && donnees.requetesAdmins.length
           ? donnees.requetesAdmins.shift()
