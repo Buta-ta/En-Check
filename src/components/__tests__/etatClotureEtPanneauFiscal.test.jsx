@@ -123,6 +123,13 @@ describe('PanneauFiscalBulletin', () => {
       .toContain('Barème 2025 non daté')
   })
 
+  it('reformule le message fiscal générique sans masquer le caractère provisoire', async () => {
+    await rendre(<PanneauFiscalBulletin row={{ taxation: { impot_a_verifier: true, avertissement: '⚠️ Les règles d’impôt du pays « Bénin » n’ont pas été vérifiées avec un bulletin réel.' } }} S={S} />)
+    expect(host.textContent).toContain('Contrôle fiscal requis')
+    expect(host.textContent).toContain('net reste provisoire')
+    expect(host.textContent).not.toContain('bulletin réel')
+  })
+
   it('pas d’avertissement, pas de cadre d’avertissement', async () => {
     await rendre(<PanneauFiscalBulletin row={{ taxation: {} }} S={S} />)
     expect(host.querySelector('[data-testid="avertissement-fiscal"]')).toBeNull()
