@@ -1806,7 +1806,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           {/* ═══ ONGLET PREVIEW ═══ */}
           {activeTab === 'preview' && (
             <div className="pw-calculated-slips">
-              {historiqueSelection && historiqueSelection.enterpriseId === enterpriseId && historiqueSelection.debut === periodStart && historiqueSelection.fin === periodEnd && <HistoriqueBulletins client={supabase} selection={historiqueSelection} employees={employees} onClose={() => setHistoriqueSelection(null)} />}
+              {historiqueSelection && historiqueSelection.enterpriseId === enterpriseId && historiqueSelection.debut === periodStart && historiqueSelection.fin === periodEnd ? <HistoriqueBulletins client={supabase} selection={historiqueSelection} employees={employees} S={S} P={P} onClose={() => setHistoriqueSelection(null)} /> : <>
               <details className="pw-slip-guide"><summary>Comprendre les fiches calculées et leur envoi</summary><h3>{autoSendAfterCalculation ? 'Ce calcul déclenchera l’envoi des fiches vérifiées' : 'Calculer n’est pas encore publier'}</h3><ol><li><strong>Contrôler</strong><span>{autoSendAfterCalculation ? 'Vérifiez les profils, variables et règles avant de lancer le calcul.' : 'Relisez chaque montant et les éléments utilisés.'}</span></li><li><strong>Télécharger</strong><span>Le PDF ou Excel reste un document de contrôle.</span></li><li><strong>{autoSendAfterCalculation ? 'Envoi automatique' : 'Publier'}</strong><span>{autoSendAfterCalculation ? 'Après le calcul et les contrôles, toutes les fiches du lot deviennent consultables, sans paiement.' : 'Envoyer rend la fiche consultable par le salarié, sans transférer d’argent.'}</span></li></ol><details><summary>Brut, net et coût employeur : quelle différence ?</summary><p>Le brut est la rémunération avant les déductions salariales. Le net est le montant à verser après les retenues, cotisations salariales et impôt calculés. Le coût employeur ajoute au brut les charges patronales calculées. Les totaux ci-dessous additionnent uniquement les fiches de ce calcul, pas l’historique.</p></details></details>
               <div style={S.summaryTopGrid}>
                 <div style={S.summaryTopCard}><DollarSign size={18} color={P.vert} /><div><div style={S.summaryTopValue}>{previewRows.length ? fmt(summary.totalGross) : '—'}</div><div style={S.summaryTopLabel}>Total brut</div></div></div>
@@ -1922,6 +1922,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                   </div>
                 )}
               </div>
+              </>}
             </div>
           )}
 

@@ -11,3 +11,7 @@
 .ph-detail dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
 .ph-detail dt { font-size: .8rem; }
 .ph-detail dd { margin: 3px 0 0; font-weight: 700; }
+.ph-bulletin { margin-top: 16px; }
+.ph-etat { display: inline-flex; margin-left: 8px; padding: 3px 8px; font-size: .72rem; border: 1px solid var(--charte-bordure); border-radius: var(--charte-rayon-pilule); }
+.ph-details-fiscaux { margin-top: 12px; }
+.ph-details-fiscaux h4 { margin: 0 0 10px; }

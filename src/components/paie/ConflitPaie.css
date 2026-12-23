@@ -3,13 +3,13 @@
 .cp-conflit-fenetre { --cp-encre: #28170e; --cp-creme: #fcf5e8; --cp-or: #efb748; width: min(800px, 100%); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; background: var(--cp-creme); color: var(--cp-encre); border: 7px double var(--cp-encre); border-radius: 16px; box-shadow: 11px 11px 0 #28170e; }
 .cp-conflit-fenetre *, .cp-conflit-fenetre *::before, .cp-conflit-fenetre *::after { box-sizing: border-box; }
 .cp-conflit-fenetre-detail { width: min(700px, 100%); }
-.cp-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 22px 24px 0; padding-bottom: 15px; border-bottom: 1px solid #b88a3c; }
-.cp-titre { display: flex; align-items: center; gap: 14px; }
-.cp-titre-icone { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border: 4px double var(--cp-encre); border-radius: 10px; background: var(--cp-or); }
-.cp-titre h2 { margin: 0; color: var(--cp-encre); font-size: clamp(1.35rem, 3vw, 2rem); font-weight: 800; line-height: 1.15; }
-.cp-conflit-fenetre-detail .cp-titre h2 { font-size: clamp(1.25rem, 2.4vw, 1.6rem); }
-.cp-titre p { margin: 5px 0 0; font-size: .88rem; }
-.cp-entete > button { flex: none; display: grid; place-items: center; width: 39px; height: 39px; border: 4px double var(--cp-encre); border-radius: 9px; padding: 0; color: inherit; background: transparent; cursor: pointer; }
+.cp-conflit-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 22px 24px 0; padding-bottom: 15px; border-bottom: 1px solid #b88a3c; }
+.cp-conflit-titre { display: flex; align-items: center; gap: 14px; }
+.cp-conflit-titre-icone { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border: 4px double var(--cp-encre); border-radius: 10px; background: var(--cp-or); }
+.cp-conflit-titre h2 { margin: 0; color: var(--cp-encre); font-size: clamp(1.35rem, 3vw, 2rem); font-weight: 800; line-height: 1.15; }
+.cp-conflit-fenetre-detail .cp-conflit-titre h2 { font-size: clamp(1.25rem, 2.4vw, 1.6rem); }
+.cp-conflit-titre p { margin: 5px 0 0; font-size: .88rem; }
+.cp-conflit-entete > button { flex: none; display: grid; place-items: center; width: 39px; height: 39px; border: 4px double var(--cp-encre); border-radius: 9px; padding: 0; color: inherit; background: transparent; cursor: pointer; }
 .cp-conflit-corps { display: grid; gap: 16px; padding: 18px 24px 22px; font-size: .93rem; line-height: 1.45; }
 .cp-conflit-corps p { margin: 0; }
 .cp-identite, .cp-detail-identite { display: flex; align-items: center; gap: 14px; border: 1px solid #c9baaa; border-radius: 9px; padding: 12px; background: #f2e8d9; }
@@ -24,9 +24,9 @@
 .cp-badge { margin-left: auto; border: 1px solid #ac8b5d; border-radius: 6px; padding: 1px 7px; background: #f3e2bd; font-size: .75rem; }
 .cp-reference { color: #6c5a49; font-size: .82rem; }
 .cp-instruction { color: #6b5541; font-size: .85rem; }
-.cp-actions { display: grid; gap: 8px; border-top: 1px solid #b88a3c; padding-top: 14px; }
-.cp-actions h3 { display: flex; gap: 6px; align-items: center; margin: 0 0 3px; font-size: 1.2rem; }
-.cp-actions p { font-size: .83rem; color: #705844; }
+.cp-conflit-actions { display: grid; gap: 8px; border-top: 1px solid #b88a3c; padding-top: 14px; }
+.cp-conflit-actions h3 { display: flex; gap: 6px; align-items: center; margin: 0 0 3px; font-size: 1.2rem; }
+.cp-conflit-actions p { font-size: .83rem; color: #705844; }
 .cp-action, .cp-secondaire, .cp-primaire { color: var(--cp-encre); font: inherit; font-weight: 700; cursor: pointer; }
 .cp-action { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; text-align: left; border: 5px double var(--cp-encre); border-radius: 9px; padding: 6px 14px; background: #fff9ef; }
 .cp-action-primaire, .cp-primaire { background: var(--cp-or); }
@@ -64,11 +64,39 @@
 @media (max-width: 600px) {
   .cp-conflit-voile { padding: 10px; }
   .cp-conflit-fenetre { max-height: calc(100dvh - 20px); border-width: 5px; box-shadow: 5px 5px 0 #28170e; }
-  .cp-entete { margin: 16px 15px 0; }
-  .cp-titre-icone { width: 38px; height: 38px; }
+  .cp-conflit-entete { margin: 16px 15px 0; }
+  .cp-conflit-titre-icone { width: 38px; height: 38px; }
   .cp-conflit-corps { padding: 15px; }
   .cp-cartes { grid-template-columns: 1fr; }
   .cp-pied { padding: 12px 15px; }
   .cp-pied-actions { flex-direction: column-reverse; }
   .cp-pied-actions button { width: 100%; }
 }
+
+/* Le portail conserve le thème global. Le préfixe propre évite la collision
+   avec l'en-tête de Configuration Pointeuse, chargé par la même application. */
+.cp-conflit-fenetre .cp-conflit-entete { position: static; background: transparent; color: inherit; }
+.cp-conflit-fenetre .cp-conflit-entete::before,
+.cp-conflit-fenetre .cp-conflit-entete::after { content: none; }
+[data-theme='dark'] .cp-conflit-fenetre { --cp-encre: #f3e9da; --cp-creme: #2a1b10; --cp-or: #d3a24b; box-shadow: 8px 8px 0 #120a05; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-conflit-titre-icone { color: #28170e; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-identite,
+[data-theme='dark'] .cp-conflit-fenetre .cp-carte,
+[data-theme='dark'] .cp-conflit-fenetre .cp-detail-identite,
+[data-theme='dark'] .cp-conflit-fenetre .cp-montants { background: #382718; border-color: #bca68e; color: #f3e9da; box-shadow: none; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-carte-selectionnee { background: #523720; outline-color: #d3a24b; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-badge { background: #523720; color: #f3e9da; border-color: #c9b49a; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-reference,
+[data-theme='dark'] .cp-conflit-fenetre .cp-instruction,
+[data-theme='dark'] .cp-conflit-fenetre .cp-conflit-actions p,
+[data-theme='dark'] .cp-conflit-fenetre .cp-brouillons p,
+[data-theme='dark'] .cp-conflit-fenetre .cp-motif small,
+[data-theme='dark'] .cp-conflit-fenetre .cp-pied span { color: #dbc9b2; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-action,
+[data-theme='dark'] .cp-conflit-fenetre .cp-secondaire,
+[data-theme='dark'] .cp-conflit-fenetre .cp-motif textarea { color: #f3e9da; background: #382718; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-action-primaire,
+[data-theme='dark'] .cp-conflit-fenetre .cp-primaire { background: #d3a24b; color: #28170e; border-color: #f3e9da; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-information,
+[data-theme='dark'] .cp-conflit-fenetre .cp-avertissement { color: #f3e9da; background: #523720; border-color: #d3a24b; }
+[data-theme='dark'] .cp-conflit-fenetre .cp-trace svg { color: #d3a24b; }
