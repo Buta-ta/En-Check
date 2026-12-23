@@ -11,7 +11,7 @@ describe('fiche collaborateur — carrousel néobrutaliste', () => {
   it('utilise les jetons En-Check et ne conserve pas les styles de débogage', () => {
     expect(STYLE_CARROUSEL).toContain('var(--charte-encre)')
     expect(STYLE_CARROUSEL).toContain('var(--charte-aplat)')
-    expect(STYLE_CARROUSEL).toContain('var(--charte-ombre-dure)')
+    expect(STYLE_CARROUSEL).toContain('var(--charte-surface2)')
     expect(STYLE_CARROUSEL).not.toMatch(/#(?:ff0000|ffff00)/i)
   })
 
@@ -24,17 +24,21 @@ describe('fiche collaborateur — carrousel néobrutaliste', () => {
 
   it('garde le sélecteur visible et utilisable dans les mises en page étroites', () => {
     const responsive = CSS.slice(CSS.indexOf('/* Le carrousel reste disponible'))
-    expect(responsive).toContain('width: min(100%, 300px)')
+    expect(responsive).toContain('width: min(100%, 260px)')
     expect(responsive).toContain('grid-row: 2')
     expect(responsive).not.toContain('.e360-carrousel {\n    display: none')
   })
 
-  it('compacte le cadre et conserve le ratio naturel du bogolan répété', () => {
-    expect(CSS).toMatch(/\.e360-tete\s*\{[^}]*width: min\(100%, 1380px\)/s)
-    expect(CSS).toMatch(/\.e360-tete::before\s*\{[^}]*inset: -18px/s)
-    expect(CSS).toContain('auto 18px, auto 18px, 18px auto, 18px auto')
-    expect(STYLE_CARROUSEL).toContain('width: clamp(248px, 23vw, 300px)')
-    expect(STYLE_CARROUSEL).toContain('box-sizing: border-box')
-    expect(STYLE_CARROUSEL).toContain('padding: var(--charte-espace-2)')
+  it('réduit la tête, garde le ratio du bogolan et enlève la carte englobante', () => {
+    expect(CSS).toMatch(/\.e360-tete\s*\{[^}]*width: min\(100%, 1120px\)/s)
+    expect(CSS).toMatch(/\.e360-tete::before\s*\{[^}]*inset: -12px/s)
+    expect(CSS).toContain('auto 12px, auto 12px, 12px auto, 12px auto')
+
+    const blocCarrousel = STYLE_CARROUSEL.match(/\.e360-carrousel\s*\{([^}]*)\}/s)?.[1] || ''
+    expect(blocCarrousel).toContain('width: clamp(220px, 22vw, 260px)')
+    expect(blocCarrousel).toContain('background: transparent')
+    expect(blocCarrousel).toContain('box-shadow: none')
+    expect(blocCarrousel).toContain('border: 0')
+    expect(blocCarrousel).toContain('border-radius: 0')
   })
 })
