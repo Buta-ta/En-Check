@@ -53,6 +53,7 @@ import {
 } from 'lucide-react'
 
 import { appliquerLibelles } from '../../services/libellesNavigation'
+import { MODULE_NAVIGATION_ADMIN } from '../../constants/navigationAdminModules'
 
 export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
   const sections = [
@@ -75,8 +76,8 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         //  porte d'entrée, et une échéance se décide depuis une liste, pas
         //  depuis un bulletin.
         { label: 'Contrats', icon: FileSignature, path: '/contrats', show: true },
-        { label: 'Planning', icon: Calendar, path: '/planning', show: moduleActif('module_planning') },
-        { label: 'Absences', icon: CalendarOff, path: '/absences', show: moduleActif('module_conges') },
+        { label: 'Planning', icon: Calendar, path: '/planning', show: moduleActif(MODULE_NAVIGATION_ADMIN.planning) },
+        { label: 'Absences', icon: CalendarOff, path: '/absences', show: moduleActif(MODULE_NAVIGATION_ADMIN.conges) },
       ],
     },
     {
@@ -85,7 +86,7 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
       icon: Clock,
       items: [
         { label: 'Pointages', icon: Clock, path: '/pointages', show: true },
-        { label: 'Retards', icon: Timer, path: '/retards', show: moduleActif('module_retards') },
+        { label: 'Retards', icon: Timer, path: '/retards', show: moduleActif(MODULE_NAVIGATION_ADMIN.retards) },
         { label: 'Pauses', icon: Coffee, path: '/pauses', show: true },
         { label: 'Jours fériés', icon: CalendarDays, path: '/jours-feries', show: true },
       ],
@@ -95,9 +96,9 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
       label: 'Paie',
       icon: Wallet,
       items: [
-        { label: 'Heures supplémentaires', icon: Timer, path: '/heures-supplementaires', show: moduleActif('module_heures_supplementaires') },
-        { label: 'Rémunérations', icon: Wallet, path: '/remunerations', show: moduleActif('module_remunerations') },
-        { label: 'Paie & fiscalité', icon: Shield, path: '/paie', show: moduleActif('module_fiches_paie') || moduleActif('module_config_fiscale') },
+        { label: 'Heures supplémentaires', icon: Timer, path: '/heures-supplementaires', show: moduleActif(MODULE_NAVIGATION_ADMIN.heuresSupplementaires) },
+        { label: 'Rémunérations', icon: Wallet, path: '/remunerations', show: moduleActif(MODULE_NAVIGATION_ADMIN.remunerations) },
+        { label: 'Paie & fiscalité', icon: Shield, path: '/paie', show: moduleActif(MODULE_NAVIGATION_ADMIN.fichesPaie) || moduleActif(MODULE_NAVIGATION_ADMIN.configurationFiscale) },
         //  ⚠️ TOUJOURS VISIBLE, et ce n'est pas un oubli de garde : déclarer
         //     n'est pas vendu par module. C'est une obligation de l'employeur.
         //     Un module coupé n'éteint pas un devoir légal — masquer cet écran
@@ -114,7 +115,7 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
       icon: FileText,
       items: [
         { label: 'Rapports', icon: FileText, path: '/rapports', show: true },
-        { label: 'Prédictions', icon: Sparkles, path: '/predictions', show: moduleActif('module_predictions') },
+        { label: 'Prédictions', icon: Sparkles, path: '/predictions', show: moduleActif(MODULE_NAVIGATION_ADMIN.predictions) },
       ],
     },
     //  📚 LA DOCUMENTATION COMME LIEU, PAS SEULEMENT COMME RÉPONSE.
@@ -146,9 +147,9 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         // travail, leur origine et leur historique. Toujours visible — un
         // administrateur doit pouvoir lire ce qui s'applique chez lui.
         { label: 'Mon entreprise', icon: Building2, path: '/mon-entreprise', show: true },
-        { label: 'Configuration pointeuse', icon: Router, path: '/configuration-pointeuse', show: moduleActif('module_pointeuses') || moduleActif('module_poste_pointage') },
-        { label: 'Géopointage', icon: MapPin, path: '/geopointage', show: moduleActif('module_carte_temps_reel') || moduleActif('module_geolocalisation') },
-        { label: 'Reconnaissance faciale', icon: ScanFace, path: '/reconnaissance-faciale', show: moduleActif('module_reconnaissance_faciale') },
+        { label: 'Configuration pointeuse', icon: Router, path: '/configuration-pointeuse', show: moduleActif(MODULE_NAVIGATION_ADMIN.pointeuses) || moduleActif(MODULE_NAVIGATION_ADMIN.postePointage) },
+        { label: 'Géopointage', icon: MapPin, path: '/geopointage', show: moduleActif(MODULE_NAVIGATION_ADMIN.carteTempsReel) || moduleActif(MODULE_NAVIGATION_ADMIN.geolocalisation) },
+        { label: 'Reconnaissance faciale', icon: ScanFace, path: '/reconnaissance-faciale', show: moduleActif(MODULE_NAVIGATION_ADMIN.reconnaissanceFaciale) },
       ],
     },
     // L'intérieur de la maison ne s'ouvre qu'au super admin.

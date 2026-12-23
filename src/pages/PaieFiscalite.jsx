@@ -12,6 +12,7 @@ import PageCulturalBand from '../components/PageCulturalBand'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { CHAMPS_MODULES_NAVIGATION_ADMIN } from '../constants/navigationAdminModules'
 import PaieEntreprises from '../components/PaieEntreprises'
 import PaieGroupes from '../components/PaieGroupes'
 import PaieDashboard from '../components/paie/PaieDashboard'
@@ -159,7 +160,10 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
           /*  `groupe_id` sert à l'écran « Groupes de sociétés » : sans lui, il
               ne saurait pas quelles sociétés sont déjà rattachées et proposerait
               un rattachement déjà fait (que la base refuserait). */
-          .select('id, name, country_code, currency, timezone, groupe_id, logo_url, module_config_fiscale, module_fiches_paie, module_heures_supplementaires')
+          .select([
+            'id', 'name', 'country_code', 'currency', 'timezone', 'groupe_id', 'logo_url',
+            ...CHAMPS_MODULES_NAVIGATION_ADMIN,
+          ].join(', '))
           .eq('is_active', true).order('name')
         if (failure) throw failure
         // Server RLS remains the authority; the local membership list only narrows the selector.

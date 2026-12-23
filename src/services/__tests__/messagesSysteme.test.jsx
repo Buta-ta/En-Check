@@ -280,8 +280,8 @@ async function ouvrir(chemin = '/system-messages', admin = ADMIN) {
   return hote
 }
 
-const bouton = (texte) => [...hote.querySelectorAll('button')].find((b) => b.textContent.trim().includes(texte))
-const onglet = (texte) => [...hote.querySelectorAll('.ms-onglet')].find((b) => b.textContent.includes(texte))
+const bouton = (texte) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim().includes(texte))
+const onglet = (texte) => [...document.querySelectorAll('.ms-onglet')].find((b) => b.textContent.includes(texte))
 
 async function cliquer(element) {
   expect(element, 'le contrôle à cliquer doit exister').toBeTruthy()
@@ -407,11 +407,11 @@ describe('2. la toile de korhogo', () => {
 describe('la coque de navigation partagée', () => {
   it('affiche le rail, sans raccourcis ni bascule dans l’en-tête', async () => {
     await ouvrir()
-    expect(hote.querySelector('.coque-admin > .sb .sb-rail')).not.toBeNull()
-    expect(hote.querySelector('.ms-raccourcis')).toBeNull()
-    expect(hote.querySelector('.ms-entete .ms-theme')).toBeNull()
-    expect(hote.querySelector('.sb-rail button[aria-label="Passer en mode clair"]')).not.toBeNull()
-    expect(hote.querySelectorAll('.ms-onglet')).toHaveLength(3)
+    expect(document.querySelector('.coque-admin > .sb .sb-rail')).not.toBeNull()
+    expect(document.querySelector('.ms-raccourcis')).toBeNull()
+    expect(document.querySelector('.ms-entete .ms-theme')).toBeNull()
+    expect(document.querySelector('.sb-rail button[aria-label="Passer en mode clair"]')).not.toBeNull()
+    expect(document.querySelectorAll('.ms-onglet')).toHaveLength(3)
   })
 })
 
@@ -538,11 +538,11 @@ describe('3. ce que les trois sources disent', () => {
 describe('4. les annonces', () => {
   it('affiche les stèles, le sommaire et les annonces', async () => {
     await ouvrir()
-    expect(hote.querySelectorAll('.ms-stele')).toHaveLength(4)
-    expect(hote.querySelectorAll('.ms-onglet')).toHaveLength(3)
-    expect(hote.querySelector('.ms-onglet[aria-selected="true"]').textContent).toContain('Annonces')
-    expect(hote.querySelector('#ms-vue-annonces')).not.toBeNull()
-    expect(hote.querySelectorAll('.ms-annonce')).toHaveLength(3)
+    expect(document.querySelectorAll('.ms-stele')).toHaveLength(4)
+    expect(document.querySelectorAll('.ms-onglet')).toHaveLength(3)
+    expect(document.querySelector('.ms-onglet[aria-selected="true"]').textContent).toContain('Annonces')
+    expect(document.querySelector('#ms-vue-annonces')).not.toBeNull()
+    expect(document.querySelectorAll('.ms-annonce')).toHaveLength(3)
     expect(hote.textContent).toContain('Maintenance du serveur de pointage')
     expect(hote.textContent).toContain('À l’écran')
     expect(hote.textContent).toContain('Coupée')
@@ -558,7 +558,7 @@ describe('4. les annonces', () => {
 
   it('publie une annonce avec sa cible et sa fenêtre', async () => {
     await ouvrir()
-    const formulaire = hote.querySelector('.ms-formulaire')
+    const formulaire = document.querySelector('.ms-formulaire')
     await ecrire(formulaire.querySelector('input[placeholder*="Maintenance"]'), 'Coupure de pointage')
     await ecrire(formulaire.querySelector('textarea'), 'Samedi de 22 h à 23 h.')
     await choisir(formulaire.querySelectorAll('select')[2], 'admins')
@@ -576,7 +576,7 @@ describe('4. les annonces', () => {
   it('refuse une annonce sans titre ni message', async () => {
     await ouvrir()
     const avant = faux.journal.length
-    await cliquer([...hote.querySelectorAll('.ms-formulaire button')].find((b) => b.textContent.includes('Publier')))
+    await cliquer([...document.querySelectorAll('.ms-formulaire button')].find((b) => b.textContent.includes('Publier')))
     expect(dernier('insert', 'messages_systeme')).toBeUndefined()
     expect(faux.journal.length).toBe(avant)
     expect(hote.textContent).toContain('Un titre et un message sont nécessaires')
@@ -584,7 +584,7 @@ describe('4. les annonces', () => {
 
   it('coupe et rallume une annonce', async () => {
     await ouvrir()
-    const premiere = hote.querySelector('.ms-annonce')
+    const premiere = document.querySelector('.ms-annonce')
     await cliquer(premiere.querySelector('.ms-interrupteur'))
     expect(dernier('update', 'messages_systeme').payload).toEqual({ is_active: false })
     expect(hote.textContent).toContain('Annonce coupée')
@@ -592,8 +592,8 @@ describe('4. les annonces', () => {
 
   it('supprime une annonce après confirmation', async () => {
     await ouvrir()
-    await cliquer([...hote.querySelectorAll('.ms-annonce')][0].querySelector('.ms-icon-bouton'))
-    const fenetre = hote.querySelector('.fm-fenetre')
+    await cliquer([...document.querySelectorAll('.ms-annonce')][0].querySelector('.ms-icon-bouton'))
+    const fenetre = document.querySelector('.fm-fenetre')
     expect(fenetre.textContent).toContain('Supprimer cette annonce ?')
     expect(fenetre.textContent).toContain('disparaît des écrans')
     await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Supprimer')))
@@ -603,10 +603,10 @@ describe('4. les annonces', () => {
 
   it('montre l’aperçu du bandeau pendant la saisie', async () => {
     await ouvrir()
-    const formulaire = hote.querySelector('.ms-formulaire')
+    const formulaire = document.querySelector('.ms-formulaire')
     await ecrire(formulaire.querySelector('input[placeholder*="Maintenance"]'), 'Titre d’essai')
-    expect(hote.querySelector('.ms-apercu-bandeau').textContent).toContain('Titre d’essai')
-    expect(hote.querySelector('.ms-apercu-bandeau').textContent).toContain('Le message de l’annonce')
+    expect(document.querySelector('.ms-apercu-bandeau').textContent).toContain('Titre d’essai')
+    expect(document.querySelector('.ms-apercu-bandeau').textContent).toContain('Le message de l’annonce')
   })
 })
 
@@ -617,23 +617,23 @@ describe('4. les annonces', () => {
 describe('5. les notifications push', () => {
   it('change de vue et affiche le composeur et l’historique', async () => {
     await ouvrir('/system-messages?vue=push')
-    expect(hote.querySelector('#ms-vue-push')).not.toBeNull()
-    expect(hote.querySelector('.ms-onglet[aria-selected="true"]').textContent).toContain('Notifications push')
+    expect(document.querySelector('#ms-vue-push')).not.toBeNull()
+    expect(document.querySelector('.ms-onglet[aria-selected="true"]').textContent).toContain('Notifications push')
     expect(hote.textContent).toContain('Composer un envoi')
-    expect(hote.querySelectorAll('.ms-envoi')).toHaveLength(3)
+    expect(document.querySelectorAll('.ms-envoi')).toHaveLength(3)
     expect(hote.textContent).toContain('Coupure de pointage ce soir')
     expect(hote.textContent).toContain('Diffusion générale')
   })
 
   it('dit qui l’envoi va toucher avant de partir', async () => {
     await ouvrir('/system-messages?vue=push')
-    expect(hote.querySelector('.ms-destinataires').textContent).toContain('3 personnes')
-    await choisir(hote.querySelector('.ms-formulaire select'), 'admins')
-    expect(hote.querySelector('.ms-destinataires').textContent).toContain('2 administrateurs')
-    await choisir(hote.querySelector('.ms-formulaire select'), 'employee')
-    const choix = hote.querySelectorAll('.ms-formulaire select')[1]
+    expect(document.querySelector('.ms-destinataires').textContent).toContain('3 personnes')
+    await choisir(document.querySelector('.ms-formulaire select'), 'admins')
+    expect(document.querySelector('.ms-destinataires').textContent).toContain('2 administrateurs')
+    await choisir(document.querySelector('.ms-formulaire select'), 'employee')
+    const choix = document.querySelectorAll('.ms-formulaire select')[1]
     await choisir(choix, 'e-1')
-    expect(hote.querySelector('.ms-destinataires').textContent).toContain('Un employé choisi')
+    expect(document.querySelector('.ms-destinataires').textContent).toContain('Un employé choisi')
   })
 
   it('envoie une notification et dit combien sont parties', async () => {
@@ -642,7 +642,7 @@ describe('5. les notifications push', () => {
       json: async () => ({ sent: 26, failed: 0 }),
     }))
     await ouvrir('/system-messages?vue=push')
-    const formulaire = hote.querySelector('.ms-formulaire')
+    const formulaire = document.querySelector('.ms-formulaire')
     const champs = formulaire.querySelectorAll('input')
     await ecrire(champs[0], 'Coupure de pointage ce soir')
     await ecrire(formulaire.querySelector('textarea'), 'Pointez avant 22 h.')
@@ -661,7 +661,7 @@ describe('5. les notifications push', () => {
   it('n’envoie rien sans titre ni message', async () => {
     global.fetch = vi.fn()
     await ouvrir('/system-messages?vue=push')
-    await cliquer([...hote.querySelectorAll('.ms-formulaire button')].find((b) => b.type === 'submit'))
+    await cliquer([...document.querySelectorAll('.ms-formulaire button')].find((b) => b.type === 'submit'))
     expect(global.fetch).not.toHaveBeenCalled()
     expect(hote.textContent).toContain('Un titre et un message sont nécessaires')
   })
@@ -672,7 +672,7 @@ describe('5. les notifications push', () => {
       json: async () => ({ error: 'fonction absente' }),
     }))
     await ouvrir('/system-messages?vue=push')
-    const formulaire = hote.querySelector('.ms-formulaire')
+    const formulaire = document.querySelector('.ms-formulaire')
     await ecrire(formulaire.querySelectorAll('input')[0], 'Essai')
     await ecrire(formulaire.querySelector('textarea'), 'Message d’essai')
     await cliquer([...formulaire.querySelectorAll('button')].find((b) => b.type === 'submit'))
@@ -682,14 +682,14 @@ describe('5. les notifications push', () => {
   it('filtre l’historique sans rappeler le serveur', async () => {
     await ouvrir('/system-messages?vue=push')
     const avant = faux.journal.length
-    const [filtreGravite] = hote.querySelectorAll('.ms-date select')
+    const [filtreGravite] = document.querySelectorAll('.ms-date select')
     await choisir(filtreGravite, 'warning')
-    expect(hote.querySelectorAll('.ms-envoi')).toHaveLength(1)
+    expect(document.querySelectorAll('.ms-envoi')).toHaveLength(1)
     expect(hote.textContent).toContain('Retards non justifiés')
     expect(faux.journal.length).toBe(avant)
     await choisir(filtreGravite, 'all')
-    await choisir(hote.querySelectorAll('.ms-date select')[1], 'admins')
-    expect(hote.querySelectorAll('.ms-envoi')).toHaveLength(1)
+    await choisir(document.querySelectorAll('.ms-date select')[1], 'admins')
+    expect(document.querySelectorAll('.ms-envoi')).toHaveLength(1)
     expect(hote.textContent).toContain('Nouveaux rapports de paie')
   })
 
@@ -703,8 +703,8 @@ describe('5. les notifications push', () => {
 
   it('retire un envoi de l’historique après confirmation', async () => {
     await ouvrir('/system-messages?vue=push')
-    await cliquer(hote.querySelector('.ms-envoi .ms-icon-bouton'))
-    const fenetre = hote.querySelector('.fm-fenetre')
+    await cliquer(document.querySelector('.ms-envoi .ms-icon-bouton'))
+    const fenetre = document.querySelector('.fm-fenetre')
     expect(fenetre.textContent).toContain('Retirer cette entrée ?')
     expect(fenetre.textContent).toContain('Le téléphone qui l’a reçue la garde')
     await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Retirer')))
@@ -714,7 +714,7 @@ describe('5. les notifications push', () => {
   it('vide l’historique seulement après avoir tapé « EFFACER »', async () => {
     await ouvrir('/system-messages?vue=push')
     await cliquer(bouton('Vider l’historique'))
-    const fenetre = hote.querySelector('.fm-fenetre')
+    const fenetre = document.querySelector('.fm-fenetre')
     expect(fenetre.textContent).toContain('Vider 3 envois de l’historique ?')
     expect(fenetre.textContent).toContain('Les annonces, les courriels, les comptes et les pointages ne sont pas touchés')
     const confirmer = [...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Supprimer'))
@@ -730,7 +730,7 @@ describe('5. les notifications push', () => {
     faux.tables.push_logs.push(envoi({ id: 'ancien', created_at: ilYA(60, 1) }))
     await ouvrir('/system-messages?vue=push')
     await cliquer(bouton('Vider l’historique'))
-    const fenetre = hote.querySelector('.fm-fenetre')
+    const fenetre = document.querySelector('.fm-fenetre')
     expect(fenetre.textContent).toContain('Les filtres de gravité et de cible ne limitent pas cette suppression')
     faux.tables.push_logs.push(envoi({ id: 'nouveau', created_at: ilYA(0, 1) }))
     await ecrire(fenetre.querySelector('input'), 'EFFACER')
@@ -742,11 +742,11 @@ describe('5. les notifications push', () => {
   it('signale une suppression refusée ou sans ligne, sans faux succès', async () => {
     await ouvrir('/system-messages?vue=push')
     vi.spyOn(faux, 'rpc').mockResolvedValue({ data: 0, error: null })
-    await cliquer(hote.querySelector('.ms-envoi .ms-icon-bouton'))
-    const fenetre = hote.querySelector('.fm-fenetre')
+    await cliquer(document.querySelector('.ms-envoi .ms-icon-bouton'))
+    const fenetre = document.querySelector('.fm-fenetre')
     await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Retirer')))
     expect(fenetre.querySelector('[role="alert"]').textContent).toContain('Aucune entrée supprimée')
-    expect(hote.querySelectorAll('.ms-envoi')).toHaveLength(3)
+    expect(document.querySelectorAll('.ms-envoi')).toHaveLength(3)
     expect(hote.textContent).not.toContain('entrée retirée de l’historique')
   })
 
@@ -754,7 +754,7 @@ describe('5. les notifications push', () => {
     await ouvrir('/system-messages?vue=push')
     vi.spyOn(faux, 'rpc').mockResolvedValue({ data: 1, error: null })
     await cliquer(bouton('Vider l’historique'))
-    const fenetre = hote.querySelector('.fm-fenetre')
+    const fenetre = document.querySelector('.fm-fenetre')
     await ecrire(fenetre.querySelector('input'), 'EFFACER')
     await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Supprimer')))
     expect(hote.textContent).toContain('1 entrée supprimée sur 3')
@@ -763,11 +763,11 @@ describe('5. les notifications push', () => {
   it('affiche les erreurs serveur dans la fenêtre de confirmation', async () => {
     await ouvrir('/system-messages?vue=push')
     vi.spyOn(faux, 'rpc').mockResolvedValue({ data: null, error: { message: 'refus' } })
-    await cliquer(hote.querySelector('.ms-envoi .ms-icon-bouton'))
-    const fenetre = hote.querySelector('.fm-fenetre')
+    await cliquer(document.querySelector('.ms-envoi .ms-icon-bouton'))
+    const fenetre = document.querySelector('.fm-fenetre')
     await cliquer([...fenetre.querySelectorAll('button')].find((b) => b.textContent.includes('Retirer')))
     expect(fenetre.querySelector('[role="alert"]').textContent).toContain('Impossible de confirmer la suppression')
-    expect(hote.querySelectorAll('.ms-envoi')).toHaveLength(3)
+    expect(document.querySelectorAll('.ms-envoi')).toHaveLength(3)
   })
 
   it('garde le son de confirmation dans les préférences', async () => {
@@ -786,14 +786,14 @@ describe('6. les courriels', () => {
   it('monte le moniteur existant dans la vue e-mails', async () => {
     await ouvrir()
     await cliquer(onglet('E-mails'))
-    expect(hote.querySelector('#ms-vue-emails')).not.toBeNull()
-    expect(hote.querySelector('[data-testid="courriels-systeme"]')).not.toBeNull()
+    expect(document.querySelector('#ms-vue-emails')).not.toBeNull()
+    expect(document.querySelector('[data-testid="courriels-systeme"]')).not.toBeNull()
     expect(hote.textContent).not.toContain('le moniteur reste maître de ses envois')
   })
 
   it('compte les courriels en échec dans la stèle', async () => {
     await ouvrir()
-    const stele = [...hote.querySelectorAll('.ms-stele')].find((s) => s.textContent.includes('Courriels en échec'))
+    const stele = [...document.querySelectorAll('.ms-stele')].find((s) => s.textContent.includes('Courriels en échec'))
     expect(stele.textContent).toContain('2')
     expect(stele.textContent).toContain('1 acceptés')
     expect(stele.textContent).toContain('1 partiels')

@@ -50,7 +50,7 @@ const texte = (node) => node.textContent.replace(/\s+/g, ' ')
 it('sépare les salariés et les semaines, même quand la période et la recherche changent', async () => {
   const semaineSuivante = jour('Chacha', '2026-12-21', 7200)
   await monter({ ...props, rows: [...rows, semaineSuivante], dates: ['2026-12-14', '2026-12-21'] })
-  const cartes = [...host.querySelectorAll('.ot-employee')]
+  const cartes = [...document.querySelectorAll('.ot-employee')]
   const chacha = cartes.find((x) => texte(x).includes('Chacha'))
   const emma = cartes.find((x) => texte(x).includes('Emma'))
   const bandes = chacha.querySelectorAll('.lj-bande')
@@ -60,7 +60,7 @@ it('sépare les salariés et les semaines, même quand la période et la recherc
   expect(texte(bandes[1])).toContain('2 h 00')
   expect(texte(emma.querySelector('.lj-bande'))).toContain('6 h 45 min 35 s')
   await cliquer(bandes[0].querySelector('button'))
-  const dialogue = host.querySelector('[role="dialog"]')
+  const dialogue = document.querySelector('[role="dialog"]')
   expect(texte(dialogue)).toContain('Chacha Test')
   expect(texte(dialogue)).toContain('11 h 30 min 28 s')
   expect(texte(dialogue)).not.toContain('Emma')
@@ -78,9 +78,9 @@ it('la période couverte est comptée indépendamment des journées pointées', 
 
 it('horloge : deux tranches additionnées, secondes, seuil de repli et aucune balance ni champ interne', async () => {
   await monter()
-  const chacha = [...host.querySelectorAll('.ot-employee')].find((x) => texte(x).includes('Chacha'))
+  const chacha = [...document.querySelectorAll('.ot-employee')].find((x) => texte(x).includes('Chacha'))
   await cliquer(chacha.querySelector('.lj-signe:not(.lj-signe--droit)'))
-  const dialogue = host.querySelector('[role="dialog"]')
+  const dialogue = document.querySelector('[role="dialog"]')
   expect(texte(dialogue)).toContain('2 h 00 à 12 % plus 1 h 30 min 28 s à 35 %')
   expect(texte(dialogue)).toContain('second taux commence après 10 h 00 travaillées')
   expect(texte(dialogue)).toContain('calcul journalier')
@@ -94,11 +94,11 @@ it('horloge : deux tranches additionnées, secondes, seuil de repli et aucune ba
 
 it('balance sous le plafond : droit sourcé, sans prétendre que toute la loi ou la paie est respectée', async () => {
   await monter()
-  const chacha = [...host.querySelectorAll('.ot-employee')].find((x) => texte(x).includes('Chacha'))
+  const chacha = [...document.querySelectorAll('.ot-employee')].find((x) => texte(x).includes('Chacha'))
   const balance = chacha.querySelector('.lj-signe--droit')
   balance.focus()
   await cliquer(balance)
-  const dialogue = host.querySelector('[role="dialog"]')
+  const dialogue = document.querySelector('[role="dialog"]')
   expect(texte(dialogue)).toContain('Plafond journalier non dépassé')
   expect(texte(dialogue)).toContain('11 h 30 min 28 s')
   expect(texte(dialogue)).toContain('art. 146')
@@ -115,8 +115,8 @@ it('balance sous le plafond : droit sourcé, sans prétendre que toute la loi ou
 
 it('aucun pays : la balance ne fabrique ni plafond ni barème', async () => {
   await monter({ ...props, enterprises: [{ id: 'e1' }] })
-  await cliquer(host.querySelector('.lj-signe--droit'))
-  const dialogue = host.querySelector('[role="dialog"]')
+  await cliquer(document.querySelector('.lj-signe--droit'))
+  const dialogue = document.querySelector('[role="dialog"]')
   expect(texte(dialogue)).toContain('Contrôle du plafond indisponible')
   expect(texte(dialogue)).not.toContain('art. 146')
   expect(texte(dialogue)).not.toContain('au moins 12 %')
@@ -127,22 +127,22 @@ it('la règle de chaque salarié utilise le pays de sa propre entreprise en mode
     rows: [rows[0], jour('Autre', '2026-12-14', 40000, 'e2')],
     enterprises: [{ id: 'e1', country_code: 'BJ' }, { id: 'e2', country_code: 'CG' }],
   })
-  const cartes = [...host.querySelectorAll('.ot-employee')]
+  const cartes = [...document.querySelectorAll('.ot-employee')]
   const autre = cartes.find((x) => texte(x).includes('Autre'))
   await cliquer(autre.querySelector('.lj-signe--droit'))
-  expect(texte(host.querySelector('[role="dialog"]'))).toContain('Contrôle du plafond indisponible')
-  expect(texte(host.querySelector('[role="dialog"]'))).not.toContain('art. 146')
+  expect(texte(document.querySelector('[role="dialog"]'))).toContain('Contrôle du plafond indisponible')
+  expect(texte(document.querySelector('[role="dialog"]'))).not.toContain('art. 146')
 })
 
 // Le titre de la bande suit bien le salarié après un changement de recherche.
 it('le filtre de recherche ne modifie pas le total du salarié trouvé', async () => {
   await monter()
-  const recherche = host.querySelector('input[aria-label="Rechercher un employé"]')
+  const recherche = document.querySelector('input[aria-label="Rechercher un employé"]')
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(recherche, 'Emma')
     recherche.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  const cartes = host.querySelectorAll('.ot-employee')
+  const cartes = document.querySelectorAll('.ot-employee')
   expect(cartes).toHaveLength(1)
   expect(texte(cartes[0])).toContain('Emma')
   expect(texte(cartes[0].querySelector('.lj-bande'))).toContain('6 h 45 min 35 s')

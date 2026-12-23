@@ -39,6 +39,7 @@ import FicheEmployeurModal from '../components/FicheEmployeurModal'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { CHAMPS_MODULES_NAVIGATION_ADMIN } from '../constants/navigationAdminModules'
 import { useTheme } from '../contexts/ThemeContext'
 import { supabase } from '../lib/supabase'
 import { diagnostiquerCnssBenin, bulletinsApercuBenin } from '../lib/diagnosticCnssBenin'
@@ -170,7 +171,11 @@ export default function DeclarationSociale() {
         const { data, error } = await supabase
           .from('enterprises')
           // Les deux champs sont lus pour détecter un éventuel conflit historique.
-          .select('id, name, country_code, currency, logo_url, cnss_employer_number, cnps_employeur')
+          .select([
+            'id', 'name', 'country_code', 'currency', 'logo_url',
+            'cnss_employer_number', 'cnps_employeur',
+            ...CHAMPS_MODULES_NAVIGATION_ADMIN,
+          ].join(', '))
           .eq('is_active', true)
           .order('name')
         if (error) throw error

@@ -71,7 +71,7 @@
   margin: 0 0 18px;
   padding: 10px 12px;
   border-left: 3px solid var(--charte-douce, #8a8a8a);
-  background: var(--charte-surface-2, #f5efe4);
+  background: var(--charte-surface2);
   font-size: 12.5px;
 }
 
@@ -274,7 +274,7 @@
   margin: 0 0 28px;
   padding: 14px 16px;
   border: 1px solid var(--charte-trait, #d8d0c4);
-  background: var(--charte-surface-2, #f5efe4);
+  background: var(--charte-surface2);
 }
 
 .doc-ecrans-intro {
@@ -594,7 +594,7 @@
   font-weight: 700;
   letter-spacing: 1.1px;
   text-transform: uppercase;
-  color: var(--charte-aplat, #A26537);
+  color: var(--charte-texte);
   border: 1.5px solid var(--charte-aplat, #A26537);
   border-radius: var(--charte-rayon-pilule, 999px);
   white-space: nowrap;
