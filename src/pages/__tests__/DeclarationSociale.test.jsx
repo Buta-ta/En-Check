@@ -39,6 +39,7 @@ let numeroFiche = '10101010'
 let numeroHistorique = '10101010'
 let dateDepart = null
 let selections = []
+let appelsRpc = []
 let bulletinCourant = null
 const countryCodeCourant = () => pays
 const EMPLOYES_SIMULES = () => [
@@ -58,7 +59,7 @@ const BULLETINS_SIMULES = () => [
 //     On passe donc par des fonctions, jamais par des valeurs capturées.
 vi.mock('../../lib/supabase', () => ({
   supabase: {
-    rpc: () => Promise.resolve({ data: { bulletins: BULLETINS_SIMULES(), salaries: EMPLOYES_SIMULES() }, error: null }),
+    rpc: (nom, args) => { appelsRpc.push({ nom, args }); return Promise.resolve({ data: { bulletins: BULLETINS_SIMULES(), salaries: EMPLOYES_SIMULES() }, error: null }) },
     from: (t) => {
       const nom = String(t)
       const donnees = () => {
@@ -114,7 +115,7 @@ let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   pays = 'BJ'
-  selections = []; bulletinCourant = null
+  selections = []; appelsRpc = []; bulletinCourant = null
   numeroFiche = '10101010'; numeroHistorique = '10101010'; dateDepart = null
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', enterprise_id: 'ent-1' }))
   host = document.createElement('div')
@@ -180,6 +181,39 @@ describe('1. L’écran affiche ce que la fiche déclare, sans le savoir', () =>
     await monter()
     expect(texte()).toContain('10101010')
     expect(texte()).toContain("Numéro de l'employeur")
+  })
+})
+
+describe('cadre compact et période de déclaration', () => {
+  it('regroupe le titre, le drapeau et Relire dans le cadre bogolan', async () => {
+    await monter()
+    const cadre = host.querySelector('[data-cultural-motif="bogolan"]')
+    expect(cadre.querySelector('h1').textContent).toContain('Déclaration sociale')
+    expect(cadre.textContent).toContain('EN-NOUS — BJ')
+    expect(cadre.querySelector('[aria-label="Drapeau : BJ"]')).toBeTruthy()
+    expect([...cadre.querySelectorAll('button')].some(b => b.textContent.includes('Relire'))).toBe(true)
+    expect(cadre.querySelector('[aria-label="Période de déclaration"]')).toBeTruthy()
+  })
+
+  it('sélectionne les années futures et relit la bonne période, puis revient en arrière', async () => {
+    await monter()
+    const annee = host.querySelector('#decl-annee')
+    const actuelle = Number(annee.value)
+    host.querySelector('[aria-label="Année suivante"]').click()
+    await vi.waitFor(() => expect(Number(annee.value)).toBe(actuelle + 1))
+    await vi.waitFor(() => expect(appelsRpc.some(({ nom, args }) => nom === 'encheck_cnss_lire_periode' && args.p_debut.startsWith(`${actuelle + 1}-`))).toBe(true))
+    host.querySelector('[aria-label="Année précédente"]').click()
+    await vi.waitFor(() => expect(Number(annee.value)).toBe(actuelle))
+    annee.value = String(actuelle + 5)
+    annee.dispatchEvent(new Event('change', { bubbles: true }))
+    await vi.waitFor(() => expect(Number(annee.value)).toBe(actuelle + 5))
+    expect([...annee.options].some(option => option.value === String(actuelle + 10))).toBe(true)
+  })
+
+  it('ne montre pas le drapeau du Bénin pour le Congo', async () => {
+    pays = 'CG'
+    await monter({ signal: /ne peut pas encore produire/ })
+    expect(host.querySelector('[aria-label="Drapeau : BJ"]')).toBeNull()
   })
 })
 
