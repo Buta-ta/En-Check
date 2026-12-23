@@ -480,6 +480,56 @@
   }
 }
 
+/* Les gestes secondaires quittent le cadre : au même rang que les interrupteurs,
+   à droite, en petit format pour dégager l'en-tête et son messager. */
+.sk-plan-page--postit .sk-planning-workspace-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-2) var(--charte-espace-4);
+  flex-wrap: wrap;
+}
+
+.sk-plan-page--postit .sk-planning-workspace-toolbar > .sk-visibility-controls {
+  flex: 1 1 auto;
+}
+
+.sk-plan-page--postit .sk-planning-workspace-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--charte-espace-2);
+  margin-left: auto;
+}
+
+.sk-plan-page--postit .sk-planning-action {
+  min-height: 30px;
+  padding: var(--charte-espace-1) var(--charte-espace-2);
+  border-width: 1px;
+  border-radius: var(--charte-rayon-champ);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sk-plan-page--postit .sk-planning-action > svg { flex: 0 0 auto; }
+.sk-plan-page--postit .sk-planning-action > span { font-size: var(--charte-taille-micro); }
+.sk-plan-page--postit .sk-planning-action:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .sk-plan-page--postit .sk-planning-workspace-toolbar { align-items: flex-start; }
+  .sk-plan-page--postit .sk-planning-workspace-actions {
+    justify-content: flex-start;
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+}
+
 /* ═══ LE DOCK DES MODÈLES ET LA BANDE DES FILTRES — DEUX FEUILLES DE PLUS ═══
    (22/11/2026 — la maquette que le fondateur a retenue pour cette section.)
 
