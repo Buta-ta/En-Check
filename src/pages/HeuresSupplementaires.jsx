@@ -79,6 +79,7 @@ import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } f
 import HolidayService from '../services/holidayService'
 import { Settings, Save, X, Lock, Info } from 'lucide-react'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
+import { chargerDureeTravailPeriode } from '../services/chargerDureeTravailPeriode'
 
 /*  ⚠️ « BJ » ne se lit pas « Bénin » dans un en-tête. La demande du
     26/10 était d'écrire le pays, pas son code : on garde les deux, le nom
@@ -444,6 +445,8 @@ export default function HeuresSupplementaires() {
 
   // Data
   const [overtimeData, setOvertimeData] = useState([])
+  const [dureesAnnuelles, setDureesAnnuelles] = useState(null)
+  const [employesAvecPeriode, setEmployesAvecPeriode] = useState([])
   /*  ⚖️ ROUND 190 — LA DURÉE DU CONTRAT, PAR SALARIÉ.
       Sans elle, le seuil de 40 h s'applique à un salarié qui a signé pour
       20 h. `employeeId → heures par semaine`, lu dans
@@ -595,6 +598,8 @@ export default function HeuresSupplementaires() {
     setLoading(true)
     setLoadError('')
     setOvertimeData([])
+    setDureesAnnuelles(null)
+    setEmployesAvecPeriode([])
     try {
       let targetEnterpriseId = selectedEntrepriseId
       if (admin.role !== 'super_admin') {
@@ -603,7 +608,7 @@ export default function HeuresSupplementaires() {
 
       let employeesQuery = supabase
         .from('employees')
-        .select('*, enterprises!employees_enterprise_id_fkey(name, module_planning, module_heures_supplementaires)')
+        .select('*, enterprises!employees_enterprise_id_fkey(name, country_code, timezone, module_planning, module_heures_supplementaires)')
         .eq('is_active', true)
         .order('id')
 
@@ -612,6 +617,18 @@ export default function HeuresSupplementaires() {
       }
 
       const employees = await loadOvertimeRows(employeesQuery)
+      const employesAvecPeriode = (employees || []).filter((employee) => employee.enterprises?.module_heures_supplementaires === true)
+      const periodesAnnuellesPromise = employesAvecPeriode.length
+        ? chargerDureeTravailPeriode({
+            supabase,
+            employes: employesAvecPeriode,
+            date: selectedDate,
+            entrepriseId: targetEnterpriseId,
+          }).catch((error) => {
+            if (import.meta.env.DEV) console.warn('Cumul annuel indisponible; il ne sera pas présenté comme nul.', error)
+            return null
+          })
+        : Promise.resolve(null)
 
       /*  ⚖️ ROUND 190 — LES DURÉES CONTRACTUELLES, EN UNE REQUÊTE.
           ⚠️ Une erreur ici ne doit PAS vider l'écran : les heures sup restent
@@ -813,8 +830,11 @@ export default function HeuresSupplementaires() {
               (a.overtime.totalOvertimeSeconds || 0),
           ) || []
 
+      const periodesAnnuelles = await periodesAnnuellesPromise
       if (request === requestId.current) {
         setOvertimeData(results)
+        setDureesAnnuelles(periodesAnnuelles)
+        setEmployesAvecPeriode(employesAvecPeriode)
         setHeuresContractuellesParEmploye(contrats)
       }
     } catch (error) {
@@ -1528,6 +1548,8 @@ export default function HeuresSupplementaires() {
             <OvertimeDashboard
               rows={overtimeData}
               dates={dates}
+              dureesAnnuelles={dureesAnnuelles}
+              employesAvecPeriode={employesAvecPeriode}
               mode={viewMode}
               setMode={setViewMode}
               selectedDate={selectedDate}

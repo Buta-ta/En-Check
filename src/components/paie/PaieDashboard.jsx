@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabase'
 import { Balance } from '../MarqueurDroit'
 import { Horloge } from '../MarqueurCalcul'
 import FicheEmployeModal from '../FicheEmployeModal'
+import ModaleDureePeriode from '../ModaleDureePeriode'
+import { chargerDureeTravailPeriode } from '../../services/chargerDureeTravailPeriode'
 import './PaieDashboard.css'
 
 // Même décompte que l'onglet Complétude de la fiche salarié.
@@ -12,6 +14,21 @@ function completudePaie(emp) {
   const paiement = Boolean(emp.iban || emp.mobile_money_number)
   return Math.round(champs.filter(c => c === 'iban' || c === 'mobile_money_number'
     ? paiement : Boolean(emp[c] && String(emp[c]).trim())).length / champs.length * 100)
+}
+
+function dateLocaleEntreprise(timezone) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+    return `${values.year}-${values.month}-${values.day}`
+  } catch {
+    return new Date().toISOString().slice(0, 10)
+  }
+}
+function lundiIso(date) {
+  const lundi = new Date(`${date}T00:00:00Z`)
+  lundi.setUTCDate(lundi.getUTCDate() - ((lundi.getUTCDay() + 6) % 7))
+  return lundi.toISOString().slice(0, 10)
 }
 
 const reglesBenin = [
@@ -28,6 +45,9 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
   const [indisponibles, setIndisponibles] = useState([])
   const [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState(null)
+  const [dureesPeriodes, setDureesPeriodes] = useState(null)
+  const [dureeOuverte, setDureeOuverte] = useState(null)
+  const [erreurDurees, setErreurDurees] = useState(false)
   const codePays = enterprise?.country_code?.toUpperCase() || ''
 
   useEffect(() => {
@@ -37,6 +57,8 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
     if (!enterpriseId) { setEmployees([]); setLoading(false); return () => { actif = false } }
     setLoading(true)
     setError('')
+    setDureesPeriodes(null)
+    setErreurDurees(false)
     /* eslint-enable react-hooks/set-state-in-effect */
     // Ne pas charger les données sensibles de la fiche. Les colonnes de paiement
     // ne sont pas encore présentes sur toutes les installations : on les lit
@@ -63,14 +85,54 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
     return () => { actif = false }
   }, [enterpriseId, revision])
 
+  useEffect(() => {
+    let actif = true
+    if (loading || !enterpriseId || enterprise?.module_heures_supplementaires !== true || employees.length === 0) {
+      return () => { actif = false }
+    }
+    const date = dateLocaleEntreprise(enterprise?.timezone)
+    const employes = employees.map(emp => ({
+      ...emp,
+      enterprise_id: enterpriseId,
+      enterprises: {
+        id: enterpriseId,
+        country_code: enterprise?.country_code || null,
+        timezone: enterprise?.timezone || 'UTC',
+        module_heures_supplementaires: enterprise.module_heures_supplementaires,
+      },
+    }))
+    chargerDureeTravailPeriode({ supabase, employes, date, entrepriseId: enterpriseId })
+      .then((resultat) => {
+        if (!actif) return
+        setDureesPeriodes(resultat)
+        setErreurDurees(false)
+      })
+      .catch(() => {
+        if (!actif) return
+        setDureesPeriodes(null)
+        setErreurDurees(true)
+      })
+    return () => { actif = false }
+  }, [enterpriseId, enterprise?.country_code, enterprise?.timezone, enterprise?.module_heures_supplementaires, employees, loading])
+
+  const datePeriode = dateLocaleEntreprise(enterprise?.timezone)
+  const lundiPeriode = lundiIso(datePeriode)
   const profils = useMemo(() => employees.map(emp => {
     const alertes = []
     if (codePays === 'BJ' && !emp.cnps_number) alertes.push({ label: 'N° CNPS manquant', type: 'droit' })
     if (!emp.iban && !emp.mobile_money_number && !indisponibles.some(c => c === 'iban' || c === 'mobile_money_number')) alertes.push({ label: 'Aucun moyen de paiement', type: 'calcul' })
     if (!emp.salaire_base && !indisponibles.includes('salaire_base')) alertes.push({ label: 'Salaire de base manquant', type: 'calcul' })
     if (emp.contract_end_date && emp.contract_end_date < new Date().toISOString().slice(0, 10)) alertes.push({ label: 'Contrat arrivé à échéance', type: 'droit' })
-    return { ...emp, completude: completudePaie(emp), alertes }
-  }), [employees, codePays, indisponibles])
+    const dureePeriode = enterprise?.module_heures_supplementaires === true ? (dureesPeriodes?.[emp.id] || null) : null
+    const jour = dureePeriode?.jours?.find((ligne) => ligne.date === datePeriode)
+    const semaine = dureePeriode?.semaines?.find((ligne) => ligne.lundi === lundiPeriode)
+    const alertesDuree = dureePeriode?.complet ? [
+      ...(jour?.depassementPlafondSecondes > 0 ? [{ type: 'jour', date: datePeriode }] : []),
+      ...(semaine?.depassementPlafondSecondes > 0 ? [{ type: 'semaine', lundi: lundiPeriode }] : []),
+      ...(dureePeriode.depassementContingentHeures > 0 ? [{ type: 'annee', annee: datePeriode.slice(0, 4) }] : []),
+    ] : []
+    return { ...emp, completude: completudePaie(emp), alertes, dureePeriode, alertesDuree }
+  }), [employees, codePays, indisponibles, dureesPeriodes, datePeriode, lundiPeriode, enterprise?.module_heures_supplementaires])
   const incomplets = profils.filter(p => p.completude < 100).length
   const taux = profils.length ? Math.round(profils.reduce((sum, p) => sum + p.completude, 0) / profils.length) : 0
   const tousComplets = profils.length > 0 && incomplets === 0 && indisponibles.length === 0
@@ -85,6 +147,9 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
         <p>Rassurez-vous, toutes les informations sont centralisées ici pour préparer la paie.</p>
       </header>
       {indisponibles.length > 0 && <div className="pd-information" role="status"><Horloge taille={17} /><span>Certaines informations de paiement ne sont pas accessibles. La complétude ne peut pas être confirmée : contactez votre administrateur avant de préparer la paie.</span></div>}
+      {enterprise?.module_heures_supplementaires === true && erreurDurees && (
+        <div className="pd-information" role="status"><Horloge taille={17} /><span>Les durées journalières, hebdomadaires et annuelles n’ont pas pu être chargées intégralement. Aucune alerte de durée n’est affichée.</span></div>
+      )}
       <div className="pd-grille">
         <section className="pd-carte pd-score" aria-labelledby="pd-score-titre">
           <h2 id="pd-score-titre"><span className="pd-icone"><Balance taille={19} /></span> Score de complétude</h2>
@@ -110,6 +175,24 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
           <div className="pd-identite">{emp.photo_url ? <img src={emp.photo_url} alt="" /> : <span className="pd-avatar" aria-hidden="true">{`${emp.first_name?.[0] || ''}${emp.last_name?.[0] || ''}`.toUpperCase() || '—'}</span>}<div><h3>{emp.first_name} {emp.last_name}</h3><p>Matricule : {emp.matricule || '—'} · {emp.position || 'Poste non renseigné'}</p></div></div>
           <div className="pd-progression"><span>Complétude</span><div className="pd-jauge" role="progressbar" aria-label={`Complétude de ${emp.first_name || ''} ${emp.last_name || ''}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={emp.completude}><span style={{ width: `${emp.completude}%` }} /></div><strong>{emp.completude}%</strong></div>
           <div className="pd-puces">{emp.alertes.map(a => <span className="pd-puce" key={a.label}>{a.type === 'droit' ? <Balance taille={14} /> : <Horloge taille={14} />}{a.label}</span>)}{emp.completude < 100 && !emp.alertes.length && <span className="pd-puce"><Horloge taille={14} />Informations à compléter</span>}</div>
+          {emp.alertesDuree?.map(alerte => {
+            const libelle = alerte.type === 'jour' ? 'Plafond journalier dépassé' : alerte.type === 'semaine' ? 'Plafond hebdomadaire dépassé' : 'Contingent annuel estimé dépassé'
+            const ouvrir = vue => setDureeOuverte({
+              employee: { ...emp, enterprises: { country_code: codePays } },
+              dureePeriode: emp.dureePeriode,
+              periode: alerte,
+              vue,
+            })
+            return (
+              <div className="pd-duree-alerte" key={`${alerte.type}:${alerte.date || alerte.lundi || alerte.annee}`}>
+                <span>{libelle}</span>
+                <div className="pd-duree-actions">
+                  <button type="button" aria-label={`Expliquer le calcul de durée pour ${emp.first_name} ${emp.last_name}`} title="Calcul de durée" onClick={() => ouvrir('calcul')}><Horloge taille={15} epaisseur={2} /></button>
+                  <button type="button" aria-label={`Expliquer la règle juridique de durée pour ${emp.first_name} ${emp.last_name}`} title="Règle juridique" onClick={() => ouvrir('droit')}><Balance taille={15} epaisseur={2} /></button>
+                </div>
+              </div>
+            )
+          })}
           <button type="button" className="pd-lien pd-fiche" onClick={() => setSelected(emp)}>{emp.completude === 100 ? 'Voir la fiche' : 'Compléter la fiche'} <ChevronRight size={14} /></button>
         </article>)}</div>}
       </section>
@@ -118,6 +201,7 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
         <div className="pd-action-texte"><h2>Génération des bulletins de paie</h2><p>{!profils.length ? 'Ajoutez un salarié actif pour préparer les bulletins.' : tousComplets ? 'Les dossiers sont complets. Vérifiez les éléments de paie avant le calcul.' : 'Complétez les dossiers salariés avant de passer au calcul.'}</p></div>
         <div className="pd-action-bouton"><button type="button" disabled={!tousComplets || !onNavigate} onClick={() => onNavigate?.('preview')}>Accéder au calcul des bulletins</button>{!tousComplets && <span>Profils incomplets — accès au calcul bloqué ici</span>}</div>
       </section>
+      {dureeOuverte && <ModaleDureePeriode pointage={{ employee: dureeOuverte.employee, dureePeriode: dureeOuverte.dureePeriode }} periode={dureeOuverte.periode} vue={dureeOuverte.vue} surFermer={() => setDureeOuverte(null)} />}
       {selected && <FicheEmployeModal employee={selected} mode="edit" entreprises={enterprise ? [enterprise] : []} defaultEnterpriseId={enterpriseId} onClose={() => setSelected(null)} onSaved={() => setRevision(n => n + 1)} />}
     </div>
   )

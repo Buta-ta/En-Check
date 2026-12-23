@@ -63,6 +63,7 @@ import ImporterPointages from '../components/ImporterPointages'
 // c'est elle que lit la suppression de photo juste en dessous).
 import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
+import { chargerDureeTravailPeriode } from '../services/chargerDureeTravailPeriode'
 import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
@@ -1169,7 +1170,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         .from('employees')
         .select(semaineVersionneeInterne
           ? '*, enterprises!employees_enterprise_id_fkey(name, country_code, currency, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)'
-          : '*, enterprises!employees_enterprise_id_fkey(name, country_code, currency, module_planning, auto_close_enabled, auto_close_time, auto_close_grace_minutes)',
+          : '*, enterprises!employees_enterprise_id_fkey(name, country_code, currency, module_planning, module_heures_supplementaires, auto_close_enabled, auto_close_time, auto_close_grace_minutes, timezone)',
           semaineVersionneeInterne ? { count: 'exact' } : undefined)
         .eq('is_active', true)
       if (targetEid !== 'all') employeesQuery = employeesQuery.eq('enterprise_id', targetEid)
@@ -1249,6 +1250,23 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         const { data, error } = await attQuery
         if (error) throw error
         attendances = data
+      }
+
+      let dureesPeriodes = null
+      if (!semaineVersionneeInterne) {
+        try {
+          dureesPeriodes = await chargerDureeTravailPeriode({
+            supabase,
+            employes: (employees || []).filter((e) => e.enterprises?.module_heures_supplementaires === true),
+            date: selectedDate,
+            entrepriseId: targetEid,
+          })
+        } catch (periodError) {
+          // Les pointages quotidiens restent consultables, mais une période
+          // non chargée intégralement ne peut pas déclencher d'alerte.
+          dureesPeriodes = null
+          if (import.meta.env.DEV) console.warn('Historique annuel de durée indisponible; alertes de période masquées.', periodError)
+        }
       }
 
       let absQuery = supabase
@@ -1628,6 +1646,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           absenceReason, attendances: empAttendances, hasPhoto,
           hasGPS, gpsDetails, faceDetails, scheduleInfo, pauses: employeePauses,
           conflictData, employeeAbsence, overtimeData,
+          dureePeriode: dureesPeriodes?.[employee.id] || null,
           hasFaceRecognition, isHolidayToday, holidayToday, validPairs,
           reglagesEnSecours: seuilsByEnterprise[employee.enterprise_id]?.chargement === 'secours',
         }

@@ -23,6 +23,7 @@ import {
   Moon,
   QrCode,
   ScanFace,
+  Scale,
   Smartphone,
   Sun,
   Timer,
@@ -49,6 +50,8 @@ import {
   pausesVisiblesDansPointages,
 } from '../services/pausesService'
 import FeatureService from '../services/featureService'
+import ModaleCalculJour from './ModaleCalculJour'
+import ModaleDureePeriode from './ModaleDureePeriode'
 import { estEstimationAStatuer } from '../services/seuilsPointage'
 import { estSessionOuverteARegulariser } from '../utils/staleOpenAttendance'
 import {
@@ -58,6 +61,12 @@ import {
   getHeuresMinutesLocales,
 } from '../utils/timezoneUtils'
 import '../pages/PointagesAfroTech.css'
+
+function lundiIso(dateStr) {
+  const date = new Date(`${dateStr}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7))
+  return date.toISOString().slice(0, 10)
+}
 
 const isLatePointage = (p) => estPointageEnRetard(p)
 const isNightShiftPointage = (p) => estServiceDeNuit(p)
@@ -886,6 +895,7 @@ export function PointagesPassportGrid({
   onExamineEstimation,
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const [explicationDuree, setExplicationDuree] = useState(null)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
@@ -912,6 +922,11 @@ export function PointagesPassportGrid({
           const exitLabel = p.lastOut?.check_time ? formaterHeureLocale(p.lastOut.check_time) : null
           const exitMethodLabel = isRealExit ? formatMethodLabel(p.lastOut.method || p.firstIn?.method) : null
 
+          const lundiSelectionne = lundiIso(selectedDate)
+          const semainePeriode = p.dureePeriode?.semaines?.find((semaine) => semaine.lundi === lundiSelectionne)
+          const alerteHebdomadaire = p.dureePeriode?.complet && semainePeriode?.depassementPlafondSecondes > 0
+          const alerteAnnuelle = p.dureePeriode?.complet
+            && p.dureePeriode?.depassementContingentHeures > 0
           const progressPct = isPresent
             ? Math.max(16, Math.min(100, Math.round(((p.totalSecondes || 14400) / (8 * 3600)) * 100)))
             : p.status === 'nuit_rattachee'
@@ -954,6 +969,16 @@ export function PointagesPassportGrid({
                 <div className="pointages-passport-identity">
                   <strong>{p.employee?.first_name} {p.employee?.last_name}</strong>
                   <span>{p.employee?.matricule}{p.employee?.position ? ` · ${p.employee.position}` : ' · Équipe'}</span>
+                </div>
+                <div className="pointages-duration-explain" onClick={(event) => event.stopPropagation()}>
+                  <button type="button" aria-label="Expliquer le calcul de la durée travaillée" title="Calcul de la durée"
+                    onClick={() => setExplicationDuree({ employeeId: p.employee?.id, vue: 'calcul', p })}>
+                    <Clock size={14} />
+                  </button>
+                  <button type="button" aria-label="Expliquer la règle juridique sur la durée travaillée" title="Règle juridique"
+                    onClick={() => setExplicationDuree({ employeeId: p.employee?.id, vue: 'droit', p })}>
+                    <Scale size={14} />
+                  </button>
                 </div>
                 {onOpenEmployeeFiche && (
                   <button
@@ -1058,6 +1083,30 @@ export function PointagesPassportGrid({
                       <span>
                         {hasScheduleBounds ? `Prévu ${sched.startTime}–${sched.endTime}` : 'Sans créneau En-Check'}
                       </span>
+                      {p.overtimeData?.depassementPlafond && (
+                        <button type="button" className="pointages-duration-alert" onClick={(event) => {
+                          event.stopPropagation()
+                          setExplicationDuree({ employeeId: p.employee?.id, vue: 'droit', p })
+                        }}>
+                          <AlertTriangle size={12} /> Dépassement journalier · expliquer
+                        </button>
+                      )}
+                      {alerteHebdomadaire && (
+                        <button type="button" className="pointages-duration-alert" onClick={(event) => {
+                          event.stopPropagation()
+                          setExplicationDuree({ employeeId: p.employee?.id, vue: 'calcul', p, periode: { type: 'semaine', lundi: lundiSelectionne } })
+                        }}>
+                          <AlertTriangle size={12} /> Semaine au-delà du plafond · expliquer
+                        </button>
+                      )}
+                      {alerteAnnuelle && (
+                        <button type="button" className="pointages-duration-alert is-year" onClick={(event) => {
+                          event.stopPropagation()
+                          setExplicationDuree({ employeeId: p.employee?.id, vue: 'calcul', p, periode: { type: 'annee', annee: selectedDate.slice(0, 4) } })
+                        }}>
+                          <AlertTriangle size={12} /> Contingent annuel estimé dépassé · vérifier
+                        </button>
+                      )}
                       {hasOvertimeFeature && p.overtimeData?.hasOvertime && (
                         <span
                           className="pointages-passport-overtime"
@@ -1093,6 +1142,19 @@ export function PointagesPassportGrid({
                   )}
                 </div>
               </div>
+
+              {explicationDuree?.employeeId === p.employee?.id && (explicationDuree.periode
+                ? <ModaleDureePeriode pointage={p} periode={explicationDuree.periode} vue={explicationDuree.vue} surFermer={() => setExplicationDuree(null)} />
+                : <ModaleCalculJour
+                    jour={{ dateStr: selectedDate, totalSecondes: p.totalSecondes, overtime: {
+                      ...(p.overtimeData || {}),
+                      depassementPlafond: p.overtimeData?.depassementPlafond,
+                    } }}
+                    pays={p.employee?.enterprises?.country_code || null}
+                    vue={explicationDuree.vue}
+                    surFermer={() => setExplicationDuree(null)}
+                  />
+              )}
 
               {/* Pauses effectuées (planifiées ou non planifiées) + chronomètre temps réel */}
               {pausesList.length > 0 && (

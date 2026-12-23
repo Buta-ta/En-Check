@@ -21,6 +21,7 @@ import LigneJourHeuresSup, { BandeSemaine } from './LigneJourHeuresSup'
 import { Balance } from './MarqueurDroit'
 import { Horloge } from './MarqueurCalcul'
 import ModaleCalculJour from './ModaleCalculJour'
+import ModaleDureePeriode from './ModaleDureePeriode'
 import { overtimeEmployees, overtimeChart, semainesEmploye } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
@@ -131,6 +132,8 @@ export function OvertimeRulesDrawer({ children, onClose, busy }) {
 export default function OvertimeDashboard({
   rows,
   dates,
+  dureesAnnuelles = null,
+  employesAvecPeriode = [],
   mode,
   setMode,
   selectedDate,
@@ -179,6 +182,7 @@ export default function OvertimeDashboard({
       Il porte aussi LA VUE : l'horloge ⏱️ ouvre le calcul, la balance ⚖️
       ouvre le droit. Deux signes, deux contenus — un seul état suffit. */
   const [jourOuvert, setJourOuvert] = useStateModale(null)
+  const [periodeAnnuelleOuverte, setPeriodeAnnuelleOuverte] = useStateModale(null)
   const selecteur = (id) => document.getElementById(id)
   const viser = (id) => {
     selecteur(id)?.focus()
@@ -204,6 +208,13 @@ export default function OvertimeDashboard({
     onSettings()
   }
   const employees = overtimeEmployees(rows)
+  const alertesContingentAnnuel = dureesAnnuelles
+    ? employesAvecPeriode.flatMap((employee) => {
+        const dureePeriode = dureesAnnuelles[employee.id]
+        if (!dureePeriode?.complet || !(dureePeriode.depassementContingentHeures > 0)) return []
+        return [{ employee, dureePeriode }]
+      })
+    : []
 
   const visible = employees.filter(({ employee: e }) =>
     `${e.first_name} ${e.last_name} ${e.matricule || ''}`
@@ -474,6 +485,33 @@ export default function OvertimeDashboard({
               }} />
             </div>
           </div>
+          {employesAvecPeriode.length > 0 && dureesAnnuelles === null && (
+            <p className="ot-contingent-indisponible" role="status">
+              Le cumul annuel n’a pas pu être chargé intégralement. Aucun résultat annuel n’est affiché.
+            </p>
+          )}
+          {alertesContingentAnnuel.length > 0 && (
+            <section className="ot-panel ot-contingent-panel" aria-label="Contingent annuel à vérifier">
+              <h2>Contingent annuel à vérifier</h2>
+              <p>Estimation calculée sur les semaines complètes de l’année sélectionnée; ce n’est pas un verdict juridique ni une correction de paie.</p>
+              {alertesContingentAnnuel.map(({ employee, dureePeriode }) => (
+                <div className="ot-contingent-row" key={employee.id}>
+                  <strong>{employee.first_name} {employee.last_name}</strong>
+                  <span>
+                    {Number(dureePeriode.heuresSupplementairesAnneeEstimees).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h estimées / {Number(dureePeriode.contingentAnnuelHeures).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h
+                  </span>
+                  <div className="ot-contingent-signaux">
+                    <button type="button" aria-label={`Expliquer le calcul annuel pour ${employee.first_name} ${employee.last_name}`} title="Calcul du cumul annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'calcul' })}>
+                      <Horloge taille={15} epaisseur={2} />
+                    </button>
+                    <button type="button" aria-label={`Expliquer le droit au contingent annuel pour ${employee.first_name} ${employee.last_name}`} title="Règle du contingent annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'droit' })}>
+                      <Balance taille={15} epaisseur={2} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
           <section className="ot-panel ot-list">
             <div className="ot-list-heading">
               <h2>
@@ -634,6 +672,14 @@ export default function OvertimeDashboard({
           pays={enterprises?.find((e) => e.id === jourOuvert.jour?.employee?.enterprise_id)?.country_code
             || (enterpriseId !== 'all' ? paysCourant : null)}
           surFermer={() => setJourOuvert(null)}
+        />
+      )}
+      {periodeAnnuelleOuverte && (
+        <ModaleDureePeriode
+          pointage={{ employee: periodeAnnuelleOuverte.employee, dureePeriode: periodeAnnuelleOuverte.dureePeriode }}
+          periode={{ type: 'annee', annee: String(selectedDate).slice(0, 4) }}
+          vue={periodeAnnuelleOuverte.vue}
+          surFermer={() => setPeriodeAnnuelleOuverte(null)}
         />
       )}
       {modale === 'hebdo' && (

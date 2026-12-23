@@ -1779,6 +1779,36 @@
   margin-top: 5px;
 }
 
+.sk-duree-signaux {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 25px;
+  margin-top: 5px;
+}
+.sk-duree-signal {
+  display: inline-flex;
+  width: 23px;
+  height: 23px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: #8b3b12;
+  border: 1px solid #c66e35;
+  border-radius: 5px;
+  background: #fff2e6;
+  cursor: pointer;
+}
+.sk-duree-signal:hover,
+.sk-duree-signal:focus-visible {
+  color: #5c2409;
+  border-color: #71320f;
+  outline: 2px solid rgba(198, 110, 53, .25);
+}
+.sk-duree-signal--droit { color: #3a4b69; border-color: #687998; background: #edf1f8; }
+.sk-duree-signal--droit:hover,
+.sk-duree-signal--droit:focus-visible { color: #24344f; border-color: #354968; }
+
 .sk-avail-day {
   width: 16px;
   height: 16px;
