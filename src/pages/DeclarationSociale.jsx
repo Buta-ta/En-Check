@@ -29,10 +29,11 @@ import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   FileSpreadsheet, Download, AlertTriangle, Info, Check, X,
-  Building2, Landmark, Scale, ShieldQuestion, RefreshCw,
+  Building2, Landmark, Scale, ShieldQuestion, RefreshCw, ChevronLeft, ChevronRight,
 } from 'lucide-react'
 
 import ModaleDeclaration from '../components/ModaleDeclaration'
+import DrapeauPays from '../components/paie/DrapeauPays'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import FicheEmployeurModal from '../components/FicheEmployeurModal'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -395,6 +396,8 @@ export default function DeclarationSociale() {
       ) : null}
     >
       <main className="decl-page">
+        <div className="decl-cadre-periode" data-cultural-motif="bogolan">
+          <div className="decl-planche-periode">
         <header className="decl-entete">
           <div>
             <h1><FileSpreadsheet size={22} /> Déclaration sociale</h1>
@@ -402,6 +405,7 @@ export default function DeclarationSociale() {
               {entreprise
                 ? `${entreprise.name} — ${codePays || 'pays non renseigné'}`
                 : 'Chargement…'}
+              {codePays === 'BJ' && <span className="decl-drapeau"><DrapeauPays code="BJ" largeur={28} /></span>}
             </p>
           </div>
           <div className="decl-actions">
@@ -419,14 +423,8 @@ export default function DeclarationSociale() {
           </div>
         </header>
 
-        {erreurChargement && (
-          <div className="decl-bandeau decl-bandeau-rouge">
-            <AlertTriangle size={16} /> {erreurChargement}
-          </div>
-        )}
-
         {/* ── La période ── */}
-        <section className="decl-carte">
+        <section className="decl-carte decl-periode" aria-label="Période de déclaration">
           <div className="decl-champs">
             <label>
               Mois
@@ -434,15 +432,19 @@ export default function DeclarationSociale() {
                 {MOIS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
               </select>
             </label>
-            <label>
-              Année
-              <select value={annee} onChange={e => setAnnee(Number(e.target.value))}>
-                {Array.from({ length: codePays === 'BJ' ? Math.max(4, maintenant.getFullYear() - 2000 + 1) : 4 }, (_, d) => d).map(d => {
-                  const a = maintenant.getFullYear() - d
-                  return <option key={a} value={a}>{a}</option>
-                })}
-              </select>
-            </label>
+            <div className="decl-annee">
+              <label htmlFor="decl-annee">Année</label>
+              <div className="decl-annee-controles">
+                <button type="button" className="decl-btn decl-annee-bouton" aria-label="Année précédente" disabled={annee <= 2000} onClick={() => setAnnee(a => Math.max(2000, a - 1))}><ChevronLeft size={17} /></button>
+                <select id="decl-annee" value={annee} onChange={e => setAnnee(Number(e.target.value))}>
+                  {Array.from({ length: Math.min(9999, Math.max(maintenant.getFullYear() + 5, annee + 5)) - 2000 + 1 }, (_, d) => {
+                    const a = 2000 + d
+                    return <option key={a} value={a}>{a}</option>
+                  })}
+                </select>
+                <button type="button" className="decl-btn decl-annee-bouton" aria-label="Année suivante" disabled={annee >= 9999} onClick={() => setAnnee(a => Math.min(9999, a + 1))}><ChevronRight size={17} /></button>
+              </div>
+            </div>
             {variantes.length > 0 && (
               <label>
                 Forme de paie
@@ -460,6 +462,15 @@ export default function DeclarationSociale() {
             </p>
           )}
         </section>
+
+          </div>
+        </div>
+
+        {erreurChargement && (
+          <div className="decl-bandeau decl-bandeau-rouge">
+            <AlertTriangle size={16} /> {erreurChargement}
+          </div>
+        )}
 
         {codePays === 'BJ' && annonceVisible && (
           <section className="decl-carte decl-a-venir" aria-label="Déclaration DGI–CNSS à venir">
