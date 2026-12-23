@@ -54,10 +54,10 @@ a activé les deux index, après vérification transactionnelle et sans modifier
 bulletin. Contrôle en lecture seule : neuf lignes présentes, aucun doublon vivant,
 index valides. Le SQL appliqué est conservé dans `20261223121647_index_applique.sql`.
 
-**Ce n'est pas le déploiement du parcours de conflit.** Les RPC de conflit,
-finalisation et remise ne sont pas encore installées ; la PR reste ouverte. Les
-migrations locales 930 et 950 acceptent désormais une bascule d'index préalable.
-L'ancien upsert direct à cinq colonnes ne fonctionne plus ; les droits INSERT
-directs ne sont pas encore révoqués et l'application historique est inchangée.
-L'historique Supabase porte une version distante supplémentaire : ne pas lancer
-de synchronisation globale ni réparer l'historique sans analyse.
+## Déploiement du parcours en production
+
+Les six migrations locales 90000–95000 du commit `7accef36f3f9383e1b3123f737fba726a52cd316` ont été appliquées dans l'ordre en une transaction Supabase `20261223123052` (`paie_conflits_rectifications_lot_20261223`). Le contenu de chaque fichier a été vérifié par SHA-256 avant exécution. Cette migration distante utilise les réponses temporaires de `pg_net` : elle ne constitue pas un script autonome rejouable ; les fichiers versionnés restent la référence. Ne pas lancer de synchronisation globale ni réparer l'historique divergent sans analyse.
+
+La migration `20261223123110` (`paie_rectification_rpc_execute_authenticated`) a accordé l'exécution de la RPC historique au rôle authenticated au nom du propriétaire dédié. Les options préexistantes du rôle postgres ont été restaurées. La migration locale 95000 a ensuite été corrigée pour accorder le droit avant la révocation du rôle propriétaire et autoriser le transfert sur PostgreSQL 17.
+
+Contrôles après application : neuf bulletins, deux index valides, tables et RPC présentes ; INSERT direct authenticated révoqué comme prévu par la migration, exécution de la RPC historique accordée. Les anciens clients utilisant un upsert direct restent incompatibles. Ces vérifications ne remplacent pas une recette authentifiée MFA.

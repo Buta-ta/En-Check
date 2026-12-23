@@ -47,11 +47,12 @@ end $$;
 revoke all on function public.encheck_paie_rectification_historique_v1(uuid,jsonb,text) from public,anon,authenticated;
 -- Propriétaire dédié, soumis à RLS ; aucun rôle Auth ne peut l'endosser.
 grant create on schema public to encheck_paie_rpc_executor;
-grant encheck_paie_rpc_executor to postgres;
+grant encheck_paie_rpc_executor to postgres with set true;
 alter function public.encheck_paie_rectification_historique_v1(uuid,jsonb,text) owner to encheck_paie_rpc_executor;
+-- Accorder l'exécution pendant que postgres peut encore endosser le propriétaire.
+grant execute on function public.encheck_paie_rectification_historique_v1(uuid,jsonb,text) to authenticated;
 revoke encheck_paie_rpc_executor from postgres;
 revoke create on schema public from encheck_paie_rpc_executor;
-grant execute on function public.encheck_paie_rectification_historique_v1(uuid,jsonb,text) to authenticated;
 -- La remise existante et cette RPC ont le même exécuteur non-login.
 -- Les anciennes insertions directes échouent explicitement, jamais silencieusement.
 grant insert on public.employee_payslips to encheck_paie_rpc_executor;
