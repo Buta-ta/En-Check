@@ -1292,3 +1292,50 @@
   .dashboard-conflict-facts { grid-template-columns: 1fr; }
 }
 
+
+/* ══════════════ BARRE SUPÉRIEURE INCURVÉE — deux couleurs ══════════════
+   Maquette validée : une capsule terre d'argile au centre, et deux pastilles
+   crème aux extrémités qui portent l'entreprise, la date, les actions et le
+   profil. Le contenu et sa disposition ne changent pas (JSX inchangé). */
+.dashboard-topbar {
+  top: 8px;
+  margin: 12px clamp(14px, 2vw, 28px) 0;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #b8603a;
+  box-shadow: 0 10px 26px rgba(92, 45, 22, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: none;
+}
+
+.encheck-dashboard[data-theme="dark"] .dashboard-topbar {
+  background: #8a4727;
+}
+
+.dashboard-topbar .topbar-left,
+.dashboard-topbar .topbar-actions {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f5f2eb;
+  box-shadow: 0 4px 14px rgba(65, 36, 18, 0.12);
+}
+
+.encheck-dashboard[data-theme="dark"] .dashboard-topbar .topbar-left,
+.encheck-dashboard[data-theme="dark"] .dashboard-topbar .topbar-actions {
+  background: var(--surface);
+}
+
+.dashboard-topbar .topbar-left { padding-left: 18px; }
+.dashboard-topbar .topbar-actions { padding-right: 8px; }
+
+@media (max-width: 760px) {
+  .dashboard-topbar {
+    border-radius: 28px;
+    margin: 8px 10px 0;
+  }
+  .dashboard-topbar .topbar-left,
+  .dashboard-topbar .topbar-actions {
+    border-radius: 22px;
+  }
+}
