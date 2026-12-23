@@ -45,6 +45,7 @@ import AlerteHebdoCard from '../components/AlerteHebdoCard'
 import EcheancesContratCard from '../components/EcheancesContratCard'
 import { echeancesDuContrat } from '../lib/echeancesContrat'
 import ControleIndisponible from '../components/ControleIndisponible'
+import AlertesDureeEntree from '../components/AlertesDureeEntree'
 import ReglesTempsTravail from '../components/ReglesTempsTravail'
 import { __internal, calculateEmployeeHours } from '../services/hoursCalculator'
 import { chargerBulletinsPeriode } from '../services/paiementBulletins'
@@ -993,6 +994,15 @@ suivre('taches',
               <button type="button" className="e360-bouton is-primaire" onClick={() => setBadgeOuvert(true)}>
                 <QrCode size={14} /> Badge QR
               </button>
+            )}
+            {employee && entreprise && entreprise.module_heures_supplementaires === true && (
+              <AlertesDureeEntree
+                employes={[employee]}
+                entreprise={entreprise}
+                entrepriseId={entreprise.id}
+                userId={admin?.id}
+                page={`fiche-${employee.id}`}
+              />
             )}
           </div>
         </header>

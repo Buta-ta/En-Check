@@ -8,6 +8,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { minutesDepuisMinuit } from '../utils/timezoneUtils'
 import { supabase } from '../lib/supabase'
+import AlertesDureeEntree from '../components/AlertesDureeEntree'
 import { useNavigate } from 'react-router-dom'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
@@ -558,7 +559,7 @@ export default function Rapports() {
 
     let query = supabase
       .from('employees')
-      .select('id, first_name, last_name, matricule, enterprise_id')
+      .select('id, first_name, last_name, matricule, enterprise_id, contract_type, hire_date')
       .eq('is_active', true)
       .order('last_name')
 
@@ -2668,6 +2669,15 @@ export default function Rapports() {
       />
     }>
     <div className="rp-page">
+      {hasHeuresSupFeature && entrepriseActive && selectedEntrepriseId !== 'all' && (
+        <AlertesDureeEntree
+          employes={employes}
+          entreprise={entrepriseActive}
+          entrepriseId={selectedEntrepriseId}
+          userId={admin?.id}
+          page="rapports"
+        />
+      )}
       <header className="rp-entete">
         <div className="rp-entete-corps">
           <button

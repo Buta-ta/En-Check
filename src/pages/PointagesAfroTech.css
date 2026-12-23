@@ -1075,6 +1075,37 @@
   flex: 1;
 }
 
+.pointages-duration-explain {
+  display: flex;
+  gap: 5px;
+  margin-left: auto;
+}
+.pointages-duration-explain button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  color: var(--pt-ink);
+  border: 2px solid #171717;
+  border-radius: 0;
+  background: #f7cf57;
+  box-shadow: 2px 2px 0 #171717;
+  cursor: pointer;
+}
+.pointages-duration-explain button:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #171717; }
+.pointages-duration-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  color: #171717;
+  border: 2px solid #171717;
+  border-radius: 0;
+  background: #ff8b72;
+  box-shadow: 2px 2px 0 #171717;
+  font-weight: 800;
+  cursor: pointer;
+}
 .pointages-passport-identity strong {
   display: block;
   overflow: hidden;

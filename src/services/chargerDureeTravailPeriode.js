@@ -1,0 +1,153 @@
+import { agregerDureeTravailPeriodes } from './dureeTravailPeriodes'
+import { reglePays, preuveDuDomaine, DOMAINE_TEMPS, DOMAINE_HS } from '../lib/conformiteTempsTravail'
+import { sourceFondeRegle } from '../lib/socleJuridique'
+
+const TAILLE_PAGE = 1000
+const CACHE_MS = 30_000
+const cachePeriodes = new Map()
+
+async function lireToutesLesPages(construireRequete) {
+  const lignes = []
+  let attendu = null
+  for (let debut = 0; ; debut += TAILLE_PAGE) {
+    const { data, error, count } = await construireRequete(debut, debut + TAILLE_PAGE - 1)
+    if (error) throw error
+    if (!Array.isArray(data)) throw new Error('Lecture de période incomplète')
+    if (debut === 0 && count == null) throw new Error('La lecture de période ne garantit pas un total exhaustif')
+    if (attendu == null) attendu = count
+    lignes.push(...data)
+    if (data.length < TAILLE_PAGE) break
+  }
+  if (attendu != null && lignes.length !== attendu) throw new Error('Lecture de période tronquée')
+  return lignes
+}
+
+/**
+ * Charge l'année civile locale complète jusqu'à la date demandée. La marge UTC
+ * couvre les fuseaux extrêmes; l'agrégateur réattribue les badges au fuseau
+ * de chaque entreprise. Toute erreur rend la période indisponible, jamais zéro.
+ */
+async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, entrepriseId = null }) {
+  const annee = Number(String(date || '').slice(0, 4))
+  if (!Number.isInteger(annee) || annee < 2000 || annee > 9999) throw new Error('Date de période invalide')
+  const debut = `${annee}-01-01`
+  const utcDebut = new Date(Date.UTC(annee - 1, 11, 31)).toISOString()
+  const utcFin = new Date(Date.UTC(annee + 1, 0, 2)).toISOString()
+  const filtreEntreprise = entrepriseId && entrepriseId !== 'all' ? entrepriseId : null
+
+  const pointages = await lireToutesLesPages((from, to) => {
+    let q = supabase.from('attendances')
+      .select('id, employee_id, enterprise_id, check_time, check_type', { count: 'exact' })
+      .gte('check_time', utcDebut).lt('check_time', utcFin)
+      .order('check_time', { ascending: true }).order('id', { ascending: true }).range(from, to)
+    if (filtreEntreprise) q = q.eq('enterprise_id', filtreEntreprise)
+    return q
+  })
+
+  const pauses = await lireToutesLesPages((from, to) => {
+    let q = supabase.from('encheck_pauses')
+      .select('id, employee_id, enterprise_id, jour, debut, fin, duree_minutes, statut, source', { count: 'exact' })
+      .gte('jour', debut).lte('jour', date).order('jour').order('id').range(from, to)
+    if (filtreEntreprise) q = q.eq('enterprise_id', filtreEntreprise)
+    return q
+  })
+
+  const pausesMinutes = {}
+  const badgesParEmploye = new Map()
+  for (const badge of pointages) {
+    if (!badgesParEmploye.has(badge.employee_id)) badgesParEmploye.set(badge.employee_id, [])
+    badgesParEmploye.get(badge.employee_id).push(badge)
+  }
+  for (const pause of pauses) {
+    if (!pause?.employee_id || !pause?.jour) continue
+    const presume = pause.statut === 'presumee' || pause.source === 'presumee'
+    if (pause.statut === 'ecartee' || (presume && pause.statut !== 'validee')) continue
+    const minutes = Number(pause.duree_minutes)
+    if (!Number.isFinite(minutes) || minutes <= 0) continue
+    const pauseDebut = new Date(pause.debut).getTime()
+    const pauseFin = pause.fin ? new Date(pause.fin).getTime() : NaN
+    const badgesEmp = badgesParEmploye.get(pause.employee_id) || []
+    const dejaHorsTravail = Number.isFinite(pauseDebut) && Number.isFinite(pauseFin)
+      && badgesEmp.some((badge) => {
+        const type = String(badge.check_type || '').toLowerCase()
+        return ['out', 'o', 'sortie'].includes(type)
+          && new Date(badge.check_time).getTime() <= pauseDebut
+          && badgesEmp.some((reprise) => ['in', 'i', 'entree', 'entrée'].includes(String(reprise.check_type || '').toLowerCase())
+            && new Date(reprise.check_time).getTime() >= pauseFin
+            && new Date(reprise.check_time).getTime() > new Date(badge.check_time).getTime())
+      })
+    // Si une sortie/rentrée badge déjà encadre la pause, l'intervalle n'est
+    // pas dans les paires travaillées : ne pas la déduire une seconde fois.
+    if (dejaHorsTravail) continue
+    pausesMinutes[pause.employee_id] ||= {}
+    pausesMinutes[pause.employee_id][String(pause.jour).slice(0, 10)] =
+      (pausesMinutes[pause.employee_id][String(pause.jour).slice(0, 10)] || 0) + minutes
+  }
+
+  const parEmploye = {}
+  const pointagesParEmploye = new Map()
+  for (const badge of pointages) {
+    if (!pointagesParEmploye.has(badge.employee_id)) pointagesParEmploye.set(badge.employee_id, [])
+    pointagesParEmploye.get(badge.employee_id).push(badge)
+  }
+  for (const employe of employes) {
+    const timezone = employe.enterprises?.timezone || 'UTC'
+    const codePays = employe.enterprises?.country_code || null
+    const typeContrat = String(employe.contract_type || '').toLowerCase()
+    const preuveTemps = preuveDuDomaine(codePays, DOMAINE_TEMPS)
+    const preuveHs = preuveDuDomaine(codePays, DOMAINE_HS)
+    const tempsVerifie = Boolean(preuveTemps && sourceFondeRegle(preuveTemps).ok)
+    const hsVerifie = Boolean(preuveHs && sourceFondeRegle(preuveHs).ok)
+    const seuilHebdomadaire = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'duree_hebdomadaire')?.valeur) || null : null
+    const plafondJournalier = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'plafond_journalier')?.valeur) || null : null
+    const plafondHebdomadaire = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'plafond_hebdomadaire')?.valeur) || null : null
+    const contingentDuPays = hsVerifie ? Number(reglePays(codePays, DOMAINE_HS, 'contingent_annuel')?.valeur) || null : null
+    const embauche = String(employe.hire_date || '').slice(0, 10)
+    const embaucheConnue = embauche.length === 10 && embauche[4] === '-' && embauche[7] === '-'
+    let contingentApplicable = embaucheConnue ? contingentDuPays : null
+    if (contingentDuPays && embaucheConnue && typeContrat.includes('cdd')) {
+      if (embauche.slice(0, 4) === String(annee)) {
+        const moisEmbauche = Number(embauche.slice(5, 7))
+        const moisFin = Number(String(date).slice(5, 7))
+        const moisPresence = Math.max(0, Math.min(12, moisFin - moisEmbauche + 1))
+        contingentApplicable = Math.round((contingentDuPays * moisPresence) / 12)
+      }
+    }
+    const badges = pointagesParEmploye.get(employe.id) || []
+    const pausesEmploye = { [employe.id]: pausesMinutes[employe.id] || {} }
+    parEmploye[employe.id] = agregerDureeTravailPeriodes({
+      pointages: badges,
+      pausesMinutes: pausesEmploye,
+      fuseau: timezone,
+      debut,
+      fin: date,
+      complet: true,
+      seuilHebdomadaireHeures: seuilHebdomadaire,
+      plafondJournalierHeures: plafondJournalier,
+      plafondHebdomadaireHeures: plafondHebdomadaire,
+      contingentAnnuelHeures: contingentApplicable,
+    })[employe.id] || {
+      complet: true, debut, fin: date, secondesAnnee: 0, heuresAnnee: 0,
+      semaines: [], pointagesIncomplets: 0, heuresSupplementairesAnneeEstimees: 0,
+      seuilHebdomadaireHeures: seuilHebdomadaire,
+      plafondJournalierHeures: plafondJournalier,
+      plafondHebdomadaireHeures: plafondHebdomadaire,
+      contingentAnnuelHeures: contingentApplicable,
+    }
+  }
+  return parEmploye
+}
+
+export function chargerDureeTravailPeriode(options = {}) {
+  const key = `${options.entrepriseId || 'all'}:${options.date || ''}`
+  const maintenant = Date.now()
+  const entree = cachePeriodes.get(key)
+  if (entree && entree.expire > maintenant) return entree.promise
+  const promise = chargerEtAgregerDureeTravail(options).catch((error) => {
+    cachePeriodes.delete(key)
+    throw error
+  })
+  cachePeriodes.set(key, { expire: maintenant + CACHE_MS, promise })
+  while (cachePeriodes.size > 8) cachePeriodes.delete(cachePeriodes.keys().next().value)
+  return promise
+}
