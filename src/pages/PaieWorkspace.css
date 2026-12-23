@@ -322,7 +322,7 @@
   padding: 0;
   border: 1.5px solid var(--charte-encre);
   border-radius: 999px;
-  background: var(--charte-blanc);
+  background: var(--charte-surface);
   color: var(--charte-encre);
   cursor: pointer;
   transition: transform 140ms ease, background-color 140ms ease;
@@ -438,7 +438,7 @@
   padding: 0 10px 0 5px;
   border: 1.5px solid var(--charte-bordure);
   border-radius: 999px;
-  background: var(--charte-blanc);
+  background: var(--charte-surface);
   color: var(--charte-encre);
   min-width: 0;
   max-width: 320px;
@@ -754,7 +754,7 @@
   padding: 0 10px;
   border: 1.5px dashed var(--charte-encre);
   border-radius: var(--charte-rayon-badge);
-  background: var(--charte-blanc);
+  background: var(--charte-surface);
   color: var(--charte-encre);
   font-family: var(--charte-mono);
   font-size: 7.6px;

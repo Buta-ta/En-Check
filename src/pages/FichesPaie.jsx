@@ -4,6 +4,8 @@ import PaieWalletLoader from '../components/PaieWalletLoader'
 import { PaieSectionIntro } from '../components/PaieInteriorSections'
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import HistoriqueBulletins from '../components/paie/HistoriqueBulletins'
+import ModaleHistoriquePaie from '../components/paie/ModaleHistoriquePaie'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import FeatureService, { FEATURES } from '../services/featureService'
@@ -162,6 +164,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   const [deletingSlip, setDeletingSlip] = useState(false)
 
   const [showHistoryModal, setShowHistoryModal] = useState(false)
+  const [historiqueSelection, setHistoriqueSelection] = useState(null)
   const [historyPeriods, setHistoryPeriods] = useState([])
   const [loadingHistory, setLoadingHistory] = useState(false)
 
@@ -449,6 +452,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   const handleSelectHistoryPeriod = (period) => {
     setPeriodStart(period.period_start); setPeriodEnd(period.period_end); setShowHistoryModal(false)
     loadSentSlips(enterpriseId, period.period_start, period.period_end)
+    setHistoriqueSelection({ enterpriseId, debut: period.period_start, fin: period.period_end, currency: period.currency })
+    changerOnglet('preview')
     toast.success(`Période ${new Date(period.period_start + 'T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })} sélectionnée`)
   }
 
@@ -1801,6 +1806,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           {/* ═══ ONGLET PREVIEW ═══ */}
           {activeTab === 'preview' && (
             <div className="pw-calculated-slips">
+              {historiqueSelection && historiqueSelection.enterpriseId === enterpriseId && historiqueSelection.debut === periodStart && historiqueSelection.fin === periodEnd && <HistoriqueBulletins client={supabase} selection={historiqueSelection} employees={employees} onClose={() => setHistoriqueSelection(null)} />}
               <details className="pw-slip-guide"><summary>Comprendre les fiches calculées et leur envoi</summary><h3>{autoSendAfterCalculation ? 'Ce calcul déclenchera l’envoi des fiches vérifiées' : 'Calculer n’est pas encore publier'}</h3><ol><li><strong>Contrôler</strong><span>{autoSendAfterCalculation ? 'Vérifiez les profils, variables et règles avant de lancer le calcul.' : 'Relisez chaque montant et les éléments utilisés.'}</span></li><li><strong>Télécharger</strong><span>Le PDF ou Excel reste un document de contrôle.</span></li><li><strong>{autoSendAfterCalculation ? 'Envoi automatique' : 'Publier'}</strong><span>{autoSendAfterCalculation ? 'Après le calcul et les contrôles, toutes les fiches du lot deviennent consultables, sans paiement.' : 'Envoyer rend la fiche consultable par le salarié, sans transférer d’argent.'}</span></li></ol><details><summary>Brut, net et coût employeur : quelle différence ?</summary><p>Le brut est la rémunération avant les déductions salariales. Le net est le montant à verser après les retenues, cotisations salariales et impôt calculés. Le coût employeur ajoute au brut les charges patronales calculées. Les totaux ci-dessous additionnent uniquement les fiches de ce calcul, pas l’historique.</p></details></details>
               <div style={S.summaryTopGrid}>
                 <div style={S.summaryTopCard}><DollarSign size={18} color={P.vert} /><div><div style={S.summaryTopValue}>{previewRows.length ? fmt(summary.totalGross) : '—'}</div><div style={S.summaryTopLabel}>Total brut</div></div></div>
@@ -1947,29 +1953,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
               onProfils={() => { setShowGenerateConfirm(false); changerOnglet('profiles') }} />
           )}
 
-          {/* Modale historique */}
-          {showHistoryModal && (
-            <div style={S.modalOverlay} onClick={() => setShowHistoryModal(false)}>
-              <div style={{ ...S.modalContent, maxWidth: 600 }} onClick={e => e.stopPropagation()}>
-                <div style={S.modalHeader}><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 42, height: 42, borderRadius: 12, background: P.indigo3, border: `1px solid ${P.indigo9}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><History size={22} color={P.indigoClair} /></div><div><h3 style={S.modalTitle}>Historique des périodes</h3><p style={S.modalSub}>Les totaux sont séparés par devise (XOF ≠ XAF). Cliquez pour sélectionner une période.</p></div></div><button onClick={() => setShowHistoryModal(false)} style={S.modalCloseBtn}><X size={18} /></button></div>
-                <div style={{ padding: 20, maxHeight: '60vh', overflowY: 'auto' }}>
-                  {loadingHistory ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 40 }}><RefreshCw size={20} color={P.ambre} style={{ animation: 'spin 0.9s linear infinite' }} /><span style={{ color: P.texteDoux2 }}>Chargement...</span></div>
-                    : historyPeriods.length === 0 ? <div style={S.emptyMini}><History size={20} color={P.texteFaint} /><span>Aucune fiche envoyée</span></div>
-                      : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {historyPeriods.map((period, i) => {
-                          const isCurrentPeriod = period.period_start === periodStart && period.period_end === periodEnd
-                          const periodLabel = new Date(period.period_start + 'T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-                          return (<div key={i} onClick={() => handleSelectHistoryPeriod(period)} style={{ padding: '14px 16px', borderRadius: 14, background: isCurrentPeriod ? P.indigo2 : P.voile2, border: isCurrentPeriod ? `1px solid ${P.indigo11}` : `1px solid ${P.voile5}`, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, transition: 'all 0.2s' }}>
-                            <div style={{ flex: 1 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}><span style={{ color: P.texte, fontSize: 14, fontWeight: 700, textTransform: 'capitalize' }}>{periodLabel}</span>{isCurrentPeriod && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: P.indigo5, color: P.indigoClair }}>Période actuelle</span>}</div><div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}><span style={{ color: P.texteDoux2, fontSize: 12 }}><span style={{ color: P.vert, fontWeight: 700 }}>{period.count}</span> fiche(s)</span><span style={{ color: P.texteDoux2, fontSize: 12 }}>Net: <span style={{ color: P.ambre, fontWeight: 700 }}>{period.currency ? `${fmt(period.totalNet, period.currency)} (${period.currency})` : 'Devise inconnue'}</span></span></div></div>
-                            <ArrowRight size={16} color={P.texteFaint} />
-                          </div>)
-                        })}
-                      </div>}
-                </div>
-                <div style={{ padding: '14px 20px', borderTop: `1px solid ${P.voile5}`, display: 'flex', justifyContent: 'flex-end' }}><button onClick={() => setShowHistoryModal(false)} style={S.modalCancelBtn}>Fermer</button></div>
-              </div>
-            </div>
-          )}
+          {showHistoryModal && <ModaleHistoriquePaie S={S} P={P} loadingHistory={loadingHistory} historyPeriods={historyPeriods} periodStart={periodStart} periodEnd={periodEnd} fmt={fmt} onClose={() => setShowHistoryModal(false)} onSelect={handleSelectHistoryPeriod} />}
 
           {/* Modale copie profil */}
           {showCopyProfileModal && (

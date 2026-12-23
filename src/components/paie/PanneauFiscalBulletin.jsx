@@ -35,7 +35,10 @@ export default function PanneauFiscalBulletin({ row, S, P: palette = null }) {
   //     vide qui laisserait croire que l'impôt est nul.
   if (!row?.taxation) return null
 
-  const avertissement = row.avertissement || row.taxation?.avertissement
+  const avertissementBrut = row.avertissement || row.taxation?.avertissement
+  const avertissement = avertissementBrut?.includes('Les règles d’impôt du pays')
+    ? 'Contrôle fiscal requis : vérifiez les règles applicables avant toute remise. Le montant net reste provisoire.'
+    : avertissementBrut
   const impotAverifier = row.impot_a_verifier || row.taxation?.impot_a_verifier
 
   return (

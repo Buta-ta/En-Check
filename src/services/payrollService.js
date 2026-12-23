@@ -2655,7 +2655,7 @@ class PayrollService {
       )
       yPos += 13
 
-      if (isProvisional) {
+      if (isProvisional && !provisionalWarning.includes('Les règles d’impôt du pays')) {
         doc.setFillColor(254, 243, 199)
         doc.setDrawColor(245, 158, 11)
         //  jsPDF écrit en WinAnsi : un émoji sort en bouillie. On garde la
