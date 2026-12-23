@@ -51,6 +51,7 @@ create table public.encheck_paie_rectifications_finalisees (
  id uuid primary key default gen_random_uuid(),
  rectification_id uuid not null unique references public.encheck_paie_rectifications_demandes(rectification_id),
  payslip_id uuid not null unique references public.employee_payslips(id),
+ bulletin_revision text not null,
  finalise_par uuid not null,
  finalise_le timestamptz not null default clock_timestamp()
 );
@@ -58,6 +59,17 @@ alter table public.encheck_paie_rectifications_finalisees enable row level secur
 revoke all on public.encheck_paie_rectifications_finalisees from public,anon,authenticated;
 create trigger encheck_paie_rectifications_finalisees_immuables before update or delete
 on public.encheck_paie_rectifications_finalisees for each row execute function public.encheck_paie_evenement_immuable();
+
+create table public.encheck_paie_rectifications_remises (
+ rectification_id uuid primary key references public.encheck_paie_rectifications_finalisees(rectification_id),
+ payslip_id uuid not null unique references public.employee_payslips(id),
+ remis_par uuid not null,
+ remis_le timestamptz not null default clock_timestamp()
+);
+alter table public.encheck_paie_rectifications_remises enable row level security;
+revoke all on public.encheck_paie_rectifications_remises from public,anon,authenticated;
+create trigger encheck_paie_rectifications_remises_immuables before update or delete
+on public.encheck_paie_rectifications_remises for each row execute function public.encheck_paie_evenement_immuable();
 
 -- Le périmètre est contrôlé côté serveur : les administrateurs et
 -- super-administrateurs ne voient que leurs entreprises et avec MFA valide.
@@ -120,13 +132,15 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('id',d.rectification_id,'original_id',d.original_id,
     'protection_id',d.protection_id,'period_start',d.period_start,'period_end',d.period_end,
     'motif',d.motif,'auteur_id',d.auteur_id,'cree_le',d.cree_le,
-    'statut',case when f.id is null then 'brouillon' else 'etabli' end,
+    'statut',case when r.rectification_id is not null then 'remis' when f.id is null then 'brouillon' else 'etabli' end,
+    'remis_le',r.remis_le,
     'payslip_id',f.payslip_id,'finalise_par',f.finalise_par,'finalise_le',f.finalise_le,
     'gross_salary',d.photographie->'gross_salary','net_salary',d.photographie->'net_salary',
     'employee_contributions',d.photographie->'employee_contributions','worked_hours',d.photographie->'worked_hours',
     'currency',d.photographie->>'currency') order by d.cree_le,d.rectification_id),'[]'::jsonb) into v_rectifications
   from public.encheck_paie_rectifications_demandes d
   left join public.encheck_paie_rectifications_finalisees f on f.rectification_id=d.rectification_id
+  left join public.encheck_paie_rectifications_remises r on r.rectification_id=d.rectification_id
   where d.enterprise_id=p_enterprise and d.employee_id=p_employee
     and d.period_start<=p_fin and d.period_end>=p_debut;
   return jsonb_build_object('enterprise_id',p_enterprise,'employee_id',p_employee,'debut',p_debut,'fin',p_fin,

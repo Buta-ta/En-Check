@@ -33,7 +33,7 @@ declare
  d public.encheck_paie_rectifications_demandes%rowtype;
  f public.encheck_paie_rectifications_finalisees%rowtype;
  v_lu jsonb; v_item jsonb; v_original jsonb; v_decision public.encheck_paie_conflits_decisions%rowtype;
- v_photo jsonb; v_payslip uuid; v_evt uuid; v_date timestamptz;
+ v_photo jsonb; v_payslip uuid; v_evt uuid; v_date timestamptz; v_revision text;
 begin
  if public.encheck_paie_conflit_autorise(p_enterprise) is not true then raise exception 'Accès refusé' using errcode='42501'; end if;
  if p_confirme is not true or p_rectification is null then raise exception 'Confirmation explicite requise' using errcode='22023'; end if;
@@ -114,9 +114,9 @@ begin
   nullif(v_photo->>'income_tax','')::numeric,nullif(v_photo->>'employee_contributions','')::numeric,
   nullif(v_photo->>'employer_contributions','')::numeric,nullif(v_photo->>'bonuses_total','')::numeric,
   nullif(v_photo->>'deductions_total','')::numeric,v_photo->'details',false,false,'established',null,null,true,d.original_id,d.motif)
- returning id into v_payslip;
- insert into public.encheck_paie_rectifications_finalisees(rectification_id,payslip_id,finalise_par)
- values(p_rectification,v_payslip,public.current_admin_id()) returning id,finalise_le into v_evt,v_date;
+ returning id,xmin::text into v_payslip,v_revision;
+ insert into public.encheck_paie_rectifications_finalisees(rectification_id,payslip_id,bulletin_revision,finalise_par)
+ values(p_rectification,v_payslip,v_revision,public.current_admin_id()) returning id,finalise_le into v_evt,v_date;
  return jsonb_build_object('etabli',true,'deja_etabli',false,'id',v_payslip,'original_id',d.original_id,'evenement_id',v_evt,'etabli_le',v_date);
 end $$;
 revoke all on function public.encheck_paie_rectification_finaliser_v1(uuid,uuid,boolean) from public,anon,authenticated;

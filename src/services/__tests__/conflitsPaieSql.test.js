@@ -47,6 +47,7 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     const v2 = protectionsSql.match(/create function public\.encheck_paie_bulletin_etablir_v2\([\s\S]*?\nend \$\$;/)[0]
     await db.exec(readFileSync('supabase/migrations/20261223092000_paie_etablir_historique_verifie.sql', 'utf8'))
     await db.exec(readFileSync('supabase/migrations/20261223093000_paie_finaliser_rectification.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261223094000_paie_remettre_rectification.sql', 'utf8'))
     await db.exec(v2)
     const lire = () => db.query('select encheck_paie_conflits_lire_v1($1,$2,$3,$4) as v', [ent, emp, '2026-11-01', '2026-11-30'])
     const inventaire = (await lire()).rows[0].v
@@ -173,6 +174,30 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     await db.query("select set_config('test.admin',$1,false)",[adm])
     expect((await db.query('select count(*)::int n from employee_payslips where id=$1',[finalise.id])).rows[0].n).toBe(1)
     await db.exec('reset role')
+    const remiseSql = 'select encheck_paie_rectification_remettre_v1($1,$2,$3) as v'
+    await expect(db.query(remiseSql,[ent,rect.id,false])).rejects.toThrow('Confirmation explicite')
+    await db.exec('begin')
+    await db.query('update employee_payslips set net_salary=1 where id=$1',[finalise.id])
+    await expect(db.query(remiseSql,[ent,rect.id,true])).rejects.toThrow('rectificatif modifié')
+    await db.exec('rollback')
+    await db.exec('begin')
+    await db.query('update employee_payslips set note_interne=$1 where id=$2',['original modifié',slip])
+    await expect(db.query(remiseSql,[ent,rect.id,true])).rejects.toThrow('original modifié')
+    await db.exec('rollback')
+    await db.exec("select set_config('test.mfa','off',false)")
+    await expect(db.query(remiseSql,[ent,rect.id,true])).rejects.toThrow('Accès refusé')
+    await db.exec("select set_config('test.mfa','on',false)")
+    await db.query('insert into encheck_planning_case_verrous values ($1,$2,$3)', [ent,emp,'2026-11-10'])
+    await expect(db.query(remiseSql,[ent,rect.id,true])).rejects.toThrow('Verrou Planning')
+    await db.exec('delete from encheck_planning_case_verrous')
+    const remise = (await db.query(remiseSql,[ent,rect.id,true])).rows[0].v
+    expect(remise).toMatchObject({remis:true,deja_remis:false,payslip_id:finalise.id,original_id:slip})
+    expect((await db.query(remiseSql,[ent,rect.id,true])).rows[0].v).toMatchObject({remis:true,deja_remis:true,payslip_id:finalise.id})
+    expect((await db.query('select status,sent_at from employee_payslips where id=$1',[finalise.id])).rows[0]).toMatchObject({status:'sent',sent_at:expect.anything()})
+    expect((await db.query('select count(*)::int n from notifications_test where payslip_id=$1',[finalise.id])).rows[0].n).toBe(1)
+    expect((await lire()).rows[0].v.rectifications[0]).toMatchObject({id:rect.id,statut:'remis'})
+    await expect(db.query('delete from encheck_paie_rectifications_remises')).rejects.toThrow('immuable')
+
     await expect(db.query(`insert into employee_payslips(id,enterprise_id,employee_id,period_start,period_end,est_vivant) values(gen_random_uuid(),$1,$2,'2026-11-01','2026-11-30',true)`,[ent,emp])).rejects.toThrow('duplicate key')
     await expect(db.query(`insert into employee_payslips(id,enterprise_id,employee_id,period_start,period_end,est_vivant,is_rectification,original_payslip_id) values(gen_random_uuid(),$1,$2,'2026-11-01','2026-11-30',false,true,$3)`,[ent,emp,slip])).rejects.toThrow('duplicate key')
     // Autre salarié : établissement uniquement après chaque décision, sans toucher au registre.
