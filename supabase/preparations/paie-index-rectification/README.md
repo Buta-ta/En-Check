@@ -46,3 +46,18 @@ production. Variables facultatives : `EN_CHECK_TEST_PG_MODULE`,
 Exemple local : `node supabase/preparations/paie-index-rectification/test-concurrence.cjs`.
 Le test vérifie la finalisation concurrente, la conservation de l'historique et
 l'unicité d'un bulletin vivant avec les identités de test simulées.
+
+## Activation partielle en production
+
+La migration Supabase `20261223121647` (`paie_index_periode_vivante_preparation`)
+a activé les deux index, après vérification transactionnelle et sans modifier de
+bulletin. Contrôle en lecture seule : neuf lignes présentes, aucun doublon vivant,
+index valides. Le SQL appliqué est conservé dans `20261223121647_index_applique.sql`.
+
+**Ce n'est pas le déploiement du parcours de conflit.** Les RPC de conflit,
+finalisation et remise ne sont pas encore installées ; la PR reste ouverte. Les
+migrations locales 930 et 950 acceptent désormais une bascule d'index préalable.
+L'ancien upsert direct à cinq colonnes ne fonctionne plus ; les droits INSERT
+directs ne sont pas encore révoqués et l'application historique est inchangée.
+L'historique Supabase porte une version distante supplémentaire : ne pas lancer
+de synchronisation globale ni réparer l'historique sans analyse.
