@@ -234,39 +234,6 @@
   gap: 6px;
 }
 
-.e360-carrousel-meta {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.e360-carrousel-surtitre {
-  color: var(--charte-texte);
-  font-family: var(--charte-police);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.e360-carrousel-compteur {
-  flex: none;
-  padding: var(--charte-espace-1) var(--charte-espace-2);
-  border: 1px solid var(--charte-encre);
-  border-radius: var(--charte-rayon-champ);
-  background: var(--charte-surface2);
-  color: var(--charte-encre);
-  font-family: var(--charte-mono);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
 .e360-carrousel-nom-actif {
   max-width: 100%;
   margin: 0;
