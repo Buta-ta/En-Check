@@ -1,4 +1,11 @@
-# Bascule de l'index Paie — préparation, pas une migration active
+# Bascule de l'index Paie — préparation et tests
+
+La migration locale `20261223095000_paie_index_rectification_rpc.sql` transfère
+la rectification historique vers une RPC soumise à la RLS, retire INSERT direct
+aux rôles Auth, et remplace l'index complet par un index partiel vivant.
+Les anciens clients qui insèrent directement seront refusés : ils doivent être
+mis à jour. La bascule n'a pas été appliquée en production. Les tests de droits
+ci-dessous simulent les identités et ne remplacent pas une recette Auth/MFA réelle.
 
 Le chemin actuel de remise `publishPayrollBatch` utilise la RPC atomique
 `encheck_paie_remettre_lot_v1`. Le dépôt contient aussi des écritures directes
@@ -7,7 +14,7 @@ clé historique, mais elles doivent être incluses dans l'inventaire. Les client
 externes, les onglets ouverts et les versions anciennes ne sont pas observables
 à partir du dépôt. La présence d'une RPC ne prouve pas leur migration.
 
-`bascule.sql` est un prototype transactionnel, non exécuté en production. Son
+`bascule.sql` est un ancien prototype transactionnel, non exécuté en production. Son
 attestation volontaire n'est pas une détection d'anciens clients. Avant de
 l'activer : inventorier consommateurs et versions, migrer les écritures
 concernées et empêcher l'accès des anciens clients, observer leur disparition,

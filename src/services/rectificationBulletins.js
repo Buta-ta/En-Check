@@ -66,27 +66,12 @@ export async function rectifierBulletin(originalId, champs = {}, { motif } = {})
     )
   }
 
-  //  ⚠️ L'ORIGINAL N'EST PAS MODIFIÉ. On ne libère même pas sa place : deux
-  //     documents doivent rester lisibles, et la rectification porte
-  //     `est_vivant = false` pour ne pas prétendre occuper la période. C'est
-  //     le contraire d'un écrasement.
-  const { data, error } = await supabase
-    .from('employee_payslips')
-    .insert({
-      ...champs,
-      enterprise_id: original.enterprise_id,
-      employee_id: original.employee_id,
-      period_start: original.period_start,
-      period_end: original.period_end,
-      is_rectification: true,
-      original_payslip_id: original.id,
-      rectification_reason: String(motif).trim(),
-      est_vivant: false,
-      is_deleted: false,
-    })
-    .select('id')
-    .single()
-
+  // L'écriture passe par une RPC transactionnelle, sous RLS ; l'identité et
+  // l'original sont vérifiés de nouveau par le serveur.
+  const { data, error } = await supabase.rpc('encheck_paie_rectification_historique_v1', {
+    p_original: original.id, p_champs: champs, p_motif: String(motif).trim(),
+  })
   if (error) throw new RectificationRefusee(error.message)
-  return data.id
+  if (!data) throw new RectificationRefusee('Rectification non confirmée.')
+  return data
 }

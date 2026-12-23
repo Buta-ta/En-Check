@@ -51,7 +51,6 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     // Prototype invoker : politiques et droits réels restent à valider séparément.
     await db.exec(`create function public.encheck_paie_verrou_historique_prive(uuid) returns void language sql as $$ select $$`)
     await db.exec(`grant select,insert,update on employee_payslips to encheck_paie_rpc_executor; grant execute on function encheck_paie_verrou_historique_prive(uuid) to encheck_paie_rpc_executor`);
-    await db.exec(readFileSync('supabase/preparations/paie-index-rectification/rectification_historique_rpc.sql','utf8'))
     await db.exec(v2)
     const lire = () => db.query('select encheck_paie_conflits_lire_v1($1,$2,$3,$4) as v', [ent, emp, '2026-11-01', '2026-11-30'])
     const inventaire = (await lire()).rows[0].v
@@ -130,9 +129,6 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     expect((await db.query("select has_table_privilege('authenticated','public.encheck_paie_rectifications_demandes','SELECT') as ok")).rows[0].ok).toBe(false)
     await expect(db.query('delete from encheck_paie_rectifications_demandes')).rejects.toThrow('immuable')
     expect((await db.query('select status,est_vivant from employee_payslips where id=$1', [slip])).rows[0]).toEqual({ status: 'sent', est_vivant: true })
-    // Le prototype historique ne doit pas accepter une remise ou des colonnes de workflow forgées.
-    await expect(db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3)',[slip,JSON.stringify({status:'sent'}),'Motif'])).rejects.toThrow('non remise')
-    await expect(db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3)',[slip,JSON.stringify({employee_id:emp}),'Motif'])).rejects.toThrow('non autorisé')
     const duplicate = [...rectArgs]; duplicate[8] = 'e0000000-0000-4000-8000-00000000000e'
     await expect(db.query(rectSql, duplicate)).rejects.toThrow('rectification existe déjà')
     const finalSql = 'select encheck_paie_rectification_finaliser_v1($1,$2,$3) as v'
@@ -156,13 +152,35 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     await db.exec('begin')
     await db.query(`insert into employee_payslips(enterprise_id,employee_id,period_start,period_end,est_vivant) values($1,$2,'2026-11-01','2026-11-30',true) on conflict (enterprise_id,employee_id,period_start,period_end,est_vivant) do update set est_vivant=excluded.est_vivant`,[ent,emp])
     await db.exec('rollback')
-    // Prototype de bascule : l'attestation est un garde-fou, pas une preuve
-    // de disparition des clients. L'index reste complet si elle manque.
-    const bascule = readFileSync('supabase/preparations/paie-index-rectification/bascule.sql', 'utf8')
-    await expect(db.exec(bascule)).rejects.toThrow('anciens clients non attesté')
+    // Migration atomique : anciens INSERT directs bloqués, RPCs préservées.
+    await db.exec('grant insert on employee_payslips to authenticated')
+    await db.exec(readFileSync('supabase/migrations/20261223095000_paie_index_rectification_rpc.sql','utf8'))
+    expect((await db.query("select has_table_privilege('authenticated','employee_payslips','INSERT') as ok")).rows[0].ok).toBe(false)
+    expect((await db.query("select has_table_privilege('encheck_paie_rpc_executor','employee_payslips','INSERT') as ok")).rows[0].ok).toBe(true)
+    // Simulation RLS avec rôles Auth réels : la fonction reste soumise aux
+    // politiques du rôle dédié ; cette simulation ne prouve pas le MFA réel.
+    await db.exec(`begin;
+      grant select,update on employee_payslips to authenticated;
+      alter table employee_payslips enable row level security;
+      create policy essai_lecture on employee_payslips for select to authenticated
+        using (enterprise_id::text=current_setting('test.enterprise',true) and current_setting('test.mfa',true)='on');
+      create policy essai_insertion on employee_payslips for insert to authenticated
+        with check (enterprise_id::text=current_setting('test.enterprise',true) and current_setting('test.mfa',true)='on');
+      create policy essai_modification on employee_payslips for update to authenticated
+        using (enterprise_id::text=current_setting('test.enterprise',true) and current_setting('test.mfa',true)='on');
+      set role authenticated; savepoint direct;`)
+    await expect(db.query(`insert into employee_payslips(enterprise_id,employee_id,period_start,period_end) values($1,$2,'2026-09-01','2026-09-30')`,[ent,emp])).rejects.toThrow('permission denied')
+    await db.exec("rollback to savepoint direct; select set_config('test.enterprise','99999999-9999-4999-8999-999999999999',true); savepoint interdit;")
+    await expect(db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3)',[slip,JSON.stringify({status:'draft'}),'Motif'])).rejects.toThrow('introuvable ou inaccessible')
+    await db.exec(`rollback to savepoint interdit; select set_config('test.enterprise','${ent}',true); select set_config('test.mfa','off',true); savepoint sans_mfa;`)
+    await expect(db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3)',[slip,JSON.stringify({status:'draft'}),'Motif'])).rejects.toThrow('introuvable ou inaccessible')
+    await db.exec("rollback to savepoint sans_mfa; select set_config('test.mfa','on',true)")
+    const sousRls = (await db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3) as id',[slip,JSON.stringify({status:'draft',gross_salary:125,net_salary:100,currency:'XOF',details:{}}),'Motif valable'])).rows[0].id
+    expect((await db.query('select original_payslip_id,status from employee_payslips where id=$1',[sousRls])).rows[0]).toEqual({original_payslip_id:slip,status:'draft'})
     await db.exec('rollback')
-    await db.exec("select set_config('encheck.paie_anciens_clients_verifies','oui',false)")
-    await db.exec(bascule)
+    // Le prototype historique ne doit pas accepter une remise ou des colonnes de workflow forgées.
+    await expect(db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3)',[slip,JSON.stringify({status:'sent'}),'Motif'])).rejects.toThrow('non remise')
+    await expect(db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3)',[slip,JSON.stringify({employee_id:emp}),'Motif'])).rejects.toThrow('non autorisé')
     await expect(db.query(`insert into employee_payslips(enterprise_id,employee_id,period_start,period_end,est_vivant) values($1,$2,'2026-11-01','2026-11-30',true) on conflict (enterprise_id,employee_id,period_start,period_end,est_vivant) do nothing`,[ent,emp])).rejects.toThrow('no unique or exclusion constraint')
     // Sur un autre original fictif : la RPC écrit à côté sans toucher la source.
     await db.exec('begin')
