@@ -11,7 +11,7 @@ it('trace une conservation idempotente sans retirer les protections', async () =
   const slip = '40000000-0000-4000-8000-000000000004'
   const request = '50000000-0000-4000-8000-000000000005'
   try {
-    await db.exec(`create role anon; create role authenticated;
+    await db.exec(`create role anon; create role authenticated; create role encheck_paie_rpc_executor nologin; grant authenticated to encheck_paie_rpc_executor;
       create table admins(id uuid primary key, role text, is_active boolean);
       create table employees(id uuid primary key, enterprise_id uuid, is_active boolean);
       create table employee_payslips(id uuid primary key default gen_random_uuid(), enterprise_id uuid, employee_id uuid, slip_number text, period_start date, period_end date, status text, sent_at timestamptz, gross_salary numeric, net_salary numeric, employee_contributions numeric, worked_hours numeric, currency text, is_rectification boolean, original_payslip_id uuid, version integer, is_deleted boolean, est_vivant boolean default true, note_interne text,
@@ -48,6 +48,10 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     await db.exec(readFileSync('supabase/migrations/20261223092000_paie_etablir_historique_verifie.sql', 'utf8'))
     await db.exec(readFileSync('supabase/migrations/20261223093000_paie_finaliser_rectification.sql', 'utf8'))
     await db.exec(readFileSync('supabase/migrations/20261223094000_paie_remettre_rectification.sql', 'utf8'))
+    // Prototype invoker : politiques et droits réels restent à valider séparément.
+    await db.exec(`create function public.encheck_paie_verrou_historique_prive(uuid) returns void language sql as $$ select $$`)
+    await db.exec(`grant select,insert,update on employee_payslips to encheck_paie_rpc_executor; grant execute on function encheck_paie_verrou_historique_prive(uuid) to encheck_paie_rpc_executor`);
+    await db.exec(readFileSync('supabase/preparations/paie-index-rectification/rectification_historique_rpc.sql','utf8'))
     await db.exec(v2)
     const lire = () => db.query('select encheck_paie_conflits_lire_v1($1,$2,$3,$4) as v', [ent, emp, '2026-11-01', '2026-11-30'])
     const inventaire = (await lire()).rows[0].v
@@ -126,6 +130,9 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     expect((await db.query("select has_table_privilege('authenticated','public.encheck_paie_rectifications_demandes','SELECT') as ok")).rows[0].ok).toBe(false)
     await expect(db.query('delete from encheck_paie_rectifications_demandes')).rejects.toThrow('immuable')
     expect((await db.query('select status,est_vivant from employee_payslips where id=$1', [slip])).rows[0]).toEqual({ status: 'sent', est_vivant: true })
+    // Le prototype historique ne doit pas accepter une remise ou des colonnes de workflow forgées.
+    await expect(db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3)',[slip,JSON.stringify({status:'sent'}),'Motif'])).rejects.toThrow('non remise')
+    await expect(db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3)',[slip,JSON.stringify({employee_id:emp}),'Motif'])).rejects.toThrow('non autorisé')
     const duplicate = [...rectArgs]; duplicate[8] = 'e0000000-0000-4000-8000-00000000000e'
     await expect(db.query(rectSql, duplicate)).rejects.toThrow('rectification existe déjà')
     const finalSql = 'select encheck_paie_rectification_finaliser_v1($1,$2,$3) as v'
@@ -157,6 +164,14 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     await db.exec("select set_config('encheck.paie_anciens_clients_verifies','oui',false)")
     await db.exec(bascule)
     await expect(db.query(`insert into employee_payslips(enterprise_id,employee_id,period_start,period_end,est_vivant) values($1,$2,'2026-11-01','2026-11-30',true) on conflict (enterprise_id,employee_id,period_start,period_end,est_vivant) do nothing`,[ent,emp])).rejects.toThrow('no unique or exclusion constraint')
+    // Sur un autre original fictif : la RPC écrit à côté sans toucher la source.
+    await db.exec('begin')
+    const originalTemp = 'f3000000-0000-4000-8000-000000000003'
+    await db.query(`insert into employee_payslips(id,enterprise_id,employee_id,period_start,period_end,status,is_deleted,est_vivant,is_rectification) values($1,$2,$3,'2026-10-01','2026-10-31','sent',false,true,false)`,[originalTemp,ent,emp])
+    const nouvelle = (await db.query('select encheck_paie_rectification_historique_v1($1,$2::jsonb,$3) as id',[originalTemp,JSON.stringify({gross_salary:125,net_salary:100,currency:'XOF',status:'draft',details:{}}),'Rectification vérifiée'])).rows[0].id
+    expect((await db.query('select status,est_vivant,original_payslip_id from employee_payslips where id=$1',[nouvelle])).rows[0]).toEqual({status:'draft',est_vivant:false,original_payslip_id:originalTemp})
+    expect((await db.query('select status,est_vivant from employee_payslips where id=$1',[originalTemp])).rows[0]).toEqual({status:'sent',est_vivant:true})
+    await db.exec('rollback')
     const finalise = (await db.query(finalSql,[ent,rect.id,true])).rows[0].v
     expect(finalise).toMatchObject({ etabli: true, deja_etabli: false, original_id: slip })
     expect((await db.query(finalSql,[ent,rect.id,true])).rows[0].v).toMatchObject({ etabli: true, deja_etabli: true, id: finalise.id })

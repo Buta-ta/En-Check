@@ -5,7 +5,7 @@ const ent='10000000-0000-4000-8000-000000000001',emp='20000000-0000-4000-8000-00
 const name='encheck_paie_test_'+process.pid;
 (async()=>{const control=new Client(base);await control.connect();let a,b;
 try {await control.query('create database '+name);a=new Client({...base,database:name});b=new Client({...base,database:name});await a.connect();await b.connect();
-let test=fs.readFileSync(root+'src/services/__tests__/conflitsPaieSql.test.js','utf8');let raw=test.match(/await db\.exec\(`([\s\S]*?)`\)/)[1];let sql=raw.replace(/\$\{(\w+)\}/g,(_,v)=>({ent,emp,adm,slip})[v]);sql=sql.replace('create role anon; create role authenticated;','');await a.query(sql);
+let test=fs.readFileSync(root+'src/services/__tests__/conflitsPaieSql.test.js','utf8');let raw=test.match(/await db\.exec\(`([\s\S]*?)`\)/)[1];let sql=raw.replace(/\$\{(\w+)\}/g,(_,v)=>({ent,emp,adm,slip})[v]);sql=sql.replace('create role anon; create role authenticated; create role encheck_paie_rpc_executor nologin; grant authenticated to encheck_paie_rpc_executor;','');await a.query(sql);
 let planning=fs.readFileSync(root+'supabase/migrations/20261219172413_planning_exception_dates_et_protection_bulletins.sql','utf8');
 for(const n of ['encheck_planning_paie_verrou_avant','encheck_planning_paie_verrou_apres']) { const m=planning.match(new RegExp('create function public\\.'+n+'\\(\\)[\\s\\S]*?\\nend \\$\\$;')); await a.query(m[0]); }
 await a.query(`create trigger avant before insert or update or delete on employee_payslips for each row execute function encheck_planning_paie_verrou_avant(); create trigger apres after insert or update or delete on employee_payslips for each row execute function encheck_planning_paie_verrou_apres();`);
