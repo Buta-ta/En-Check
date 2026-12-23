@@ -190,6 +190,20 @@
   color: var(--charte-encre);
 }
 
+/* En sombre, les pictogrammes restent sobres et lisibles : pas d'aplat jaune
+   saturé derrière les traits fins. Le contraste vient du contour et du trait. */
+[data-theme='dark'] .lj-signe,
+[data-theme='dark'] .lj-signe--droit {
+  border-color: var(--charte-bordure);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+}
+
+[data-theme='dark'] .lj-signe:hover {
+  border-color: var(--charte-douce);
+  background: var(--charte-surface2);
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    LE TÉLÉPHONE — la ligne devient deux étages
    ═══════════════════════════════════════════════════════════════════════════

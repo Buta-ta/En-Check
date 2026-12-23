@@ -1610,7 +1610,23 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         // Règle anti-fraude : aucune heure supplémentaire automatique sur un oubli de dépointage (Auto-Close)
         let overtimeData = null
         if (!estJourVersionne && hasOvertimeFeature && totalSecondes > 0 && !lastOut?.is_auto_closed) {
-          overtimeData = FeatureService.calculateOvertimeForEmployeeDay({
+          // Sans planning journalier, ne pas transformer une valeur absente en
+          // seuil zéro (ni produire une ventilation de paie non vérifiable).
+          // Le temps pointé reste visible; la modal explique ce qui manque.
+          overtimeData = scheduleInfo.mode === 'none'
+            ? {
+                refus: true,
+                refusReason: 'planning_or_daily_threshold_unavailable',
+                overtimeSeconds: 0,
+                overtimeMajorSeconds: 0,
+                totalOvertimeSeconds: 0,
+                contractualSeconds: null,
+                thresholdSource: 'none',
+                rateApplied: null,
+                rateMajorApplied: null,
+                hasOvertime: false,
+              }
+            : FeatureService.calculateOvertimeForEmployeeDay({
             totalWorkedSeconds: totalSecondes,
             employeeSchedule: planningDate,
             enterpriseId: employee.enterprise_id,
