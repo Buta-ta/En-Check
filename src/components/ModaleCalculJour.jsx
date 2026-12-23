@@ -101,9 +101,13 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
   const explication = [
     secondesSessionOuverte != null
       ? `Les paires entrée-sortie confirmées totalisent ${duree(jour?.totalSecondes)}. Un pointage d’entrée est encore ouvert depuis ${hhmm(secondesSessionOuverte)} : cette durée écoulée est affichée à part et n’est pas ajoutée au temps travaillé confirmé avant l’enregistrement de la sortie.`
-      : `Cette journée compte ${duree(jour?.totalSecondes)} travaillées, comparées au seuil de ${duree(o.contractualSeconds)}.`,
+      : o.refus && o.refusReason === 'planning_or_daily_threshold_unavailable'
+        ? `Temps pointé : ${duree(jour?.totalSecondes)}. Planning : ${jour?.scheduleInfo?.label || 'indisponible'}. Aucun seuil journalier applicable n’a pu être confirmé; le temps travaillé ne vaut pas automatiquement seuil zéro.`
+        : `Cette journée compte ${duree(jour?.totalSecondes)} travaillées, comparées au seuil de ${duree(o.contractualSeconds)}.`,
     o.refus
-      ? 'Le calcul journalier a été refusé : vérifiez les informations nécessaires.'
+      ? o.refusReason === 'planning_or_daily_threshold_unavailable'
+        ? 'La ventilation en heures supplémentaires et en majorations est suspendue : vérifiez le planning ou un seuil journalier explicitement configuré.'
+        : 'Le calcul journalier a été refusé : vérifiez les informations nécessaires.'
       : tranches.length
         ? `Le calcul journalier donne ${tranches.join(' plus ')}.`
         : 'Le calcul journalier ne produit aucune heure supplémentaire.',
@@ -122,7 +126,9 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
       ton={depasse ? 'alerte' : 'inconnu'}
       icone="calcul"
       explication={explication}
-      consequence={r ? `Seuil retenu : ${r.seuilAppliqueHeures} h — ${r.motif}` : null}
+      consequence={o.refus && o.refusReason === 'planning_or_daily_threshold_unavailable'
+        ? 'Aucune majoration n’est confirmée pour cette journée tant que le seuil applicable n’est pas établi.'
+        : r ? `Seuil retenu : ${r.seuilAppliqueHeures} h — ${r.motif}` : null}
       sansSources
       surFermer={surFermer}
     />
