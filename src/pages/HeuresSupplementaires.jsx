@@ -50,6 +50,7 @@ import {
   csvCell,
   loadOvertimeRows,
   overtimeWorkedSeconds,
+  doitSuspendreCalculSansPlanning,
 } from '../utils/overtimePresentation'
 import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
@@ -804,12 +805,13 @@ export default function HeuresSupplementaires() {
               // Un objet d'affectation sans aucun jour ouvré résolu ne prouve
               // pas que le seuil contractuel du jour est zéro. Ne pas convertir
               // ce manque de planning en HS sur la totalité de la présence.
-              const joursPlanifies = planningDate?.use_custom_hours
-                ? planningDate.custom_work_days
-                : planningDate?.work_schedules?.work_days
-              const absenceDeJoursPlanifies = overtime.thresholdSource === 'employee_non_work_day'
-                && Array.isArray(joursPlanifies) && joursPlanifies.length === 0
-                && !exceptionJour
+              const absenceDeJoursPlanifies = doitSuspendreCalculSansPlanning({
+                overtime,
+                employeeSchedule: planningDate,
+                employee,
+                exceptionJour,
+                holiday: Boolean(holiday),
+              })
               if (absenceDeJoursPlanifies) {
                 overtime = {
                   ...overtime,

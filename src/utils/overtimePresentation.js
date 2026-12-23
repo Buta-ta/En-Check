@@ -19,6 +19,38 @@ export function overtimePeriod(dateStr, mode = 'daily') {
   return dates
 }
 
+/**
+ * An exception datée « retiré » enlève l'affectation pour ce jour : elle ne
+ * signifie pas que la journée est un repos contractuel. Le moteur historique
+ * reçoit toutefois une grille vide et renvoie `employee_non_work_day` avec un
+ * seuil de zéro. La page doit suspendre ces majorations plutôt que les valider.
+ */
+export function doitSuspendreCalculSansPlanning({
+  overtime,
+  employeeSchedule,
+  employee,
+  exceptionJour,
+  holiday = false,
+}) {
+  if (holiday) return false
+  const source = overtime?.thresholdSource
+  const joursPlanifies = employeeSchedule?.use_custom_hours
+    ? employeeSchedule.custom_work_days
+    : employeeSchedule?.work_schedules?.work_days
+
+  return (
+    (source === 'employee_non_work_day' && exceptionJour?.etat === 'retire')
+    || (source === 'employee_non_work_day'
+      && Array.isArray(joursPlanifies) && joursPlanifies.length === 0
+      && !exceptionJour)
+    || (Number(overtime?.contractualSeconds) === 0
+      && !employeeSchedule && !overtime?.appliedSchedule)
+    || (source === 'non_work_day'
+      && employee?.enterprises?.module_planning !== true
+      && !employeeSchedule)
+  )
+}
+
 export function overtimeEmployees(rows) {
   const employees = new Map()
   for (const row of rows) {
