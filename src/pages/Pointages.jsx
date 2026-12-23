@@ -746,11 +746,12 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     ].filter(entreprise => entreprise?.id)
     return [...new Map(candidates.map(entreprise => [entreprise.id, entreprise])).values()]
   }, [admin?.entreprises, admin?.selectedEnterprise, state.entreprises])
-  const entrepriseActivePointages = selectedEntrepriseId !== 'all'
-    ? entreprisesSidebar.find(entreprise => entreprise.id === selectedEntrepriseId) || null
-    : admin?.role === 'super_admin'
-      ? null
-      : entreprisesSidebar.find(entreprise => entreprise.id === (admin?.selectedEnterprise?.id || admin?.enterprise_id)) || admin?.selectedEnterprise || null
+  const entrepriseModulesId = admin?.role === 'super_admin'
+    ? selectedEntrepriseId
+    : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
+  const entrepriseActivePointages = entrepriseModulesId && entrepriseModulesId !== 'all'
+    ? entreprisesSidebar.find(entreprise => entreprise.id === entrepriseModulesId) || null
+    : null
   const moduleActifPourSidebar = champ => admin?.role === 'super_admin' || Boolean(entrepriseActivePointages?.[champ])
   const modulesAnalysePointages = {
     codePinPoste: moduleActifPourSidebar('module_poste_pointage'),
@@ -950,9 +951,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     if (!adminData) { navigate('/login'); return }
     const parsed = JSON.parse(adminData)
     setAdmin(parsed)
-    if (parsed.role === 'super_admin') {
-      loadEntreprises(parsed)
-    } else {
+    loadEntreprises(parsed)
+    if (parsed.role !== 'super_admin') {
       const activeId = parsed.selectedEnterprise?.id || parsed.enterprise_id
       if (!searchParams.get('entreprise')) {
         updateFilter('entreprise', activeId)
@@ -2249,20 +2249,19 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             {presenterEtat(etatDirect).libelle}
           </div>
 
-          {/* ═══ 3 INDICATEURS OPÉRATIONNELS ET FILTRABLES ═══ */}
+          {/* ═══ 4 KPI OPÉRATIONNELS ET FILTRABLES ═══ */}
           <PointagesExecutiveKpis
             stats={stats}
             pointages={state.pointages}
             selectedDateIsToday={selectedDateIsToday}
             filterStatus={filterStatus}
+            moduleVisibility={modulesAnalysePointages}
             onUpdateFilter={updateFilter}
           />
 
           {/* ═══ 2 VRAIS GRAPHIQUES D'ANALYSE (FLUX HORAIRE & MÉTHODES) ═══ */}
           <PointagesAnalyticsCharts
             pointages={state.pointages}
-            stats={stats}
-            moduleVisibility={modulesAnalysePointages}
           />
 
           <PointagesLivePulseRibbon

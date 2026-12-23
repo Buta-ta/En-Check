@@ -398,9 +398,9 @@
 /* ═══ 4 EXECUTIVE KPI CARDS (WITH CULTURAL SVGS & SPARKLINES) ═══ */
 .pointages-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .pointages-kpi-card {
@@ -409,10 +409,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow: visible;
-  min-height: 190px;
-  padding: 16px;
+  min-height: 164px;
+  padding: 12px;
   color: var(--pt-ink);
   text-align: left;
   border: 2px solid var(--pt-espresso);
@@ -460,9 +460,9 @@
 
 .pointages-kpi-icon {
   display: grid;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
   place-items: center;
   color: var(--kpi-accent);
   border: 1.5px solid var(--pt-espresso);
@@ -481,7 +481,7 @@
 .pointages-kpi-value {
   display: block;
   color: var(--pt-ink);
-  font-size: clamp(27px, 2.2vw, 34px);
+  font-size: clamp(22px, 1.7vw, 28px);
   font-weight: 850;
   letter-spacing: -0.05em;
   line-height: 1;
@@ -536,7 +536,7 @@
 /* ═══ 2 REAL ANALYTICS CHARTS ═══ */
 .pointages-charts-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -8053,4 +8053,45 @@
 .pointages-afrotech-shell[data-theme="dark"] .pointages-method-row {
   border-color: #b99772;
   box-shadow: 2px 2px 0 #080605;
+}
+
+.pointages-kpi-proof-card {
+  cursor: default;
+}
+.pointages-kpi-proof-card:hover {
+  transform: none;
+  border-color: var(--pt-espresso);
+  box-shadow: 3px 3px 0 var(--pt-espresso), 6px 6px 0 var(--kpi-accent);
+}
+.pointages-kpi-proof-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  max-height: 90px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+.pointages-kpi-proof-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--pt-ink-soft);
+  font-size: 10px;
+  line-height: 1.2;
+}
+.pointages-kpi-proof-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pointages-kpi-proof-row strong {
+  flex: 0 0 auto;
+  color: var(--kpi-accent);
+  font-size: 11px;
+}
+.pointages-afrotech-shell[data-theme="dark"] .pointages-kpi-proof-card {
+  border-color: #d6b994;
+  box-shadow: 3px 3px 0 #080605, 6px 6px 0 var(--pt-copper);
 }
