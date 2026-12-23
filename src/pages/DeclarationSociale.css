@@ -135,3 +135,5 @@ button.decl-lien-action { border: 0; background: transparent; color: var(--chart
 .decl-entete .decl-actions { position: sticky; top: 8px; z-index: 2; }
 .decl-generer-fixe { position: fixed; right: 24px; bottom: 20px; z-index: 20; }
 @media (max-width: 720px) { .decl-generer-fixe { right: 14px; bottom: 12px; } }
+.decl-a-venir { position: relative; padding-right: 60px; }
+.decl-annonce-fermer { position: absolute; right: 14px; top: 14px; }
