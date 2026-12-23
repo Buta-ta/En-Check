@@ -32,6 +32,15 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); node.remove() })
 
 describe('validation CNSS humaine', () => {
+  it('cible le salarié et le champ demandé sans choisir arbitrairement entre deux bulletins', async () => {
+    const selection = { employeeId: 's', nature: 'heures' }
+    await act(async () => root.render(<ValidationsCnss key="cible" entrepriseId="e" debut="2026-11-01" fin="2026-11-30" salaries={[salary]} bulletins={[slip]} selection={selection} />))
+    expect(node.querySelectorAll('select')[0].value).toBe('heures')
+    expect(node.querySelectorAll('select')[1].value).toBe('r')
+    await act(async () => root.render(<ValidationsCnss key="ambigu" entrepriseId="e" debut="2026-11-01" fin="2026-11-30" salaries={[salary]} bulletins={[slip, { ...slip, id: 'r2' }]} selection={selection} />))
+    expect(node.querySelectorAll('select')[1].value).toBe('')
+    expect(node.textContent).toContain('Plusieurs bulletins sont possibles')
+  })
   it('enregistre explicitement la rectification et ses valeurs observées sans débloquer l’export', async () => {
     mock.rpc.mockResolvedValue({ data: 'validation-id', error: null })
     await act(async () => change(node.querySelectorAll('select')[1], 'r'))

@@ -39,6 +39,7 @@ let numeroFiche = '10101010'
 let numeroHistorique = '10101010'
 let dateDepart = null
 let selections = []
+let bulletinCourant = null
 const countryCodeCourant = () => pays
 const EMPLOYES_SIMULES = () => [
   { id: 's1', first_name: 'Hippo', last_name: 'BIYOKILA', matricule: 'M1', cnps_number: '23536363', hire_date: '2026-09-24', contract_end_date: '2027-12-31', date_depart_effectif: dateDepart, is_active: true },
@@ -47,6 +48,7 @@ const EMPLOYES_SIMULES = () => [
 const BULLETINS_SIMULES = () => [
   { id: 'b1', employee_id: 's1', gross_salary: 264791, base_salary: 250000, net_salary: 255000, worked_days: 22, worked_hours: 176, bonuses_total: 0, period_start: '2026-10-01', period_end: '2026-10-31', currency: 'XOF' },
   { id: 'b2', employee_id: 's2', gross_salary: null, base_salary: null, net_salary: null, worked_days: 10, worked_hours: 80, bonuses_total: 0, period_start: '2026-10-01', period_end: '2026-10-31', currency: 'XOF' },
+  ...(bulletinCourant ? [bulletinCourant] : []),
 ]
 
 //  ⚠️ `vi.mock` est HISSÉ au-dessus des `const`. Referencer `table` ici est
@@ -98,7 +100,7 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../../components/coque/CoqueAdmin', () => ({ default: ({ children }) => <div>{children}</div> }))
 vi.mock('../../components/coque/SidebarUnique', () => ({ default: () => null }))
 vi.mock('../../components/coque/sectionsNavAdmin', () => ({ sectionsNavAdmin: () => [] }))
-vi.mock('../../components/FicheEmployeModal', () => ({ default: ({ employee, champInitial, onClose, onSaved, libelleAnnulation }) => <div role="dialog" aria-label="Fiche employé">{employee.id} : {champInitial}<button onClick={onClose}>{libelleAnnulation || 'Fermer fiche'}</button><button onClick={async () => { await onSaved(); onClose() }}>Enregistrer</button></div> }))
+vi.mock('../../components/FicheEmployeModal', () => ({ default: ({ employee, champInitial, onClose, onSaved, libelleAnnulation, canEdit }) => <div role="dialog" aria-label="Fiche employé">{employee.id} : {champInitial} {canEdit ? "modifiable" : "lecture seule"}<button onClick={onClose}>{libelleAnnulation || 'Fermer fiche'}</button><button onClick={async () => { await onSaved(); onClose() }}>Enregistrer</button></div> }))
 vi.mock('../../components/FicheEmployeurModal', () => ({ default: ({ champInitial }) => <div role="dialog" aria-label="Fiche employeur">{champInitial}</div> }))
 vi.mock('react-hot-toast', () => {
   const t = () => {}
@@ -112,7 +114,7 @@ let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   pays = 'BJ'
-  selections = []
+  selections = []; bulletinCourant = null
   numeroFiche = '10101010'; numeroHistorique = '10101010'; dateDepart = null
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', enterprise_id: 'ent-1' }))
   host = document.createElement('div')
@@ -189,7 +191,9 @@ describe('annexe DGI–CNSS à venir', () => {
     expect(N(section.textContent)).toContain('À venir')
     expect(N(section.textContent)).toContain('format officiel reste à confirmer')
     expect(N(section.textContent)).toContain('ne constituent pas cette annexe')
-    expect(section.querySelector('button, a')).toBeNull()
+    expect(section.querySelector('a')).toBeNull()
+    section.querySelector('[aria-label="Masquer l’annonce DGI–CNSS"]').click()
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Déclaration DGI–CNSS à venir"]')).toBeNull())
   })
   it('ne présente pas cette fonctionnalité béninoise au Congo', async () => {
     pays = 'CG'
@@ -349,6 +353,8 @@ describe('Parcours de préparation CNSS', () => {
     ;[...modale.querySelectorAll('button')].find(b => b.textContent.includes('Vérifier les sources')).click()
     const sources = host.querySelector('dialog[aria-label="Vérifications et sources"]')
     await vi.waitFor(() => expect(sources.open).toBe(true))
+    expect(sources.textContent).not.toContain('BIYOKILA')
+    expect(sources.textContent).toContain('numéro CNSS manquant')
     ;[...sources.querySelectorAll('button')].find(b => b.textContent.includes('Retour aux informations à vérifier')).click()
     await vi.waitFor(() => expect(modale.open).toBe(true))
     expect(modale.textContent).toContain('Emma BAYLE')
@@ -359,6 +365,37 @@ describe('Parcours de préparation CNSS', () => {
     ;[...fiche.querySelectorAll('button')].find(b => b.textContent === 'Enregistrer').click()
     await vi.waitFor(() => expect(modale.open).toBe(true))
     expect(modale.textContent).toContain('Emma BAYLE')
+  })
+  it('permet à un administrateur de modifier la fiche du salarié de son entreprise', async () => {
+    localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'admin', enterprise_id: 'ent-1' }))
+    await monter()
+    const ligne = [...host.querySelectorAll('#decl-salaries tbody tr')].find(tr => tr.textContent.includes('BAYLE'))
+    ligne.querySelector('.decl-statut').click()
+    const modale = host.querySelector('dialog[aria-label="Informations à vérifier"]')
+    await vi.waitFor(() => expect(modale.open).toBe(true))
+    ;[...modale.querySelectorAll('button')].find(b => b.textContent.includes('Corriger le numéro')).click()
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Fiche employé"]').textContent).toContain('modifiable'))
+  })
+  it('ouvre pour un administrateur la validation ciblée du salarié', async () => {
+    localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'admin', enterprise_id: 'ent-1' }))
+    const d = new Date(), annee = d.getFullYear(), mois = d.getMonth() + 1
+    const prefixe = `${annee}-${String(mois).padStart(2, '0')}`
+    bulletinCourant = { id: 'courant-s2', enterprise_id: 'ent-1', employee_id: 's2', is_deleted: false,
+      est_vivant: true, is_rectification: false, status: 'sent', sent_at: '2026-01-01T00:00:00Z',
+      period_start: `${prefixe}-01`, period_end: `${prefixe}-${new Date(annee, mois, 0).getDate()}`,
+      version: 1, gross_salary: 100000, worked_hours: 0, details: { profile: { salary_type: 'hourly' } } }
+    await monter()
+    const ligne = [...host.querySelectorAll('#decl-salaries tbody tr')].find(tr => tr.textContent.includes('BAYLE'))
+    ligne.querySelector('.decl-statut').click()
+    const fiche = host.querySelector('dialog[aria-label="Informations à vérifier"]')
+    await vi.waitFor(() => expect(fiche.open).toBe(true))
+    expect(fiche.textContent).toContain('type de rémunération historique non établi')
+    ;[...fiche.querySelectorAll('li')].find(li => li.textContent.includes('type de rémunération historique')).querySelector('button').click()
+    const validation = host.querySelector('dialog[aria-label="Validation CNSS"]')
+    await vi.waitFor(() => expect(validation.open).toBe(true))
+    await vi.waitFor(() => expect(validation.querySelector('select').value).toBe('profil'))
+    expect(validation.textContent).toContain('Emma BAYLE')
+    expect(validation.textContent).not.toContain('Réservé au super-administrateur')
   })
   it('explique les limites dans la modale de génération', async () => {
     await monter()
