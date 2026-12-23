@@ -211,7 +211,7 @@ export default function OvertimeDashboard({
   const alertesContingentAnnuel = dureesAnnuelles
     ? employesAvecPeriode.flatMap((employee) => {
         const dureePeriode = dureesAnnuelles[employee.id]
-        if (!dureePeriode?.complet || !(dureePeriode.depassementContingentHeures > 0)) return []
+        if (!dureePeriode?.complet || !(dureePeriode.approcheContingent || dureePeriode.depassementContingentHeures > 0)) return []
         return [{ employee, dureePeriode }]
       })
     : []
@@ -493,12 +493,12 @@ export default function OvertimeDashboard({
           {alertesContingentAnnuel.length > 0 && (
             <section className="ot-panel ot-contingent-panel" aria-label="Contingent annuel à vérifier">
               <h2>Contingent annuel à vérifier</h2>
-              <p>Estimation calculée sur les semaines complètes de l’année sélectionnée; ce n’est pas un verdict juridique ni une correction de paie.</p>
+              <p>À partir de 90 % du contingent, vérifiez le restant disponible; au-delà, vérifiez l’autorisation préalable. Estimation sur les semaines complètes disponibles, jamais un verdict juridique ni une correction de paie.</p>
               {alertesContingentAnnuel.map(({ employee, dureePeriode }) => (
                 <div className="ot-contingent-row" key={employee.id}>
                   <strong>{employee.first_name} {employee.last_name}</strong>
                   <span>
-                    {Number(dureePeriode.heuresSupplementairesAnneeEstimees).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h estimées / {Number(dureePeriode.contingentAnnuelHeures).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h
+                    {Number(dureePeriode.heuresSupplementairesAnneeEstimees).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h estimées / {Number(dureePeriode.contingentAnnuelHeures).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h · {dureePeriode.depassementContingentHeures > 0 ? 'dépassement estimé' : 'approche du seuil'}
                   </span>
                   <div className="ot-contingent-signaux">
                     <button type="button" aria-label={`Expliquer le calcul annuel pour ${employee.first_name} ${employee.last_name}`} title="Calcul du cumul annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'calcul' })}>

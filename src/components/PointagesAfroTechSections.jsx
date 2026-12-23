@@ -926,7 +926,7 @@ export function PointagesPassportGrid({
           const semainePeriode = p.dureePeriode?.semaines?.find((semaine) => semaine.lundi === lundiSelectionne)
           const alerteHebdomadaire = p.dureePeriode?.complet && semainePeriode?.depassementPlafondSecondes > 0
           const alerteAnnuelle = p.dureePeriode?.complet
-            && p.dureePeriode?.depassementContingentHeures > 0
+            && (p.dureePeriode?.approcheContingent || p.dureePeriode?.depassementContingentHeures > 0)
           const progressPct = isPresent
             ? Math.max(16, Math.min(100, Math.round(((p.totalSecondes || 14400) / (8 * 3600)) * 100)))
             : p.status === 'nuit_rattachee'
@@ -1104,7 +1104,7 @@ export function PointagesPassportGrid({
                           event.stopPropagation()
                           setExplicationDuree({ employeeId: p.employee?.id, vue: 'calcul', p, periode: { type: 'annee', annee: selectedDate.slice(0, 4) } })
                         }}>
-                          <AlertTriangle size={12} /> Contingent annuel estimé dépassé · vérifier
+                          <Clock size={12} /> {p.dureePeriode?.depassementContingentHeures > 0 ? 'Contingent annuel estimé dépassé' : 'Contingent annuel proche (90 %)'} · <Scale size={12} /> vérifier
                         </button>
                       )}
                       {hasOvertimeFeature && p.overtimeData?.hasOvertime && (

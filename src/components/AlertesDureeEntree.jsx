@@ -40,8 +40,8 @@ export default function AlertesDureeEntree({ employes = [], entreprise, entrepri
     const jour = dureePeriode.jours?.find(row => row.date === date)
     const semaine = dureePeriode.semaines?.find(row => row.lundi === lundi)
     return [
-      ...(jour?.depassementPlafondSecondes > 0 ? [{ type: 'jour', date }] : []),
-      ...(semaine?.depassementPlafondSecondes > 0 ? [{ type: 'semaine', lundi }] : []),
+      ...(jour?.depassementPlafondSecondes > 0 || jour?.approchePlafond ? [{ type: 'jour', date }] : []),
+      ...(semaine?.depassementPlafondSecondes > 0 || semaine?.approchePlafond ? [{ type: 'semaine', lundi }] : []),
       ...(dureePeriode.depassementContingentHeures > 0 ? [{ type: 'annee', annee: date.slice(0, 4) }] : []),
     ].map(periode => ({ employee, dureePeriode, periode }))
   }), [employes, durees, date, lundi])
