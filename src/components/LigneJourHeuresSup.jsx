@@ -60,6 +60,7 @@ export default function LigneJourHeuresSup({
   const depasse = Boolean(o.depassementPlafond)
   const sup = Number(o.overtimeSeconds) || 0
   const majore = Number(o.overtimeMajorSeconds) || 0
+  const calculAverifier = o.refus === true
 
   return (
     <article className={`lj${depasse ? ' lj--hors-cadre' : ''}`}>
@@ -80,15 +81,15 @@ export default function LigneJourHeuresSup({
         </div>
         <div>
           <dt>Seuil</dt>
-          <dd>{hhmm(o.contractualSeconds)}</dd>
+          <dd>{calculAverifier ? 'À vérifier' : hhmm(o.contractualSeconds)}</dd>
         </div>
         <div>
-          <dt>Sup. · {o.rateApplied == null ? 'taux inconnu' : `${o.rateApplied} %`}</dt>
-          <dd>{sup ? hhmm(sup) : '—'}</dd>
+          <dt>Sup. · {calculAverifier ? 'à vérifier' : o.rateApplied == null ? 'taux inconnu' : `${o.rateApplied} %`}</dt>
+          <dd>{calculAverifier ? 'À vérifier' : sup ? hhmm(sup) : '—'}</dd>
         </div>
         <div>
-          <dt>Majoré · {o.rateMajorApplied == null ? 'taux inconnu' : `${o.rateMajorApplied} %`}</dt>
-          <dd>{majore ? hhmm(majore) : '—'}</dd>
+          <dt>Majoré · {calculAverifier ? 'à vérifier' : o.rateMajorApplied == null ? 'taux inconnu' : `${o.rateMajorApplied} %`}</dt>
+          <dd>{calculAverifier ? 'À vérifier' : majore ? hhmm(majore) : '—'}</dd>
         </div>
       </dl>
 
