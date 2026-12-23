@@ -4445,7 +4445,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       <div className="sk-plan-page sk-plan-page--postit" data-theme={darkMode ? "dark" : "light"}>
       {semaineVersionneeInterne && <p role="status">Recette interne : les pointages versionnés suivent la journée de leur entrée. Aucune sortie manquante n’est estimée depuis l’ancien planning.</p>}
       {/* ═══ LE BANDEAU DE COMMANDE — UNE FEUILLE ENCADRÉE DE TOILE (22/11/2026) ═══
-          Trois choses sont SORTIES du bandeau, à la demande du fondateur :
+          Quatre groupes de commandes sont SORTIS du bandeau :
           · le sélecteur d'entreprise — le périmètre vient du sélecteur global
             de l'application (voir `entrepriseActive`), et le bandeau LE DIT :
             le nom de l'entreprise choisie s'affiche à droite, en toutes lettres ;
@@ -4454,7 +4454,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
             n'a pas à se refaire menu ;
           · le bouton clair / sombre — le thème est un choix de l'application,
             pas d'une page ; il reste dans le tableau de bord et l'application
-            lui obéit ici comme avant (`darkMode` pilote toujours `data-theme`).
+            lui obéit ici comme avant (`darkMode` pilote toujours `data-theme`) ;
+          · « Règles de modification » et « Dupliquer la semaine » — les gestes
+            secondaires rejoignent les commandes de visibilité, laissant la
+            place au messager dans l'en-tête.
           Et le bandeau motif ne se pose plus AU-DESSUS de la feuille : il l'EN-
           CADRE (« je veux que le bandeau motif de cette section puisse entourer
           cette section »). Une seule et même toile, `placement="cadre"`, quatre
@@ -4542,29 +4545,6 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                   Aujourd'hui
                 </button>
               </div>
-
-              {peutGererReglesPlanning && (
-                <button
-                  type="button"
-                  className="sk-planning-reglages sk-btn-secondary"
-                  aria-haspopup="dialog"
-                  title="Consulter les règles qui encadrent les modifications du planning"
-                  onClick={() => setReglesPlanningOuvertes(true)}
-                >
-                  <Settings size={14} aria-hidden="true" />
-                  <span>Règles de modification</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                className="sk-btn-secondary"
-                onClick={handleDuplicateWeek}
-                title="Dupliquer les horaires de cette semaine sur la semaine suivante"
-              >
-                <Copy size={14} />
-                <span>Dupliquer la semaine</span>
-              </button>
 
               <button
                 type="button"
@@ -4702,12 +4682,37 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           </div>
         )}
 
-        <PlanningVisibilityControls
-          modelesMasques={modelesMasques}
-          filtresMasques={filtresMasques}
-          onModelesChange={setModelesMasques}
-          onFiltresChange={setFiltresMasques}
-        />
+        <div className="sk-planning-workspace-toolbar">
+          <PlanningVisibilityControls
+            modelesMasques={modelesMasques}
+            filtresMasques={filtresMasques}
+            onModelesChange={setModelesMasques}
+            onFiltresChange={setFiltresMasques}
+          />
+          <div className="sk-planning-workspace-actions" role="group" aria-label="Actions rapides du planning">
+            {peutGererReglesPlanning && (
+              <button
+                type="button"
+                className="sk-btn-secondary sk-planning-action sk-planning-reglages"
+                aria-haspopup="dialog"
+                title="Consulter les règles qui encadrent les modifications du planning"
+                onClick={() => setReglesPlanningOuvertes(true)}
+              >
+                <Settings size={12} aria-hidden="true" />
+                <span>Règles de modification</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="sk-btn-secondary sk-planning-action"
+              onClick={handleDuplicateWeek}
+              title="Dupliquer les horaires de cette semaine sur la semaine suivante"
+            >
+              <Copy size={12} aria-hidden="true" />
+              <span>Dupliquer la semaine</span>
+            </button>
+          </div>
+        </div>
 
         {/* 1. DOCK DRAG & DROP : "▾ Modèles à glisser-déposer (Drag & Drop)" */}
         <section id="sk-planning-modeles" hidden={modelesMasques} className="sk-dock-panel" aria-label="Modèles à glisser-déposer">

@@ -657,7 +657,7 @@ it('cache le libellé de verrouillage dans la grille et le montre au survol de l
   expect(node.textContent).not.toContain('Verrouillée pour la paie')
 })
 
-it('masque le réglage au responsable dans le bandeau et le hub sans appeler la RPC des règles', async () => {
+it('masque les règles au responsable dans les commandes de visibilité et le hub sans appeler la RPC des règles', async () => {
   preparerPlanning()
   localStorage.setItem('admin', JSON.stringify({ id: 'admin-1', role: 'manager', enterprise_id: 'ent-1' }))
   supabase.rpc.mockImplementation(async (nom, p) => {
@@ -671,7 +671,7 @@ it('masque le réglage au responsable dans le bandeau et le hub sans appeler la 
   expect(supabase.rpc.mock.calls.some(([nom]) => nom.startsWith('encheck_planning_regles_v1_'))).toBe(false)
 })
 
-it('ouvre les règles directement depuis le bandeau et lit la configuration de l’entreprise active', async () => {
+it('ouvre les règles depuis le rang des contrôles de visibilité et lit la configuration de l’entreprise active', async () => {
   preparerPlanning()
   supabase.rpc.mockImplementation(async (nom, p) => {
     if (nom === 'encheck_horaire_exception_datee_lire') return reponseExceptions(p)
@@ -684,6 +684,20 @@ it('ouvre les règles directement depuis le bandeau et lit la configuration de l
   const bouton = node.querySelector('.sk-planning-reglages')
   expect(bouton).not.toBeNull()
   expect(bouton.textContent).toContain('Règles de modification')
+  expect(bouton.closest('.sk-topbar')).toBeNull()
+  expect(bouton.closest('.sk-plan-encadrement')).toBeNull()
+  const barre = bouton.closest('.sk-planning-workspace-toolbar')
+  expect(barre).not.toBeNull()
+  expect(barre.firstElementChild.classList.contains('sk-visibility-controls')).toBe(true)
+  const actions = barre.querySelector('.sk-planning-workspace-actions')
+  expect(actions).not.toBeNull()
+  const dupliquer = [...actions.querySelectorAll('button')]
+    .find(action => action.textContent.includes('Dupliquer la semaine'))
+  expect(dupliquer).toBeDefined()
+  expect(dupliquer.closest('.sk-topbar')).toBeNull()
+  expect(dupliquer.closest('.sk-plan-encadrement')).toBeNull()
+  expect(bouton.classList.contains('sk-planning-action')).toBe(true)
+  expect(dupliquer.classList.contains('sk-planning-action')).toBe(true)
   await act(async () => bouton.click())
   await vider()
   expect(modaleGestion()).toBeNull()
