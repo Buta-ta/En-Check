@@ -1146,7 +1146,7 @@ export function PointagesPassportGrid({
               {explicationDuree?.employeeId === p.employee?.id && (explicationDuree.periode
                 ? <ModaleDureePeriode pointage={p} periode={explicationDuree.periode} vue={explicationDuree.vue} surFermer={() => setExplicationDuree(null)} />
                 : <ModaleCalculJour
-                    jour={{ dateStr: selectedDate, totalSecondes: p.totalSecondes, overtime: {
+                    jour={{ dateStr: selectedDate, totalSecondes: p.totalSecondes, openSessionIn: p.openSessionIn, overtime: {
                       ...(p.overtimeData || {}),
                       depassementPlafond: p.overtimeData?.depassementPlafond,
                     } }}

@@ -1,5 +1,6 @@
 // Deux questions, deux réponses : l'horloge explique le calcul de l'entreprise ;
 // la balance confronte uniquement ce qui est réellement connu au droit du pays.
+import { useEffect, useState } from 'react'
 import PanneauDroit, { sourcesDuDomaine } from './PanneauDroit'
 import { hhmm, jourCourt } from './LigneJourHeuresSup'
 import { plafondJournalierPays } from '../services/plafondJournalierPays'
@@ -12,6 +13,16 @@ const taux = (valeur) => valeur == null || !Number.isFinite(Number(valeur))
   ? 'taux non renseigné' : `${valeur} %`
 
 export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer }) {
+  const [maintenant, setMaintenant] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setMaintenant(Date.now()), 15000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const debutSession = jour?.openSessionIn?.check_time ? new Date(jour.openSessionIn.check_time).getTime() : NaN
+  const secondesSessionOuverte = Number.isFinite(debutSession) && maintenant >= debutSession
+    && maintenant - debutSession <= 18 * 60 * 60 * 1000
+    ? Math.floor((maintenant - debutSession) / 1000)
+    : null
   const o = jour?.overtime || {}
   const r = o.resolution
   const depasse = o.depassementPlafond
@@ -88,7 +99,9 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
     && Number.isFinite(seuil) && Number.isFinite(travaille)
     && seuil + normal + major === travaille
   const explication = [
-    `Cette journée compte ${duree(jour?.totalSecondes)} travaillées, comparées au seuil de ${duree(o.contractualSeconds)}.`,
+    secondesSessionOuverte != null
+      ? `Les paires entrée-sortie confirmées totalisent ${duree(jour?.totalSecondes)}. Un pointage d’entrée est encore ouvert depuis ${hhmm(secondesSessionOuverte)} : cette durée écoulée est affichée à part et n’est pas ajoutée au temps travaillé confirmé avant l’enregistrement de la sortie.`
+      : `Cette journée compte ${duree(jour?.totalSecondes)} travaillées, comparées au seuil de ${duree(o.contractualSeconds)}.`,
     o.refus
       ? 'Le calcul journalier a été refusé : vérifiez les informations nécessaires.'
       : tranches.length
