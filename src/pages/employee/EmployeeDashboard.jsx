@@ -1,3 +1,4 @@
+import { bulletinRectificatifNonRemis } from '../../lib/bulletinsAVoir'
 // src/pages/employee/EmployeeDashboard.jsx
 // ═══════════════════════════════════════════════════════════
 // 🏠 DASHBOARD EMPLOYÉ
@@ -179,14 +180,15 @@ export default function EmployeeDashboard() {
       if (emp.features?.fiches_paie) {
         const { data: payslips, error: erreurPaie } = await db()
           .from('employee_payslips')
-          .select('id, period_start, period_end, created_at')
+          .select('id, period_start, period_end, created_at, status, is_rectification')
           .eq('employee_id', emp.id)
           .or('is_deleted.is.null,is_deleted.eq.false')
           .order('period_start', { ascending: false })
 
         if (erreurPaie) throw erreurPaie
-        availablePayslips = payslips?.length || 0
-        lastPayslipPeriod = payslips?.[0] || null
+        const visibles = (payslips || []).filter(p => !bulletinRectificatifNonRemis(p))
+        availablePayslips = visibles.length
+        lastPayslipPeriod = visibles[0] || null
       }
 
 

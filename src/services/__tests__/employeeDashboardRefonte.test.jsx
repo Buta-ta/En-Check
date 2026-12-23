@@ -74,6 +74,13 @@ describe('Tableau de bord de l’espace employé', () => {
     expect(host.textContent).not.toContain('Signaler une absence')
   })
 
+  it('ne compte pas une rectification établie non remise', async () => {
+    mock.responses.employee_payslips.data.unshift({ id: 'r1', period_start: '2026-11-01', period_end: '2026-11-30', is_rectification: true, status: 'established' })
+    await render()
+    expect(host.textContent).toContain('1 bulletin(s) disponible(s)')
+    expect(host.textContent).not.toContain('2 bulletin(s) disponible(s)')
+  })
+
   it('conserve les données réelles de l’entreprise sans la marque En-Check', async () => {
     mock.employee.enterprise = { name: 'Une entreprise au nom très long et sans troncature', logo_url: '/logo-entreprise.png' }
     await render()

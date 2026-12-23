@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CheckCircle2, Shield, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import PlanningProtectionBadge from '../PlanningProtectionBadge'
@@ -26,9 +26,30 @@ export default function ActionsProtectionPlanningPaie({
   const [etablissementCible, setEtablissementCible] = useState(null)
   const [confirmationEtablissement, setConfirmationEtablissement] = useState(false)
   const [etablissementLoading, setEtablissementLoading] = useState(false)
+  const [historiqueResolue, setHistoriqueResolue] = useState(false)
   const protection = protectionPeriodePaie(protectionsPaie, employee?.id, periodStart, periodEnd)
   const fiscalAControler = Boolean(row?.impot_a_verifier || row?.taxation?.impot_a_verifier)
+  useEffect(() => {
+    let actif = true
+    let sequence = 0
+    const verifier = async () => {
+      const appel = ++sequence
+      setHistoriqueResolue(false)
+      if (protection.etat !== 'historique_a_verifier' || !enterpriseId || !employee?.id || !periodStart || !periodEnd) return
+      try {
+        const { data, error } = await client.rpc('encheck_paie_conflit_etablissement_possible_v1', {
+          p_enterprise: enterpriseId, p_employee: employee.id, p_debut: periodStart, p_fin: periodEnd,
+        })
+        if (actif && appel === sequence && !error && data?.enterprise_id === enterpriseId && data?.employee_id === employee.id &&
+            data?.debut === periodStart && data?.fin === periodEnd && data?.possible === true) setHistoriqueResolue(true)
+      } catch { /* Une lecture indisponible maintient le blocage. */ }
+    }
+    verifier()
+    window.addEventListener('encheck:planning-protection-change', verifier)
+    return () => { actif = false; window.removeEventListener('encheck:planning-protection-change', verifier) }
+  }, [client, enterpriseId, employee?.id, periodStart, periodEnd, protection.etat])
   const peutEtablir = ['libre', 'confirmee'].includes(protection.etat) ||
+    (protection.etat === 'historique_a_verifier' && historiqueResolue) ||
     (protection.etat === 'verrouillee' && protection.verrouPeriodeExacte)
 
   const actualiserProtections = () => {
@@ -95,7 +116,7 @@ export default function ActionsProtectionPlanningPaie({
   const demanderEtablissement = () => {
     const verrouPaieExact = protection.verrouPeriodeExacte
     if (protection.etat === 'indisponible' || protection.etat === 'etablie' ||
-        protection.etat === 'historique_a_verifier' ||
+        (protection.etat === 'historique_a_verifier' && !historiqueResolue) ||
         (protection.etat === 'verrouillee' && !verrouPaieExact)) {
       toast.error('Protection active ou historique à vérifier : l’établissement direct est bloqué.')
       return

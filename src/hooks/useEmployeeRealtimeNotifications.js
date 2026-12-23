@@ -3,13 +3,14 @@
 import { useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import notificationService from '../services/notificationService'
+import { bulletinRectificatifNonRemis } from '../lib/bulletinsAVoir'
 
 export default function useEmployeeRealtimeNotifications(employee) {
   const navigate = useNavigate()
 
   const handlePayslipInsert = useCallback((payload) => {
     const { eventType } = payload
-    if (eventType !== 'INSERT') return
+    if (eventType !== 'INSERT' || bulletinRectificatifNonRemis(payload.new)) return
 
     notificationService.show('💰 Nouvelle fiche de paie', {
       body: 'Votre bulletin de salaire est disponible',

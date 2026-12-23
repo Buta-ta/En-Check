@@ -1,0 +1,41 @@
+# Bascule de l'index Paie — préparation, pas une migration active
+
+Le chemin actuel de remise `publishPayrollBatch` utilise la RPC atomique
+`encheck_paie_remettre_lot_v1`. Le dépôt contient aussi des écritures directes
+(rectification historique et paiement) : elles ne montrent pas d'upsert sur la
+clé historique, mais elles doivent être incluses dans l'inventaire. Les clients
+externes, les onglets ouverts et les versions anciennes ne sont pas observables
+à partir du dépôt. La présence d'une RPC ne prouve pas leur migration.
+
+`bascule.sql` est un prototype transactionnel, non exécuté en production. Son
+attestation volontaire n'est pas une détection d'anciens clients. Avant de
+l'activer : inventorier consommateurs et versions, migrer les écritures
+concernées et empêcher l'accès des anciens clients, observer leur disparition,
+prévoir sauvegarde/restauration et retour arrière (impossible sans traitement
+préalable si plusieurs lignes inactives existent), puis intégrer atomiquement
+la bascule avec la RPC de finalisation adaptée et validation fiscale serveur.
+L'ancien `ON CONFLICT` sans prédicat échouera après bascule : ne pas prétendre
+qu'il reste compatible. L'index partiel ne protège qu'un vivant par période ;
+il ne résout pas à lui seul tous les conflits de périodes chevauchantes.
+
+## Observation de production (lecture seule)
+
+L'inspection de `pg_stat_statements` a trouvé trois variantes PostgREST
+`INSERT ... ON CONFLICT` sur `employee_payslips` (14 appels cumulés). Elles
+ciblaient quatre colonnes ; les compteurs ne permettent pas de dater ces appels
+ni d'identifier les versions utilisées aujourd'hui. Cela confirme l'existence
+historique de clients directs, pas leur disparition. Le résultat ne justifie
+pas une bascule. `audit_lecture_seule.sql` permet de réexaminer les compteurs
+sans afficher les requêtes ni les données ; zéro ne prouverait pas non plus
+qu'un client dormant ne reviendra jamais.
+
+## Test PostgreSQL isolé
+
+`test-concurrence.cjs` crée puis détruit une base de test sur une instance locale
+accessible par socket Unix. Il faut fournir le paquet Node `pg` et un rôle local
+ayant `CREATEDB`; ne jamais pointer vers une instance contenant des données de
+production. Variables facultatives : `EN_CHECK_TEST_PG_MODULE`,
+`EN_CHECK_TEST_PG_SOCKET`, `EN_CHECK_TEST_PG_PORT`, `EN_CHECK_TEST_PG_USER`.
+Exemple local : `node supabase/preparations/paie-index-rectification/test-concurrence.cjs`.
+Le test vérifie la finalisation concurrente, la conservation de l'historique et
+l'unicité d'un bulletin vivant avec les identités de test simulées.
