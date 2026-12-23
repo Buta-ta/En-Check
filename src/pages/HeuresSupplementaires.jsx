@@ -816,6 +816,13 @@ export default function HeuresSupplementaires() {
                 // confirmation que toute présence est une heure supplémentaire.
                 || (Number(overtime.contractualSeconds) === 0
                   && !planningDate && !overtime.appliedSchedule)
+                // Quand le module Planning est désactivé, une grille générale
+                // trouvée dans la base n'est pas une affectation exploitable
+                // pour cet employé. Le moteur la classait à tort « jour non
+                // travaillé » et appliquait zéro comme seuil.
+                || (overtime.thresholdSource === 'non_work_day'
+                  && employee.enterprises?.module_planning !== true
+                  && !planningDate)
               )
               if (absenceDeJoursPlanifies) {
                 overtime = {
