@@ -7,6 +7,7 @@ import {
   csvCell,
   loadOvertimeRows,
   overtimeWorkedSeconds,
+  doitSuspendreCalculSansPlanning,
 } from '../../utils/overtimePresentation'
 import OvertimeDashboard from '../../components/OvertimeDashboard'
 import { culturalMotifForPath } from '../../components/culturalMotif'
@@ -28,6 +29,27 @@ const rows = [
   row('b', '2026-10-08', 28800, 0),
 ]
 describe('overtime periods and real-data presentation', () => {
+  it('refuse de traiter une exception retirée comme un seuil contractuel zéro', () => {
+    expect(doitSuspendreCalculSansPlanning({
+      overtime: {
+        thresholdSource: 'employee_non_work_day',
+        contractualSeconds: 0,
+        appliedSchedule: { custom_work_days: [], exception_date_etat: 'retire' },
+      },
+      employeeSchedule: { use_custom_hours: true, custom_work_days: [], exception_date_etat: 'retire' },
+      employee: { enterprises: { module_planning: true } },
+      exceptionJour: { etat: 'retire', statut: 'present' },
+    })).toBe(true)
+  })
+
+  it('ne confond pas un repos explicitement déclaré avec un planning retiré', () => {
+    expect(doitSuspendreCalculSansPlanning({
+      overtime: { thresholdSource: 'employee_non_work_day', contractualSeconds: 0 },
+      employeeSchedule: { use_custom_hours: true, custom_work_days: [] },
+      employee: { enterprises: { module_planning: true } },
+      exceptionJour: { etat: 'repos', statut: 'present' },
+    })).toBe(false)
+  })
   it('keeps the daily date', () =>
     expect(overtimePeriod('2026-10-23')).toEqual(['2026-10-23']))
   it('uses Monday through Sunday across years', () =>

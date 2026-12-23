@@ -50,6 +50,7 @@ import {
   csvCell,
   loadOvertimeRows,
   overtimeWorkedSeconds,
+  doitSuspendreCalculSansPlanning,
 } from '../utils/overtimePresentation'
 import { resoudrePlafondJournalier, plafondJournalierPays } from '../services/plafondJournalierPays'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
@@ -804,26 +805,13 @@ export default function HeuresSupplementaires() {
               // Un objet d'affectation sans aucun jour ouvré résolu ne prouve
               // pas que le seuil contractuel du jour est zéro. Ne pas convertir
               // ce manque de planning en HS sur la totalité de la présence.
-              const joursPlanifies = planningDate?.use_custom_hours
-                ? planningDate.custom_work_days
-                : planningDate?.work_schedules?.work_days
-              const absenceDeJoursPlanifies = !holiday && (
-                (overtime.thresholdSource === 'employee_non_work_day'
-                  && Array.isArray(joursPlanifies) && joursPlanifies.length === 0
-                  && !exceptionJour)
-                // Si aucun planning n'est résolu et que le moteur a malgré tout
-                // renvoyé zéro comme seuil, c'est un manque de donnée, pas une
-                // confirmation que toute présence est une heure supplémentaire.
-                || (Number(overtime.contractualSeconds) === 0
-                  && !planningDate && !overtime.appliedSchedule)
-                // Quand le module Planning est désactivé, une grille générale
-                // trouvée dans la base n'est pas une affectation exploitable
-                // pour cet employé. Le moteur la classait à tort « jour non
-                // travaillé » et appliquait zéro comme seuil.
-                || (overtime.thresholdSource === 'non_work_day'
-                  && employee.enterprises?.module_planning !== true
-                  && !planningDate)
-              )
+              const absenceDeJoursPlanifies = doitSuspendreCalculSansPlanning({
+                overtime,
+                employeeSchedule: planningDate,
+                employee,
+                exceptionJour,
+                holiday: Boolean(holiday),
+              })
               if (absenceDeJoursPlanifies) {
                 overtime = {
                   ...overtime,
