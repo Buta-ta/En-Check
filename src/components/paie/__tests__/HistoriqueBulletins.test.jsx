@@ -27,3 +27,15 @@ it('signale une erreur de lecture sans inventer de données', async () => {
   await act(async () => root.render(<HistoriqueBulletins client={{ from: () => query }} selection={{ enterpriseId: 'e1', debut: '2026-10-01', fin: '2026-10-31', currency: 'XOF' }} employees={[]} onClose={() => {}} />))
   expect(node.querySelector('[role=alert]').textContent).toContain('Impossible')
 })
+it('distingue les fiches du même salarié et affiche les lignes enregistrées sans inventer les montants manquants', async () => {
+  const fiches = [{ id: 'b1', employee_id: 's1', slip_number: 'FP-1', net_salary: 90, currency: 'XOF', details: { earnings: [{ label: 'Salaire de base', amount: 100 }] } }, { id: 'b2', employee_id: 's1', slip_number: 'FP-2', is_rectification: true, net_salary: 120, currency: 'XOF', details: { earnings: [{ label: 'Salaire corrigé', amount: 130 }] } }]
+  const q = { select() { return this }, eq() { return this }, or() { return this }, then(resolve) { return Promise.resolve({ data: fiches }).then(resolve) } }
+  await act(async () => root.render(<HistoriqueBulletins client={{ from: () => q }} selection={{ enterpriseId: 'e1', debut: '2026-10-01', fin: '2026-10-31', currency: 'XOF' }} employees={[{ id: 's1', first_name: 'Emma' }]} onClose={() => {}} />))
+  await act(async () => [...node.querySelectorAll('button')].find(b => b.textContent.includes('FP-2')).click())
+  const carte = node.querySelector('[aria-label="Bulletin enregistré en lecture seule"]')
+  expect(carte.textContent).toContain('Salaire corrigé')
+  expect(carte.textContent).toContain('120 XOF')
+  expect(carte.textContent).not.toContain('Salaire de base')
+  expect(carte.textContent).toContain('Non renseigné')
+  expect(carte.querySelector('button')).toBeNull()
+})

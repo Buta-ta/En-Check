@@ -2646,9 +2646,7 @@ class PayrollService {
       doc.setFont('helvetica', 'bold')
       doc.setTextColor(255, 255, 255)
       doc.text(
-        isProvisional
-          ? `BULLETIN PROVISOIRE (À VÉRIFIER)  ·  ${currency}`
-          : `BULLETIN DE PAIE  ·  ${currency}`,
+        `BULLETIN DE PAIE  ·  ${currency}`,
         pageWidth / 2,
         yPos + 7,
         { align: 'center' }

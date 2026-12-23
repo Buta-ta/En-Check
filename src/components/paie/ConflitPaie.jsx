@@ -150,7 +150,7 @@ export default function ConflitPaie({ client, employee, enterpriseId, periodStar
     <button ref={declencheur} type="button" className="pw-settings-button cp-conflit-bouton" onClick={() => setOuvert(true)}><AlertTriangle size={14} /> Examiner le conflit</button>
     {ouvert && createPortal(<div className="cp-conflit-voile" onClick={fermer}>
       <section className={`cp-conflit-fenetre ${choix ? 'cp-conflit-fenetre-detail' : ''}`} ref={dialogue} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titreId} onKeyDown={piegerFocus} onClick={e => e.stopPropagation()}>
-        <header className="cp-entete"><div className="cp-titre"><span className="cp-titre-icone">{choix?.mode === 'ecarter' ? <FileText size={24} /> : <AlertTriangle size={23} />}</span><div><h2 id={titreId}>{choix?.mode === 'conserver' ? 'Conserver le bulletin existant' : choix?.mode === 'rectifier' ? 'Corriger ce bulletin' : choix?.mode === 'remettre' ? 'Remettre la rectification' : choix?.mode === 'finaliser' ? 'Finaliser la rectification' : choix?.mode === 'ecarter' ? 'Écarter un élément après vérification' : 'Résoudre le conflit de paie'}</h2>{choix?.mode === 'ecarter' && <p>Vérifiez cet élément avant d’enregistrer votre décision.</p>}</div></div><button type="button" aria-label="Fermer" disabled={envoi} onClick={fermer}><X size={20} /></button></header>
+        <header className="cp-conflit-entete"><div className="cp-conflit-titre"><span className="cp-conflit-titre-icone">{choix?.mode === 'ecarter' ? <FileText size={24} /> : <AlertTriangle size={23} />}</span><div><h2 id={titreId}>{choix?.mode === 'conserver' ? 'Conserver le bulletin existant' : choix?.mode === 'rectifier' ? 'Corriger ce bulletin' : choix?.mode === 'remettre' ? 'Remettre la rectification' : choix?.mode === 'finaliser' ? 'Finaliser la rectification' : choix?.mode === 'ecarter' ? 'Écarter un élément après vérification' : 'Résoudre le conflit de paie'}</h2>{choix?.mode === 'ecarter' && <p>Vérifiez cet élément avant d’enregistrer votre décision.</p>}</div></div><button type="button" aria-label="Fermer" disabled={envoi} onClick={fermer}><X size={20} /></button></header>
         <div className="cp-conflit-corps">
           {message && <p className="cp-information" role="status">{message}</p>}
           {lecture.statut === 'chargement' && <p role="status">Lecture du registre des protections…</p>}
@@ -174,7 +174,7 @@ export default function ConflitPaie({ client, employee, enterpriseId, periodStar
                   {b?.original_payslip_id && <span>Bulletin d’origine : {b.original_payslip_id}</span>}
                 </label>
               })}</div>
-              <div className="cp-actions"><h3>Actions disponibles <Info size={16} /></h3>
+              <div className="cp-conflit-actions"><h3>Actions disponibles <Info size={16} /></h3>
                 <button type="button" className="cp-action cp-action-primaire" disabled={!cible(conserverPossible)} onClick={() => choisir('conserver', cible(conserverPossible))}><CheckSquare size={20} /> Conserver ce bulletin</button>
                 <button type="button" className="cp-action" disabled={!cible(rectifierPossible)} onClick={() => choisir('rectifier', cible(rectifierPossible))}><Pencil size={20} /> Corriger ce bulletin</button>
                 <button type="button" className="cp-action cp-action-pointille" disabled={!cible(ecarterPossible)} onClick={() => choisir('ecarter', cible(ecarterPossible))}><FileText size={20} /> Écarter cet élément</button>
