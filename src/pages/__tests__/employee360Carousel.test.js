@@ -29,10 +29,14 @@ describe('fiche collaborateur — carrousel néobrutaliste', () => {
     expect(responsive).not.toContain('.e360-carrousel {\n    display: none')
   })
 
-  it('réduit la tête, garde le ratio du bogolan et enlève la carte englobante', () => {
-    expect(CSS).toMatch(/\.e360-tete\s*\{[^}]*width: min\(100%, 1120px\)/s)
+  it('compacte la tête, garde le ratio du bogolan et enlève la carte englobante', () => {
+    expect(CSS).toMatch(/\.e360-tete\s*\{[^}]*width: min\(100%, 900px\)/s)
     expect(CSS).toMatch(/\.e360-tete::before\s*\{[^}]*inset: -12px/s)
+    expect(CSS).toContain('background-repeat: repeat-x, repeat-x, repeat-y, repeat-y')
+    expect(CSS).toContain('background-position: left top, left bottom, left top, right top')
     expect(CSS).toContain('auto 12px, auto 12px, 12px auto, 12px auto')
+    expect(CSS).toContain('@container fiche (min-width: 880px)')
+    expect(CSS).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)')
 
     const blocCarrousel = STYLE_CARROUSEL.match(/\.e360-carrousel\s*\{([^}]*)\}/s)?.[1] || ''
     expect(blocCarrousel).toContain('width: clamp(220px, 22vw, 260px)')
