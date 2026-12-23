@@ -1886,7 +1886,88 @@
   font-size: 13px;
 }
 
+.e360-controle-identite {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+  min-width: 0;
+}
 
+.e360-controle-navigation {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.e360-controle-nav-bouton {
+  display: inline-grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  cursor: pointer;
+}
+
+.e360-controle-nav-bouton:hover:not(:disabled) {
+  background: var(--charte-surface2);
+}
+
+.e360-controle-nav-bouton:focus-visible {
+  outline: 2px solid var(--charte-aplat);
+  outline-offset: 2px;
+}
+
+.e360-controle-nav-bouton:disabled {
+  background: var(--charte-surface2);
+  color: var(--charte-douce);
+  cursor: not-allowed;
+}
+
+.e360-controle-nav-position {
+  min-width: 2.5em;
+  color: var(--charte-douce);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.e360-controle-badge[data-statut='verifie_sans_depassement'] {
+  border-color: var(--charte-succes);
+  color: var(--charte-succes);
+}
+
+.e360-controle-badge[data-statut='verifie_depassement'],
+.e360-controle-badge[data-statut='depassement_en_cours'] {
+  border-color: var(--charte-alerte);
+  color: var(--charte-alerte);
+}
+
+.e360-controle-badge[data-statut='a_venir'] {
+  border-color: var(--charte-bordure);
+  color: var(--charte-douce);
+}
+
+.e360-controle-semaine .sav-plus {
+  margin-top: var(--charte-espace-2);
+}
+
+@media (max-width: 420px) {
+  .e360-controle-semaine .e360-carte-titre {
+    align-items: flex-start;
+  }
+
+  .e360-controle-identite {
+    align-items: flex-start;
+  }
+}
 
 
 /* ═══════════════════════════════════════════════════════════════════════════

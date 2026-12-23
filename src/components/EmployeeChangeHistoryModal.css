@@ -1,60 +1,60 @@
-/* ═════════════════════════════════════════════════════════════════════════════════════════
-   HISTORIQUE DE LA FICHE — Modal (bouton d'ouverture + modal)
-   Style "brut adouci double feutres" : traits de feutre épais et marqués,
-   couleurs douces et pastel, fond blanc cassé, ombres douces.
-   ══════════════════════════════════════════════════════════════════════════════════════════════════════ */
+/* Historique de la fiche — palette et contours des cartes Employee360. */
 
-/* ── Bouton d'ouverture (à la place de l'ancienne carte) ── */
 .ech-bouton-ouverture {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border: 2px solid #b48a5a;           /* trait de feutre épais, ocre doux */
-  border-radius: 10px;
-  background: #faf6f0;                 /* fond blanc cassé adouci */
-  color: #5c4a3e;
-  font: inherit;
-  font-weight: 700;
-  font-size: 13px;
-  padding: 8px 14px;
-  cursor: pointer;
   min-height: 38px;
-  box-shadow: 2px 2px 0 #8d6e52;       /* ombre dure de feutre */
+  padding: 8px 14px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--charte-encre);
 }
 
 .ech-bouton-ouverture:hover {
-  background: #f2e8dc;
-  border-color: #8d6e52;
+  background: var(--charte-surface2);
 }
 
 .ech-bouton-ouverture:active {
-  box-shadow: 1px 1px 0 #8d6e52;
+  box-shadow: 1px 1px 0 var(--charte-encre);
   transform: translate(1px, 1px);
 }
 
-/* ── Overlay ── */
+.ech-bouton-ouverture:focus-visible,
+.ech-fermer:focus-visible,
+.ech-actualiser:focus-visible {
+  outline: 2px solid var(--charte-aplat);
+  outline-offset: 2px;
+}
+
 .ech-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(40, 30, 22, 0.35);
-  backdrop-filter: blur(3px);
   z-index: 600;
   display: grid;
   place-items: center;
   padding: 24px;
+  background: var(--charte-modale-voile);
+  backdrop-filter: blur(2px);
 }
 
-/* ── Modal ── */
 .ech-modal {
-  width: min(700px, 92vw);
-  max-height: 85vh;
-  border: 3px solid #8d6e52;           /* contour épais de feutre */
-  border-radius: 14px;
-  background: #fffaf5;                 /* fond blanc cassé pastel */
-  box-shadow: 6px 6px 0 #6e533f, 0 0 18px rgba(0,0,0,0.12); /* ombre dure + douce */
   display: flex;
   flex-direction: column;
+  width: min(700px, 92vw);
+  max-height: 85vh;
   overflow: hidden;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  box-shadow: var(--charte-ombre-dure), 0 18px 40px rgba(0, 0, 0, 0.2);
   animation: ech-apparition 0.22s ease-out;
 }
 
@@ -63,70 +63,66 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Tête ── */
 .ech-tete {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 16px 20px;
-  border-bottom: 2px solid #b48a5a;
-  background: #f3e8dc;
+  border-bottom: var(--charte-trait) solid var(--charte-encre);
+  background: var(--charte-surface2);
 }
 
 .ech-tete-gauche {
   display: flex;
   align-items: center;
   gap: 10px;
+  color: var(--charte-encre);
 }
 
 .ech-titre {
   margin: 0;
+  color: var(--charte-encre);
   font-size: 18px;
   font-weight: 800;
-  color: #4d3a2c;
   letter-spacing: 0.2px;
 }
 
 .ech-fermer {
-  width: 34px;
-  height: 34px;
-  border: 2px solid #b48a5a;
-  border-radius: 8px;
-  background: #fffaf5;
-  color: #5c4a3e;
-  font: inherit;
-  font-weight: 800;
-  font-size: 16px;
-  cursor: pointer;
   display: grid;
   place-items: center;
-  line-height: 1;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font: inherit;
+  cursor: pointer;
 }
 
 .ech-fermer:hover {
-  background: #f2e8dc;
-  border-color: #8d6e52;
+  background: var(--charte-surface2);
 }
 
-/* ── Liste ── */
 .ech-liste {
-  list-style: none;
+  overflow-y: auto;
   margin: 0;
   padding: 14px 16px;
-  overflow-y: auto;
+  list-style: none;
 }
 
 .ech-entree {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 14px;
-  border: 2px solid #d9c3ad;           /* contour de carte feutre doux */
-  border-radius: 10px;
-  background: #ffffff;
   margin-bottom: 10px;
-  box-shadow: 2px 2px 0 #c9b5a3;       /* ombre dure de feutre */
+  padding: 12px 14px;
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--charte-encre) 22%, transparent);
 }
 
 .ech-entree:last-child {
@@ -134,8 +130,8 @@
 }
 
 .ech-entree:hover {
-  border-color: #b48a5a;
-  box-shadow: 3px 3px 0 #b48a5a;
+  border-color: var(--charte-encre);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--charte-encre) 36%, transparent);
 }
 
 .ech-meta {
@@ -146,13 +142,13 @@
 }
 
 .ech-meta strong {
-  color: #4d3a2c;
+  color: var(--charte-encre);
   font-size: 13px;
   font-weight: 800;
 }
 
 .ech-meta time {
-  color: #8d6e52;
+  color: var(--charte-douce);
   font-size: 11px;
   font-weight: 700;
   text-align: right;
@@ -161,93 +157,108 @@
 
 .ech-auteur {
   margin: 0;
-  color: #7a6352;
+  color: var(--charte-douce);
   font-size: 11px;
   font-weight: 600;
 }
 
 .ech-champs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .ech-champs li {
   display: flex;
   justify-content: space-between;
   gap: 8px 12px;
-  color: #6a5546;
+  color: var(--charte-douce);
   font-size: 11.5px;
 }
 
 .ech-champs li > span:first-child {
-  color: #4d3a2c;
-  font-weight: 800;
   min-width: 110px;
+  color: var(--charte-encre);
+  font-weight: 800;
 }
 
 .ech-transition {
   overflow-wrap: anywhere;
-  text-align: right;
+  color: var(--charte-encre);
   font-weight: 600;
-  color: #5c4a3e;
+  text-align: right;
 }
 
-/* ── États vides / erreur ── */
-.ech-vide, .ech-erreur {
+.ech-vide,
+.ech-erreur {
   margin: 0;
   padding: 24px 16px;
-  text-align: center;
-  color: #7a6352;
+  color: var(--charte-douce);
   font-size: 13px;
   font-weight: 600;
+  text-align: center;
 }
 
 .ech-erreur {
-  color: #b4533a;
+  color: var(--charte-erreur);
 }
 
-/* ── Pied ── */
 .ech-pied {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   padding: 12px 20px;
-  border-top: 2px solid #d9c3ad;
-  background: #f3e8dc;
+  border-top: 1px solid var(--charte-bordure);
+  background: var(--charte-surface2);
 }
 
 .ech-actualiser {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 2px solid #b48a5a;
-  border-radius: 8px;
-  background: #fffaf5;
-  color: #5c4a3e;
-  font: inherit;
-  font-weight: 800;
-  font-size: 12px;
+  min-height: 34px;
   padding: 7px 14px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  color: var(--charte-encre);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
   cursor: pointer;
-  min-height: 32px;
-  box-shadow: 2px 2px 0 #8d6e52;
+  box-shadow: 2px 2px 0 var(--charte-encre);
 }
 
 .ech-actualiser:hover:not(:disabled) {
-  background: #f2e8dc;
-  border-color: #8d6e52;
+  background: var(--charte-surface2);
+}
+
+.ech-actualiser:active:not(:disabled) {
+  box-shadow: 1px 1px 0 var(--charte-encre);
+  transform: translate(1px, 1px);
 }
 
 .ech-actualiser:disabled {
-  opacity: 0.55;
+  background: var(--charte-surface2);
+  color: var(--charte-douce);
   cursor: wait;
 }
 
-/* ── Scrollbar discrète ── */
 .ech-liste::-webkit-scrollbar { width: 8px; }
 .ech-liste::-webkit-scrollbar-track { background: transparent; }
-.ech-liste::-webkit-scrollbar-thumb { background: #d9c3ad; border-radius: 4px; }
+.ech-liste::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--charte-bordure);
+}
+
+@media (max-width: 560px) {
+  .ech-overlay { padding: 12px; }
+  .ech-modal { width: 100%; max-height: 90vh; }
+  .ech-meta { flex-direction: column; }
+  .ech-meta time { text-align: left; white-space: normal; }
+  .ech-champs li { flex-direction: column; }
+  .ech-transition { text-align: left; }
+}

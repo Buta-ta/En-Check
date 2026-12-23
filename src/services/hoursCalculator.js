@@ -547,7 +547,6 @@ export async function calculateEmployeeHours(employeeId, enterpriseId, reference
   //  prenant effet un mercredi s'applique donc au lundi SUIVANT — on ne coupe
   //  jamais une semaine entre deux règles.
   const plafondHebdo = evaluerSemainesParPalier(semainesAgregees, seuilsParLundi, {
-    enterpriseTimezone: enterprise.timezone || null,
     seuilsFixes: seuilsAlerteRegles,
   })
 
@@ -1725,14 +1724,16 @@ function resolvePlanForExpected(employeeScheduleRow, defaultScheduleRow, { plann
  *
  * @param {Array} semaines      sortie d'`agregerParSemaine`
  * @param {Map} seuilsParLundi  lundi ISO → { seuil, niveau2, activation }
- * @param {object} options      { enterpriseTimezone, seuilsFixes }
+ * @param {object} options      { seuilsFixes }
  */
-function evaluerSemainesParPalier(semaines, seuilsParLundi, { enterpriseTimezone = null, seuilsFixes = {} } = {}) {
+function evaluerSemainesParPalier(semaines, seuilsParLundi, { seuilsFixes = {} } = {}) {
   const tranches = []
   let trancheCourante = null
 
   for (const sem of semaines || []) {
-    const lundi = lundiDeLaSemaine(sem.debut, enterpriseTimezone)
+    // `sem.debut` est déjà une clé calendrier locale (lundi AAAA-MM-JJ), pas un instant UTC.
+    // La repasser dans le fuseau déplacerait certaines zones (ex. Amériques) au dimanche précédent.
+    const lundi = lundiDeLaSemaine(sem.debut)
     const brut = lundi ? (seuilsParLundi?.get?.(lundi) ?? null) : null
     const porte = empreinteDeRegles(brut, seuilsFixes, lundi)
     const derniere = trancheCourante
@@ -1785,7 +1786,8 @@ function evaluerSemainesParPalier(semaines, seuilsParLundi, { enterpriseTimezone
         //  Le lundi de CETTE semaine. Le porter depuis la tranche donnait à
         //  toutes les semaines du même palier la date de la première — une
         //  semaine de janvier se serait lue « règle du 28 décembre ».
-        lundi_regle: lundiDeLaSemaine(sem.debut, enterpriseTimezone),
+        // `sem.debut` est déjà le lundi local de cette semaine : garder la clé telle quelle.
+        lundi_regle: lundiDeLaSemaine(sem.debut),
         regle_resolue: true,
         seuil_applique: tranche.porte.seuil,
         seuil_majeur_applique: tranche.porte.seuilMajeur,

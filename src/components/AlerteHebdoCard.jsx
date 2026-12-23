@@ -59,7 +59,7 @@ function semainesSansVerdict(plafond) {
   return (plafond.semaines || []).filter((s) => s && s.regle_resolue === false)
 }
 
-export default function AlerteHebdoCard({ plafond }) {
+export default function AlerteHebdoCard({ plafond, masquerResume = false }) {
   if (!plafond) return null
 
   const semaines = semainesProuvees(plafond)
@@ -74,7 +74,9 @@ export default function AlerteHebdoCard({ plafond }) {
   //  Rien de prouvé et rien à signaler : on ne dit rien.
   if (semaines.length === 0 && sansVerdict.length === 0) return null
 
-  const message = semaines.length > 0 ? messageDepassement(plafond) : null
+  // Après retrait d’une semaine sélectionnée non vérifiable, le résumé global
+  // pourrait encore compter son dépassement reçu : ne pas le réutiliser.
+  const message = semaines.length > 0 && !masquerResume ? messageDepassement(plafond) : null
 
   //  ⚠️ LE TITRE ET CE QUE LIT UN LECTEUR D'ÉCRAN DOIVENT DIRE LA MÊME CHOSE.
   //  `aria-label` était figé sur « Dépassement hebdomadaire » : une carte qui

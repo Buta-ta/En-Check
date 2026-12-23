@@ -41,10 +41,9 @@ import {
 import { initialesDe } from '../utils/initiales'
 import { ETAPES_CHARGEMENT_FICHE } from '../constants/employee360LoadingSteps'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
-import AlerteHebdoCard from '../components/AlerteHebdoCard'
 import EcheancesContratCard from '../components/EcheancesContratCard'
 import { echeancesDuContrat } from '../lib/echeancesContrat'
-import ControleIndisponible from '../components/ControleIndisponible'
+import SuiviHeuresSupplementaires from '../components/SuiviHeuresSupplementaires'
 import AlertesDureeEntree from '../components/AlertesDureeEntree'
 import ReglesTempsTravail from '../components/ReglesTempsTravail'
 import { __internal, calculateEmployeeHours } from '../services/hoursCalculator'
@@ -1168,25 +1167,27 @@ suivre('taches',
 
             {/* ═══ Colonne 2 — activité, salaire, rythme ═══ */}
             <div className="e360-col">
-              {/*  ⏰ Muette par défaut : la carte ne s'affiche que si la case
-                  « m'alerter » est cochée ET qu'une semaine dépasse le seuil.
-                  ⚠️ G7 : quand elle est muette, une LIGNE dit que le contrôle
-                  n'a pas été fait — sinon le silence se lit « tout va bien ».
-                  Les deux ne s'affichent jamais ensemble : le composant rend
-                  `null` dès que le contrôle a été évalué. */}
-              <AlerteHebdoCard plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo} />
-              {/*  ⏰ ROUGE 6 — LE TERME ET L'ESSAI.
-                  ⚠️ La carte lit la fiche du salarié, pas le calcul de paie :
-                     une échéance ne dépend pas d'un bulletin. Et elle n'est
-                     rendue que si elle a quelque chose à dire — un CDI sans
-                     essai ne produit aucune carte. */}
-              <EcheancesContratCard {...echeancesDuContrat({
-                contract_type: employee?.contract_type,
-                contract_end_date: employee?.contract_end_date,
-                essai_jours: employee?.essai_jours,
-                hire_date: employee?.hire_date,
-              })} />
-              <ControleIndisponible plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo} />
+              {/*  ⏰ La carte d’alerte ne rend que les dépassements prouvés
+                  et les semaines sans règle résolue. Le suivi juste dessous
+                  navigue semaine par semaine : il ne dit « Vérifié » que si
+                  la règle datée, le seuil appliqué, les heures et la clôture
+                  de la semaine concordent. */}
+              <SuiviHeuresSupplementaires
+                key={employee?.id || 'fiche-employe'}
+                plafond={d?.heuresEmp?.thisMonth?.plafond_hebdo}
+              >
+                {/*  ⏰ ROUGE 6 — LE TERME ET L'ESSAI.
+                    ⚠️ La carte lit la fiche du salarié, pas le calcul de paie :
+                       une échéance ne dépend pas d'un bulletin. Et elle n'est
+                       rendue que si elle a quelque chose à dire — un CDI sans
+                       essai ne produit aucune carte. */}
+                <EcheancesContratCard {...echeancesDuContrat({
+                  contract_type: employee?.contract_type,
+                  contract_end_date: employee?.contract_end_date,
+                  essai_jours: employee?.essai_jours,
+                  hire_date: employee?.hire_date,
+                })} />
+              </SuiviHeuresSupplementaires>
               <section className="e360-carte e360-carte--sable" aria-label="Activité sur la période">
                 <h3 className="e360-carte-titre">
                   Activité
