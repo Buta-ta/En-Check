@@ -8,8 +8,12 @@ do $$ begin
  if not exists(select 1 from pg_index i join pg_class c on c.oid=i.indexrelid
    where c.oid=to_regclass('public.employee_payslips_periode_unique') and i.indrelid='public.employee_payslips'::regclass
      and i.indisunique and i.indisvalid and i.indpred is null and i.indnkeyatts=5
-     and pg_get_indexdef(i.indexrelid) like '%(enterprise_id, employee_id, period_start, period_end, est_vivant)%') then
-   raise exception 'Index historique inattendu : migration refusée';
+     and pg_get_indexdef(i.indexrelid) like '%(enterprise_id, employee_id, period_start, period_end, est_vivant)%')
+   and not exists(select 1 from pg_index i where i.indexrelid=to_regclass('public.employee_payslips_periode_vivante_unique')
+     and i.indrelid='public.employee_payslips'::regclass and i.indisunique and i.indisvalid and i.indnkeyatts=4
+     and pg_get_expr(i.indpred,i.indrelid)='(est_vivant IS TRUE)'
+     and pg_get_indexdef(i.indexrelid) like '%(enterprise_id, employee_id, period_start, period_end)%') then
+   raise exception 'Index de période inattendu : migration refusée';
  end if;
 end $$;
 

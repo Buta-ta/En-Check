@@ -46,7 +46,17 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     const protectionsSql = readFileSync('supabase/migrations/20261219221725_planning_paie_verrous_confirmation.sql', 'utf8')
     const v2 = protectionsSql.match(/create function public\.encheck_paie_bulletin_etablir_v2\([\s\S]*?\nend \$\$;/)[0]
     await db.exec(readFileSync('supabase/migrations/20261223092000_paie_etablir_historique_verifie.sql', 'utf8'))
+    // L'index peut avoir été activé avant le reste du lot : la migration doit
+    // accepter cette configuration sans imposer la restauration de l'ancien.
+    await db.exec(`drop index employee_payslips_periode_unique;
+      create unique index employee_payslips_periode_vivante_unique on employee_payslips(enterprise_id,employee_id,period_start,period_end) where est_vivant is true;
+      create unique index employee_payslips_rectification_original_unique on employee_payslips(original_payslip_id) where is_rectification is true and original_payslip_id is not null`)
     await db.exec(readFileSync('supabase/migrations/20261223093000_paie_finaliser_rectification.sql', 'utf8'))
+    // Rejouer ensuite la transition depuis l'ancien index, pour tester aussi
+    // le message de blocage et l'ancienne compatibilité avant la bascule.
+    await db.exec(`drop index employee_payslips_periode_vivante_unique; drop index employee_payslips_rectification_original_unique;
+      create unique index employee_payslips_periode_unique on employee_payslips(enterprise_id,employee_id,period_start,period_end,est_vivant)`)
+
     await db.exec(readFileSync('supabase/migrations/20261223094000_paie_remettre_rectification.sql', 'utf8'))
     // Prototype invoker : politiques et droits réels restent à valider séparément.
     await db.exec(`create function public.encheck_paie_verrou_historique_prive(uuid) returns void language sql as $$ select $$`)
@@ -153,6 +163,9 @@ it('trace une conservation idempotente sans retirer les protections', async () =
     await db.query(`insert into employee_payslips(enterprise_id,employee_id,period_start,period_end,est_vivant) values($1,$2,'2026-11-01','2026-11-30',true) on conflict (enterprise_id,employee_id,period_start,period_end,est_vivant) do update set est_vivant=excluded.est_vivant`,[ent,emp])
     await db.exec('rollback')
     // Migration atomique : anciens INSERT directs bloqués, RPCs préservées.
+    // Une bascule préalable de l'index est prise en charge sans le recréer.
+    await db.exec("select set_config('encheck.paie_anciens_clients_verifies','oui',false)")
+    await db.exec(readFileSync('supabase/preparations/paie-index-rectification/bascule.sql','utf8'))
     await db.exec('grant insert on employee_payslips to authenticated')
     await db.exec(readFileSync('supabase/migrations/20261223095000_paie_index_rectification_rpc.sql','utf8'))
     expect((await db.query("select has_table_privilege('authenticated','employee_payslips','INSERT') as ok")).rows[0].ok).toBe(false)
