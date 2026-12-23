@@ -3,14 +3,15 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ data: [], error: null, missing: [] }))
+const mocks = vi.hoisted(() => ({ data: [], error: null, missing: [], durees: null }))
 vi.mock('../../../lib/supabase', () => ({ supabase: { from: () => ({ select: selection => ({ eq: () => ({ eq: () => ({ order: () => Promise.resolve({ data: mocks.missing.some(c => selection === `id, ${c}`) ? null : mocks.data, error: mocks.error || (mocks.missing.some(c => selection === `id, ${c}`) ? { message: 'colonne indisponible' } : null) }) }) }) }) }) } }))
 vi.mock('../../FicheEmployeModal', () => ({ default: ({ employee, onClose }) => <div>Fiche de {employee.first_name}<button onClick={onClose}>Fermer</button></div> }))
+vi.mock('../../../services/chargerDureeTravailPeriode', () => ({ chargerDureeTravailPeriode: vi.fn(async () => mocks.durees) }))
 import PaieDashboard from '../PaieDashboard'
 
 const full = { id: 1, first_name: 'Emma', last_name: 'Bayle', date_of_birth: '1990-01-01', nationality: 'BJ', hire_date: '2020-01-01', contract_type: 'CDI', cnps_number: '123', salaire_base: 100000, iban: 'BJ123' }
 let el, root
-beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; el = document.createElement('div'); document.body.append(el); root = createRoot(el); mocks.data = []; mocks.error = null; mocks.missing = [] })
+beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; el = document.createElement('div'); document.body.append(el); root = createRoot(el); mocks.data = []; mocks.error = null; mocks.missing = []; mocks.durees = null })
 afterEach(async () => { await act(async () => root.unmount()); el.remove() })
 async function render(props = {}) { await act(async () => { root.render(<PaieDashboard enterpriseId="ent" enterprise={{ country_code: 'BJ' }} {...props} />) }) }
 function button(text) { return [...el.querySelectorAll('button')].find(b => b.textContent.includes(text)) }
@@ -48,6 +49,23 @@ describe('Préparation de la paie', () => {
     expect(el.textContent).toContain('Certaines informations de paiement ne sont pas accessibles')
     expect(el.textContent).not.toContain('Aucun moyen de paiement')
     expect(button('Accéder au calcul').disabled).toBe(true)
+  })
+  it('affiche les icônes de durée seulement pour un dépassement et ouvre la modale partagée', async () => {
+    mocks.data = [full]
+    mocks.durees = {
+      1: {
+        complet: true, debut: '2026-01-01', fin: '2026-11-08', secondesAnnee: 900000,
+        heuresAnnee: 250, jours: [], semaines: [], pointagesIncomplets: 0,
+        heuresSupplementairesAnneeEstimees: 244, seuilHebdomadaireHeures: 40,
+        plafondJournalierHeures: 12, plafondHebdomadaireHeures: 60,
+        contingentAnnuelHeures: 240, depassementContingentHeures: 4,
+      },
+    }
+    await render({ enterprise: { country_code: 'BJ', timezone: 'UTC', module_heures_supplementaires: true } })
+    expect(el.textContent).toContain('Contingent annuel estimé dépassé')
+    await act(async () => el.querySelector('[aria-label="Expliquer le calcul de durée pour Emma Bayle"]').click())
+    expect(el.querySelector('[role="dialog"]')?.textContent).toContain('Cumul annuel')
+    expect(el.querySelector('[role="dialog"]')?.textContent).toContain('244 h')
   })
   it('affiche un message lisible en cas de problème de chargement', async () => {
     mocks.error = { message: 'column employees.iban does not exist' }

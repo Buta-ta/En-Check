@@ -56,6 +56,34 @@
 .pd-progression { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: var(--charte-espace-2); font-size: var(--charte-taille-micro); }
 .pd-puces { display: flex; flex-wrap: wrap; gap: var(--charte-espace-1); align-content: flex-start; flex: 1; }
 .pd-puce { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: var(--charte-rayon-champ); border: 1px solid var(--charte-bordure); background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface)); color: var(--charte-erreur); font-size: var(--charte-taille-micro); }
+.pd-duree-alerte {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-2);
+  padding: 5px 7px;
+  border: 1px solid var(--charte-erreur);
+  border-radius: var(--charte-rayon-champ);
+  background: color-mix(in srgb, var(--charte-erreur) 8%, var(--charte-surface));
+  color: var(--charte-erreur);
+  font-size: var(--charte-taille-micro);
+}
+.pd-duree-actions { display: inline-flex; flex: 0 0 auto; gap: 5px; }
+.pd-duree-actions button {
+  display: inline-flex;
+  width: 27px;
+  height: 27px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--charte-texte);
+  border: 1px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  cursor: pointer;
+}
+.pd-duree-actions button:hover,
+.pd-duree-actions button:focus-visible { border-color: var(--charte-aplat); color: var(--charte-aplat); outline: 2px solid color-mix(in srgb, var(--charte-aplat) 25%, transparent); }
 .pd-fiche { align-self: stretch; padding-top: var(--charte-espace-2); border-top: 1px solid var(--charte-bordure); }
 .pd-action { display: flex; align-items: center; gap: var(--charte-espace-4); }
 .pd-icone--grande { width: 44px; height: 44px; }
