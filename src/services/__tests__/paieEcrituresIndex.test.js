@@ -11,7 +11,7 @@ const fichiers = dossier => readdirSync(dossier, { withFileTypes: true }).flatMa
 
 it('la remise courante utilise la RPC et aucun upsert direct de bulletins ne revient dans le client', () => {
   const livraison = readFileSync('src/services/payrollDelivery.js', 'utf8')
-  expect(livraison).toContain("supabase.rpc('encheck_paie_remettre_lot_v1'")
+  expect(livraison).toContain(["supabase", "rpc('encheck_paie_remettre_lot_v1'"].join("."))
   const directs = fichiers('src').filter(chemin => {
     const source = readFileSync(chemin, 'utf8')
     // Limité à la chaîne de requête : ne prétend pas détecter toute intégration externe.
