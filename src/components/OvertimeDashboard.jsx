@@ -22,12 +22,18 @@ import { Balance } from './MarqueurDroit'
 import { Horloge } from './MarqueurCalcul'
 import ModaleCalculJour from './ModaleCalculJour'
 import ModaleDureePeriode from './ModaleDureePeriode'
+import ControleReposHebdomadaire from './ControleReposHebdomadaire'
 import { overtimeEmployees, overtimeChart, semainesEmploye } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
+const lundiSemaine = (date) => {
+  const d = new Date(`${date}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
+  return d.toISOString().slice(0, 10)
+}
 
 /*  Le tiroir ne connaît plus le thème : il ne PEUT pas le connaître. Sa feuille
     est la feuille de la page, qui lit les jetons de la maison, et `[data-theme]`
@@ -616,6 +622,10 @@ export default function OvertimeDashboard({
                         {isSuperAdmin && r.employee.enterprises?.name}
                       </small>
                     </span>
+                    {(() => {
+                      const repos = dureesAnnuelles?.[r.employee.id]?.reposHebdomadaire?.find((p) => p.lundi === lundiSemaine(selectedDate))
+                      return repos?.alerte ? <ControleReposHebdomadaire employe={r.employee} periode={repos} entreprise={r.employee.enterprises} entrepriseId={r.employee.enterprise_id} /> : null
+                    })()}
                   </span>
                   <span>
                     <small className="ot-mobile-label">Travaillé</small>

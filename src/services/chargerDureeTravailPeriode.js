@@ -1,6 +1,7 @@
 import { agregerDureeTravailPeriodes } from './dureeTravailPeriodes'
 import { reglePays, preuveDuDomaine, DOMAINE_TEMPS, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { sourceFondeRegle } from '../lib/socleJuridique'
+import { analyserReposHebdomadaire } from './reposHebdomadaire'
 
 const TAILLE_PAGE = 1000
 const CACHE_MS = 30_000
@@ -101,6 +102,7 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
     const seuilHebdomadaire = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'duree_hebdomadaire')?.valeur) || null : null
     const plafondJournalier = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'plafond_journalier')?.valeur) || null : null
     const plafondHebdomadaire = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'plafond_hebdomadaire')?.valeur) || null : null
+    const reposMinimumHeures = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'repos_hebdomadaire')?.valeur) || null : null
     const contingentDuPays = hsVerifie ? Number(reglePays(codePays, DOMAINE_HS, 'contingent_annuel')?.valeur) || null : null
     const embauche = String(employe.hire_date || '').slice(0, 10)
     const embaucheConnue = embauche.length === 10 && embauche[4] === '-' && embauche[7] === '-'
@@ -115,7 +117,7 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
     }
     const badges = pointagesParEmploye.get(employe.id) || []
     const pausesEmploye = { [employe.id]: pausesMinutes[employe.id] || {} }
-    parEmploye[employe.id] = agregerDureeTravailPeriodes({
+    const periodeAgregee = agregerDureeTravailPeriodes({
       pointages: badges,
       pausesMinutes: pausesEmploye,
       fuseau: timezone,
@@ -133,6 +135,13 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
       plafondJournalierHeures: plafondJournalier,
       plafondHebdomadaireHeures: plafondHebdomadaire,
       contingentAnnuelHeures: contingentApplicable,
+    }
+    parEmploye[employe.id] = {
+      ...periodeAgregee,
+      reposHebdomadaire: reposMinimumHeures ? analyserReposHebdomadaire({
+        pointages: badges, fuseau: timezone, debut, fin: date, embauche: employe.hire_date,
+        reposMinimumHeures,
+      }) : [],
     }
   }
   return parEmploye

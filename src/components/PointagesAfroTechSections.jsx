@@ -52,6 +52,7 @@ import {
 import FeatureService from '../services/featureService'
 import ModaleCalculJour from './ModaleCalculJour'
 import ModaleDureePeriode from './ModaleDureePeriode'
+import ControleReposHebdomadaire from './ControleReposHebdomadaire'
 import { estEstimationAStatuer } from '../services/seuilsPointage'
 import { estSessionOuverteARegulariser } from '../utils/staleOpenAttendance'
 import {
@@ -927,6 +928,12 @@ export function PointagesPassportGrid({
           const alerteHebdomadaire = p.dureePeriode?.complet && semainePeriode?.depassementPlafondSecondes > 0
           const alerteAnnuelle = p.dureePeriode?.complet
             && (p.dureePeriode?.approcheContingent || p.dureePeriode?.depassementContingentHeures > 0)
+          const reposSemaine = p.dureePeriode?.reposHebdomadaire?.find((periode) => periode.lundi === lundiSelectionne)
+            || (hasOvertimeFeature && p.employee?.enterprises?.country_code === 'BJ' && !p.dureePeriode ? (() => {
+              const dimanche = new Date(`${lundiSelectionne}T12:00:00Z`)
+              dimanche.setUTCDate(dimanche.getUTCDate() + 6)
+              return { lundi: lundiSelectionne, dimanche: dimanche.toISOString().slice(0, 10), etat: 'controle_incomplet', alerte: true }
+            })() : null)
           const progressPct = isPresent
             ? Math.max(16, Math.min(100, Math.round(((p.totalSecondes || 14400) / (8 * 3600)) * 100)))
             : p.status === 'nuit_rattachee'
@@ -1106,6 +1113,9 @@ export function PointagesPassportGrid({
                         }}>
                           <Clock size={12} /> {p.dureePeriode?.depassementContingentHeures > 0 ? 'Contingent annuel estimé dépassé' : 'Contingent annuel proche (90 %)'} · <Scale size={12} /> vérifier
                         </button>
+                      )}
+                      {reposSemaine?.alerte && (
+                        <ControleReposHebdomadaire employe={p.employee} periode={reposSemaine} entreprise={p.employee?.enterprises} entrepriseId={p.employee?.enterprise_id} className="pointages-duration-alert is-year" />
                       )}
                       {hasOvertimeFeature && p.overtimeData?.hasOvertime && (
                         <span
