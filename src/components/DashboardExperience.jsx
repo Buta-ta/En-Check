@@ -1,5 +1,6 @@
 import AssistantSearchSlot from './AssistantSearchSlot'
 import { BeninSvg } from './BeninSvg'
+import MeteoVase from './MeteoVase'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -849,6 +850,7 @@ export default function DashboardExperience({
 
         <div className="dashboard-workspace">
           <header className={`dashboard-topbar${isTopbarCustomizing ? ' is-customizing-layout' : ''}`}>
+            <MeteoVase entrepriseId={admin?.selectedEnterprise?.id || null} />
             <div
               className="topbar-left"
               onDragOver={(event) => isTopbarCustomizing && event.preventDefault()}
