@@ -6,6 +6,10 @@ const migration = readFileSync(
   new URL('../../../supabase/migrations/20261222120000_planning_semaine_publiee_espace_employe.sql', import.meta.url),
   'utf8',
 )
+const migrationLectureAdmin = readFileSync(
+  new URL('../../../supabase/migrations/20261224130000_planning_publication_admin_lire.sql', import.meta.url),
+  'utf8',
+)
 let db
 const adminUser = '10000000-0000-4000-8000-000000000001'
 const adminId = '11000000-0000-4000-8000-000000000001'
@@ -97,6 +101,7 @@ beforeAll(async () => {
       end $$;
   `)
   await db.exec(migration)
+  await db.exec(migrationLectureAdmin)
 }, 30000)
 
 afterAll(async () => { await db?.close() })
@@ -124,6 +129,13 @@ describe('publication SQL des semaines dans les espaces employés', () => {
     ])
     const { rows: confirmations } = await db.query('select count(*)::int as count from public.encheck_planning_confirmations')
     expect(confirmations[0].count).toBe(2)
+    await asUser(adminUser)
+    const { rows: adminSnapshot } = await db.query(
+      'select public.encheck_planning_publications_admin_lire($1::date,$2::date,$3::jsonb) as result',
+      [dates[0], dates[6], JSON.stringify([{ enterprise_id: enterpriseId, employee_id: employeeId1 }])],
+    )
+    expect(adminSnapshot[0].result.publications).toHaveLength(1)
+    expect(adminSnapshot[0].result.publications[0]).toMatchObject({ employee_id: employeeId1, revision: 1 })
 
     await asUser(employeeUser1)
     const { rows: own } = await db.query(
