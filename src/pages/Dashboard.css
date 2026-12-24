@@ -768,6 +768,8 @@
    (petit majuscule atténué + séparateur) pour ne plus deviner ce que porte
    la pastille. */
 .chip-entreprise { gap: 8px; }
+/* Drapeau du pays de l'entreprise, après le nom (maquette validée). */
+.chip-entreprise-drapeau { width: 16px; height: 11px; flex: 0 0 16px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
 .chip-entreprise-label {
   padding-right: 8px;
   margin-right: 1px;
@@ -1350,4 +1352,40 @@
     margin: 8px 10px 0;
     padding: 10px 14px;
   }
+}
+
+/* ══════════════ DATE ET HEURE SOUS LE NOM DE L'ENTREPRISE ══════════════
+   Maquette validée : la pastille entreprise reste en haut à gauche, et la date
+   avec l'heure s'affiche juste en dessous, en pastille terre claire, bien visible.
+   La vase au centre ne contient aucun texte. */
+.dashboard-topbar .topbar-left {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dashboard-topbar .topbar-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 9px;
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  border-radius: 99px;
+  background: color-mix(in srgb, #b25f38 16%, #fbf6ef);
+  box-shadow: 0 2px 8px rgba(92, 45, 22, 0.14);
+}
+.dashboard-topbar .topbar-date::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: #b25f38;
+  box-shadow: 0 0 0 3px rgba(178, 95, 56, 0.18);
+}
+.encheck-dashboard[data-theme="dark"] .dashboard-topbar .topbar-date {
+  color: #f3e3d3;
+  background: color-mix(in srgb, #b25f38 30%, #2a211c);
 }
