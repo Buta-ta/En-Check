@@ -13,9 +13,10 @@ import {
   Download,
   Link2,
   LoaderCircle,
+  Mail,
+  MessageCircle,
   Network,
   Pencil,
-  Phone,
   Rows3,
   Search,
   UserRound,
@@ -23,6 +24,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { lienWhatsApp } from '../../lib/employee360'
 import { construireArbreEquipes } from '../../lib/organigrammeEquipes'
 import { getTeams } from '../../services/teamService'
 import {
@@ -90,6 +92,9 @@ function Carte({
   onDeplier,
 }) {
   const personne = noeud.personne
+  const telephone = String(personne.phone || '').trim()
+  const whatsapp = lienWhatsApp(telephone)
+  const email = typeof personne.email === 'string' ? personne.email.trim() : ''
   const options = optionsPour(personne)
   const peutReordonner = Boolean(options) && !repliee
   const cible = idsCibles.has(personne.id) && personneGlissee?.id !== personne.id
@@ -133,7 +138,7 @@ function Carte({
 
       const rectangle = profil.getBoundingClientRect()
       const marge = 12
-      const largeur = rectangle.width || Math.min(336, window.innerWidth - marge * 2)
+      const largeur = rectangle.width || Math.min(320, window.innerWidth - marge * 2)
       const hauteur = rectangle.height || 220
       const gauche = Math.max(marge, Math.min(
         ancre.left + (ancre.width - largeur) / 2,
@@ -244,10 +249,13 @@ function Carte({
             ref={profilRef}
             id={profilId}
             className="org-profil-survol"
-            role="tooltip"
+            role="group"
             aria-label={`Profil de ${nom(personne)}`}
             onMouseEnter={ouvrirProfil}
             onMouseLeave={fermerProfil}
+            onBlurCapture={(evenement) => {
+              if (!evenement.currentTarget.contains(evenement.relatedTarget)) fermerProfil()
+            }}
             style={{
               top: positionProfil?.haut ?? 0,
               left: positionProfil?.gauche ?? 0,
@@ -258,29 +266,58 @@ function Carte({
               <span className="org-profil-avatar">
                 {personne.photo_url
                   ? <img src={personne.photo_url} alt="" />
-                  : initialesDe(personne) || <UserRound size={22} aria-hidden="true" />}
+                  : initialesDe(personne) || <UserRound size={18} aria-hidden="true" />}
               </span>
               <span className="org-profil-identite">
                 <strong>{nom(personne)}</strong>
-                <span>{personne.position || 'Poste à préciser'}</span>
+                <span className="org-profil-poste">{personne.position || 'Poste à préciser'}</span>
+                <span className="org-profil-departement">
+                  <Building2 size={11} aria-hidden="true" />
+                  <span>{personne.department || 'Département non renseigné'}</span>
+                </span>
               </span>
             </div>
-            <dl className="org-profil-details">
-              <div>
-                <dt><Phone size={13} aria-hidden="true" /> Téléphone</dt>
-                <dd>{personne.phone || 'Non renseigné'}</dd>
+            <dl className="org-profil-coordonnees">
+              <div className="org-profil-coordonnee org-profil-coordonnee--whatsapp">
+                <dt><MessageCircle size={13} aria-hidden="true" /> WhatsApp</dt>
+                <dd>
+                  {telephone
+                    ? whatsapp
+                      ? <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`Écrire à ${nom(personne)} sur WhatsApp`}>{telephone}</a>
+                      : <span>{telephone}</span>
+                    : <span className="org-profil-valeur-absente">Non renseigné</span>}
+                </dd>
               </div>
-              <div>
-                <dt><Building2 size={13} aria-hidden="true" /> Département</dt>
-                <dd>{personne.department || 'Non renseigné'}</dd>
-              </div>
-              <div>
-                <dt><GitBranch size={13} aria-hidden="true" /> Responsable direct</dt>
-                <dd>{responsableDirect
-                  ? nom(responsableDirect)
-                  : personne.manager_employee_id ? 'Non disponible' : 'Non renseigné'}</dd>
+              <div className="org-profil-coordonnee org-profil-coordonnee--email">
+                <dt><Mail size={13} aria-hidden="true" /> E-mail</dt>
+                <dd>
+                  {email
+                    ? <a href={`mailto:${email}`} aria-label={`Envoyer un e-mail à ${nom(personne)}`}>{email}</a>
+                    : <span className="org-profil-valeur-absente">Non renseigné</span>}
+                </dd>
               </div>
             </dl>
+            <div className="org-profil-responsable">
+              <span className="org-profil-responsable-titre">Responsable direct</span>
+              {responsableDirect ? (
+                <div className="org-profil-responsable-personne">
+                  <span className="org-profil-responsable-avatar" aria-hidden="true">
+                    {responsableDirect.photo_url
+                      ? <img src={responsableDirect.photo_url} alt="" />
+                      : initialesDe(responsableDirect) || <UserRound size={15} />}
+                  </span>
+                  <span className="org-profil-responsable-identite">
+                    <strong>{nom(responsableDirect)}</strong>
+                    <span>{responsableDirect.position || 'Poste à préciser'}</span>
+                  </span>
+                </div>
+              ) : (
+                <p className="org-profil-responsable-absent">
+                  <UserRound size={14} aria-hidden="true" />
+                  {personne.manager_employee_id ? 'Non disponible' : 'Non renseigné'}
+                </p>
+              )}
+            </div>
           </aside>,
           portail?.current || document.body,
         )}
@@ -483,7 +520,7 @@ export default function OrganigrammeVue({
     ;(async () => {
       const [employesResultat, lignesResultat, chefsResultat, equipesResultat] = await Promise.all([
         supabase.from('employees')
-          .select('id, first_name, last_name, position, department, phone, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
+          .select('id, first_name, last_name, position, department, phone, email, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
           .eq('enterprise_id', enterpriseId),
         supabase.from('employee_reporting_lines')
           .select('id, employee_id, manager_employee_id, relationship_type, label')
@@ -731,7 +768,7 @@ export default function OrganigrammeVue({
     //  On relit la base au lieu de « défaire » à la main : une écriture a pu
     //  passer et une autre non, et seule la base dit la vérité.
     const { data } = await supabase.from('employees')
-      .select('id, first_name, last_name, position, department, phone, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
+      .select('id, first_name, last_name, position, department, phone, email, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
       .eq('enterprise_id', enterpriseId)
     if (Array.isArray(data) && data.length) {
       setDonnees((courant) => courant ? { ...courant, personnes: data.filter((personne) => personne.is_active !== false) } : courant)
