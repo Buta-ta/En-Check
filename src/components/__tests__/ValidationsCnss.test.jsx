@@ -41,6 +41,17 @@ describe('validation CNSS humaine', () => {
     expect(node.querySelectorAll('select')[1].value).toBe('')
     expect(node.textContent).toContain('Plusieurs bulletins sont possibles')
   })
+  it('présélectionne le bulletin retenu sans choisir une autre version et suggère uniquement les gains reconnus', async () => {
+    const gains = [{ code: 'base_salary', source: 'profile', amount: 90 }, { code: 'inconnu', source: 'import', amount: 10 }]
+    const actuel = { ...slip, id: 'rect', is_rectification: true, details: { earnings: gains } }
+    const precedent = { ...slip, id: 'ancien', is_rectification: false }
+    await act(async () => root.render(<ValidationsCnss key="selection-confirmee" entrepriseId="e" debut="2026-11-01" fin="2026-11-30" salaries={[salary]} bulletins={[precedent, actuel]} selection={{ employeeId: 's', nature: 'gains', bulletinId: 'rect', mode: 'assiste' }} />))
+    expect(node.querySelectorAll('select')[1].value).toBe('rect')
+    expect(node.querySelectorAll('select')[2].value).toBe('brut')
+    expect(node.querySelectorAll('select')[3].value).toBe('')
+    expect(node.querySelector('button[type=submit]').disabled).toBe(true)
+    expect(gains[0]).not.toHaveProperty('cnss_rubrique')
+  })
   it('enregistre explicitement la rectification et ses valeurs observées sans débloquer l’export', async () => {
     mock.rpc.mockResolvedValue({ data: 'validation-id', error: null })
     await act(async () => change(node.querySelectorAll('select')[1], 'r'))
@@ -83,7 +94,9 @@ describe('validation CNSS humaine', () => {
     mock.history = [{ id: 'v1', bulletin_id: 'r', nature: 'heures', valeur: 152, source: 'Registre signé', auteur_id: 'admin1', cree_le: '2026-12-01' }]
     await act(async () => root.render(<ValidationsCnss key="relecture" entrepriseId="e" debut="2026-11-01" fin="2026-11-30" salaries={[salary]} bulletins={[slip]} />))
     expect(node.textContent).toContain('Awa TEST — FP-2')
-    expect(node.textContent).toContain('152 — Registre signé — auteur admin1')
+    expect(node.textContent).toContain('Valeur : 152')
+    expect(node.textContent).toContain('Source : Registre signé · Auteur enregistré')
+    expect(node.textContent).toContain('Identifiant auteur : admin1')
   })
   it('ne prétend pas avoir enregistré après une erreur et demande de relire l’historique', async () => {
     mock.rpc.mockResolvedValue({ data: null, error: new Error('perte réseau') })

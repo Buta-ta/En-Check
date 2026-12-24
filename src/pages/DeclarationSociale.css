@@ -127,6 +127,8 @@
 .decl-parcours button > span { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: var(--charte-rayon-pilule); background: var(--charte-aplat); color: var(--charte-blanc); font-weight: 700; }
 .decl-parcours button div { display: flex; flex-direction: column; gap: 3px; }
 .decl-statut, button.decl-lien-action { cursor: pointer; font-family: inherit; }
+.decl-statut { background: var(--charte-surface); }
+.decl-statut:hover { background: var(--charte-surface2); }
 button.decl-lien-action { border: 0; background: transparent; color: var(--charte-texte); }
 .decl-identite { display: flex; align-items: center; gap: 10px; }
 .decl-avatar { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; overflow: hidden; border: 1px solid var(--charte-encre); border-radius: 50%; background: var(--charte-surface2); font-size: .75rem; font-weight: 700; }
@@ -171,3 +173,60 @@ button.decl-lien-action { border: 0; background: transparent; color: var(--chart
   .decl-planche-periode .decl-entete { align-items: flex-start; }
   .decl-periode .decl-champs { gap: 12px; }
 }
+
+/* Parcours CNSS : surfaces chaudes et lisibles dans les deux thèmes. */
+.decl-parcours-cnss h3 { margin: 22px 0 12px; font-size: 1rem; }
+.decl-etapes-cnss { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; padding: 8px 0 18px; color: var(--charte-douce); font-size: .83rem; font-weight: 700; }
+.decl-choix-perimetre, .decl-modes-cnss { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.decl-choix-perimetre label, .decl-modes-cnss button { display: flex; align-items: center; gap: 8px; padding: 14px; border: 1px solid var(--charte-bordure); border-radius: 12px; background: var(--charte-surface); color: var(--charte-encre); cursor: pointer; font: inherit; }
+.decl-choix-perimetre label:has(input:checked), .decl-modes-cnss button[aria-pressed='true'] { border-color: var(--charte-alerte); background: var(--charte-surface2); }
+.decl-modes-cnss { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.decl-modes-cnss button { flex-direction: column; align-items: flex-start; text-align: left; }
+.decl-modes-cnss span, .decl-selection-liste small, .decl-identite-cnss span, .decl-bulletin-cnss small { display: block; color: var(--charte-douce); font-size: .8rem; line-height: 1.4; }
+.decl-selection-cnss, .decl-verification-cnss { margin-top: 16px; }
+.decl-selection-cnss > label { display: grid; gap: 6px; font-weight: 600; }
+.decl-selection-liste { display: grid; gap: 4px; max-height: 200px; overflow-y: auto; margin-top: 8px; }
+.decl-selection-liste label { display: flex; align-items: center; gap: 9px; padding: 9px; border-radius: 8px; background: var(--charte-surface2); }
+.decl-selection-cnss p, .decl-verification-cnss > p { font-size: .85rem; color: var(--charte-douce); }
+.decl-salarie-cnss { margin: 14px 0; padding: 16px; border: 1px solid var(--charte-bordure); border-radius: 14px; background: var(--charte-surface); }
+.decl-identite-cnss, .decl-bulletin-cnss { display: grid; gap: 4px; padding: 13px; border-radius: 10px; background: var(--charte-surface2); }
+.decl-bulletin-cnss { margin-top: 8px; border: 1px solid var(--charte-alerte); }
+.decl-cartes-verification { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.decl-cartes-verification > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--charte-bordure); border-radius: 10px; }
+.decl-cartes-verification strong, .decl-cartes-verification span { display: block; }
+.decl-etat-ok, .decl-etat-attention { margin-top: 5px; font-size: .75rem; font-weight: 600; color: var(--charte-succes); }
+.decl-etat-attention { color: var(--charte-alerte); }
+.decl-controle-cnss { padding: 14px; border-radius: 10px; background: var(--charte-surface2); }
+.decl-gains-cnss { margin: 18px 0; border: 1px solid var(--charte-bordure); border-radius: 12px; overflow: hidden; }
+.decl-gains-cnss > p { padding: 0 14px; }
+.decl-gain-cnss { padding: 12px 14px; border-top: 1px solid var(--charte-bordure); }
+.decl-gain-cnss > label { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.decl-gain-cnss select { min-width: min(250px, 100%); }
+.decl-historique-cnss { margin-top: 20px; padding: 14px; border: 1px solid var(--charte-bordure); border-radius: 10px; background: var(--charte-surface2); }
+.decl-historique-cnss summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 720px) { .decl-choix-perimetre, .decl-modes-cnss, .decl-cartes-verification { grid-template-columns: 1fr; } }
+.decl-selection-assistee { display: none !important; }
+.decl-validation-contexte h3 { text-align: center; margin: 20px 0; font-size: 1.12rem; }
+.decl-historique-liste { list-style: none; padding: 0; }
+.decl-historique-liste > li { display: grid; gap: 5px; padding: 12px 0; border-bottom: 1px solid var(--charte-bordure); font-size: .85rem; }
+.decl-historique-liste > li > span { color: var(--charte-douce); }
+.decl-historique-liste details summary { font-weight: 600; font-size: .8rem; }
+.decl-etapes-cnss [aria-current='step'] { color: var(--charte-encre); text-decoration: underline; text-underline-offset: 6px; }
+.decl-apercu-gains-cnss { border: 1px solid var(--charte-bordure); border-radius: 10px; overflow: hidden; }
+.decl-apercu-gains-cnss > div { display: grid; grid-template-columns: 2fr 1fr auto; gap: 12px; padding: 12px; border-bottom: 1px solid var(--charte-bordure); font-size: .85rem; }
+.decl-apercu-gains-cnss > div:last-child { border: 0; }
+@media (max-width: 720px) { .decl-apercu-gains-cnss > div { grid-template-columns: 1fr auto; } }
+.decl-periode-cnss { text-align: center; text-transform: capitalize; color: var(--charte-douce); margin: 0 0 4px; }
+.decl-modale:has(.decl-parcours-cnss), .decl-modale:has(.decl-validation-contexte) { border: 1px solid var(--charte-bordure); border-radius: 20px; box-shadow: 0 20px 60px rgb(0 0 0 / .23); }
+.decl-modale:has(.decl-parcours-cnss) .decl-modale-entete, .decl-modale:has(.decl-validation-contexte) .decl-modale-entete { border-bottom: 1px solid var(--charte-bordure); }
+.decl-salarie-cnss { box-shadow: 0 5px 14px rgb(0 0 0 / .05); }
+.decl-cartes-verification .decl-btn { border-radius: 999px; box-shadow: none; border-width: 1px; }
+.decl-cartes-identite-cnss { display: grid; grid-template-columns: 1fr 1.2fr; gap: 10px; }
+.decl-cartes-identite-cnss .decl-bulletin-cnss { margin: 0; }
+.decl-cartes-identite-cnss > div { min-height: 78px; align-content: center; background: color-mix(in srgb, var(--charte-texte) 20%, var(--charte-surface2)); border: 1px solid var(--charte-bordure); }
+.decl-mode-assiste .decl-cartes-identite-cnss { grid-template-columns: 1fr; }
+@media (max-width: 720px) { .decl-cartes-identite-cnss { grid-template-columns: 1fr; } }
+.decl-resume-cnss { margin: 16px 0; padding: 16px; border: 1px solid var(--charte-bordure); border-radius: 12px; background: var(--charte-surface2); }
+.decl-resume-cnss h3 { margin-top: 0; }
+.decl-resume-cnss p { color: var(--charte-douce); font-size: .85rem; }
+.decl-resume-cnss > div { display: grid; gap: 5px; padding: 10px 0; border-top: 1px solid var(--charte-bordure); font-size: .85rem; }

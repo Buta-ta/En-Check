@@ -1,8 +1,26 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './ChargementDeclarationSociale.css'
 
-/** Un seul état de chargement, y compris au-dessus des dialogues natifs. */
-export default function ChargementDeclarationSociale({ darkMode = false }) {
+/** Garder le dialogue visible au moins une seconde, sans limiter les opérations longues. */
+export default function ChargementDeclarationSociale({ actif, darkMode = false }) {
+  const [visible, setVisible] = useState(actif)
+  const debut = useRef(null)
+  useEffect(() => {
+    if (actif) {
+      if (debut.current === null) debut.current = Date.now()
+      setVisible(true)
+      return
+    }
+    if (debut.current === null) return
+    const attente = Math.max(0, 1000 - (Date.now() - debut.current))
+    const timer = setTimeout(() => { debut.current = null; setVisible(false) }, attente)
+    return () => clearTimeout(timer)
+  }, [actif])
+  return visible ? <DialogueChargement darkMode={darkMode} /> : null
+}
+
+/** Un seul dialogue, y compris au-dessus des autres dialogues natifs. */
+function DialogueChargement({ darkMode }) {
   const dialogue = useRef(null)
   useEffect(() => {
     const element = dialogue.current
