@@ -2646,16 +2646,14 @@ class PayrollService {
       doc.setFont('helvetica', 'bold')
       doc.setTextColor(255, 255, 255)
       doc.text(
-        isProvisional
-          ? `BULLETIN PROVISOIRE (À VÉRIFIER)  ·  ${currency}`
-          : `BULLETIN DE PAIE  ·  ${currency}`,
+        `BULLETIN DE PAIE  ·  ${currency}`,
         pageWidth / 2,
         yPos + 7,
         { align: 'center' }
       )
       yPos += 13
 
-      if (isProvisional) {
+      if (isProvisional && !provisionalWarning.includes('Les règles d’impôt du pays')) {
         doc.setFillColor(254, 243, 199)
         doc.setDrawColor(245, 158, 11)
         //  jsPDF écrit en WinAnsi : un émoji sort en bouillie. On garde la

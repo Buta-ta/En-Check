@@ -17,6 +17,14 @@
 //    répond à un contrôle, mais il n'a rien à faire sur une fiche de paie.
 // ═══════════════════════════════════════════════════════════════════════════
 
+/** Défense en profondeur : une rectification établie n'est pas encore remise.
+ * La RLS reste la frontière d'accès ; ce filtre évite aussi un remplacement
+ * accidentel de l'original ou une notification en cas de flux mal filtré.
+ */
+export function bulletinRectificatifNonRemis(ligne) {
+  return ligne?.is_rectification === true && ligne?.status === 'established'
+}
+
 /** La clé d'une période : deux mois différents ne se remplacent pas. */
 const clePeriode = (l) => `${l.period_start}|${l.period_end}`
 
@@ -29,7 +37,7 @@ export function bulletinsAVoir(lignes) {
 
   const parPeriode = new Map()
   for (const ligne of lignes) {
-    if (!ligne) continue
+    if (!ligne || bulletinRectificatifNonRemis(ligne)) continue
     const cle = clePeriode(ligne)
     const actuel = parPeriode.get(cle)
 

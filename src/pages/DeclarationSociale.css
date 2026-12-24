@@ -135,3 +135,39 @@ button.decl-lien-action { border: 0; background: transparent; color: var(--chart
 .decl-entete .decl-actions { position: sticky; top: 8px; z-index: 2; }
 .decl-generer-fixe { position: fixed; right: 24px; bottom: 20px; z-index: 20; }
 @media (max-width: 720px) { .decl-generer-fixe { right: 14px; bottom: 12px; } }
+.decl-a-venir { position: relative; padding-right: 60px; }
+.decl-annonce-fermer { position: absolute; right: 14px; top: 14px; }
+
+/* Période : même tissu que les autres cadres En-Check, en format compact. */
+.decl-cadre-periode {
+  --decl-tissu: 14px;
+  margin-bottom: 18px;
+  padding: var(--decl-tissu);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-tuile);
+  background-color: var(--charte-tissu);
+  background-image: url('/images/paie-bogolan-haut.webp'), url('/images/paie-bogolan-bas.webp'), url('/images/bogolan-vertical.webp'), url('/images/bogolan-vertical.webp');
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: left top, left bottom, left top, right top;
+  background-size: auto var(--decl-tissu), auto var(--decl-tissu), var(--decl-tissu) auto, var(--decl-tissu) auto;
+  box-shadow: var(--charte-ombre-dure);
+}
+.decl-planche-periode { padding: 14px 16px; background: var(--charte-surface); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); }
+.decl-planche-periode .decl-entete { align-items: center; margin-bottom: 12px; gap: 10px; }
+.decl-planche-periode .decl-entete .decl-actions { position: static; width: auto; }
+.decl-planche-periode .decl-sous-titre { display: flex; align-items: center; gap: 9px; margin-top: 5px; }
+.decl-drapeau { display: inline-flex; overflow: hidden; border: 1px solid var(--charte-encre); border-radius: 3px; }
+.decl-drapeau svg { display: block; }
+.decl-periode.decl-carte { padding: 12px 14px; margin: 0 3px 3px 0; }
+.decl-periode .decl-note { display: block; padding-top: 9px; border-top: 1px solid var(--charte-bordure); }
+.decl-periode .decl-note svg { vertical-align: -2px; margin: 0 5px 0 0; }
+.decl-annee { display: flex; flex-direction: column; gap: 6px; color: var(--charte-douce); font-size: .8rem; font-weight: 600; }
+.decl-annee-controles { display: flex; align-items: center; gap: 6px; }
+.decl-annee-controles .decl-annee-bouton { min-width: 38px; padding: 6px; }
+.decl-page .decl-annee-controles select { min-width: 78px; text-align: center; }
+@media (max-width: 720px) {
+  .decl-cadre-periode { --decl-tissu: 10px; }
+  .decl-planche-periode { padding: 11px; }
+  .decl-planche-periode .decl-entete { align-items: flex-start; }
+  .decl-periode .decl-champs { gap: 12px; }
+}

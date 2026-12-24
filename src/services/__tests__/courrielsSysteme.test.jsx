@@ -255,7 +255,7 @@ async function ouvrir() {
   return hote
 }
 
-const bouton = (texte) => [...hote.querySelectorAll('button')].find((item) => item.textContent.includes(texte))
+const bouton = (texte) => [...document.querySelectorAll('button')].find((item) => item.textContent.includes(texte))
 
 async function cliquer(element) {
   expect(element, 'le contrôle à cliquer doit exister').toBeTruthy()
@@ -481,8 +481,8 @@ describe('5. la lisière et le registre', () => {
 
   it('montre la santé, les quatre critères et le verdict', async () => {
     await ouvrir()
-    expect(hote.querySelector('.ms-sante')).not.toBeNull()
-    expect(hote.querySelectorAll('.ms-sante-criteres li')).toHaveLength(4)
+    expect(document.querySelector('.ms-sante')).not.toBeNull()
+    expect(document.querySelectorAll('.ms-sante-criteres li')).toHaveLength(4)
     expect(hote.textContent).toContain('Expéditeur')
     expect(hote.textContent).toContain('Brevo / SMTP')
     expect(hote.textContent).toContain('Origine du site')
@@ -493,7 +493,7 @@ describe('5. la lisière et le registre', () => {
 
   it('aligne sept compteurs sur un seul trait', async () => {
     await ouvrir()
-    const cellules = hote.querySelectorAll('.ms-registre-cellule')
+    const cellules = document.querySelectorAll('.ms-registre-cellule')
     expect(cellules).toHaveLength(7)
     expect(cellules[0].textContent).toContain('3')
     expect(cellules[0].textContent).toContain('tentatives')
@@ -514,7 +514,7 @@ describe('5. la lisière et le registre', () => {
 describe('6. le journal', () => {
   it('affiche statut, sujet, date, entreprise, source et compteurs', async () => {
     await ouvrir()
-    const cartes = hote.querySelectorAll('.ms-courriel')
+    const cartes = document.querySelectorAll('.ms-courriel')
     expect(cartes).toHaveLength(3)
     expect(cartes[0].textContent).toContain('Échec')
     expect(cartes[0].textContent).toContain('Test d’envoi En-Check')
@@ -532,43 +532,43 @@ describe('6. le journal', () => {
   it('filtre sans rappeler le serveur', async () => {
     await ouvrir()
     const avant = faux.journal.length
-    const [statut] = hote.querySelectorAll('.ms-courriels-barre select')
+    const [statut] = document.querySelectorAll('.ms-courriels-barre select')
     await ecrire(statut, 'partial')
-    expect(hote.querySelectorAll('.ms-courriel')).toHaveLength(1)
+    expect(document.querySelectorAll('.ms-courriel')).toHaveLength(1)
     expect(hote.textContent).toContain('Récapitulatif de paie')
     expect(faux.journal.length).toBe(avant)
     await ecrire(statut, 'all')
-    const [, source] = hote.querySelectorAll('.ms-courriels-barre select')
+    const [, source] = document.querySelectorAll('.ms-courriels-barre select')
     await ecrire(source, 'base')
-    expect(hote.querySelectorAll('.ms-courriel')).toHaveLength(1)
+    expect(document.querySelectorAll('.ms-courriel')).toHaveLength(1)
     await ecrire(source, 'all')
   })
 
   it('cherche dans les sujets et les erreurs', async () => {
     await ouvrir()
-    const recherche = hote.querySelector('.ms-courriels-recherche input')
+    const recherche = document.querySelector('.ms-courriels-recherche input')
     await ecrire(recherche, 'pauses')
-    expect(hote.querySelectorAll('.ms-courriel')).toHaveLength(1)
+    expect(document.querySelectorAll('.ms-courriel')).toHaveLength(1)
     await ecrire(recherche, 'IP non reconnue')
-    expect(hote.querySelectorAll('.ms-courriel')).toHaveLength(1)
+    expect(document.querySelectorAll('.ms-courriel')).toHaveLength(1)
     await ecrire(recherche, 'zzz')
-    expect(hote.querySelector('.ms-vide')).not.toBeNull()
+    expect(document.querySelector('.ms-vide')).not.toBeNull()
     await ecrire(recherche, '')
   })
 
   it('ouvre les archivés puis revient aux actives', async () => {
     await ouvrir()
     await cliquer(bouton('Voir les archivés'))
-    expect(hote.querySelectorAll('.ms-courriel')).toHaveLength(1)
+    expect(document.querySelectorAll('.ms-courriel')).toHaveLength(1)
     expect(hote.textContent).toContain('Ancien test de routage')
     await cliquer(bouton('Voir les actives'))
-    expect(hote.querySelectorAll('.ms-courriel')).toHaveLength(3)
+    expect(document.querySelectorAll('.ms-courriel')).toHaveLength(3)
   })
 
   it('déplie le détail par adresse et la trace technique', async () => {
     await ouvrir()
-    await cliquer([...hote.querySelectorAll('.ms-courriel')][0].querySelector('.ms-courriel-gestes button'))
-    const detail = hote.querySelector('.ms-courriel-detail')
+    await cliquer([...document.querySelectorAll('.ms-courriel')][0].querySelector('.ms-courriel-gestes button'))
+    const detail = document.querySelector('.ms-courriel-detail')
     expect(detail).not.toBeNull()
     expect(detail.textContent).toContain('butacode08@gmail.com')
     expect(detail.textContent).toContain('401 unauthorized')
@@ -591,7 +591,7 @@ describe('6. le journal', () => {
       },
     }]
     await ouvrir()
-    await cliquer(hote.querySelector('.ms-courriel-gestes button'))
+    await cliquer(document.querySelector('.ms-courriel-gestes button'))
     expect(hote.textContent).toContain('Contrôle du routage')
     expect(hote.textContent).toContain('Rosine Adjovi')
     expect(hote.textContent).toContain('sans compte')
@@ -600,7 +600,7 @@ describe('6. le journal', () => {
   it('exporte la vue filtrée en CSV', async () => {
     await ouvrir()
     const cree = URL.createObjectURL
-    await cliquer(hote.querySelector('.ms-courriels-barre .ms-icon-bouton'))
+    await cliquer(document.querySelector('.ms-courriels-barre .ms-icon-bouton'))
     expect(cree).toHaveBeenCalledTimes(1)
     expect(hote.textContent).toContain('3 ligne(s) exportée(s) en CSV')
   })
@@ -612,10 +612,10 @@ describe('6. le journal', () => {
       sujet: `Tentative ${index}`,
     }))
     await ouvrir()
-    expect(hote.querySelector('.ms-courriels-plus')).not.toBeNull()
+    expect(document.querySelector('.ms-courriels-plus')).not.toBeNull()
     faux.tables.encheck_email_logs = [...faux.tables.encheck_email_logs, { ...accepte, id: 'vieux-1', sujet: 'Très ancienne tentative' }]
     faux.journal.length = 0
-    await cliquer(hote.querySelector('.ms-courriels-plus'))
+    await cliquer(document.querySelector('.ms-courriels-plus'))
     expect(faux.journal.some((entree) => entree.debut === 250)).toBe(true)
   })
 })
@@ -623,8 +623,8 @@ describe('6. le journal', () => {
 describe('7. relancer, corriger, archiver', () => {
   it('demande confirmation avant de relancer, puis relance', async () => {
     await ouvrir()
-    await cliquer([...hote.querySelectorAll('.ms-courriel')][0].querySelectorAll('.ms-courriel-gestes button')[1])
-    const confirmation = hote.querySelector('.ms-courriel-confirme')
+    await cliquer([...document.querySelectorAll('.ms-courriel')][0].querySelectorAll('.ms-courriel-gestes button')[1])
+    const confirmation = document.querySelector('.ms-courriel-confirme')
     expect(confirmation.textContent).toContain('Relancer vers 1 adresse(s)')
     expect(confirmation.textContent).toContain('nouvelle ligne datée')
     await cliquer([...confirmation.querySelectorAll('button')].find((item) => item.textContent.trim() === 'Relancer'))
@@ -638,16 +638,16 @@ describe('7. relancer, corriger, archiver', () => {
   it('dit l’échec d’une relance au lieu de faire semblant', async () => {
     await ouvrir()
     faux.fonction.reponses.push({ data: null, error: { message: 'Fonction indisponible' } })
-    await cliquer([...hote.querySelectorAll('.ms-courriel')][0].querySelectorAll('.ms-courriel-gestes button')[1])
-    await cliquer(hote.querySelector('.ms-courriel-confirme .ms-bouton'))
+    await cliquer([...document.querySelectorAll('.ms-courriel')][0].querySelectorAll('.ms-courriel-gestes button')[1])
+    await cliquer(document.querySelector('.ms-courriel-confirme .ms-bouton'))
     expect(hote.textContent).toContain('Fonction indisponible')
   })
 
   it('ouvre le composeur déjà rempli pour corriger un partiel', async () => {
     await ouvrir()
-    const carte = [...hote.querySelectorAll('.ms-courriel')][2]
+    const carte = [...document.querySelectorAll('.ms-courriel')][2]
     await cliquer([...carte.querySelectorAll('.ms-courriel-gestes button')].find((item) => item.textContent.includes('Corriger')))
-    const fenetre = hote.querySelector('.fm-fenetre[data-taille="large"]')
+    const fenetre = document.querySelector('.fm-fenetre[data-taille="large"]')
     expect(fenetre).not.toBeNull()
     expect(fenetre.textContent).toContain('Corriger et relancer l’e-mail')
     expect(fenetre.querySelector('textarea').value).toBe('c@x.bj')
@@ -655,10 +655,10 @@ describe('7. relancer, corriger, archiver', () => {
 
   it('archive après confirmation, puis restaure', async () => {
     await ouvrir()
-    const carte = [...hote.querySelectorAll('.ms-courriel')][1]
+    const carte = [...document.querySelectorAll('.ms-courriel')][1]
     await cliquer([...carte.querySelectorAll('.ms-courriel-gestes button')].find((item) => item.textContent.includes('Archiver')))
-    expect(hote.querySelector('.ms-courriel-confirme').textContent).toContain('restera conservée')
-    await cliquer(hote.querySelector('.ms-courriel-confirme .ms-bouton'))
+    expect(document.querySelector('.ms-courriel-confirme').textContent).toContain('restera conservée')
+    await cliquer(document.querySelector('.ms-courriel-confirme .ms-bouton'))
     expect(faux.mises[0]).toHaveProperty('archived_at')
     expect(hote.textContent).toContain('Entrée archivée')
   })
@@ -681,21 +681,21 @@ describe('8. le composeur', () => {
   it('exige l’aperçu puis le mot ENVOYER', async () => {
     await ouvrir()
     await cliquer(bouton('Tester / envoyer'))
-    expect(hote.querySelector('.fm-fenetre[data-taille="large"]')).not.toBeNull()
+    expect(document.querySelector('.fm-fenetre[data-taille="large"]')).not.toBeNull()
     const envoyer = bouton('Envoyer réellement')
     expect(envoyer.disabled).toBe(true)
 
     await cliquer(bouton('Voir les destinataires'))
-    expect(hote.querySelector('.ms-puces').textContent).toContain('butacode08@gmail.com')
+    expect(document.querySelector('.ms-puces').textContent).toContain('butacode08@gmail.com')
     expect(bouton('Envoyer réellement').disabled).toBe(false)
 
     await cliquer(bouton('Envoyer réellement'))
-    const confirmation = hote.querySelector('.ms-confirmation-envoi')
+    const confirmation = document.querySelector('.ms-confirmation-envoi')
     expect(confirmation.textContent).toContain('1 destinataire(s) réels')
     const confirmer = [...confirmation.querySelectorAll('button')].find((item) => item.textContent.includes('Confirmer l’envoi'))
     expect(confirmer.disabled).toBe(true)
     await ecrire(confirmation.querySelector('input'), 'ENVOYER')
-    expect([...hote.querySelectorAll('.ms-confirmation-envoi button')]
+    expect([...document.querySelectorAll('.ms-confirmation-envoi button')]
       .find((item) => item.textContent.includes('Confirmer l’envoi')).disabled).toBe(false)
   })
 
@@ -707,15 +707,15 @@ describe('8. le composeur', () => {
     await cliquer(bouton('Tester / envoyer'))
     await cliquer(bouton('Voir les destinataires'))
     await cliquer(bouton('Envoyer réellement'))
-    await ecrire(hote.querySelector('.ms-confirmation-envoi input'), 'ENVOYER')
-    await cliquer([...hote.querySelectorAll('.ms-confirmation-envoi button')]
+    await ecrire(document.querySelector('.ms-confirmation-envoi input'), 'ENVOYER')
+    await cliquer([...document.querySelectorAll('.ms-confirmation-envoi button')]
       .find((item) => item.textContent.includes('Confirmer l’envoi')))
 
     const envoi = faux.fonction.appels.find((appel) => appel.options.body && !appel.options.body.preview_only && !appel.options.body.retry_of)
     expect(envoi.options.body.sujet).toBe('Test d’envoi En-Check')
     expect(envoi.options.body.destinataires).toEqual(['butacode08@gmail.com'])
     expect(hote.textContent).toContain('Brevo a accepté l’envoi à 1 destinataire(s)')
-    expect(hote.querySelector('.fm-fenetre')).toBeNull()
+    expect(document.querySelector('.fm-fenetre')).toBeNull()
   })
 
   it('dit l’échec d’un envoi, sans fermer le brouillon', async () => {
@@ -723,12 +723,12 @@ describe('8. le composeur', () => {
     await cliquer(bouton('Tester / envoyer'))
     await cliquer(bouton('Voir les destinataires'))
     await cliquer(bouton('Envoyer réellement'))
-    await ecrire(hote.querySelector('.ms-confirmation-envoi input'), 'ENVOYER')
+    await ecrire(document.querySelector('.ms-confirmation-envoi input'), 'ENVOYER')
     faux.fonction.reponses.push({ data: null, error: { message: '401 non autorisé' } })
-    await cliquer([...hote.querySelectorAll('.ms-confirmation-envoi button')]
+    await cliquer([...document.querySelectorAll('.ms-confirmation-envoi button')]
       .find((item) => item.textContent.includes('Confirmer l’envoi')))
     expect(hote.textContent).toContain('401 non autorisé')
-    expect(hote.querySelector('.fm-fenetre')).not.toBeNull()
+    expect(document.querySelector('.fm-fenetre')).not.toBeNull()
   })
 
   it('bloque l’envoi quand la fonction n’est pas prête', async () => {
@@ -741,18 +741,18 @@ describe('8. le composeur', () => {
   it('ajoute et retire des lignes de message', async () => {
     await ouvrir()
     await cliquer(bouton('Tester / envoyer'))
-    expect(hote.querySelectorAll('.ms-ligne')).toHaveLength(1)
+    expect(document.querySelectorAll('.ms-ligne')).toHaveLength(1)
     await cliquer(bouton('Ajouter une ligne'))
-    expect(hote.querySelectorAll('.ms-ligne')).toHaveLength(2)
-    await cliquer(hote.querySelector('.ms-ligne-retirer'))
-    expect(hote.querySelectorAll('.ms-ligne')).toHaveLength(1)
+    expect(document.querySelectorAll('.ms-ligne')).toHaveLength(2)
+    await cliquer(document.querySelector('.ms-ligne-retirer'))
+    expect(document.querySelectorAll('.ms-ligne')).toHaveLength(1)
   })
 
   it('ferme la fenêtre sans envoyer', async () => {
     await ouvrir()
     await cliquer(bouton('Tester / envoyer'))
-    await cliquer(hote.querySelector('.fm-fermer'))
-    expect(hote.querySelector('.fm-fenetre')).toBeNull()
+    await cliquer(document.querySelector('.fm-fermer'))
+    expect(document.querySelector('.fm-fenetre')).toBeNull()
     expect(document.body.style.overflow).toBe('')
   })
 })

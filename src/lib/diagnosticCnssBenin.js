@@ -15,8 +15,10 @@ export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bul
   const anomalies = []
   const lignes = []
   const anomaliesParSalarie = {}
+  const origineAnomalies = {}
   let salarieCourant = null
   const signaler = (nom, message) => {
+    if (salarieCourant) origineAnomalies[anomalies.length] = { employeeId: salarieCourant, message }
     anomalies.push(`${nom} : ${message}`)
     if (salarieCourant) (anomaliesParSalarie[salarieCourant] ||= []).push(message)
   }
@@ -147,5 +149,5 @@ export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bul
     lignes.push({ employeeId: s.id, nom, type: type || null, profilHistoriqueVerifie, sourceProfil: profil.etat === 'confirme' ? profil.source : profilHistoriqueVerifie ? 'Profil historique vérifié dans le bulletin' : null, bulletinId: b.id, quantiteConfirmee, ventilation: ventilation.ok ? ventilation.ventilation : null })
   }
   anomalies.push('Exhaustivité des salariés et des bulletins non démontrée par une lecture navigateur ; vérifier les brouillons avant toute utilisation.')
-  return { lignes, anomalies, anomaliesParSalarie, complet: false }
+  return { lignes, anomalies, anomaliesParSalarie, origineAnomalies, complet: false }
 }

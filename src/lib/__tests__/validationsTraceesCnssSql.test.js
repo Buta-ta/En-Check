@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const migration = readFileSync('supabase/migrations/20261222114153_cnss_validations_tracees.sql', 'utf8')
+const delegation = readFileSync('supabase/migrations/20261223130000_cnss_validations_admin.sql', 'utf8')
 const ent = '10000000-0000-0000-0000-000000000001'
 const ent2 = '10000000-0000-0000-0000-000000000002'
 const emp = '20000000-0000-0000-0000-000000000001'
@@ -91,6 +92,35 @@ describe('validations CNSS tracées : SQL isolé', () => {
       expect((await db.query('select * from cnss_validations_tracees')).rows).toHaveLength(0)
       await db.exec("select set_config('test.super','yes',false), set_config('test.droit','no',false)")
       await expect(valider(db)).rejects.toThrow(/Accès refusé/)
+    } finally { await db.close() }
+  })
+  it('autorise admin et super-admin actifs dans leur entreprise avec MFA, et refuse les autres', async () => {
+    const db = await base()
+    try {
+      await db.exec(`
+        create table public.admins(id uuid primary key, role text, is_active boolean);
+        insert into public.admins values ('${acteur}', 'admin', true);
+        create function public.encheck_admin_channel_allowed() returns boolean language sql stable as $$ select coalesce(current_setting('test.canal',true),'yes') = 'yes' $$;
+        create function public.encheck_custom_role_id() returns uuid language sql stable as $$ select nullif(current_setting('test.role_custom',true),'')::uuid $$;
+      `)
+      await db.exec(delegation)
+      await db.exec('set role authenticated')
+      await valider(db)
+      expect((await db.query('select * from cnss_validations_tracees')).rows).toHaveLength(1)
+      await expect(valider(db, { entreprise: ent2 })).rejects.toThrow(/Accès refusé/)
+      await db.exec("select set_config('test.mfa','no',false)")
+      await expect(valider(db)).rejects.toThrow(/Accès refusé/)
+      expect((await db.query('select * from cnss_validations_tracees')).rows).toHaveLength(0)
+      await db.exec("select set_config('test.mfa','yes',false), set_config('test.canal','no',false)")
+      await expect(valider(db)).rejects.toThrow(/Accès refusé/)
+      await db.exec("select set_config('test.canal','yes',false), set_config('test.role_custom','50000000-0000-0000-0000-000000000001',false)")
+      await expect(valider(db)).rejects.toThrow(/Accès refusé/)
+      await db.exec("select set_config('test.role_custom','',false); reset role; update admins set is_active=false")
+      await db.exec('set role authenticated')
+      await expect(valider(db)).rejects.toThrow(/Accès refusé/)
+      await db.exec("reset role; update admins set is_active=true, role='super_admin'; set role authenticated")
+      await valider(db)
+      expect((await db.query('select * from cnss_validations_tracees')).rows).toHaveLength(2)
     } finally { await db.close() }
   })
   it('refuse une correction non remise ou un original incohérent', async () => {

@@ -6,7 +6,7 @@ import { montantsEgauxCnss, sommeDecimaleCnss } from '../lib/decimalCnss'
 // Cette saisie enregistre une décision humaine sans modifier les bulletins et
 // ne débloque pas l'export : les validations doivent encore être raccordées à
 // une sélection et une photographie serveur vérifiées.
-export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bulletins, onHistoriqueChange }) {
+export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bulletins, onHistoriqueChange, selection = null }) {
   const [bulletinId, setBulletinId] = useState('')
   const [nature, setNature] = useState('rectification')
   const [valeur, setValeur] = useState('')
@@ -24,7 +24,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
   const noms = useMemo(() => new Map(salaries.map(s => [s.id, [s.first_name, s.last_name].filter(Boolean).join(' ') || s.id])), [salaries])
   const candidats = useMemo(() => bulletins.filter(b => b.enterprise_id === entrepriseId && b.is_deleted === false &&
     b.status === 'sent' && b.sent_at && b.period_start >= debut && b.period_end <= fin && noms.has(b.employee_id) &&
-    (nature !== 'rectification' || b.is_rectification === true)), [bulletins, debut, fin, entrepriseId, nature, noms])
+    (!selection || b.employee_id === selection.employeeId) && (nature !== 'rectification' || b.is_rectification === true)), [bulletins, debut, fin, entrepriseId, nature, noms, selection])
   const choisi = candidats.find(b => b.id === bulletinId)
   const natureQuantite = ['jours', 'heures'].includes(nature)
   const valeurBulletin = nature === 'jours' ? choisi?.worked_days : choisi?.worked_hours
@@ -37,6 +37,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
   const signatureRegularisation = regularisation ? JSON.stringify([choisi.id, nature, valeur, valeurBulletin, source]) : null
   const regularisationValide = !regularisation || regularisationConfirmee === signatureRegularisation
   const bulletinsParId = useMemo(() => new Map(bulletins.map(b => [b.id, b])), [bulletins])
+  const historiqueAffiche = historique && (selection ? historique.filter(v => v.employee_id === selection.employeeId) : historique)
 
   useEffect(() => {
     let annule = false
@@ -48,6 +49,20 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       .catch(() => { if (!annule) { setHistorique(null); onHistoriqueChange?.({ entrepriseId, debut, fin, lignes: null }) } })
     return () => { annule = true }
   }, [entrepriseId, debut, fin, revision, onHistoriqueChange])
+
+  useEffect(() => {
+    if (!selection) return
+    const { employeeId, nature: natureDemandee } = selection
+    const eligibles = bulletins.filter(b => b.employee_id === employeeId && b.enterprise_id === entrepriseId && b.is_deleted === false &&
+      b.status === 'sent' && b.sent_at && b.period_start >= debut && b.period_end <= fin &&
+      (natureDemandee !== 'rectification' || b.is_rectification === true))
+    setNature(natureDemandee)
+    setBulletinId(eligibles.length === 1 ? eligibles[0].id : '')
+    setConfirme(false)
+    setRegularisationConfirmee(null)
+    setClasses((Array.isArray(eligibles.length === 1 ? eligibles[0].details?.earnings : null) ? eligibles[0].details.earnings : []).map(g => ({ rubrique: g?.cnss_rubrique || '', periodes: Array.isArray(g?.cnss_periodes_rappel) ? g.cnss_periodes_rappel.map(p => ({ debut: p?.debut || '', fin: p?.fin || '' })) : [] })))
+    setMessage(eligibles.length === 0 ? 'Aucun bulletin remis compatible pour ce salarié : vérifiez la paie et la période.' : eligibles.length > 1 ? 'Plusieurs bulletins sont possibles : choisissez explicitement le bulletin concerné.' : '')
+  }, [selection, bulletins, entrepriseId, debut, fin])
 
   async function enregistrer(event) {
     event.preventDefault()
@@ -99,7 +114,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
 
   return <section id="decl-validations" className="decl-carte" aria-label="Validations CNSS tracées">
     <h2>Validations CNSS tracées</h2>
-    <p className="decl-note">Réservé au super-administrateur. Une validation conserve son auteur, sa date et sa source ; elle ne modifie pas le bulletin et ne constitue pas une déclaration certifiée.</p>
+    <p className="decl-note">Accessible aux administrateurs autorisés de l’entreprise. Une validation conserve son auteur, sa date et sa source ; elle ne modifie pas le bulletin et ne constitue pas une déclaration certifiée.</p>
     <form onSubmit={enregistrer}>
       <div className="decl-champs">
         <label>Élément à vérifier
@@ -171,8 +186,8 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       {message && <p role="status">{message}</p>}
     </form>
     <h3>Historique des validations</h3>
-    {historique === null ? <p>Historique indisponible ou non chargé. <button type="button" onClick={() => setRevision(r => r + 1)} disabled={envoi}>Relire l’historique</button></p> : historique.length === 0 ? <p>Aucune validation enregistrée pour cette période.</p> :
-      <ul>{historique.map(v => {
+    {historique === null ? <p>Historique indisponible ou non chargé. <button type="button" onClick={() => setRevision(r => r + 1)} disabled={envoi}>Relire l’historique</button></p> : historiqueAffiche.length === 0 ? <p>Aucune validation enregistrée pour cette période.</p> :
+      <ul>{historiqueAffiche.map(v => {
         const b = bulletinsParId.get(v.bulletin_id)
         return <li key={v.id}>{b ? `${noms.get(b.employee_id) || b.employee_id} — ${b.slip_number || b.id}` : `Bulletin ${v.bulletin_id}`} — {v.nature} — {v.nature === 'gains' ? 'classement des gains' : (v.valeur_texte ?? v.valeur ?? 'bulletin choisi')}{v.confirmation_employeur ? ' — confirmé par l’employeur' : ''} — {v.source} — auteur {v.auteur_id} — {v.cree_le}
           {v.nature === 'gains' && Array.isArray(v.valeur_gains) && <ul>{v.valeur_gains.map((c, i) => <li key={i}>{v.bulletin_gains?.[i]?.label || v.bulletin_gains?.[i]?.code || `Gain ${i + 1}`} — {v.bulletin_gains?.[i]?.amount ?? 'montant absent'} — {c.rubrique}{c.rubrique === 'rappel' && Array.isArray(c.periodes) ? ` — ${c.periodes.map(p => `${p.debut} au ${p.fin}`).join(', ')}` : ''}</li>)}</ul>}

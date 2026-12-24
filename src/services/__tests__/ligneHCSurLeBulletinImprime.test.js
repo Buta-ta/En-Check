@@ -102,3 +102,24 @@ describe('2. Un bulletin SANS heures complémentaires n’en imprime pas', () =>
     expect(ecrits.join(' | ')).not.toContain('Heures complémentaires')
   })
 })
+
+describe('Message fiscal sur le document', () => {
+  it('retire la formulation générique et le titre provisoire du PDF', async () => {
+    ecrits.length = 0
+    await PayrollService.generatePayrollSlipPDF(
+      { ...BULLETIN, impot_a_verifier: true, avertissement: '⚠️ Les règles d’impôt du pays « Bénin » n’ont pas été vérifiées avec un bulletin réel.' },
+      REGLAGES, 'Usine Sokale', '2026-03-01', '2026-03-31', { country_code: 'BJ', currency: 'XOF' },
+    )
+    expect(ecrits.join(' | ')).toContain('BULLETIN DE PAIE')
+    expect(ecrits.join(' | ')).not.toContain('BULLETIN PROVISOIRE')
+    expect(ecrits.join(' | ')).not.toContain('bulletin réel')
+  })
+  it('conserve les autres avertissements spécifiques', async () => {
+    ecrits.length = 0
+    await PayrollService.generatePayrollSlipPDF(
+      { ...BULLETIN, impot_a_verifier: true, avertissement: 'Calcul fiscal incomplet : profil à vérifier.' },
+      REGLAGES, 'Usine Sokale', '2026-03-01', '2026-03-31', { country_code: 'BJ', currency: 'XOF' },
+    )
+    expect(ecrits.join(' | ')).toContain('Calcul fiscal incomplet')
+  })
+})

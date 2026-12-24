@@ -35,7 +35,7 @@ describe('Lecture de la page Pointages — heures sup, flux 24h, pauses', () => 
     expect(pointagesSrc).toContain("import { horairePointagesExceptionDatee }")
     expect(pointagesSrc).toContain('employeeSchedule: planningDate')
     expect(pointagesSrc).toContain('appliquerExceptionHoraireAuPlanning(employeeSchedule, exceptionJour, selectedDate)')
-    expect(pointagesSrc).toContain('overtimeData = FeatureService.calculateOvertimeForEmployeeDay({')
+    expect(pointagesSrc).toMatch(/overtimeData\s*=\s*[\s\S]*?:\s*FeatureService\.calculateOvertimeForEmployeeDay\(\{[\s\S]*?employeeSchedule:\s*planningDate/)
     expect(pointagesSrc).toContain('horairePointagesExceptionDatee(exceptionJour, {')
     const exceptionVisible = pointagesSrc.indexOf("else if (exceptionJour?.statut === 'present')")
     const recurrentVisible = pointagesSrc.indexOf('else if (planningPersoValide)', exceptionVisible)

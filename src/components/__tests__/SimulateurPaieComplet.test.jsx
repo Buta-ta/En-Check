@@ -220,6 +220,8 @@ describe('3. Le taux de risques — saisi, jamais deviné', () => {
     await changer('sim-taux', 2.5)
     await changer('sim-piece', 'NOTIF-123')
     await act(async () => { bouton('Enregistrer').click() })
+    expect(mock.enregistrerTauxRisques).not.toHaveBeenCalled()
+    await act(async () => { bouton('Confirmer l’enregistrement').click() })
     expect(mock.enregistrerTauxRisques).toHaveBeenCalledWith('ent-1', 2.5, { piece: 'NOTIF-123' })
   })
 })
@@ -234,12 +236,15 @@ describe('4. Rien ne s’écrit sans le geste « Appliquer »', () => {
   it('« Appliquer » enregistre les choix', async () => {
     await monter()
     await act(async () => { bouton('Appliquer ces règles').click() })
+    expect(mock.appliquerChoix).not.toHaveBeenCalled()
+    await act(async () => { bouton('Confirmer l’application').click() })
     expect(mock.appliquerChoix).toHaveBeenCalledTimes(1)
   })
 
   it('le message dit qu’aucun bulletin remis n’est recalculé', async () => {
     await monter()
     await act(async () => { bouton('Appliquer ces règles').click() })
+    await act(async () => { bouton('Confirmer l’application').click() })
     expect(texte()).toContain('Aucun bulletin déjà remis')
   })
 })
@@ -276,5 +281,38 @@ describe('6. Le VPS n’est jamais retenu sur le salaire', () => {
     const extraire = (t) => t.slice(t.indexOf('Net à payer'), t.indexOf('Côté employeur'))
     expect(extraire(apres)).toBe(extraire(avant))
     expect(apres).not.toBe(avant) // le coût, lui, a bien changé
+  })
+})
+
+
+describe('Simulation des éléments et confirmation', () => {
+  it('ajoute un gain au brut, déduit une retenue du net sans écriture', async () => {
+    await monter()
+    await act(async () => { bouton('+ Ajouter un élément').click() })
+    const setValue = async (el, value) => { await act(async () => {
+      const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    }) }
+    await setValue(host.querySelector('[aria-label="Montant élément 1"]'), '50000')
+    expect(texte()).toContain('300 000 F')
+    await act(async () => { bouton('+ Ajouter un élément').click() })
+    await setValue(host.querySelector('[aria-label="Type élément 2"]'), 'retenue')
+    await setValue(host.querySelector('[aria-label="Montant élément 2"]'), '5000')
+    expect(texte()).toContain('Retenues sur net')
+    expect(mock.appliquerChoix).not.toHaveBeenCalled()
+    expect(mock.enregistrerTauxRisques).not.toHaveBeenCalled()
+  })
+  it('permet de corriger un salaire nul', async () => {
+    await monter()
+    await changer('sim-brut', 0)
+    expect(champ('sim-brut')).not.toBeNull()
+    expect(bouton('Appliquer ces règles').disabled).toBe(true)
+    await changer('sim-brut', 250000)
+    expect(bouton('Appliquer ces règles').disabled).toBe(false)
+  })
+  it('exige une référence avant de proposer l’enregistrement du taux', async () => {
+    await monter()
+    expect(bouton('Enregistrer').disabled).toBe(true)
   })
 })

@@ -1,0 +1,17 @@
+.ph-historique { margin-bottom: 18px; padding: 16px; color: var(--charte-encre); background: var(--charte-surface); border: 2px solid var(--charte-encre); border-radius: var(--charte-rayon-tuile); }
+.ph-historique header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.ph-historique h2, .ph-historique h3 { margin: 0; font-size: 1rem; }
+.ph-historique p { margin: 6px 0 12px; font-size: .85rem; }
+.ph-historique button { color: var(--charte-encre); background: var(--charte-surface2); border: 1px solid var(--charte-encre); border-radius: var(--charte-rayon-champ); padding: 9px 12px; font: inherit; cursor: pointer; }
+.ph-liste { display: flex; flex-wrap: wrap; gap: 8px; }
+.ph-liste button { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.ph-liste button[aria-pressed='true'] { outline: 2px solid var(--charte-aplat); }
+.ph-liste button span { font-size: .8rem; }
+.ph-detail { margin-top: 14px; padding: 14px; border: 1px solid var(--charte-bordure); border-radius: var(--charte-rayon-champ); }
+.ph-detail dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
+.ph-detail dt { font-size: .8rem; }
+.ph-detail dd { margin: 3px 0 0; font-weight: 700; }
+.ph-bulletin { margin-top: 16px; }
+.ph-etat { display: inline-flex; margin-left: 8px; padding: 3px 8px; font-size: .72rem; border: 1px solid var(--charte-bordure); border-radius: var(--charte-rayon-pilule); }
+.ph-details-fiscaux { margin-top: 12px; }
+.ph-details-fiscaux h4 { margin: 0 0 10px; }

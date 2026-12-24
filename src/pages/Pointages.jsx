@@ -16,9 +16,11 @@ import { useState, useEffect, useMemo, useReducer, useCallback, useRef } from 'r
 import { supabase } from '../lib/supabase'
 import CurrencyService from '../services/currencyService'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { estSessionOuverteARegulariser } from '../utils/staleOpenAttendance'
+import { fusionnerEntreprisesNavigationAdmin } from '../services/navigationAdminModules'
 import PageHeader from '../components/PageHeader'
 import {
   Footprints, Calendar, Building2, Download, Users, Clock,
@@ -739,14 +741,11 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     })
   }, [protectionsPlanningPaie, dateDebutProtections, selectedDate, dateFinProtections])
   const selectedEntrepriseId = searchParams.get('entreprise') || 'all'
-  const entreprisesSidebar = useMemo(() => {
-    const candidates = [
-      ...state.entreprises,
-      ...(Array.isArray(admin?.entreprises) ? admin.entreprises : []),
-      ...(admin?.selectedEnterprise ? [admin.selectedEnterprise] : []),
-    ].filter(entreprise => entreprise?.id)
-    return [...new Map(candidates.map(entreprise => [entreprise.id, entreprise])).values()]
-  }, [admin?.entreprises, admin?.selectedEnterprise, state.entreprises])
+  const entreprisesSidebar = useMemo(() => fusionnerEntreprisesNavigationAdmin(
+    admin?.entreprises,
+    admin?.selectedEnterprise,
+    state.entreprises,
+  ), [admin?.entreprises, admin?.selectedEnterprise, state.entreprises])
   const entrepriseModulesId = admin?.role === 'super_admin'
     ? selectedEntrepriseId
     : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
@@ -2159,6 +2158,20 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
 
   // Les erreurs appartiennent elles aussi à une identité, entreprise et date.
   const erreurAffichee = semaineVersionneeInterne && state.cleErreurTransition !== cleLectureTransition ? null : state.error
+  const sidebarPointages = admin ? (
+    <SidebarUnique
+      admin={admin}
+      sections={sectionsNavigationPointages}
+      nomAdmin={admin.name || admin.email || 'Administrateur'}
+      initialeAdmin={(admin.name || admin.email || 'A').charAt(0).toUpperCase()}
+      darkMode={darkMode}
+      surTheme={toggleTheme}
+      surDeconnexion={deconnecterDepuisSidebar}
+      entreprises={entreprisesSidebar}
+      entrepriseActive={entrepriseActivePointages}
+      surEntreprise={selectionnerEntrepriseSidebar}
+    />
+  ) : null
   // First-visit illustration only; real requests and errors never wait for the artwork.
   if (!erreurAffichee && semaineVersionneeInterne && (state.loading || state.cleLectureTransition !== cleLectureTransition)) {
     return <PointagesLoadingScreen darkMode={darkMode} dataReady={false} onIntroDone={minLoadingDone ? undefined : finishLoadingIntro} onSkip={minLoadingDone ? undefined : finishLoadingIntro} />
@@ -2174,7 +2187,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   // État d'erreur
   if (erreurAffichee) {
     return (
-      <div className="pointages-afrotech-shell" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
+      <CoqueAdmin sidebar={sidebarPointages}>
+        <div className="pointages-afrotech-shell" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
         <main style={styles.main}>
           <div style={styles.errorContainer}>
             <div style={styles.errorIcon}><AlertTriangle size={48} color="#EF4444" /></div>
@@ -2187,7 +2201,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           </div>
         </main>
         <PageCulturalBand pathname="/pointages" placement="bottom"/>
-      </div>
+        </div>
+      </CoqueAdmin>
     )
   }
 
@@ -2202,19 +2217,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     <>
       <style>{componentCSS}</style>
 
-      <div className="pointages-afrotech-shell empv2-layout" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
-        <SidebarUnique
-          admin={admin}
-          sections={sectionsNavigationPointages}
-          nomAdmin={admin?.name || admin?.email || 'Administrateur'}
-          initialeAdmin={(admin?.name || admin?.email || 'A').charAt(0).toUpperCase()}
-          darkMode={darkMode}
-          surTheme={toggleTheme}
-          surDeconnexion={deconnecterDepuisSidebar}
-          entreprises={entreprisesSidebar}
-          entrepriseActive={entrepriseActivePointages}
-          surEntreprise={selectionnerEntrepriseSidebar}
-        />
+      <CoqueAdmin sidebar={sidebarPointages}>
+        <div className="pointages-afrotech-shell" data-theme={darkMode ? 'dark' : 'light'} style={styles.container}>
         {/* Offline banner */}
         {!state.isOnline && (
           <div style={styles.offlineBanner} role="alert">
@@ -2599,7 +2603,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             />
           )
         })()}
-      </div>
+        </div>
+      </CoqueAdmin>
     </>
   )
 }
