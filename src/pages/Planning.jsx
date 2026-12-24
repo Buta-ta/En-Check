@@ -56,6 +56,7 @@ import {
 } from "../services/ecritureHorairesEmploye";
 import FeatureService from "../services/featureService";
 import { evaluerReposPlanning } from "../services/reposPlanning";
+import { chargerPublicationsPlanningAdmin } from "../services/planningPublicationSemaine";
 import { reglesPays, reglePays, preuveDuDomaine, DOMAINE_HS, DOMAINE_TEMPS } from "../lib/conformiteTempsTravail"
 import { sourceFondeRegle } from "../lib/socleJuridique"
 import ModaleAlertePlanning from "../components/ModaleAlertePlanning"
@@ -454,6 +455,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const entrepriseVoyant = admin?.role === 'super_admin' ? admin?.selectedEnterprise?.id : (admin?.selectedEnterprise?.id || admin?.enterprise_id);
   const voyantPlanning = useVoyantCloche(admin, entrepriseVoyant, 'planning');
   const [alerteDureePlanningOuverte, setAlerteDureePlanningOuverte] = useState(null);
+  const [publicationsReposPlanning, setPublicationsReposPlanning] = useState({});
+  const [etatLecturesPublicationRepos, setEtatLecturesPublicationRepos] = useState('chargement');
   const [plannings, setPlannings] = useState([]);
   const [employeeSchedules, setEmployeeSchedules] = useState([]);
   const [revisionExceptionsHoraires, setRevisionExceptionsHoraires] = useState(0);
@@ -2043,26 +2046,30 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   };
 
   const alerteReposPlanifiee = (emp) => {
-    if (planningView !== 'semaine' || !emp || emp.enterprises?.module_planning !== true || weekDays.length !== 7) return null;
+    if (planningView !== 'semaine' || !emp || !isPlanningModuleEnabled(emp) || weekDays.length !== 7 || etatLecturesPublicationRepos !== 'disponible') return null;
+    const publication = publicationsReposPlanning[`${emp.enterprise_id}:${emp.id}`];
+    if (!publication || publication.jours.length !== 7) return null;
     const enterprise = entreprises.find((item) => item.id === emp.enterprise_id);
     const pays = enterprise?.country_code || null;
     const preuve = preuveDuDomaine(pays, DOMAINE_TEMPS);
     const repos = reglePays(pays, DOMAINE_TEMPS, 'repos_hebdomadaire');
     const reposHeures = Number(repos?.valeur);
     if (!preuve || !sourceFondeRegle(preuve).ok || !Number.isFinite(reposHeures) || reposHeures <= 0 || !repos?.article) return null;
-    const jours = weekDays.map((day) => resolveCellShift(emp, day));
-    const base = { type: 'repos', employee: emp, pays, debut: weekDays[0].dateStr, fin: weekDays[6].dateStr, reposHeures };
+    const jours = publication.jours.map((jour) => jour.etat === 'travail'
+      ? { start_time: jour.debut, end_time: jour.fin }
+      : { isRest: true, isHoliday: jour.etat === 'ferie', isAbsence: ['absence', 'conge'].includes(jour.etat) });
+    const base = { type: 'repos', employee: emp, pays, debut: weekDays[0].dateStr, fin: weekDays[6].dateStr, reposHeures, revisionPublication: publication.revision };
     const evaluation = evaluerReposPlanning(jours, reposHeures);
-    base.joursDetails = jours.map((shift, index) => {
+    base.joursDetails = publication.jours.map((jour, index) => {
       const date = weekDays[index].dateStr;
       const dateCourte = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
-      const inconnu = evaluation.joursInconnus?.includes(index) || false;
-      const travaille = !inconnu && shift && !shift.isRest && !shift.isAbsence && shift.start_time && shift.end_time;
+      const travaille = jour.etat === 'travail';
+      const statuts = { repos: 'repos publié', absence: 'absence publiée', conge: 'congé publié', ferie: 'jour férié', pause: 'aucun service publié', sans_horaire: 'aucun horaire publié' };
       return {
         date: dateCourte,
-        statut: inconnu ? 'à vérifier' : travaille ? 'horaire planifié' : shift?.isHoliday ? 'jour férié' : shift?.isAbsence ? 'absence planifiée' : 'repos explicitement planifié',
-        horaire: travaille ? `${shift.start_time} – ${shift.end_time}` : null,
-        nom: travaille ? shift.name : null,
+        statut: travaille ? 'horaire publié' : statuts[jour.etat] || 'aucun service publié',
+        horaire: travaille ? `${jour.debut} – ${jour.fin}` : null,
+        nom: jour.titre || null,
       };
     });
     return evaluation.etat === 'repos_identifie' ? null : { ...base, ...evaluation };
@@ -2787,6 +2794,42 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     () => visibleEmployees.filter((emp) => correspondAuFocus(emp, focusFilter, membresDuGroupeFocalise)),
     [visibleEmployees, focusFilter, membresDuGroupeFocalise]
   );
+
+  // Le rappel du lit se base uniquement sur le dernier instantané publié, pas
+  // sur le brouillon visible. Une republication déclenche une nouvelle lecture.
+  useEffect(() => {
+    let actif = true;
+    const lirePublications = async () => {
+      const personnes = scopedEmployees.filter(isPlanningModuleEnabled);
+      const debut = weekDays[0]?.dateStr;
+      const fin = weekDays[6]?.dateStr;
+      if (planningView !== 'semaine' || !debut || !fin || personnes.length === 0) {
+        setPublicationsReposPlanning({});
+        setEtatLecturesPublicationRepos('disponible');
+        return;
+      }
+      setEtatLecturesPublicationRepos('chargement');
+      try {
+        const resultat = await chargerPublicationsPlanningAdmin(supabase, debut, fin, personnes);
+        if (actif) {
+          setPublicationsReposPlanning(resultat);
+          setEtatLecturesPublicationRepos('disponible');
+        }
+      } catch (erreur) {
+        console.error('Lecture des semaines publiées impossible:', erreur);
+        if (actif) {
+          setPublicationsReposPlanning({});
+          setEtatLecturesPublicationRepos('indisponible');
+        }
+      }
+    };
+    lirePublications();
+    window.addEventListener('encheck:planning-publication-change', lirePublications);
+    return () => {
+      actif = false;
+      window.removeEventListener('encheck:planning-publication-change', lirePublications);
+    };
+  }, [scopedEmployees, weekDays, planningView]);
 
   // ═══ LE PÉRIMÈTRE D'ENTREPRISE N'A PLUS DE SÉLECTEUR DANS LE BANDEAU (22/11) ═══
   // Il suit le sélecteur GLOBAL de l'application (le rail du dashboard, qui

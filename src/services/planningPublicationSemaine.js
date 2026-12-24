@@ -94,6 +94,41 @@ export function creerJourPublicationPlanning(shift, date, titreCarte = '') {
   }
 }
 
+/** Lit les snapshots publiés de la semaine pour les collaborateurs accessibles à l'admin. */
+export async function chargerPublicationsPlanningAdmin(client, debut, fin, personnes = []) {
+  if (!client?.rpc || !dateValide(debut) || !dateValide(fin) || debut > fin || personnes.length > 2000) {
+    throw new Error('Plage ou périmètre invalide pour les publications Planning')
+  }
+  const { data, error } = await client.rpc('encheck_planning_publications_admin_lire', {
+    p_du: debut,
+    p_au: fin,
+    p_personnes: personnes.map(({ enterprise_id, employee_id, id }) => ({ enterprise_id, employee_id: employee_id || id })),
+  })
+  if (error) throw error
+  if (!data || data.complet !== true || data.du !== debut || data.au !== fin || !Array.isArray(data.publications)) {
+    throw new Error('Lecture des publications Planning incomplète')
+  }
+
+  const publications = {}
+  for (const publication of data.publications) {
+    if (!publication || typeof publication.enterprise_id !== 'string' || typeof publication.employee_id !== 'string' ||
+      !Number.isInteger(publication.revision) || publication.revision < 1 || !Array.isArray(publication.jours) || publication.jours.length !== 7) {
+      throw new Error('Instantané publié invalide')
+    }
+    const jours = publication.jours.map(normaliserJourPublicationPlanning)
+    const attendu = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(`${debut}T00:00:00Z`)
+      date.setUTCDate(date.getUTCDate() + index)
+      return date.toISOString().slice(0, 10)
+    })
+    if (jours.some((jour, index) => !jour || jour.date !== attendu[index])) throw new Error('La semaine publiée est incomplète ou désordonnée')
+    const cle = `${publication.enterprise_id}:${publication.employee_id}`
+    if (publications[cle]) throw new Error('Publication Planning dupliquée')
+    publications[cle] = { revision: publication.revision, publieLe: publication.publie_le || null, jours }
+  }
+  return publications
+}
+
 /** Valide et normalise une journée renvoyée à l'employé par la RPC protégée. */
 export function normaliserJourPublicationPlanning(jour) {
   if (!jour || typeof jour !== 'object' || !dateValide(jour.date) || !ETATS_PUBLICATION.has(jour.etat)) return null

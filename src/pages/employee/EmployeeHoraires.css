@@ -60,8 +60,10 @@
 .hor-calendarCell.is-holiday { border-style: dashed; border-color: var(--charte-encre); }
 .hor-calendarCell.is-today { border: var(--charte-trait) solid var(--charte-encre); }
 .hor-calendarCell.is-selected { outline: var(--charte-trait) solid var(--charte-texte); outline-offset: -3px; }
-.hor-calendarCellTop { display: flex; justify-content: space-between; align-items: center; width: 100%; }
-.hor-calendarCellDay { font-weight: 700; }
+.hor-calendarCellTop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--charte-espace-1); width: 100%; min-width: 0; }
+.hor-calendarCellDay { flex: 1 1 auto; min-width: 0; font-weight: 700; }
+.hor-calendarCellTop .hor-todayBadge { box-sizing: border-box; flex: 0 0 auto; max-width: 100%; margin: 0 0 0 auto; }
+.hor-calendarCellTop > svg { flex: 0 0 auto; }
 .hor-calendarHolidayName { overflow-wrap: anywhere; font-size: var(--charte-taille-micro); font-weight: 700; }
 .hor-calendarShiftChip, .hor-calendarRestChip { margin-top: auto; font-size: var(--charte-taille-micro); font-weight: 700; font-variant-numeric: tabular-nums; }
 .hor-calendarRestChip { color: var(--charte-douce); }

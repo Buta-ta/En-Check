@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   chargerPlanningPublieEmploye,
+  chargerPublicationsPlanningAdmin,
   creerJourPublicationPlanning,
   normaliserJourPublicationPlanning,
 } from '../planningPublicationSemaine'
@@ -38,6 +39,28 @@ describe('publication exacte d’une semaine vers l’espace employé', () => {
       .toThrow('Heure de début ou de fin invalide')
     expect(() => creerJourPublicationPlanning({ ...travail, break_start: '08:00', break_end: '09:00' }, '2026-11-09'))
       .toThrow('Horaire de pause invalide')
+  })
+
+  it('lit uniquement les publications de la semaine demandée et valide les sept jours du snapshot', async () => {
+    const dates = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date('2026-11-09T00:00:00Z')
+      date.setUTCDate(date.getUTCDate() + index)
+      return date.toISOString().slice(0, 10)
+    })
+    const jours = dates.map((date, index) => ({ date, etat: index === 5 || index === 6 ? 'sans_horaire' : 'travail', ...(index < 5 ? { debut: '08:00', fin: '16:00', pause: false } : {}) }))
+    const client = { rpc: vi.fn().mockResolvedValue({ data: {
+      complet: true, du: dates[0], au: dates[6], publications: [{ enterprise_id: 'ent-1', employee_id: 'emp-1', revision: 3, jours }],
+    }, error: null }) }
+    await expect(chargerPublicationsPlanningAdmin(client, dates[0], dates[6], [{ enterprise_id: 'ent-1', id: 'emp-1' }]))
+      .resolves.toMatchObject({ 'ent-1:emp-1': { revision: 3, jours: expect.any(Array) } })
+    expect(client.rpc).toHaveBeenCalledWith('encheck_planning_publications_admin_lire', {
+      p_du: dates[0], p_au: dates[6], p_personnes: [{ enterprise_id: 'ent-1', employee_id: 'emp-1' }],
+    })
+    client.rpc.mockResolvedValue({ data: {
+      complet: true, du: dates[0], au: dates[6], publications: [{ enterprise_id: 'ent-1', employee_id: 'emp-1', revision: 3, jours: jours.slice(0, 6) }],
+    }, error: null })
+    await expect(chargerPublicationsPlanningAdmin(client, dates[0], dates[6], [{ enterprise_id: 'ent-1', id: 'emp-1' }]))
+      .rejects.toThrow('Instantané publié invalide')
   })
 
   it('normalise une lecture employé valide et rejette une réponse partielle ou falsifiée', async () => {

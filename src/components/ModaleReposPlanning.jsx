@@ -16,8 +16,8 @@ export default function ModaleReposPlanning({ alerte, surFermer }) {
     ton={incomplet ? 'inconnu' : 'alerte'}
     icone="droit"
     explication={incomplet
-      ? `Les horaires connus de ${alerte.employee.first_name} ${alerte.employee.last_name} sont listés ci-dessous. Les jours indiqués « à vérifier » sont vides ou indisponibles dans la source du planning; ils ne sont donc pas considérés automatiquement comme du repos. Tant qu’ils ne sont pas confirmés, le contrôle ne peut pas conclure.`
-      : `Aucun intervalle libre continu d’au moins ${heures} heures n’a été repéré dans le planning prévisionnel de ${alerte.employee.first_name} ${alerte.employee.last_name}, du ${alerte.debut} au ${alerte.fin}. Envisagez un repos continu; il peut être placé un autre jour que le dimanche.`}
+      ? `La publication de ${alerte.employee.first_name} ${alerte.employee.last_name} ne peut pas être contrôlée de façon concluante. Les journées disponibles sont listées ci-dessous; republiez une semaine complète après vérification.`
+      : `Aucun intervalle libre continu d’au moins ${heures} heures n’a été repéré dans la dernière publication du planning de ${alerte.employee.first_name} ${alerte.employee.last_name}, du ${alerte.debut} au ${alerte.fin}. Envisagez un repos continu; il peut être placé un autre jour que le dimanche.`}
     consequence={incomplet
       ? 'À faire : complétez les horaires manquants, ou indiquez explicitement les jours de repos dans le planning. Vérifiez aussi le roulement et les éventuelles modifications avant de conclure. Ce rappel est préventif et non bloquant.'
       : 'À vérifier : déplacez ou ajoutez un repos continu d’au moins 24 heures selon la règle applicable, puis contrôlez le roulement. Ce rappel porte uniquement sur les horaires prévus; il ne constate pas le travail réellement effectué et n’empêche pas l’enregistrement du planning.'}
