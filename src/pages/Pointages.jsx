@@ -67,6 +67,7 @@ import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
 import { chargerDureeTravailPeriode } from '../services/chargerDureeTravailPeriode'
 import { ageAuJour, analyserProtectionMineurs, reglesProtectionMineurs } from '../services/protectionMineurs'
+import { analyserTravailNuit } from '../services/travailNuit'
 import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
@@ -1675,6 +1676,15 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
               })
               : dureesPeriodes?.[employee.id]?.protectionMineurs || null
             : null,
+          travailNuit: dureesPeriodes?.[employee.id]?.travailNuit || analyserTravailNuit({
+            pointages: rawEmpAttendances,
+            fuseau: employee.enterprises?.timezone || 'UTC',
+            codePays: employee.enterprises?.country_code,
+            dateNaissance: employee.date_of_birth,
+            jusqua: selectedDate,
+            joursFeries: holidayToday ? [selectedDate] : [],
+            seuilHebdomadaireHeures: dureesPeriodes?.[employee.id]?.seuilHebdomadaireHeures,
+          }),
           hasFaceRecognition, isHolidayToday, holidayToday, validPairs,
           reglagesEnSecours: seuilsByEnterprise[employee.enterprise_id]?.chargement === 'secours',
         }
