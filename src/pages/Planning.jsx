@@ -2053,6 +2053,18 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     const jours = weekDays.map((day) => resolveCellShift(emp, day));
     const base = { type: 'repos', employee: emp, pays, debut: weekDays[0].dateStr, fin: weekDays[6].dateStr, reposHeures };
     const evaluation = evaluerReposPlanning(jours, reposHeures);
+    base.joursDetails = jours.map((shift, index) => {
+      const date = weekDays[index].dateStr;
+      const dateCourte = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+      const inconnu = evaluation.joursInconnus?.includes(index) || false;
+      const travaille = !inconnu && shift && !shift.isRest && !shift.isAbsence && shift.start_time && shift.end_time;
+      return {
+        date: dateCourte,
+        statut: inconnu ? 'à vérifier' : travaille ? 'horaire planifié' : shift?.isHoliday ? 'jour férié' : shift?.isAbsence ? 'absence planifiée' : 'repos explicitement planifié',
+        horaire: travaille ? `${shift.start_time} – ${shift.end_time}` : null,
+        nom: travaille ? shift.name : null,
+      };
+    });
     return evaluation.etat === 'repos_identifie' ? null : { ...base, ...evaluation };
   };
 

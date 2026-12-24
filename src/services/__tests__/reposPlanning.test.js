@@ -15,10 +15,17 @@ describe('evaluerReposPlanning', () => {
     expect(evaluerReposPlanning(semaine, 24)).toMatchObject({ etat: 'repos_identifie' })
   })
 
-  it('marque les horaires inconnus comme contrôle incomplet', () => {
+  it('marque les horaires inconnus comme contrôle incomplet et conserve les jours à vérifier', () => {
     const semaine = Array.from({ length: 7 }, () => jour('08:00', '20:00'))
     semaine[4] = { isScheduleUndefined: true }
-    expect(evaluerReposPlanning(semaine, 24)).toEqual({ etat: 'controle_incomplet' })
+    expect(evaluerReposPlanning(semaine, 24)).toMatchObject({ etat: 'controle_incomplet', joursInconnus: [4] })
+  })
+
+  it('ne traite pas les cases vides comme des jours de repos', () => {
+    const semaine = Array.from({ length: 7 }, () => jour('08:00', '20:00'))
+    semaine[5] = null
+    semaine[6] = null
+    expect(evaluerReposPlanning(semaine, 24)).toMatchObject({ etat: 'controle_incomplet', joursInconnus: [5, 6] })
   })
 
   it('traite un service de nuit qui traverse minuit comme un seul intervalle prévu', () => {
