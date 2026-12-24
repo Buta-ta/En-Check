@@ -66,6 +66,8 @@ import ImporterPointages from '../components/ImporterPointages'
 import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
 import { chargerDureeTravailPeriode } from '../services/chargerDureeTravailPeriode'
+import { ageAuJour, analyserProtectionMineurs, reglesProtectionMineurs } from '../services/protectionMineurs'
+import { analyserTravailNuit } from '../services/travailNuit'
 import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
@@ -1256,7 +1258,8 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         try {
           dureesPeriodes = await chargerDureeTravailPeriode({
             supabase,
-            employes: (employees || []).filter((e) => e.enterprises?.module_heures_supplementaires === true),
+            employes: (employees || []).filter((e) => e.enterprises?.module_heures_supplementaires === true
+              || (reglesProtectionMineurs(e.enterprises?.country_code) && ageAuJour(e.date_of_birth, selectedDate) != null && ageAuJour(e.date_of_birth, selectedDate) < 18)),
             date: selectedDate,
             entrepriseId: targetEid,
           })
@@ -1662,6 +1665,26 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           hasGPS, gpsDetails, faceDetails, scheduleInfo, pauses: employeePauses,
           conflictData, employeeAbsence, overtimeData,
           dureePeriode: dureesPeriodes?.[employee.id] || null,
+          protectionMineurs: reglesProtectionMineurs(employee.enterprises?.country_code)
+            ? semaineVersionneeInterne
+              ? analyserProtectionMineurs({
+                pointages: rawEmpAttendances,
+                dateNaissance: employee.date_of_birth,
+                fuseau: employee.enterprises?.timezone || 'UTC',
+                jusqua: selectedDate,
+                ...reglesProtectionMineurs(employee.enterprises?.country_code),
+              })
+              : dureesPeriodes?.[employee.id]?.protectionMineurs || null
+            : null,
+          travailNuit: dureesPeriodes?.[employee.id]?.travailNuit || analyserTravailNuit({
+            pointages: rawEmpAttendances,
+            fuseau: employee.enterprises?.timezone || 'UTC',
+            codePays: employee.enterprises?.country_code,
+            dateNaissance: employee.date_of_birth,
+            jusqua: selectedDate,
+            joursFeries: holidayToday ? [selectedDate] : [],
+            seuilHebdomadaireHeures: dureesPeriodes?.[employee.id]?.seuilHebdomadaireHeures,
+          }),
           hasFaceRecognition, isHolidayToday, holidayToday, validPairs,
           reglagesEnSecours: seuilsByEnterprise[employee.enterprise_id]?.chargement === 'secours',
         }
@@ -2063,6 +2086,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     const message = generateWhatsAppMessage(pointage, selectedDate)
     dispatch({ type: 'OPEN_SHARE_MODAL', payload: { type: 'employee', pointage, message } })
   }
+
 
   const handleShareDailyReport = () => {
     if (bloquerActionRecette()) return

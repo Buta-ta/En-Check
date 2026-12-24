@@ -768,6 +768,8 @@
    (petit majuscule atténué + séparateur) pour ne plus deviner ce que porte
    la pastille. */
 .chip-entreprise { gap: 8px; }
+/* Drapeau du pays de l'entreprise, après le nom (maquette validée). */
+.chip-entreprise-drapeau { width: 16px; height: 11px; flex: 0 0 16px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
 .chip-entreprise-label {
   padding-right: 8px;
   margin-right: 1px;
@@ -1350,4 +1352,80 @@
     margin: 8px 10px 0;
     padding: 10px 14px;
   }
+}
+
+/* ══════════════ DATE ET HEURE SOUS LE NOM DE L'ENTREPRISE ══════════════
+   Maquette validée : la pastille entreprise reste en haut à gauche, et la date
+   avec l'heure s'affiche juste en dessous, en pastille terre claire, bien visible.
+   La vase au centre ne contient aucun texte. */
+.dashboard-topbar .topbar-left {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dashboard-topbar .topbar-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 9px;
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  border-radius: 99px;
+  background: color-mix(in srgb, #b25f38 16%, #fbf6ef);
+  box-shadow: 0 2px 8px rgba(92, 45, 22, 0.14);
+}
+.dashboard-topbar .topbar-date::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: #b25f38;
+  box-shadow: 0 0 0 3px rgba(178, 95, 56, 0.18);
+}
+.encheck-dashboard[data-theme="dark"] .dashboard-topbar .topbar-date {
+  color: #f3e3d3;
+  background: color-mix(in srgb, #b25f38 30%, #2a211c);
+}
+
+/* ══════════════ MÉTÉO DE COTONOU DANS LA VASE ══════════════
+   Intégrée à la terre : pas de fond, texte crème posé directement sur l'argile.
+   Icônes en couleurs réelles (soleil jaune-orangé, lune crème, nuages gris-bleu,
+   pluie bleue, orage jaune) et animées ; mouvement coupé si l'OS le demande. */
+.meteo-vase {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  pointer-events: none;
+  color: #FFF4E4;
+  white-space: nowrap;
+}
+.meteo-vase svg { display: block; overflow: visible; }
+.meteo-vase-temp { font-size: 24px; font-weight: 750; letter-spacing: -0.01em; line-height: 1; }
+.meteo-vase-lieu { display: flex; flex-direction: column; gap: 1px; font-size: 11px; font-weight: 600; color: #F6DCC4; }
+.meteo-vase-source { font-size: 8px; font-weight: 500; opacity: 0.75; }
+.meteo-rayons { transform-origin: 20px 20px; animation: meteo-tourne 22s linear infinite; }
+.meteo-lune { animation: meteo-flotte 5s ease-in-out infinite; }
+.meteo-nuage { animation: meteo-derive 6s ease-in-out infinite alternate; }
+.meteo-gouttes line { animation: meteo-chute 1.1s linear infinite; }
+.meteo-gouttes line:nth-child(2) { animation-delay: 0.35s; }
+.meteo-gouttes line:nth-child(3) { animation-delay: 0.7s; }
+.meteo-eclair { animation: meteo-eclair 2.6s steps(1) infinite; }
+@keyframes meteo-tourne { to { transform: rotate(360deg); } }
+@keyframes meteo-flotte { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes meteo-derive { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+@keyframes meteo-chute { 0% { opacity: 0; transform: translateY(-3px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(4px); } }
+@keyframes meteo-eclair { 0%, 80%, 100% { opacity: 0; } 85%, 95% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .meteo-rayons, .meteo-lune, .meteo-nuage, .meteo-gouttes line, .meteo-eclair { animation: none; }
+}
+@media (max-width: 900px) {
+  .meteo-vase { display: none; }
 }

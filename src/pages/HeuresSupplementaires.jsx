@@ -623,7 +623,7 @@ export default function HeuresSupplementaires() {
         ? chargerDureeTravailPeriode({
             supabase,
             employes: employesAvecPeriode,
-            date: selectedDate,
+            date: dates.at(-1) || selectedDate,
             entrepriseId: targetEnterpriseId,
           }).catch((error) => {
             if (import.meta.env.DEV) console.warn('Cumul annuel indisponible; il ne sera pas présenté comme nul.', error)
