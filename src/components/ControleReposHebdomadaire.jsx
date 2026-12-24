@@ -9,7 +9,7 @@ const libelles = {
   controle_incomplet: 'Contrôle du repos hebdomadaire incomplet',
 }
 
-export default function ControleReposHebdomadaire({ employe, periode, entreprise, entrepriseId, className = '' }) {
+export default function ControleReposHebdomadaire({ employe, periode, entreprise, className = '' }) {
   const [ouvert, setOuvert] = useState(false)
   if (!periode?.alerte) return null
   const nom = `${employe?.first_name || ''} ${employe?.last_name || ''}`.trim()
