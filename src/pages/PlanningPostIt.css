@@ -3058,13 +3058,40 @@
 
 .sk-plan-page--postit .sk-mois-rang {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 8px minmax(0, 1fr);
   align-items: center;
   gap: var(--charte-espace-1);
   min-width: 0;
   color: var(--charte-encre);
   font-size: var(--charte-taille-micro);
   line-height: 1.25;
+}
+
+/* Les rangs du mois sont étroits : le badge de protection prend sa propre
+   ligne au lieu de partager la colonne du nom et de passer par-dessus. */
+.sk-plan-page--postit .sk-mois-rang > .sk-protection-badge,
+.sk-plan-page--postit .sk-mois-rang > .sk-mois-nom,
+.sk-plan-page--postit .sk-mois-rang > .sk-mois-titre-carte,
+.sk-plan-page--postit .sk-mois-rang > .sk-mois-heures,
+.sk-plan-page--postit .sk-mois-rang > .sk-mois-tampon {
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+
+.sk-plan-page--postit .sk-mois-rang > .sk-protection-badge {
+  box-sizing: border-box;
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.sk-plan-page--postit .sk-mois-rang > .sk-protection-badge > svg {
+  flex: 0 0 auto;
+}
+
+.sk-plan-page--postit .sk-mois-rang > .sk-protection-badge > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sk-plan-page--postit .sk-mois-rang[draggable='true'] {
