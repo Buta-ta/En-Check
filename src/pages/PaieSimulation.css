@@ -4,23 +4,92 @@
 .simulation-actions h3 { margin: 8px 0; font-size: 1rem; }
 .simulation-actions p, .simulation-information p { color: var(--charte-douce); line-height: 1.5; font-size: .88rem; }
 .simulation-registre { margin-top: 18px; }
-.pw-drawer.simulation-modale { max-width: min(1100px, calc(100vw - 32px)); --pw-surface: var(--charte-surface); --pw-champ: var(--charte-surface2); --pw-border: var(--charte-bordure); --pw-border-doux: var(--charte-bordure); --pw-texte: var(--charte-encre); --pw-texte-doux: var(--charte-douce); color: var(--charte-encre); }
-.simulation-modale .pw-drawer-frise { background: url('/images/paie-bogolan-haut.webp') repeat-x center / auto 14px; }
-.simulation-modale .pw-drawer-tete { display: flex; }
-.simulation-modale .pw-drawer-titre { display: block; }
-.simulation-modale .pw-drawer-content { padding: 20px; }
-.simulation-grille { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: 'entrees resultat' 'risques regles' 'appliquer appliquer'; align-items: start; }
-.simulation-grille > .simulation-entrees { grid-area: entrees; }
-.simulation-grille > .simulation-risques { grid-area: risques; }
-.simulation-grille > .simulation-regles { grid-area: regles; }
-.simulation-grille > .simulation-resultat { grid-area: resultat; }
-.simulation-grille > .simulation-appliquer { grid-area: appliquer; }
-.simulation-grille > div { min-width: 0; margin-bottom: 0 !important; }
-.sim-elements { margin-top: 18px; border-top: 1px solid var(--charte-bordure); padding-top: 14px; }
-.sim-ligne { display: grid; grid-template-columns: 1fr 1.3fr 1fr auto; gap: 7px; align-items: end; margin: 8px 0; }
-.sim-ligne label { font-size: .75rem; color: var(--charte-douce); }
+
+/* Une feuille compacte, avec deux colonnes indépendantes comme la maquette. */
+.pw-drawer.simulation-modale { max-width: min(1060px, calc(100vw - 40px)); height: min(900px, calc(100dvh - 48px)); max-height: calc(100dvh - 48px); padding: 0 0 8px; border: 1px solid var(--charte-bordure); border-radius: 14px; background: var(--charte-surface); box-shadow: 0 22px 70px #170b0870; --pw-surface: var(--charte-surface); --pw-champ: var(--charte-surface2); --pw-border: var(--charte-bordure); --pw-border-doux: var(--charte-bordure); --pw-texte: var(--charte-encre); --pw-texte-doux: var(--charte-douce); color: var(--charte-encre); overflow: hidden; }
+.simulation-modale::after { display: none; }
+.simulation-modale .pw-drawer-frise { height: 8px; background: url('/images/paie-bogolan-haut.webp') repeat-x center / auto 14px; }
+.simulation-modale .pw-drawer-tete { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px 8px; }
+.simulation-modale .pw-drawer-titre { display: flex; flex-direction: column; gap: 4px; margin: 0; color: var(--charte-encre); font-size: 20px; line-height: 1.2; font-weight: 750; }
+.simulation-modale .pw-drawer-titre::before { content: 'ATELIER PAIE · VOTRE ESPACE DE TRAVAIL'; color: var(--charte-texte); font-size: 10px; font-weight: 750; letter-spacing: .12em; }
+.simulation-modale .pw-drawer-fermer { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; min-height: 38px; padding: 0; border: 1px solid var(--charte-bordure); border-radius: 10px; background: var(--charte-surface2); color: var(--charte-encre); cursor: pointer; }
+.simulation-modale .pw-action-help { padding: 8px 24px 16px; background: transparent; border-bottom: 1px solid var(--charte-bordure); }
+.simulation-intro { display: flex; align-items: center; gap: 12px; }
+.simulation-drapeau { display: grid; place-items: center; width: 42px; height: 34px; border: 1px solid var(--charte-bordure); border-radius: 6px; background: linear-gradient(to right, #008751 0 40%, transparent 40%), linear-gradient(to bottom, #fcd116 0 50%, #e8112d 50%); font-size: 24px; line-height: 1; }
+.simulation-intro > span:last-child { display: grid; gap: 3px; color: var(--charte-douce); font-size: 12px; }
+.simulation-intro strong { color: var(--charte-encre); font-size: 13px; }
+fieldset.pw-drawer-content { min-width: 0; }
+.simulation-modale fieldset.pw-drawer-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; }
+.simulation-modale .pw-drawer-content > .pw-drawer-scroll { flex: 1 1 0; height: 0; min-height: 0; overflow-y: auto !important; overscroll-behavior: contain; padding: 20px 24px 0; box-sizing: border-box; }
+.simulation-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; align-items: start; }
+.simulation-colonne { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.simulation-grille .simulation-colonne > div { min-width: 0; margin: 0 !important; }
+.simulation-grille .simulation-entrees, .simulation-grille .simulation-risques, .simulation-grille .simulation-regles { background: transparent !important; border: 0 !important; border-radius: 0 !important; padding: 0 !important; }
+.simulation-grille .simulation-risques, .simulation-grille .simulation-regles { padding-top: 16px !important; border-top: 1px solid var(--charte-bordure) !important; }
+.simulation-grille h3 { color: var(--charte-encre); font-size: 15px !important; }
+.simulation-legende { color: var(--charte-douce); font-size: 12px; line-height: 1.5; margin: 5px 0 12px; }
+.simulation-champs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 12px; }
+.simulation-modale input:not([type="radio"]):not([type="checkbox"]), .simulation-modale select { min-height: 38px; padding: 7px 10px; border: 1px solid var(--charte-bordure); border-radius: 7px; background: var(--charte-surface2); color: var(--charte-encre); font-size: 13px; }
+.simulation-modale input[type="radio"] { accent-color: var(--charte-aplat); }
+.simulation-note-mois { display: flex; gap: 6px; align-items: flex-start; color: var(--charte-douce); font-size: 11px; line-height: 1.45; margin: 9px 0 0; }
+.simulation-note-mois svg { flex-shrink: 0; }
+.sim-elements { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--charte-bordure); }
+.simulation-section-titre { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 6px; }
+.simulation-section-titre h4 { margin: 0; font-size: 14px; }
+.simulation-section-titre > span { color: var(--charte-douce); font-size: 10px; }
+.simulation-element-fixe { display: grid; grid-template-columns: minmax(0,1fr) minmax(115px, 145px); align-items: center; gap: 12px; min-height: 42px; color: var(--charte-encre); font-size: 12px; }
+.simulation-montant { position: relative; display: flex; align-items: center; }
+.simulation-montant input { width: 100%; text-align: right; padding-right: 46px !important; }
+.simulation-montant small { position: absolute; right: 10px; color: var(--charte-douce); font-size: 10px; pointer-events: none; }
+.simulation-risque-champs { display: grid; grid-template-columns: minmax(95px,120px) minmax(0,1fr) auto; gap: 8px; align-items: end; margin-top: 10px; }
+.sim-ligne { display: grid; grid-template-columns: 1fr 1.2fr 1fr auto; gap: 6px; align-items: end; margin: 10px 0; }
+.sim-ligne label { font-size: 11px; color: var(--charte-douce); }
 .sim-ligne input, .sim-ligne select { width: 100%; }
-.sim-action { border: 1px solid var(--charte-encre); color: var(--charte-encre); background: var(--charte-surface2); padding: 8px; cursor: pointer; font: inherit; border-radius: var(--charte-rayon-champ); }
-.sim-precision { font-size: .78rem; color: var(--charte-douce); line-height: 1.5; }
-.sim-confirmation { margin-top: 12px; padding: 12px; border: 1px solid var(--charte-alerte); background: var(--charte-surface2); border-radius: var(--charte-rayon-champ); }
-@media(max-width: 720px) { .simulation-actions, .simulation-grille { grid-template-columns: 1fr; } .simulation-grille { grid-template-areas: 'entrees' 'risques' 'resultat' 'regles' 'appliquer'; } .simulation-modale .pw-drawer-content { padding: 12px; } .sim-ligne { grid-template-columns: 1fr 1fr; } }
+.sim-action { min-height: 36px; border: 1px solid var(--charte-bordure); color: var(--charte-encre); background: var(--charte-surface2); padding: 7px 12px; cursor: pointer; font: inherit; font-size: 12px; border-radius: 7px; }
+.sim-ajouter { margin-top: 8px; background: transparent; border-color: var(--charte-aplat); color: var(--charte-texte); font-weight: 700; }
+.sim-precision { margin: 9px 0 0; font-size: 11px; color: var(--charte-douce); line-height: 1.5; }
+.simulation-grille .simulation-resultat { padding: 18px !important; border: 1px solid var(--charte-aplat) !important; border-radius: 12px !important; background: color-mix(in srgb, var(--charte-aplat) 11%, var(--charte-surface)) !important; }
+.simulation-resultat-sous-titre { margin: 4px 0 0; font-size: 11px; line-height: 1.4; color: var(--charte-douce); }
+.simulation-resultat-lignes > div { padding: 5px 0 !important; font-size: 13px !important; }
+.simulation-resultat-lignes > div:last-child { margin-top: 7px; padding-top: 11px !important; font-size: 15px !important; border-color: var(--charte-aplat) !important; }
+.simulation-cout { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0 8px; font-size: 13px; }
+.simulation-cout strong { white-space: nowrap; }
+.simulation-detail-employeur { padding: 8px 0; border-top: 1px solid var(--charte-bordure); font-size: 12px; }
+.simulation-detail-employeur summary { color: var(--charte-texte); font-weight: 700; cursor: pointer; }
+.simulation-regles label { min-width: 0; margin-right: 0 !important; flex-wrap: wrap; gap: 5px 10px !important; }
+.simulation-regles label > span:last-child { white-space: normal !important; }
+.simulation-grille .simulation-appliquer { position: sticky; bottom: 0; z-index: 2; grid-column: 1 / -1; margin: 20px -24px 0 !important; padding: 16px 24px 8px !important; border: 0 !important; border-top: 1px solid var(--charte-bordure) !important; border-radius: 0 !important; background: var(--charte-surface2) !important; }
+.simulation-appliquer > div:first-child { justify-content: flex-end; }
+.simulation-modale .simulation-bouton-principal { background: #8d4e2e !important; border: 1px solid #8d4e2e !important; color: #fffaf2 !important; border-radius: 8px !important; font-size: 12px; font-weight: 700; padding: 10px 14px; }
+.simulation-pied-note { order: -1; margin-right: auto; flex: 1 1 260px; color: var(--charte-douce); font-size: 11px; line-height: 1.45; }
+.sim-confirmation { margin-top: 12px; padding: 12px; border: 1px solid var(--charte-alerte); background: var(--charte-surface); color: var(--charte-encre); border-radius: 8px; font-size: 12px; line-height: 1.5; }
+.sim-confirmation p { margin: 0 0 10px; }
+[data-theme="dark"] .simulation-modale .simulation-alerte-attention { background: #48341c !important; border-color: #99723b !important; color: #ffe0a2 !important; }
+[data-theme="dark"] .simulation-modale .simulation-alerte-erreur { background: #4a2625 !important; border-color: #ad6863 !important; color: #ffd4ce !important; }
+.simulation-modale button:focus-visible, .simulation-modale summary:focus-visible { outline: 3px solid var(--charte-aplat); outline-offset: 3px; }
+@media(max-width: 760px) {
+  .simulation-actions, .simulation-grille { grid-template-columns: 1fr; }
+  .simulation-grille { gap: 20px; }
+  .simulation-colonne { display: contents; }
+  .simulation-entrees { order: 1; }
+  .simulation-resultat { order: 2; }
+  .simulation-risques { order: 3; }
+  .simulation-regles { order: 4; }
+  .simulation-appliquer { order: 5; }
+  .simulation-modale .pw-drawer-tete { padding: 14px 16px 8px; }
+  .simulation-modale .pw-action-help { padding: 8px 16px 14px; }
+  .simulation-modale .pw-drawer-content > .pw-drawer-scroll { padding: 16px 16px 0; }
+  .simulation-grille .simulation-appliquer { margin: 0 -16px !important; padding: 14px 16px 6px !important; }
+  .simulation-pied-note { flex-basis: 100%; }
+}
+@media(max-width: 480px) {
+  .pw-drawer.simulation-modale { max-width: calc(100vw - 24px); }
+  .simulation-champs { gap: 10px; }
+  .sim-ligne { grid-template-columns: 1fr 1fr; }
+  .simulation-risque-champs { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .simulation-risque-champs button { grid-column: 1 / -1; justify-self: start; }
+  .simulation-resultat-lignes > div { gap: 8px; }
+  .simulation-appliquer > div:first-child button { flex: 1 1 0; min-width: 0; justify-content: center; }
+  .simulation-pied-note { font-size: 10px; }
+  .simulation-modale .simulation-bouton-principal { flex-grow: 2 !important; }
+}
