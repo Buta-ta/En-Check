@@ -55,9 +55,11 @@ import {
   causeRejetBase,
 } from "../services/ecritureHorairesEmploye";
 import FeatureService from "../services/featureService";
+import { evaluerReposPlanning } from "../services/reposPlanning";
 import { reglesPays, reglePays, preuveDuDomaine, DOMAINE_HS, DOMAINE_TEMPS } from "../lib/conformiteTempsTravail"
 import { sourceFondeRegle } from "../lib/socleJuridique"
 import ModaleAlertePlanning from "../components/ModaleAlertePlanning"
+import ModaleReposPlanning from "../components/ModaleReposPlanning"
 import { Balance } from "../components/MarqueurDroit"
 import { Horloge } from "../components/MarqueurCalcul";
 import PlanningLoadingScreen from "../components/PlanningLoadingScreen";
@@ -99,6 +101,7 @@ import {
   Palette,
   Layers,
   Settings,
+  BedDouble,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -2039,6 +2042,20 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     };
   };
 
+  const alerteReposPlanifiee = (emp) => {
+    if (planningView !== 'semaine' || !emp || emp.enterprises?.module_planning !== true || weekDays.length !== 7) return null;
+    const enterprise = entreprises.find((item) => item.id === emp.enterprise_id);
+    const pays = enterprise?.country_code || null;
+    const preuve = preuveDuDomaine(pays, DOMAINE_TEMPS);
+    const repos = reglePays(pays, DOMAINE_TEMPS, 'repos_hebdomadaire');
+    const reposHeures = Number(repos?.valeur);
+    if (!preuve || !sourceFondeRegle(preuve).ok || !Number.isFinite(reposHeures) || reposHeures <= 0 || !repos?.article) return null;
+    const jours = weekDays.map((day) => resolveCellShift(emp, day));
+    const base = { type: 'repos', employee: emp, pays, debut: weekDays[0].dateStr, fin: weekDays[6].dateStr, reposHeures };
+    const evaluation = evaluerReposPlanning(jours, reposHeures);
+    return evaluation.etat === 'repos_identifie' ? null : { ...base, ...evaluation };
+  };
+
   // ═══ SYNCHRONISATION SUPABASE D'UN SHIFT DÉPOSÉ (DRAG & DROP) ═══
   const persistEmployeeShiftToSupabase = async (emp, shiftData, targetDayNum, removeDay = false, { publication = false } = {}) => {
     try {
@@ -2835,15 +2852,25 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const alertesDureePlanifiees = planningView === 'semaine'
     ? filteredEmployees.map(alerteDureePlanifiee).filter(Boolean)
     : [];
-  const alertePourMessager = alertesDureePlanifiees[0] || null;
+  const alertesReposPlanifiees = planningView === 'semaine'
+    ? filteredEmployees.map(alerteReposPlanifiee).filter(Boolean)
+    : [];
+  const alertesPlanifiees = [...alertesReposPlanifiees, ...alertesDureePlanifiees];
+  const alertePourMessager = alertesPlanifiees[0] || null;
+  const alerteEstRepos = alertePourMessager?.type === 'repos';
   const voyantPlanningAvecDuree = alertePourMessager
     ? {
         ...voyantPlanning,
         etat: 'rouge',
         mode: 'personnage',
-        message: `Durée prévue à vérifier pour ${alertePourMessager.employee.first_name} ${alertePourMessager.employee.last_name}.`,
-        cible: { key: `duree_planification_${alertePourMessager.employee.id}_${alertePourMessager.debut}`, path: '/planning', employeeId: alertePourMessager.employee.id, debut: alertePourMessager.debut },
-        cleSignal: JSON.stringify([admin?.id, entrepriseVoyant, 'planning-duree', alertePourMessager.employee.id, alertePourMessager.debut]),
+        message: alerteEstRepos
+          ? `Rappel de repos à vérifier pour ${alertePourMessager.employee.first_name} ${alertePourMessager.employee.last_name}.`
+          : `Durée prévue à vérifier pour ${alertePourMessager.employee.first_name} ${alertePourMessager.employee.last_name}.`,
+        cible: {
+          key: `${alerteEstRepos ? 'repos' : 'duree'}_planification_${alertePourMessager.employee.id}_${alertePourMessager.debut}`,
+          path: '/planning', employeeId: alertePourMessager.employee.id, debut: alertePourMessager.debut,
+        },
+        cleSignal: JSON.stringify([admin?.id, entrepriseVoyant, alerteEstRepos ? 'planning-repos' : 'planning-duree', alertePourMessager.employee.id, alertePourMessager.debut]),
       }
     : voyantPlanning;
   const prochaineSemaineFin = decalageIso(weekDays[weekDays.length - 1]?.dateStr, 7);
@@ -4463,8 +4490,13 @@ export default function Planning({ semaineVersionneeInterne = false }) {
           cette section »). Une seule et même toile, `placement="cadre"`, quatre
           lisières de 26 px autour de la note. Elle ne prend ni texte ni clic :
           le motif fait le tour, les mots restent sur le papier (D-004). */}
-      <div className={`sk-plan-encadrement ${classesVoyant(voyantPlanning)}${classeCadre}`}>
-        <VoyantCloche {...voyantPlanningAvecDuree} texteAnnonce={alertePourMessager ? 'Alerte de durée planifiée à consulter' : undefined} surface=".sk-topbar" onConsulter={(cible) => {
+      <div className={`sk-plan-encadrement ${classesVoyant(voyantPlanningAvecDuree)}${classeCadre}`}>
+        <VoyantCloche {...voyantPlanningAvecDuree} texteAnnonce={alertePourMessager ? (alerteEstRepos ? 'Rappel de repos hebdomadaire à consulter' : 'Alerte de durée planifiée à consulter') : undefined} surface=".sk-topbar" onConsulter={(cible) => {
+          if (cible?.key?.startsWith('repos_planification_')) {
+            const alerte = alertesReposPlanifiees.find((item) => item.employee.id === cible.employeeId && item.debut === cible.debut);
+            if (alerte) setAlerteDureePlanningOuverte({ ...alerte, vue: 'droit' });
+            return;
+          }
           if (cible?.key?.startsWith('duree_planification_')) {
             const alerte = alertesDureePlanifiees.find((item) => item.employee.id === cible.employeeId && item.debut === cible.debut);
             if (alerte) setAlerteDureePlanningOuverte({ ...alerte, vue: 'calcul' });
@@ -5259,6 +5291,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                 }, 0);
                                 const weeklyHours = Math.round(weeklyMinutes / 60);
                                 const alerteDuree = alerteDureePlanifiee(emp);
+                                const alerteRepos = alerteReposPlanifiee(emp);
                                 const contractHours = 40;
                                 const progressPct = Math.min(
                                   100,
@@ -5423,14 +5456,19 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                               );
                                             })}
                                           </div>
-                                          {alerteDuree && (
-                                            <div className="sk-duree-signaux" onClick={(event) => event.stopPropagation()} role="group" aria-label={`Durée planifiée à vérifier pour ${emp.first_name} ${emp.last_name}`}>
-                                              <button type="button" className="sk-duree-signal" aria-label="Expliquer le calcul de la durée prévue" title="Calcul prévisionnel" onClick={() => setAlerteDureePlanningOuverte({ ...alerteDuree, vue: 'calcul' })}>
-                                                <Horloge taille={14} epaisseur={2} />
-                                              </button>
-                                              <button type="button" className="sk-duree-signal sk-duree-signal--droit" aria-label="Expliquer la règle juridique de durée" title="Règle juridique" onClick={() => setAlerteDureePlanningOuverte({ ...alerteDuree, vue: 'droit' })}>
-                                                <Balance taille={14} epaisseur={2} />
-                                              </button>
+                                          {(alerteDuree || alerteRepos) && (
+                                            <div className="sk-duree-signaux" onClick={(event) => event.stopPropagation()} role="group" aria-label={`Alertes de planning à vérifier pour ${emp.first_name} ${emp.last_name}`}>
+                                              {alerteDuree && <>
+                                                <button type="button" className="sk-duree-signal" aria-label="Expliquer le calcul de la durée prévue" title="Calcul prévisionnel" onClick={() => setAlerteDureePlanningOuverte({ ...alerteDuree, vue: 'calcul' })}>
+                                                  <Horloge taille={14} epaisseur={2} />
+                                                </button>
+                                                <button type="button" className="sk-duree-signal sk-duree-signal--droit" aria-label="Expliquer la règle juridique de durée" title="Règle juridique de durée" onClick={() => setAlerteDureePlanningOuverte({ ...alerteDuree, vue: 'droit' })}>
+                                                  <Balance taille={14} epaisseur={2} />
+                                                </button>
+                                              </>}
+                                              {alerteRepos && <button type="button" className="sk-duree-signal sk-duree-signal--repos" aria-label="Rappel de repos hebdomadaire à vérifier" title={alerteRepos.etat === 'controle_incomplet' ? 'Contrôle du repos incomplet' : `Prévoir ${alerteRepos.reposHeures} h de repos continu`} onClick={() => setAlerteDureePlanningOuverte({ ...alerteRepos, vue: 'droit' })}>
+                                                <BedDouble size={14} aria-hidden="true" />
+                                              </button>}
                                             </div>
                                           )}
                                         </div>
@@ -7015,13 +7053,15 @@ export default function Planning({ semaineVersionneeInterne = false }) {
         )}
       </main>
 
-      {alerteDureePlanningOuverte && (
+      {alerteDureePlanningOuverte?.type === 'repos' ? (
+        <ModaleReposPlanning alerte={alerteDureePlanningOuverte} surFermer={() => setAlerteDureePlanningOuverte(null)} />
+      ) : alerteDureePlanningOuverte ? (
         <ModaleAlertePlanning
           alerte={alerteDureePlanningOuverte}
           vue={alerteDureePlanningOuverte.vue}
           surFermer={() => setAlerteDureePlanningOuverte(null)}
         />
-      )}
+      ) : null}
 
       {publicationNonConfirmee && <div className="sk-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setPublicationNonConfirmee(null); }}>
         <section className="sk-modal-box sk-modal-box--defilable" role="dialog" aria-modal="true" aria-labelledby="publication-non-confirmee-titre">
