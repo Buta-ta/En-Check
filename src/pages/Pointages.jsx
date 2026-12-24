@@ -637,6 +637,49 @@ function generateWhatsAppMessage(pointage, selectedDate) {
   return message
 }
 
+function generateDailyReportMessage(stats, pointages, selectedDate, entrepriseName) {
+  const dateFormatted = new Date(selectedDate).toLocaleDateString('fr-FR', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+  })
+
+  let message = `📊 *RAPPORT POINTAGES*\n`
+  message += `📅 ${dateFormatted}\n`
+  if (entrepriseName && entrepriseName !== 'all') {
+    message += `🏢 ${entrepriseName}\n`
+  }
+  message += `━━━━━━━━━━━━━━━━━\n`
+  message += `✅ Présents: *${stats.presents}*\n`
+  message += `❌ Absents: *${stats.absents}*\n`
+  message += `🌴 Congés: *${stats.en_conge}*\n`
+  if (stats.joursFeries > 0) {
+    message += `🎌 Jours fériés: *${stats.joursFeries}*\n`
+  }
+  if (stats.conflits > 0) {
+    message += `⚠️ Conflits: *${stats.conflits}*\n`
+  }
+  message += `━━━━━━━━━━━━━━━━━\n`
+  message += `📈 Taux présence: *${stats.presenceRate}%*\n`
+  message += `⏱️ Temps moyen: *${formaterDureeComplete(stats.avgWorkTime)}*\n`
+  message += `⏰ Arrivée moy: ${stats.avgArrivalTime}\n`
+  message += `⏰ Départ moy: ${stats.avgDepartureTime}\n`
+
+  if (stats.autoClosedCount > 0) {
+    message += `━━━━━━━━━━━━━━━━━\n`
+    message += `⚠️ Oublis badge: ${stats.autoClosedCount}\n`
+  }
+  if (stats.outOfZoneCount > 0) {
+    message += `📍 Hors zone: ${stats.outOfZoneCount}\n`
+  }
+  if (stats.overtimeCount > 0) {
+    message += `⏱️ H. Sup: ${stats.overtimeCount} employé(s)\n`
+  }
+
+  message += `━━━━━━━━━━━━━━━━━\n`
+  message += `_Envoyé depuis En-Check_`
+
+  return message
+}
+
 function shareOnWhatsApp(text, phoneNumber = null) {
   const encoded = encodeURIComponent(text)
   const url = phoneNumber
@@ -880,7 +923,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
 
   // Permissions
   const [canEditPointages, setCanEditPointages] = useState(false)
-  const [, setCheckingPermissions] = useState(true)
+  const [checkingPermissions, setCheckingPermissions] = useState(true)
   const [hasOvertimeFeature, setHasOvertimeFeature] = useState(false)
   const [overtimeSettings, setOvertimeSettings] = useState(null)
 
@@ -2035,6 +2078,15 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
   }
 
 
+  const handleShareDailyReport = () => {
+    if (bloquerActionRecette()) return
+    const entrepriseName = selectedEntrepriseId !== 'all'
+      ? state.entreprises.find(e => e.id === selectedEntrepriseId)?.name || ''
+      : ''
+    const message = generateDailyReportMessage(stats, filteredAndSortedPointages, selectedDate, entrepriseName)
+    dispatch({ type: 'OPEN_SHARE_MODAL', payload: { type: 'report', message } })
+  }
+
   const copyToClipboard = async (text) => {
     try {
       await navigator.clipboard.writeText(text)
@@ -2173,6 +2225,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     filterGPS !== 'tous', filterMethode !== 'toutes'
   ].filter(Boolean).length
 
+  const anomaliesCritical = anomalies.filter(a => a.severity === 'critical')
 
   return (
     <>
