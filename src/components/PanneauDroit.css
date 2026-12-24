@@ -48,6 +48,34 @@
   color: var(--charte-douce);
 }
 
+.repos-planning-jours {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--charte-espace-1);
+}
+
+.repos-planning-jours li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--charte-espace-2);
+  padding: var(--charte-espace-2);
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-champ);
+  font-size: var(--charte-taille-micro);
+}
+
+.repos-planning-jours li span {
+  text-align: right;
+  color: var(--charte-douce);
+}
+
+@media (max-width: 520px) {
+  .repos-planning-jours li { flex-direction: column; gap: 2px; }
+  .repos-planning-jours li span { text-align: left; }
+}
+
 /* ── les textes du pays ── */
 .pd-textes,
 .pd-non-dit {

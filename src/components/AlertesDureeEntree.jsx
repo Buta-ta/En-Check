@@ -15,7 +15,7 @@ const dateDansFuseau = (timezone = 'UTC') => {
 const cleFermee = (userId, page) => `alerte-duree-fermee:${userId || 'utilisateur'}:${page}`
 
 /** Alertes de durée calculées uniquement sur des pointages exhaustifs et vérifiables. */
-export default function AlertesDureeEntree({ employes = [], entreprise, entrepriseId, active = true, userId, page }) {
+export default function AlertesDureeEntree({ employes = [], entreprise, entrepriseId, active = true, userId, page, afficherReposHebdomadaire = true }) {
   const [durees, setDurees] = useState(null)
   const [ouverte, setOuverte] = useState(null)
   const [erreur, setErreur] = useState(false)
@@ -72,7 +72,7 @@ export default function AlertesDureeEntree({ employes = [], entreprise, entrepri
       <button type="button" title="Calcul de durée" aria-label={`Calcul de durée — ${alerte.employee.first_name || ''} ${alerte.employee.last_name || ''}`} onClick={() => ouvrir(alerte, 'calcul')}><Horloge taille={16} /></button>
       <button type="button" title="Règle juridique" aria-label={`Règle juridique — ${alerte.employee.first_name || ''} ${alerte.employee.last_name || ''}`} onClick={() => ouvrir(alerte, 'droit')}><Balance taille={16} /></button>
     </span>)}
-    {alertesRepos.map(({ employee, periode }) => <span className="alerte-duree-actions" key={`repos:${employee.id}:${periode.lundi}`}>
+    {afficherReposHebdomadaire && alertesRepos.map(({ employee, periode }) => <span className="alerte-duree-actions" key={`repos:${employee.id}:${periode.lundi}`}>
       <ControleReposHebdomadaire employe={employee} periode={periode} entreprise={entreprise} entrepriseId={entrepriseId} />
     </span>)}
     {erreur && active && <span className="alerte-duree-indisponible" role="status"><Horloge taille={15} /> Durées non vérifiables</span>}
