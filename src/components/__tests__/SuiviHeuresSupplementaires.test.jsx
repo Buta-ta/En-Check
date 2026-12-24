@@ -110,6 +110,34 @@ describe('navigation des semaines sur la fiche collaborateur', () => {
     expect(bouton('Semaine précédente').disabled).toBe(false)
   })
 
+  it('ne montre jamais le résumé global quand plusieurs semaines restent sans verdict', () => {
+    const semainesSansRegle = semaines.map((semaine) => ({
+      ...semaine,
+      regle_resolue: false,
+      seuil_applique: null,
+      seuil_source: null,
+      motif: 'aucune règle n’a pu être résolue pour ce lundi',
+    }))
+    const plafondSansRegle = {
+      ...plafond,
+      disponible: false,
+      semaines: semainesSansRegle,
+      seuils_par_semaine: semainesSansRegle.map((semaine) => ({
+        lundi_regle: semaine.lundi_regle,
+        seuil: null,
+        source: null,
+        resolu: false,
+      })),
+    }
+
+    act(() => root.render(<SuiviHeuresSupplementaires plafond={plafondSansRegle} />))
+
+    expect(host.querySelector('.e360-alerte-hebdo')).toBeNull()
+    expect(texte()).not.toContain('Contrôle hebdomadaire')
+    expect(texte()).toContain('Non vérifié')
+    expect(texte()).toContain('La règle applicable à cette semaine n’a pas pu être résolue')
+  })
+
   it('ne laisse pas une alerte subsister quand ses heures et son indicateur se contredisent', () => {
     const semainesIncoherentes = semaines.map((semaine) => semaine.debut === '2026-12-21'
       ? { ...semaine, heures: 58, depasse: true, depassement_heures: 2 }
