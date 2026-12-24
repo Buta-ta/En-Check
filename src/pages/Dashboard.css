@@ -1390,27 +1390,44 @@
   background: color-mix(in srgb, #b25f38 30%, #2a211c);
 }
 
-/* ══════════════ MÉTÉO DE COTONOU DANS LA VASE ══════════════
-   Intégrée à la terre : pas de fond, texte crème posé directement sur l'argile.
-   Icônes en couleurs réelles (soleil jaune-orangé, lune crème, nuages gris-bleu,
-   pluie bleue, orage jaune) et animées ; mouvement coupé si l'OS le demande. */
+/* ══════════════ MÉTÉO DE LA VILLE DANS LA VASE ══════════════
+   Intégrée à la terre : pas de fond, texte crème posé sur l'argile.
+   Actuel à gauche, prévisions des 4 prochains jours à droite.
+   Au survol : le bloc se soulève, les icônes accélèrent, les jours rebondissent.
+   Chargement : deux nuages qui se croisent. */
 .meteo-vase {
   position: absolute;
   left: 50%;
   top: 50%;
   z-index: 2;
   transform: translate(-50%, -50%);
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 9px;
-  pointer-events: none;
+  gap: 18px;
   color: #FFF4E4;
   white-space: nowrap;
+  transition: transform 240ms ease;
 }
+.meteo-vase:hover { transform: translate(-50%, -50%) scale(1.03); }
 .meteo-vase svg { display: block; overflow: visible; }
+.meteo-vase-actuel { display: inline-flex; align-items: center; gap: 9px; }
 .meteo-vase-temp { font-size: 24px; font-weight: 750; letter-spacing: -0.01em; line-height: 1; }
 .meteo-vase-lieu { display: flex; flex-direction: column; gap: 1px; font-size: 11px; font-weight: 600; color: #F6DCC4; }
 .meteo-vase-source { font-size: 8px; font-weight: 500; opacity: 0.75; }
+.meteo-vase-jours {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+  border-left: 1px solid rgba(255, 244, 228, 0.35);
+}
+.meteo-vase-jour { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; }
+.meteo-vase-jour-nom { font-weight: 650; color: #F6DCC4; text-transform: capitalize; }
+.meteo-vase-jour-temp { font-size: 11px; font-weight: 650; }
+.meteo-vase-jour-temp em { font-style: normal; font-weight: 500; opacity: 0.7; }
+
+/* Animations de repos (lentes) */
 .meteo-rayons { transform-origin: 20px 20px; animation: meteo-tourne 22s linear infinite; }
 .meteo-lune { animation: meteo-flotte 5s ease-in-out infinite; }
 .meteo-nuage { animation: meteo-derive 6s ease-in-out infinite alternate; }
@@ -1418,14 +1435,43 @@
 .meteo-gouttes line:nth-child(2) { animation-delay: 0.35s; }
 .meteo-gouttes line:nth-child(3) { animation-delay: 0.7s; }
 .meteo-eclair { animation: meteo-eclair 2.6s steps(1) infinite; }
+
+/* Survol : tout s'anime plus vite, les jours rebondissent en cascade */
+.meteo-vase:hover .meteo-rayons { animation-duration: 6s; }
+.meteo-vase:hover .meteo-lune { animation-duration: 2.2s; }
+.meteo-vase:hover .meteo-nuage { animation-duration: 2.2s; }
+.meteo-vase:hover .meteo-gouttes line { animation-duration: 0.5s; }
+.meteo-vase:hover .meteo-eclair { animation-duration: 1.2s; }
+.meteo-vase:hover .meteo-vase-jour { animation: meteo-rebond 0.7s ease both; }
+.meteo-vase:hover .meteo-vase-jour:nth-child(2) { animation-delay: 0.06s; }
+.meteo-vase:hover .meteo-vase-jour:nth-child(3) { animation-delay: 0.12s; }
+.meteo-vase:hover .meteo-vase-jour:nth-child(4) { animation-delay: 0.18s; }
+
+/* Chargement : deux nuages qui se croisent */
+.meteo-vase--chargement { gap: 0; }
+.meteo-chargement { display: inline-flex; align-items: center; }
+.meteo-chargement svg { display: block; overflow: hidden; }
+.meteo-chargement-nuage--a { animation: meteo-croise-a 1.6s ease-in-out infinite alternate; }
+.meteo-chargement-nuage--b { animation: meteo-croise-b 1.6s ease-in-out infinite alternate; }
+
 @keyframes meteo-tourne { to { transform: rotate(360deg); } }
 @keyframes meteo-flotte { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @keyframes meteo-derive { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
 @keyframes meteo-chute { 0% { opacity: 0; transform: translateY(-3px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(4px); } }
 @keyframes meteo-eclair { 0%, 80%, 100% { opacity: 0; } 85%, 95% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .meteo-rayons, .meteo-lune, .meteo-nuage, .meteo-gouttes line, .meteo-eclair { animation: none; }
+@keyframes meteo-rebond { 0% { transform: translateY(0); } 40% { transform: translateY(-5px); } 100% { transform: translateY(0); } }
+@keyframes meteo-croise-a { from { transform: translateX(-12px); } to { transform: translateX(12px); } }
+@keyframes meteo-croise-b { from { transform: translateX(12px); } to { transform: translateX(-12px); } }
+
+@media (max-width: 1180px) {
+  .meteo-vase-jours { display: none; }
 }
 @media (max-width: 900px) {
   .meteo-vase { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meteo-rayons, .meteo-lune, .meteo-nuage, .meteo-gouttes line, .meteo-eclair,
+  .meteo-chargement-nuage--a, .meteo-chargement-nuage--b,
+  .meteo-vase:hover .meteo-vase-jour { animation: none; }
+  .meteo-vase, .meteo-vase:hover { transition: none; transform: translate(-50%, -50%); }
 }

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 // Météo de la VILLE de l'entreprise active. La ville vient de la fiche
-// entreprise (enterprises.ville) ; les coordonnées sont trouvées avec le
-// géocodage Open-Meteo, puis la météo est lue sur l'API de prévision.
+// entreprise (enterprises.ville, pays country_code), géocodée avec Open-Meteo,
+// puis la prévision est lue sur l'API Open-Meteo.
 // Open-Meteo : API gratuite sans clé pour un usage non commercial, données
 // sous licence CC BY 4.0 (mention « Open-Meteo » affichée).
 const RAFRAICHISSEMENT_MS = 30 * 60 * 1000
@@ -28,10 +28,10 @@ const LIBELLES = {
   orage: 'Orage',
 }
 
-function MeteoIcone({ etat, jour }) {
+function MeteoIcone({ etat, jour, taille = 34 }) {
   const nuage = etat !== 'degage' || !jour
   return (
-    <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 40 40" width={taille} height={taille} aria-hidden="true" focusable="false" className="meteo-icone">
       {etat === 'degage' && jour && (
         <g>
           <g className="meteo-rayons" stroke="#F6B73C" strokeWidth="2.2" strokeLinecap="round">
@@ -81,6 +81,28 @@ function MeteoIcone({ etat, jour }) {
   )
 }
 
+// Chargement : deux nuages qui se croisent en sens inverse.
+function MeteoChargement() {
+  return (
+    <span className="meteo-chargement" role="status" aria-label="Chargement de la météo">
+      <svg viewBox="0 0 60 30" width="50" height="26" aria-hidden="true" focusable="false">
+        <g className="meteo-chargement-nuage meteo-chargement-nuage--a" fill="#F3ECE2">
+          <circle cx="16" cy="18" r="6" />
+          <circle cx="23" cy="14" r="8" />
+          <circle cx="30" cy="18" r="6" />
+          <rect x="16" y="18" width="20" height="6" rx="3" />
+        </g>
+        <g className="meteo-chargement-nuage meteo-chargement-nuage--b" fill="#D9CDBE">
+          <circle cx="36" cy="16" r="5" />
+          <circle cx="42" cy="12" r="7" />
+          <circle cx="48" cy="16" r="5" />
+          <rect x="36" y="16" width="17" height="5" rx="2.5" />
+        </g>
+      </svg>
+    </span>
+  )
+}
+
 async function lireVilleEntreprise(entrepriseId) {
   const { data, error } = await supabase
     .from('enterprises')
@@ -102,32 +124,52 @@ async function geocoder(ville, pays) {
   return { latitude: lieu.latitude, longitude: lieu.longitude, nom: lieu.name }
 }
 
+function jourCourt(iso) {
+  // Dates Open-Meteo au format AAAA-MM-JJ, lues sans décalage de fuseau.
+  const [a, m, j] = iso.split('-').map(Number)
+  return new Date(a, m - 1, j).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')
+}
+
 export default function MeteoVase({ entrepriseId }) {
-  const [meteo, setMeteo] = useState(null)
+  const [etat, setEtat] = useState({ statut: 'inactif' })
 
   useEffect(() => {
-    if (!entrepriseId) { setMeteo(null); return undefined }
+    if (!entrepriseId) { setEtat({ statut: 'inactif' }); return undefined }
     let annule = false
     let lieu = null
+    setEtat({ statut: 'chargement' })
     const charger = async () => {
       try {
         if (!lieu) {
           const fiche = await lireVilleEntreprise(entrepriseId)
-          if (!fiche) { if (!annule) setMeteo(null); return }
+          if (!fiche) { if (!annule) setEtat({ statut: 'inactif' }); return }
           const trouve = await geocoder(fiche.ville, fiche.pays)
-          if (!trouve) { if (!annule) setMeteo(null); return }
+          if (!trouve) { if (!annule) setEtat({ statut: 'inactif' }); return }
           lieu = trouve
         }
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lieu.latitude}&longitude=${lieu.longitude}&current=temperature_2m,weather_code,is_day&timezone=auto`
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lieu.latitude}&longitude=${lieu.longitude}&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto`
         const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
         if (!res.ok) return
         const json = await res.json()
         const c = json?.current
-        if (!annule && c && typeof c.temperature_2m === 'number') {
-          setMeteo({ temperature: c.temperature_2m, code: c.weather_code, jour: c.is_day === 1, nom: lieu.nom })
-        }
+        if (annule || !c || typeof c.temperature_2m !== 'number') return
+        const d = json.daily || {}
+        const jours = (d.time || []).slice(1, 5).map((iso, i) => ({
+          libelle: jourCourt(iso),
+          code: d.weather_code?.[i + 1],
+          max: d.temperature_2m_max?.[i + 1],
+          min: d.temperature_2m_min?.[i + 1],
+        }))
+        setEtat({
+          statut: 'ok',
+          nom: lieu.nom,
+          temperature: c.temperature_2m,
+          code: c.weather_code,
+          jour: c.is_day === 1,
+          jours,
+        })
       } catch {
-        // Pas de météo : le widget reste absent, sans bloquer la barre.
+        if (!annule) setEtat({ statut: 'inactif' })
       }
     }
     charger()
@@ -135,16 +177,36 @@ export default function MeteoVase({ entrepriseId }) {
     return () => { annule = true; clearInterval(id) }
   }, [entrepriseId])
 
-  if (!meteo) return null
-  const etat = etatMeteo(meteo.code)
+  if (etat.statut === 'inactif') return null
+  if (etat.statut === 'chargement') {
+    return (
+      <div className="meteo-vase meteo-vase--chargement">
+        <MeteoChargement />
+      </div>
+    )
+  }
+  const actuel = etatMeteo(etat.code)
   return (
-    <div className="meteo-vase" title={`Météo de ${meteo.nom} · données Open-Meteo`}>
-      <MeteoIcone etat={etat} jour={meteo.jour} />
-      <span className="meteo-vase-temp">{Math.round(meteo.temperature)}°</span>
-      <span className="meteo-vase-lieu">
-        {meteo.nom} · {LIBELLES[etat]}
-        <span className="meteo-vase-source">Open-Meteo</span>
-      </span>
+    <div className="meteo-vase" title={`Météo de ${etat.nom} · données Open-Meteo`}>
+      <div className="meteo-vase-actuel">
+        <MeteoIcone etat={actuel} jour={etat.jour} />
+        <span className="meteo-vase-temp">{Math.round(etat.temperature)}°</span>
+        <span className="meteo-vase-lieu">
+          {etat.nom} · {LIBELLES[actuel]}
+          <span className="meteo-vase-source">Open-Meteo</span>
+        </span>
+      </div>
+      {etat.jours?.length > 0 && (
+        <ul className="meteo-vase-jours" aria-label="Prévisions des prochains jours">
+          {etat.jours.map((j) => (
+            <li key={j.libelle + j.max} className="meteo-vase-jour">
+              <span className="meteo-vase-jour-nom">{j.libelle}</span>
+              <MeteoIcone etat={etatMeteo(j.code)} jour taille={22} />
+              <span className="meteo-vase-jour-temp">{Math.round(j.max)}° <em>{Math.round(j.min)}°</em></span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
