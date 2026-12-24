@@ -11,6 +11,8 @@ const structureMock = vi.hoisted(() => ({
   employees: [],
   employee_reporting_lines: [],
   enterprise_department_leads: [],
+  teams: [],
+  team_members: [],
   operations: [],
   refusEcriture: false,
 }))
@@ -26,6 +28,8 @@ vi.mock('../../lib/supabase', () => {
       //  bout. Une lecture, elle, se termine par le `then`.
       eq: () => query,
       in: () => query,
+      is: () => query,
+      ilike: () => query,
       order: () => query,
       update: (values) => {
         operation = 'update'
@@ -92,8 +96,8 @@ const entreprise = '10000000-0000-4000-8000-000000000001'
 const autreEntreprise = '10000000-0000-4000-8000-000000000002'
 
 const personnes = [
-  { id: 'boss', enterprise_id: entreprise, first_name: 'Awa', last_name: 'Directrice', position: 'Direction', department: 'Direction', is_active: true, manager_employee_id: null },
-  { id: 'lead', enterprise_id: entreprise, first_name: 'Binta', last_name: 'Responsable', position: 'RH', department: 'Ressources humaines', is_active: true, manager_employee_id: 'boss' },
+  { id: 'boss', enterprise_id: entreprise, first_name: 'Awa', last_name: 'Directrice', position: 'Direction', department: 'Direction', phone: '+229 97 00 00 01', photo_url: '/awa.jpg', is_active: true, manager_employee_id: null },
+  { id: 'lead', enterprise_id: entreprise, first_name: 'Binta', last_name: 'Responsable', position: 'RH', department: 'Ressources humaines', phone: '+229 97 00 00 02', photo_url: '/binta.jpg', is_active: true, manager_employee_id: 'boss' },
   { id: 'staff', enterprise_id: entreprise, first_name: 'Célestin', last_name: 'Collaborateur', position: 'Chargé RH', department: 'Ressources humaines', is_active: true, manager_employee_id: 'lead' },
   { id: 'staff-2', enterprise_id: entreprise, first_name: 'Dara', last_name: 'Autre', position: 'Comptable', department: 'Finance', is_active: true, manager_employee_id: 'boss' },
   { id: 'inactive', enterprise_id: entreprise, first_name: 'Émile', last_name: 'Inactif', is_active: false, manager_employee_id: 'boss' },
@@ -108,8 +112,13 @@ beforeEach(() => {
   //  le test « le mode survit » laissait `colonnes` aux tests suivants, qui
   //  ne voyaient plus la pyramide et échouaient pour la mauvaise raison.
   window.localStorage.clear()
-  Object.keys(structureMock).forEach((cle) => { structureMock[cle] = [] })
   structureMock.employees = personnes.map((personne) => ({ ...personne }))
+  structureMock.employee_reporting_lines = []
+  structureMock.enterprise_department_leads = []
+  structureMock.teams = []
+  structureMock.team_members = []
+  structureMock.operations = []
+  structureMock.refusEcriture = false
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -403,18 +412,35 @@ describe('vue Organigramme — l’arbre par les personnes, le département comm
 //   La pyramide ne groupe RIEN : un seul arbre, la descendance fait la pente.
 // ═══════════════════════════════════════════════════════════════════════════
 
-describe('les deux modes de vue', () => {
+describe('les modes de vue', () => {
   const boutonMode = (texte) => Array.from(host.querySelectorAll('.org-mode'))
     .find((element) => element.textContent.includes(texte))
 
-  it('propose les deux modes, et annonce lequel est actif', async () => {
+  it('propose les trois vues, et annonce celle qui est active', async () => {
     await mount()
     expect(boutonMode('Pyramide')).toBeTruthy()
     expect(boutonMode('Départements')).toBeTruthy()
-    //  La pyramide est le défaut : c'est elle qui répond à « je veux voir
-    //  l'entreprise comme une pyramide ».
+    expect(boutonMode('Équipes')).toBeTruthy()
+    // La pyramide reste le défaut ; les deux autres vues sont explicites.
     expect(boutonMode('Pyramide').getAttribute('aria-pressed')).toBe('true')
     expect(boutonMode('Départements').getAttribute('aria-pressed')).toBe('false')
+    expect(boutonMode('Équipes').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('montre la fiche complète au focus, y compris le téléphone et le responsable direct', async () => {
+    await mount()
+    const bouton = carte('Binta Responsable').querySelector('.org-carte-identite')
+    await act(async () => bouton.focus())
+
+    const profil = document.querySelector('#org-profil-lead')
+    expect(profil).toBeTruthy()
+    expect(profil.querySelector('.org-profil-avatar img')?.getAttribute('src')).toBe('/binta.jpg')
+    expect(profil.textContent).toContain('Binta Responsable')
+    expect(profil.textContent).toContain('RH')
+    expect(profil.textContent).toContain('+229 97 00 00 02')
+    expect(profil.textContent).toContain('Ressources humaines')
+    expect(profil.textContent).toContain('Awa Directrice')
+    expect(bouton.getAttribute('aria-describedby')).toBe('org-profil-lead')
   })
 
   it('la pyramide est le défaut, et elle n’a AUCUN cadre de département', async () => {
@@ -459,7 +485,64 @@ describe('les deux modes de vue', () => {
     expect(host.querySelectorAll('.org-racines--pyramide > .org-branche').length).toBe(1)
   })
 
-  it('les deux modes lisent le MÊME arbre : mêmes personnes, même hiérarchie', async () => {
+  it('affiche les équipes et ne les relie que par le responsable direct déjà enregistré', async () => {
+    structureMock.teams = [
+      {
+        id: 'equipe-direction', enterprise_id: entreprise, name: 'Direction', description: 'Pilotage',
+        leader_employee_id: 'boss',
+        leader: { id: 'boss', first_name: 'Awa', last_name: 'Directrice', position: 'Direction', photo_url: '/awa.jpg', manager_employee_id: null },
+      },
+      {
+        id: 'equipe-rh', enterprise_id: entreprise, name: 'Ressources humaines', description: 'Équipe RH',
+        leader_employee_id: 'lead',
+        leader: { id: 'lead', first_name: 'Binta', last_name: 'Responsable', position: 'RH', photo_url: '/binta.jpg', manager_employee_id: 'boss' },
+      },
+      {
+        id: 'equipe-finance', enterprise_id: entreprise, name: 'Finance', description: 'Équipe comptable',
+        leader_employee_id: 'staff-2',
+        leader: { id: 'staff-2', first_name: 'Dara', last_name: 'Autre', position: 'Comptable', manager_employee_id: 'boss' },
+      },
+    ]
+    structureMock.team_members = [
+      { id: 'm-direction', team_id: 'equipe-direction', employee_id: 'boss', employee: personnes[0] },
+      { id: 'm-rh', team_id: 'equipe-rh', employee_id: 'lead', employee: personnes[1] },
+    ]
+    await mount()
+    await act(async () => boutonMode('Équipes').click())
+
+    const arbre = host.querySelector('.org-equipes')
+    const direction = host.querySelector('li[aria-label="Équipe Direction"]')
+    const rh = host.querySelector('li[aria-label="Équipe Ressources humaines"]')
+    expect(arbre).toBeTruthy()
+    expect(host.querySelectorAll('.org-equipe-carte')).toHaveLength(3)
+    expect(direction).toBeTruthy()
+    expect(rh.parentElement.parentElement).toBe(direction)
+    expect(rh.textContent).toContain('Rattachée à Direction par le responsable direct.')
+    expect(direction.querySelector('.org-equipe-responsable-texte strong').textContent).toBe('Awa Directrice')
+    expect(host.textContent).toContain('Aucune relation écrite')
+    expect(window.localStorage.getItem('encheck-organigramme-mode')).toBe('equipes')
+  })
+
+  it('ne place pas une équipe sous un parent si aucun lien direct n’existe', async () => {
+    structureMock.teams = [
+      {
+        id: 'equipe-direction', enterprise_id: entreprise, name: 'Direction', leader_employee_id: 'boss',
+        leader: { id: 'boss', first_name: 'Awa', last_name: 'Directrice', manager_employee_id: null },
+      },
+      {
+        id: 'equipe-rh', enterprise_id: entreprise, name: 'Ressources humaines', leader_employee_id: 'lead',
+        leader: { id: 'lead', first_name: 'Binta', last_name: 'Responsable', manager_employee_id: 'manager-sans-equipe' },
+      },
+    ]
+    await mount()
+    await act(async () => boutonMode('Équipes').click())
+
+    expect(host.querySelectorAll('.org-equipes-racines > .org-equipe-branche')).toHaveLength(2)
+    expect(host.querySelector('li[aria-label="Équipe Ressources humaines"] .org-equipe-lien').textContent)
+      .toContain('Aucune équipe active dirigée par le responsable direct.')
+  })
+
+  it('les deux modes de personnes lisent le MÊME arbre : mêmes personnes, même hiérarchie', async () => {
     await mount()
     const enPyramide = Array.from(host.querySelectorAll('.org-carte')).length
     await act(async () => boutonMode('Départements').click())
