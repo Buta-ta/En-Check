@@ -16,9 +16,21 @@ export default function ModaleReposPlanning({ alerte, surFermer }) {
     ton={incomplet ? 'inconnu' : 'alerte'}
     icone="droit"
     explication={incomplet
-      ? `Le planning de ${alerte.employee.first_name} ${alerte.employee.last_name} ne permet pas de vérifier les sept jours de la période. Complétez ou vérifiez les horaires avant de tirer une conclusion.`
+      ? `Les horaires connus de ${alerte.employee.first_name} ${alerte.employee.last_name} sont listés ci-dessous. Les jours indiqués « à vérifier » sont vides ou indisponibles dans la source du planning; ils ne sont donc pas considérés automatiquement comme du repos. Tant qu’ils ne sont pas confirmés, le contrôle ne peut pas conclure.`
       : `Aucun intervalle libre continu d’au moins ${heures} heures n’a été repéré dans le planning prévisionnel de ${alerte.employee.first_name} ${alerte.employee.last_name}, du ${alerte.debut} au ${alerte.fin}. Envisagez un repos continu; il peut être placé un autre jour que le dimanche.`}
-    consequence="Ce rappel porte uniquement sur les horaires prévus : il ne constate pas le travail réellement effectué et n’empêche pas l’enregistrement du planning. Vérifiez les roulements, les modifications ultérieures, les équivalences et les dérogations applicables."
+    consequence={incomplet
+      ? 'À faire : complétez les horaires manquants, ou indiquez explicitement les jours de repos dans le planning. Vérifiez aussi le roulement et les éventuelles modifications avant de conclure. Ce rappel est préventif et non bloquant.'
+      : 'À vérifier : déplacez ou ajoutez un repos continu d’au moins 24 heures selon la règle applicable, puis contrôlez le roulement. Ce rappel porte uniquement sur les horaires prévus; il ne constate pas le travail réellement effectué et n’empêche pas l’enregistrement du planning.'}
     surFermer={surFermer}
-  />
+  >
+    {alerte.joursDetails?.length > 0 && <section className="pd-textes" aria-label="Détail des jours planifiés">
+      <h3 className="pd-section-titre">Détail de la semaine</h3>
+      <ul className="repos-planning-jours">
+        {alerte.joursDetails.map((jour) => <li key={jour.date}>
+          <strong>{jour.date}</strong>
+          <span>{jour.statut}{jour.horaire ? ` · ${jour.horaire}` : ''}{jour.nom ? ` · ${jour.nom}` : ''}</span>
+        </li>)}
+      </ul>
+    </section>}
+  </PanneauDroit>
 }

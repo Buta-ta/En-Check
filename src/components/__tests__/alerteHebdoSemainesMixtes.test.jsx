@@ -69,17 +69,13 @@ describe('Semaine vérifiée + semaine indisponible', () => {
 })
 
 describe('Aucune semaine vérifiée en dépassement', () => {
-  it('semaine sans seuil résolu : aucune alerte chiffrée', () => {
+  it('n’affiche pas de carte globale quand il n’y a que des semaines sans verdict', () => {
     const html = texte({
       disponible: false,
       seuil: null,
       semaines: [semaine('2026-10-19', '2026-10-25', 45, null, false, { regle_resolue: false })],
     })
-    expect(html).toContain('aucun verdict n’est prononcé')
-    expect(html).not.toMatch(/dépassement de/)
-    //  Le titre ne promet pas ce que la carte ne dit pas.
-    expect(html).toContain('Contrôle hebdomadaire')
-    expect(html).not.toContain('Dépassement hebdomadaire')
+    expect(html.trim()).toBe('')
   })
 
   it('alerte désactivée : le moteur ne produit aucun dépassement, la carte se tait', () => {

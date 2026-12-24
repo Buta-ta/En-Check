@@ -13,11 +13,9 @@
 //   Silence = rien à l'écran. Ce n'est pas un oubli : une conformité non
 //   évaluée ne doit pas ressembler à une conformité constatée.
 //
-//   ⚠️ DEPUIS G7, LE SILENCE S'EXPLIQUE AILLEURS. Cette carte reste muette quand
-//   rien n'est prouvé — c'est la décision du 24/10/2026 et elle ne change pas.
-//   Mais un écran qui affiche des heures et se tait sur le contrôle doit dire
-//   que celui-ci n'a pas été fait : c'est `controleDisponible.js` et son
-//   composant `ControleIndisponible`, posés à côté de cette carte.
+//   ⚠️ Cette carte globale est réservée aux dépassements prouvés. Les semaines
+//   sans verdict se consultent dans le suivi hebdomadaire individuel; elles ne
+//   produisent pas de carte récapitulative « Contrôle hebdomadaire ».
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { libelleOrigineSeuil, messageDepassement } from '../services/plafondHebdomadaire'
@@ -63,26 +61,21 @@ export default function AlerteHebdoCard({ plafond, masquerResume = false }) {
   if (!plafond) return null
 
   const semaines = semainesProuvees(plafond)
+  // Le résumé global est réservé aux dépassements prouvés. Les semaines sans
+  // verdict restent consultables une par une dans le suivi navigable, mais ne
+  // déclenchent plus une carte « Contrôle hebdomadaire » sur chaque fiche.
+  if (semaines.length === 0) return null
+
   const sansVerdict = semainesSansVerdict(plafond)
 
-  //  ⚠️ `disponible === false` ne signifie PAS « rien à dire » : il signifie
-  //  que TOUTES les semaines n'ont pas pu être jugées. Une semaine vérifiée
-  //  peut malgré tout porter un dépassement prouvé — le masquer parce qu'une
-  //  AUTRE semaine est indisponible, c'est perdre une alerte réelle.
-  //  On l'affiche donc, en signalant séparément ce qui reste inconnu.
-
-  //  Rien de prouvé et rien à signaler : on ne dit rien.
-  if (semaines.length === 0 && sansVerdict.length === 0) return null
+  //  ⚠️ `disponible === false` ne signifie PAS « rien à dire » : une semaine
+  //  vérifiée peut malgré tout porter un dépassement prouvé. On conserve donc
+  //  l’alerte réelle et on sépare les autres semaines encore sans verdict.
 
   // Après retrait d’une semaine sélectionnée non vérifiable, le résumé global
   // pourrait encore compter son dépassement reçu : ne pas le réutiliser.
-  const message = semaines.length > 0 && !masquerResume ? messageDepassement(plafond) : null
-
-  //  ⚠️ LE TITRE ET CE QUE LIT UN LECTEUR D'ÉCRAN DOIVENT DIRE LA MÊME CHOSE.
-  //  `aria-label` était figé sur « Dépassement hebdomadaire » : une carte qui
-  //  ne porte que des semaines sans verdict était donc annoncée comme un
-  //  dépassement, alors que son titre visible dit « Contrôle hebdomadaire ».
-  const titre = semaines.length > 0 ? 'Dépassement hebdomadaire' : 'Contrôle hebdomadaire'
+  const message = !masquerResume ? messageDepassement(plafond) : null
+  const titre = 'Dépassement hebdomadaire'
 
   return (
     <section className="e360-carte e360-alerte-hebdo" aria-label={titre}>

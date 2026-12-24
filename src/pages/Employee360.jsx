@@ -1020,6 +1020,7 @@ suivre('taches',
                 entrepriseId={entreprise.id}
                 userId={admin?.id}
                 page={`fiche-${employee.id}`}
+                afficherReposHebdomadaire={false}
               />
             )}
           </div>
