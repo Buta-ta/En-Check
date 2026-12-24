@@ -439,9 +439,9 @@ describe('Parcours de préparation CNSS', () => {
     ;[...host.querySelectorAll('button')].find(b => b.textContent.includes('Générer la déclaration')).click()
     await vi.waitFor(() => expect(host.querySelector('dialog[aria-label="Générer la déclaration"]').open).toBe(true))
     const texteModale = host.querySelector('dialog[aria-label="Générer la déclaration"]').textContent
-    expect(texteModale).toContain('non certifiés')
-    expect(texteModale).toContain('ne sont pas déposés automatiquement')
-    expect(texteModale).toContain('Pour qui préparez-vous le brouillon')
+    expect(texteModale).toContain('lectures dépendent des droits')
+    expect(texteModale).toContain('ne sont pas déposées automatiquement')
+    expect(texteModale).toContain('Pour qui préparez-vous la liste nominative')
   })
 })
 
