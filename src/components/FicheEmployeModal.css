@@ -68,6 +68,19 @@
   backdrop-filter: none;
 }
 
+/* En sombre, `charte-blanc` et `charte-encre` deviennent tous deux pâles :
+   les utiliser ensemble effaçait le texte saisi sur les champs. La surface 2
+   fournit un vrai fond sombre, et `color-scheme` accorde aussi les contrôles
+   natifs (sélecteurs, dates) au thème de la fiche. */
+.fiche-v2-overlay.fiche-v2--postit[data-theme='dark'] {
+  --fv-input-bg: var(--charte-surface2);
+  color-scheme: dark;
+}
+
+.fiche-v2-overlay.fiche-v2--postit[data-theme='light'] {
+  color-scheme: light;
+}
+
 /* ── la feuille ─────────────────────────────────────────────────────────── */
 
 .fiche-v2--postit .fiche-v2-modal {
@@ -327,6 +340,13 @@
   border-color: var(--fv-border);
   background: var(--charte-sable);
   color: var(--charte-douce);
+}
+
+/* Les navigateurs atténuent les placeholders par défaut. Fixer leur teinte et
+   leur opacité évite qu'ils deviennent trop pâles dans l'un ou l'autre thème. */
+.fiche-v2--postit .fiche-v2-modal :is(input, textarea)::placeholder {
+  color: var(--charte-douce);
+  opacity: 1;
 }
 
 .fiche-v2--postit .fiche-v2-pin-eye {

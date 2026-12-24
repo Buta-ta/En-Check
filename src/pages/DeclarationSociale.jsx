@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 
 import ModaleDeclaration from '../components/ModaleDeclaration'
+import ChargementDeclarationSociale from '../components/ChargementDeclarationSociale'
 import DrapeauPays from '../components/paie/DrapeauPays'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import FicheEmployeurModal from '../components/FicheEmployeurModal'
@@ -46,7 +47,7 @@ import { diagnostiquerCnssBenin, bulletinsApercuBenin } from '../lib/diagnosticC
 import DeclarationSocialeTableau from '../components/DeclarationSocialeTableau'
 import ValidationsCnss from '../components/ValidationsCnss'
 import RegroupementsCnss from '../components/RegroupementsCnss'
-import BrouillonListesCnss from '../components/BrouillonListesCnss'
+import ParcoursDeclarationCnss from '../components/ParcoursDeclarationCnss'
 import { controlePreparationCnss } from '../lib/controlePreparationCnss'
 
 import {
@@ -88,6 +89,7 @@ export default function DeclarationSociale() {
   // ── L'administration et les entreprises accessibles ──
   const [annonceVisible, setAnnonceVisible] = useState(true)
   const [selectionValidation, setSelectionValidation] = useState(null)
+  const [salarieParcours, setSalarieParcours] = useState(null)
   const [retourFiche, setRetourFiche] = useState(null)
   const [modale, setModale] = useState(null)
   const [origineVerifications, setOrigineVerifications] = useState(null)
@@ -107,6 +109,19 @@ export default function DeclarationSociale() {
 
   // ── Les données de la déclaration ──
   const [chargement, setChargement] = useState(false)
+  const [initialisation, setInitialisation] = useState(true)
+  const [operations, setOperations] = useState(0)
+  // Chaque opération reçoit une fin idempotente : les lectures concurrentes
+  // et les effets annulés ne doivent pas masquer le chargement trop tôt.
+  const commencerOperation = useCallback(() => {
+    let terminee = false
+    setOperations(n => n + 1)
+    return () => {
+      if (terminee) return
+      terminee = true
+      setOperations(n => Math.max(0, n - 1))
+    }
+  }, [])
   const [donnees, setDonnees] = useState(null)
   const [declaration, setDeclaration] = useState(null)
   const [ecart, setEcart] = useState(null)
@@ -123,7 +138,7 @@ export default function DeclarationSociale() {
     if (message.startsWith('type de rémunération historique')) return 'profil'
     if (message.startsWith('heures du bulletin') || message.startsWith('heures réelles non certifiées')) return 'heures'
     if (message.startsWith('jours du bulletin') || message.startsWith('jours déclarables')) return 'jours'
-    if (message.includes('rubrique CNSS non qualifiée')) return 'gains'
+    if (message.includes('rubrique CNSS non qualifiée') || message.startsWith('classement CNSS des gains')) return 'gains'
     return null
   }
   function actionDiagnostic(salarie, message, retour = 'salarie') {
@@ -136,15 +151,18 @@ export default function DeclarationSociale() {
     setSalarieSelectionne(salarie)
     setModale('salarie')
   }
-  function ouvrirValidation(salarie, nature) {
+  function ouvrirValidation(salarie, nature, mode = 'detaille', retour = 'salarie') {
     setSalarieSelectionne(salarie)
-    setSelectionValidation({ employeeId: salarie.id, nature })
+    setSelectionValidation({ employeeId: salarie.id, nature, mode, retour, bulletinId: diagnosticCnss?.lignes.find(l => l.employeeId === salarie.id)?.bulletinId || null })
     setModale('validation')
   }
   async function ouvrirFicheEmployeur() {
-    const { data, error } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle()
-    if (error || !data) { toast.error('Fiche employeur inaccessible. Réessayez.'); return }
-    setRetourFiche('generer'); setModale(null); setFiche({ type: 'employeur', entreprise: data, champ: 'cnps_employeur' })
+    const terminer = commencerOperation()
+    try {
+      const { data, error } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle()
+      if (error || !data) { toast.error('Fiche employeur inaccessible. Réessayez.'); return }
+      setRetourFiche('generer'); setModale(null); setFiche({ type: 'employeur', entreprise: data, champ: 'cnps_employeur' })
+    } catch { toast.error('Fiche employeur inaccessible. Réessayez.') } finally { terminer() }
   }
 
   // Les photos sont une lecture décorative séparée : elles ne modifient pas
@@ -152,13 +170,15 @@ export default function DeclarationSociale() {
   useEffect(() => {
     let annule = false
     setPhotos({})
+    let terminer = () => {}
     if (codePays === 'BJ' && entrepriseId) {
+      terminer = commencerOperation()
       Promise.resolve(supabase.from('employees').select('id, photo_url').eq('enterprise_id', entrepriseId)).then(({ data, error }) => {
         if (!annule && !error && Array.isArray(data)) setPhotos(Object.fromEntries(data.map(s => [s.id, s.photo_url])))
-      }).catch(() => {})
+      }).catch(() => {}).finally(terminer)
     }
-    return () => { annule = true }
-  }, [entrepriseId, codePays])
+    return () => { annule = true; terminer() }
+  }, [entrepriseId, codePays, commencerOperation])
 
   // ── 1. Charger l'administration et les entreprises ──
   useEffect(() => {
@@ -194,6 +214,8 @@ export default function DeclarationSociale() {
             : liste.find(e => e.id === preferee)?.id || liste[0].id)
       } catch (err) {
         if (!annule) setErreurChargement(err.message || 'Chargement impossible.')
+      } finally {
+        if (!annule) setInitialisation(false)
       }
     })()
     return () => { annule = true }
@@ -212,7 +234,7 @@ export default function DeclarationSociale() {
 
   // ── 3. Lire les données de la période ──
   const charger = useCallback(async () => {
-    if (!entrepriseId || !codePays) return
+    if (!entrepriseId || !codePays) { setChargement(false); return }
     const lecture = ++lectureEnCours.current
     setChargement(true)
     setErreurLecture(null)
@@ -400,7 +422,8 @@ export default function DeclarationSociale() {
         />
       ) : null}
     >
-      <main className="decl-page">
+      <ChargementDeclarationSociale actif={initialisation || chargement || operations > 0} darkMode={darkMode} />
+      <main className="decl-page" aria-busy={initialisation || chargement || operations > 0}>
         <div className="decl-cadre-periode" data-cultural-motif="bogolan">
           <div className="decl-planche-periode">
         <header className="decl-entete">
@@ -417,7 +440,7 @@ export default function DeclarationSociale() {
             <button type="button" className="decl-btn" onClick={charger} disabled={chargement}>
               <RefreshCw size={15} className={chargement ? 'decl-tourne' : ''} /> Relire
             </button>
-            {codePays === 'BJ' ? <button type="button" className="decl-btn decl-btn-primaire decl-generer-fixe" onClick={() => setModale('generer')}><Download size={15} /> Générer la déclaration</button> : <button
+            {codePays === 'BJ' ? <button type="button" className="decl-btn decl-btn-primaire decl-generer-fixe" onClick={() => { setSalarieParcours(null); setModale('generer') }}><Download size={15} /> Générer la déclaration</button> : <button
               type="button"
               className="decl-btn decl-btn-primaire"
               onClick={exporter}
@@ -490,7 +513,7 @@ export default function DeclarationSociale() {
 
         {codePays === 'BJ' && donnees && diagnosticCnss && controlePreparation && <DeclarationSocialeTableau
           donnees={{ ...donnees, salaries: donnees.salaries.map(s => ({ ...s, photo_url: photos[s.id] || s.photo_url })) }} diagnostic={diagnosticCnss} controle={controlePreparation} peutValider={context?.admin?.role === 'super_admin'}
-          ouvrirModale={cible => { setOrigineVerifications(null); setModale(cible) }} ouvrirSalarie={s => { setSalarieSelectionne(s); setModale('salarie') }} />}
+          ouvrirModale={cible => { if (cible === 'generer') setSalarieParcours(null); setOrigineVerifications(null); setModale(cible) }} ouvrirSalarie={s => { setSalarieSelectionne(s); setModale('salarie') }} />}
 
         <ModaleDeclaration ouverte={modale === 'verifications'} titre="Vérifications et sources" onClose={() => setModale(origineVerifications)}>
         {origineVerifications === 'salarie' && <button type="button" className="decl-btn" onClick={() => setModale('salarie')}>← Retour aux informations à vérifier</button>}
@@ -535,42 +558,38 @@ export default function DeclarationSociale() {
 
         {peutModifierFiches && origineVerifications !== 'salarie' && <button type="button" className="decl-btn" onClick={() => { setSelectionValidation(null); setModale('validation') }}>Ouvrir les validations CNSS</button>}
         </ModaleDeclaration>
-        <ModaleDeclaration ouverte={modale === 'validation'} titre="Validation CNSS" onClose={() => setModale(selectionValidation ? 'salarie' : 'verifications')}>
-          <button type="button" className="decl-btn" onClick={() => setModale(selectionValidation ? 'salarie' : 'verifications')}>← Retour</button>
+        <ModaleDeclaration ouverte={modale === 'validation'} titre={selectionValidation?.mode === 'assiste' ? 'Préparation assistée' : selectionValidation ? 'Vérification détaillée' : 'Validation CNSS'} onClose={() => setModale(selectionValidation?.retour || 'verifications')}>
+          <button type="button" className="decl-btn" onClick={() => setModale(selectionValidation?.retour || 'verifications')}>← Retour</button>
         {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && peutModifierFiches && (
           <ValidationsCnss key={`${entrepriseId}-${donnees.periode.debut}`} entrepriseId={entrepriseId}
             debut={donnees.periode.debut} fin={donnees.periode.fin}
-            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setValidationsCnss} selection={selectionValidation} />
+            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setValidationsCnss} onOperationStart={commencerOperation} selection={selectionValidation} onContinuer={() => setModale(selectionValidation?.retour || 'verifications')} />
         )}
 
         </ModaleDeclaration>
         <ModaleDeclaration ouverte={modale === 'regroupements'} titre="Bulletins partiels" onClose={() => setModale(null)}>
         {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && context?.admin?.role === 'super_admin' && (
           <RegroupementsCnss key={`regroupement-${entrepriseId}-${annee}-${mois}`} entrepriseId={entrepriseId} debut={donnees.periode.debut} fin={donnees.periode.fin}
-            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setRegroupementsCnss} />
+            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setRegroupementsCnss} onOperationStart={commencerOperation} />
         )}
 
         </ModaleDeclaration>
         <ModaleDeclaration ouverte={modale === 'generer'} titre="Générer la déclaration" onClose={() => setModale(null)}>
-          <p>Les fichiers sont des brouillons Excel non certifiés et ne sont pas déposés automatiquement. Les listes mensuelle et horaire restent distinctes.</p>
           {chargement && <p>Lecture en cours…</p>}
           {(erreurLecture || erreurChargement) && <p role="alert">{erreurLecture || erreurChargement}</p>}
           {!donnees && !chargement && <p>La lecture de la période est nécessaire avant la génération.</p>}
-          {context?.admin?.role !== 'super_admin' && <p>La préparation des brouillons est réservée aux super-administrateurs.</p>}
-          {codePays === 'BJ' && entreprise && (!entreprise.cnps_employeur || (entreprise.cnss_employer_number && entreprise.cnps_employeur !== entreprise.cnss_employer_number)) && <button type="button" className="decl-btn" onClick={ouvrirFicheEmployeur}>Vérifier le numéro CNSS employeur</button>}
-          {controlePreparation?.anomalies.length > 0 && <><h3>Éléments à vérifier</h3><ul className="decl-alertes">{controlePreparation.anomalies.map((a, i) => <li className="decl-alerte" key={i}>{a}</li>)}</ul></>}
-          <button type="button" className="decl-btn" onClick={() => { setOrigineVerifications('generer'); setModale('verifications') }}>Ouvrir les vérifications</button>
-        {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && context?.admin?.role === 'super_admin' && (
-          <BrouillonListesCnss key={`brouillon-${entrepriseId}-${annee}-${mois}`} entrepriseId={entrepriseId} annee={annee} mois={mois}
-            numeroEmployeur={donnees.employeur.cnss_employer_number} salaries={donnees.salaries} bulletins={donnees.bulletins}
+          {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && <ParcoursDeclarationCnss
+            key={`${entrepriseId}-${annee}-${mois}-${salarieParcours || 'tous'}`} donnees={donnees} salarieInitial={salarieParcours} peutModifier={peutModifierFiches}
             validations={validationsCnss?.entrepriseId === entrepriseId && validationsCnss?.debut === donnees.periode.debut && validationsCnss?.fin === donnees.periode.fin ? validationsCnss.lignes : null}
-            diagnostic={diagnosticCnss} controle={controlePreparation} />
-        )}
+            regroupements={regroupementsCnss?.entrepriseId === entrepriseId && regroupementsCnss?.debut === donnees.periode.debut && regroupementsCnss?.fin === donnees.periode.fin ? regroupementsCnss.lignes : null}
+            ouvrirValidation={(s, nature, mode) => ouvrirValidation(s, nature, mode, 'generer')}
+            ouvrirFicheEmployeur={ouvrirFicheEmployeur} ouvrirVerification={() => { setOrigineVerifications('generer'); setModale('verifications') }} />}
 
         </ModaleDeclaration>
         <ModaleDeclaration ouverte={modale === 'salarie'} titre="Informations à vérifier" onClose={() => setModale(null)}>
           {salarieSelectionne && <>
             <h3>{[salarieSelectionne.first_name, salarieSelectionne.last_name].filter(Boolean).join(' ')}</h3>
+            {peutModifierFiches && <button type="button" className="decl-btn decl-btn-primaire" onClick={() => { setSalarieParcours(salarieSelectionne.id); setModale('generer') }}>Préparer pour ce salarié</button>}
             {!diagnosticCnss && <p role="status">{erreurLecture ? `Lecture indisponible : ${erreurLecture}` : 'Actualisation des vérifications…'}</p>}
             {diagnosticCnss && (diagnosticCnss.anomaliesParSalarie?.[salarieSelectionne.id] || []).length === 0 && <p>Aucune anomalie individuelle signalée par ce diagnostic. Contrôlez aussi les sources et l’exhaustivité.</p>}
             <ul className="decl-alertes">{(diagnosticCnss?.anomaliesParSalarie?.[salarieSelectionne.id] || []).map((a, i) => <li className="decl-alerte" key={i}>{a}
@@ -583,8 +602,8 @@ export default function DeclarationSociale() {
             <Link className="decl-btn" to="/paie?onglet=fiches">Ouvrir la paie</Link>
           </>}
         </ModaleDeclaration>
-        {fiche?.type === 'salarie' && <FicheEmployeModal employee={fiche.salarie} mode="edit" champInitial={fiche.champ} libelleAnnulation="Retour sans enregistrer" entreprises={context?.enterprises || []} defaultEnterpriseId={entrepriseId} isSuperAdmin={context?.admin?.role === 'super_admin'} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale(retourFiche || 'salarie') }} onSaved={async () => { await charger() }} />}
-        {fiche?.type === 'employeur' && <FicheEmployeurModal entreprise={fiche.entreprise} champInitial={fiche.champ} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale('generer') }} onSaved={async () => { const { data } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle(); if (data) setContext(c => ({ ...c, enterprises: c.enterprises.map(e => e.id === data.id ? { ...e, ...data } : e) })); setModale('generer') }} />}
+        {fiche?.type === 'salarie' && <FicheEmployeModal onOperationStart={commencerOperation} employee={fiche.salarie} mode="edit" champInitial={fiche.champ} libelleAnnulation="Retour sans enregistrer" entreprises={context?.enterprises || []} defaultEnterpriseId={entrepriseId} isSuperAdmin={context?.admin?.role === 'super_admin'} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale(retourFiche || 'salarie') }} onSaved={async () => { await charger() }} />}
+        {fiche?.type === 'employeur' && <FicheEmployeurModal onOperationStart={commencerOperation} entreprise={fiche.entreprise} champInitial={fiche.champ} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale('generer') }} onSaved={async () => { const { data } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle(); if (data) setContext(c => ({ ...c, enterprises: c.enterprises.map(e => e.id === data.id ? { ...e, ...data } : e) })); setModale('generer') }} />}
         {codePays === 'BJ' && <div className="decl-actions decl-options"><button type="button" className="decl-btn" onClick={() => setModale('sources')}>Sources et aperçu historique</button></div>}
         <ModaleDeclaration inline={codePays !== 'BJ'} ouverte={modale === 'sources'} titre="Sources et aperçu historique" onClose={() => setModale(null)}>
         {/* ── Ce qu'on regarde : la loi, puis la pratique ── */}

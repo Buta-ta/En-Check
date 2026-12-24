@@ -768,6 +768,8 @@
    (petit majuscule atténué + séparateur) pour ne plus deviner ce que porte
    la pastille. */
 .chip-entreprise { gap: 8px; }
+/* Drapeau du pays de l'entreprise, après le nom (maquette validée). */
+.chip-entreprise-drapeau { width: 16px; height: 11px; flex: 0 0 16px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
 .chip-entreprise-label {
   padding-right: 8px;
   margin-right: 1px;
@@ -1297,7 +1299,8 @@
    Maquette validée : une barre crème, et une bande ondulée terre d'argile au
    centre dont les bords se creusent en courbe vers les extrémités. La bande
    est un fond SVG étiré (::before) ; le contenu (JSX inchangé) reste par-dessus.
-   Chemin en 100 × 100 : bande entre y = 14 et y = 86, bords concaves à x = 18 / 82. */
+   Chemin en 100 × 100, relevé sur la maquette validée : bande qui touche le bord haut entre x ≈ 30 et 70 et le bord bas
+   entre x ≈ 32 et 68 ; flancs obliques en forme de vase étendue. */
 .dashboard-topbar {
   position: sticky;
   top: 8px;
@@ -1319,7 +1322,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23b25f38' d='M18 100C26 100 26 86 34 86L66 86C74 86 74 100 82 100C68 75 68 25 82 0C74 0 74 14 66 14L34 14C26 14 26 0 18 0C32 25 32 75 18 100Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23b25f38' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
   background-size: 100% 100%;
   background-repeat: no-repeat;
   pointer-events: none;
@@ -1330,7 +1333,7 @@
 }
 
 .encheck-dashboard[data-theme="dark"] .dashboard-topbar::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%238a4727' d='M18 100C26 100 26 86 34 86L66 86C74 86 74 100 82 100C68 75 68 25 82 0C74 0 74 14 66 14L34 14C26 14 26 0 18 0C32 25 32 75 18 100Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%238a4727' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
 }
 
 /* Les deux extrémités restent transparentes : c'est le crème de la barre qui
@@ -1349,4 +1352,40 @@
     margin: 8px 10px 0;
     padding: 10px 14px;
   }
+}
+
+/* ══════════════ DATE ET HEURE SOUS LE NOM DE L'ENTREPRISE ══════════════
+   Maquette validée : la pastille entreprise reste en haut à gauche, et la date
+   avec l'heure s'affiche juste en dessous, en pastille terre claire, bien visible.
+   La vase au centre ne contient aucun texte. */
+.dashboard-topbar .topbar-left {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dashboard-topbar .topbar-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px 4px 9px;
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  border-radius: 99px;
+  background: color-mix(in srgb, #b25f38 16%, #fbf6ef);
+  box-shadow: 0 2px 8px rgba(92, 45, 22, 0.14);
+}
+.dashboard-topbar .topbar-date::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: #b25f38;
+  box-shadow: 0 0 0 3px rgba(178, 95, 56, 0.18);
+}
+.encheck-dashboard[data-theme="dark"] .dashboard-topbar .topbar-date {
+  color: #f3e3d3;
+  background: color-mix(in srgb, #b25f38 30%, #2a211c);
 }

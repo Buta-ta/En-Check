@@ -1,4 +1,5 @@
 import AssistantSearchSlot from './AssistantSearchSlot'
+import { BeninSvg } from './BeninSvg'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -734,13 +735,18 @@ export default function DashboardExperience({
           {/* Chip étiquetée : on lit « Entreprise : EN-NOUS », pas juste un
               nom flottant qu'on devine. */}
           <span className="dashboard-meta-chip chip-entreprise">
-            <span className="chip-entreprise-label" aria-hidden="true">Entreprise</span>
             {entrepriseChipIcon}{selectedEnterpriseName}
+            {admin?.selectedEnterprise?.country_code === 'BJ' && (
+              <BeninSvg hauteur={11} className="chip-entreprise-drapeau" />
+            )}
           </span>
         </div>
       )
     }
-    if (itemId === 'date') return <span className="topbar-date">{todayLabel}</span>
+    if (itemId === 'date') {
+      const heureLabel = (currentTime || new Date()).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      return <span className="topbar-date">{todayLabel} · {heureLabel}</span>
+    }
     if (itemId === 'theme') {
       return (
         <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={themeLabel} aria-pressed={darkMode} title={themeLabel}>

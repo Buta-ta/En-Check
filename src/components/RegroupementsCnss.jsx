@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { lirePagesCnss } from '../lib/lecturePagesCnss'
 
-export default function RegroupementsCnss({ entrepriseId, debut, fin, salaries, bulletins, onHistoriqueChange }) {
+export default function RegroupementsCnss({ entrepriseId, debut, fin, salaries, bulletins, onHistoriqueChange, onOperationStart = null }) {
   const [salarieId, setSalarieId] = useState('')
   const [source, setSource] = useState('')
   const [confirme, setConfirme] = useState(null)
@@ -20,6 +20,7 @@ export default function RegroupementsCnss({ entrepriseId, debut, fin, salaries, 
   const confirmationValide = confirme === signature
   useEffect(() => {
     let annule = false
+    const terminer = onOperationStart?.() || (() => {})
     setHistorique(null)
     onHistoriqueChange?.({ entrepriseId, debut, fin, lignes: null })
     lirePagesCnss(() => supabase.from('cnss_regroupements_tracees')
@@ -27,12 +28,14 @@ export default function RegroupementsCnss({ entrepriseId, debut, fin, salaries, 
       .eq('enterprise_id', entrepriseId).eq('periode_debut', debut).eq('periode_fin', fin))
       .then(lignes => { if (!annule) { setHistorique(lignes); onHistoriqueChange?.({ entrepriseId, debut, fin, lignes }) } })
       .catch(() => { if (!annule) { setHistorique(null); onHistoriqueChange?.({ entrepriseId, debut, fin, lignes: null }) } })
-    return () => { annule = true }
-  }, [entrepriseId, debut, fin, revision, onHistoriqueChange])
+      .finally(terminer)
+    return () => { annule = true; terminer() }
+  }, [entrepriseId, debut, fin, revision, onHistoriqueChange, onOperationStart])
 
   async function enregistrer(e) {
     e.preventDefault()
     if (verrou.current || envoi || relecture || !Array.isArray(historique) || !confirmationValide || retenus.length < 2 || source.trim().length < 5) return
+    const terminer = onOperationStart?.() || (() => {})
     verrou.current = true; setEnvoi(true); setMessage(''); setHistorique(null)
     onHistoriqueChange?.({ entrepriseId, debut, fin, lignes: null })
     try {
@@ -49,7 +52,7 @@ export default function RegroupementsCnss({ entrepriseId, debut, fin, salaries, 
     } catch {
       setConfirme(false); setRelecture(true)
       setMessage('Enregistrement non confirmé. Relisez l’historique avant de réessayer ; une opération en cours peut apparaître plus tard.')
-    } finally { verrou.current = false; setEnvoi(false); setRevision(r => r + 1) }
+    } finally { verrou.current = false; setEnvoi(false); setRevision(r => r + 1); terminer() }
   }
   return <section id="decl-regroupements" className="decl-carte" aria-label="Regroupements CNSS">
     <h2>Regrouper des bulletins partiels</h2>

@@ -27,7 +27,8 @@ export async function getTeams(enterpriseId, options = {}) {
         first_name,
         last_name,
         photo_url,
-        position
+        position,
+        manager_employee_id
       ),
       created_by_admin:created_by (
         id,

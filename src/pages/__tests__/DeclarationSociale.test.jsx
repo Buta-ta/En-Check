@@ -41,6 +41,8 @@ let dateDepart = null
 let selections = []
 let appelsRpc = []
 let bulletinCourant = null
+let lectureDifferee = null
+let requetesDifferees = {}
 const countryCodeCourant = () => pays
 const EMPLOYES_SIMULES = () => [
   { id: 's1', first_name: 'Hippo', last_name: 'BIYOKILA', matricule: 'M1', cnps_number: '23536363', hire_date: '2026-09-24', contract_end_date: '2027-12-31', date_depart_effectif: dateDepart, is_active: true },
@@ -59,7 +61,7 @@ const BULLETINS_SIMULES = () => [
 //     On passe donc par des fonctions, jamais par des valeurs capturées.
 vi.mock('../../lib/supabase', () => ({
   supabase: {
-    rpc: (nom, args) => { appelsRpc.push({ nom, args }); return Promise.resolve({ data: { bulletins: BULLETINS_SIMULES(), salaries: EMPLOYES_SIMULES() }, error: null }) },
+    rpc: (nom, args) => { appelsRpc.push({ nom, args }); return lectureDifferee || Promise.resolve({ data: { bulletins: BULLETINS_SIMULES(), salaries: EMPLOYES_SIMULES() }, error: null }) },
     from: (t) => {
       const nom = String(t)
       const donnees = () => {
@@ -86,7 +88,7 @@ vi.mock('../../lib/supabase', () => ({
         //  ⚠️ Une promesse NEUVE à chaque `then`, jamais une constante
         //     partagée : la même promesse réutilisée peut être ré-attendue en
         //     boucle par un runtime qui la considère « fraîche ».
-        then: (ok, ko) => Promise.resolve(r()).then(ok, ko),
+        then: (ok, ko) => (requetesDifferees[nom] || Promise.resolve(r())).then(ok, ko),
         catch: (ko) => Promise.resolve(r()).catch(ko),
       }
       return c
@@ -94,8 +96,9 @@ vi.mock('../../lib/supabase', () => ({
   },
 }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false, toggleTheme: () => {} }) }))
+const navigationStable = vi.hoisted(() => vi.fn())
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => () => {},
+  useNavigate: () => navigationStable,
   Link: ({ children }) => <span>{children}</span>,
 }))
 vi.mock('../../components/coque/CoqueAdmin', () => ({ default: ({ children }) => <div>{children}</div> }))
@@ -115,7 +118,7 @@ let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   pays = 'BJ'
-  selections = []; appelsRpc = []; bulletinCourant = null
+  selections = []; appelsRpc = []; bulletinCourant = null; lectureDifferee = null; requetesDifferees = {}
   numeroFiche = '10101010'; numeroHistorique = '10101010'; dateDepart = null
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', enterprise_id: 'ent-1' }))
   host = document.createElement('div')
@@ -425,8 +428,8 @@ describe('Parcours de préparation CNSS', () => {
     await vi.waitFor(() => expect(fiche.open).toBe(true))
     expect(fiche.textContent).toContain('type de rémunération historique non établi')
     ;[...fiche.querySelectorAll('li')].find(li => li.textContent.includes('type de rémunération historique')).querySelector('button').click()
-    const validation = host.querySelector('dialog[aria-label="Validation CNSS"]')
-    await vi.waitFor(() => expect(validation.open).toBe(true))
+    await vi.waitFor(() => expect(host.querySelector('dialog[aria-label="Vérification détaillée"]')?.open).toBe(true))
+    const validation = host.querySelector('dialog[aria-label="Vérification détaillée"]')
     await vi.waitFor(() => expect(validation.querySelector('select').value).toBe('profil'))
     expect(validation.textContent).toContain('Emma BAYLE')
     expect(validation.textContent).not.toContain('Réservé au super-administrateur')
@@ -438,6 +441,59 @@ describe('Parcours de préparation CNSS', () => {
     const texteModale = host.querySelector('dialog[aria-label="Générer la déclaration"]').textContent
     expect(texteModale).toContain('non certifiés')
     expect(texteModale).toContain('ne sont pas déposés automatiquement')
-    expect(texteModale).toContain('Brouillons des listes CNSS')
+    expect(texteModale).toContain('Pour qui préparez-vous le brouillon')
+  })
+})
+
+
+describe('Chargement de la déclaration sociale', () => {
+  it('attend les lectures concurrentes des historiques avant de disparaître', async () => {
+    let finValidations, finRegroupements
+    requetesDifferees.cnss_validations_tracees = new Promise(r => { finValidations = r })
+    requetesDifferees.cnss_regroupements_tracees = new Promise(r => { finRegroupements = r })
+    await monter()
+    await vi.waitFor(() => {
+      expect(selections.some(s => s.table === 'cnss_validations_tracees')).toBe(true)
+      expect(selections.some(s => s.table === 'cnss_regroupements_tracees')).toBe(true)
+      expect(host.querySelector('main').getAttribute('aria-busy')).toBe('true')
+    })
+    finValidations({ data: [], error: null })
+    await vi.waitFor(() => expect(texte()).toContain('Aucune validation enregistrée'))
+    expect(host.querySelector('dialog[aria-label="Chargement de la déclaration sociale"]')).not.toBeNull()
+    finRegroupements({ data: [], error: null })
+    await vi.waitFor(() => expect(host.querySelector('dialog[aria-label="Chargement de la déclaration sociale"]')).toBeNull(), { timeout: 2500 })
+    expect(host.querySelector('main').getAttribute('aria-busy')).toBe('false')
+  })
+  it('reste visible pendant la lecture initiale puis disparaît', async () => {
+    let terminer
+    lectureDifferee = new Promise(resolve => { terminer = resolve })
+    root.render(<DeclarationSociale />)
+    await vi.waitFor(() => {
+      expect(appelsRpc.some(a => a.nom === 'encheck_cnss_lire_periode')).toBe(true)
+      expect(host.querySelector('dialog[aria-label="Chargement de la déclaration sociale"]')).not.toBeNull()
+      expect(host.querySelector('main').getAttribute('aria-busy')).toBe('true')
+    })
+    lectureDifferee = null
+    terminer({ data: { bulletins: BULLETINS_SIMULES(), salaries: EMPLOYES_SIMULES() }, error: null })
+    await vi.waitFor(() => expect(host.querySelector('dialog[aria-label="Chargement de la déclaration sociale"]')).toBeNull(), { timeout: 2500 })
+    expect(host.querySelector('main').getAttribute('aria-busy')).toBe('false')
+  })
+  it('réapparaît pendant Relire et disparaît après une erreur', async () => {
+    await monter()
+    await vi.waitFor(() => expect(host.querySelector('main').getAttribute('aria-busy')).toBe('false'))
+    let terminer
+    lectureDifferee = new Promise(resolve => { terminer = resolve })
+    const appelsAvant = appelsRpc.length
+    const relire = [...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Relire')
+    relire.click()
+    await vi.waitFor(() => {
+      expect(appelsRpc.length).toBeGreaterThan(appelsAvant)
+      expect(host.querySelector('dialog[aria-label="Chargement de la déclaration sociale"]')).not.toBeNull()
+    })
+    lectureDifferee = null
+    terminer({ data: null, error: { message: 'Lecture indisponible' } })
+    await vi.waitFor(() => expect(host.querySelector('dialog[aria-label="Chargement de la déclaration sociale"]')).toBeNull(), { timeout: 2500 })
+    expect(host.querySelector('main').getAttribute('aria-busy')).toBe('false')
+    expect(texte()).toContain('Lecture indisponible')
   })
 })

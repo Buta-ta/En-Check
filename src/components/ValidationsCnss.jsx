@@ -2,11 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { lirePagesCnss } from '../lib/lecturePagesCnss'
 import { montantsEgauxCnss, sommeDecimaleCnss } from '../lib/decimalCnss'
+import { qualifierGainsConnusCnss } from '../lib/ventilationCnss'
+
+const classesDuBulletin = (bulletin, assiste) => {
+  const gains = Array.isArray(bulletin?.details?.earnings) ? bulletin.details.earnings : []
+  return (assiste ? qualifierGainsConnusCnss(gains, 'BJ') : gains).map(g => ({ rubrique: g?.cnss_rubrique || '', periodes: Array.isArray(g?.cnss_periodes_rappel) ? g.cnss_periodes_rappel.map(p => ({ debut: p?.debut || '', fin: p?.fin || '' })) : [] }))
+}
+const titres = { rectification: 'Quel bulletin rectifié faut-il utiliser ?', profil: 'Quel était le type de paie sur cette période ?', jours: 'Combien de jours faut-il déclarer ?', heures: 'Combien d’heures faut-il déclarer ?', gains: 'Vérifiez les gains du bulletin' }
+const natures = { rectification: 'Rectification choisie', profil: 'Type de paie', jours: 'Jours déclarables', heures: 'Heures déclarables', gains: 'Classement des gains' }
 
 // Cette saisie enregistre une décision humaine sans modifier les bulletins et
 // ne débloque pas l'export : les validations doivent encore être raccordées à
 // une sélection et une photographie serveur vérifiées.
-export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bulletins, onHistoriqueChange, selection = null }) {
+export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bulletins, onHistoriqueChange, onOperationStart = null, selection = null, onContinuer = null }) {
   const [bulletinId, setBulletinId] = useState('')
   const [nature, setNature] = useState('rectification')
   const [valeur, setValeur] = useState('')
@@ -41,14 +49,16 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
 
   useEffect(() => {
     let annule = false
+    const terminer = onOperationStart?.() || (() => {})
     setHistorique(null)
     lirePagesCnss(() => supabase.from('cnss_validations_tracees')
       .select('id, enterprise_id, employee_id, bulletin_id, original_id, periode_debut, periode_fin, nature, numero_ordre, valeur, valeur_texte, valeur_gains, confirmation_employeur, source, auteur_id, cree_le, bulletin_version, bulletin_brut, bulletin_jours, bulletin_heures, bulletin_gains, bulletin_type, bulletin_remise')
       .eq('enterprise_id', entrepriseId).gte('periode_debut', debut).lte('periode_fin', fin))
       .then(lignes => { if (!annule) { setHistorique(lignes); onHistoriqueChange?.({ entrepriseId, debut, fin, lignes }) } })
       .catch(() => { if (!annule) { setHistorique(null); onHistoriqueChange?.({ entrepriseId, debut, fin, lignes: null }) } })
-    return () => { annule = true }
-  }, [entrepriseId, debut, fin, revision, onHistoriqueChange])
+      .finally(terminer)
+    return () => { annule = true; terminer() }
+  }, [entrepriseId, debut, fin, revision, onHistoriqueChange, onOperationStart])
 
   useEffect(() => {
     if (!selection) return
@@ -56,12 +66,14 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
     const eligibles = bulletins.filter(b => b.employee_id === employeeId && b.enterprise_id === entrepriseId && b.is_deleted === false &&
       b.status === 'sent' && b.sent_at && b.period_start >= debut && b.period_end <= fin &&
       (natureDemandee !== 'rectification' || b.is_rectification === true))
+    const cible = eligibles.find(b => b.id === selection.bulletinId) || (eligibles.length === 1 ? eligibles[0] : null)
     setNature(natureDemandee)
-    setBulletinId(eligibles.length === 1 ? eligibles[0].id : '')
+    setSource(''); setValeur(''); setTypeConfirme('')
+    setBulletinId(cible?.id || '')
     setConfirme(false)
     setRegularisationConfirmee(null)
-    setClasses((Array.isArray(eligibles.length === 1 ? eligibles[0].details?.earnings : null) ? eligibles[0].details.earnings : []).map(g => ({ rubrique: g?.cnss_rubrique || '', periodes: Array.isArray(g?.cnss_periodes_rappel) ? g.cnss_periodes_rappel.map(p => ({ debut: p?.debut || '', fin: p?.fin || '' })) : [] })))
-    setMessage(eligibles.length === 0 ? 'Aucun bulletin remis compatible pour ce salarié : vérifiez la paie et la période.' : eligibles.length > 1 ? 'Plusieurs bulletins sont possibles : choisissez explicitement le bulletin concerné.' : '')
+    setClasses(classesDuBulletin(cible, selection.mode === 'assiste'))
+    setMessage(eligibles.length === 0 ? 'Aucun bulletin remis compatible pour ce salarié : vérifiez la paie et la période.' : eligibles.length > 1 && !cible ? 'Plusieurs bulletins sont possibles : choisissez explicitement le bulletin concerné.' : '')
   }, [selection, bulletins, entrepriseId, debut, fin])
 
   async function enregistrer(event) {
@@ -80,6 +92,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       setMessage('Choisissez le type de paie vérifié.')
       return
     }
+    const terminer = onOperationStart?.() || (() => {})
     envoiEnCours.current = true
     // Dès l'envoi, les anciennes validations ne doivent plus alimenter un
     // brouillon pendant que la nouvelle décision est en cours d'enregistrement.
@@ -100,7 +113,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       })
       if (error || !data) throw error || new Error('Enregistrement non confirmé')
       onHistoriqueChange?.({ entrepriseId, debut, fin, lignes: null })
-      setSource(''); setValeur(''); setTypeConfirme(''); setClasses([]); setBulletinId(''); setConfirme(false); setRevision(r => r + 1)
+      setSource(''); setValeur(''); setTypeConfirme(''); setClasses(classesDuBulletin(choisi, selection?.mode === 'assiste')); setBulletinId(selection ? choisi.id : ''); setConfirme(false); setRevision(r => r + 1)
       setMessage('Validation enregistrée. La déclaration certifiée reste bloquée ; le brouillon devient disponible quand toutes les informations nécessaires sont vérifiées.')
     } catch {
       // Une réponse perdue peut suivre une écriture réussie ; ne pas inviter à
@@ -109,15 +122,21 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       setHistorique(null); setConfirme(false); setRelectureRequise(true)
       setMessage('Enregistrement non confirmé. Relisez l’historique avant toute nouvelle tentative ; une opération encore en cours peut apparaître plus tard.')
       setRevision(r => r + 1)
-    } finally { envoiEnCours.current = false; setEnvoi(false) }
+    } finally { envoiEnCours.current = false; setEnvoi(false); terminer() }
   }
 
   return <section id="decl-validations" className="decl-carte" aria-label="Validations CNSS tracées">
-    <h2>Validations CNSS tracées</h2>
-    <p className="decl-note">Accessible aux administrateurs autorisés de l’entreprise. Une validation conserve son auteur, sa date et sa source ; elle ne modifie pas le bulletin et ne constitue pas une déclaration certifiée.</p>
+    <h2>{selection?.mode === 'assiste' ? 'Préparation assistée' : 'Vérification détaillée'}</h2>
+    <p className="decl-note">Vérifiez cette information et indiquez sa source. Votre confirmation est conservée sans modifier le bulletin.</p>
+    {selection && <div className="decl-validation-contexte">
+      <div className="decl-etapes-cnss"><span>Salarié</span><span>Vérifications</span><span>Résumé</span></div>
+      <div className="decl-identite-cnss"><strong>{noms.get(selection.employeeId) || 'Salarié'}</strong><span>{salaries.find(s => s.id === selection.employeeId)?.matricule || 'Matricule non renseigné'}</span></div>
+      {choisi && <div className="decl-bulletin-cnss"><strong>Bulletin utilisé</strong><span>{choisi.slip_number || choisi.id}{choisi.is_rectification ? ' · Rectification' : ''}</span>{choisi.is_rectification && <small>Remplace {bulletinsParId.get(choisi.original_payslip_id)?.slip_number || 'le bulletin d’origine'}</small>}</div>}
+      <h3>{titres[nature]}</h3>
+    </div>}
     <form onSubmit={enregistrer}>
       <div className="decl-champs">
-        <label>Élément à vérifier
+        <label className={selection?.mode === 'assiste' ? 'decl-selection-assistee' : undefined}>Élément à vérifier
           <select value={nature} onChange={e => { setNature(e.target.value); setBulletinId(''); setConfirme(false); setRegularisationConfirmee(null) }}>
             <option value="rectification">Rectification applicable</option>
             <option value="jours">Jours du bulletin</option>
@@ -127,7 +146,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
           </select>
         </label>
         <label>Bulletin remis
-          <select value={bulletinId} onChange={e => { const id = e.target.value; setBulletinId(id); setConfirme(false); setRegularisationConfirmee(null); const b = candidats.find(x => x.id === id); setClasses((Array.isArray(b?.details?.earnings) ? b.details.earnings : []).map(g => ({ rubrique: g?.cnss_rubrique || '', periodes: Array.isArray(g?.cnss_periodes_rappel) ? g.cnss_periodes_rappel.map(p => ({ debut: p?.debut || '', fin: p?.fin || '' })) : [] }))) }} required>
+          <select value={bulletinId} onChange={e => { const id = e.target.value; setBulletinId(id); setSource(''); setValeur(''); setTypeConfirme(''); setConfirme(false); setRegularisationConfirmee(null); const b = candidats.find(x => x.id === id); setClasses(classesDuBulletin(b, selection?.mode === 'assiste')) }} required>
             <option value="">Choisir un bulletin</option>
             {candidats.map(b => <option key={b.id} value={b.id}>{noms.get(b.employee_id)} — {b.slip_number || b.id} — {b.period_start} au {b.period_end}{b.is_rectification ? ' (rectification)' : ''}</option>)}
           </select>
@@ -147,9 +166,9 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
           <input type="text" minLength="5" maxLength="500" value={source} onChange={e => { setSource(e.target.value); setConfirme(false); setRegularisationConfirmee(null) }} placeholder="Ex. registre signé du mois" required />
         </label>
       </div>
-      {nature === 'gains' && choisi && <div>
-        <p>Choisissez la rubrique CNSS de chaque gain après vérification. Le bulletin et ses montants ne seront pas modifiés.</p>
-        {(Array.isArray(choisi.details?.earnings) ? choisi.details.earnings : []).map((g, i) => <div key={i}>
+      {nature === 'gains' && choisi && <div className="decl-gains-cnss">
+        <p>Vérifiez la rubrique de chaque gain. Le bulletin et ses montants ne seront pas modifiés.{selection?.mode === 'assiste' && ' Certaines rubriques peuvent être proposées selon leur origine connue ; elles restent à confirmer.'}</p>
+        {(Array.isArray(choisi.details?.earnings) ? choisi.details.earnings : []).map((g, i) => <div className="decl-gain-cnss" key={i}>
           <label>{g?.label || g?.code || `Gain ${i + 1}`} — {g?.amount ?? 'montant absent'}
             <select value={classes[i]?.rubrique || ''} onChange={e => { const rubrique = e.target.value; setClasses(cs => cs.map((c, n) => n === i ? { ...c, rubrique, periodes: rubrique === 'rappel' && !c.periodes.length ? [{ debut: '', fin: '' }] : c.periodes } : c)); setConfirme(false) }}>
               <option value="">À vérifier</option><option value="brut">Salaire brut</option><option value="rappel">Rappel</option><option value="retraite">Départ à la retraite</option><option value="licenciement">Licenciement</option><option value="autres">Autres primes et indemnités</option>
@@ -184,15 +203,22 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       <label><input type="checkbox" checked={confirme} onChange={e => setConfirme(e.target.checked)} /> {nature === 'gains' ? 'Je confirme que l’employeur a validé ce classement et sa source.' : 'Je confirme avoir vérifié cette information et sa source.'}</label>
       <div><button className="decl-btn" type="submit" disabled={!choisi || !confirme || envoi || historique === null || relectureRequise || !regularisationValide}>{envoi ? 'Enregistrement…' : 'Enregistrer la validation'}</button></div>
       {message && <p role="status">{message}</p>}
+      {selection && onContinuer && message.startsWith('Validation enregistrée') && <button type="button" className="decl-btn decl-btn-primaire" onClick={onContinuer}>Continuer les vérifications</button>}
     </form>
-    <h3>Historique des validations</h3>
+    <details className="decl-historique-cnss"><summary>Historique des vérifications{historiqueAffiche ? ` · ${historiqueAffiche.length} événement(s)` : ''}</summary>
     {historique === null ? <p>Historique indisponible ou non chargé. <button type="button" onClick={() => setRevision(r => r + 1)} disabled={envoi}>Relire l’historique</button></p> : historiqueAffiche.length === 0 ? <p>Aucune validation enregistrée pour cette période.</p> :
-      <ul>{historiqueAffiche.map(v => {
+      <ul className="decl-historique-liste">{historiqueAffiche.map(v => {
         const b = bulletinsParId.get(v.bulletin_id)
-        return <li key={v.id}>{b ? `${noms.get(b.employee_id) || b.employee_id} — ${b.slip_number || b.id}` : `Bulletin ${v.bulletin_id}`} — {v.nature} — {v.nature === 'gains' ? 'classement des gains' : (v.valeur_texte ?? v.valeur ?? 'bulletin choisi')}{v.confirmation_employeur ? ' — confirmé par l’employeur' : ''} — {v.source} — auteur {v.auteur_id} — {v.cree_le}
-          {v.nature === 'gains' && Array.isArray(v.valeur_gains) && <ul>{v.valeur_gains.map((c, i) => <li key={i}>{v.bulletin_gains?.[i]?.label || v.bulletin_gains?.[i]?.code || `Gain ${i + 1}`} — {v.bulletin_gains?.[i]?.amount ?? 'montant absent'} — {c.rubrique}{c.rubrique === 'rappel' && Array.isArray(c.periodes) ? ` — ${c.periodes.map(p => `${p.debut} au ${p.fin}`).join(', ')}` : ''}</li>)}</ul>}
+        const date = v.cree_le && Number.isFinite(Date.parse(v.cree_le)) ? new Date(v.cree_le).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : 'Date indisponible'
+        return <li key={v.id}><strong>{natures[v.nature] || 'Vérification'} · {date}</strong>
+          <span>{b ? `${noms.get(b.employee_id) || 'Salarié'} — ${b.slip_number || 'Bulletin'}` : 'Bulletin indisponible'}{b?.is_rectification ? ' · Rectification' : ''}</span>
+          <span>Source : {v.source || 'non renseignée'} · Auteur enregistré</span>
+          {v.nature !== 'gains' && (v.valeur_texte != null || v.valeur != null) && <span>Valeur : {v.valeur_texte ?? v.valeur}</span>}
+          {v.nature === 'gains' && Array.isArray(v.valeur_gains) && <details><summary>Voir les gains vérifiés</summary><ul>{v.valeur_gains.map((c, i) => <li key={i}>{v.bulletin_gains?.[i]?.label || v.bulletin_gains?.[i]?.code || `Gain ${i + 1}`} — {v.bulletin_gains?.[i]?.amount ?? 'montant absent'} — {c.rubrique}{c.rubrique === 'rappel' && Array.isArray(c.periodes) ? ` — ${c.periodes.map(p => `${p.debut} au ${p.fin}`).join(', ')}` : ''}</li>)}</ul></details>}
+          <details><summary>Détail technique</summary>Identifiant auteur : {v.auteur_id || 'indisponible'}</details>
         </li>
       })}</ul>}
+    </details>
     {relectureRequise && historique !== null && <label><input type="checkbox" onChange={e => { if (e.target.checked) setRelectureRequise(false) }} /> J’ai relu l’historique et vérifié si ma validation y figure avant de reprendre.</label>}
   </section>
 }
