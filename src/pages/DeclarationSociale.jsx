@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 
 import ModaleDeclaration from '../components/ModaleDeclaration'
+import ChargementDeclarationSociale from '../components/ChargementDeclarationSociale'
 import DrapeauPays from '../components/paie/DrapeauPays'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import FicheEmployeurModal from '../components/FicheEmployeurModal'
@@ -107,6 +108,19 @@ export default function DeclarationSociale() {
 
   // ── Les données de la déclaration ──
   const [chargement, setChargement] = useState(false)
+  const [initialisation, setInitialisation] = useState(true)
+  const [operations, setOperations] = useState(0)
+  // Chaque opération reçoit une fin idempotente : les lectures concurrentes
+  // et les effets annulés ne doivent pas masquer le chargement trop tôt.
+  const commencerOperation = useCallback(() => {
+    let terminee = false
+    setOperations(n => n + 1)
+    return () => {
+      if (terminee) return
+      terminee = true
+      setOperations(n => Math.max(0, n - 1))
+    }
+  }, [])
   const [donnees, setDonnees] = useState(null)
   const [declaration, setDeclaration] = useState(null)
   const [ecart, setEcart] = useState(null)
@@ -142,9 +156,12 @@ export default function DeclarationSociale() {
     setModale('validation')
   }
   async function ouvrirFicheEmployeur() {
-    const { data, error } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle()
-    if (error || !data) { toast.error('Fiche employeur inaccessible. Réessayez.'); return }
-    setRetourFiche('generer'); setModale(null); setFiche({ type: 'employeur', entreprise: data, champ: 'cnps_employeur' })
+    const terminer = commencerOperation()
+    try {
+      const { data, error } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle()
+      if (error || !data) { toast.error('Fiche employeur inaccessible. Réessayez.'); return }
+      setRetourFiche('generer'); setModale(null); setFiche({ type: 'employeur', entreprise: data, champ: 'cnps_employeur' })
+    } catch { toast.error('Fiche employeur inaccessible. Réessayez.') } finally { terminer() }
   }
 
   // Les photos sont une lecture décorative séparée : elles ne modifient pas
@@ -152,13 +169,15 @@ export default function DeclarationSociale() {
   useEffect(() => {
     let annule = false
     setPhotos({})
+    let terminer = () => {}
     if (codePays === 'BJ' && entrepriseId) {
+      terminer = commencerOperation()
       Promise.resolve(supabase.from('employees').select('id, photo_url').eq('enterprise_id', entrepriseId)).then(({ data, error }) => {
         if (!annule && !error && Array.isArray(data)) setPhotos(Object.fromEntries(data.map(s => [s.id, s.photo_url])))
-      }).catch(() => {})
+      }).catch(() => {}).finally(terminer)
     }
-    return () => { annule = true }
-  }, [entrepriseId, codePays])
+    return () => { annule = true; terminer() }
+  }, [entrepriseId, codePays, commencerOperation])
 
   // ── 1. Charger l'administration et les entreprises ──
   useEffect(() => {
@@ -194,6 +213,8 @@ export default function DeclarationSociale() {
             : liste.find(e => e.id === preferee)?.id || liste[0].id)
       } catch (err) {
         if (!annule) setErreurChargement(err.message || 'Chargement impossible.')
+      } finally {
+        if (!annule) setInitialisation(false)
       }
     })()
     return () => { annule = true }
@@ -212,7 +233,7 @@ export default function DeclarationSociale() {
 
   // ── 3. Lire les données de la période ──
   const charger = useCallback(async () => {
-    if (!entrepriseId || !codePays) return
+    if (!entrepriseId || !codePays) { setChargement(false); return }
     const lecture = ++lectureEnCours.current
     setChargement(true)
     setErreurLecture(null)
@@ -400,7 +421,8 @@ export default function DeclarationSociale() {
         />
       ) : null}
     >
-      <main className="decl-page">
+      {(initialisation || chargement || operations > 0) && <ChargementDeclarationSociale darkMode={darkMode} />}
+      <main className="decl-page" aria-busy={initialisation || chargement || operations > 0}>
         <div className="decl-cadre-periode" data-cultural-motif="bogolan">
           <div className="decl-planche-periode">
         <header className="decl-entete">
@@ -540,14 +562,14 @@ export default function DeclarationSociale() {
         {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && peutModifierFiches && (
           <ValidationsCnss key={`${entrepriseId}-${donnees.periode.debut}`} entrepriseId={entrepriseId}
             debut={donnees.periode.debut} fin={donnees.periode.fin}
-            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setValidationsCnss} selection={selectionValidation} />
+            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setValidationsCnss} onOperationStart={commencerOperation} selection={selectionValidation} />
         )}
 
         </ModaleDeclaration>
         <ModaleDeclaration ouverte={modale === 'regroupements'} titre="Bulletins partiels" onClose={() => setModale(null)}>
         {codePays === 'BJ' && donnees?.entrepriseId === entrepriseId && donnees?.periode.annee === annee && donnees?.periode.mois === mois && context?.admin?.role === 'super_admin' && (
           <RegroupementsCnss key={`regroupement-${entrepriseId}-${annee}-${mois}`} entrepriseId={entrepriseId} debut={donnees.periode.debut} fin={donnees.periode.fin}
-            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setRegroupementsCnss} />
+            salaries={donnees.salaries} bulletins={donnees.bulletins} onHistoriqueChange={setRegroupementsCnss} onOperationStart={commencerOperation} />
         )}
 
         </ModaleDeclaration>
@@ -583,8 +605,8 @@ export default function DeclarationSociale() {
             <Link className="decl-btn" to="/paie?onglet=fiches">Ouvrir la paie</Link>
           </>}
         </ModaleDeclaration>
-        {fiche?.type === 'salarie' && <FicheEmployeModal employee={fiche.salarie} mode="edit" champInitial={fiche.champ} libelleAnnulation="Retour sans enregistrer" entreprises={context?.enterprises || []} defaultEnterpriseId={entrepriseId} isSuperAdmin={context?.admin?.role === 'super_admin'} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale(retourFiche || 'salarie') }} onSaved={async () => { await charger() }} />}
-        {fiche?.type === 'employeur' && <FicheEmployeurModal entreprise={fiche.entreprise} champInitial={fiche.champ} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale('generer') }} onSaved={async () => { const { data } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle(); if (data) setContext(c => ({ ...c, enterprises: c.enterprises.map(e => e.id === data.id ? { ...e, ...data } : e) })); setModale('generer') }} />}
+        {fiche?.type === 'salarie' && <FicheEmployeModal onOperationStart={commencerOperation} employee={fiche.salarie} mode="edit" champInitial={fiche.champ} libelleAnnulation="Retour sans enregistrer" entreprises={context?.enterprises || []} defaultEnterpriseId={entrepriseId} isSuperAdmin={context?.admin?.role === 'super_admin'} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale(retourFiche || 'salarie') }} onSaved={async () => { await charger() }} />}
+        {fiche?.type === 'employeur' && <FicheEmployeurModal onOperationStart={commencerOperation} entreprise={fiche.entreprise} champInitial={fiche.champ} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale('generer') }} onSaved={async () => { const { data } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle(); if (data) setContext(c => ({ ...c, enterprises: c.enterprises.map(e => e.id === data.id ? { ...e, ...data } : e) })); setModale('generer') }} />}
         {codePays === 'BJ' && <div className="decl-actions decl-options"><button type="button" className="decl-btn" onClick={() => setModale('sources')}>Sources et aperçu historique</button></div>}
         <ModaleDeclaration inline={codePays !== 'BJ'} ouverte={modale === 'sources'} titre="Sources et aperçu historique" onClose={() => setModale(null)}>
         {/* ── Ce qu'on regarde : la loi, puis la pratique ── */}
