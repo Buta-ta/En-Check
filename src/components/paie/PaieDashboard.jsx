@@ -5,6 +5,7 @@ import { Balance } from '../MarqueurDroit'
 import { Horloge } from '../MarqueurCalcul'
 import FicheEmployeModal from '../FicheEmployeModal'
 import ModaleDureePeriode from '../ModaleDureePeriode'
+import ControleReposHebdomadaire from '../ControleReposHebdomadaire'
 import { chargerDureeTravailPeriode } from '../../services/chargerDureeTravailPeriode'
 import './PaieDashboard.css'
 
@@ -193,6 +194,17 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
               </div>
             )
           })}
+          {emp.dureePeriode?.reposHebdomadaire?.find((periode) => periode.lundi === lundiPeriode)?.alerte && (
+            <div className="pd-duree-alerte">
+              <span>Repos hebdomadaire à vérifier</span>
+              <div className="pd-duree-actions"><ControleReposHebdomadaire
+                employe={emp}
+                periode={emp.dureePeriode.reposHebdomadaire.find((periode) => periode.lundi === lundiPeriode)}
+                entreprise={emp.enterprises}
+                entrepriseId={enterpriseId}
+              /></div>
+            </div>
+          )}
           <button type="button" className="pd-lien pd-fiche" onClick={() => setSelected(emp)}>{emp.completude === 100 ? 'Voir la fiche' : 'Compléter la fiche'} <ChevronRight size={14} /></button>
         </article>)}</div>}
       </section>

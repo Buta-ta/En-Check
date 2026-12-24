@@ -23,9 +23,13 @@ export default function ModaleDureePeriode({ pointage, periode, vue = 'calcul', 
     ? contingentApplicable != null && donnees?.heuresSupplementairesAnneeEstimees != null
     : estJour ? jour && plafond?.valeur != null : semaine && plafond?.valeur != null))
   const heuresMesurees = estAnnee ? donnees?.heuresAnnee : estJour ? jour?.heures : semaine?.heures
-  const alert = connu && (estAnnee
+  const depasse = connu && (estAnnee
     ? Number(donnees.heuresSupplementairesAnneeEstimees) > Number(contingentApplicable)
     : estJour ? Number(jour?.heures) > Number(plafond.valeur) : Number(semaine?.heures) > Number(plafond.valeur))
+  const approche = connu && !depasse && (estAnnee
+    ? donnees?.approcheContingent
+    : estJour ? jour?.approchePlafond : semaine?.approchePlafond)
+  const alert = depasse || approche
   const titre = estAnnee ? `Cumul annuel · ${periode.annee}` : estJour ? `Journée du ${periode.date}` : `Semaine du ${periode.lundi}`
   const explication = estAnnee
     ? `Temps rapproché depuis le 1er janvier : ${heures(heuresMesurees)}. Estimation des heures au-delà de ${heures(donnees?.seuilHebdomadaireHeures)} par semaine complète : ${heures(donnees?.heuresSupplementairesAnneeEstimees)}. Le contingent déclaré est de ${heures(contingentApplicable)}.`
@@ -40,12 +44,12 @@ export default function ModaleDureePeriode({ pointage, periode, vue = 'calcul', 
       domaine={domaine}
       article={estAnnee ? contingent?.article : plafond?.article}
       articleSurSources={false}
-      verdict={!connu ? 'Période ou fondement non vérifiable' : alert ? 'Dépassement à vérifier' : 'Aucun dépassement constaté'}
+      verdict={!connu ? 'Période ou fondement non vérifiable' : depasse ? 'Dépassement à vérifier' : approche ? 'Seuil proche · vérification conseillée' : 'Aucun dépassement constaté'}
       ton={!connu ? 'inconnu' : alert ? 'alerte' : 'ok'}
       icone={vue === 'droit' ? 'droit' : 'calcul'}
       explication={connu ? explication : 'Les données de la période ou la règle du pays ne sont pas disponibles de façon suffisamment complète. Aucun résultat n’est présenté comme conforme ou dépassé.'}
       consequence={estAnnee
-        ? `Le cumul d’heures supplémentaires est estimé sur les semaines complètes disponibles; ${donnees?.pointagesIncomplets || 0} entrée(s) sans paire exploitable sont exclues. L’estimation utilise le seuil déclaré de ${heures(donnees?.seuilHebdomadaireHeures)} et ne prend pas en compte les équivalences sectorielles ni les dérogations. Le contingent est proratisé pour un CDD lorsque sa date d’embauche est connue. Au Bénin, l’art. 145 prévoit une autorisation préalable au-delà du contingent : ce constat ne prouve ni l’absence ni la présence de cette autorisation et ne constitue pas un verdict juridique.`
+        ? `Cumul provisoire depuis le 1er janvier, calculé uniquement sur les semaines civiles entièrement closes et les pointages disponibles; ${donnees?.pointagesIncomplets || 0} entrée(s) sans paire exploitable sont exclues. Il ne vaut pas cumul annuel définitif tant que l’année ou les données ne sont pas closes. L’estimation utilise le seuil hebdomadaire déclaré de ${heures(donnees?.seuilHebdomadaireHeures)}; équivalences sectorielles et dérogations ne sont pas intégrées. Le contingent est proratisé pour un CDD lorsque sa date d’embauche est connue. Au Bénin, l’art. 145 prévoit une autorisation préalable au-delà du contingent : ce constat ne prouve ni l’absence ni la présence de cette autorisation et ne constitue pas un verdict juridique.`
         : 'Le temps est calculé à partir des paires entrée/sortie confirmées; les pauses réelles connues sont déduites lorsqu’elles ne sont pas déjà hors des paires badgeées. Les pauses non enregistrées ne peuvent pas être estimées. Ce résultat n’est pas un verdict juridique ni une correction de paie.'}
       surFermer={surFermer}
     >

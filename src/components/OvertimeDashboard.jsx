@@ -22,12 +22,18 @@ import { Balance } from './MarqueurDroit'
 import { Horloge } from './MarqueurCalcul'
 import ModaleCalculJour from './ModaleCalculJour'
 import ModaleDureePeriode from './ModaleDureePeriode'
+import ControleReposHebdomadaire from './ControleReposHebdomadaire'
 import { overtimeEmployees, overtimeChart, semainesEmploye } from '../utils/overtimePresentation'
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
+const lundiSemaine = (date) => {
+  const d = new Date(`${date}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
+  return d.toISOString().slice(0, 10)
+}
 
 /*  Le tiroir ne connaît plus le thème : il ne PEUT pas le connaître. Sa feuille
     est la feuille de la page, qui lit les jetons de la maison, et `[data-theme]`
@@ -211,7 +217,7 @@ export default function OvertimeDashboard({
   const alertesContingentAnnuel = dureesAnnuelles
     ? employesAvecPeriode.flatMap((employee) => {
         const dureePeriode = dureesAnnuelles[employee.id]
-        if (!dureePeriode?.complet || !(dureePeriode.depassementContingentHeures > 0)) return []
+        if (!dureePeriode?.complet || !(dureePeriode.approcheContingent || dureePeriode.depassementContingentHeures > 0)) return []
         return [{ employee, dureePeriode }]
       })
     : []
@@ -493,12 +499,12 @@ export default function OvertimeDashboard({
           {alertesContingentAnnuel.length > 0 && (
             <section className="ot-panel ot-contingent-panel" aria-label="Contingent annuel à vérifier">
               <h2>Contingent annuel à vérifier</h2>
-              <p>Estimation calculée sur les semaines complètes de l’année sélectionnée; ce n’est pas un verdict juridique ni une correction de paie.</p>
+              <p>À partir de 90 % du contingent, vérifiez le restant disponible; au-delà, vérifiez l’autorisation préalable. Estimation sur les semaines complètes disponibles, jamais un verdict juridique ni une correction de paie.</p>
               {alertesContingentAnnuel.map(({ employee, dureePeriode }) => (
                 <div className="ot-contingent-row" key={employee.id}>
                   <strong>{employee.first_name} {employee.last_name}</strong>
                   <span>
-                    {Number(dureePeriode.heuresSupplementairesAnneeEstimees).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h estimées / {Number(dureePeriode.contingentAnnuelHeures).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h
+                    {Number(dureePeriode.heuresSupplementairesAnneeEstimees).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h estimées / {Number(dureePeriode.contingentAnnuelHeures).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h · {dureePeriode.depassementContingentHeures > 0 ? 'dépassement estimé' : 'approche du seuil'}
                   </span>
                   <div className="ot-contingent-signaux">
                     <button className="ch-btn-contour" type="button" aria-label={`Expliquer le calcul annuel pour ${employee.first_name} ${employee.last_name}`} title="Calcul du cumul annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'calcul' })}>
@@ -616,6 +622,10 @@ export default function OvertimeDashboard({
                         {isSuperAdmin && r.employee.enterprises?.name}
                       </small>
                     </span>
+                    {(() => {
+                      const repos = dureesAnnuelles?.[r.employee.id]?.reposHebdomadaire?.find((p) => p.lundi === lundiSemaine(selectedDate))
+                      return repos?.alerte ? <ControleReposHebdomadaire employe={r.employee} periode={repos} entreprise={r.employee.enterprises} entrepriseId={r.employee.enterprise_id} /> : null
+                    })()}
                   </span>
                   <span>
                     <small className="ot-mobile-label">Travaillé</small>

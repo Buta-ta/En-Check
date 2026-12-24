@@ -52,6 +52,24 @@ describe('agregerDureeTravailPeriodes', () => {
     expect(employe.semaines[0].depassementPlafondSecondes).toBe(6 * 3600)
     expect(employe.heuresSupplementairesAnneeEstimees).toBe(26)
     expect(employe.depassementContingentHeures).toBe(0)
+    expect(employe.approcheContingent).toBe(false)
+  })
+
+  it('signale l’approche du contingent à 90 %, sans la confondre avec un dépassement', () => {
+    const pointages = []
+    for (let semaine = 0; semaine < 9; semaine += 1) {
+      for (let jour = 0; jour < 6; jour += 1) {
+        const date = new Date(Date.UTC(2026, 0, 5 + semaine * 7 + jour)).toISOString().slice(0, 10)
+        pointages.push(badge('e1', 'in', `${date}T07:00:00Z`), badge('e1', 'out', `${date}T18:00:00Z`))
+      }
+    }
+    const [employe] = Object.values(agregerDureeTravailPeriodes({
+      pointages, fuseau: 'UTC', debut: '2026-01-05', fin: '2026-03-08',
+      seuilHebdomadaireHeures: 40, contingentAnnuelHeures: 240, complet: true,
+    }))
+    expect(employe.heuresSupplementairesAnneeEstimees).toBe(234)
+    expect(employe.approcheContingent).toBe(true)
+    expect(employe.depassementContingentHeures).toBe(0)
   })
 
   it('refuse d’attribuer une garde qui chevauche minuit à une seule journée', () => {

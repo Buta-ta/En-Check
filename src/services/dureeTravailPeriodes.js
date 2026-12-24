@@ -90,6 +90,10 @@ export function agregerDureeTravailPeriodes({
         heures: secondes / 3600,
         depassementPlafondSecondes: Number.isFinite(Number(plafondJournalierHeures))
           ? Math.max(0, secondes - Number(plafondJournalierHeures) * 3600) : null,
+        approchePlafond: Number.isFinite(Number(plafondJournalierHeures))
+          && Number(plafondJournalierHeures) > 0
+          && secondes >= Number(plafondJournalierHeures) * 0.9 * 3600
+          && secondes <= Number(plafondJournalierHeures) * 3600,
       })
       const lundi = lundiDe(date)
       semaines.set(lundi, (semaines.get(lundi) || 0) + secondes)
@@ -99,6 +103,10 @@ export function agregerDureeTravailPeriodes({
       lundi, secondes, heures: secondes / 3600,
       depassementPlafondSecondes: Number.isFinite(Number(plafondHebdomadaireHeures))
         ? Math.max(0, secondes - Number(plafondHebdomadaireHeures) * 3600) : null,
+      approchePlafond: Number.isFinite(Number(plafondHebdomadaireHeures))
+        && Number(plafondHebdomadaireHeures) > 0
+        && secondes >= Number(plafondHebdomadaireHeures) * 0.9 * 3600
+        && secondes <= Number(plafondHebdomadaireHeures) * 3600,
       heuresSupplementairesEstimees: Number.isFinite(Number(seuilHebdomadaireHeures))
         ? Math.max(0, secondes / 3600 - Number(seuilHebdomadaireHeures)) : null,
     })).sort((a, b) => a.lundi.localeCompare(b.lundi))
@@ -128,6 +136,12 @@ export function agregerDureeTravailPeriodes({
       contingentAnnuelHeures: Number.isFinite(Number(contingentAnnuelHeures)) ? Number(contingentAnnuelHeures) : null,
       depassementContingentHeures: Number.isFinite(Number(contingentAnnuelHeures))
         ? Math.max(0, hsAnnuel - Number(contingentAnnuelHeures)) : null,
+      // Seuil d'approche opérationnel (90 %), distinct du dépassement légal.
+      // Reste une estimation tant que l'année et les sources ne sont pas closes.
+      approcheContingent: Number.isFinite(Number(contingentAnnuelHeures))
+        && Number(contingentAnnuelHeures) > 0
+        && hsAnnuel >= Number(contingentAnnuelHeures) * 0.9
+        && hsAnnuel <= Number(contingentAnnuelHeures),
     }
   }
   return resultat

@@ -1319,7 +1319,6 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-color: #b25f38;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23b25f38' d='M18 100C26 100 26 86 34 86L66 86C74 86 74 100 82 100C68 75 68 25 82 0C74 0 74 14 66 14L34 14C26 14 26 0 18 0C32 25 32 75 18 100Z'/%3E%3C/svg%3E");
   background-size: 100% 100%;
   background-repeat: no-repeat;
