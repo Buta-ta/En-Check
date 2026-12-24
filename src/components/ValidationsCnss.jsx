@@ -6,7 +6,7 @@ import { montantsEgauxCnss, sommeDecimaleCnss } from '../lib/decimalCnss'
 // Cette saisie enregistre une décision humaine sans modifier les bulletins et
 // ne débloque pas l'export : les validations doivent encore être raccordées à
 // une sélection et une photographie serveur vérifiées.
-export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bulletins, onHistoriqueChange, selection = null }) {
+export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bulletins, onHistoriqueChange, onOperationStart = null, selection = null }) {
   const [bulletinId, setBulletinId] = useState('')
   const [nature, setNature] = useState('rectification')
   const [valeur, setValeur] = useState('')
@@ -41,14 +41,16 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
 
   useEffect(() => {
     let annule = false
+    const terminer = onOperationStart?.() || (() => {})
     setHistorique(null)
     lirePagesCnss(() => supabase.from('cnss_validations_tracees')
       .select('id, enterprise_id, employee_id, bulletin_id, original_id, periode_debut, periode_fin, nature, numero_ordre, valeur, valeur_texte, valeur_gains, confirmation_employeur, source, auteur_id, cree_le, bulletin_version, bulletin_brut, bulletin_jours, bulletin_heures, bulletin_gains, bulletin_type, bulletin_remise')
       .eq('enterprise_id', entrepriseId).gte('periode_debut', debut).lte('periode_fin', fin))
       .then(lignes => { if (!annule) { setHistorique(lignes); onHistoriqueChange?.({ entrepriseId, debut, fin, lignes }) } })
       .catch(() => { if (!annule) { setHistorique(null); onHistoriqueChange?.({ entrepriseId, debut, fin, lignes: null }) } })
-    return () => { annule = true }
-  }, [entrepriseId, debut, fin, revision, onHistoriqueChange])
+      .finally(terminer)
+    return () => { annule = true; terminer() }
+  }, [entrepriseId, debut, fin, revision, onHistoriqueChange, onOperationStart])
 
   useEffect(() => {
     if (!selection) return
@@ -80,6 +82,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       setMessage('Choisissez le type de paie vérifié.')
       return
     }
+    const terminer = onOperationStart?.() || (() => {})
     envoiEnCours.current = true
     // Dès l'envoi, les anciennes validations ne doivent plus alimenter un
     // brouillon pendant que la nouvelle décision est en cours d'enregistrement.
@@ -109,7 +112,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       setHistorique(null); setConfirme(false); setRelectureRequise(true)
       setMessage('Enregistrement non confirmé. Relisez l’historique avant toute nouvelle tentative ; une opération encore en cours peut apparaître plus tard.')
       setRevision(r => r + 1)
-    } finally { envoiEnCours.current = false; setEnvoi(false) }
+    } finally { envoiEnCours.current = false; setEnvoi(false); terminer() }
   }
 
   return <section id="decl-validations" className="decl-carte" aria-label="Validations CNSS tracées">

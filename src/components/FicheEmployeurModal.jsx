@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Award,
   Building2,
@@ -42,6 +42,7 @@ export default function FicheEmployeurModal({
   canEdit = true,
   onClose,
   onSaved,
+  onOperationStart = null,
 }) {
   const { darkMode = true } = useTheme() || { darkMode: true }
 
@@ -49,6 +50,7 @@ export default function FicheEmployeurModal({
 
   const [activeTab, setActiveTab] = useState(champInitial === 'cnps_employeur' ? 'legal_bj' : 'identite')
   const [saving, setSaving] = useState(false)
+  useEffect(() => { if (saving && onOperationStart) return onOperationStart() }, [saving, onOperationStart])
   const [confirmerNumeroCnss, setConfirmerNumeroCnss] = useState(false)
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(entreprise?.photo_url || entreprise?.logo_url || null)

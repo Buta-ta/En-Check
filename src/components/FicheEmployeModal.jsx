@@ -147,6 +147,7 @@ export default function FicheEmployeModal({
   vocabulaire = null,
   onClose,
   onSaved,
+  onOperationStart = null,
   /*  Ouverture du modal Contrat (remplace le lien vers /contrat/:id supprimé).
       Fourni par la page Contrats et par Employes. Quand absent, le lien garde
       son comportement de navigation (compatibilité avec les autres pages). */
@@ -174,6 +175,7 @@ export default function FicheEmployeModal({
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
+  useEffect(() => { if ((saving || loadingFullEmployee) && onOperationStart) return onOperationStart() }, [saving, loadingFullEmployee, onOperationStart])
   const [employeeReadError, setEmployeeReadError] = useState(false)
   const [employeeReadRevision, setEmployeeReadRevision] = useState(0)
   const [showBadgeModal, setShowBadgeModal] = useState(false)
