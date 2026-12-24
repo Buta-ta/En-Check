@@ -1,24 +1,15 @@
 // src/services/__tests__/uneSeuleVoixParSemaineSansVerdict.test.jsx
 // ═══════════════════════════════════════════════════════════════════════════
-// 🗣️ UNE SEULE VOIX QUAND UNE SEMAINE N'A PAS DE VERDICT
+// 🗣️ PAS DE CARTE GLOBALE POUR LES SEMAINES SANS VERDICT
 //
-// DÉFAUT D'ORIGINE (constat : carte « Contrôle hebdomadaire », décembre 2026).
-//   La carte disait la semaine fautive, avec ses dates :
-//       « Semaine du 28 déc. au 3 janv. — 0 h — aucun seuil applicable… »
-//   et la ligne juste en dessous répétait la même chose, sans les dates :
-//       « Les semaines n'ont pas pu être rattachées à une règle… »
+// Le suivi navigable de la fiche explique chaque semaine sans règle au moment
+// où elle est sélectionnée. Le résumé global « Contrôle hebdomadaire » est
+// donc supprimé; la carte d’alerte globale reste réservée aux dépassements
+// prouvés. La ligne générique ne répète pas le statut détaillé de la semaine.
 //
-//   Deux messages pour un seul fait. L'un nomme la semaine, l'autre non : lus
-//   ensemble, ils donnent l'impression de deux problèmes distincts.
-//
-// LA RÈGLE (déjà écrite dans le composant, jamais tenue)
-//   La carte et la ligne ne parlent JAMAIS du même silence. Quand des semaines
-//   portent `regle_resolue: false`, c'est la carte qui les nomme — elle a les
-//   dates — et la ligne se tait.
-//
-// ⚠️ La ligne garde TOUS ses autres rôles : aucun seuil choisi, alerte
-//    désactivée, calcul absent, semaine en cours. Les tests de ces cas restent
-//    dans `controleIndisponibleRendu.test.jsx`, inchangés.
+// ⚠️ La ligne garde ses autres rôles : aucun seuil choisi, alerte désactivée,
+//    calcul absent, semaine en cours. Les tests de ces cas restent dans
+//    `controleIndisponibleRendu.test.jsx`, inchangés.
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { describe, expect, it } from 'vitest'
@@ -67,30 +58,21 @@ const decembre2026 = {
 const carte = (plafond) => renderToStaticMarkup(<AlerteHebdoCard plafond={plafond} />)
 const ligne = (plafond) => renderToStaticMarkup(<ControleIndisponible plafond={plafond} />)
 
-describe('Une semaine sans verdict : une seule voix', () => {
-  it('la carte la nomme, avec ses dates', () => {
-    const html = carte(decembre2026)
-    expect(html).toContain('Contrôle hebdomadaire')
-    expect(html).toContain('28 déc.')
-    expect(html).toContain('3 janv.')
-    expect(html).toContain('aucun verdict n’est prononcé')
+describe('Semaines sans verdict : pas de carte récapitulative', () => {
+  it('la carte globale se tait si aucune semaine n’a de dépassement prouvé', () => {
+    expect(carte(decembre2026)).toBe('')
   })
 
-  it('la ligne se TAIT — la carte a déjà parlé', () => {
+  it('la ligne générique se tait aussi : le suivi navigable détaille la semaine', () => {
     expect(ligne(decembre2026)).toBe('')
     expect(pourquoiControleIndisponible(decembre2026)).toBeNull()
   })
 
-  it('le même fait n’est donc jamais dit deux fois à l’écran', () => {
-    const html = carte(decembre2026) + ligne(decembre2026)
-    const occurrences = html.match(/aucun verdict n’est prononcé/g) || []
-    expect(occurrences).toHaveLength(1)
-  })
-
-  it('aucun mot rassurant n’est ajouté pour autant', () => {
+  it('aucun dépassement ni conformité ne sont inventés', () => {
     const html = carte(decembre2026) + ligne(decembre2026)
     expect(html.toLowerCase()).not.toContain('conforme')
     expect(html).not.toContain('Dépassement hebdomadaire')
+    expect(html).not.toContain('Contrôle hebdomadaire')
   })
 })
 

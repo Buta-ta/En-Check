@@ -58,18 +58,10 @@ export function resumeControleIndisponible(plafond) {
  * @returns {{etiquette: string, raison: string}|null}
  */
 export function pourquoiControleIndisponible(plafond) {
-  //  ⚠️ LA CARTE PARLE DÉJÀ (constat : carte « Contrôle hebdomadaire » suivie
-  //  de la ligne, décembre 2026).
-  //
-  //  `AlerteHebdoCard` nomme UNE PAR UNE les semaines sans verdict, avec leurs
-  //  dates. Reprendre la parole ici pour dire la même chose en moins précis
-  //  produit deux messages qui se répètent — et, quand les deux formulations
-  //  diffèrent, deux messages qui semblent se contredire.
-  //
-  //  La règle est la même que celle de la carte : s'il existe au moins une
-  //  semaine marquée `regle_resolue: false`, c'est ELLE qui l'explique. La
-  //  ligne garde la parole pour tous les autres silences (aucun seuil choisi,
-  //  alerte désactivée, semaine en cours, calcul absent).
+  //  ⚠️ Le suivi navigable (`SuiviHeuresSupplementaires`) explique déjà chaque
+  //  semaine marquée `regle_resolue: false`. Le résumé global « Contrôle
+  //  hebdomadaire » n'est plus affiché; cette ligne générique ne doit pas le
+  //  remplacer ni répéter le même état sans ses dates.
   const sansVerdict = ((plafond && plafond.semaines) || []).filter(
     (s) => s && s.regle_resolue === false,
   )
