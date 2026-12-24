@@ -92,10 +92,16 @@ export default function SimulateurPaieComplet({
   onTauxRisquesEnregistre = null,
   adminId = null,
   onBusyChange = null,
+  onClose = null,
   devise = 'FCFA',
 }) {
   const [brut, setBrut] = useState(250000)
-  const [elements, setElements] = useState([])
+  const [elements, setElements] = useState([
+    { id: 'transport', type: 'prime', libelle: 'Prime de transport', montant: '', fixe: true },
+    { id: 'rendement', type: 'prime', libelle: 'Prime de rendement', montant: '', fixe: true },
+    { id: 'heures', type: 'heures', libelle: 'Heures supplémentaires', montant: '', fixe: true },
+    { id: 'retenue', type: 'retenue', libelle: 'Retenue / avance', montant: '', fixe: true },
+  ])
   const [confirmerApplication, setConfirmerApplication] = useState(false)
   const [confirmerTaux, setConfirmerTaux] = useState(false)
   const totalGains = elements.filter(e => e.type !== 'retenue').reduce((n, e) => n + Math.max(0, Number(e.montant) || 0), 0)
@@ -240,14 +246,12 @@ export default function SimulateurPaieComplet({
 
   return (
     <div className="simulation-grille">
+      <div className="simulation-colonne simulation-colonne-saisie">
       {/* ── ENTRÉES ─────────────────────────────────────────────────── */}
       <div className="simulation-entrees" style={S.carte}>
         <h3 style={S.titre}>Simuler ma paie</h3>
-        <p style={S.sousTitre}>
-          Aucun bulletin n’est créé. Les variantes proposées au départ ne reflètent pas nécessairement les décisions enregistrées : consultez le registre. Les écritures de configuration demandent une confirmation distincte.
-        </p>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 16 }}>
+        <p className="simulation-legende">Renseignez les éléments du scénario. Les montants sont recalculés au fil de votre saisie.</p>
+        <div className="simulation-champs">
           <div>
             <label style={S.label} htmlFor="sim-brut">Salaire de base brut mensuel ({devise})</label>
             <input
@@ -260,10 +264,6 @@ export default function SimulateurPaieComplet({
             <select id="sim-mois" style={S.input} value={mois} onChange={e => setMois(e.target.value)}>
               {MOIS.map(([n, nom]) => <option key={n} value={n}>{nom}</option>)}
             </select>
-            <div style={S.note}>
-              <Info size={12} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>Pas le mois de travail : c’est lui qui déclenche l’ORTB (mars, juin).</span>
-            </div>
           </div>
           <div>
             <label style={S.label} htmlFor="sim-sit">Situation de famille</label>
@@ -283,15 +283,17 @@ export default function SimulateurPaieComplet({
             />
           </div>
         </div>
-        <div className="sim-elements"><h4>Primes, heures supplémentaires et retenues</h4>
-          <p className="sim-precision">Saisissez les montants déjà calculés. Les gains sont ajoutés au brut soumis aux mêmes assiettes ; les retenues sont déduites du net. Les exonérations, plafonds propres et majorations d’heures ne sont pas calculés ici.</p>
-          {elements.map((e, i) => <div className="sim-ligne" key={e.id}>
+        <p className="simulation-note-mois"><Info size={14} aria-hidden="true" /> Le mois de paie détermine notamment l’ORTB (mars et juin).</p>
+        <div className="sim-elements"><div className="simulation-section-titre"><h4>Éléments de rémunération</h4><span>Montants mensuels</span></div>
+          <div className="simulation-elements-fixes">{elements.filter(e => e.fixe).map(e => <label className="simulation-element-fixe" key={e.id}><span>{e.libelle}</span><span className="simulation-montant"><input type="number" min="0" step="any" aria-label={e.libelle} placeholder="0" value={e.montant} onChange={ev => setElements(es => es.map(x => x.id === e.id ? { ...x, montant: ev.target.value } : x))} /><small>{devise}</small></span></label>)}</div>
+          {elements.filter(e => !e.fixe).map((e, i) => <div className="sim-ligne" key={e.id}>
             <label>Type<select aria-label={`Type élément ${i + 1}`} value={e.type} onChange={ev => setElements(es => es.map(x => x.id === e.id ? { ...x, type: ev.target.value } : x))}><option value="prime">Prime</option><option value="heures">Heures supplémentaires</option><option value="autre">Autre gain</option><option value="retenue">Retenue sur net</option></select></label>
             <label>Libellé<input aria-label={`Libellé élément ${i + 1}`} value={e.libelle} onChange={ev => setElements(es => es.map(x => x.id === e.id ? { ...x, libelle: ev.target.value } : x))} /></label>
             <label>Montant<input type="number" min="0" aria-label={`Montant élément ${i + 1}`} value={e.montant} onChange={ev => setElements(es => es.map(x => x.id === e.id ? { ...x, montant: ev.target.value } : x))} /></label>
-            <button className="sim-action" type="button" aria-label={`Supprimer élément ${i + 1}`} onClick={() => setElements(es => es.filter(x => x.id !== e.id))}>×</button>
+            <button className="sim-action simulation-supprimer" type="button" aria-label={`Supprimer élément ${i + 1}`} onClick={() => setElements(es => es.filter(x => x.id !== e.id))}>×</button>
           </div>)}
-          <button type="button" className="sim-action" onClick={() => setElements(es => [...es, { id: crypto.randomUUID(), type: 'prime', libelle: '', montant: '' }])}>+ Ajouter un élément</button>
+          <button type="button" className="sim-action sim-ajouter" onClick={() => setElements(es => [...es, { id: crypto.randomUUID(), type: 'prime', libelle: '', montant: '' }])}>+ Ajouter un élément</button>
+          <p className="sim-precision">Montants déjà calculés : les gains sont soumis aux mêmes assiettes que le brut et les retenues déduites du net. Les exonérations, plafonds propres et majorations d’heures ne sont pas calculés ici.</p>
         </div>
       </div>
 
@@ -307,13 +309,13 @@ export default function SimulateurPaieComplet({
         </p>
 
         {!tauxOk && (
-          <div style={{ ...S.bandeau, background: '#fff5e6', border: '1px solid #f0c987', color: '#7a5200', marginTop: 12 }}>
+          <div className="simulation-alerte simulation-alerte-attention" style={{ ...S.bandeau, background: '#fff5e6', border: '1px solid #f0c987', color: '#7a5200', marginTop: 12 }}>
             <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
             <span>{MESSAGE_RISQUES_MANQUANT}</span>
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 140px) 1fr auto', gap: 10, alignItems: 'end', marginTop: 10 }}>
+        <div className="simulation-risque-champs">
           <div>
             <label style={S.label} htmlFor="sim-taux">Taux (%)</label>
             <input
@@ -340,11 +342,99 @@ export default function SimulateurPaieComplet({
         {erreurTaux && <div style={{ ...S.note, color: '#c0392b' }}><span>{erreurTaux}</span></div>}
       </div>
 
+      </div>
+      <div className="simulation-colonne simulation-colonne-resultat">
+      {/* ── LE RÉSULTAT ──────────────────────────────────────────────── */}
+      <div className="simulation-resultat" style={S.carte}>
+        {bulletin.bloque ? <p role="alert">{bulletin.message}</p> : <>
+        <h3 style={S.titre}>Résultat estimatif</h3>
+        <p className="simulation-resultat-sous-titre">Estimation indicative, à vérifier avant toute paie réelle.</p>
+        <div className="simulation-resultat-lignes" style={{ marginTop: 12 }}>
+          <div style={S.ligne}><span>Brut</span><span>{f(bulletin.brut)}</span></div>
+          <div style={S.ligne}><span>− CNSS salarié</span><span>−{f(bulletin.social.totalEmployee)}</span></div>
+          <div style={S.ligne}><span>− ITS</span><span>−{f(bulletin.impot)}</span></div>
+          {bulletin.redevance > 0 && (
+            <div style={S.ligne}><span>− ORTB (redevance du mois)</span><span>−{f(bulletin.redevance)}</span></div>
+          )}
+          {totalRetenues > 0 && <div style={S.ligne}><span>− Retenues sur net</span><span>−{f(totalRetenues)}</span></div>}
+          <div style={S.ligneTotal}><span>= Net estimé à payer</span><span>{f(bulletin.net - totalRetenues)}</span></div>
+        </div>
+
+        <div className="simulation-cout"><span>Coût employeur{bulletin.ventilation.risquesNonRenseigne ? ' (incomplet)' : ''}</span><strong>{f(bulletin.coutEmployeur)}</strong></div>
+        <details className="simulation-detail-employeur">
+          <summary>Détail des charges employeur</summary>
+          <div style={{ ...S.label, margin: '12px 0 8px' }}>Côté employeur</div>
+          <div style={S.ligne}>
+            <span>Retraite 6,4 %</span><span>{f(bulletin.ventilation.retraite)}</span>
+          </div>
+          <div style={S.ligne}>
+            <span>Prestations familiales 9 %</span><span>{f(bulletin.ventilation.prestationsFamiliales)}</span>
+          </div>
+          {(bulletin.ventilation.autres > 0
+            && bulletin.ventilation.retraite === 0
+            && bulletin.ventilation.prestationsFamiliales === 0) && (
+            <div style={{ ...S.note, marginTop: 2, marginBottom: 8 }}>
+              <Info size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>
+                Votre configuration ne détaille pas la CNSS patronale : elle est
+                enregistrée en une seule ligne à 15,4 %, sans séparation entre
+                retraite (6,4 %) et prestations familiales (9 %). Les deux postes
+                ci-dessus sont donc à 0 F, et le montant réel apparaît en
+                « CNSS patronale ». Le total, lui, est exact.
+              </span>
+            </div>
+          )}
+          <div style={S.ligne}>
+            <span>
+              Risques professionnels
+              {bulletin.ventilation.risquesNonRenseigne && (
+                <span style={{ color: '#c0392b', marginLeft: 6 }}>⛔ non renseigné</span>
+              )}
+            </span>
+            <span>{bulletin.ventilation.risquesNonRenseigne ? '—' : f(bulletin.ventilation.risques)}</span>
+          </div>
+          <div style={S.ligne}><span>VPS</span><span>{f(bulletin.ventilation.vps)}</span></div>
+          {bulletin.ventilation.amo > 0 && (
+            <div style={S.ligne}><span>AMO — part employeur</span><span>{f(bulletin.ventilation.amo)}</span></div>
+          )}
+          {/* ⚠️ LA LIGNE QUI MANQUAIT, VUE À L'ÉCRAN LE 24/10/2026.
+              La base réelle ne contient qu'UNE ligne patronale « CNSS » à
+              15,4 % — la ventilation la classe en « autres ». Sans cette
+              ligne, l'écran affichait Retraite 0 F, Prestations familiales 0 F,
+              et sautait 38 500 F sur 250 000 F de salaire. Le total était
+              juste, mais trois lignes sur cinq mentaient par omission. */}
+          {bulletin.ventilation.autres > 0 && (
+            <div style={S.ligne}>
+              <span>CNSS patronale (ligne agrégée)</span>
+              <span>{f(bulletin.ventilation.autres)}</span>
+            </div>
+          )}
+        </details>
+
+        {bulletin.ventilation.risquesNonRenseigne && (
+          <div className="simulation-alerte simulation-alerte-erreur" style={{ ...S.bandeau, background: '#fdecea', border: '1px solid #f5b7b1', color: '#922b21', marginTop: 14 }}>
+            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>
+              Le coût employeur est <strong>incomplet</strong> : il manque la cotisation
+              de risques professionnels. Le montant affiché est donc un minimum.
+            </span>
+          </div>
+        )}
+
+        {bulletin.impot_a_verifier && bulletin.avertissement && (
+          <div className="simulation-alerte simulation-alerte-attention" style={{ ...S.bandeau, background: '#fff5e6', border: '1px solid #f0c987', color: '#7a5200', marginTop: 10 }}>
+            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>{bulletin.avertissement}</span>
+          </div>
+        )}
+        </>}
+      </div>
+
       {/* ── LES RÈGLES CHOISISSABLES ─────────────────────────────────── */}
       <div className="simulation-regles" style={S.carte}>
         <h3 style={S.titre}>Règles appliquées à cette simulation</h3>
         <p style={S.sousTitre}>
-          Là où la loi est muette, c’est vous qui tranchez — et l’écart est
+          Les variantes proposées au départ ne reflètent pas nécessairement les décisions enregistrées. Consultez le registre. L’écart est
           chiffré sur ce salaire. Un choix ne s’enregistre qu’en bas de l’écran.
         </p>
         {/* ⚠️ Une phrase de synthèse, parce que trois « aucune différence »
@@ -402,9 +492,9 @@ export default function SimulateurPaieComplet({
                       style={{
                         fontSize: 11,
                         whiteSpace: 'nowrap',
-                        color: v.actif ? '#7a5200'
-                          : v.indisponible ? '#7f8c8d'
-                          : (Math.abs(cle === 'vps_taux' ? v.ecartCout || 0 : v.ecartIts || 0) > 0 ? '#c0392b' : '#7f8c8d'),
+                        color: v.actif ? 'var(--charte-texte)'
+                          : v.indisponible ? 'var(--charte-douce)'
+                          : (Math.abs(cle === 'vps_taux' ? v.ecartCout || 0 : v.ecartIts || 0) > 0 ? 'var(--charte-erreur)' : 'var(--charte-douce)'),
                         fontWeight: v.actif ? 700 : 600,
                       }}
                     >
@@ -447,108 +537,20 @@ export default function SimulateurPaieComplet({
         </div>
       </div>
 
-      {/* ── LE RÉSULTAT ──────────────────────────────────────────────── */}
-      <div className="simulation-resultat" style={S.carte}>
-        {bulletin.bloque ? <p role="alert">{bulletin.message}</p> : <>
-        <h3 style={S.titre}>Résultat</h3>
-
-        <div style={{ marginTop: 12 }}>
-          <div style={S.ligne}><span>Brut</span><span>{f(bulletin.brut)}</span></div>
-          <div style={S.ligne}><span>− CNSS salarié</span><span>−{f(bulletin.social.totalEmployee)}</span></div>
-          <div style={S.ligne}><span>− ITS</span><span>−{f(bulletin.impot)}</span></div>
-          {bulletin.redevance > 0 && (
-            <div style={S.ligne}><span>− ORTB (redevance du mois)</span><span>−{f(bulletin.redevance)}</span></div>
-          )}
-          {totalRetenues > 0 && <div style={S.ligne}><span>− Retenues sur net</span><span>−{f(totalRetenues)}</span></div>}
-          <div style={S.ligneTotal}><span>= Net estimé à payer</span><span>{f(bulletin.net - totalRetenues)}</span></div>
-        </div>
-
-        <div style={{ marginTop: 22 }}>
-          <div style={{ ...S.label, marginBottom: 8 }}>Côté employeur</div>
-          <div style={S.ligne}>
-            <span>Retraite 6,4 %</span><span>{f(bulletin.ventilation.retraite)}</span>
-          </div>
-          <div style={S.ligne}>
-            <span>Prestations familiales 9 %</span><span>{f(bulletin.ventilation.prestationsFamiliales)}</span>
-          </div>
-          {(bulletin.ventilation.autres > 0
-            && bulletin.ventilation.retraite === 0
-            && bulletin.ventilation.prestationsFamiliales === 0) && (
-            <div style={{ ...S.note, marginTop: 2, marginBottom: 8 }}>
-              <Info size={12} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>
-                Votre configuration ne détaille pas la CNSS patronale : elle est
-                enregistrée en une seule ligne à 15,4 %, sans séparation entre
-                retraite (6,4 %) et prestations familiales (9 %). Les deux postes
-                ci-dessus sont donc à 0 F, et le montant réel apparaît en
-                « CNSS patronale ». Le total, lui, est exact.
-              </span>
-            </div>
-          )}
-          <div style={S.ligne}>
-            <span>
-              Risques professionnels
-              {bulletin.ventilation.risquesNonRenseigne && (
-                <span style={{ color: '#c0392b', marginLeft: 6 }}>⛔ non renseigné</span>
-              )}
-            </span>
-            <span>{bulletin.ventilation.risquesNonRenseigne ? '—' : f(bulletin.ventilation.risques)}</span>
-          </div>
-          <div style={S.ligne}><span>VPS</span><span>{f(bulletin.ventilation.vps)}</span></div>
-          {bulletin.ventilation.amo > 0 && (
-            <div style={S.ligne}><span>AMO — part employeur</span><span>{f(bulletin.ventilation.amo)}</span></div>
-          )}
-          {/* ⚠️ LA LIGNE QUI MANQUAIT, VUE À L'ÉCRAN LE 24/10/2026.
-              La base réelle ne contient qu'UNE ligne patronale « CNSS » à
-              15,4 % — la ventilation la classe en « autres ». Sans cette
-              ligne, l'écran affichait Retraite 0 F, Prestations familiales 0 F,
-              et sautait 38 500 F sur 250 000 F de salaire. Le total était
-              juste, mais trois lignes sur cinq mentaient par omission. */}
-          {bulletin.ventilation.autres > 0 && (
-            <div style={S.ligne}>
-              <span>CNSS patronale (ligne agrégée)</span>
-              <span>{f(bulletin.ventilation.autres)}</span>
-            </div>
-          )}
-          <div style={S.ligneTotal}>
-            <span>= Coût employeur</span>
-            <span>{f(bulletin.coutEmployeur)}</span>
-          </div>
-        </div>
-
-        {bulletin.ventilation.risquesNonRenseigne && (
-          <div style={{ ...S.bandeau, background: '#fdecea', border: '1px solid #f5b7b1', color: '#922b21', marginTop: 14 }}>
-            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>
-              Le coût employeur est <strong>incomplet</strong> : il manque la cotisation
-              de risques professionnels. Le montant affiché est donc un minimum.
-            </span>
-          </div>
-        )}
-
-        {bulletin.impot_a_verifier && bulletin.avertissement && (
-          <div style={{ ...S.bandeau, background: '#fff5e6', border: '1px solid #f0c987', color: '#7a5200', marginTop: 10 }}>
-            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>{bulletin.avertissement}</span>
-          </div>
-        )}
-        </>}
       </div>
-
       {/* ── APPLIQUER : un geste distinct ────────────────────────────── */}
       <div className="simulation-appliquer" style={S.carte}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          {onClose && <button type="button" className="sim-action simulation-annuler" onClick={onClose} disabled={applicationEnCours}>Fermer</button>}
           <button
-            type="button" className="paie-btn" onClick={() => setConfirmerApplication(true)}
+            type="button" className="paie-btn simulation-bouton-principal" aria-label="Appliquer ces règles aux prochaines paies" onClick={() => setConfirmerApplication(true)}
             disabled={applicationEnCours || bulletin.bloque}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
           >
             <ArrowRight size={15} />
-            {applicationEnCours ? 'Enregistrement…' : 'Appliquer ces règles aux prochaines paies'}
+            {applicationEnCours ? 'Enregistrement…' : 'Appliquer ces règles'}
           </button>
-          <span style={{ fontSize: 12, color: '#6b7488' }}>
-            Seule la base ITS peut modifier les bulletins suivants ; les autres choix sont tracés. Aucun bulletin remis n’est recalculé.
-          </span>
+          <span className="simulation-pied-note">Aucun bulletin n’est créé ou recalculé. Seule la base ITS peut modifier les prochaines paies ; les autres choix sont tracés.</span>
         </div>
 
         {confirmerApplication && <div className="sim-confirmation" role="alert"><p>Confirmer l’enregistrement ? Seul le choix de base ITS peut modifier les prochaines paies ; les autres variantes sont tracées mais ne modifient pas leur calcul. Aucun bulletin remis ne sera recalculé. Vérifiez les sources et les écarts ci-dessus.</p><button type="button" className="sim-action" onClick={appliquer} disabled={applicationEnCours}>Confirmer l’application</button> <button type="button" className="sim-action" onClick={() => setConfirmerApplication(false)}>Annuler</button></div>}

@@ -286,6 +286,28 @@ describe('6. Le VPS n’est jamais retenu sur le salaire', () => {
 
 
 describe('Simulation des éléments et confirmation', () => {
+  it('présente les éléments courants et met à jour le résultat sans enregistrer', async () => {
+    await monter()
+    const gain = host.querySelector('[aria-label="Prime de transport"]')
+    expect(gain).not.toBeNull()
+    expect(host.querySelector('[aria-label="Heures supplémentaires"]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="Retenue / avance"]')).not.toBeNull()
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(gain, '50000')
+      gain.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(texte()).toContain('300 000 F')
+    expect(mock.appliquerChoix).not.toHaveBeenCalled()
+    expect(mock.enregistrerTauxRisques).not.toHaveBeenCalled()
+  })
+  it('ferme le scénario sans écriture', async () => {
+    const fermer = vi.fn()
+    await monter({ onClose: fermer })
+    await act(async () => { bouton('Fermer').click() })
+    expect(fermer).toHaveBeenCalledOnce()
+    expect(mock.appliquerChoix).not.toHaveBeenCalled()
+    expect(mock.enregistrerTauxRisques).not.toHaveBeenCalled()
+  })
   it('ajoute un gain au brut, déduit une retenue du net sans écriture', async () => {
     await monter()
     await act(async () => { bouton('+ Ajouter un élément').click() })
