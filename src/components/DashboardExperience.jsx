@@ -850,7 +850,7 @@ export default function DashboardExperience({
 
         <div className="dashboard-workspace">
           <header className={`dashboard-topbar${isTopbarCustomizing ? ' is-customizing-layout' : ''}`}>
-            <MeteoVase />
+            <MeteoVase entrepriseId={admin?.selectedEnterprise?.id || null} />
             <div
               className="topbar-left"
               onDragOver={(event) => isTopbarCustomizing && event.preventDefault()}

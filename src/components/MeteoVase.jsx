@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
 
-// Météo de Cotonou (Bénin) : Open-Meteo, API gratuite sans clé pour un usage
-// non commercial. Données sous licence CC BY 4.0 (mention « Open-Meteo »).
-const LATITUDE = 6.3703
-const LONGITUDE = 2.3912
-const URL_METEO = `https://api.open-meteo.com/v1/forecast?latitude=${LATITUDE}&longitude=${LONGITUDE}&current=temperature_2m,weather_code,is_day&timezone=Africa%2FPorto-Novo`
+// Météo de la VILLE de l'entreprise active. La ville vient de la fiche
+// entreprise (enterprises.ville) ; les coordonnées sont trouvées avec le
+// géocodage Open-Meteo, puis la météo est lue sur l'API de prévision.
+// Open-Meteo : API gratuite sans clé pour un usage non commercial, données
+// sous licence CC BY 4.0 (mention « Open-Meteo » affichée).
 const RAFRAICHISSEMENT_MS = 30 * 60 * 1000
 
 // Codes WMO renvoyés par Open-Meteo, ramenés à quelques états visibles.
@@ -80,19 +81,50 @@ function MeteoIcone({ etat, jour }) {
   )
 }
 
-export default function MeteoVase() {
+async function lireVilleEntreprise(entrepriseId) {
+  const { data, error } = await supabase
+    .from('enterprises')
+    .select('ville, country_code')
+    .eq('id', entrepriseId)
+    .maybeSingle()
+  if (error || !data?.ville) return null
+  return { ville: data.ville.trim(), pays: data.country_code || '' }
+}
+
+async function geocoder(ville, pays) {
+  const params = new URLSearchParams({ name: ville, count: '1', language: 'fr', format: 'json' })
+  if (pays) params.set('countryCode', pays)
+  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params}`, { signal: AbortSignal.timeout(6000) })
+  if (!res.ok) return null
+  const json = await res.json()
+  const lieu = json?.results?.[0]
+  if (!lieu) return null
+  return { latitude: lieu.latitude, longitude: lieu.longitude, nom: lieu.name }
+}
+
+export default function MeteoVase({ entrepriseId }) {
   const [meteo, setMeteo] = useState(null)
 
   useEffect(() => {
+    if (!entrepriseId) { setMeteo(null); return undefined }
     let annule = false
+    let lieu = null
     const charger = async () => {
       try {
-        const res = await fetch(URL_METEO, { signal: AbortSignal.timeout(6000) })
+        if (!lieu) {
+          const fiche = await lireVilleEntreprise(entrepriseId)
+          if (!fiche) { if (!annule) setMeteo(null); return }
+          const trouve = await geocoder(fiche.ville, fiche.pays)
+          if (!trouve) { if (!annule) setMeteo(null); return }
+          lieu = trouve
+        }
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lieu.latitude}&longitude=${lieu.longitude}&current=temperature_2m,weather_code,is_day&timezone=auto`
+        const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
         if (!res.ok) return
         const json = await res.json()
         const c = json?.current
         if (!annule && c && typeof c.temperature_2m === 'number') {
-          setMeteo({ temperature: c.temperature_2m, code: c.weather_code, jour: c.is_day === 1 })
+          setMeteo({ temperature: c.temperature_2m, code: c.weather_code, jour: c.is_day === 1, nom: lieu.nom })
         }
       } catch {
         // Pas de météo : le widget reste absent, sans bloquer la barre.
@@ -101,16 +133,16 @@ export default function MeteoVase() {
     charger()
     const id = setInterval(charger, RAFRAICHISSEMENT_MS)
     return () => { annule = true; clearInterval(id) }
-  }, [])
+  }, [entrepriseId])
 
   if (!meteo) return null
   const etat = etatMeteo(meteo.code)
   return (
-    <div className="meteo-vase" title="Météo de Cotonou · données Open-Meteo">
+    <div className="meteo-vase" title={`Météo de ${meteo.nom} · données Open-Meteo`}>
       <MeteoIcone etat={etat} jour={meteo.jour} />
       <span className="meteo-vase-temp">{Math.round(meteo.temperature)}°</span>
       <span className="meteo-vase-lieu">
-        Cotonou · {LIBELLES[etat]}
+        {meteo.nom} · {LIBELLES[etat]}
         <span className="meteo-vase-source">Open-Meteo</span>
       </span>
     </div>
