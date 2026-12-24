@@ -54,6 +54,7 @@ import ModaleCalculJour from './ModaleCalculJour'
 import ModaleDureePeriode from './ModaleDureePeriode'
 import ControleReposHebdomadaire from './ControleReposHebdomadaire'
 import ControleProtectionMineurs from './ControleProtectionMineurs'
+import ControleTravailNuit from './ControleTravailNuit'
 import { ageAuJour } from '../services/protectionMineurs'
 import { estEstimationAStatuer } from '../services/seuilsPointage'
 import { estSessionOuverteARegulariser } from '../utils/staleOpenAttendance'
@@ -1116,6 +1117,9 @@ export function PointagesPassportGrid({
                         }}>
                           <Clock size={12} /> {p.dureePeriode?.depassementContingentHeures > 0 ? 'Contingent annuel estimé dépassé' : 'Contingent annuel proche (90 %)'} · <Scale size={12} /> vérifier
                         </button>
+                      )}
+                      {!estMineurDateSelectionnee && (
+                        <ControleTravailNuit employe={p.employee} date={selectedDate} analyse={p.travailNuit} ferie={p.isHolidayToday} />
                       )}
                       {estMineurDateSelectionnee && (
                         <ControleProtectionMineurs

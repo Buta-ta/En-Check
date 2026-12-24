@@ -651,6 +651,8 @@ export default function OvertimeDashboard({
                         <LigneJourHeuresSup
                           key={day.dateStr}
                           jour={day}
+                          employe={r.employee}
+                          analyseTravailNuit={dureesAnnuelles?.[r.employee.id]?.travailNuit}
                           onCalcul={(j) => setJourOuvert({ jour: j, vue: 'calcul' })}
                           onDroit={(j) => setJourOuvert({ jour: j, vue: 'droit' })}
                         />

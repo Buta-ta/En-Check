@@ -31,6 +31,7 @@
 import { ArrowRight } from 'lucide-react'
 import { Horloge } from './MarqueurCalcul'
 import { Balance } from './MarqueurDroit'
+import ControleTravailNuit from './ControleTravailNuit'
 import './LigneJour.css'
 
 /**  « 2026-12-07 » → « 07/12/2026 ». Les bornes d'une semaine se lisent en
@@ -55,6 +56,8 @@ export default function LigneJourHeuresSup({
   jour,
   onCalcul,
   onDroit,
+  analyseTravailNuit,
+  employe,
 }) {
   const o = jour.overtime || {}
   const depasse = Boolean(o.depassementPlafond)
@@ -124,6 +127,7 @@ export default function LigneJourHeuresSup({
         >
           <Balance taille={15} epaisseur={2} />
         </button>
+        <ControleTravailNuit employe={employe} date={jour.dateStr} analyse={analyseTravailNuit} ferie={jour.isHoliday} compact className="lj-signe" />
       </div>
     </article>
   )

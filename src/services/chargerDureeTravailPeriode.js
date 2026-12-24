@@ -3,6 +3,7 @@ import { reglePays, preuveDuDomaine, DOMAINE_TEMPS, DOMAINE_HS } from '../lib/co
 import { sourceFondeRegle } from '../lib/socleJuridique'
 import { analyserReposHebdomadaire } from './reposHebdomadaire'
 import { analyserProtectionMineurs, reglesProtectionMineurs } from './protectionMineurs'
+import { analyserTravailNuit } from './travailNuit'
 
 const TAILLE_PAGE = 1000
 const CACHE_MS = 30_000
@@ -148,6 +149,10 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
         pointages: badges, dateNaissance: employe.date_of_birth, fuseau: timezone, jusqua: date,
         ...reglesJeunes,
       }) : null,
+      travailNuit: analyserTravailNuit({
+        pointages: badges, fuseau: timezone, codePays, dateNaissance: employe.date_of_birth, jusqua: date,
+        seuilHebdomadaireHeures: seuilHebdomadaire,
+      }),
     }
   }
   return parEmploye

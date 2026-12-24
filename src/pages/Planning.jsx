@@ -61,6 +61,7 @@ import { reglesPays, reglePays, preuveDuDomaine, DOMAINE_HS, DOMAINE_TEMPS } fro
 import { sourceFondeRegle } from "../lib/socleJuridique"
 import ModaleAlertePlanning from "../components/ModaleAlertePlanning"
 import ModaleReposPlanning from "../components/ModaleReposPlanning"
+import AlerteTravailNuitPlanifie from "../components/AlerteTravailNuitPlanifie"
 import { Balance } from "../components/MarqueurDroit"
 import { Horloge } from "../components/MarqueurCalcul";
 import PlanningLoadingScreen from "../components/PlanningLoadingScreen";
@@ -955,7 +956,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       let employeesQuery = supabase
         .from("employees")
         .select(
-          "id, enterprise_id, first_name, last_name, matricule, department, position, photo_url, is_active, enterprises!employees_enterprise_id_fkey(name, module_planning)",
+          "id, enterprise_id, first_name, last_name, date_of_birth, matricule, department, position, photo_url, is_active, enterprises!employees_enterprise_id_fkey(name, country_code, timezone, module_planning)",
           semaineVersionneeInterne ? { count: 'exact' } : undefined
         )
         .eq("is_active", true)
@@ -5347,6 +5348,8 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                 const weeklyHours = Math.round(weeklyMinutes / 60);
                                 const alerteDuree = alerteDureePlanifiee(emp);
                                 const alerteRepos = alerteReposPlanifiee(emp);
+                                const postesNuitPlanifies = weekDays.map(dayItem => ({ date: dayItem.dateStr, shift: resolveCellShift(emp, dayItem) }))
+                                  .filter(({ shift }) => shift && !shift.isRest && !shift.isLeave && !shift.isAbsence && !shift.isHoliday && !shift.isScheduleUnavailable && !shift.isScheduleUndefined && !shift.isTransitionIndisponible);
                                 const contractHours = 40;
                                 const progressPct = Math.min(
                                   100,
@@ -5511,7 +5514,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                               );
                                             })}
                                           </div>
-                                          {(alerteDuree || alerteRepos) && (
+                                          {(alerteDuree || alerteRepos || postesNuitPlanifies.length > 0) && (
                                             <div className="sk-duree-signaux" onClick={(event) => event.stopPropagation()} role="group" aria-label={`Alertes de planning à vérifier pour ${emp.first_name} ${emp.last_name}`}>
                                               {alerteDuree && <>
                                                 <button type="button" className="sk-duree-signal" aria-label="Expliquer le calcul de la durée prévue" title="Calcul prévisionnel" onClick={() => setAlerteDureePlanningOuverte({ ...alerteDuree, vue: 'calcul' })}>
@@ -5524,6 +5527,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                               {alerteRepos && <button type="button" className="sk-duree-signal sk-duree-signal--repos" aria-label="Rappel de repos hebdomadaire à vérifier" title={alerteRepos.etat === 'controle_incomplet' ? 'Contrôle du repos incomplet' : `Prévoir ${alerteRepos.reposHeures} h de repos continu`} onClick={() => setAlerteDureePlanningOuverte({ ...alerteRepos, vue: 'droit' })}>
                                                 <BedDouble size={14} aria-hidden="true" />
                                               </button>}
+                                              <AlerteTravailNuitPlanifie employe={emp} postes={postesNuitPlanifies} compact />
                                             </div>
                                           )}
                                         </div>
