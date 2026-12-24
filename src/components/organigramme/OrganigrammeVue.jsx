@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +15,7 @@ import {
   LoaderCircle,
   Network,
   Pencil,
+  Phone,
   Rows3,
   Search,
   UserRound,
@@ -21,6 +23,8 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { construireArbreEquipes } from '../../lib/organigrammeEquipes'
+import { getTeams } from '../../services/teamService'
 import {
   cleDepartement,
   comparerPersonnes,
@@ -67,10 +71,13 @@ import './OrganigrammeVue.css'
 // ═══════════════════════════════════════════════════════════════════════════
 
 const personneVide = null
+const equipesVides = []
 
 function Carte({
   noeud,
   chefAilleurs,
+  responsableDirect,
+  portail,
   onOuvrir,
   onLiaison,
   onDeplacer,
@@ -79,11 +86,75 @@ function Carte({
   idsCibles,
   personneGlissee,
   onTitre,
+  repliee = false,
+  onDeplier,
 }) {
   const personne = noeud.personne
   const options = optionsPour(personne)
+  const peutReordonner = Boolean(options) && !repliee
   const cible = idsCibles.has(personne.id) && personneGlissee?.id !== personne.id
   const survole = glisser.surId === personne.id
+  const carteRef = useRef(null)
+  const profilRef = useRef(null)
+  const timerFermeture = useRef(null)
+  const [profilVisible, setProfilVisible] = useState(false)
+  const [positionProfil, setPositionProfil] = useState(null)
+  const profilId = `org-profil-${personne.id}`
+
+  const ouvrirProfil = () => {
+    if (timerFermeture.current) window.clearTimeout(timerFermeture.current)
+    timerFermeture.current = null
+    setProfilVisible(true)
+  }
+  const fermerProfil = () => {
+    if (timerFermeture.current) window.clearTimeout(timerFermeture.current)
+    timerFermeture.current = window.setTimeout(() => {
+      const elementActif = document.activeElement
+      if (carteRef.current?.contains(elementActif) || profilRef.current?.contains(elementActif)) {
+        timerFermeture.current = null
+        return
+      }
+      setProfilVisible(false)
+      setPositionProfil(null)
+      timerFermeture.current = null
+    }, 140)
+  }
+
+  useEffect(() => () => {
+    if (timerFermeture.current) window.clearTimeout(timerFermeture.current)
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!profilVisible) return undefined
+    const actualiserPosition = () => {
+      const ancre = carteRef.current?.getBoundingClientRect()
+      const profil = profilRef.current
+      if (!ancre || !profil) return
+
+      const rectangle = profil.getBoundingClientRect()
+      const marge = 12
+      const largeur = rectangle.width || Math.min(336, window.innerWidth - marge * 2)
+      const hauteur = rectangle.height || 220
+      const gauche = Math.max(marge, Math.min(
+        ancre.left + (ancre.width - largeur) / 2,
+        window.innerWidth - largeur - marge,
+      ))
+      let haut = ancre.bottom + 8
+      if (haut + hauteur > window.innerHeight - marge) haut = ancre.top - hauteur - 8
+      haut = Math.max(marge, Math.min(haut, window.innerHeight - hauteur - marge))
+      setPositionProfil((courant) => courant?.haut === haut && courant?.gauche === gauche
+        ? courant
+        : { haut, gauche })
+    }
+
+    actualiserPosition()
+    window.addEventListener('resize', actualiserPosition)
+    window.addEventListener('scroll', actualiserPosition, true)
+    return () => {
+      window.removeEventListener('resize', actualiserPosition)
+      window.removeEventListener('scroll', actualiserPosition, true)
+    }
+  }, [profilVisible, personne.id])
 
   return (
     <li className="org-branche">
@@ -93,64 +164,127 @@ function Carte({
         onDragLeave={cible ? () => glisser.sur('') : undefined}
         onDrop={cible ? (evenement) => { evenement.preventDefault(); glisser.deposer(personne) } : undefined}
       >
-        <article className={`org-carte${noeud.enfants.length ? ' org-carte--parent' : ''}`} data-profondeur={noeud.profondeur}>
+        <article
+          ref={carteRef}
+          className={`org-carte${!repliee && noeud.enfants.length ? ' org-carte--parent' : ''}${repliee ? ' org-carte--repliee' : ''}`}
+          data-profondeur={noeud.profondeur}
+          onMouseEnter={ouvrirProfil}
+          onMouseLeave={(evenement) => {
+            if (!profilRef.current?.contains(evenement.relatedTarget)) fermerProfil()
+          }}
+          onFocusCapture={ouvrirProfil}
+          onBlurCapture={(evenement) => {
+            if (!evenement.currentTarget.contains(evenement.relatedTarget)) fermerProfil()
+          }}
+        >
           <button
             type="button"
             className="org-carte-identite"
             onClick={() => onOuvrir?.(personne)}
             aria-label={`Ouvrir la fiche de ${nom(personne)}`}
-            draggable={Boolean(options)}
-            onDragStart={options
+            aria-describedby={profilVisible ? profilId : undefined}
+            draggable={peutReordonner}
+            onDragStart={peutReordonner
               ? (evenement) => {
                 evenement.dataTransfer.effectAllowed = 'move'
                 evenement.dataTransfer.setData('text/plain', personne.id)
                 glisser.debut(personne)
               }
               : undefined}
-            onDragEnd={options ? () => glisser.fin() : undefined}
+            onDragEnd={peutReordonner ? () => glisser.fin() : undefined}
           >
             <span className="org-avatar">
               {personne.photo_url ? <img src={personne.photo_url} alt="" /> : initialesDe(personne) || <UserRound size={19} />}
             </span>
             <span className="org-identite-texte">
               <strong>{nom(personne)}</strong>
-              <span>{personne.position || 'Poste à préciser'}</span>
+              <span>{repliee ? `${noeud.enfants.length} en dessous · replié` : personne.position || 'Poste à préciser'}</span>
             </span>
-            {options && <GripVertical size={13} className="org-poignee" aria-hidden="true" />}
+            {peutReordonner && <GripVertical size={13} className="org-poignee" aria-hidden="true" />}
           </button>
 
-          {/*  Le chef est dans un autre département : la carte le dit. Sans
-              cette ligne, la personne aurait l'air d'ouvrir sa propre colonne
-              alors qu'elle dépend de quelqu'un. */}
-          {chefAilleurs && (
-            <p className="org-rattache-ailleurs">
-              <GitBranch size={10} aria-hidden="true" /> {nom(chefAilleurs)}
-            </p>
+          {repliee ? (
+            <button type="button" className="org-replier" onClick={() => onDeplier?.(personne.id)} aria-label={`Déplier ${nom(personne)}`} aria-expanded="false">
+              <ChevronRight size={13} />
+            </button>
+          ) : (
+            <>
+              {/*  Le chef est dans un autre département : la carte le dit. */}
+              {chefAilleurs && (
+                <p className="org-rattache-ailleurs">
+                  <GitBranch size={10} aria-hidden="true" /> {nom(chefAilleurs)}
+                </p>
+              )}
+
+              <div className="org-carte-bas">
+                <TitreEditable
+                  valeur={personne.org_title}
+                  automatique={libelleNiveau(noeud.profondeur)}
+                  peutModifier={Boolean(onTitre)}
+                  onEnregistrer={onTitre ? (titre) => onTitre(personne, titre) : undefined}
+                  nom={nom(personne)}
+                />
+                {(noeud.nbEnfants ?? noeud.enfants.length) > 0
+                  ? <span className="org-effectif"><Users size={12} aria-hidden="true" /> {noeud.nbEnfants ?? noeud.enfants.length} direct{(noeud.nbEnfants ?? noeud.enfants.length) > 1 ? 's' : ''}</span>
+                  : <span className="org-effectif org-effectif--vide">Sans subordonné</span>}
+              </div>
+
+              {options && (
+                <span className="org-ordre">
+                  <button type="button" onClick={() => onDeplacer(personne, -1)} disabled={!options.monte} aria-label={`Monter ${nom(personne)}`}><ArrowLeft size={12} /></button>
+                  <span>{options.rang}</span>
+                  <button type="button" onClick={() => onDeplacer(personne, 1)} disabled={!options.descend} aria-label={`Descendre ${nom(personne)}`}><ArrowRight size={12} /></button>
+                </span>
+              )}
+            </>
           )}
-
-          <div className="org-carte-bas">
-            <TitreEditable
-              valeur={personne.org_title}
-              automatique={libelleNiveau(noeud.profondeur)}
-              peutModifier={Boolean(onTitre)}
-              onEnregistrer={onTitre ? (titre) => onTitre(personne, titre) : undefined}
-              nom={nom(personne)}
-            />
-            {(noeud.nbEnfants ?? noeud.enfants.length) > 0
-              ? <span className="org-effectif"><Users size={12} aria-hidden="true" /> {noeud.nbEnfants ?? noeud.enfants.length} direct{(noeud.nbEnfants ?? noeud.enfants.length) > 1 ? 's' : ''}</span>
-              : <span className="org-effectif org-effectif--vide">Sans subordonné</span>}
-          </div>
-
-          {options && (
-            <span className="org-ordre">
-              <button type="button" onClick={() => onDeplacer(personne, -1)} disabled={!options.monte} aria-label={`Monter ${nom(personne)}`}><ArrowLeft size={12} /></button>
-              <span>{options.rang}</span>
-              <button type="button" onClick={() => onDeplacer(personne, 1)} disabled={!options.descend} aria-label={`Descendre ${nom(personne)}`}><ArrowRight size={12} /></button>
-            </span>
-          )}
-
         </article>
-        {onLiaison && (
+        {profilVisible && createPortal(
+          <aside
+            ref={profilRef}
+            id={profilId}
+            className="org-profil-survol"
+            role="tooltip"
+            aria-label={`Profil de ${nom(personne)}`}
+            onMouseEnter={ouvrirProfil}
+            onMouseLeave={fermerProfil}
+            style={{
+              top: positionProfil?.haut ?? 0,
+              left: positionProfil?.gauche ?? 0,
+              visibility: positionProfil ? 'visible' : 'hidden',
+            }}
+          >
+            <div className="org-profil-entete">
+              <span className="org-profil-avatar">
+                {personne.photo_url
+                  ? <img src={personne.photo_url} alt="" />
+                  : initialesDe(personne) || <UserRound size={22} aria-hidden="true" />}
+              </span>
+              <span className="org-profil-identite">
+                <strong>{nom(personne)}</strong>
+                <span>{personne.position || 'Poste à préciser'}</span>
+              </span>
+            </div>
+            <dl className="org-profil-details">
+              <div>
+                <dt><Phone size={13} aria-hidden="true" /> Téléphone</dt>
+                <dd>{personne.phone || 'Non renseigné'}</dd>
+              </div>
+              <div>
+                <dt><Building2 size={13} aria-hidden="true" /> Département</dt>
+                <dd>{personne.department || 'Non renseigné'}</dd>
+              </div>
+              <div>
+                <dt><GitBranch size={13} aria-hidden="true" /> Responsable direct</dt>
+                <dd>{responsableDirect
+                  ? nom(responsableDirect)
+                  : personne.manager_employee_id ? 'Non disponible' : 'Non renseigné'}</dd>
+              </div>
+            </dl>
+          </aside>,
+          portail?.current || document.body,
+        )}
+        {onLiaison && !repliee && (
           <button type="button" className="org-carte-liaison" onClick={() => onLiaison(personne)} aria-label={`Rattacher ${nom(personne)}`} title="Rattachement">
             <Link2 size={12} aria-hidden="true" />
           </button>
@@ -161,13 +295,15 @@ function Carte({
             lieu de dessous, et la pyramide redeviendrait une rangée. La
             branche (`.org-branche`, en colonne) porte les deux. */}
       </div>
-      {noeud.enfants.length > 0 && (
+      {!repliee && noeud.enfants.length > 0 && (
         <ul className="org-enfants">
           {noeud.enfants.map((enfant) => (
             <Carte
               key={enfant.personne.id}
               noeud={enfant}
               chefAilleurs={null}
+              responsableDirect={personne}
+              portail={portail}
               onOuvrir={onOuvrir}
               onLiaison={onLiaison}
               onDeplacer={onDeplacer}
@@ -177,6 +313,95 @@ function Carte({
               personneGlissee={personneGlissee}
               onTitre={onTitre}
             />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+const texteLienEquipe = (equipe, equipesParId) => {
+  const lien = equipe.lienHierarchique?.type
+  if (lien === 'liee') return `Rattachée à ${equipesParId.get(equipe.parentEquipeId)?.name || 'une autre équipe'} par le responsable direct.`
+  if (lien === 'ambigue') {
+    const noms = (equipe.lienHierarchique.equipesCandidates || [])
+      .map((id) => equipesParId.get(id)?.name)
+      .filter(Boolean)
+    return `Lien non affiché : plusieurs équipes possibles${noms.length ? ` (${noms.join(', ')})` : ''}.`
+  }
+  if (lien === 'sans-responsable') return 'Responsable d’équipe non renseigné.'
+  if (lien === 'responsable-indisponible') return 'Fiche du responsable indisponible : aucun lien déduit.'
+  if (lien === 'boucle-ecartee') return 'Lien écarté : boucle détectée dans les responsables.'
+  if (lien === 'sans-equipe-superieure') return 'Aucune équipe active dirigée par le responsable direct.'
+  return 'Aucun responsable direct enregistré pour le chef d’équipe.'
+}
+
+function CarteEquipeOrganigramme({ equipe, equipesParId }) {
+  const membres = equipe.members || []
+  const responsable = equipe.leader
+  const identifiantResponsable = equipe.leader_employee_id || responsable?.id
+  const effectif = Number.isFinite(equipe.member_count) ? equipe.member_count : membres.length
+
+  return (
+    <li className="org-equipe-branche" aria-label={`Équipe ${equipe.name || 'sans nom'}`}>
+      <article
+        className={`org-equipe-carte${equipe.enfants.length ? ' org-equipe-carte--parent' : ''}`}
+        style={{ '--org-equipe-accent': equipe.color || 'var(--charte-texte)' }}
+      >
+        <header className="org-equipe-tete">
+          <span className="org-equipe-signet" aria-hidden="true"><Users size={15} /></span>
+          <span className="org-equipe-nom">
+            <strong>{equipe.name || 'Équipe sans nom'}</strong>
+            <small>{equipe.description || 'Aucune description'}</small>
+          </span>
+          <span className="org-equipe-effectif">{effectif} membre{effectif === 1 ? '' : 's'}</span>
+        </header>
+
+        <div className={`org-equipe-responsable${responsable ? '' : ' is-vide'}`}>
+          <span className="org-equipe-avatar">
+            {responsable?.photo_url
+              ? <img src={responsable.photo_url} alt="" />
+              : initialesDe(responsable) || <UserRound size={16} aria-hidden="true" />}
+          </span>
+          <span className="org-equipe-responsable-texte">
+            <small>Responsable d’équipe</small>
+            <strong>{responsable ? nom(responsable) : identifiantResponsable ? 'Fiche indisponible' : 'Non désigné'}</strong>
+            {responsable?.position && <span>{responsable.position}</span>}
+          </span>
+        </div>
+
+        {membres.length > 0 ? (
+          <ul className="org-equipe-membres" aria-label={`Membres de ${equipe.name}`}>
+            {membres.slice(0, 4).map((membre) => {
+              const personne = membre.employee || membre
+              const id = personne.id || membre.employee_id || membre.id
+              const estResponsable = id === identifiantResponsable
+              return (
+                <li key={id} title={`${nom(personne)}${estResponsable ? ' — responsable' : ''}`}>
+                  <span className="org-equipe-avatar org-equipe-avatar--petit">
+                    {personne.photo_url
+                      ? <img src={personne.photo_url} alt="" />
+                      : initialesDe(personne) || <UserRound size={12} aria-hidden="true" />}
+                  </span>
+                  <span>{nom(personne)}{estResponsable ? ' · responsable' : ''}</span>
+                </li>
+              )
+            })}
+            {membres.length > 4 && <li className="org-equipe-plus">+{membres.length - 4} autres</li>}
+          </ul>
+        ) : (
+          <p className="org-equipe-sans-membre">Aucun membre actif chargé.</p>
+        )}
+
+        <p className={`org-equipe-lien org-equipe-lien--${equipe.lienHierarchique.type}`}>
+          <GitBranch size={12} aria-hidden="true" />
+          <span>{texteLienEquipe(equipe, equipesParId)}</span>
+        </p>
+      </article>
+      {equipe.enfants.length > 0 && (
+        <ul className="org-equipe-enfants">
+          {equipe.enfants.map((enfant) => (
+            <CarteEquipeOrganigramme key={enfant.id} equipe={enfant} equipesParId={equipesParId} />
           ))}
         </ul>
       )}
@@ -199,14 +424,13 @@ export default function OrganigrammeVue({
 }) {
   const [search, setSearch] = useState('')
   const [departement, setDepartement] = useState('all')
-  /*  Deux façons de lire la même organisation (13/12/2026) :
-   *    · 'pyramide' — un seul arbre, tous départements mêlés (le défaut) ;
-   *    · 'colonnes' — une colonne par département, comme avant.
-   *  Le choix survit à la fermeture : on ne veut pas le refaire à chaque
-   *  ouverture. `localStorage` peut manquer (mode privé), d'où le try. */
+  /*  Trois façons de lire les données existantes : l'arbre des personnes,
+   *  les colonnes de départements et les équipes (liens déduits des seuls
+   *  responsables directs déjà enregistrés). Le choix survit à la fermeture. */
   const [modeVue, setModeVue] = useState(() => {
     try {
-      return window.localStorage.getItem('encheck-organigramme-mode') === 'colonnes' ? 'colonnes' : 'pyramide'
+      const modeMemorise = window.localStorage.getItem('encheck-organigramme-mode')
+      return ['colonnes', 'equipes'].includes(modeMemorise) ? modeMemorise : 'pyramide'
     } catch {
       return 'pyramide'
     }
@@ -226,6 +450,8 @@ export default function OrganigrammeVue({
   const [donnees, setDonnees] = useState(null)
   const [chargement, setChargement] = useState(Boolean(enterpriseId))
   const [lectureImpossible, setLectureImpossible] = useState(false)
+  const [lectureEquipesImpossible, setLectureEquipesImpossible] = useState(false)
+  const portailRef = useRef(null)
 
   //  ⚠️ La liste `employes` est lue par une référence, pas par la dépendance :
   //  la page Employés la remplace à chaque rechargement, et la mettre dans les
@@ -255,9 +481,9 @@ export default function OrganigrammeVue({
     let annule = false
     setChargement(true)
     ;(async () => {
-      const [employesResultat, lignesResultat, chefsResultat] = await Promise.all([
+      const [employesResultat, lignesResultat, chefsResultat, equipesResultat] = await Promise.all([
         supabase.from('employees')
-          .select('id, first_name, last_name, position, department, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
+          .select('id, first_name, last_name, position, department, phone, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
           .eq('enterprise_id', enterpriseId),
         supabase.from('employee_reporting_lines')
           .select('id, employee_id, manager_employee_id, relationship_type, label')
@@ -265,6 +491,7 @@ export default function OrganigrammeVue({
         supabase.from('enterprise_department_leads')
           .select('id, department, employee_id')
           .eq('enterprise_id', enterpriseId),
+        getTeams(enterpriseId, { includeMembers: true }).catch((error) => ({ data: null, error })),
       ])
       if (annule) return
       //  ⚠️ Si la lecture des personnes échoue, on ne fabrique PAS un arbre
@@ -272,9 +499,15 @@ export default function OrganigrammeVue({
       //  sa pagination et son entreprise. Un organigramme bâti dessus déclare
       //  « racine » quelqu'un dont le chef existe — pire qu'une erreur, une
       //  erreur qui a l'air juste. On le dit.
+      setLectureEquipesImpossible(Boolean(equipesResultat.error))
       if (employesResultat.error) {
         setLectureImpossible(true)
-        setDonnees({ personnes: [], liens: [], chefs: [] })
+        setDonnees({
+          personnes: [],
+          liens: [],
+          chefs: [],
+          equipes: equipesResultat.error ? [] : equipesResultat.data || [],
+        })
         setChargement(false)
         return
       }
@@ -284,9 +517,15 @@ export default function OrganigrammeVue({
           personne.is_active !== false && personne.enterprise_id === enterpriseId),
         liens: lignesResultat.error ? [] : lignesResultat.data || [],
         chefs: chefsResultat.error ? [] : chefsResultat.data || [],
+        equipes: equipesResultat.error ? [] : equipesResultat.data || [],
       })
       setChargement(false)
-    })().catch(() => { if (!annule) setChargement(false) })
+    })().catch(() => {
+      if (annule) return
+      setLectureImpossible(true)
+      setLectureEquipesImpossible(true)
+      setChargement(false)
+    })
     return () => { annule = true }
   }, [enterpriseId])
 
@@ -296,6 +535,9 @@ export default function OrganigrammeVue({
   )
   const chefsDepartements = donnees?.chefs || []
   const index = useMemo(() => construireIndex(personnes), [personnes])
+  const equipes = donnees?.equipes || equipesVides
+  const arbreEquipes = useMemo(() => construireArbreEquipes(equipes), [equipes])
+  const equipesParId = useMemo(() => new Map(equipes.map((equipe) => [equipe.id, equipe])), [equipes])
 
   const departements = useMemo(() => {
     const vus = new Map()
@@ -489,7 +731,7 @@ export default function OrganigrammeVue({
     //  On relit la base au lieu de « défaire » à la main : une écriture a pu
     //  passer et une autre non, et seule la base dit la vérité.
     const { data } = await supabase.from('employees')
-      .select('id, first_name, last_name, position, department, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
+      .select('id, first_name, last_name, position, department, phone, photo_url, manager_employee_id, org_sort_order, enterprise_id, is_active, org_title')
       .eq('enterprise_id', enterpriseId)
     if (Array.isArray(data) && data.length) {
       setDonnees((courant) => courant ? { ...courant, personnes: data.filter((personne) => personne.is_active !== false) } : courant)
@@ -568,44 +810,25 @@ export default function OrganigrammeVue({
   }, [sectionsVisibles, sansDepartement])
   const toutReplie = idsNoeuds.length > 0 && idsNoeuds.every((identifiant) => collapsedIds.has(identifiant))
 
-  const rendreCarte = (noeud) => {
-    if (!collapsedIds.has(noeud.personne.id)) {
-      return (
-        <Carte
-          key={noeud.personne.id}
-          noeud={noeud}
-          chefAilleurs={noeud.rattacheAilleurs ? index.parId.get(noeud.personne.manager_employee_id) : null}
-          onOuvrir={onEdit}
-          onLiaison={onLiaison}
-          onDeplacer={deplacer}
-          optionsPour={optionsPour}
-          glisser={glisser}
-          idsCibles={idsCibles}
-          personneGlissee={personneGlissee}
-          onTitre={enregistrerTitre}
-        />
-      )
-    }
-    //  Une branche repliée garde sa carte : le nom reste, les gens partent.
-    return (
-      <li className="org-branche" key={noeud.personne.id}>
-        <article className="org-carte org-carte--repliee">
-          <button type="button" className="org-carte-identite" onClick={() => onEdit?.(noeud.personne)} aria-label={`Ouvrir la fiche de ${nom(noeud.personne)}`}>
-            <span className="org-avatar">
-              {noeud.personne.photo_url ? <img src={noeud.personne.photo_url} alt="" /> : initialesDe(noeud.personne) || <UserRound size={19} />}
-            </span>
-            <span className="org-identite-texte">
-              <strong>{nom(noeud.personne)}</strong>
-              <span>{noeud.enfants.length} en dessous · replié</span>
-            </span>
-          </button>
-          <button type="button" className="org-replier" onClick={() => replier(noeud.personne.id)} aria-label={`Déplier ${nom(noeud.personne)}`} aria-expanded="false">
-            <ChevronRight size={13} />
-          </button>
-        </article>
-      </li>
-    )
-  }
+  const rendreCarte = (noeud) => (
+    <Carte
+      key={noeud.personne.id}
+      noeud={noeud}
+      chefAilleurs={noeud.rattacheAilleurs ? index.parId.get(noeud.personne.manager_employee_id) : null}
+      responsableDirect={index.parId.get(noeud.personne.manager_employee_id) || null}
+      portail={portailRef}
+      onOuvrir={onEdit}
+      onLiaison={onLiaison}
+      onDeplacer={deplacer}
+      optionsPour={optionsPour}
+      glisser={glisser}
+      idsCibles={idsCibles}
+      personneGlissee={personneGlissee}
+      onTitre={enregistrerTitre}
+      repliee={collapsedIds.has(noeud.personne.id)}
+      onDeplier={replier}
+    />
+  )
 
   const rendreColonne = (section, { sans = false } = {}) => {
     const cle = sans ? '__sans__' : section.cle
@@ -640,7 +863,7 @@ export default function OrganigrammeVue({
   }
 
   return (
-    <div className={modal ? 'org-modal-backdrop' : undefined} role={modal ? 'presentation' : undefined} onClick={modal ? onClose : undefined}>
+    <div ref={portailRef} className={modal ? 'org-modal-backdrop' : undefined} role={modal ? 'presentation' : undefined} onClick={modal ? onClose : undefined}>
       <section
         className={`org-vue${modal ? ' org-vue--modal' : ''}`}
         aria-label="Organigramme de l’entreprise"
@@ -666,19 +889,21 @@ export default function OrganigrammeVue({
         </header>
 
         <div className="org-outils">
-          <label className="org-recherche">
-            <Search size={15} aria-hidden="true" />
-            <input value={search} onChange={(evenement) => setSearch(evenement.target.value)} placeholder="Rechercher une personne, un poste…" aria-label="Rechercher dans l’organigramme" />
-          </label>
-          <label className="org-filtre">
-            Département
-            <select value={departement} onChange={(evenement) => setDepartement(evenement.target.value)} aria-label="Filtrer par département">
-              <option value="all">Tous</option>
-              {departements.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
-          {/*  Deux modes de vue. Deux boutons, pas un menu : le choix est
-              binaire et se voit d'un coup d'œil. */}
+          {modeVue !== 'equipes' && (
+            <>
+              <label className="org-recherche">
+                <Search size={15} aria-hidden="true" />
+                <input value={search} onChange={(evenement) => setSearch(evenement.target.value)} placeholder="Rechercher une personne, un poste…" aria-label="Rechercher dans l’organigramme" />
+              </label>
+              <label className="org-filtre">
+                Département
+                <select value={departement} onChange={(evenement) => setDepartement(evenement.target.value)} aria-label="Filtrer par département">
+                  <option value="all">Tous</option>
+                  {departements.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+            </>
+          )}
           <div className="org-modes" role="group" aria-label="Mode de vue de l’organigramme">
             <button
               type="button"
@@ -698,33 +923,63 @@ export default function OrganigrammeVue({
             >
               <Rows3 size={13} aria-hidden="true" /> Départements
             </button>
+            <button
+              type="button"
+              className={`org-mode${modeVue === 'equipes' ? ' is-actif' : ''}`}
+              onClick={() => choisirMode('equipes')}
+              aria-pressed={modeVue === 'equipes'}
+              title="Équipes : liens déduits des responsables directs existants"
+            >
+              <Users size={13} aria-hidden="true" /> Équipes
+            </button>
           </div>
-          <button type="button" className="org-action-secondaire" disabled={!idsNoeuds.length} onClick={() => setCollapsedIds(toutReplie ? new Set() : new Set(idsNoeuds))}>
-            {toutReplie ? 'Tout déplier' : 'Tout replier'}
-          </button>
-          {/*  Le PDF ne photographie pas la fenêtre : il redessine l'arbre
-              ENTIER, replié ou non. Un organigramme qui part en réunion ne
-              doit pas dépendre d'un clic ni de la taille de l'écran. */}
-          <button
-            type="button"
-            className="org-action-secondaire"
-            disabled={!arbreGlobal.length}
-            onClick={telechargerPdf}
-            title="Télécharger l’organigramme en PDF, arbre complet"
-          >
-            <Download size={13} aria-hidden="true" /> {exportEnCours ? 'Préparation…' : 'PDF'}
-          </button>
+          {modeVue !== 'equipes' && (
+            <>
+              <button type="button" className="org-action-secondaire" disabled={!idsNoeuds.length} onClick={() => setCollapsedIds(toutReplie ? new Set() : new Set(idsNoeuds))}>
+                {toutReplie ? 'Tout déplier' : 'Tout replier'}
+              </button>
+              <button
+                type="button"
+                className="org-action-secondaire"
+                disabled={!arbreGlobal.length}
+                onClick={telechargerPdf}
+                title="Télécharger l’organigramme en PDF, arbre complet"
+              >
+                <Download size={13} aria-hidden="true" /> {exportEnCours ? 'Préparation…' : 'PDF'}
+              </button>
+            </>
+          )}
         </div>
 
         {erreur && <p className="org-config-error" role="alert">{erreur}</p>}
 
-        <p className="org-note-lecture">
+        <p className={`org-note-lecture${modeVue === 'equipes' ? ' org-note-lecture--equipes' : ''}`}>
           <Info size={12} aria-hidden="true" />
-          Lecture seule : le responsable se règle dans la fiche, bouton liaison. Ici on range et on ouvre.
+          {modeVue === 'equipes'
+            ? 'Lecture seule : un lien d’équipe apparaît seulement si le responsable direct de son chef dirige une autre équipe active. Aucun parent d’équipe n’est inventé ni enregistré.'
+            : 'Lecture seule : le responsable se règle dans la fiche, bouton liaison. Ici on range et on ouvre.'}
         </p>
 
         {chargement ? (
           <div className="org-vide"><LoaderCircle size={24} className="org-spin" /><h3>Lecture de l’organisation…</h3></div>
+        ) : modeVue === 'equipes' ? (
+          lectureEquipesImpossible ? (
+            <div className="org-vide">
+              <Info size={24} />
+              <h3>Les équipes n’ont pas pu être lues</h3>
+              <p>Vérifiez votre connexion ou vos droits d’accès, puis rouvrez la fenêtre. Aucune hiérarchie n’est déduite sans ces données.</p>
+            </div>
+          ) : arbreEquipes.total === 0 ? (
+            <div className="org-vide"><Users size={25} /><h3>Aucune équipe active à afficher</h3><p>Les équipes actives de cette entreprise apparaîtront ici.</p></div>
+          ) : (
+            <div className="org-equipes" aria-label="Hiérarchie des équipes">
+              <ul className="org-equipes-racines">
+                {arbreEquipes.racines.map((equipe) => (
+                  <CarteEquipeOrganigramme key={equipe.id} equipe={equipe} equipesParId={equipesParId} />
+                ))}
+              </ul>
+            </div>
+          )
         ) : lectureImpossible ? (
           <div className="org-vide">
             <Info size={24} />
@@ -749,6 +1004,8 @@ export default function OrganigrammeVue({
                   key={noeud.personne.id}
                   noeud={noeud}
                   chefAilleurs={noeud.rattacheAilleurs ? index.parId.get(noeud.personne.manager_employee_id) : null}
+                  responsableDirect={index.parId.get(noeud.personne.manager_employee_id) || null}
+                  portail={portailRef}
                   onOuvrir={onEdit}
                   onLiaison={onLiaison}
                   onDeplacer={deplacer}
@@ -769,10 +1026,21 @@ export default function OrganigrammeVue({
         )}
 
         <footer className="org-pied">
-          <span>{total} collaborateur{total > 1 ? 's' : ''}</span>
-          <span aria-hidden="true">·</span>
-          <span>{rattaches} rattaché{rattaches > 1 ? 's' : ''} à un responsable</span>
-          <span className="org-pied-aide"><Pencil size={11} aria-hidden="true" /> Une carte ouvre la fiche</span>
+          {modeVue === 'equipes' ? (
+            <>
+              <span>{arbreEquipes.total} équipe{arbreEquipes.total === 1 ? '' : 's'} active{arbreEquipes.total === 1 ? '' : 's'}</span>
+              <span aria-hidden="true">·</span>
+              <span>{arbreEquipes.liens} lien{arbreEquipes.liens === 1 ? '' : 's'} déduit{arbreEquipes.liens === 1 ? '' : 's'} des responsables directs</span>
+              <span className="org-pied-aide"><Info size={11} aria-hidden="true" /> Aucune relation écrite</span>
+            </>
+          ) : (
+            <>
+              <span>{total} collaborateur{total > 1 ? 's' : ''}</span>
+              <span aria-hidden="true">·</span>
+              <span>{rattaches} rattaché{rattaches > 1 ? 's' : ''} à un responsable</span>
+              <span className="org-pied-aide"><Pencil size={11} aria-hidden="true" /> Une carte ouvre la fiche</span>
+            </>
+          )}
         </footer>
       </section>
     </div>
