@@ -14,6 +14,7 @@ const structureMock = vi.hoisted(() => ({
   teams: [],
   team_members: [],
   operations: [],
+  selects: [],
   refusEcriture: false,
 }))
 
@@ -58,7 +59,8 @@ vi.mock('../../lib/supabase', () => {
       //  `.select()` APRÈS une écriture : le code le demande pour vérifier
       //  qu'une ligne a bien changé (une règle de sécurité peut refuser en
       //  silence, sans erreur). Une LECTURE, elle, garde son résultat de table.
-      select: () => {
+      select: (columns) => {
+        if (operation === 'select') structureMock.selects.push({ table, columns })
         if (operation === 'update' && structureMock.refusEcriture) return Promise.resolve({ data: [], error: null })
         if (operation === 'update') return Promise.resolve({ data: [{ id: 'ligne-modifiee' }], error: null })
         if (operation === 'upsert') return Promise.resolve({ data: [{ id: 'ligne-ajoutee' }], error: null })
@@ -97,7 +99,7 @@ const autreEntreprise = '10000000-0000-4000-8000-000000000002'
 
 const personnes = [
   { id: 'boss', enterprise_id: entreprise, first_name: 'Awa', last_name: 'Directrice', position: 'Direction', department: 'Direction', phone: '+229 97 00 00 01', photo_url: '/awa.jpg', is_active: true, manager_employee_id: null },
-  { id: 'lead', enterprise_id: entreprise, first_name: 'Binta', last_name: 'Responsable', position: 'RH', department: 'Ressources humaines', phone: '+229 97 00 00 02', photo_url: '/binta.jpg', is_active: true, manager_employee_id: 'boss' },
+  { id: 'lead', enterprise_id: entreprise, first_name: 'Binta', last_name: 'Responsable', position: 'RH', department: 'Ressources humaines', phone: '+229 97 00 00 02', email: 'binta.responsable@example.com', photo_url: '/binta.jpg', is_active: true, manager_employee_id: 'boss' },
   { id: 'staff', enterprise_id: entreprise, first_name: 'Célestin', last_name: 'Collaborateur', position: 'Chargé RH', department: 'Ressources humaines', is_active: true, manager_employee_id: 'lead' },
   { id: 'staff-2', enterprise_id: entreprise, first_name: 'Dara', last_name: 'Autre', position: 'Comptable', department: 'Finance', is_active: true, manager_employee_id: 'boss' },
   { id: 'inactive', enterprise_id: entreprise, first_name: 'Émile', last_name: 'Inactif', is_active: false, manager_employee_id: 'boss' },
@@ -118,6 +120,7 @@ beforeEach(() => {
   structureMock.teams = []
   structureMock.team_members = []
   structureMock.operations = []
+  structureMock.selects = []
   structureMock.refusEcriture = false
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -427,20 +430,39 @@ describe('les modes de vue', () => {
     expect(boutonMode('Équipes').getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('montre la fiche complète au focus, y compris le téléphone et le responsable direct', async () => {
+  it('montre une fiche compacte avec WhatsApp, e-mail et la photo du responsable direct', async () => {
     await mount()
+    expect(structureMock.selects.some(({ table, columns }) =>
+      table === 'employees' && columns.includes('email') && columns.includes('photo_url'))).toBe(true)
     const bouton = carte('Binta Responsable').querySelector('.org-carte-identite')
     await act(async () => bouton.focus())
 
     const profil = document.querySelector('#org-profil-lead')
     expect(profil).toBeTruthy()
+    expect(profil.getAttribute('role')).toBe('group')
     expect(profil.querySelector('.org-profil-avatar img')?.getAttribute('src')).toBe('/binta.jpg')
     expect(profil.textContent).toContain('Binta Responsable')
     expect(profil.textContent).toContain('RH')
-    expect(profil.textContent).toContain('+229 97 00 00 02')
     expect(profil.textContent).toContain('Ressources humaines')
+    expect(profil.querySelector('.org-profil-coordonnee--whatsapp a')?.getAttribute('href')).toBe('https://wa.me/22997000002')
+    expect(profil.querySelector('.org-profil-coordonnee--whatsapp a')?.textContent).toBe('+229 97 00 00 02')
+    expect(profil.querySelector('.org-profil-coordonnee--email a')?.getAttribute('href')).toBe('mailto:binta.responsable@example.com')
+    expect(profil.textContent).toContain('binta.responsable@example.com')
     expect(profil.textContent).toContain('Awa Directrice')
+    expect(profil.querySelector('.org-profil-responsable-avatar img')?.getAttribute('src')).toBe('/awa.jpg')
     expect(bouton.getAttribute('aria-describedby')).toBe('org-profil-lead')
+  })
+
+  it('indique sobrement les coordonnées absentes sans créer de liens vides', async () => {
+    await mount()
+    const bouton = carte('Célestin Collaborateur').querySelector('.org-carte-identite')
+    await act(async () => bouton.focus())
+
+    const profil = document.querySelector('#org-profil-staff')
+    expect(profil.querySelector('.org-profil-coordonnee--whatsapp').textContent).toContain('Non renseigné')
+    expect(profil.querySelector('.org-profil-coordonnee--email').textContent).toContain('Non renseigné')
+    expect(profil.querySelectorAll('.org-profil-coordonnees a')).toHaveLength(0)
+    expect(profil.querySelector('.org-profil-responsable-avatar img')?.getAttribute('src')).toBe('/binta.jpg')
   })
 
   it('la pyramide est le défaut, et elle n’a AUCUN cadre de département', async () => {
