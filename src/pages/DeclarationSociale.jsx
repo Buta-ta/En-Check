@@ -583,6 +583,7 @@ export default function DeclarationSociale() {
             validations={validationsCnss?.entrepriseId === entrepriseId && validationsCnss?.debut === donnees.periode.debut && validationsCnss?.fin === donnees.periode.fin ? validationsCnss.lignes : null}
             regroupements={regroupementsCnss?.entrepriseId === entrepriseId && regroupementsCnss?.debut === donnees.periode.debut && regroupementsCnss?.fin === donnees.periode.fin ? regroupementsCnss.lignes : null}
             ouvrirValidation={(s, nature, mode) => ouvrirValidation(s, nature, mode, 'generer')}
+            ouvrirMois={(a, m, ids) => { setSalarieParcours(ids?.length === 1 ? ids[0] : null); setAnnee(a); setMois(m); setModale(null) }}
             ouvrirFicheEmployeur={ouvrirFicheEmployeur} ouvrirVerification={() => { setOrigineVerifications('generer'); setModale('verifications') }} />}
 
         </ModaleDeclaration>

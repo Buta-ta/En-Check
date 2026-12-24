@@ -88,14 +88,15 @@ describe('diagnostic CNSS sans présumer de la complétude', () => {
     b.details.sources.encheck = { workedDays: 19, totalWorkedMinutes: 9000 }
     const avant = structuredClone(b)
     const resultat = diagnostic([salarie], [b])
-    expect(resultat.anomalies.join()).toMatch(/jours du bulletin différents du calcul des pointages/)
-    expect(resultat.anomalies.join()).toMatch(/heures du bulletin différentes du calcul des pointages/)
+    expect(resultat.anomalies.join()).toMatch(/jours du bulletin \(20\).*conservée \(19\)/)
+    expect(resultat.anomalies.join()).toMatch(/heures du bulletin \(160\).*9000 minutes/)
     expect(b).toEqual(avant)
     b.details.sources.cnss_qualite.lecture_pointages = 'echec'
-    expect(diagnostic([salarie], [b]).anomalies.join()).not.toMatch(/différents du calcul des pointages/)
-    b.details.sources.cnss_qualite.lecture_pointages = 'reussie'
+    expect(diagnostic([salarie], [b]).anomalies.join()).toMatch(/jours du bulletin \(20\).*conservée \(19\)/)
+    delete b.details.sources.cnss_qualite
+    expect(diagnostic([salarie], [b]).anomalies.join()).toMatch(/jours du bulletin \(20\).*conservée \(19\)/)
     b.details.sources.encheck = { workedDays: null, totalWorkedMinutes: null }
-    expect(diagnostic([salarie], [b]).anomalies.join()).not.toMatch(/différents du calcul des pointages/)
+    expect(diagnostic([salarie], [b]).anomalies.join()).not.toMatch(/jours du bulletin \(20\)/)
   })
 
 })
