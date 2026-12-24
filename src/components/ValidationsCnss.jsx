@@ -3,10 +3,12 @@ import { supabase } from '../lib/supabase'
 import { lirePagesCnss } from '../lib/lecturePagesCnss'
 import { montantsEgauxCnss, sommeDecimaleCnss } from '../lib/decimalCnss'
 import { qualifierGainsConnusCnss } from '../lib/ventilationCnss'
+import { gainsConfirmesCnss } from '../lib/validationCnssLecture'
 
-const classesDuBulletin = (bulletin, assiste) => {
-  const gains = Array.isArray(bulletin?.details?.earnings) ? bulletin.details.earnings : []
-  return (assiste ? qualifierGainsConnusCnss(gains, 'BJ') : gains).map(g => ({ rubrique: g?.cnss_rubrique || '', periodes: Array.isArray(g?.cnss_periodes_rappel) ? g.cnss_periodes_rappel.map(p => ({ debut: p?.debut || '', fin: p?.fin || '' })) : [] }))
+const classesDuBulletin = (bulletin, assiste, historique, entrepriseId) => {
+  const gagne = bulletin && gainsConfirmesCnss({ bulletin, validations: historique, enterpriseId: entrepriseId, employeeId: bulletin.employee_id, debut: bulletin.period_start, fin: bulletin.period_end })
+  const gains = gagne?.etat === 'confirme' ? gagne.gains : Array.isArray(bulletin?.details?.earnings) ? bulletin.details.earnings : []
+  return (assiste && gagne?.etat !== 'confirme' ? qualifierGainsConnusCnss(gains, 'BJ') : gains).map(g => ({ rubrique: g?.cnss_rubrique || '', periodes: Array.isArray(g?.cnss_periodes_rappel) ? g.cnss_periodes_rappel.map(p => ({ debut: p?.debut || '', fin: p?.fin || '' })) : [] }))
 }
 const titres = { rectification: 'Quel bulletin rectifié faut-il utiliser ?', profil: 'Quel était le type de paie sur cette période ?', jours: 'Combien de jours faut-il déclarer ?', heures: 'Combien d’heures faut-il déclarer ?', gains: 'Vérifiez les gains du bulletin' }
 const natures = { rectification: 'Rectification choisie', profil: 'Type de paie', jours: 'Jours déclarables', heures: 'Heures déclarables', gains: 'Classement des gains' }
@@ -72,9 +74,16 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
     setBulletinId(cible?.id || '')
     setConfirme(false)
     setRegularisationConfirmee(null)
-    setClasses(classesDuBulletin(cible, selection.mode === 'assiste'))
+    setClasses(classesDuBulletin(cible, selection.mode === 'assiste', null, entrepriseId))
     setMessage(eligibles.length === 0 ? 'Aucun bulletin remis compatible pour ce salarié : vérifiez la paie et la période.' : eligibles.length > 1 && !cible ? 'Plusieurs bulletins sont possibles : choisissez explicitement le bulletin concerné.' : '')
   }, [selection, bulletins, entrepriseId, debut, fin])
+
+  useEffect(() => {
+    if (!Array.isArray(historique) || !selection || selection.nature !== 'gains') return
+    const eligibles = bulletins.filter(x => x.employee_id === selection.employeeId && x.enterprise_id === entrepriseId && x.is_deleted === false && x.status === 'sent' && x.sent_at && x.period_start >= debut && x.period_end <= fin)
+    const b = eligibles.find(x => x.id === selection.bulletinId) || (eligibles.length === 1 ? eligibles[0] : null)
+    if (b) setClasses(classesDuBulletin(b, selection.mode === 'assiste', historique, entrepriseId))
+  }, [historique, selection, bulletins, entrepriseId, debut, fin])
 
   async function enregistrer(event) {
     event.preventDefault()
@@ -113,7 +122,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
       })
       if (error || !data) throw error || new Error('Enregistrement non confirmé')
       onHistoriqueChange?.({ entrepriseId, debut, fin, lignes: null })
-      setSource(''); setValeur(''); setTypeConfirme(''); setClasses(classesDuBulletin(choisi, selection?.mode === 'assiste')); setBulletinId(selection ? choisi.id : ''); setConfirme(false); setRevision(r => r + 1)
+      setSource(''); setValeur(''); setTypeConfirme(''); setClasses(classesDuBulletin(choisi, selection?.mode === 'assiste', historique, entrepriseId)); setBulletinId(selection ? choisi.id : ''); setConfirme(false); setRevision(r => r + 1)
       setMessage('Validation enregistrée. La déclaration certifiée reste bloquée ; le brouillon devient disponible quand toutes les informations nécessaires sont vérifiées.')
     } catch {
       // Une réponse perdue peut suivre une écriture réussie ; ne pas inviter à
@@ -146,7 +155,7 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
           </select>
         </label>
         <label>Bulletin remis
-          <select value={bulletinId} onChange={e => { const id = e.target.value; setBulletinId(id); setSource(''); setValeur(''); setTypeConfirme(''); setConfirme(false); setRegularisationConfirmee(null); const b = candidats.find(x => x.id === id); setClasses(classesDuBulletin(b, selection?.mode === 'assiste')) }} required>
+          <select value={bulletinId} onChange={e => { const id = e.target.value; setBulletinId(id); setSource(''); setValeur(''); setTypeConfirme(''); setConfirme(false); setRegularisationConfirmee(null); const b = candidats.find(x => x.id === id); setClasses(classesDuBulletin(b, selection?.mode === 'assiste', historique, entrepriseId)) }} required>
             <option value="">Choisir un bulletin</option>
             {candidats.map(b => <option key={b.id} value={b.id}>{noms.get(b.employee_id)} — {b.slip_number || b.id} — {b.period_start} au {b.period_end}{b.is_rectification ? ' (rectification)' : ''}</option>)}
           </select>
@@ -193,6 +202,15 @@ export default function ValidationsCnss({ entrepriseId, debut, fin, salaries, bu
           <button type="button" className="decl-btn" onClick={() => { setValeur(String(valeurBulletin)); setConfirme(false); setRegularisationConfirmee(null) }}>Reprendre cette valeur</button>}
         {Number(valeurBulletin) === 0 && valeurBulletin != null && ' Vérifiez que ce zéro est réel avant de confirmer.'}
       </p>}
+      {natureQuantite && choisi?.details?.sources?.encheck && (() => {
+        const brut = nature === 'jours' ? choisi.details.sources.encheck.workedDays : choisi.details.sources.encheck.totalWorkedMinutes
+        const n = brut == null || String(brut).trim() === '' ? NaN : Number(brut)
+        if (!Number.isFinite(n) || n < 0 || n > (nature === 'jours' ? 1000 : 60000)) return null
+        const proposition = nature === 'jours' ? n : n / 60
+        return <p>Donnée conservée au calcul de paie : {nature === 'jours' ? `${n} jours` : `${n} minutes`}. Cette donnée ne prouve pas à elle seule la quantité déclarable.{' '}
+          <button type="button" className="decl-btn" onClick={() => { setValeur(String(proposition)); setConfirme(false); setRegularisationConfirmee(null) }}>Reprendre pour vérification</button>
+        </p>
+      })()}
       {nature === 'profil' && choisi && <p>Type indiqué sur le bulletin : {typeConnu ? ({ monthly: 'mensuel', hourly: 'horaire', daily: 'journalier' })[typeBulletin] : 'absent ou inconnu'}.{' '}
         {typeConnu && <button type="button" className="decl-btn" onClick={() => { setTypeConfirme(typeBulletin); setConfirme(false) }}>Reprendre ce type</button>}
       </p>}

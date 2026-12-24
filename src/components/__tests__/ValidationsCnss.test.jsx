@@ -52,6 +52,24 @@ describe('validation CNSS humaine', () => {
     expect(node.querySelector('button[type=submit]').disabled).toBe(true)
     expect(gains[0]).not.toHaveProperty('cnss_rubrique')
   })
+  it('reprend le classement validé du bulletin avant les suggestions automatiques', async () => {
+    const gains = [{ code: 'base_salary', source: 'profile', amount: 220000 }]
+    const b = { ...slip, details: { earnings: gains, profile: { salary_type: 'monthly' } } }
+    mock.history = [{ id: 'v1', enterprise_id: 'e', employee_id: 's', bulletin_id: 'r', periode_debut: b.period_start, periode_fin: b.period_end, nature: 'gains', numero_ordre: 1, source: 'Registre signé', auteur_id: 'a', bulletin_version: b.version, bulletin_brut: b.gross_salary, bulletin_jours: b.worked_days, bulletin_heures: b.worked_hours, bulletin_gains: gains, bulletin_type: 'monthly', bulletin_remise: b.sent_at, confirmation_employeur: true, valeur_gains: [{ rubrique: 'autres', periodes: [] }] }]
+    await act(async () => root.render(<ValidationsCnss key="gains-confirme" entrepriseId="e" debut="2026-11-01" fin="2026-11-30" salaries={[salary]} bulletins={[b]} selection={{ employeeId: 's', nature: 'gains', bulletinId: 'r', mode: 'assiste' }} />))
+    expect(node.querySelectorAll('select')[2].value).toBe('autres')
+    expect(gains[0]).not.toHaveProperty('cnss_rubrique')
+  })
+  it('affiche la donnée conservée comme piste sans la valider automatiquement', async () => {
+    const b = { ...slip, worked_days: 0, details: { sources: { encheck: { workedDays: 8 } } } }
+    await act(async () => root.render(<ValidationsCnss key="jours-source" entrepriseId="e" debut="2026-11-01" fin="2026-11-30" salaries={[salary]} bulletins={[b]} selection={{ employeeId: 's', nature: 'jours', bulletinId: 'r', mode: 'assiste' }} />))
+    expect(node.textContent).toContain('8 jours')
+    expect(node.textContent).toContain('ne prouve pas à elle seule')
+    await act(async () => [...node.querySelectorAll('button')].find(x => x.textContent.includes('Reprendre pour vérification')).click())
+    expect(node.querySelector('input[type=number]').value).toBe('8')
+    expect(node.querySelector('button[type=submit]').disabled).toBe(true)
+    expect(mock.rpc).not.toHaveBeenCalled()
+  })
   it('enregistre explicitement la rectification et ses valeurs observées sans débloquer l’export', async () => {
     mock.rpc.mockResolvedValue({ data: 'validation-id', error: null })
     await act(async () => change(node.querySelectorAll('select')[1], 'r'))
