@@ -364,6 +364,19 @@ describe('5. Ce qui impose et ce qui formate', () => {
     expect(texte()).toContain('non lu')
   })
 
+  it('garde les phrases explicatives dans un seul bloc de texte', async () => {
+    await monter()
+    const notes = [...host.querySelectorAll('.decl-note')]
+    for (const debut of ['Un texte', 'Cet écran ne décrit pas la forme']) {
+      const note = notes.find(element => element.textContent.includes(debut))
+      expect(note).toBeTruthy()
+      expect([...note.children].map(element => element.tagName.toLowerCase())).toEqual(['svg', 'span'])
+      expect(note.querySelector('span em')).toBeTruthy()
+    }
+    const noteTextes = notes.find(element => element.textContent.includes('Un texte'))
+    expect(N(noteTextes.textContent)).toContain('Un texte lu fonde une règle opposable. Un texte non lu')
+  })
+
   it('ne présente pas les taux actuels comme ceux de la période', async () => {
     await monter()
     expect(texte()).not.toMatch(/INDICATIF/)
