@@ -414,6 +414,8 @@ export default function DashboardExperience({
       kind: 'conflict',
       icon: ShieldCheck,
       title: `Conflit à vérifier · ${name}`,
+      nom: name,
+      photoUrl: conflict.employees?.photo_url || null,
       description: `${reason}${conflict.absences?.start_date ? ` · ${formatDate(conflict.absences.start_date)}` : ''}`,
       actionLabel: canManageConflict ? 'Examiner' : 'Voir',
       onAction: () => canManageConflict ? openConflictModal(conflict) : navigate('/pointages'),
@@ -425,6 +427,8 @@ export default function DashboardExperience({
       kind: 'schedule',
       icon: CalendarDays,
       title: `Demande d’horaire · ${formatName(request.employees)}`,
+      nom: formatName(request.employees),
+      photoUrl: request.employees?.photo_url || null,
       description: `À examiner dans le planning${request.created_at ? ` · reçue le ${formatDate(request.created_at)}` : ''}`,
       actionLabel: 'Ouvrir',
       onAction: () => navigate('/planning'),
@@ -454,6 +458,7 @@ export default function DashboardExperience({
     })
   }
   const visibleReviewItems = reviewItems.slice(0, 4)
+  const notificationsAccueil = visibleReviewItems.slice(0, 3)
 
   const quickActionCatalog = [
     { id: 'add-employee', label: 'Ajouter un employé', description: 'Compléter l’équipe', icon: UserPlus, path: '/employes', category: 'Équipe', show: true },
@@ -983,10 +988,33 @@ export default function DashboardExperience({
             )}
 
             <section className="dashboard-hero">
+              <div className="dashboard-hero-notifs" aria-label="Notifications du jour">
+                {notificationsAccueil.length > 0 ? notificationsAccueil.map((item) => (
+                  <button type="button" key={item.key} className={`dashboard-notif-carte is-${item.kind}`} onClick={item.onAction}>
+                    <span className="dashboard-notif-avatar" aria-hidden="true">
+                      {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.nom ? initialesDepuisNom(item.nom) : null}
+                    </span>
+                    <span className="dashboard-notif-texte">
+                      <span className="dashboard-notif-titre">{item.title}</span>
+                      <span className="dashboard-notif-detail">{item.description}</span>
+                    </span>
+                  </button>
+                )) : (
+                  <div className="dashboard-notif-carte is-vide">
+                    <span className="dashboard-notif-texte">
+                      <span className="dashboard-notif-titre">Rien à traiter aujourd’hui</span>
+                      <span className="dashboard-notif-detail">Les notifications apparaîtront ici.</span>
+                    </span>
+                  </div>
+                )}
+              </div>
               <aside className="dashboard-hero-iphone" aria-label="Accueil de l'équipe">
                 <div className="dashboard-hero-iphone-coque">
                   <div className="dashboard-hero-iphone-ecran">
-                    <div className="dashboard-hero-iphone-fond"><AttendanceHeroImage /></div>
+                    <div className="dashboard-hero-iphone-fond" aria-hidden="true">
+                      <img className="dashboard-hero-iphone-flou" src="/images/dashboard-attendance.jpg" alt="" loading="eager" decoding="async" />
+                    </div>
+                    <div className="dashboard-hero-iphone-photo"><AttendanceHeroImage /></div>
                     <div className="dashboard-hero-iphone-barre" aria-hidden="true">
                       <span>{new Date(nowMs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
                       <span className="dashboard-hero-iphone-signal" />
