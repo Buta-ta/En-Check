@@ -7,7 +7,7 @@ import { bulletinRectificatifNonRemis } from '../../lib/bulletinsAVoir'
 
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Calendar, CalendarDays, CheckCircle, Clock, ClipboardList, Coffee, FileText, Wallet } from 'lucide-react'
+import { ArrowRight, Calendar, CalendarClock, CalendarDays, CheckCircle, Clock, ClipboardList, Coffee, FileText, Wallet } from 'lucide-react'
 import { db } from '../../lib/db'
 import EmployeeAuthService from '../../services/employeeAuthService'
 import EmployeeLayout from '../../components/EmployeeLayout'
@@ -34,6 +34,7 @@ export default function EmployeeDashboard() {
   const [erreur, setErreur] = useState(false)
   const [chargementPointages, setChargementPointages] = useState(true)
   const [erreurPointages, setErreurPointages] = useState(false)
+  const [rappelRetraite, setRappelRetraite] = useState(null)
 
   // ═══════════════════════════════════════════════════════════
   // 📅 STATE PLANNING
@@ -77,7 +78,20 @@ export default function EmployeeDashboard() {
     await Promise.all([
       loadDashboardData(emp),
       emp.features?.planning ? loadPlanningData(emp) : Promise.resolve(),
+      loadRappelRetraite(),
     ])
+  }
+
+  const loadRappelRetraite = async () => {
+    try {
+      const { data, error } = await db().rpc('encheck_employee_retirement_reminder')
+      if (error) throw error
+      setRappelRetraite(Array.isArray(data) ? data[0] || null : data || null)
+    } catch {
+      // Cette carte facultative ne doit ni bloquer le tableau de bord ni
+      // transformer une indisponibilité en absence de droits.
+      setRappelRetraite(null)
+    }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -427,6 +441,7 @@ export default function EmployeeDashboard() {
         </header>
 
         {erreur && <p className="edb-erreur" role="alert">Certaines données du tableau de bord n’ont pas pu être chargées. Réessayez plus tard.</p>}
+        {rappelRetraite?.milestone_date && rappelRetraite?.next_reminder_date && <section className="edb-carte edb-retraite" role="status"><CalendarClock size={21} aria-hidden="true" /><div><h2>Échéance de retraite à préparer</h2><p>Repère de préparation : {new Date(`${rappelRetraite.milestone_date}T12:00:00Z`).toLocaleDateString('fr-FR', { dateStyle: 'long', timeZone: 'UTC' })}. Vérifiez le relevé de carrière et les mois d’assurance auprès de la CNSS.</p><small>Ce rappel ne confirme pas l’ouverture d’un droit à pension.</small></div></section>}
         <section className="edb-carte edb-jour" aria-labelledby="edb-jour-titre">
           <div className="edb-titre-ligne"><div><p className="edb-surtitre">Aujourd’hui</p><h2 id="edb-jour-titre">Ma journée</h2></div><span className="edb-statut">{!chargementPointages && !erreurPointages && stats.todayStatus === 'present' ? <CheckCircle size={16} aria-hidden="true" /> : <Clock size={16} aria-hidden="true" />} {statut}</span></div>
           <div className="edb-pointages">

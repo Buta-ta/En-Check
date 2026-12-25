@@ -27,6 +27,8 @@ import { overtimeEmployees, overtimeChart, semainesEmploye } from '../utils/over
 import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
+import RetirementAlertBadge from './RetirementAlertBadge'
+import { useRetirementAlerts } from '../services/retirementAlerts'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
 const lundiSemaine = (date) => {
@@ -155,6 +157,8 @@ export default function OvertimeDashboard({
   onSettings,
 }) {
   const [search, setSearch] = useState('')
+  const retirementEmployees = rows.map(row => row.employee).filter(Boolean)
+  const { alertesRetraite } = useRetirementAlerts(retirementEmployees)
 
   //  ⚖️ ROUND 176 — L'ÉCRAN LIT ENFIN LA FICHE PAYS.
   //
@@ -617,6 +621,7 @@ export default function OvertimeDashboard({
                     />
                     <span>
                       {r.employee.first_name} {r.employee.last_name}
+                      <RetirementAlertBadge employee={r.employee} active={alertesRetraite.has(r.employee.id)} />
                       <small>
                         {r.employee.matricule}{' '}
                         {isSuperAdmin && r.employee.enterprises?.name}
