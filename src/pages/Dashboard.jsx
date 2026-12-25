@@ -111,6 +111,8 @@ export default function Dashboard() {
     absentsToday: 0, congesToday: 0, retardsToday: 0, photosToday: 0,
     oublisSortie: 0, tauxPresence: 0, conflitsPending: 0,
     presentsAujourdhui: [],
+    employesPhotos: [],
+    masseSalariale: null,
   })
 
   const [recentActivity, setRecentActivity] = useState([])
@@ -348,7 +350,7 @@ export default function Dashboard() {
       defaultSchedulesRes,
     ] = await Promise.all([
       supabase.from('enterprises').select('*').eq('id', enterpriseId).single(),
-      supabase.from('employees').select('id, first_name, last_name, matricule, photo_url').eq('enterprise_id', enterpriseId).eq('is_active', true),
+      supabase.from('employees').select('id, first_name, last_name, matricule, photo_url, salaire_base').eq('enterprise_id', enterpriseId).eq('is_active', true),
       supabase.from('attendances').select('*', { count: 'exact', head: true }).eq('enterprise_id', enterpriseId),
       supabase.from('attendances').select(`id, employee_id, enterprise_id, check_time, check_type, is_auto_closed, employees (id, first_name, last_name, matricule, photo_url), pointages_photos (id, photo_url)`).eq('enterprise_id', enterpriseId).gte('check_time', startOfDay).lte('check_time', endOfDay).order('check_time', { ascending: false }),
       supabase.from('absences').select('id, employee_id, reason, status').eq('enterprise_id', enterpriseId).lte('start_date', today).gte('end_date', today),
@@ -424,7 +426,7 @@ export default function Dashboard() {
     const todayHolidayData = await loadTodayHoliday(enterpriseId)
     await loadDashboardPauses(enterpriseId, attendancesToday, empSchedData, defSchedData)
 
-    setStats({ entreprises: entreprisesCount, employes: employesData.length, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday) })
+    setStats({ entreprises: entreprisesCount, employes: employesData.length, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: employesData.map((e) => ({ id: e.id, nom: `${e.first_name || ''} ${e.last_name || ''}`.trim(), photo: e.photo_url || null })), masseSalariale: employesData.reduce((somme, e) => somme + (Number(e.salaire_base) || 0), 0) })
 
     setRecentActivity(recentData.map(item => {
       const isEntry = String(item.check_type || '').toLowerCase() === 'in'
@@ -546,7 +548,7 @@ export default function Dashboard() {
     setTodayHoliday(null)
     await loadDashboardPauses(null, attendancesToday, empSchedData, defSchedData)
 
-    setStats({ entreprises: entreprisesData.length || 0, employes: totalEmployes, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday) })
+    setStats({ entreprises: entreprisesData.length || 0, employes: totalEmployes, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: [], masseSalariale: null })
 
     setRecentActivity(recentData.map(item => {
       const isEntry = String(item.check_type || '').toLowerCase() === 'in'
