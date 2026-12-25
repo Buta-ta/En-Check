@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, Check, Info, Loader2, ShieldCheck, X } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { listerDocumentsRh } from '../services/employeeHrDocuments'
-import { dateAgeRetraite, prochainRappelRetraite } from '../services/retraiteCnss'
+import { dateAgeRetraite, dateAvantMois, prochainRappelRetraite } from '../services/retraiteCnss'
 import { controlerPreparationPension, estimerIndemniteDepartRetraite } from '../services/retirementDecision'
 import './RetraiteCnssSection.css'
 
@@ -56,6 +57,7 @@ export default function RetraiteCnssSection({ employee, enterpriseId, countryCod
   const [birthVerifiedTouched, setBirthVerifiedTouched] = useState(false)
   const [audit, setAudit] = useState([])
   const [specificForm, setSpecificForm] = useState({ mode: 'inherit', lead_months: [12, 6, 3] })
+  const rappelToastKey = useRef('')
 
   useEffect(() => {
     let alive = true
@@ -121,6 +123,23 @@ export default function RetraiteCnssSection({ employee, enterpriseId, countryCod
     ? prochainRappelRetraite({ dateNaissance: birthDate, leadMonths: activeMonthsKey.split(',').filter(Boolean).map(Number) })
     : null, [activeReminder, ageDate, birthDate, activeMonthsKey])
   const nextReminder = prochainRappel?.state === 'due' ? 'due' : prochainRappel?.reminderDate || null
+  const rappelWindowStart = ageDate && activeMonths.length
+    ? dateAvantMois(ageDate, Math.max(...activeMonths))
+    : null
+  const rappelActifMaintenant = Boolean(rappelWindowStart && rappelWindowStart <= new Date().toISOString().slice(0, 10) && new Date().toISOString().slice(0, 10) <= ageDate)
+
+  useEffect(() => {
+    if (status !== 'ready' || countryCode !== 'BJ' || !employee?.id) return
+    const key = `${employee.id}:${birthDate || 'sans-date'}:${birthVerifiedCurrent}:${rappelActifMaintenant}:${activeReminder}`
+    if (rappelToastKey.current === key) return
+    rappelToastKey.current = key
+    if (birthDate && !birthVerifiedCurrent && activeReminder) {
+      toast('Rappel retraite en attente : vérifiez la date de naissance sur justificatif, puis enregistrez le suivi Retraite & CNSS.', { icon: '🇧🇯', duration: 6500 })
+    } else if (rappelActifMaintenant && activeReminder) {
+      toast('Rappel préparatoire retraite : la fenêtre de préparation est ouverte. Vérifiez le relevé auprès de la CNSS; ce rappel ne vaut pas décision d’admissibilité.', { icon: '🇧🇯', duration: 7000 })
+    }
+  }, [status, countryCode, employee?.id, birthDate, birthVerifiedCurrent, rappelActifMaintenant, activeReminder])
+
   const controlePension = useMemo(() => controlerPreparationPension({
     regime: track?.regime, birthDate, verifiedBirthDate: track?.verified_birth_date, birthVerifiedAt: track?.birth_date_verified_at,
     insuranceMonths: track?.insurance_months_reported, insuranceSource: track?.insurance_months_source,
