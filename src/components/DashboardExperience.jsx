@@ -27,7 +27,6 @@ import {
   MapPin,
   Megaphone,
   Menu,
-  Moon,
   MoveDown,
   MoveUp,
   Plus,
@@ -38,7 +37,6 @@ import {
   Shield,
   ShieldCheck,
   Sparkles,
-  Sun,
   Timer,
   TrendingUp,
   UserCheck,
@@ -122,7 +120,6 @@ const TOPBAR_LEFT_CATALOG = [
 const TOPBAR_RIGHT_CATALOG = [
   // « Personnaliser le tableau » n'est plus un élément de la barre :
   // la personnalisation vit dans la section Réglages de la sidebar.
-  { id: 'theme', label: 'Thème clair / sombre', description: 'Changer l’apparence du tableau.', icon: Moon, region: 'right' },
   { id: 'notifications', label: 'Notifications', description: 'Consulter les notifications.', icon: Bell, region: 'right' },
   { id: 'profile', label: 'Profil administrateur', description: 'Voir le compte connecté.', icon: Users, region: 'right' },
 ]
@@ -130,7 +127,7 @@ const TOPBAR_LEFT_AVAILABLE_IDS = TOPBAR_LEFT_CATALOG.map((item) => item.id)
 const TOPBAR_RIGHT_AVAILABLE_IDS = TOPBAR_RIGHT_CATALOG.map((item) => item.id)
 const ALL_TOPBAR_AVAILABLE_IDS = [...TOPBAR_LEFT_AVAILABLE_IDS, ...TOPBAR_RIGHT_AVAILABLE_IDS]
 const DEFAULT_TOPBAR_LEFT_ITEM_IDS = ['enterprise', 'date']
-const DEFAULT_TOPBAR_RIGHT_ITEM_IDS = ['theme', 'notifications', 'profile']
+const DEFAULT_TOPBAR_RIGHT_ITEM_IDS = ['notifications', 'profile']
 
 export default function DashboardExperience({
   admin,
@@ -748,14 +745,6 @@ export default function DashboardExperience({
       const heureLabel = (currentTime || new Date()).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
       return <span className="topbar-date">{todayLabel} · {heureLabel}</span>
     }
-    if (itemId === 'theme') {
-      return (
-        <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={themeLabel} aria-pressed={darkMode} title={themeLabel}>
-          {darkMode ? <Sun size={15} /> : <Moon size={15} />}
-          <span>{darkMode ? 'Clair' : 'Sombre'}</span>
-        </button>
-      )
-    }
     if (itemId === 'notifications') {
       return (
         <div className="topbar-icon-button">
@@ -815,7 +804,6 @@ export default function DashboardExperience({
     </div>
   )
 
-  const themeLabel = darkMode ? 'Passer en mode clair' : 'Passer en mode sombre'
 
   return (
     <div className="encheck-dashboard" data-theme={darkMode ? 'dark' : 'light'}>
@@ -1002,10 +990,20 @@ export default function DashboardExperience({
             )}
 
             <section className="dashboard-hero">
-              <div className="dashboard-hero-copy">
-                <p className="dashboard-eyebrow"><span className="dashboard-live-dot" /> En-Check · Votre équipe en un coup d’œil</p>
-                <h1 className="dashboard-greeting">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
-                <p className="dashboard-subtitle">Voici la présence de votre équipe et les points à vérifier aujourd’hui.</p>
+              <aside className="dashboard-hero-tuile" aria-label="Accueil de l'équipe">
+                <div className="dashboard-hero-tuile-photo"><AttendanceHeroImage /></div>
+                <div className="dashboard-hero-tuile-corps">
+                  <h1 className="dashboard-greeting">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
+                  <ul className="dashboard-hero-tuile-resume">
+                    <li><UserCheck size={13} aria-hidden="true" /> {presentCount} présents</li>
+                    <li><Calendar size={13} aria-hidden="true" /> {absentCount} absences</li>
+                    <li><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
+                  </ul>
+                </div>
+              </aside>
+            </section>
+
+            <div className="dashboard-hero-meta-sous-tuile">
                 <div className="dashboard-hero-meta">
                   <span className="dashboard-meta-chip">{entrepriseChipIcon}{selectedEnterpriseName}</span>
                   <span className="dashboard-meta-chip is-positive">
@@ -1059,9 +1057,7 @@ export default function DashboardExperience({
                   {todayHoliday && <span className="dashboard-meta-chip"><Calendar size={13} />{todayHoliday.name}</span>}
                   {conflictCount > 0 && <span className="dashboard-meta-chip is-alert"><AlertTriangle size={13} />{conflictCount} à examiner</span>}
                 </div>
-              </div>
-              <div className="dashboard-hero-art"><AttendanceHeroImage /></div>
-            </section>
+            </div>
 
             {kenteStats && (
               <DashboardKenteAnalytics
