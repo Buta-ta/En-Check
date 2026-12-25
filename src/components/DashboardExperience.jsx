@@ -988,64 +988,71 @@ export default function DashboardExperience({
               </div>
             )}
 
-            <section className="dashboard-hero">
-              <div className="dashboard-hero-notifs" aria-label="Notifications du jour">
-                {notificationsAccueil.map((item) => (
-                  <button type="button" key={item.key} className={`dashboard-notif-carte is-${item.kind}`} onClick={item.onAction}>
-                    <span className="dashboard-notif-avatar" aria-hidden="true">
-                      {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.nom ? initialesDepuisNom(item.nom) : null}
-                    </span>
-                    <span className="dashboard-notif-texte">
-                      <span className="dashboard-notif-titre">{item.title}</span>
-                      <span className="dashboard-notif-detail">{item.description}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <section className="dashboard-kpi-masse" aria-label="Masse salariale">
-                <div className="dashboard-kpi-masse-entete">
-                  <span className="dashboard-kpi-masse-etiquette">Masse salariale</span>
-                  <span className="dashboard-kpi-masse-periode">salaires de base · {new Date(nowMs).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</span>
+            <section className="dashboard-hero dm-maquette" aria-label="Tableau de bord">
+              <div className="dm-colonne-accueil">
+                <div className="dm-carte dm-accueil">
+                  <h1 className="dm-accueil-titre">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
+                  <p className="dm-accueil-sous-titre">Résumé de la journée</p>
+                  <ul className="dm-accueil-pastilles">
+                    <li className="is-present"><UserCheck size={13} aria-hidden="true" /> {presentCount} {presentCount > 1 ? 'présents' : 'présent'}</li>
+                    <li className="is-absent"><Calendar size={13} aria-hidden="true" /> {absentCount} {absentCount > 1 ? 'absences' : 'absence'}</li>
+                    <li className="is-verif"><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
+                  </ul>
                 </div>
-                <p className="dashboard-kpi-masse-valeur">
-                  {Number.isFinite(Number(stats?.masseSalariale)) && stats?.masseSalariale !== null
+                <div className="dm-formes" aria-hidden="true">
+                  <span className="dm-forme dm-forme-pilule" />
+                  <span className="dm-forme dm-forme-losange" />
+                  <span className="dm-forme dm-forme-rond" />
+                  <span className="dm-forme dm-forme-vague" />
+                </div>
+              </div>
+
+              <section className="dm-carte dm-masse" aria-label="Masse salariale">
+                <p className="dm-masse-titre">Masse salariale</p>
+                <p className="dm-masse-valeur">
+                  {stats?.masseSalariale != null
                     ? `${Math.round(Number(stats.masseSalariale)).toLocaleString('fr-FR')} ${(admin?.selectedEnterprise?.devise || 'XOF').toUpperCase()}`
                     : 'Non disponible'}
                 </p>
-                <div className="dashboard-kpi-masse-equipe" aria-label={`${photosEquipe.length} collaborateurs actifs`}>
-                  {photosEquipe.slice(0, 11).map((membre) => (
-                    <span key={membre.id} className="dashboard-kpi-masse-photo" title={membre.nom}>
+                <div className="dm-masse-equipe" aria-label={`${photosEquipe.length} collaborateurs actifs`}>
+                  {photosEquipe.slice(0, 7).map((membre) => (
+                    <span key={membre.id} className="dm-masse-photo" title={membre.nom}>
                       {membre.photo ? <img src={membre.photo} alt="" /> : initialesDepuisNom(membre.nom)}
                     </span>
                   ))}
-                  {photosEquipe.length > 11 && <span className="dashboard-kpi-masse-plus">+{photosEquipe.length - 11}</span>}
+                  {photosEquipe.length > 7 && <span className="dm-masse-plus">+{photosEquipe.length - 7}</span>}
                 </div>
-                <p className="dashboard-kpi-masse-pied">{photosEquipe.length} collaborateur{photosEquipe.length > 1 ? 's' : ''} actif{photosEquipe.length > 1 ? 's' : ''}</p>
+                <div className="dm-masse-tuiles" aria-hidden="true">
+                  <span className="dm-tuile dm-tuile-coeur" />
+                  <span className="dm-tuile dm-tuile-carre" />
+                  <span className="dm-tuile dm-tuile-rond" />
+                  <span className="dm-tuile dm-tuile-quart" />
+                </div>
               </section>
-              <aside className="dashboard-hero-iphone" aria-label="Accueil de l'équipe">
-                <div className="dashboard-hero-iphone-coque">
-                  <div className="dashboard-hero-iphone-ecran">
-                    <div className="dashboard-hero-iphone-fond" aria-hidden="true">
-                      <img className="dashboard-hero-iphone-flou" src="/images/dashboard-attendance.jpg" alt="" loading="eager" decoding="async" />
-                    </div>
-                    <div className="dashboard-hero-iphone-photo"><AttendanceHeroImage /></div>
-                    <div className="dashboard-hero-iphone-barre" aria-hidden="true">
-                      <span>{new Date(nowMs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
-                      <span className="dashboard-hero-iphone-signal" />
-                    </div>
-                    <div className="dashboard-hero-iphone-encoche" aria-hidden="true" />
-                    <div className="dashboard-hero-iphone-message" tabIndex={0}>
-                      <h1 className="dashboard-hero-iphone-titre">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
-                      <p className="dashboard-hero-iphone-sous-titre">Résumé de la journée</p>
-                      <ul className="dashboard-hero-iphone-pastilles">
-                        <li className="is-present"><UserCheck size={13} aria-hidden="true" /> {presentCount} {presentCount > 1 ? 'présents' : 'présent'}</li>
-                        <li className="is-absent"><Calendar size={13} aria-hidden="true" /> {absentCount} {absentCount > 1 ? 'absences' : 'absence'}</li>
-                        <li className="is-verif"><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
-                      </ul>
-                    </div>
-                  </div>
+
+              <div className="dm-cadre-photo" aria-hidden="false">
+                <AttendanceHeroImage />
+              </div>
+
+              <section className="dm-carte dm-notifs" aria-label="Dernières notifications">
+                <div className="dm-notifs-entete">
+                  <span className="dm-notifs-titre">Dernières notifications</span>
+                  <span className="dm-notifs-compteur">{notificationsAccueil.length}</span>
                 </div>
-              </aside>
+                <div className="dm-notifs-liste">
+                  {notificationsAccueil.map((item) => (
+                    <button type="button" key={item.key} className={`dm-notif is-${item.kind}`} onClick={item.onAction}>
+                      <span className="dm-notif-avatar" aria-hidden="true">
+                        {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.nom ? initialesDepuisNom(item.nom) : null}
+                      </span>
+                      <span className="dm-notif-texte">
+                        <span className="dm-notif-titre">{item.title}</span>
+                        <span className="dm-notif-detail">{item.description}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
             </section>
 
 
