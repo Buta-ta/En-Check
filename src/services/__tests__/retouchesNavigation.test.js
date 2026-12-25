@@ -52,14 +52,8 @@ describe('le profil mène à la page Administrateurs', () => {
 })
 
 describe('le bandeau bogolan de la dashboard', () => {
-  it('se pose juste après la barre du haut', () => {
-    expect(dashboard).toMatch(/<\/header>\s*\{?\/?\*?[\s\S]{0,600}dashboard-bogolan/)
-    expect(dashboard).toContain('className="dashboard-bogolan"')
-  })
-
-  it('utilise la vraie pièce de la page Paie', () => {
-    expect(dashboardCss).toMatch(/\.dashboard-bogolan\s*\{[\s\S]*paie-bogolan-haut\.webp/)
-    expect(dashboardCss).toMatch(/\.dashboard-bogolan\s*\{[\s\S]*background-repeat:\s*repeat-x/)
+  it('est retiré de la page d\'accueil', () => {
+    expect(dashboard).not.toContain('dashboard-bogolan')
   })
 })
 

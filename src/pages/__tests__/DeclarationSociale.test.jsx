@@ -364,6 +364,19 @@ describe('5. Ce qui impose et ce qui formate', () => {
     expect(texte()).toContain('non lu')
   })
 
+  it('garde les phrases explicatives dans un seul bloc de texte', async () => {
+    await monter()
+    const notes = [...host.querySelectorAll('.decl-note')]
+    for (const debut of ['Un texte', 'Cet écran ne décrit pas la forme']) {
+      const note = notes.find(element => element.textContent.includes(debut))
+      expect(note).toBeTruthy()
+      expect([...note.children].map(element => element.tagName.toLowerCase())).toEqual(['svg', 'span'])
+      expect(note.querySelector('span em')).toBeTruthy()
+    }
+    const noteTextes = notes.find(element => element.textContent.includes('Un texte'))
+    expect(N(noteTextes.textContent)).toContain('Un texte lu fonde une règle opposable. Un texte non lu')
+  })
+
   it('ne présente pas les taux actuels comme ceux de la période', async () => {
     await monter()
     expect(texte()).not.toMatch(/INDICATIF/)
@@ -439,9 +452,9 @@ describe('Parcours de préparation CNSS', () => {
     ;[...host.querySelectorAll('button')].find(b => b.textContent.includes('Générer la déclaration')).click()
     await vi.waitFor(() => expect(host.querySelector('dialog[aria-label="Générer la déclaration"]').open).toBe(true))
     const texteModale = host.querySelector('dialog[aria-label="Générer la déclaration"]').textContent
-    expect(texteModale).toContain('non certifiés')
-    expect(texteModale).toContain('ne sont pas déposés automatiquement')
-    expect(texteModale).toContain('Pour qui préparez-vous le brouillon')
+    expect(texteModale).toContain('lectures dépendent des droits')
+    expect(texteModale).toContain('ne sont pas déposées automatiquement')
+    expect(texteModale).toContain('Pour qui préparez-vous la liste nominative')
   })
 })
 

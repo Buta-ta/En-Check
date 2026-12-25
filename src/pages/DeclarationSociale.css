@@ -41,6 +41,7 @@
 .decl-carte form > label:has(input[type='text']) { margin-top: 12px; }
 .decl-note { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 0; color: var(--charte-douce); font-size: .85rem; line-height: 1.5; }
 .decl-note svg { flex: 0 0 auto; margin-top: 2px; }
+.decl-note > span { min-width: 0; }
 .decl-note-forte { color: var(--charte-erreur); font-weight: 600; }
 .decl-note-avert { color: var(--charte-alerte); }
 .decl-refs, .decl-alertes { list-style: none; margin: 0; padding: 0; }

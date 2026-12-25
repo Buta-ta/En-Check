@@ -3,6 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as XLSX from 'xlsx'
+vi.mock('../../lib/relectureGenerationCnss', () => ({ relireAvantGenerationCnss: vi.fn().mockResolvedValue(undefined), champsValidationsCnss: 'v', champsRegroupementsCnss: 'r' }))
 import ParcoursDeclarationCnss from '../ParcoursDeclarationCnss'
 
 const periode = { annee: 2026, mois: 11, debut: '2026-11-01', fin: '2026-11-30' }
@@ -32,17 +33,27 @@ describe('sélection du périmètre CNSS', () => {
     await clickTexte('Préparation assistée')
     expect(node.textContent).toContain('FP-2 · Rectification confirmée')
     expect(node.textContent).toContain('Document partiel limité aux salariés sélectionnés')
-    await clickLabel('Je comprends que ces fichiers')
+    expect(node.textContent).toContain('Fichier partiel pour votre contrôle')
     await clickTexte('Télécharger le brouillon mensuel')
     expect(click).toHaveBeenCalledOnce()
     const buffer = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsArrayBuffer(blob) })
     const livre = XLSX.read(buffer, { type: 'array' })
-    expect(livre.SheetNames[0]).toBe('Avertissement')
-    expect(livre.Sheets.Avertissement.A1.v).toContain('BROUILLON PARTIEL')
+    expect(livre.SheetNames[0]).toBe('Lecture')
+    expect(livre.Sheets.Lecture.A1.v).toContain('BROUILLON PARTIEL')
+    expect(livre.Sheets.Lecture.B7.v).toBe('Numéro CNSS')
+    expect(livre.Sheets.Lecture.D8.v).toBe('Chacha')
     const lignes = XLSX.utils.sheet_to_json(livre.Sheets.Feuil2, { header: 1 })
     expect(lignes).toHaveLength(2)
     expect(lignes[1]).toContain('Chacha')
     expect(JSON.stringify(lignes)).not.toContain('SALARIE')
+  })
+  it('ne qualifie pas automatiquement de partielle une sélection couvrant les fiches visibles', async () => {
+    node = document.createElement('div'); document.body.append(node); root = createRoot(node)
+    await act(async () => root.render(<ParcoursDeclarationCnss donnees={{ ...donnees, salaries: [s] }} validations={validations} regroupements={[]} peutModifier ouvrirValidation={vi.fn()} salarieInitial="s" />))
+    expect(node.textContent).toContain('Aucun autre salarié potentiellement concerné dans les données visibles')
+    await clickTexte('Continuer'); await clickTexte('Préparation assistée')
+    expect(node.textContent).not.toContain('Document partiel limité')
+    expect(node.textContent).toContain('ne prouvent pas à elles seules l’exhaustivité')
   })
   it('ne propose pas de brouillon individuel lorsque ses validations sont absentes', async () => {
     node = document.createElement('div'); document.body.append(node); root = createRoot(node)

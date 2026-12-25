@@ -1,6 +1,16 @@
+import { quantiteAutomatiqueCnss } from './quantiteAutomatiqueCnss'
 import { ventilerBulletinCnss } from './ventilationCnss'
 import { lireConfirmationRegroupementCnss, regrouperBulletinsPartielsCnss } from './regroupementBulletinsCnss'
 import { choisirRectificationCnss, quantiteConfirmeeCnss, profilConfirmeCnss, gainsConfirmesCnss } from './validationCnssLecture'
+
+
+// La paie stocke les heures en décimal et les sources en minutes. L'affichage
+// arrondit à la minute la plus proche sans modifier les valeurs comparées.
+export function afficherDureeCnss(minutes) {
+  const arrondi = Math.round(minutes)
+  const prefixe = Math.abs(minutes - arrondi) > 1e-6 ? '≈ ' : ''
+  return `${prefixe}${String(Math.floor(arrondi / 60)).padStart(2, '0')} h ${String(arrondi % 60).padStart(2, '0')}`
+}
 
 // L'aperçu historique ne doit pas reprendre l'original si une rectification
 // potentiellement applicable existe : son état de validation reste à établir.
@@ -58,7 +68,8 @@ export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bul
             const type = profil.etat === 'confirme' ? profil.type : courant.details?.profile?.salary_type
             const historique = profil.etat === 'confirme' || (profil.etat === 'absent' && courant.details?.sources?.cnss_qualite?.origine_profil === 'profil_lu' && courant.details?.sources?.cnss_qualite?.profil_effectif_periode === 'verifie')
             if (!historique || (profil.etat === 'confirme' && courant.details?.profile?.salary_type && courant.details.profile.salary_type !== type)) throw new Error('type historique à vérifier')
-            const quantiteConfirmee = quantiteConfirmeeCnss({ ...contexte, nature: type === 'monthly' ? 'jours' : 'heures' })
+            const nature = type === 'monthly' ? 'jours' : 'heures'
+            const quantiteConfirmee = quantiteConfirmeeCnss({ ...contexte, nature }) || quantiteAutomatiqueCnss({ ...contexte, nature })
             const classement = gainsConfirmesCnss(contexte)
             if (classement.etat === 'invalide') throw new Error('classement des gains à vérifier')
             const ventilation = ventilerBulletinCnss(classement.etat === 'confirme' ? { ...courant, details: { ...courant.details, earnings: classement.gains } } : courant)
@@ -108,13 +119,18 @@ export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bul
     // Comparaison indicative avec le résultat des pointages conservé au calcul
     // du bulletin. La lecture n'est pas nécessairement exhaustive et n'écrase
     // ni le bulletin ni une régularisation confirmée par l'employeur.
-    if (qualite?.lecture_pointages === 'reussie') {
-      const source = b.details?.sources?.encheck
+    if (b.details?.sources?.encheck) {
+      const source = b.details.sources.encheck
       const nombre = v => (typeof v === 'number' || (typeof v === 'string' && v.trim())) && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null
       const joursSource = nombre(source?.workedDays), joursBulletin = nombre(b.worked_days)
       const minutesSource = nombre(source?.totalWorkedMinutes), heuresBulletin = nombre(b.worked_hours)
-      if (joursSource !== null && joursBulletin !== null && Math.abs(joursSource - joursBulletin) > 1e-7) signaler(nom, 'jours du bulletin différents du calcul des pointages conservé à la paie : vérifier.')
-      if (minutesSource !== null && heuresBulletin !== null && Math.abs(minutesSource - heuresBulletin * 60) > 1e-6) signaler(nom, 'heures du bulletin différentes du calcul des pointages conservé à la paie : vérifier.')
+      if (joursSource !== null && joursBulletin !== null && Math.abs(joursSource - joursBulletin) > 1e-7) signaler(nom, `jours du bulletin (${joursBulletin}) différents de la donnée de paie conservée (${joursSource}) : vérifier.`)
+      if (minutesSource !== null && heuresBulletin !== null && Math.abs(minutesSource - heuresBulletin * 60) > 1e-6) signaler(nom, `heures du bulletin (${afficherDureeCnss(heuresBulletin * 60)}) différentes de la donnée de paie conservée (${afficherDureeCnss(minutesSource)}) : vérifier.`)
+    }
+    const temps = b.details?.sources?.cnss_rapprochement_temps
+    if (temps?.disponible && Array.isArray(temps.anomalies)) {
+      if (temps.anomalies.includes('absence_et_presence_a_verifier')) signaler(nom, 'présence et absence approuvée sur des dates communes : vérifier.')
+      if (temps.anomalies.includes('minutes_brutes_et_paie_differentes')) signaler(nom, 'durée brute des sessions différente des minutes conservées en paie : vérifier les pauses et corrections.')
     }
     const motifsPointage = {
       aucun_pointage: 'aucun pointage lu pour cette paie.',
@@ -137,7 +153,8 @@ export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bul
     // Une quantité confirmée est celle qui sera proposée. Avant confirmation,
     // signaler explicitement les valeurs absentes ou les zéros ambigus.
     const natureQuantite = type === 'monthly' ? 'jours' : ['hourly', 'daily'].includes(type) ? 'heures' : null
-    const quantiteConfirmee = natureQuantite ? quantiteConfirmeeCnss({ bulletin: b, validations, nature: natureQuantite, enterpriseId, employeeId: s.id, debut, fin }) : null
+    const contexteQuantite = { bulletin: b, validations, nature: natureQuantite, enterpriseId, employeeId: s.id, debut, fin }
+    const quantiteConfirmee = natureQuantite ? quantiteConfirmeeCnss(contexteQuantite) || quantiteAutomatiqueCnss(contexteQuantite) : null
     if (natureQuantite && !quantiteConfirmee) {
       const valeur = natureQuantite === 'jours' ? b.worked_days : b.worked_hours
       const nombre = typeof valeur === 'number' ? valeur : typeof valeur === 'string' && valeur.trim() ? Number(valeur) : NaN

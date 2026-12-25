@@ -30,8 +30,8 @@ export function controlePreparationCnss({ diagnostic, salaries, bulletins, numer
     retenus.push({ id: salarie.id, type: ligne.type, numeroCnss: salarie.cnps_number,
       nom: salarie.last_name, prenoms: salarie.first_name, embauche: salarie.hire_date, depart: salarie.date_depart_effectif,
       jours: ligne.type === 'monthly' ? q : null, heures: ligne.type !== 'monthly' ? q : null,
-      // Ce marqueur ne vit que dans ce contrôle non exportable : la source est
-      // une confirmation humaine, pas une preuve automatique des pointages.
+      // Ce marqueur est limité au contrôle local : il correspond à une décision
+      // humaine tracée ou à des sources qualifiées et concordantes.
       heuresFiables: ligne.type !== 'monthly', joursFiables: ligne.type === 'monthly', totalPaie: ligne.totalPaie ?? (b.gross_salary == null ? null : Number(b.gross_salary)), ventilation: ligne.ventilation })
   }
   const preparation = preparerListesCnss({ numeroEmployeur, annee, mois, salaries: retenus })
