@@ -71,6 +71,7 @@ import { analyserTravailNuit } from '../services/travailNuit'
 import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
 import { fichePays } from '../data/pays'
+import { analyserEcartPlanningPointage } from '../services/ecartPlanningPointage'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
 import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
 import { horairePointagesTransition } from '../components/planning/preparation/horairePointagesTransition'
@@ -1601,6 +1602,20 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           }
         }
 
+        const joursPlanifiesPointage = empSched?.use_custom_hours
+          ? empSched.custom_work_days
+          : empSched?.work_schedules?.work_days || defaultSchedule?.work_days
+        const planningEcart = analyserEcartPlanningPointage({
+          date: selectedDate,
+          fuseau: employee.enterprises?.timezone || 'UTC',
+          horaire: scheduleInfo,
+          joursPlanifies: joursPlanifiesPointage,
+          exceptionDatee: Boolean(exceptionJour),
+          jourVersionne: estJourVersionne,
+          entree: firstIn,
+          sortie: lastOut,
+        })
+
         // Comparaison du dimanche réellement pointé avec les jours de travail
         // du planning affecté (règle de présentation Benin uniquement). Une
         // absence de données de planning reste explicitement inconnue.
@@ -1702,6 +1717,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           hasFaceRecognition, isHolidayToday, holidayToday, validPairs,
           isSunday: new Date(`${selectedDate}T12:00:00Z`).getUTCDay() === 0,
           hasWorkedToday: totalSecondes > 0,
+          planningEcart,
           sundayPlanStatus: dimanchePlanifie,
           holidayCalendarSource: fichePays(employee.enterprises?.country_code)?.joursFeries?.source || null,
           reglagesEnSecours: seuilsByEnterprise[employee.enterprise_id]?.chargement === 'secours',
@@ -3648,6 +3664,32 @@ function PointageCard({
       {/* CONTENU ÉTENDU */}
       {expanded && (
         <>
+          {/* Écarts opérationnels planning / pointage; pas de conséquence salariale automatique. */}
+          {p.firstIn && p.planningEcart?.statut === 'contexte_inconnu' && (
+            <div style={{ ...styles.holidayBox, borderColor: 'rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)' }} role="status">
+              <Timer size={16} color="#D97706" aria-hidden="true" />
+              <div><span style={styles.holidayTitle}>Écart constaté, contexte à confirmer</span><span style={styles.holidaySub}>Le planning ou une borne horaire fiable n’est pas disponible; aucun écart chiffré n’est calculé. Vérifiez l’horaire applicable, une autorisation, une absence ou une correction.</span></div>
+            </div>
+          )}
+          {p.planningEcart?.statut === 'ecart_a_verifier' && (() => {
+            const tol = Number(p.scheduleInfo?.toleranceMinutes) || 0
+            const retard = p.planningEcart.ecartArriveeMinutes > tol ? p.planningEcart.ecartArriveeMinutes : 0
+            const avance = p.planningEcart.ecartDepartMinutes > 0 ? p.planningEcart.ecartDepartMinutes : 0
+            if (!retard && !avance) return null
+            return <div style={{ ...styles.holidayBox, borderColor: 'rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)' }} role="status">
+              <Timer size={16} color="#D97706" aria-hidden="true" />
+              <div>
+                <span style={styles.holidayTitle}>Écart constaté, contexte à confirmer</span>
+                <span style={styles.holidaySub}>
+                  {retard > 0 && `Arrivée ${retard} min après l’horaire prévu (${p.scheduleInfo.startTime}). `}
+                  {avance > 0 && `Départ ${avance} min avant l’horaire prévu (${p.scheduleInfo.endTime}). `}
+                  Vérifiez une autorisation, une absence, un changement d’horaire ou une correction du pointage.
+                </span>
+                <span style={{ ...styles.holidaySub, marginTop: 4 }}>Ce constat opérationnel ne déduit ni infraction ni retenue de salaire.</span>
+              </div>
+            </div>
+          })()}
+
           {/* Sessions multiples */}
           {hasMultipleSessions && (
             <div style={styles.sessionsContainer}>

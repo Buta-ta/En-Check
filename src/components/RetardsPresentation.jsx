@@ -18,7 +18,7 @@ import RetardsEngraving from './RetardsEngraving'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Clock,
+  Timer,
   ArrowLeft,
   ChevronRight,
   ChevronLeft,
@@ -306,7 +306,7 @@ function Fiche({ retard, focus }) {
         />
         <div className="rt-ticket-footer">
           <span>
-            <Clock size={12} aria-hidden="true" /> Tolérance :{' '}
+            <Timer size={12} aria-hidden="true" /> Retard · tolérance :{' '}
             {retard.tolerance} min
             {focus && (
               <b className="rt-focus-seal">Le pire écart de la journée</b>
@@ -800,7 +800,7 @@ export function RetardsContent({
           {!visible.length && (
             <div className="rt-empty">
               <span className="rt-empty-marque" aria-hidden="true">
-                {terme ? <Search size={18} /> : <Clock size={18} />}
+                {terme ? <Search size={18} /> : <Timer size={18} />}
               </span>
               <div className="rt-empty-copie">
                 <strong>

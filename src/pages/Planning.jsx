@@ -12,6 +12,8 @@ import { classesVoyant } from '../utils/voyantCloche'
 import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import PageCulturalBand from "../components/PageCulturalBand";
 import PlanningPayslipBadge, { PlanningPayslipIcon } from "../components/PlanningPayslipBadge";
+import RetirementAlertBadge from "../components/RetirementAlertBadge";
+import { useRetirementAlerts } from "../services/retirementAlerts";
 import usePlanningPayslips, { payslipsForDay } from "../hooks/usePlanningPayslips";
 import useDirectPointages from "../hooks/useDirectPointages";
 import { presenterEtat } from "../utils/directPointages";
@@ -464,6 +466,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
   const [revisionProtectionPlanning, setRevisionProtectionPlanning] = useState(0);
   const retraitsExceptionsHorairesEnCours = useRef(new Set());
   const [employees, setEmployees] = useState([]);
+  const { alertesRetraite } = useRetirementAlerts(employees);
   const [erreurChargementPlanning, setErreurChargementPlanning] = useState(null);
   const [entreprises, setEntreprises] = useState([]);
   const [scheduleRequests, setScheduleRequests] = useState([]);
@@ -5390,6 +5393,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                         <div className="sk-emp-info">
                                           <div className="sk-emp-name">
                                             {emp.first_name} {emp.last_name}
+                                            <RetirementAlertBadge employee={emp} active={alertesRetraite.has(emp.id)} />
                                           </div>
                                           <div className="sk-emp-hours-row">
                                             <span>

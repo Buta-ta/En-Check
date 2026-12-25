@@ -44,6 +44,10 @@
 .edb-raccourcis button { display: inline-flex; align-items: center; gap: var(--charte-espace-2); min-height: 40px; padding: var(--charte-espace-2) var(--charte-espace-3); border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); color: var(--charte-encre); font: inherit; font-size: var(--charte-taille-corps); font-weight: 600; cursor: pointer; }
 .edb-raccourcis button:hover { background: var(--charte-surface2); }
 .edb-erreur { margin: 0; padding: var(--charte-espace-4); border: var(--charte-trait) solid var(--charte-erreur); border-radius: var(--charte-rayon-carte); background: var(--charte-surface); color: var(--charte-encre); }
+.edb-retraite { display: flex; align-items: flex-start; gap: 14px; padding: var(--charte-espace-4); border: 2px solid var(--charte-encre); border-radius: 3px; background: #fff0bc; color: var(--charte-encre); box-shadow: 4px 4px 0 var(--charte-encre); }
+.edb-retraite > svg { flex: 0 0 auto; }
+.edb-retraite h2 { margin: 0 0 5px; font-size: 1rem; }
+.edb-retraite p,.edb-retraite small { display: block; margin: 0 0 4px; line-height: 1.45; }
 @media (max-width: 1100px) { .edb-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) {
   .edb-entete { --edb-tissu: var(--charte-espace-4); }

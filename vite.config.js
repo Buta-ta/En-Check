@@ -29,7 +29,7 @@ export default defineConfig({
         // `geojson` : le monde dessiné de la carte doit rester disponible
         // hors ligne, sinon la carte retombe encore sur un écran vide.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,geojson}'],
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, // ✅ 4 Mo
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // L'app principale dépasse déjà 4 Mo non compressés; garder le bundle précaché hors ligne.
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
