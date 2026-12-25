@@ -21,7 +21,10 @@ import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BeninSvg from './BeninSvg'
+import DrapeauPays from './paie/DrapeauPays'
 import './FicheEmployeurModal.css'
+import CouvertureAmoEnMasse from './CouvertureAmoEnMasse'
+import './AmoFiche.css'
 
 /* ═══════════════════════════════════════════════════════════════════════════
    MODALE « FICHE EMPLOYEUR » — même feuille post-it que FicheEmployeModal
@@ -375,7 +378,10 @@ export default function FicheEmployeurModal({
                       3. Légal Bénin
                     </button>
                   )}
+                  {isBJ && !isCreate && <button type="button" role="tab" aria-selected={activeTab === 'amo'} className={`fiche-v2-tab-btn${activeTab === 'amo' ? ' is-active' : ''}`} onClick={() => setActiveTab('amo')}><BeninSvg hauteur={14} className="fiche-v2-tab-benin" aria-hidden="true" /> AMO salariés</button>}
                 </div>
+
+                {isBJ && !isCreate && activeTab === 'amo' && <section className="amo-fiche" aria-label="Gestion collective AMO"><div className="amo-fiche-drapeau"><DrapeauPays code="BJ" largeur={30} /><span>BÉNIN · FICHE PAYS</span></div><div className="amo-fiche-contenu"><p className="amo-fiche-alerte">Les modifications remplacent la couverture actuelle de chaque salarié. L’historique des couvertures n’est pas encore conservé : vérifiez les périodes de paie avant de remplacer.</p><fieldset disabled={!canEdit} onKeyDown={e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault() }} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}><CouvertureAmoEnMasse entrepriseId={entreprise.id} /></fieldset></div></section>}
 
                 {/* ONGLET 1 : IDENTITÉ (10 champs, 2 colonnes de 5) */}
                 {activeTab === 'identite' && (
@@ -878,7 +884,7 @@ export default function FicheEmployeurModal({
               >
                 Annuler
               </button>
-              {canEdit && (
+              {canEdit && activeTab !== 'amo' && (
                 <button
                   type="submit"
                   className="fiche-v2-btn-save"

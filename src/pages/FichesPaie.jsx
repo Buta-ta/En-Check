@@ -20,8 +20,7 @@ import PaieDeliveryControl from '../components/PaieDeliveryControl'
 import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
-import CouvertureAmoEnMasse from '../components/CouvertureAmoEnMasse'
-import DeclarationAmo from '../components/DeclarationAmo'; import RegistrePersonnel from '../components/RegistrePersonnel'; import EncartTrousPaie from '../components/EncartTrousPaie'; import { reglagesPourTrous } from '../lib/listeTrousPaie'; import { fabriquerChargeurSoldes } from '../lib/soldesConges'
+import RegistrePersonnel from '../components/RegistrePersonnel'; import EncartTrousPaie from '../components/EncartTrousPaie'; import { reglagesPourTrous } from '../lib/listeTrousPaie'; import { fabriquerChargeurSoldes } from '../lib/soldesConges'
 import AlerteJourDePaiement from '../components/paie/AlerteJourDePaiement'
 import ExplicationRappelPaie from '../components/paie/ExplicationRappelPaie'
 import EtatClotureBulletin from '../components/paie/EtatClotureBulletin'
@@ -38,7 +37,7 @@ import {
   Plus, Edit, CreditCard, Smartphone, Landmark, Clock, TrendingUp,
   Gift, Minus, AlertCircle, ChevronDown, ChevronUp, Layers,
   PenTool, Image, RotateCcw, Search, Copy, History, Table,
-  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash, ShieldCheck, BookOpen
+  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash, BookOpen
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import PaiePreparation from '../components/PaiePreparation'
@@ -642,7 +641,9 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       changerOnglet('preview')
       await loadSentSlips(enterpriseId, periodStart, periodEnd)
       toast.success(`${rows.length} fiche(s) générée(s)`)
-      if (sendAutomatically && request === generationRequest.current) {
+      if (sendAutomatically && rows.some(row => row.amo_historique_inconnu)) {
+        toast.error('Envoi automatique interrompu : historique AMO à vérifier dans les fiches calculées.')
+      } else if (sendAutomatically && request === generationRequest.current) {
         await deliverRows(rows, { automatic: true, request, payrollSettings: persistedSettings, cumuls: calculatedCumuls || {}, overtime: sourceData.overtimeSettings })
       }
     } catch (err) { console.error(err); toast.error('Calcul impossible. Vérifiez les données de paie et réessayez.') }
@@ -740,6 +741,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
     details: {
       profile: row.profile, earnings: row.earnings, deductions: row.deductions,
       taxation: row.taxation || null, sources: row.sources,
+      amo_version_id: row.amo_version_id ?? null, amo_historique_inconnu: row.amo_historique_inconnu === true, amo_raison: row.amo_raison || null,
       settings_snapshot: {
         salary_period: payrollSettings.salary_period,
         company_header: payrollSettings.company_header, company_footer: payrollSettings.company_footer,
@@ -1228,8 +1230,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
               { key: 'profiles', icon: Users, label: 'Profils salariés' },
               { key: 'allowances', icon: Gift, label: 'Primes & Retenues', badge: (periodBonuses.length + periodDeductions.length) || null },
               { key: 'imports', icon: Upload, label: 'Import variables' },
-              { key: 'amo', icon: ShieldCheck, label: 'Couverture AMO' },
-              { key: 'amo-declaration', icon: FileText, label: 'Déclaration AMO' },
               { key: 'registre', icon: BookOpen, label: 'Registre du personnel' },
               { key: 'preview', icon: Eye, label: 'Fiches générées', badge: previewRows.length || null },
             ].map(tab => (
@@ -1524,8 +1524,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             </div>
           )}
 
-          {activeTab === 'amo' && <CouvertureAmoEnMasse entrepriseId={entrepriseIdForce} />}
-          {activeTab === 'amo-declaration' && <DeclarationAmo entrepriseId={entrepriseIdForce} />}
           {activeTab === 'registre' && <RegistrePersonnel entrepriseId={entrepriseIdForce} />}
 
           {/* ═══ ONGLET PROFILS ═══ */}
@@ -1809,6 +1807,11 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             <div className="pw-calculated-slips">
               {historiqueSelection && historiqueSelection.enterpriseId === enterpriseId && historiqueSelection.debut === periodStart && historiqueSelection.fin === periodEnd ? <HistoriqueBulletins client={supabase} selection={historiqueSelection} employees={employees} S={S} P={P} onClose={() => setHistoriqueSelection(null)} /> : <>
               <details className="pw-slip-guide"><summary>Comprendre les fiches calculées et leur envoi</summary><h3>{autoSendAfterCalculation ? 'Ce calcul déclenchera l’envoi des fiches vérifiées' : 'Calculer n’est pas encore publier'}</h3><ol><li><strong>Contrôler</strong><span>{autoSendAfterCalculation ? 'Vérifiez les profils, variables et règles avant de lancer le calcul.' : 'Relisez chaque montant et les éléments utilisés.'}</span></li><li><strong>Télécharger</strong><span>Le PDF ou Excel reste un document de contrôle.</span></li><li><strong>{autoSendAfterCalculation ? 'Envoi automatique' : 'Publier'}</strong><span>{autoSendAfterCalculation ? 'Après le calcul et les contrôles, toutes les fiches du lot deviennent consultables, sans paiement.' : 'Envoyer rend la fiche consultable par le salarié, sans transférer d’argent.'}</span></li></ol><details><summary>Brut, net et coût employeur : quelle différence ?</summary><p>Le brut est la rémunération avant les déductions salariales. Le net est le montant à verser après les retenues, cotisations salariales et impôt calculés. Le coût employeur ajoute au brut les charges patronales calculées. Les totaux ci-dessous additionnent uniquement les fiches de ce calcul, pas l’historique.</p></details></details>
+              {previewRows.some(row => row.amo_historique_inconnu) && <div role="alert" className="pw-slip-guide">
+                <strong>Historique AMO à vérifier avant publication</strong>
+                <p>La retenue AMO n’a pas pu être déterminée pour les salariés ci-dessous ; le net calculé n’intègre pas de retenue AMO vérifiée. Corrigez la fiche AMO puis relancez le calcul.</p>
+                <ul>{previewRows.filter(row => row.amo_historique_inconnu).map(row => <li key={row.employee?.id}>{row.employee?.first_name} {row.employee?.last_name} : {row.amo_raison}</li>)}</ul>
+              </div>}
               <div style={S.summaryTopGrid}>
                 <div style={S.summaryTopCard}><DollarSign size={18} color={P.vert} /><div><div style={S.summaryTopValue}>{previewRows.length ? fmt(summary.totalGross) : '—'}</div><div style={S.summaryTopLabel}>Total brut</div></div></div>
                 <div style={S.summaryTopCard}><Wallet size={18} color={P.ambre} /><div><div style={S.summaryTopValue}>{previewRows.length ? fmt(summary.totalNet) : '—'}</div><div style={S.summaryTopLabel}>Total net</div></div></div>

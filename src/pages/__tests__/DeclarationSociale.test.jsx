@@ -357,6 +357,13 @@ describe('4. Le Congo n’est pas rempli avec du Bénin', () => {
   })
 })
 
+describe('état AMO dans Déclaration sociale', () => {
+  it('propose un accès pour le Bénin', async () => {
+    await monter()
+    expect(host.querySelector('[aria-label="État AMO Bénin"]')?.textContent).toContain('Consulter l’état AMO')
+  })
+})
+
 describe('5. Ce qui impose et ce qui formate', () => {
   it('distingue un texte lu d’un texte non lu', async () => {
     await monter()

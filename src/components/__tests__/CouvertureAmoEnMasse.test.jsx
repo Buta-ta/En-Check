@@ -32,7 +32,7 @@ const mock = vi.hoisted(() => ({ enregistrerAmo: vi.fn() }))
 vi.mock('../../lib/supabase', () => {
   const fab = (table) => {
     const r = { data: table === 'employees' ? employes : couvertures, error: null }
-    const c = { select: () => c, eq: () => c, order: () => Promise.resolve(r), then: (f) => Promise.resolve(r).then(f) }
+    const c = { select: () => c, eq: () => c, in: () => c, order: () => Promise.resolve(r), then: (f) => Promise.resolve(r).then(f) }
     return c
   }
   return { supabase: { from: (t) => fab(t) } }
@@ -94,6 +94,7 @@ describe('1. Les valeurs communes s’écrivent sur tout le lot', () => {
 
     await changer(champ('masse-organisme'), 'NSIA')
     await changer(champ('masse-police'), 'POL-2026-01')
+    await changer(champ('masse-date'), '2026-12-01')
     await changer(parLabel('Prime annuelle de Diallo Awa'), '16000')
     await changer(parLabel('Prime annuelle de Sow Fatou'), '25000')
 
@@ -127,6 +128,7 @@ describe('2. Une prime non saisie reste non saisie', () => {
   it('une ligne sans prime part à null, pas à 0 ni au tarif', async () => {
     await monter()
 
+    await changer(champ('masse-date'), '2026-12-01')
     // On décoche Fatou pour ne garder qu'Awa, sans toucher à sa prime.
     const caseAwa = parLabel('Inclure Diallo Awa')
     expect(caseAwa.checked).toBe(true)
