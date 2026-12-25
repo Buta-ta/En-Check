@@ -484,9 +484,9 @@ export default function DeclarationSociale() {
           </div>
           {variantes.length > 1 && (
             <p className="decl-note">
-              <Info size={14} /> Le pays déclare <strong>{variantes.length} formes</strong> de
+              <Info size={14} /><span>Le pays déclare <strong>{variantes.length} formes</strong> de
               déclaration. Elles ne mélangent pas les unités :{' '}
-              {variantes.map(v => `${v.libelle.toLowerCase()} (${v.unite})`).join(' · ')}.
+              {variantes.map(v => `${v.libelle.toLowerCase()} (${v.unite})`).join(' · ')}.</span>
             </p>
           )}
         </section>
@@ -626,9 +626,9 @@ export default function DeclarationSociale() {
               ))}
             </ul>
             <p className="decl-note">
-              <Info size={14} /> Un texte <em>lu</em> fonde une règle opposable. Un texte
-              <em> non lu</em> n'est cité que pour dire qu'il existe : le produit ne s'en sert
-              pas pour calculer.
+              <Info size={14} /><span>Un texte <em>lu</em> fonde une règle opposable. Un texte{' '}
+              <em>non lu</em> n'est cité que pour dire qu'il existe : le produit ne s'en sert
+              pas pour calculer.</span>
             </p>
           </section>
         )}
@@ -734,8 +734,8 @@ export default function DeclarationSociale() {
                 </ul>
                 {!declaration.deposable && (
                   <p className="decl-note decl-note-forte">
-                    <X size={14} /> Fichier <strong>non déposable</strong>. Les cellules
-                    manquantes restent vides : un zéro déclaré serait une fausse déclaration.
+                    <X size={14} /><span>Fichier <strong>non déposable</strong>. Les cellules
+                    manquantes restent vides : un zéro déclaré serait une fausse déclaration.</span>
                   </p>
                 )}
               </section>
@@ -763,9 +763,9 @@ export default function DeclarationSociale() {
                 </div>
                 {ecart.indicatif && (
                   <p className="decl-note decl-note-avert">
-                    <ShieldQuestion size={14} /> Contrôle <strong>INDICATIF</strong> :
+                    <ShieldQuestion size={14} /><span>Contrôle <strong>INDICATIF</strong> :
                     aucun décret fixant ces taux n'a été lu. Ce n'est pas la preuve
-                    d'une erreur, mais le taux déclaré n'est pas adossé à un texte.
+                    d'une erreur, mais le taux déclaré n'est pas adossé à un texte.</span>
                   </p>
                 )}
               </section>
@@ -796,9 +796,9 @@ export default function DeclarationSociale() {
               )
             })()}
             <p className="decl-note">
-              <Info size={14} /> Cet écran ne décrit pas la forme de la déclaration :
+              <Info size={14} /><span>Cet écran ne décrit pas la forme de la déclaration :
               il la <em>lit</em> dans la fiche du pays. C'est pour cela qu'il n'a pas
-              besoin d'être modifié quand un pays change de forme.
+              besoin d'être modifié quand un pays change de forme.</span>
             </p>
           </section>
         )}
