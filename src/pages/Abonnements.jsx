@@ -10,6 +10,8 @@ const OPTIONS_VENDABLES = [
   { code: FEATURES.FICHES_PAIE, label: 'Fiches de paie', module: 'module_fiches_paie' },
   { code: FEATURES.GESTION_CONGES, label: 'Gestion des congés', module: 'module_conges' },
   { code: FEATURES.ESPACE_EMPLOYE, label: 'Espace employé', module: 'module_espace_employe' },
+  // Une même case module entreprise, deux droits d’abonnement indépendants.
+  { code: FEATURES.GESTION_EQUIPES, label: 'Équipes', module: 'module_taches' },
   { code: FEATURES.GESTION_TACHES, label: 'Tâches', module: 'module_taches' },
   { code: FEATURES.PHOTO_POINTAGE, label: 'Photo au pointage', module: 'module_photo_pointage' },
   { code: FEATURES.MODIFICATION_POINTAGES, label: 'Modification des pointages', module: 'module_modification_pointages' },
@@ -137,6 +139,7 @@ export default function Abonnements({ entrepriseInitiale = '', onBusyChange, adm
         <div><h2 id="ab-titre">Abonnements et accès</h2>
           <p>Une option payante est accessible si elle figure dans l’abonnement et si son module est activé dans la fiche entreprise. Un abonnement expiré ferme l’accès.</p>
           <p>La licence de la fiche et le plan d’abonnement sont deux informations distinctes.</p>
+          <p>Les contrats restent dans le socle RH. Équipes et Tâches ont des droits d’abonnement distincts, mais partagent le module de l’entreprise.</p>
         </div>
       </header>
       {erreur && <p className="ab-erreur" role="alert">{erreur}</p>}

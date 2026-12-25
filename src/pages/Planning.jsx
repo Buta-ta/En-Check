@@ -5393,7 +5393,7 @@ export default function Planning({ semaineVersionneeInterne = false }) {
                                         <div className="sk-emp-info">
                                           <div className="sk-emp-name">
                                             {emp.first_name} {emp.last_name}
-                                            <RetirementAlertBadge employee={emp} active={alertesRetraite.has(emp.id)} />
+                                            <RetirementAlertBadge employee={emp} alert={alertesRetraite.get(emp.id)} />
                                           </div>
                                           <div className="sk-emp-hours-row">
                                             <span>

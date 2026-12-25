@@ -36,7 +36,7 @@ const svg = lire('src/components/KorhogoSvg.jsx')
 
 // ── Le faux Supabase ───────────────────────────────────────
 const journal = []
-const mock = vi.hoisted(() => ({ from: vi.fn() }))
+const mock = vi.hoisted(() => ({ from: vi.fn(), erreurCompteurs: null, erreurListe: null, listeVideAvecCompteurs: false }))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
@@ -93,11 +93,20 @@ const PAYS = [
 function brancher(liste = [ENTREPRISE]) {
   mock.from.mockImplementation((table) => {
     const q = {
-      select: () => q,
+      colonnes: '',
+      select: (colonnes = '*') => { q.colonnes = colonnes; return q },
       eq: () => q,
-      order: async () => ({
-        data: table === 'countries_payroll_config' ? PAYS : liste,
-      }),
+      order: async () => {
+        if (table === 'countries_payroll_config') return { data: PAYS, error: null }
+        if (mock.erreurListe) return { data: null, error: mock.erreurListe }
+        if (mock.listeVideAvecCompteurs && String(q.colonnes).includes('employees(count)')) {
+          return { data: [], error: null }
+        }
+        if (mock.erreurCompteurs && String(q.colonnes).includes('employees(count)')) {
+          return { data: null, error: mock.erreurCompteurs }
+        }
+        return { data: liste, error: null }
+      },
       insert: (payload) => {
         journal.push({ table, op: 'insert', payload })
         return q
@@ -118,6 +127,9 @@ let root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   journal.length = 0
+  mock.erreurCompteurs = null
+  mock.erreurListe = null
+  mock.listeVideAvecCompteurs = false
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', first_name: 'Buta' }))
   brancher()
   host = document.createElement('div')
@@ -244,6 +256,40 @@ describe('2. le registre', () => {
       '340',
     ])
     expect(host.querySelector('.en-modules-pastille').textContent).toBe('2 modules allumés')
+  })
+
+  it('garde les entreprises visibles si les embeds de compteurs échouent', async () => {
+    mock.erreurCompteurs = { message: 'relation employees introuvable dans le cache PostgREST' }
+    await monter()
+    expect(host.querySelector('.en-carte')).not.toBeNull()
+    expect(host.querySelector('.en-nom').textContent).toBe('Pharmacie Blanche Gomes')
+    expect(host.querySelector('.en-vide')).toBeNull()
+    expect(host.textContent).toContain('les compteurs d’employés et de pointages ne répondent pas')
+    expect([...host.querySelectorAll('.en-chiffre b')].map((b) => b.textContent)).toEqual(['—', '—'])
+
+    await cliquer(host.querySelector('.en-action[data-ton="danger"]'))
+    const dialogue = host.querySelector('[role="alertdialog"]')
+    expect(dialogue.textContent).toContain('Le nombre d’employés n’a pas pu être vérifié')
+    expect([...dialogue.querySelectorAll('button')].find((b) => b.textContent.includes('Retirer du registre')).disabled).toBe(true)
+  })
+
+  it('retente une lecture simple si le chargement avec compteurs revient vide sans erreur', async () => {
+    mock.listeVideAvecCompteurs = true
+    await monter()
+    expect(host.querySelector('.en-carte')).not.toBeNull()
+    expect(host.querySelector('.en-nom').textContent).toBe('Pharmacie Blanche Gomes')
+    expect(host.textContent).toContain('les compteurs d’employés et de pointages ne répondent pas')
+  })
+
+  it('montre une erreur réessayable au lieu de présenter une panne comme zéro entreprise', async () => {
+    mock.erreurListe = { message: 'permission denied' }
+    await monter()
+    expect(host.querySelector('.en-carte')).toBeNull()
+    expect(host.querySelector('.en-liste [role="alert"]').textContent).toContain('Le registre n’a pas pu être chargé')
+    expect(host.querySelector('.en-compteur').textContent).toContain('—non disponible')
+    expect(host.querySelector('.en-panneau--mesures').textContent).toContain('Entreprises—')
+    expect(host.textContent).not.toContain('Aucune entreprise pour l’instant')
+    expect(host.querySelector('.en-liste button').textContent).toContain('Réessayer')
   })
 
   it('déplie la fiche : contact, fermeture, modules', async () => {
