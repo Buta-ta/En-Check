@@ -982,7 +982,7 @@ export function PointagesPassportGrid({
                   )}
                 </div>
                 <div className="pointages-passport-identity">
-                  <strong>{p.employee?.first_name} {p.employee?.last_name}<RetirementAlertBadge employee={p.employee} alert={alertesRetraite.get(p.employee?.id)} /></strong>
+                  <strong>{p.employee?.first_name} {p.employee?.last_name}</strong>
                   <span>{p.employee?.matricule}{p.employee?.position ? ` · ${p.employee.position}` : ' · Équipe'}</span>
                 </div>
                 <div className="pointages-duration-explain" onClick={(event) => event.stopPropagation()}>
@@ -1265,14 +1265,18 @@ export function PointagesPassportGrid({
                       Reco{p.faceDetails?.score != null ? ` ${Math.round(p.faceDetails.score <= 1 ? p.faceDetails.score * 100 : p.faceDetails.score)}%` : ' faciale'}
                     </span>
                   )}
+                  {alertesRetraite.get(p.employee?.id) && <div className="pointages-passport-retirement-slot">
+                    <RetirementAlertBadge employee={p.employee} alert={alertesRetraite.get(p.employee?.id)} />
+                  </div>}
                 </div>
               ) : (
                 <div className="pointages-passport-empty-status">
-                  {p.status === 'en_conge'
+                  <span>{p.status === 'en_conge'
                     ? `🌴 Absence / Congé${p.absenceReason ? ` · ${p.absenceReason}` : ''}`
                     : p.status === 'nuit_rattachee'
                       ? '🌙 Fin de garde de nuit rattachée à la veille'
-                      : 'Aucun pointage enregistré aujourd’hui'}
+                      : 'Aucun pointage enregistré aujourd’hui'}</span>
+                  <RetirementAlertBadge employee={p.employee} alert={alertesRetraite.get(p.employee?.id)} />
                 </div>
               )}
 

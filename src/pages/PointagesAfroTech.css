@@ -1248,15 +1248,20 @@
 }
 
 .pointages-passport-empty-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 7px 10px;
   color: var(--pt-muted);
   font-size: 10px;
   font-weight: 680;
-  text-align: center;
   border: 1px dashed var(--pt-line);
   border-radius: 9px;
   background: var(--pt-surface-soft);
 }
+.pointages-passport-empty-status > span { min-width: 0; flex: 1; text-align: center; }
+.pointages-passport-empty-status .retirement-alert-badge { margin-inline-start: 0; }
 
 .pointages-proof-chip.is-geo {
   color: #0284c7;
@@ -1391,6 +1396,12 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+.pointages-passport-retirement-slot {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  min-height: 24px;
 }
 
 .pointages-proof-chip {
