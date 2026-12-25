@@ -6,7 +6,10 @@
 
 .notification-bell {
   position: relative;
+}
 
+.notification-bell,
+.cloche-panneau {
   --cloche-fond: #241a13;
   --cloche-fond-doux: #2c211a;
   --cloche-titre: #f5efe4;
@@ -20,7 +23,8 @@
 }
 
 :root[data-theme='light'] .notification-bell,
-[data-theme='light'] .notification-bell {
+[data-theme='light'] .notification-bell,
+[data-theme='light'] .cloche-panneau {
   --cloche-fond: #fffdf8;
   --cloche-fond-doux: #f6efe3;
   --cloche-titre: #231911;
@@ -74,9 +78,9 @@
 
 /* ── le panneau ── */
 .cloche-panneau {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
+  position: fixed;
+  top: 84px;
+  right: 14px;
   z-index: 1000;
   display: flex;
   width: min(432px, calc(100vw - 26px));

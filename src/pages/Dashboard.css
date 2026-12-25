@@ -1308,10 +1308,10 @@
   margin: 12px clamp(14px, 2vw, 28px) 0;
   min-height: 92px;
   padding: 14px clamp(22px, 3vw, 40px);
-  border: 0;
+  border: 2px solid var(--charte-encre);
   border-radius: 30px;
-  background: #f5f2eb;
-  box-shadow: 0 12px 28px rgba(92, 45, 22, 0.14);
+  background: var(--charte-surface);
+  box-shadow: 6px 6px 0 0 var(--charte-succes), 6px 6px 0 2px var(--charte-encre);
   backdrop-filter: none;
   isolation: isolate;
   overflow: hidden;
@@ -1322,18 +1322,18 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23b25f38' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23C4825E' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
   background-size: 100% 100%;
   background-repeat: no-repeat;
   pointer-events: none;
 }
 
 .encheck-dashboard[data-theme="dark"] .dashboard-topbar {
-  background: #2a211c;
+  background: var(--charte-surface);
 }
 
 .encheck-dashboard[data-theme="dark"] .dashboard-topbar::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%238a4727' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%236E4A36' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
 }
 
 /* Les deux extrémités restent transparentes : c'est le crème de la barre qui

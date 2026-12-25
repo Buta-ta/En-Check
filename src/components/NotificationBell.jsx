@@ -9,7 +9,7 @@
 // page pour qu'on sache où le clic mène avant de cliquer.
 // ═══════════════════════════════════════════════════════════
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import {
@@ -105,7 +105,27 @@ export default function NotificationBell({
   const [selection, setSelection] = useState(null)
   const panneauRef = useRef(null)
   const clocheRef = useRef(null)
+  const [position, setPosition] = useState(null)
   const navigate = useNavigate()
+
+  //  Le panneau est rendu hors de la barre (portail sur <body>) : la barre a
+  //  un débordement masqué qui le coupait. On le cale sous la cloche.
+  useLayoutEffect(() => {
+    if (!ouvert) return undefined
+    const placer = () => {
+      const rect = clocheRef.current?.getBoundingClientRect()
+      if (!rect) return
+      if (window.innerWidth <= 520) { setPosition(null); return }
+      setPosition({ top: rect.bottom + 10, right: Math.max(13, window.innerWidth - rect.right) })
+    }
+    placer()
+    window.addEventListener('resize', placer)
+    window.addEventListener('scroll', placer, true)
+    return () => {
+      window.removeEventListener('resize', placer)
+      window.removeEventListener('scroll', placer, true)
+    }
+  }, [ouvert])
 
   // L'urgence suit les éléments NON RÉSOLUS, pas les simples non-lues.
   const urgente = hasHighPriority || actionCount >= 3
@@ -194,8 +214,8 @@ export default function NotificationBell({
         )}
       </button>
 
-      {ouvert && (
-        <div className="cloche-panneau" ref={panneauRef} role="dialog" aria-label="Notifications">
+      {ouvert && createPortal(
+        <div className="cloche-panneau" ref={panneauRef} role="dialog" aria-label="Notifications" style={position ? { top: position.top, right: position.right } : undefined}>
           <header className="cloche-tete">
             <span className="cloche-tete-icone" aria-hidden="true"><Bell size={17} /></span>
             <div className="cloche-tete-texte">
@@ -298,7 +318,8 @@ export default function NotificationBell({
               : 'Aucune notification'}
             {notifications.length > 0 ? ' · actualisation auto' : ''}
           </footer>
-        </div>
+        </div>,
+        document.body
       )}
 
       {detailOuvert && selection && createPortal(
