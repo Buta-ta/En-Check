@@ -1954,3 +1954,30 @@
 }
 .dm-notifs-reafficher:hover { background: var(--charte-surface2); }
 .dm-notif-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Carte masse salariale coupée en deux : haut (masse + équipe), bas (pointés en direct) */
+.dm-masse { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.dm-masse-haut { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; border-bottom: 2px dashed var(--charte-encre); }
+.dm-masse-compte { margin: 0; font-size: 12px; font-weight: 700; color: var(--charte-douce); }
+.dm-masse-bas { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; }
+.dm-masse-sous-titre { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; }
+.dm-masse-direct {
+  padding: 2px 8px; border: 2px solid var(--charte-encre); border-radius: 999px;
+  background: #3F6B4C; color: #FBF4E9; font-size: 11px; font-weight: 800;
+}
+.dm-masse-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+.dm-masse-ligne { display: flex; align-items: center; gap: 10px; }
+.dm-masse-ligne-photo {
+  flex: 0 0 38px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 2px solid var(--charte-encre); border-radius: 50%; background: var(--charte-surface2); font-size: 12px; font-weight: 800;
+}
+.dm-masse-ligne-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dm-masse-ligne-texte { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.dm-masse-ligne-texte strong { font-size: 14px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-masse-etat { font-size: 11px; font-weight: 700; color: var(--charte-douce); }
+.dm-masse-etat.is-en-cours { color: #3F6B4C; }
+.dm-masse-ligne-chiffres { display: flex; flex-direction: column; align-items: flex-end; flex: 0 0 auto; }
+.dm-masse-temps { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dm-masse-brut { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.dm-masse-brut small { display: block; font-size: 10px; font-weight: 700; color: var(--charte-douce); text-align: right; }
+.dm-masse-vide { margin: 0; font-size: 13px; color: var(--charte-douce); }
