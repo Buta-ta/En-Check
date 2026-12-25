@@ -30,7 +30,7 @@ import {
   TrendingUp, MapPin, ScanFace, Search, ArrowUpDown, ChevronDown,
   ChevronUp, WifiOff, RefreshCw, Shield, Zap, BarChart3,
   AlertCircle, Info, Filter, Share2, MessageCircle, Send,
-  Smartphone, Copy, Check, Upload, Radio
+  Smartphone, Copy, Check, Upload, Radio, CalendarDays
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
@@ -70,6 +70,7 @@ import { ageAuJour, analyserProtectionMineurs, reglesProtectionMineurs } from '.
 import { analyserTravailNuit } from '../services/travailNuit'
 import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
+import { fichePays } from '../data/pays'
 import { resoudrePointagesJournee } from '../services/hoursCalculator'
 import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
 import { horairePointagesTransition } from '../components/planning/preparation/horairePointagesTransition'
@@ -1600,6 +1601,19 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           }
         }
 
+        // Comparaison du dimanche réellement pointé avec les jours de travail
+        // du planning affecté (règle de présentation Benin uniquement). Une
+        // absence de données de planning reste explicitement inconnue.
+        const dimanchePlanifie = (() => {
+          if (String(employee.enterprises?.country_code || '').toUpperCase() !== 'BJ' || !planningEnabledOnEnterprise) return 'inconnu'
+          const jourPlanifie = new Date(`${selectedDate}T12:00:00Z`).getUTCDay() || 7
+          const jours = empSched?.use_custom_hours
+            ? empSched.custom_work_days
+            : empSched?.work_schedules?.work_days || defaultSchedule?.work_days
+          if (!Array.isArray(jours)) return 'inconnu'
+          return jours.includes(jourPlanifie) ? 'travail_prevu' : 'repos_prevu'
+        })()
+
         const employeePauses = fusionnerPausesEmploye({
           pausesTable: estJourVersionne
             ? pausesAfficheesDesPairesVersionnees(pausesTransition[employee.id] || [], validPairs)
@@ -1686,6 +1700,10 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             seuilHebdomadaireHeures: dureesPeriodes?.[employee.id]?.seuilHebdomadaireHeures,
           }),
           hasFaceRecognition, isHolidayToday, holidayToday, validPairs,
+          isSunday: new Date(`${selectedDate}T12:00:00Z`).getUTCDay() === 0,
+          hasWorkedToday: totalSecondes > 0,
+          sundayPlanStatus: dimanchePlanifie,
+          holidayCalendarSource: fichePays(employee.enterprises?.country_code)?.joursFeries?.source || null,
           reglagesEnSecours: seuilsByEnterprise[employee.enterprise_id]?.chargement === 'secours',
         }
       }) || []
@@ -3709,7 +3727,30 @@ function PointageCard({
             </div>
           )}
 
-          {/* Jour férié */}
+          {/* Travail constaté un dimanche et/ou jour férié : signal factuel, sans conclusion juridique. */}
+          {p.hasWorkedToday && (p.isSunday || p.isHolidayToday) && (
+            <div style={{ ...styles.holidayBox, borderColor: 'rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)' }} role="status">
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                {p.isHolidayToday && <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>🎌</span>}
+                {p.isSunday && <CalendarDays size={17} color="#D97706" aria-hidden="true" />}
+                <div>
+                  <span style={styles.holidayTitle}>
+                    {p.isSunday && p.isHolidayToday ? 'Dimanche · jour férié' : p.isSunday ? 'Dimanche' : 'Jour férié'} · travail pointé
+                  </span>
+                  <span style={styles.holidaySub}>
+                    {p.isHolidayToday ? `${p.holidayToday?.name || 'Jour férié candidat'}${p.holidayCalendarSource ? ` · Source du calendrier : ${p.holidayCalendarSource}` : ' · Source du calendrier non renseignée dans la fiche pays'}. ` : ''}
+                    {p.isSunday && p.sundayPlanStatus === 'repos_prevu' ? 'Le planning affecté indique un repos ce dimanche. Vérifiez toute modification ou rotation. ' : p.isSunday && p.sundayPlanStatus === 'travail_prevu' ? 'Le planning affecté indique du travail prévu ce dimanche; vérifiez le roulement et le traitement. ' : p.isSunday ? 'Le planning du dimanche n’est pas disponible ou n’est pas configuré; vérifiez le roulement. ' : ''}
+                    Vérifiez aussi le repos hebdomadaire réellement pris et le traitement applicable à l’entreprise.
+                  </span>
+                  <span style={{ ...styles.holidaySub, marginTop: 4, opacity: 0.85 }}>
+                    Ce signal décrit les pointages disponibles; il ne conclut ni à une interdiction ni à une majoration automatique.
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Jour férié non travaillé */}
           {p.status === 'jour_ferie' && (
             <div style={styles.holidayBox}>
               <Calendar size={16} color="#8B5CF6" />
