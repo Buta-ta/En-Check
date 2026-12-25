@@ -1482,7 +1482,7 @@
    Animation au survol et au toucher ; aucune animation si mouvement réduit. */
 .dashboard-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 230px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) 230px;
   align-items: stretch;
   gap: 28px;
   margin: 8px 0 18px;
@@ -1710,9 +1710,9 @@
 
 /* ══════════════ NOTIFICATIONS EN CARTES POSTALES (colonne du milieu, à côté de la coque) ══════════════
    Inspirées des notifications Personio : photo de l'employé concerné, une ligne
-   principale et un détail. Double feutre vert olive (charte EnCHECK). */
+   principale et un détail. Double feutre vert forêt (charte EnCHECK). */
 .dashboard-hero-notifs {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   min-width: 0;
   display: flex;
@@ -1722,39 +1722,76 @@
   padding: 6px 0 14px;
 }
 .dashboard-hero-iphone { grid-column: 3; grid-row: 1; }
+/* KPI masse salariale : coin supérieur gauche arrondi, double feutre vert forêt */
+.dashboard-kpi-masse {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 22px 18px;
+  border: 2px solid #2A1708;
+  border-radius: 64px 18px 18px 18px;
+  background: #FBF4E9;
+  color: #2A1708;
+  box-shadow: 6px 6px 0 0 #3F6B4C, 6px 6px 0 2px #2A1708;
+}
+.dashboard-kpi-masse-entete { display: flex; flex-direction: column; gap: 4px; }
+.dashboard-kpi-masse-etiquette { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #3F6B4C; }
+.dashboard-kpi-masse-periode { font-size: 12px; color: #6B4A32; text-transform: capitalize; }
+.dashboard-kpi-masse-valeur { margin: 0; font-size: 30px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; }
+.dashboard-kpi-masse-equipe { display: flex; flex-wrap: wrap; align-items: center; padding-left: 10px; }
+.dashboard-kpi-masse-photo {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  margin-left: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2px solid #2A1708;
+  border-radius: 50%;
+  background: #E7DCC8;
+  font-size: 12px;
+  font-weight: 800;
+}
+.dashboard-kpi-masse-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dashboard-kpi-masse-plus {
+  margin-left: 6px;
+  padding: 4px 9px;
+  border: 2px solid #2A1708;
+  border-radius: 999px;
+  background: #D4AF37;
+  font-size: 12px;
+  font-weight: 800;
+}
+.dashboard-kpi-masse-pied { margin: 0; font-size: 12px; color: #6B4A32; font-weight: 600; }
 .dashboard-notif-carte {
   position: relative;
-  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
-  margin: 0 7px 7px 0;
+  margin: 0;
   padding: 14px 16px 14px 14px;
-  border: 3px solid #3B2418;
+  border: 2px solid #2A1708;
   border-radius: 16px;
-  background: #FFF8EE;
-  color: #2A1A10;
+  background: #FBF4E9;
+  color: #2A1708;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Double feutre : un second contour vert forêt décalé, sans pseudo-élément
+     (un ::before en z-index négatif passait au-dessus du fond de la carte). */
+  box-shadow: 6px 6px 0 0 #3F6B4C, 6px 6px 0 2px #2A1708;
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 /* Deuxième feutre vert olive, décalé derrière la carte (charte EnCHECK) */
-.dashboard-notif-carte::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  transform: translate(7px, 7px);
-  border: 3px solid #3B2418;
-  border-radius: 16px;
-  background: #6B7A3A;
-  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.dashboard-notif-carte:hover { transform: translate(-2px, -2px); }
-.dashboard-notif-carte:hover::before { transform: translate(9px, 9px); }
-.dashboard-notif-carte:focus-visible { outline: 3px solid #6B7A3A; outline-offset: 4px; }
+
+.dashboard-notif-carte:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 0 #3F6B4C, 8px 8px 0 2px #2A1708; }
+.dashboard-notif-carte:focus-visible { outline: 3px solid #232B42; outline-offset: 4px; }
 .dashboard-notif-carte.is-vide { cursor: default; }
 .dashboard-notif-avatar {
   flex: 0 0 52px;
@@ -1778,11 +1815,10 @@
 @media (max-width: 760px) {
   .dashboard-hero { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .dashboard-hero-iphone { grid-column: 1; grid-row: 1; }
-  .dashboard-hero-notifs { grid-column: 1; grid-row: 2; justify-content: flex-start; }
+  .dashboard-kpi-masse { grid-column: 1; grid-row: 2; }
+  .dashboard-hero-notifs { grid-column: 1; grid-row: 3; justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-notif-carte,
-  .dashboard-notif-carte::before { transition: none; }
-  .dashboard-notif-carte:hover,
-  .dashboard-notif-carte:hover::before { transform: none; }
+  .dashboard-notif-carte { transition: none; }
+  .dashboard-notif-carte:hover { transform: none; }
 }
