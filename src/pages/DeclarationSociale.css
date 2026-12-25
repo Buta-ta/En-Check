@@ -250,3 +250,7 @@ button.decl-lien-action { border: 0; background: transparent; color: var(--chart
   .amo-print-root th, .amo-print-root td { white-space: normal !important; overflow-wrap: anywhere; font-size: 8px !important; padding: 3px !important; }
   .amo-print-root tr { break-inside: avoid; }
 }
+
+/* Un état désactivé reste lisible : il indique ce qui manque, sans simuler une impression. */
+.decl-page .amo-imprimer:disabled { opacity: 1; background: var(--charte-surface2); color: var(--charte-encre) !important; border-color: var(--charte-bordure); box-shadow: none; cursor: not-allowed; }
+.amo-impression-indisponible { max-width: 260px; margin: 6px 0 0; color: var(--charte-douce); font-size: .75rem; line-height: 1.4; }

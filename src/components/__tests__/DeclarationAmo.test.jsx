@@ -66,6 +66,19 @@ const monter = async () => {
   await act(async () => { await Promise.resolve() })
 }
 
+describe('impression indisponible', () => {
+  it('garde le bouton désactivé et explique la condition', async () => {
+    const prime = lignes[0].prime_annuelle
+    lignes[0].prime_annuelle = null
+    try {
+      await monter()
+      const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes("Imprimer l'état"))
+      expect(bouton.disabled).toBe(true)
+      expect(host.querySelector(`#${bouton.getAttribute('aria-describedby')}`).textContent).toContain('au moins une couverture')
+    } finally { lignes[0].prime_annuelle = prime }
+  })
+})
+
 describe('1. Un salarié sans couverture n’est jamais déclaré', () => {
   it('il est compté comme manquement, pas comme ligne', async () => {
     await monter()

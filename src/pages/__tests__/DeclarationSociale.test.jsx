@@ -360,7 +360,13 @@ describe('4. Le Congo n’est pas rempli avec du Bénin', () => {
 describe('état AMO dans Déclaration sociale', () => {
   it('propose un accès pour le Bénin', async () => {
     await monter()
-    expect(host.querySelector('[aria-label="État AMO Bénin"]')?.textContent).toContain('Consulter l’état AMO')
+    const relire = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Relire'))
+    const etat = [...host.querySelectorAll('button')].find(b => b.textContent.includes('État AMO · CNSS'))
+    expect(etat).toBeDefined()
+    expect(etat.previousElementSibling).toBe(relire)
+    expect(host.querySelector('[aria-label="État AMO Bénin"]')).toBeNull()
+    await React.act(async () => etat.click())
+    expect(host.textContent).toContain('État AMO — Bénin')
   })
 })
 
