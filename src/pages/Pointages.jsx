@@ -15,6 +15,7 @@ import PlanningProtectionBadge from '../components/PlanningProtectionBadge'
 import { useState, useEffect, useMemo, useReducer, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import CurrencyService from '../services/currencyService'
+import { tauxHoraireDepuisSalaire } from '../services/estimationBrut'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
@@ -1671,12 +1672,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         }
 
         const payrollSettings = payrollSettingsByEnterprise[employee.enterprise_id] || null
-        const hourlyDivisor = Number(payrollSettings?.hourly_divisor) || 173.33
         const salaryBase = Number(employee.salaire_base)
         const currency = CurrencyService.resolveCurrency({ enterprise: employee.enterprises, settings: payrollSettings })
-        const hourlyRate = payrollSettingsReadable && salaryBase > 0 && hourlyDivisor > 0 && currency
-          ? salaryBase / hourlyDivisor
-          : null
+        const hourlyRate = tauxHoraireDepuisSalaire({ salaireBase: salaryBase, hourlyDivisor: payrollSettings?.hourly_divisor, devise: currency, lectureOk: payrollSettingsReadable })
         const estimateUnavailableReason = !payrollSettingsReadable
           ? 'Paramètres de paie indisponibles'
           : !(salaryBase > 0)
