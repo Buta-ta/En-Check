@@ -986,7 +986,10 @@ export default function DashboardExperience({
               <aside className="dashboard-hero-iphone" aria-label="Accueil de l'équipe">
                 <div className="dashboard-hero-iphone-coque">
                   <div className="dashboard-hero-iphone-ecran">
-                    <div className="dashboard-hero-iphone-fond"><AttendanceHeroImage /></div>
+                    <div className="dashboard-hero-iphone-fond" aria-hidden="true">
+                      <img className="dashboard-hero-iphone-flou" src="/images/dashboard-attendance.jpg" alt="" loading="eager" decoding="async" />
+                    </div>
+                    <div className="dashboard-hero-iphone-photo"><AttendanceHeroImage /></div>
                     <div className="dashboard-hero-iphone-barre" aria-hidden="true">
                       <span>{new Date(nowMs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
                       <span className="dashboard-hero-iphone-signal" />
