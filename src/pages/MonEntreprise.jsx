@@ -42,6 +42,7 @@ import CouverturePays from '../components/CouverturePays'
 import ErreurAffichee from '../components/ErreurAffichee'
 import FicheEmployeurModal from '../components/FicheEmployeurModal'
 import PreferenceVoyantsModal from '../components/PreferenceVoyantsModal'
+import ReglageGeneralRetraiteEntreprise from '../components/ReglageGeneralRetraiteEntreprise'
 import {
   REGLES_AFFICHEES,
   accesAutorise,
@@ -453,7 +454,10 @@ export default function MonEntreprise() {
 
         <header className="me-tete">
           <div className="me-tete-texte">
-            <RetourEntete />
+            <div className="me-entete-commandes">
+              <RetourEntete />
+              <ReglageGeneralRetraiteEntreprise enterpriseId={entrepriseId} adminId={admin?.id} countryCode={entreprise?.country_code} />
+            </div>
             <p className="me-surtitre">En-Check · Réglages</p>
             <h1 className="me-titre">Mon entreprise</h1>
             <p className="me-sous-titre">

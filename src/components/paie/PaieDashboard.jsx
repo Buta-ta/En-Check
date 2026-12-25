@@ -6,6 +6,8 @@ import { Horloge } from '../MarqueurCalcul'
 import FicheEmployeModal from '../FicheEmployeModal'
 import ModaleDureePeriode from '../ModaleDureePeriode'
 import ControleReposHebdomadaire from '../ControleReposHebdomadaire'
+import RetirementAlertBadge from '../RetirementAlertBadge'
+import { useRetirementAlerts } from '../../services/retirementAlerts'
 import { chargerDureeTravailPeriode } from '../../services/chargerDureeTravailPeriode'
 import './PaieDashboard.css'
 
@@ -53,6 +55,7 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
   const [dureeOuverte, setDureeOuverte] = useState(null)
   const [erreurDurees, setErreurDurees] = useState(false)
   const codePays = enterprise?.country_code?.toUpperCase() || ''
+  const { alertesRetraite } = useRetirementAlerts(employees.map(emp => ({ ...emp, enterprise_id: emp.enterprise_id || enterpriseId, enterprises: { country_code: codePays } })))
 
   useEffect(() => {
     let actif = true
@@ -193,7 +196,7 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
       <section className="pd-salaries" id="pd-salaries" aria-labelledby="pd-salaries-titre">
         <div className="pd-section-tete"><h2 id="pd-salaries-titre"><Users size={19} aria-hidden="true" /> Dossiers salariés</h2><span>{profils.length} salarié{profils.length > 1 ? 's' : ''}</span></div>
         {profils.length === 0 ? <p className="pd-note">Aucun dossier salarié à afficher.</p> : <div className="pd-liste">{profils.map(emp => <article className="pd-employe" key={emp.id}>
-          <div className="pd-identite">{emp.photo_url ? <img src={emp.photo_url} alt="" /> : <span className="pd-avatar" aria-hidden="true">{`${emp.first_name?.[0] || ''}${emp.last_name?.[0] || ''}`.toUpperCase() || '—'}</span>}<div><h3>{emp.first_name} {emp.last_name}</h3><p>Matricule : {emp.matricule || '—'} · {emp.position || 'Poste non renseigné'}</p></div></div>
+          <div className="pd-identite">{emp.photo_url ? <img src={emp.photo_url} alt="" /> : <span className="pd-avatar" aria-hidden="true">{`${emp.first_name?.[0] || ''}${emp.last_name?.[0] || ''}`.toUpperCase() || '—'}</span>}<div><h3>{emp.first_name} {emp.last_name}<RetirementAlertBadge employee={emp} active={alertesRetraite.has(emp.id)} /></h3><p>Matricule : {emp.matricule || '—'} · {emp.position || 'Poste non renseigné'}</p></div></div>
           <div className="pd-progression"><span>Complétude</span><div className="pd-jauge" role="progressbar" aria-label={`Complétude de ${emp.first_name || ''} ${emp.last_name || ''}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={emp.completude}><span style={{ width: `${emp.completude}%` }} /></div><strong>{emp.completude}%</strong></div>
           <div className="pd-puces">{emp.alertes.map(a => <span className="pd-puce" key={a.label}>{a.type === 'droit' ? <Balance taille={14} /> : <Horloge taille={14} />}{a.label}</span>)}{emp.completude < 100 && !emp.alertes.length && <span className="pd-puce"><Horloge taille={14} />Informations à compléter</span>}</div>
           {emp.alertesDuree?.map(alerte => {

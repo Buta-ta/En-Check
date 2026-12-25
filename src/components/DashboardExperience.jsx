@@ -62,7 +62,7 @@ import EnCheckBrandMark from './EnCheckBrandMark'
 import { KenteWovenTapestrySvg } from './AfroCulturalSvg'
 import PhotoSignee from './PhotoSignee'
 import { formaterHeureLocale } from '../utils/timezoneUtils'
-import { initialesDe, initialesDepuisNom } from '../utils/initiales'
+import { initialesDepuisNom } from '../utils/initiales'
 import { estPauseReelleEffectuee, formaterTempsPauseEnDirect } from '../services/pausesService'
 import {
   loadRemoteDashboardPreferences,
@@ -162,7 +162,6 @@ export default function DashboardExperience({
   confirmForgottenExit,
   savingForgottenExitId,
   pausesToday = [],
-  todayHoliday,
   currentTime,
   loadError,
   notifications = [],
@@ -194,8 +193,6 @@ export default function DashboardExperience({
   const presentCount = Number(stats?.presentsToday) || 0
   // Profils des employés ayant pointé aujourd’hui (photo du pointage du
   // jour en priorité, sinon photo de profil). Sert à la bannière hero.
-  const presentsAujourdhui = Array.isArray(stats?.presentsAujourdhui) ? stats.presentsAujourdhui : []
-  const presentsAffiches = presentsAujourdhui.slice(0, 5)
   const absentCount = Number(stats?.absentsToday) || 0
   const leaveCount = Number(stats?.congesToday) || 0
   const lateCount = Number(stats?.retardsToday) || 0
@@ -417,6 +414,8 @@ export default function DashboardExperience({
       kind: 'conflict',
       icon: ShieldCheck,
       title: `Conflit à vérifier · ${name}`,
+      nom: name,
+      photoUrl: conflict.employees?.photo_url || null,
       description: `${reason}${conflict.absences?.start_date ? ` · ${formatDate(conflict.absences.start_date)}` : ''}`,
       actionLabel: canManageConflict ? 'Examiner' : 'Voir',
       onAction: () => canManageConflict ? openConflictModal(conflict) : navigate('/pointages'),
@@ -428,6 +427,8 @@ export default function DashboardExperience({
       kind: 'schedule',
       icon: CalendarDays,
       title: `Demande d’horaire · ${formatName(request.employees)}`,
+      nom: formatName(request.employees),
+      photoUrl: request.employees?.photo_url || null,
       description: `À examiner dans le planning${request.created_at ? ` · reçue le ${formatDate(request.created_at)}` : ''}`,
       actionLabel: 'Ouvrir',
       onAction: () => navigate('/planning'),
@@ -457,6 +458,7 @@ export default function DashboardExperience({
     })
   }
   const visibleReviewItems = reviewItems.slice(0, 4)
+  const notificationsAccueil = visibleReviewItems.slice(0, 3)
 
   const quickActionCatalog = [
     { id: 'add-employee', label: 'Ajouter un employé', description: 'Compléter l’équipe', icon: UserPlus, path: '/employes', category: 'Équipe', show: true },
@@ -871,10 +873,6 @@ export default function DashboardExperience({
             </div>
           </header>
 
-          {/* LE BANDEAU DU BOGOLAN — juste après la barre du haut, pleine
-              largeur : la pièce réelle de la page Paie & fiscalité. */}
-          <div className="dashboard-bogolan" aria-hidden="true" />
-
           <main className="dashboard-main">
             <AssistantSearchSlot />
             {isCustomizing && (
@@ -990,74 +988,52 @@ export default function DashboardExperience({
             )}
 
             <section className="dashboard-hero">
-              <aside className="dashboard-hero-tuile" aria-label="Accueil de l'équipe">
-                <div className="dashboard-hero-tuile-photo"><AttendanceHeroImage /></div>
-                <div className="dashboard-hero-tuile-corps">
-                  <h1 className="dashboard-greeting">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
-                  <ul className="dashboard-hero-tuile-resume">
-                    <li><UserCheck size={13} aria-hidden="true" /> {presentCount} présents</li>
-                    <li><Calendar size={13} aria-hidden="true" /> {absentCount} absences</li>
-                    <li><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
-                  </ul>
+              <div className="dashboard-hero-notifs" aria-label="Notifications du jour">
+                {notificationsAccueil.length > 0 ? notificationsAccueil.map((item) => (
+                  <button type="button" key={item.key} className={`dashboard-notif-carte is-${item.kind}`} onClick={item.onAction}>
+                    <span className="dashboard-notif-avatar" aria-hidden="true">
+                      {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.nom ? initialesDepuisNom(item.nom) : null}
+                    </span>
+                    <span className="dashboard-notif-texte">
+                      <span className="dashboard-notif-titre">{item.title}</span>
+                      <span className="dashboard-notif-detail">{item.description}</span>
+                    </span>
+                  </button>
+                )) : (
+                  <div className="dashboard-notif-carte is-vide">
+                    <span className="dashboard-notif-texte">
+                      <span className="dashboard-notif-titre">Rien à traiter aujourd’hui</span>
+                      <span className="dashboard-notif-detail">Les notifications apparaîtront ici.</span>
+                    </span>
+                  </div>
+                )}
+              </div>
+              <aside className="dashboard-hero-iphone" aria-label="Accueil de l'équipe">
+                <div className="dashboard-hero-iphone-coque">
+                  <div className="dashboard-hero-iphone-ecran">
+                    <div className="dashboard-hero-iphone-fond" aria-hidden="true">
+                      <img className="dashboard-hero-iphone-flou" src="/images/dashboard-attendance.jpg" alt="" loading="eager" decoding="async" />
+                    </div>
+                    <div className="dashboard-hero-iphone-photo"><AttendanceHeroImage /></div>
+                    <div className="dashboard-hero-iphone-barre" aria-hidden="true">
+                      <span>{new Date(nowMs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="dashboard-hero-iphone-signal" />
+                    </div>
+                    <div className="dashboard-hero-iphone-encoche" aria-hidden="true" />
+                    <div className="dashboard-hero-iphone-message" tabIndex={0}>
+                      <h1 className="dashboard-hero-iphone-titre">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
+                      <p className="dashboard-hero-iphone-sous-titre">Résumé de la journée</p>
+                      <ul className="dashboard-hero-iphone-pastilles">
+                        <li className="is-present"><UserCheck size={13} aria-hidden="true" /> {presentCount} {presentCount > 1 ? 'présents' : 'présent'}</li>
+                        <li className="is-absent"><Calendar size={13} aria-hidden="true" /> {absentCount} {absentCount > 1 ? 'absences' : 'absence'}</li>
+                        <li className="is-verif"><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
+                      </ul>
+                    </div>
+                  </div>
                 </div>
               </aside>
             </section>
 
-            <div className="dashboard-hero-meta-sous-tuile">
-                <div className="dashboard-hero-meta">
-                  <span className="dashboard-meta-chip">{entrepriseChipIcon}{selectedEnterpriseName}</span>
-                  <span className="dashboard-meta-chip is-positive">
-                    {presentsAujourdhui.length === 1 && (
-                      <span className="dashboard-hero-avatar dashboard-hero-avatar--grande" aria-hidden="true">
-                        {presentsAujourdhui[0].photo
-                          ? <img src={presentsAujourdhui[0].photo} alt="" loading="lazy" />
-                          : <span className="dashboard-hero-avatar-initiales">{initialesDe(presentsAujourdhui[0].prenom, presentsAujourdhui[0].nom)}</span>}
-                      </span>
-                    )}
-                    {presentsAujourdhui.length >= 2 && (
-                      <span className="dashboard-hero-avatars" aria-hidden="true">
-                        {presentsAffiches.map((p) => (
-                          <span key={p.id} className="dashboard-hero-avatar">
-                            {p.photo
-                              ? <img src={p.photo} alt="" loading="lazy" />
-                              : <span className="dashboard-hero-avatar-initiales">{initialesDe(p.prenom, p.nom)}</span>}
-                          </span>
-                        ))}
-                        {presentsAujourdhui.length > 5 && (
-                          <span className="dashboard-hero-avatar dashboard-hero-avatar-plus">+{presentsAujourdhui.length - 5}</span>
-                        )}
-                      </span>
-                    )}
-                    <UserCheck size={13} />
-                    {presentsAujourdhui.length === 1 && presentsAujourdhui[0].nomComplet
-                      ? `${presentsAujourdhui[0].nomComplet} a pointé aujourd’hui`
-                      : `${presentCount} ayant pointé aujourd’hui`}
-                  </span>
-                  {realPausesToday.length > 0 && (
-                    <button
-                      type="button"
-                      className="dashboard-meta-chip dashboard-customize-fallback"
-                      onClick={() => navigate('/pauses')}
-                    >
-                      {activePauses.length > 0 && (
-                        <span className="dashboard-pause-avatar" aria-hidden="true">
-                          {activePauses[0].photo
-                            ? <img src={activePauses[0].photo} alt="" loading="lazy" />
-                            : <span className="dashboard-pause-avatar-initiales">{initialesDepuisNom(activePauses[0].employe)}</span>}
-                        </span>
-                      )}
-                      <Coffee size={13} />
-                      <span>
-                        {activePauses.length > 0
-                          ? `☕ ${activePauses[0].employe} en pause : ⏱️ ${formaterTempsPauseEnDirect(activePauses[0], nowMs)} (depuis ${activePauses[0].debutHHMM})`
-                          : `${realPausesToday.length} pause${realPausesToday.length > 1 ? 's' : ''} réelle${realPausesToday.length > 1 ? 's' : ''} (${unplannedPauses.length} hors planning)`}
-                      </span>
-                    </button>
-                  )}
-                  {todayHoliday && <span className="dashboard-meta-chip"><Calendar size={13} />{todayHoliday.name}</span>}
-                  {conflictCount > 0 && <span className="dashboard-meta-chip is-alert"><AlertTriangle size={13} />{conflictCount} à examiner</span>}
-                </div>
-            </div>
 
             {kenteStats && (
               <DashboardKenteAnalytics

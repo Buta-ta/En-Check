@@ -184,6 +184,9 @@
   min-width: 0;
 }
 
+.me-tete-texte { flex: 1 1 100%; }
+.me-entete-commandes { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-bottom: 10px; }
+
 /* ⚠️ NE JAMAIS mettre `overflow: hidden` sur une `.me-carte`.
    Le ruban de colle dépasse de 8 px AU-DESSUS du cadre : toute découpe le
    rogne, et il ne reste qu'un liseré gris collé au bord — faute commise le

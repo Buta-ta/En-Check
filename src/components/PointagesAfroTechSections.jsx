@@ -3,6 +3,8 @@ import { classesVoyant } from '../utils/voyantCloche'
 import AssistantSearchSlot from './AssistantSearchSlot'
 import PageCulturalBand from './PageCulturalBand'
 import PlanningPayslipBadge from './PlanningPayslipBadge'
+import RetirementAlertBadge from './RetirementAlertBadge'
+import { useRetirementAlerts } from '../services/retirementAlerts'
 import IgnoredExitNotice from './IgnoredExitNotice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
@@ -879,6 +881,7 @@ export function PointagesLivePulseRibbon({
               </span>
               <span className="pointages-pulse-name">{p.employee?.first_name || 'Employé'}</span>
               <span className="pointages-pulse-state" style={{ color: ringColor }}>
+                {late && <Timer size={12} aria-hidden="true" style={{ verticalAlign: 'middle', marginRight: 3 }} />}
                 {stateLabel}
               </span>
             </button>
@@ -900,6 +903,7 @@ export function PointagesPassportGrid({
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [explicationDuree, setExplicationDuree] = useState(null)
+  const { alertesRetraite } = useRetirementAlerts(pointages.map(p => p.employee).filter(Boolean))
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
@@ -978,7 +982,7 @@ export function PointagesPassportGrid({
                   )}
                 </div>
                 <div className="pointages-passport-identity">
-                  <strong>{p.employee?.first_name} {p.employee?.last_name}</strong>
+                  <strong>{p.employee?.first_name} {p.employee?.last_name}<RetirementAlertBadge employee={p.employee} active={alertesRetraite.has(p.employee?.id)} /></strong>
                   <span>{p.employee?.matricule}{p.employee?.position ? ` · ${p.employee.position}` : ' · Équipe'}</span>
                 </div>
                 <div className="pointages-duration-explain" onClick={(event) => event.stopPropagation()}>

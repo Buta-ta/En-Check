@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award,
   Baby,
@@ -58,6 +58,7 @@ import { enregistrerBrouillonPlanning } from './planning/choixPlanningFiche'
 import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
 import ModaleGestionPlanning from './planning/ModaleGestionPlanning'
 import ExceptionDateeDepuisFiche from './planning/ExceptionDateeDepuisFiche'
+const RetraiteCnssSection = lazy(() => import('./RetraiteCnssSection'))
 import FicheSousModale from './FicheSousModale'
 
 const SCOPES_GESTION_PLANNING_FICHE = Object.freeze(['collaborateur', 'date'])
@@ -224,6 +225,7 @@ export default function FicheEmployeModal({
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
   const fileInputRef = useRef(null)
   const dateDepartInitialeRef = useRef(undefined)
+  const dateNaissanceInitialeRef = useRef(undefined)
   const dateEmbaucheInitialeRef = useRef(undefined)
   const numeroCnssInitialRef = useRef(undefined)
   const initialMachinePinRef = useRef(
@@ -438,6 +440,7 @@ export default function FicheEmployeModal({
     if (isCreate || !employee?.id) return undefined
     let cancelled = false
     dateDepartInitialeRef.current = undefined
+    dateNaissanceInitialeRef.current = undefined
     dateEmbaucheInitialeRef.current = undefined
     numeroCnssInitialRef.current = undefined
     entrepriseSalarieLue.current = null
@@ -476,6 +479,7 @@ export default function FicheEmployeModal({
         }
         if (cancelled) return
         entrepriseSalarieLue.current = data.enterprise_id || null
+        dateNaissanceInitialeRef.current = Object.hasOwn(data, 'date_of_birth') ? (data.date_of_birth || null) : undefined
         dateDepartInitialeRef.current = Object.hasOwn(data, 'date_depart_effectif')
           ? data.date_depart_effectif : undefined
         dateEmbaucheInitialeRef.current = Object.hasOwn(data, 'hire_date')
@@ -1107,6 +1111,7 @@ export default function FicheEmployeModal({
           hrInitial.current = JSON.stringify(profile)
         }
       }
+      dateNaissanceInitialeRef.current = formData.date_of_birth || null
       if (!sauvegardePartielle) toast.success(isCreate ? 'Fiche enregistrée' : 'Fiche mise à jour')
 
       // Synchronisation du numéro sur la pointeuse via la RPC dédiée
@@ -1398,6 +1403,16 @@ export default function FicheEmployeModal({
                         <BeninSvg hauteur={14} className="fiche-v2-tab-benin" aria-hidden="true" />
                         5. Légal BJ — Rémunération & Signature
                       </button>
+                      {!isCreate && <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'retraite_cnss'}
+                        className={`fiche-v2-tab-btn${activeTab === 'retraite_cnss' ? ' is-active' : ''}`}
+                        onClick={() => setActiveTab('retraite_cnss')}
+                      >
+                        <Calendar size={14} aria-hidden="true" />
+                        6. Retraite & CNSS
+                      </button>}
                     </>
                   )}
                   {isBJ && !isCreate && <button type="button" role="tab" aria-selected={activeTab === 'amo'} className={`fiche-v2-tab-btn${activeTab === 'amo' ? ' is-active' : ''}`} onClick={() => setActiveTab('amo')}><BeninSvg hauteur={14} className="fiche-v2-tab-benin" aria-hidden="true" /> AMO</button>}
@@ -1409,7 +1424,7 @@ export default function FicheEmployeModal({
                     onClick={() => setActiveTab('competences')}
                   >
                     <Award size={14} aria-hidden="true" />
-                    6. Compétences & Carrière
+                    {isBJ ? '7. Compétences & Carrière' : '6. Compétences & Carrière'}
                   </button>
                   <button
                     type="button"
@@ -1419,7 +1434,7 @@ export default function FicheEmployeModal({
                     onClick={() => setActiveTab('documents')}
                   >
                     <FileText size={14} aria-hidden="true" />
-                    7. Documents
+                    {isBJ ? '8. Documents' : '7. Documents'}
                   </button>
                   <button
                     type="button"
@@ -1429,7 +1444,7 @@ export default function FicheEmployeModal({
                     onClick={() => setActiveTab('paie_paiement')}
                   >
                     <CreditCard size={14} aria-hidden="true" />
-                    8. Paie & Paiement
+                    {isBJ ? '9. Paie & Paiement' : '8. Paie & Paiement'}
                   </button>
                   <button
                     type="button"
@@ -1439,7 +1454,7 @@ export default function FicheEmployeModal({
                     onClick={() => setActiveTab('completude')}
                   >
                     <Shield size={14} aria-hidden="true" />
-                    9. Complétude & Pré-paie
+                    {isBJ ? '10. Complétude & Pré-paie' : '9. Complétude & Pré-paie'}
                   </button>
                 </div>
 
@@ -2071,6 +2086,21 @@ export default function FicheEmployeModal({
                     </div>
                     </> : <p className="fiche-v2-field is-full">Les numéros CNSS et fiscaux se renseignent dans la section <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab('legal_paye')}>Légal BJ — Rémunération & Signature</button>.</p>}
                   </div>
+                )}
+
+                {isBJ && activeTab === 'retraite_cnss' && (
+                  <Suspense fallback={<p role="status">Chargement de la section Retraite & CNSS…</p>}>
+                  <RetraiteCnssSection
+                    employee={employee}
+                    enterpriseId={formData.enterprise_id}
+                    countryCode={codePaysModal}
+                    editable={effectiveCanEdit && hrAccess.write}
+                    dateOfBirth={formData.date_of_birth}
+                    persistedDateOfBirth={dateNaissanceInitialeRef.current}
+                    cnssNumber={formData.cnps_number}
+                    onOpenDocuments={() => setActiveTab('documents')}
+                  />
+                  </Suspense>
                 )}
 
                 {/* SECTIONS LÉGALES BÉNIN — 10 champs, 2 colonnes de 5,
