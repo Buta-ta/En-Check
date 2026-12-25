@@ -45,6 +45,7 @@ import '../pages/PointagesAfroTech.css'
    `.fiche-v2--postit`. Les motifs culturels du bandeau et du filigrane sont
    tombés avec la refonte — la feuille de papier fait l'objet, rien derrière. */
 import './FicheEmployeModal.css'
+import AmoFicheSalarie from './AmoFicheSalarie'
 import VerificationContrat from './VerificationContrat'
 import BeninSvg from './BeninSvg'
 import { DEFAUT_RH, normaliserProfilRh, profilRhDepuisFormulaire } from '../lib/ficheRhPrivee'
@@ -172,7 +173,7 @@ export default function FicheEmployeModal({
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
-  const [activeTab, setActiveTab] = useState(champInitial === 'hire_date' ? 'contrat' : champInitial === 'cnps_number' ? 'legal_paye' : 'identite')
+  const [activeTab, setActiveTab] = useState(champInitial === 'amo' ? 'amo' : champInitial === 'hire_date' ? 'contrat' : champInitial === 'cnps_number' ? 'legal_paye' : 'identite')
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
@@ -340,6 +341,7 @@ export default function FicheEmployeModal({
       sources.find(entreprise => Object.hasOwn(entreprise, 'country_code')) ||
       sources[0] || null
   }, [enterpriseList, enterpriseMeta, formData.enterprise_id, employee?.enterprises])
+  const entrepriseSalarieLue = useRef(null)
   const codePaysModal = entreprisePourFiche?.country_code || null
   const paysEntrepriseVerifie = Boolean(
     entreprisePourFiche && Object.hasOwn(entreprisePourFiche, 'country_code'),
@@ -441,6 +443,7 @@ export default function FicheEmployeModal({
     dateNaissanceInitialeRef.current = undefined
     dateEmbaucheInitialeRef.current = undefined
     numeroCnssInitialRef.current = undefined
+    entrepriseSalarieLue.current = null
     setLoadingFullEmployee(true)
     setEmployeeReadError(false)
     const chargerFicheComplete = async () => {
@@ -475,6 +478,7 @@ export default function FicheEmployeModal({
           data = { ...data, ...reference }
         }
         if (cancelled) return
+        entrepriseSalarieLue.current = data.enterprise_id || null
         dateNaissanceInitialeRef.current = Object.hasOwn(data, 'date_of_birth') ? (data.date_of_birth || null) : undefined
         dateDepartInitialeRef.current = Object.hasOwn(data, 'date_depart_effectif')
           ? data.date_depart_effectif : undefined
@@ -1411,6 +1415,7 @@ export default function FicheEmployeModal({
                       </button>}
                     </>
                   )}
+                  {isBJ && !isCreate && <button type="button" role="tab" aria-selected={activeTab === 'amo'} className={`fiche-v2-tab-btn${activeTab === 'amo' ? ' is-active' : ''}`} onClick={() => setActiveTab('amo')}><BeninSvg hauteur={14} className="fiche-v2-tab-benin" aria-hidden="true" /> AMO</button>}
                   <button
                     type="button"
                     role="tab"
@@ -1452,6 +1457,8 @@ export default function FicheEmployeModal({
                     {isBJ ? '10. Complétude & Pré-paie' : '9. Complétude & Pré-paie'}
                   </button>
                 </div>
+
+                {isBJ && !isCreate && !loadingFullEmployee && !employeeReadError && entrepriseSalarieLue.current === formData.enterprise_id && activeTab === 'amo' && <AmoFicheSalarie key={employee.id} employeeId={employee.id} canEdit={effectiveCanEdit && paysEntrepriseVerifie} />}
 
                 {/* ONGLET 1 : IDENTITÉ & ACCÈS */}
                 {activeTab === 'identite' && (
@@ -3108,7 +3115,7 @@ export default function FicheEmployeModal({
               >
                 {libelleAnnulation || 'Annuler'}
               </button>
-              {effectiveCanEdit && (
+              {effectiveCanEdit && activeTab !== 'amo' && (
                 <button
                   type="submit"
                   className="fiche-v2-btn-save"

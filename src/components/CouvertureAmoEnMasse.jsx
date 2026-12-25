@@ -27,8 +27,7 @@
  *   2. RÉPARER EN SILENCE. 70 % de part, 9 ayants droit, prime négative : le
  *      lot est refusé avec sa raison. Borner à 80 ou à 4 produirait une
  *      donnée que personne n'a saisie.
- *   3. INVENTER UNE DATE. Vide reste vide : la couverture sera non datée, et
- *      l'écran dit ce que cela implique.
+ *   3. INVENTER UNE DATE. La date d’effet est demandée pour chaque version.
  *   4. INVENTER UN PRIX. La prime du tarif de référence est PROPOSÉE ; elle
  *      n'est écrite que si l'utilisateur la demande, et elle est nommée pour
  *      ce qu'elle est : un ordre de grandeur, pas un montant dû.
@@ -88,9 +87,10 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
         .order('last_name')
       if (e1) throw new Error(`Salariés illisibles : ${e1.message}`)
 
-      const { data: couvertures, error: e2 } = await supabase
+      const { data: couvertures, error: e2 } = employes?.length ? await supabase
         .from('employee_amo')
         .select('employee_id, prime_annuelle, part_employeur_pct, nb_ayants_droit, organisme, police_reference, date_effet')
+        .in('employee_id', employes.map(e => e.id)) : { data: [], error: null }
       if (e2) throw new Error(`Couvertures illisibles : ${e2.message}`)
 
       const ids = new Set((employes || []).map(e => e.id))
@@ -175,17 +175,21 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
   }
 
   async function enregistrer() {
+    if (!communes.date_effet) {
+      setMessage({ ton: 'erreur', texte: 'La date d’effet est obligatoire pour créer les versions AMO.' })
+      return
+    }
     if (!lot.ok) {
       setMessage({ ton: 'erreur', texte: lot.erreurs.join(' ') })
       return
     }
     setEnregistrement(true)
     setMessage(null)
+    const faites = []
     try {
       // ⚠️ Un enregistrement par salarié, mais UN SEUL geste. Si l'un échoue,
       //    on s'arrête et on dit lequel : un lot à moitié écrit qu'on
       //    annoncerait « réussi » serait pire que pas de lot du tout.
-      const faites = []
       for (const e of lot.ecritures) {
         await enregistrerAmo(e.employee_id, e)
         faites.push(e.employee_id)
@@ -195,10 +199,11 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
         ton: 'ok',
         texte: `${faites.length} couverture(s) enregistrée(s).`
           + (lot.remplacements.length ? ` ${lot.remplacements.length} remplacée(s).` : '')
-          + ' Elles sont visibles par les salariés dans « Ma couverture AMO ».',
+          + ' Vérifiez les dates d’effet de chaque version.',
       })
     } catch (e) {
-      setMessage({ ton: 'erreur', texte: e?.message || 'Enregistrement refusé' })
+      setMessage({ ton: 'erreur', texte: `${faites.length} couverture(s) enregistrée(s) avant interruption. ${e?.message || 'Enregistrement refusé'} Relisez les fiches avant de réessayer.` })
+      await charger()
     } finally {
       setEnregistrement(false)
     }
@@ -228,7 +233,7 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
     return (
       <div role="alert" style={{ padding: 16, borderRadius: 12, background: P.rouge11, border: `1px solid ${P.rouge3}`, color: P.rouge, fontSize: 13 }}>
         <AlertTriangle size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />{erreur}
-        <button onClick={charger} style={{ marginLeft: 10, padding: '5px 10px', borderRadius: 8, border: `1px solid ${P.rouge3}`, background: 'transparent', color: P.rouge, cursor: 'pointer', fontSize: 12 }}>
+        <button type="button" onClick={charger} style={{ marginLeft: 10, padding: '5px 10px', borderRadius: 8, border: `1px solid ${P.rouge3}`, background: 'transparent', color: P.rouge, cursor: 'pointer', fontSize: 12 }}>
           <RefreshCw size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />Réessayer
         </button>
       </div>
@@ -245,9 +250,7 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
         </h3>
       </div>
       <p style={{ margin: '4px 0 12px', fontSize: 12, color: P.texte2, lineHeight: 1.55 }}>
-        Décret 2025-672. Chaque salarié est couvert sans seuil d'effectif ; l'employeur paie
-        au moins 80 % de la prime. Sans couverture enregistrée : {euro(AMENDE_PAR_SALARIE)}
-        {' '}d'amende par salarié (art. 25).
+        Décret 2025-672 : vérifiez la couverture de chaque salarié et la part employeur. Une couverture non enregistrée ne prouve pas son absence ; vérifiez la situation avant toute conclusion.
       </p>
 
       <div
@@ -267,7 +270,7 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
           )}
           {resume.sansCouverture > 0 && (
             <span style={{ fontSize: 13, color: P.rouge, fontWeight: 600 }}>
-              {resume.sansCouverture} sans couverture → {euro(resume.expositionAmendes)} d'exposition
+              {resume.sansCouverture} sans couverture enregistrée — à vérifier
             </span>
           )}
         </div>
@@ -306,7 +309,7 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
             </div>
             <p style={{ margin: '8px 0 0', fontSize: 11, color: P.texte2, lineHeight: 1.5 }}>
               <Info size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              Laissée vide, la date d'effet rend la couverture <strong>immédiatement applicable</strong>.
+              La date d’effet est obligatoire pour enregistrer une version ; les bulletins déjà établis ne sont pas modifiés.
               Une date fixée ne joue qu'à partir de ce <strong>mois</strong> de paie.
             </p>
           </div>
@@ -314,13 +317,13 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
           {/* ── LE TABLEAU ───────────────────────────────────────────── */}
           <div style={S.carte}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 10 }}>
-              <button onClick={() => toutSelectionner(true)} style={{ ...boutonDiscret(P), }}>
+              <button type="button" onClick={() => toutSelectionner(true)} style={{ ...boutonDiscret(P), }}>
                 Tout sélectionner
               </button>
-              <button onClick={() => toutSelectionner(false)} style={boutonDiscret(P)}>
+              <button type="button" onClick={() => toutSelectionner(false)} style={boutonDiscret(P)}>
                 Tout désélectionner
               </button>
-              <button onClick={appliquerTarif} style={boutonDiscret(P)}>
+              <button type="button" onClick={appliquerTarif} style={boutonDiscret(P)}>
                 Appliquer le tarif de référence
               </button>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: P.texte, cursor: 'pointer', marginLeft: 'auto' }}>
@@ -372,7 +375,7 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
                           {e.matricule ? <span style={{ color: P.texte2 }}> ({e.matricule})</span> : null}
                         </td>
                         <td style={{ ...S.td, color: e.etat === ETATS_AMO.COUVERT ? P.vert : e.etat === ETATS_AMO.MONTANT_INCONNU ? P.ambre : P.rouge }}>
-                          {e.etat === ETATS_AMO.COUVERT ? 'couvert' : e.etat === ETATS_AMO.MONTANT_INCONNU ? 'montant à saisir' : 'sans couverture'}
+                          {e.etat === ETATS_AMO.COUVERT ? 'couvert' : e.etat === ETATS_AMO.MONTANT_INCONNU ? 'montant à saisir' : 'non renseignée'}
                         </td>
                         <td style={S.td}>
                           <input
@@ -450,6 +453,7 @@ export default function CouvertureAmoEnMasse({ entrepriseId, devise = 'FCFA' }) 
           )}
 
           <button
+            type="button"
             onClick={enregistrer}
             disabled={enregistrement || !lot.ok}
             style={{

@@ -39,6 +39,7 @@ import { supabaseEmployee } from '../lib/supabase'
 /** Les trois états, nommés une seule fois. */
 export const STATUTS_AMO = Object.freeze({
   AUCUNE: 'aucune_couverture',
+  NON_ETABLIE: 'couverture_non_etablie',
   MONTANT_INCONNU: 'montant_non_renseigne',
   COUVERT: 'couvert',
 })
@@ -46,6 +47,7 @@ export const STATUTS_AMO = Object.freeze({
 /** Libellés lisibles — l'écran n'en invente pas. */
 export const LIBELLES_STATUT = Object.freeze({
   [STATUTS_AMO.AUCUNE]: 'Aucune couverture enregistrée',
+  [STATUTS_AMO.NON_ETABLIE]: 'Couverture non établie pour ce mois',
   [STATUTS_AMO.MONTANT_INCONNU]: 'Montant non renseigné',
   [STATUTS_AMO.COUVERT]: 'Couvert',
 })
@@ -101,6 +103,7 @@ export function normaliserCouverture(brut) {
     obligationNonHonoree: statut === STATUTS_AMO.AUCUNE,
     // ⚠️ Distinct du précédent : la couverture existe, le prix est inconnu.
     prixInconnu: statut === STATUTS_AMO.MONTANT_INCONNU,
+    couvertureNonEtablie: statut === STATUTS_AMO.NON_ETABLIE,
   }
 }
 

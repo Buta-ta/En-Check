@@ -27,7 +27,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../../lib/supabase', () => ({
-  supabase: { from: vi.fn() },
+  supabase: { from: vi.fn(), rpc: vi.fn() },
   supabaseEmployee: { from: vi.fn() },
   default: { from: vi.fn() },
 }))
@@ -48,6 +48,7 @@ const BRUT = 239673.74
 
 /** Faux client Supabase. `amo` = null → aucune ligne dans employee_amo. */
 function configurer({ amo = null, tauxRisques = 2 } = {}) {
+  supabase.rpc.mockImplementation(async (name, { p_mois }) => name !== 'encheck_amo_pour_mois' ? { data: null, error: { message: 'non disponible dans ce test' } } : ({ data: amo && (!amo.date_effet || amo.date_effet.slice(0, 7) <= p_mois.slice(0, 7)) ? { etat: 'connue', version: amo } : { etat: 'inconnue', raison: amo?.date_effet ? `Historique inconnu avant ${amo.date_effet}` : 'aucune couverture AMO enregistrée : historique inconnu' }, error: null }))
   supabase.from.mockImplementation((table) => {
     const reponse = (data) => ({
       select: () => reponse(data),
@@ -139,6 +140,26 @@ describe('AMO — la paie réelle la retient enfin', () => {
       'ent-bj', SALARIE, { salary_type: 'monthly' }, BRUT, { moisDePaie, periodeDebut },
     )
   }
+
+  it('sélectionne la version du mois et signale une période inconnue', async () => {
+    configurer({ amo: AMO_16K })
+    supabase.rpc.mockImplementation(async (name, args) => {
+      if (name !== 'encheck_amo_pour_mois') return { data: null, error: { message: 'non disponible' } }
+      if (args.p_mois === '2026-01-01') return { data: { etat: 'inconnue', raison: 'Historique inconnu' }, error: null }
+      return { data: { etat: 'connue', version: { ...AMO_16K, id: args.p_mois === '2026-11-01' ? 10 : 11, prime_annuelle: args.p_mois === '2026-11-01' ? 16000 : 24000 } }, error: null }
+    })
+    const calculer = periodeDebut => TaxationService.calculateDetailedPayslip('ent-bj', SALARIE, {}, BRUT, { periodeDebut })
+    const ancien = await calculer('2026-11-01')
+    const nouveau = await calculer('2027-01-01')
+    const inconnu = await calculer('2026-01-01')
+    expect(ancien.amo_version_id).toBe(10)
+    expect(ancien.amo.part_salariale_mensuelle).toBe(267)
+    expect(nouveau.amo_version_id).toBe(11)
+    expect(nouveau.amo.part_salariale_mensuelle).toBe(400)
+    expect(inconnu.amo_historique_inconnu).toBe(true)
+    expect(inconnu.amo_raison).toMatch(/inconnu/i)
+    expect(inconnu.amo).toBeNull()
+  })
 
   // ── 1. LE CAS QUI COÛTE 1 200 000 F : AUCUNE COUVERTURE ENREGISTRÉE
   it('1. sans couverture, le bulletin n\'invente rien mais DIT pourquoi', async () => {

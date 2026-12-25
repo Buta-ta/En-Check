@@ -231,3 +231,22 @@ button.decl-lien-action { border: 0; background: transparent; color: var(--chart
 .decl-resume-cnss h3 { margin-top: 0; }
 .decl-resume-cnss p { color: var(--charte-douce); font-size: .85rem; }
 .decl-resume-cnss > div { display: grid; gap: 5px; padding: 10px 0; border-top: 1px solid var(--charte-bordure); font-size: .85rem; }
+
+.amo-declaration-periode-impression { display: none; }
+.amo-declaration-signature { break-inside: avoid; margin-top: 20px; font-size: 12px; }
+.amo-declaration-signature div { min-height: 70px; }
+
+/* La copie imprimable est hors du dialog : la top layer est mal paginée
+   par certains navigateurs. Rien d'autre dans la page n'est imprimé. */
+.amo-print-root { display: none; }
+@media print {
+  body.amo-impression-active > :not(.amo-print-root) { display: none !important; }
+  body.amo-impression-active > .amo-print-root { display: block !important; position: static; width: 100%; color: black; background: white; }
+  .amo-print-root, .amo-print-root * { color: black !important; background: white !important; border-color: #777 !important; }
+  .amo-print-root button, .amo-print-root input, .amo-print-root label { display: none !important; }
+  .amo-print-root .amo-declaration-periode-impression { display: block !important; }
+  .amo-print-root div { overflow: visible !important; }
+  .amo-print-root table { table-layout: fixed; width: 100% !important; }
+  .amo-print-root th, .amo-print-root td { white-space: normal !important; overflow-wrap: anywhere; font-size: 8px !important; padding: 3px !important; }
+  .amo-print-root tr { break-inside: avoid; }
+}

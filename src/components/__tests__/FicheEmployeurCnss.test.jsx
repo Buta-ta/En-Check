@@ -10,6 +10,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: { from: () => {
   const q = { update: payload => { m.updates.push(payload); return q }, eq: (a, b) => { m.filters.push([a, b]); return q }, is: (a, b) => { m.filters.push([a, b]); return q }, select: () => q, maybeSingle: () => Promise.resolve({ data: m.result, error: null }), then: resolve => Promise.resolve({ data: null, error: null }).then(resolve) }
   return q
 } } }))
+vi.mock('../CouvertureAmoEnMasse', () => ({ default: ({ entrepriseId }) => <div>Gestion collective : {entrepriseId}</div> }))
 import FicheEmployeurModal from '../FicheEmployeurModal'
 let root, node
 const ent = { id: 'ent-1', name: 'Exemple', country_code: 'BJ', cnps_employeur: '111', cnss_employer_number: '222' }
@@ -20,6 +21,13 @@ afterEach(async () => { await act(async () => root.unmount()); node.remove() })
 async function mount(e = ent) { await act(async () => root.render(<FicheEmployeurModal entreprise={e} onClose={vi.fn()} onSaved={vi.fn()} />)) }
 
 describe('fiche employeur : conflit CNSS', () => {
+  it('ouvre la gestion collective AMO pour l’entreprise béninoise', async () => {
+    await mount(); await click('AMO salariés')
+    expect(node.textContent).toContain('Gestion collective : ent-1')
+    expect(node.textContent).toContain('historique des couvertures')
+    expect(btn('Enregistrer l’employeur')).toBeUndefined()
+  })
+
   it('montre le conflit et ne réécrit pas automatiquement le numéro historique', async () => {
     await mount(); await click('Légal Bénin')
     expect(node.textContent).toContain('numéro historique différent existe : 222')

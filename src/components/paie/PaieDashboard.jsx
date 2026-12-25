@@ -48,6 +48,9 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
   const [indisponibles, setIndisponibles] = useState([])
   const [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState(null)
+  const [selectedAmo, setSelectedAmo] = useState(false)
+  const [amoVisible, setAmoVisible] = useState(null)
+  const [amoErreur, setAmoErreur] = useState(false)
   const [dureesPeriodes, setDureesPeriodes] = useState(null)
   const [dureeOuverte, setDureeOuverte] = useState(null)
   const [erreurDurees, setErreurDurees] = useState(false)
@@ -119,6 +122,21 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
     return () => { actif = false }
   }, [enterpriseId, enterprise?.country_code, enterprise?.timezone, enterprise?.module_heures_supplementaires, employees, loading])
 
+  useEffect(() => {
+    let actif = true
+    async function lireAmo() {
+      if (actif) { setAmoVisible(null); setAmoErreur(false) }
+      if (codePays !== 'BJ' || loading || !employees.length) return
+      try {
+        const { data, error: erreurAmo } = await supabase.from('employee_amo').select('employee_id, prime_annuelle').in('employee_id', employees.map(e => e.id))
+        if (erreurAmo) throw erreurAmo
+        if (actif) setAmoVisible(new Map((data || []).map(a => [a.employee_id, a])))
+      } catch { if (actif) { setAmoVisible(null); setAmoErreur(true) } }
+    }
+    lireAmo()
+    return () => { actif = false }
+  }, [employees, loading, codePays, revision])
+
   const datePeriode = dateLocaleEntreprise(enterprise?.timezone)
   const lundiPeriode = lundiIso(datePeriode)
   const profils = useMemo(() => employees.map(emp => {
@@ -150,6 +168,8 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
         <h1>Préparation de la paie</h1>
         <p>Rassurez-vous, toutes les informations sont centralisées ici pour préparer la paie.</p>
       </header>
+      {amoErreur && <div className="pd-information" role="status"><span>La couverture AMO n’a pas pu être lue : vérifiez vos accès et réessayez avant le calcul.</span></div>}
+      {amoVisible && employees.some(e => !amoVisible.has(e.id) || amoVisible.get(e.id)?.prime_annuelle == null) && <div className="pd-information" role="status"><span>AMO : certaines couvertures ou primes ne sont pas visibles ou restent à renseigner. Vérifiez les fiches concernées.</span><button type="button" onClick={() => { const e = employees.find(x => !amoVisible.has(x.id) || amoVisible.get(x.id)?.prime_annuelle == null); setSelectedAmo(true); setSelected({ ...e, enterprise_id: enterpriseId }) }}>Vérifier une fiche</button></div>}
       {indisponibles.length > 0 && <div className="pd-information" role="status"><Horloge taille={17} /><span>Certaines informations de paiement ne sont pas accessibles. La complétude ne peut pas être confirmée : contactez votre administrateur avant de préparer la paie.</span></div>}
       {enterprise?.module_heures_supplementaires === true && erreurDurees && (
         <div className="pd-information" role="status"><Horloge taille={17} /><span>Les durées journalières, hebdomadaires et annuelles n’ont pas pu être chargées intégralement. Aucune alerte de durée n’est affichée.</span></div>
@@ -208,7 +228,7 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
               /></div>
             </div>
           )}
-          <button type="button" className="pd-lien pd-fiche" onClick={() => setSelected(emp)}>{emp.completude === 100 ? 'Voir la fiche' : 'Compléter la fiche'} <ChevronRight size={14} /></button>
+          <button type="button" className="pd-lien pd-fiche" onClick={() => { setSelectedAmo(false); setSelected({ ...emp, enterprise_id: enterpriseId }) }}>{emp.completude === 100 ? 'Voir la fiche' : 'Compléter la fiche'} <ChevronRight size={14} /></button>
         </article>)}</div>}
       </section>
       <section className="pd-carte pd-action">
@@ -217,7 +237,7 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
         <div className="pd-action-bouton"><button type="button" disabled={!tousComplets || !onNavigate} onClick={() => onNavigate?.('preview')}>Accéder au calcul des bulletins</button>{!tousComplets && <span>Profils incomplets — accès au calcul bloqué ici</span>}</div>
       </section>
       {dureeOuverte && <ModaleDureePeriode pointage={{ employee: dureeOuverte.employee, dureePeriode: dureeOuverte.dureePeriode }} periode={dureeOuverte.periode} vue={dureeOuverte.vue} surFermer={() => setDureeOuverte(null)} />}
-      {selected && <FicheEmployeModal employee={selected} mode="edit" entreprises={enterprise ? [enterprise] : []} defaultEnterpriseId={enterpriseId} onClose={() => setSelected(null)} onSaved={() => setRevision(n => n + 1)} />}
+      {selected && <FicheEmployeModal employee={selected} champInitial={selectedAmo ? 'amo' : null} mode="edit" entreprises={enterprise ? [enterprise] : []} defaultEnterpriseId={enterpriseId} onClose={() => { setSelected(null); setRevision(n => n + 1) }} onSaved={() => setRevision(n => n + 1)} />}
     </div>
   )
 }

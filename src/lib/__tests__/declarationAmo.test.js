@@ -86,11 +86,11 @@ describe('2. Un salarié sans couverture est un manquement, pas une ligne', () =
     expect(d.totaux.exposition_amendes).toBe(600000)
   })
 
-  it('l’avertissement nomme l’article 25 — on ne l’invente pas', () => {
+  it('invite à vérifier plutôt que de conclure à une amende', () => {
     const d = construireDeclaration(salaries, amo, {})
     const a = avertissementsDeclaration(d).find(x => x.gravite === 'manquement')
-    expect(a.texte).toMatch(/article 25/)
-    expect(a.texte).toMatch(/600.?000/)
+    expect(a.texte).toMatch(/sans couverture AMO enregistrée/)
+    expect(a.texte).not.toMatch(/600.?000/)
   })
 
   it('aucune couverture du tout : rien à transmettre, et c’est DIT', () => {
@@ -127,7 +127,7 @@ describe('3. Une ligne sans police est signalée (art. 23)', () => {
 })
 
 describe('4. Les totaux — arrondis au franc, jamais de centimes', () => {
-  it('16 000 F/an donnent 1 067 F et 267 F par mois, 12 804 F et 3 204 F par an', () => {
+  it('16 000 F/an donnent des parts annuelles distinctes des arrondis mensuels', () => {
     const d = construireDeclaration(
       [salaries[0]],
       { e1: { prime_annuelle: '16000.00', part_employeur_pct: '80.00', police_reference: 'P' } },
@@ -135,8 +135,8 @@ describe('4. Les totaux — arrondis au franc, jamais de centimes', () => {
     )
     expect(d.totaux.part_employeur_mensuelle).toBe(1067)
     expect(d.totaux.part_salariale_mensuelle).toBe(267)
-    expect(d.totaux.part_employeur_annuelle).toBe(12804) // 1 067 × 12
-    expect(d.totaux.part_salariale_annuelle).toBe(3204)  // 267 × 12
+    expect(d.totaux.part_employeur_annuelle).toBe(12800) // 80 % de la prime annuelle
+    expect(d.totaux.part_salariale_annuelle).toBe(3200)  // solde de la prime annuelle
   })
 
   it('les montants sont des entiers', () => {

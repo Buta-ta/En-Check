@@ -24,7 +24,7 @@
  *   Sans couverture → manquement, 200 000 F par salarié (art. 25).
  */
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { FileText, Printer, AlertTriangle, ShieldCheck, RefreshCw, Info } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import {
@@ -38,11 +38,13 @@ const N = (t) => String(t ?? '').replace(/[\u00a0\u202f\u2009]/g, ' ')
 const euro = (n) => `${Math.round(Number(n) || 0).toLocaleString('fr-FR')} F`
 
 export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, devise = 'FCFA' }) {
+  const documentRef = useRef(null)
   const { darkMode } = useTheme()
   const P = palettePaie(darkMode)
 
   const [salaries, setSalaries] = useState([])
   const [amo, setAmo] = useState({})
+  const [couverturesInconnues, setCouverturesInconnues] = useState([])
   const [debut, setDebut] = useState('')
   const [fin, setFin] = useState('')
   const [chargement, setChargement] = useState(true)
@@ -61,17 +63,21 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
         .order('last_name')
       if (e1) throw new Error(`Salariés illisibles : ${e1.message}`)
 
-      const { data: lignes, error: e2 } = await supabase
-        .from('employee_amo')
-        .select('employee_id, prime_annuelle, part_employeur_pct, nb_ayants_droit, organisme, police_reference, date_effet')
-      if (e2) throw new Error(`Couvertures illisibles : ${e2.message}`)
-
-      const ids = new Set((employes || []).map(e => e.id))
+      // L'état présente les couvertures applicables aujourd'hui, pas les
+      // dernières saisies lorsqu'une version future a déjà été enregistrée.
+      const aujourdhui = new Date().toISOString().slice(0, 10)
+      const lectures = await Promise.all((employes || []).map(async e => {
+        const { data, error } = await supabase.rpc('encheck_amo_pour_mois', { p_employee_id: e.id, p_mois: aujourdhui })
+        if (error) throw new Error(`Couvertures illisibles : ${error.message}`)
+        if (!data || !['connue', 'inconnue'].includes(data.etat)) throw new Error('Réponse de couverture AMO invalide.')
+        return [e.id, data]
+      }))
       const parSalarie = {}
-      for (const l of lignes || []) {
-        if (ids.has(l.employee_id)) parSalarie[l.employee_id] = l
+      for (const [id, resultat] of lectures) {
+        if (resultat.etat === 'connue' && resultat.version) parSalarie[id] = resultat.version
       }
 
+      setCouverturesInconnues(lectures.filter(([, resultat]) => resultat.etat === 'inconnue').map(([id]) => id))
       setSalaries(employes || [])
       setAmo(parSalarie)
     } catch (e) {
@@ -88,6 +94,24 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
     [salaries, amo, entrepriseNom, debut, fin],
   )
   const alertes = useMemo(() => avertissementsDeclaration(etat), [etat])
+
+  function imprimer() {
+    if (!documentRef.current) return
+    // Un dialog dans la top layer peut produire un PDF vide. On imprime une
+    // copie isolée, sans démonter l’aperçu ni exposer la page sous la modale.
+    document.querySelectorAll('.amo-print-root').forEach(n => n.remove())
+    const copie = documentRef.current.cloneNode(true)
+    copie.classList.add('amo-print-root')
+    document.body.appendChild(copie)
+    document.body.classList.add('amo-impression-active')
+    const nettoyer = () => {
+      copie.remove()
+      document.body.classList.remove('amo-impression-active')
+      window.removeEventListener('afterprint', nettoyer)
+    }
+    window.addEventListener('afterprint', nettoyer, { once: true })
+    try { window.print() } catch (error) { nettoyer(); throw error }
+  }
 
   const styles = {
     carte: {
@@ -131,7 +155,7 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
   }
 
   return (
-    <div>
+    <div ref={documentRef} className="amo-declaration-imprimable">
       {/* ── EN-TÊTE ─────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
         <FileText size={16} color={P.bleu} />
@@ -139,12 +163,15 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
           État de déclaration AMO — CNSS
         </h3>
       </div>
+      <p className="amo-declaration-identite"><strong>Entreprise :</strong> {entrepriseNom || 'Non renseignée'}</p>
       <p style={{ margin: '4px 0 14px', fontSize: 12, color: P.texte2, lineHeight: 1.55 }}>
         Décret 2025-672, article 23 : les <strong>polices</strong> doivent être transmises à la
         CNSS dans les douze mois suivant la publication, soit le 29 octobre 2026.
         Cet état est daté et destiné à être <strong>signé puis envoyé</strong> :
-        aucun dépôt électronique n'est ouvert, et cet écran ne déclare rien à votre place.
+        aucun dépôt n'est effectué par cet écran. Les données affichées sont les couvertures actuelles, pas un historique certifié pour la période choisie.
       </p>
+
+      {couverturesInconnues.length > 0 && <p role="alert">Pour {couverturesInconnues.length} salarié(s), la couverture applicable aujourd’hui n’est pas établie : une donnée manquante ou future ne prouve pas l’absence de couverture. Vérifiez leurs fiches avant transmission.</p>}
 
       {/* ── PÉRIODE ─────────────────────────────────────────────────── */}
       <div style={{ ...styles.carte, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
@@ -158,7 +185,7 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end' }}>
           <button
-            onClick={() => window.print()}
+            onClick={imprimer}
             disabled={!etat.exportable}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 7,
@@ -172,6 +199,8 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
         </div>
       </div>
 
+      <p className="amo-declaration-periode-impression">Période indiquée : {debut || 'non renseignée'} au {fin || 'non renseignée'}.</p>
+      <p style={{ fontSize: 12, color: P.texte2 }}>Les parts annuelles sont calculées sur la prime annuelle. Les montants mensuels de paie sont arrondis séparément et peuvent différer sur douze mois.</p>
       {/* ── AVERTISSEMENTS ──────────────────────────────────────────── */}
       {alertes.length > 0 && (
         <div style={styles.carte}>
@@ -196,7 +225,7 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'baseline' }}>
           <span style={{ fontSize: 13, color: P.texte }}>
             <strong style={{ fontSize: 18 }}>{etat.totaux.declarables}</strong>
-            <span style={{ color: P.texte2 }}> / {etat.totaux.effectif} déclarés</span>
+            <span style={{ color: P.texte2 }}> / {etat.totaux.effectif} couvertures chiffrées</span>
           </span>
           <span style={{ fontSize: 13, color: P.texte2 }}>
             Prime annuelle : <strong style={{ color: P.texte }}>{euro(etat.totaux.prime_annuelle)}</strong>
@@ -220,7 +249,7 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
       {/* ── LES LIGNES CHIFFRÉES ────────────────────────────────────── */}
       {etat.lignes.length === 0 ? (
         <p style={{ fontSize: 12, color: P.texte2 }}>
-          Aucune couverture chiffrée pour cette période : il n'y a rien à transmettre.
+          Aucune couverture chiffrée visible : vérifiez les données avant toute transmission.
         </p>
       ) : (
         <div style={{ ...styles.carte, overflowX: 'auto' }}>
@@ -270,7 +299,7 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
           </p>
           <p style={{ margin: '5px 0 0', fontSize: 11, color: P.texte2, lineHeight: 1.5 }}>
             La couverture existe — ils ne sont donc <strong>pas</strong> des manquements. Le prix
-            de leur police manque : à compléter dans l'onglet « Couverture AMO » avant transmission.
+            de leur police manque : à compléter dans la fiche employeur ou salarié avant transmission.
           </p>
           <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12, color: P.texte }}>
             {etat.primeNonRenseignee.map(s => (
@@ -285,11 +314,10 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
       {etat.sansCouverture.length > 0 && (
         <div style={{ ...styles.carte, borderColor: P.rouge3 }}>
           <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: P.rouge }}>
-            Sans aucune couverture — manquement ({etat.sansCouverture.length})
+            Sans couverture enregistrée — à vérifier ({etat.sansCouverture.length})
           </p>
           <p style={{ margin: '5px 0 0', fontSize: 11, color: P.texte2, lineHeight: 1.5 }}>
-            Obligation non honorée (art. 5). Exposition : <strong>{euro(etat.totaux.exposition_amendes)}</strong>{' '}
-            au titre de l'article 25 (200 000 F par salarié).
+            L’absence de donnée enregistrée ne prouve pas l’absence de couverture. Vérifiez chaque situation.
           </p>
           <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12, color: P.texte }}>
             {etat.sansCouverture.map(s => (
@@ -299,6 +327,7 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
         </div>
       )}
 
+      <div className="amo-declaration-signature"><p>Fait à : .................................................... Le : ....................................................</p><p>Nom et signature du représentant légal / cachet :</p><div aria-hidden="true" /></div>
       <p style={{ fontSize: 11, color: P.texte2, lineHeight: 1.5, marginTop: 12 }}>
         <ShieldCheck size={12} style={{ verticalAlign: 'middle', marginRight: 5 }} />
         Document établi le {new Date().toLocaleDateString('fr-FR')} — devise {devise}.

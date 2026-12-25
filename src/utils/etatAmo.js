@@ -97,6 +97,16 @@ export function decrireEtatAmo(couverture, { chargement = false, erreur = null, 
     }
   }
 
+  if (couverture.couvertureNonEtablie) {
+    return {
+      nature: NATURES.INCONNU,
+      ton: 'attention',
+      titre: couverture.libelle,
+      explication: couverture.explication || 'Vérifiez votre couverture auprès de votre employeur.',
+      montrerTableau: false,
+    }
+  }
+
   // ── 5. L'obligation n'est pas honorée.
   if (couverture.obligationNonHonoree) {
     return {

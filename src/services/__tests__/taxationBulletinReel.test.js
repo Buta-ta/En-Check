@@ -26,7 +26,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../../lib/supabase', () => ({
-  supabase: { from: vi.fn() },
+  supabase: { from: vi.fn(), rpc: vi.fn() },
   supabaseEmployee: { from: vi.fn() },
   default: { from: vi.fn() },
 }))
@@ -36,6 +36,7 @@ import { supabase } from '../../lib/supabase'
 
 /** Construit un faux client Supabase qui répond à getEnterprisePayrollConfig. */
 function configurerSupabase({ tauxRisques = null, contributions = null, amo = null } = {}) {
+  supabase.rpc.mockImplementation(async (name, { p_mois }) => name !== 'encheck_amo_pour_mois' ? { data: null, error: { message: 'non disponible dans ce test' } } : ({ data: amo && (!amo.date_effet || amo.date_effet.slice(0, 7) <= p_mois.slice(0, 7)) ? { etat: 'connue', version: amo } : { etat: 'inconnue', raison: amo?.date_effet ? `Historique inconnu avant ${amo.date_effet}` : 'aucune couverture AMO enregistrée : historique inconnu' }, error: null }))
   const contribs = contributions ?? [
     {
       contribution_code: 'CNSS',
@@ -266,7 +267,7 @@ describe('calculateDetailedPayslip — le vrai bulletin voit le trou du taux de 
     expect(b.contributions.employer.some(c => c.is_amo)).toBe(false)
     // Et le bulletin DIT pourquoi — pas un zéro muet.
     expect(b.amo_raison).toMatch(/2027-01/)
-    expect(b.amo_date_effet.appliquee).toBe(false)
+    expect(b.amo_historique_inconnu).toBe(true)
   })
 
   it('9. la même police est bien retenue sur la paie de janvier 2027', async () => {

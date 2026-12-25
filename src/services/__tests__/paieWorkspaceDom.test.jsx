@@ -166,11 +166,10 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   //  08/12 : « propose des textes utiles et dynamiques ». Le compte a laissé la
   //  place à l'ÉTAPE — où l'on est, ce qui suit, et la jauge de la section.
   const etape = host.querySelector('.pw-rubrique-etape')
-  expect(etape.textContent).toContain('Étape 1 sur 8')
+  expect(etape.textContent).toContain('Étape 1 sur 6')
   expect(etape.textContent).toContain('puis Profils salariés')
-  //  La jauge suit le nombre de rubriques : 1 sur 8 vaut 13 % (1 sur 7
-  //  valait 14 %). C'est la conséquence du 8ᵉ onglet, pas un arrondi libre.
-  expect(etape.querySelector('.pw-rubrique-jauge i').style.width).toBe('13%')
+  // Les deux rubriques AMO vivent désormais dans les fiches et la déclaration.
+  expect(etape.querySelector('.pw-rubrique-jauge i').style.width).toBe('17%')
 
   //  Un état ne s'écrit jamais dans la couleur seule (D-009) : le tampon
   //  du pied dit quels MODULES sont ouverts, en toutes lettres — « Le bloc ne
@@ -373,16 +372,14 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   const menu = host.querySelector('.pw-rubrique-menu')
   expect(menu).toBeTruthy()
   const items = menu.querySelectorAll('.pw-rubrique-menu-item')
-  //  HUIT rubriques : les sept d'origine plus « Registre du personnel »
-  //  (08/12/2026). Ce compte est un CONTRAT — il vérifie que le menu rend
-  //  TOUTES les rubriques de PAIE_SECTIONS, pas « au moins une ».
-  expect(items.length).toBe(8)
+  // Les six rubriques de paie restent accessibles ; l’AMO est dans les fiches.
+  expect(items.length).toBe(6)
   //  Le 08/12, les sept options existaient déjà et le menu restait invisible :
   //  c'est la feuille qui le rognait. Le test de DOM ne peut pas le voir, mais
   //  il tient celui-ci : le panneau est BIEN un enfant du pied, pas du volet.
   expect(menu.closest('.pw-planche')).toBeTruthy()
   expect(menu.closest('.pw-fixe')).toBeTruthy()
-  expect([...items].map(i => i.textContent.trim())).toEqual(['Préparation', 'Profils salariés', 'Couverture AMO', 'Déclaration AMO', 'Registre du personnel', 'Primes & retenues', 'Import variables', 'Fiches calculées'])
+  expect([...items].map(i => i.textContent.trim())).toEqual(['Préparation', 'Profils salariés', 'Registre du personnel', 'Primes & retenues', 'Import variables', 'Fiches calculées'])
   // Sélectionner une autre rubrique
   const profilesItem = [...items].find(i => i.textContent.includes('Profils salariés'))
   await act(async () => { profilesItem.click() })
@@ -416,8 +413,8 @@ it('ouvrir une rubrique la SÉLECTIONNE vraiment (le clic qui ne menait nulle pa
   await act(async () => { item.click() })
   expect(host.querySelector('button[aria-label^="Rubrique"]').textContent).toContain('Profils salariés')
   expect(host.querySelector('.pw-rubrique-menu')).toBeNull()
-  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('Étape 2 sur 8')
-  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('puis Couverture AMO')
+  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('Étape 2 sur 6')
+  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('puis Registre du personnel')
 
   //  Échap referme, et le focus revient au bouton : un menu qui ne s'échappe
   //  pas au clavier est un piège.

@@ -2328,6 +2328,8 @@ class PayrollService {
         taux_risques_renseigne: taxCalculation.taux_risques_renseigne !== false,
         amo: taxCalculation.amo || null,
         amo_raison: taxCalculation.amo_raison || null,
+        amo_historique_inconnu: taxCalculation.amo_historique_inconnu === true,
+        amo_version_id: taxCalculation.amo_version_id ?? null,
 
         taxation: {
           contributions: taxCalculation.contributions,
