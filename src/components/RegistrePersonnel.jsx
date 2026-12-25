@@ -29,15 +29,16 @@ import { construireRegistre, avertissementsRegistre, ABSENT } from '../lib/regis
 import { telechargerRegistrePdf } from '../lib/registrePersonnelPdf'
 import { useTheme } from '../contexts/ThemeContext'
 import { palettePaie } from '../styles/paieTheme'
+import './RegistrePersonnel.css'
 
 const N = (t) => String(t ?? '').replace(/[\u00a0\u202f\u2009]/g, ' ')
 
-export default function RegistrePersonnel({ entrepriseId, entrepriseNom = null }) {
+export default function RegistrePersonnel({ entrepriseId, entrepriseNom = null, onCorriger = null, inclureInactifsInitial = false, onInclureInactifsChange = null }) {
   const { darkMode } = useTheme()
   const P = palettePaie(darkMode)
 
   const [salaries, setSalaries] = useState([])
-  const [inclureInactifs, setInclureInactifs] = useState(false)
+  const [inclureInactifs, setInclureInactifs] = useState(inclureInactifsInitial)
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState(null)
   const [edition, setEdition] = useState(false)
@@ -110,8 +111,14 @@ export default function RegistrePersonnel({ entrepriseId, entrepriseNom = null }
     )
   }
 
+  const cellule = (ligne, valeur, champ, libelle) => {
+    const salarie = salaries.find(s => s.id === ligne._id)
+    if (valeur !== ABSENT || !onCorriger || !salarie) return valeur
+    return <button type="button" className="registre-lien" onClick={() => onCorriger(salarie, champ)} aria-label={`${libelle} non renseigné pour ${ligne.nom} — ouvrir la fiche${champ === 'matricule' ? ' (matricule en lecture seule)' : ''}`}>{valeur} ↗</button>
+  }
+
   return (
-    <div>
+    <div className="registre-personnel">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
         <BookOpen size={16} color={P.bleu} />
         <h3 style={{ margin: 0, fontSize: 15, color: P.texte, fontWeight: 700 }}>
@@ -125,7 +132,7 @@ export default function RegistrePersonnel({ entrepriseId, entrepriseNom = null }
 
       {/* ── CE QUI MANQUE, AVANT LE DOCUMENT ─────────────────────────── */}
       {alertes.length > 0 && (
-        <div style={{ ...S.carte, borderColor: P.ambre3, background: P.ambre11 }}>
+        <div className="registre-carte registre-alertes" style={{ ...S.carte, borderColor: P.ambre3, background: P.ambre11 }}>
           {alertes.map((a, i) => (
             <p
               key={i}
@@ -143,13 +150,14 @@ export default function RegistrePersonnel({ entrepriseId, entrepriseNom = null }
               {' '}<strong>« État civil et CNPS »</strong> pour le numéro social,
               {' '}et la rubrique <strong>Contrat</strong> pour le type.
               Ces manques figurent aussi sur le PDF — un registre circule sans son écran.
+              {onCorriger && ' Dans le tableau, ouvrez chaque donnée non renseignée pour accéder à la fiche.'}
             </p>
           ) : null}
         </div>
       )}
 
       {/* ── LA BARRE ─────────────────────────────────────────────────── */}
-      <div style={{ ...S.carte, display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
+      <div className="registre-carte registre-barre" style={{ ...S.carte, display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
         <span style={{ fontSize: 13, color: P.texte }}>
           <strong style={{ fontSize: 18 }}>{registre.totaux.effectif}</strong>
           <span style={{ color: P.texte2 }}> salarié(s) au registre</span>
@@ -158,12 +166,13 @@ export default function RegistrePersonnel({ entrepriseId, entrepriseNom = null }
           <input
             type="checkbox"
             checked={inclureInactifs}
-            onChange={e => setInclureInactifs(e.target.checked)}
+            onChange={e => { setInclureInactifs(e.target.checked); onInclureInactifsChange?.(e.target.checked) }}
           />
           Inclure les salariés partis
         </label>
         <button
           onClick={imprimer}
+          className="registre-telecharger"
           disabled={edition || !registre.imprimable}
           style={{
             marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 7,
@@ -184,8 +193,8 @@ export default function RegistrePersonnel({ entrepriseId, entrepriseNom = null }
           Aucun salarié à recenser : il n'y a pas de registre à imprimer.
         </p>
       ) : (
-        <div style={{ ...S.carte, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <div className="registre-carte registre-table-wrap" style={{ ...S.carte, overflowX: 'auto' }}>
+          <table className="registre-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <caption style={{ captionSide: 'top', textAlign: 'left', fontSize: 12, color: P.texte2, paddingBottom: 8 }}>
               Aperçu du document — les mêmes lignes, dans le même ordre.
             </caption>
@@ -205,13 +214,13 @@ export default function RegistrePersonnel({ entrepriseId, entrepriseNom = null }
               {registre.lignes.map(l => (
                 <tr key={l.numero}>
                   <td style={S.td}>{l.numero}</td>
-                  <td style={S.td}>{l.nom}</td>
-                  <td style={{ ...S.td, color: l.matricule === ABSENT ? P.ambre : P.texte }}>{l.matricule}</td>
-                  <td style={{ ...S.td, color: l.emploi === ABSENT ? P.ambre : P.texte }}>{l.emploi}</td>
-                  <td style={{ ...S.td, color: l.contrat === ABSENT ? P.ambre : P.texte, fontWeight: l.contrat === ABSENT ? 700 : 400 }}>{l.contrat}</td>
-                  <td style={{ ...S.td, color: l.embauche === ABSENT ? P.ambre : P.texte }}>{l.embauche}</td>
+                  <td style={S.td}>{cellule(l, l.nom, 'first_name', 'Identité')}</td>
+                  <td style={{ ...S.td, color: l.matricule === ABSENT ? P.ambre : P.texte }}>{cellule(l, l.matricule, 'matricule', 'Matricule')}</td>
+                  <td style={{ ...S.td, color: l.emploi === ABSENT ? P.ambre : P.texte }}>{cellule(l, l.emploi, 'position', 'Emploi')}</td>
+                  <td style={{ ...S.td, color: l.contrat === ABSENT ? P.ambre : P.texte, fontWeight: l.contrat === ABSENT ? 700 : 400 }}>{cellule(l, l.contrat, 'contract_type', 'Contrat')}</td>
+                  <td style={{ ...S.td, color: l.embauche === ABSENT ? P.ambre : P.texte }}>{cellule(l, l.embauche, 'hire_date', 'Date d’embauche')}</td>
                   <td style={S.td}>{l.fin_contrat}</td>
-                  <td style={{ ...S.td, color: l.cnps === ABSENT ? P.ambre : P.texte, fontWeight: l.cnps === ABSENT ? 700 : 400 }}>{l.cnps}</td>
+                  <td style={{ ...S.td, color: l.cnps === ABSENT ? P.ambre : P.texte, fontWeight: l.cnps === ABSENT ? 700 : 400 }}>{cellule(l, l.cnps, 'cnps_number', 'Numéro social')}</td>
                 </tr>
               ))}
             </tbody>

@@ -4150,3 +4150,5 @@
 @container (max-width: 480px) {
   .empv3-kpis .empv3-cartes--quatre { grid-template-columns: minmax(0, 1fr); max-width: 360px; }
 }
+
+.empv3-entete-principale { gap: 8px; flex-wrap: wrap; }

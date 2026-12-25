@@ -148,6 +148,17 @@ describe('2. Une prime non saisie reste non saisie', () => {
   })
 })
 
+describe('présentation de la saisie collective', () => {
+  it('identifie les étapes et les cellules pour la lecture sur écran étroit', async () => {
+    await monter()
+    expect(texte()).toContain('Informations communes')
+    expect(texte()).toContain('Salariés concernés')
+    expect(host.querySelector('td[data-label="Salarié"]')).not.toBeNull()
+    expect(champ('masse-date').getAttribute('aria-describedby')).toBe('amo-collectif-date-aide')
+    expect(texte()).toContain('Ex. : 15/01/2025')
+  })
+})
+
 describe('3. Une couverture déjà chiffrée est protégée', () => {
   it('elle n’est pas cochée, et son champ est désactivé', async () => {
     await monter()

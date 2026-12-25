@@ -24,7 +24,9 @@ describe('fiche employeur : conflit CNSS', () => {
   it('ouvre la gestion collective AMO pour l’entreprise béninoise', async () => {
     await mount(); await click('AMO salariés')
     expect(node.textContent).toContain('Gestion collective : ent-1')
-    expect(node.textContent).toContain('historique des couvertures')
+    expect(node.textContent).toContain('versions datées')
+    expect(node.textContent).toContain('première observation peuvent être inconnues')
+    expect(node.textContent).not.toContain('n’est pas encore conservé')
     expect(btn('Enregistrer l’employeur')).toBeUndefined()
   })
 

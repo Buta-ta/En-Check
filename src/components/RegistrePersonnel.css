@@ -1,0 +1,22 @@
+.registre-overlay { position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center; padding: 20px; background: rgba(18, 12, 8, .7); }
+.registre-modale { display: flex; flex-direction: column; width: min(1100px, 100%); max-height: min(90dvh, 900px); min-width: 0; border: 2px solid var(--charte-encre); border-radius: 12px; background: var(--charte-sable); color: var(--charte-encre); box-shadow: 6px 6px 0 var(--charte-encre); overflow: hidden; }
+.registre-entete { display: flex; align-items: center; gap: 13px; padding: 18px 20px; border-bottom: 2px solid var(--charte-encre); background: var(--charte-surface); }
+.registre-entete-icone { display: grid; place-items: center; flex: 0 0 43px; height: 43px; border: 2px solid var(--charte-encre); border-radius: 8px; background: var(--charte-surface2); box-shadow: 2px 2px 0 var(--charte-encre); }
+.registre-entete h2 { margin: 3px 0; font-size: clamp(18px, 3vw, 23px); }
+.registre-entete p { margin: 0; font-size: 12px; color: var(--charte-douce); }
+.registre-sur-titre { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--charte-texte); }
+.registre-fermer { margin-left: auto; flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid var(--charte-encre); border-radius: 6px; background: var(--charte-surface); color: var(--charte-encre); cursor: pointer; }
+.registre-corps { padding: 20px; overflow: auto; min-height: 0; }
+.registre-personnel { min-width: 0; }
+.registre-personnel .registre-carte { border: 2px solid var(--charte-encre) !important; border-radius: 8px !important; background: var(--charte-surface) !important; box-shadow: 3px 3px 0 var(--charte-encre); margin: 0 4px 16px 0 !important; }
+.registre-personnel .registre-alertes { background: var(--charte-surface2) !important; }
+.registre-personnel .registre-alertes p { color: var(--charte-encre) !important; }
+.registre-personnel .registre-telecharger, .registre-lien { border: 2px solid var(--charte-encre) !important; border-radius: 6px !important; padding: 8px 11px !important; background: var(--charte-surface) !important; color: var(--charte-encre) !important; box-shadow: 2px 2px 0 var(--charte-encre); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.registre-personnel .registre-telecharger:disabled { background: var(--charte-surface2) !important; box-shadow: none; cursor: not-allowed; }
+.registre-lien { white-space: normal; text-align: left; }
+.registre-personnel button:hover:not(:disabled), .registre-fermer:hover { background: var(--charte-surface2) !important; }
+.registre-personnel button:focus-visible, .registre-fermer:focus-visible { outline: 3px solid var(--charte-texte); outline-offset: 3px; }
+.registre-table th { background: var(--charte-surface2); color: var(--charte-encre) !important; }
+.registre-table td { vertical-align: middle; }
+.registre-bouton-ouverture { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 600px) { .registre-overlay { padding: 10px; } .registre-modale { max-height: 94dvh; } .registre-entete, .registre-corps { padding: 14px; } .registre-barre { align-items: flex-start !important; } .registre-personnel .registre-telecharger { margin-left: 0 !important; } }

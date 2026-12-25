@@ -34,6 +34,7 @@ import EmployesLoadingScreen from '../components/EmployesLoadingScreen'
 import { grouperAbsences } from '../utils/barresSemaine'
 import CurrencyService from '../services/currencyService'
 import FicheEmployeModal from '../components/FicheEmployeModal'
+import ModaleRegistrePersonnel from '../components/ModaleRegistrePersonnel'
 import CarteEmploye from '../components/equipes/CarteEmploye'
 import PancarteEnseigne from '../components/parcours/PancarteEnseigne'
 import CheminEmpreintes from '../components/parcours/CheminEmpreintes'
@@ -414,6 +415,7 @@ export default function Employes() {
 
 
   const [showModal, setShowModal] = useState(false)
+  const [registreOuvert, setRegistreOuvert] = useState(false)
   //  Même état que `showModal`, mais il dit COMMENT la fiche s'est ouverte.
   const [liaisonALOuverture, setLiaisonALOuverture] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -1573,6 +1575,11 @@ export default function Employes() {
                       <Plus size={13} aria-hidden="true" /> Nouvelle tâche
                     </button>
                   )}
+                  {vueActive === null && entrepriseActive?.id && (
+                    <button type="button" className="ch-btn-contour registre-bouton-ouverture" onClick={() => setRegistreOuvert(true)}>
+                      <ClipboardList size={14} aria-hidden="true" /> Registre
+                    </button>
+                  )}
                   {vueActive === null && (
                     <button type="button" className="ch-btn-pleine" onClick={handleAdd}>
                       {/*  ⚠️ « Ajouter une personne » et non « Nouvel employé » :
@@ -2357,6 +2364,7 @@ export default function Employes() {
         )}
 
         {/* ─── ADD/EDIT EMPLOYEE (ENRICHI) ─── */}
+        {registreOuvert && entrepriseActive?.id && <ModaleRegistrePersonnel entreprise={entrepriseActive} entreprises={entreprises} employes={employes} isSuperAdmin={admin?.role === 'super_admin'} vocabulaire={vocabulaire} onClose={() => setRegistreOuvert(false)} onSaved={() => loadData(admin)} />}
         {showModal && (
           <FicheEmployeModal
             employee={editingEmployee}
