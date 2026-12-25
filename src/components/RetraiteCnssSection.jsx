@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, Check, Info, Loader2, ShieldCheck, X } from 'lucide-react'
 import toast from 'react-hot-toast'
+import BeninSvg from './BeninSvg'
 import { supabase } from '../lib/supabase'
 import { listerDocumentsRh } from '../services/employeeHrDocuments'
 import { dateAgeRetraite, dateAvantMois, prochainRappelRetraite } from '../services/retraiteCnss'
@@ -274,7 +275,7 @@ export default function RetraiteCnssSection({ employee, enterpriseId, countryCod
 
   return <section className="rtr-section" aria-labelledby="rtr-titre">
     <header className="rtr-entete">
-      <div><span className="rtr-surtitre"><span className="rtr-drapeau" aria-label="Bénin">🇧🇯</span> DOSSIER INDIVIDUEL · {employee?.enterprises?.country_name || 'BÉNIN'}</span><h3 id="rtr-titre">Retraite & CNSS</h3><p>Suivi préparatoire, distinct des cotisations de paie. Aucun droit n’est déclaré acquis par En-Check.</p></div>
+      <div><span className="rtr-surtitre">DOSSIER INDIVIDUEL · {employee?.enterprises?.country_name || 'BÉNIN'}</span><h3 id="rtr-titre" className="rtr-titre"><span className="rtr-drapeau" role="img" aria-label="Drapeau du Bénin"><BeninSvg hauteur={16} /></span>Retraite & CNSS</h3><p>Suivi préparatoire, distinct des cotisations de paie. Aucun droit n’est déclaré acquis par En-Check.</p></div>
     </header>
 
     {status === 'loading' ? <p className="rtr-etat"><Loader2 className="rtr-tourne" size={16} /> Chargement du dossier retraite…</p> : null}

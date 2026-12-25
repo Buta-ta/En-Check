@@ -1410,7 +1410,7 @@ export default function FicheEmployeModal({
                         className={`fiche-v2-tab-btn${activeTab === 'retraite_cnss' ? ' is-active' : ''}`}
                         onClick={() => setActiveTab('retraite_cnss')}
                       >
-                        <><span aria-label="Bénin" title="Bénin">🇧🇯</span><Calendar size={14} aria-hidden="true" /> 6. Retraite & CNSS</>
+                        <><BeninSvg hauteur={14} className="fiche-v2-tab-benin" /><Calendar size={14} aria-hidden="true" /> 6. Retraite & CNSS</>
                       </button>}
                     </>
                   )}
