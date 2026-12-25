@@ -36,11 +36,19 @@ const svg = lire('src/components/KorhogoSvg.jsx')
 
 // ── Le faux Supabase ───────────────────────────────────────
 const journal = []
-const mock = vi.hoisted(() => ({ from: vi.fn(), erreurCompteurs: null, erreurListe: null, listeVideAvecCompteurs: false }))
+const mock = vi.hoisted(() => ({
+  from: vi.fn(),
+  getUser: vi.fn(),
+  erreurCompteurs: null,
+  erreurCompteursDirects: {},
+  erreurListe: null,
+  listeVideAvecCompteurs: false,
+}))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: mock.from,
+    auth: { getUser: mock.getUser },
     storage: {
       from: () => ({
         upload: async () => ({ error: null }),
@@ -94,17 +102,23 @@ function brancher(liste = [ENTREPRISE]) {
   mock.from.mockImplementation((table) => {
     const q = {
       colonnes: '',
-      select: (colonnes = '*') => { q.colonnes = colonnes; return q },
-      eq: () => q,
+      options: null,
+      filtres: {},
+      select: (colonnes = '*', options = null) => {
+        q.colonnes = colonnes
+        q.options = options
+        return q
+      },
+      eq: (colonne, valeur) => {
+        q.filtres[colonne] = valeur
+        return q
+      },
       order: async () => {
         if (table === 'countries_payroll_config') return { data: PAYS, error: null }
         if (mock.erreurListe) return { data: null, error: mock.erreurListe }
-        if (mock.listeVideAvecCompteurs && String(q.colonnes).includes('employees(count)')) {
-          return { data: [], error: null }
-        }
-        if (mock.erreurCompteurs && String(q.colonnes).includes('employees(count)')) {
-          return { data: null, error: mock.erreurCompteurs }
-        }
+        const requeteCompteurs = String(q.colonnes).includes('employees!employees_enterprise_id_fkey(count)')
+        if (mock.listeVideAvecCompteurs && requeteCompteurs) return { data: [], error: null }
+        if (mock.erreurCompteurs && requeteCompteurs) return { data: null, error: mock.erreurCompteurs }
         return { data: liste, error: null }
       },
       insert: (payload) => {
@@ -117,6 +131,18 @@ function brancher(liste = [ENTREPRISE]) {
       },
       single: async () => ({ data: { id: 'e9' }, error: null }),
     }
+    if (table === 'employees' || table === 'attendances') {
+      q.then = (resolve, reject) => {
+        const error = mock.erreurCompteursDirects[table]
+        if (error) {
+          return Promise.resolve({ data: null, count: null, error }).then(resolve, reject)
+        }
+        const entreprise = liste.find((candidate) => candidate.id === q.filtres.enterprise_id)
+        const relation = table === 'employees' ? 'employees' : 'attendances'
+        const count = entreprise?.[relation]?.[0]?.count ?? 0
+        return Promise.resolve({ data: null, count, error: null }).then(resolve, reject)
+      }
+    }
     return q
   })
 }
@@ -127,9 +153,13 @@ let root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   journal.length = 0
+  mock.from.mockClear()
+  mock.getUser.mockClear()
   mock.erreurCompteurs = null
+  mock.erreurCompteursDirects = {}
   mock.erreurListe = null
   mock.listeVideAvecCompteurs = false
+  mock.getUser.mockResolvedValue({ data: { user: { id: 'auth-admin-a1' } }, error: null })
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', first_name: 'Buta' }))
   brancher()
   host = document.createElement('div')
@@ -258,12 +288,29 @@ describe('2. le registre', () => {
     expect(host.querySelector('.en-modules-pastille').textContent).toBe('2 modules allumés')
   })
 
-  it('garde les entreprises visibles si les embeds de compteurs échouent', async () => {
+  it('récupère les compteurs par enterprise_id si les embeds PostgREST échouent', async () => {
     mock.erreurCompteurs = { message: 'relation employees introuvable dans le cache PostgREST' }
     await monter()
     expect(host.querySelector('.en-carte')).not.toBeNull()
     expect(host.querySelector('.en-nom').textContent).toBe('Pharmacie Blanche Gomes')
     expect(host.querySelector('.en-vide')).toBeNull()
+    expect(host.textContent).not.toContain('les compteurs d’employés et de pointages ne répondent pas')
+    expect([...host.querySelectorAll('.en-chiffre b')].map((b) => b.textContent)).toEqual(['12', '340'])
+
+    await cliquer(host.querySelector('.en-action[data-ton="danger"]'))
+    const dialogue = host.querySelector('[role="alertdialog"]')
+    expect(dialogue.textContent).toContain('12 employés encore rattachés')
+    expect([...dialogue.querySelectorAll('button')].find((b) => b.textContent.includes('Retirer du registre')).disabled).toBe(true)
+  })
+
+  it('ne présente pas des zéros si les requêtes de comptage direct échouent', async () => {
+    mock.erreurCompteurs = { message: 'relation employees introuvable dans le cache PostgREST' }
+    mock.erreurCompteursDirects = {
+      employees: { message: 'permission denied' },
+      attendances: { message: 'permission denied' },
+    }
+    await monter()
+    expect(host.querySelector('.en-carte')).not.toBeNull()
     expect(host.textContent).toContain('les compteurs d’employés et de pointages ne répondent pas')
     expect([...host.querySelectorAll('.en-chiffre b')].map((b) => b.textContent)).toEqual(['—', '—'])
 
@@ -273,12 +320,24 @@ describe('2. le registre', () => {
     expect([...dialogue.querySelectorAll('button')].find((b) => b.textContent.includes('Retirer du registre')).disabled).toBe(true)
   })
 
+  it('n’interroge pas les compteurs si la session administrateur est absente', async () => {
+    mock.erreurCompteurs = { message: 'relation employees introuvable dans le cache PostgREST' }
+    mock.getUser.mockResolvedValue({ data: { user: null }, error: null })
+    await monter()
+    expect(host.querySelector('.en-carte')).not.toBeNull()
+    expect(host.textContent).toContain('La session administrateur n’a pas pu être vérifiée')
+    expect(mock.from.mock.calls.some(([table]) => table === 'employees')).toBe(false)
+    expect(mock.from.mock.calls.some(([table]) => table === 'attendances')).toBe(false)
+    expect([...host.querySelectorAll('.en-chiffre b')].map((b) => b.textContent)).toEqual(['—', '—'])
+  })
+
   it('retente une lecture simple si le chargement avec compteurs revient vide sans erreur', async () => {
     mock.listeVideAvecCompteurs = true
     await monter()
     expect(host.querySelector('.en-carte')).not.toBeNull()
     expect(host.querySelector('.en-nom').textContent).toBe('Pharmacie Blanche Gomes')
-    expect(host.textContent).toContain('les compteurs d’employés et de pointages ne répondent pas')
+    expect([...host.querySelectorAll('.en-chiffre b')].map((b) => b.textContent)).toEqual(['12', '340'])
+    expect(host.textContent).not.toContain('les compteurs d’employés et de pointages ne répondent pas')
   })
 
   it('montre une erreur réessayable au lieu de présenter une panne comme zéro entreprise', async () => {
