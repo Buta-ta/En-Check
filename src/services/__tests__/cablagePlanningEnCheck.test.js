@@ -319,10 +319,12 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
     expect(planningSrc).toContain('data-theme={darkMode ? "dark" : "light"}')
     // la feuille de base ne garde pas la règle d\u2019un objet supprimé
     expect(planningCss).not.toContain('.sk-theme-btn')
-    // le bouton reste ailleurs : le thème se change depuis le tableau de bord
+    // le bouton a quitté la barre du haut du tableau de bord (retrait demandé) :
+    // le thème se change depuis la barre latérale, qui reçoit surTheme
     const coque = lire('src/components/DashboardExperience.jsx')
     expect(coque).toContain('toggleTheme')
-    expect(coque).toContain('theme-toggle')
+    expect(coque).not.toContain('theme-toggle')
+    expect(lire('src/components/SidebarUnique.jsx')).toContain('surTheme')
   })
 
   it('8. affiche les 7 jours complets (Lun -> Dim) dans la barre récapitulative du bas', () => {
