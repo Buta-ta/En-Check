@@ -990,10 +990,20 @@ export default function DashboardExperience({
             )}
 
             <section className="dashboard-hero">
-              <div className="dashboard-hero-copy">
-                <p className="dashboard-eyebrow"><span className="dashboard-live-dot" /> En-Check · Votre équipe en un coup d’œil</p>
-                <h1 className="dashboard-greeting">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
-                <p className="dashboard-subtitle">Voici la présence de votre équipe et les points à vérifier aujourd’hui.</p>
+              <aside className="dashboard-hero-tuile" aria-label="Accueil de l'équipe">
+                <div className="dashboard-hero-tuile-photo"><AttendanceHeroImage /></div>
+                <div className="dashboard-hero-tuile-corps">
+                  <h1 className="dashboard-greeting">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
+                  <ul className="dashboard-hero-tuile-resume">
+                    <li><UserCheck size={13} aria-hidden="true" /> {presentCount} présents</li>
+                    <li><Calendar size={13} aria-hidden="true" /> {absentCount} absences</li>
+                    <li><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
+                  </ul>
+                </div>
+              </aside>
+            </section>
+
+            <div className="dashboard-hero-meta-sous-tuile">
                 <div className="dashboard-hero-meta">
                   <span className="dashboard-meta-chip">{entrepriseChipIcon}{selectedEnterpriseName}</span>
                   <span className="dashboard-meta-chip is-positive">
@@ -1047,9 +1057,7 @@ export default function DashboardExperience({
                   {todayHoliday && <span className="dashboard-meta-chip"><Calendar size={13} />{todayHoliday.name}</span>}
                   {conflictCount > 0 && <span className="dashboard-meta-chip is-alert"><AlertTriangle size={13} />{conflictCount} à examiner</span>}
                 </div>
-              </div>
-              <div className="dashboard-hero-art"><AttendanceHeroImage /></div>
-            </section>
+            </div>
 
             {kenteStats && (
               <DashboardKenteAnalytics
