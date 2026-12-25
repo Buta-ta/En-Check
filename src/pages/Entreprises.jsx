@@ -41,6 +41,7 @@ import {
   Plus,
   QrCode,
   Radio,
+  RefreshCw,
   Save,
   Search,
   Shield,
@@ -89,13 +90,13 @@ const MODULES = [
   { key: 'module_retards', icon: AlertTriangle, name: 'Retards', desc: 'Statistiques et alertes', groupe: 'L’organisation' },
   { key: 'module_heures_supplementaires', icon: Clock, name: 'Heures supplémentaires', desc: 'Calcul auto et majorations', groupe: 'L’organisation' },
   { key: 'module_conges', icon: CalendarOff, name: 'Congés et absences', desc: 'Demandes et soldes', groupe: 'L’organisation' },
-  { key: 'module_taches', icon: FileText, name: 'Tâches', desc: 'Équipes, suivi et preuves', groupe: 'L’organisation' },
+  { key: 'module_taches', icon: FileText, name: 'Équipes et tâches', desc: 'Organisation, suivi et preuves', groupe: 'L’organisation' },
   { key: 'module_predictions', icon: TrendingUp, name: 'Prévisions', desc: 'Anticipation de la charge', groupe: 'L’organisation' },
   { key: 'module_espace_employe', icon: Users, name: 'Espace employé', desc: 'Portail en libre-service', groupe: 'L’organisation' },
 
   // La paie
   { key: 'module_fiches_paie', icon: CreditCard, name: 'Fiches de paie', desc: 'Bulletins et variables', groupe: 'La paie' },
-  { key: 'module_remunerations', icon: Wallet, name: 'Rémunérations', desc: 'Contrat, base, taux, indemnités', groupe: 'La paie' },
+  { key: 'module_remunerations', icon: Wallet, name: 'Rémunérations', desc: 'Base salariale, taux et indemnités', groupe: 'La paie' },
   { key: 'module_cout_salarial', icon: TrendingUp, name: 'Coût salarial', desc: 'Coût de l’heure et du mois, dans Rémunérations', groupe: 'La paie' },
   { key: 'module_config_fiscale', icon: Shield, name: 'Configuration fiscale', desc: 'Cotisations et barème du pays', groupe: 'La paie' },
 
@@ -160,6 +161,16 @@ function depuisEntreprise(entreprise) {
 
 const modulesActifs = (ent) => MODULES.filter((m) => ent[m.key]).length
 
+// `null` signifie que PostgREST n'a pas pu compter la relation. Ne jamais
+// transformer une erreur de comptage en zéro, surtout avant de retirer une
+// entreprise du registre.
+const compteurRelation = (entreprise, relation) => {
+  const valeur = entreprise?.[relation]?.[0]?.count
+  if (valeur === null || valeur === undefined || valeur === '') return null
+  const nombre = Number(valeur)
+  return Number.isFinite(nombre) ? nombre : null
+}
+
 const tolerance = (minutes) => {
   const valeur = Number(minutes || 0)
   if (valeur <= 0) return 'Aucune tolérance'
@@ -170,6 +181,7 @@ export default function Entreprises() {
   const [admin, setAdmin] = useState(null)
   const [entreprises, setEntreprises] = useState([])
   const [loading, setLoading] = useState(true)
+  const [erreurChargement, setErreurChargement] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [editingEntreprise, setEditingEntreprise] = useState(null)
@@ -253,20 +265,69 @@ export default function Entreprises() {
     const debut = Date.now()
     if (!silencieux) setLoading(true)
     try {
-      const { data } = await supabase
+      const reponse = await supabase
         .from('enterprises')
-        .select(`*, employees(count), attendances(count)`)
+        .select('*, employees(count), attendances(count)')
         .eq('is_active', true)
         .order('created_at', { ascending: false })
 
-      setEntreprises(data || [])
+      let liste = Array.isArray(reponse.data) ? reponse.data : []
+      if (reponse.error || liste.length === 0) {
+        // Les relations employées/pointages sont des compteurs secondaires.
+        // Si leur embed casse ou renvoie silencieusement une liste vide, ne
+        // pas perdre la liste d'entreprises avec lui.
+        if (reponse.error) console.error('Erreur chargement des compteurs du registre:', reponse.error)
+        const secours = await supabase
+          .from('enterprises')
+          .select('*')
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+        if (secours.error) throw secours.error
+        const listeSecours = secours.data || []
+
+        if (reponse.error && listeSecours.length === 0) {
+          throw reponse.error
+        }
+        if (listeSecours.length > 0) {
+          liste = listeSecours.map((entreprise) => ({
+            ...entreprise,
+            employees: null,
+            attendances: null,
+          }))
+          setErreurChargement({
+            type: 'compteurs',
+            message: 'Les entreprises sont chargées, mais les compteurs d’employés et de pointages '
+              + 'ne répondent pas. Le retrait d’une entreprise reste désactivé tant que les '
+              + 'employés n’ont pas pu être vérifiés.',
+          })
+        } else {
+          liste = []
+          setErreurChargement(null)
+        }
+      } else {
+        setErreurChargement(null)
+      }
+
+      setEntreprises(liste)
     } catch (error) {
-      console.error('Erreur chargement:', error)
-    }
-    if (!silencieux) {
-      const reste = dureeMin - (Date.now() - debut)
-      if (reste > 0) await new Promise((r) => setTimeout(r, reste))
-      setLoading(false)
+      console.error('Erreur chargement du registre des entreprises:', error)
+      // Une ancienne ligne peut rester affichée après un rechargement raté,
+      // mais ses compteurs ne sont plus assez récents pour autoriser un retrait.
+      setEntreprises((actuelles) => actuelles.map((entreprise) => ({
+        ...entreprise,
+        employees: null,
+        attendances: null,
+      })))
+      setErreurChargement({
+        type: 'liste',
+        message: 'Le registre des entreprises n’a pas pu être chargé. Vérifiez la connexion puis réessayez.',
+      })
+    } finally {
+      if (!silencieux) {
+        const reste = dureeMin - (Date.now() - debut)
+        if (reste > 0) await new Promise((r) => setTimeout(r, reste))
+        setLoading(false)
+      }
     }
   }
 
@@ -517,7 +578,15 @@ export default function Entreprises() {
   }
 
   const handleDelete = async (entreprise) => {
-    const employeesCount = entreprise.employees?.[0]?.count || 0
+    const employeesCount = compteurRelation(entreprise, 'employees')
+    if (employeesCount === null) {
+      setAvis({
+        ton: 'erreur',
+        texte: 'Le nombre d’employés de cette entreprise n’a pas pu être vérifié. Actualisez le registre avant de la retirer.',
+      })
+      setShowDeleteConfirm(null)
+      return
+    }
     if (employeesCount > 0) {
       setAvis({
         ton: 'erreur',
@@ -529,7 +598,8 @@ export default function Entreprises() {
     }
 
     try {
-      await supabase.from('enterprises').update({ is_active: false }).eq('id', entreprise.id)
+      const { error } = await supabase.from('enterprises').update({ is_active: false }).eq('id', entreprise.id)
+      if (error) throw error
       setShowDeleteConfirm(null)
       setAvis({ ton: 'succes', texte: `${entreprise.name} a été retirée du registre.` })
       loadData({ silencieux: true })
@@ -574,8 +644,14 @@ export default function Entreprises() {
   const sansBareme =
     paysChoisi && (!paysChoisi.default_tax_brackets || paysChoisi.default_tax_brackets.length === 0)
 
-  const totalEmployes = entreprises.reduce((s, e) => s + (e.employees?.[0]?.count || 0), 0)
-  const totalPointages = entreprises.reduce((s, e) => s + (e.attendances?.[0]?.count || 0), 0)
+  const erreurListeSansDonnees = erreurChargement?.type === 'liste' && entreprises.length === 0
+  const totalEmployes = entreprises.every((e) => compteurRelation(e, 'employees') !== null)
+    ? entreprises.reduce((s, e) => s + compteurRelation(e, 'employees'), 0)
+    : null
+  const totalPointages = entreprises.every((e) => compteurRelation(e, 'attendances') !== null)
+    ? entreprises.reduce((s, e) => s + compteurRelation(e, 'attendances'), 0)
+    : null
+  const employesEntrepriseASupprimer = compteurRelation(showDeleteConfirm, 'employees')
   const totalModules = entreprises.reduce((s, e) => s + modulesActifs(e), 0)
 
   const entrepriseActive = entreprises.find((e) => e.id === admin?.selectedEnterprise?.id) || null
@@ -671,6 +747,15 @@ export default function Entreprises() {
                 <span>{avis.texte}</span>
               </p>
             )}
+            {erreurChargement && (erreurChargement.type === 'compteurs' || entreprises.length > 0) && (
+              <p className="en-avis" role="alert" data-ton="erreur">
+                <AlertTriangle size={14} />
+                <span>{erreurChargement.message}</span>
+                <button type="button" className="en-bouton-creux" onClick={() => loadData({ dureeMin: 650 })}>
+                  Réessayer
+                </button>
+              </p>
+            )}
 
             <div className="en-outils">
               <div className="en-recherche">
@@ -694,16 +779,27 @@ export default function Entreprises() {
                 )}
               </div>
               <div className="en-compteur">
-                <strong>{entreprisesFiltrees.length}</strong>
+                <strong>{erreurListeSansDonnees ? '—' : entreprisesFiltrees.length}</strong>
                 <span>
-                  {searchTerm ? `sur ${entreprises.length} ` : ''}
-                  {entreprisesFiltrees.length > 1 ? 'entreprises' : 'entreprise'}
+                  {erreurListeSansDonnees
+                    ? 'non disponible'
+                    : `${searchTerm ? `sur ${entreprises.length} ` : ''}${entreprisesFiltrees.length > 1 ? 'entreprises' : 'entreprise'}`}
                 </span>
               </div>
             </div>
 
             <div className="en-liste">
-              {entreprisesFiltrees.length === 0 ? (
+              {erreurListeSansDonnees ? (
+                <div className="en-vide" role="alert">
+                  <AlertTriangle size={36} color="var(--en-alerte)" />
+                  <h3>Le registre n’a pas pu être chargé</h3>
+                  <p>{erreurChargement.message}</p>
+                  <button type="button" className="en-bouton" onClick={() => loadData({ dureeMin: 650 })}>
+                    <RefreshCw size={14} />
+                    Réessayer
+                  </button>
+                </div>
+              ) : entreprisesFiltrees.length === 0 ? (
                 <div className="en-vide">
                   <KorhogoBlasonSvg size={46} />
                   <h3>{searchTerm ? 'Aucune entreprise dans ce cadre' : 'Aucune entreprise pour l’instant'}</h3>
@@ -752,15 +848,15 @@ export default function Entreprises() {
               </h2>
               <div className="en-mesure">
                 <span>Entreprises</span>
-                <b>{entreprises.length}</b>
+                <b>{erreurListeSansDonnees ? '—' : entreprises.length}</b>
               </div>
               <div className="en-mesure">
                 <span>Employés</span>
-                <b>{totalEmployes}</b>
+                <b>{totalEmployes === null ? '—' : totalEmployes}</b>
               </div>
               <div className="en-mesure">
                 <span>Pointages</span>
-                <b>{totalPointages}</b>
+                <b>{totalPointages === null ? '—' : totalPointages}</b>
               </div>
             </section>
 
@@ -844,11 +940,13 @@ export default function Entreprises() {
                 <p>
                   <strong>{showDeleteConfirm.name}</strong>
                   <br />
-                  {(showDeleteConfirm.employees?.[0]?.count || 0) > 0 ? (
+                  {employesEntrepriseASupprimer === null ? (
+                    <em>Le nombre d’employés n’a pas pu être vérifié. Actualisez le registre avant de retirer cette entreprise.</em>
+                  ) : employesEntrepriseASupprimer > 0 ? (
                     <em>
-                      {showDeleteConfirm.employees[0].count} employé
-                      {showDeleteConfirm.employees[0].count > 1 ? 's' : ''} encore rattaché
-                      {showDeleteConfirm.employees[0].count > 1 ? 's' : ''} — la suppression est
+                      {employesEntrepriseASupprimer} employé
+                      {employesEntrepriseASupprimer > 1 ? 's' : ''} encore rattaché
+                      {employesEntrepriseASupprimer > 1 ? 's' : ''} — la suppression est
                       impossible.
                     </em>
                   ) : (
@@ -870,7 +968,7 @@ export default function Entreprises() {
                 type="button"
                 className="en-bouton-danger"
                 onClick={() => handleDelete(showDeleteConfirm)}
-                disabled={(showDeleteConfirm.employees?.[0]?.count || 0) > 0}
+                disabled={employesEntrepriseASupprimer === null || employesEntrepriseASupprimer > 0}
               >
                 <Trash2 size={14} />
                 Retirer du registre
@@ -1453,11 +1551,11 @@ function CarteEntreprise({ entreprise, ouverte, peutSupprimer, onBasculer, onAdm
 
         <div className="en-chiffres">
           <div className="en-chiffre">
-            <b>{entreprise.employees?.[0]?.count || 0}</b>
+            <b>{compteurRelation(entreprise, 'employees') ?? '—'}</b>
             <span>empl.</span>
           </div>
           <div className="en-chiffre">
-            <b>{entreprise.attendances?.[0]?.count || 0}</b>
+            <b>{compteurRelation(entreprise, 'attendances') ?? '—'}</b>
             <span>point.</span>
           </div>
         </div>
