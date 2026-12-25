@@ -184,18 +184,12 @@ export default function DeclarationAmo({ entrepriseId, entrepriseNom = null, dev
           <input id="decl-fin" type="date" value={fin} onChange={e => setFin(e.target.value)} style={styles.input} />
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-          <button
-            onClick={imprimer}
-            disabled={!etat.exportable}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 7,
-              padding: '9px 16px', borderRadius: 9, border: 'none',
-              background: etat.exportable ? P.bleu : P.texte2, color: '#fff',
-              fontSize: 13, fontWeight: 600, cursor: etat.exportable ? 'pointer' : 'not-allowed',
-            }}
-          >
-            <Printer size={14} /> Imprimer l'état
-          </button>
+          <div>
+            <button type="button" className="decl-btn amo-imprimer" onClick={imprimer} disabled={!etat.exportable} aria-describedby={!etat.exportable ? 'amo-impression-indisponible' : undefined}>
+              <Printer size={14} /> Imprimer l'état
+            </button>
+            {!etat.exportable && <p id="amo-impression-indisponible" className="amo-impression-indisponible">Ajoutez au moins une couverture avec sa prime pour pouvoir imprimer l’état.</p>}
+          </div>
         </div>
       </div>
 

@@ -11,6 +11,19 @@ beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; m.data = null; m.
 afterEach(async () => { await act(async () => root.unmount()); node.remove() })
 async function mount(canEdit = true) { await act(async () => root.render(<AmoFicheSalarie employeeId="s1" canEdit={canEdit} />)) }
 describe('AMO dans la fiche salarié', () => {
+  it('affiche des exemples sans renseigner les données manquantes', async () => {
+    await mount()
+    const inputs = [...node.querySelectorAll('input')]
+    expect(inputs[0].placeholder).toContain('NSIA')
+    expect(inputs[0].value).toBe('')
+    expect(inputs[1].value).toBe('')
+    expect(inputs[2].value).toBe('')
+    expect(node.querySelector(`#${inputs[2].getAttribute('aria-describedby')}`).textContent).toContain('15/01/2025')
+    expect(inputs[3].value).toBe('80')
+    expect(inputs[4].value).toBe('0')
+    expect(inputs[5].value).toBe('')
+    expect(m.saves).not.toHaveBeenCalled()
+  })
   it('relit les données existantes et les réutilise sans ressaisie', async () => {
     m.data = { organisme: 'NSIA', police_reference: 'P1', date_effet: '2026-01-01', prime_annuelle: 16000, part_employeur_pct: 80, nb_ayants_droit: 0 }
     await mount()

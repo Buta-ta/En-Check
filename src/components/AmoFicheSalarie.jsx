@@ -35,7 +35,14 @@ export default function AmoFicheSalarie({ employeeId, canEdit }) {
     return () => { actif = false }
   }, [employeeId, revision])
   const part = form.prime_annuelle !== '' ? partager(Number(form.prime_annuelle), Number(form.part_employeur_pct)) : null
-  const fields = [['organisme', 'Assureur', 'text'], ['police_reference', 'Référence de police', 'text'], ['date_effet', 'Date d’effet', 'date'], ['part_employeur_pct', 'Part employeur (%)', 'number'], ['nb_ayants_droit', 'Ayants droit', 'number'], ['prime_annuelle', 'Prime annuelle réelle (FCFA)', 'number']]
+  const fields = [
+    ['organisme', 'Assureur', 'text', 'Ex. : NSIA'],
+    ['police_reference', 'Référence de police', 'text', 'Ex. : POL-2025-001'],
+    ['date_effet', 'Date d’effet', 'date', 'Ex. : 15/01/2025'],
+    ['part_employeur_pct', 'Part employeur (%)', 'number', 'Ex. : 80'],
+    ['nb_ayants_droit', 'Ayants droit', 'number', 'Ex. : 2'],
+    ['prime_annuelle', 'Prime annuelle réelle (FCFA)', 'number', 'Ex. : 16000'],
+  ]
   async function enregistrer() {
     setSaving(true); setErreur(''); setMessage('')
     try {
@@ -59,12 +66,12 @@ export default function AmoFicheSalarie({ employeeId, canEdit }) {
         <h4>Couverture applicable ce mois</h4>
         {courante ? <p>{courante.organisme || 'Assureur non renseigné'} · police {courante.police_reference || 'non renseignée'} · prime {courante.prime_annuelle == null ? 'inconnue' : `${Number(courante.prime_annuelle).toLocaleString('fr-FR')} F / an`} · effet {courante.date_effet || 'non daté (observation initiale)'}</p> : <p>Couverture applicable non établie pour ce mois.</p>}
         <h4>Dernière saisie / nouvelle version</h4>
-        <div className="amo-fiche-grille">{fields.map(([key, label, type]) => <label key={key}>{label}<input type={type} value={form[key]} disabled={!canEdit || saving || erreurLecture} min={type === 'number' ? 0 : undefined} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} onChange={e => setForm(v => ({ ...v, [key]: e.target.value }))} /></label>)}</div>
+        <div className="amo-fiche-grille">{fields.map(([key, label, type, exemple]) => <label key={key}><span>{label}</span><input type={type} value={form[key]} placeholder={type === 'date' ? undefined : exemple} aria-describedby={`amo-exemple-${key}`} disabled={!canEdit || saving || erreurLecture} min={type === 'number' ? 0 : undefined} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} onChange={e => setForm(v => ({ ...v, [key]: e.target.value }))} /><small id={`amo-exemple-${key}`}>{exemple}</small></label>)}</div>
         <p>{part ? `Part salarié indicative : ${part.part_salariale.toLocaleString('fr-FR')} F / mois · part employeur : ${part.part_employeur.toLocaleString('fr-FR')} F / mois.` : 'Prime réelle non renseignée : aucun montant n’est supposé.'}</p>
-        {canEdit && <button type="button" disabled={saving || (erreurLecture)} onClick={enregistrer}>{saving ? 'Enregistrement…' : 'Enregistrer la couverture'}</button>}
+        {canEdit && <button type="button" className="amo-fiche-enregistrer" disabled={saving || erreurLecture} onClick={enregistrer}>{saving ? 'Enregistrement…' : 'Enregistrer la couverture'}</button>}
       </>}
       {!lecture && !erreurLecture && <div><h4>Historique des versions</h4>
-        {historique.length ? <ol>{historique.map(v => <li key={v.id}>{v.date_effet || 'Effet inconnu'} · {v.organisme || 'Assureur non renseigné'} · police {v.police_reference || 'non renseignée'} · {v.prime_annuelle == null ? 'prime inconnue' : `${Number(v.prime_annuelle).toLocaleString('fr-FR')} F / an`} · employeur {v.part_employeur_pct} % {v.observation_initiale && '· observation initiale, historique antérieur inconnu'}</li>)}</ol> : <p>Aucune version enregistrée ; cela ne prouve pas l’absence de couverture.</p>}
+        {historique.length ? <ol className="amo-fiche-historique">{historique.map(v => <li key={v.id}>{v.date_effet || 'Effet inconnu'} · {v.organisme || 'Assureur non renseigné'} · police {v.police_reference || 'non renseignée'} · {v.prime_annuelle == null ? 'prime inconnue' : `${Number(v.prime_annuelle).toLocaleString('fr-FR')} F / an`} · employeur {v.part_employeur_pct} % {v.observation_initiale && '· observation initiale, historique antérieur inconnu'}</li>)}</ol> : <p>Aucune version enregistrée ; cela ne prouve pas l’absence de couverture.</p>}
       </div>}
       {erreur && <p role="alert">{erreur}</p>}{message && <p role="status">{message}</p>}
     </div>
