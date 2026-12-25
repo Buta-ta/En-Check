@@ -982,7 +982,7 @@ export function PointagesPassportGrid({
                   )}
                 </div>
                 <div className="pointages-passport-identity">
-                  <strong>{p.employee?.first_name} {p.employee?.last_name}<RetirementAlertBadge employee={p.employee} active={alertesRetraite.has(p.employee?.id)} /></strong>
+                  <strong>{p.employee?.first_name} {p.employee?.last_name}<RetirementAlertBadge employee={p.employee} alert={alertesRetraite.get(p.employee?.id)} /></strong>
                   <span>{p.employee?.matricule}{p.employee?.position ? ` · ${p.employee.position}` : ' · Équipe'}</span>
                 </div>
                 <div className="pointages-duration-explain" onClick={(event) => event.stopPropagation()}>

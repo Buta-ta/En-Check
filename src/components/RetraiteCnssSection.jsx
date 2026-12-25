@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, Check, Info, Loader2, ShieldCheck, X } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { listerDocumentsRh } from '../services/employeeHrDocuments'
-import { dateAgeRetraite, prochainRappelRetraite } from '../services/retraiteCnss'
+import { dateAgeRetraite, dateAvantMois, prochainRappelRetraite } from '../services/retraiteCnss'
 import { controlerPreparationPension, estimerIndemniteDepartRetraite } from '../services/retirementDecision'
+import { classifierAlerteRetraite } from '../services/retirementAlerts'
 import './RetraiteCnssSection.css'
 
 const ECHEANCES = [1, 2, 3, 6, 9, 12, 18, 24]
@@ -56,6 +58,7 @@ export default function RetraiteCnssSection({ employee, enterpriseId, countryCod
   const [birthVerifiedTouched, setBirthVerifiedTouched] = useState(false)
   const [audit, setAudit] = useState([])
   const [specificForm, setSpecificForm] = useState({ mode: 'inherit', lead_months: [12, 6, 3] })
+  const rappelToastKey = useRef('')
 
   useEffect(() => {
     let alive = true
@@ -117,10 +120,32 @@ export default function RetraiteCnssSection({ employee, enterpriseId, countryCod
   const activeReminder = specificEnabled == null ? settings.enabled !== false : specificEnabled === true
   const activeMonths = specificEnabled == null ? tableauMois(settings.lead_months).length ? tableauMois(settings.lead_months) : [12, 6, 3] : tableauMois(track?.reminder_lead_months).length ? tableauMois(track.reminder_lead_months) : []
   const activeMonthsKey = activeMonths.join(',')
+  const classificationNaissance = useMemo(() => classifierAlerteRetraite(
+    { ...employee, enterprise_id: enterpriseId, date_of_birth: birthDate, enterprises: { ...(employee?.enterprises || {}), country_code: countryCode } },
+    track,
+    new Map([[enterpriseId, settings]]),
+  ), [employee, enterpriseId, birthDate, countryCode, track, settings])
   const prochainRappel = useMemo(() => activeReminder && ageDate
     ? prochainRappelRetraite({ dateNaissance: birthDate, leadMonths: activeMonthsKey.split(',').filter(Boolean).map(Number) })
     : null, [activeReminder, ageDate, birthDate, activeMonthsKey])
   const nextReminder = prochainRappel?.state === 'due' ? 'due' : prochainRappel?.reminderDate || null
+  const rappelWindowStart = ageDate && activeMonths.length
+    ? dateAvantMois(ageDate, Math.max(...activeMonths))
+    : null
+  const rappelActifMaintenant = Boolean(rappelWindowStart && rappelWindowStart <= new Date().toISOString().slice(0, 10) && new Date().toISOString().slice(0, 10) <= ageDate)
+
+  useEffect(() => {
+    if (status !== 'ready' || countryCode !== 'BJ' || !employee?.id) return
+    const key = `${employee.id}:${birthDate || 'sans-date'}:${classificationNaissance?.type || 'aucun'}:${classificationNaissance?.message || ''}:${rappelActifMaintenant}:${activeReminder}`
+    if (rappelToastKey.current === key) return
+    rappelToastKey.current = key
+    if (classificationNaissance && ['verify', 'year_only'].includes(classificationNaissance.type)) {
+      toast(classificationNaissance.message, { icon: '🇧🇯', duration: 7000 })
+    } else if (rappelActifMaintenant && activeReminder) {
+      toast(classificationNaissance?.message || 'Rappel préparatoire retraite : la fenêtre de préparation est ouverte. Vérifiez le relevé auprès de la CNSS; ce rappel ne vaut pas décision d’admissibilité.', { icon: '🇧🇯', duration: 7000 })
+    }
+  }, [status, countryCode, employee?.id, birthDate, classificationNaissance, rappelActifMaintenant, activeReminder])
+
   const controlePension = useMemo(() => controlerPreparationPension({
     regime: track?.regime, birthDate, verifiedBirthDate: track?.verified_birth_date, birthVerifiedAt: track?.birth_date_verified_at,
     insuranceMonths: track?.insurance_months_reported, insuranceSource: track?.insurance_months_source,
@@ -257,8 +282,8 @@ export default function RetraiteCnssSection({ employee, enterpriseId, countryCod
     {status === 'ready' && <>
       <div className="rtr-alerte" role="status">
         <CalendarClock size={19} aria-hidden="true" />
-        <div><strong>{nextReminder === 'due' ? 'Échéance de retraite à préparer' : nextReminder ? `Rappel préparatoire programmé · ${dateCourte(nextReminder)}` : 'Rappel retraite non programmé'}</strong>
-          <span>{birthDateUnsaved ? 'Enregistrez d’abord la modification de la date de naissance dans la fiche employé; aucun rappel ne sera calculé à partir d’une donnée non enregistrée.' : ageDate ? `Repère de préparation : 60 ans, le ${dateCourte(ageDate)}. Ce seuil ne confirme pas l’ouverture d’un droit.` : birthDate ? 'Date de naissance non vérifiée : confirmez-la sur justificatif pour calculer une échéance.' : 'Date de naissance absente : aucun rappel ne peut être calculé.'}</span>
+        <div><strong>{birthDateUnsaved ? 'Date modifiée à enregistrer' : classificationNaissance?.type === 'confirmed' ? 'Rappel retraite préparatoire' : classificationNaissance?.type === 'verify' ? 'Vérification RH à faire' : classificationNaissance?.type === 'year_only' ? 'Date complète à vérifier' : classificationNaissance?.type === 'missing' ? 'Date de naissance à renseigner' : nextReminder === 'due' ? 'Échéance de retraite à préparer' : nextReminder ? `Rappel préparatoire programmé · ${dateCourte(nextReminder)}` : 'Rappel retraite non programmé'}</strong>
+          <span>{birthDateUnsaved ? 'Enregistrez d’abord la modification de la date de naissance dans la fiche employé; aucune échéance précise ne sera calculée à partir d’une donnée non enregistrée.' : classificationNaissance?.message || (ageDate ? `Repère de préparation : 60 ans, le ${dateCourte(ageDate)}. Ce seuil ne confirme pas l’ouverture d’un droit.` : birthDate ? 'Date de naissance non vérifiée : complétez la vérification RH pour confirmer l’échéance.' : 'Date de naissance à renseigner.')}</span>
           <span>Vérifiez le relevé de carrière et les mois d’assurance directement auprès de la CNSS.</span>
         </div>
       </div>
