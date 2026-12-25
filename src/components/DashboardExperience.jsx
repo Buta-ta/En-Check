@@ -29,6 +29,7 @@ import {
   Menu,
   MoveDown,
   MoveUp,
+  Pin,
   Plus,
   RotateCcw,
   Settings,
@@ -446,19 +447,56 @@ export default function DashboardExperience({
       onAction: () => (forgottenExitItems.length > 0 ? setIsForgottenExitModalOpen(true) : navigate('/pointages')),
     })
   }
-  if (lateCount > 0) {
+  const dureeDeRetard = (minutes) => {
+    const total = Math.max(0, Math.round(Number(minutes) || 0))
+    if (total < 60) return `${total} min de retard`
+    return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, '0')} de retard`
+  }
+  const retardsDuJour = Array.isArray(stats?.retardsListe) ? stats.retardsListe : []
+  retardsDuJour.forEach((retard) => {
+    const nom = formatName(retard.employee)
+    const heure = retard.firstIn?.check_time
+      ? new Date(retard.firstIn.check_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      : ''
     reviewItems.push({
-      key: 'late-arrivals',
+      key: `late-${retard.enterprise_id}-${retard.employee_id}`,
       kind: 'late',
-      icon: AlertTriangle,
-      title: `${lateCount} retard${lateCount > 1 ? 's' : ''} aujourd’hui`,
-      description: 'Les arrivées tardives sont prêtes à être consultées.',
+      icon: Timer,
+      title: `${nom} en retard`,
+      nom,
+      photoUrl: retard.employee?.photo_url || null,
+      description: `${heure ? `Arrivée à ${heure} · ` : ''}${dureeDeRetard(retard.minutes)}`,
       actionLabel: 'Consulter',
       onAction: () => navigate(isSuperAdmin || moduleRetards ? '/retards' : '/pointages'),
     })
-  }
+  })
   const visibleReviewItems = reviewItems.slice(0, 4)
-  const notificationsAccueil = visibleReviewItems.slice(0, 3)
+  const cleNotifications = `encheck-notifications-${admin?.id || 'admin'}`
+  const [preferencesNotifs, setPreferencesNotifs] = useState({ epinglees: [], masquees: [] })
+  useEffect(() => {
+    try {
+      const lues = JSON.parse(window.localStorage.getItem(cleNotifications))
+      setPreferencesNotifs({
+        epinglees: Array.isArray(lues?.epinglees) ? lues.epinglees : [],
+        masquees: Array.isArray(lues?.masquees) ? lues.masquees : [],
+      })
+    } catch {
+      setPreferencesNotifs({ epinglees: [], masquees: [] })
+    }
+  }, [cleNotifications])
+  const changerPreferencesNotifs = (modifier) => {
+    setPreferencesNotifs((courant) => {
+      const suivant = modifier(courant)
+      try { window.localStorage.setItem(cleNotifications, JSON.stringify(suivant)) } catch { /* stockage indisponible */ }
+      return suivant
+    })
+  }
+  const notificationsVisibles = reviewItems.filter((item) => !preferencesNotifs.masquees.includes(item.key))
+  const notificationsAccueil = [
+    ...notificationsVisibles.filter((item) => preferencesNotifs.epinglees.includes(item.key)),
+    ...notificationsVisibles.filter((item) => !preferencesNotifs.epinglees.includes(item.key)),
+  ].slice(0, 6)
+  const nombreMasquees = reviewItems.length - notificationsVisibles.length
   const photosEquipe = Array.isArray(stats?.employesPhotos) ? stats.employesPhotos : []
 
   const quickActionCatalog = [
@@ -1030,7 +1068,8 @@ export default function DashboardExperience({
                 </div>
               </section>
 
-              <div className="dm-cadre-photo" aria-hidden="false">
+              <div className="dm-cadre-photo">
+                <img className="dm-cadre-flou" src="/images/dashboard-attendance.jpg" alt="" aria-hidden="true" />
                 <AttendanceHeroImage />
               </div>
 
@@ -1040,18 +1079,60 @@ export default function DashboardExperience({
                   <span className="dm-notifs-compteur">{notificationsAccueil.length}</span>
                 </div>
                 <div className="dm-notifs-liste">
-                  {notificationsAccueil.map((item) => (
-                    <button type="button" key={item.key} className={`dm-notif is-${item.kind}`} onClick={item.onAction}>
-                      <span className="dm-notif-avatar" aria-hidden="true">
-                        {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.nom ? initialesDepuisNom(item.nom) : null}
-                      </span>
-                      <span className="dm-notif-texte">
-                        <span className="dm-notif-titre">{item.title}</span>
-                        <span className="dm-notif-detail">{item.description}</span>
-                      </span>
-                    </button>
-                  ))}
+                  {notificationsAccueil.map((item) => {
+                    const epinglee = preferencesNotifs.epinglees.includes(item.key)
+                    return (
+                      <article key={item.key} className={`dm-notif is-${item.kind}${epinglee ? ' is-epinglee' : ''}`}>
+                        <button type="button" className="dm-notif-corps" onClick={item.onAction}>
+                          <span className="dm-notif-avatar" aria-hidden="true">
+                            {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.nom ? initialesDepuisNom(item.nom) : null}
+                          </span>
+                          <span className="dm-notif-texte">
+                            <span className="dm-notif-titre">{item.title}</span>
+                            <span className="dm-notif-detail">{item.description}</span>
+                          </span>
+                        </button>
+                        <div className="dm-notif-actions">
+                          <button
+                            type="button"
+                            className="dm-notif-action"
+                            aria-pressed={epinglee}
+                            aria-label={epinglee ? 'Désépingler cette notification' : 'Épingler cette notification'}
+                            title={epinglee ? 'Désépingler' : 'Épingler'}
+                            onClick={() => changerPreferencesNotifs((p) => ({
+                              ...p,
+                              epinglees: epinglee ? p.epinglees.filter((k) => k !== item.key) : [...p.epinglees, item.key],
+                            }))}
+                          >
+                            <Pin size={14} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="dm-notif-action"
+                            aria-label="Retirer cette notification"
+                            title="Retirer"
+                            onClick={() => changerPreferencesNotifs((p) => ({
+                              ...p,
+                              masquees: [...p.masquees, item.key],
+                              epinglees: p.epinglees.filter((k) => k !== item.key),
+                            }))}
+                          >
+                            <X size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </article>
+                    )
+                  })}
                 </div>
+                {nombreMasquees > 0 && (
+                  <button
+                    type="button"
+                    className="dm-notifs-reafficher"
+                    onClick={() => changerPreferencesNotifs((p) => ({ ...p, masquees: [] }))}
+                  >
+                    Réafficher {nombreMasquees} notification{nombreMasquees > 1 ? 's' : ''} retirée{nombreMasquees > 1 ? 's' : ''}
+                  </button>
+                )}
               </section>
             </section>
 

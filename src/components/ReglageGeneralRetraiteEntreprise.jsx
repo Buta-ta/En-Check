@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Settings2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { useTheme } from '../contexts/ThemeContext'
 import './ReglageGeneralRetraiteEntreprise.css'
 
 const ECHEANCES = [1, 2, 3, 6, 9, 12, 18, 24]
@@ -8,6 +9,8 @@ const moisLibelle = n => n === 1 ? '1 mois avant' : `${n} mois avant`
 const defaut = { enabled: true, lead_months: [12, 6, 3], notify_employee: false }
 
 export default function ReglageGeneralRetraiteEntreprise({ enterpriseId, adminId, countryCode }) {
+  const { theme } = useTheme()
+  const dataTheme = theme === 'sombre' ? 'dark' : 'light'
   const [ouvert, setOuvert] = useState(false)
   const [regles, setRegles] = useState(defaut)
   const [charge, setCharge] = useState(false)
@@ -53,11 +56,11 @@ export default function ReglageGeneralRetraiteEntreprise({ enterpriseId, adminId
   }
 
   return <>
-    <button type="button" className="me-retraite-reglage" onClick={() => { setTermine(false); setOuvert(true) }} aria-label="Réglage général" data-tooltip="Réglage général">
+    <button type="button" className="me-retraite-reglage" data-theme={dataTheme} onClick={() => { setTermine(false); setOuvert(true) }} aria-label="Réglage général" data-tooltip="Réglage général">
       <Settings2 size={19} aria-hidden="true" />
     </button>
-    {termine && <span className="sr-only" role="status">Réglage général enregistré.</span>}
-    {ouvert && <div className="rge-fond" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setOuvert(false) }}>
+    {termine && <span className="rge-sr-only" role="status">Réglage général enregistré.</span>}
+    {ouvert && <div className="rge-fond" data-theme={dataTheme} role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setOuvert(false) }}>
       <section className="rge-dialog" role="dialog" aria-modal="true" aria-labelledby="rge-titre">
         <header><div><span>ENCHECK · BÉNIN</span><h2 id="rge-titre">Réglage général · retraite</h2></div><button type="button" aria-label="Fermer" onClick={() => setOuvert(false)}><X size={18} /></button></header>
         <div className="rge-corps">

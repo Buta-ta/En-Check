@@ -67,7 +67,7 @@ import {
   Radio,
 } from 'lucide-react'
 import { formaterHeureLocale, jourLocal } from '../utils/timezoneUtils'
-import { compterRetardsDuJour } from '../services/hoursCalculator'
+import { compterRetardsDuJour, listerRetardsDuJour } from '../services/hoursCalculator'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import { construirePresentsAujourdhui } from '../lib/etatPresence'
 
@@ -108,7 +108,7 @@ export default function Dashboard() {
 
   const [stats, setStats] = useState({
     entreprises: 0, employes: 0, pointages: 0, presentsToday: 0,
-    absentsToday: 0, congesToday: 0, retardsToday: 0, photosToday: 0,
+    absentsToday: 0, congesToday: 0, retardsToday: 0, retardsListe: [], photosToday: 0,
     oublisSortie: 0, tauxPresence: 0, conflitsPending: 0,
     presentsAujourdhui: [],
     employesPhotos: [],
@@ -417,6 +417,7 @@ export default function Dashboard() {
     const retardsToday = retardsOptionActive
       ? compterRetardsDuJour(retardEntries, empSchedData, defSchedData, today)
       : 0
+    const retardsListe = retardsOptionActive ? listerRetardsDuJour(retardEntries, empSchedData, defSchedData, today) : []
     const tauxPresence = employesData.length > 0 ? Math.round((presentsToday / employesData.length) * 100) : 0
 
     const conflictsData = await loadConflicts(enterpriseId)
@@ -426,7 +427,7 @@ export default function Dashboard() {
     const todayHolidayData = await loadTodayHoliday(enterpriseId)
     await loadDashboardPauses(enterpriseId, attendancesToday, empSchedData, defSchedData)
 
-    setStats({ entreprises: entreprisesCount, employes: employesData.length, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: employesData.map((e) => ({ id: e.id, nom: `${e.first_name || ''} ${e.last_name || ''}`.trim(), photo: e.photo_url || null })), masseSalariale: employesData.reduce((somme, e) => somme + (Number(e.salaire_base) || 0), 0) })
+    setStats({ entreprises: entreprisesCount, employes: employesData.length, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, retardsListe, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: employesData.map((e) => ({ id: e.id, nom: `${e.first_name || ''} ${e.last_name || ''}`.trim(), photo: e.photo_url || null })), masseSalariale: employesData.reduce((somme, e) => somme + (Number(e.salaire_base) || 0), 0) })
 
     setRecentActivity(recentData.map(item => {
       const isEntry = String(item.check_type || '').toLowerCase() === 'in'
@@ -534,12 +535,13 @@ export default function Dashboard() {
     )
     const retardsAutorises = (entId) => entreprisesAvecRetards.has(entId)
     setRetardsOptionActive(entreprisesAvecRetards.size > 0)
-    const retardsToday = compterRetardsDuJour(
+    const retardsListe = listerRetardsDuJour(
       retardEntries.filter((a) => retardsAutorises(a.enterprise_id)),
       empSchedData,
       defSchedData,
       today
     )
+    const retardsToday = retardsListe.length
     const tauxPresence = totalEmployes > 0 ? Math.round((presentsToday / totalEmployes) * 100) : 0
 
     const conflictsData = await loadConflicts(null)
@@ -548,7 +550,7 @@ export default function Dashboard() {
     setTodayHoliday(null)
     await loadDashboardPauses(null, attendancesToday, empSchedData, defSchedData)
 
-    setStats({ entreprises: entreprisesData.length || 0, employes: totalEmployes, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: [], masseSalariale: null })
+    setStats({ entreprises: entreprisesData.length || 0, employes: totalEmployes, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, retardsListe, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: [], masseSalariale: null })
 
     setRecentActivity(recentData.map(item => {
       const isEntry = String(item.check_type || '').toLowerCase() === 'in'

@@ -171,6 +171,79 @@ const compteurRelation = (entreprise, relation) => {
   return Number.isFinite(nombre) ? nombre : null
 }
 
+const resultatCompteurDirect = (resultat) => {
+  if (resultat?.error || resultat?.count === null || resultat?.count === undefined) return null
+  const nombre = Number(resultat.count)
+  return Number.isFinite(nombre) && nombre >= 0 ? [{ count: nombre }] : null
+}
+
+const lireCompteurDirect = async (table, enterpriseId) => {
+  try {
+    return await supabase
+      .from(table)
+      .select('id', { count: 'exact', head: true })
+      .eq('enterprise_id', enterpriseId)
+  } catch (error) {
+    return { count: null, error }
+  }
+}
+
+// Repli sans relation PostgREST : chaque table est interrogée directement par
+// enterprise_id, sans dépendre du cache des relations imbriquées.
+const chargerCompteursDirects = async (liste) => {
+  try {
+    const { data, error } = await supabase.auth.getUser()
+    if (error || !data?.user) {
+      return {
+        entreprises: liste.map((entreprise) => ({ ...entreprise, employees: null, attendances: null })),
+        sessionIndisponible: true,
+      }
+    }
+  } catch {
+    return {
+      entreprises: liste.map((entreprise) => ({ ...entreprise, employees: null, attendances: null })),
+      sessionIndisponible: true,
+    }
+  }
+
+  const entreprises = []
+  // Limite le nombre de requêtes concurrentes si le registre contient beaucoup
+  // d’entreprises (deux requêtes de comptage par entreprise).
+  for (let debut = 0; debut < liste.length; debut += 4) {
+    const lot = await Promise.all(liste.slice(debut, debut + 4).map(async (entreprise) => {
+      const [employes, pointages] = await Promise.all([
+        lireCompteurDirect('employees', entreprise.id),
+        lireCompteurDirect('attendances', entreprise.id),
+      ])
+      if (employes.error) console.error('Erreur comptage direct des employés:', employes.error)
+      if (pointages.error) console.error('Erreur comptage direct des pointages:', pointages.error)
+      return {
+        ...entreprise,
+        employees: resultatCompteurDirect(employes),
+        attendances: resultatCompteurDirect(pointages),
+      }
+    }))
+    entreprises.push(...lot)
+  }
+
+  return { entreprises, sessionIndisponible: false }
+}
+
+const messageCompteursInconnus = (liste, sessionIndisponible) => {
+  if (sessionIndisponible) {
+    return 'La session administrateur n’a pas pu être vérifiée. Reconnectez-vous pour charger les compteurs ; le retrait reste désactivé tant que les employés ne sont pas vérifiés.'
+  }
+  const employesInconnus = liste.some((entreprise) => compteurRelation(entreprise, 'employees') === null)
+  const pointagesInconnus = liste.some((entreprise) => compteurRelation(entreprise, 'attendances') === null)
+  if (employesInconnus && pointagesInconnus) {
+    return 'Les entreprises sont chargées, mais les compteurs d’employés et de pointages ne répondent pas. Le retrait d’une entreprise reste désactivé tant que les employés n’ont pas pu être vérifiés.'
+  }
+  if (employesInconnus) {
+    return 'Les entreprises sont chargées, mais le compteur d’employés ne répond pas. Le retrait reste désactivé tant que les employés n’ont pas pu être vérifiés.'
+  }
+  return 'Les entreprises sont chargées, mais le compteur de pointages ne répond pas.'
+}
+
 const tolerance = (minutes) => {
   const valeur = Number(minutes || 0)
   if (valeur <= 0) return 'Aucune tolérance'
@@ -267,39 +340,52 @@ export default function Entreprises() {
     try {
       const reponse = await supabase
         .from('enterprises')
-        .select('*, employees(count), attendances(count)')
+        .select('*, employees!employees_enterprise_id_fkey(count), attendances!attendances_enterprise_id_fkey(count)')
         .eq('is_active', true)
         .order('created_at', { ascending: false })
 
       let liste = Array.isArray(reponse.data) ? reponse.data : []
-      if (reponse.error || liste.length === 0) {
-        // Les relations employées/pointages sont des compteurs secondaires.
-        // Si leur embed casse ou renvoie silencieusement une liste vide, ne
-        // pas perdre la liste d'entreprises avec lui.
+      const compteursIncomplets = liste.some((entreprise) =>
+        compteurRelation(entreprise, 'employees') === null
+          || compteurRelation(entreprise, 'attendances') === null,
+      )
+      if (reponse.error || liste.length === 0 || compteursIncomplets) {
+        // Les relations imbriquées dépendent du cache PostgREST. En cas de
+        // panne ou de compteur absent, garder le registre et compter chaque
+        // table directement par enterprise_id.
         if (reponse.error) console.error('Erreur chargement des compteurs du registre:', reponse.error)
-        const secours = await supabase
-          .from('enterprises')
-          .select('*')
-          .eq('is_active', true)
-          .order('created_at', { ascending: false })
-        if (secours.error) throw secours.error
-        const listeSecours = secours.data || []
+        let listeSecours = liste
+        if (reponse.error || liste.length === 0) {
+          const secours = await supabase
+            .from('enterprises')
+            .select('*')
+            .eq('is_active', true)
+            .order('created_at', { ascending: false })
+          if (secours.error) throw secours.error
+          listeSecours = secours.data || []
+        }
 
         if (reponse.error && listeSecours.length === 0) {
           throw reponse.error
         }
         if (listeSecours.length > 0) {
-          liste = listeSecours.map((entreprise) => ({
-            ...entreprise,
-            employees: null,
-            attendances: null,
-          }))
-          setErreurChargement({
-            type: 'compteurs',
-            message: 'Les entreprises sont chargées, mais les compteurs d’employés et de pointages '
-              + 'ne répondent pas. Le retrait d’une entreprise reste désactivé tant que les '
-              + 'employés n’ont pas pu être vérifiés.',
-          })
+          const resultatCompteurs = await chargerCompteursDirects(listeSecours)
+          liste = resultatCompteurs.entreprises
+          const compteurEmployesInconnu = liste.some((entreprise) =>
+            compteurRelation(entreprise, 'employees') === null,
+          )
+          const compteurPointagesInconnu = liste.some((entreprise) =>
+            compteurRelation(entreprise, 'attendances') === null,
+          )
+          if (compteurEmployesInconnu || compteurPointagesInconnu) {
+            setErreurChargement({
+              type: 'compteurs',
+              sessionIndisponible: resultatCompteurs.sessionIndisponible,
+              message: messageCompteursInconnus(liste, resultatCompteurs.sessionIndisponible),
+            })
+          } else {
+            setErreurChargement(null)
+          }
         } else {
           liste = []
           setErreurChargement(null)
