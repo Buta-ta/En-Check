@@ -25,7 +25,7 @@ describe('Préparation de la paie', () => {
     expect(el.textContent).toContain('60%')
     expect(el.textContent).toContain('N° CNPS manquant')
     expect(button('Accéder au calcul').disabled).toBe(true)
-    await act(async () => button('Compléter la fiche').click())
+    await act(async () => button('Vérifier la fiche').click())
     expect(el.textContent).toContain('Fiche de Emma')
   })
   it('autorise la navigation vers le calcul uniquement si le dossier est complet', async () => {

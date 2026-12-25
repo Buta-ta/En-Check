@@ -20,7 +20,7 @@ import PaieDeliveryControl from '../components/PaieDeliveryControl'
 import { BlocFiscalBulletin } from '../components/BlocFiscalBulletin'
 import PaieTaxOverrideDialog from '../components/PaieTaxOverrideDialog'
 import ResumeControles from '../components/paie/ResumeControles'
-import RegistrePersonnel from '../components/RegistrePersonnel'; import EncartTrousPaie from '../components/EncartTrousPaie'; import { reglagesPourTrous } from '../lib/listeTrousPaie'; import { fabriquerChargeurSoldes } from '../lib/soldesConges'
+import EncartTrousPaie from '../components/EncartTrousPaie'; import { reglagesPourTrous } from '../lib/listeTrousPaie'; import { fabriquerChargeurSoldes } from '../lib/soldesConges'
 import AlerteJourDePaiement from '../components/paie/AlerteJourDePaiement'
 import ExplicationRappelPaie from '../components/paie/ExplicationRappelPaie'
 import EtatClotureBulletin from '../components/paie/EtatClotureBulletin'
@@ -37,7 +37,7 @@ import {
   Plus, Edit, CreditCard, Smartphone, Landmark, Clock, TrendingUp,
   Gift, Minus, AlertCircle, ChevronDown, ChevronUp, Layers,
   PenTool, Image, RotateCcw, Search, Copy, History, Table,
-  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash, BookOpen
+  Filter, Stamp, Award, MapPin, Phone, Mail, Globe, Hash
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import PaiePreparation from '../components/PaiePreparation'
@@ -1200,7 +1200,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
           )}
 
           {/* PÉRIODE — les primes, les imports et les fiches sont rattachés à une période */}
-          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && activeTab !== 'amo' && activeTab !== 'amo-declaration' && activeTab !== 'registre' && (
+          {(!integre || ['allowances', 'imports', 'preview'].includes(activeTab)) && activeTab !== 'amo' && activeTab !== 'amo-declaration' && (
           <div style={S.periodBar}>
             <div style={S.periodGroup}>
               <FormLabel help="Date de début" example="01/06/2025">Début période</FormLabel>
@@ -1230,7 +1230,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
               { key: 'profiles', icon: Users, label: 'Profils salariés' },
               { key: 'allowances', icon: Gift, label: 'Primes & Retenues', badge: (periodBonuses.length + periodDeductions.length) || null },
               { key: 'imports', icon: Upload, label: 'Import variables' },
-              { key: 'registre', icon: BookOpen, label: 'Registre du personnel' },
               { key: 'preview', icon: Eye, label: 'Fiches générées', badge: previewRows.length || null },
             ].map(tab => (
               <button key={tab.key} onClick={() => changerOnglet(tab.key)} style={{ ...S.tabBtn, ...(activeTab === tab.key ? S.tabBtnActive : {}) }}>
@@ -1524,7 +1523,6 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             </div>
           )}
 
-          {activeTab === 'registre' && <RegistrePersonnel entrepriseId={entrepriseIdForce} />}
 
           {/* ═══ ONGLET PROFILS ═══ */}
           {activeTab === 'profiles' && (

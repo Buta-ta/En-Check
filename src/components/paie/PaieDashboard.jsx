@@ -228,7 +228,7 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
               /></div>
             </div>
           )}
-          <button type="button" className="pd-lien pd-fiche" onClick={() => { setSelectedAmo(false); setSelected({ ...emp, enterprise_id: enterpriseId }) }}>{emp.completude === 100 ? 'Voir la fiche' : 'Compléter la fiche'} <ChevronRight size={14} /></button>
+          <button type="button" className="pd-lien pd-fiche" onClick={() => { setSelectedAmo(false); setSelected({ ...emp, enterprise_id: enterpriseId }) }}>{emp.completude === 100 ? 'Voir la fiche' : 'Vérifier la fiche'} <ChevronRight size={14} /></button>
         </article>)}</div>}
       </section>
       <section className="pd-carte pd-action">

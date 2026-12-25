@@ -94,12 +94,12 @@ const CONTRATS = [
   ['Freelance', 'Prestation / indépendant'], ['Autre', 'Autre contrat ou convention'],
 ]
 
-function ChoixContrat({ formData, setFormData, disabled, hrAccess, suffix }) {
+function ChoixContrat({ formData, setFormData, disabled, hrAccess, suffix, autoFocus = false }) {
   const historique = formData.contract_type && !CONTRATS.some(([code]) => code === formData.contract_type)
   return <>
     <div className="fiche-v2-field">
       <label htmlFor={`contrat-type-${suffix}`}><FileText size={13} /> Type de contrat ou convention *</label>
-      <select id={`contrat-type-${suffix}`} disabled={disabled} value={formData.contract_type}
+      <select id={`contrat-type-${suffix}`} autoFocus={autoFocus} disabled={disabled} value={formData.contract_type}
         onChange={e => setFormData({ ...formData, contract_type: e.target.value })}>
         <option value="">Non précisé</option>
         {historique && <option value={formData.contract_type}>{formData.contract_type}</option>}
@@ -173,7 +173,7 @@ export default function FicheEmployeModal({
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
-  const [activeTab, setActiveTab] = useState(champInitial === 'amo' ? 'amo' : champInitial === 'hire_date' ? 'contrat' : champInitial === 'cnps_number' ? 'legal_paye' : 'identite')
+  const [activeTab, setActiveTab] = useState(champInitial === 'amo' ? 'amo' : ['hire_date', 'contract_type', 'matricule'].includes(champInitial) ? 'contrat' : champInitial === 'cnps_number' ? 'civil_cnps' : 'identite')
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
@@ -351,6 +351,15 @@ export default function FicheEmployeModal({
       DU BÉNIN (country_code = 'BJ'). Un autre pays n'affiche pas ces
       mentions — le code du travail béninois ne vaut pas ailleurs. */
   const isBJ = codePaysModal === 'BJ'
+  // Le numéro social n'est pas dans le même onglet au Bénin et ailleurs.
+  // Attendre le pays vérifié évite d'ouvrir un onglet béninois inexistant.
+  const orientationCnpsFaite = useRef(false)
+  useEffect(() => {
+    if (champInitial !== 'cnps_number' || !paysEntrepriseVerifie || orientationCnpsFaite.current) return
+    orientationCnpsFaite.current = true
+    // Ouverture initiale seulement ; ne pas reprendre la main si l'utilisateur change d'onglet.
+    setActiveTab(isBJ ? 'legal_paye' : 'civil_cnps')
+  }, [champInitial, paysEntrepriseVerifie, isBJ])
 
   // Charge la liste des entreprises si nécessaire (mode création Super Admin)
   useEffect(() => {
@@ -1490,6 +1499,7 @@ export default function FicheEmployeModal({
                         type="text"
                         disabled={!effectiveCanEdit}
                         value={formData.first_name}
+                        autoFocus={champInitial === 'first_name'}
                         onChange={(e) =>
                           setFormData({ ...formData, first_name: e.target.value })
                         }
@@ -1593,6 +1603,7 @@ export default function FicheEmployeModal({
                         type="text"
                         disabled={!effectiveCanEdit}
                         value={formData.position}
+                        autoFocus={champInitial === 'position'}
                         list="fiche-v2-suggestions-poste"
                         onChange={(e) =>
                           setFormData({ ...formData, position: e.target.value })
@@ -1652,7 +1663,7 @@ export default function FicheEmployeModal({
                       <input type="text" value={formData.matricule} disabled />
                     </div>
 
-                    <ChoixContrat formData={formData} setFormData={setFormData} disabled={!effectiveCanEdit} hrAccess={hrAccess} suffix="poste" />
+                    <ChoixContrat formData={formData} setFormData={setFormData} disabled={!effectiveCanEdit} hrAccess={hrAccess} suffix="poste" autoFocus={champInitial === 'contract_type'} />
 
                     <div className="fiche-v2-field">
                       <label>
@@ -2060,6 +2071,7 @@ export default function FicheEmployeModal({
                       </label>
                       <input
                         type="text"
+                        autoFocus={champInitial === 'cnps_number'}
                         disabled={!effectiveCanEdit}
                         value={formData.cnps_number}
                         onChange={(e) =>

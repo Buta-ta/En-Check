@@ -90,6 +90,22 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); node.remove(); localStorage.removeItem('admin'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 async function render() { await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />)) }
 
+describe('accès ciblé depuis le registre', () => {
+  it.each([['BJ', 'N° CNSS'], ['CG', 'N° CNPS / Sécurité sociale']])('ouvre le numéro social dans le bon onglet pour %s', async (pays, label) => {
+    const ent = { ...enterprise, country_code: pays }
+    m.enterpriseRead = ent
+    m.emp = { ...employee, enterprises: ent }
+    await act(async () => root.render(<FicheEmployeModal employee={m.emp} champInitial="cnps_number" entreprises={[ent]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    expect(node.textContent).toContain(label)
+    expect(node.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain(pays === 'BJ' ? 'Rémunération' : 'État civil')
+  })
+  it('ouvre le type de contrat dans Poste & Contrat', async () => {
+    await act(async () => root.render(<FicheEmployeModal employee={employee} champInitial="contract_type" entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    expect(node.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain('Poste & Contrat')
+    expect(node.querySelector('#contrat-type-poste')).toBeTruthy()
+  })
+})
+
 describe('fiche salarié : données RH confidentielles', () => {
   it('enregistre les langues, les compétences et le handicap dans le profil privé', async () => {
     await render()
