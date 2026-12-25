@@ -983,15 +983,25 @@ export default function DashboardExperience({
             )}
 
             <section className="dashboard-hero">
-              <aside className="dashboard-hero-tuile" aria-label="Accueil de l'équipe">
-                <div className="dashboard-hero-tuile-photo"><AttendanceHeroImage /></div>
-                <div className="dashboard-hero-tuile-corps">
-                  <h1 className="dashboard-greeting">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
-                  <ul className="dashboard-hero-tuile-resume">
-                    <li><UserCheck size={13} aria-hidden="true" /> {presentCount} présents</li>
-                    <li><Calendar size={13} aria-hidden="true" /> {absentCount} absences</li>
-                    <li><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
-                  </ul>
+              <aside className="dashboard-hero-iphone" aria-label="Accueil de l'équipe">
+                <div className="dashboard-hero-iphone-coque">
+                  <div className="dashboard-hero-iphone-ecran">
+                    <div className="dashboard-hero-iphone-fond"><AttendanceHeroImage /></div>
+                    <div className="dashboard-hero-iphone-barre" aria-hidden="true">
+                      <span>{new Date(nowMs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="dashboard-hero-iphone-signal" />
+                    </div>
+                    <div className="dashboard-hero-iphone-encoche" aria-hidden="true" />
+                    <div className="dashboard-hero-iphone-message" tabIndex={0}>
+                      <h1 className="dashboard-hero-iphone-titre">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
+                      <p className="dashboard-hero-iphone-sous-titre">Résumé de la journée</p>
+                      <ul className="dashboard-hero-iphone-pastilles">
+                        <li className="is-present"><UserCheck size={13} aria-hidden="true" /> {presentCount} {presentCount > 1 ? 'présents' : 'présent'}</li>
+                        <li className="is-absent"><Calendar size={13} aria-hidden="true" /> {absentCount} {absentCount > 1 ? 'absences' : 'absence'}</li>
+                        <li className="is-verif"><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
+                      </ul>
+                    </div>
+                  </div>
                 </div>
               </aside>
             </section>

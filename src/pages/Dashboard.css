@@ -1476,10 +1476,10 @@
   .meteo-vase, .meteo-vase:hover { transition: none; transform: translate(-50%, -50%); }
 }
 
-/* ══════════════ TUILE D'ACCUEIL CARRÉE, À DROITE ══════════════
-   Maquette validée : une tuile carrée à droite, photo d'accueil en visuel,
-   cadre bogolan et double feutre néobrutaliste. Le côté gauche reste libre.
-   Les pastilles d'état (entreprise, présents, pauses, alertes) passent sous la tuile. */
+/* ══════════════ ACCUEIL : COQUE IPHONE NÉOBRUTALISTE ══════════════
+   Maquette validée : une coque d'iPhone à droite, la photo d'accueil en fond
+   d'écran, et un message en carte néobrutaliste (double feutre ENCHECK).
+   Animation au survol et au toucher ; aucune animation si mouvement réduit. */
 .dashboard-hero {
   display: flex;
   justify-content: flex-end;
@@ -1491,65 +1491,196 @@
   box-shadow: none;
   overflow: visible;
 }
-.dashboard-hero-tuile {
+.dashboard-hero-iphone {
   position: relative;
   isolation: isolate;
-  width: min(300px, 100%);
-  aspect-ratio: 1 / 1;
-  display: flex;
-  flex-direction: column;
-  margin: 0 10px 10px 0;
-  border: 3px solid #3B2418;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: 7px 7px 0 #3B2418;
+  width: min(256px, 100%);
+  aspect-ratio: 9 / 19.5;
+  margin: 0 14px 14px 0;
+  outline: none;
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-/* Deuxième feutre, décalé derrière la tuile */
-.dashboard-hero-tuile::before {
+/* Deuxième feutre ocre, décalé derrière la coque */
+.dashboard-hero-iphone::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  transform: translate(9px, 9px);
+  transform: translate(10px, 10px);
   border: 3px solid #3B2418;
-  border-radius: 18px;
+  border-radius: 46px;
   background: #C8803F;
 }
-.dashboard-hero-tuile-photo {
-  flex: 0 0 60%;
-  min-height: 0;
-  padding: 10px;
-  border-bottom: 3px solid #3B2418;
-  border-radius: 15px 15px 0 0;
-  background:
-    repeating-linear-gradient(45deg, #B25F38 0 8px, transparent 8px 16px),
-    repeating-linear-gradient(-45deg, #E7B775 0 8px, transparent 8px 16px),
-    #2A1A10;
+.dashboard-hero-iphone-coque {
+  width: 100%;
+  height: 100%;
+  padding: 9px;
+  border: 3px solid #3B2418;
+  border-radius: 46px;
+  background: #2A1A10;
+  box-shadow: 6px 6px 0 #3B2418;
+  transition: box-shadow 320ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.dashboard-hero-tuile .attendance-photo {
+.dashboard-hero-iphone-ecran {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 2px solid #5A3A24;
+  border-radius: 36px;
+  background: #1A110B;
+}
+.dashboard-hero-iphone-fond {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.dashboard-hero-iphone-fond .attendance-photo {
   width: 100%;
   height: 100%;
   max-width: none;
   max-height: none;
   aspect-ratio: auto;
-  border: 3px solid #3B2418;
-  border-radius: 10px;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
+  object-fit: cover;
+  transform: scale(1.02);
+  transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.dashboard-hero-tuile-corps {
+/* Voile sombre en haut pour la lisibilité de la barre d'état */
+.dashboard-hero-iphone-ecran::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(26, 17, 11, 0.55) 0%, rgba(26, 17, 11, 0) 22%, rgba(26, 17, 11, 0) 55%, rgba(26, 17, 11, 0.25) 100%);
+}
+.dashboard-hero-iphone-barre {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
   display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  justify-content: center;
-  gap: 7px;
-  padding: 12px 16px;
-  background: var(--surface);
-  border-radius: 0 0 15px 15px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 22px 0;
+  color: #FFF8EE;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
-.dashboard-hero-tuile .dashboard-greeting { margin: 0; font-size: 24px; line-height: 1.1; }
-.dashboard-hero-tuile-resume { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-weight: 650; color: var(--ink-soft); }
-.dashboard-hero-tuile-resume li { display: flex; align-items: center; gap: 6px; }
-.dashboard-hero-meta-sous-tuile { margin: 0 0 20px; }
+.dashboard-hero-iphone-signal {
+  width: 34px;
+  height: 9px;
+  border: 1.5px solid #FFF8EE;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #FFF8EE 70%, transparent 70%);
+}
+.dashboard-hero-iphone-encoche {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  z-index: 3;
+  width: 80px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  background: #050302;
+}
+.dashboard-hero-iphone-message {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 13px;
+  border: 3px solid #3B2418;
+  border-radius: 20px;
+  background: #FFF8EE;
+  box-shadow: 5px 5px 0 #3B2418;
+  outline: none;
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.dashboard-hero-iphone-message:focus-visible { box-shadow: 5px 5px 0 #3B2418, 0 0 0 3px #C8803F; }
+.dashboard-hero-iphone-titre {
+  margin: 0;
+  color: #2A1A10;
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.dashboard-hero-iphone-titre .dashboard-greeting-name { color: #B5552B; }
+.dashboard-hero-iphone-sous-titre {
+  margin: 0;
+  color: #5A3A24;
+  font-size: 12px;
+  font-weight: 700;
+}
+.dashboard-hero-iphone-pastilles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-hero-iphone-pastilles li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 2px solid #3B2418;
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 #3B2418;
+  color: #2A1A10;
+  font-size: 12px;
+  font-weight: 800;
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.dashboard-hero-iphone-pastilles .is-present { background: #D9E4B8; }
+.dashboard-hero-iphone-pastilles .is-absent { background: #F3C9A8; }
+.dashboard-hero-iphone-pastilles .is-verif { background: #F6DC9A; }
+
+/* Survol (souris) et toucher (:active) : la coque se soulève, la carte monte,
+   les pastilles se décalent en cascade. */
+@media (hover: hover) {
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-coque { transform: translate(-3px, -4px); box-shadow: 9px 9px 0 #3B2418; }
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-message { transform: translateY(-6px); box-shadow: 7px 7px 0 #3B2418; }
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-fond .attendance-photo { transform: scale(1.06); }
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-pastilles li:nth-child(2) { transition-delay: 60ms; }
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-pastilles li:nth-child(3) { transition-delay: 120ms; }
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-pastilles li { transform: translateX(4px); }
+}
+.dashboard-hero-iphone:active .dashboard-hero-iphone-coque { transform: translate(-3px, -4px); box-shadow: 9px 9px 0 #3B2418; }
+.dashboard-hero-iphone:active .dashboard-hero-iphone-message { transform: translateY(-6px); box-shadow: 7px 7px 0 #3B2418; }
+.dashboard-hero-iphone:active .dashboard-hero-iphone-fond .attendance-photo { transform: scale(1.06); }
+.dashboard-hero-iphone:active .dashboard-hero-iphone-pastilles li { transform: translateX(4px); }
+
 @media (max-width: 760px) {
-  .dashboard-hero-tuile { width: 100%; max-width: 300px; margin-right: 0; }
+  .dashboard-hero-iphone { width: min(256px, 100%); margin-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-hero-iphone,
+  .dashboard-hero-iphone-coque,
+  .dashboard-hero-iphone-message,
+  .dashboard-hero-iphone-fond .attendance-photo,
+  .dashboard-hero-iphone-pastilles li {
+    transition: none;
+    transform: none;
+  }
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-coque,
+  .dashboard-hero-iphone:active .dashboard-hero-iphone-coque,
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-message,
+  .dashboard-hero-iphone:active .dashboard-hero-iphone-message,
+  .dashboard-hero-iphone:hover .dashboard-hero-iphone-pastilles li,
+  .dashboard-hero-iphone:active .dashboard-hero-iphone-pastilles li {
+    transform: none;
+  }
 }
