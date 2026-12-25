@@ -89,8 +89,10 @@ describe('diagnostic CNSS sans présumer de la complétude', () => {
     const avant = structuredClone(b)
     const resultat = diagnostic([salarie], [b])
     expect(resultat.anomalies.join()).toMatch(/jours du bulletin \(20\).*conservée \(19\)/)
-    expect(resultat.anomalies.join()).toMatch(/heures du bulletin \(160\).*9000 minutes/)
+    expect(resultat.anomalies.join()).toMatch(/heures du bulletin \(160 h 00\).*\(150 h 00\)/)
     expect(b).toEqual(avant)
+    b.worked_hours = 0; b.details.sources.encheck.totalWorkedMinutes = 4103
+    expect(diagnostic([salarie], [b]).anomalies.join()).toContain('heures du bulletin (00 h 00) différentes de la donnée de paie conservée (68 h 23)')
     b.details.sources.cnss_qualite.lecture_pointages = 'echec'
     expect(diagnostic([salarie], [b]).anomalies.join()).toMatch(/jours du bulletin \(20\).*conservée \(19\)/)
     delete b.details.sources.cnss_qualite

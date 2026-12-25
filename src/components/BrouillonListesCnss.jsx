@@ -4,6 +4,7 @@ import { proposerPhotographieCnss } from '../lib/controlePreparationCnss'
 import { classeurDepuisPhotographieCnss } from '../lib/preparationCnssBenin'
 import { relireAvantGenerationCnss } from '../lib/relectureGenerationCnss'
 import { anomaliesListeNominativeCnss, classeurListeNominativeCnss } from '../lib/listeNominativeCnss'
+import { ajouterLectureListeCnss } from '../lib/lectureListeCnss'
 
 // Préparation locale pour vérification par l'employeur, sans photographie
 // serveur ni affirmation que les lectures navigateur sont exhaustives.
@@ -37,10 +38,7 @@ export default function BrouillonListesCnss({ entrepriseId, annee, mois, numeroE
       await relireAvantGenerationCnss({ entrepriseId, debut: proposition.periode.debut, fin: proposition.periode.fin, numeroEmployeur, donneesInitiales, validations, regroupements, salariesSelectionnes: salaries, partiel })
       if (operation.current !== tour) return
       const classeur = partiel ? classeurDepuisPhotographieCnss(proposition, variante) : classeurListeNominativeCnss(proposition, variante)
-      if (partiel) {
-        XLSX.utils.book_append_sheet(classeur, XLSX.utils.aoa_to_sheet([['BROUILLON PARTIEL — NON CERTIFIÉ'], ['Ce document ne comprend que les salariés sélectionnés. Il ne constitue pas une déclaration complète et aucun dépôt n’a été effectué.']]), 'Avertissement')
-        classeur.SheetNames.unshift(classeur.SheetNames.pop())
-      }
+      ajouterLectureListeCnss(classeur, proposition, variante, partiel)
       const octets = XLSX.write(classeur, { type: 'array', bookType: 'xlsx', cellDates: true })
       const url = URL.createObjectURL(new Blob([octets], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
       const lien = document.createElement('a')

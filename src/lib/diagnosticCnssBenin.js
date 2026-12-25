@@ -3,6 +3,15 @@ import { ventilerBulletinCnss } from './ventilationCnss'
 import { lireConfirmationRegroupementCnss, regrouperBulletinsPartielsCnss } from './regroupementBulletinsCnss'
 import { choisirRectificationCnss, quantiteConfirmeeCnss, profilConfirmeCnss, gainsConfirmesCnss } from './validationCnssLecture'
 
+
+// La paie stocke les heures en décimal et les sources en minutes. L'affichage
+// arrondit à la minute la plus proche sans modifier les valeurs comparées.
+export function afficherDureeCnss(minutes) {
+  const arrondi = Math.round(minutes)
+  const prefixe = Math.abs(minutes - arrondi) > 1e-6 ? '≈ ' : ''
+  return `${prefixe}${String(Math.floor(arrondi / 60)).padStart(2, '0')} h ${String(arrondi % 60).padStart(2, '0')}`
+}
+
 // L'aperçu historique ne doit pas reprendre l'original si une rectification
 // potentiellement applicable existe : son état de validation reste à établir.
 export function bulletinsApercuBenin(bulletins) {
@@ -116,7 +125,7 @@ export function diagnostiquerCnssBenin({ enterpriseId, debut, fin, salaries, bul
       const joursSource = nombre(source?.workedDays), joursBulletin = nombre(b.worked_days)
       const minutesSource = nombre(source?.totalWorkedMinutes), heuresBulletin = nombre(b.worked_hours)
       if (joursSource !== null && joursBulletin !== null && Math.abs(joursSource - joursBulletin) > 1e-7) signaler(nom, `jours du bulletin (${joursBulletin}) différents de la donnée de paie conservée (${joursSource}) : vérifier.`)
-      if (minutesSource !== null && heuresBulletin !== null && Math.abs(minutesSource - heuresBulletin * 60) > 1e-6) signaler(nom, `heures du bulletin (${heuresBulletin}) différentes de la donnée de paie conservée (${minutesSource} minutes) : vérifier.`)
+      if (minutesSource !== null && heuresBulletin !== null && Math.abs(minutesSource - heuresBulletin * 60) > 1e-6) signaler(nom, `heures du bulletin (${afficherDureeCnss(heuresBulletin * 60)}) différentes de la donnée de paie conservée (${afficherDureeCnss(minutesSource)}) : vérifier.`)
     }
     const temps = b.details?.sources?.cnss_rapprochement_temps
     if (temps?.disponible && Array.isArray(temps.anomalies)) {
