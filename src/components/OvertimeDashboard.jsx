@@ -621,7 +621,7 @@ export default function OvertimeDashboard({
                     />
                     <span>
                       {r.employee.first_name} {r.employee.last_name}
-                      <RetirementAlertBadge employee={r.employee} active={alertesRetraite.has(r.employee.id)} />
+                      <RetirementAlertBadge employee={r.employee} alert={alertesRetraite.get(r.employee.id)} />
                       <small>
                         {r.employee.matricule}{' '}
                         {isSuperAdmin && r.employee.enterprises?.name}
