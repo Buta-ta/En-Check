@@ -31,6 +31,7 @@ import { ThemeProvider } from '../../contexts/ThemeContext'
 import Employes from '../../pages/Employes'
 import EquipesVue from '../../components/equipes/EquipesVue'
 import TachesVue from '../../components/taches/TachesVue'
+import { SceneChargementEquipes, SceneChargementTaches } from '../../components/loading/TachesEquipesLoadingScenes'
 import EntreeEmploye from '../../components/equipes/EntreeEmploye'
 import CarteEmploye from '../../components/equipes/CarteEmploye'
 
@@ -41,6 +42,11 @@ const EMPLOYES = readFileSync('src/pages/Employes.jsx', 'utf8')
 const CSS = readFileSync('src/components/zoulou/zoulou.css', 'utf8')
 const REFONTE_CSS = readFileSync('src/pages/EmployesRefonte.css', 'utf8')
 const EQT_CSS = readFileSync('src/pages/EquipesTaches.css', 'utf8')
+const EMPLOYES_V3_CSS = readFileSync('src/pages/EmployesV3.css', 'utf8')
+const TACHES_VUE_CSS = readFileSync('src/components/taches/TachesVue.css', 'utf8')
+const EQUIPES_VUE_CSS = readFileSync('src/components/equipes/EquipesVue.css', 'utf8')
+const LOADING_SCENES_CSS = readFileSync('src/components/loading/TachesEquipesLoadingScenes.css', 'utf8')
+const TOKENS_CSS = readFileSync('src/styles/tokens.css', 'utf8')
 
 // ── la base simulée : la page Employés lit beaucoup, on répond vide ──
 vi.mock('../../lib/supabase', () => {
@@ -987,6 +993,33 @@ const contraste = (a, b) => {
   const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m)
   return (x + 0.05) / (y + 0.05)
 }
+const lireJetonTheme = (nom, theme) => {
+  const debutSombre = TOKENS_CSS.indexOf("[data-theme='dark']")
+  const source = theme === 'dark'
+    ? TOKENS_CSS.slice(debutSombre)
+    : TOKENS_CSS.slice(0, debutSombre)
+  const ligne = source.split('\n').find((item) => item.trim().startsWith(`${nom}:`))
+  const trouve = /#[0-9a-fA-F]{6}/.exec(ligne || '')
+  expect(trouve, `${nom} (${theme})`).not.toBeNull()
+  return trouve[0]
+}
+const melangerSrgb = (premier, second, partPremier) => {
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const a = rgb(premier)
+  const b = rgb(second)
+  const part = partPremier / 100
+  return `#${a.map((canal, i) => Math.round(canal * part + b[i] * (1 - part))
+    .toString(16).padStart(2, '0')).join('')}`
+}
+const blocCss = (feuille, selecteur) => {
+  const debut = feuille.indexOf(`${selecteur} {`)
+  expect(debut, selecteur).toBeGreaterThanOrEqual(0)
+  const accoladeOuvrante = feuille.indexOf('{', debut)
+  const accoladeFermante = feuille.indexOf('}', accoladeOuvrante)
+  expect(accoladeOuvrante).toBeGreaterThan(debut)
+  expect(accoladeFermante).toBeGreaterThan(accoladeOuvrante)
+  return feuille.slice(accoladeOuvrante + 1, accoladeFermante)
+}
 
 describe('le ton et le dessin', () => {
   it('pose chaque vue sur la même trame : chiffres, outils, contenu', async () => {
@@ -1025,6 +1058,208 @@ describe('le ton et le dessin', () => {
     expect(selection[0]).toContain('--empv2-or')
   })
 
+  it('couvre le contraste des cartes, badges, liens et états dans les deux thèmes', () => {
+    const ficheTache = blocCss(TACHES_VUE_CSS, '.tqv2--postit .tqv2-fiche')
+    const carteEquipe = blocCss(EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-carte')
+    const carteEmployes = blocCss(
+      EMPLOYES_V3_CSS,
+      '.empv2-annuaire .empv3-carte,\n.empv2-annuaire .empv3-fiche',
+    )
+    const ligneEquipe = blocCss(EMPLOYES_V3_CSS, '.empv3-equipe-ligne')
+    expect(ficheTache).toContain('color-mix(in srgb, var(--tqv-teinte) 12%, var(--charte-surface))')
+    expect(ficheTache).toContain('color: var(--charte-encre)')
+    expect(carteEquipe).toContain('color-mix(in srgb, var(--eqv-teinte) 12%, var(--charte-surface))')
+    expect(carteEquipe).toContain('color: var(--charte-encre)')
+    expect(carteEmployes).toContain('background: var(--charte-surface)')
+    expect(blocCss(EMPLOYES_V3_CSS, '.empv2-annuaire .empv3-carte-titre'))
+      .toContain('color: var(--charte-encre)')
+    expect(ligneEquipe).toContain('background: var(--charte-surface2)')
+    expect(ligneEquipe).toContain('color: var(--charte-encre)')
+
+    // La recherche et les petits boutons gardent une paire encre/papier dans
+    // les deux thèmes; leurs états restent explicites au clavier et désactivés.
+    for (const [feuille, selecteur] of [
+      [TACHES_VUE_CSS, '.tqv2--postit .tqv2-recherche'],
+      [TACHES_VUE_CSS, '.tqv2--postit .tqv2-action'],
+      [EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-recherche'],
+      [EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-plus'],
+      [EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-btn-mini'],
+    ]) {
+      const regle = blocCss(feuille, selecteur)
+      expect(regle).toContain('var(--charte-surface)')
+      expect(regle).toContain('var(--charte-encre)')
+    }
+    expect(TACHES_VUE_CSS).toContain('.tqv2--postit :is(button, a, input, select, textarea):focus-visible')
+    expect(TACHES_VUE_CSS).toContain('.tqv2--postit :is(button, input, select, textarea):disabled')
+    expect(TACHES_VUE_CSS).toContain('.tqv2--postit .tqv2-fiche:focus-within')
+    const lienTache = blocCss(TACHES_VUE_CSS, '.tqv2--postit .tqv2-actions .empv2-lien')
+    const lienTacheSurvol = blocCss(TACHES_VUE_CSS, '.tqv2--postit .tqv2-actions .empv2-lien:hover')
+    expect(lienTache).toContain('background-color: var(--charte-surface)')
+    expect(lienTache).toContain('color: var(--charte-texte)')
+    expect(lienTacheSurvol).toContain('background-color: var(--charte-surface2)')
+    expect(lienTacheSurvol).toContain('color: var(--charte-encre)')
+    expect(EQUIPES_VUE_CSS).toContain('.eqv2--postit :is(button, a, input, select, textarea):focus-visible')
+    expect(EQUIPES_VUE_CSS).toContain('.eqv2--postit :is(button, input, select, textarea):disabled')
+    expect(EQUIPES_VUE_CSS).toContain('.eqv2--postit .eqv2-carte:focus-within')
+    expect(EMPLOYES_V3_CSS).toContain('.empv3-equipe-ligne:hover')
+    expect(EMPLOYES_V3_CSS).toContain('.empv3-equipe-ligne:focus-visible')
+    expect(EMPLOYES_V3_CSS).toContain('.empv3-equipe-ligne:active')
+    expect(EMPLOYES_V3_CSS).toContain('.empv3-fleche:focus-visible')
+    expect(EMPLOYES_V3_CSS).not.toContain('--charte-attention')
+    expect(blocCss(EMPLOYES_V3_CSS, '.empv2-annuaire'))
+      .toContain('--empv3-pointe-fond: var(--charte-aplat)')
+    expect(blocCss(EMPLOYES_V3_CSS, "[data-theme='dark'] .empv2-annuaire"))
+      .toContain('90%, var(--charte-espresso)')
+    expect(blocCss(EMPLOYES_V3_CSS, "[data-theme='dark'] .empv2-annuaire .empv3-jour.is-aujourdhui b"))
+      .toContain('background: var(--empv3-pointe-fond)')
+    for (const etatBadge of ['en_poste', 'en_pause', 'en_conge']) {
+      expect(blocCss(EMPLOYES_V3_CSS, `.empv3-etat--${etatBadge}`))
+        .toContain('color: var(--charte-sable)')
+    }
+    expect(blocCss(EMPLOYES_V3_CSS, '.empv3-etat--termine'))
+      .toContain('color: var(--charte-douce)')
+    const casePointee = blocCss(EMPLOYES_V3_CSS, '.empv2-annuaire .empv3-piste .empv3-case--pointe')
+    expect(casePointee).toContain('background: var(--empv3-pointe-fond)')
+    expect(casePointee).toContain('color: var(--charte-blanc)')
+    const caseNonPointee = blocCss(EMPLOYES_V3_CSS, '.empv2-annuaire .empv3-piste .empv3-case--non_pointe')
+    expect(caseNonPointee).toContain('background: var(--charte-surface2)')
+    expect(caseNonPointee).toContain('border-color: var(--charte-douce)')
+    const caseRepos = blocCss(EMPLOYES_V3_CSS, '.empv2-annuaire .empv3-piste .empv3-case--repos')
+    expect(caseRepos).toContain('border-color: var(--charte-douce)')
+    const caseHoraireInconnu = blocCss(EMPLOYES_V3_CSS, '.empv2-annuaire .empv3-piste .empv3-case--sans_horaire')
+    expect(caseHoraireInconnu).toContain('border-color: var(--charte-douce)')
+    expect(caseHoraireInconnu).toContain('color: var(--charte-douce)')
+
+    const bulle = blocCss(EMPLOYES_V3_CSS, '[data-infobulle]::after')
+    expect(bulle).toContain('background: var(--charte-surface2)')
+    expect(bulle).toContain('color: var(--charte-encre)')
+    expect(bulle).toContain('overflow-wrap: anywhere')
+
+    const selectionTache = blocCss(TACHES_VUE_CSS, ".tqv2--postit .tqv2-case[aria-pressed='true']")
+    expect(selectionTache).toContain('color: var(--charte-espresso)')
+    expect(selectionTache).toContain('background: var(--empv2-or)')
+    const compteColonne = blocCss(TACHES_VUE_CSS, '[data-theme] .tqv2--postit .tqv2-colonne[data-ton] .tqv2-colonne-compte')
+    expect(compteColonne).toContain('background: var(--charte-surface2)')
+    expect(compteColonne).toContain('color: var(--charte-encre)')
+
+    for (const selecteur of [
+      '.eqv2--postit .eqv2-sante-badge--solide',
+      '.eqv2--postit .eqv2-sante-badge--a-surveiller',
+      '.eqv2--postit .eqv2-sante-badge--critique',
+    ]) {
+      expect(blocCss(EQUIPES_VUE_CSS, selecteur)).toContain('color: var(--charte-sable)')
+    }
+    expect(blocCss(EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-sante-badge--inconnue'))
+      .toContain('color: var(--charte-douce)')
+    for (const [priorite, jeton] of [
+      ['critique', 'erreur'],
+      ['haute', 'texte'],
+      ['moyenne', 'encre'],
+      ['basse', 'douce'],
+    ]) {
+      expect(blocCss(TACHES_VUE_CSS, `.tqv2--postit .tqv2-priorite--${priorite}`))
+        .toContain(`color: var(--charte-${jeton})`)
+    }
+    expect(blocCss(TACHES_VUE_CSS, "[data-theme='dark'] .tqv2--postit .tqv2-priorite--critique"))
+      .toContain('color-mix(in srgb, var(--charte-erreur) 70%, var(--charte-blanc))')
+    const derniereRegleCasePlus = EMPLOYES_V3_CSS.slice(EMPLOYES_V3_CSS.lastIndexOf('.empv3-case-plus {'))
+    expect(blocCss(derniereRegleCasePlus, '.empv3-case-plus')).toContain('color: var(--charte-blanc)')
+
+    // Les lavis de catégorie et d'équipe peuvent recevoir n'importe quelle
+    // couleur en base. On vérifie leurs deux extrêmes (12 % noir ou blanc),
+    // mais aussi les petits libellés doux à l'intérieur de ces cartes.
+    for (const theme of ['light', 'dark']) {
+      const encre = lireJetonTheme('--charte-encre', theme)
+      const surface = lireJetonTheme('--charte-surface', theme)
+      const surface2 = lireJetonTheme('--charte-surface2', theme)
+      const douce = lireJetonTheme('--charte-douce', theme)
+      const texte = lireJetonTheme('--charte-texte', theme)
+      const blanc = lireJetonTheme('--charte-blanc', theme)
+      const sable = lireJetonTheme('--charte-sable', theme)
+      const applat = lireJetonTheme('--charte-aplat', theme)
+      const alerte = lireJetonTheme('--charte-alerte', theme)
+      const succes = lireJetonTheme('--charte-succes', theme)
+      const erreur = lireJetonTheme('--charte-erreur', theme)
+      const espresso = lireJeton('--charte-espresso', TOKENS_CSS)
+
+      const fondsCartes = ['#FFFFFF', '#000000'].map((teinte) => melangerSrgb(teinte, surface, 12))
+      for (const fond of fondsCartes) {
+        expect(contraste(encre, fond), `${theme}, encre/carte ${fond}`).toBeGreaterThanOrEqual(4.5)
+        expect(contraste(douce, fond), `${theme}, légende/carte ${fond}`).toBeGreaterThanOrEqual(4.5)
+        expect(contraste(texte, fond), `${theme}, lien/carte ${fond}`).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contraste(encre, surface2), `${theme}, infobulle et commandes`).toBeGreaterThanOrEqual(4.5)
+      expect(contraste(douce, surface2), `${theme}, état désactivé/non pointé`).toBeGreaterThanOrEqual(4.5)
+      expect(contraste(douce, surface), `${theme}, horaire inconnu/repos`).toBeGreaterThanOrEqual(4.5)
+      expect(contraste(texte, surface), `${theme}, lien au repos`).toBeGreaterThanOrEqual(4.5)
+
+      // Badges pleins de l’état de présence et de la santé des équipes.
+      for (const fond of [succes, alerte, erreur]) {
+        expect(contraste(sable, fond), `${theme}, badge ${fond}`).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contraste(sable, erreur), `${theme}, retard pointage`).toBeGreaterThanOrEqual(4.5)
+
+      // Le signe clair d’un pointage reste lisible sur l’argile assombrie en nuit.
+      const fondPointage = theme === 'dark' ? melangerSrgb(applat, espresso, 90) : applat
+      expect(contraste(blanc, fondPointage), `${theme}, case pointée`).toBeGreaterThanOrEqual(4.5)
+      expect(contraste(blanc, fondPointage), `${theme}, repère du jour actuel`).toBeGreaterThanOrEqual(4.5)
+
+      // Les mots de priorité reposent sur la couleur, pas sur un fond coloré.
+      const critique = theme === 'dark' ? melangerSrgb(erreur, blanc, 70) : erreur
+      for (const fond of fondsCartes) {
+        expect(contraste(critique, fond), `${theme}, priorité critique ${fond}`).toBeGreaterThanOrEqual(4.5)
+        expect(contraste(texte, fond), `${theme}, priorité haute ${fond}`).toBeGreaterThanOrEqual(4.5)
+        expect(contraste(encre, fond), `${theme}, priorité moyenne ${fond}`).toBeGreaterThanOrEqual(4.5)
+        expect(contraste(douce, fond), `${theme}, priorité basse ${fond}`).toBeGreaterThanOrEqual(4.5)
+      }
+      const retardTache = theme === 'dark' ? blanc : erreur
+      for (const fond of fondsCartes) {
+        expect(contraste(retardTache, fond), `${theme}, échéance dépassée ${fond}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+
+    const fondPointeNuit = melangerSrgb(
+      lireJetonTheme('--charte-aplat', 'dark'),
+      lireJeton('--charte-espresso', TOKENS_CSS),
+      90,
+    )
+    expect(blocCss(EMPLOYES_V3_CSS, "[data-theme='dark'] .empv2-annuaire")).toContain('--empv3-pointe-fond')
+    expect(contraste(lireJetonTheme('--charte-blanc', 'dark'), fondPointeNuit)).toBeGreaterThanOrEqual(4.5)
+
+    const retardPointage = EMPLOYES_V3_CSS.slice(EMPLOYES_V3_CSS.indexOf('LE RETARD DEVIENT ROUGE'))
+    expect(blocCss(retardPointage, '.empv2-annuaire .empv3-piste .empv3-case--retard'))
+      .toContain('color: var(--charte-sable)')
+    expect(blocCss(TACHES_VUE_CSS, "[data-theme='dark'] .tqv2--postit .tqv2-fiche-date--retard"))
+      .toContain('color: var(--charte-blanc)')
+  })
+
+  it('montre la pile de feuilles et le rassemblement d’équipe pendant le chargement', async () => {
+    await rendre(
+      <>
+        <SceneChargementTaches />
+        <SceneChargementEquipes />
+      </>,
+    )
+
+    const pile = hote.querySelector('.tqv2-scene-papier')
+    const reunion = hote.querySelector('.eqv2-scene-equipe')
+    expect(pile?.getAttribute('aria-hidden')).toBe('true')
+    expect(pile?.querySelectorAll('.tqv2-scene-feuille')).toHaveLength(3)
+    expect(pile?.querySelector('.tqv2-scene-table')).not.toBeNull()
+    expect(reunion?.getAttribute('aria-hidden')).toBe('true')
+    expect(reunion?.querySelectorAll('.eqv2-scene-membre')).toHaveLength(3)
+    expect(reunion?.querySelector('.eqv2-scene-equipe-chef').textContent).toBe('Chef')
+    expect(LOADING_SCENES_CSS).toContain('@keyframes tqv2-chute-papier')
+    expect(LOADING_SCENES_CSS).toContain('@keyframes eqv2-membre-rejoint')
+    expect(LOADING_SCENES_CSS).toContain('@media (prefers-reduced-motion: reduce)')
+
+    const taches = readFileSync('src/components/taches/TachesVue.jsx', 'utf8')
+    const equipes = readFileSync('src/components/equipes/EquipesVue.jsx', 'utf8')
+    expect(taches).toContain('<SceneChargementTaches />')
+    expect(equipes).toContain('<SceneChargementEquipes />')
+    expect(taches).toContain('aria-busy="true"')
+    expect(equipes).toContain('aria-busy="true"')
+  })
 
   it('tonne les quatre colonnes du tableau, du teal au blanc', () => {
     // quatre tons, un par colonne, chacun porteur de son compte

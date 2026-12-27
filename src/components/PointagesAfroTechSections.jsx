@@ -7,6 +7,7 @@ import RetirementAlertBadge from './RetirementAlertBadge'
 import { useRetirementAlerts } from '../services/retirementAlerts'
 import IgnoredExitNotice from './IgnoredExitNotice'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { brutEstime, secondesTravaillees } from '../services/estimationBrut'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
@@ -224,7 +225,6 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, disp
   const hasUnclosedPastSession = hasOpenSession && !isOpen
   const latestOut = displayPointage?.lastOut?.check_time
   const openStartMs = isOpen ? possibleOpenStartMs : null
-  const openElapsedSeconds = isOpen ? possibleElapsedSeconds : 0
   const pausesInsideOpenSession = (displayPointage?.pauses || []).reduce((sum, pause) => {
     if (!pause.estReelleEffectuee || !openStartMs) return sum
     const pauseStart = new Date(pause.debutISO || pause.debut || '').getTime()
@@ -234,9 +234,9 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, disp
     const overlap = Math.max(0, Math.min(nowMs, pauseEnd) - Math.max(openStartMs, pauseStart))
     return sum + Math.floor(overlap / 1000)
   }, 0)
-  const workedSeconds = Math.max(0, Number(displayPointage?.totalSecondes) || 0) + Math.max(0, openElapsedSeconds - pausesInsideOpenSession)
+  const workedSeconds = secondesTravaillees({ cumuleSecondes: displayPointage?.totalSecondes, debutSessionMs: openStartMs, maintenantMs: nowMs, pauseSecondes: pausesInsideOpenSession })
   const hourlyRate = Number(displayPointage?.hourlyRate)
-  const estimate = !hasUnclosedPastSession && Number.isFinite(hourlyRate) && hourlyRate > 0 ? hourlyRate * workedSeconds / 3600 : null
+  const estimate = hasUnclosedPastSession ? null : brutEstime(hourlyRate, workedSeconds)
   const amount = estimate == null ? null : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(estimate))
   const hourlyAmount = Number.isFinite(hourlyRate) && hourlyRate > 0 ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(hourlyRate)) : null
   const currencyLabel = ['XOF', 'XAF'].includes(displayPointage?.currency) ? 'FCFA' : displayPointage?.currency
@@ -1016,7 +1016,7 @@ export function PointagesPassportGrid({
                 <span className={`pointages-schedule-tag is-${sched.mode}`}>
                   <Calendar size={11} />
                   <span>
-                    {sched.mode === 'none' ? 'Planning non disponible dans En-Check' : sched.label}
+                    {sched.label}
                     {hasScheduleBounds ? ` (${sched.startTime} – ${sched.endTime})` : ''}
                   </span>
                 </span>
@@ -1434,7 +1434,7 @@ export function PointagesSlideOverDrawer({
                 : `Durée : ${formaterDureeComplete(pointage.totalSecondes || 0)}`}
             </span>
             <span>
-              {sched.mode === 'none' ? 'Planning non disponible dans En-Check' : sched.label}
+              {sched.label}
               {sched.startTime && sched.endTime ? ` (${sched.startTime}–${sched.endTime})` : ''}
             </span>
           </div>

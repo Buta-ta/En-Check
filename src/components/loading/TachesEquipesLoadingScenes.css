@@ -1,0 +1,283 @@
+/* Scènes décoratives de chargement pour les vues Tâches et Équipes.
+   Les textes d'état accessibles restent dans les vues qui les utilisent. */
+
+.tqv2-scene-papier {
+  position: relative;
+  width: 164px;
+  height: 136px;
+  flex: none;
+  overflow: hidden;
+  color: var(--charte-encre);
+}
+
+.tqv2-scene-papier-ombre {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  bottom: 34px;
+  width: 74px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--charte-encre) 24%, transparent);
+  transform: translateX(-50%) scaleX(.66);
+  animation: tqv2-impact-papier 2600ms ease-in-out infinite;
+}
+
+.tqv2-scene-papier-pile {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 39px;
+  width: 80px;
+  height: 52px;
+  transform: translateX(-50%);
+  transform-origin: center bottom;
+  animation: tqv2-chute-papier 2600ms cubic-bezier(.2, .72, .24, 1) infinite;
+}
+
+.tqv2-scene-feuille {
+  position: absolute;
+  inset: 0 4px 3px 0;
+  border: var(--charte-trait) solid var(--charte-encre);
+  background-color: var(--charte-surface);
+  box-shadow: 2px 2px 0 var(--charte-encre);
+}
+
+.tqv2-scene-feuille::after {
+  content: '';
+  position: absolute;
+  inset: 11px 8px 7px;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 7px,
+    color-mix(in srgb, var(--charte-bordure) 82%, transparent) 7px 8px
+  );
+}
+
+.tqv2-scene-feuille--fond {
+  transform: translate(-5px, -4px) rotate(-8deg);
+}
+
+.tqv2-scene-feuille--milieu {
+  transform: translate(3px, -2px) rotate(6deg);
+}
+
+.tqv2-scene-feuille--dessus {
+  transform: translate(0, 1px) rotate(-1deg);
+}
+
+.tqv2-scene-table {
+  position: absolute;
+  z-index: 1;
+  left: 10%;
+  right: 10%;
+  bottom: 23px;
+  height: 12px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: var(--charte-surface2);
+  box-shadow: 3px 3px 0 var(--charte-encre);
+}
+
+.tqv2-scene-table::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 15%;
+  right: 15%;
+  height: 18px;
+  border-right: var(--charte-trait) solid var(--charte-encre);
+  border-bottom: var(--charte-trait) solid var(--charte-encre);
+  border-left: var(--charte-trait) solid var(--charte-encre);
+}
+
+@keyframes tqv2-chute-papier {
+  0%, 9% {
+    opacity: 0;
+    transform: translate(-50%, -82px) rotate(-6deg);
+  }
+  15% { opacity: 1; }
+  31% { transform: translate(-50%, 8px) rotate(3deg); }
+  37% { transform: translate(-50%, -4px) rotate(-1.5deg); }
+  43%, 100% { opacity: 1; transform: translate(-50%, 0) rotate(0); }
+}
+
+@keyframes tqv2-impact-papier {
+  0%, 29%, 100% { transform: translateX(-50%) scaleX(.66); opacity: .35; }
+  33% { transform: translateX(-50%) scaleX(1.18); opacity: .8; }
+  43% { transform: translateX(-50%) scaleX(.82); opacity: .5; }
+}
+
+.eqv2-scene-equipe {
+  display: grid;
+  place-items: center;
+  width: min(100%, 290px);
+  height: 136px;
+  flex: none;
+}
+
+.eqv2-scene-equipe-cadre {
+  position: relative;
+  display: block;
+  width: min(220px, calc(100% - 28px));
+  height: 92px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  background: var(--charte-surface);
+  box-shadow: var(--charte-ombre-dure);
+  color: var(--charte-encre);
+}
+
+.eqv2-scene-equipe-titre {
+  position: absolute;
+  top: 8px;
+  left: 11px;
+  font-family: var(--charte-police);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .11em;
+}
+
+.eqv2-scene-equipe-lien {
+  position: absolute;
+  top: 54px;
+  left: 27px;
+  width: 118px;
+  border-top: 1px dashed color-mix(in srgb, var(--charte-encre) 48%, transparent);
+}
+
+.eqv2-scene-equipe-membres {
+  position: absolute;
+  z-index: 1;
+  left: 17px;
+  bottom: 21px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eqv2-scene-membre {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: 50%;
+  background: var(--charte-surface2);
+  animation: eqv2-membre-rejoint 2600ms cubic-bezier(.2, .72, .24, 1) infinite both;
+}
+
+.eqv2-scene-membre i {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.eqv2-scene-membre i::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--charte-texte);
+  transform: translateX(-50%);
+}
+
+.eqv2-scene-membre i::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 15px;
+  height: 8px;
+  border-radius: 9px 9px 4px 4px;
+  background: var(--charte-texte);
+  transform: translateX(-50%);
+}
+
+.eqv2-scene-membre--un { --eqv2-depart-x: -54px; --eqv2-depart-y: -16px; }
+.eqv2-scene-membre--deux {
+  --eqv2-depart-x: 0px;
+  --eqv2-depart-y: -46px;
+  animation-delay: 120ms;
+}
+.eqv2-scene-membre--trois {
+  --eqv2-depart-x: 54px;
+  --eqv2-depart-y: -16px;
+  animation-delay: 240ms;
+}
+
+.eqv2-scene-equipe-chef {
+  position: absolute;
+  top: 25px;
+  right: 12px;
+  padding: 3px 7px;
+  border: 1px solid var(--charte-encre);
+  border-radius: var(--charte-rayon-pilule);
+  background: var(--charte-surface2);
+  color: var(--charte-encre);
+  font-family: var(--charte-police);
+  font-size: 9px;
+  font-weight: 800;
+  animation: eqv2-chef-apparait 2600ms ease-out 360ms infinite both;
+}
+
+.eqv2-scene-equipe-jauge {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  width: 46px;
+  height: 5px;
+  overflow: hidden;
+  border: 1px solid var(--charte-encre);
+  background: var(--charte-surface2);
+}
+
+.eqv2-scene-equipe-jauge i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--charte-succes);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: eqv2-equipe-se-forme 2600ms ease-in-out infinite;
+}
+
+@keyframes eqv2-membre-rejoint {
+  0%, 9% {
+    opacity: 0;
+    transform: translate(var(--eqv2-depart-x), var(--eqv2-depart-y)) scale(.68);
+  }
+  25% { opacity: 1; transform: translate(0, 3px) scale(1.08); }
+  33%, 100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+
+@keyframes eqv2-chef-apparait {
+  0%, 31% { opacity: 0; transform: scale(.72); }
+  41% { opacity: 1; transform: scale(1.08); }
+  48%, 100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes eqv2-equipe-se-forme {
+  0%, 14% { transform: scaleX(0); }
+  43%, 100% { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tqv2-scene-papier-pile,
+  .tqv2-scene-papier-ombre,
+  .eqv2-scene-membre,
+  .eqv2-scene-equipe-chef,
+  .eqv2-scene-equipe-jauge i {
+    animation: none;
+  }
+
+  .tqv2-scene-papier-pile { opacity: 1; transform: translateX(-50%); }
+  .tqv2-scene-papier-ombre { opacity: .5; transform: translateX(-50%) scaleX(.82); }
+  .eqv2-scene-membre { opacity: 1; transform: none; }
+  .eqv2-scene-equipe-chef { opacity: 1; transform: none; }
+  .eqv2-scene-equipe-jauge i { transform: scaleX(1); }
+}

@@ -1446,6 +1446,13 @@ class FeatureService {
   }) {
     const config = { ...this.getDefaultOvertimeSettings(), ...(overtimeSettings || {}) }
     const isHoliday = !!holiday
+    // Les fériés globaux embarquent souvent 100 % comme valeur de catalogue,
+    // pas comme choix de l'entreprise. Ne pas laisser ce défaut masquer son
+    // réglage `rate_holiday`; seule une surcharge réellement personnalisée
+    // du calendrier férié prime ce réglage.
+    const rateHoliday = holiday && (holiday.has_custom_rate === true || holiday.is_global === false)
+      ? Math.max(parseFloat(holiday.overtime_rate ?? config.rate_holiday) || 0, config.rate_holiday ?? 0)
+      : (config.rate_holiday ?? 100)
     if (seuilVersionne !== null && (!Number.isSafeInteger(seuilVersionne.secondes) ||
         seuilVersionne.secondes < 0 || typeof seuilVersionne.jourTravaille !== 'boolean' ||
         (seuilVersionne.jourTravaille ? seuilVersionne.secondes === 0 : seuilVersionne.secondes !== 0) ||
@@ -1515,10 +1522,7 @@ class FeatureService {
           pays. On le borne comme les quatre autres — un jour férié payé
           100 % là où la loi dit 50 % reste au-dessus, mais l'inverse se
           corrige ici. */
-      const rate = Math.max(
-        parseFloat(holiday.overtime_rate ?? 100) || 100,
-        effectif.rate_holiday ?? 0,
-      )
+      const rate = Math.max(rateHoliday, effectif.rate_holiday ?? 0)
       return {
         overtimeSeconds: totalWorkedSeconds,
         overtimeMajorSeconds: 0,
@@ -1540,7 +1544,7 @@ class FeatureService {
     // sans appeler sa lecture d'horaires historiques ni son seuil de secours.
     if (seuilVersionne !== null) {
       const settingsWithHolidayRate = isHoliday && holiday?.is_worked
-        ? { ...calculConfig, rate_holiday: Math.max(parseFloat(holiday.overtime_rate ?? 100) || 100, effectif.rate_holiday ?? 0) }
+        ? { ...calculConfig, rate_holiday: Math.max(rateHoliday, effectif.rate_holiday ?? 0) }
         : calculConfig
       return {
         ...this.calculateOvertimeFromThreshold(totalWorkedSeconds, seuilVersionne.secondes, settingsWithHolidayRate, dateStr, 'planning_versionne'),
@@ -1580,7 +1584,7 @@ class FeatureService {
       }
 
       const settingsWithHolidayRate = isHoliday && holiday?.is_worked
-        ? { ...calculConfig, rate_holiday: Math.max(parseFloat(holiday.overtime_rate ?? 100) || 100, effectif.rate_holiday ?? 0) }
+        ? { ...calculConfig, rate_holiday: Math.max(rateHoliday, effectif.rate_holiday ?? 0) }
         : calculConfig
 
       return {
@@ -1605,7 +1609,7 @@ class FeatureService {
     const enterpriseSchedule = this.getApplicableSchedule(enterpriseId, dateStr, allSchedules)
     if (enterpriseSchedule) {
       const settingsWithHolidayRate = isHoliday && holiday?.is_worked
-        ? { ...calculConfig, rate_holiday: Math.max(parseFloat(holiday.overtime_rate ?? 100) || 100, effectif.rate_holiday ?? 0) }
+        ? { ...calculConfig, rate_holiday: Math.max(rateHoliday, effectif.rate_holiday ?? 0) }
         : calculConfig
 
       return {

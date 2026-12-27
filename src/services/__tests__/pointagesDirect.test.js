@@ -104,7 +104,7 @@ it('6. on ne recharge que si quelque chose a bougé', () => {
 // ── 2. Le câblage dans la page ──────────────────────────────────────
 
 it('7. un canal PAR table — c’est la cause du blocage en bloc', () => {
-  expect(TABLES_SUIVIES).toEqual(['attendances', 'encheck_pauses'])
+  expect(TABLES_SUIVIES).toEqual(['attendances', 'encheck_pauses', 'employee_schedules', 'work_schedules'])
   // la boucle lit désormais la liste reçue en paramètre, dont la valeur par
   // défaut EST `TABLES_SUIVIES` (23/11 : une page qui n'aime qu'une table ne
   // doit pas ouvrir un canal sur l'autre). Les deux lignes ci-dessous tiennent

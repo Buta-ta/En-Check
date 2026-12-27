@@ -9,7 +9,7 @@
 // page pour qu'on sache où le clic mène avant de cliquer.
 // ═══════════════════════════════════════════════════════════
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import {
@@ -88,44 +88,34 @@ function pageDeNotification(notification) {
 
 const LIMITE_AFFICHAGE = 30
 
-export default function NotificationBell({
+function tempsEcoule(horodatage) {
+  if (!horodatage) return ''
+  const date = new Date(horodatage)
+  const minutes = Math.floor((instantPresent() - date.getTime()) / 60000)
+  if (minutes < 1) return 'à l’instant'
+  if (minutes < 60) return `il y a ${minutes} min`
+  const heures = Math.floor(minutes / 60)
+  if (heures < 24) return `il y a ${heures} h`
+  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })
+}
+
+/**
+ * Le centre de notifications : onglets, éléments, détail d'un signal.
+ * Partagé entre la cloche (panneau) et la carte « Notifications » de l'accueil :
+ * une seule liste, mêmes filtres, mêmes compteurs, mêmes actions.
+ */
+export function ListeNotifications({
   notifications = [],
-  unreadCount = 0,
-  // Le compteur de la pastille = les éléments NON RÉSOLUS (actionnable).
-  // Les « non lues » restent visibles dans l'en-tête du panneau.
   actionCount = 0,
-  hasHighPriority = false,
   markAsRead,
-  markAllAsRead,
   onNavigate,
+  onFermer,
+  variante = 'panneau',
 }) {
-  const [ouvert, setOuvert] = useState(false)
   const [categorieActive, setCategorieActive] = useState('all')
   const [detailOuvert, setDetailOuvert] = useState(false)
   const [selection, setSelection] = useState(null)
-  const panneauRef = useRef(null)
-  const clocheRef = useRef(null)
   const navigate = useNavigate()
-
-  // L'urgence suit les éléments NON RÉSOLUS, pas les simples non-lues.
-  const urgente = hasHighPriority || actionCount >= 3
-
-  useEffect(() => {
-    if (!ouvert) return undefined
-    const surClic = (evenement) => {
-      if (panneauRef.current && !panneauRef.current.contains(evenement.target)
-        && clocheRef.current && !clocheRef.current.contains(evenement.target)) {
-        setOuvert(false)
-      }
-    }
-    const surTouche = (evenement) => { if (evenement.key === 'Escape') setOuvert(false) }
-    document.addEventListener('mousedown', surClic)
-    document.addEventListener('keydown', surTouche)
-    return () => {
-      document.removeEventListener('mousedown', surClic)
-      document.removeEventListener('keydown', surTouche)
-    }
-  }, [ouvert])
 
   const filtrees = categorieActive === 'all'
     ? notifications
@@ -148,7 +138,7 @@ export default function NotificationBell({
       setDetailOuvert(true)
       return
     }
-    setOuvert(false)
+    if (onFermer) onFermer()
     if (notification.path) {
       if (onNavigate) onNavigate()
       navigate(notification.path)
@@ -158,148 +148,91 @@ export default function NotificationBell({
   const quitterLeDetailVers = (notification) => {
     setDetailOuvert(false)
     if (!notification?.path) return
-    setOuvert(false)
+    if (onFermer) onFermer()
     if (onNavigate) onNavigate()
     navigate(notification.path)
   }
 
-  const temps = (horodatage) => {
-    if (!horodatage) return ''
-    const date = new Date(horodatage)
-    const minutes = Math.floor((instantPresent() - date.getTime()) / 60000)
-    if (minutes < 1) return 'à l’instant'
-    if (minutes < 60) return `il y a ${minutes} min`
-    const heures = Math.floor(minutes / 60)
-    if (heures < 24) return `il y a ${heures} h`
-    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })
-  }
-
   return (
-    <div className="notification-bell">
-      <button
-        ref={clocheRef}
-        type="button"
-        className={`cloche-bouton${ouvert ? ' est-ouvert' : ''}${actionCount > 0 ? ' a-des-non-lues' : ''}${urgente ? ' est-urgente' : ''}`}
-        aria-label={actionCount > 0 ? `À traiter, ${actionCount} élément${actionCount > 1 ? 's' : ''} non résolu${actionCount > 1 ? 's' : ''}` : 'Notifications'}
-        aria-expanded={ouvert}
-        aria-haspopup="dialog"
-        onClick={() => setOuvert((valeur) => !valeur)}
-      >
-        <Bell size={20} aria-hidden="true" />
-        {/* La pastille compte les éléments NON RÉSOLUS, pas les non lues. */}
-        {actionCount > 0 && (
-          <span className={`cloche-pastille${urgente ? ' est-urgente' : ''}`} aria-hidden="true">
-            {actionCount > 99 ? '99+' : actionCount}
-          </span>
-        )}
-      </button>
+    <div className={`cloche-corps cloche-corps--${variante}`}>
+      <div className="cloche-onglets">
+        {Object.entries(CATEGORIES).map(([cle, libelle]) => {
+          const nombre = cle === 'all' ? actionCount : (compteurs[cle] || 0)
+          return (
+            <button
+              key={cle}
+              type="button"
+              className={`cloche-onglet${categorieActive === cle ? ' est-actif' : ''}`}
+              aria-pressed={categorieActive === cle}
+              onClick={() => setCategorieActive(cle)}
+            >
+              {libelle}
+              {nombre > 0 && <span className="cloche-onglet-nombre">{nombre}</span>}
+            </button>
+          )
+        })}
+      </div>
 
-      {ouvert && (
-        <div className="cloche-panneau" ref={panneauRef} role="dialog" aria-label="Notifications">
-          <header className="cloche-tete">
-            <span className="cloche-tete-icone" aria-hidden="true"><Bell size={17} /></span>
-            <div className="cloche-tete-texte">
-              <h2>Notifications</h2>
-              <p>
-                {actionCount > 0
-                  ? `${actionCount} à traiter`
-                  : unreadCount > 0
-                    ? `${unreadCount} non lue${unreadCount > 1 ? 's' : ''} — rien à traiter`
-                    : 'Tout est traité'}
-              </p>
-            </div>
-            <div className="cloche-tete-actions">
-              {unreadCount > 0 && markAllAsRead && (
-                <button type="button" className="cloche-tout-lu" onClick={markAllAsRead}>
-                  <CheckCheck size={13} aria-hidden="true" />
-                  <span>Tout lire</span>
-                </button>
-              )}
-              <button type="button" className="cloche-fermer" onClick={() => setOuvert(false)} aria-label="Fermer les notifications">
-                <X size={15} aria-hidden="true" />
-              </button>
-            </div>
-          </header>
-
-          <div className="cloche-onglets">
-            {Object.entries(CATEGORIES).map(([cle, libelle]) => {
-              const nombre = cle === 'all' ? actionCount : (compteurs[cle] || 0)
+      <div className="cloche-liste">
+        {filtrees.length === 0 ? (
+          <div className="cloche-vide">
+            <span className="cloche-vide-icone" aria-hidden="true"><Check size={24} /></span>
+            <p>Aucune notification</p>
+            <span>{categorieActive === 'all' ? 'Tout est en ordre.' : 'Dans cette catégorie.'}</span>
+          </div>
+        ) : (
+          <>
+            {filtrees.slice(0, LIMITE_AFFICHAGE).map((notification) => {
+              const { libelle, Icone } = pageDeNotification(notification)
               return (
                 <button
-                  key={cle}
+                  key={notification.key}
                   type="button"
-                  className={`cloche-onglet${categorieActive === cle ? ' est-actif' : ''}`}
-                  aria-pressed={categorieActive === cle}
-                  onClick={() => setCategorieActive(cle)}
+                  className={`cloche-item${notification.read ? '' : ' est-non-lue'}`}
+                  style={{ '--notif-teinte': notification.color || '#c1743c' }}
+                  onClick={() => ouvrirNotification(notification)}
                 >
-                  {libelle}
-                  {nombre > 0 && <span className="cloche-onglet-nombre">{nombre}</span>}
+                  {/* Le ×N est accroché à l'icône, pas au titre : il dit combien d'éléments sont regroupés. */}
+                  <span className="cloche-item-medaillon">
+                    <Icone size={18} aria-hidden="true" />
+                    {notification.count > 1 && (
+                      <span className="cloche-item-compteur" aria-label={`${notification.count} éléments regroupés`}>
+                        ×{notification.count}
+                      </span>
+                    )}
+                  </span>
+                  <span className="cloche-item-corps">
+                    <span className="cloche-item-titre">{notification.title}</span>
+                    <span className="cloche-item-texte">{notification.subtitle}</span>
+                    <span className="cloche-item-pied">
+                      {libelle && (
+                        <span className="cloche-page">
+                          <span className="cloche-page-point" aria-hidden="true" />
+                          {libelle}
+                        </span>
+                      )}
+                      <span className="cloche-item-temps">{tempsEcoule(notification.timestamp)}</span>
+                    </span>
+                  </span>
+                  <ChevronRight size={15} className="cloche-item-chevron" aria-hidden="true" />
                 </button>
               )
             })}
-          </div>
-
-          <div className="cloche-liste">
-            {filtrees.length === 0 ? (
-              <div className="cloche-vide">
-                <span className="cloche-vide-icone" aria-hidden="true"><Check size={24} /></span>
-                <p>Aucune notification</p>
-                <span>{categorieActive === 'all' ? 'Tout est en ordre.' : 'Dans cette catégorie.'}</span>
-              </div>
-            ) : (
-              <>
-                {filtrees.slice(0, LIMITE_AFFICHAGE).map((notification) => {
-                  const { libelle, Icone } = pageDeNotification(notification)
-                  return (
-                    <button
-                      key={notification.key}
-                      type="button"
-                      className={`cloche-item${notification.read ? '' : ' est-non-lue'}`}
-                      style={{ '--notif-teinte': notification.color || '#c1743c' }}
-                      onClick={() => ouvrirNotification(notification)}
-                    >
-                      <span className="cloche-item-medaillon" aria-hidden="true"><Icone size={18} /></span>
-                      <span className="cloche-item-corps">
-                        <span className="cloche-item-titre">
-                          {notification.count > 1 && (
-                            <span className="cloche-item-compteur" aria-label={`${notification.count} éléments regroupés`}>
-                              ×{notification.count}
-                            </span>
-                          )}
-                          {notification.title}
-                        </span>
-                        <span className="cloche-item-texte">{notification.subtitle}</span>
-                        <span className="cloche-item-pied">
-                          {libelle && (
-                            <span className="cloche-page">
-                              <span className="cloche-page-point" aria-hidden="true" />
-                              {libelle}
-                            </span>
-                          )}
-                          <span className="cloche-item-temps">{temps(notification.timestamp)}</span>
-                        </span>
-                      </span>
-                      <ChevronRight size={15} className="cloche-item-chevron" aria-hidden="true" />
-                    </button>
-                  )
-                })}
-                {filtrees.length > LIMITE_AFFICHAGE && (
-                  <p className="cloche-liste-plafond">
-                    + {filtrees.length - LIMITE_AFFICHAGE} autre{filtrees.length - LIMITE_AFFICHAGE > 1 ? 's' : ''} dans la page liée
-                  </p>
-                )}
-              </>
+            {filtrees.length > LIMITE_AFFICHAGE && (
+              <p className="cloche-liste-plafond">
+                + {filtrees.length - LIMITE_AFFICHAGE} autre{filtrees.length - LIMITE_AFFICHAGE > 1 ? 's' : ''} dans la page liée
+              </p>
             )}
-          </div>
+          </>
+        )}
+      </div>
 
-          <footer className="cloche-pied">
-            {filtrees.length > 0
-              ? `${filtrees.length} ligne${filtrees.length > 1 ? 's' : ''} · ${actionCount} à traiter`
-              : 'Aucune notification'}
-            {notifications.length > 0 ? ' · actualisation auto' : ''}
-          </footer>
-        </div>
-      )}
+      <footer className="cloche-pied">
+        {filtrees.length > 0
+          ? `${filtrees.length} ligne${filtrees.length > 1 ? 's' : ''} · ${actionCount} à traiter`
+          : 'Aucune notification'}
+        {notifications.length > 0 ? ' · actualisation auto' : ''}
+      </footer>
 
       {detailOuvert && selection && createPortal(
         <div
@@ -336,6 +269,123 @@ export default function NotificationBell({
           </div>
         </div>,
         document.body,
+      )}
+    </div>
+  )
+}
+
+export default function NotificationBell({
+  notifications = [],
+  unreadCount = 0,
+  // Le compteur de la pastille = les éléments NON RÉSOLUS (actionnable).
+  // Les « non lues » restent visibles dans l'en-tête du panneau.
+  actionCount = 0,
+  hasHighPriority = false,
+  markAsRead,
+  markAllAsRead,
+  onNavigate,
+}) {
+  const [ouvert, setOuvert] = useState(false)
+  const panneauRef = useRef(null)
+  const clocheRef = useRef(null)
+  const [position, setPosition] = useState(null)
+
+  //  Le panneau est rendu hors de la barre (portail sur <body>) : la barre a
+  //  un débordement masqué qui le coupait. On le cale sous la cloche.
+  useLayoutEffect(() => {
+    if (!ouvert) return undefined
+    const placer = () => {
+      const rect = clocheRef.current?.getBoundingClientRect()
+      if (!rect) return
+      if (window.innerWidth <= 520) { setPosition(null); return }
+      setPosition({ top: rect.bottom + 10, right: Math.max(13, window.innerWidth - rect.right) })
+    }
+    placer()
+    window.addEventListener('resize', placer)
+    window.addEventListener('scroll', placer, true)
+    return () => {
+      window.removeEventListener('resize', placer)
+      window.removeEventListener('scroll', placer, true)
+    }
+  }, [ouvert])
+
+  // L'urgence suit les éléments NON RÉSOLUS, pas les simples non-lues.
+  const urgente = hasHighPriority || actionCount >= 3
+
+  useEffect(() => {
+    if (!ouvert) return undefined
+    const surClic = (evenement) => {
+      // Le détail d'un signal est une fenêtre à part : cliquer dedans ne ferme pas le panneau.
+      if (evenement.target instanceof Element && evenement.target.closest('.cloche-voile')) return
+      if (panneauRef.current && !panneauRef.current.contains(evenement.target)
+        && clocheRef.current && !clocheRef.current.contains(evenement.target)) {
+        setOuvert(false)
+      }
+    }
+    const surTouche = (evenement) => { if (evenement.key === 'Escape') setOuvert(false) }
+    document.addEventListener('mousedown', surClic)
+    document.addEventListener('keydown', surTouche)
+    return () => {
+      document.removeEventListener('mousedown', surClic)
+      document.removeEventListener('keydown', surTouche)
+    }
+  }, [ouvert])
+
+  return (
+    <div className="notification-bell">
+      <button
+        ref={clocheRef}
+        type="button"
+        className={`cloche-bouton${ouvert ? ' est-ouvert' : ''}${actionCount > 0 ? ' a-des-non-lues' : ''}${urgente ? ' est-urgente' : ''}`}
+        aria-label={actionCount > 0 ? `À traiter, ${actionCount} élément${actionCount > 1 ? 's' : ''} non résolu${actionCount > 1 ? 's' : ''}` : 'Notifications'}
+        aria-expanded={ouvert}
+        aria-haspopup="dialog"
+        onClick={() => setOuvert((valeur) => !valeur)}
+      >
+        <Bell size={20} aria-hidden="true" />
+        {/* La pastille compte les éléments NON RÉSOLUS, pas les non lues. */}
+        {actionCount > 0 && (
+          <span className={`cloche-pastille${urgente ? ' est-urgente' : ''}`} aria-hidden="true">
+            {actionCount > 99 ? '99+' : actionCount}
+          </span>
+        )}
+      </button>
+
+      {ouvert && createPortal(
+        <div className="cloche-panneau" ref={panneauRef} role="dialog" aria-label="Notifications" style={position ? { top: position.top, right: position.right } : undefined}>
+          <header className="cloche-tete">
+            <span className="cloche-tete-icone" aria-hidden="true"><Bell size={17} /></span>
+            <div className="cloche-tete-texte">
+              <h2>Notifications</h2>
+              <p>
+                {actionCount > 0
+                  ? `${actionCount} à traiter`
+                  : unreadCount > 0
+                    ? `${unreadCount} non lue${unreadCount > 1 ? 's' : ''} — rien à traiter`
+                    : 'Tout est traité'}
+              </p>
+            </div>
+            <div className="cloche-tete-actions">
+              {unreadCount > 0 && markAllAsRead && (
+                <button type="button" className="cloche-tout-lu" onClick={markAllAsRead}>
+                  <CheckCheck size={13} aria-hidden="true" />
+                  <span>Tout lire</span>
+                </button>
+              )}
+              <button type="button" className="cloche-fermer" onClick={() => setOuvert(false)} aria-label="Fermer les notifications">
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+          <ListeNotifications
+            notifications={notifications}
+            actionCount={actionCount}
+            markAsRead={markAsRead}
+            onNavigate={onNavigate}
+            onFermer={() => setOuvert(false)}
+          />
+        </div>,
+        document.body
       )}
     </div>
   )

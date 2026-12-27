@@ -15,6 +15,7 @@ import PlanningProtectionBadge from '../components/PlanningProtectionBadge'
 import { useState, useEffect, useMemo, useReducer, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import CurrencyService from '../services/currencyService'
+import { tauxHoraireDepuisSalaire } from '../services/estimationBrut'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
@@ -56,6 +57,7 @@ import useDirectPointages from '../hooks/useDirectPointages'
 import {
   PERIODE_SONDAGE_MS, aChange, doitSonder, presenterEtat,
 } from '../utils/directPointages'
+import { canalPlanning } from '../utils/planningTempsReel'
 import AnalysePointage from '../components/AnalysePointage'
 import { enrichirPropositions } from '../services/propositionsPointage'
 // import des pointages depuis une clé USB (fichier de pointeuse)
@@ -76,6 +78,7 @@ import { resoudrePointagesJournee } from '../services/hoursCalculator'
 import { chargerBadgesTransition, chargerLecturesPointagesTransition, chargerPausesPointagesTransition, calculerPointagesTransition, pausesAfficheesDesPairesVersionnees } from '../components/planning/preparation/pointagesTransition'
 import { horairePointagesTransition } from '../components/planning/preparation/horairePointagesTransition'
 import { horairePointagesExceptionDatee } from '../components/planning/preparation/horairePointagesExceptionDatee'
+import { horairePointagesRecurrent } from '../components/planning/preparation/horairePointagesRecurrent'
 import {
   construirePauses,
   estPauseReelleEffectuee,
@@ -1052,6 +1055,24 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
     actif: !!admin,
   })
 
+  // Les exceptions datées sont protégées par RPC et ne sont pas exposées en
+  // lecture directe. Le planning envoie donc un simple signal de changement
+  // (sans horaire ni donnée personnelle) pour actualiser les autres onglets.
+  const entreprisesPlanningLive = useMemo(() => selectedEntrepriseId !== 'all'
+    ? [selectedEntrepriseId]
+    : [...new Set(state.pointages.map((p) => p.employee?.enterprise_id).filter(Boolean))],
+  [selectedEntrepriseId, state.pointages])
+  useEffect(() => {
+    if (!admin || !entreprisesPlanningLive.length) return undefined
+    const canaux = entreprisesPlanningLive.map((enterpriseId) => {
+      const channel = supabase.channel(canalPlanning(enterpriseId))
+        .on('broadcast', { event: 'planning_changed' }, () => recharger())
+        .subscribe()
+      return channel
+    })
+    return () => { canaux.forEach((channel) => { try { supabase.removeChannel(channel) } catch { /* canal déjà fermé */ } }) }
+  }, [admin, entreprisesPlanningLive, recharger])
+
   // ── RETOUR SUR L'ONGLET ─────────────────────────────────────
   // Le cas le plus fréquent : l'écran est resté ouvert, l'ordinateur
   // s'est mis en veille, la connexion est tombée. On recharge dès
@@ -1541,65 +1562,22 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           : null
 
         const empSched = employeeSchedule
-        //  Une affectation SANS horaire n'est pas un planning : aucune heure
-        //  n'est inventée (jamais de repli « 08:00 – 17:00 »).
-        const persoStartRaw = empSched?.use_custom_hours ? empSched.custom_start_time : empSched?.work_schedules?.start_time
-        const persoEndRaw = empSched?.use_custom_hours ? empSched.custom_end_time : empSched?.work_schedules?.end_time
-        const planningPersoValide =
-          planningEnabledOnEnterprise &&
-          Boolean(empSched) &&
-          Boolean(empSched.use_custom_hours || empSched.work_schedules) &&
-          Boolean(persoStartRaw && persoEndRaw)
-        const planningGeneralValide =
-          planningEnabledOnEnterprise && Boolean(defaultSchedule?.start_time && defaultSchedule?.end_time)
         let scheduleInfo
         if (estJourVersionne) {
           scheduleInfo = horairePointagesTransition({ employee, date: selectedDate, lecture: lectureTransition })
         } else if (exceptionJour?.statut === 'present') {
           scheduleInfo = horairePointagesExceptionDatee(exceptionJour, {
+            date: selectedDate,
             employeeSchedule: empSched,
             defaultSchedule,
           })
-        } else if (planningPersoValide) {
-          const hasBreak = empSched.use_custom_hours ? Boolean(empSched.custom_has_break) : Boolean(empSched.work_schedules?.has_break)
-          const breakStart = empSched.use_custom_hours ? empSched.custom_break_start : empSched.work_schedules?.break_start
-          const breakEnd = empSched.use_custom_hours ? empSched.custom_break_end : empSched.work_schedules?.break_end
-          scheduleInfo = {
-            mode: 'personal',
-            label: empSched.work_schedules?.name && !empSched.use_custom_hours
-              ? `Planning perso · ${empSched.work_schedules.name}`
-              : 'Planning personnalisé',
-            startTime: String(persoStartRaw).slice(0, 5),
-            endTime: String(persoEndRaw).slice(0, 5),
-            hasBreak,
-            breakStart: breakStart ? String(breakStart).slice(0, 5) : null,
-            breakEnd: breakEnd ? String(breakEnd).slice(0, 5) : null,
-            toleranceMinutes: Number(empSched.work_schedules?.late_tolerance_minutes || 0),
-          }
-        } else if (planningGeneralValide) {
-          scheduleInfo = {
-            mode: 'enterprise',
-            label: defaultSchedule.name ? `Planning général · ${defaultSchedule.name}` : 'Planning général entreprise',
-            startTime: String(defaultSchedule.start_time).slice(0, 5),
-            endTime: String(defaultSchedule.end_time).slice(0, 5),
-            hasBreak: Boolean(defaultSchedule.has_break),
-            breakStart: defaultSchedule.break_start ? String(defaultSchedule.break_start).slice(0, 5) : null,
-            breakEnd: defaultSchedule.break_end ? String(defaultSchedule.break_end).slice(0, 5) : null,
-            toleranceMinutes: Number(defaultSchedule.late_tolerance_minutes || 0),
-          }
         } else {
-          scheduleInfo = {
-            mode: 'none',
-            label: planningEnabledOnEnterprise
-              ? 'Aucun créneau En-Check assigné'
-              : 'Planning non disponible dans En-Check (option non activée)',
-            startTime: null,
-            endTime: null,
-            hasBreak: false,
-            breakStart: null,
-            breakEnd: null,
-            toleranceMinutes: 0,
-          }
+          scheduleInfo = horairePointagesRecurrent({
+            date: selectedDate,
+            planningActive: planningEnabledOnEnterprise,
+            employeeSchedule: planningDate,
+            defaultSchedule,
+          })
         }
 
         const joursPlanifiesPointage = empSched?.use_custom_hours
@@ -1671,12 +1649,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         }
 
         const payrollSettings = payrollSettingsByEnterprise[employee.enterprise_id] || null
-        const hourlyDivisor = Number(payrollSettings?.hourly_divisor) || 173.33
         const salaryBase = Number(employee.salaire_base)
         const currency = CurrencyService.resolveCurrency({ enterprise: employee.enterprises, settings: payrollSettings })
-        const hourlyRate = payrollSettingsReadable && salaryBase > 0 && hourlyDivisor > 0 && currency
-          ? salaryBase / hourlyDivisor
-          : null
+        const hourlyRate = tauxHoraireDepuisSalaire({ salaireBase: salaryBase, hourlyDivisor: payrollSettings?.hourly_divisor, devise: currency, lectureOk: payrollSettingsReadable })
         const estimateUnavailableReason = !payrollSettingsReadable
           ? 'Paramètres de paie indisponibles'
           : !(salaryBase > 0)

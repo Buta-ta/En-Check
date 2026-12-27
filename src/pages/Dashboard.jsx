@@ -70,6 +70,8 @@ import { formaterHeureLocale, jourLocal } from '../utils/timezoneUtils'
 import { compterRetardsDuJour, listerRetardsDuJour } from '../services/hoursCalculator'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import { construirePresentsAujourdhui } from '../lib/etatPresence'
+import { sessionsDuJour, tauxHoraireDepuisSalaire } from '../services/estimationBrut'
+import CurrencyService from '../services/currencyService'
 
 export { compterRetardsDuJour }
 
@@ -112,6 +114,7 @@ export default function Dashboard() {
     oublisSortie: 0, tauxPresence: 0, conflitsPending: 0,
     presentsAujourdhui: [],
     employesPhotos: [],
+    pointesDuJour: [],
     masseSalariale: null,
   })
 
@@ -427,7 +430,51 @@ export default function Dashboard() {
     const todayHolidayData = await loadTodayHoliday(enterpriseId)
     await loadDashboardPauses(enterpriseId, attendancesToday, empSchedData, defSchedData)
 
-    setStats({ entreprises: entreprisesCount, employes: employesData.length, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, retardsListe, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: employesData.map((e) => ({ id: e.id, nom: `${e.first_name || ''} ${e.last_name || ''}`.trim(), photo: e.photo_url || null })), masseSalariale: employesData.reduce((somme, e) => somme + (Number(e.salaire_base) || 0), 0) })
+    //  Pointés aujourd'hui : même découpage entrée / sortie et même taux horaire
+    //  que la page Pointages (services/estimationBrut). Les pauses ne sont pas
+    //  encore déduites ici : l'estimation de l'accueil peut donc être un peu plus haute.
+    let parametresPaie = null
+    let parametresPaieLisibles = true
+    try {
+      const { data, error } = await supabase.from('payroll_settings').select('currency, hourly_divisor').eq('enterprise_id', enterpriseId).maybeSingle()
+      if (error) throw error
+      parametresPaie = data || null
+    } catch {
+      parametresPaieLisibles = false
+    }
+    const deviseEntreprise = CurrencyService.resolveCurrency({ enterprise: entrepriseData, settings: parametresPaie })
+    const salairesParEmploye = new Map(employesData.map((e) => [e.id, e.salaire_base]))
+    const pointagesParEmploye = new Map()
+    for (const a of attendancesToday) {
+      if (!a.employee_id) continue
+      if (!pointagesParEmploye.has(a.employee_id)) pointagesParEmploye.set(a.employee_id, [])
+      pointagesParEmploye.get(a.employee_id).push(a)
+    }
+    const pointesDuJour = [...pointagesParEmploye.entries()].map(([id, lignes]) => {
+      const session = sessionsDuJour(lignes)
+      const emp = lignes.find((l) => l.employees)?.employees || {}
+      const photoPointage = lignes.find((l) => l.pointages_photos?.[0]?.photo_url)?.pointages_photos[0].photo_url
+      const tauxHoraire = tauxHoraireDepuisSalaire({
+        salaireBase: salairesParEmploye.get(id),
+        hourlyDivisor: parametresPaie?.hourly_divisor,
+        devise: deviseEntreprise,
+        lectureOk: parametresPaieLisibles,
+      })
+      return {
+        id,
+        prenom: emp.first_name || '',
+        nomComplet: [emp.first_name, emp.last_name].filter(Boolean).join(' ').trim(),
+        photo: photoPointage || emp.photo_url || null,
+        cumuleSecondes: session.cumuleSecondes,
+        debutSessionMs: session.debutSessionMs,
+        premiereEntreeMs: session.premiereEntreeMs,
+        tauxHoraire,
+        devise: deviseEntreprise,
+      }
+    }).filter((p) => p.premiereEntreeMs != null)
+      .sort((a, b) => a.premiereEntreeMs - b.premiereEntreeMs)
+
+    setStats({ entreprises: entreprisesCount, employes: employesData.length, pointesDuJour, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, retardsListe, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: employesData.map((e) => ({ id: e.id, nom: `${e.first_name || ''} ${e.last_name || ''}`.trim(), photo: e.photo_url || null })), masseSalariale: employesData.reduce((somme, e) => somme + (Number(e.salaire_base) || 0), 0) })
 
     setRecentActivity(recentData.map(item => {
       const isEntry = String(item.check_type || '').toLowerCase() === 'in'

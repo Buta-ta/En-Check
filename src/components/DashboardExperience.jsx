@@ -47,6 +47,7 @@ import {
   Users,
   Wallet,
   X,
+  CheckCheck,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import EnterpriseSwitcher from './EnterpriseSwitcher'
@@ -55,7 +56,7 @@ import SidebarUnique from './SidebarUnique'
 import { chargerRail, sauvegarderRail } from '../lib/navigationPerso'
 import { nettoyerTexte } from '../lib/nettoyageTexte'
 import { finPosteDepassee } from '../lib/etatPresence'
-import NotificationBell from './NotificationBell'
+import NotificationBell, { ListeNotifications } from './NotificationBell'
 import SystemMessageBanner from './SystemMessageBanner'
 import DashboardKenteAnalytics from './DashboardKenteAnalytics'
 import AttendanceHeroImage from './AttendanceHeroImage'
@@ -65,6 +66,7 @@ import PhotoSignee from './PhotoSignee'
 import { formaterHeureLocale } from '../utils/timezoneUtils'
 import { initialesDepuisNom } from '../utils/initiales'
 import { estPauseReelleEffectuee, formaterTempsPauseEnDirect } from '../services/pausesService'
+import { brutEstime, secondesTravaillees, sessionEnDirect } from '../services/estimationBrut'
 import {
   loadRemoteDashboardPreferences,
   saveRemoteDashboardPreferences,
@@ -129,6 +131,43 @@ const TOPBAR_RIGHT_AVAILABLE_IDS = TOPBAR_RIGHT_CATALOG.map((item) => item.id)
 const ALL_TOPBAR_AVAILABLE_IDS = [...TOPBAR_LEFT_AVAILABLE_IDS, ...TOPBAR_RIGHT_AVAILABLE_IDS]
 const DEFAULT_TOPBAR_LEFT_ITEM_IDS = ['enterprise', 'date']
 const DEFAULT_TOPBAR_RIGHT_ITEM_IDS = ['notifications', 'profile']
+
+const formaterDureeDirect = (secondes) => {
+  const h = Math.floor(secondes / 3600)
+  const m = Math.floor((secondes % 3600) / 60)
+  const sec = secondes % 60
+  return [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':')
+}
+
+//  Une ligne « pointé aujourd’hui » : temps et brut recalculés à chaque rendu
+//  (le tableau de bord rafraîchit son horloge chaque seconde).
+function LignePointeEnDirect({ pointe, nowMs }) {
+  const enCours = pointe.debutSessionMs != null && sessionEnDirect(pointe.debutSessionMs, nowMs)
+  const sortieManquante = pointe.debutSessionMs != null && !enCours
+  const secondes = secondesTravaillees({ cumuleSecondes: pointe.cumuleSecondes, debutSessionMs: enCours ? pointe.debutSessionMs : null, maintenantMs: nowMs })
+  const brut = sortieManquante ? null : brutEstime(pointe.tauxHoraire, secondes)
+  const devise = ['XOF', 'XAF'].includes(pointe.devise) ? 'FCFA' : pointe.devise
+  return (
+    <li className="dm-masse-ligne">
+      <span className="dm-masse-ligne-photo">
+        {pointe.photo ? <img src={pointe.photo} alt="" /> : initialesDepuisNom(pointe.nomComplet)}
+      </span>
+      <span className="dm-masse-ligne-texte">
+        <strong>{pointe.prenom || pointe.nomComplet}</strong>
+        <span className={`dm-masse-etat${enCours ? ' is-en-cours' : ''}`}>
+          {sortieManquante ? 'Sortie manquante' : enCours ? 'en cours' : 'terminé'}
+        </span>
+      </span>
+      <span className="dm-masse-ligne-chiffres">
+        <span className="dm-masse-temps">{formaterDureeDirect(secondes)}</span>
+        <span className="dm-masse-brut">
+          {brut == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(brut))} ${devise || ''}`.trim()}
+          <small>brut estimé</small>
+        </span>
+      </span>
+    </li>
+  )
+}
 
 export default function DashboardExperience({
   admin,
@@ -395,109 +434,8 @@ export default function DashboardExperience({
     }] : []),
   ]
 
-  const reviewItems = []
-  activePauses.slice(0, 3).forEach((pa) => {
-    reviewItems.push({
-      key: `pause-live-${pa.id}`,
-      kind: 'late',
-      icon: Coffee,
-      title: `☕ En pause en direct · ${pa.employe || 'Employé'} — ⏱️ ${formaterTempsPauseEnDirect(pa, nowMs)}`,
-      description: `Pause réelle déclenchée à ${pa.debutHHMM}${pa.matricule ? ` · ${pa.matricule}` : ''}${pa.estNonPlanifiee ? ' · Hors planning' : ''}`,
-      actionLabel: 'Suivre',
-      onAction: () => navigate('/pauses'),
-    })
-  })
-  conflictsPending.slice(0, 2).forEach((conflict) => {
-    const name = formatName(conflict.employees)
-    const reason = conflict.absences?.reason ? `Absence déclarée · ${conflict.absences.reason}` : 'Pointage effectué pendant une absence déclarée'
-    reviewItems.push({
-      key: `conflict-${conflict.id}`,
-      kind: 'conflict',
-      icon: ShieldCheck,
-      title: `Conflit à vérifier · ${name}`,
-      nom: name,
-      photoUrl: conflict.employees?.photo_url || null,
-      description: `${reason}${conflict.absences?.start_date ? ` · ${formatDate(conflict.absences.start_date)}` : ''}`,
-      actionLabel: canManageConflict ? 'Examiner' : 'Voir',
-      onAction: () => canManageConflict ? openConflictModal(conflict) : navigate('/pointages'),
-    })
-  })
-  scheduleRequestsPending.slice(0, 1).forEach((request) => {
-    reviewItems.push({
-      key: `schedule-${request.id}`,
-      kind: 'schedule',
-      icon: CalendarDays,
-      title: `Demande d’horaire · ${formatName(request.employees)}`,
-      nom: formatName(request.employees),
-      photoUrl: request.employees?.photo_url || null,
-      description: `À examiner dans le planning${request.created_at ? ` · reçue le ${formatDate(request.created_at)}` : ''}`,
-      actionLabel: 'Ouvrir',
-      onAction: () => navigate('/planning'),
-      quickScheduleRequest: canManageConflict && handleQuickScheduleRequest ? request : null,
-    })
-  })
-  if (forgottenExits > 0) {
-    reviewItems.push({
-      key: 'forgotten-exits',
-      kind: 'missing',
-      icon: Clock,
-      title: `${forgottenExits} sortie${forgottenExits > 1 ? 's' : ''} manquante${forgottenExits > 1 ? 's' : ''} à vérifier`,
-      description: 'Des arrivées n’ont pas encore de sortie enregistrée.',
-      actionLabel: 'Vérifier',
-      onAction: () => (forgottenExitItems.length > 0 ? setIsForgottenExitModalOpen(true) : navigate('/pointages')),
-    })
-  }
-  const dureeDeRetard = (minutes) => {
-    const total = Math.max(0, Math.round(Number(minutes) || 0))
-    if (total < 60) return `${total} min de retard`
-    return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, '0')} de retard`
-  }
-  const retardsDuJour = Array.isArray(stats?.retardsListe) ? stats.retardsListe : []
-  retardsDuJour.forEach((retard) => {
-    const nom = formatName(retard.employee)
-    const heure = retard.firstIn?.check_time
-      ? new Date(retard.firstIn.check_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-      : ''
-    reviewItems.push({
-      key: `late-${retard.enterprise_id}-${retard.employee_id}`,
-      kind: 'late',
-      icon: Timer,
-      title: `${nom} en retard`,
-      nom,
-      photoUrl: retard.employee?.photo_url || null,
-      description: `${heure ? `Arrivée à ${heure} · ` : ''}${dureeDeRetard(retard.minutes)}`,
-      actionLabel: 'Consulter',
-      onAction: () => navigate(isSuperAdmin || moduleRetards ? '/retards' : '/pointages'),
-    })
-  })
-  const visibleReviewItems = reviewItems.slice(0, 4)
-  const cleNotifications = `encheck-notifications-${admin?.id || 'admin'}`
-  const [preferencesNotifs, setPreferencesNotifs] = useState({ epinglees: [], masquees: [] })
-  useEffect(() => {
-    try {
-      const lues = JSON.parse(window.localStorage.getItem(cleNotifications))
-      setPreferencesNotifs({
-        epinglees: Array.isArray(lues?.epinglees) ? lues.epinglees : [],
-        masquees: Array.isArray(lues?.masquees) ? lues.masquees : [],
-      })
-    } catch {
-      setPreferencesNotifs({ epinglees: [], masquees: [] })
-    }
-  }, [cleNotifications])
-  const changerPreferencesNotifs = (modifier) => {
-    setPreferencesNotifs((courant) => {
-      const suivant = modifier(courant)
-      try { window.localStorage.setItem(cleNotifications, JSON.stringify(suivant)) } catch { /* stockage indisponible */ }
-      return suivant
-    })
-  }
-  const notificationsVisibles = reviewItems.filter((item) => !preferencesNotifs.masquees.includes(item.key))
-  const notificationsAccueil = [
-    ...notificationsVisibles.filter((item) => preferencesNotifs.epinglees.includes(item.key)),
-    ...notificationsVisibles.filter((item) => !preferencesNotifs.epinglees.includes(item.key)),
-  ].slice(0, 6)
-  const nombreMasquees = reviewItems.length - notificationsVisibles.length
   const photosEquipe = Array.isArray(stats?.employesPhotos) ? stats.employesPhotos : []
+  const pointesDuJour = Array.isArray(stats?.pointesDuJour) ? stats.pointesDuJour : []
 
   const quickActionCatalog = [
     { id: 'add-employee', label: 'Ajouter un employé', description: 'Compléter l’équipe', icon: UserPlus, path: '/employes', category: 'Équipe', show: true },
@@ -1046,19 +984,36 @@ export default function DashboardExperience({
               </div>
 
               <section className="dm-carte dm-masse" aria-label="Masse salariale">
-                <p className="dm-masse-titre">Masse salariale</p>
-                <p className="dm-masse-valeur">
-                  {stats?.masseSalariale != null
-                    ? `${Math.round(Number(stats.masseSalariale)).toLocaleString('fr-FR')} ${(admin?.selectedEnterprise?.devise || 'XOF').toUpperCase()}`
-                    : 'Non disponible'}
-                </p>
-                <div className="dm-masse-equipe" aria-label={`${photosEquipe.length} collaborateurs actifs`}>
-                  {photosEquipe.slice(0, 7).map((membre) => (
-                    <span key={membre.id} className="dm-masse-photo" title={membre.nom}>
-                      {membre.photo ? <img src={membre.photo} alt="" /> : initialesDepuisNom(membre.nom)}
-                    </span>
-                  ))}
-                  {photosEquipe.length > 7 && <span className="dm-masse-plus">+{photosEquipe.length - 7}</span>}
+                <div className="dm-masse-haut">
+                  <p className="dm-masse-titre">Masse salariale</p>
+                  <p className="dm-masse-valeur">
+                    {stats?.masseSalariale != null
+                      ? `${Math.round(Number(stats.masseSalariale)).toLocaleString('fr-FR')} ${(admin?.selectedEnterprise?.devise || 'XOF').toUpperCase()}`
+                      : 'Non disponible'}
+                  </p>
+                  <div className="dm-masse-equipe" aria-label={`${photosEquipe.length} collaborateurs actifs`}>
+                    {photosEquipe.slice(0, 7).map((membre) => (
+                      <span key={membre.id} className="dm-masse-photo" title={membre.nom}>
+                        {membre.photo ? <img src={membre.photo} alt="" /> : initialesDepuisNom(membre.nom)}
+                      </span>
+                    ))}
+                    {photosEquipe.length > 7 && <span className="dm-masse-plus">+{photosEquipe.length - 7}</span>}
+                  </div>
+                  <p className="dm-masse-compte">{photosEquipe.length} employé{photosEquipe.length > 1 ? 's' : ''}</p>
+                </div>
+                <div className="dm-masse-bas">
+                  <p className="dm-masse-sous-titre">
+                    Pointés aujourd’hui <span className="dm-masse-direct">En direct</span>
+                  </p>
+                  {pointesDuJour.length > 0 ? (
+                    <ul className="dm-masse-liste">
+                      {pointesDuJour.map((pointe) => (
+                        <LignePointeEnDirect key={pointe.id} pointe={pointe} nowMs={nowMs} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="dm-masse-vide">Aucun pointage aujourd’hui.</p>
+                  )}
                 </div>
                 <div className="dm-masse-tuiles" aria-hidden="true">
                   <span className="dm-tuile dm-tuile-coeur" />
@@ -1073,66 +1028,26 @@ export default function DashboardExperience({
                 <AttendanceHeroImage />
               </div>
 
-              <section className="dm-carte dm-notifs" aria-label="Dernières notifications">
+              <section className="dm-carte dm-notifs" aria-label="Notifications">
                 <div className="dm-notifs-entete">
-                  <span className="dm-notifs-titre">Dernières notifications</span>
-                  <span className="dm-notifs-compteur">{notificationsAccueil.length}</span>
+                  <span className="dm-notifs-titre">Notifications</span>
+                  <span className="dm-notifs-compteur">{actionCount}</span>
+                  {unreadCount > 0 && markAllAsRead && (
+                    <button type="button" className="cloche-tout-lu dm-notifs-tout-lu" onClick={markAllAsRead}>
+                      <CheckCheck size={13} aria-hidden="true" />
+                      <span>Tout lire</span>
+                    </button>
+                  )}
                 </div>
-                <div className="dm-notifs-liste">
-                  {notificationsAccueil.map((item) => {
-                    const epinglee = preferencesNotifs.epinglees.includes(item.key)
-                    return (
-                      <article key={item.key} className={`dm-notif is-${item.kind}${epinglee ? ' is-epinglee' : ''}`}>
-                        <button type="button" className="dm-notif-corps" onClick={item.onAction}>
-                          <span className="dm-notif-avatar" aria-hidden="true">
-                            {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.nom ? initialesDepuisNom(item.nom) : null}
-                          </span>
-                          <span className="dm-notif-texte">
-                            <span className="dm-notif-titre">{item.title}</span>
-                            <span className="dm-notif-detail">{item.description}</span>
-                          </span>
-                        </button>
-                        <div className="dm-notif-actions">
-                          <button
-                            type="button"
-                            className="dm-notif-action"
-                            aria-pressed={epinglee}
-                            aria-label={epinglee ? 'Désépingler cette notification' : 'Épingler cette notification'}
-                            title={epinglee ? 'Désépingler' : 'Épingler'}
-                            onClick={() => changerPreferencesNotifs((p) => ({
-                              ...p,
-                              epinglees: epinglee ? p.epinglees.filter((k) => k !== item.key) : [...p.epinglees, item.key],
-                            }))}
-                          >
-                            <Pin size={14} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="dm-notif-action"
-                            aria-label="Retirer cette notification"
-                            title="Retirer"
-                            onClick={() => changerPreferencesNotifs((p) => ({
-                              ...p,
-                              masquees: [...p.masquees, item.key],
-                              epinglees: p.epinglees.filter((k) => k !== item.key),
-                            }))}
-                          >
-                            <X size={14} aria-hidden="true" />
-                          </button>
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-                {nombreMasquees > 0 && (
-                  <button
-                    type="button"
-                    className="dm-notifs-reafficher"
-                    onClick={() => changerPreferencesNotifs((p) => ({ ...p, masquees: [] }))}
-                  >
-                    Réafficher {nombreMasquees} notification{nombreMasquees > 1 ? 's' : ''} retirée{nombreMasquees > 1 ? 's' : ''}
-                  </button>
-                )}
+                <ListeNotifications
+                  variante="carte"
+                  notifications={notifications}
+                  actionCount={actionCount}
+                  markAsRead={markAsRead}
+                />
+                <p className="dm-notifs-pied">
+                  {notifications.length} ligne{notifications.length > 1 ? 's' : ''} · {actionCount} à traiter · actualisation auto
+                </p>
               </section>
             </section>
 

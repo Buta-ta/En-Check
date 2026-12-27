@@ -1308,10 +1308,10 @@
   margin: 12px clamp(14px, 2vw, 28px) 0;
   min-height: 92px;
   padding: 14px clamp(22px, 3vw, 40px);
-  border: 0;
+  border: 2px solid var(--charte-encre);
   border-radius: 30px;
-  background: #f5f2eb;
-  box-shadow: 0 12px 28px rgba(92, 45, 22, 0.14);
+  background: var(--charte-surface);
+  box-shadow: 6px 6px 0 0 var(--charte-succes), 6px 6px 0 2px var(--charte-encre);
   backdrop-filter: none;
   isolation: isolate;
   overflow: hidden;
@@ -1322,18 +1322,18 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23b25f38' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%23C4825E' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
   background-size: 100% 100%;
   background-repeat: no-repeat;
   pointer-events: none;
 }
 
 .encheck-dashboard[data-theme="dark"] .dashboard-topbar {
-  background: #2a211c;
+  background: var(--charte-surface);
 }
 
 .encheck-dashboard[data-theme="dark"] .dashboard-topbar::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%238a4727' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='%236E4A36' d='M18 0C20 0 21.3 0 30 0C38.7 0 61.3 0 70 0C78.7 0 80 0 82 0L82 0C80.7 4.2 76 15 74 25C72 35 71 47.5 70 60C69 72.5 68.3 93.3 68 100L68 100C65 100 56 100 50 100C44 100 35 100 32 100L32 100C31.7 93.3 31 72.5 30 60C29 47.5 28 35 26 25C24 15 19.3 4.2 18 0Z'/%3E%3C/svg%3E");
 }
 
 /* Les deux extrémités restent transparentes : c'est le crème de la barre qui
@@ -1954,3 +1954,109 @@
 }
 .dm-notifs-reafficher:hover { background: var(--charte-surface2); }
 .dm-notif-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Carte masse salariale coupée en deux : haut (masse + équipe), bas (pointés en direct) */
+.dm-masse { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.dm-masse-haut { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; border-bottom: 2px dashed var(--charte-encre); }
+.dm-masse-compte { margin: 0; font-size: 12px; font-weight: 700; color: var(--charte-douce); }
+.dm-masse-bas { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; }
+.dm-masse-sous-titre { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; }
+.dm-masse-direct {
+  padding: 2px 8px; border: 2px solid var(--charte-encre); border-radius: 999px;
+  background: #3F6B4C; color: #FBF4E9; font-size: 11px; font-weight: 800;
+}
+.dm-masse-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+.dm-masse-ligne { display: flex; align-items: center; gap: 10px; }
+.dm-masse-ligne-photo {
+  flex: 0 0 38px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 2px solid var(--charte-encre); border-radius: 50%; background: var(--charte-surface2); font-size: 12px; font-weight: 800;
+}
+.dm-masse-ligne-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dm-masse-ligne-texte { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.dm-masse-ligne-texte strong { font-size: 14px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-masse-etat { font-size: 11px; font-weight: 700; color: var(--charte-douce); }
+.dm-masse-etat.is-en-cours { color: #3F6B4C; }
+.dm-masse-ligne-chiffres { display: flex; flex-direction: column; align-items: flex-end; flex: 0 0 auto; }
+.dm-masse-temps { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dm-masse-brut { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.dm-masse-brut small { display: block; font-size: 10px; font-weight: 700; color: var(--charte-douce); text-align: right; }
+.dm-masse-vide { margin: 0; font-size: 13px; color: var(--charte-douce); }
+
+/* Carte Notifications : même liste que la cloche, « Tout lire » à droite du titre */
+.dm-notifs-entete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dm-notifs-tout-lu { margin-left: auto; }
+.dm-notifs .cloche-corps { padding: 0; }
+
+/* ═══ Carte Notifications — maquette retenue (carte-notifications-raccordee-cloche) ═══
+   Cadre crème, contour d'encre épais, ombre décalée vert sapin ; titre fort avec pastille
+   dorée ; filtres en pilules ; lignes en cartes teintées ; pied de page de statut. */
+.dm-notifs {
+  gap: 16px; padding: 22px 20px 18px;
+  border: 3px solid var(--charte-encre); border-radius: 26px;
+  background: var(--charte-surface); color: var(--charte-encre);
+  box-shadow: 10px 10px 0 0 var(--charte-succes), 10px 10px 0 3px var(--charte-encre);
+}
+.dm-notifs-entete { gap: 10px; }
+.dm-notifs-titre { font-size: 26px; font-weight: 900; letter-spacing: -0.01em; line-height: 1.1; }
+.dm-notifs-compteur {
+  display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px;
+  border: 3px solid var(--charte-encre); border-radius: 999px; background: #D4AF37; color: var(--charte-encre);
+  font-size: 15px; font-weight: 900;
+}
+.dm-notifs-tout-lu {
+  margin-left: auto; padding: 6px 14px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: var(--charte-surface); color: var(--charte-succes); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.dm-notifs-tout-lu:hover { background: var(--charte-surface2); }
+.dm-notifs .cloche-corps { padding: 0; gap: 14px; }
+.dm-notifs .cloche-onglets { gap: 8px; flex-wrap: wrap; }
+.dm-notifs .cloche-onglet {
+  padding: 6px 14px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: transparent; color: var(--charte-encre); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.dm-notifs .cloche-onglet.est-actif { background: #E9A083; color: var(--charte-encre); }
+.dm-notifs .cloche-onglet-nombre {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px;
+  border-radius: 999px; background: rgba(255, 253, 247, 0.7); font-size: 12px; font-weight: 900;
+}
+.dm-notifs .cloche-liste { gap: 14px; }
+.dm-notifs .cloche-item {
+  grid-template-columns: 56px minmax(0, 1fr) 16px; gap: 14px; align-items: start;
+  padding: 16px 16px 14px; border: 2.5px solid var(--charte-encre); border-radius: 20px;
+  background: color-mix(in srgb, var(--notif-teinte, #c1743c) 14%, var(--charte-surface));
+  color: var(--charte-encre);
+}
+.dm-notifs .cloche-item.est-non-lue { background: color-mix(in srgb, var(--notif-teinte, #c1743c) 14%, var(--charte-surface)); border-color: var(--charte-encre); }
+.dm-notifs .cloche-item-medaillon {
+  width: 56px; height: 56px; border: 2.5px solid var(--charte-encre); border-radius: 16px;
+  background: color-mix(in srgb, var(--notif-teinte, #c1743c) 75%, #FFFDF7); color: var(--charte-encre);
+}
+.dm-notifs .cloche-item-titre { font-size: 19px; font-weight: 900; line-height: 1.2; color: var(--charte-encre); }
+.dm-notifs .cloche-item-texte { font-size: 16px; line-height: 1.4; color: var(--charte-encre); -webkit-line-clamp: 3; }
+.dm-notifs .cloche-item-pied { margin-top: 6px; }
+.dm-notifs .cloche-page {
+  padding: 4px 12px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: var(--charte-surface); font-size: 13px; font-weight: 800; color: var(--charte-encre);
+}
+.dm-notifs .cloche-item-temps { font-size: 13px; color: var(--charte-douce); }
+.dm-notifs .cloche-item-chevron { color: var(--charte-encre); }
+.dm-notifs .cloche-item-compteur {
+  top: -9px; right: -10px; border: 2.5px solid var(--charte-encre); background: var(--charte-indigo); color: #FFFDF7; font-weight: 900;
+}
+.dm-notifs-pied { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--charte-douce); }
+@media (prefers-reduced-motion: reduce) { .dm-notifs .cloche-item { transition: none; } }
+
+/* Carte Notifications pleine : la carte garde la hauteur de la rangée, seule la liste défile */
+.dm-notifs {
+  display: flex; flex-direction: column; min-height: 0;
+  contain: size;
+}
+.dm-notifs .cloche-corps { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.dm-notifs .cloche-liste {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--charte-encre) transparent;
+}
+.dm-notifs-pied { flex: 0 0 auto; }
+@media (max-width: 1180px) {
+  .dm-notifs { contain: none; height: auto; max-height: 620px; }
+}
