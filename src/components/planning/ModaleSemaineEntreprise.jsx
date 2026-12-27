@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import './ModaleSemaineEntreprise.css'
 import { chargerExceptionsHoraireDatees } from '../../services/exceptionsHoraireDatees'
+import { publierChangementPlanning } from '../../utils/planningTempsReel'
 
 const NOMS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 const nouvelleSemaine = () => NOMS.map((_, i) => ({ jour: i + 1, etat: 'indefini' }))
@@ -322,6 +323,7 @@ export default function ModaleSemaineEntreprise({ client, entreprise, employes, 
         throw new Error('Réponse d’enregistrement illisible')
       }
       setApplication({ statut: 'terminee', apercu, erreur: `Horaires appliqués à ${lignes.length} date(s) future(s). Les jours « À définir » ont été laissés inchangés.` })
+      void publierChangementPlanning(client, entreprise.id)
       onExceptionsUpdated?.()
     } catch {
       setApplication({ statut: 'incertain', apercu: null, erreur: 'Enregistrement non confirmé. Fermez puis rouvrez le modal pour relire les dates avant toute nouvelle tentative.' })

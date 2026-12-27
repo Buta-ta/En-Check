@@ -1,0 +1,19 @@
+.sk-exception-history { margin: 18px 0; padding: 0; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 12px; overflow: hidden; background: color-mix(in srgb, currentColor 4%, transparent); }
+.sk-exception-history > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; cursor: pointer; list-style-position: inside; font-weight: 750; }
+.sk-exception-history > summary::marker { color: #d69a59; }
+.sk-exception-history > summary small { color: #b9a58e; font-size: 12px; font-weight: 600; }
+.sk-exception-history__list { display: grid; gap: 0; margin: 0; padding: 0 16px 8px; list-style: none; counter-reset: event; }
+.sk-exception-history__list li { position: relative; display: grid; gap: 8px; padding: 14px 0 14px 20px; border-top: 1px solid color-mix(in srgb, currentColor 13%, transparent); counter-increment: event; }
+.sk-exception-history__list li::before { content: ''; position: absolute; top: 20px; bottom: -14px; left: 3px; width: 2px; background: color-mix(in srgb, #c88445 45%, transparent); }
+.sk-exception-history__list li:last-child::before { bottom: auto; height: 8px; }
+.sk-exception-history__list li::after { content: ''; position: absolute; top: 18px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: #d69a59; box-shadow: 0 0 0 3px color-mix(in srgb, #d69a59 18%, transparent); }
+.sk-exception-history__list time { color: #b9a58e; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sk-exception-history__change { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; line-height: 1.4; }
+.sk-exception-history__change span { color: #b9a58e; }
+.sk-exception-history__change b { color: #d69a59; }
+.sk-exception-history__change strong { color: inherit; }
+.sk-exception-history__note, .sk-exception-history__protected { margin: 0; font-size: 12px; line-height: 1.5; }
+.sk-exception-history__note { color: #b9a58e; }
+.sk-exception-history__protected { color: #e2b56c; }
+.sk-exception-history__empty { padding: 0 16px 14px; color: #b9a58e; font-size: 13px; }
+@media (max-width: 520px) { .sk-exception-history > summary { align-items: flex-start; flex-direction: column; gap: 4px; } }

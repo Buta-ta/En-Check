@@ -19,6 +19,7 @@ function sansHoraire(label) {
  * le calcul récurrent; une exception présente est toujours prioritaire.
  */
 export function horairePointagesExceptionDatee(exception, {
+  date = null,
   employeeSchedule = null,
   defaultSchedule = null,
 } = {}) {
@@ -36,6 +37,13 @@ export function horairePointagesExceptionDatee(exception, {
   }
 
   const suitEntreprise = exception.source === 'entreprise'
+  if (suitEntreprise && date && defaultSchedule) {
+    const d = new Date(`${date}T12:00:00Z`)
+    const jour = Number.isFinite(d.getTime()) ? (d.getUTCDay() || 7) : null
+    if (!jour || !Array.isArray(defaultSchedule.work_days) || !defaultSchedule.work_days.includes(jour)) {
+      return sansHoraire('Aucun horaire prévu ce jour-là')
+    }
+  }
   const toleranceSource = suitEntreprise
     ? defaultSchedule
     : employeeSchedule?.work_schedules

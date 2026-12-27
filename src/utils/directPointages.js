@@ -7,7 +7,7 @@
 // ═══════════════════════════════════════════════════════════
 
 /** Les tables dont un changement doit faire bouger l'écran Pointages. */
-export const TABLES_SUIVIES = ['attendances', 'encheck_pauses']
+export const TABLES_SUIVIES = ['attendances', 'encheck_pauses', 'employee_schedules', 'work_schedules']
 
 /**
  * Combien de temps attendre avant de retenter, selon combien de fois

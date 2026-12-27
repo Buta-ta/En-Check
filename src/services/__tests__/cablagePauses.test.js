@@ -84,7 +84,7 @@ describe('🔌 Câblage Pauses — app de pointage + migration 000004', () => {
     // ce que verrouille la ligne suivante.
     expect(directPointages).toContain('tables = TABLES_SUIVIES,')
     expect(directPointages).toContain('tables.forEach(abonner)')
-    expect(tablesSuivies).toContain("['attendances', 'encheck_pauses']")
+    expect(tablesSuivies).toContain("['attendances', 'encheck_pauses', 'employee_schedules', 'work_schedules']")
     expect(pointagesPage).toContain('formaterTempsPauseEnDirect')
     expect(pointagesSections).toContain('formaterTempsPauseEnDirect')
     expect(pausesSections).toContain('pauses-v2-back-btn')
