@@ -18,7 +18,7 @@
         d'invention, et surtout PAS d'or : le boîtier reste l'encre espresso ;
       · aucune ombre, aucun dégradé (D-016) ;
       · l'icône maskable d'Android a une ZONE SÛRE : tout ce qui compte doit
-        tenir dans le cercle de 80 % du côté. La marque tient dans 74 %, la
+        tenir dans le cercle de 80 % du côté. La marque tient dans 80 %, la
         plaque de fond est pleine jusqu'aux bords — c'est elle qui est rognée,
         pas la marque. */
 import { writeFileSync } from 'node:fs'
@@ -35,48 +35,27 @@ const APLAT = '#A26537'
 const SABLE = '#F3E9DA'
 const SURFACE = '#FBF4E9'
 
-const CENTRE = { x: 47, y: 51 }
-const ARCS = [[5.9, 6.6], [11.6, 12.8], [17.3, 19.0]]
-
-function anneau(rx, ry) {
-  const point = (degre) => {
-    const a = (degre * Math.PI) / 180
-    return [(CENTRE.x + Math.cos(a) * rx).toFixed(2), (CENTRE.y + Math.sin(a) * ry).toFixed(2)]
-  }
-  const [x0, y0] = point(120)
-  const [x1, y1] = point(60)
-  return `M ${x0} ${y0} A ${rx} ${ry} 0 1 1 ${x1} ${y1}`
-}
+// Géométrie du carré validé — identique à src/components/EnCheckBrandMark.jsx.
+const CONTOUR = { x: 14, y: 14, w: 74, h: 74, r: 16 }
+const CARRE = { x: 19, y: 19, w: 60, h: 60, r: 11 }
+const COCHE = 'M 31 53 L 42 64 L 66 36'
 
 /** La marque seule, sur un carré de `viewBox` 0 0 100 100. */
-function figure({ fond = null, plaque = false }) {
-  const ecran = plaque ? SURFACE : (fond || SABLE)
+function figure() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
-${plaque ? `  <circle cx="50" cy="50" r="61.5" fill="${SURFACE}"/>` : ''}
-  <g fill="${ENCRE}">
-    <polygon points="33,76 38,76 28,84 23,84"/>
-    <polygon points="67,76 62,76 72,84 77,84"/>
-    <rect x="17" y="84" width="66" height="2" rx="1"/>
-    <rect x="17" y="22" width="66" height="54" rx="7"/>
-  </g>
-  <rect x="22" y="27" width="56" height="44" rx="4" fill="${ecran}"/>
-  <rect x="79.2" y="62" width="2.4" height="7" rx="1.2" fill="${ecran}" opacity="0.62"/>
-  <g fill="${ecran}" opacity="0.62">
-    ${[28, 38, 48].map((x) => `<rect x="${x}" y="29" width="8" height="2.8" rx="1.4"/>`).join('\n    ')}
-  </g>
-  <g fill="none" stroke="${APLAT}" stroke-width="2.4" stroke-linecap="round">
-    ${ARCS.map(([rx, ry]) => `<path d="${anneau(rx, ry)}"/>`).join('\n    ')}
-  </g>
-  <path d="M 56 54 L 63 62 L 74 45" fill="none" stroke="${ENCRE}" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="${CONTOUR.x}" y="${CONTOUR.y}" width="${CONTOUR.w}" height="${CONTOUR.h}" rx="${CONTOUR.r}" fill="${ENCRE}"/>
+  <rect x="${CARRE.x}" y="${CARRE.y}" width="${CARRE.w}" height="${CARRE.h}" rx="${CARRE.r}" fill="${APLAT}"/>
+  <path d="${COCHE}" fill="none" stroke="${ENCRE}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="${COCHE}" fill="none" stroke="${SURFACE}" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`
 }
 
 /** L'icône complète : la plaque de sable bord à bord, la marque par-dessus. */
 function icone(taille, { maskable = false } = {}) {
-  const interieur = figure({ fond: SABLE, plaque: false })
-  //  Maskable : la marque est réduite à 74 % et centrée ; les 13 % de chaque
-  //  côté sont de la plaque, que le masque d'Android peut rogner sans perte.
-  const echelle = maskable ? 74 : 88
+  const interieur = figure()
+  //  Maskable : la marque est réduite à 80 % et centrée. Ses coins arrondis
+  //  restent dans le cercle de sécurité (40 % du côté) ; le reste est de la plaque.
+  const echelle = maskable ? 80 : 88
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${taille} ${taille}" width="${taille}" height="${taille}">
   <rect width="${taille}" height="${taille}" fill="${SABLE}"/>
   <svg x="${(taille * (100 - echelle)) / 200}" y="${(taille * (100 - echelle)) / 200}"
