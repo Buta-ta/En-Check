@@ -1902,7 +1902,7 @@
   box-shadow: var(--charte-ombre-dure);
 }
 .ot-complementaires-dialog::backdrop {
-  background: rgb(29 19 12 / 58%);
+  background: color-mix(in srgb, var(--ot-encre) 58%, transparent);
 }
 .ot-complementaires-dialog-header {
   display: flex;
@@ -1954,7 +1954,7 @@
   letter-spacing: 0.6px;
 }
 .ot-stats strong {
-  font-size: clamp(1.15rem, 1.6vw, var(--charte-taille-titre));
+  font-size: var(--charte-taille-titre);
   line-height: 1.15;
 }
 @media (max-width: 850px) {

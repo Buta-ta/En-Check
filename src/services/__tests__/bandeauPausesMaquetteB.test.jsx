@@ -7,8 +7,8 @@
 // revenir :
 //   · AUCUNE NAVIGATION SECONDAIRE dans l'en-tête — la barre latérale suffit ;
 //   · AUCUN bouton de thème — il vit ailleurs dans l'application ;
-//   · les contrôles qui COMMANDENT la page restent tous là : période, date,
-//     entreprise, ajout, export, profil.
+//   · les commandes propres au bandeau restent là : période, date, ajout,
+//     export et profil. Le choix d’entreprise vit dans le rail partagé, pas ici.
 // ═══════════════════════════════════════════════════════════════════════════
 import { it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -24,11 +24,7 @@ const rendre = (props = {}) =>
       selectedDate="2026-11-25"
       onShiftDate={() => {}}
       onDateChange={() => {}}
-      entreprises={[{ id: 'e1', name: 'EN-NOUS' }]}
-      selectedEnterpriseId="all"
-      onSelectEnterprise={() => {}}
-      isSuperAdmin
-      admin={{ first_name: 'Buta', last_name: 'Code' }}
+      admin={{ role: 'super_admin', first_name: 'Buta', last_name: 'Code' }}
       onBackDashboard={() => {}}
       onNavigate={() => {}}
       onToggleAddForm={() => {}}
@@ -58,8 +54,10 @@ it('garde tout ce qui commande la page, en formes rondes', () => {
   expect(html).toContain('pauses-v2-etiquette-date')
   expect(html).toContain('Période précédente')
   expect(html).toContain('Période suivante')
-  /* le filtre et les actions */
-  expect(html).toContain('Toutes les entreprises')
+  /* le choix d’entreprise est dans le rail, pas en doublon dans le bandeau */
+  expect(html).not.toContain('Toutes les entreprises')
+  expect(html).not.toContain('<select')
+  /* les actions */
   expect(html).toContain('Ajouter une pause')
   expect(html).toContain('CSV')
   /* le profil */

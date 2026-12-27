@@ -32,6 +32,7 @@ import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import PhotoSignee from '../components/PhotoSignee'
 import { KubaEmblemeSvg } from '../components/KubaSvg'
 import { useTheme } from '../contexts/ThemeContext'
@@ -213,12 +214,17 @@ function Fenetre({ eyebrow, titre, onClose, children, pied, etroit = false, labe
 
 export default function ReconnaissanceFaciale() {
   const navigate = useNavigate()
+  const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
+  const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
+  entrepriseActiveIdRef.current = entrepriseActiveIdContexte
   const { darkMode, toggleTheme } = useTheme()
 
   const [admin, setAdmin] = useState(null)
   const [vue, setVue] = useState('enrolements')
   const [entreprises, setEntreprises] = useState([])
   const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
+  const selectedEntrepriseIdRef = useRef(selectedEntrepriseId)
+  selectedEntrepriseIdRef.current = selectedEntrepriseId
   const demandeFiches = useRef(0)
   const demandeConfig = useRef(0)
 
@@ -265,11 +271,14 @@ export default function ReconnaissanceFaciale() {
           }
           const liste = data || []
           setEntreprises(liste)
-          if (stockee && liste.some((ent) => ent.id === stockee)) {
+          const idActif = entrepriseActiveIdRef.current && liste.some((ent) => ent.id === entrepriseActiveIdRef.current)
+            ? entrepriseActiveIdRef.current
+            : 'all'
+          if (idActif !== selectedEntrepriseIdRef.current) {
             demandeFiches.current += 1
             demandeConfig.current += 1
             setEnrolements([])
-            setSelectedEntrepriseId(stockee)
+            setSelectedEntrepriseId(idActif)
           }
         })
     } else {
@@ -805,25 +814,6 @@ export default function ReconnaissanceFaciale() {
                 />
               </label>
 
-              {admin?.role === 'super_admin' && (
-                <label className="rf-champ rf-champ-select">
-                  <span className="rf-etiquette">
-                    <Building2 size={11} aria-hidden="true" />
-                    Entreprise
-                  </span>
-                  <select
-                    value={selectedEntrepriseId}
-                    onChange={(evenement) => changerEntreprise(evenement.target.value)}
-                    aria-label="Choisir l’entreprise"
-                  >
-                    <option value="all">Toutes les entreprises</option>
-                    {entreprises.map((ent) => (
-                      <option key={ent.id} value={ent.id}>{ent.name}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
               <div className="rf-champ rf-champ-cles">
                 <span className="rf-etiquette">Statut</span>
                 <div className="rf-cles" role="group" aria-label="Filtrer par état de la fiche">
@@ -1035,22 +1025,7 @@ export default function ReconnaissanceFaciale() {
                   règlent pas pour toutes à la fois.
                 </p>
                 {admin?.role === 'super_admin' && entreprises.length > 0 && (
-                  <label className="rf-champ rf-champ-select rf-champ-vide">
-                    <span className="rf-etiquette">
-                      <Building2 size={11} aria-hidden="true" />
-                      Entreprise
-                    </span>
-                    <select
-                      value={selectedEntrepriseId}
-                      onChange={(evenement) => changerEntreprise(evenement.target.value)}
-                      aria-label="Choisir l’entreprise dont on règle la reconnaissance"
-                    >
-                      <option value="all">Toutes les entreprises</option>
-                      {entreprises.map((ent) => (
-                        <option key={ent.id} value={ent.id}>{ent.name}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <p className="rf-vide-note">Choisissez une entreprise dans le rail pour ouvrir ses réglages.</p>
                 )}
               </div>
             ) : chargementConfig ? (

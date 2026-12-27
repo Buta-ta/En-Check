@@ -35,6 +35,7 @@ import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import { KorhogoBlasonNuitSvg } from '../components/KorhogoSvg'
 import { useTheme } from '../contexts/ThemeContext'
 import { lirePoste, installerPoste, oublierPoste } from '../lib/postePointage'
@@ -261,6 +262,9 @@ function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit =
 
 export default function ConfigurationPointeuse() {
   const navigate = useNavigate()
+  const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
+  const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
+  entrepriseActiveIdRef.current = entrepriseActiveIdContexte
   const { darkMode, toggleTheme } = useTheme()
 
   const [admin, setAdmin] = useState(null)
@@ -354,12 +358,12 @@ export default function ConfigurationPointeuse() {
     const liste = data || []
     setEntreprises(liste)
 
-    // L'en-tête de l'administration retient l'entreprise en cours : on y
-    // revient si elle est toujours active, sinon on prend la première.
-    const retenue = localStorage.getItem('selected_enterprise_id')
-    const trouvee = liste.find((ent) => ent.id === retenue)
-    if (trouvee) setSelectedEntId(trouvee.id)
-    else if (liste.length > 0) setSelectedEntId(liste[0].id)
+    // Le rail est la source de vérité ; l'ancien choix local ne sert que de
+    // repli si le contexte n'a pas d'entreprise active sur cette page dédiée.
+    const retenue = liste.find((ent) => ent.id === entrepriseActiveIdRef.current)
+    const ancienne = liste.find((ent) => ent.id === localStorage.getItem('selected_enterprise_id'))
+    const choisie = retenue || ancienne || liste[0]
+    if (choisie) setSelectedEntId(choisie.id)
     else setLoading(false)
   }, [marquer])
 
@@ -1231,27 +1235,8 @@ export default function ConfigurationPointeuse() {
         {/* ── le seuil : l'entreprise et son code ── */}
         <section className="cp-seuil" aria-label="Entreprise">
           <div className="cp-seuil-entreprise">
-            {estSuperAdmin && entreprises.length > 0 ? (
-              <label className="cp-champ cp-champ-select cp-champ-seuil">
-                <span className="cp-seuil-libelle">Entreprise</span>
-                <select
-                  value={selectedEntId || ''}
-                  onChange={(evenement) => changerEntreprise(evenement.target.value)}
-                  aria-label="Choisir l’entreprise"
-                >
-                  {entreprises.map((ent) => (
-                    <option key={ent.id} value={ent.id}>
-                      {ent.name}{ent.code ? ` (${ent.code})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <>
-                <span className="cp-seuil-libelle">Entreprise</span>
-                <span className="cp-seuil-nom">{nomAffiche}</span>
-              </>
-            )}
+            <span className="cp-seuil-libelle">Entreprise</span>
+            <span className="cp-seuil-nom">{nomAffiche}</span>
             <span className="cp-seuil-fait">
               {codeEntreprise
                 ? <>Code <strong>{codeEntreprise}</strong> · </>

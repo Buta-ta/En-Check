@@ -14,6 +14,7 @@ import { act, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 import MonEntreprise from '../../pages/MonEntreprise'
 
 const mocks = vi.hoisted(() => ({
@@ -121,8 +122,10 @@ async function monter({ entrees = ['/mon-entreprise'], index = 0, idx = 0 } = {}
   await act(async () => {
     root.render(
       <MemoryRouter initialEntries={entrees} initialIndex={index}>
-        <Observateur />
-        <MonEntreprise />
+        <EntrepriseActiveProvider>
+          <Observateur />
+          <MonEntreprise />
+        </EntrepriseActiveProvider>
       </MemoryRouter>,
     )
   })
@@ -130,6 +133,16 @@ async function monter({ entrees = ['/mon-entreprise'], index = 0, idx = 0 } = {}
 
 const bouton = (texte) =>
   [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === texte)
+
+const choisirEntrepriseDepuisRail = async (id) => {
+  const entreprise = (mocks.entreprises || [mocks.entreprise]).find((ent) => ent.id === id)
+  expect(entreprise, `entreprise de test introuvable : ${id}`).toBeTruthy()
+  await act(async () => host.querySelector('.se-bande').click())
+  const choix = [...document.querySelectorAll('button.se-ligne')]
+    .find((ligne) => ligne.textContent.includes(entreprise.name))
+  expect(choix, `choix du rail introuvable : ${entreprise.name}`).toBeTruthy()
+  await act(async () => choix.click())
+}
 
 it('affiche le modèle comme une proposition, jamais comme appliqué', async () => {
   await monter()
@@ -283,7 +296,7 @@ describe('La sidebar et son rail', () => {
     delete mocks.entreprise.logo_url
   })
 
-  it('synchronise les choix du rail et de la feuille sans vue consolidée', async () => {
+  it('le rail est le seul choix d’entreprise et synchronise l’identité', async () => {
     localStorage.setItem('admin', JSON.stringify({ role: 'super_admin', first_name: 'Awa' }))
     mocks.entreprises = [
       { ...mocks.entreprise, name: 'Entreprise A', logo_url: 'https://example.test/a.png' },
@@ -294,15 +307,13 @@ describe('La sidebar et son rail', () => {
     expect(document.querySelector('.se-ligne--toutes')).toBeNull()
     expect(document.querySelector('.se-liste img[src="https://example.test/a.png"]')).not.toBeNull()
     expect(document.querySelector('.se-liste img[src="https://example.test/logo-signe.png"]')).not.toBeNull()
-    await act(async () => [...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise B')).click())
-    expect(host.querySelector('.me-selecteur select').value).toBe('ent-b')
+    await act(async () => [...document.querySelectorAll('button.se-ligne')]
+      .find((ligne) => ligne.textContent.includes('Entreprise B')).click())
+    expect(host.querySelector('.me-selecteur')).toBeNull()
     expect(host.querySelector('.se-bande').textContent).toContain('Entreprise B')
     expect(host.querySelector('.me-identite').textContent).toContain('Entreprise B')
-    const select = host.querySelector('.me-selecteur select')
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'ent-a')
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })
+    expect(localStorage.getItem('last_enterprise_id')).toBe('ent-b')
+    await choisirEntrepriseDepuisRail('ent-a')
     expect(host.querySelector('.se-bande').textContent).toContain('Entreprise A')
     expect(host.querySelector('.me-identite').textContent).toContain('Entreprise A')
   })
@@ -318,10 +329,10 @@ describe('La sidebar et son rail', () => {
       await act(async () => [...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise B')).click())
     }
     await choisirB()
-    expect(host.querySelector('.me-selecteur select').value).toBe('ent-a')
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise fictive')
     expect(host.textContent).toContain('Confirmer l’application')
     await choisirB()
-    expect(host.querySelector('.me-selecteur select').value).toBe('ent-b')
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise B')
     expect(mocks.ecrire).not.toHaveBeenCalled()
   })
 
@@ -333,11 +344,7 @@ describe('La sidebar et son rail', () => {
     mocks.resoudre.mockImplementation(({ entrepriseId }) => entrepriseId === 'ent-a'
       ? attente : Promise.resolve({ valeur: 31, origine: 'entreprise' }))
     await monter()
-    const select = host.querySelector('.me-selecteur select')
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'ent-b')
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })
+    await choisirEntrepriseDepuisRail('ent-b')
     expect(host.textContent).toContain('31 h')
     await act(async () => { finir({ valeur: 49, origine: 'entreprise' }); await attente })
     expect(host.querySelector('.me-identite').textContent).toContain('Entreprise B')
@@ -365,10 +372,9 @@ describe('La sidebar et son rail', () => {
     await monter()
     await act(async () => bouton('Utiliser le modèle 48 h').click())
     await act(async () => bouton('Confirmer l’application').click())
-    await act(async () => host.querySelector('.se-bande').click())
-    await act(async () => [...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise B')).click())
+    await choisirEntrepriseDepuisRail('ent-b')
     expect(host.textContent).toContain('Attendez la fin de l’enregistrement')
-    expect(host.querySelector('.me-selecteur select').value).toBe('ent-a')
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise fictive')
     expect(mocks.ecrire.mock.calls[0][0].entrepriseId).toBe('ent-a')
     await act(async () => { finir('ok'); await attente })
   })
@@ -384,8 +390,7 @@ describe('La sidebar et son rail', () => {
     await monter()
     await act(async () => bouton('Modifier').click())
     await act(async () => host.querySelector('.me-case input').click())
-    await act(async () => host.querySelector('.se-bande').click())
-    await act(async () => [...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise B')).click())
+    await choisirEntrepriseDepuisRail('ent-b')
     await act(async () => { finir({ valeursChangees: 7, employesConcernes: 7 }); await attente })
     expect(host.querySelector('.me-identite').textContent).toContain('Entreprise B')
     expect(host.textContent).not.toContain('7 employés verraient')

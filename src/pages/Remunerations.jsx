@@ -61,6 +61,7 @@ import PageCulturalBand from '../components/PageCulturalBand'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import { useTheme } from '../contexts/ThemeContext'
 import RemunerationsLoading from '../components/RemunerationsLoading'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
@@ -230,10 +231,18 @@ const formaterHeures = (v) => {
 export default function Remunerations() {
   const navigate = useNavigate()
   const { minLoadingDone, skipLoading } = useLoadingMinimum(1400)
+  const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
+  const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
+  entrepriseActiveIdRef.current = entrepriseActiveIdContexte
 
   const [admin, setAdmin] = useState(null)
   const [societes, setSocietes] = useState([])
   const [selectedEntId, setSelectedEntId] = useState(null)
+  const selectedEntIdRef = useRef(selectedEntId)
+  selectedEntIdRef.current = selectedEntId
+  const demandeChargementEntreprise = useRef(0)
+  const demandeMoisPointes = useRef(0)
+  const demandeCout = useRef(0)
   const [entreprise, setEntreprise] = useState(null)
 
   const [employes, setEmployes] = useState([])
@@ -321,13 +330,20 @@ export default function Remunerations() {
       setLoading(false)
       return
     }
-    setSocietes(data || [])
-    if (data && data.length > 0) setSelectedEntId(data[0].id)
+    const liste = data || []
+    setSocietes(liste)
+    const active = liste.find((ent) => ent.id === entrepriseActiveIdRef.current)
+    const choisie = active || liste[0]
+    if (choisie) {
+      selectedEntIdRef.current = choisie.id
+      setSelectedEntId(choisie.id)
+    }
     else setLoading(false)
   }
 
   const chargerTout = useCallback(async (entId) => {
     if (!entId) return
+    const demande = ++demandeChargementEntreprise.current
     setLoading(true)
 
     const [resEnt, resEmp, resProf] = await Promise.all([
@@ -358,6 +374,7 @@ export default function Remunerations() {
         .eq('enterprise_id', entId)
         .eq('is_active', true),
     ])
+    if (demande !== demandeChargementEntreprise.current || entId !== selectedEntIdRef.current) return
 
     if (resEnt.data) setEntreprise(resEnt.data)
 
@@ -435,7 +452,9 @@ export default function Remunerations() {
   //  quatre passe pour une panne.
   const preparerMois = useCallback(async (entId) => {
     if (!entId) return
+    const demande = ++demandeMoisPointes.current
     const { data } = await supabase.rpc('encheck_mois_pointes', { p_enterprise: entId })
+    if (demande !== demandeMoisPointes.current || entId !== selectedEntIdRef.current) return
 
     const liste = (data || []).map(r => ({
       mois: String(r.mois).slice(0, 7),
@@ -455,6 +474,7 @@ export default function Remunerations() {
 
   const chargerCout = useCallback(async (entId) => {
     if (!entId) return
+    const demande = ++demandeCout.current
     setCoutCharge(true)
     setCoutEtat('ok')
 
@@ -469,6 +489,7 @@ export default function Remunerations() {
       p_du: p.du,
       p_au: p.au,
     })
+    if (demande !== demandeCout.current || entId !== selectedEntIdRef.current) return
 
     if (resLignes.error || !Array.isArray(resLignes.data)) {
       const message = resLignes.error?.message || ''
@@ -504,6 +525,7 @@ export default function Remunerations() {
         ? Promise.resolve({ data: null, error: null })
         : supabase.rpc('encheck_cout_periode', { p_enterprise: entId, p_du: m.du, p_au: m.au }),
     ])
+    if (demande !== demandeCout.current || entId !== selectedEntIdRef.current) return
 
     //  Une projection en panne ne doit pas emporter la page : le mois compté
     //  fait foi, et le reste s'affiche normalement.
@@ -524,17 +546,19 @@ export default function Remunerations() {
   }, [vue, selectedEntId, moisAffiche, chargerCout])
 
   const controlerBudget = async () => {
-    if (!selectedEntId) return
+    const entrepriseDemandee = selectedEntId
+    if (!entrepriseDemandee) return
     setControleBudget(true)
 
     const { data, error } = await supabase
-      .rpc('encheck_cout_controler', { p_enterprise: selectedEntId })
+      .rpc('encheck_cout_controler', { p_enterprise: entrepriseDemandee })
+    if (entrepriseDemandee !== selectedEntIdRef.current) return
 
     if (error) {
       toast.error("Le contrôle n'a pas abouti.")
     } else if (data === 1) {
       toast.success('Une alerte a été enregistrée : la projection dépasse le seuil.')
-      chargerCout(selectedEntId)
+      chargerCout(entrepriseDemandee)
     } else if (data === -1) {
       toast.error("Vous n'avez pas accès à cette entreprise.")
     } else {
@@ -991,7 +1015,29 @@ export default function Remunerations() {
   }
   const surEntreprise = (choix) => {
     const id = typeof choix === 'string' ? choix : choix?.id || null
-    if (id === selectedEntId) return
+    if (!id || !societes.some((ent) => ent.id === id) || id === selectedEntId) return
+
+    selectedEntIdRef.current = id
+    demandeChargementEntreprise.current += 1
+    demandeMoisPointes.current += 1
+    demandeCout.current += 1
+    setEntreprise(null)
+    setEmployes([])
+    setFormulaires({})
+    setContracts({})
+    setReference({})
+    setConnus({})
+    setLignesCout([])
+    setProjection(null)
+    setBudget(null)
+    setMasseMois(null)
+    setCotisations(0)
+    setMoisPointes([])
+    setMoisAffiche(null)
+    setCoutCharge(false)
+    setControleBudget(false)
+    setLoading(true)
+    setRafraichir(false)
     setSelectedEntId(id)
   }
 
@@ -1009,6 +1055,7 @@ export default function Remunerations() {
           entreprises={societes}
           entrepriseActive={entrepriseActive}
           surEntreprise={surEntreprise}
+          vueConsolidee={false}
         />
       }
     >
@@ -1058,23 +1105,11 @@ export default function Remunerations() {
 
           <div className="rw-entete-droite">
             {estSuperAdmin && societes.length > 0 && (
-              <div className="rw-entreprise">
-                {/*  l'image de profil de l'entreprise OUVERTE, à la place de
-                    l'immeuble générique. Le repli reste l'immeuble : sans logo
-                    en base, la page ne se déshabille pas et ne montre jamais
-                    un rond vide — c'est `PastilleEntreprise` qui le tient, la
-                    même fabrique que le rail et que les fiches de paie. */}
+              <div className="rw-entreprise" aria-label={`Entreprise active : ${nomEntreprise}`}>
+                {/* L'entreprise se choisit dans le rail ; ici, son identité reste visible. */}
                 <PastilleEntreprise entreprise={entrepriseSignee} taille={20}
                   icone={<Building2 size={14} aria-hidden="true" />} />
-                <select
-                  value={selectedEntId || ''}
-                  onChange={e => setSelectedEntId(e.target.value || null)}
-                  aria-label="Entreprise dont on règle les rémunérations"
-                >
-                  {societes.map(e => (
-                    <option key={e.id} value={e.id}>{e.name}{e.code ? ` (${e.code})` : ''}</option>
-                  ))}
-                </select>
+                <span className="rw-entreprise-nom" title={nomEntreprise}>{nomEntreprise}</span>
               </div>
             )}
 

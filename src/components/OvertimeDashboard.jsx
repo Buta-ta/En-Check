@@ -727,7 +727,7 @@ export default function OvertimeDashboard({
           surFermer={() => setModale(null)}
         />
       )}
-      <dialog
+      {complementaryInfoOpen && <dialog
         ref={complementaryDialogRef}
         className="ot-complementaires-dialog"
         aria-labelledby="ot-complementaires-dialog-titre"
@@ -754,7 +754,7 @@ export default function OvertimeDashboard({
             <p className="ot-aide">Aucune heure complémentaire n’est à expliquer pour cette période.</p>
           )}
         </div>
-      </dialog>
+      </dialog>}
     </>
   )
 }
