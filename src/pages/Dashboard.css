@@ -2045,3 +2045,18 @@
 }
 .dm-notifs-pied { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--charte-douce); }
 @media (prefers-reduced-motion: reduce) { .dm-notifs .cloche-item { transition: none; } }
+
+/* Carte Notifications pleine : la carte garde la hauteur de la rangée, seule la liste défile */
+.dm-notifs {
+  display: flex; flex-direction: column; min-height: 0;
+  contain: size;
+}
+.dm-notifs .cloche-corps { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.dm-notifs .cloche-liste {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--charte-encre) transparent;
+}
+.dm-notifs-pied { flex: 0 0 auto; }
+@media (max-width: 1180px) {
+  .dm-notifs { contain: none; height: auto; max-height: 620px; }
+}
