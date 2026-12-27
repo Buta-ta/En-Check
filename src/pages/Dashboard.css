@@ -1981,3 +1981,8 @@
 .dm-masse-brut { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .dm-masse-brut small { display: block; font-size: 10px; font-weight: 700; color: var(--charte-douce); text-align: right; }
 .dm-masse-vide { margin: 0; font-size: 13px; color: var(--charte-douce); }
+
+/* Carte Notifications : même liste que la cloche, « Tout lire » à droite du titre */
+.dm-notifs-entete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dm-notifs-tout-lu { margin-left: auto; }
+.dm-notifs .cloche-corps { padding: 0; }
