@@ -549,6 +549,22 @@ export function PointagesExecutiveKpis({
   )
 }
 
+function smoothPath(points) {
+  if (!points.length) return ''
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`
+  return points.reduce((path, point, index) => {
+    if (index === 0) return `M ${point.x} ${point.y}`
+    const previous = points[index - 1]
+    const before = points[index - 2] || previous
+    const after = points[index + 1] || point
+    const cp1x = previous.x + (point.x - before.x) / 6
+    const cp1y = previous.y + (point.y - before.y) / 6
+    const cp2x = point.x - (after.x - previous.x) / 6
+    const cp2y = point.y - (after.y - previous.y) / 6
+    return `${path} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${point.x} ${point.y}`
+  }, '')
+}
+
 export function PointagesAnalyticsCharts({ pointages = [] }) {
   //  Heure actuellement parcourue dans le flux 24h (null = aucun filtre).
   //  Les données sont relues à chaque changement de `pointages` : le panneau
@@ -600,16 +616,6 @@ export function PointagesAnalyticsCharts({ pointages = [] }) {
     return [...map.values()]
   }, [pointages])
 
-  const maxHourly = useMemo(
-    () => Math.max(3, ...hourlyBuckets.map((b) => Math.max(b.inCount, b.outCount))),
-    [hourlyBuckets]
-  )
-
-  const nightActivityTotal = useMemo(
-    () => hourlyBuckets.filter((b) => b.isNight).reduce((acc, b) => acc + b.inCount + b.outCount, 0),
-    [hourlyBuckets]
-  )
-
   const activeBucket = useMemo(
     () => (activeHour === null ? null : hourlyBuckets.find((b) => b.hour === activeHour) || null),
     [activeHour, hourlyBuckets]
@@ -622,114 +628,92 @@ export function PointagesAnalyticsCharts({ pointages = [] }) {
         <div className="pointages-chart-header">
           <div>
             <h3>Flux 24h des Arrivées, Sorties & Gardes de nuit</h3>
-            <p>Cycle complet 00h – 23h (zones 🌙 Nuit 00h–05h et 20h–23h + sorties J+1 incluses)</p>
+            <p>Activité heure par heure sur les dernières 24h</p>
           </div>
           <div className="pointages-chart-legend">
             <span className="is-in">● Entrées</span>
             <span className="is-out">● Sorties</span>
-            <span className="is-night">🌙 Nuit ({nightActivityTotal})</span>
+            <span className="is-night">■ Gardes de nuit</span>
           </div>
         </div>
 
         <div className="pointages-hourly-chart">
-          <svg viewBox="0 0 600 172" className="pointages-hourly-svg" role="img" aria-label="Histogramme 24h des entrées, sorties et gardes de nuit">
-            <rect x="14" y="14" width="142" height="122" rx="8" fill="rgba(56, 189, 248, 0.09)" />
-            <rect x="490" y="14" width="96" height="122" rx="8" fill="rgba(56, 189, 248, 0.09)" />
-            <text x="22" y="27" fontSize="9" fontWeight="700" fill="#38BDF8">🌙 Nuit 00h–05h</text>
-            <text x="496" y="27" fontSize="9" fontWeight="700" fill="#38BDF8">🌙 20h–23h</text>
-
-            {[0, 0.5, 1].map((ratio, idx) => {
-              const y = 22 + ratio * 110
-              return (
-                <line
-                  key={idx}
-                  x1="14"
-                  y1={y}
-                  x2="586"
-                  y2={y}
-                  stroke="currentColor"
-                  strokeOpacity="0.1"
-                  strokeDasharray="3 3"
-                />
-              )
-            })}
-
-            {hourlyBuckets.map((b, idx) => {
-              const slotWidth = 572 / hourlyBuckets.length
-              const slotX = 14 + idx * slotWidth
-              const xCenter = slotX + slotWidth / 2
-              const inHeight = Math.max(3, (b.inCount / maxHourly) * 104)
-              const outHeight = Math.max(3, (b.outCount / maxHourly) * 104)
-              const baseLine = 134
-              const isActiveHour = activeHour === b.hour
-
-              return (
-                <g
-                  key={b.hour}
-                  className={`pointages-hourly-slot${isActiveHour ? ' is-active' : ''}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${b.label} : ${b.inCount} entrée(s), ${b.outCount} sortie(s) — voir le détail`}
-                  onClick={() => setActiveHour(isActiveHour ? null : b.hour)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      setActiveHour(isActiveHour ? null : b.hour)
-                    } else if (event.key === 'ArrowRight') {
-                      event.preventDefault()
-                      setActiveHour((prev) => (prev === null ? 0 : (prev + 1) % 24))
-                    } else if (event.key === 'ArrowLeft') {
-                      event.preventDefault()
-                      setActiveHour((prev) => (prev === null ? 23 : (prev + 23) % 24))
-                    } else if (event.key === 'Escape') {
-                      setActiveHour(null)
-                    }
-                  }}
-                >
-                  <rect
-                    className="pointages-hourly-hit"
-                    x={slotX}
-                    y={14}
-                    width={slotWidth}
-                    height={146}
-                    rx="6"
-                  />
-                  <rect
-                    x={xCenter - 5.5}
-                    y={baseLine - inHeight}
-                    width="5"
-                    height={inHeight}
-                    rx="2.5"
-                    fill={b.isNight ? '#38BDF8' : '#26734D'}
+          <svg viewBox="0 0 900 230" className="pointages-hourly-svg" role="img" aria-label="Courbes dynamiques des entrées et sorties sur 24 heures">
+            {(() => {
+              const left = 42
+              const right = 872
+              const top = 64
+              const baseline = 184
+              const hourWidth = (right - left) / 24
+              const xForHour = (hour) => left + hour * hourWidth
+              const maxCount = Math.max(2, ...hourlyBuckets.map((bucket) => Math.max(bucket.inCount, bucket.outCount)))
+              const pointsFor = (key) => hourlyBuckets.map((bucket) => ({
+                x: xForHour(bucket.hour + 0.5),
+                y: baseline - (bucket[key] / maxCount) * (baseline - top),
+              }))
+              const entryPoints = pointsFor('inCount')
+              const exitPoints = pointsFor('outCount')
+              const activePoint = activeBucket
+                ? { x: xForHour(activeBucket.hour + 0.5), y: baseline - (activeBucket.inCount / maxCount) * (baseline - top) }
+                : null
+              const activeEvent = activeBucket?.entrees[0]
+              const annotation = activeEvent
+                ? `${activeEvent.heure} · Arrivée`
+                : activeBucket?.sorties[0]
+                  ? `${activeBucket.sorties[0].heure} · Sortie`
+                  : activeBucket
+                    ? `${activeBucket.label} · ${activeBucket.inCount} entrée(s), ${activeBucket.outCount} sortie(s)`
+                    : ''
+              const annotationX = activePoint ? Math.max(115, Math.min(right - 115, activePoint.x)) : 0
+              const annotationY = activePoint ? Math.max(38, activePoint.y - 26) : 0
+              return <>
+                <rect className="pointages-night-band" x={left} y="38" width={hourWidth * 6} height="148" rx="8" />
+                <rect className="pointages-night-band" x={xForHour(20)} y="38" width={hourWidth * 4} height="148" rx="8" />
+                <text className="pointages-night-label" x={left + hourWidth * 3} y="55" textAnchor="middle">Garde de nuit</text>
+                <text className="pointages-night-label" x={xForHour(22)} y="55" textAnchor="middle">Garde de nuit</text>
+                {[0, 0.5, 1].map((ratio) => {
+                  const y = top + ratio * (baseline - top)
+                  return <line key={ratio} x1={left} y1={y} x2={right} y2={y} className="pointages-chart-gridline" />
+                })}
+                <line x1={left} y1={baseline} x2={right} y2={baseline} className="pointages-chart-baseline" />
+                <path d={smoothPath(entryPoints)} className="pointages-hourly-line is-in" />
+                <path d={smoothPath(exitPoints)} className="pointages-hourly-line is-out" />
+                {Array.from({ length: 13 }, (_, index) => index * 2).map((hour) => (
+                  <g key={hour} className="pointages-hour-tick">
+                    <line x1={xForHour(hour)} y1={baseline} x2={xForHour(hour)} y2={baseline + 5} />
+                    <text x={xForHour(hour)} y={baseline + 24} textAnchor={hour === 0 ? 'start' : hour === 24 ? 'end' : 'middle'}>{String(hour).padStart(2, '0')}h</text>
+                  </g>
+                ))}
+                {hourlyBuckets.map((bucket) => {
+                  const x = xForHour(bucket.hour + 0.5)
+                  const isActive = activeHour === bucket.hour
+                  return <g
+                    key={bucket.hour}
+                    className={`pointages-hourly-slot${isActive ? ' is-active' : ''}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${bucket.label} : ${bucket.inCount} entrée(s), ${bucket.outCount} sortie(s)`}
+                    onMouseEnter={() => setActiveHour(bucket.hour)}
+                    onClick={() => setActiveHour(isActive ? null : bucket.hour)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setActiveHour(isActive ? null : bucket.hour) }
+                      else if (event.key === 'ArrowRight') { event.preventDefault(); setActiveHour((previous) => (previous === null ? 0 : (previous + 1) % 24)) }
+                      else if (event.key === 'ArrowLeft') { event.preventDefault(); setActiveHour((previous) => (previous === null ? 23 : (previous + 23) % 24)) }
+                      else if (event.key === 'Escape') setActiveHour(null)
+                    }}
                   >
-                    <title>{`${b.label}${b.isNight ? ' (Nuit)' : ''} · ${b.inCount} entrée(s)`}</title>
-                  </rect>
-                  <rect
-                    x={xCenter + 0.5}
-                    y={baseLine - outHeight}
-                    width="5"
-                    height={outHeight}
-                    rx="2.5"
-                    fill="#D58D4B"
-                  >
-                    <title>{`${b.label}${b.isNight ? ' (Nuit)' : ''} · ${b.outCount} sortie(s)`}</title>
-                  </rect>
-                  {idx % 2 === 0 && (
-                    <text
-                      x={xCenter}
-                      y="154"
-                      textAnchor="middle"
-                      fontSize="9.5"
-                      fontWeight="700"
-                      fill={b.isNight ? '#38BDF8' : 'currentColor'}
-                      opacity={b.isNight ? '0.9' : '0.68'}
-                    >
-                      {b.label}
-                    </text>
-                  )}
-                </g>
-              )
-            })}
+                    <rect className="pointages-hourly-hit" x={xForHour(bucket.hour)} y="38" width={hourWidth} height="150" />
+                    {bucket.inCount > 0 && <circle cx={x} cy={baseline - (bucket.inCount / maxCount) * (baseline - top)} r={isActive ? 5 : 3.5} className="pointages-hourly-point is-in" />}
+                    {bucket.outCount > 0 && <circle cx={x} cy={baseline - (bucket.outCount / maxCount) * (baseline - top)} r={isActive ? 5 : 3.5} className="pointages-hourly-point is-out" />}
+                  </g>
+                })}
+                {activePoint && <g className="pointages-chart-annotation" aria-hidden="true">
+                  <line x1={activePoint.x} y1={annotationY + 6} x2={activePoint.x} y2={activePoint.y - 8} />
+                  <circle cx={activePoint.x} cy={activePoint.y} r="5" />
+                  <text x={annotationX} y={annotationY} textAnchor="middle">{annotation}</text>
+                </g>}
+              </>
+            })()}
           </svg>
 
           {activeBucket ? (
