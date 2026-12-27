@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Calendar,
+  CalendarClock,
   Camera,
   CheckCircle2,
   Clock,
@@ -988,7 +989,7 @@ export function PointagesPassportGrid({
                 <div className="pointages-duration-explain" onClick={(event) => event.stopPropagation()}>
                   <button type="button" aria-label="Expliquer le calcul de la durée travaillée" title="Calcul de la durée"
                     onClick={() => setExplicationDuree({ employeeId: p.employee?.id, vue: 'calcul', p })}>
-                    <Clock size={14} />
+                    <CalendarClock size={17} strokeWidth={2.3} />
                   </button>
                   <button type="button" aria-label="Expliquer la règle juridique sur la durée travaillée" title="Règle juridique"
                     onClick={() => setExplicationDuree({ employeeId: p.employee?.id, vue: 'droit', p })}>

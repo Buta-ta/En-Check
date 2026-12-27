@@ -1082,17 +1082,27 @@
 }
 .pointages-duration-explain button {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   place-items: center;
   color: var(--pt-ink);
-  border: 2px solid #171717;
-  border-radius: 0;
-  background: #f7cf57;
-  box-shadow: 2px 2px 0 #171717;
+  border: 2px solid var(--pt-ink);
+  border-radius: 50%;
+  background: var(--pt-surface-soft);
+  box-shadow: 2px 2px 0 var(--pt-ink);
   cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
 }
-.pointages-duration-explain button:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #171717; }
+.pointages-duration-explain button:first-child {
+  width: 38px;
+  height: 38px;
+  color: var(--pt-copper-strong);
+}
+.pointages-duration-explain button:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--pt-ink); }
+.pointages-duration-explain button:focus-visible {
+  outline: 2px solid var(--pt-copper);
+  outline-offset: 3px;
+}
 .pointages-duration-alert {
   display: inline-flex;
   align-items: center;
