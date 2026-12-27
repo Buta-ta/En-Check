@@ -22,7 +22,7 @@ it('reprend uniquement les taux des profils actifs uniques, sans écraser les ba
         ('absent','a','monthly',0,0,120000,true), ('multiple','a','daily',0,5000,0,true),
         ('multiple','a','hourly',1000,0,0,true), ('autre','a','daily',0,8000,0,true);
     `)
-    await db.exec(readFileSync('supabase/migrations/20261226100000_remuneration_fiche_salarie.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212302_remuneration_fiche_salarie.sql', 'utf8'))
     const { rows } = await db.query('select id, salaire_base, salary_type, hourly_rate, daily_rate from employees order by id')
     const parId = Object.fromEntries(rows.map(row => [row.id, row]))
     expect(parId.chacha).toMatchObject({ salaire_base: '200000', salary_type: 'monthly', hourly_rate: null })
@@ -44,7 +44,7 @@ it('refuse la migration si une politique de lecture active est trop large', asyn
       grant select on employees to authenticated;
       create policy "Allow public read access to employees" on employees for select to public using (is_active = true);
     `)
-    const migration = readFileSync('supabase/migrations/20261226100000_remuneration_fiche_salarie.sql', 'utf8')
+    const migration = readFileSync('supabase/migrations/20261227212302_remuneration_fiche_salarie.sql', 'utf8')
     await expect(db.exec(migration)).rejects.toThrow(/accès aux rémunérations employees à sécuriser/)
     const { rows } = await db.query("select column_name from information_schema.columns where table_schema='public' and table_name='employees' and column_name='hourly_rate'")
     expect(rows).toEqual([])

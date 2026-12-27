@@ -66,8 +66,8 @@ it('combine les fonctions MFA et sessions du projet avec le registre sécurisé'
       create policy absence_entreprise on absences for all to authenticated using (public.admin_has_access_to_enterprise(enterprise_id)) with check (public.admin_has_access_to_enterprise(enterprise_id));
       create policy absence_mfa on absences as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
     `)
-    await db.exec(readFileSync('supabase/migrations/20261226120000_accident_absence_lien.sql', 'utf8'))
-    await db.exec(readFileSync('supabase/migrations/20261226121000_accident_absence_creation.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212208_accident_absence_lien.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212222_accident_absence_creation.sql', 'utf8'))
     await actor(ADMIN)
     expect((await db.query('select id from work_accidents')).rows.map(r => r.id)).toEqual([ACCIDENT])
     await db.exec(`update work_accidents set nature='modifié' where id='${ACCIDENT}'`)

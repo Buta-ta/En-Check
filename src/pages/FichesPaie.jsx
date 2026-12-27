@@ -1,6 +1,6 @@
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import { profilAvecRemunerationFiche } from '../lib/remunerationFiche'
-import { recalculerRectificationHistorique, joursOuvrablesPeriode } from '../services/recalculRectificationHistorique'
+import { recalculerRectificationHistorique, joursOuvrablesPeriode, separerCalculsPaie } from '../services/recalculRectificationHistorique'
 import ModalePrimesRetenues from '../components/ModalePrimesRetenues'
 import { enrichirBulletinCnss } from '../lib/enrichirBulletinCnss'
 import { copierRemunerationProfil } from '../lib/coherenceProfilPaie'
@@ -609,7 +609,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
         entrepriseId: enterpriseId, debut: periodStart, fin: periodEnd,
       })
       const contextes = new Map()
-      const rows = await Promise.all(
+      const resultats = await Promise.allSettled(
         sourceData.employees.map(async (emp) => {
           const profilObserve = profiles.find(p => p.employee_id === emp.id)
           if (!profilObserve) throw new Error(`${emp.first_name} ${emp.last_name} : profil de paie à compléter.`)
@@ -647,12 +647,15 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       )
 
       if (request !== generationRequest.current) { setLoadingPreview(false); return }
+      const { rows, echecs } = separerCalculsPaie(resultats, sourceData.employees)
       contexteRectification.current = { request, enterpriseId, periodStart, periodEnd, sourceData, tauxHC, historiqueHC, contextes }
       setPreviewRows(rows)
       changerOnglet('preview')
       await loadSentSlips(enterpriseId, periodStart, periodEnd)
-      toast.success(`${rows.length} fiche(s) générée(s)`)
-      if (sendAutomatically && rows.some(row => row.amo_historique_inconnu)) {
+      if (rows.length) toast.success(`${rows.length} fiche(s) générée(s)`)
+      if (echecs.length) setDeliveryNotice({ error: true, text: `Aperçu incomplet : ${echecs.join(' ; ')}. Aucun envoi automatique.` })
+      if (sendAutomatically && echecs.length) toast.error('Envoi automatique interrompu : certains salariés restent à vérifier.')
+      else if (sendAutomatically && rows.some(row => row.amo_historique_inconnu)) {
         toast.error('Envoi automatique interrompu : historique AMO à vérifier dans les fiches calculées.')
       } else if (sendAutomatically && request === generationRequest.current) {
         await deliverRows(rows, { automatic: true, request, payrollSettings: persistedSettings, cumuls: calculatedCumuls || {}, overtime: sourceData.overtimeSettings })

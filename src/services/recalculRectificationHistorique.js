@@ -47,3 +47,18 @@ export function joursOuvrablesPeriode(periodStart, periodEnd) {
   }
   return count
 }
+
+// Isoler chaque échec sans annoncer un lot partiel comme complet.
+export function separerCalculsPaie(resultats, employes) {
+  const rows = [], echecs = []
+  resultats.forEach((resultat, index) => {
+    if (resultat.status === 'fulfilled') rows.push(resultat.value)
+    else {
+      const emp = employes[index] || {}
+      const nom = [emp.first_name, emp.last_name].filter(Boolean).join(' ') || 'Salarié'
+      const raison = resultat.reason?.message || 'calcul impossible'
+      echecs.push(raison.startsWith(`${nom} :`) ? raison : `${nom} : ${raison}`)
+    }
+  })
+  return { rows, echecs }
+}

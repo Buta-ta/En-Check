@@ -19,8 +19,8 @@ it('crée l’absence et son lien ensemble, ou ne crée rien si les droits de li
       create policy lire_absences on absences for select to authenticated using (true);
       create policy creer_absences on absences for insert to authenticated with check (true);
     `)
-    await db.exec(readFileSync('supabase/migrations/20261226120000_accident_absence_lien.sql', 'utf8'))
-    await db.exec(readFileSync('supabase/migrations/20261226121000_accident_absence_creation.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212208_accident_absence_lien.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212222_accident_absence_creation.sql', 'utf8'))
     await db.exec("set role authenticated; select set_config('test.read','oui',false),set_config('test.write','non',false)")
     const appel = "select encheck_creer_absence_accident('aaaaaaaa-0000-4000-8000-000000000001','2026-10-12','2026-10-15','autre','en_attente',null,null,false)"
     await expect(db.exec(appel)).rejects.toThrow()

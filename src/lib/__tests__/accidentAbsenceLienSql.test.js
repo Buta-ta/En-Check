@@ -21,7 +21,7 @@ it('lie uniquement des lignes visibles du même salarié et de la même entrepri
       create policy lire_accidents on work_accidents to authenticated using (current_setting('test.accident',true)='oui');
       create policy lire_absences on absences to authenticated using (true);
     `)
-    await db.exec(readFileSync('supabase/migrations/20261226120000_accident_absence_lien.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212208_accident_absence_lien.sql', 'utf8'))
     await db.exec("set role authenticated; select set_config('test.admin','oui',false), set_config('test.enterprise','11111111-1111-4111-8111-111111111111',false), set_config('test.write','oui',false), set_config('test.accident','oui',false)")
     const values = "'cccccccc-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','bbbbbbbb-0000-4000-8000-000000000001','11111111-1111-4111-8111-111111111111'"
     await db.exec(`insert into accident_absence_liens (absence_id,accident_id,employee_id,enterprise_id) values (${values})`)

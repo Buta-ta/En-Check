@@ -20,7 +20,7 @@ it('vérifie la fiche sous verrou lors des établissements et rectifications san
       create table employee_payslips (id uuid, enterprise_id uuid, employee_id uuid, is_rectification boolean, status text, details jsonb, original_payslip_id uuid, period_start date, period_end date);
       create table encheck_paie_rectifications_finalisees (rectification_id uuid, payslip_id uuid);
     `)
-    await db.exec(readFileSync('supabase/migrations/20261226110000_paie_verifier_remuneration_serveur.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212331_paie_verifier_remuneration_serveur.sql', 'utf8'))
     await db.query('insert into employees values ($1,$2,true,$3,$4,null,null)', [salarie, ent, 'monthly', 200000])
     const photo = n => ({ details: { profile: { salary_type: 'monthly', base_salary: n } } })
     const etablir = (entreprise, employe, photographie) => db.query('insert into encheck_paie_bulletins_etablis values ($1,$2,$3)', [entreprise, employe, JSON.stringify(photographie)])

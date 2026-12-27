@@ -1,6 +1,6 @@
 -- La rémunération est vérifiée à l'établissement, dans la même transaction
 -- que l'écriture. Cette migration dépend de la sécurisation préalable de
--- employees et de 20261226100000_remuneration_fiche_salarie.sql.
+-- employees et de 20261227212302_remuneration_fiche_salarie.sql.
 -- Elle ne recalcule pas le brut, les primes ni la fiscalité.
 begin;
 

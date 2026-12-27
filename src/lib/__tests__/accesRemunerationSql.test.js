@@ -31,7 +31,7 @@ it('borne localement les fiches aux droits existants et interdit la modification
         ('aaaaaaaa-0000-4000-8000-000000000001','11111111-1111-4111-8111-111111111111','cccccccc-cccc-4ccc-8ccc-cccccccccccc',true,200000,'especes','monthly',28,'ancien'),
         ('aaaaaaaa-0000-4000-8000-000000000002','22222222-2222-4222-8222-222222222222',null,true,120000,'virement','monthly',28,'autre');
     `)
-    await db.exec(readFileSync('supabase/migrations/20261226090000_securiser_acces_remuneration_employees.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212251_securiser_acces_remuneration_employees.sql', 'utf8'))
     await db.exec("set role authenticated; select set_config('test.uid','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false); select set_config('test.role','employee',false);")
     expect((await db.query('select id from employees')).rows).toHaveLength(1)
     await expect(db.exec('update employees set salaire_base=1')).rejects.toThrow(/non autorisée/)
@@ -50,7 +50,7 @@ it('borne localement les fiches aux droits existants et interdit la modification
       create table employee_payroll_profiles (employee_id uuid, enterprise_id uuid, salary_type text, hourly_rate numeric, daily_rate numeric, is_active boolean);
       insert into employee_payroll_profiles values ('aaaaaaaa-0000-4000-8000-000000000001','11111111-1111-4111-8111-111111111111','hourly',1500,0,true);
     `)
-    await db.exec(readFileSync('supabase/migrations/20261226100000_remuneration_fiche_salarie.sql', 'utf8'))
+    await db.exec(readFileSync('supabase/migrations/20261227212302_remuneration_fiche_salarie.sql', 'utf8'))
     expect((await db.query("select salary_type, hourly_rate from employees where id='aaaaaaaa-0000-4000-8000-000000000001'")).rows[0]).toMatchObject({ salary_type: 'hourly', hourly_rate: '1500' })
     await db.exec("set role authenticated; select set_config('test.role','employee',false)")
     await expect(db.exec('update employees set hourly_rate=5')).rejects.toThrow(/non autorisée/)

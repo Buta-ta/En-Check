@@ -11,7 +11,7 @@ vi.mock('../payrollService', () => ({ default: {
 } }))
 vi.mock('../tauxHeuresComplementairesService', () => ({ optionsHeuresComplementaires: () => ({}) }))
 import PayrollService from '../payrollService'
-import { recalculerRectificationHistorique } from '../recalculRectificationHistorique'
+import { recalculerRectificationHistorique, separerCalculsPaie } from '../recalculRectificationHistorique'
 
 const employee = { id: 's1', salaire_base: 200000 }
 const profilObserve = { employee_id: 's1', base_salary: 200000 }
@@ -33,4 +33,10 @@ it('refuse un historique absent ou un aperçu devenu périmé', async () => {
   const p = params(); p.requestRef.current = 4
   await expect(recalculerRectificationHistorique(p)).rejects.toThrow(/aperçu a changé/)
   expect(PayrollService.buildPayrollSlip).not.toHaveBeenCalled()
+})
+
+it('isole les salariés incomplets et expose leur motif', () => {
+  const { rows, echecs } = separerCalculsPaie([{ status: 'fulfilled', value: { id: 1 } }, { status: 'rejected', reason: new Error('profil à compléter') }], [{ first_name: 'A' }, { first_name: 'B' }])
+  expect(rows).toEqual([{ id: 1 }])
+  expect(echecs).toEqual(['B : profil à compléter'])
 })
