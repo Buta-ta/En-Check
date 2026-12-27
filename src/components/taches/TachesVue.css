@@ -271,8 +271,8 @@
   padding: 0 12px;
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
-  background-color: var(--charte-blanc);
-  color: var(--charte-douce);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
 }
 .tqv2--postit .tqv2-recherche input {
   flex: 1;
@@ -357,11 +357,10 @@
   box-shadow: 5px 5px 0 0 var(--charte-encre);
 }
 .tqv2--postit .tqv2-actions .empv2-nouvel:disabled {
-  /* le désactivé ne se joue jamais de l'opacité : on change de papier et de mot
-     » (kit v1.3, règle 3 des boutons) */
-  background-color: var(--charte-btn-desactive);
+  /* papier secondaire et encre douce, sans baisse d'opacité dans les deux thèmes */
+  background-color: var(--charte-surface2);
   border-color: var(--charte-bordure);
-  color: var(--charte-btn-desactive-texte);
+  color: var(--charte-douce);
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -454,10 +453,15 @@
   padding: 2px 8px;
   border: var(--charte-trait) dashed var(--charte-encre);
   border-radius: var(--charte-rayon-pilule);
-  background: transparent;
+  background: var(--charte-surface2);
+  color: var(--charte-encre);
   font-size: var(--charte-taille-micro);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+[data-theme] .tqv2--postit .tqv2-colonne[data-ton] .tqv2-colonne-compte {
+  background: var(--charte-surface2);
+  color: var(--charte-encre);
 }
 
 .tqv2--postit .tqv2-colonne-corps {
@@ -478,9 +482,10 @@
 
 /* la carte de tâche est LAVÉE de la couleur de sa CATÉGORIE — `--tqv-teinte`
    arrive du JSX (`tache.category.color`, une donnée de la base) et le repli est
-   le filet de sable pour les tâches sans catégorie. Douze pour cent, comme en
-   Équipes : l'encre reste à 13,97:1 au pire des dix feutres. Et le trait de
-   feutre est posé LÀ OÙ LA MAISON MET SON FILET D'ENCRE — au pied de la bande
+   le filet de sable pour les tâches sans catégorie. La teinte se mêle à la
+   surface du thème, jamais au jeton « blanc » : en sombre, l'encre claire reste
+   sur un papier sombre ; en clair, l'encre brune reste sur un papier clair. Le
+   trait de feutre est posé LÀ OÙ LA MAISON MET SON FILET D'ENCRE — au pied de la bande
    de colle —, en rouge de la teinte à 100 % sur 5 px : la carte n'a pas de
    place libre au-dessus (le rabat, le drapeau de priorité, les deux icônes du
    pied), donc le trait vit dans la bande, pas par-dessus le contenu. La
@@ -497,7 +502,8 @@
      du pli s'arrête à 2 px sous le coin des boutons (0 pixel de cible touchée,
      3 px de recouvrement avec les 11 px d'avant) */
   padding: calc(var(--tqv-pli) + 6px) 12px calc(var(--tqv-pli) + 2px);
-  background-color: color-mix(in srgb, var(--tqv-teinte) 12%, var(--charte-blanc));
+  background-color: color-mix(in srgb, var(--tqv-teinte) 12%, var(--charte-surface));
+  color: var(--charte-encre);
   background-image: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--charte-blanc) 45%, transparent) 0 var(--tqv-pli),
@@ -577,10 +583,15 @@
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
   background: var(--charte-surface);
-  color: transparent;
+  color: var(--charte-encre);
 }
 .tqv2--postit .tqv2-case:hover {
   background: var(--charte-surface2);
+}
+.tqv2--postit .tqv2-case[aria-pressed='true'] {
+  border-color: var(--charte-encre);
+  background: var(--empv2-or);
+  color: var(--charte-espresso);
 }
 
 /* le mot de priorité : la couleur vient du ton, plus de fond ni de cadre */
@@ -607,9 +618,16 @@
   font-weight: 800;
   letter-spacing: 0.02em;
 }
-.tqv2--postit .tqv2-priorite--basse {
-  color: var(--charte-douce);
+.tqv2--postit .tqv2-priorite--critique { color: var(--charte-erreur); }
+.tqv2--postit .tqv2-priorite--haute { color: var(--charte-texte); }
+.tqv2--postit .tqv2-priorite--moyenne { color: var(--charte-encre); }
+.tqv2--postit .tqv2-priorite--basse { color: var(--charte-douce); }
+[data-theme='dark'] .tqv2--postit .tqv2-priorite--critique {
+  color: color-mix(in srgb, var(--charte-erreur) 70%, var(--charte-blanc));
 }
+[data-theme='dark'] .tqv2--postit .tqv2-priorite--haute { color: var(--charte-texte); }
+[data-theme='dark'] .tqv2--postit .tqv2-priorite--moyenne { color: var(--charte-encre); }
+[data-theme='dark'] .tqv2--postit .tqv2-priorite--basse { color: var(--charte-douce); }
 
 /* l'échéance en tabulaire, le retard souligné d'un trait droit de 2 px — pas
    de trait tremblé, pas de hachures : le mot fait l'alerte, la couleur le
@@ -621,8 +639,12 @@
 .tqv2--postit .tqv2-fiche-date--retard {
   color: var(--charte-erreur);
 }
+[data-theme='dark'] .tqv2--postit .tqv2-fiche-date--retard {
+  color: var(--charte-blanc);
+}
 .tqv2--postit .tqv2-retard {
   text-decoration: underline;
+  text-decoration-color: var(--charte-erreur);
   text-decoration-thickness: 2px;
   text-underline-offset: 2px;
 }
@@ -639,7 +661,7 @@
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: 0;
   background: var(--charte-surface2);
-  color: var(--charte-texte);
+  color: var(--charte-encre);
   font-size: 10px;
   font-weight: 800;
 }
@@ -663,8 +685,8 @@
 .tqv2--postit .tqv2-action {
   border: 1px solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
-  background-color: var(--charte-blanc);
-  color: var(--charte-texte);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
 }
 .tqv2--postit .tqv2-action:hover {
   background-color: var(--charte-surface2);
@@ -689,10 +711,16 @@
   padding: 32px 24px;
 }
 .tqv2--postit .tqv2-chargement {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 170px;
+  box-sizing: border-box;
   border-style: solid;
   border-color: var(--charte-bordure);
   background: transparent;
-  padding: 40px 0;
+  padding: 12px 0;
 }
 
 /* ── 7 · petit écran : la rangée de chiffres passe à deux notes ──────────── */
@@ -727,4 +755,29 @@
   .tqv2--postit .tqv2-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* ── États d’interaction : clavier, appui, désactivation ─────────────────── */
+.tqv2--postit :is(button, a, input, select, textarea):focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+.tqv2--postit .tqv2-recherche:focus-within {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+.tqv2--postit .tqv2-fiche:focus-within {
+  border-color: var(--charte-encre);
+  box-shadow: 5px 5px 0 0 var(--charte-encre);
+}
+.tqv2--postit :is(button, a):active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+.tqv2--postit :is(button, input, select, textarea):disabled {
+  background-color: var(--charte-surface2);
+  border-color: var(--charte-bordure);
+  color: var(--charte-douce);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
 }
