@@ -639,21 +639,38 @@ describe('Câblage Planning v2 — Système Drag & Drop × Identité Afro-Tech E
 
   it('27. respecte l’option payante Planning sur la page Pointages', () => {
     const pointagesSrc = lire('src/pages/Pointages.jsx')
+    const recurrentPath = 'src/components/planning/preparation/horairePointagesRecurrent.js'
+    const recurrentExists = fs.existsSync(path.join(ROOT, recurrentPath))
     // Seul un `true` explicite ouvre le planning : « non renseigné » n'est pas « activé »
     expect(pointagesSrc).toContain('employee.enterprises?.module_planning === true')
     expect(pointagesSrc).not.toContain('module_planning !== false')
-    // Une affectation sans horaire n'est plus habillée en « Planning personnalisé »
-    expect(pointagesSrc).toContain('planningPersoValide')
-    expect(pointagesSrc).toContain('planningGeneralValide')
-    expect(pointagesSrc).toContain('Planning non disponible dans En-Check (option non activée)')
-    // Aucun horaire inventé en repli
-    expect(pointagesSrc).not.toMatch(/: '08:00',/)
-    expect(pointagesSrc).not.toMatch(/: '18:00',/)
+
+    // Le résolveur récurrent a été extrait de Pointages : valider son branchement
+    // et ses règles si présent, tout en gardant le contrat des branches antérieures.
+    if (recurrentExists) {
+      const recurrentSrc = lire(recurrentPath)
+      expect(pointagesSrc).toContain("import { horairePointagesRecurrent } from '../components/planning/preparation/horairePointagesRecurrent'")
+      expect(pointagesSrc).toContain('scheduleInfo = horairePointagesRecurrent({')
+      expect(pointagesSrc).toContain('planningActive: planningEnabledOnEnterprise')
+      expect(recurrentSrc).toContain("if (!planningActive) return sansHoraire('Planning non disponible dans En-Check (option non activée)')")
+      expect(recurrentSrc).toContain('if (!heuresValides(debut, fin))')
+      expect(recurrentSrc).not.toMatch(/: '08:00',/)
+      expect(recurrentSrc).not.toMatch(/: '18:00',/)
+    } else {
+      // Une affectation sans horaire n'est pas habillée en « Planning personnalisé ».
+      expect(pointagesSrc).toContain('planningPersoValide')
+      expect(pointagesSrc).toContain('planningGeneralValide')
+      expect(pointagesSrc).toContain('Planning non disponible dans En-Check (option non activée)')
+      // Aucun horaire inventé en repli.
+      expect(pointagesSrc).not.toMatch(/: '08:00',/)
+      expect(pointagesSrc).not.toMatch(/: '18:00',/)
+    }
+
     // Le moteur reçoit l’affectation date-spécifique, seulement si le module est activé.
     expect(pointagesSrc).toContain('const planningDate = planningEnabledOnEnterprise')
     expect(pointagesSrc).toContain('employeeSchedule: planningDate')
     expect(pointagesSrc).toContain('defaultSchedule: planningEnabledOnEnterprise ? defaultSchedule : null')
-    // Et on ne lit pas les affectations d'une autre entreprise
+    // Et on ne lit pas les affectations d'une autre entreprise.
     expect(pointagesSrc).toContain(".in('employee_id', employeeIdsAffiches)")
   })
 
