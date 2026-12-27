@@ -655,3 +655,34 @@ describe('fiche salarié : départ effectif Bénin', () => {
     expect(node.querySelector('#bj-date-depart-effectif')).toBeNull()
   })
 })
+
+describe('fiche salarié : rémunération de référence', () => {
+  const ficheComplete = { ...employee, salary_type: 'monthly', salaire_base: 200000, hourly_rate: null, daily_rate: 9000 }
+  it('enregistre un taux horaire sans convertir ni effacer les autres montants, avec comparaison atomique', async () => {
+    m.emp = ficheComplete
+    await render(); await click('Paie & Paiement')
+    const choix = [...node.querySelectorAll('select')].find(el => [...el.options].some(option => option.value === 'hourly'))
+    expect(choix.disabled).toBe(false)
+    await act(async () => change(choix, 'hourly'))
+    const taux = node.querySelector('input[placeholder="Ex. 1500"]')
+    await act(async () => change(taux, '1500'))
+    await click('Enregistrer')
+    expect(m.updates[0]).toMatchObject({ salary_type: 'hourly', salaire_base: 200000, hourly_rate: 1500, daily_rate: 9000 })
+    expect(m.filters).toEqual(expect.arrayContaining([['salary_type', 'monthly'], ['salaire_base', 200000], ['hourly_rate', null], ['daily_rate', 9000]]))
+  })
+  it('ne réécrit pas la rémunération si elle n’a pas été modifiée', async () => {
+    m.emp = ficheComplete
+    await render(); await click('Enregistrer')
+    expect(m.updates[0]).not.toHaveProperty('salaire_base')
+    expect(m.updates[0]).not.toHaveProperty('salary_type')
+  })
+  it('signale le conflit sans confirmer un enregistrement si la fiche a changé', async () => {
+    m.emp = ficheComplete; m.writeResult = false
+    await render(); await click('Paie & Paiement')
+    const choix = [...node.querySelectorAll('select')].find(el => [...el.options].some(option => option.value === 'hourly'))
+    await act(async () => change(choix, 'hourly'))
+    await click('Enregistrer')
+    expect(m.errors.some(x => x.includes('fiche ont changé'))).toBe(true)
+    expect(m.successes).toHaveLength(0)
+  })
+})

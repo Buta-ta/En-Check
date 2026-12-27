@@ -35,6 +35,7 @@ import { grouperAbsences } from '../utils/barresSemaine'
 import CurrencyService from '../services/currencyService'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import ModaleRegistrePersonnel from '../components/ModaleRegistrePersonnel'
+import ChoixRegistres from '../components/ChoixRegistres'
 import CarteEmploye from '../components/equipes/CarteEmploye'
 import PancarteEnseigne from '../components/parcours/PancarteEnseigne'
 import CheminEmpreintes from '../components/parcours/CheminEmpreintes'
@@ -416,6 +417,7 @@ export default function Employes() {
 
   const [showModal, setShowModal] = useState(false)
   const [registreOuvert, setRegistreOuvert] = useState(false)
+  const [choixRegistresOuvert, setChoixRegistresOuvert] = useState(false)
   //  Même état que `showModal`, mais il dit COMMENT la fiche s'est ouverte.
   const [liaisonALOuverture, setLiaisonALOuverture] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -1576,8 +1578,8 @@ export default function Employes() {
                     </button>
                   )}
                   {vueActive === null && entrepriseActive?.id && (
-                    <button type="button" className="ch-btn-contour registre-bouton-ouverture" onClick={() => setRegistreOuvert(true)}>
-                      <ClipboardList size={14} aria-hidden="true" /> Registre
+                    <button type="button" className="ch-btn-contour registre-bouton-ouverture" onClick={() => setChoixRegistresOuvert(true)}>
+                      <ClipboardList size={14} aria-hidden="true" /> Registres
                     </button>
                   )}
                   {vueActive === null && (
@@ -2364,6 +2366,7 @@ export default function Employes() {
         )}
 
         {/* ─── ADD/EDIT EMPLOYEE (ENRICHI) ─── */}
+        {choixRegistresOuvert && entrepriseActive?.id && <ChoixRegistres entreprise={entrepriseActive} darkMode={darkMode} onClose={() => setChoixRegistresOuvert(false)} onPersonnel={() => { setChoixRegistresOuvert(false); setRegistreOuvert(true) }} onAccidents={() => { setChoixRegistresOuvert(false); navigate(`/accidents-travail?entreprise=${encodeURIComponent(entrepriseActive.id)}`) }} />}
         {registreOuvert && entrepriseActive?.id && <ModaleRegistrePersonnel entreprise={entrepriseActive} entreprises={entreprises} employes={employes} isSuperAdmin={admin?.role === 'super_admin'} vocabulaire={vocabulaire} onClose={() => setRegistreOuvert(false)} onSaved={() => loadData(admin)} />}
         {showModal && (
           <FicheEmployeModal
@@ -2388,6 +2391,7 @@ export default function Employes() {
               setLiaisonALOuverture(false)
             }}
             onSaved={() => loadData(admin)}
+            onVoirAccidents={(employe) => navigate(`/accidents-travail?entreprise=${encodeURIComponent(employe.enterprise_id)}&salarie=${encodeURIComponent(employe.id)}`)}
             onOpenOrganigramme={ouvrirOrganigramme}
             /*  Un clic sur une carte de l'organigramme (ouvert DEPUIS la
                fiche) change la fiche affichée sans refermer le panneau de

@@ -23,7 +23,7 @@
 //    ce que l'écran dit, au lieu de supposer « à l'heure ».
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
@@ -87,9 +87,8 @@ function maintenantLocal() {
 function duree(heures) {
   if (heures === null || heures === undefined) return '—'
   const signe = heures < 0 ? '−' : ''
-  const h = Math.abs(heures)
-  if (h < 48) return `${signe}${h.toFixed(h % 1 ? 1 : 0)} h`
-  return `${signe}${Math.floor(h / 24)} j ${Math.round(h % 24)} h`
+  const minutes = Math.round(Math.abs(heures) * 60)
+  return `${signe}${String(Math.floor(minutes / 60)).padStart(2, '0')}h${String(minutes % 60).padStart(2, '0')}`
 }
 
 export default function AccidentsTravail() {
@@ -102,9 +101,16 @@ export default function AccidentsTravail() {
   const [salaries, setSalaries] = useState([])
 
   const [accidents, setAccidents] = useState([])
+  const [liensAbsences, setLiensAbsences] = useState(null)
+  const [filtreSalarie, setFiltreSalarie] = useState(() => new URLSearchParams(window.location.search).get('salarie') || '')
   const [chargement, setChargement] = useState(false)
+  const [erreurRegistre, setErreurRegistre] = useState(false)
+  const [donneesEntrepriseId, setDonneesEntrepriseId] = useState(null)
+  const sequenceLecture = useRef(0)
   const [formulaireOuvert, setFormulaireOuvert] = useState(false)
   const [enregistrement, setEnregistrement] = useState(false)
+  const [demarche, setDemarche] = useState(null)
+  const [dateDemarche, setDateDemarche] = useState('')
 
   const [form, setForm] = useState({
     employee_id: '',
@@ -144,7 +150,7 @@ export default function AccidentsTravail() {
         if (annule) return
 
         setContext({ admin, enterprises: liste })
-        const preferee = admin.selectedEnterprise?.id || admin.enterprise_id
+        const preferee = new URLSearchParams(window.location.search).get('entreprise') || admin.selectedEnterprise?.id || admin.enterprise_id
         setEntrepriseId(courant =>
           liste.some(e => e.id === courant)
             ? courant
@@ -159,7 +165,11 @@ export default function AccidentsTravail() {
   // ── 2. Les données de l'entreprise ──
   const charger = useCallback(async () => {
     if (!entrepriseId) return
+    const sequence = ++sequenceLecture.current
     setChargement(true)
+    setErreurRegistre(false)
+    setDonneesEntrepriseId(null)
+    setLiensAbsences(null)
     try {
       const [sal, acc] = await Promise.all([
         supabase
@@ -173,27 +183,37 @@ export default function AccidentsTravail() {
           .eq('enterprise_id', entrepriseId)
           .order('survenu_le', { ascending: false }),
       ])
+      if (sequence !== sequenceLecture.current) return
       if (sal.error) throw sal.error
       if (acc.error) throw acc.error
       setSalaries(sal.data || [])
       setAccidents(acc.data || [])
-    } catch (err) {
-      toast.error(err.message || 'Lecture impossible.')
+      setDonneesEntrepriseId(entrepriseId)
+      const liens = await supabase.from('accident_absence_liens')
+        .select('accident_id, absences(id, start_date, end_date, status)')
+        .eq('enterprise_id', entrepriseId)
+      if (sequence === sequenceLecture.current) setLiensAbsences(liens.error ? null : (liens.data || []))
+    } catch {
+      if (sequence === sequenceLecture.current) {
+        setDonneesEntrepriseId(null)
+        setErreurRegistre(true)
+        toast.error('Lecture du registre impossible. Réessayez.')
+      }
     } finally {
-      setChargement(false)
+      if (sequence === sequenceLecture.current) setChargement(false)
     }
   }, [entrepriseId])
 
-  useEffect(() => { charger() }, [charger])
+  useEffect(() => { charger(); return () => { sequenceLecture.current += 1 } }, [charger])
 
   // ── 3. Le registre, construit par le module ──
   const registre = useMemo(() => {
-    if (!codePays) return null
+    if (!codePays || donneesEntrepriseId !== entrepriseId) return null
     const nomParId = new Map(salaries.map(s => [
       s.id,
       `${s.last_name || ''} ${s.first_name || ''}`.trim() || s.matricule || s.id,
     ]))
-    const enrichis = accidents.map(a => ({
+    const enrichis = accidents.filter(a => !filtreSalarie || a.employee_id === filtreSalarie).map(a => ({
       ...a,
       salarie_nom: nomParId.get(a.employee_id) || a.employee_id,
       declarations: {
@@ -202,7 +222,7 @@ export default function AccidentsTravail() {
       },
     }))
     return construireRegistreAccidents(enrichis, codePays, { maintenant: new Date().toISOString() })
-  }, [accidents, salaries, codePays])
+  }, [accidents, salaries, codePays, filtreSalarie, donneesEntrepriseId, entrepriseId])
 
   const mentions = useMemo(() => (codePays ? mentionsObligatoires(codePays) : []), [codePays])
   const limite = codePays ? delaiLegalHeures(codePays) : null
@@ -272,19 +292,26 @@ export default function AccidentsTravail() {
   }
 
   // ── 6. Déclarer à un destinataire ──
-  const declarer = async (accident, cle) => {
+  const declarer = async (accident, cle, dateReelle) => {
     const colonne = VERS_COLONNE[cle]
     if (!colonne) {
       toast.error(`La base ne sait pas encore enregistrer une déclaration « ${cle} ».`)
       return
     }
+    const date = new Date(dateReelle)
+    if (!dateReelle || Number.isNaN(date.getTime()) || date > new Date() || date < new Date(accident.survenu_le)) {
+      toast.error('Indiquez une date réelle valide, après l’accident et sans date future.')
+      return
+    }
     try {
       const { error } = await supabase
         .from('work_accidents')
-        .update({ [colonne]: new Date().toISOString() })
+        .update({ [colonne]: date.toISOString() })
         .eq('id', accident.id)
       if (error) throw error
-      toast.success('Déclaration enregistrée.')
+      toast.success('Démarche indiquée comme effectuée. Aucun envoi n’a été réalisé.')
+      setDemarche(null)
+      setDateDemarche('')
       await charger()
     } catch (err) {
       toast.error(err.message || 'Enregistrement impossible.')
@@ -318,12 +345,12 @@ export default function AccidentsTravail() {
           entrepriseActive={entreprise}
           surEntreprise={(e) => {
             const id = typeof e === 'string' ? e : e?.id || null
-            if (id && id !== entrepriseId) setEntrepriseId(id)
+            if (id && id !== entrepriseId) { setFiltreSalarie(''); setDemarche(null); setFormulaireOuvert(false); setForm(f => ({ ...f, employee_id: '' })); setEntrepriseId(id) }
           }}
         />
       ) : null}
     >
-      <main className="acc-page">
+      <main className="acc-page" data-theme={darkMode ? 'dark' : 'light'}>
         <header className="acc-entete">
           <div>
             <h1><HeartPulse size={22} /> Accidents du travail</h1>
@@ -341,10 +368,10 @@ export default function AccidentsTravail() {
             <button
               type="button"
               className="acc-btn acc-btn-primaire"
-              onClick={() => setFormulaireOuvert(v => !v)}
-              disabled={!obligationExiste}
+              onClick={() => { if (salaries.some(s => s.id === filtreSalarie)) setForm(f => ({ ...f, employee_id: filtreSalarie })); setFormulaireOuvert(v => !v) }}
+              disabled={!obligationExiste || chargement || donneesEntrepriseId !== entrepriseId}
             >
-              <Plus size={15} /> Déclarer un accident
+              <Plus size={15} /> Enregistrer un accident
             </button>
           </div>
         </header>
@@ -407,7 +434,7 @@ export default function AccidentsTravail() {
         ))}
 
         {/* ── Le formulaire ── */}
-        {formulaireOuvert && obligationExiste && (
+        {formulaireOuvert && obligationExiste && donneesEntrepriseId === entrepriseId && (
           <section className="acc-carte">
             <h2><Plus size={17} /> Nouvel accident</h2>
             <form className="acc-form" onSubmit={enregistrer}>
@@ -543,6 +570,19 @@ export default function AccidentsTravail() {
           </section>
         )}
 
+        {demarche && donneesEntrepriseId === entrepriseId && (
+          <section className="acc-carte" aria-labelledby="demarche-titre">
+            <h2 id="demarche-titre">Démarche auprès de {demarche.libelle}</h2>
+            <p className="acc-note">Indiquez quand la démarche a réellement été effectuée. En-Check ne transmet aucune déclaration.</p>
+            <form className="acc-form" onSubmit={e => { e.preventDefault(); declarer(demarche.accident, demarche.cle, dateDemarche) }}>
+              <label>Date et heure réelles <input type="datetime-local" required value={dateDemarche} onChange={e => setDateDemarche(e.target.value)} /></label>
+              <div className="acc-form-actions"><button type="button" className="acc-btn" onClick={() => setDemarche(null)}>Annuler</button><button type="submit" className="acc-btn acc-btn-primaire">Confirmer</button></div>
+            </form>
+          </section>
+        )}
+
+        {filtreSalarie && <section className="acc-filtre"><span>Personne : <strong>{salaries.find(s => s.id === filtreSalarie) ? `${salaries.find(s => s.id === filtreSalarie).first_name} ${salaries.find(s => s.id === filtreSalarie).last_name}` : 'non accessible'}</strong></span><button type="button" className="acc-btn" onClick={() => setFiltreSalarie('')}>Voir tous les accidents</button></section>}
+
         {/* ── Le registre ── */}
         <section className="acc-carte">
           <h2>
@@ -556,10 +596,9 @@ export default function AccidentsTravail() {
             )}
           </h2>
 
-          {accidents.length === 0 ? (
+          {erreurRegistre ? <p className="acc-note" role="alert">Lecture du registre impossible. Relisez avant de conclure qu’il est vide.</p> : !registre ? <p className="acc-note">Chargement du registre…</p> : registre.lignes.length === 0 ? (
             <p className="acc-note">
-              <Info size={14} /> Aucun accident enregistré. Un registre vide est une
-              bonne nouvelle, pas une preuve — la loi demande de le tenir, pas de le remplir.
+              <Info size={14} /> {filtreSalarie ? 'Aucun accident enregistré pour cette personne.' : 'Aucun accident enregistré.'}
             </p>
           ) : (
             <div className="acc-liste">
@@ -612,9 +651,9 @@ export default function AccidentsTravail() {
                                 <button
                                   type="button"
                                   className="acc-btn-mini"
-                                  onClick={() => declarer(accidents.find(a => a.id === l.id), d.cle)}
+                                  onClick={() => { setDateDemarche(''); setDemarche({ accident: accidents.find(a => a.id === l.id), cle: d.cle, libelle: d.libelle }) }}
                                 >
-                                  marquer déclaré
+                                  Renseigner la démarche
                                 </button>
                               </>
                             )}
@@ -625,9 +664,9 @@ export default function AccidentsTravail() {
                                 <button
                                   type="button"
                                   className="acc-btn-mini"
-                                  onClick={() => declarer(accidents.find(a => a.id === l.id), d.cle)}
+                                  onClick={() => { setDateDemarche(''); setDemarche({ accident: accidents.find(a => a.id === l.id), cle: d.cle, libelle: d.libelle }) }}
                                 >
-                                  déclarer quand même
+                                  Renseigner la démarche
                                 </button>
                               </>
                             )}
@@ -637,6 +676,13 @@ export default function AccidentsTravail() {
                     </div>
                   )}
 
+                  {(l.gravite === 'avec_arret' || l.gravite === 'hospitalisation' || Number(accidents.find(a => a.id === l.id)?.arret_jours) > 0 || liensAbsences?.some(x => x.accident_id === l.id)) && <div className="acc-arret">
+                    <strong>Arrêt de travail</strong>
+                    {liensAbsences === null ? <p>Liens avec Absences indisponibles ou en cours de lecture.</p> : liensAbsences.filter(x => x.accident_id === l.id).length === 0 ? <p>Aucune absence liée.</p> : <ul>{liensAbsences.filter(x => x.accident_id === l.id).map(x => <li key={x.absences?.id}>{x.absences ? `Du ${x.absences.start_date.split('-').reverse().join('/')} au ${x.absences.end_date.split('-').reverse().join('/')} · ${x.absences.status || 'statut non renseigné'}` : 'Absence inaccessible'}</li>)}</ul>}
+                    {liensAbsences?.some(x => x.accident_id === l.id) && <button type="button" className="acc-btn" onClick={() => navigate('/absences')}>Voir dans Absences</button>}
+                    {liensAbsences !== null && <button type="button" className="acc-btn" onClick={() => navigate('/absences', { state: { accidentId: l.id } })}>{liensAbsences.some(x => x.accident_id === l.id) ? 'Ajouter une prolongation dans Absences' : 'Enregistrer un arrêt dans Absences'}</button>}
+                    <small>Dates et motif à vérifier. Aucun arrêt n’est créé automatiquement.</small>
+                  </div>}
                   {l.etat.en_retard === true && (
                     <p className="acc-motif acc-motif-retard">
                       <FileWarning size={13} /> Le retard est <strong>acquis</strong> : il ne se
