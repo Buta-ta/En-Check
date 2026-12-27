@@ -1871,3 +1871,110 @@
   .ot-contingent-row > strong { min-width: 0; flex: 1 1 100%; }
   .ot-contingent-signaux { margin-left: 0; }
 }
+
+/* Accès discret aux explications de temps partiel, aligné à droite des filtres. */
+.ot-complementaires-action {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  flex: 1 1 230px !important;
+  min-width: 0 !important;
+}
+.ot-complementaires-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--charte-espace-2);
+  min-height: var(--ot-case);
+  padding: 0 var(--charte-espace-3);
+  white-space: nowrap;
+}
+.ot-complementaires-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-width: 760px;
+  max-height: min(82vh, 820px);
+  padding: 0;
+  overflow: hidden;
+  color: var(--ot-text);
+  background: var(--ot-bg);
+  border: var(--ot-regle) solid var(--ot-encre);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: var(--charte-ombre-dure);
+}
+.ot-complementaires-dialog::backdrop {
+  background: rgb(29 19 12 / 58%);
+}
+.ot-complementaires-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--charte-espace-3);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
+  background: var(--ot-surface);
+  border-bottom: var(--ot-regle) solid var(--ot-encre);
+}
+.ot-complementaires-dialog-header h2 {
+  margin: 0;
+  font-size: var(--charte-taille-titre);
+}
+.ot-complementaires-close {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 var(--ot-case);
+  width: var(--ot-case);
+  height: var(--ot-case);
+  padding: 0;
+}
+.ot-complementaires-dialog-body {
+  max-height: calc(min(82vh, 820px) - 70px);
+  padding: var(--charte-espace-4) var(--charte-espace-5);
+  overflow: auto;
+}
+.ot-complementaires-dialog-body .ot-rules-section {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* KPI plus ramassés : moins de vide, même contraste et lecture prioritaire. */
+.ot-stats {
+  gap: var(--charte-espace-3);
+}
+.ot-stats article {
+  gap: var(--charte-espace-3);
+  min-height: 84px;
+  padding: var(--charte-espace-3) var(--charte-espace-4);
+  border-radius: var(--charte-rayon-carte);
+  box-shadow: 0 2px 0 var(--ot-encre);
+}
+.ot-stats p {
+  margin-bottom: var(--charte-espace-1);
+  font-size: var(--charte-taille-micro);
+  letter-spacing: 0.6px;
+}
+.ot-stats strong {
+  font-size: clamp(1.15rem, 1.6vw, var(--charte-taille-titre));
+  line-height: 1.15;
+}
+@media (max-width: 850px) {
+  .ot-complementaires-action {
+    flex-basis: 100% !important;
+  }
+  .ot-complementaires-trigger {
+    width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .ot-complementaires-dialog-header,
+  .ot-complementaires-dialog-body {
+    padding: var(--charte-espace-3);
+  }
+  .ot-complementaires-trigger {
+    white-space: normal;
+  }
+  .ot-stats article {
+    min-height: 72px;
+    padding: var(--charte-espace-3);
+  }
+}
