@@ -1016,7 +1016,7 @@ export function PointagesPassportGrid({
                 <span className={`pointages-schedule-tag is-${sched.mode}`}>
                   <Calendar size={11} />
                   <span>
-                    {sched.mode === 'none' ? 'Planning non disponible dans En-Check' : sched.label}
+                    {sched.label}
                     {hasScheduleBounds ? ` (${sched.startTime} – ${sched.endTime})` : ''}
                   </span>
                 </span>
@@ -1434,7 +1434,7 @@ export function PointagesSlideOverDrawer({
                 : `Durée : ${formaterDureeComplete(pointage.totalSecondes || 0)}`}
             </span>
             <span>
-              {sched.mode === 'none' ? 'Planning non disponible dans En-Check' : sched.label}
+              {sched.label}
               {sched.startTime && sched.endTime ? ` (${sched.startTime}–${sched.endTime})` : ''}
             </span>
           </div>

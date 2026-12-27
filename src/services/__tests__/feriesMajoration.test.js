@@ -222,6 +222,17 @@ describe('Transport du taux jusqu’au calcul d’heures supplémentaires', () =
     expect(tranches).toEqual([{ type: 'ferie', secondes: 8 * 3600, taux: 100 }])
   })
 
+  it('un taux de catalogue à 100 % ne masque pas le réglage entreprise à 60 %', () => {
+    const overtimeData = FeatureService.calculateOvertimeForEmployeeDay({
+      totalWorkedSeconds: 6 * 3600,
+      dateStr: '2026-12-25',
+      overtimeSettings: { rate_holiday: 60, rate_normal: 25, rate_major: 50 },
+      // Calendrier global : 100 est une valeur catalogue, pas un choix entreprise.
+      holiday: { is_worked: false, overtime_rate: 100, is_global: true, has_custom_rate: false },
+    })
+    expect(overtimeData.rateApplied).toBe(60)
+  })
+
   it('resoudreFerieDuJour prépare l’objet transmis, et n’en prépare aucun si le taux est 0', () => {
     const entreprise = { pays: 'BJ', zone: null }
     const settings = { id: 'ot-1', rate_holiday: 100 }

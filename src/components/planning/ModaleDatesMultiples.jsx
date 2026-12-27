@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarPlus, Plus, Save, X } from 'lucide-react'
 import { chargerExceptionsHoraireDatees } from '../../services/exceptionsHoraireDatees'
+import { publierChangementPlanning } from '../../utils/planningTempsReel'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const ISO_TIME = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -321,6 +322,7 @@ export default function ModaleDatesMultiples({ client, employe, date, fuseau, in
         data.jours.some((j, i) => j?.date !== lignes[i].date || !Number.isInteger(j.revision) || j.revision !== lignes[i].revision_attendue + 1)) {
         throw new Error('Réponse d’enregistrement illisible')
       }
+      void publierChangementPlanning(client, employe.enterprise_id)
       onActualiser?.()
       setApercu(null)
       setStatut('terminee')

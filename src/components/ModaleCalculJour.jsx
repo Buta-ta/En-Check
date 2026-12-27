@@ -102,8 +102,12 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
     secondesSessionOuverte != null
       ? `Les paires entrée-sortie confirmées totalisent ${duree(jour?.totalSecondes)}. Un pointage d’entrée est encore ouvert depuis ${hhmm(secondesSessionOuverte)} : cette durée écoulée est affichée à part et n’est pas ajoutée au temps travaillé confirmé avant l’enregistrement de la sortie.`
       : o.refus && o.refusReason === 'planning_or_daily_threshold_unavailable'
-        ? `Temps pointé : ${duree(jour?.totalSecondes)}. Planning : ${jour?.scheduleInfo?.label || 'indisponible'}. Aucun seuil journalier applicable n’a pu être confirmé; le temps travaillé ne vaut pas automatiquement seuil zéro.`
-        : `Cette journée compte ${duree(jour?.totalSecondes)} travaillées, comparées au seuil de ${duree(o.contractualSeconds)}.`,
+        ? `Heures pointées : ${duree(jour?.totalSecondes)}. Aucun horaire n’est disponible pour cette journée (${jour?.scheduleInfo?.label || 'planning introuvable'}). L’application garde les heures pointées, mais ne calcule pas les heures supplémentaires de la journée sans connaître les heures prévues. Cela ne veut pas dire que le seuil est zéro. Le contrôle de la semaine est séparé et dépend des données disponibles pour cette semaine.`
+        : o.thresholdSource === 'holiday'
+          ? `Journée reconnue comme fériée et déclarée non travaillée. Le moteur applique la règle spéciale « tout temps travaillé est classé en heures fériées » : le seuil journalier de 0 h 00 vient de cette règle, pas d’un planning absent. Temps enregistré : ${duree(jour?.totalSecondes)}.`
+          : o.thresholdSource === 'settings_default'
+            ? `Aucun horaire individuel ou d’entreprise n’a fourni de seuil pour cette journée. Le calcul utilise le seuil de secours des réglages (${duree(o.contractualSeconds)}; 8 h par défaut si aucun réglage journalier n’est renseigné), et non un seuil nul.`
+            : `Cette journée compte ${duree(jour?.totalSecondes)} travaillées, comparées au seuil de ${duree(o.contractualSeconds)}.`,
     o.refus
       ? o.refusReason === 'planning_or_daily_threshold_unavailable'
         ? 'La ventilation en heures supplémentaires et en majorations est suspendue : vérifiez le planning ou un seuil journalier explicitement configuré.'
@@ -127,7 +131,7 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
       icone="calcul"
       explication={explication}
       consequence={o.refus && o.refusReason === 'planning_or_daily_threshold_unavailable'
-        ? 'Aucune majoration n’est confirmée pour cette journée tant que le seuil applicable n’est pas établi.'
+        ? 'Aucune majoration automatique n’est calculée pour cette journée tant que les heures prévues ne sont pas connues.'
         : r ? `Seuil retenu : ${r.seuilAppliqueHeures} h — ${r.motif}` : null}
       sansSources
       surFermer={surFermer}

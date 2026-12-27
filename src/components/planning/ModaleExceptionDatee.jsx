@@ -7,6 +7,8 @@ import { validerTitreCartePlanning } from '../../services/titresCartesPlanning'
 import PlanningProtectionBadge from '../PlanningProtectionBadge'
 import { presenterProtectionPlanning } from '../../services/protectionsPlanningPaie'
 import { causeRejetBase } from '../../services/ecritureHorairesEmploye'
+import './HistoriqueExceptionDatee.css'
+import { publierChangementPlanning } from '../../utils/planningTempsReel'
 
 function aujourdHui(fuseau) {
   if (!fuseau) return null
@@ -379,6 +381,7 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
           data.jours[0]?.date === date && data.jours[0]?.revision === etat.revision + 1
         if (!ok) throw new Error('Réponse non confirmée')
         exceptionConfirmee = true
+        void publierChangementPlanning(client, employe.enterprise_id)
       }
       if (actif.current) {
         if (ecrireException) actualiserSansPropager()
@@ -587,17 +590,17 @@ export default function ModaleExceptionDatee({ client, employe, date, fuseau, in
             ? 'Cette période est protégée par un bulletin et ne peut pas être modifiée par votre rôle.'
             : 'Vous ne pouvez pas modifier l’exception horaire de cette date selon les règles Planning.'}</p>}
         {droit?.autorise && droit.bulletin_protege && <p role="alert">Un bulletin est établi pour cette période. Il ne sera pas recalculé automatiquement ; vérifiez les conséquences et confirmez avant de modifier l’horaire.</p>}
-        <details>
-          <summary>Historique des modifications</summary>
+        <details className="sk-exception-history">
+          <summary><span>Historique des modifications</span><small>{historique.statut === 'pret' ? `${historique.lignes.length} événement${historique.lignes.length === 1 ? '' : 's'}` : 'Voir les changements enregistrés'}</small></summary>
           {historique.statut === 'chargement' && <p role="status">Lecture de l’historique…</p>}
           {historique.statut === 'indisponible' && <p role="alert">Historique indisponible.</p>}
-          {historique.statut === 'pret' && historique.lignes.length === 0 && <p>Aucune modification enregistrée pour cette date.</p>}
-          {historique.statut === 'pret' && historique.lignes.length > 0 && <ol>
+          {historique.statut === 'pret' && historique.lignes.length === 0 && <p className="sk-exception-history__empty">Aucune modification enregistrée pour cette date.</p>}
+          {historique.statut === 'pret' && historique.lignes.length > 0 && <ol className="sk-exception-history__list">
             {historique.lignes.map((ligne) => <li key={`${ligne.modifie_le}:${ligne.acteur}`}>
-              <strong>{new Date(ligne.modifie_le).toLocaleString('fr-FR')}</strong>
-              <p>{resumeException(ligne.avant)} → {resumeException(ligne.apres)}</p>
-              {ligne.motif && <p>Motif : {ligne.motif}</p>}
-              {ligne.bulletin_protege && <p>Bulletin établi : correction confirmée, sans recalcul.</p>}
+              <time dateTime={ligne.modifie_le}>{new Date(ligne.modifie_le).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</time>
+              <div className="sk-exception-history__change"><span>{resumeException(ligne.avant)}</span><b aria-hidden="true">→</b><strong>{resumeException(ligne.apres)}</strong></div>
+              {ligne.motif && <p className="sk-exception-history__note">Motif · {ligne.motif}</p>}
+              {ligne.bulletin_protege && <p className="sk-exception-history__protected">Bulletin établi : correction confirmée, sans recalcul.</p>}
             </li>)}
           </ol>}
         </details>
