@@ -1986,3 +1986,77 @@
 .dm-notifs-entete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dm-notifs-tout-lu { margin-left: auto; }
 .dm-notifs .cloche-corps { padding: 0; }
+
+/* ═══ Carte Notifications — maquette retenue (carte-notifications-raccordee-cloche) ═══
+   Cadre crème, contour d'encre épais, ombre décalée vert sapin ; titre fort avec pastille
+   dorée ; filtres en pilules ; lignes en cartes teintées ; pied de page de statut. */
+.dm-notifs {
+  gap: 16px; padding: 22px 20px 18px;
+  border: 3px solid var(--charte-encre); border-radius: 26px;
+  background: var(--charte-surface); color: var(--charte-encre);
+  box-shadow: 10px 10px 0 0 var(--charte-succes), 10px 10px 0 3px var(--charte-encre);
+}
+.dm-notifs-entete { gap: 10px; }
+.dm-notifs-titre { font-size: 26px; font-weight: 900; letter-spacing: -0.01em; line-height: 1.1; }
+.dm-notifs-compteur {
+  display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px;
+  border: 3px solid var(--charte-encre); border-radius: 999px; background: #D4AF37; color: var(--charte-encre);
+  font-size: 15px; font-weight: 900;
+}
+.dm-notifs-tout-lu {
+  margin-left: auto; padding: 6px 14px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: var(--charte-surface); color: var(--charte-succes); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.dm-notifs-tout-lu:hover { background: var(--charte-surface2); }
+.dm-notifs .cloche-corps { padding: 0; gap: 14px; }
+.dm-notifs .cloche-onglets { gap: 8px; flex-wrap: wrap; }
+.dm-notifs .cloche-onglet {
+  padding: 6px 14px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: transparent; color: var(--charte-encre); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.dm-notifs .cloche-onglet.est-actif { background: #E9A083; color: var(--charte-encre); }
+.dm-notifs .cloche-onglet-nombre {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px;
+  border-radius: 999px; background: rgba(255, 253, 247, 0.7); font-size: 12px; font-weight: 900;
+}
+.dm-notifs .cloche-liste { gap: 14px; }
+.dm-notifs .cloche-item {
+  grid-template-columns: 56px minmax(0, 1fr) 16px; gap: 14px; align-items: start;
+  padding: 16px 16px 14px; border: 2.5px solid var(--charte-encre); border-radius: 20px;
+  background: color-mix(in srgb, var(--notif-teinte, #c1743c) 14%, var(--charte-surface));
+  color: var(--charte-encre);
+}
+.dm-notifs .cloche-item.est-non-lue { background: color-mix(in srgb, var(--notif-teinte, #c1743c) 14%, var(--charte-surface)); border-color: var(--charte-encre); }
+.dm-notifs .cloche-item-medaillon {
+  width: 56px; height: 56px; border: 2.5px solid var(--charte-encre); border-radius: 16px;
+  background: color-mix(in srgb, var(--notif-teinte, #c1743c) 75%, #FFFDF7); color: var(--charte-encre);
+}
+.dm-notifs .cloche-item-titre { font-size: 19px; font-weight: 900; line-height: 1.2; color: var(--charte-encre); }
+.dm-notifs .cloche-item-texte { font-size: 16px; line-height: 1.4; color: var(--charte-encre); -webkit-line-clamp: 3; }
+.dm-notifs .cloche-item-pied { margin-top: 6px; }
+.dm-notifs .cloche-page {
+  padding: 4px 12px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: var(--charte-surface); font-size: 13px; font-weight: 800; color: var(--charte-encre);
+}
+.dm-notifs .cloche-item-temps { font-size: 13px; color: var(--charte-douce); }
+.dm-notifs .cloche-item-chevron { color: var(--charte-encre); }
+.dm-notifs .cloche-item-compteur {
+  top: -9px; right: -10px; border: 2.5px solid var(--charte-encre); background: var(--charte-indigo); color: #FFFDF7; font-weight: 900;
+}
+.dm-notifs-pied { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--charte-douce); }
+@media (prefers-reduced-motion: reduce) { .dm-notifs .cloche-item { transition: none; } }
+
+/* Carte Notifications pleine : la carte garde la hauteur de la rangée, seule la liste défile */
+.dm-notifs {
+  display: flex; flex-direction: column; min-height: 0;
+  contain: size;
+}
+.dm-notifs .cloche-corps { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.dm-notifs .cloche-liste {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--charte-encre) transparent;
+}
+.dm-notifs-pied { flex: 0 0 auto; }
+@media (max-width: 1180px) {
+  .dm-notifs { contain: none; height: auto; max-height: 620px; }
+}

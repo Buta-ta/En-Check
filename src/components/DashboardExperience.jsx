@@ -1045,6 +1045,9 @@ export default function DashboardExperience({
                   actionCount={actionCount}
                   markAsRead={markAsRead}
                 />
+                <p className="dm-notifs-pied">
+                  {notifications.length} ligne{notifications.length > 1 ? 's' : ''} · {actionCount} à traiter · actualisation auto
+                </p>
               </section>
             </section>
 
