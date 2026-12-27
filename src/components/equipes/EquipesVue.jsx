@@ -22,7 +22,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronDown, Crown, HelpCircle, History,
-  Loader2, MoreVertical, Plus, RefreshCw,
+  MoreVertical, Plus, RefreshCw,
   Search, Sparkles, UserCog, UserMinus, UserPlus, Users, X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -40,6 +40,7 @@ import {
 } from './EquipesModales'
 import '../../pages/EmployesRefonte.css'
 import './EquipesVue.css'
+import { SceneChargementEquipes } from '../loading/TachesEquipesLoadingScenes'
 
 const FILTRES = [
   { key: 'all', label: 'Toutes' },
@@ -904,8 +905,9 @@ export default function EquipesVue({ enterpriseId: enterpriseIdProp, employes = 
       <div className="eqv2-corps">
         <div className="eqv2-collonne">
           {chargement ? (
-            <div className="eqv2-chargement" aria-live="polite">
-              <span className="eqv2-chargement-texte"><Loader2 size={14} className="eqv2-tourne" /> Chargement des équipes…</span>
+            <div className="eqv2-chargement" role="status" aria-live="polite" aria-busy="true">
+              <SceneChargementEquipes />
+              <span className="eqv2-chargement-texte">Chargement des équipes…</span>
             </div>
           ) : equipesAffichees.length === 0 ? (
             <div className="eqv2-vide">

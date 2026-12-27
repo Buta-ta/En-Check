@@ -27,11 +27,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle, CalendarDays, Check, CheckCircle2, ChevronDown,
-  Clock3, HelpCircle, Info, ListTodo, Loader2, Pencil, Plus,
+  Clock3, HelpCircle, Info, ListTodo, Pencil, Plus,
   RefreshCw, Search, Sparkles, Tag, Trash2, X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import './TachesVue.css'
+import { SceneChargementTaches } from '../loading/TachesEquipesLoadingScenes'
 
 import FeatureService, { FEATURES } from '../../services/featureService'
 import {
@@ -808,8 +809,9 @@ export default function TachesVue({ enterpriseId: enterpriseIdProp, employes = [
       )}
 
       {chargement ? (
-        <div className="tqv2-chargement" aria-live="polite">
-          <span className="tqv2-chargement-texte"><Loader2 size={14} className="tqv2-tourne" /> Chargement des tâches…</span>
+        <div className="tqv2-chargement" role="status" aria-live="polite" aria-busy="true">
+          <SceneChargementTaches />
+          <span className="tqv2-chargement-texte">Chargement des tâches…</span>
         </div>
       ) : tachesFiltrees.length === 0 ? (
         <div className="tqv2-vide">
