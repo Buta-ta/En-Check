@@ -9,7 +9,8 @@
 }
 
 .notification-bell,
-.cloche-panneau {
+.cloche-panneau,
+.cloche-corps {
   --cloche-fond: #241a13;
   --cloche-fond-doux: #2c211a;
   --cloche-titre: #f5efe4;
@@ -24,7 +25,8 @@
 
 :root[data-theme='light'] .notification-bell,
 [data-theme='light'] .notification-bell,
-[data-theme='light'] .cloche-panneau {
+[data-theme='light'] .cloche-panneau,
+[data-theme='light'] .cloche-corps {
   --cloche-fond: #fffdf8;
   --cloche-fond-doux: #f6efe3;
   --cloche-titre: #231911;
@@ -250,6 +252,7 @@
 .cloche-item:hover { border-color: color-mix(in srgb, var(--notif-teinte, #c1743c) 62%, transparent); }
 
 .cloche-item-medaillon {
+  position: relative;
   display: grid;
   width: 36px;
   height: 36px;
@@ -277,6 +280,13 @@
 
 /* Pastille « ×N » d'une ligne agrégée : on voit d'un coup d'œil combien
    d'éléments sont regroupés derrière la ligne. */
+.cloche-item-medaillon .cloche-item-compteur {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  margin: 0;
+}
+
 .cloche-item-compteur {
   display: inline-grid;
   place-items: center;
@@ -523,3 +533,9 @@
     width: auto;
   }
 }
+
+/* Carte de l'accueil : la même liste, posée directement sur la carte */
+.cloche-corps--carte { color: var(--cloche-texte); }
+.cloche-corps--carte .cloche-liste { max-height: 460px; overflow-y: auto; padding: 0; }
+.cloche-corps--panneau { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+.cloche-corps--panneau .cloche-liste { flex: 1 1 auto; min-height: 0; }
