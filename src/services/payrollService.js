@@ -834,7 +834,7 @@ class PayrollService {
       ] = await Promise.all([
         lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('employees')
-          .select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type', { count: 'exact' })
+          .select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type, salaire_base, salary_type, hourly_rate, daily_rate', { count: 'exact' })
           .eq('enterprise_id', enterpriseId)
           .eq('is_active', true)
           .order('last_name').order('id') }),

@@ -1,3 +1,4 @@
+import ModalePrimesRetenues from './ModalePrimesRetenues'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award,
@@ -154,6 +155,7 @@ export default function FicheEmployeModal({
       Fourni par la page Contrats et par Employes. Quand absent, le lien garde
       son comportement de navigation (compatibilité avec les autres pages). */
   onViewContrat,
+  onVoirAccidents,
   onOpenOrganigramme,
   /*  Ouvrir la fiche d'une AUTRE personne depuis l'organigramme. La page
       décide quoi faire du panneau de rattachement en cours : ici on ne fait
@@ -173,7 +175,7 @@ export default function FicheEmployeModal({
   const isCreate = mode === 'create' || !employee?.id
   const effectiveCanEdit = isCreate ? true : Boolean(canEdit)
 
-  const [activeTab, setActiveTab] = useState(champInitial === 'amo' ? 'amo' : ['hire_date', 'contract_type', 'matricule'].includes(champInitial) ? 'contrat' : champInitial === 'cnps_number' ? 'civil_cnps' : 'identite')
+  const [activeTab, setActiveTab] = useState(champInitial === 'remuneration' ? 'paie_paiement' : champInitial === 'amo' ? 'amo' : ['hire_date', 'contract_type', 'matricule'].includes(champInitial) ? 'contrat' : champInitial === 'cnps_number' ? 'civil_cnps' : 'identite')
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadingFullEmployee, setLoadingFullEmployee] = useState(false)
@@ -181,6 +183,7 @@ export default function FicheEmployeModal({
   const [employeeReadError, setEmployeeReadError] = useState(false)
   const [employeeReadRevision, setEmployeeReadRevision] = useState(0)
   const [showBadgeModal, setShowBadgeModal] = useState(false)
+  const [gestionPrimesOuverte, setGestionPrimesOuverte] = useState(false)
   const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
   const [showDocumentsModal, setShowDocumentsModal] = useState(false)
   const [vaultAdminId, setVaultAdminId] = useState(null)
@@ -214,12 +217,12 @@ export default function FicheEmployeModal({
   // seule touche fermerait les deux couches d'un coup.
   useEffect(() => {
     const surTouche = (evenement) => {
-      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement || gestionPlanningOuverte || exceptionDateeFiche || sousModale) return
+      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement || gestionPlanningOuverte || exceptionDateeFiche || sousModale || gestionPrimesOuverte) return
       onClose?.()
     }
     document.addEventListener('keydown', surTouche)
     return () => document.removeEventListener('keydown', surTouche)
-  }, [onClose, showBadgeModal, showRattachement, gestionPlanningOuverte, exceptionDateeFiche, sousModale])
+  }, [onClose, showBadgeModal, showRattachement, gestionPlanningOuverte, exceptionDateeFiche, sousModale, gestionPrimesOuverte])
 
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
@@ -228,6 +231,7 @@ export default function FicheEmployeModal({
   const dateNaissanceInitialeRef = useRef(undefined)
   const dateEmbaucheInitialeRef = useRef(undefined)
   const numeroCnssInitialRef = useRef(undefined)
+  const remunerationInitialeRef = useRef(null)
   const initialMachinePinRef = useRef(
     employee?.machine_pin != null ? String(employee.machine_pin) : ''
   )
@@ -296,6 +300,9 @@ export default function FicheEmployeModal({
     lieu_travail: employee?.lieu_travail || '',
     salaire_base:
       employee?.salaire_base != null ? String(employee.salaire_base) : '',
+    salary_type: employee?.salary_type || '',
+    hourly_rate: employee?.hourly_rate != null ? String(employee.hourly_rate) : '',
+    daily_rate: employee?.daily_rate != null ? String(employee.daily_rate) : '',
     primes_avantages: employee?.primes_avantages || '',
     mode_paiement: employee?.mode_paiement || '',
     date_paiement: employee?.date_paiement || '',
@@ -452,6 +459,7 @@ export default function FicheEmployeModal({
     dateNaissanceInitialeRef.current = undefined
     dateEmbaucheInitialeRef.current = undefined
     numeroCnssInitialRef.current = undefined
+    remunerationInitialeRef.current = null
     entrepriseSalarieLue.current = null
     setLoadingFullEmployee(true)
     setEmployeeReadError(false)
@@ -487,6 +495,8 @@ export default function FicheEmployeModal({
           data = { ...data, ...reference }
         }
         if (cancelled) return
+        remunerationInitialeRef.current = ['salaire_base', 'salary_type', 'hourly_rate', 'daily_rate'].every(cle => Object.hasOwn(data, cle))
+          ? Object.fromEntries(['salaire_base', 'salary_type', 'hourly_rate', 'daily_rate'].map(cle => [cle, data[cle] ?? null])) : null
         entrepriseSalarieLue.current = data.enterprise_id || null
         dateNaissanceInitialeRef.current = Object.hasOwn(data, 'date_of_birth') ? (data.date_of_birth || null) : undefined
         dateDepartInitialeRef.current = Object.hasOwn(data, 'date_depart_effectif')
@@ -533,6 +543,9 @@ export default function FicheEmployeModal({
           lieu_travail: data.lieu_travail || '',
           salaire_base:
             data.salaire_base != null ? String(data.salaire_base) : '',
+          salary_type: data.salary_type || '',
+          hourly_rate: data.hourly_rate != null ? String(data.hourly_rate) : '',
+          daily_rate: data.daily_rate != null ? String(data.daily_rate) : '',
           primes_avantages: data.primes_avantages || '',
           mode_paiement: data.mode_paiement || '',
           date_paiement: data.date_paiement || '',
@@ -774,7 +787,7 @@ export default function FicheEmployeModal({
     { cle: 'cnps_number', label: isBJ ? 'N° CNSS' : 'N° CNPS', obligatoire: isBJ },
     { cle: 'iban', label: 'IBAN / Compte bancaire', obligatoire: false },
     { cle: 'mobile_money_number', label: 'Numéro Mobile Money', obligatoire: false },
-    { cle: 'salaire_base', label: 'Salaire de base', obligatoire: isBJ },
+    { cle: formData.salary_type === 'hourly' ? 'hourly_rate' : formData.salary_type === 'daily' ? 'daily_rate' : 'salaire_base', label: 'Rémunération brute', obligatoire: isBJ },
   ]
   const remplis = compleChamps.filter((c) => {
     const v = formData[c.cle]
@@ -904,6 +917,22 @@ export default function FicheEmployeModal({
       return false
     }
 
+    const montantOuNull = valeur => valeur === '' || valeur == null ? null : Number(valeur)
+    const remuneration = { salary_type: formData.salary_type || null, salaire_base: montantOuNull(formData.salaire_base), hourly_rate: montantOuNull(formData.hourly_rate), daily_rate: montantOuNull(formData.daily_rate) }
+    if (Object.entries(remuneration).some(([cle, valeur]) => cle !== 'salary_type' && valeur !== null && (!Number.isFinite(valeur) || valeur < 0))) {
+      toast.error('Les montants de rémunération doivent être positifs ou nuls.')
+      return false
+    }
+    const initial = remunerationInitialeRef.current
+    const remunerationModifiee = isCreate || (initial && Object.keys(remuneration).some(cle => {
+      const avant = initial[cle] == null ? null : cle === 'salary_type' ? initial[cle] : Number(initial[cle])
+      return remuneration[cle] !== avant
+    }))
+    if (!isCreate && !initial && (formData.salary_type || formData.hourly_rate || formData.daily_rate)) {
+      toast.error('La rémunération n’a pas pu être relue. Rouvrez la fiche avant de la modifier.')
+      return false
+    }
+
     setSaving(true)
     try {
       let pinHash = null
@@ -952,16 +981,13 @@ export default function FicheEmployeModal({
           formData.preferred_payment_day == null
             ? null
             : parseInt(formData.preferred_payment_day, 10) || null,
+        ...(remunerationModifiee ? remuneration : {}),
         updated_at: new Date().toISOString(),
       }
 
       /* ═══ PAYLOAD BÉNIN — colonnes légales BJ (peuvent ne pas exister en base) ══════════ */
       const beninPayload = {
         lieu_travail: formData.lieu_travail.trim() || null,
-        salaire_base:
-          formData.salaire_base === '' || formData.salaire_base == null
-            ? null
-            : Number(formData.salaire_base) || null,
         primes_avantages: formData.primes_avantages.trim() || null,
         mode_paiement: formData.mode_paiement.trim() || null,
         date_paiement: formData.date_paiement || null,
@@ -1026,6 +1052,11 @@ export default function FicheEmployeModal({
         const baseUpdatePayload = { ...basePayload, ...(isBJ ? beninPayload : {}) }
         if (pinHash) baseUpdatePayload.pin_hash = pinHash
         let miseAJour = supabase.from('employees').update(baseUpdatePayload).eq('id', employee.id)
+        if (remunerationModifiee) {
+          for (const cle of Object.keys(remuneration)) {
+            miseAJour = initial[cle] === null ? miseAJour.is(cle, null) : miseAJour.eq(cle, initial[cle])
+          }
+        }
         if (isBJ) {
           // Comparaison atomique : ne pas écraser un départ saisi entre-temps.
           miseAJour = dateDepartInitialeRef.current === null
@@ -1040,16 +1071,21 @@ export default function FicheEmployeModal({
           const { data, error } = await miseAJour.select('id').maybeSingle()
           if (error) throw error
           if (!data) {
-            toast.error('Les dates ou le numéro CNSS ont changé, ou la fiche n’est plus accessible. Rouvrez-la avant d’enregistrer.')
+            toast.error('Les informations de la fiche ont changé ou ne sont plus accessibles. Rouvrez-la avant d’enregistrer.')
             return false
           }
           dateDepartInitialeRef.current = formData.date_depart_effectif || null
           dateEmbaucheInitialeRef.current = formData.hire_date || null
           numeroCnssInitialRef.current = formData.cnps_number.trim() || null
+        } else if (remunerationModifiee) {
+          const { data, error } = await miseAJour.select('id').maybeSingle()
+          if (error) throw error
+          if (!data) { toast.error('La rémunération a changé ou la fiche n’est plus accessible. Rouvrez-la avant d’enregistrer.'); return false }
         } else {
           const { error } = await miseAJour
           if (error) throw error
         }
+        if (remunerationModifiee) remunerationInitialeRef.current = remuneration
 
         /* Sauvegarde des champs légaux BJ séparément (colonne peut manquer en base) */
         let beninOk = true
@@ -1220,6 +1256,11 @@ export default function FicheEmployeModal({
                   <Shield size={14} aria-hidden="true" />
                   <span>{completudePct}% complet</span>
                 </div>
+              )}
+              {!isCreate && employee?.id && onVoirAccidents && (
+                <button type="button" className="fiche-v2-org-btn" aria-label="Accidents du travail de cette personne" title="Accidents du travail" onClick={() => {
+                  if (window.confirm('Quitter la fiche ? Les modifications non enregistrées seront perdues.')) onVoirAccidents(employee)
+                }}><Heart size={18} aria-hidden="true" /></button>
               )}
               {/*  Deux boutons, deux métiers : la liaison RÈGLE le rattachement
                   de cette personne ; l'organigramme MONTRE l'entreprise. Le
@@ -2346,7 +2387,7 @@ export default function FicheEmployeModal({
                           type="number"
                           min="0"
                           step="1"
-                          disabled={!effectiveCanEdit}
+                          disabled={!effectiveCanEdit || (!isCreate && !remunerationInitialeRef.current)}
                           value={formData.salaire_base}
                           onChange={(e) =>
                             setFormData({
@@ -2914,6 +2955,23 @@ export default function FicheEmployeModal({
                   <div className="fiche-v2-grid">
                     <div className="fiche-v2-field is-full">
                       <div className="fiche-v2-paiement-card">
+                        <div className="fiche-v2-paiement-header"><CreditCard size={18} /><span>Rémunération brute</span></div>
+                        <div className="fiche-v2-paiement-grid">
+                          <label className="fiche-v2-paiement-item"><span className="fiche-v2-paiement-label">Mode de rémunération</span>
+                            <select className="fiche-v2-paiement-input" disabled={!effectiveCanEdit || (!isCreate && !remunerationInitialeRef.current)} value={formData.salary_type} onChange={e => setFormData({ ...formData, salary_type: e.target.value })}>
+                              <option value="">À renseigner</option><option value="monthly">Mensuel</option><option value="hourly">Horaire</option><option value="daily">Journalier</option>
+                            </select>
+                          </label>
+                          {formData.salary_type && <label className="fiche-v2-paiement-item"><span className="fiche-v2-paiement-label">{formData.salary_type === 'monthly' ? 'Salaire de base mensuel' : formData.salary_type === 'hourly' ? 'Taux horaire' : 'Taux journalier'}</span>
+                            <input className="fiche-v2-paiement-input" type="number" min="0" step="any" disabled={!effectiveCanEdit || (!isCreate && !remunerationInitialeRef.current)} value={formData[formData.salary_type === 'monthly' ? 'salaire_base' : formData.salary_type === 'hourly' ? 'hourly_rate' : 'daily_rate']} onChange={e => setFormData({ ...formData, [formData.salary_type === 'monthly' ? 'salaire_base' : formData.salary_type === 'hourly' ? 'hourly_rate' : 'daily_rate']: e.target.value })} placeholder={formData.salary_type === 'monthly' ? 'Ex. 200000' : formData.salary_type === 'hourly' ? 'Ex. 1500' : 'Ex. 12000'} />
+                          </label>}
+                        </div>
+                        <div className="fiche-v2-paiement-note">Le changement de mode ne convertit pas les montants. Les bulletins déjà enregistrés restent inchangés.</div>
+                      </div>
+                    </div>
+                    {!isCreate && effectiveCanEdit && <div className="fiche-v2-field is-full"><button type="button" className="ch-btn-contour" disabled={loadingFullEmployee || employeeReadError || !paysEntrepriseVerifie || formData.enterprise_id !== employee?.enterprise_id} onClick={() => setGestionPrimesOuverte(true)}><Award size={16} /> Gérer les primes et retenues</button></div>}
+                    <div className="fiche-v2-field is-full">
+                      <div className="fiche-v2-paiement-card">
                         <div className="fiche-v2-paiement-header">
                           <CreditCard size={18} />
                           <span>Coordonnées de paiement</span>
@@ -2924,7 +2982,7 @@ export default function FicheEmployeModal({
                             <input
                               type="text"
                               className="fiche-v2-paiement-input"
-                              disabled={!effectiveCanEdit}
+                              disabled
                               value={formData.banque || ''}
                               onChange={(e) =>
                                 setFormData({ ...formData, banque: e.target.value })
@@ -2937,7 +2995,7 @@ export default function FicheEmployeModal({
                             <input
                               type="text"
                               className="fiche-v2-paiement-input"
-                              disabled={!effectiveCanEdit}
+                              disabled
                               value={formData.iban || ''}
                               onChange={(e) => setFormData({ ...formData, iban: e.target.value })}
                               placeholder="Ex: BJ 01 0203 0405 0607 0809 1011 12Z"
@@ -2948,7 +3006,7 @@ export default function FicheEmployeModal({
                             <input
                               type="text"
                               className="fiche-v2-paiement-input"
-                              disabled={!effectiveCanEdit}
+                              disabled
                               value={formData.bic || ''}
                               onChange={(e) => setFormData({ ...formData, bic: e.target.value })}
                               placeholder="Ex: AFRIBJJJ"
@@ -2959,7 +3017,7 @@ export default function FicheEmployeModal({
                             <input
                               type="text"
                               className="fiche-v2-paiement-input"
-                              disabled={!effectiveCanEdit}
+                              disabled
                               value={formData.compte_bancaire || ''}
                               onChange={(e) =>
                                 setFormData({ ...formData, compte_bancaire: e.target.value })
@@ -2971,7 +3029,7 @@ export default function FicheEmployeModal({
                             <span className="fiche-v2-paiement-label">Opérateur Mobile Money</span>
                             <select
                               className="fiche-v2-paiement-input"
-                              disabled={!effectiveCanEdit}
+                              disabled
                               value={formData.mobile_money_operator || ''}
                               onChange={(e) =>
                                 setFormData({
@@ -2993,7 +3051,7 @@ export default function FicheEmployeModal({
                             <input
                               type="tel"
                               className="fiche-v2-paiement-input"
-                              disabled={!effectiveCanEdit}
+                              disabled
                               value={formData.mobile_money_number || ''}
                               onChange={(e) =>
                                 setFormData({
@@ -3006,9 +3064,7 @@ export default function FicheEmployeModal({
                           </div>
                         </div>
                         <div className="fiche-v2-paiement-note">
-                          Ces informations sont saisies une seule fois dans la fiche
-                          salarié. La page Paie & Fiscalité les lit pour établir les
-                          bulletins. Aucune ressaisie ici.
+                          Attention : ces champs de coordonnées ne sont pas enregistrés par cette fiche et ne sont pas reliés au profil utilisé pour les bulletins. Renseignez-les dans Paie & Fiscalité.
                         </div>
                       </div>
                     </div>
@@ -3051,8 +3107,7 @@ export default function FicheEmployeModal({
                           </div>
                         </div>
                         <div className="fiche-v2-paiement-note">
-                          Le rythme de paiement est saisi une fois dans la fiche
-                          salarié. Il s'applique à l'édition des bulletins de paie.
+                          Ces informations de la fiche peuvent différer du profil de Paie. Vérifiez les deux avant de préparer un bulletin.
                         </div>
                       </div>
                     </div>
@@ -3146,6 +3201,8 @@ export default function FicheEmployeModal({
           </form>
         </section>
       </div>
+
+      {gestionPrimesOuverte && <ModalePrimesRetenues enterpriseId={employee.enterprise_id} employees={[{ id: employee.id, first_name: formData.first_name, last_name: formData.last_name, matricule: formData.matricule }]} initialEmployeeId={employee.id} onClose={() => setGestionPrimesOuverte(false)} />}
 
       {sousModale && formData.enterprise_id && (
         <FicheSousModale type={sousModale} enterpriseId={formData.enterprise_id} employeeId={employee?.id || null} employeeName={`${formData.first_name} ${formData.last_name}`.trim()} darkMode={darkMode} canEdit={effectiveCanEdit} semaineVersionneeInterne={semaineVersionneeInterne}

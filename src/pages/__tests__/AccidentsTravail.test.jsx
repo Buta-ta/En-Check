@@ -16,10 +16,12 @@
  *    `vi.waitFor` sonde le DOM, ce que l'utilisateur verrait.
  */
 
-import React from 'react'
+import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
+const navigation = vi.hoisted(() => vi.fn())
+let erreurAccidents = false
 let pays = 'BJ'
 const countryCodeCourant = () => pays
 
@@ -80,7 +82,7 @@ vi.mock('../../lib/supabase', () => ({
         if (nom === 'work_accidents') return accidentsCourants()
         return []
       }
-      const r = () => ({ data: donnees(), error: null })
+      const r = () => ({ data: erreurAccidents && nom === 'work_accidents' ? null : donnees(), error: erreurAccidents && nom === 'work_accidents' ? { message: 'lecture refusée' } : null })
       const c = {
         select: () => c, eq: () => c, gte: () => c, lte: () => c,
         order: () => Promise.resolve(r()), or: () => c, limit: () => c,
@@ -95,7 +97,7 @@ vi.mock('../../lib/supabase', () => ({
 }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false, toggleTheme: () => {} }) }))
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => () => {},
+  useNavigate: () => navigation,
   Link: ({ children }) => <span>{children}</span>,
 }))
 vi.mock('../../components/coque/CoqueAdmin', () => ({ default: ({ children }) => <div>{children}</div> }))
@@ -110,6 +112,8 @@ let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   pays = 'BJ'
+  erreurAccidents = false
+  navigation.mockClear()
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', enterprise_id: 'ent-1' }))
   host = document.createElement('div')
   document.body.append(host)
@@ -199,4 +203,35 @@ describe('5. Les mentions du document viennent de la fiche', () => {
     await monter()
     expect(texte()).toMatch(/PAS un formulaire/i)
   })
+})
+
+
+describe('Parcours de liaison', () => {
+  it('propose de saisir un arrêt sans en créer et dirige vers Absences', async () => {
+    await monter()
+    await vi.waitFor(() => expect(texte()).toContain('Enregistrer un arrêt dans Absences'))
+    const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un arrêt dans Absences'))
+    await act(async () => bouton.click())
+    expect(navigation).toHaveBeenCalledWith('/absences', { state: { accidentId: 'a1' } })
+    expect(texte()).toContain('Aucun arrêt n’est créé automatiquement')
+  })
+
+  it('demande la date réelle avant de marquer une démarche', async () => {
+    await monter()
+    const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Renseigner la démarche'))
+    expect(bouton).toBeTruthy()
+    await act(async () => bouton.click())
+    expect(texte()).toContain('En-Check ne transmet aucune déclaration')
+    expect(host.querySelector('input[type="datetime-local"][required]')).toBeTruthy()
+  })
+})
+
+
+it('ne présente pas une erreur de lecture comme un registre vide', async () => {
+  erreurAccidents = true
+  root.render(<AccidentsTravail />)
+  await vi.waitFor(() => expect(texte()).toContain('Lecture du registre impossible'))
+  expect(texte()).not.toContain('Aucun accident enregistré')
+  const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
+  expect(bouton.disabled).toBe(true)
 })

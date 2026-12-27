@@ -1,3 +1,4 @@
+import { lireAccidentPourAbsence } from '../services/accidentAbsenceService'
 import { rejoindreListeMessager } from '../utils/messageMessager'
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
@@ -649,6 +650,8 @@ export default function Absences() {
 
   const [showModal, setShowModal] = useState(false)
   const [editingAbsence, setEditingAbsence] = useState(null)
+  const [accidentOrigine, setAccidentOrigine] = useState(null)
+  const [accidentACharger, setAccidentACharger] = useState(() => window.history.state?.usr?.accidentId || null)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [itemToDelete, setItemToDelete] = useState(null)
   const [showEmployeeHistory, setShowEmployeeHistory] = useState(null)
@@ -734,6 +737,27 @@ export default function Absences() {
   }, [checkAccess, navigate])
 
   useEffect(() => { setCurrentPage(1) }, [searchQuery, filterMotif, filterStatus, filterTemporal, filterPeriod, filterConflict, sortBy])
+
+  // L'identifiant de navigation n'est qu'une intention : on relit l'accident
+  // sous RLS et on ne préremplit jamais de dates d'arrêt supposées.
+  useEffect(() => {
+    if (!accidentACharger || !accessChecked || loading) return undefined
+    let annule = false
+    ;(async () => {
+      const { data, error } = await lireAccidentPourAbsence(supabase, accidentACharger)
+      if (annule) return
+      const personne = data && employes.find(e => e.id === data.employee_id && e.enterprise_id === data.enterprise_id)
+      setAccidentACharger(null)
+      if (window.history.state?.usr?.accidentId) window.history.replaceState({ ...window.history.state, usr: null }, '')
+      if (error || !personne) { toast.error('Accident ou salarié inaccessible dans cette entreprise.'); return }
+      setAccidentOrigine(data)
+      setEditingAbsence(null)
+      setFormData({ employee_id: data.employee_id, start_date: '', end_date: '', reason: 'autre', status: 'en_attente', notes: '', document_file: null, existing_document_url: null, remove_document: false, count_holidays_as_leave: false })
+      setOverlapWarning(null)
+      setShowModal(true)
+    })()
+    return () => { annule = true }
+  }, [accidentACharger, accessChecked, loading, employes])
 
   const getHolidaySet = useCallback((enterpriseId) => holidaysByEnterprise[enterpriseId] || new Set(), [holidaysByEnterprise])
   const getHolidayMap = useCallback((enterpriseId) => holidayMapsByEnterprise[enterpriseId] || new Map(), [holidayMapsByEnterprise])
@@ -1460,6 +1484,7 @@ export default function Absences() {
 
   // prefill vient du dock ou d’une case du calendrier : { employee_id, start_date, end_date, reason }
   const handleAdd = (prefill = null) => {
+    setAccidentOrigine(null)
     const aujourdhui = new Date().toISOString().split('T')[0]
     setEditingAbsence(null)
     setFormData({
@@ -1479,6 +1504,7 @@ export default function Absences() {
   }
 
   const handleEdit = (abs) => {
+    setAccidentOrigine(null)
     setEditingAbsence(abs)
     setFormData({
       employee_id: abs.employee_id,
@@ -1521,12 +1547,15 @@ export default function Absences() {
   const handleSave = async (e) => {
     e.preventDefault()
     if (!formData.employee_id) { toast.error('Sélectionnez un employé'); return }
+    if (accidentOrigine && formData.employee_id !== accidentOrigine.employee_id) { toast.error('Le salarié doit correspondre à celui de l’accident.'); return }
+    if (!formData.start_date || !formData.end_date) { toast.error('Renseignez les dates de l’absence.'); return }
     if (new Date(formData.start_date) > new Date(formData.end_date)) { toast.error('La date de fin doit être après le début'); return }
     if (overlapWarning) {
       const ok = window.confirm(`⚠️ Chevauchement détecté avec une absence du ${formatDateFr(overlapWarning.start_date)} au ${formatDateFr(overlapWarning.end_date)}.\n\nContinuer ?`)
       if (!ok) return
     }
     setUploading(true)
+    let documentChargePourAccident = false
     try {
       const { data: empDetails, error: empErr } = await supabase
         .from('employees')
@@ -1539,7 +1568,8 @@ export default function Absences() {
       if (formData.document_file) {
         if (formData.existing_document_url) await deleteDocument(formData.existing_document_url)
         documentUrl = await uploadDocument(formData.document_file, 'absences', empDetails.enterprise_id)
-        toast.success('Document uploadé ✅')
+        if (accidentOrigine) documentChargePourAccident = true
+        else toast.success('Document uploadé ✅')
       } else if (formData.remove_document && formData.existing_document_url) {
         await deleteDocument(formData.existing_document_url)
         documentUrl = null
@@ -1574,6 +1604,16 @@ export default function Absences() {
         const { error } = await supabase.from('absences').update(record).eq('id', editingAbsence.id)
         if (error) throw error
         toast.success('Absence modifiée ✅')
+      } else if (accidentOrigine) {
+        if (empDetails.enterprise_id !== accidentOrigine.enterprise_id) throw new Error('L’entreprise ne correspond plus à celle de l’accident.')
+        const { error } = await supabase.rpc('encheck_creer_absence_accident', {
+          p_accident: accidentOrigine.id, p_debut: record.start_date, p_fin: record.end_date,
+          p_motif: record.reason, p_statut: record.status, p_notes: record.notes,
+          p_document_url: record.document_url, p_compter_feries: record.count_holidays_as_leave,
+        })
+        if (error) throw error
+        toast.success('Absence enregistrée et liée à l’accident.')
+        setAccidentOrigine(null)
       } else {
         record.created_by = admin.id
         const { error } = await supabase.from('absences').insert([record])
@@ -1590,6 +1630,7 @@ export default function Absences() {
     } catch (error) {
       console.error('Erreur sauvegarde:', error)
       toast.error(error.message || 'Erreur lors de l\'enregistrement')
+      if (documentChargePourAccident) toast.error('Le justificatif a été téléversé, mais l’enregistrement de l’absence n’est pas confirmé. Relisez les absences avant de recommencer ; le fichier peut rester stocké.')
     }
     setUploading(false)
   }
@@ -2610,9 +2651,10 @@ export default function Absences() {
           ouvert={showModal}
           valeurs={formData}
           onChanger={(patch) => setFormData((precedent) => ({ ...precedent, ...patch }))}
-          onFermer={() => !uploading && setShowModal(false)}
+          onFermer={() => { if (!uploading) { setShowModal(false); setAccidentOrigine(null) } }}
           onEnregistrer={handleSave}
-          employes={employes}
+          employes={accidentOrigine ? employes.filter(e => e.id === accidentOrigine.employee_id) : employes}
+          origineAccident={!!accidentOrigine}
           edition={!!editingAbsence}
           uploading={uploading}
           joursDecomptes={getModalLeaveCount()}

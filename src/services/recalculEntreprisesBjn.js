@@ -1,3 +1,4 @@
+import { profilAvecRemunerationHistorique } from '../lib/remunerationHistorique'
 import { diagnostiquerPointagesCnss } from '../lib/diagnosticPointagesCnss'
 import { qualifierGainsConnusCnss } from '../lib/ventilationCnss'
 import { qualiteSourcesCnss } from '../lib/qualiteSourcesCnss'
@@ -95,7 +96,7 @@ export async function lirePeriodesRemises(entrepriseIds = []) {
  *    l'écran change de calcul, le recalcul le suivra — et inversement. C'est
  *    exactement ce qu'on veut : un seul calcul, deux usages.
  */
-export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
+export async function recalculerPeriode(enterpriseId, periodStart, periodEnd, { originaux = new Map() } = {}) {
   const settings = await PayrollService.getPayrollSettings(enterpriseId)
   const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
   const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
@@ -131,7 +132,8 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
   for (const emp of sourceData.employees || []) {
     try {
       const profilObserve = (profiles || []).find((p) => p.employee_id === emp.id)
-      const profile = profilObserve || { employee_id: emp.id, salary_type: 'monthly', base_salary: 0 }
+      if (!profilObserve) throw new Error('Profil de paie à compléter.')
+      const profile = profilAvecRemunerationHistorique(emp, profilObserve, originaux.get(emp.id))
 
       /*  ⚖️ ROUND 192 — LE RECALCUL PAIE COMME LA PAIE.
           ⚠️ Ce chemin produit de vrais bulletins (rectification d'un mois
@@ -173,6 +175,7 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd) {
         recurringDeductions, periodDeductions: pDeductions,
       })
 
+      if (!slip || slip.impot_a_verifier || slip.taxation?.impot_a_verifier) throw new Error('Contrôle fiscal à vérifier avant rectification.')
       slip.earnings = qualifierGainsConnusCnss(slip.earnings, sourceData.countryCode)
       slip.sources = { ...slip.sources, cnss_qualite: qualiteSourcesCnss({
         pointages: sourceData.lecturePointagesCnss, profilObserve: Boolean(profilObserve),
@@ -209,41 +212,39 @@ export async function preparerEntreprise(enterpriseId, { journal = null, periode
   const periodesTraitees = []
 
   for (const p of aTraiter) {
+    // Lire d'abord les originaux : un recalcul de période sans photographie
+    // historique ne doit jamais utiliser implicitement le salaire actuel.
+    const { data: remis, error } = await db()
+      .from('employee_payslips')
+      .select('id, employee_id, gross_salary, net_salary, overtime_hours, est_vivant, is_rectification, is_deleted, status, slip_number, currency, details')
+      .eq('enterprise_id', enterpriseId)
+      .eq('period_start', p.debut)
+      .eq('period_end', p.fin)
+      .eq('est_vivant', true)
+    if (error) {
+      echecs.push({ periode: p, erreur: `Bulletins illisibles : ${error.message}` })
+      continue
+    }
+    const parEmploye = new Map()
+    const ambigus = new Set()
+    for (const bulletin of remis || []) {
+      if (parEmploye.has(bulletin.employee_id)) ambigus.add(bulletin.employee_id)
+      else parEmploye.set(bulletin.employee_id, bulletin)
+    }
+    for (const id of ambigus) parEmploye.delete(id)
+    for (const [id, bulletin] of parEmploye) {
+      if (bulletin.is_rectification !== false || bulletin.is_deleted !== false || bulletin.status !== 'sent') parEmploye.delete(id)
+    }
     let resultat
     try {
-      resultat = await recalculerPeriode(enterpriseId, p.debut, p.fin)
+      resultat = await recalculerPeriode(enterpriseId, p.debut, p.fin, { originaux: parEmploye })
     } catch (e) {
       echecs.push({ periode: p, erreur: e?.message || String(e) })
       if (journal) journal({ enterpriseId, periode: p, echec: true })
       continue
     }
-
     echecs.push(...resultat.echecs.map((e) => ({ periode: p, ...e })))
     periodesTraitees.push(p)
-
-    //  ⚠️ LE RAPPROCHEMENT AVEC LE BULLETIN REMIS SE FAIT PAR LA BASE.
-    //     Le bulletin recalculé vit en mémoire ; c'est l'ORIGINAL en base qui
-    //     porte `id`, les montants payés, et l'état de la chaîne. On ne
-    //     devine pas : on lit.
-    const { data: remis, error } = await db()
-      .from('employee_payslips')
-      //  ⚠️ `details` EST LU. Sans lui, la rectification serait construite sur
-      //     un original vide : en-tête, signatures, mention légale et devise
-      //     seraient perdus — et le bulletin rectificatif serait faux, pas
-      //     seulement incomplet. Ce sont les métadonnées que le calcul de paie
-      //     ne produit pas.
-      .select('id, employee_id, gross_salary, net_salary, overtime_hours, est_vivant, is_rectification, is_deleted, slip_number, currency, details')
-      .eq('enterprise_id', enterpriseId)
-      .eq('period_start', p.debut)
-      .eq('period_end', p.fin)
-      .eq('est_vivant', true)
-
-    if (error) {
-      echecs.push({ periode: p, erreur: `Bulletins illisibles : ${error.message}` })
-      continue
-    }
-
-    const parEmploye = new Map((remis || []).map((b) => [b.employee_id, b]))
 
     for (const { employee, slip } of resultat.lignes) {
       const original = parEmploye.get(employee.id)

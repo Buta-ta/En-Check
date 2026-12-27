@@ -1,3 +1,4 @@
+import { afficherRemuneration } from '../lib/afficherRemuneration'
 // src/pages/Contrats.jsx
 // ═══════════════════════════════════════════════════════════════════════════════
 // 📄 CONTRATS — LA LISTE DES CONTRATS DE L'ENTREPRISE
@@ -43,14 +44,6 @@ function jourLisible(valeur) {
   const d = new Date(`${String(valeur).slice(0, 10)}T12:00:00Z`)
   if (!Number.isFinite(d.getTime())) return null
   return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
-}
-
-/** Formate un salaire avec la devise de l'entreprise (ex: 12 000 XOF). */
-function formaterSalaire(valeur, devise) {
-  if (valeur == null || !Number.isFinite(Number(valeur))) return '—'
-  const entier = Math.round(Number(valeur))
-  const deviseAffiche = (devise || 'XOF').toUpperCase()
-  return `${entier.toLocaleString('fr-FR')} ${deviseAffiche}`
 }
 
 /** Déduit le statut lisible d'un contrat (le mot porte le statut, D-009). */
@@ -129,7 +122,6 @@ export default function Contrats() {
   )
   const [entreprise, setEntreprise] = useState(null)
   const [employes, setEmployes] = useState([])
-  const [profils, setProfils] = useState(new Map())
   const [chargement, setChargement] = useState(true)
   const [minLoadingDone, setMinLoadingDone] = useState(false)
   const [etapeChargement, setEtapeChargement] = useState(1)
@@ -205,36 +197,25 @@ export default function Contrats() {
     setProgressionChargement(25)
     let vivant = true
     try {
-      const [resEnt, resEmp, resProf] = await Promise.all([
+      const [resEnt, resEmp] = await Promise.all([
         supabase.from('enterprises').select('id, name, devise, country_code').eq('id', entrepriseId).maybeSingle(),
         supabase
           .from('employees')
-          .select('id, matricule, first_name, last_name, photo_url, email, phone, department, position, contract_type, contract_end_date, hire_date, is_active')
+          .select('id, matricule, first_name, last_name, photo_url, email, phone, department, position, contract_type, contract_end_date, hire_date, is_active, salaire_base, salary_type, hourly_rate, daily_rate')
           .eq('enterprise_id', entrepriseId)
           .eq('is_active', true)
           .order('last_name', { ascending: true })
           .order('first_name', { ascending: true }),
-        supabase
-          .from('employee_payroll_profiles')
-          .select('employee_id, enterprise_id, base_salary, is_active')
-          .eq('enterprise_id', entrepriseId),
       ])
       if (!vivant) return
       if (resEnt.error) throw resEnt.error
       if (resEmp.error) throw resEmp.error
-      if (resProf.error) throw resProf.error
 
       setEtapeChargement(2)
       setProgressionChargement(55)
 
       setEntreprise(resEnt.data || null)
       setEmployes(resEmp.data || [])
-
-      const map = new Map()
-      for (const p of resProf.data || []) {
-        if (p.is_active !== false) map.set(p.employee_id, p)
-      }
-      setProfils(map)
 
       setEtapeChargement(3)
       setProgressionChargement(80)
@@ -260,10 +241,8 @@ export default function Contrats() {
   const lignes = useMemo(() => {
     const transformes = employes
       .map((e) => {
-        const profil = profils.get(e.id)
-        const baseSalary = profil ? profil.base_salary : null
         const statut = statutDuContrat(e)
-        return { ...e, base_salary: baseSalary, _statut: statut }
+        return { ...e, _statut: statut }
       })
       .filter((e) => {
         if (filtreStatut === 'tous') return true
@@ -308,7 +287,7 @@ export default function Contrats() {
               : '—'}
           </td>
           <td className="contrats-td-salaire">
-            {formaterSalaire(e.base_salary, devise)}
+            {afficherRemuneration(e, devise, '—')}
           </td>
           <td className="contrats-td-statut">
             <span
@@ -353,7 +332,7 @@ export default function Contrats() {
         </tr>
       )
     })
-  }, [employes, profils, filtreStatut, devise, saving])
+  }, [employes, filtreStatut, devise, saving])
 
   // ───────── Actions ─────────
   const ouvrirCreation = () => {

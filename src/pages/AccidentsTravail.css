@@ -359,3 +359,15 @@
   .acc-btn { flex: 1; justify-content: center; }
   .acc-form { grid-template-columns: 1fr; }
 }
+
+/* Le même double feutre que les registres RH, décliné dans les deux thèmes. */
+.acc-page[data-theme="light"] { --acc-encre: #332015; --acc-papier: #fffaf1; --acc-surface: #f6eadb; color: #332015; }
+.acc-page[data-theme="dark"] { --acc-encre: #e4bc94; --acc-papier: #291b15; --acc-surface: #38251c; color: #fff1df; }
+.acc-page .acc-carte, .acc-page .acc-filtre, .acc-page .acc-arret { color: inherit; background: var(--acc-papier); border: 2px solid var(--acc-encre); border-radius: 15px; box-shadow: 4px 4px 0 var(--acc-encre); }
+.acc-page .acc-btn { border: 2px solid var(--acc-encre); border-radius: 11px; box-shadow: 3px 3px 0 var(--acc-encre); padding: 9px 13px; font-weight: 750; }
+.acc-page .acc-btn-primaire { color: #fffaf1; background: #975a30; }
+.acc-page .acc-btn:focus-visible { outline: 3px solid #be7b44; outline-offset: 4px; }
+.acc-filtre { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 16px; }
+.acc-arret { padding: 14px; margin-top: 15px; }
+.acc-arret p, .acc-arret ul { margin: 8px 0; }
+.acc-arret small { display: block; margin-top: 10px; opacity: .8; }

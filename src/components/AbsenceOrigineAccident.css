@@ -1,0 +1,2 @@
+.absence-origine-accident { padding: 14px 16px; margin-bottom: 18px; border: 2px solid var(--abs-border-strong); border-radius: 13px; background: var(--abs-bg-soft); color: var(--abs-text); box-shadow: 3px 3px 0 var(--abs-border-strong); }
+.absence-origine-accident p { margin: 6px 0 0; line-height: 1.45; color: var(--abs-text-soft); }

@@ -35,7 +35,6 @@ import {
   FileSpreadsheet,
   FileText,
   HardDriveDownload,
-  HeartPulse,
   LayoutDashboard,
   MapPin,
   Megaphone,
@@ -104,9 +103,6 @@ export function sectionsNavAdmin({ admin, moduleActif, libelles = {} }) {
         //     Un module coupé n'éteint pas un devoir légal — masquer cet écran
         //     ferait croire que la déclaration n'existe pas.
         { label: 'Déclaration sociale', icon: FileSpreadsheet, path: '/declaration-sociale', show: true },
-        //  Le registre des accidents, pour la même raison : c'est une
-        //  obligation de l'employeur, pas un module qu'on active.
-        { label: 'Accidents du travail', icon: HeartPulse, path: '/accidents-travail', show: true },
       ],
     },
     {
