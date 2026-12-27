@@ -35,6 +35,7 @@ import CoqueAdmin from '../components/coque/CoqueAdmin'
 import ResumeQuotidienEntreprise from '../components/ResumeQuotidienEntreprise'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import { useTheme } from '../contexts/ThemeContext'
 import * as Regles from '../services/reglesTempsTravail'
 import { reglesPays, DOMAINE_TEMPS } from '../lib/conformiteTempsTravail'
@@ -137,6 +138,7 @@ function RetourEntete() {
 
 export default function MonEntreprise() {
   const navigate = useNavigate()
+  const { entrepriseId: entrepriseActiveId } = useEntrepriseActiveOptionnel()
   const { darkMode, toggleTheme } = useTheme()
   const demandeRegles = useRef(0)
   const demandeImpact = useRef(0)
@@ -195,7 +197,8 @@ export default function MonEntreprise() {
         const liste = data || []
         setEntreprises(liste)
         const choix =
-          admin.selectedEnterprise?.id || admin.enterprise_id || liste[0]?.id || null
+          liste.find((ent) => ent.id === entrepriseActiveId)?.id
+          || admin.selectedEnterprise?.id || admin.enterprise_id || liste[0]?.id || null
         setEntrepriseId((precedent) => precedent || choix)
         return
       }
@@ -223,7 +226,7 @@ export default function MonEntreprise() {
 
     charger()
     return () => { actif = false }
-  }, [admin])
+  }, [admin, entrepriseActiveId])
 
   const autorise = useMemo(
     () => (admin && entrepriseId ? accesAutorise(admin, entrepriseId, entreprises) : false),
@@ -465,23 +468,6 @@ export default function MonEntreprise() {
               viennent et depuis quand.
             </p>
           </div>
-
-          {admin.role === 'super_admin' && entreprises.length > 1 && (
-            <label className="me-selecteur">
-              <span className="me-selecteur-libelle">Entreprise</span>
-              <span className="me-selecteur-champ">
-                <select
-                  value={entrepriseId || ''}
-                  onChange={(e) => changerEntreprise(e.target.value)}
-                >
-                  {entreprises.map((e) => (
-                    <option key={e.id} value={e.id}>{e.name || e.code || e.id}</option>
-                  ))}
-                </select>
-                <span className="me-chevron" aria-hidden="true">▾</span>
-              </span>
-            </label>
-          )}
 
           <div className="me-tete-actions">
             <button type="button" className="me-bouton me-bouton--discret me-bouton--voyants" onClick={() => setShowPreferenceVoyants(true)} aria-label="Régler les voyants de notifications">

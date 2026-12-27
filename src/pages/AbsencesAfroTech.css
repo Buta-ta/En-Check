@@ -1492,7 +1492,6 @@ button.abs-planche-corps:focus-visible {
   min-width: 150px;
   max-width: 320px;
 }
-.abs-outils-entreprise { flex: 0 1 240px; min-width: 0 }
 .abs-outils-boite input,
 .abs-outils-boite select {
   flex: 1;
@@ -1554,7 +1553,6 @@ button.abs-planche-corps:focus-visible {
 .abs-outils-vue[aria-pressed='true'] { background: var(--charte-aplat); color: var(--charte-blanc) }
 @media (max-width: 650px) {
   .abs-outils-vue span { display: none }        /* sur un écran d'enfant, l'icône suffit */
-  .abs-outils-entreprise { flex-basis: 100% }
   /* le rang unique est la loi de l'écran d'ordinateur ; sur un téléphone, trois
      contrôles de 30 ne tiennent pas en un rang sans se chevaucher. Le `nowrap` est
      donc LEVÉ ici, jamais ailleurs — c'est le seul endroit où le bandeau a le droit

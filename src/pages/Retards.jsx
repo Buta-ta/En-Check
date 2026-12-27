@@ -19,6 +19,7 @@ import PageCulturalBand from '../components/PageCulturalBand'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import {
   RetardsBandeau,
   RetardsContent,
@@ -39,13 +40,16 @@ import './Retards.css'
 
 export default function Retards() {
   const { darkMode, toggleTheme } = useTheme()
+  const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
+  const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
+  entrepriseActiveIdRef.current = entrepriseActiveIdContexte
   const navigate = useNavigate()
   const [admin, setAdmin] = useState(null)
   const [access, setAccess] = useState(null)
   const [accessError, setAccessError] = useState('')
   const [accessAttempt, setAccessAttempt] = useState(0)
   const [entreprises, setEntreprises] = useState([])
-  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
+  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState(() => entrepriseActiveIdContexte || 'all')
   const entrepriseVoyant = admin?.role === 'super_admin' ? selectedEntrepriseId : (admin?.selectedEnterprise?.id || admin?.enterprise_id)
   const voyantRetards = useVoyantCloche(admin, entrepriseVoyant, 'retards', access === true)
   const [selectedDate, setSelectedDate] = useState(
@@ -110,6 +114,10 @@ export default function Retards() {
           )
           if (active) {
             setEntreprises(companies)
+            const activeEnterprise = companies.find(
+              (enterprise) => enterprise.id === entrepriseActiveIdRef.current,
+            )
+            setSelectedEntrepriseId(activeEnterprise?.id || 'all')
             setAccess(true)
           }
         } else {
@@ -269,27 +277,6 @@ export default function Retards() {
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
-  /* L'entreprise vit dans la planche (sous le bandeau), la période dans la
-     ligne du bandeau : deux pièces, jamais rendues deux fois. */
-  const filtreEntreprise =
-    admin?.role === 'super_admin' ? (
-      <label className="rt-filter-field" data-step="01">
-        Entreprise
-        <select
-          value={selectedEntrepriseId}
-          onChange={(e) =>
-            changeContext(() => setSelectedEntrepriseId(e.target.value))
-          }
-        >
-          <option value="all">Toutes les entreprises</option>
-          {entreprises.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </select>
-      </label>
-    ) : null
   /*  LA LÉGENDE DE PÉRIODE A QUITTÉ CET ENDROIT (25/11). Elle flottait seule
       sous le titre, à mi-chemin entre le bandeau et les compteurs, et disait
       la même chose que le sélecteur de date deux fois plus haut. Le petit
@@ -370,9 +357,6 @@ export default function Retards() {
                 dates={dates}
               />
             </div>
-            {filtreEntreprise && (
-              <div className="rt-planche-entreprise">{filtreEntreprise}</div>
-            )}
           </div>
         </div>
         <AssistantSearchSlot />

@@ -124,58 +124,6 @@
   color: var(--charte-douce);
 }
 
-/* ── le sélecteur d'entreprise ── */
-
-.me-selecteur {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.me-selecteur-libelle {
-  font-family: var(--charte-mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--charte-douce);
-}
-
-.me-selecteur-champ {
-  position: relative;
-  display: inline-flex;
-}
-
-.me-selecteur-champ select {
-  appearance: none;
-  min-width: 220px;
-  height: 42px;
-  padding: 0 38px 0 var(--charte-espace-3);
-  border: var(--charte-trait) solid var(--charte-encre);
-  border-radius: var(--charte-rayon-champ);
-  background: var(--charte-surface);
-  color: var(--charte-encre);
-  font-family: var(--charte-mono);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-}
-
-.me-selecteur-champ select:focus-visible {
-  outline: var(--charte-trait) solid var(--charte-encre);
-  outline-offset: 2px;
-}
-
-.me-chevron {
-  position: absolute;
-  top: 50%;
-  right: var(--charte-espace-3);
-  transform: translateY(-50%);
-  font-size: 12px;
-  pointer-events: none;
-}
-
 /* Les deux conteneurs qui portent la grille : ils ne peignent rien, ils
    laissent la place. Sans `min-width: 0`, une longue date élargirait la
    colonne et ferait déborder la feuille. */
@@ -897,14 +845,6 @@
     border-left: 0;
   }
 
-  .me-selecteur-champ select {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .me-selecteur {
-    width: 100%;
-  }
 }
 
 /* Réglages personnels : une commande secondaire, distincte de l'action principale. */

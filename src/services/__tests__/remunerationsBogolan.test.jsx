@@ -1115,13 +1115,32 @@ describe('13. la page est montée dans la fabrique de la maison', () => {
     expect(requete).toContain(".select('id, name, code, logo_url')")
     //  et le rail passe par le SEUL chemin de la page : l'identifiant, et
     //  l'effet qui le regarde recharge tout
-    expect(PAGE).toContain('if (id === selectedEntId) return')
+    expect(PAGE).toMatch(/if \(!id \|\| !societes\.some\(\(ent\) => ent\.id === id\) \|\| id === selectedEntId\) return/)
     expect(PAGE).toContain('setSelectedEntId(id)')
     expect(PAGE).toMatch(/if \(selectedEntId\) chargerTout\(selectedEntId\)/)
     const q2 = PAGE.indexOf('const surEntreprise')
     const corps = PAGE.slice(q2, PAGE.indexOf('\n  }', q2))
     expect(corps, 'un second chemin de chargement, et la réponse en retard de '
       + "l'entreprise quittée écrit sur la nouvelle").not.toContain('chargerTout')
+  })
+
+  it('écarte les réponses asynchrones de l’entreprise quittée', () => {
+    const chargerTout = PAGE.slice(PAGE.indexOf('const chargerTout = useCallback'), PAGE.indexOf('const preparerMois = useCallback'))
+    const preparerMois = PAGE.slice(PAGE.indexOf('const preparerMois = useCallback'), PAGE.indexOf('const chargerCout = useCallback'))
+    const chargerCout = PAGE.slice(PAGE.indexOf('const chargerCout = useCallback'), PAGE.indexOf('const controlerBudget = async'))
+    const surEntreprise = PAGE.slice(PAGE.indexOf('const surEntreprise ='), PAGE.indexOf('return (', PAGE.indexOf('const surEntreprise =')))
+
+    expect(PAGE).toContain('const [selectedEntId, setSelectedEntId] = useState(null)')
+    expect(chargerTout).toContain('const demande = ++demandeChargementEntreprise.current')
+    expect(chargerTout).toContain('entId !== selectedEntIdRef.current')
+    expect(preparerMois).toContain('demande !== demandeMoisPointes.current')
+    expect(preparerMois).toContain('entId !== selectedEntIdRef.current')
+    expect(chargerCout.match(/demande !== demandeCout\.current/g)).toHaveLength(2)
+    expect(chargerCout).toContain('entId !== selectedEntIdRef.current')
+    expect(surEntreprise).toContain('demandeChargementEntreprise.current += 1')
+    expect(surEntreprise).toContain('demandeMoisPointes.current += 1')
+    expect(surEntreprise).toContain('demandeCout.current += 1')
+    expect(surEntreprise).toContain('setSelectedEntId(id)')
   })
 
   it('le rail commande le thème, la page ne se rhabille pas', () => {
@@ -1278,9 +1297,9 @@ describe('14. le bloc est collé en haut, le reste défile dessous', () => {
     const vus = []
     for (const { nom, source, index } of PORTEURS) {
       expect(index, `la règle ${nom} a disparu de la feuille`).toBeGreaterThan(-1)
-      const avant = index + 1
-      const debut = source.lastIndexOf('{', avant - 1) + 1
-      const fin = source.indexOf('}\n', avant)
+      const ouverture = source.indexOf('{', index)
+      const debut = ouverture + 1
+      const fin = source.indexOf('}\n', debut)
       const r = source.slice(debut, fin)
       vus.push(`${nom} (${r.split('\n').filter((l) => l.includes(':')).length} déclarations)`)
       expect(r, `${nom} ne met pas la page en boîte`).not.toMatch(/overflow|contain:|filter:|transform:|will-change/)

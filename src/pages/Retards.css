@@ -196,26 +196,6 @@
   white-space: nowrap;
 }
 
-/* 3c · l'entreprise, sur la planche sous le bandeau */
-.rt-planche-entreprise {
-  padding: 0 14px 11px;
-}
-.rt-planche-entreprise .rt-filter-field {
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 1.3px;
-  text-transform: uppercase;
-  color: var(--rt-aplat);
-}
-.rt-planche-entreprise select {
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--rt-encre);
-}
-
 /* ── 4 · L'ATELIER ──────────────────────────────────────────────────── */
 .rt-main {
   max-width: 1400px;
@@ -400,10 +380,6 @@
   border-radius: 11px;
   background: var(--rt-fiche);
 }
-.rt-filter-field { display: flex; align-items: center; gap: 8px; }
-.rt-filter-field > .rt-label { margin: 0; }
-.rt-filter-field[data-step]::before { content: none; }
-
 .rt-page select,
 .rt-page input[type='date'],
 .rt-search input {
@@ -1503,7 +1479,6 @@
     width: 100%;
     justify-content: flex-start;
   }
-  .rt-planche-entreprise { padding: 0 10px 10px; }
   .rt-page button.rt-retour { width: 34px; height: 34px; }
 
   .rt-summary { grid-template-columns: 1fr; }

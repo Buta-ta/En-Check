@@ -26,6 +26,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
+import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 
 import ReconnaissanceFaciale from '../../pages/ReconnaissanceFaciale'
 import PageCulturalBand from '../../components/PageCulturalBand'
@@ -266,7 +267,9 @@ async function ouvrir(admin = ADMIN_SIMPLE) {
   await act(async () => {
     racine.render(
       <MemoryRouter initialEntries={['/reconnaissance-faciale']}>
-        <ReconnaissanceFaciale />
+        <EntrepriseActiveProvider>
+          <ReconnaissanceFaciale />
+        </EntrepriseActiveProvider>
       </MemoryRouter>,
     )
   })
@@ -290,13 +293,15 @@ async function ecrire(champ, valeur) {
   })
 }
 
-async function choisir(select, valeur) {
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set
-  await act(async () => {
-    setter.call(select, valeur)
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await laisser()
+async function choisirEntreprise(id) {
+  const nom = id === 'all'
+    ? null
+    : faux.tables.enterprises.find((ent) => ent.id === id)?.name
+  await cliquer(hote.querySelector('.se-bande'))
+  const ligne = id === 'all'
+    ? document.querySelector('.se-ligne--toutes')
+    : [...document.querySelectorAll('.se-ligne')].find((element) => element.textContent.includes(nom))
+  await cliquer(ligne)
 }
 
 const dernier = (action, table) =>
@@ -338,8 +343,8 @@ describe('1. une seule page pour les enrôlements et leurs réglages', () => {
     expect(ASSISTANT).toContain("face_enrollment: '/reconnaissance-faciale'")
   })
 
-  it('reprend l’entreprise retenue par l’en-tête de l’administration', async () => {
-    localStorage.setItem('selected_enterprise_id', 'ent-2')
+  it('reprend l’entreprise retenue dans le rail partagé', async () => {
+    localStorage.setItem('last_enterprise_id', 'ent-2')
     await ouvrir(ADMIN_SUPER)
 
     expect(hote.textContent).toContain('Maison Adjovi')
@@ -429,7 +434,7 @@ describe('2. le velours kuba', () => {
     expect(CSS).toContain('inset: var(--rf-tissu)')
   })
 
-  it('affiche le rail, les logos public et signé et synchronise les sélecteurs', async () => {
+  it('affiche le rail, les logos public et signé et pilote les deux vues', async () => {
     await ouvrir(ADMIN_SUPER)
     expect(hote.querySelector('.coque-admin > .sb > .sb-rail')).not.toBeNull()
     expect(hote.querySelector('.coque-admin > .coque-admin-page > .rf-page')).not.toBeNull()
@@ -441,21 +446,20 @@ describe('2. le velours kuba', () => {
     expect(liste.querySelector(`img[src="${faux.tables.enterprises[0].logo_url}"]`)).not.toBeNull()
     expect(liste.querySelector('img[src="https://exemple.test/logo-b-signe.png"]')).not.toBeNull()
     await cliquer([...liste.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Kossi')))
-    expect(hote.querySelector('[aria-label="Choisir l’entreprise"]').value).toBe('ent-1')
+    expect(hote.querySelector('.se-bande').textContent).toContain('Kossi & Fils SARL')
     expect(hote.querySelector('.rf-seuil-nom').textContent).toBe('Kossi & Fils SARL')
     expect(entree('Awa Koffi')).toBeTruthy()
     expect(entree('Sika Bio')).toBeFalsy()
     const img = hote.querySelector('.se-bande img')
     await act(async () => img.dispatchEvent(new Event('error')))
     expect(hote.querySelector('.se-bande .se-rond-initiale').textContent).toBe('K')
-    await choisir(hote.querySelector('[aria-label="Choisir l’entreprise"]'), 'ent-2')
+    await choisirEntreprise('ent-2')
     expect(hote.querySelector('.se-bande').textContent).toContain('Maison Adjovi')
     expect(hote.querySelector('.rf-seuil-nom').textContent).toBe('Maison Adjovi')
     expect(entree('Sika Bio')).toBeTruthy()
     expect(entree('Awa Koffi')).toBeFalsy()
-    await cliquer(hote.querySelector('.se-bande'))
-    await cliquer(document.querySelector('.se-ligne--toutes'))
-    expect(hote.querySelector('[aria-label="Choisir l’entreprise"]').value).toBe('all')
+    await choisirEntreprise('all')
+    expect(hote.querySelector('.se-bande').textContent).toContain('Toutes')
     expect(entree('Awa Koffi')).toBeTruthy()
     expect(entree('Sika Bio')).toBeTruthy()
   })
@@ -479,7 +483,7 @@ describe('2. le velours kuba', () => {
 
   it('prévient avant de perdre les réglages non enregistrés', async () => {
     await ouvrir(ADMIN_SUPER)
-    await choisir(hote.querySelector('[aria-label="Choisir l’entreprise"]'), 'ent-1')
+    await choisirEntreprise('ent-1')
     await versReglages()
     await cliquer(interrupteur('Vérifier que le visage est vivant'))
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
@@ -499,9 +503,8 @@ describe('2. le velours kuba', () => {
     let fiches, config
     faux.delaiFiches = new Promise(resolve => { fiches = resolve })
     faux.delaiConfig = new Promise(resolve => { config = resolve })
-    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
-    await choisir(select, 'ent-1')
-    await choisir(select, 'ent-2')
+    await choisirEntreprise('ent-1')
+    await choisirEntreprise('ent-2')
     expect(entree('Sika Bio')).toBeTruthy()
     await act(async () => { fiches(); config(); await Promise.all([faux.delaiFiches, faux.delaiConfig]) })
     await laisser()
@@ -514,7 +517,7 @@ describe('2. le velours kuba', () => {
 
   it('interdit de changer de périmètre pendant un enregistrement', async () => {
     await ouvrir(ADMIN_SUPER)
-    await choisir(hote.querySelector('[aria-label="Choisir l’entreprise"]'), 'ent-1')
+    await choisirEntreprise('ent-1')
     await versReglages()
     await cliquer(interrupteur('Vérifier que le visage est vivant'))
     let terminer
@@ -724,8 +727,7 @@ describe('5. les réglages', () => {
     expect(hote.textContent).toContain('Choisissez une entreprise pour régler sa reconnaissance.')
     expect(hote.querySelector('.rf-enregistrement')).toBeNull()
 
-    const select = hote.querySelector('#rf-vue-reglages select')
-    await choisir(select, 'ent-1')
+    await choisirEntreprise('ent-1')
     expect(hote.textContent).toContain('72 %')
     expect(hote.textContent).toContain('Kossi & Fils SARL')
   })
