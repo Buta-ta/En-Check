@@ -46,11 +46,7 @@ jobs:
         run: bash scripts/check-admin-mfa-recovery.sh
 
       - name: Exécution des tests unitaires financiers (VD-15)
-        run: npx vitest run --reporter=default --reporter=json --outputFile.json=/tmp/vitest.json
-
-      - name: DIAG annotations des échecs
-        if: always()
-        run: node scripts/diag-vitest.mjs /tmp/vitest.json
+        run: npm test
 
       # ⚠️ Ajouté le 16/10 : le lint était promis par le nom du job (« Tests
       # financiers, Lint & Build ») mais aucun step ne l'exécutait. C'est exactement lui
