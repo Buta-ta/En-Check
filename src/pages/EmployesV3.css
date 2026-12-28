@@ -2119,7 +2119,14 @@
   letter-spacing: 0;
   text-transform: none;
   line-height: 1.35;
+  writing-mode: horizontal-tb;
+  word-break: normal;
   white-space: normal;
+  /* Sans largeur intrinsèque, le shrink-to-fit d'une ancre de grille réduit
+     la bulle à la largeur restante de la case : « mar. 22 — Pointé » se
+     casse alors à chaque lettre. Le contenu garde sa largeur naturelle, puis
+     se replie seulement à la limite de lecture/du viewport. */
+  width: max-content;
   max-width: min(320px, calc(100vw - 32px));
   overflow-wrap: anywhere;
   pointer-events: none;
