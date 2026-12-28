@@ -2,7 +2,7 @@
 
 /* Le succès reste annoncé aux technologies d’assistance sans participer à la mise en page. */
 .rge-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-.me-retraite-reglage[data-theme='dark']{border-color:#e7d7c3;background:#593b25;color:#f7e8d4;box-shadow:3px 3px 0 #100d0a}
+[data-theme='dark'] .me-retraite-reglage[data-theme='dark']{border-color:#e7d7c3;background:#593b25;color:#f7e8d4;box-shadow:3px 3px 0 #100d0a}[data-theme='light'] .me-retraite-reglage{border-color:var(--charte-encre);background:var(--charte-aplat);color:var(--charte-encre);box-shadow:3px 3px 0 var(--charte-encre)}
 .me-retraite-reglage[data-theme='dark']::after{border-color:#e7d7c3;background:#221a14;color:#f7e8d4}
 .rge-fond[data-theme='dark'] .rge-dialog{border-color:#e7d7c3;background:#211e1a;color:#f4e9da;box-shadow:8px 8px 0 #0c0b09;color-scheme:dark}
 .rge-fond[data-theme='dark'] .rge-dialog>header,.rge-fond[data-theme='dark'] .rge-dialog>footer{border-color:#746655}
