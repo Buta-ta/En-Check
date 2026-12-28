@@ -99,12 +99,11 @@ describe('la légende des deux signes', () => {
     expect(blocLegende(rendu({ rows: [] }))).toBe('')
   })
 
-  it('⚠️ ne prend pas la place du bouton : le bouton reste là, et d’abord', () => {
+  it('⚠️ conserve la légende et expose les règles via un bouton icône accessible', () => {
     const html = rendu({ rows: UNE_LIGNE })
-    const posBouton = html.indexOf('Règles de calcul')
-    const posLegende = html.indexOf('ot-legende')
-    expect(posBouton).toBeGreaterThan(-1)
-    expect(posLegende).toBeGreaterThan(posBouton)
+    expect(html).toContain('aria-label="Règles de calcul"')
+    expect(html).toContain('data-tooltip="Règles de calcul"')
+    expect(html).toContain('ot-legende')
   })
 
   it('⚠️ la légende reste en retrait : pas de contour, pas de gras', () => {

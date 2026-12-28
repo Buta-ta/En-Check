@@ -265,12 +265,7 @@ export default function OvertimeDashboard({
           n'appartient qu'à cette rangée : l'action secondaire et l'avis. */}
       {(canEdit || avis) && (
         <div className="ot-actions">
-          {canEdit && (
-            <button className="ch-btn-contour" onClick={regles}>
-              <Settings size={17} aria-hidden="true" />
-              Règles de calcul
-            </button>
-          )}
+
           {/*  ⚖️🕐 LA LÉGENDE DES DEUX SIGNES — SUR LA RANGÉE DU BOUTON
               (14/12/2026). Demande du fondateur : « mettre sous la même ligne
               que le bouton de règles de calcul, une légende pour définir les
@@ -367,6 +362,20 @@ export default function OvertimeDashboard({
             </button>
           </div>
         </div>
+        {canEdit && (
+          <div className="ot-calcul-rules-action">
+            <button
+              type="button"
+              className="ch-btn-contour ot-icon-action"
+              onClick={regles}
+              aria-label="Règles de calcul"
+              data-tooltip="Règles de calcul"
+            >
+              <Settings size={19} aria-hidden="true" />
+              <span className="ot-sr-only">Règles de calcul</span>
+            </button>
+          </div>
+        )}
         <div>
           <span className="ot-label">Vue</span>
           <div
@@ -391,13 +400,15 @@ export default function OvertimeDashboard({
         </div>
         <div className="ot-complementaires-action">
           <button
-            className="ch-btn-contour ot-complementaires-trigger"
+            className="ch-btn-contour ot-complementaires-trigger ot-icon-action"
             type="button"
             onClick={() => setComplementaryInfoOpen(true)}
             aria-haspopup="dialog"
+            aria-label="Règles des heures complémentaires"
+            data-tooltip="Règles des heures complémentaires"
           >
-            <Scale size={17} aria-hidden="true" />
-            <span>Règles des heures complémentaires</span>
+            <Scale size={19} aria-hidden="true" />
+            <span className="ot-sr-only">Règles des heures complémentaires</span>
           </button>
         </div>
       </section>

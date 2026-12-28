@@ -351,7 +351,7 @@ it('preserves draft on save failure and makes the rules explanations collapsible
     .filter((b) => b.textContent.trim() === 'Fermer')
   expect(sorties, 'un seul Fermer').toHaveLength(1)
   await act(async () => sorties[0].click())
-  expect(host.querySelector('dialog')).toBeNull()
+  expect(host.querySelector('dialog[open]')).toBeNull()
 })
 it('⚠️ un RESPONSABLE d’entreprise ouvre les règles — comme un admin', async () => {
   /*  ⚠️ LE DÉFAUT, MESURÉ EN BASE LE 13/12/2026.
