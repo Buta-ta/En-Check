@@ -438,7 +438,7 @@
 .acc-modal-form .acc-champ-cle { padding: 0; border: 0; background: none; }
 .acc-modal-form .acc-champ-cle .acc-aide { padding: 6px 9px; background: var(--acc-modal-aide); color: var(--acc-modal-texte); border-radius: 5px; opacity: 1; }
 .acc-modal:not(.acc-modal-compacte) .acc-modal-form { grid-template-areas: 'salarie survenue' 'gravite information' 'circonstances nature' 'temoins arret' 'delais delais' 'actions actions'; align-items: start; }
-.acc-salarie { grid-area: salarie; } .acc-survenue { grid-area: survenue; } .acc-gravite { grid-area: gravite; } .acc-information { grid-area: information; } .acc-circonstances { grid-area: circonstances; } .acc-nature { grid-area: nature; } .acc-temoins { grid-area: temoins; } .acc-arret { grid-area: arret; }
+.acc-salarie { grid-area: salarie; } .acc-survenue { grid-area: survenue; } .acc-gravite { grid-area: gravite; } .acc-information { grid-area: information; } .acc-circonstances { grid-area: circonstances; } .acc-nature { grid-area: nature; } .acc-temoins { grid-area: temoins; } .acc-champ-arret { grid-area: arret; }
 .acc-modal-form .acc-delais { grid-area: delais; background: var(--acc-modal-aide); color: var(--acc-modal-texte); border: 1.5px dashed #936847; border-radius: 7px; }
 .acc-modal-form .acc-delais svg { color: inherit; }
 .acc-modal-form .acc-form-actions { grid-area: actions; justify-content: space-between; border-top: 1px solid #a48875; padding-top: 14px; }
@@ -476,3 +476,17 @@
   .acc-modal-titre-demarche h2 { font-size: 1.3rem; }
   .acc-modal .acc-btn-primaire { min-width: 0; }
 }
+
+/* Le registre lui-même est un dialogue, ouvert depuis Employés ou son URL. */
+.acc-modal-registre { width: min(1000px, 100%); }
+.acc-modal-registre > .acc-modal-entete { border-bottom: 2px solid var(--acc-modal-texte); }
+.acc-modal-titre-registre { flex: 1; display: flex; align-items: center; gap: 13px; }
+.acc-modal-titre-registre p { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: .85rem; }
+.acc-modal-registre > .acc-page { padding: 22px 28px 30px; max-width: none; width: 100%; box-sizing: border-box; }
+.acc-modal-registre .acc-entete { justify-content: flex-end; }
+.acc-modal-registre .acc-carte { box-shadow: 3px 3px 0 var(--acc-encre); }
+.acc-vide { text-align: center; padding: 12px 12px 25px; }
+.acc-scene { display: block; width: min(320px, 85%); height: auto; margin: 0 auto 5px; }
+.acc-vide h3 { margin: 0 0 8px; font-size: 1.25rem; }
+.acc-vide p { margin: 4px 0; line-height: 1.45; opacity: .8; }
+@media (max-width: 600px) { .acc-modal-registre > .acc-page { padding: 16px; } .acc-modal-titre-registre h2 { font-size: 1.05rem; } }
