@@ -4,7 +4,7 @@ import { findMissingExitEntries } from '../services/missingExits'
 // Avec conflits absence/pointage intégrés + Notifications + ANIMATIONS
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import DashboardExperience from '../components/DashboardExperience'
@@ -70,10 +70,14 @@ import { formaterHeureLocale, jourLocal } from '../utils/timezoneUtils'
 import { compterRetardsDuJour, listerRetardsDuJour } from '../services/hoursCalculator'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import { construirePresentsAujourdhui } from '../lib/etatPresence'
+import useDirectPointages from '../hooks/useDirectPointages'
 import { sessionsDuJour, tauxHoraireDepuisSalaire } from '../services/estimationBrut'
 import CurrencyService from '../services/currencyService'
 
 export { compterRetardsDuJour }
+
+// Tables dont une modification change les chiffres du tableau de bord.
+const TABLES_TABLEAU_DE_BORD = ['attendances']
 
 export default function Dashboard() {
   const [admin, setAdmin] = useState(null)
@@ -194,8 +198,9 @@ export default function Dashboard() {
     loadData(parsedAdmin)
   }, [navigate])
 
-  const loadData = async (adminData) => {
-    setLoading(true)
+  const loadData = async (adminData, { silencieux = false } = {}) => {
+    // Un pointage relit le tableau de bord SANS repasser par l'écran de chargement.
+    if (!silencieux) setLoading(true)
     setLoadError(null)
     try {
       const isSuperAdmin = adminData.role === 'super_admin'
@@ -317,6 +322,11 @@ export default function Dashboard() {
       ])
     }
     setLoading(false)
+  }
+
+  // Relecture discrète : pointage, dépointage, ou filet de sécurité.
+  const rechargerSilencieusement = () => {
+    if (admin) loadData(admin, { silencieux: true })
   }
 
   const loadConflicts = async (targetId) => {
@@ -988,43 +998,6 @@ export default function Dashboard() {
     }
   }
 
-  // Le chip « N ayant pointé aujourd'hui » de la bannière se met à jour
-  // SANS recharger la page : à chaque pointage du jour (entrée ou sortie),
-  // on relit seulement les pointages du jour — même mécanique que la
-  // bannière des pauses (canal dashboard_pauses_live). Le décompte
-  // d'absents suit pour rester cohérent (effectif − présents − congés).
-  const refreshPresenceLive = useCallback(async (adminData) => {
-    const estSuper = adminData?.role === 'super_admin'
-    const entId = adminData?.selectedEnterprise?.id
-      || (estSuper ? null : adminData?.enterprise_id)
-      || null
-    if (!estSuper && !entId) return
-    try {
-      const todayLocal = jourLocal(new Date()) || new Date().toISOString().split('T')[0]
-      const startOfDay = new Date(`${todayLocal}T00:00:00`).toISOString()
-      const endOfDay = new Date(`${todayLocal}T23:59:59`).toISOString()
-      let requete = supabase
-        .from('attendances')
-        .select('id, employee_id, check_time, employees (id, first_name, last_name, matricule, photo_url), pointages_photos (id, photo_url)')
-        .gte('check_time', startOfDay)
-        .lte('check_time', endOfDay)
-        .order('check_time', { ascending: false })
-      if (entId) requete = requete.eq('enterprise_id', entId)
-      const res = await requete
-      if (res.error) throw res.error
-      const presents = construirePresentsAujourdhui(res.data || [])
-      const nb = presents.length
-      setStats((prev) => ({
-        ...prev,
-        presentsToday: nb,
-        presentsAujourdhui: presents,
-        absentsToday: Math.max((Number(prev.employes) || 0) - nb - (Number(prev.congesToday) || 0), 0),
-      }))
-    } catch (err) {
-      console.error('Erreur présence temps réel:', err)
-    }
-  }, [])
-
   useEffect(() => {
     if (!admin) return undefined
     const targetEnterpriseId = admin.selectedEnterprise?.id || admin.enterprise_id || null
@@ -1044,42 +1017,25 @@ export default function Dashboard() {
     }
   }, [admin])
 
-  // Pointages en direct : canal sur `attendances`. Seuls les événements
-  // touchant une ligne du jour déclenchent une relecture (debounce 1,2 s
-  // pour regrouper les rafales entrée/sortie).
+  // Pointages en direct : toute entrée, sortie ou correction de la journée
+  // relit TOUT le tableau de bord (présents, absents, pointés, masse salariale,
+  // bonjour). Le hook gère les coupures de connexion et la reconnexion.
+  useDirectPointages({
+    enterpriseId: admin?.selectedEnterprise?.id || admin?.enterprise_id || 'all',
+    tables: TABLES_TABLEAU_DE_BORD,
+    actif: Boolean(admin),
+    onChangement: rechargerSilencieusement,
+  })
+
+  // Filet de sécurité : relecture toutes les 30 s, onglet visible seulement.
   useEffect(() => {
     if (!admin) return undefined
-    const estSuper = admin.role === 'super_admin'
-    const entId = admin.selectedEnterprise?.id || (estSuper ? null : admin.enterprise_id) || null
-    if (!estSuper && !entId) return undefined
-    let minute = null
-    const demander = () => {
-      if (minute) return
-      minute = setTimeout(() => {
-        minute = null
-        refreshPresenceLive(admin)
-      }, 1200)
-    }
-    const estDuJour = (enregistrement) => {
-      if (!enregistrement?.check_time) return false
-      return jourLocal(new Date(enregistrement.check_time)) === (jourLocal(new Date()) || new Date().toISOString().split('T')[0])
-    }
-    const channel = supabase
-      .channel('dashboard_presence_live')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'attendances' },
-        (evenement) => {
-          if (estDuJour(evenement?.new) || estDuJour(evenement?.old)) demander()
-        }
-      )
-      .subscribe()
-
-    return () => {
-      if (minute) clearTimeout(minute)
-      supabase.removeChannel(channel)
-    }
-  }, [admin, refreshPresenceLive])
+    const minuterie = setInterval(() => {
+      if (document.visibilityState === 'visible') rechargerSilencieusement()
+    }, 30000)
+    return () => clearInterval(minuterie)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admin])
 
   const handleLogout = () => {
     localStorage.removeItem('admin')
