@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const etat = vi.hoisted(() => ({ erreur: true, lignes: [] }))
 vi.mock('../../lib/db', () => ({ db: () => ({ from: () => {
   const q = { select: () => q, eq: () => q, lte: () => q, or: () => q, order: () => q,
+    range: async (start, end) => ({ data: etat.erreur ? null : etat.lignes.slice(start, end + 1), error: etat.erreur ? { message: 'refusé' } : null, count: etat.lignes.length }),
     then: (ok, ko) => Promise.resolve({ data: etat.erreur ? null : etat.lignes, error: etat.erreur ? { message: 'refusé' } : null }).then(ok, ko) }
   return q
 } }) }))
@@ -26,4 +27,13 @@ describe('lecture des éléments de paie', () => {
     etat.erreur = false
     await expect(PayrollService[nom](...args, { strict: true })).resolves.toEqual([])
   })
+})
+
+it.each(['getPayrollBonuses', 'getPayrollDeductions'])('%s lit les pages complètes et refuse un périmètre étranger', async nom => {
+  etat.erreur = false
+  etat.lignes = Array.from({ length: 501 }, (_, i) => ({ id: `id${i}`, enterprise_id: 'e', employee_id: 's', period_start: '2026-10-01', period_end: '2026-10-31' }))
+  expect(await PayrollService[nom]('e', '2026-10-01', '2026-10-31', 's', { strict: true })).toHaveLength(501)
+  etat.lignes[500].employee_id = 'autre'
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await expect(PayrollService[nom]('e', '2026-10-01', '2026-10-31', 's', { strict: true })).rejects.toThrow(/Lecture.*impossible/)
 })

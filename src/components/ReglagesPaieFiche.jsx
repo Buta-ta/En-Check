@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Clock3, Wallet, Landmark, Info } from 'lucide-react'
 import './FichePrimesRetenues.css'
 
 const champs = ['transport_allowance', 'housing_allowance', 'fixed_bonus', 'fixed_deduction', 'contract_hours_per_month', 'contract_days_per_month', 'min_guaranteed_hours', 'overtime_eligible', 'payment_method', 'payment_frequency', 'preferred_payment_day', 'bank_name', 'bank_account', 'iban', 'bic_swift', 'mobile_money_provider', 'mobile_money_number']
+const champsCopiables = ['transport_allowance', 'housing_allowance', 'fixed_bonus', 'fixed_deduction', 'contract_hours_per_month', 'contract_days_per_month', 'min_guaranteed_hours', 'overtime_eligible']
 const numeriques = new Set(['transport_allowance', 'housing_allowance', 'fixed_bonus', 'fixed_deduction', 'contract_hours_per_month', 'contract_days_per_month', 'min_guaranteed_hours', 'preferred_payment_day'])
 const libelles = {
   transport_allowance: 'Prime transport historique', housing_allowance: 'Prime logement historique', fixed_bonus: 'Prime fixe historique', fixed_deduction: 'Retenue fixe historique',
@@ -12,13 +13,16 @@ const libelles = {
 }
 function valeurEditee(profil) { return Object.fromEntries(champs.map(k => [k, profil[k] ?? (k === 'overtime_eligible' ? false : '')])) }
 
-export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalaire, modeHistorique, dateHistorique, frequenceHistorique, jourHistorique, modifiable, onSaved }) {
+export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalaire, frequenceHistorique, jourHistorique, modifiable, onSaved }) {
   const [version, setVersion] = useState(0)
   const [lecture, setLecture] = useState({ cle: '', statut: 'chargement' })
   const [form, setForm] = useState({})
   const [enCours, setEnCours] = useState(false)
   const [message, setMessage] = useState('')
   const [modifies, setModifies] = useState([])
+  const [copie, setCopie] = useState({ ouvert: false, statut: '', profils: [], source: '' })
+  const requeteCopie = useRef(0)
+  useEffect(() => { setCopie({ ouvert: false, statut: '', profils: [], source: '' }); return () => { requeteCopie.current += 1 } }, [enterpriseId, employeeId])
   const cle = `${enterpriseId}:${employeeId}:${version}`
   useEffect(() => {
     let actif = true
@@ -33,6 +37,32 @@ export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalair
   }, [enterpriseId, employeeId, cle])
   const statut = lecture.cle === cle ? lecture.statut : 'chargement'
   const changer = (nom, valeur) => { setForm(f => ({ ...f, [nom]: valeur })); setModifies(m => m.includes(nom) ? m : [...m, nom]); setMessage('') }
+  const ouvrirCopie = async () => {
+    const requete = ++requeteCopie.current
+    setCopie({ ouvert: true, statut: 'chargement', profils: [], source: '' })
+    try {
+      const { data, error } = await supabase.from('employee_payroll_profiles')
+        .select(`employee_id, ${champsCopiables.join(', ')}, employees (first_name, last_name, matricule, is_active)`)
+        .eq('enterprise_id', enterpriseId).eq('is_active', true)
+      if (error || !Array.isArray(data)) throw error || new Error('Lecture impossible')
+      if (requete !== requeteCopie.current) return
+      setCopie({ ouvert: true, statut: 'ok', profils: data.filter(p => p.employee_id !== employeeId && p.employees?.is_active === true), source: '' })
+    } catch {
+      if (requete !== requeteCopie.current) return
+      setCopie({ ouvert: true, statut: 'erreur', profils: [], source: '' })
+    }
+  }
+  const appliquerCopie = () => {
+    const source = copie.profils.find(p => p.employee_id === copie.source)
+    if (!source) return
+    // La rémunération, les coordonnées et les règles individuelles ne sont
+    // jamais copiées. Une éligibilité inconnue ne devient pas un oui/non.
+    const champsLus = champsCopiables.filter(k => Object.hasOwn(source, k) && (k !== 'overtime_eligible' || typeof source[k] === 'boolean'))
+    setForm(avant => ({ ...avant, ...Object.fromEntries(champsLus.map(k => [k, source[k] ?? ''])) }))
+    setModifies(avant => [...new Set([...avant, ...champsLus])])
+    setCopie({ ouvert: false, statut: '', profils: [], source: '' })
+    setMessage('Réglages copiés dans le formulaire : vérifiez-les puis enregistrez. La rémunération, les paiements et les règles individuelles restent inchangés.')
+  }
   const sauvegarder = async () => {
     if (!['ok', 'absent'].includes(statut) || enCours || !modifiable) return
     const changements = {}
@@ -81,6 +111,16 @@ export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalair
     {statut === 'inactif' && <p className="fiche-profil-note" role="status">Un profil de paie inactif existe déjà pour cette personne. Vérifiez-le dans Paie avant de créer ou réactiver des réglages ; aucune donnée n’a été modifiée.</p>}
     {['ok', 'absent'].includes(statut) && <>
       {statut === 'absent' && <p className="fiche-profil-note"><Info size={17} /> Les réglages seront enregistrés pour cette personne avec la rémunération déjà sauvegardée dans sa fiche.</p>}
+      {modifiable && <section className="fiche-profil-carte">
+        <button type="button" className="ch-btn-contour" disabled={enCours} onClick={ouvrirCopie}>Copier des réglages d’un autre salarié</button>
+        {copie.ouvert && <div>
+          <p>Copie les montants historiques et les réglages de temps uniquement. Les champs copiés remplacent le brouillon ; vérifiez-les avant d’enregistrer.</p>
+          {copie.statut === 'chargement' && <p role="status">Lecture des profils…</p>}
+          {copie.statut === 'erreur' && <p role="alert">Impossible de lire les profils. Fermez puis réessayez.</p>}
+          {copie.statut === 'ok' && <><label>Salarié source<select value={copie.source} onChange={e => setCopie(v => ({ ...v, source: e.target.value }))}><option value="">Choisir un salarié</option>{copie.profils.map(p => <option key={p.employee_id} value={p.employee_id}>{p.employees.first_name} {p.employees.last_name} {p.employees.matricule ? `· ${p.employees.matricule}` : ''}</option>)}</select></label>{copie.profils.length === 0 && <p>Aucun autre profil actif accessible.</p>}<button type="button" disabled={!copie.source} onClick={appliquerCopie}>Copier dans le formulaire</button></>}
+          <button type="button" onClick={() => { requeteCopie.current += 1; setCopie({ ouvert: false, statut: '', profils: [], source: '' }) }}>Annuler</button>
+        </div>}
+      </section>}
       <section className="fiche-profil-carte">
         <h3><Clock3 size={19} /> Temps et heures supplémentaires</h3>
         <p>Ces réglages complètent la rémunération indiquée ci-dessus.</p>
@@ -93,8 +133,6 @@ export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalair
       </section>
       <section className="fiche-profil-carte">
         <h3><Wallet size={19} /> Paiement</h3><p>Choisissez comment régler cette personne.</p>
-        {modeHistorique && ({ virement: 'virement_bancaire' }[modeHistorique] || modeHistorique) !== (lecture.profil?.payment_method || '') && <p role="status" className="fiche-profil-note">Ancienne mention de la fiche : {({ virement: 'Virement bancaire', especes: 'Espèces', cheque: 'Chèque', mobile_money: 'Mobile Money' })[modeHistorique] || modeHistorique}. Elle est conservée mais distincte du mode utilisé par Paie ; vérifiez le mode ci-dessous. Aucune copie automatique n’a été faite.</p>}
-        {dateHistorique && <p className="fiche-profil-note">Ancienne date de paiement enregistrée dans la fiche : {dateHistorique.split('-').reverse().join('/')}. Elle est conservée et n’a pas été convertie en jour récurrent.</p>}
         {frequenceHistorique && frequenceHistorique !== (lecture.profil?.payment_frequency || '') && <p role="status" className="fiche-profil-note">Ancienne fréquence de la fiche : {({ monthly: 'mensuelle', biweekly: 'bimensuelle', weekly: 'hebdomadaire' })[frequenceHistorique] || frequenceHistorique}. Vérifiez la fréquence utilisée par Paie ; aucune copie automatique n’a été faite.</p>}
         {jourHistorique && Number(jourHistorique) !== Number(lecture.profil?.preferred_payment_day) && <p role="status" className="fiche-profil-note">Ancien jour de paiement de la fiche : {jourHistorique}. Vérifiez le jour utilisé par Paie ; il n’a pas été modifié automatiquement.</p>}
         <div className="fiche-profil-grille">
