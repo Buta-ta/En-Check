@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Mail } from 'lucide-react'
+import { Mail, X } from 'lucide-react'
 import { mesurerEspaceMessager } from '../utils/espaceMessager'
 import { cleFicheMessager, ficheMessagerConsultee, masquerFicheMessager } from '../utils/ficheMessagerConsultee'
 import './MessagerNotification.css'
@@ -53,7 +53,8 @@ export default function MessagerNotification({ cleSignal, surface, message, doma
         <button type="button" className="messager-notification-dessin" aria-label="Saluer le messager" onClick={() => setSalutation(n => n + 1)}>
           <Suspense fallback={null}><Personnage cleSignal={cleSignal} salutation={salutation} /></Suspense>
         </button>
-        {placement.texte && message && !ficheMasquee && <button
+        {placement.texte && message && !ficheMasquee && <>
+          <button
           type="button"
           className="messager-notification-texte"
           aria-label={`Consulter : ${message}`}
@@ -68,7 +69,18 @@ export default function MessagerNotification({ cleSignal, surface, message, doma
         >
           <span className="messager-notification-surtitre"><Mail size={9} aria-hidden="true" />À consulter</span>
           <span className="messager-notification-corps">{message}</span>
-        </button>}
+          </button>
+          <button
+            type="button"
+            className="messager-notification-fermer"
+            aria-label="Fermer ce message à consulter"
+            title="Ne plus afficher ce message"
+            onClick={() => {
+              masquerFicheMessager(cleFiche)
+              setFicheMasquee(true)
+            }}
+          ><X size={12} aria-hidden="true" /></button>
+        </>}
       </div>, placement.host)}
   </>
 }
