@@ -151,6 +151,9 @@ const PROPS = {
   darkMode: true,
   getHolidaySet: (id) => (id === 'ent-2' ? fériés : new Set()),
   joursPrisParEmploye: { e1: 4 },
+  // Le solde vient du service de congés chargé par la page : le composant
+  // n'invente plus un plafond quand cette donnée est absente.
+  soldesParEmploye: { e1: 26 },
   plafondConges: 30,
 }
 
@@ -592,9 +595,8 @@ describe('📐 le pli par employé', () => {
     // e1 a 4 jours pris sur un plafond de 30 : la jauge se remplit du TIERS pris
     // (13 %), et le nombre écrit à côté reste le solde — 26/30. Remplie du restant,
     // elle se dirait vierge quand il est épuisé.
-    expect(ligneDe(grille, 'e1')).toContain('style="--abs-pli-plein:0%"')
-    expect(ligneDe(grille, 'e1')).toContain('title="Solde de congés non calculé"')
-    expect(ligneDe(grille, 'e1')).toContain('<span class="abs-pli-nombre">—</span>')
+    expect(ligneDe(grille, 'e1')).toContain('style="--abs-pli-plein:13%"')
+    expect(ligneDe(grille, 'e1')).toContain('26/30')
     // la plaquette vit DANS la piste (elle ne suit plus une colonne à part) :
     // l'ordre du DOM le prouve, l'absence de `abs-cal-entete-solde` aussi
     const ligne = ligneDe(grille, 'e1')
