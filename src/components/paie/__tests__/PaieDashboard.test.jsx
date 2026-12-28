@@ -4,12 +4,21 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ data: [], error: null, missing: [], durees: null }))
-vi.mock('../../../lib/supabase', () => ({ supabase: { from: () => ({ select: selection => ({ eq: () => ({ eq: () => ({ order: () => Promise.resolve({ data: mocks.missing.some(c => selection === `id, ${c}`) ? null : mocks.data, error: mocks.error || (mocks.missing.some(c => selection === `id, ${c}`) ? { message: 'colonne indisponible' } : null) }) }) }) }) }) } }))
+vi.mock('../../../lib/supabase', () => ({ supabase: { from: table => ({ select: () => {
+  const resultat = () => ({
+    data: table === 'employee_payroll_profiles'
+      ? (mocks.missing.includes('profil') ? null : mocks.data.map(e => ({ employee_id: e.id, payment_method: 'virement_bancaire', iban: e.iban })))
+      : mocks.data,
+    error: mocks.error || (table === 'employee_payroll_profiles' && mocks.missing.includes('profil') ? { message: 'profil inaccessible' } : null),
+  })
+  const q = { eq: () => q, order: () => Promise.resolve(resultat()), then: (resolve, reject) => Promise.resolve(resultat()).then(resolve, reject) }
+  return q
+} }) } }))
 vi.mock('../../FicheEmployeModal', () => ({ default: ({ employee, onClose }) => <div>Fiche de {employee.first_name}<button onClick={onClose}>Fermer</button></div> }))
 vi.mock('../../../services/chargerDureeTravailPeriode', () => ({ chargerDureeTravailPeriode: vi.fn(async () => mocks.durees) }))
 import PaieDashboard from '../PaieDashboard'
 
-const full = { id: 1, first_name: 'Emma', last_name: 'Bayle', date_of_birth: '1990-01-01', nationality: 'BJ', hire_date: '2020-01-01', contract_type: 'CDI', cnps_number: '123', salaire_base: 100000, iban: 'BJ123' }
+const full = { id: 1, first_name: 'Emma', last_name: 'Bayle', date_of_birth: '1990-01-01', nationality: 'BJ', hire_date: '2020-01-01', contract_type: 'CDI', cnps_number: '123', salaire_base: 100000, salary_type: 'monthly', iban: 'BJ123' }
 let el, root
 beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; el = document.createElement('div'); document.body.append(el); root = createRoot(el); mocks.data = []; mocks.error = null; mocks.missing = []; mocks.durees = null })
 afterEach(async () => { await act(async () => root.unmount()); el.remove() })
@@ -22,7 +31,7 @@ describe('Préparation de la paie', () => {
     await render({ onNavigate: vi.fn() })
     expect(el.querySelector('.pd-grille')).not.toBeNull()
     expect(el.textContent).toContain('VPS')
-    expect(el.textContent).toContain('60%')
+    expect(el.textContent).toContain('70%')
     expect(el.textContent).toContain('N° CNPS manquant')
     expect(button('Accéder au calcul').disabled).toBe(true)
     await act(async () => button('Vérifier la fiche').click())
@@ -44,9 +53,9 @@ describe('Préparation de la paie', () => {
   })
   it('signale les données de paiement inaccessibles sans prétendre qu’elles sont absentes', async () => {
     mocks.data = [full]
-    mocks.missing = ['iban']
+    mocks.missing = ['profil']
     await render({ onNavigate: vi.fn() })
-    expect(el.textContent).toContain('Certaines informations de paiement ne sont pas accessibles')
+    expect(el.textContent).toContain('Certaines informations de rémunération ou de paiement ne sont pas accessibles')
     expect(el.textContent).not.toContain('Aucun moyen de paiement')
     expect(button('Accéder au calcul').disabled).toBe(true)
   })

@@ -8,6 +8,16 @@ describe('rémunération du bulletin original', () => {
     const bulletin = { employee_id: 's1', details: { profile: { salary_type, [champ]: montant } } }
     expect(profilAvecRemunerationHistorique(employee, profile, bulletin)).toMatchObject({ salary_type, [champ]: montant, payment_method: 'cash' })
   })
+  it('utilise le choix historique et non celui du profil actuel', () => {
+    const bulletin = { employee_id: 's1', details: { profile: { salary_type: 'monthly', base_salary: 200000, overtime_eligible: true } } }
+    expect(profilAvecRemunerationHistorique(employee, { ...profile, overtime_eligible: false }, bulletin).overtime_eligible).toBe(true)
+    delete bulletin.details.profile.overtime_eligible
+    expect(profilAvecRemunerationHistorique(employee, { ...profile, overtime_eligible: false }, bulletin).overtime_eligible).toBeNull()
+  })
+  it('conserve les montants fixes enregistrés dans le bulletin', () => {
+    const bulletin = { employee_id: 's1', details: { profile: { salary_type: 'monthly', base_salary: 200000, transport_allowance: 0, fixed_deduction: 2500 } } }
+    expect(profilAvecRemunerationHistorique(employee, { ...profile, transport_allowance: 5000, fixed_deduction: 0 }, bulletin)).toMatchObject({ transport_allowance: 0, fixed_deduction: 2500 })
+  })
   it('refuse une photographie absente, ambiguë ou liée à une autre personne', () => {
     for (const bulletin of [null, { employee_id: 's2', details: { profile: { salary_type: 'monthly', base_salary: 200000 } } }, { employee_id: 's1', details: {} }, { employee_id: 's1', details: { profile: { salary_type: 'hourly', hourly_rate: 0 } } }, { employee_id: 's1', details: { profile: { salary_type: 'monthly', base_salary: '200000' } } }]) {
       expect(() => profilAvecRemunerationHistorique(employee, profile, bulletin)).toThrow()

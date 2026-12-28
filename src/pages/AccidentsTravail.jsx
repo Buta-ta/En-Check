@@ -77,7 +77,7 @@ function duree(heures) {
   return `${signe}${String(Math.floor(minutes / 60)).padStart(2, '0')}h${String(minutes % 60).padStart(2, '0')}`
 }
 
-export default function AccidentsTravail({ enModale = false, entrepriseInitiale = null, salarieInitial = null, onClose = null }) {
+export default function AccidentsTravail({ enModale = false, entrepriseInitiale = null, salarieInitial = null, ouvrirFormulaire = false, onClose = null }) {
   const navigate = useNavigate()
   const { darkMode, toggleTheme } = useTheme()
 
@@ -93,13 +93,13 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
   const [erreurRegistre, setErreurRegistre] = useState(false)
   const [donneesEntrepriseId, setDonneesEntrepriseId] = useState(null)
   const sequenceLecture = useRef(0)
-  const [formulaireOuvert, setFormulaireOuvert] = useState(false)
+  const [formulaireOuvert, setFormulaireOuvert] = useState(ouvrirFormulaire)
   const [enregistrement, setEnregistrement] = useState(false)
   const [demarche, setDemarche] = useState(null)
   const [dateDemarche, setDateDemarche] = useState('')
 
   const [form, setForm] = useState({
-    employee_id: '',
+    employee_id: salarieInitial || '',
     survenu_le: '',
     informe_le: '',
     nature: '',
@@ -234,7 +234,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
   // ── 5. Enregistrer ──
   const enregistrer = async (e) => {
     e.preventDefault()
-    if (!form.employee_id) { toast.error('Choisissez le salarié concerné.'); return }
+    if (!form.employee_id || !salaries.some(s => s.id === form.employee_id)) { toast.error('Choisissez un salarié accessible de cette entreprise.'); return }
     if (!form.survenu_le) { toast.error('La date de l\'accident est obligatoire.'); return }
     if (form.informe_le && new Date(form.informe_le) < new Date(form.survenu_le)) {
       //  ⚠️ La base refuse déjà (`work_accidents_informe_apres_check`). On le

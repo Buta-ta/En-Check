@@ -247,6 +247,14 @@ it('affiche le registre dans une modale avec une scène pour son état vide', as
   expect(navigation).toHaveBeenCalledWith('/employes')
 })
 
+it('ouvre directement la saisie préremplie depuis la fiche salarié', async () => {
+  await act(async () => root.render(<AccidentsTravail enModale entrepriseInitiale="ent-1" salarieInitial="s1" ouvrirFormulaire onClose={() => {}} />))
+  await vi.waitFor(() => expect(document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')).toBeTruthy())
+  const saisie = document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')
+  expect(saisie.querySelector('select').value).toBe('s1')
+  expect(saisie.textContent).toContain('ne transmet aucune déclaration')
+})
+
 it('ouvre un vrai dialogue centré pour saisir un accident sans inventer de date', async () => {
   await monter()
   const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))

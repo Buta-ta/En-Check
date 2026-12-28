@@ -15,6 +15,11 @@ export function profilAvecRemunerationHistorique(employee, profile, bulletin) {
   return {
     ...profile,
     employee_id: employee.id,
+    // Ne pas appliquer le choix actuel à une rectification d'un ancien bulletin.
+    // Les anciens bulletins sans ce champ conservent le comportement historique.
+    overtime_eligible: historique.overtime_eligible ?? null,
+    ...Object.fromEntries(['transport_allowance', 'housing_allowance', 'fixed_bonus', 'fixed_deduction']
+      .filter(champ => Object.hasOwn(historique, champ)).map(champ => [champ, historique[champ]])),
     salary_type: mode,
     base_salary: historique.base_salary ?? null,
     hourly_rate: historique.hourly_rate ?? null,

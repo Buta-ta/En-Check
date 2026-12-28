@@ -1,0 +1,112 @@
+import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { Clock3, Wallet, Landmark, Info } from 'lucide-react'
+import './FichePrimesRetenues.css'
+
+const champs = ['transport_allowance', 'housing_allowance', 'fixed_bonus', 'fixed_deduction', 'contract_hours_per_month', 'contract_days_per_month', 'min_guaranteed_hours', 'overtime_eligible', 'payment_method', 'payment_frequency', 'preferred_payment_day', 'bank_name', 'bank_account', 'iban', 'bic_swift', 'mobile_money_provider', 'mobile_money_number']
+const numeriques = new Set(['transport_allowance', 'housing_allowance', 'fixed_bonus', 'fixed_deduction', 'contract_hours_per_month', 'contract_days_per_month', 'min_guaranteed_hours', 'preferred_payment_day'])
+const libelles = {
+  transport_allowance: 'Prime transport historique', housing_allowance: 'Prime logement historique', fixed_bonus: 'Prime fixe historique', fixed_deduction: 'Retenue fixe historique',
+  contract_hours_per_month: 'Heures contractuelles par mois', contract_days_per_month: 'Jours contractuels par mois', min_guaranteed_hours: 'Minimum garanti en heures',
+  payment_frequency: 'Fréquence', preferred_payment_day: 'Jour de paiement', bank_name: 'Banque', bank_account: 'Numéro de compte', iban: 'IBAN', bic_swift: 'BIC / SWIFT', mobile_money_provider: 'Opérateur Mobile Money', mobile_money_number: 'Numéro Mobile Money',
+}
+function valeurEditee(profil) { return Object.fromEntries(champs.map(k => [k, profil[k] ?? (k === 'overtime_eligible' ? false : '')])) }
+
+export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalaire, modifiable, onSaved }) {
+  const [version, setVersion] = useState(0)
+  const [lecture, setLecture] = useState({ cle: '', statut: 'chargement' })
+  const [form, setForm] = useState({})
+  const [enCours, setEnCours] = useState(false)
+  const [message, setMessage] = useState('')
+  const [modifies, setModifies] = useState([])
+  const cle = `${enterpriseId}:${employeeId}:${version}`
+  useEffect(() => {
+    let actif = true
+    supabase.from('employee_payroll_profiles').select(`id, is_active, ${champs.join(', ')}`).eq('enterprise_id', enterpriseId).eq('employee_id', employeeId).maybeSingle()
+      .then(({ data, error }) => {
+        if (!actif) return
+        if (error) { setLecture({ cle, statut: 'erreur' }); return }
+        setLecture({ cle, statut: data ? (data.is_active === true ? 'ok' : 'inactif') : 'absent', profil: data })
+        setForm(valeurEditee(data || {})); setModifies([])
+      }, () => { if (actif) setLecture({ cle, statut: 'erreur' }) })
+    return () => { actif = false }
+  }, [enterpriseId, employeeId, cle])
+  const statut = lecture.cle === cle ? lecture.statut : 'chargement'
+  const changer = (nom, valeur) => { setForm(f => ({ ...f, [nom]: valeur })); setModifies(m => m.includes(nom) ? m : [...m, nom]); setMessage('') }
+  const sauvegarder = async () => {
+    if (!['ok', 'absent'].includes(statut) || enCours || !modifiable) return
+    const changements = {}
+    for (const nom of modifies) {
+      const brut = form[nom]
+      const valeur = nom === 'overtime_eligible' ? Boolean(brut) : brut === '' ? null : numeriques.has(nom) ? Number(brut) : brut
+      if (numeriques.has(nom) && valeur !== null && (!Number.isFinite(valeur) || valeur < 0 || (nom === 'preferred_payment_day' && (!Number.isInteger(valeur) || valeur < 1 || valeur > 31)))) { setMessage('Vérifiez les montants, durées et le jour de paiement.'); return }
+      const avant = lecture.profil?.[nom] ?? null
+      if (numeriques.has(nom) && avant !== null && Number(avant) === valeur) continue
+      if (valeur !== avant) changements[nom] = valeur
+    }
+    if (!Object.keys(changements).length && statut === 'ok') { setMessage('Aucune modification à enregistrer.'); return }
+    setEnCours(true); setMessage('')
+    try {
+      if (statut === 'absent') {
+        // Lire la fiche enregistrée, jamais le brouillon ou un taux converti.
+        const personne = await supabase.from('employees').select('id, salary_type, salaire_base, hourly_rate, daily_rate').eq('id', employeeId).eq('enterprise_id', enterpriseId).maybeSingle()
+        if (personne.error || !personne.data) throw new Error('lecture')
+        const employe = personne.data
+        const source = { monthly: 'salaire_base', hourly: 'hourly_rate', daily: 'daily_rate' }[employe.salary_type]
+        if (!source || employe[source] == null || !Number.isFinite(Number(employe[source])) || Number(employe[source]) <= 0) { setMessage('Enregistrez d’abord le mode et le montant de rémunération dans la fiche.'); return }
+        const payload = { enterprise_id: enterpriseId, employee_id: employeeId, is_active: true, salary_type: employe.salary_type, base_salary: employe.salaire_base, hourly_rate: employe.hourly_rate, daily_rate: employe.daily_rate, overtime_eligible: null, payment_frequency: null, preferred_payment_day: null, ...changements }
+        const { data, error } = await supabase.from('employee_payroll_profiles').insert(payload).select('id').maybeSingle()
+        if (error || !data) throw error || new Error('création non confirmée')
+      } else {
+        let requete = supabase.from('employee_payroll_profiles').update(changements).eq('id', lecture.profil.id).eq('enterprise_id', enterpriseId).eq('employee_id', employeeId).eq('is_active', true)
+        // Ne jamais écraser une modification concurrente des champs édités.
+        for (const nom of Object.keys(changements)) {
+          const avant = lecture.profil[nom]
+          requete = avant == null ? requete.is(nom, null) : requete.eq(nom, avant)
+        }
+        const { data, error } = await requete.select('id').maybeSingle()
+        if (error) throw error
+        if (!data) { setMessage('Le profil a changé ou n’est plus accessible. Relisez avant de modifier.'); return }
+      }
+      setMessage('Réglages enregistrés. Aucun paiement n’a été effectué.')
+      setVersion(n => n + 1)
+      try { await onSaved?.() } catch { setMessage('Réglages enregistrés, mais l’actualisation a échoué. Relisez la paie.') }
+    } catch { setMessage('Enregistrement impossible. Vérifiez vos droits puis réessayez.') }
+    finally { setEnCours(false) }
+  }
+  const champ = nom => <label key={nom}>{libelles[nom]}<input type={numeriques.has(nom) ? 'number' : 'text'} min={numeriques.has(nom) ? '0' : undefined} max={nom === 'preferred_payment_day' ? '31' : undefined} step={nom === 'preferred_payment_day' ? '1' : 'any'} value={form[nom] ?? ''} disabled={!modifiable || enCours} onChange={e => changer(nom, e.target.value)} /></label>
+  return <section className="fiche-profil-paie" aria-label="Réglages de paie">
+    {statut === 'chargement' && <p role="status">Lecture des réglages…</p>}
+    {statut === 'erreur' && <p role="alert">Lecture impossible. <button type="button" onClick={() => setVersion(n => n + 1)}>Réessayer</button></p>}
+    {statut === 'inactif' && <p className="fiche-profil-note" role="status">Un profil de paie inactif existe déjà pour cette personne. Vérifiez-le dans Paie avant de créer ou réactiver des réglages ; aucune donnée n’a été modifiée.</p>}
+    {['ok', 'absent'].includes(statut) && <>
+      {statut === 'absent' && <p className="fiche-profil-note"><Info size={17} /> Les réglages seront enregistrés pour cette personne avec la rémunération déjà sauvegardée dans sa fiche.</p>}
+      <section className="fiche-profil-carte">
+        <h3><Clock3 size={19} /> Temps et heures supplémentaires</h3>
+        <p>Ces réglages complètent la rémunération indiquée ci-dessus.</p>
+        <div className="fiche-profil-grille">
+          {modeSalaire === 'hourly' && ['contract_hours_per_month', 'min_guaranteed_hours'].map(champ)}
+          {modeSalaire === 'daily' && champ('contract_days_per_month')}
+        </div>
+        <label className="fiche-profil-interrupteur"><span><strong>Éligibilité aux heures supplémentaires</strong><small>Si des heures supplémentaires sont constatées alors que ce réglage est désactivé, la paie demande une vérification.</small></span><input type="checkbox" role="switch" checked={Boolean(form.overtime_eligible)} disabled={!modifiable || enCours} onChange={e => changer('overtime_eligible', e.target.checked)} /><span className="fiche-profil-curseur" aria-hidden="true" /></label>
+        {lecture.profil?.overtime_eligible == null && !modifies.includes('overtime_eligible') && <small>Choix non renseigné : vérifiez avant la paie. {modifiable && <button type="button" onClick={() => changer('overtime_eligible', false)}>Indiquer non éligible</button>}</small>}
+      </section>
+      <section className="fiche-profil-carte">
+        <h3><Wallet size={19} /> Paiement</h3><p>Choisissez comment régler cette personne.</p>
+        <div className="fiche-profil-grille">
+          <label>Mode de paiement<select value={form.payment_method || ''} disabled={!modifiable || enCours} onChange={e => changer('payment_method', e.target.value)}><option value="">À renseigner</option><option value="virement_bancaire">Virement bancaire</option><option value="mobile_money">Mobile Money</option><option value="especes">Espèces</option><option value="cheque">Chèque</option></select></label>
+          <label>Fréquence<select value={form.payment_frequency || ''} disabled={!modifiable || enCours} onChange={e => changer('payment_frequency', e.target.value)}><option value="">À renseigner</option><option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle</option><option value="weekly">Hebdomadaire</option></select></label>
+          {champ('preferred_payment_day')}
+          {form.payment_method === 'virement_bancaire' && ['bank_name', 'bank_account', 'iban', 'bic_swift'].map(champ)}
+          {form.payment_method === 'mobile_money' && ['mobile_money_provider', 'mobile_money_number'].map(champ)}
+        </div><small>Aucun paiement n’est effectué depuis cette fiche.</small>
+      </section>
+      <details className="fiche-profil-carte fiche-profil-historique"><summary><Landmark size={18} /> Montants historiques du profil</summary>
+        <p>Ces montants s’ajoutent aux primes et retenues enregistrées séparément. Vérifiez les doublons avant modification.</p>
+        <div className="fiche-profil-grille">{['transport_allowance', 'housing_allowance', 'fixed_bonus', 'fixed_deduction'].map(champ)}</div>
+      </details>
+      <div className="fiche-profil-actions"><button type="button" className="ch-btn-contour" disabled={!modifiable || enCours} onClick={sauvegarder}>{enCours ? 'Enregistrement…' : 'Enregistrer les réglages de paie'}</button><small>Les bulletins déjà enregistrés restent inchangés.</small></div>
+    </>}
+    {message && <p className="fiche-profil-note" role="status">{message}</p>}
+  </section>
+}

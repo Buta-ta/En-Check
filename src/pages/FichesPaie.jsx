@@ -1,3 +1,5 @@
+import { construireBulletinPaie } from '../lib/construireBulletinPaie'
+import { photographierElementsPaie } from '../lib/elementsPaieHistorique'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import { profilAvecRemunerationFiche } from '../lib/remunerationFiche'
 import { recalculerRectificationHistorique, joursOuvrablesPeriode, separerCalculsPaie } from '../services/recalculRectificationHistorique'
@@ -601,7 +603,14 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       // Always calculate from persisted settings, not a hidden editor's stale snapshot.
       const persistedSettings = await PayrollService.getPayrollSettings(enterpriseId)
       const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
-      const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
+      // Relire les profils au moment du calcul : la fiche peut les avoir
+      // modifiés depuis l'ouverture de la page de paie.
+      const lectureProfils = await supabase.from('employee_payroll_profiles').select('*').eq('enterprise_id', enterpriseId).eq('is_active', true)
+      if (lectureProfils.error) throw new Error('Lecture des réglages de paie impossible. Relisez avant de calculer.')
+      const profilsCalcul = lectureProfils.data || []
+      const importedMap = persistedSettings.use_imported_variables
+        ? await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd, { strict: true })
+        : new Map()
       //  ⚖️ ROUNDS 192-193 — le taux et son historique, lus UNE fois pour le lot.
       const { taux: tauxHC, historique: historiqueHC } = await contexteHC({
         //  ⚠️ clé FRANÇAISE du service sur variable ANGLAISE de la page — le 192
@@ -611,7 +620,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
       const contextes = new Map()
       const resultats = await Promise.allSettled(
         sourceData.employees.map(async (emp) => {
-          const profilObserve = profiles.find(p => p.employee_id === emp.id)
+          const profilObserve = profilsCalcul.find(p => p.employee_id === emp.id)
           if (!profilObserve) throw new Error(`${emp.first_name} ${emp.last_name} : profil de paie à compléter.`)
           let profile
           try { profile = profilAvecRemunerationFiche(emp, profilObserve) }
@@ -626,12 +635,19 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
               countryCode: sourceData.countryCode, seuils: sourceData.seuilsPointage,
             }),
           )
+          const lireRevisionElements = async () => {
+            const { data, error } = await supabase.rpc('encheck_paie_elements_revision', { p_entreprise: enterpriseId, p_employee: emp.id })
+            if (error || !Number.isSafeInteger(Number(data)) || Number(data) < 0 || data == null) throw new Error('Lecture de la révision des éléments de paie impossible.')
+            return Number(data)
+          }
+          const revisionElements = await lireRevisionElements()
           const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([
-            PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
-            PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
-            PayrollService.getPayrollBonuses(enterpriseId, periodStart, periodEnd, emp.id),
-            PayrollService.getPayrollDeductions(enterpriseId, periodStart, periodEnd, emp.id),
+            PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd, { strict: true }),
+            PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd, { strict: true }),
+            PayrollService.getPayrollBonuses(enterpriseId, periodStart, periodEnd, emp.id, { strict: true }),
+            PayrollService.getPayrollDeductions(enterpriseId, periodStart, periodEnd, emp.id, { strict: true }),
           ])
+          if (await lireRevisionElements() !== revisionElements) throw new Error('Primes ou retenues modifiées pendant le calcul : recalculez.')
           const argsCalcul = {
             employee: emp, profile, settings: persistedSettings, enCheckData,
             importedData: importedMap.get(emp.id) || {},
@@ -641,6 +657,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             recurringDeductions, periodDeductions: pDeductions,
           }
           const slip = await PayrollService.buildPayrollSlip(argsCalcul)
+          slip.elementsPaieSnapshot = photographierElementsPaie(argsCalcul)
+          slip.elementsPaieRevision = revisionElements
           contextes.set(emp.id, { argsCalcul, profilObserve })
           return enrichirBulletinCnss({ slip, sourceData, profilObserve, employeeId: emp.id })
         })
@@ -724,57 +742,8 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
   //   « FCFA » mais ne sont pas la même monnaie : deviner, c'est produire
   //   un bulletin faux sans qu'aucun écran ne s'en aperçoive. Si la devise
   //   n'est pas déterminable, on refuse d'enregistrer et on le dit.
-  const buildPayslipData = (row, { payrollSettings = settings, cumuls = annualCumuls, overtime = overtimeSettings, sentAt } = {}) => ({
-    enterprise_id: enterpriseId, employee_id: row.employee.id,
-    period_start: periodStart, period_end: periodEnd,
-    gross_salary: row.grossSalary || 0, net_salary: row.netSalary || 0,
-    total_earnings: row.totalEarnings || 0, total_deductions: row.totalDeductions || 0,
-    currency: CurrencyService.resolveCurrency({ enterprise: enterpriseData, settings: payrollSettings }),
-    worked_days: row.sources?.encheck?.workedDays || 0,
-    worked_hours: (row.sources?.encheck?.totalWorkedMinutes || 0) / 60,
-    overtime_hours: (row.sources?.encheck?.totalOvertimeAllMinutes || 0) / 60,
-    overtime_amount: row.earnings?.filter(e => e.code?.startsWith('overtime')).reduce((s, e) => s + e.amount, 0) || 0,
-    absence_days: row.sources?.encheck?.absencesDays || 0,
-    taxable_income: row.taxation?.taxableIncome || 0,
-    income_tax: row.taxation?.tax?.totalTax || 0,
-    employee_contributions: row.taxation?.contributions?.totalEmployee || 0,
-    employer_contributions: row.taxation?.contributions?.totalEmployer || 0,
-    bonuses_total: row.earnings?.filter(e => ['recurring_allowance', 'period_bonus'].includes(e.source)).reduce((s, e) => s + e.amount, 0) || 0,
-    deductions_total: row.totalDeductions || 0,
-    details: {
-      profile: row.profile, earnings: row.earnings, deductions: row.deductions,
-      taxation: row.taxation || null, sources: row.sources,
-      amo_version_id: row.amo_version_id ?? null, amo_historique_inconnu: row.amo_historique_inconnu === true, amo_raison: row.amo_raison || null,
-      settings_snapshot: {
-        salary_period: payrollSettings.salary_period,
-        company_header: payrollSettings.company_header, company_footer: payrollSettings.company_footer,
-        signatory1_name: payrollSettings.signatory1_name, signatory1_title: payrollSettings.signatory1_title,
-        signatory1_signature: payrollSettings.signatory1_signature,
-        signatory2_name: payrollSettings.signatory2_name, signatory2_title: payrollSettings.signatory2_title,
-        signatory2_signature: payrollSettings.signatory2_signature,
-        company_stamp: payrollSettings.company_stamp,
-        company_rccm: payrollSettings.company_rccm, company_nif: payrollSettings.company_nif,
-        company_cnps_number: payrollSettings.company_cnps_number,
-        company_collective_agreement: payrollSettings.company_collective_agreement,
-        legal_mention: payrollSettings.legal_mention,
-        overtime_settings: overtime,
-      },
-      enterprise_name: enterpriseName,
-      enterprise_data: enterpriseData,
-      employee_extra: {
-        hire_date: row.employee?.hire_date,
-        cnps_number: row.employee?.cnps_number,
-        professional_category: row.employee?.professional_category,
-        echelon: row.employee?.echelon,
-        classification: row.employee?.classification,
-        contract_type: row.employee?.contract_type,
-      },
-      annual_cumuls: cumuls[row.employee.id] || null,
-      leave_balance: leaveBalances[row.employee.id] || null,
-      working_days_in_month: getWorkingDaysInMonth,
-    },
-    is_deleted: false, deleted_at: null, deleted_by: null,
-    sent_by: admin?.id || null, status: 'sent', sent_at: sentAt || new Date().toISOString(),
+  const buildPayslipData = (row, { payrollSettings = settings, cumuls = annualCumuls, overtime = overtimeSettings, sentAt } = {}) => construireBulletinPaie(row, {
+    enterpriseId, periodStart, periodEnd, enterpriseData, enterpriseName, payrollSettings, cumuls, overtime, leaveBalances, getWorkingDaysInMonth, admin, sentAt,
   })
 
   const deliverRows = async (rows, options = {}) => {
@@ -1935,9 +1904,17 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
 
           {/* ═══ MODALES ═══ */}
           {showFicheRemuneration && selectedEmployeeId && <FicheEmployeModal champInitial="remuneration" employee={employees.find(e => e.id === selectedEmployeeId)} entreprises={enterpriseData ? [enterpriseData] : []} onClose={() => setShowFicheRemuneration(false)} onSaved={async () => {
-            const { data, error } = await supabase.from('employees').select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type, marital_status, dependents_count, photo_url, salaire_base, salary_type, hourly_rate, daily_rate').eq('enterprise_id', enterpriseId).eq('is_active', true).order('last_name')
-            if (error) { toast.error('Fiche enregistrée, mais la liste n’a pas pu être actualisée. Rechargez la page avant de calculer.'); setEmployees([]); return }
-            setEmployees(data || [])
+            generationRequest.current += 1
+            setPreviewRows([])
+            setTaxConfirmation(null)
+            const [personnes, profils] = await Promise.all([
+              supabase.from('employees').select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type, marital_status, dependents_count, photo_url, salaire_base, salary_type, hourly_rate, daily_rate').eq('enterprise_id', enterpriseId).eq('is_active', true).order('last_name'),
+              supabase.from('employee_payroll_profiles').select('*, employees (id, first_name, last_name, matricule, department, position, is_active, photo_url)').eq('enterprise_id', enterpriseId).eq('is_active', true).order('created_at', { ascending: false }),
+            ])
+            if (personnes.error || profils.error) { toast.error('Fiche enregistrée, mais la paie n’a pas pu être relue. Rechargez la page avant de calculer.'); setEmployees([]); setProfiles([]); return }
+            setEmployees(personnes.data || [])
+            setProfiles(profils.data || [])
+            await Promise.all([loadEmployeeAllowancesAndDeductions(selectedEmployeeId), loadPeriodBonusesAndDeductions()])
           }} />}
           {showGestionPrimes && <ModalePrimesRetenues enterpriseId={enterpriseId} employees={employees} initialEmployeeId={selectedEmployeeId} initialPeriodStart={periodStart} initialPeriodEnd={periodEnd} periodLocked adminId={admin?.id} onClose={() => setShowGestionPrimes(false)} onSaved={async () => { generationRequest.current += 1; setPreviewRows([]); setTaxConfirmation(null); await Promise.all([loadEmployeeAllowancesAndDeductions(selectedEmployeeId), loadPeriodBonusesAndDeductions()]) }} />}
           {showAllowanceModal && <AllowanceModal isBenin={enterpriseData?.country_code === 'BJ'} allowance={editingAllowance} employeeId={selectedEmployeeId} employees={employees} allowanceTypes={allowanceTypes} currency={settings.currency} onSave={handleSaveAllowance} onClose={() => { setShowAllowanceModal(false); setEditingAllowance(null) }} saving={saving} />}
