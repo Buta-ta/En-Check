@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { X, ShieldCheck } from 'lucide-react'
+import { X, ShieldCheck, HeartPulse } from 'lucide-react'
 import DrapeauPays from './paie/DrapeauPays'
 
 // Une modale unique pour les deux opérations ; le focus ne sort pas de la
 // fenêtre et revient au déclencheur à la fermeture.
-export default function ModaleAccident({ titre, idTitre, entreprise, codePays, darkMode, onClose, occupe = false, children, compacte = false, limite }) {
+export default function ModaleAccident({ titre, idTitre, entreprise, codePays, darkMode, onClose, occupe = false, children, compacte = false, limite, registre = false }) {
   const fenetre = useRef(null)
   useEffect(() => {
     const precedent = document.activeElement
@@ -19,8 +19,9 @@ export default function ModaleAccident({ titre, idTitre, entreprise, codePays, d
   }, [])
 
   const clavier = event => {
-    if (event.key === 'Escape') { event.preventDefault(); if (!occupe) onClose(); return }
+    if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); if (!occupe) onClose(); return }
     if (event.key !== 'Tab') return
+    event.stopPropagation()
     const elements = [...fenetre.current.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')]
     if (!elements.length) { event.preventDefault(); return }
     const premier = elements[0], dernier = elements[elements.length - 1]
@@ -29,9 +30,9 @@ export default function ModaleAccident({ titre, idTitre, entreprise, codePays, d
   }
 
   return createPortal(<div className="acc-page acc-modal-voile" data-theme={darkMode ? 'dark' : 'light'}>
-    <section ref={fenetre} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={idTitre} className={`acc-modal ${compacte ? 'acc-modal-compacte' : ''}`} onKeyDown={clavier}>
+    <section ref={fenetre} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={idTitre} className={`acc-modal ${compacte ? 'acc-modal-compacte' : ''} ${registre ? 'acc-modal-registre' : ''}`} onKeyDown={clavier}>
       <header className="acc-modal-entete">
-        {compacte ? <div className="acc-modal-titre-demarche"><DrapeauPays code={codePays} largeur={35} /><h2 id={idTitre}>{titre}</h2></div> : <>
+        {registre ? <div className="acc-modal-titre-registre"><HeartPulse size={24} /><div><h2 id={idTitre}>{titre}</h2><p>{entreprise || 'Chargement…'} {codePays && <> · {codePays} <DrapeauPays code={codePays} /></>}{limite != null && <> · Délai de {limite} h</>}</p></div></div> : compacte ? <div className="acc-modal-titre-demarche"><DrapeauPays code={codePays} largeur={35} /><h2 id={idTitre}>{titre}</h2></div> : <>
           <div className="acc-modal-marque"><ShieldCheck size={37} fill="currentColor" /><div><strong>En-Check HR</strong><DrapeauPays code={codePays} largeur={24} /></div></div>
           <div className="acc-modal-titre"><h2 id={idTitre}>{titre}</h2><p>{entreprise || 'Entreprise'} · {codePays === 'BJ' ? 'Bénin' : codePays || 'Pays non renseigné'} <DrapeauPays code={codePays} />{limite != null && <> · Délai de {limite} h</>}</p></div>
         </>}

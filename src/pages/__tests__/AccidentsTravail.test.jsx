@@ -22,6 +22,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const navigation = vi.hoisted(() => vi.fn())
 let erreurAccidents = false
+let registreVide = false
 let pays = 'BJ'
 const countryCodeCourant = () => pays
 
@@ -79,7 +80,7 @@ vi.mock('../../lib/supabase', () => ({
           }]
         }
         if (nom === 'employees') return EMPLOYES()
-        if (nom === 'work_accidents') return accidentsCourants()
+        if (nom === 'work_accidents') return registreVide ? [] : accidentsCourants()
         return []
       }
       const r = () => ({ data: erreurAccidents && nom === 'work_accidents' ? null : donnees(), error: erreurAccidents && nom === 'work_accidents' ? { message: 'lecture refusée' } : null })
@@ -113,6 +114,7 @@ beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   pays = 'BJ'
   erreurAccidents = false
+  registreVide = false
   navigation.mockClear()
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', enterprise_id: 'ent-1' }))
   host = document.createElement('div')
@@ -127,12 +129,12 @@ afterEach(() => {
 })
 
 const N = (t) => String(t ?? '').replace(/[\u00a0\u202f\u2009]/g, ' ')
-const texte = () => N(host.textContent || '')
+const texte = () => N(document.body.textContent || '')
 
 async function monter({ signal = /BIYOKILA/ } = {}) {
   root.render(<AccidentsTravail />)
   await vi.waitFor(() => {
-    expect(host.textContent || '').toMatch(signal)
+    expect(document.body.textContent || '').toMatch(signal)
   }, { timeout: 4000, interval: 25 })
 }
 
@@ -210,7 +212,7 @@ describe('Parcours de liaison', () => {
   it('propose de saisir un arrêt sans en créer et dirige vers Absences', async () => {
     await monter()
     await vi.waitFor(() => expect(texte()).toContain('Enregistrer un arrêt dans Absences'))
-    const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un arrêt dans Absences'))
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un arrêt dans Absences'))
     await act(async () => bouton.click())
     expect(navigation).toHaveBeenCalledWith('/absences', { state: { accidentId: 'a1' } })
     expect(texte()).toContain('Aucun arrêt n’est créé automatiquement')
@@ -218,10 +220,10 @@ describe('Parcours de liaison', () => {
 
   it('demande la date réelle avant de marquer une démarche', async () => {
     await monter()
-    const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Renseigner la démarche'))
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Renseigner la démarche'))
     expect(bouton).toBeTruthy()
     await act(async () => bouton.click())
-    const modale = document.body.querySelector('[role="dialog"]')
+    const modale = document.body.querySelector('[aria-labelledby="demarche-titre"]')
     expect(modale).toBeTruthy()
     expect(modale.textContent).toContain('En-Check ne transmet aucune déclaration')
     expect(modale.querySelector('input[type="datetime-local"][required]')).toBeTruthy()
@@ -229,18 +231,31 @@ describe('Parcours de liaison', () => {
 })
 
 
+it('affiche le registre dans une modale avec une scène pour son état vide', async () => {
+  registreVide = true
+  await monter({ signal: /Votre registre est prêt/ })
+  const registre = document.body.querySelector('[aria-labelledby="acc-registre-titre"]')
+  expect(registre?.getAttribute('aria-modal')).toBe('true')
+  expect(registre.querySelector('.acc-scene')).toBeTruthy()
+  expect(registre.textContent).toContain('Aucun accident enregistré pour le moment')
+  const fermer = registre.querySelector('button[aria-label="Fermer"]')
+  await act(async () => fermer.click())
+  expect(navigation).toHaveBeenCalledWith('/employes')
+})
+
 it('ouvre un vrai dialogue centré pour saisir un accident sans inventer de date', async () => {
   await monter()
-  const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
+  const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
   await act(async () => bouton.click())
-  const dialogue = document.body.querySelector('[role="dialog"]')
+  const dialogue = document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')
   expect(dialogue).toBeTruthy()
   expect(dialogue.getAttribute('aria-modal')).toBe('true')
   expect(dialogue.textContent).toContain('Enregistrer un accident du travail')
   expect(dialogue.querySelector('input[type="datetime-local"][required]').value).toBe('')
   expect(document.activeElement).toBe(dialogue)
   await act(async () => dialogue.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-  expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  expect(document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')).toBeNull()
+  expect(document.body.querySelector('[aria-labelledby="acc-registre-titre"]')).toBeTruthy()
 })
 
 it('ne présente pas une erreur de lecture comme un registre vide', async () => {
@@ -248,6 +263,6 @@ it('ne présente pas une erreur de lecture comme un registre vide', async () => 
   root.render(<AccidentsTravail />)
   await vi.waitFor(() => expect(texte()).toContain('Lecture du registre impossible'))
   expect(texte()).not.toContain('Aucun accident enregistré')
-  const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
+  const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
   expect(bouton.disabled).toBe(true)
 })

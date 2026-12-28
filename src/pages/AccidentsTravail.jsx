@@ -28,7 +28,7 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   AlertTriangle, Check, Clock, FileWarning, Plus, RefreshCw,
-  ShieldQuestion, X, HeartPulse, Info, Building2, UserRound, Pencil,
+  ShieldQuestion, X, Info, Building2, UserRound, Pencil,
 } from 'lucide-react'
 
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -79,7 +79,7 @@ function duree(heures) {
   return `${signe}${String(Math.floor(minutes / 60)).padStart(2, '0')}h${String(minutes % 60).padStart(2, '0')}`
 }
 
-export default function AccidentsTravail() {
+export default function AccidentsTravail({ enModale = false, entrepriseInitiale = null, salarieInitial = null, onClose = null }) {
   const navigate = useNavigate()
   const { darkMode, toggleTheme } = useTheme()
 
@@ -90,7 +90,7 @@ export default function AccidentsTravail() {
 
   const [accidents, setAccidents] = useState([])
   const [liensAbsences, setLiensAbsences] = useState(null)
-  const [filtreSalarie, setFiltreSalarie] = useState(() => new URLSearchParams(window.location.search).get('salarie') || '')
+  const [filtreSalarie, setFiltreSalarie] = useState(() => salarieInitial || new URLSearchParams(window.location.search).get('salarie') || '')
   const [chargement, setChargement] = useState(false)
   const [erreurRegistre, setErreurRegistre] = useState(false)
   const [donneesEntrepriseId, setDonneesEntrepriseId] = useState(null)
@@ -138,7 +138,7 @@ export default function AccidentsTravail() {
         if (annule) return
 
         setContext({ admin, enterprises: liste })
-        const preferee = new URLSearchParams(window.location.search).get('entreprise') || admin.selectedEnterprise?.id || admin.enterprise_id
+        const preferee = entrepriseInitiale || new URLSearchParams(window.location.search).get('entreprise') || admin.selectedEnterprise?.id || admin.enterprise_id
         setEntrepriseId(courant =>
           liste.some(e => e.id === courant)
             ? courant
@@ -148,7 +148,7 @@ export default function AccidentsTravail() {
       }
     })()
     return () => { annule = true }
-  }, [navigate])
+  }, [navigate, entrepriseInitiale])
 
   // ── 2. Les données de l'entreprise ──
   const charger = useCallback(async () => {
@@ -314,41 +314,9 @@ export default function AccidentsTravail() {
       })
     : []
 
-  return (
-    <CoqueAdmin
-      sidebar={context ? (
-        <SidebarUnique
-          admin={context.admin}
-          sections={sectionsNav}
-          nomAdmin={[context.admin?.first_name, context.admin?.last_name].filter(Boolean).join(' ')}
-          initialeAdmin={(context.admin?.first_name || 'A').charAt(0).toUpperCase()}
-          darkMode={darkMode}
-          surTheme={toggleTheme}
-          surDeconnexion={() => {
-            localStorage.removeItem('admin')
-            localStorage.removeItem('last_enterprise_id')
-            navigate('/login')
-          }}
-          entreprises={context.enterprises}
-          entrepriseActive={entreprise}
-          surEntreprise={(e) => {
-            const id = typeof e === 'string' ? e : e?.id || null
-            if (id && id !== entrepriseId) { setFiltreSalarie(''); setDemarche(null); setFormulaireOuvert(false); setForm(f => ({ ...f, employee_id: '' })); setEntrepriseId(id) }
-          }}
-        />
-      ) : null}
-    >
+  const contenu = (
       <main className="acc-page" data-theme={darkMode ? 'dark' : 'light'}>
         <header className="acc-entete">
-          <div>
-            <h1><HeartPulse size={22} /> Accidents du travail</h1>
-            <p className="acc-sous-titre">
-              {entreprise
-                ? `${entreprise.name} — ${codePays || 'pays non renseigné'}`
-                : 'Chargement…'}
-              {limite !== null && <> · délai de <strong>{limite} h</strong></>}
-            </p>
-          </div>
           <div className="acc-actions">
             <button type="button" className="acc-btn" onClick={charger} disabled={chargement}>
               <RefreshCw size={15} className={chargement ? 'acc-tourne' : ''} /> Relire
@@ -517,7 +485,7 @@ export default function AccidentsTravail() {
                 </select>
               </label>
 
-              <label className="acc-arret">
+              <label className="acc-champ-arret">
                 Arrêt (jours)
                 <input
                   type="number"
@@ -588,9 +556,7 @@ export default function AccidentsTravail() {
           </h2>
 
           {erreurRegistre ? <p className="acc-note" role="alert">Lecture du registre impossible. Relisez avant de conclure qu’il est vide.</p> : !registre ? <p className="acc-note">Chargement du registre…</p> : registre.lignes.length === 0 ? (
-            <p className="acc-note">
-              <Info size={14} /> {filtreSalarie ? 'Aucun accident enregistré pour cette personne.' : 'Aucun accident enregistré.'}
-            </p>
+            <div className="acc-vide"><SceneRegistreVide /><h3>Votre registre est prêt</h3><p>{filtreSalarie ? 'Aucun accident enregistré pour cette personne.' : 'Aucun accident enregistré pour le moment.'}</p><p>Enregistrez un accident si nécessaire pour en assurer le suivi.</p></div>
           ) : (
             <div className="acc-liste">
               {registre.lignes.map(l => (
@@ -708,8 +674,48 @@ export default function AccidentsTravail() {
           </section>
         )}
       </main>
+  )
+  const registreModal = <ModaleAccident registre titre="Registre des accidents du travail" idTitre="acc-registre-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} limite={limite} onClose={onClose || (() => navigate('/employes'))}>{contenu}</ModaleAccident>
+  if (enModale) return registreModal
+  return (
+    <CoqueAdmin
+      sidebar={context ? (
+        <SidebarUnique
+          admin={context.admin}
+          sections={sectionsNav}
+          nomAdmin={[context.admin?.first_name, context.admin?.last_name].filter(Boolean).join(' ')}
+          initialeAdmin={(context.admin?.first_name || 'A').charAt(0).toUpperCase()}
+          darkMode={darkMode}
+          surTheme={toggleTheme}
+          surDeconnexion={() => {
+            localStorage.removeItem('admin')
+            localStorage.removeItem('last_enterprise_id')
+            navigate('/login')
+          }}
+          entreprises={context.enterprises}
+          entrepriseActive={entreprise}
+          surEntreprise={(e) => {
+            const id = typeof e === 'string' ? e : e?.id || null
+            if (id && id !== entrepriseId) { setFiltreSalarie(''); setDemarche(null); setFormulaireOuvert(false); setForm(f => ({ ...f, employee_id: '' })); setEntrepriseId(id) }
+          }}
+        />
+      ) : null}
+    >
+      {registreModal}
     </CoqueAdmin>
   )
+}
+
+/** Scène décorative sans données personnelles. */
+function SceneRegistreVide() {
+  return <svg className="acc-scene" viewBox="0 0 380 205" aria-hidden="true" focusable="false">
+    <path d="M30 150L255 85l101 31-7 57-220 28-99-27z" fill="#ba8a67" stroke="#4c2e20" strokeWidth="4" strokeLinejoin="round" />
+    <path d="M47 147l82 35 205-43M127 183v16M340 140v37" fill="none" stroke="#4c2e20" strokeWidth="3" />
+    <path d="M63 132q30-35 91-25 31 2 49 14 14-26 55-28l37 38q-53 1-77 24-14-13-46-13-55-8-85 21z" fill="#fff7e8" stroke="#4c2e20" strokeWidth="4" strokeLinejoin="round" />
+    <path d="M153 107l65 48M83 131q35-19 79-11m-68 19q35-18 78-10m-67 19q34-18 77-9m24-16q15-11 37-14m-29 23q17-11 38-13" fill="none" stroke="#895c41" strokeWidth="2" />
+    <path d="M219 97q2-47 44-50 38 1 43 42l10 8q-29 24-97 10-9-4 0-10z" fill="#bd7148" stroke="#4c2e20" strokeWidth="4" /><path d="M262 48q-9 19-10 44m16-42q12 17 13 41m-60 11q46 12 89-3" fill="none" stroke="#633d29" strokeWidth="3" />
+    <rect x="263" y="119" width="68" height="51" rx="8" fill="#c47b51" stroke="#4c2e20" strokeWidth="4" /><path d="M281 119v-6q0-10 16-10t16 10v6M292 130h9v9h9v9h-9v9h-9v-9h-9v-9h9z" fill="#fff5e5" stroke="#4c2e20" strokeWidth="3" />
+  </svg>
 }
 
 /** L'état d'un accident, en une pastille. Aucun état inventé. */
