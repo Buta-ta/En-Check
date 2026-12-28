@@ -221,11 +221,27 @@ describe('Parcours de liaison', () => {
     const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Renseigner la démarche'))
     expect(bouton).toBeTruthy()
     await act(async () => bouton.click())
-    expect(texte()).toContain('En-Check ne transmet aucune déclaration')
-    expect(host.querySelector('input[type="datetime-local"][required]')).toBeTruthy()
+    const modale = document.body.querySelector('[role="dialog"]')
+    expect(modale).toBeTruthy()
+    expect(modale.textContent).toContain('En-Check ne transmet aucune déclaration')
+    expect(modale.querySelector('input[type="datetime-local"][required]')).toBeTruthy()
   })
 })
 
+
+it('ouvre un vrai dialogue centré pour saisir un accident sans inventer de date', async () => {
+  await monter()
+  const bouton = [...host.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
+  await act(async () => bouton.click())
+  const dialogue = document.body.querySelector('[role="dialog"]')
+  expect(dialogue).toBeTruthy()
+  expect(dialogue.getAttribute('aria-modal')).toBe('true')
+  expect(dialogue.textContent).toContain('Enregistrer un accident du travail')
+  expect(dialogue.querySelector('input[type="datetime-local"][required]').value).toBe('')
+  expect(document.activeElement).toBe(dialogue)
+  await act(async () => dialogue.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+})
 
 it('ne présente pas une erreur de lecture comme un registre vide', async () => {
   erreurAccidents = true

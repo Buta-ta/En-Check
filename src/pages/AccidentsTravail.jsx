@@ -28,10 +28,11 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   AlertTriangle, Check, Clock, FileWarning, Plus, RefreshCw,
-  ShieldQuestion, X, HeartPulse, Info,
+  ShieldQuestion, X, HeartPulse, Info, Building2, UserRound, Pencil,
 } from 'lucide-react'
 
 import CoqueAdmin from '../components/coque/CoqueAdmin'
+import ModaleAccident from '../components/ModaleAccident'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { CHAMPS_MODULES_NAVIGATION_ADMIN } from '../constants/navigationAdminModules'
@@ -70,19 +71,6 @@ const VERS_COLONNE = {
   cnss: 'declaration_cnss_le',
 }
 
-/** Un horodatage local au format attendu par un `datetime-local`. */
-function versChampLocal(valeur) {
-  if (!valeur) return ''
-  const d = new Date(valeur)
-  if (Number.isNaN(d.getTime())) return ''
-  const p = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-}
-
-function maintenantLocal() {
-  return versChampLocal(new Date().toISOString())
-}
-
 /** « 3 h », « 2 j 4 h » — une durée lisible, jamais un nombre nu. */
 function duree(heures) {
   if (heures === null || heures === undefined) return '—'
@@ -114,7 +102,7 @@ export default function AccidentsTravail() {
 
   const [form, setForm] = useState({
     employee_id: '',
-    survenu_le: maintenantLocal(),
+    survenu_le: '',
     informe_le: '',
     nature: '',
     circonstances: '',
@@ -279,7 +267,7 @@ export default function AccidentsTravail() {
       toast.success('Accident enregistré.')
       setFormulaireOuvert(false)
       setForm({
-        employee_id: '', survenu_le: maintenantLocal(), informe_le: '',
+        employee_id: '', survenu_le: '', informe_le: '',
         nature: '', circonstances: '', gravite: 'non_renseignee',
         arret_jours: '', temoins: '',
       })
@@ -435,10 +423,10 @@ export default function AccidentsTravail() {
 
         {/* ── Le formulaire ── */}
         {formulaireOuvert && obligationExiste && donneesEntrepriseId === entrepriseId && (
-          <section className="acc-carte">
-            <h2><Plus size={17} /> Nouvel accident</h2>
-            <form className="acc-form" onSubmit={enregistrer}>
-              <label>
+          <ModaleAccident titre="Enregistrer un accident du travail" idTitre="acc-nouveau-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} limite={limite} occupe={enregistrement} onClose={() => setFormulaireOuvert(false)}>
+            <p className="acc-modal-intro">Renseignez les faits connus. L’enregistrement ne transmet aucune déclaration.</p>
+            <form className="acc-form acc-modal-form" onSubmit={enregistrer}>
+              <label className="acc-salarie">
                 Salarié
                 <select
                   value={form.employee_id}
@@ -455,7 +443,7 @@ export default function AccidentsTravail() {
                 </select>
               </label>
 
-              <label>
+              <label className="acc-survenue">
                 Accident survenu le
                 <input
                   type="datetime-local"
@@ -465,7 +453,7 @@ export default function AccidentsTravail() {
                 />
               </label>
 
-              <label className="acc-champ-cle">
+              <label className="acc-champ-cle acc-information">
                 Employeur informé le
                 <input
                   type="datetime-local"
@@ -482,7 +470,7 @@ export default function AccidentsTravail() {
                   ⚠️ Un aperçu calculé autrement finirait par diverger du
                      registre — et c'est l'aperçu que l'employeur croit. */}
               {apercu && (
-                <div className="acc-apercu acc-pleine-largeur">
+                <div className="acc-apercu acc-pleine-largeur acc-delais">
                   {apercu.calculable ? (
                     <>
                       <Clock size={15} />
@@ -509,7 +497,7 @@ export default function AccidentsTravail() {
                 </div>
               )}
 
-              <label>
+              <label className="acc-nature">
                 Nature de l'accident
                 <input
                   type="text"
@@ -519,7 +507,7 @@ export default function AccidentsTravail() {
                 />
               </label>
 
-              <label>
+              <label className="acc-gravite">
                 Gravité
                 <select
                   value={form.gravite}
@@ -529,17 +517,18 @@ export default function AccidentsTravail() {
                 </select>
               </label>
 
-              <label>
+              <label className="acc-arret">
                 Arrêt (jours)
                 <input
                   type="number"
                   min="0"
+                  placeholder="0 si aucun arrêt"
                   value={form.arret_jours}
                   onChange={e => setForm(f => ({ ...f, arret_jours: e.target.value }))}
                 />
               </label>
 
-              <label className="acc-pleine-largeur">
+              <label className="acc-circonstances">
                 Circonstances
                 <textarea
                   rows={2}
@@ -549,10 +538,11 @@ export default function AccidentsTravail() {
                 />
               </label>
 
-              <label className="acc-pleine-largeur">
+              <label className="acc-temoins">
                 Témoins
                 <input
                   type="text"
+                  placeholder="Nom, rôle, contact (facultatif)…"
                   value={form.temoins}
                   onChange={e => setForm(f => ({ ...f, temoins: e.target.value }))}
                 />
@@ -567,18 +557,19 @@ export default function AccidentsTravail() {
                 </button>
               </div>
             </form>
-          </section>
+          </ModaleAccident>
         )}
 
         {demarche && donneesEntrepriseId === entrepriseId && (
-          <section className="acc-carte" aria-labelledby="demarche-titre">
-            <h2 id="demarche-titre">Démarche auprès de {demarche.libelle}</h2>
-            <p className="acc-note">Indiquez quand la démarche a réellement été effectuée. En-Check ne transmet aucune déclaration.</p>
-            <form className="acc-form" onSubmit={e => { e.preventDefault(); declarer(demarche.accident, demarche.cle, dateDemarche) }}>
-              <label>Date et heure réelles <input type="datetime-local" required value={dateDemarche} onChange={e => setDateDemarche(e.target.value)} /></label>
-              <div className="acc-form-actions"><button type="button" className="acc-btn" onClick={() => setDemarche(null)}>Annuler</button><button type="submit" className="acc-btn acc-btn-primaire">Confirmer</button></div>
+          <ModaleAccident titre="Renseigner une démarche" idTitre="demarche-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} compacte onClose={() => setDemarche(null)}>
+            <div className="acc-modal-identite"><div className="acc-avatar"><UserRound size={34} /></div><div><strong>{(() => { const personne = salaries.find(s => s.id === demarche.accident?.employee_id); return personne ? `${personne.first_name} ${personne.last_name}` : 'Salarié concerné' })()}</strong><span>Accident survenu le {new Date(demarche.accident.survenu_le).toLocaleString('fr-FR')}</span><span>Statut : <b className="acc-modal-statut">À renseigner</b></span></div></div>
+            <div className="acc-modal-destinataire-titre">Destinataire de la démarche</div><div className="acc-modal-destinataire"><Building2 size={30} /><strong>{demarche.libelle}</strong></div>
+            <form className="acc-form acc-modal-form" onSubmit={e => { e.preventDefault(); declarer(demarche.accident, demarche.cle, dateDemarche) }}>
+              <label className="acc-pleine-largeur">Date et heure réelles de la démarche <input type="datetime-local" required value={dateDemarche} onChange={e => setDateDemarche(e.target.value)} /></label>
+              <p className="acc-modal-information acc-pleine-largeur"><Info size={19} /><span><strong>En-Check ne transmet aucune déclaration automatiquement.</strong><br />Renseignez uniquement une démarche réellement effectuée.</span></p>
+              <div className="acc-form-actions"><button type="button" className="acc-btn" onClick={() => setDemarche(null)}>Annuler</button><button type="submit" className="acc-btn acc-btn-primaire"><Pencil size={17} /> Enregistrer la démarche</button></div>
             </form>
-          </section>
+          </ModaleAccident>
         )}
 
         {filtreSalarie && <section className="acc-filtre"><span>Personne : <strong>{salaries.find(s => s.id === filtreSalarie) ? `${salaries.find(s => s.id === filtreSalarie).first_name} ${salaries.find(s => s.id === filtreSalarie).last_name}` : 'non accessible'}</strong></span><button type="button" className="acc-btn" onClick={() => setFiltreSalarie('')}>Voir tous les accidents</button></section>}
