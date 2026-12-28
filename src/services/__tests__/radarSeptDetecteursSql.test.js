@@ -23,6 +23,8 @@ import { readFileSync } from 'node:fs'
 
 const FONDATION = 'supabase/migrations/20261012000001_radar_foundation.sql'
 const MIGRATION = 'supabase/migrations/20261218000001_radar_sept_detecteurs.sql'
+const WEEKLY_PROVENANCE = 'supabase/migrations/20261228000007_radar_seuil_hebdomadaire_provenance.sql'
+const PAYROLL_DEADLINE = 'supabase/migrations/20261228000013_radar_echeance_paie_fiche_pays.sql'
 
 const ENT = '11111111-1111-4111-8111-111111111111'
 const EMP_A = 'aaaaaaaa-0000-4000-8000-00000000000a'
@@ -74,14 +76,14 @@ beforeAll(async () => {
       is_active boolean not null default true, primary key (admin_id, enterprise_id)
     );
     create table public.enterprises (
-      id uuid primary key, name text not null, timezone text default 'UTC',
+      id uuid primary key, name text not null, timezone text default 'UTC', country_code text default 'BJ',
       is_active boolean not null default true
     );
     --  ⚠️ Tables minimales : seulement les colonnes que les détecteurs lisent.
     create table public.employees (
       id uuid primary key, enterprise_id uuid not null, first_name text not null,
       last_name text not null, matricule text, is_active boolean not null default true,
-      hire_date date not null default '2020-01-01', timezone text
+      hire_date date not null default '2020-01-01', timezone text, payment_frequency text
     );
     create table public.attendances (
       id uuid primary key default gen_random_uuid(),
@@ -105,6 +107,18 @@ beforeAll(async () => {
       status text, is_deleted boolean default false
     );
 
+    create table public.encheck_regles_temps_travail (
+      id uuid primary key default gen_random_uuid(), entreprise_id uuid not null, cle text not null,
+      employe_id uuid, valeur numeric, date_effet date not null, verrouille boolean not null default false,
+      maj_le timestamptz not null default now()
+    );
+    create or replace function public.encheck_regles_tt_valeur(p_entreprise uuid,p_employe uuid,p_cle text,p_date date)
+    returns numeric language sql stable as $$
+      select r.valeur from public.encheck_regles_temps_travail r
+       where r.entreprise_id=p_entreprise and r.cle=p_cle
+         and (r.employe_id is null or r.employe_id=p_employe) and r.date_effet<=p_date
+       order by r.date_effet desc,r.maj_le desc,case when r.employe_id is not null then 0 else 2 end,r.id desc limit 1
+    $$;
     create schema if not exists auth;
     create or replace function auth.jwt() returns jsonb
       language sql as $$ select '{}'::jsonb $$;
@@ -113,14 +127,24 @@ beforeAll(async () => {
   `)
   await db.exec(readFileSync(FONDATION, 'utf8').replace(/create extension[^;]+;/gi, ''))
   await db.exec(readFileSync(MIGRATION, 'utf8'))
+  await db.exec(`alter table public.radar_signals
+    add column source_status text not null default 'complete', add column source_code text,
+    add column jurisdiction_code text, add column source_observed_at timestamptz`)
+  await db.exec(readFileSync(WEEKLY_PROVENANCE, 'utf8'))
+  await db.exec(`alter table public.radar_signals
+    add column legal_rule_key text, add column legal_rule_version text,
+    add column legal_effective_date date, add column legal_reference text`)
+  await db.exec(readFileSync(PAYROLL_DEADLINE, 'utf8'))
 
   await db.exec(`
     insert into public.enterprises (id, name, timezone) values ('${ENT}', 'EN-A', 'Africa/Porto-Novo');
-    insert into public.employees (id, enterprise_id, first_name, last_name, matricule, hire_date)
+    insert into public.employees (id, enterprise_id, first_name, last_name, matricule, hire_date, payment_frequency)
     values
-      ('${EMP_A}', '${ENT}', 'Fatou', 'ADJOVI', 'M-001', '2020-01-01'),
-      ('${EMP_B}', '${ENT}', 'Koffi', 'HOUNKPATIN', 'M-002', '2020-01-01'),
-      ('${EMP_C}', '${ENT}', 'Awa', 'DOSSOU', 'M-003', '2020-01-01');
+      ('${EMP_A}', '${ENT}', 'Fatou', 'ADJOVI', 'M-001', '2020-01-01', 'monthly'),
+      ('${EMP_B}', '${ENT}', 'Koffi', 'HOUNKPATIN', 'M-002', '2020-01-01', 'monthly'),
+      ('${EMP_C}', '${ENT}', 'Awa', 'DOSSOU', 'M-003', '2020-01-01', 'monthly');
+    insert into public.encheck_regles_temps_travail(entreprise_id,cle,valeur,date_effet)
+    values ('${ENT}','alerte_hebdo_heures',48,'2026-01-01'),('${ENT}','alerte_hebdo_activee',1,'2026-01-01');
   `)
 })
 
@@ -133,7 +157,9 @@ beforeEach(async () => {
     delete from public.absences;
     delete from public.pointage_bornes;
     delete from public.employee_payslips;
+    update public.employees set payment_frequency='monthly';
     delete from public.radar_signal_config;
+    delete from public.encheck_regles_temps_travail where date_effet > '2026-01-01';
   `)
 })
 
@@ -200,17 +226,53 @@ describe('2. Plafond hebdomadaire', () => {
     `('${EMP_A}', '2026-04-${j}T${String(hDebut + heures).padStart(2, '0')}:00:00Z', 'out')`,
   ])
 
-  it('50 h dans la semaine produisent un signal critique', async () => {
+  it('50 h dépassent le seuil d’alerte versionné de 48 h sans conclusion juridique', async () => {
     await db.exec(`insert into public.attendances (employee_id, check_time, check_type)
                    values ${paires(['06', '07', '08', '09', '10'], 7, 10).join(',')}`)
     const s = await appeler('radar_detect_plafond_hebdomadaire')
     expect(s).toHaveLength(1)
-    expect(s[0].severity).toBe('critical')
+    expect(s[0].severity).toBe('warning')
     expect(Number(s[0].data.heures)).toBe(50)
-    expect(s[0].data.depassement).toBe(2)
+    expect(s[0].data.seuil_alerte_configure).toBe(48)
+    expect(s[0].data.depassement_du_seuil).toBe(2)
+    expect(s[0].data.interpretation).toContain('pas une conclusion juridique')
+    expect(s[0].data.source_status).toBe('complete')
+    expect(s[0].jurisdiction_code).toBe('BJ')
   })
 
-  it('⚠️ 45 h ne produisent RIEN : sous le plafond de 48 h', async () => {
+  it('résout le seuil applicable au lundi et ne garde pas 48 h en dur', async () => {
+    await db.exec(`insert into public.encheck_regles_temps_travail(entreprise_id,cle,valeur,date_effet)
+      values ('${ENT}','alerte_hebdo_heures',44,'2026-04-06')`)
+    await db.exec(`insert into public.attendances (employee_id, check_time, check_type)
+                   values ${paires(['06', '07', '08', '09', '10'], 7, 9).join(',')}`)
+    const signals = await appeler('radar_detect_plafond_hebdomadaire')
+    expect(signals).toHaveLength(1)
+    expect(signals[0].data.seuil_alerte_configure).toBe(44)
+    expect(signals[0].data.date_effet_seuil).toBe('2026-04-06')
+  })
+
+  it('émet le type Radar du second palier au lieu de dupliquer le premier', async () => {
+    await db.exec(`insert into public.encheck_regles_temps_travail(entreprise_id,cle,valeur,date_effet)
+      values ('${ENT}','alerte_hebdo_niveau2_heures',56,'2026-04-06')`)
+    await db.exec(`insert into public.attendances (employee_id, check_time, check_type)
+                   values ${paires(['06', '07', '08', '09', '10', '11'], 7, 10).join(',')}`)
+    const signals = await appeler('radar_detect_plafond_hebdomadaire')
+    expect(signals).toHaveLength(1)
+    expect(signals[0].signal_code).toBe('alerte_hebdo_niveau2')
+    expect(signals[0].data.niveau_alerte).toBe(2)
+    expect(signals[0].data.seuil_alerte_principal).toBe(48)
+    expect(signals[0].data.seuil_alerte_niveau2).toBe(56)
+  })
+
+  it('respecte la désactivation versionnée du contrôle', async () => {
+    await db.exec(`insert into public.encheck_regles_temps_travail(entreprise_id,cle,valeur,date_effet)
+      values ('${ENT}','alerte_hebdo_activee',0,'2026-04-06')`)
+    await db.exec(`insert into public.attendances (employee_id, check_time, check_type)
+                   values ${paires(['06', '07', '08', '09', '10'], 7, 10).join(',')}`)
+    expect(await appeler('radar_detect_plafond_hebdomadaire')).toHaveLength(0)
+  })
+
+  it('⚠️ 45 h ne produisent RIEN : sous le seuil d’alerte configuré de 48 h', async () => {
     await db.exec(`insert into public.attendances (employee_id, check_time, check_type)
                    values ${paires(['06', '07', '08', '09', '10'], 7, 9).join(',')}`)
     expect(await appeler('radar_detect_plafond_hebdomadaire')).toHaveLength(0)
@@ -230,6 +292,8 @@ describe('2. Plafond hebdomadaire', () => {
                    ('${EMP_A}', '2026-04-11T08:00:00Z', 'in')`)
     const s = await appeler('radar_detect_plafond_hebdomadaire')
     expect(s[0].data.pointages_incomplets).toBe(1)
+    expect(s[0].data.source_status).toBe('partial')
+    expect(s[0].source_status).toBe('partial')
   })
 })
 
@@ -332,15 +396,29 @@ describe('5. Double badge', () => {
   })
 })
 
-describe('6. Échéance de paie', () => {
-  it('à J-2 du 10 sans bulletin, un signal', async () => {
-    //  NOW = 8 avril → échéance 10 avril → J-2. Mois échu : mars.
+describe('6. Échéance de paie issue de la fiche pays', () => {
+  it('au jour limite documenté BJ (8 du mois), signale les bulletins mensuels manquants avec provenance', async () => {
     const s = await appeler('radar_detect_echeance_paie')
     expect(s).toHaveLength(1)
     expect(s[0].signal_code).toBe('echeance_paie')
-    expect(s[0].data.jours_restants).toBe(2)
+    expect(s[0].data.echeance).toBe('2026-04-08')
+    expect(s[0].data.jours_restants).toBe(0)
+    expect(s[0].data.jurisdiction_code).toBe('BJ')
+    expect(s[0].legal_rule_key).toBe('paiement_salaire_delai_mensuel')
+    expect(s[0].legal_reference).toContain('art. 222')
     expect(s[0].data.salaries_actifs).toBe(3)
     expect(s[0].data.bulletins_prepares).toBe(0)
+  })
+
+  it('refuse d’émettre pour un pays sans politique de paie documentée', async () => {
+    await db.exec(`update public.enterprises set country_code='XX' where id='${ENT}'`)
+    expect(await appeler('radar_detect_echeance_paie')).toHaveLength(0)
+    await db.exec(`update public.enterprises set country_code='BJ' where id='${ENT}'`)
+  })
+
+  it('refuse de projeter le délai mensuel si une fréquence salariale est absente ou non mensuelle', async () => {
+    await db.exec(`update public.employees set payment_frequency='weekly' where id='${EMP_A}'`)
+    expect(await appeler('radar_detect_echeance_paie')).toHaveLength(0)
   })
 
   it('⚠️ tous les bulletins préparés : rien à signaler', async () => {

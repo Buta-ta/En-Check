@@ -63,6 +63,19 @@ enabled = true
 verify_jwt = false
 entrypoint = "./functions/resume-quotidien/index.ts"
 
+[functions.radar-notifications]
+enabled = true
+# Le worker valide un secret dédié x-radar-secret; le cron reste inactif
+# jusqu'à configuration explicite et vérification du déploiement.
+verify_jwt = false
+entrypoint = "./functions/radar-notifications/index.ts"
+
+[functions.radar-daily-rest]
+enabled = true
+# Endpoint de production de signaux, protégé par secret serveur dédié.
+verify_jwt = false
+entrypoint = "./functions/radar-daily-rest/index.ts"
+
 [functions.adresse-resume]
 enabled = true
 # Vérification explicite du JWT employé par getUser.

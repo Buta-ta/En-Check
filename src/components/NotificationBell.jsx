@@ -12,6 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
+import { explicationNotification } from '../lib/explicationNotification'
 import {
   AlertTriangle, Bell, Building2, CalendarDays, CalendarOff, Check,
   CheckCheck, ChevronRight, Clock, Coffee, FileText, MapPin, Megaphone,
@@ -133,16 +134,9 @@ export function ListeNotifications({
 
   const ouvrirNotification = (notification) => {
     if (markAsRead) markAsRead(notification.key)
-    if (notification.category === 'assiduite') {
-      setSelection(notification)
-      setDetailOuvert(true)
-      return
-    }
-    if (onFermer) onFermer()
-    if (notification.path) {
-      if (onNavigate) onNavigate()
-      navigate(notification.path)
-    }
+    // Chaque annonce s'explique d'abord ; la page n'est ouverte qu'à la demande.
+    setSelection(notification)
+    setDetailOuvert(true)
   }
 
   const quitterLeDetailVers = (notification) => {
@@ -249,9 +243,44 @@ export function ListeNotifications({
               </button>
             </header>
             <div className="cloche-fenetre-corps">
-              <h2 id="cloche-detail-titre">{selection.title}</h2>
-              <p>{selection.subtitle}</p>
-              <p className="cloche-fenetre-meta">{tempsEcoule(selection.timestamp)}</p>
+              {(() => {
+                const explication = explicationNotification(selection)
+                return (
+                  <>
+                    <h2 id="cloche-detail-titre">{explication.titre}</h2>
+                    <p className="cloche-fenetre-meta">
+                      {explication.quandAnnonce ? `Signalé le ${explication.quandAnnonce}` : ''}
+                      {' · '}{tempsEcoule(selection.timestamp)}
+                    </p>
+                    <section className="cloche-explication">
+                      <h3>Ce qui s’est passé</h3>
+                      <p>{explication.quoi || 'Aucun détail supplémentaire.'}</p>
+                    </section>
+                    <section className="cloche-explication">
+                      <h3>Pourquoi c’est signalé</h3>
+                      <p>{explication.pourquoi}</p>
+                    </section>
+                    <section className="cloche-explication">
+                      <h3>Personnes ou journées concernées</h3>
+                      {explication.listeDisponible ? (
+                        <ul className="cloche-explication-liste">
+                          {explication.elements.map((element, index) => (
+                            <li key={index}>
+                              <strong>{element.employe || 'Employé'}</strong>
+                              {element.detail && <span>{element.detail}</span>}
+                              {element.quand && <span className="cloche-explication-quand">{element.quand}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="cloche-explication-vide">
+                          La liste détaillée n’est pas disponible ici. Ouvrez la page indiquée pour la voir.
+                        </p>
+                      )}
+                    </section>
+                  </>
+                )
+              })()}
             </div>
             <footer className="cloche-fenetre-pied">
               {selection.path && (
