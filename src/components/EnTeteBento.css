@@ -477,7 +477,7 @@
 [data-theme='light'] .eb-cadre--notifications,
 [data-theme='dark'] .eb-cadre--aucune-notification,
 [data-theme='dark'] .eb-cadre--notifications {
-  --eb-couleur-feutre: var(--charte-succes);
+  --eb-couleur-feutre: var(--charte-encre);
   box-shadow: 3px 3px 0 var(--eb-couleur-feutre), 5px 5px 0 var(--charte-sable), 7px 7px 0 var(--eb-couleur-feutre);
   animation: eb-feutre-clignote 3s ease-in-out infinite;
 }

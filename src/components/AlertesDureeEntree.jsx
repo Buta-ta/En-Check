@@ -52,7 +52,8 @@ export default function AlertesDureeEntree({ employes = [], entreprise, entrepri
     const dureePeriode = durees?.[employee.id]
     if (!dureePeriode?.complet) return []
     const periode = dureePeriode.reposHebdomadaire?.find(row => row.lundi === lundi)
-    return periode?.alerte ? [{ employee, periode }] : []
+    const reposQuotidien = dureePeriode.reposQuotidien
+    return periode?.alerte || reposQuotidien?.alerte ? [{ employee, periode, reposQuotidien }] : []
   }), [employes, durees, lundi])
 
   useEffect(() => {
@@ -72,8 +73,8 @@ export default function AlertesDureeEntree({ employes = [], entreprise, entrepri
       <button type="button" title="Calcul de durée" aria-label={`Calcul de durée — ${alerte.employee.first_name || ''} ${alerte.employee.last_name || ''}`} onClick={() => ouvrir(alerte, 'calcul')}><Horloge taille={16} /></button>
       <button type="button" title="Règle juridique" aria-label={`Règle juridique — ${alerte.employee.first_name || ''} ${alerte.employee.last_name || ''}`} onClick={() => ouvrir(alerte, 'droit')}><Balance taille={16} /></button>
     </span>)}
-    {afficherReposHebdomadaire && alertesRepos.map(({ employee, periode }) => <span className="alerte-duree-actions" key={`repos:${employee.id}:${periode.lundi}`}>
-      <ControleReposHebdomadaire employe={employee} periode={periode} entreprise={entreprise} entrepriseId={entrepriseId} />
+    {afficherReposHebdomadaire && alertesRepos.map(({ employee, periode, reposQuotidien }) => <span className="alerte-duree-actions" key={`repos:${employee.id}:${periode?.lundi || reposQuotidien?.ecart?.vers || date}`}>
+      <ControleReposHebdomadaire employe={employee} periode={periode} reposQuotidien={reposQuotidien} entreprise={entreprise} entrepriseId={entrepriseId} />
     </span>)}
     {erreur && active && <span className="alerte-duree-indisponible" role="status"><Horloge taille={15} /> Durées non vérifiables</span>}
     {ouverte && <ModaleDureePeriode pointage={{ employee: { ...ouverte.employee, enterprises: entreprise }, dureePeriode: ouverte.dureePeriode }} periode={ouverte.periode} vue={ouverte.vue || 'calcul'} surFermer={fermer} />}

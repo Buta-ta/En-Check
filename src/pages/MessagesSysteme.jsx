@@ -231,11 +231,11 @@ export default function MessagesSysteme() {
     if (!admin) return
     const [ents, adms, emps] = await Promise.all([
       supabase.from('enterprises').select('id, name').eq('is_active', true).order('name'),
-      supabase.from('admins').select('id, first_name, last_name, email, enterprise_id').eq('is_active', true).order('first_name'),
+      supabase.from('admins').select('id, user_id, first_name, last_name, email, enterprise_id').eq('is_active', true).order('first_name'),
       supabase.from('employees').select('id, first_name, last_name, email, enterprise_id').eq('is_active', true).order('first_name'),
     ])
     setEntreprises(ents.data || [])
-    setAdmins(adms.data || [])
+    setAdmins((adms.data || []).filter((item) => Boolean(item.user_id)))
     setEmployes(emps.data || [])
   }, [admin])
 
@@ -273,7 +273,7 @@ export default function MessagesSysteme() {
   const envoisAffiches = useMemo(() => filtrerEnvois(envois, filtres), [envois, filtres])
 
   const personnesCiblees = envoi.cible === 'admin'
-    ? admins.filter((item) => item.id === envoi.personne).length
+    ? admins.filter((item) => item.user_id === envoi.personne).length
     : envoi.cible === 'employee'
       ? employes.filter((item) => item.id === envoi.personne).length
       : 0
@@ -356,7 +356,7 @@ export default function MessagesSysteme() {
     setExpedition(true)
     try {
       const charge = {
-        user_type: envoi.cible === 'admins' ? 'admin' : envoi.cible === 'employees' ? 'employee' : null,
+        user_type: envoi.cible === 'admins' || envoi.cible === 'admin' ? 'admin' : envoi.cible === 'employees' || envoi.cible === 'employee' ? 'employee' : null,
         enterprise_id: envoi.cible === 'enterprise' ? envoi.entreprise : null,
         user_ids: (envoi.cible === 'admin' || envoi.cible === 'employee') && envoi.personne ? [envoi.personne] : null,
         title: envoi.titre.trim(),
@@ -897,7 +897,7 @@ export default function MessagesSysteme() {
                     <span className="ms-champ-libelle">Administrateur</span>
                     <select value={envoi.personne} onChange={(evenement) => setEnvoi({ ...envoi, personne: evenement.target.value })}>
                       <option value="">Choisir un administrateur</option>
-                      {admins.map((item) => <option key={item.id} value={item.id}>{nomPersonne(item)}</option>)}
+                      {admins.map((item) => <option key={item.id} value={item.user_id}>{nomPersonne(item)}</option>)}
                     </select>
                   </label>
                 )}

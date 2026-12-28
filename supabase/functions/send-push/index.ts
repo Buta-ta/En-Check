@@ -1,4 +1,5 @@
 import { adminSessionAllowed } from '../_shared/admin-session.js'
+import { pushSubscriptionScopes } from '../_shared/push-subscription-scopes.js'
 // supabase/functions/send-push/index.ts
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
@@ -123,26 +124,27 @@ serve(async (req: Request) => {
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-  let query = supabase
-    .from("push_subscriptions")
-    .select("id, endpoint, keys_p256dh, keys_auth")
-    .eq("is_active", true);
+  const scopes = pushSubscriptionScopes(enterprise_id, user_ids);
+  const results = await Promise.all(scopes.map(async (scope) => {
+    let query = supabase
+      .from("push_subscriptions")
+      .select("id, endpoint, keys_p256dh, keys_auth")
+      .eq("is_active", true);
 
-  if (user_type) query = query.eq("user_type", user_type);
+    if (user_type) query = query.eq("user_type", user_type);
+    if (scope.enterpriseId) query = query.eq("enterprise_id", scope.enterpriseId);
+    else if (!scope.allEnterprises) query = query.is("enterprise_id", null);
+    if (scope.userIds.length > 0) query = query.in("user_id", scope.userIds);
+    return query;
+  }));
 
-  // Si enterprise_id fourni: cible enterprise_id = X + enterprise_id IS NULL (pour superadmin/global)
-  if (enterprise_id) {
-    query = query.or(`enterprise_id.eq.${enterprise_id},enterprise_id.is.null`);
-  }
+  const queryError = results.find((result) => result.error)?.error;
+  if (queryError) return jsonResponse(500, { error: queryError.message });
+  // Un compte peut avoir plusieurs abonnements, mais un endpoint ne doit partir
+  // qu'une fois, même s'il correspond au périmètre entreprise et individuel.
+  const subs = [...new Map(results.flatMap((result) => result.data || []).map((row) => [row.id, row])).values()];
 
-  if (user_ids && Array.isArray(user_ids) && user_ids.length > 0) {
-    query = query.in("user_id", user_ids);
-  }
-
-  const { data: subs, error: subsErr } = await query;
-  if (subsErr) return jsonResponse(500, { error: subsErr.message });
-
-  if (!subs || subs.length === 0) {
+  if (subs.length === 0) {
     return jsonResponse(200, { sent: 0, failed: 0, total: 0 });
   }
 
