@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   BarChart3,
-  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -111,10 +110,6 @@ export function PausesCulturalHero({
   selectedDate,
   onShiftDate,
   onDateChange,
-  entreprises = [],
-  selectedEnterpriseId = 'all',
-  onSelectEnterprise,
-  isSuperAdmin = false,
   admin = null,
   onBackDashboard,
   onToggleAddForm,
@@ -147,7 +142,7 @@ export function PausesCulturalHero({
 
   const todayIso = jourLocal(new Date()) || new Date().toISOString().split('T')[0]
   const adminFullName = `${admin?.first_name || ''} ${admin?.last_name || ''}`.trim() || 'Administrateur'
-  const adminRoleLabel = isSuperAdmin
+  const adminRoleLabel = admin?.role === 'super_admin'
     ? 'RH · Super Admin'
     : (admin?.selectedEnterprise?.name || 'RH · Siège')
   const adminInitials = `${admin?.first_name?.[0] || ''}${admin?.last_name?.[0] || ''}`.toUpperCase() || 'AD'
@@ -313,26 +308,6 @@ export function PausesCulturalHero({
                   </button>
                 )}
               </div>
-            )}
-          </div>
-
-          <div className="pauses-v2-annexes">
-            {isSuperAdmin && entreprises.length > 0 && onSelectEnterprise && (
-              <label className="pauses-v2-entreprise">
-                <select
-                  value={selectedEnterpriseId || 'all'}
-                  onChange={(e) => onSelectEnterprise(e.target.value)}
-                  aria-label="Sélectionner une entreprise"
-                >
-                  <option value="all">Toutes les entreprises</option>
-                  {entreprises.map((ent) => (
-                    <option key={ent.id} value={ent.id}>{ent.name}</option>
-                  ))}
-                </select>
-                <span className="pauses-v2-entreprise-chevron">
-                  <ChevronRight size={18} aria-hidden="true" />
-                </span>
-              </label>
             )}
           </div>
 

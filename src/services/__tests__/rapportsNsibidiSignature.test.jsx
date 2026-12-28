@@ -26,6 +26,7 @@ const ROOT = path.resolve(import.meta.dirname, '../../..')
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
 const page = lire('src/pages/Rapports.jsx')
+const selecteurEntreprise = lire('src/components/SelecteurEntreprise.jsx')
 const css = lire('src/pages/Rapports.css')
 const frise = lire('src/components/NsibidiSvg.jsx')
 const partage = lire('src/components/PageCulturalBand.css')
@@ -221,7 +222,10 @@ describe('6. le vocabulaire de gestion', () => {
   it('nomme les champs comme des champs', () => {
     expect(page).toContain('Date de début de la période')
     expect(page).toContain('Date de fin de la période')
-    expect(page).toContain('Choisir l’entreprise du rapport')
+    expect(page).toContain('entreprises={entreprises}')
+    expect(page).toContain('surEntreprise={changerEntreprise}')
+    expect(selecteurEntreprise).toContain('aria-label={peutChoisir')
+    expect(selecteurEntreprise).toContain('Entreprise active : ${nomAffiche}. Choisir une autre entreprise')
     // plus de titre crié en capitales dans l'en-tête
     expect(page).not.toContain('>RAPPORTS<')
   })

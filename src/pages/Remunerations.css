@@ -367,21 +367,15 @@
   color: var(--rw-douce);
 }
 
-.rw-entreprise select {
+.rw-entreprise-nom {
   max-width: 220px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  overflow: hidden;
   color: var(--rw-encre);
   font-family: inherit;
   font-size: var(--charte-taille-corps);
   font-weight: 600;
-  cursor: pointer;
-}
-
-.rw-entreprise select option {
-  background: var(--rw-panneau);
-  color: var(--rw-encre);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 
@@ -2414,7 +2408,7 @@
     margin-left: auto;
   }
 
-  .rw-entreprise select {
+  .rw-entreprise-nom {
     max-width: 150px;
   }
 

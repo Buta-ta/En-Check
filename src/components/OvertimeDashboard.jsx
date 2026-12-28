@@ -13,6 +13,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
+  Scale,
+  X,
 } from 'lucide-react'
 import { useState as useStateModale } from 'react'
 import ModaleCalculHeuresSup, { BoutonCalcul } from './ModaleCalculHeuresSup'
@@ -28,6 +30,7 @@ import { reglesPays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { baremeHebdomadaire } from '../lib/decompteHebdomadaire'
 import { formaterDureeComplete } from '../utils/timezoneUtils'
 import RetirementAlertBadge from './RetirementAlertBadge'
+import ConstatHeuresComplementaires from './ConstatHeuresComplementaires'
 import { useRetirementAlerts } from '../services/retirementAlerts'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
@@ -155,8 +158,15 @@ export default function OvertimeDashboard({
   isSuperAdmin,
   canEdit,
   onSettings,
+  constatComplementaires,
 }) {
   const [search, setSearch] = useState('')
+  const [complementaryInfoOpen, setComplementaryInfoOpen] = useState(false)
+  const complementaryDialogRef = useRef(null)
+  useEffect(() => {
+    const dialog = complementaryDialogRef.current
+    if (complementaryInfoOpen && dialog && !dialog.open) dialog.showModal()
+  }, [complementaryInfoOpen])
   const retirementEmployees = rows.map(row => row.employee).filter(Boolean)
   const { alertesRetraite } = useRetirementAlerts(retirementEmployees)
 
@@ -378,6 +388,17 @@ export default function OvertimeDashboard({
               </button>
             ))}
           </div>
+        </div>
+        <div className="ot-complementaires-action">
+          <button
+            className="ch-btn-contour ot-complementaires-trigger"
+            type="button"
+            onClick={() => setComplementaryInfoOpen(true)}
+            aria-haspopup="dialog"
+          >
+            <Scale size={17} aria-hidden="true" />
+            <span>Règles des heures complémentaires</span>
+          </button>
         </div>
       </section>
       <p className="ot-period-caption">
@@ -706,6 +727,34 @@ export default function OvertimeDashboard({
           surFermer={() => setModale(null)}
         />
       )}
+      {complementaryInfoOpen && <dialog
+        ref={complementaryDialogRef}
+        className="ot-complementaires-dialog"
+        aria-labelledby="ot-complementaires-dialog-titre"
+        onClose={() => setComplementaryInfoOpen(false)}
+        onClick={(event) => {
+          if (event.target === complementaryDialogRef.current) event.currentTarget.close()
+        }}
+      >
+        <header className="ot-complementaires-dialog-header">
+          <h2 id="ot-complementaires-dialog-titre">Heures complémentaires</h2>
+          <button
+            type="button"
+            className="ch-btn-contour ot-complementaires-close"
+            aria-label="Fermer les explications"
+            onClick={() => complementaryDialogRef.current?.close()}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="ot-complementaires-dialog-body">
+          {constatComplementaires?.aQuelqueChose ? (
+            <ConstatHeuresComplementaires constat={constatComplementaires} />
+          ) : (
+            <p className="ot-aide">Aucune heure complémentaire n’est à expliquer pour cette période.</p>
+          )}
+        </div>
+      </dialog>}
     </>
   )
 }

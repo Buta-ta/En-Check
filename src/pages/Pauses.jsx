@@ -8,7 +8,7 @@
 //     sont strictement distinguées pour décision (Valider / Écarter).
 //   · Le moteur (`encheck_pauses_controler`) tourne au chargement.
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useNavigate } from 'react-router-dom'
 import { Coffee, Check, X } from 'lucide-react'
@@ -27,6 +27,7 @@ import PausesLoadingScreen from '../components/PausesLoadingScreen'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import { entrepriseNavigationPauses } from '../services/pausesNavigation'
 import useLoadingMinimum from '../hooks/useLoadingMinimum'
 import {
@@ -67,6 +68,9 @@ const normaliserHeure = (valeur) => {
 
 export default function Pauses () {
   const navigate = useNavigate()
+  const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
+  const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
+  entrepriseActiveIdRef.current = entrepriseActiveIdContexte
   const { darkMode, toggleTheme } = useTheme()
   const todayIso = jourLocal(new Date()) || new Date().toISOString().split('T')[0]
 
@@ -79,7 +83,8 @@ export default function Pauses () {
   const [employes, setEmployes] = useState([])
   const [empSchedules, setEmpSchedules] = useState([])
   const [workSchedules, setWorkSchedules] = useState([])
-  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
+  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState(() => entrepriseActiveIdContexte || 'all')
+  const demandePauses = useRef(0)
   const [viewMode, setViewMode] = useState('semaine')
   const [selectedDate, setSelectedDate] = useState(todayIso)
   const [showForm, setShowForm] = useState(false)
@@ -122,7 +127,12 @@ export default function Pauses () {
         .select('*')
         .eq('is_active', true)
         .order('name')
-        .then(({ data }) => setEntreprises(data || []))
+        .then(({ data }) => {
+          const liste = data || []
+          setEntreprises(liste)
+          const active = liste.find((ent) => ent.id === entrepriseActiveIdRef.current)
+          setSelectedEntrepriseId(active?.id || 'all')
+        })
     } else {
       const entrepriseId = parsed.selectedEnterprise?.id || parsed.enterprise_id
       setSelectedEntrepriseId(entrepriseId)
@@ -189,6 +199,7 @@ export default function Pauses () {
 
   const loadPauses = useCallback(async () => {
     if (!admin) return
+    const demande = ++demandePauses.current
     setLoading(true)
     try {
       const date = new Date(`${selectedDate}T12:00:00`)
@@ -228,6 +239,7 @@ export default function Pauses () {
       //    même sur les pauses fermées avant que la règle existe.
       if (entArg) {
         await supabase.rpc('encheck_pauses_controler', { p_enterprise: entArg })
+        if (demande !== demandePauses.current) return
         await supabase.rpc('encheck_pauses_juger_lot', { p_enterprise: entArg, p_jours: 30 })
       } else if (entreprises.length > 0) {
         await Promise.allSettled(
@@ -235,18 +247,21 @@ export default function Pauses () {
             supabase.rpc('encheck_pauses_controler', { p_enterprise: ent.id })
           )
         )
+        if (demande !== demandePauses.current) return
         await Promise.allSettled(
           entreprises.map((ent) =>
             supabase.rpc('encheck_pauses_juger_lot', { p_enterprise: ent.id, p_jours: 30 })
           )
         )
       }
+      if (demande !== demandePauses.current) return
 
       const { data: lignes, error } = await supabase.rpc('encheck_pauses_lire', {
         p_enterprise: entArg,
         p_du: startDate,
         p_au: endDate,
       })
+      if (demande !== demandePauses.current) return
       if (error) throw error
 
       // ── FILET DE LECTURE DIRECTE ──────────────────────────────────────────
@@ -269,6 +284,7 @@ export default function Pauses () {
           .lte('jour', endDate)
         if (entArg) direct = direct.eq('enterprise_id', entArg)
         const { data: brut, error: errDirect } = await direct
+        if (demande !== demandePauses.current) return
         if (errDirect) throw errDirect
         lignesDirectes = brut || []
       } catch (eDirect) {
@@ -305,15 +321,17 @@ export default function Pauses () {
           p_du: startDate,
           p_au: endDate,
         })
-        setCorbeille(errArch ? [] : (archives || []))
+        if (demande === demandePauses.current) setCorbeille(errArch ? [] : (archives || []))
       } catch {
-        setCorbeille([])
+        if (demande === demandePauses.current) setCorbeille([])
       }
     } catch (e) {
-      console.error('Erreur chargement pauses:', e)
-      toast.error('Erreur lors du chargement')
+      if (demande === demandePauses.current) {
+        console.error('Erreur chargement pauses:', e)
+        toast.error('Erreur lors du chargement')
+      }
     }
-    setLoading(false)
+    if (demande === demandePauses.current) setLoading(false)
   }, [admin, selectedDate, selectedEntrepriseId, viewMode, entreprises, hasPlannedBreakForEmployee])
 
   useEffect(() => {
@@ -512,6 +530,22 @@ export default function Pauses () {
     setSelectedDate(jourLocal(d) || d.toISOString().split('T')[0])
   }
 
+  const changerEntrepriseDepuisRail = (choix) => {
+    if (admin?.role !== 'super_admin') return
+    const id = typeof choix === 'string' ? choix : choix?.id || 'all'
+    if (id !== 'all' && !entreprises.some((ent) => ent.id === id)) return
+    if (id === selectedEntrepriseId) return
+
+    demandePauses.current += 1
+    setPaies([])
+    setCorbeille([])
+    setLoading(true)
+    setFicheEmployee(null)
+    setShowForm(false)
+    setForm((precedent) => ({ ...precedent, employee_id: '' }))
+    setSelectedEntrepriseId(id)
+  }
+
   /*  Les sections du rail : la même fabrique que les autres pages, avec la
       même règle `super_admin` qui passe toujours. La rubrique de cette page
       est « Temps de travail », où Pauses figure déjà. */
@@ -562,9 +596,7 @@ export default function Pauses () {
           }}
           entreprises={entreprises}
           entrepriseActive={entrepriseNavigation}
-          surEntreprise={(e) =>
-            setSelectedEntrepriseId(typeof e === 'string' ? e : e?.id || 'all')
-          }
+          surEntreprise={changerEntrepriseDepuisRail}
         />
       }
     >
@@ -580,10 +612,6 @@ export default function Pauses () {
           selectedDate={selectedDate}
           onShiftDate={shiftDate}
           onDateChange={setSelectedDate}
-          entreprises={entreprises}
-          selectedEnterpriseId={selectedEntrepriseId}
-          onSelectEnterprise={setSelectedEntrepriseId}
-          isSuperAdmin={admin?.role === 'super_admin'}
           admin={admin}
           onToggleTheme={toggleTheme}
           onBackDashboard={() => navigate('/dashboard')}

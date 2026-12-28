@@ -165,6 +165,8 @@ export default function SidebarUnique({
     // on déplie le groupe pour que sa rubrique soit visible
     setGroupesReplies((etat) => ({ ...etat, [sectionId]: false }))
     window.setTimeout(() => {
+      // Le délai peut survivre à la fermeture de jsdom pendant les tests.
+      if (typeof document === 'undefined') return
       const cible = document.querySelector(`.sb-groupe[data-rubrique="${sectionId}"]`)
       // ⚠️ scrollIntoView n'existe pas partout (jsdom, vieux navigateurs) :
       // sans ce garde-fou, un test ou un appareil ancien plante ici.

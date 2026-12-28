@@ -30,7 +30,6 @@ import { useTheme } from '../contexts/ThemeContext'
 import OvertimeDashboard, {
   OvertimeRulesDrawer,
 } from '../components/OvertimeDashboard'
-import ConstatHeuresComplementaires from '../components/ConstatHeuresComplementaires'
 import TauxHeuresComplementaires from '../components/TauxHeuresComplementaires'
 import ChangementFondement from '../components/ChangementFondement'
 import EnSavoirPlusDoc from '../components/EnSavoirPlusDoc'
@@ -1492,13 +1491,6 @@ export default function HeuresSupplementaires() {
                 })}
               />
             )}
-            {/*  ⚖️ ROUND 190 — CE QUE LE CONTRAT CHANGE AU CONSTAT.
-                 Le constat est rendu par un composant à part : il se teste
-                 sur ses vraies données, sans monter les cinq lectures de
-                 cette page. Un écran qui ne peut pas être testé finit par ne
-                 plus être vérifié du tout. */}
-            <ConstatHeuresComplementaires constat={constatComplementaires} />
-
             {/*  ⚖️ ROUND 191 — LE TAUX SE SAISIT LÀ OÙ IL SE LIT.
                  ⚠️ Ce bloc existait dans le round 191 sous forme de module
                     testé, mais AUCUN écran ne le montait : c'est exactement la
@@ -1574,6 +1566,7 @@ export default function HeuresSupplementaires() {
             <OvertimeDashboard
               rows={overtimeData}
               dates={dates}
+              constatComplementaires={constatComplementaires}
               dureesAnnuelles={dureesAnnuelles}
               employesAvecPeriode={employesAvecPeriode}
               mode={viewMode}

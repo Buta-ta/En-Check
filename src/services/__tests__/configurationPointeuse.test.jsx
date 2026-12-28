@@ -363,6 +363,13 @@ async function cliquer(element) {
   await laisser()
 }
 
+async function choisirEntreprise(id) {
+  const nom = faux.tables.enterprises.find((ent) => ent.id === id)?.name
+  await cliquer(hote.querySelector('.se-bande'))
+  const ligne = [...document.querySelectorAll('.se-ligne')].find((element) => element.textContent.includes(nom))
+  await cliquer(ligne)
+}
+
 function saisir(champ, valeur) {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
   setter.call(champ, valeur)
@@ -979,7 +986,7 @@ describe('7. les règles de dessin', () => {
     expect(PAGE).not.toContain('className={rafraichir ? \'spin\'')
   })
 
-  it('rend le rail partagé, les vrais logos et synchronise les deux sélecteurs', async () => {
+  it('rend le rail partagé et pilote les données depuis le choix du rail', async () => {
     faux.tables.adms_devices.push(machine({ id: 'dev-2', enterprise_id: 'ent-2', label: 'Machine Adjovi', serial_number: 'AUTRE-001' }))
     await ouvrir(SUPER)
     expect(hote.querySelector('.coque-admin > .sb > .sb-rail')).not.toBeNull()
@@ -992,12 +999,10 @@ describe('7. les règles de dessin', () => {
     expect(document.querySelector('.se-liste img[src="https://exemple.supabase.co/signed-logo-b"]')).not.toBeNull()
     await cliquer([...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Maison Adjovi')))
     expect(hote.querySelector('.se-bande').textContent).toContain('Maison Adjovi')
-    expect(hote.querySelector('[aria-label="Choisir l’entreprise"]').value).toBe('ent-2')
+    expect(hote.querySelector('[aria-label="Choisir l’entreprise"]')).toBeNull()
     expect(carteMachine('Machine Adjovi')).toBeTruthy()
     expect(carteMachine('Pointeuse entrée dépôt')).toBeFalsy()
-    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
-    await act(async () => { select.value = 'ent-1'; select.dispatchEvent(new Event('change', { bubbles: true })) })
-    await laisser()
+    await choisirEntreprise('ent-1')
     expect(hote.querySelector('.se-bande').textContent).toContain('Kossi')
     expect(carteMachine('Pointeuse entrée dépôt')).toBeTruthy()
     const img = hote.querySelector('.se-bande img')
@@ -1021,9 +1026,7 @@ describe('7. les règles de dessin', () => {
     let relacher
     faux.delaiRegistre = new Promise(resolve => { relacher = resolve })
     await cliquer(bouton('Actualiser'))
-    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
-    await act(async () => { select.value = 'ent-2'; select.dispatchEvent(new Event('change', { bubbles: true })) })
-    await laisser()
+    await choisirEntreprise('ent-2')
     expect(carteMachine('Machine Adjovi')).toBeTruthy()
     await act(async () => { relacher(); await faux.delaiRegistre })
     await laisser()
@@ -1040,9 +1043,7 @@ describe('7. les règles de dessin', () => {
     let relacher
     faux.delaiSeuils = new Promise(resolve => { relacher = resolve })
     await cliquer(onglet('Temps de travail'))
-    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
-    await act(async () => { select.value = 'ent-2'; select.dispatchEvent(new Event('change', { bubbles: true })) })
-    await laisser()
+    await choisirEntreprise('ent-2')
     const tolerance = () => hote.querySelector('input[aria-describedby="cp-seuil-tol-aide cp-seuil-erreur"]')
     expect(tolerance()?.value).toBe('25')
     await act(async () => { relacher(); await faux.delaiSeuils })
@@ -1056,9 +1057,7 @@ describe('7. les règles de dessin', () => {
     await ecrire(hote.querySelector('input[placeholder="AANF123456789"]'), 'NOUVEAU001')
     await cliquer(bouton('Enregistrer et afficher la clé'))
     expect(hote.querySelector('.cp-secret')).not.toBeNull()
-    const select = hote.querySelector('[aria-label="Choisir l’entreprise"]')
-    await act(async () => { select.value = 'ent-2'; select.dispatchEvent(new Event('change', { bubbles: true })) })
-    await laisser()
+    await choisirEntreprise('ent-2')
     expect(hote.querySelector('.cp-secret')).toBeNull()
   })
 
