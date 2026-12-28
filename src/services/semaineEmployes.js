@@ -144,7 +144,7 @@ export function etatDUnJour({
     return { etat: 'pointe', mot: 'Pointé' }
   }
 
-  if (futur) return { etat: 'avenir', mot: 'À venir — jour non encore écoulé' }
+  if (futur) return { etat: 'avenir', mot: 'À venir' }
   if (prevu === null) return { etat: 'sans_horaire', mot: 'Horaire non renseigné' }
   if (!prevu) return { etat: 'repos', mot: 'Jour non travaillé' }
   return { etat: 'non_pointe', mot: 'Non pointé' }

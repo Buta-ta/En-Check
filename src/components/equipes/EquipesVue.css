@@ -471,14 +471,39 @@
   padding: 12px 16px calc(var(--eqv-pli) + 4px);
 }
 
+/* Le nom, le badge et le menu occupent des lignes souples : sur une carte
+   étroite, ils passent à la ligne au lieu de rétrécir jusqu'à devenir illisibles. */
+.eqv2--postit .eqv2-carte-tete {
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+}
+
 .eqv2--postit .eqv2-carte-nom {
+  flex: 1 1 12rem;
+  min-width: min(100%, 12rem);
+  margin: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
   font-size: var(--charte-taille-corps);
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--charte-encre);
 }
 .eqv2--postit .eqv2-carte-nom button {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--charte-encre);
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  white-space: inherit;
 }
 /* le nom est souligné d'un trait de feutre à la couleur de l'équipe, et au
    survol ce trait s'assombrit : le geste reste le même (un trait sous le mot),
@@ -493,6 +518,10 @@
 
 .eqv2--postit .eqv2-carte-note {
   color: var(--charte-douce);
+}
+
+.eqv2--postit .eqv2-carte-menu-wrap {
+  flex: 0 0 auto;
 }
 
 .eqv2--postit .eqv2-plus {
@@ -552,27 +581,28 @@
 /* le badge de santé : la couleur est une donnée, elle reste cerclée — le fond
    teinté du registre est assez, aucun aplat plein ne vient porter un mot */
 .eqv2--postit .eqv2-sante-badge {
+  flex: 0 0 auto;
   border-radius: var(--charte-rayon-pilule);
   font-size: var(--charte-taille-micro);
   font-weight: 800;
   letter-spacing: 0.02em;
 }
-.eqv2--postit .eqv2-sante-badge--solide {
+.eqv2--postit.eqv2 .eqv2-sante-badge--solide {
   border-color: var(--charte-succes);
   background: var(--charte-succes);
   color: var(--charte-sable);
 }
-.eqv2--postit .eqv2-sante-badge--a-surveiller {
+.eqv2--postit.eqv2 .eqv2-sante-badge--a-surveiller {
   border-color: var(--charte-alerte);
   background: var(--charte-alerte);
   color: var(--charte-sable);
 }
-.eqv2--postit .eqv2-sante-badge--critique {
+.eqv2--postit.eqv2 .eqv2-sante-badge--critique {
   border-color: var(--charte-erreur);
   background: var(--charte-erreur);
   color: var(--charte-sable);
 }
-.eqv2--postit .eqv2-sante-badge--inconnue {
+.eqv2--postit.eqv2 .eqv2-sante-badge--inconnue {
   border-color: var(--charte-bordure);
   background: var(--charte-surface2);
   color: var(--charte-douce);
