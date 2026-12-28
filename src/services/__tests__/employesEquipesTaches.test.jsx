@@ -1058,6 +1058,23 @@ describe('le ton et le dessin', () => {
     expect(selection[0]).toContain('--empv2-or')
   })
 
+  it('garde le titre d’équipe lisible et l’en-tête souple sur les cartes étroites', () => {
+    const tete = blocCss(EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-carte-tete')
+    expect(tete).toContain('flex-wrap: wrap')
+
+    const nom = blocCss(EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-carte-nom')
+    expect(nom).toContain('flex: 1 1 12rem')
+    expect(nom).toContain('overflow-wrap: anywhere')
+    expect(nom).toContain('white-space: normal')
+
+    const boutonNom = blocCss(EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-carte-nom button')
+    expect(boutonNom).toContain('width: max-content')
+    expect(boutonNom).toContain('max-width: 100%')
+    expect(boutonNom).toContain('background: transparent')
+    expect(boutonNom).toContain('font: inherit')
+    expect(boutonNom).toContain('text-align: left')
+  })
+
   it('couvre le contraste des cartes, badges, liens et états dans les deux thèmes', () => {
     const ficheTache = blocCss(TACHES_VUE_CSS, '.tqv2--postit .tqv2-fiche')
     const carteEquipe = blocCss(EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-carte')
@@ -1143,13 +1160,13 @@ describe('le ton et le dessin', () => {
     expect(compteColonne).toContain('color: var(--charte-encre)')
 
     for (const selecteur of [
-      '.eqv2--postit .eqv2-sante-badge--solide',
-      '.eqv2--postit .eqv2-sante-badge--a-surveiller',
-      '.eqv2--postit .eqv2-sante-badge--critique',
+      '.eqv2--postit.eqv2 .eqv2-sante-badge--solide',
+      '.eqv2--postit.eqv2 .eqv2-sante-badge--a-surveiller',
+      '.eqv2--postit.eqv2 .eqv2-sante-badge--critique',
     ]) {
       expect(blocCss(EQUIPES_VUE_CSS, selecteur)).toContain('color: var(--charte-sable)')
     }
-    expect(blocCss(EQUIPES_VUE_CSS, '.eqv2--postit .eqv2-sante-badge--inconnue'))
+    expect(blocCss(EQUIPES_VUE_CSS, '.eqv2--postit.eqv2 .eqv2-sante-badge--inconnue'))
       .toContain('color: var(--charte-douce)')
     for (const [priorite, jeton] of [
       ['critique', 'erreur'],
@@ -1729,6 +1746,12 @@ describe('la page Employés', () => {
     expect(caseBloc).not.toContain('title=')
     const CSS_EMP = readFileSync('src/pages/EmployesV3.css', 'utf8')
     expect(CSS_EMP).toContain('[data-infobulle]::after')
+    const bulle = blocCss(CSS_EMP, '[data-infobulle]::after')
+    expect(bulle).toContain('width: max-content')
+    expect(bulle).toContain('max-width: min(320px, calc(100vw - 32px))')
+    expect(bulle).toContain('writing-mode: horizontal-tb')
+    expect(bulle).toContain('word-break: normal')
+    expect(bulle).toContain('white-space: normal')
     expect(CSS_EMP).toMatch(/content: attr\(data-infobulle\)/)
   })
 
