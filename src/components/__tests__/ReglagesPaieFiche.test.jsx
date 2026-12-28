@@ -64,3 +64,11 @@ it('signale un profil existant inactif sans tenter de le remplacer ni de le réa
   expect(mock.insertions).toEqual([])
   expect(mock.modifications).toEqual([])
 })
+
+it('signale une ancienne donnée différente sans la recopier automatiquement', async () => {
+  await act(async () => root.render(<ReglagesPaieFiche enterpriseId="e1" employeeId="s1" modeSalaire="monthly" modeHistorique="virement" dateHistorique="2026-10-28" modifiable />))
+  await vi.waitFor(() => expect(host.textContent).toContain('Ancienne mention de la fiche : Virement bancaire'))
+  expect(host.textContent).toContain('28/10/2026')
+  expect(host.textContent).toContain('Aucune copie automatique')
+  expect(mock.modifications).toEqual([])
+})

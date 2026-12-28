@@ -6,7 +6,7 @@ import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import EmployeeConges from '../../pages/employee/EmployeeConges'
 import { ThemeProvider } from '../../contexts/ThemeContext'
 
-const mock = vi.hoisted(() => ({ employee: null, requests: [], requestError: null, calls: [], balance: null, balanceError: false, holidays: [], holidayError: false, uploadError: null, toastError: vi.fn(), toastSuccess: vi.fn(), calculate: vi.fn() }))
+const mock = vi.hoisted(() => ({ employee: null, requests: [], absences: [], requestError: null, calls: [], balance: null, balanceError: false, holidays: [], holidayError: false, uploadError: null, toastError: vi.fn(), toastSuccess: vi.fn(), calculate: vi.fn() }))
 vi.mock('../../services/employeeAuthService', () => ({ default: { getEmployee: () => mock.employee, logout: vi.fn() } }))
 vi.mock('react-hot-toast', () => ({ default: { error: mock.toastError, success: mock.toastSuccess } }))
 vi.mock('../../services/leaveBalanceService', () => ({ default: { calculateBalance: (...args) => mock.calculate(...args) } }))
@@ -16,6 +16,7 @@ vi.mock('../../services/holidayService', () => ({ default: {
   buildHolidaySet: vi.fn(() => new Set()), countWorkingDays: vi.fn(() => 2),
 } }))
 vi.mock('../../lib/db', () => ({ db: () => ({
+  rpc: async name => ({ data: name === 'encheck_mes_absences' ? mock.absences : [], error: null }),
   from: table => {
     let action = 'read'
     const q = {}
@@ -49,7 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear()
   mock.employee = { id: 'e1', enterprise_id: 'ent1', first_name: 'Awa', last_name: 'Exemple', enterprise: { name: 'Entreprise' }, features: { conges: true } }
   mock.calculate.mockImplementation(async () => { if (mock.balanceError) throw new Error('Panne solde'); return mock.balance })
-  mock.requests = []; mock.requestError = null; mock.balance = { total_acquired: 25, total_taken: 9, total_pending: 3, pending_calendar_days: 4, balance: 13, calculation_details: { leave_days_per_month: 2.5 } }; mock.balanceError = false; mock.holidays = []; mock.holidayError = false; mock.calls = []; mock.uploadError = null
+  mock.requests = []; mock.absences = []; mock.requestError = null; mock.balance = { total_acquired: 25, total_taken: 9, total_pending: 3, pending_calendar_days: 4, balance: 13, calculation_details: { leave_days_per_month: 2.5 } }; mock.balanceError = false; mock.holidays = []; mock.holidayError = false; mock.calls = []; mock.uploadError = null
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
 })
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks() })
@@ -68,6 +69,13 @@ describe('Mes congés — refonte employé', () => {
     expect(host.querySelectorAll('.ec-carte')).toHaveLength(1)
     expect(host.textContent).toContain('Bon congé'); expect(host.textContent).not.toContain('À revoir')
     await click(button('Refusées 1')); expect(host.textContent).toContain('À revoir')
+  })
+  it('affiche les absences enregistrées pour le salarié', async () => {
+    mock.absences = [{id:'absence-1',start_date:'2026-12-01',end_date:'2026-12-03',reason:'maladie',status:'approuve'}]
+    await render()
+    expect(host.textContent).toContain('Mes absences')
+    expect(host.textContent).toContain('Maladie ou arrêt de travail')
+    expect(host.textContent).toContain('1 déc.')
   })
   it('gère jours fériés et absence de demandes', async () => {
     mock.holidays = [{ id:'h', name:'Fête', date:'2099-01-01', is_worked:false }, { id:'w', name:'Travaillé', date:'2099-01-02', is_worked:true }]

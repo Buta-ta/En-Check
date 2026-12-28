@@ -328,7 +328,7 @@ export default function FicheEmployeModal({
     contrat_signe_url: employee?.contrat_signe_url || '',
     cni_url: employee?.cni_url || '',
     diplomes_url: employee?.diplomes_url || '',
-    payment_frequency: employee?.payment_frequency || 'monthly',
+    payment_frequency: employee?.payment_frequency || '',
     preferred_payment_day: employee?.preferred_payment_day
       ? String(employee.preferred_payment_day)
       : '',
@@ -571,7 +571,7 @@ export default function FicheEmployeModal({
           contrat_signe_url: data.contrat_signe_url || '',
           cni_url: data.cni_url || '',
           diplomes_url: data.diplomes_url || '',
-          payment_frequency: data.payment_frequency || 'monthly',
+          payment_frequency: data.payment_frequency || '',
           preferred_payment_day: data.preferred_payment_day
             ? String(data.preferred_payment_day)
             : '',
@@ -789,15 +789,10 @@ export default function FicheEmployeModal({
     { cle: 'hire_date', label: 'Date d\'embauche', obligatoire: true },
     { cle: 'contract_type', label: 'Type de contrat', obligatoire: true },
     { cle: 'cnps_number', label: isBJ ? 'N° CNSS' : 'N° CNPS', obligatoire: isBJ },
-    { cle: 'iban', label: 'IBAN / Compte bancaire', obligatoire: false },
-    { cle: 'mobile_money_number', label: 'Numéro Mobile Money', obligatoire: false },
     { cle: formData.salary_type === 'hourly' ? 'hourly_rate' : formData.salary_type === 'daily' ? 'daily_rate' : 'salaire_base', label: 'Rémunération brute', obligatoire: isBJ },
   ]
   const remplis = compleChamps.filter((c) => {
     const v = formData[c.cle]
-    if (c.cle === 'iban' || c.cle === 'mobile_money_number') {
-      return Boolean(formData.iban || formData.mobile_money_number)
-    }
     return Boolean(v && String(v).trim() !== '')
   }).length
   const total = compleChamps.length
@@ -805,9 +800,6 @@ export default function FicheEmployeModal({
 
   const missingFields = compleChamps
     .filter((c) => {
-      if (c.cle === 'iban' || c.cle === 'mobile_money_number') {
-        return !formData.iban && !formData.mobile_money_number
-      }
       return !formData[c.cle] || String(formData[c.cle]).trim() === ''
     })
     .map((c) => ({
@@ -987,8 +979,8 @@ export default function FicheEmployeModal({
       const beninPayload = {
         lieu_travail: formData.lieu_travail.trim() || null,
         primes_avantages: formData.primes_avantages.trim() || null,
-        mode_paiement: formData.mode_paiement.trim() || null,
-        date_paiement: formData.date_paiement || null,
+        // Anciennes valeurs de paiement conservées en lecture seule ; ne pas
+        // les réécrire depuis un brouillon pendant l'édition du profil Paie.
         duree_hebdomadaire:
           formData.duree_hebdomadaire === '' ||
           formData.duree_hebdomadaire == null
@@ -2192,24 +2184,7 @@ export default function FicheEmployeModal({
                         />
                       </div>
 
-                      <ChoixContrat formData={formData} setFormData={setFormData} disabled={!effectiveCanEdit} hrAccess={hrAccess} suffix="legal" />
-
-                      <div className="fiche-v2-field">
-                        <label>
-                          <Calendar size={13} strokeWidth={2} /> Date
-                          d'embauche *
-                        </label>
-                        <input
-                          type="date"
-                          disabled={!effectiveCanEdit}
-                          value={formData.hire_date}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              hire_date: e.target.value,
-                            })}
-                        />
-                      </div>
+                      <p className="fiche-v2-field is-full">Le type de contrat et la date d’embauche se renseignent une seule fois dans <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab('contrat')}>Poste & contrat</button>.</p>
 
                       <div className="fiche-v2-field">
                         <label htmlFor="bj-date-depart-effectif">
@@ -2289,29 +2264,13 @@ export default function FicheEmployeModal({
                         </small>
                       </div>
 
-                      <div className="fiche-v2-field">
-                        <label>
-                          <User size={13} strokeWidth={2} /> Temps plein /
-                          temps partiel
-                        </label>
-                        <select
-                          disabled={!effectiveCanEdit || !hrAccess.write}
-                          value={formData.temps_partiel ? 'oui' : 'non'}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              temps_partiel: e.target.value === 'oui',
-                              modalite_travail: hrAccess.write ? (e.target.value === 'oui' ? 'partiel' : 'plein') : formData.modalite_travail,
-                            })}
-                        >
-                          <option value="non">Temps plein</option>
-                          <option value="oui">Temps partiel</option>
+                      {hrAccess.read && formData.modalite_travail === 'autre' ? <div className="fiche-v2-field">
+                        <label htmlFor="bj-temps-partiel-autre">Temps plein ou partiel pour cette autre modalité</label>
+                        <select id="bj-temps-partiel-autre" disabled={!effectiveCanEdit || !hrAccess.write} value={formData.temps_partiel ? 'oui' : 'non'} onChange={e => setFormData(f => ({ ...f, temps_partiel: e.target.value === 'oui' }))}>
+                          <option value="non">Temps plein</option><option value="oui">Temps partiel</option>
                         </select>
-                        <small>
-                          Au moins 1/5 de moins que la durée légale, écrit
-                          obligatoire (loi 2017-05, art. 14).
-                        </small>
-                      </div>
+                        <small>Ce choix complète la modalité « autre » sans l’effacer.</small>
+                      </div> : <p className="fiche-v2-field is-full">La modalité temps plein ou partiel se renseigne dans <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab('contrat')}>Poste & contrat</button>.</p>}
 
                       <div className="fiche-v2-field">
                         <label>
@@ -2376,26 +2335,7 @@ export default function FicheEmployeModal({
                       </div>
                     </div>
                     <div className="fiche-v2-section-grid">
-                      <div className="fiche-v2-field">
-                        <label>
-                          <CreditCard size={13} strokeWidth={2} /> Salaire de
-                          base
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
-                          disabled={!effectiveCanEdit || (!isCreate && !remunerationInitialeRef.current)}
-                          value={formData.salaire_base}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              salaire_base: e.target.value,
-                            })}
-                          placeholder="En XOF"
-                        />
-                        <small>Salaire de base mensuel brut.</small>
-                      </div>
+                      <p className="fiche-v2-field is-full">La rémunération se renseigne une seule fois dans <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab('paie_paiement')}>Paie & Paiement</button>.</p>
 
                       <div className="fiche-v2-field">
                         <label>
@@ -2405,49 +2345,7 @@ export default function FicheEmployeModal({
                         <ChoixTypesPrimes enterpriseId={formData.enterprise_id} valeur={formData.primes_avantages} disabled={!effectiveCanEdit} onChange={valeur => setFormData(f => ({ ...f, primes_avantages: valeur }))} />
                       </div>
 
-                      <div className="fiche-v2-field">
-                        <label>
-                          <CreditCard size={13} strokeWidth={2} /> Mode de
-                          paiement
-                        </label>
-                        <select
-                          disabled={!effectiveCanEdit}
-                          value={formData.mode_paiement}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              mode_paiement: e.target.value,
-                            })}
-                        >
-                          <option value="">Non précisé</option>
-                          <option value="virement">Virement bancaire</option>
-                          <option value="especes">Espèces</option>
-                          <option value="cheque">Chèque</option>
-                          <option value="mobile_money">Monnaie mobile</option>
-                        </select>
-                        <small>Mode de règlement du salaire.</small>
-                      </div>
-
-                      <div className="fiche-v2-field">
-                        <label>
-                          <Calendar size={13} strokeWidth={2} /> Date de
-                          paiement
-                        </label>
-                        <input
-                          type="date"
-                          disabled={!effectiveCanEdit}
-                          value={formData.date_paiement}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              date_paiement: e.target.value,
-                            })}
-                        />
-                        <small>
-                          Au plus tard 8 jours après la fin du mois travaillé
-                          (art. 222).
-                        </small>
-                      </div>
+                      <p className="fiche-v2-field is-full">Le mode et les coordonnées de paiement utilisés par la paie se renseignent dans <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab('paie_paiement')}>Paie & Paiement</button>.</p>
 
                       <div className="fiche-v2-field">
                         <label>
@@ -2955,7 +2853,7 @@ export default function FicheEmployeModal({
                     </div>
                     {!isCreate && effectiveCanEdit && <div className="fiche-v2-field is-full"><button type="button" className="ch-btn-contour" disabled={loadingFullEmployee || employeeReadError || !paysEntrepriseVerifie || formData.enterprise_id !== employee?.enterprise_id} onClick={() => setGestionPrimesOuverte(true)}><Award size={16} /> Gérer les primes et retenues</button></div>}
                     {!isCreate && effectiveCanEdit && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ResumePrimesRetenues key={moisPrimeEnregistree} moisInitial={moisPrimeEnregistree} enterpriseId={employee.enterprise_id} employeeId={employee.id} revision={revisionPrimes} modifiable={effectiveCanEdit} onChanged={async () => { setRevisionPrimes(n => n + 1); await onSaved?.() }} /></div>}
-                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ReglagesPaieFiche enterpriseId={employee.enterprise_id} employeeId={employee.id} modeSalaire={formData.salary_type} modifiable={effectiveCanEdit} onSaved={onSaved} /></div>}
+                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ReglagesPaieFiche enterpriseId={employee.enterprise_id} employeeId={employee.id} modeHistorique={formData.mode_paiement} dateHistorique={formData.date_paiement} frequenceHistorique={formData.payment_frequency} jourHistorique={formData.preferred_payment_day} modeSalaire={formData.salary_type} modifiable={effectiveCanEdit} onSaved={onSaved} /></div>}
                     {isCreate && <p className="fiche-v2-field is-full">Enregistrez d’abord la fiche pour consulter les réglages de paie.</p>}
                   </div>
                 )}
@@ -2988,6 +2886,7 @@ export default function FicheEmployeModal({
                       </div>
                     </div>
                     <div className="fiche-v2-field is-full">
+                      <p className="fiche-v2-doc-help">Les coordonnées de paiement se vérifient dans Paie & Paiement, selon le mode choisi ; elles ne sont pas comptées ici.</p>
                       <div className="fiche-v2-missing-section">
                         <div className="fiche-v2-missing-header">
                           <AlertTriangle size={13} />
