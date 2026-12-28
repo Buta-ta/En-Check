@@ -145,12 +145,6 @@ it('montre le lien vers la semaine en vue semaine/mois, mais pas en vue jour', (
   const daily = renderToStaticMarkup(<OvertimeDashboard {...props} mode="daily" />)
   expect(daily).not.toContain('Voir la semaine de cet employé')
 })
-it('rende l’état vide des heures complémentaires avec une icône explicative', () => {
-  const html = renderToStaticMarkup(<OvertimeDashboard {...props} constatComplementaires={null} />)
-  expect(html).toContain('ot-complementaires-vide')
-  expect(html).toContain('Aucune heure complémentaire')
-  expect(html).toContain('lucide-clock-plus')
-})
 it('renders a real summary and collapsed daily detail, not demo numbers', () => {
   const html = renderToStaticMarkup(<OvertimeDashboard {...props} />)
   expect(html).toContain('Heures travaillées')

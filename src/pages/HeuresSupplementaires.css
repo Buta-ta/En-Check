@@ -1976,7 +1976,7 @@
   width: 58px;
   height: 58px;
   border: 2px solid var(--ot-border);
-  border-radius: 16px;
+  border-radius: var(--charte-rayon-carte);
   background: var(--ot-surface);
   color: var(--ot-copper);
   box-shadow: 3px 3px 0 var(--ot-encre);
@@ -1985,7 +1985,7 @@
   max-width: 34ch;
   margin: 0;
   color: var(--ot-muted);
-  font-size: 14px;
+  font-size: var(--charte-taille-corps);
   line-height: 1.55;
 }
 .ot-complementaires-dialog-header {

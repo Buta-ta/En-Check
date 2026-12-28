@@ -49,7 +49,7 @@ const texte = (node) => node.textContent.replace(/\s+/g, ' ')
 
 it('sépare les salariés et les semaines, même quand la période et la recherche changent', async () => {
   const semaineSuivante = jour('Chacha', '2026-12-21', 7200)
-  await monter({ ...props, rows: [...rows, semaineSuivante], dates: ['2026-12-14', '2026-12-21'] })
+  await monter({ ...props, mode: 'weekly', rows: [...rows, semaineSuivante], dates: ['2026-12-14', '2026-12-21'] })
   const cartes = [...document.querySelectorAll('.ot-employee')]
   const chacha = cartes.find((x) => texte(x).includes('Chacha'))
   const emma = cartes.find((x) => texte(x).includes('Emma'))
@@ -136,7 +136,7 @@ it('la règle de chaque salarié utilise le pays de sa propre entreprise en mode
 
 // Le titre de la bande suit bien le salarié après un changement de recherche.
 it('le filtre de recherche ne modifie pas le total du salarié trouvé', async () => {
-  await monter()
+  await monter({ ...props, mode: 'weekly' })
   const recherche = document.querySelector('input[aria-label="Rechercher un employé"]')
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(recherche, 'Emma')
