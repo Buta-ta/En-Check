@@ -13,7 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
-  Scale,
+  ClockPlus,
   X,
 } from 'lucide-react'
 import { useState as useStateModale } from 'react'
@@ -407,7 +407,7 @@ export default function OvertimeDashboard({
             aria-label="Règles des heures complémentaires"
             data-tooltip="Règles des heures complémentaires"
           >
-            <Scale size={19} aria-hidden="true" />
+            <ClockPlus size={19} aria-hidden="true" />
             <span className="ot-sr-only">Règles des heures complémentaires</span>
           </button>
         </div>
@@ -677,13 +677,15 @@ export default function OvertimeDashboard({
                 <div className="ot-days">
                   {semainesEmploye(r.days, dates).map((semaine) => (
                     <section key={semaine.lundi} aria-label={`Semaine du ${semaine.debut}`}>
-                      <BandeSemaine
-                        cumul={semaine}
-                        onOuvrir={() => {
-                          setSemaineOuverte({ semaine, employe: r.employee })
-                          setModale('hebdo')
-                        }}
-                      />
+                      {mode !== 'daily' && (
+                        <BandeSemaine
+                          cumul={semaine}
+                          onOuvrir={() => {
+                            setSemaineOuverte({ semaine, employe: r.employee })
+                            setModale('hebdo')
+                          }}
+                        />
+                      )}
                       {semaine.jours.map((day) => (
                         <LigneJourHeuresSup
                           key={day.dateStr}
@@ -762,7 +764,12 @@ export default function OvertimeDashboard({
           {constatComplementaires?.aQuelqueChose ? (
             <ConstatHeuresComplementaires constat={constatComplementaires} />
           ) : (
-            <p className="ot-aide">Aucune heure complémentaire n’est à expliquer pour cette période.</p>
+            <div className="ot-complementaires-vide" role="status">
+              <span className="ot-complementaires-vide-icone" aria-hidden="true">
+                <ClockPlus size={25} strokeWidth={1.8} />
+              </span>
+              <p>Aucune heure complémentaire n’est à expliquer pour cette période.</p>
+            </div>
           )}
         </div>
       </dialog>}

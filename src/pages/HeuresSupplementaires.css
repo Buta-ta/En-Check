@@ -1945,6 +1945,10 @@
   transform: translate(-50%, 0);
 }
 .ot-complementaires-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
   width: min(760px, calc(100vw - 32px));
   max-width: 760px;
   max-height: min(82vh, 820px);
@@ -1958,6 +1962,31 @@
 }
 .ot-complementaires-dialog::backdrop {
   background: color-mix(in srgb, var(--ot-encre) 58%, transparent);
+}
+.ot-complementaires-vide {
+  display: grid;
+  justify-items: center;
+  gap: var(--charte-espace-3);
+  padding: clamp(26px, 6vh, 52px) var(--charte-espace-4);
+  text-align: center;
+}
+.ot-complementaires-vide-icone {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 2px solid var(--ot-border);
+  border-radius: 16px;
+  background: var(--ot-surface);
+  color: var(--ot-copper);
+  box-shadow: 3px 3px 0 var(--ot-encre);
+}
+.ot-complementaires-vide p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--ot-muted);
+  font-size: 14px;
+  line-height: 1.55;
 }
 .ot-complementaires-dialog-header {
   display: flex;

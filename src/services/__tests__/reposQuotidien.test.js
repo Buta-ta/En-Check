@@ -18,6 +18,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  journeesReposDepuisPointages,
   ecartsDeRepos,
   evaluerReposQuotidien,
   messageRepos,
@@ -89,6 +90,35 @@ describe('Mesure de l’écart', () => {
     expect(evaluation.ecarts[0].heures).toBe(0)
     expect(evaluation.ecarts[0].respecte).toBe(false)
     expect(messageRepos(evaluation)).toContain('enchaînement')
+  })
+
+  it('alerte dès la reprise avant la sortie de la journée en cours', () => {
+    const evaluation = evaluerReposQuotidien({
+      journees: [
+        journee('2026-12-27', '2026-12-27T09:03:20Z', '2026-12-27T21:36:00Z'),
+        journee('2026-12-28', '2026-12-28T02:18:23Z', null),
+      ],
+      minimumHeures: 8,
+    })
+    expect(evaluation.ecarts[0].heures).toBe(4.71)
+    expect(evaluation.ecarts[0].respecte).toBe(false)
+    expect(evaluation.ecarts[0].manque_heures).toBe(3.29)
+  })
+
+  it('construit le repos en heure locale depuis les entrées/sorties', () => {
+    const journees = journeesReposDepuisPointages([
+      { check_time: '2026-12-27T09:03:20Z', check_type: 'in' },
+      { check_time: '2026-12-27T21:36:00Z', check_type: 'out' },
+      { check_time: '2026-12-28T02:18:23Z', check_type: 'in' },
+      { check_time: '2026-12-28T10:48:27Z', check_type: 'out' },
+    ], 'Africa/Porto-Novo', '2026-12-28')
+    expect(journees).toEqual([
+      { date: '2026-12-27', debut: '2026-12-27T09:03:20Z', fin: '2026-12-27T21:36:00Z' },
+      { date: '2026-12-28', debut: '2026-12-28T02:18:23Z', fin: '2026-12-28T10:48:27Z' },
+    ])
+    const evaluation = evaluerReposQuotidien({ journees, minimumHeures: 8 })
+    expect(evaluation.ecarts[0].heures).toBe(4.71)
+    expect(evaluation.nb_violations).toBe(1)
   })
 
   it('une journée sans entrée ou sans sortie ne sert pas de base de mesure', () => {
