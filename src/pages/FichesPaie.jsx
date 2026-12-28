@@ -1230,7 +1230,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                   <div style={S.formGroup}><FormLabel help="Devise de l’entreprise — elle est enregistrée sur l’entreprise, et sert à tous les bulletins" example="XAF, EUR" required>Devise</FormLabel><input value={settings.currency || ''} onChange={e => changerDevise(e.target.value)} style={S.input} placeholder="XAF, XOF, EUR" /></div>
                   <div style={S.formGroup}><FormLabel help="Rythme de paie enregistré pour l’entreprise. Vérifiez aussi les dates sélectionnées avant de calculer.">Rythme de paie</FormLabel>
                     <select value={settings.salary_period || 'monthly'} onChange={e => setSettings(p => ({ ...p, salary_period: e.target.value }))} style={S.select}>
-                      <option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle</option><option value="weekly">Hebdomadaire</option>
+                      <option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle — sens à préciser</option><option value="weekly">Hebdomadaire</option>
                     </select>
                   </div>
                   <div style={S.formGroup}><FormLabel help="Nombre de jours utilisé pour obtenir un montant journalier à partir du salaire de base" example="220 000 ÷ 22 = 10 000 par jour">Jours de référence</FormLabel><input type="number" value={settings.working_days_divisor} onChange={e => setSettings(p => ({ ...p, working_days_divisor: e.target.value }))} style={S.input} /></div>
@@ -1593,9 +1593,9 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
                         <option value="">Sélectionner</option><option value="virement_bancaire">Virement bancaire</option><option value="mobile_money">Mobile Money</option><option value="especes">Espèces</option><option value="cheque">Chèque</option>
                       </select>
                     </div>
-                    <div style={S.formGroup}><FormLabel>Fréquence</FormLabel>
+                    <div style={S.formGroup}><FormLabel help="Rythme de paiement prévu, distinct de la base mensuelle, horaire ou journalière. Aucun paiement automatique. La valeur bimensuelle historique doit être précisée séparément.">Fréquence de paiement</FormLabel>
                       <select value={profileForm.payment_frequency} onChange={e => setProfileForm(p => ({ ...p, payment_frequency: e.target.value }))} style={S.select}>
-                        <option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle</option><option value="weekly">Hebdomadaire</option>
+                        <option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle — sens à préciser</option><option value="weekly">Hebdomadaire</option>
                       </select>
                     </div>
                     {/* ⚠️ 187 — ce champ n'était confronté à RIEN. Art. 222. */}

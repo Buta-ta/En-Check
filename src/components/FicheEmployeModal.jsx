@@ -1,6 +1,7 @@
 import ModalePrimesRetenues from './ModalePrimesRetenues'
 import { ChoixTypesPrimes, ResumePrimesRetenues } from './FichePrimesRetenues'
 import ReglagesPaieFiche from './ReglagesPaieFiche'
+import { detailCompletudeFiche } from '../lib/completudePaie'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award,
@@ -184,6 +185,8 @@ export default function FicheEmployeModal({
   useEffect(() => { if ((saving || loadingFullEmployee) && onOperationStart) return onOperationStart() }, [saving, loadingFullEmployee, onOperationStart])
   const [employeeReadError, setEmployeeReadError] = useState(false)
   const [employeeReadRevision, setEmployeeReadRevision] = useState(0)
+  const [revisionProfilPaie, setRevisionProfilPaie] = useState(0)
+  const [profilCompletude, setProfilCompletude] = useState({ cle: '', statut: 'chargement', profil: null })
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [gestionPrimesOuverte, setGestionPrimesOuverte] = useState(false)
   const [revisionPrimes, setRevisionPrimes] = useState(0)
@@ -778,34 +781,34 @@ export default function FicheEmployeModal({
     null
   const enterpriseName = resolvedEnterprise?.name || 'Entreprise En-Check'
 
-  /* ═══ CALCUL DE COMPLETUDE ═══
-     Pourcentage de remplissage des champs clés nécessaires à la paie.
-     Aucun champ n'est inventé : on vérifie ce qui est déjà saisi. ══════════ */
-  const compleChamps = [
-    { cle: 'first_name', label: 'Prénom', obligatoire: true },
-    { cle: 'last_name', label: 'Nom', obligatoire: true },
-    { cle: 'date_of_birth', label: 'Date de naissance', obligatoire: true },
-    { cle: 'nationality', label: 'Nationalité', obligatoire: true },
-    { cle: 'hire_date', label: 'Date d\'embauche', obligatoire: true },
-    { cle: 'contract_type', label: 'Type de contrat', obligatoire: true },
-    { cle: 'cnps_number', label: isBJ ? 'N° CNSS' : 'N° CNPS', obligatoire: isBJ },
-    { cle: formData.salary_type === 'hourly' ? 'hourly_rate' : formData.salary_type === 'daily' ? 'daily_rate' : 'salaire_base', label: 'Rémunération brute', obligatoire: isBJ },
-  ]
-  const remplis = compleChamps.filter((c) => {
-    const v = formData[c.cle]
-    return Boolean(v && String(v).trim() !== '')
-  }).length
-  const total = compleChamps.length
-  const completudePct = total > 0 ? Math.round((remplis / total) * 100) : 0
-
-  const missingFields = compleChamps
-    .filter((c) => {
-      return !formData[c.cle] || String(formData[c.cle]).trim() === ''
-    })
-    .map((c) => ({
-      label: c.label,
-      where: c.obligatoire ? 'Obligatoire' : 'Recommandé',
-    }))
+  // La fiche et les réglages de paie ont des sources distinctes. Une lecture
+  // refusée ou filtrée ne doit jamais devenir un 100 % rassurant.
+  const cleProfilCompletude = `${formData.enterprise_id}:${employee?.id || ''}:${revisionProfilPaie}`
+  useEffect(() => {
+    if (isCreate || !employee?.id || !formData.enterprise_id || formData.enterprise_id !== employee.enterprise_id) return undefined
+    let actif = true
+    const cle = cleProfilCompletude
+    const charger = async () => {
+      try {
+        const { data, error } = await supabase.from('employee_payroll_profiles')
+          .select('id, is_active, overtime_eligible, payment_method, payment_frequency, iban, bank_account, mobile_money_provider, mobile_money_number')
+          .eq('enterprise_id', formData.enterprise_id).eq('employee_id', employee.id).maybeSingle()
+        if (!actif) return
+        if (error) throw error
+        setProfilCompletude({ cle, statut: data?.is_active === true ? 'ok' : 'indisponible', profil: data })
+      } catch {
+        if (actif) setProfilCompletude({ cle, statut: 'erreur', profil: null })
+      }
+    }
+    charger()
+    return () => { actif = false }
+  }, [cleProfilCompletude, isCreate, employee?.id, employee?.enterprise_id, formData.enterprise_id])
+  const profilLu = profilCompletude.cle === cleProfilCompletude ? profilCompletude : { statut: 'chargement', profil: null }
+  const lectureFicheFiable = !isCreate && !loadingFullEmployee && !employeeReadError && remunerationInitialeRef.current && entrepriseSalarieLue.current === formData.enterprise_id
+  const completudeDisponible = lectureFicheFiable && codePaysModal === 'BJ' && profilLu.statut === 'ok'
+  const detailCompletude = detailCompletudeFiche(formData, codePaysModal, profilLu.profil)
+  const completudePct = completudeDisponible ? detailCompletude.pourcentage : null
+  const missingFields = detailCompletude.champs.filter(c => !c.rempli)
 
   /*  L'organigramme : la page le fait quand elle sait, la fiche s'en charge
       sinon. Un seul point d'entrée, deux implémentations — jamais zéro. */
@@ -1241,10 +1244,10 @@ export default function FicheEmployeModal({
             </div>
 
             <div className="fiche-v2-header-actions">
-              {!isCreate && employee?.id && completudePct !== undefined && (
+              {!isCreate && employee?.id && completudePct !== null && (
                 <div className="fiche-v2-completude-pill">
                   <Shield size={14} aria-hidden="true" />
-                  <span>{completudePct}% complet</span>
+                  <span>{completudePct}% des points vérifiés</span>
                 </div>
               )}
               {!isCreate && employee?.id && onVoirAccidents && (
@@ -2853,7 +2856,7 @@ export default function FicheEmployeModal({
                     </div>
                     {!isCreate && effectiveCanEdit && <div className="fiche-v2-field is-full"><button type="button" className="ch-btn-contour" disabled={loadingFullEmployee || employeeReadError || !paysEntrepriseVerifie || formData.enterprise_id !== employee?.enterprise_id} onClick={() => setGestionPrimesOuverte(true)}><Award size={16} /> Gérer les primes et retenues</button></div>}
                     {!isCreate && effectiveCanEdit && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ResumePrimesRetenues key={moisPrimeEnregistree} moisInitial={moisPrimeEnregistree} enterpriseId={employee.enterprise_id} employeeId={employee.id} revision={revisionPrimes} modifiable={effectiveCanEdit} onChanged={async () => { setRevisionPrimes(n => n + 1); await onSaved?.() }} /></div>}
-                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ReglagesPaieFiche enterpriseId={employee.enterprise_id} employeeId={employee.id} modeHistorique={formData.mode_paiement} dateHistorique={formData.date_paiement} frequenceHistorique={formData.payment_frequency} jourHistorique={formData.preferred_payment_day} modeSalaire={formData.salary_type} modifiable={effectiveCanEdit} onSaved={onSaved} /></div>}
+                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ReglagesPaieFiche enterpriseId={employee.enterprise_id} employeeId={employee.id} modeHistorique={formData.mode_paiement} dateHistorique={formData.date_paiement} frequenceHistorique={formData.payment_frequency} jourHistorique={formData.preferred_payment_day} modeSalaire={formData.salary_type} modifiable={effectiveCanEdit} onSaved={async () => { setRevisionProfilPaie(n => n + 1); await onSaved?.() }} /></div>}
                     {isCreate && <p className="fiche-v2-field is-full">Enregistrez d’abord la fiche pour consulter les réglages de paie.</p>}
                   </div>
                 )}
@@ -2865,49 +2868,26 @@ export default function FicheEmployeModal({
                       <div className="fiche-v2-completude-card">
                         <div className="fiche-v2-completude-header">
                           <Shield size={24} aria-hidden="true" />
-                          <span>Taux de complétude du dossier</span>
+                          <span>Taux de complétude du dossier · points paie vérifiés</span>
                         </div>
-                        <div className="fiche-v2-completude-score">
-                          {completudePct}%
-                        </div>
-                        <div className="fiche-v2-completude-bar">
-                          <div
-                            className="fiche-v2-completude-fill"
-                            style={{ width: `${completudePct}%` }}
-                          />
-                        </div>
-                        <p className="fiche-v2-completude-msg">
-                          {completudePct === 100
-                            ? 'Dossier complet : le bulletin de paie peut être généré.'
-                            : completudePct >= 75
-                              ? 'Presque complet : quelques infos manquent encore.'
-                              : 'Dossier incomplet : complétez les champs obligatoires avant la paie.'}
-                        </p>
+                        {completudePct !== null ? <>
+                          <div className="fiche-v2-completude-score">{completudePct}%</div>
+                          <div className="fiche-v2-completude-bar"><div className="fiche-v2-completude-fill" style={{ width: `${completudePct}%` }} /></div>
+                          <p className="fiche-v2-completude-msg">{completudePct === 100 ? 'Les points de la fiche contrôlés ici sont renseignés.' : 'Certaines informations de la fiche restent à renseigner ou à vérifier.'}</p>
+                        </> : <p className="fiche-v2-completude-msg" role="status">{isCreate ? 'Enregistrez la fiche avant de vérifier les réglages de paie.' : employeeReadError ? 'Lecture de la fiche impossible : réessayez avant de vérifier.' : !codePaysModal ? 'Pays de l’entreprise non confirmé : vérification indisponible.' : codePaysModal !== 'BJ' ? 'Les contrôles propres à ce pays ne sont pas encore disponibles.' : profilLu.statut === 'chargement' || loadingFullEmployee ? 'Lecture des informations de paie…' : profilLu.statut === 'erreur' ? 'Lecture des réglages de paie impossible : vérifiez vos accès et réessayez.' : !lectureFicheFiable ? 'Certaines informations de la fiche ne sont pas accessibles pour vérification.' : 'Profil de paie absent, inactif ou inaccessible : vérifiez les réglages dans Paie & Paiement.'}</p>}
+                        <p className="fiche-v2-doc-help">Contrôle indicatif des informations affichées de la fiche et des réglages enregistrés. Il ne vérifie ni les paramètres de l’entreprise, ni les variables du mois, ni la conformité fiscale ou sociale ; la paie reste à vérifier. Enregistrez vos modifications. {isBJ && <> Pour le Bénin, vérifiez aussi l’identifiant fiscal et la catégorie professionnelle selon la situation : ils ne sont pas comptés dans ce score.</>}</p>
                       </div>
                     </div>
                     <div className="fiche-v2-field is-full">
-                      <p className="fiche-v2-doc-help">Les coordonnées de paiement se vérifient dans Paie & Paiement, selon le mode choisi ; elles ne sont pas comptées ici.</p>
                       <div className="fiche-v2-missing-section">
-                        <div className="fiche-v2-missing-header">
-                          <AlertTriangle size={13} />
-                          <span>Champs à compléter</span>
-                        </div>
+                        <div className="fiche-v2-missing-header"><AlertTriangle size={13} /><span>Champs à compléter ou vérifier</span></div>
                         <div className="fiche-v2-missing-list">
-                          {missingFields.length > 0 ? (
-                            missingFields.map((f, i) => (
-                              <div key={i} className="fiche-v2-missing-item">
-                                <span className="fiche-v2-missing-dot">{f.obligatoire ? '●' : '○'}</span>
-                                <span>{f.label}</span>
-                                <span className="fiche-v2-missing-where">{f.where}</span>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="fiche-v2-missing-empty">
-                              <span style={{ color: '#22c55e', fontSize: '0.9rem' }}>
-                                ✓ Aucun champ manquant
-                              </span>
+                          {completudePct === null ? <div className="fiche-v2-missing-item">Contrôle indisponible tant que les informations ne sont pas accessibles. {codePaysModal === 'BJ' && <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab('paie_paiement')}>Voir les réglages de paie</button>}</div> : missingFields.length > 0 ? missingFields.map((f) => (
+                            <div key={f.label} className="fiche-v2-missing-item">
+                              <span className="fiche-v2-missing-dot">●</span><span>{f.label}</span>
+                              <button type="button" className="fiche-v2-lien-section" onClick={() => setActiveTab(f.onglet)}>Ouvrir</button>
                             </div>
-                          )}
+                          )) : <div className="fiche-v2-missing-empty">✓ Aucun point manquant parmi ceux contrôlés</div>}
                         </div>
                       </div>
                     </div>

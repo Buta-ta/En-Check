@@ -150,8 +150,7 @@ const PROPS = {
   jourInitial: '2026-10-21',
   darkMode: true,
   getHolidaySet: (id) => (id === 'ent-2' ? fériés : new Set()),
-  joursPrisParEmploye: { e1: 4 },
-  plafondConges: 30,
+  soldesConges: { e1: { balance: 26, total_acquired: 30, total_taken: 4 } },
 }
 
 function rendre(props = {}) {
@@ -593,13 +592,13 @@ describe('📐 le pli par employé', () => {
     // (13 %), et le nombre écrit à côté reste le solde — 26/30. Remplie du restant,
     // elle se dirait vierge quand il est épuisé.
     expect(ligneDe(grille, 'e1')).toContain('style="--abs-pli-plein:13%"')
-    expect(ligneDe(grille, 'e1')).toContain('26/30')
+    expect(ligneDe(grille, 'e1')).toContain('26 j')
     // la plaquette vit DANS la piste (elle ne suit plus une colonne à part) :
     // l'ordre du DOM le prouve, l'absence de `abs-cal-entete-solde` aussi
     const ligne = ligneDe(grille, 'e1')
     expect(ligne.indexOf('abs-pli-piste')).toBeLessThan(ligne.indexOf('abs-pli-solde'))
     // le « + » du dessin devant « 26/30 » n'est pas une donnée : le nombre est nu
-    expect(ligne).not.toContain('+26/30')
+    expect(ligne).not.toContain('+26 j')
     expect(ligne).not.toContain('>+ ')
   })
 

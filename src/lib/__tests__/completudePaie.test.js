@@ -10,3 +10,28 @@ describe('complétude paie', () => {
     expect(verifierCompletudePaie({ ...personne, profilPaie: { payment_method: 'virement_bancaire', bank_account: '123' } })).toBe(100)
   })
 })
+
+describe('détail des points vérifiés dans la fiche', () => {
+  it('détecte les informations réellement requises par les contrôles sans imposer un montant mensuel à un salarié horaire', async () => {
+    const { detailCompletudeFiche } = await import('../completudePaie')
+    const p = { ...personne, profilPaie: undefined }
+    const profil = { payment_method: 'especes', payment_frequency: 'monthly', overtime_eligible: false }
+    expect(detailCompletudeFiche(p, 'BJ', profil).pourcentage).toBe(100)
+    for (const valeur of [null, 0, -10, ' ', 'non numérique']) {
+      const d = detailCompletudeFiche({ ...p, hourly_rate: valeur, salaire_base: 200000 }, 'BJ', profil)
+      expect(d.pourcentage).toBeLessThan(100)
+      expect(d.champs.find(x => x.label === 'Mode et montant de rémunération').rempli).toBe(false)
+    }
+    expect(detailCompletudeFiche({ ...p, salary_type: '', salaire_base: 200000 }, 'BJ', profil).pourcentage).toBeLessThan(100)
+  })
+  it('signale CNSS, coordonnées, fréquence ambiguë et éligibilité non renseignée', async () => {
+    const { detailCompletudeFiche } = await import('../completudePaie')
+    const d = detailCompletudeFiche({ ...personne, cnps_number: '' }, 'BJ', { payment_method: 'virement_bancaire', bank_account: '  ', payment_frequency: 'biweekly', overtime_eligible: null })
+    expect(d.champs.filter(c => !c.rempli).map(c => c.label)).toEqual(['Numéro CNSS', 'Éligibilité aux heures supplémentaires', 'Mode et coordonnées de paiement', 'Fréquence de paiement'])
+    expect(d.pourcentage).toBeLessThan(100)
+  })
+  it('ne prétend pas imposer le numéro CNSS béninois à un autre pays', async () => {
+    const { detailCompletudeFiche } = await import('../completudePaie')
+    expect(detailCompletudeFiche(personne, 'CG', {}).champs.some(c => c.label === 'Numéro CNSS')).toBe(false)
+  })
+})

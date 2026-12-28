@@ -8,7 +8,7 @@ const numeriques = new Set(['transport_allowance', 'housing_allowance', 'fixed_b
 const libelles = {
   transport_allowance: 'Prime transport historique', housing_allowance: 'Prime logement historique', fixed_bonus: 'Prime fixe historique', fixed_deduction: 'Retenue fixe historique',
   contract_hours_per_month: 'Heures contractuelles par mois', contract_days_per_month: 'Jours contractuels par mois', min_guaranteed_hours: 'Minimum garanti en heures',
-  payment_frequency: 'Fréquence', preferred_payment_day: 'Jour de paiement', bank_name: 'Banque', bank_account: 'Numéro de compte', iban: 'IBAN', bic_swift: 'BIC / SWIFT', mobile_money_provider: 'Opérateur Mobile Money', mobile_money_number: 'Numéro Mobile Money',
+  payment_frequency: 'Fréquence de paiement', preferred_payment_day: 'Jour de paiement', bank_name: 'Banque', bank_account: 'Numéro de compte', iban: 'IBAN', bic_swift: 'BIC / SWIFT', mobile_money_provider: 'Opérateur Mobile Money', mobile_money_number: 'Numéro Mobile Money',
 }
 function valeurEditee(profil) { return Object.fromEntries(champs.map(k => [k, profil[k] ?? (k === 'overtime_eligible' ? false : '')])) }
 
@@ -99,11 +99,11 @@ export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalair
         {jourHistorique && Number(jourHistorique) !== Number(lecture.profil?.preferred_payment_day) && <p role="status" className="fiche-profil-note">Ancien jour de paiement de la fiche : {jourHistorique}. Vérifiez le jour utilisé par Paie ; il n’a pas été modifié automatiquement.</p>}
         <div className="fiche-profil-grille">
           <label>Mode de paiement<select value={form.payment_method || ''} disabled={!modifiable || enCours} onChange={e => changer('payment_method', e.target.value)}><option value="">À renseigner</option><option value="virement_bancaire">Virement bancaire</option><option value="mobile_money">Mobile Money</option><option value="especes">Espèces</option><option value="cheque">Chèque</option></select></label>
-          <label>Fréquence<select value={form.payment_frequency || ''} disabled={!modifiable || enCours} onChange={e => changer('payment_frequency', e.target.value)}><option value="">À renseigner</option><option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle</option><option value="weekly">Hebdomadaire</option></select></label>
+          <label>Fréquence de paiement<select value={form.payment_frequency || ''} disabled={!modifiable || enCours} onChange={e => changer('payment_frequency', e.target.value)}><option value="">À renseigner</option><option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle — sens à préciser</option><option value="weekly">Hebdomadaire</option></select></label>
           {champ('preferred_payment_day')}
           {form.payment_method === 'virement_bancaire' && ['bank_name', 'bank_account', 'iban', 'bic_swift'].map(champ)}
           {form.payment_method === 'mobile_money' && ['mobile_money_provider', 'mobile_money_number'].map(champ)}
-        </div><small>Aucun paiement n’est effectué depuis cette fiche.</small>
+        </div><small>La fréquence indique le rythme prévu du règlement, distinct du salaire mensuel, horaire ou journalier. « Bimensuelle » est une ancienne valeur ambiguë : précisez le rythme convenu hors de cette fiche. Aucun paiement n’est effectué ici.</small>
       </section>
       <details className="fiche-profil-carte fiche-profil-historique"><summary><Landmark size={18} /> Montants historiques du profil</summary>
         <p>Ces montants s’ajoutent aux primes et retenues enregistrées séparément. Vérifiez les doublons avant modification.</p>
