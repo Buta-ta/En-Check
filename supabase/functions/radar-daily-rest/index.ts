@@ -99,9 +99,6 @@ Deno.serve(async (request: Request) => {
         counts.employees += 1
         const rule = effectiveConfiguredRule(rules, employee.id, localDate)
         const minimum = Number(rule?.valeur) > 0 ? Number(rule.valeur) : (Number.isFinite(fallback) && fallback > 0 ? fallback : null)
-        if (!dailyRestEnabled) continue
-        const employeeBadges = attendances.filter((row: any) => row.employee_id === employee.id)
-        const result = calculerReposQuotidien(employeeBadges, minimum)
         const retirement = classifierRappelRetraite(employee, trackingByEmployee.get(employee.id), retirementSettings.data || null, now)
         if (retirement) {
           const { error } = await db.rpc('radar_retraite_rappel_enregistrer', {
@@ -127,6 +124,11 @@ Deno.serve(async (request: Request) => {
           const { error } = await db.rpc('radar_contrat_echeance_resoudre', { p_entreprise: enterprise.id,p_employe: employee.id })
           if (error) throw error
         }
+
+        // Les rappels retraite et contrat sont indépendants du réglage du repos quotidien.
+        if (!dailyRestEnabled) continue
+        const employeeBadges = attendances.filter((row: any) => row.employee_id === employee.id)
+        const result = calculerReposQuotidien(employeeBadges, minimum)
         if (result.status === 'unavailable') { counts.unavailable += 1; continue }
         if (result.status === 'compliant') {
           const { error } = await db.rpc('radar_repos_quotidien_resoudre', { p_entreprise: enterprise.id, p_employe: employee.id })

@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { calculerReposQuotidien, signalConfigEnabled } from '../../../supabase/functions/radar-daily-rest/policy.js'
+
+const dailyRestWorker = readFileSync(new URL('../../../supabase/functions/radar-daily-rest/index.ts', import.meta.url), 'utf8')
 
 const badge = (id, check_type, check_time, extra = {}) => ({ id, check_type, check_time, ...extra })
 
@@ -8,6 +11,18 @@ describe('producteur Radar de repos quotidien — règles de preuve', () => {
     expect(signalConfigEnabled(null)).toBe(true)
     expect(signalConfigEnabled({ enabled: true })).toBe(true)
     expect(signalConfigEnabled({ enabled: false })).toBe(false)
+  })
+
+  it('traite les rappels retraite et contrat même quand le repos quotidien est désactivé', () => {
+    const retirement = dailyRestWorker.indexOf("db.rpc('radar_retraite_rappel_enregistrer'")
+    const contract = dailyRestWorker.indexOf("db.rpc('radar_contrat_echeance_enregistrer'")
+    const dailyGuard = dailyRestWorker.indexOf('if (!dailyRestEnabled) continue')
+    const dailyMeasure = dailyRestWorker.indexOf('calculerReposQuotidien(employeeBadges, minimum)')
+    expect(retirement).toBeGreaterThan(-1)
+    expect(contract).toBeGreaterThan(-1)
+    expect(dailyGuard).toBeGreaterThan(retirement)
+    expect(dailyGuard).toBeGreaterThan(contract)
+    expect(dailyMeasure).toBeGreaterThan(dailyGuard)
   })
 
   it('mesure la durée réelle entre une sortie et la reprise', () => {
