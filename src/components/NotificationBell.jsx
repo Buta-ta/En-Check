@@ -241,30 +241,27 @@ export function ListeNotifications({
         >
           <div className="cloche-fenetre" role="dialog" aria-modal="true" aria-labelledby="cloche-detail-titre">
             <header className="cloche-fenetre-tete">
-              <span className="cloche-fenetre-icone" aria-hidden="true">
-                {(() => { const { Icone } = pageDeNotification(selection); return <Icone size={17} /> })()}
+              <span className="cloche-fenetre-pastille">
+                {(() => { const { Icone, libelle } = pageDeNotification(selection); return <><Icone size={14} aria-hidden="true" />{libelle && <span>{libelle}</span>}</> })()}
               </span>
-              <div>
-                <p className="cloche-eyebrow">Signal d’assiduité</p>
-                <h2 id="cloche-detail-titre">Détail du signal</h2>
-              </div>
               <button type="button" className="cloche-fermer" onClick={() => setDetailOuvert(false)} aria-label="Fermer le détail">
                 <X size={15} aria-hidden="true" />
               </button>
             </header>
             <div className="cloche-fenetre-corps">
-              <strong>{selection.title}</strong>
+              <h2 id="cloche-detail-titre">{selection.title}</h2>
               <p>{selection.subtitle}</p>
+              <p className="cloche-fenetre-meta">{tempsEcoule(selection.timestamp)}</p>
             </div>
             <footer className="cloche-fenetre-pied">
-              <button type="button" className="cloche-bouton-creux" onClick={() => setDetailOuvert(false)}>
-                Fermer
-              </button>
               {selection.path && (
                 <button type="button" className="cloche-bouton-plein" onClick={() => quitterLeDetailVers(selection)}>
                   Ouvrir la page
                 </button>
               )}
+              <button type="button" className="cloche-bouton-creux" onClick={() => setDetailOuvert(false)}>
+                Fermer
+              </button>
             </footer>
           </div>
         </div>,

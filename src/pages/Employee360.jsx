@@ -1014,17 +1014,8 @@ suivre('taches',
               </button>
             )}
           </div>
-          <div className="e360-icones-hautes" role="group" aria-label="Actions rapides de la fiche">
-            <button
-              type="button"
-              className="e360-icone-haute"
-              onClick={() => setModalFiche(true)}
-              aria-label="Modifier la fiche collaborateur"
-              title="Modifier la fiche"
-            >
-              <UserCog size={16} aria-hidden="true" />
-            </button>
-            {employee && entreprise && entreprise.module_heures_supplementaires === true && (
+          {employee && entreprise && entreprise.module_heures_supplementaires === true && (
+            <div className="e360-icones-hautes" role="group" aria-label="Alertes de durée">
               <AlertesDureeEntree
                 employes={[employee]}
                 entreprise={entreprise}
@@ -1033,8 +1024,8 @@ suivre('taches',
                 page={`fiche-${employee.id}`}
                 afficherReposHebdomadaire={false}
               />
-            )}
-          </div>
+            </div>
+          )}
         </header>
 
         {/* ─────────────── CORPS ─────────────── */}
