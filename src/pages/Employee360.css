@@ -2064,3 +2064,61 @@
   .sav-plus-chevron { transition: none; }
 
 }
+
+/* Actions symboliques déportées sur la lèvre supérieure droite de la fiche. */
+.e360-tete {
+  margin-top: 34px;
+}
+.e360-icones-hautes {
+  position: absolute;
+  z-index: 3;
+  top: -27px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  box-shadow: 2px 2px 0 var(--charte-encre);
+}
+.e360-icone-haute,
+.e360-icones-hautes .alerte-duree-actions button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--charte-encre);
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: var(--charte-rayon-champ);
+  background: var(--charte-surface);
+  box-shadow: 2px 2px 0 var(--charte-encre);
+  cursor: pointer;
+}
+.e360-icone-haute:hover,
+.e360-icones-hautes .alerte-duree-actions button:hover {
+  background: var(--charte-surface2);
+  transform: translate(-1px, -1px);
+}
+.e360-icone-haute:focus-visible,
+.e360-icones-hautes .alerte-duree-actions button:focus-visible {
+  outline: 2px solid var(--charte-aplat);
+  outline-offset: 2px;
+}
+.e360-icones-hautes .alerte-duree-actions {
+  gap: 5px;
+  margin-left: 0;
+}
+
+@container fiche (max-width: 700px) {
+  .e360-tete {
+    margin-top: 42px;
+  }
+  .e360-icones-hautes {
+    top: -35px;
+    right: 8px;
+  }
+}

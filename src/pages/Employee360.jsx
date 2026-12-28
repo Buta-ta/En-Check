@@ -996,7 +996,7 @@ suivre('taches',
 
           <div className="e360-actions">
             <button type="button" className="e360-bouton" onClick={() => setModalFiche(true)}>
-              <UserCog size={14} /> Modifier
+              Modifier
             </button>
             <button
               type="button"
@@ -1013,6 +1013,17 @@ suivre('taches',
                 <QrCode size={14} /> Badge QR
               </button>
             )}
+          </div>
+          <div className="e360-icones-hautes" role="group" aria-label="Actions rapides de la fiche">
+            <button
+              type="button"
+              className="e360-icone-haute"
+              onClick={() => setModalFiche(true)}
+              aria-label="Modifier la fiche collaborateur"
+              title="Modifier la fiche"
+            >
+              <UserCog size={16} aria-hidden="true" />
+            </button>
             {employee && entreprise && entreprise.module_heures_supplementaires === true && (
               <AlertesDureeEntree
                 employes={[employee]}
