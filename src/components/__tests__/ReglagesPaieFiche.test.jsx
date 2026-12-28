@@ -72,3 +72,11 @@ it('signale une ancienne donnée différente sans la recopier automatiquement', 
   expect(host.textContent).toContain('Aucune copie automatique')
   expect(mock.modifications).toEqual([])
 })
+it('distingue le rythme de paiement de la base de rémunération sans réinterpréter la valeur historique', async () => {
+  await act(async () => root.render(<ReglagesPaieFiche enterpriseId="e1" employeeId="s1" modeSalaire="hourly" modifiable />))
+  await vi.waitFor(() => expect(host.textContent).toContain('Fréquence de paiement'))
+  expect(host.textContent).toContain('distinct du salaire mensuel, horaire ou journalier')
+  expect(host.textContent).toContain('Bimensuelle — sens à préciser')
+  expect(host.querySelector('option[value="biweekly"]')).not.toBeNull()
+  expect(mock.modifications).toEqual([])
+})

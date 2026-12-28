@@ -106,18 +106,18 @@ it('8. un chevauchement est signalé avant l\'enregistrement', () => {
   expect(conflit).toContain('21/10/2026')
   expect(conflit).toContain('24/10/2026')
   // sans conflit, le formulaire rassure
-  expect(formulaire).toContain('Rien à signaler')
+  expect(formulaire).toContain('Aucun chevauchement détecté')
 })
 
 it('9. le solde projeté prévient le dépassement de plafond', () => {
   const serain = rendre({ solde: { pris: 12, plafond: 30, restant: 18 } })
   expect(serain).toContain('18 j → 13 j')
-  expect(serain).toContain('Reste 13 jours sur 30')
+  expect(serain).toContain('Reste estimé : 13 jours')
 
   const depasse = rendre({ solde: { pris: 28, plafond: 30, restant: 2 } })
   expect(depasse).toContain('2 j → -3 j')
-  expect(depasse).toContain('Plafond dépassé de 3 jours')
-  expect(depasse).not.toContain('Rien à signaler')
+  expect(depasse).toContain('Solde insuffisant de 3 jours')
+  expect(depasse).not.toContain('Aucun chevauchement détecté')
 })
 
 it('10. le statut se choisit en un clic', () => {
@@ -166,4 +166,15 @@ it('15. l\'enregistrement en cours grise le bouton', () => {
   const occupe = rendre({ uploading: true })
   expect(occupe).toContain('Enregistrement…')
   expect(occupe).toContain('disabled=""')
+})
+
+it('un arrêt maladie ne projette pas de déduction des congés, même avec un solde chargé', () => {
+  const html = rendre({ valeurs: { ...valeurs, reason: 'maladie' }, solde: { restant: 24, plafond: 30 } })
+  expect(html).not.toContain('Solde de congés')
+  expect(html).not.toContain('24 j →')
+  expect(html).not.toContain('solde estimé suffisant')
+})
+it('la modification d’un congé déjà enregistré ne déduit pas une seconde fois', () => {
+  const html = rendre({ edition: true, solde: { restant: 24, plafond: 30 } })
+  expect(html).not.toContain('24 j →')
 })
