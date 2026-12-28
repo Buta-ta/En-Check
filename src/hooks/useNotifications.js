@@ -328,6 +328,10 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               subtitle: libelleNoms(g.noms) || 'Ouvrir les pointages pour examiner',
               count: g.count,
               alerteIds: g.ids,
+              // Détail de chaque alerte regroupée, pour la fenêtre explicative.
+              elements: alertes
+                .filter(a => g.ids.includes(a.id))
+                .map(a => ({ titre: a.titre, employe: a.employe, detail: a.detail, quand: a.quand })),
               typesAlertes: g.ids.map(id => alertes.find(a => a.id === id)?.type || null),
               icon: 'clock',
               color: GRAVITE_COULEUR[g.gravite] || '#3B82F6',
@@ -384,6 +388,12 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               title: `${data.length} conflit${data.length > 1 ? 's' : ''} absence/pointage à résoudre`,
               subtitle: libelleNoms(noms) || 'Pointage effectué pendant une absence déclarée',
               count: data.length,
+              // Détail de chaque conflit, pour la fenêtre explicative.
+              elements: data.map(c => ({
+                employe: `${c.employees?.first_name || ''} ${c.employees?.last_name || ''}`.trim() || 'Employé',
+                detail: c.absences?.reason ? `Absence déclarée : ${c.absences.reason}` : 'Absence déclarée',
+                quand: c.created_at,
+              })),
               icon: 'shield',
               color: '#F97316',
               path: '/pointages',

@@ -2029,7 +2029,9 @@
 .dm-notifs .cloche-item.est-non-lue { background: color-mix(in srgb, var(--notif-teinte, #c1743c) 14%, var(--charte-surface)); border-color: var(--charte-encre); }
 .dm-notifs .cloche-item-medaillon {
   width: 56px; height: 56px; border: 2.5px solid var(--charte-encre); border-radius: 16px;
-  background: color-mix(in srgb, var(--notif-teinte, #c1743c) 75%, #FFFDF7); color: var(--charte-encre);
+  /* La pastille reste claire en mode sombre : son icône garde donc l'encre
+     sombre du mode clair (sinon l'encre claire du mode sombre disparaît). */
+  background: color-mix(in srgb, var(--notif-teinte, #c1743c) 75%, #FFFDF7); color: #2A1708;
 }
 .dm-notifs .cloche-item-titre { font-size: 19px; font-weight: 900; line-height: 1.2; color: var(--charte-encre); }
 .dm-notifs .cloche-item-texte { font-size: 16px; line-height: 1.4; color: var(--charte-encre); -webkit-line-clamp: 3; }

@@ -580,3 +580,22 @@
   flex: 1 1 auto; padding: 11px 16px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
   background: var(--charte-surface); color: var(--charte-encre); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
 }
+
+/* Fenêtre explicative d'une annonce : ce qui s'est passé, pourquoi, qui est concerné. */
+.cloche-fenetre-corps { max-height: min(72vh, 640px); overflow-y: auto; }
+.cloche-explication { display: grid; gap: 5px; padding-top: 12px; border-top: 1px solid var(--charte-surface2); }
+.cloche-explication h3 {
+  margin: 0; color: var(--cloche-titre); font-size: 12px; font-weight: 800;
+  letter-spacing: 0.04em; text-transform: uppercase;
+}
+.cloche-explication > p {
+  margin: 0; color: var(--cloche-texte); font-size: 13px; line-height: 1.55;
+}
+.cloche-explication-liste { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.cloche-explication-liste li {
+  display: grid; gap: 2px; padding: 8px 10px; border: 1.5px solid var(--charte-encre);
+  border-radius: 10px; background: var(--charte-surface2); color: var(--cloche-texte); font-size: 13px;
+}
+.cloche-explication-liste strong { color: var(--cloche-titre); font-size: 13.5px; }
+.cloche-explication-quand, .cloche-explication-liste li > span { font-size: 12px; color: var(--charte-douce); }
+.cloche-explication-vide { margin: 0; color: var(--charte-douce); font-size: 13px; font-style: italic; }
