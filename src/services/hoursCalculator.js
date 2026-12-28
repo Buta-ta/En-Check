@@ -3405,7 +3405,7 @@ export function resoudrePointagesJournee(rawAttendances, selectedDate, options =
   }
 }
 
-export function compterRetardsDuJour(
+export function listerRetardsDuJour(
   retardEntries = [],
   employeeSchedulesData = [],
   defaultSchedulesData = [],
@@ -3432,7 +3432,7 @@ export function compterRetardsDuJour(
     if (!grouped.has(key)) grouped.set(key, [])
     grouped.get(key).push(att)
   }
-  let count = 0
+  const retards = []
   for (const entries of grouped.values()) {
     const att = entries[0]
     const perso = empSchedulesMap[att.employee_id]
@@ -3447,10 +3447,24 @@ export function compterRetardsDuJour(
       startDate: todayStr || '0000-01-01',
       endDate: todayStr || '9999-12-31',
     })
-    if (result.count > 0) count += 1
+    if (result.count > 0) {
+      const premier = [...entries].sort((x, y) => new Date(x.check_time) - new Date(y.check_time))[0]
+      retards.push({
+        employee_id: att.employee_id,
+        enterprise_id: att.enterprise_id,
+        employee: att.employees || null,
+        firstIn: premier,
+        minutes: result.total_minutes,
+      })
+    }
   }
 
-  return count
+  return retards
+}
+
+// Compte les retards du jour (même règle que la liste ci-dessus).
+export function compterRetardsDuJour(retardEntries = [], employeeSchedulesData = [], defaultSchedulesData = [], todayStr = null) {
+  return listerRetardsDuJour(retardEntries, employeeSchedulesData, defaultSchedulesData, todayStr).length
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

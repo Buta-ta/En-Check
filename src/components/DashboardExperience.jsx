@@ -29,6 +29,7 @@ import {
   Menu,
   MoveDown,
   MoveUp,
+  Pin,
   Plus,
   RotateCcw,
   Settings,
@@ -46,6 +47,7 @@ import {
   Users,
   Wallet,
   X,
+  CheckCheck,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import EnterpriseSwitcher from './EnterpriseSwitcher'
@@ -54,8 +56,7 @@ import SidebarUnique from './SidebarUnique'
 import { chargerRail, sauvegarderRail } from '../lib/navigationPerso'
 import { nettoyerTexte } from '../lib/nettoyageTexte'
 import { finPosteDepassee } from '../lib/etatPresence'
-import NotificationBell from './NotificationBell'
-import { transformerAlertesRadarPourDashboard } from '../lib/notificationsRadarDashboard'
+import NotificationBell, { ListeNotifications } from './NotificationBell'
 import SystemMessageBanner from './SystemMessageBanner'
 import DashboardKenteAnalytics from './DashboardKenteAnalytics'
 import AttendanceHeroImage from './AttendanceHeroImage'
@@ -65,6 +66,7 @@ import PhotoSignee from './PhotoSignee'
 import { formaterHeureLocale } from '../utils/timezoneUtils'
 import { initialesDepuisNom } from '../utils/initiales'
 import { estPauseReelleEffectuee, formaterTempsPauseEnDirect } from '../services/pausesService'
+import { brutEstime, secondesTravaillees, sessionEnDirect } from '../services/estimationBrut'
 import {
   loadRemoteDashboardPreferences,
   saveRemoteDashboardPreferences,
@@ -129,6 +131,43 @@ const TOPBAR_RIGHT_AVAILABLE_IDS = TOPBAR_RIGHT_CATALOG.map((item) => item.id)
 const ALL_TOPBAR_AVAILABLE_IDS = [...TOPBAR_LEFT_AVAILABLE_IDS, ...TOPBAR_RIGHT_AVAILABLE_IDS]
 const DEFAULT_TOPBAR_LEFT_ITEM_IDS = ['enterprise', 'date']
 const DEFAULT_TOPBAR_RIGHT_ITEM_IDS = ['notifications', 'profile']
+
+const formaterDureeDirect = (secondes) => {
+  const h = Math.floor(secondes / 3600)
+  const m = Math.floor((secondes % 3600) / 60)
+  const sec = secondes % 60
+  return [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':')
+}
+
+//  Une ligne « pointé aujourd’hui » : temps et brut recalculés à chaque rendu
+//  (le tableau de bord rafraîchit son horloge chaque seconde).
+function LignePointeEnDirect({ pointe, nowMs }) {
+  const enCours = pointe.debutSessionMs != null && sessionEnDirect(pointe.debutSessionMs, nowMs)
+  const sortieManquante = pointe.debutSessionMs != null && !enCours
+  const secondes = secondesTravaillees({ cumuleSecondes: pointe.cumuleSecondes, debutSessionMs: enCours ? pointe.debutSessionMs : null, maintenantMs: nowMs })
+  const brut = sortieManquante ? null : brutEstime(pointe.tauxHoraire, secondes)
+  const devise = ['XOF', 'XAF'].includes(pointe.devise) ? 'FCFA' : pointe.devise
+  return (
+    <li className="dm-masse-ligne">
+      <span className="dm-masse-ligne-photo">
+        {pointe.photo ? <img src={pointe.photo} alt="" /> : initialesDepuisNom(pointe.nomComplet)}
+      </span>
+      <span className="dm-masse-ligne-texte">
+        <strong>{pointe.prenom || pointe.nomComplet}</strong>
+        <span className={`dm-masse-etat${enCours ? ' is-en-cours' : ''}`}>
+          {sortieManquante ? 'Sortie manquante' : enCours ? 'en cours' : 'terminé'}
+        </span>
+      </span>
+      <span className="dm-masse-ligne-chiffres">
+        <span className="dm-masse-temps">{formaterDureeDirect(secondes)}</span>
+        <span className="dm-masse-brut">
+          {brut == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(brut))} ${devise || ''}`.trim()}
+          <small>brut estimé</small>
+        </span>
+      </span>
+    </li>
+  )
+}
 
 export default function DashboardExperience({
   admin,
@@ -395,77 +434,8 @@ export default function DashboardExperience({
     }] : []),
   ]
 
-  const reviewItems = []
-  activePauses.slice(0, 3).forEach((pa) => {
-    reviewItems.push({
-      key: `pause-live-${pa.id}`,
-      kind: 'late',
-      icon: Coffee,
-      title: `☕ En pause en direct · ${pa.employe || 'Employé'} — ⏱️ ${formaterTempsPauseEnDirect(pa, nowMs)}`,
-      description: `Pause réelle déclenchée à ${pa.debutHHMM}${pa.matricule ? ` · ${pa.matricule}` : ''}${pa.estNonPlanifiee ? ' · Hors planning' : ''}`,
-      actionLabel: 'Suivre',
-      onAction: () => navigate('/pauses'),
-    })
-  })
-  conflictsPending.slice(0, 2).forEach((conflict) => {
-    const name = formatName(conflict.employees)
-    const reason = conflict.absences?.reason ? `Absence déclarée · ${conflict.absences.reason}` : 'Pointage effectué pendant une absence déclarée'
-    reviewItems.push({
-      key: `conflict-${conflict.id}`,
-      kind: 'conflict',
-      icon: ShieldCheck,
-      title: `Conflit à vérifier · ${name}`,
-      nom: name,
-      photoUrl: conflict.employees?.photo_url || null,
-      description: `${reason}${conflict.absences?.start_date ? ` · ${formatDate(conflict.absences.start_date)}` : ''}`,
-      actionLabel: canManageConflict ? 'Examiner' : 'Voir',
-      onAction: () => canManageConflict ? openConflictModal(conflict) : navigate('/pointages'),
-    })
-  })
-  scheduleRequestsPending.slice(0, 1).forEach((request) => {
-    reviewItems.push({
-      key: `schedule-${request.id}`,
-      kind: 'schedule',
-      icon: CalendarDays,
-      title: `Demande d’horaire · ${formatName(request.employees)}`,
-      nom: formatName(request.employees),
-      photoUrl: request.employees?.photo_url || null,
-      description: `À examiner dans le planning${request.created_at ? ` · reçue le ${formatDate(request.created_at)}` : ''}`,
-      actionLabel: 'Ouvrir',
-      onAction: () => navigate('/planning'),
-      quickScheduleRequest: canManageConflict && handleQuickScheduleRequest ? request : null,
-    })
-  })
-  if (forgottenExits > 0) {
-    reviewItems.push({
-      key: 'forgotten-exits',
-      kind: 'missing',
-      icon: Clock,
-      title: `${forgottenExits} sortie${forgottenExits > 1 ? 's' : ''} manquante${forgottenExits > 1 ? 's' : ''} à vérifier`,
-      description: 'Des arrivées n’ont pas encore de sortie enregistrée.',
-      actionLabel: 'Vérifier',
-      onAction: () => (forgottenExitItems.length > 0 ? setIsForgottenExitModalOpen(true) : navigate('/pointages')),
-    })
-  }
-  if (lateCount > 0) {
-    reviewItems.push({
-      key: 'late-arrivals',
-      kind: 'late',
-      icon: AlertTriangle,
-      title: `${lateCount} retard${lateCount > 1 ? 's' : ''} aujourd’hui`,
-      description: 'Les arrivées tardives sont prêtes à être consultées.',
-      actionLabel: 'Consulter',
-      onAction: () => navigate(isSuperAdmin || moduleRetards ? '/retards' : '/pointages'),
-    })
-  }
-  // Le card « Notifications du jour » réutilise le flux Radar backend déjà
-  // partagé avec la cloche : pas de second détecteur local dans le dashboard.
-  const alertesRadarAccueil = transformerAlertesRadarPourDashboard(notifications, {
-    navigate,
-    markAsRead: markAsRead || (() => {}),
-  })
-  const visibleReviewItems = [...alertesRadarAccueil, ...reviewItems].slice(0, 4)
-  const notificationsAccueil = visibleReviewItems.slice(0, 3)
+  const photosEquipe = Array.isArray(stats?.employesPhotos) ? stats.employesPhotos : []
+  const pointesDuJour = Array.isArray(stats?.pointesDuJour) ? stats.pointesDuJour : []
 
   const quickActionCatalog = [
     { id: 'add-employee', label: 'Ajouter un employé', description: 'Compléter l’équipe', icon: UserPlus, path: '/employes', category: 'Équipe', show: true },
@@ -994,349 +964,91 @@ export default function DashboardExperience({
               </div>
             )}
 
-            <section className="dashboard-hero">
-              <div className="dashboard-hero-notifs" aria-label="Notifications du jour">
-                {notificationsAccueil.length > 0 ? notificationsAccueil.map((item) => (
-                  <button type="button" key={item.key} className={`dashboard-notif-carte is-${item.kind}`} onClick={item.onAction}>
-                    <span className="dashboard-notif-avatar" aria-hidden="true">
-                      {item.photoUrl ? <img src={item.photoUrl} alt="" /> : item.nom ? initialesDepuisNom(item.nom) : null}
-                    </span>
-                    <span className="dashboard-notif-texte">
-                      <span className="dashboard-notif-titre">{item.title}</span>
-                      <span className="dashboard-notif-detail">{item.description}</span>
-                    </span>
-                  </button>
-                )) : (
-                  <div className="dashboard-notif-carte is-vide">
-                    <span className="dashboard-notif-texte">
-                      <span className="dashboard-notif-titre">Rien à traiter aujourd’hui</span>
-                      <span className="dashboard-notif-detail">Les notifications apparaîtront ici.</span>
-                    </span>
-                  </div>
-                )}
+            <section className="dashboard-hero dm-maquette" aria-label="Tableau de bord">
+              <div className="dm-colonne-accueil">
+                <div className="dm-carte dm-accueil">
+                  <h1 className="dm-accueil-titre">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
+                  <p className="dm-accueil-sous-titre">Résumé de la journée</p>
+                  <ul className="dm-accueil-pastilles">
+                    <li className="is-present"><UserCheck size={13} aria-hidden="true" /> {presentCount} {presentCount > 1 ? 'présents' : 'présent'}</li>
+                    <li className="is-absent"><Calendar size={13} aria-hidden="true" /> {absentCount} {absentCount > 1 ? 'absences' : 'absence'}</li>
+                    <li className="is-verif"><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
+                  </ul>
+                </div>
+                <div className="dm-formes" aria-hidden="true">
+                  <span className="dm-forme dm-forme-pilule" />
+                  <span className="dm-forme dm-forme-losange" />
+                  <span className="dm-forme dm-forme-rond" />
+                  <span className="dm-forme dm-forme-vague" />
+                </div>
               </div>
-              <aside className="dashboard-hero-iphone" aria-label="Accueil de l'équipe">
-                <div className="dashboard-hero-iphone-coque">
-                  <div className="dashboard-hero-iphone-ecran">
-                    <div className="dashboard-hero-iphone-fond" aria-hidden="true">
-                      <img className="dashboard-hero-iphone-flou" src="/images/dashboard-attendance.jpg" alt="" loading="eager" decoding="async" />
-                    </div>
-                    <div className="dashboard-hero-iphone-photo"><AttendanceHeroImage /></div>
-                    <div className="dashboard-hero-iphone-barre" aria-hidden="true">
-                      <span>{new Date(nowMs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
-                      <span className="dashboard-hero-iphone-signal" />
-                    </div>
-                    <div className="dashboard-hero-iphone-encoche" aria-hidden="true" />
-                    <div className="dashboard-hero-iphone-message" tabIndex={0}>
-                      <h1 className="dashboard-hero-iphone-titre">{greeting}, <span className="dashboard-greeting-name">{admin?.first_name || 'bienvenue'}</span></h1>
-                      <p className="dashboard-hero-iphone-sous-titre">Résumé de la journée</p>
-                      <ul className="dashboard-hero-iphone-pastilles">
-                        <li className="is-present"><UserCheck size={13} aria-hidden="true" /> {presentCount} {presentCount > 1 ? 'présents' : 'présent'}</li>
-                        <li className="is-absent"><Calendar size={13} aria-hidden="true" /> {absentCount} {absentCount > 1 ? 'absences' : 'absence'}</li>
-                        <li className="is-verif"><AlertTriangle size={13} aria-hidden="true" /> {conflictCount} à vérifier</li>
-                      </ul>
-                    </div>
+
+              <section className="dm-carte dm-masse" aria-label="Masse salariale">
+                <div className="dm-masse-haut">
+                  <p className="dm-masse-titre">Masse salariale</p>
+                  <p className="dm-masse-valeur">
+                    {stats?.masseSalariale != null
+                      ? `${Math.round(Number(stats.masseSalariale)).toLocaleString('fr-FR')} ${(admin?.selectedEnterprise?.devise || 'XOF').toUpperCase()}`
+                      : 'Non disponible'}
+                  </p>
+                  <div className="dm-masse-equipe" aria-label={`${photosEquipe.length} collaborateurs actifs`}>
+                    {photosEquipe.slice(0, 7).map((membre) => (
+                      <span key={membre.id} className="dm-masse-photo" title={membre.nom}>
+                        {membre.photo ? <img src={membre.photo} alt="" /> : initialesDepuisNom(membre.nom)}
+                      </span>
+                    ))}
+                    {photosEquipe.length > 7 && <span className="dm-masse-plus">+{photosEquipe.length - 7}</span>}
                   </div>
+                  <p className="dm-masse-compte">{photosEquipe.length} employé{photosEquipe.length > 1 ? 's' : ''}</p>
                 </div>
-              </aside>
-            </section>
-
-
-            {kenteStats && (
-              <DashboardKenteAnalytics
-                admin={admin}
-                isSuperAdmin={isSuperAdmin}
-                stats={kenteStats}
-                topEntreprises={topEntreprises}
-                kenteCustomise={kenteActif}
-                surBasculerKente={() => setKenteActif((valeur) => !valeur)}
-              />
-            )}
-
-            <section className="dashboard-content-grid">
-              <article className="dashboard-panel">
-                <div className="dashboard-panel-heading">
-                  <div className="dashboard-panel-title-wrap">
-                    <span className="dashboard-panel-icon"><AlertTriangle size={16} /></span>
-                    <div><h2 className="dashboard-panel-title">À vérifier</h2><p className="dashboard-panel-subtitle">Les situations qui demandent votre attention.</p></div>
-                  </div>
-                  <button type="button" className="dashboard-panel-link" onClick={() => navigate('/pointages')}>Tout voir <ArrowRight size={13} /></button>
-                </div>
-
-                {visibleReviewItems.length > 0 ? (
-                  <div className="dashboard-review-list">
-                    {visibleReviewItems.map((item) => {
-                      const Icon = item.icon
-                      const isProcessingReq = Boolean(item.quickScheduleRequest && processingScheduleRequestId === item.quickScheduleRequest.id)
-                      return (
-                        <div className={`dashboard-review-row is-${item.kind}`} key={item.key}>
-                          <span className="dashboard-review-icon"><Icon size={15} /></span>
-                          <div className="dashboard-review-copy">
-                            <span className="dashboard-review-title">{item.title}</span>
-                            <span className="dashboard-review-description">{item.description}</span>
-                          </div>
-                          <div className="dashboard-review-actions-group">
-                            {item.quickScheduleRequest && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="dashboard-review-action is-approve"
-                                  disabled={isProcessingReq}
-                                  onClick={() => handleQuickScheduleRequest(item.quickScheduleRequest, 'approved')}
-                                  title="Approuver directement"
-                                >
-                                  <CheckCircle2 size={12} />
-                                  <span>Approuver</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="dashboard-review-action is-reject"
-                                  disabled={isProcessingReq}
-                                  onClick={() => handleQuickScheduleRequest(item.quickScheduleRequest, 'rejected')}
-                                  title="Refuser directement"
-                                >
-                                  <X size={12} />
-                                  <span>Refuser</span>
-                                </button>
-                              </>
-                            )}
-                            <button type="button" className="dashboard-review-action" onClick={item.onAction}>{item.actionLabel}<ChevronRight size={12} /></button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                    {reviewItems.length > visibleReviewItems.length && (
-                      <button type="button" className="dashboard-panel-link" onClick={() => navigate('/pointages')}>
-                        + {reviewItems.length - visibleReviewItems.length} autre{reviewItems.length - visibleReviewItems.length > 1 ? 's' : ''} élément{reviewItems.length - visibleReviewItems.length > 1 ? 's' : ''} à examiner
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="dashboard-empty-state">
-                    <span className="dashboard-empty-state-icon"><CheckCircle2 size={19} /></span>
-                    <strong>{loadError ? 'Activité à recharger' : 'Tout est calme pour le moment'}</strong>
-                    <span>{loadError ? 'Réessayez de charger les données avant de conclure.' : 'Aucun conflit, oubli de sortie ou demande d’horaire en attente.'}</span>
-                  </div>
-                )}
-              </article>
-            </section>
-
-            <section className="dashboard-lower-grid">
-              <article className="dashboard-panel">
-                <div className="dashboard-panel-heading">
-                  <div className="dashboard-panel-title-wrap">
-                    <span className="dashboard-panel-icon"><Activity size={16} /></span>
-                    <div><h2 className="dashboard-panel-title">Activité récente</h2><p className="dashboard-panel-subtitle">Les derniers mouvements enregistrés.</p></div>
-                  </div>
-                  <div className="dashboard-panel-actions">
-                    <div className="dashboard-activity-filters" role="group" aria-label="Filtrer l’activité">
-                      {[
-                        { id: 'all', label: 'Tous' },
-                        { id: 'in', label: 'Entrées' },
-                        { id: 'out', label: 'Sorties' },
-                        //  Sans l'option payante, aucun retard n'est détecté :
-                        //  l'onglet n'a rien à montrer, il ne s'affiche pas.
-                        ...(retardsOptionActive ? [{ id: 'late', label: 'Retards' }] : []),
-                      ].map((filter) => (
-                        <button
-                          type="button"
-                          key={filter.id}
-                          className={`dashboard-activity-filter${filtreActivite === filter.id ? ' is-active' : ''}`}
-                          onClick={() => setActivityFilter(filter.id)}
-                          aria-pressed={filtreActivite === filter.id}
-                        >
-                          {filter.label}
-                        </button>
+                <div className="dm-masse-bas">
+                  <p className="dm-masse-sous-titre">
+                    Pointés aujourd’hui <span className="dm-masse-direct">En direct</span>
+                  </p>
+                  {pointesDuJour.length > 0 ? (
+                    <ul className="dm-masse-liste">
+                      {pointesDuJour.map((pointe) => (
+                        <LignePointeEnDirect key={pointe.id} pointe={pointe} nowMs={nowMs} />
                       ))}
-                    </div>
-                    <button type="button" className="dashboard-panel-link" onClick={() => navigate('/pointages')}>Pointages <ArrowRight size={13} /></button>
-                  </div>
-                </div>
-                {recentActivity.filter((item) => (
-                  filtreActivite === 'all'
-                    ? true
-                    : filtreActivite === 'late'
-                      ? Boolean(item.isLate)
-                      : String(item.type || '').toLowerCase() === filtreActivite
-                )).length > 0 ? (
-                  <div className="dashboard-activity-list">
-                    {recentActivity
-                      .filter((item) => (
-                        filtreActivite === 'all'
-                          ? true
-                          : filtreActivite === 'late'
-                            ? Boolean(item.isLate)
-                            : String(item.type || '').toLowerCase() === filtreActivite
-                      ))
-                      .slice(0, 5)
-                      .map((item) => {
-                      const isEntry = String(item.type || '').toLowerCase() === 'in'
-                      const Icon = isEntry ? UserCheck : LogOut
-                      return (
-                        <div
-                          className="dashboard-activity-row is-interactive"
-                          key={item.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => setSelectedActivityItem(item)}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault()
-                              setSelectedActivityItem(item)
-                            }
-                          }}
-                          aria-label={`Voir le détail du pointage de ${formatName(item.employee)}`}
-                        >
-                          <div className="dashboard-activity-avatar">
-                            {item.employee?.photo_url
-                              ? <img src={item.employee.photo_url} alt="" />
-                              : `${item.employee?.first_name?.[0] || ''}${item.employee?.last_name?.[0] || ''}` || <Users size={14} />}
-                          </div>
-                          <div className="dashboard-activity-copy">
-                            <span className="dashboard-activity-name">{formatName(item.employee)}</span>
-                            <span className="dashboard-activity-meta">{item.employee?.matricule || 'Pointage'}{item.hasPhoto ? ' · Photo enregistrée' : ''}</span>
-                          </div>
-                          <div className="dashboard-activity-right">
-                            {item.isLate && (
-                              <span className="dashboard-type-pill is-late" style={{ '--pill-color': 'var(--danger)', '--pill-bg': 'var(--danger-soft)' }}>
-                                <Timer size={11} />Retard
-                              </span>
-                            )}
-                            <span className={`dashboard-type-pill ${isEntry ? 'is-entry' : 'is-exit'}`} style={{ '--pill-color': isEntry ? 'var(--good)' : 'var(--accent-strong)', '--pill-bg': isEntry ? 'var(--good-soft)' : 'var(--accent-soft)' }}><Icon size={11} />{isEntry ? 'Entrée' : 'Sortie'}</span>
-                            <time className="dashboard-activity-time">{formaterHeureLocale(item.time)}</time>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="dashboard-empty-state">
-                    <span className="dashboard-empty-state-icon"><Clock size={18} /></span>
-                    <strong>{loadError ? 'Activité non disponible' : 'Aucun pointage récent'}</strong>
-                    <span>{loadError ? 'Réessayez après avoir vérifié la connexion.' : 'Les mouvements de l’équipe apparaîtront ici.'}</span>
-                  </div>
-                )}
-              </article>
-
-              {isSuperAdmin ? (
-                <article className="dashboard-panel">
-                  <div className="dashboard-panel-heading">
-                    <div className="dashboard-panel-title-wrap">
-                      <span className="dashboard-panel-icon"><Building2 size={16} /></span>
-                      <div><h2 className="dashboard-panel-title">Entreprises actives</h2><p className="dashboard-panel-subtitle">Toutes les entreprises · aujourd’hui.</p></div>
-                    </div>
-                    <button type="button" className="dashboard-panel-link" onClick={() => navigate('/entreprises')}>Gérer <ArrowRight size={13} /></button>
-                  </div>
-                  {topEntreprises.length > 0 ? (
-                    <div className="dashboard-company-list">
-                      {topEntreprises.slice(0, 4).map((enterprise, index) => {
-                        const effectif = Number(enterprise.employeesCount) || 0
-                        return (
-                          <div className="dashboard-company-row" key={enterprise.id}>
-                            <span className="dashboard-company-rank">{index + 1}</span>
-                            <span className="dashboard-company-logo">
-                              {enterprise.logo_url ? <img src={enterprise.logo_url} alt="" /> : <Building2 size={15} />}
-                            </span>
-                            <span className="dashboard-company-copy">
-                              <span className="dashboard-company-name">{nettoyerTexte(enterprise.name)}</span>
-                              <span className="dashboard-company-meta">{effectif ? `${enterprise.presentsToday}/${effectif} ont pointé` : 'Aucun employé actif'}</span>
-                            </span>
-                            <strong className="dashboard-company-rate">{effectif ? `${enterprise.tauxPresence}%` : '—'}</strong>
-                          </div>
-                        )
-                      })}
-                    </div>
+                    </ul>
                   ) : (
-                    <div className="dashboard-empty-state"><span className="dashboard-empty-state-icon"><Building2 size={18} /></span><strong>Aucune donnée disponible</strong><span>Les entreprises apparaîtront ici une fois les données chargées.</span></div>
+                    <p className="dm-masse-vide">Aucun pointage aujourd’hui.</p>
                   )}
-                </article>
-              ) : (
-                <article className="dashboard-panel">
-                  <div className="dashboard-panel-heading">
-                    <div className="dashboard-panel-title-wrap">
-                      <span className="dashboard-panel-icon"><TrendingUp size={16} /></span>
-                      <div><h2 className="dashboard-panel-title">Répartition du jour</h2><p className="dashboard-panel-subtitle">Les principaux indicateurs de présence.</p></div>
-                    </div>
-                  </div>
-                  <div className="dashboard-distribution-list">
-                    {[
-                      { label: 'Ayant pointé', value: presentCount, color: 'var(--good)' },
-                      { label: libelleAbsents, value: absentCount, color: 'var(--danger)' },
-                      { label: 'Congés / maladie', value: leaveCount, color: 'var(--violet)' },
-                    ].map((item) => {
-                      const ratio = employeeCount > 0 ? Math.min((item.value / employeeCount) * 100, 100) : 0
-                      return (
-                        <div key={item.label}>
-                          <div className="dashboard-distribution-label"><span>{item.label}</span><strong>{item.value}</strong></div>
-                          <div className="dashboard-progress-track"><div className="dashboard-progress-fill" style={{ '--progress-color': item.color, width: `${ratio}%` }} /></div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                  <div className="dashboard-summary-inline"><span>Taux de présence enregistré</span><strong>{employeeCount > 0 ? `${presenceRate}%` : '—'}</strong></div>
-                </article>
-              )}
-            </section>
-
-            <section className="dashboard-panel">
-              <div className="dashboard-panel-heading">
-                <div className="dashboard-panel-title-wrap">
-                  <span className="dashboard-panel-icon"><Sparkles size={16} /></span>
-                  <div><h2 className="dashboard-panel-title">Accès rapide</h2><p className="dashboard-panel-subtitle">Les actions courantes, sans parcourir les menus.</p></div>
                 </div>
-                <div className="dashboard-quick-action-tools">
-                  {/* La personnalisation des actions rapides vit dans la
-                      section Réglages de la sidebar ; ici ne reste que
-                      l'ajout, visible uniquement en mode personnalisation. */}
-                  {isCustomizingQuickActions && (
-                    <button type="button" className="dashboard-panel-link" onClick={() => setIsQuickActionCatalogOpen(true)} aria-haspopup="dialog" aria-expanded={isQuickActionCatalogOpen}>
-                      <Plus size={14} /> Ajouter une action
+                <div className="dm-masse-tuiles" aria-hidden="true">
+                  <span className="dm-tuile dm-tuile-coeur" />
+                  <span className="dm-tuile dm-tuile-carre" />
+                  <span className="dm-tuile dm-tuile-rond" />
+                  <span className="dm-tuile dm-tuile-quart" />
+                </div>
+              </section>
+
+              <div className="dm-cadre-photo">
+                <img className="dm-cadre-flou" src="/images/dashboard-attendance-v4.jpg" alt="" aria-hidden="true" />
+                <AttendanceHeroImage />
+              </div>
+
+              <section className="dm-carte dm-notifs" aria-label="Notifications">
+                <div className="dm-notifs-entete">
+                  <span className="dm-notifs-titre">Notifications</span>
+                  <span className="dm-notifs-compteur">{actionCount}</span>
+                  {unreadCount > 0 && markAllAsRead && (
+                    <button type="button" className="cloche-tout-lu dm-notifs-tout-lu" onClick={markAllAsRead}>
+                      <CheckCheck size={13} aria-hidden="true" />
+                      <span>Tout lire</span>
                     </button>
                   )}
                 </div>
-              </div>
-              {isCustomizingQuickActions && (
-                <div className="dashboard-quick-action-hint" role="status">
-                  Glisse les poignées ou utilise les flèches pour organiser tes actions. Tu peux aussi les retirer ou en ajouter.
-                  <button type="button" onClick={resetQuickActions}><RotateCcw size={12} /> Réinitialiser</button>
-                </div>
-              )}
-              <div className={`dashboard-quick-actions${isCustomizingQuickActions ? ' is-customizing' : ''}`}>
-                {quickActions.map((action, index) => {
-                  const Icon = action.icon
-                  return (
-                    <article
-                      className={`dashboard-quick-action-item${isCustomizingQuickActions ? ' is-editing' : ''}${draggedQuickActionId === action.id ? ' is-dragging' : ''}`}
-                      key={action.id}
-                      onDragOver={(event) => event.preventDefault()}
-                      onDrop={(event) => handleQuickActionDrop(event, action.id)}
-                    >
-                      {isCustomizingQuickActions && (
-                        <div className="quick-action-layout-controls" aria-label={`Contrôles de ${action.label}`}>
-                          <button type="button" className="quick-action-drag-handle" draggable="true" onDragStart={(event) => handleQuickActionDragStart(event, action.id)} onDragEnd={() => setDraggedQuickActionId(null)} aria-label={`Déplacer ${action.label}`} title="Glisser pour déplacer"><GripVertical size={13} /></button>
-                          <button type="button" onClick={() => moveQuickAction(action.id, -1)} disabled={index === 0} aria-label={`Déplacer ${action.label} vers le début`} title="Monter"><MoveUp size={12} /></button>
-                          <button type="button" onClick={() => moveQuickAction(action.id, 1)} disabled={index === quickActions.length - 1} aria-label={`Déplacer ${action.label} vers la fin`} title="Descendre"><MoveDown size={12} /></button>
-                          <button type="button" onClick={() => removeQuickAction(action.id)} aria-label={`Retirer ${action.label}`} title="Retirer des accès rapides"><X size={12} /></button>
-                        </div>
-                      )}
-                      <button type="button" className="dashboard-quick-action" onClick={() => navigate(action.path)} disabled={isCustomizingQuickActions}>
-                        <span className="dashboard-quick-action-icon"><Icon size={15} /></span>
-                        <span className="dashboard-quick-action-copy"><span className="dashboard-quick-action-title">{action.label}</span><span className="dashboard-quick-action-subtitle">{action.description}</span></span>
-                        {!isCustomizingQuickActions && <ChevronRight size={13} />}
-                      </button>
-                    </article>
-                  )
-                })}
-                {quickActions.length === 0 && (
-                  <div className="dashboard-quick-actions-empty">
-                    <Sparkles size={17} />
-                    <span>Aucune action rapide pour le moment. Ajoute celles que tu utilises le plus.</span>
-                  </div>
-                )}
-              </div>
+                <ListeNotifications
+                  variante="carte"
+                  notifications={notifications}
+                  actionCount={actionCount}
+                  markAsRead={markAsRead}
+                />
+              </section>
             </section>
 
-            <footer className="dashboard-footer"><span>EN-CHECK</span> · Système de pointage intelligent · {todayLabel}</footer>
+
           </main>
         </div>
       </div>

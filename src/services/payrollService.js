@@ -330,7 +330,7 @@ class PayrollService {
     }
   }
 
-  static async getActiveAllowancesForPeriod(enterpriseId, employeeId, periodStart, periodEnd) {
+  static async getActiveAllowancesForPeriod(enterpriseId, employeeId, periodStart, periodEnd, { strict = false } = {}) {
     try {
       const { data, error } = await db()
         .from('employee_allowances')
@@ -342,9 +342,14 @@ class PayrollService {
         .or(`end_date.is.null,end_date.gte.${periodStart}`)
 
       if (error) throw error
+      if ((data || []).some(ligne => ligne.encheck_arret_date && periodStart < ligne.encheck_arret_date && periodEnd >= ligne.encheck_arret_date)) {
+        throw new Error('La période traverse l’arrêt d’une règle récurrente : vérifiez les dates de paie.')
+      }
       return data || []
     } catch (err) {
       console.error('Erreur chargement primes période:', err)
+      if (strict && err?.message?.startsWith('La période traverse')) throw err
+      if (strict) throw new Error('Lecture des primes récurrentes impossible.')
       return []
     }
   }
@@ -471,7 +476,7 @@ class PayrollService {
     }
   }
 
-  static async getPayrollBonuses(enterpriseId, periodStart, periodEnd, employeeId = null) {
+  static async getPayrollBonuses(enterpriseId, periodStart, periodEnd, employeeId = null, { strict = false } = {}) {
     try {
       let query = db()
         .from('payroll_bonuses')
@@ -491,6 +496,7 @@ class PayrollService {
       return data || []
     } catch (err) {
       console.error('Erreur chargement primes ponctuelles:', err)
+      if (strict) throw new Error('Lecture des primes ponctuelles impossible.')
       return []
     }
   }
@@ -622,7 +628,7 @@ class PayrollService {
     }
   }
 
-  static async getActiveDeductionsForPeriod(enterpriseId, employeeId, periodStart, periodEnd) {
+  static async getActiveDeductionsForPeriod(enterpriseId, employeeId, periodStart, periodEnd, { strict = false } = {}) {
     try {
       const { data, error } = await db()
         .from('employee_deductions')
@@ -635,9 +641,14 @@ class PayrollService {
         .or(`end_date.is.null,end_date.gte.${periodStart}`)
 
       if (error) throw error
+      if ((data || []).some(ligne => ligne.encheck_arret_date && periodStart < ligne.encheck_arret_date && periodEnd >= ligne.encheck_arret_date)) {
+        throw new Error('La période traverse l’arrêt d’une règle récurrente : vérifiez les dates de paie.')
+      }
       return data || []
     } catch (err) {
       console.error('Erreur chargement retenues période:', err)
+      if (strict && err?.message?.startsWith('La période traverse')) throw err
+      if (strict) throw new Error('Lecture des retenues récurrentes impossible.')
       return []
     }
   }
@@ -653,9 +664,9 @@ class PayrollService {
         calculation_type: deduction.calculation_type || 'fixed',
         monthly_amount: parseFloat(deduction.monthly_amount) || 0,
         total_amount: deduction.total_amount ? parseFloat(deduction.total_amount) : null,
-        remaining_balance: deduction.remaining_balance
+        remaining_balance: deduction.remaining_balance !== '' && deduction.remaining_balance != null
           ? parseFloat(deduction.remaining_balance)
-          : deduction.total_amount
+          : deduction.total_amount !== '' && deduction.total_amount != null
             ? parseFloat(deduction.total_amount)
             : null,
         interest_rate: parseFloat(deduction.interest_rate) || 0,
@@ -673,11 +684,22 @@ class PayrollService {
       }
 
       if (deduction.id) {
-        const { error } = await db()
-          .from('employee_deductions')
-          .update(payload)
-          .eq('id', deduction.id)
-        if (error) throw error
+        // Ce formulaire ne modifie ni le capital, ni le solde d'un prêt.
+        // Ne réécrire aucune de ces valeurs depuis un écran éventuellement ancien.
+        if (!deduction.enterprise_id || !deduction.employee_id || !Object.hasOwn(deduction, 'updated_at')) {
+          throw new Error('Retenue initiale incomplète : relisez avant de modifier.')
+        }
+        const champsEditables = {
+          deduction_type_id: payload.deduction_type_id, code: payload.code, name: payload.name,
+          monthly_amount: payload.monthly_amount, start_date: deduction.start_date || null,
+          end_date: payload.end_date, updated_at: payload.updated_at,
+        }
+        let requete = db().from('employee_deductions').update(champsEditables)
+          .eq('id', deduction.id).eq('enterprise_id', deduction.enterprise_id)
+          .eq('employee_id', deduction.employee_id)
+        requete = deduction.updated_at == null ? requete.is('updated_at', null) : requete.eq('updated_at', deduction.updated_at)
+        const { data, error } = await requete.select('id').maybeSingle()
+        if (error || !data) throw error || new Error('Retenue modifiée ou inaccessible : relisez avant de modifier.')
       } else {
         const { error } = await db()
           .from('employee_deductions')
@@ -729,7 +751,7 @@ class PayrollService {
     }
   }
 
-  static async getPayrollDeductions(enterpriseId, periodStart, periodEnd, employeeId = null) {
+  static async getPayrollDeductions(enterpriseId, periodStart, periodEnd, employeeId = null, { strict = false } = {}) {
     try {
       let query = db()
         .from('payroll_deductions')
@@ -749,12 +771,19 @@ class PayrollService {
       return data || []
     } catch (err) {
       console.error('Erreur chargement retenues ponctuelles:', err)
+      if (strict) throw new Error('Lecture des retenues ponctuelles impossible.')
       return []
     }
   }
 
+  // La même clé doit être conservée pour toute relance d'une même échéance,
+  // y compris après une réponse réseau incertaine. Une autre échéance a sa clé.
   static async savePayrollDeduction(deduction) {
     try {
+      const cle = deduction.employee_deduction_id ? deduction.encheck_cle_remboursement : null
+      if (deduction.employee_deduction_id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cle || '')) {
+        throw new Error('Clé de remboursement stable requise. Relisez avant de réessayer.')
+      }
       const payload = {
         enterprise_id: deduction.enterprise_id,
         employee_id: deduction.employee_id,
@@ -770,9 +799,24 @@ class PayrollService {
         created_at: new Date().toISOString(),
       }
 
-      const { error } = await db().from('payroll_deductions').insert(payload)
-      if (error) throw error
-      return true
+      if (cle) payload.encheck_cle_remboursement = cle
+      let erreur
+      try {
+        const reponse = await db().from('payroll_deductions').insert(payload)
+        erreur = reponse.error
+      } catch (err) { erreur = err }
+      if (!erreur) return true
+      if (cle) {
+        // Un timeout ou un conflit d'unicité peut masquer une insertion réussie.
+        // Ne confirmer qu'une ligne visible strictement identique, jamais une
+        // autre opération ayant utilisé la même clé.
+        const { data, error } = await db().from('payroll_deductions')
+          .select('enterprise_id,employee_id,period_start,period_end,deduction_type_id,code,name,amount,employee_deduction_id,reason')
+          .eq('encheck_cle_remboursement', cle).maybeSingle()
+        const champs = ['enterprise_id', 'employee_id', 'period_start', 'period_end', 'deduction_type_id', 'code', 'name', 'employee_deduction_id', 'reason']
+        if (!error && data && champs.every(c => (data[c] ?? null) === (payload[c] ?? null)) && Number(data.amount) === payload.amount) return true
+      }
+      throw erreur
     } catch (err) {
       console.error('Erreur sauvegarde retenue ponctuelle:', err)
       return false
@@ -790,8 +834,25 @@ class PayrollService {
     }
   }
 
-  static async getPayrollImportRows(enterpriseId, periodStart, periodEnd) {
+  static async getPayrollImportRows(enterpriseId, periodStart, periodEnd, { strict = false } = {}) {
     try {
+      if (strict) {
+        const lignes = await lireSourcePaie({ enterpriseId, construireRequete: () => db()
+        .from('payroll_import_rows')
+        .select('*, payroll_imports!inner (id, enterprise_id, period_start, period_end)', { count: 'exact' })
+        .eq('enterprise_id', enterpriseId)
+        .eq('is_valid', true)
+        .eq('payroll_imports.period_start', periodStart)
+        .eq('payroll_imports.period_end', periodEnd)
+        .order('id') })
+        if (lignes.some(l => typeof l.employee_id !== 'string' || !l.employee_id.trim() || l.is_valid !== true
+          || !l.payroll_imports || l.payroll_imports.enterprise_id !== enterpriseId
+          || l.payroll_imports.period_start !== periodStart || l.payroll_imports.period_end !== periodEnd
+          || (l.data != null && (typeof l.data !== 'object' || Array.isArray(l.data))))) {
+          throw new Error('Variables importées incohérentes')
+        }
+        return lignes
+      }
       const { data, error } = await db()
         .from('payroll_import_rows')
         .select(`
@@ -809,15 +870,19 @@ class PayrollService {
       return data || []
     } catch (err) {
       console.error('Erreur chargement lignes import paie:', err)
+      if (strict) throw new Error('Lecture des variables importées impossible ou incomplète.', { cause: err })
       return []
     }
   }
 
-  static async getImportedVariablesMap(enterpriseId, periodStart, periodEnd) {
-    const rows = await this.getPayrollImportRows(enterpriseId, periodStart, periodEnd)
+  static async getImportedVariablesMap(enterpriseId, periodStart, periodEnd, { strict = false } = {}) {
+    const rows = await this.getPayrollImportRows(enterpriseId, periodStart, periodEnd, { strict })
     const map = new Map()
     rows.forEach(row => {
-      if (row.employee_id) map.set(row.employee_id, row.data || {})
+      if (row.employee_id) {
+        if (strict && map.has(row.employee_id)) throw new Error('Plusieurs imports valides pour un salarié sur cette période : vérifiez les variables importées.')
+        map.set(row.employee_id, row.data || {})
+      }
     })
     return map
   }
@@ -834,7 +899,7 @@ class PayrollService {
       ] = await Promise.all([
         lireSourcePaie({ enterpriseId, construireRequete: () => db()
           .from('employees')
-          .select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type', { count: 'exact' })
+          .select('id, enterprise_id, first_name, last_name, matricule, department, position, is_active, hire_date, cnps_number, professional_category, echelon, classification, contract_type, salaire_base, salary_type, hourly_rate, daily_rate', { count: 'exact' })
           .eq('enterprise_id', enterpriseId)
           .eq('is_active', true)
           .order('last_name').order('id') }),
@@ -1742,6 +1807,13 @@ class PayrollService {
         marquée provisoire — une double clôture est un double paiement. */
     cloturePrecedente = null,
   }) {
+    // Une inéligibilité déclarée ne prouve pas que des heures réellement
+    // travaillées sont gratuites. En présence d'heures supplémentaires,
+    // refuser ce calcul jusqu'à vérification au lieu de les écarter.
+    // Hors du catch fiscal : son bulletin de secours masquerait le conflit.
+    if (profile?.overtime_eligible === false && Number(enCheckData?.totalOvertimeAllMinutes) > 0) {
+      throw new Error(`${employee?.first_name || ''} ${employee?.last_name || 'Salarié'} : heures supplémentaires constatées alors que l’éligibilité est désactivée. Vérifiez le dossier avant le calcul.`.trim())
+    }
     try {
       const salaryType = profile?.salary_type || 'monthly'
       const earnings = []
@@ -2287,6 +2359,7 @@ class PayrollService {
         },
         profile: {
           salary_type: salaryType,
+          overtime_eligible: profile?.overtime_eligible ?? null,
           base_salary: this.safeNumber(profile?.base_salary),
           hourly_rate: this.safeNumber(profile?.hourly_rate),
           daily_rate: this.safeNumber(profile?.daily_rate),
@@ -2303,6 +2376,10 @@ class PayrollService {
         },
 
         grossSalary: Math.round(grossSalary),
+        // Le plafond de certaines retenues utilise le brut avant arrondi.
+        // Conserver la valeur réellement utilisée plutôt que la reconstituer
+        // à partir du montant arrondi affiché sur le bulletin.
+        grossSalaryNonArrondi: grossSalary,
         netSalary: Math.round(netSalary),
         totalEarnings: Math.round(totalEarnings),
         totalDeductions: Math.round(totalDeductions),
@@ -2328,6 +2405,8 @@ class PayrollService {
         taux_risques_renseigne: taxCalculation.taux_risques_renseigne !== false,
         amo: taxCalculation.amo || null,
         amo_raison: taxCalculation.amo_raison || null,
+        amo_historique_inconnu: taxCalculation.amo_historique_inconnu === true,
+        amo_version_id: taxCalculation.amo_version_id ?? null,
 
         taxation: {
           contributions: taxCalculation.contributions,
@@ -2796,7 +2875,7 @@ class PayrollService {
             doc.setFontSize(7)
             doc.setTextColor(130, 130, 130)
             const newBalance = Math.max(0, deduction.details.remaining_balance - deduction.amount)
-            doc.text(`  Solde restant : ${this.formatMoney(newBalance, currency)}`, margin + 6, yPos)
+            doc.text(`  Solde estimé après cette retenue : ${this.formatMoney(newBalance, currency)}`, margin + 6, yPos)
             yPos += 4
           }
         })

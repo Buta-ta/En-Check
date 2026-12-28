@@ -359,3 +359,147 @@
   .acc-btn { flex: 1; justify-content: center; }
   .acc-form { grid-template-columns: 1fr; }
 }
+
+/* Le même double feutre que les registres RH, décliné dans les deux thèmes. */
+.acc-page[data-theme="light"] { --acc-encre: #332015; --acc-papier: #fffaf1; --acc-surface: #f6eadb; color: #332015; }
+.acc-page[data-theme="dark"] { --acc-encre: #e4bc94; --acc-papier: #291b15; --acc-surface: #38251c; color: #fff1df; }
+.acc-page .acc-carte, .acc-page .acc-filtre, .acc-page .acc-arret { color: inherit; background: var(--acc-papier); border: 2px solid var(--acc-encre); border-radius: 15px; box-shadow: 4px 4px 0 var(--acc-encre); }
+.acc-page .acc-btn { border: 2px solid var(--acc-encre); border-radius: 11px; box-shadow: 3px 3px 0 var(--acc-encre); padding: 9px 13px; font-weight: 750; }
+.acc-page .acc-btn-primaire { color: #fffaf1; background: #975a30; }
+.acc-page .acc-btn:focus-visible { outline: 3px solid #be7b44; outline-offset: 4px; }
+.acc-filtre { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 16px; }
+.acc-arret { padding: 14px; margin-top: 15px; }
+.acc-arret p, .acc-arret ul { margin: 8px 0; }
+.acc-arret small { display: block; margin-top: 10px; opacity: .8; }
+
+/* Modales centrées : papier à double feutre, thème explicite, aucun panneau inline. */
+.acc-page.acc-modal-voile {
+  position: fixed; inset: 0; z-index: 10000; max-width: none; margin: 0;
+  padding: 24px; display: flex; align-items: center; justify-content: center;
+  background: rgba(20, 12, 8, .76); backdrop-filter: blur(3px);
+}
+.acc-modal {
+  --acc-modal-texte: #2d1b12; --acc-modal-fond: #fff9ef; --acc-modal-champ: #fffdf8; --acc-modal-aide: #f8ead5;
+  position: relative; display: flex; flex-direction: column; width: min(900px, 100%);
+  max-height: calc(100dvh - 48px); overflow-y: auto; padding: 25px 28px 28px;
+  color: var(--acc-modal-texte); background: var(--acc-modal-fond); border: 3px solid #392116;
+  border-radius: 19px 21px 17px 22px; box-shadow: 5px 6px 0 #ad754f, 9px 10px 0 #24130c;
+  outline: none;
+}
+.acc-modal::before { content: ''; position: absolute; pointer-events: none; inset: 4px; border: 1px solid rgba(117, 70, 42, .5); border-radius: 15px 17px 13px 18px; }
+.acc-page[data-theme="dark"] .acc-modal { --acc-modal-texte: #fff0df; --acc-modal-fond: #2c1d16; --acc-modal-champ: #39271e; --acc-modal-aide: #483022; border-color: #e0b28a; box-shadow: 5px 6px 0 #a27350, 9px 10px 0 #100905; }
+.acc-modal-compacte { width: min(620px, 100%); }
+.acc-modal-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 2px solid currentColor; padding-bottom: 15px; margin-bottom: 16px; }
+.acc-modal-entete h2 { font-size: 1.35rem; line-height: 1.2; margin: 7px 0 0; font-weight: 800; }
+.acc-modal-surti { display: flex; align-items: center; gap: 9px; color: #a35c2e; font-size: .72rem; letter-spacing: .09em; font-weight: 850; }
+.acc-page[data-theme="dark"] .acc-modal-surti { color: #e8ad79; }
+.acc-modal-fermer { flex: 0 0 auto; display: grid; place-items: center; width: 39px; height: 39px; color: inherit; background: transparent; border: 2px solid currentColor; border-radius: 9px; cursor: pointer; }
+.acc-modal-intro { margin: 0 0 17px; font-size: .88rem; line-height: 1.45; opacity: .83; }
+.acc-modal-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.acc-modal-form label { opacity: 1; font-weight: 750; }
+.acc-modal-form input, .acc-modal-form select, .acc-modal-form textarea { min-width: 0; width: 100%; box-sizing: border-box; background: var(--acc-modal-champ); color: var(--acc-modal-texte); border: 1.5px solid #ad8a70; border-radius: 9px; padding: 10px 12px; }
+.acc-modal-form select option { color: #2d1b12; background: #fff9ef; }
+.acc-page[data-theme="dark"] .acc-modal-form select option { color: #fff0df; background: #39271e; }
+.acc-modal-form input:focus-visible, .acc-modal-form select:focus-visible, .acc-modal-form textarea:focus-visible, .acc-modal-fermer:focus-visible { outline: 3px solid #b5763e; outline-offset: 2px; }
+.acc-modal-form .acc-champ-cle { background: var(--acc-modal-aide); }
+.acc-modal-identite, .acc-modal-destinataire { display: grid; gap: 5px; background: var(--acc-modal-champ); border: 1.5px solid #a98367; border-radius: 10px; padding: 13px 15px; margin-bottom: 14px; }
+.acc-modal-identite span, .acc-modal-destinataire span { font-size: .8rem; opacity: .8; }
+.acc-modal-destinataire { background: var(--acc-modal-aide); }
+.acc-modal-information { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 13px; border: 1.5px dashed #aa7144; border-radius: 10px; background: var(--acc-modal-aide); font-size: .84rem; line-height: 1.45; }
+.acc-modal-information svg { flex: 0 0 auto; }
+.acc-modal .acc-form-actions { padding-top: 7px; }
+@media (max-width: 600px) {
+  .acc-page.acc-modal-voile { padding: 12px; }
+  .acc-modal { max-height: calc(100dvh - 24px); padding: 20px 18px 24px; }
+  .acc-modal-entete h2 { font-size: 1.1rem; }
+  .acc-modal-form { grid-template-columns: 1fr; }
+  .acc-modal .acc-form-actions { flex-wrap: wrap; }
+}
+.acc-page[data-theme="light"] .acc-modal { color-scheme: light; }
+.acc-page[data-theme="dark"] .acc-modal { color-scheme: dark; }
+
+/* Composition fidèle aux deux maquettes : encres, papier et double trait. */
+.acc-page.acc-modal-voile { background: rgba(23, 17, 13, .78); }
+.acc-modal { --acc-modal-fond: #f9f1e6; --acc-modal-champ: #fcf6ed; --acc-modal-aide: #f8dfb9; width: min(790px, 100%); border: 2px solid #27170e; border-radius: 14px 12px 15px 11px; padding: 0; box-shadow: 4px 4px 0 #a76a48, 7px 8px 0 #24150f, -4px -3px 0 -2px #9e6547; }
+.acc-modal::before { inset: 3px; border: 1px solid rgba(71, 39, 25, .52); border-radius: 10px; z-index: 2; }
+.acc-modal-entete { margin: 0; padding: 23px 25px 19px; gap: 16px; align-items: center; border-bottom: 12px solid #231914; }
+.acc-modal-marque { display: flex; align-items: center; gap: 9px; padding-right: 16px; border-right: 1px solid #806a59; color: #9c5431; flex: 0 0 auto; }
+.acc-modal-marque div { display: grid; gap: 3px; color: var(--acc-modal-texte); }
+.acc-modal-marque strong { font-size: 1.25rem; white-space: nowrap; }
+.acc-modal-marque svg:first-child { stroke: #fff4e9; }
+.acc-modal-titre { flex: 1; min-width: 0; }
+.acc-modal-entete h2 { font-size: 1.35rem; margin: 0; line-height: 1.2; }
+.acc-modal-titre p { display: flex; align-items: center; gap: 5px; margin: 5px 0 0; font-size: .85rem; }
+.acc-modal-fermer { border-radius: 4px; width: 42px; height: 42px; }
+.acc-modal-intro { margin: 17px 27px 0; }
+.acc-modal-form { padding: 20px 27px 26px; gap: 14px 27px; }
+.acc-modal-form label { font-size: .79rem; letter-spacing: 0; }
+.acc-modal-form input, .acc-modal-form select, .acc-modal-form textarea { border: 1.5px solid #927360; border-radius: 6px; padding: 10px 11px; }
+.acc-modal-form .acc-champ-cle { padding: 0; border: 0; background: none; }
+.acc-modal-form .acc-champ-cle .acc-aide { padding: 6px 9px; background: var(--acc-modal-aide); color: var(--acc-modal-texte); border-radius: 5px; opacity: 1; }
+.acc-modal:not(.acc-modal-compacte) .acc-modal-form { grid-template-areas: 'salarie survenue' 'gravite information' 'circonstances nature' 'temoins arret' 'delais delais' 'actions actions'; align-items: start; }
+.acc-salarie { grid-area: salarie; } .acc-survenue { grid-area: survenue; } .acc-gravite { grid-area: gravite; } .acc-information { grid-area: information; } .acc-circonstances { grid-area: circonstances; } .acc-nature { grid-area: nature; } .acc-temoins { grid-area: temoins; } .acc-champ-arret { grid-area: arret; }
+.acc-modal-form .acc-delais { grid-area: delais; background: var(--acc-modal-aide); color: var(--acc-modal-texte); border: 1.5px dashed #936847; border-radius: 7px; }
+.acc-modal-form .acc-delais svg { color: inherit; }
+.acc-modal-form .acc-form-actions { grid-area: actions; justify-content: space-between; border-top: 1px solid #a48875; padding-top: 14px; }
+.acc-modal .acc-btn { border-radius: 5px; box-shadow: 2px 2px 0 var(--acc-modal-texte); padding: 10px 19px; }
+.acc-modal .acc-btn-primaire { background: #805039; color: #fff8ee; min-width: 200px; }
+.acc-modal-compacte { width: min(675px, 100%); padding: 0 28px 0 45px; }
+.acc-modal-compacte::after { content: '◇ ▧ ◇ ▧ ◇ ▧ ◇ ▧ ◇ ▧ ◇ ▧ ◇ ▧ ◇'; position: absolute; pointer-events: none; left: 6px; top: 12px; bottom: 12px; width: 23px; overflow: hidden; color: #ac6942; font-size: 20px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; border-left: 2px solid #ad7957; border-right: 1px solid #ad7957; }
+.acc-modal-compacte .acc-modal-entete { padding: 27px 0 20px; border-bottom: 1.5px solid currentColor; }
+.acc-modal-titre-demarche { display: flex; align-items: center; gap: 12px; flex: 1; }
+.acc-modal-titre-demarche h2 { font-family: Georgia, serif; font-size: 1.8rem; }
+.acc-modal-compacte .acc-modal-fermer { border: 0; }
+.acc-modal-contexte { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 20px 0 16px; font-size: .96rem; }
+.acc-modal-compacte .acc-modal-identite { display: flex; align-items: center; gap: 16px; padding: 14px 16px; margin: 0 0 18px; border: 1.5px solid var(--acc-modal-texte); border-radius: 8px; }
+.acc-modal-identite > div:last-child { display: grid; gap: 5px; flex: 1; }
+.acc-modal-identite strong { font-size: 1.1rem; }
+.acc-avatar { display: grid; place-items: center; width: 62px; height: 62px; flex: 0 0 auto; border: 1.5px solid var(--acc-modal-texte); border-radius: 50%; background: var(--acc-modal-aide); }
+.acc-modal-statut { float: right; padding: 3px 12px; background: var(--acc-modal-aide); border: 1px solid #a7613d; border-radius: 5px; }
+.acc-modal-destinataire-titre { font-size: 1rem; font-weight: 800; margin-bottom: 8px; }
+.acc-modal-compacte .acc-modal-destinataire { display: flex; align-items: center; gap: 17px; padding: 13px 16px; margin-bottom: 0; border: 2px solid #9b5e3f; box-shadow: inset 0 0 0 2px var(--acc-modal-fond); }
+.acc-modal-compacte .acc-modal-form { display: grid; grid-template-columns: 1fr; padding: 17px 0 24px; gap: 16px; }
+.acc-modal-compacte .acc-modal-form label { font-size: .95rem; text-transform: none; }
+.acc-modal-compacte .acc-modal-form input { border: 1.5px dashed var(--acc-modal-texte); }
+.acc-modal-compacte .acc-modal-information { background: #eec08c; color: #301d12; border-color: #5c3925; }
+.acc-modal-compacte .acc-form-actions { border: 0; padding: 0; gap: 20px; }
+.acc-modal-compacte .acc-btn-primaire { background: #bd754e; color: #1f100a; }
+.acc-page[data-theme="dark"] .acc-modal-compacte .acc-modal-information { background: #754a30; color: #fff3e4; }
+@media (max-width: 600px) {
+  .acc-modal-entete { padding: 18px 16px; gap: 9px; }
+  .acc-modal-marque { padding-right: 8px; }.acc-modal-marque strong { font-size: .85rem; }.acc-modal-marque > svg { width: 26px; }
+  .acc-modal-titre h2 { font-size: 1rem; }.acc-modal-titre p { font-size: .7rem; flex-wrap: wrap; }
+  .acc-modal-intro { margin: 16px 17px 0; }
+  .acc-modal-form { padding: 16px 17px 22px; }
+  .acc-modal:not(.acc-modal-compacte) .acc-modal-form { grid-template-areas: 'salarie' 'survenue' 'gravite' 'information' 'circonstances' 'nature' 'temoins' 'arret' 'delais' 'actions'; }
+  .acc-modal-compacte { padding: 0 17px 0 34px; }
+  .acc-modal-titre-demarche h2 { font-size: 1.3rem; }
+  .acc-modal .acc-btn-primaire { min-width: 0; }
+}
+
+/* Le registre lui-même est un dialogue, ouvert depuis Employés ou son URL. */
+.acc-modal-registre { width: min(1000px, 100%); }
+.acc-modal-registre > .acc-modal-entete { border-bottom: 2px solid var(--acc-modal-texte); }
+.acc-modal-titre-registre { flex: 1; display: flex; align-items: center; gap: 13px; }
+.acc-modal-titre-registre p { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: .85rem; }
+.acc-modal-registre > .acc-page { padding: 22px 28px 30px; max-width: none; width: 100%; box-sizing: border-box; }
+.acc-modal-registre .acc-entete { justify-content: flex-end; }
+.acc-modal-registre .acc-carte { box-shadow: 3px 3px 0 var(--acc-encre); }
+.acc-vide { text-align: center; padding: 12px 12px 25px; }
+.acc-scene { display: block; width: min(320px, 85%); height: auto; margin: 0 auto 5px; }
+.acc-vide h3 { margin: 0 0 8px; font-size: 1.25rem; }
+.acc-vide p { margin: 4px 0; line-height: 1.45; opacity: .8; }
+@media (max-width: 600px) { .acc-modal-registre > .acc-page { padding: 16px; } .acc-modal-titre-registre h2 { font-size: 1.05rem; } }
+
+/* Le double trait est une ombre intérieure, pas un pseudo-élément qui
+   traverse le contenu lorsque le dialogue défile. */
+.acc-modal::before { display: none; }
+.acc-modal { box-shadow: inset 0 0 0 3px var(--acc-modal-fond), inset 0 0 0 4px rgba(117, 70, 42, .5), 4px 4px 0 #a76a48, 7px 8px 0 #24150f; }
+.acc-page[data-theme="dark"] .acc-modal { box-shadow: inset 0 0 0 3px var(--acc-modal-fond), inset 0 0 0 4px rgba(224, 178, 138, .55), 5px 6px 0 #a27350, 9px 10px 0 #100905; }
+.acc-conseil { display: flex; gap: 14px; padding: 18px 20px; margin: 20px 0 2px; background: var(--acc-surface); border: 2px solid var(--acc-encre); border-radius: 13px; box-shadow: 3px 3px 0 var(--acc-encre); }
+.acc-conseil-icone { flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; border: 1.5px solid var(--acc-encre); border-radius: 10px; }
+.acc-conseil h2 { margin: 0 0 6px; font-size: 1rem; }
+.acc-conseil p { margin: 0 0 9px; font-size: .88rem; line-height: 1.5; }
+.acc-conseil a { color: inherit; font-size: .84rem; font-weight: 750; text-underline-offset: 3px; }
+.acc-conseil a:focus-visible { outline: 3px solid #be7b44; outline-offset: 4px; }
+.acc-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

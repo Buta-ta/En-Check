@@ -87,6 +87,19 @@ describe('1. Les manques sont dits avant d’imprimer', () => {
   })
 })
 
+describe('liens vers les champs de la fiche', () => {
+  it('cible le bon salarié même en présence de noms proches', async () => {
+    const corriger = vi.fn()
+    await act(async () => root.render(<RegistrePersonnel entrepriseId="e" onCorriger={corriger} />))
+    for (const [label, champ] of [['Emploi', 'position'], ['Contrat', 'contract_type'], ['Date d’embauche', 'hire_date'], ['Numéro social', 'cnps_number']]) {
+      const bouton = host.querySelector(`button[aria-label^="${label} non renseigné pour BAYLE Emma"]`)
+      expect(bouton).toBeTruthy()
+      await act(async () => bouton.click())
+      expect(corriger).toHaveBeenLastCalledWith(expect.objectContaining({ id: '2' }), champ)
+    }
+  })
+})
+
 describe('2. Un registre incomplet s’imprime quand même', () => {
   it('le bouton n’est PAS désactivé par les manques', async () => {
     await monter()

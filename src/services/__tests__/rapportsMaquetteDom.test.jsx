@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { ThemeProvider } from '../../contexts/ThemeContext'
+import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 import { SidebarProvider } from '../../hooks/useSidebarRepliee'
 
 const donnees = vi.hoisted(() => ({
@@ -88,13 +89,31 @@ afterEach(async () => {
   localStorage.clear()
 })
 
-const rendre = async () => act(async () => root.render(<MemoryRouter initialEntries={['/rapports']}><ThemeProvider><SidebarProvider><Rapports /></SidebarProvider></ThemeProvider></MemoryRouter>))
+const rendre = async () => act(async () => root.render(
+  <MemoryRouter initialEntries={['/rapports']}>
+    <EntrepriseActiveProvider>
+      <ThemeProvider><SidebarProvider><Rapports /></SidebarProvider></ThemeProvider>
+    </EntrepriseActiveProvider>
+  </MemoryRouter>,
+))
 const bouton = titre => [...host.querySelectorAll('button.rp-sceau')].find(b => b.querySelector('.rp-sceau-titre')?.textContent === titre)
 const cliquer = async element => { expect(element).toBeTruthy(); await act(async () => element.click()) }
 const choisir = async (element, valeur) => act(async () => {
   element.value = valeur
   element.dispatchEvent(new Event('change', { bubbles: true }))
 })
+const choisirEntreprise = async (id) => {
+  await cliquer(host.querySelector('.se-bande'))
+  if (id === 'all') {
+    await cliquer(document.querySelector('.se-ligne--toutes'))
+    return
+  }
+  const entreprise = donnees.entreprises.find((ent) => ent.id === id)
+  expect(entreprise, `entreprise de test introuvable : ${id}`).toBeTruthy()
+  const choix = [...document.querySelectorAll('button.se-ligne')]
+    .find((ligne) => ligne.textContent.includes(entreprise.name))
+  await cliquer(choix)
+}
 
 describe('Rapports : maquette validée et fonctions conservées', () => {
   it('rend le cadre sans bandeau supérieur et place contenu puis aperçu dans la colonne droite', async () => {
@@ -142,11 +161,11 @@ describe('Rapports : maquette validée et fonctions conservées', () => {
     await choisir(sujet, '2')
     expect(host.querySelector('.rp-sujet-note').textContent).toContain('PIC-0001')
     expect(recherche.value).toBe('')
-    await choisir(host.querySelector('[aria-label="Choisir l’entreprise du rapport"]'), 'a')
+    await choisirEntreprise('a')
     expect(sujet.value).toBe('tous')
     expect(sujet.textContent).toContain('Bayle')
     expect(sujet.textContent).not.toContain('Komi')
-    await choisir(host.querySelector('[aria-label="Choisir l’entreprise du rapport"]'), 'b')
+    await choisirEntreprise('b')
     expect(bouton('Paie').disabled).toBe(true)
     expect(bouton('Paie').textContent).toContain('Module non activé')
     expect(bouton('Heures supplémentaires').disabled).toBe(true)
@@ -197,7 +216,7 @@ describe('Rapports : maquette validée et fonctions conservées', () => {
     await cliquer([...liste.querySelectorAll('button.se-ligne')].find(el => el.textContent.includes('En-Nous')))
     expect(host.querySelector('.se-bande').textContent).toContain('En-Nous')
     expect(host.querySelector('.se-bande img')?.getAttribute('src')).toBe(donnees.entreprises[0].logo_url)
-    expect(host.querySelector('[aria-label="Choisir l’entreprise du rapport"]').value).toBe('a')
+    expect(host.querySelector('[aria-label="Choisir l’entreprise du rapport"]')).toBeNull()
     expect(host.querySelector('.rp-select-employe').textContent).toContain('Bayle')
     expect(host.querySelector('.rp-select-employe').textContent).not.toContain('Komi')
     const img = host.querySelector('.se-bande img')
@@ -207,17 +226,15 @@ describe('Rapports : maquette validée et fonctions conservées', () => {
     expect(host.querySelector('.se-bande .se-rond-initiale').textContent).toBe('E')
   })
 
-  it('synchronise le formulaire et le rail, et permet le retour à toutes les entreprises', async () => {
+  it('le rail commande le périmètre et permet le retour à toutes les entreprises', async () => {
     await rendre()
-    const selection = host.querySelector('[aria-label="Choisir l’entreprise du rapport"]')
-    await choisir(selection, 'b')
+    await choisirEntreprise('b')
+    expect(host.querySelector('[aria-label="Choisir l’entreprise du rapport"]')).toBeNull()
     expect(host.querySelector('.se-bande').textContent).toContain('Épicerie du Port')
     expect(host.querySelector('.se-bande img')?.getAttribute('src')).toBe('https://exemple.supabase.co/signe-b.png')
     expect(host.querySelector('.rp-select-employe').textContent).toContain('Komi')
     expect(host.querySelector('.rp-select-employe').textContent).not.toContain('Bayle')
-    await cliquer(host.querySelector('.se-bande'))
-    await cliquer(document.querySelector('.se-ligne--toutes'))
-    expect(selection.value).toBe('all')
+    await choisirEntreprise('all')
     expect(host.querySelector('.se-bande').textContent).toContain('Toutes')
     expect(host.querySelector('.rp-select-employe').textContent).toContain('Bayle')
     expect(host.querySelector('.rp-select-employe').textContent).toContain('Komi')
@@ -225,14 +242,13 @@ describe('Rapports : maquette validée et fonctions conservées', () => {
 
   it('retire du rapport les options dont le module est indisponible dans la nouvelle entreprise', async () => {
     await rendre()
-    const selection = host.querySelector('[aria-label="Choisir l’entreprise du rapport"]')
-    await choisir(selection, 'a')
+    await choisirEntreprise('a')
     await cliquer(bouton('Heures supplémentaires'))
     await cliquer(bouton('Absences'))
     expect(bouton('Heures supplémentaires').getAttribute('aria-pressed')).toBe('true')
     expect(bouton('Absences').getAttribute('aria-pressed')).toBe('true')
     expect(bouton('Paie').getAttribute('aria-pressed')).toBe('true')
-    await choisir(selection, 'b')
+    await choisirEntreprise('b')
     for (const nom of ['Heures supplémentaires', 'Absences', 'Paie']) {
       expect(bouton(nom).disabled).toBe(true)
       expect(bouton(nom).getAttribute('aria-pressed')).toBe('false')
@@ -273,13 +289,13 @@ describe('Rapports : maquette validée et fonctions conservées', () => {
     await rendre()
     await cliquer(host.querySelector('.rp-actualiser'))
     expect(host.querySelector('.rp-mesures')).not.toBeNull()
-    await choisir(host.querySelector('[aria-label="Choisir l’entreprise du rapport"]'), 'a')
+    await choisirEntreprise('a')
     expect(host.querySelector('.rp-apercu-vide')).not.toBeNull()
     let terminer
     donnees.rpcEnAttente = new Promise(resolve => { terminer = resolve })
     await cliquer(host.querySelector('.rp-actualiser'))
     expect(host.querySelector('.rp-actualiser').disabled).toBe(true)
-    await choisir(host.querySelector('[aria-label="Choisir l’entreprise du rapport"]'), 'b')
+    await choisirEntreprise('b')
     expect(host.querySelector('.rp-actualiser').disabled).toBe(false)
     await act(async () => { terminer({ data: [], error: null }); await donnees.rpcEnAttente })
     expect(host.querySelector('.rp-apercu-vide')).not.toBeNull()
@@ -291,9 +307,8 @@ describe('Rapports : maquette validée et fonctions conservées', () => {
     let relacherEmployes, relacherModules
     donnees.employesEnAttente = new Promise(resolve => { relacherEmployes = resolve })
     donnees.moduleEnAttente = new Promise(resolve => { relacherModules = resolve })
-    const selection = host.querySelector('[aria-label="Choisir l’entreprise du rapport"]')
-    await choisir(selection, 'a')
-    await choisir(selection, 'b')
+    await choisirEntreprise('a')
+    await choisirEntreprise('b')
     expect(host.querySelector('.rp-select-employe').textContent).toContain('Komi')
     expect(bouton('Heures supplémentaires').disabled).toBe(true)
     await act(async () => { relacherEmployes(); relacherModules(); await Promise.all([donnees.employesEnAttente, donnees.moduleEnAttente]) })

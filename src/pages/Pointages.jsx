@@ -15,15 +15,17 @@ import PlanningProtectionBadge from '../components/PlanningProtectionBadge'
 import { useState, useEffect, useMemo, useReducer, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import CurrencyService from '../services/currencyService'
+import { tauxHoraireDepuisSalaire } from '../services/estimationBrut'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import { estSessionOuverteARegulariser } from '../utils/staleOpenAttendance'
 import { fusionnerEntreprisesNavigationAdmin } from '../services/navigationAdminModules'
 import PageHeader from '../components/PageHeader'
 import {
-  Footprints, Calendar, Building2, Download, Users, Clock,
+  Footprints, Calendar, Download, Users, Clock,
   UserCheck, UserX, LogIn, LogOut, ChevronLeft, ChevronRight,
   Trash2, AlertTriangle, X, Camera, Eye, Activity, ArrowRight,
   Edit, Lock, Sparkles, ShieldCheck, CheckCircle2, Ban, Timer,
@@ -699,6 +701,7 @@ function shareOnWhatsApp(text, phoneNumber = null) {
 // Le parcours versionné reste une recette interne tant que les RPC et les
 // autres clients n'ont pas été publiés ensemble.
 export default function Pointages({ semaineVersionneeInterne = false }) {
+  const { entrepriseId: entrepriseActiveId } = useEntrepriseActiveOptionnel()
   const [admin, setAdmin] = useState(null)
   const [afficherImport, setAfficherImport] = useState(false)   //
   const [inspectedPointage, setInspectedPointage] = useState(null)
@@ -746,7 +749,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
       return !protection || protection.etat === 'indisponible' || protection.bloque === true
     })
   }, [protectionsPlanningPaie, dateDebutProtections, selectedDate, dateFinProtections])
-  const selectedEntrepriseId = searchParams.get('entreprise') || 'all'
+  const selectedEntrepriseId = searchParams.get('entreprise') || entrepriseActiveId || 'all'
   const entreprisesSidebar = useMemo(() => fusionnerEntreprisesNavigationAdmin(
     admin?.entreprises,
     admin?.selectedEnterprise,
@@ -1649,12 +1652,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         }
 
         const payrollSettings = payrollSettingsByEnterprise[employee.enterprise_id] || null
-        const hourlyDivisor = Number(payrollSettings?.hourly_divisor) || 173.33
         const salaryBase = Number(employee.salaire_base)
         const currency = CurrencyService.resolveCurrency({ enterprise: employee.enterprises, settings: payrollSettings })
-        const hourlyRate = payrollSettingsReadable && salaryBase > 0 && hourlyDivisor > 0 && currency
-          ? salaryBase / hourlyDivisor
-          : null
+        const hourlyRate = tauxHoraireDepuisSalaire({ salaireBase: salaryBase, hourlyDivisor: payrollSettings?.hourly_divisor, devise: currency, lectureOk: payrollSettingsReadable })
         const estimateUnavailableReason = !payrollSettingsReadable
           ? 'Paramètres de paie indisponibles'
           : !(salaryBase > 0)
@@ -2357,15 +2357,12 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
           {/* ═══ FILTRES ═══ */}
           <FiltersSection
             selectedDate={selectedDate}
-            selectedEntrepriseId={selectedEntrepriseId}
             searchQuery={searchQuery}
             filterStatus={filterStatus}
             filterMethode={filterMethode}
             filterPhotos={filterPhotos}
             filterGPS={filterGPS}
             sortBy={sortBy}
-            entreprises={state.entreprises}
-            admin={admin}
             hasOvertimeFeature={hasOvertimeFeature}
             activeFiltersCount={activeFiltersCount}
             loading={state.loading}
@@ -2763,9 +2760,9 @@ function AlertsPanel({ anomalies, onClose }) {
 
 // ═══════════════════════════════════════════════════════════
 function FiltersSection({
-  selectedDate, selectedEntrepriseId, searchQuery,
+  selectedDate, searchQuery,
   filterStatus, filterMethode, filterPhotos, filterGPS,
-  sortBy, entreprises, admin, hasOvertimeFeature,
+  sortBy, hasOvertimeFeature,
   activeFiltersCount, loading,
   onChangeDate, onUpdateFilter, onExportCSV, onImport, onRefresh, onResetFilters
 }) {
@@ -2843,25 +2840,8 @@ function FiltersSection({
         )}
       </div>
 
-      {/* Filtres */}
+      {/* Filtres de portée locale : l'entreprise active se choisit dans le rail. */}
       <div style={styles.filterRow}>
-        {admin?.role === 'super_admin' && (
-          <div style={styles.filterGroup}>
-            <Building2 size={14} color="#F59E0B" />
-            <select
-              value={selectedEntrepriseId}
-              onChange={(e) => onUpdateFilter('entreprise', e.target.value)}
-              style={styles.filterSelect}
-              aria-label="Filtrer par entreprise"
-            >
-              <option value="all">Toutes les entreprises</option>
-              {entreprises.map(ent => (
-                <option key={ent.id} value={ent.id}>{ent.name}</option>
-              ))}
-            </select>
-          </div>
-        )}
-
         <div style={styles.filterGroup}>
           <Filter size={14} color="#10B981" />
           <select

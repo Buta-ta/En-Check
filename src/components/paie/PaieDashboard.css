@@ -99,3 +99,9 @@
 
 .pd-information { display: flex; align-items: flex-start; gap: var(--charte-espace-2); padding: var(--charte-espace-3); border: 1px solid var(--charte-alerte); border-radius: var(--charte-rayon-champ); background: color-mix(in srgb, var(--charte-alerte) 10%, var(--charte-surface)); color: var(--charte-encre); font-size: var(--charte-taille-corps); line-height: 1.5; }
 .pd-information svg { flex: 0 0 auto; }
+
+.pd-information { flex-wrap: wrap; align-items: center; }
+.pd-information > span { flex: 1 1 220px; min-width: 0; }
+.pd-information-action { flex: 0 0 auto; padding: 8px 12px; border: var(--charte-trait) solid var(--charte-encre); border-radius: var(--charte-rayon-champ); background: var(--charte-surface); color: var(--charte-encre); font: inherit; font-size: var(--charte-taille-micro); font-weight: 700; box-shadow: var(--charte-ombre-dure); cursor: pointer; }
+.pd-information-action:hover { background: var(--charte-surface2); }
+.pd-information-action:focus-visible { outline: 3px solid var(--charte-aplat); outline-offset: 3px; }

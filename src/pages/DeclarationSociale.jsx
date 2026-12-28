@@ -37,6 +37,7 @@ import ChargementDeclarationSociale from '../components/ChargementDeclarationSoc
 import DrapeauPays from '../components/paie/DrapeauPays'
 import FicheEmployeModal from '../components/FicheEmployeModal'
 import FicheEmployeurModal from '../components/FicheEmployeurModal'
+import DeclarationAmo from '../components/DeclarationAmo'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
@@ -440,6 +441,7 @@ export default function DeclarationSociale() {
             <button type="button" className="decl-btn" onClick={charger} disabled={chargement}>
               <RefreshCw size={15} className={chargement ? 'decl-tourne' : ''} /> Relire
             </button>
+            {codePays === 'BJ' && <button type="button" className="decl-btn" onClick={() => setModale('amo')}><FileSpreadsheet size={15} /> État AMO · CNSS</button>}
             {codePays === 'BJ' ? <button type="button" className="decl-btn decl-btn-primaire decl-generer-fixe" onClick={() => { setSalarieParcours(null); setModale('generer') }}><Download size={15} /> Générer la déclaration</button> : <button
               type="button"
               className="decl-btn decl-btn-primaire"
@@ -605,6 +607,7 @@ export default function DeclarationSociale() {
         </ModaleDeclaration>
         {fiche?.type === 'salarie' && <FicheEmployeModal onOperationStart={commencerOperation} employee={fiche.salarie} mode="edit" champInitial={fiche.champ} libelleAnnulation="Retour sans enregistrer" entreprises={context?.enterprises || []} defaultEnterpriseId={entrepriseId} isSuperAdmin={context?.admin?.role === 'super_admin'} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale(retourFiche || 'salarie') }} onSaved={async () => { await charger() }} />}
         {fiche?.type === 'employeur' && <FicheEmployeurModal onOperationStart={commencerOperation} entreprise={fiche.entreprise} champInitial={fiche.champ} canEdit={peutModifierFiches} onClose={() => { setFiche(null); setModale('generer') }} onSaved={async () => { const { data } = await supabase.from('enterprises').select('*').eq('id', entrepriseId).maybeSingle(); if (data) setContext(c => ({ ...c, enterprises: c.enterprises.map(e => e.id === data.id ? { ...e, ...data } : e) })); setModale('generer') }} />}
+        <ModaleDeclaration ouverte={modale === 'amo'} titre="État AMO — Bénin" onClose={() => setModale(null)}>{modale === 'amo' && <DeclarationAmo entrepriseId={entrepriseId} entrepriseNom={entreprise?.name} />}</ModaleDeclaration>
         {codePays === 'BJ' && <div className="decl-actions decl-options"><button type="button" className="decl-btn" onClick={() => setModale('sources')}>Sources et aperçu historique</button></div>}
         <ModaleDeclaration inline={codePays !== 'BJ'} ouverte={modale === 'sources'} titre="Sources et aperçu historique" onClose={() => setModale(null)}>
         {/* ── Ce qu'on regarde : la loi, puis la pratique ── */}

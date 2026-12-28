@@ -39,7 +39,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     let updated = false
     let legal = false
     let selection = ''
-    const q = { select: value => { selection = value || ''; m.selects.push(selection); return q }, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
+    const q = { select: value => { selection = value || ''; m.selects.push(selection); return q }, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, lte: () => q, gte: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
       maybeSingle: () => Promise.resolve({
         data: updated
           ? ((legal ? m.legalWriteResult : m.writeResult) ? { id: 'p1' } : null)
@@ -89,6 +89,22 @@ beforeEach(async () => {
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove(); localStorage.removeItem('admin'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 async function render() { await act(async () => root.render(<FicheEmployeModal employee={employee} entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />)) }
+
+describe('accès ciblé depuis le registre', () => {
+  it.each([['BJ', 'N° CNSS'], ['CG', 'N° CNPS / Sécurité sociale']])('ouvre le numéro social dans le bon onglet pour %s', async (pays, label) => {
+    const ent = { ...enterprise, country_code: pays }
+    m.enterpriseRead = ent
+    m.emp = { ...employee, enterprises: ent }
+    await act(async () => root.render(<FicheEmployeModal employee={m.emp} champInitial="cnps_number" entreprises={[ent]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    expect(node.textContent).toContain(label)
+    expect(node.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain(pays === 'BJ' ? 'Rémunération' : 'État civil')
+  })
+  it('ouvre le type de contrat dans Poste & Contrat', async () => {
+    await act(async () => root.render(<FicheEmployeModal employee={employee} champInitial="contract_type" entreprises={[enterprise]} onClose={vi.fn()} onSaved={vi.fn()} />))
+    expect(node.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain('Poste & Contrat')
+    expect(node.querySelector('#contrat-type-poste')).toBeTruthy()
+  })
+})
 
 describe('fiche salarié : données RH confidentielles', () => {
   it('enregistre les langues, les compétences et le handicap dans le profil privé', async () => {
@@ -394,16 +410,18 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect([...node.querySelectorAll('.fiche-v2-situations label')].find(x => x.textContent.trim() === 'Étudiant').querySelector('input').checked).toBe(true)
     expect([...node.querySelectorAll('select')].some(el => el.value === 'stagiaire')).toBe(true)
   })
-  it('synchronise les deux présentations du contrat et le temps partiel BJ', async () => {
+  it('conserve une seule saisie du contrat et synchronise le temps partiel BJ', async () => {
     await render(); await click('Poste & Contrat')
     const stage = [...node.querySelector('#contrat-type-poste').options].find(x => x.value === 'Stage')
     expect(stage.textContent).toBe('Convention de stage')
     await act(async () => change(node.querySelector('#contrat-type-poste'), 'Stage'))
     await act(async () => change(node.querySelector('#rh-modalite'), 'partiel'))
     await click('Légal BJ — Emploi & Contrat')
-    expect(node.querySelector('#contrat-type-legal').value).toBe('Stage')
-    const tempsPartiel = [...node.querySelectorAll('select')].find(el => [...el.options].some(o => o.textContent === 'Temps partiel'))
-    expect(tempsPartiel.value).toBe('oui')
+    expect(node.querySelector('#contrat-type-legal')).toBeNull()
+    expect(node.textContent).toContain('Le type de contrat et la date d’embauche se renseignent une seule fois')
+    expect(node.textContent).toContain('La modalité temps plein ou partiel se renseigne')
+    await click('Poste & contrat')
+    expect(node.querySelector('#contrat-type-poste').value).toBe('Stage')
   })
   it('ne sauvegarde pas un contrat autre sans précision', async () => {
     await render(); await click('Poste & Contrat')
@@ -637,5 +655,38 @@ describe('fiche salarié : départ effectif Bénin', () => {
     await act(async () => root.render(<FicheEmployeModal employee={m.emp} entreprises={[cg]} onClose={vi.fn()} onSaved={vi.fn()} />))
     expect(node.textContent).not.toContain('Légal BJ')
     expect(node.querySelector('#bj-date-depart-effectif')).toBeNull()
+  })
+})
+
+describe('fiche salarié : rémunération de référence', () => {
+  const ficheComplete = { ...employee, salary_type: 'monthly', salaire_base: 200000, hourly_rate: null, daily_rate: 9000 }
+  it('enregistre un taux horaire sans convertir ni effacer les autres montants, avec comparaison atomique', async () => {
+    m.emp = ficheComplete
+    await render(); await click('Paie & Paiement')
+    const choix = [...node.querySelectorAll('select')].find(el => [...el.options].some(option => option.value === 'hourly'))
+    expect(choix.disabled).toBe(false)
+    await act(async () => change(choix, 'hourly'))
+    const taux = node.querySelector('input[placeholder="Ex. 1500"]')
+    await act(async () => change(taux, '1500'))
+    await click('Enregistrer')
+    expect(m.updates[0]).toMatchObject({ salary_type: 'hourly', salaire_base: 200000, hourly_rate: 1500, daily_rate: 9000 })
+    expect(m.filters).toEqual(expect.arrayContaining([['salary_type', 'monthly'], ['salaire_base', 200000], ['hourly_rate', null], ['daily_rate', 9000]]))
+  })
+  it('ne réécrit pas la rémunération si elle n’a pas été modifiée', async () => {
+    m.emp = ficheComplete
+    await render(); await click('Enregistrer')
+    expect(m.updates[0]).not.toHaveProperty('salaire_base')
+    expect(m.updates[0]).not.toHaveProperty('salary_type')
+    expect(m.updates[0]).not.toHaveProperty('mode_paiement')
+    expect(m.updates[0]).not.toHaveProperty('date_paiement')
+  })
+  it('signale le conflit sans confirmer un enregistrement si la fiche a changé', async () => {
+    m.emp = ficheComplete; m.writeResult = false
+    await render(); await click('Paie & Paiement')
+    const choix = [...node.querySelectorAll('select')].find(el => [...el.options].some(option => option.value === 'hourly'))
+    await act(async () => change(choix, 'hourly'))
+    await click('Enregistrer')
+    expect(m.errors.some(x => x.includes('fiche ont changé'))).toBe(true)
+    expect(m.successes).toHaveLength(0)
   })
 })

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
+import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 import Geopointage from '../../pages/Geopointage'
 
 const { faux } = vi.hoisted(() => {
@@ -54,14 +55,27 @@ const superAdmin = { id: 'adm', role: 'super_admin', first_name: 'Awa' }
 const admin = { id: 'adm', role: 'admin', enterprise_id: 'a', selectedEnterprise: { id: 'a', name: 'Entreprise A' } }
 const pause = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) }) }
 const click = async (node) => { expect(node).toBeTruthy(); await act(async () => node.dispatchEvent(new MouseEvent('click', { bubbles: true }))); await pause() }
-const choose = async (select, value) => {
-  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value); select.dispatchEvent(new Event('change', { bubbles: true })) })
-  await pause()
-}
 async function ouvrir(utilisateur) {
   localStorage.setItem('admin', JSON.stringify(utilisateur))
-  await act(async () => root.render(<MemoryRouter initialEntries={['/geopointage']}><Geopointage /></MemoryRouter>))
+  await act(async () => root.render(
+    <MemoryRouter initialEntries={['/geopointage']}>
+      <EntrepriseActiveProvider><Geopointage /></EntrepriseActiveProvider>
+    </MemoryRouter>,
+  ))
   await pause(); await pause()
+}
+
+async function choisirEntreprise(id) {
+  if (id === 'all') {
+    await click(host.querySelector('.se-bande'))
+    await click(document.querySelector('.se-ligne--toutes'))
+    return
+  }
+  const entreprise = faux.tables.enterprises.find((ent) => ent.id === id)
+  expect(entreprise, `entreprise de test introuvable : ${id}`).toBeTruthy()
+  await click(host.querySelector('.se-bande'))
+  await click([...document.querySelectorAll('button.se-ligne')]
+    .find((ligne) => ligne.textContent.includes(entreprise.name)))
 }
 
 beforeEach(() => {
@@ -108,7 +122,7 @@ describe('Géopointage : coque et périmètre', () => {
     expect(section.textContent).toContain('Choisissez une entreprise')
     expect([...section.querySelectorAll('button')].find(b => b.textContent.includes('Tracer une zone')).disabled).toBe(true)
     faux.tables.geofences = []
-    await choose(host.querySelector('select[aria-label="Choisir l\'entreprise"]'), 'a')
+    await choisirEntreprise('a')
     expect(section.textContent).toContain('Aucune zone tracée pour cette entreprise')
     expect([...section.querySelectorAll('button')].find(b => b.textContent.includes('Tracer une zone')).disabled).toBe(false)
   })
@@ -120,11 +134,11 @@ describe('Géopointage : coque et périmètre', () => {
     await click(host.querySelector('.se-bande'))
     expect(document.querySelector('.se-liste img[src="https://example.test/logo-a.png"]')).toBeTruthy()
     expect(document.querySelector('.se-liste img[src="https://example.test/logo-signe.png"]')).toBeTruthy()
-    await click([...document.querySelectorAll('.se-ligne')].find(el => el.textContent.includes('Entreprise A')))
-    expect(host.querySelector('select[aria-label="Choisir l\'entreprise"]').value).toBe('a')
+    await click([...document.querySelectorAll('button.se-ligne')].find(el => el.textContent.includes('Entreprise A')))
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise A')
     expect(host.querySelector('.ct-seuil-nom').textContent).toBe('Entreprise A')
     expect(host.textContent).toContain('Zone A'); expect(host.textContent).not.toContain('Zone B')
-    await choose(host.querySelector('select[aria-label="Choisir l\'entreprise"]'), 'b')
+    await choisirEntreprise('b')
     expect(host.querySelector('.se-bande').textContent).toContain('Entreprise B')
     expect(host.textContent).toContain('Zone B'); expect(host.textContent).not.toContain('Zone A')
   })
@@ -132,22 +146,21 @@ describe('Géopointage : coque et périmètre', () => {
     await ouvrir(superAdmin)
     let resolve
     faux.attente = new Promise(r => { resolve = r })
-    const select = host.querySelector('select[aria-label="Choisir l\'entreprise"]')
-    await choose(select, 'a'); await choose(select, 'b')
+    await choisirEntreprise('a')
+    await choisirEntreprise('b')
     expect(host.textContent).toContain('Zone B')
     await act(async () => { resolve(); await faux.attente }); await pause()
     expect(host.textContent).toContain('Zone B'); expect(host.textContent).not.toContain('Zone A')
   })
   it('protège le formulaire de zone au changement de périmètre', async () => {
     await ouvrir(superAdmin)
-    const select = host.querySelector('select[aria-label="Choisir l\'entreprise"]')
-    await choose(select, 'a')
+    await choisirEntreprise('a')
     await click([...host.querySelectorAll('button')].find(b => b.textContent.includes('Tracer une zone')))
     vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
-    await choose(select, 'b')
-    expect(select.value).toBe('a')
-    await choose(select, 'b')
-    expect(select.value).toBe('b')
+    await choisirEntreprise('b')
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise A')
+    await choisirEntreprise('b')
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise B')
     expect(faux.journal.filter(e => e.action === 'insert')).toHaveLength(0)
   })
   it('filtre les pointages et ouvre la fiche de l’employé', async () => {
@@ -172,7 +185,7 @@ describe('Géopointage : coque et périmètre', () => {
   })
   it('crée, modifie et désactive une zone sans changer son entreprise', async () => {
     await ouvrir(superAdmin)
-    await choose(host.querySelector('select[aria-label="Choisir l\'entreprise"]'), 'a')
+    await choisirEntreprise('a')
     await click([...host.querySelectorAll('button')].find(b => b.textContent.includes('Tracer une zone')))
     const fields = host.querySelectorAll('.ct-formulaire input[type="text"], .ct-formulaire input[type="number"]')
     for (const [index, value] of ['Site test', '6.3', '2.4'].entries()) {
@@ -191,7 +204,7 @@ describe('Géopointage : coque et périmètre', () => {
   it('détache les pointages avant de supprimer une zone confirmée', async () => {
     faux.tables.attendances.push({ id: 'p1', enterprise_id: 'a', geofence_id: 'za' })
     await ouvrir(superAdmin)
-    await choose(host.querySelector('select[aria-label="Choisir l\'entreprise"]'), 'a')
+    await choisirEntreprise('a')
     await click(host.querySelector('[aria-label="Supprimer la zone Zone A"]'))
     expect(host.textContent).toContain('1 pointage est rattaché')
     expect(faux.tables.geofences.find(z => z.id === 'za')).toBeTruthy()
@@ -205,7 +218,7 @@ describe('Géopointage : coque et périmètre', () => {
   it('reprend une entreprise mémorisée pour le super-admin', async () => {
     localStorage.setItem('selected_enterprise_id', 'b')
     await ouvrir(superAdmin)
-    expect(host.querySelector('select[aria-label="Choisir l\'entreprise"]').value).toBe('b')
+    expect(host.querySelector('.se-bande').textContent).toContain('Entreprise B')
     expect(host.textContent).toContain('Zone B')
     expect(host.textContent).not.toContain('Zone A')
   })

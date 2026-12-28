@@ -4,7 +4,7 @@ import { findMissingExitEntries } from '../services/missingExits'
 // Avec conflits absence/pointage intégrés + Notifications + ANIMATIONS
 // ═══════════════════════════════════════════════════════════
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import DashboardExperience from '../components/DashboardExperience'
@@ -67,11 +67,17 @@ import {
   Radio,
 } from 'lucide-react'
 import { formaterHeureLocale, jourLocal } from '../utils/timezoneUtils'
-import { compterRetardsDuJour } from '../services/hoursCalculator'
+import { compterRetardsDuJour, listerRetardsDuJour } from '../services/hoursCalculator'
 import { construirePauses, estPauseReelleEffectuee } from '../services/pausesService'
 import { construirePresentsAujourdhui } from '../lib/etatPresence'
+import useDirectPointages from '../hooks/useDirectPointages'
+import { sessionsDuJour, tauxHoraireDepuisSalaire } from '../services/estimationBrut'
+import CurrencyService from '../services/currencyService'
 
 export { compterRetardsDuJour }
+
+// Tables dont une modification change les chiffres du tableau de bord.
+const TABLES_TABLEAU_DE_BORD = ['attendances']
 
 export default function Dashboard() {
   const [admin, setAdmin] = useState(null)
@@ -108,9 +114,12 @@ export default function Dashboard() {
 
   const [stats, setStats] = useState({
     entreprises: 0, employes: 0, pointages: 0, presentsToday: 0,
-    absentsToday: 0, congesToday: 0, retardsToday: 0, photosToday: 0,
+    absentsToday: 0, congesToday: 0, retardsToday: 0, retardsListe: [], photosToday: 0,
     oublisSortie: 0, tauxPresence: 0, conflitsPending: 0,
     presentsAujourdhui: [],
+    employesPhotos: [],
+    pointesDuJour: [],
+    masseSalariale: null,
   })
 
   const [recentActivity, setRecentActivity] = useState([])
@@ -189,8 +198,9 @@ export default function Dashboard() {
     loadData(parsedAdmin)
   }, [navigate])
 
-  const loadData = async (adminData) => {
-    setLoading(true)
+  const loadData = async (adminData, { silencieux = false } = {}) => {
+    // Un pointage relit le tableau de bord SANS repasser par l'écran de chargement.
+    if (!silencieux) setLoading(true)
     setLoadError(null)
     try {
       const isSuperAdmin = adminData.role === 'super_admin'
@@ -314,6 +324,11 @@ export default function Dashboard() {
     setLoading(false)
   }
 
+  // Relecture discrète : pointage, dépointage, ou filet de sécurité.
+  const rechargerSilencieusement = () => {
+    if (admin) loadData(admin, { silencieux: true })
+  }
+
   const loadConflicts = async (targetId) => {
     try {
       let conflictQuery = supabase
@@ -348,7 +363,7 @@ export default function Dashboard() {
       defaultSchedulesRes,
     ] = await Promise.all([
       supabase.from('enterprises').select('*').eq('id', enterpriseId).single(),
-      supabase.from('employees').select('id, first_name, last_name, matricule, photo_url').eq('enterprise_id', enterpriseId).eq('is_active', true),
+      supabase.from('employees').select('id, first_name, last_name, matricule, photo_url, salaire_base').eq('enterprise_id', enterpriseId).eq('is_active', true),
       supabase.from('attendances').select('*', { count: 'exact', head: true }).eq('enterprise_id', enterpriseId),
       supabase.from('attendances').select(`id, employee_id, enterprise_id, check_time, check_type, is_auto_closed, employees (id, first_name, last_name, matricule, photo_url), pointages_photos (id, photo_url)`).eq('enterprise_id', enterpriseId).gte('check_time', startOfDay).lte('check_time', endOfDay).order('check_time', { ascending: false }),
       supabase.from('absences').select('id, employee_id, reason, status').eq('enterprise_id', enterpriseId).lte('start_date', today).gte('end_date', today),
@@ -415,6 +430,7 @@ export default function Dashboard() {
     const retardsToday = retardsOptionActive
       ? compterRetardsDuJour(retardEntries, empSchedData, defSchedData, today)
       : 0
+    const retardsListe = retardsOptionActive ? listerRetardsDuJour(retardEntries, empSchedData, defSchedData, today) : []
     const tauxPresence = employesData.length > 0 ? Math.round((presentsToday / employesData.length) * 100) : 0
 
     const conflictsData = await loadConflicts(enterpriseId)
@@ -424,7 +440,51 @@ export default function Dashboard() {
     const todayHolidayData = await loadTodayHoliday(enterpriseId)
     await loadDashboardPauses(enterpriseId, attendancesToday, empSchedData, defSchedData)
 
-    setStats({ entreprises: entreprisesCount, employes: employesData.length, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday) })
+    //  Pointés aujourd'hui : même découpage entrée / sortie et même taux horaire
+    //  que la page Pointages (services/estimationBrut). Les pauses ne sont pas
+    //  encore déduites ici : l'estimation de l'accueil peut donc être un peu plus haute.
+    let parametresPaie = null
+    let parametresPaieLisibles = true
+    try {
+      const { data, error } = await supabase.from('payroll_settings').select('currency, hourly_divisor').eq('enterprise_id', enterpriseId).maybeSingle()
+      if (error) throw error
+      parametresPaie = data || null
+    } catch {
+      parametresPaieLisibles = false
+    }
+    const deviseEntreprise = CurrencyService.resolveCurrency({ enterprise: entrepriseData, settings: parametresPaie })
+    const salairesParEmploye = new Map(employesData.map((e) => [e.id, e.salaire_base]))
+    const pointagesParEmploye = new Map()
+    for (const a of attendancesToday) {
+      if (!a.employee_id) continue
+      if (!pointagesParEmploye.has(a.employee_id)) pointagesParEmploye.set(a.employee_id, [])
+      pointagesParEmploye.get(a.employee_id).push(a)
+    }
+    const pointesDuJour = [...pointagesParEmploye.entries()].map(([id, lignes]) => {
+      const session = sessionsDuJour(lignes)
+      const emp = lignes.find((l) => l.employees)?.employees || {}
+      const photoPointage = lignes.find((l) => l.pointages_photos?.[0]?.photo_url)?.pointages_photos[0].photo_url
+      const tauxHoraire = tauxHoraireDepuisSalaire({
+        salaireBase: salairesParEmploye.get(id),
+        hourlyDivisor: parametresPaie?.hourly_divisor,
+        devise: deviseEntreprise,
+        lectureOk: parametresPaieLisibles,
+      })
+      return {
+        id,
+        prenom: emp.first_name || '',
+        nomComplet: [emp.first_name, emp.last_name].filter(Boolean).join(' ').trim(),
+        photo: photoPointage || emp.photo_url || null,
+        cumuleSecondes: session.cumuleSecondes,
+        debutSessionMs: session.debutSessionMs,
+        premiereEntreeMs: session.premiereEntreeMs,
+        tauxHoraire,
+        devise: deviseEntreprise,
+      }
+    }).filter((p) => p.premiereEntreeMs != null)
+      .sort((a, b) => a.premiereEntreeMs - b.premiereEntreeMs)
+
+    setStats({ entreprises: entreprisesCount, employes: employesData.length, pointesDuJour, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, retardsListe, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: employesData.map((e) => ({ id: e.id, nom: `${e.first_name || ''} ${e.last_name || ''}`.trim(), photo: e.photo_url || null })), masseSalariale: employesData.reduce((somme, e) => somme + (Number(e.salaire_base) || 0), 0) })
 
     setRecentActivity(recentData.map(item => {
       const isEntry = String(item.check_type || '').toLowerCase() === 'in'
@@ -532,12 +592,13 @@ export default function Dashboard() {
     )
     const retardsAutorises = (entId) => entreprisesAvecRetards.has(entId)
     setRetardsOptionActive(entreprisesAvecRetards.size > 0)
-    const retardsToday = compterRetardsDuJour(
+    const retardsListe = listerRetardsDuJour(
       retardEntries.filter((a) => retardsAutorises(a.enterprise_id)),
       empSchedData,
       defSchedData,
       today
     )
+    const retardsToday = retardsListe.length
     const tauxPresence = totalEmployes > 0 ? Math.round((presentsToday / totalEmployes) * 100) : 0
 
     const conflictsData = await loadConflicts(null)
@@ -546,7 +607,7 @@ export default function Dashboard() {
     setTodayHoliday(null)
     await loadDashboardPauses(null, attendancesToday, empSchedData, defSchedData)
 
-    setStats({ entreprises: entreprisesData.length || 0, employes: totalEmployes, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday) })
+    setStats({ entreprises: entreprisesData.length || 0, employes: totalEmployes, pointages: pointagesTotalRes.count || 0, presentsToday, absentsToday, congesToday, retardsToday, retardsListe, photosToday, oublisSortie, tauxPresence, conflitsPending, presentsAujourdhui: construirePresentsAujourdhui(attendancesToday), employesPhotos: [], masseSalariale: null })
 
     setRecentActivity(recentData.map(item => {
       const isEntry = String(item.check_type || '').toLowerCase() === 'in'
@@ -937,43 +998,6 @@ export default function Dashboard() {
     }
   }
 
-  // Le chip « N ayant pointé aujourd'hui » de la bannière se met à jour
-  // SANS recharger la page : à chaque pointage du jour (entrée ou sortie),
-  // on relit seulement les pointages du jour — même mécanique que la
-  // bannière des pauses (canal dashboard_pauses_live). Le décompte
-  // d'absents suit pour rester cohérent (effectif − présents − congés).
-  const refreshPresenceLive = useCallback(async (adminData) => {
-    const estSuper = adminData?.role === 'super_admin'
-    const entId = adminData?.selectedEnterprise?.id
-      || (estSuper ? null : adminData?.enterprise_id)
-      || null
-    if (!estSuper && !entId) return
-    try {
-      const todayLocal = jourLocal(new Date()) || new Date().toISOString().split('T')[0]
-      const startOfDay = new Date(`${todayLocal}T00:00:00`).toISOString()
-      const endOfDay = new Date(`${todayLocal}T23:59:59`).toISOString()
-      let requete = supabase
-        .from('attendances')
-        .select('id, employee_id, check_time, employees (id, first_name, last_name, matricule, photo_url), pointages_photos (id, photo_url)')
-        .gte('check_time', startOfDay)
-        .lte('check_time', endOfDay)
-        .order('check_time', { ascending: false })
-      if (entId) requete = requete.eq('enterprise_id', entId)
-      const res = await requete
-      if (res.error) throw res.error
-      const presents = construirePresentsAujourdhui(res.data || [])
-      const nb = presents.length
-      setStats((prev) => ({
-        ...prev,
-        presentsToday: nb,
-        presentsAujourdhui: presents,
-        absentsToday: Math.max((Number(prev.employes) || 0) - nb - (Number(prev.congesToday) || 0), 0),
-      }))
-    } catch (err) {
-      console.error('Erreur présence temps réel:', err)
-    }
-  }, [])
-
   useEffect(() => {
     if (!admin) return undefined
     const targetEnterpriseId = admin.selectedEnterprise?.id || admin.enterprise_id || null
@@ -993,42 +1017,25 @@ export default function Dashboard() {
     }
   }, [admin])
 
-  // Pointages en direct : canal sur `attendances`. Seuls les événements
-  // touchant une ligne du jour déclenchent une relecture (debounce 1,2 s
-  // pour regrouper les rafales entrée/sortie).
+  // Pointages en direct : toute entrée, sortie ou correction de la journée
+  // relit TOUT le tableau de bord (présents, absents, pointés, masse salariale,
+  // bonjour). Le hook gère les coupures de connexion et la reconnexion.
+  useDirectPointages({
+    enterpriseId: admin?.selectedEnterprise?.id || admin?.enterprise_id || 'all',
+    tables: TABLES_TABLEAU_DE_BORD,
+    actif: Boolean(admin),
+    onChangement: rechargerSilencieusement,
+  })
+
+  // Filet de sécurité : relecture toutes les 30 s, onglet visible seulement.
   useEffect(() => {
     if (!admin) return undefined
-    const estSuper = admin.role === 'super_admin'
-    const entId = admin.selectedEnterprise?.id || (estSuper ? null : admin.enterprise_id) || null
-    if (!estSuper && !entId) return undefined
-    let minute = null
-    const demander = () => {
-      if (minute) return
-      minute = setTimeout(() => {
-        minute = null
-        refreshPresenceLive(admin)
-      }, 1200)
-    }
-    const estDuJour = (enregistrement) => {
-      if (!enregistrement?.check_time) return false
-      return jourLocal(new Date(enregistrement.check_time)) === (jourLocal(new Date()) || new Date().toISOString().split('T')[0])
-    }
-    const channel = supabase
-      .channel('dashboard_presence_live')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'attendances' },
-        (evenement) => {
-          if (estDuJour(evenement?.new) || estDuJour(evenement?.old)) demander()
-        }
-      )
-      .subscribe()
-
-    return () => {
-      if (minute) clearTimeout(minute)
-      supabase.removeChannel(channel)
-    }
-  }, [admin, refreshPresenceLive])
+    const minuterie = setInterval(() => {
+      if (document.visibilityState === 'visible') rechargerSilencieusement()
+    }, 30000)
+    return () => clearInterval(minuterie)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admin])
 
   const handleLogout = () => {
     localStorage.removeItem('admin')

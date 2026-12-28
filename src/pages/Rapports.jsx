@@ -16,6 +16,7 @@ import PageCulturalBand from '../components/PageCulturalBand'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { NsibidiBlasonSvg } from '../components/NsibidiSvg'
 import { construirePauses } from '../services/pausesService'
@@ -411,10 +412,14 @@ const drawLineChart = (ctx, data, width, height) => {
 // ═══════════════════════════════════════════════════════════
 
 export default function Rapports() {
+  const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
+  const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
+  entrepriseActiveIdRef.current = entrepriseActiveIdContexte
+
   const [admin, setAdmin] = useState(null)
   const [entreprises, setEntreprises] = useState([])
   const [loading, setLoading] = useState(false)
-  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
+  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState(() => entrepriseActiveIdContexte || 'all')
   // Le périmètre fin : « tous les employés » ou une personne, pour vérifier
   // ses heures avec elle. Sans ce filtre, un rapport ne répond jamais à la
   // seule question qu'un salarié pose vraiment.
@@ -473,7 +478,6 @@ export default function Rapports() {
     setDateFin(lastDay.toISOString().split('T')[0])
 
     if (parsedAdmin.role === 'super_admin') {
-      setSelectedEntrepriseId('all')
       loadEntreprises()
     } else {
       const activeId = parsedAdmin.selectedEnterprise?.id || parsedAdmin.enterprise_id
@@ -512,10 +516,15 @@ export default function Rapports() {
       console.error('Erreur chargement des entreprises :', error)
       return
     }
-    setEntreprises(data || [])
+    const liste = data || []
+    setEntreprises(liste)
+    if (!entrepriseId) {
+      const active = liste.find((ent) => ent.id === entrepriseActiveIdRef.current)
+      setSelectedEntrepriseId(active?.id || 'all')
+    }
   }
 
-  // Les deux sélecteurs pilotent un seul périmètre ; les anciens résultats
+  // Le rail pilote le périmètre ; les anciens résultats
   // ne doivent pas rester affichés (ni revenir après une requête tardive).
   const changerEntreprise = (choix) => {
     if (admin?.role !== 'super_admin') return
@@ -2767,24 +2776,6 @@ export default function Rapports() {
                   />
                 </label>
 
-                {admin?.role === 'super_admin' && (
-                  <label className="rp-champ rp-champ--large">
-                    <span className="rp-etiquette">
-                      <Building2 size={11} aria-hidden="true" />
-                      Entreprise
-                    </span>
-                    <select
-                      value={selectedEntrepriseId}
-                      onChange={e => changerEntreprise(e.target.value)}
-                      aria-label="Choisir l’entreprise du rapport"
-                    >
-                      <option value="all">Toutes les entreprises</option>
-                      {entreprises.map(ent => (
-                        <option key={ent.id} value={ent.id}>{ent.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
               </div>
 
               {/* ── Le sujet du rapport : tout le monde, ou une personne ── */}

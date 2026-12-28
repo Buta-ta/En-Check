@@ -107,6 +107,27 @@ describe('Abonnements dans Entreprises', () => {
     expect(etatOption({ ...entreprise, module_heures_supplementaires: false }, ab, opt).accordee).toBe(false)
   })
 
+  it('accorde Équipes seulement avec son option et le module partagé Tâches', async () => {
+    const optionEquipe = { code: FEATURES.GESTION_EQUIPES, module: 'module_taches' }
+    const entrepriseAvecModule = { ...entreprise, module_taches: true }
+    const abonnementEquipe = { ...ab, features_actives: ['gestion_equipes'] }
+    expect(etatOption(entrepriseAvecModule, abonnementEquipe, optionEquipe).accordee).toBe(true)
+    expect(etatOption({ ...entrepriseAvecModule, module_taches: false }, abonnementEquipe, optionEquipe).accordee).toBe(false)
+    expect(etatOption(entrepriseAvecModule, { ...abonnementEquipe, features_actives: [] }, optionEquipe).accordee).toBe(false)
+
+    mock.entreprises[0] = entrepriseAvecModule
+    await render('e1')
+    const ligne = [...host.querySelectorAll('tr')].find(r => r.textContent.includes('Équipes'))
+    expect(ligne.textContent).toMatch(/Non.*Activé.*Fermé/)
+    await act(async () => bouton('Équipes : ajouter à l’abonnement').click())
+    expect(mock.operations[0]).toMatchObject({
+      table: 'abonnements', op: 'update', id: 'e1',
+      charge: { features_actives: ['heures_supplementaires', 'gestion_equipes'] },
+    })
+    const ligneActualisee = [...host.querySelectorAll('tr')].find(r => r.textContent.includes('Équipes'))
+    expect(ligneActualisee.textContent).toMatch(/Oui.*Activé.*Ouvert/)
+  })
+
   it('modifie uniquement l’abonnement de la bonne entreprise et rafraîchit', async () => {
     await render('e1')
     await act(async () => bouton('Heures supplémentaires : retirer de l’abonnement').click())

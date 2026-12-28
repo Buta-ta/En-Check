@@ -37,6 +37,14 @@ const nav = fs.readFileSync(
   path.resolve(__dirname, '../../components/coque/sectionsNavAdmin.js'),
   'utf8'
 )
+const verrou = fs.readFileSync(
+  path.resolve(__dirname, '../../components/VerrouOptions.jsx'),
+  'utf8'
+)
+const contratsPage = fs.readFileSync(
+  path.resolve(__dirname, '../../pages/Contrats.jsx'),
+  'utf8'
+)
 
 describe('l’écran des abonnements existe et est protégé', () => {
   it('une route /abonnements existe', () => {
@@ -110,5 +118,22 @@ describe('l’écran reste aligné sur le service', () => {
     modules.forEach((m) => {
       expect(source).toContain(m)
     })
+  })
+
+  it('propose Équipes séparément de Tâches, les deux sous le module commun', () => {
+    expect(source).toContain("code: FEATURES.GESTION_EQUIPES, label: 'Équipes', module: 'module_taches'")
+    expect(source).toContain("code: FEATURES.GESTION_TACHES, label: 'Tâches', module: 'module_taches'")
+    expect(featureService).toContain("GESTION_EQUIPES: 'gestion_equipes'")
+    expect(featureService).toContain('[FEATURES.GESTION_EQUIPES]: enterprise.module_taches')
+  })
+
+  it('garde Contrats dans le socle RH : visible sans module ni ligne d’abonnement', () => {
+    expect(source).toContain('Les contrats restent dans le socle RH.')
+    expect(nav).toContain("path: '/contrats', show: true")
+    expect(appjsx).toContain('path="/contrats"')
+    expect(verrou).not.toMatch(/['"]\/contrats['"]\s*:/)
+    expect(contratsPage).not.toContain('FeatureService.hasFeature')
+    expect(source).not.toMatch(/label: 'Contrats'/)
+    expect(entreprises).not.toContain("key: 'module_contrats'")
   })
 })

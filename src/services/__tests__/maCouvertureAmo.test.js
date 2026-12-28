@@ -163,3 +163,11 @@ describe('maCouvertureAmo — la couverture du salarié, sans identifiant à fal
     }
   })
 })
+
+it('ne traite pas une couverture non établie comme une absence avérée', () => {
+  const r = normaliserCouverture({ statut: 'couverture_non_etablie', explication: 'À vérifier.' })
+  expect(r.statutConnu).toBe(true)
+  expect(r.couvertureNonEtablie).toBe(true)
+  expect(r.obligationNonHonoree).toBe(false)
+  expect(r.estCouvert).toBe(false)
+})

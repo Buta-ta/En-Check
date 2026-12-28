@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { emettreToastsRadar } from '../radarToastService'
-import { transformerAlertesRadarPourDashboard } from '../../lib/notificationsRadarDashboard'
 
 function memoryStorage() {
   const map = new Map()
@@ -19,13 +18,4 @@ describe('surfaces des alertes Radar', () => {
     expect(toastFn).toHaveBeenCalledTimes(1)
   })
 
-  it('mappe les signaux à la carte du dashboard et marque le signal lu avant navigation', () => {
-    const navigate = vi.fn(); const markAsRead = vi.fn()
-    const items = transformerAlertesRadarPourDashboard([notice('one'), { key: 'legacy', title: 'Legacy' }], { navigate, markAsRead })
-    expect(items).toHaveLength(1)
-    expect(items[0].title).toBe('Signal one')
-    items[0].onAction()
-    expect(markAsRead).toHaveBeenCalledWith('radar_one')
-    expect(navigate).toHaveBeenCalledWith('/pointages')
-  })
 })

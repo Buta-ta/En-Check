@@ -282,6 +282,21 @@ describe('non-régression', () => {
     expect(await FeatureService.hasFeature('e1', FEATURES.MODIFICATION_POINTAGES)).toBe(true)
   })
 
+  it('sépare l’option Équipes de Tâches tout en partageant module_taches', async () => {
+    etat.enterprise = entreprise({ module_taches: true })
+    etat.abonnement = abonnement('gratuit', ['gestion_equipes'])
+    expect(await FeatureService.hasFeature('e1', FEATURES.GESTION_EQUIPES)).toBe(true)
+    expect(await FeatureService.hasFeature('e1', FEATURES.GESTION_TACHES)).toBe(false)
+
+    etat.abonnement = abonnement('gratuit', ['gestion_taches'])
+    expect(await FeatureService.hasFeature('e1', FEATURES.GESTION_EQUIPES)).toBe(false)
+    expect(await FeatureService.hasFeature('e1', FEATURES.GESTION_TACHES)).toBe(true)
+
+    etat.enterprise = entreprise({ module_taches: false })
+    expect(await FeatureService.hasFeature('e1', FEATURES.GESTION_EQUIPES)).toBe(false)
+    expect(await FeatureService.hasFeature('e1', FEATURES.GESTION_TACHES)).toBe(false)
+  })
+
   it('chaque fonctionnalité a son propre module (pas de fuite entre elles)', async () => {
     etat.enterprise = entreprise({ module_fiches_paie: true })
     etat.abonnement = abonnement('pro', ['fiches_paie'])

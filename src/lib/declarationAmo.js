@@ -60,6 +60,8 @@ export function construireDeclaration(salaries = [], amoParSalarie = {}, periode
   let totalPrime = 0
   let totalPartEmployeur = 0
   let totalPartSalariale = 0
+  let totalAnnuelEmployeur = 0
+  let totalAnnuelSalarie = 0
   let totalAyants = 0
 
   for (const salarie of salaries) {
@@ -93,6 +95,9 @@ export function construireDeclaration(salaries = [], amoParSalarie = {}, periode
     totalPrime += etat.prime_annuelle
     totalPartEmployeur += etat.part_employeur
     totalPartSalariale += etat.part_salariale
+    const partAnnuelle = Math.round(etat.prime_annuelle * etat.part_employeur_pct / 100)
+    totalAnnuelEmployeur += partAnnuelle
+    totalAnnuelSalarie += etat.prime_annuelle - partAnnuelle
 
     const ligneDeclaree = {
       id: salarie.id,
@@ -136,8 +141,8 @@ export function construireDeclaration(salaries = [], amoParSalarie = {}, periode
       prime_annuelle: Math.round(totalPrime),
       part_employeur_mensuelle: Math.round(totalPartEmployeur),
       part_salariale_mensuelle: Math.round(totalPartSalariale),
-      part_employeur_annuelle: Math.round(totalPartEmployeur * 12),
-      part_salariale_annuelle: Math.round(totalPartSalariale * 12),
+      part_employeur_annuelle: Math.round(totalAnnuelEmployeur),
+      part_salariale_annuelle: Math.round(totalAnnuelSalarie),
       exposition_amendes: nonAffilies * AMENDE_ART25,
     },
     /**
@@ -162,9 +167,7 @@ export function avertissementsDeclaration(etat) {
     liste.push({
       gravite: 'manquement',
       texte:
-        `${etat.totaux.nonAffilies} salarié(s) sans couverture AMO : `
-        + `${etat.totaux.exposition_amendes.toLocaleString('fr-FR')} F d'amende `
-        + `au titre de l'article 25 (200 000 F par salarié non affilié).`,
+        `${etat.totaux.nonAffilies} salarié(s) sans couverture AMO enregistrée : vérifiez leur situation avant toute conclusion.`,
     })
   }
 

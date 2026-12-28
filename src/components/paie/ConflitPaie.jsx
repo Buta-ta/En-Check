@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { AlertTriangle, Check, CheckSquare, FileText, Info, Pencil, ShieldCheck, X } from 'lucide-react'
 import './ConflitPaie.css'
 
-export default function ConflitPaie({ client, employee, enterpriseId, periodStart, periodEnd, row, previewRows, requestId, buildPayslipData }) {
+export default function ConflitPaie({ client, employee, enterpriseId, periodStart, periodEnd, row, previewRows, requestId, buildPayslipData, calculerRectificationHistorique }) {
   const [ouvert, setOuvert] = useState(false)
   const [lecture, setLecture] = useState({ statut: 'chargement' })
   const [choix, setChoix] = useState(null)
@@ -59,10 +59,22 @@ export default function ConflitPaie({ client, employee, enterpriseId, periodStar
     if (event.shiftKey && (document.activeElement === premier || document.activeElement === dialogue.current)) { event.preventDefault(); dernier.focus() }
     else if (!event.shiftKey && document.activeElement === dernier) { event.preventDefault(); premier.focus() }
   }
-  const choisir = (mode, protection = null) => { setChoix({ mode, protection, requestId, row }); setMotif(''); setConfirmation(false); setMessage('') }
+  const choisir = async (mode, protection = null) => {
+    if (verrou.current) return
+    setMotif(''); setConfirmation(false); setMessage('')
+    if (mode !== 'rectifier') { setChoix({ mode, protection, requestId, row }); return }
+    verrou.current = true; setEnvoi(true)
+    try {
+      const rowHistorique = await calculerRectificationHistorique(protection, employee.id)
+      if (!rowHistorique || rowHistorique.employee?.id !== employee.id || rowHistorique.impot_a_verifier || rowHistorique.taxation?.impot_a_verifier) throw new Error('Contrôle fiscal ou identité à vérifier avant rectification.')
+      setChoix({ mode, protection, requestId, row, rowHistorique })
+    } catch (error) {
+      setMessage(error?.message || 'Recalcul historique impossible. Aucun brouillon créé.')
+    } finally { verrou.current = false; setEnvoi(false) }
+  }
   const confirmer = async () => {
     if (verrou.current || !choix?.protection || !confirmation || motif.trim().length < 5 || requeteIncertaine) return
-    if (choix.mode === 'rectifier' && (choix.row !== row || choix.requestId !== requestId || !previewRows?.includes(row) || typeof buildPayslipData !== 'function' || row?.impot_a_verifier || row?.taxation?.impot_a_verifier)) {
+    if (choix.mode === 'rectifier' && (choix.row !== row || choix.requestId !== requestId || !previewRows?.includes(row) || typeof buildPayslipData !== 'function' || !choix.rowHistorique || choix.rowHistorique?.impot_a_verifier || choix.rowHistorique?.taxation?.impot_a_verifier)) {
       setMessage('L’aperçu ou son contrôle fiscal a changé. Fermez et recalculez avant de corriger.')
       return
     }
@@ -73,7 +85,7 @@ export default function ConflitPaie({ client, employee, enterpriseId, periodStar
       const { data, error } = await client.rpc(rectifier ? 'encheck_paie_conflit_rectifier_v1' : ecarter ? 'encheck_paie_conflit_ecarter_v1' : 'encheck_paie_conflit_conserver_v1', {
         p_enterprise: enterpriseId, p_employee: employee.id, p_debut: periodStart, p_fin: periodEnd,
         ...(ecarter ? { p_protection_observee: choix.protection } : { p_protection_id: choix.protection.protection_id, p_bulletin_observe: choix.protection.bulletin }),
-        ...(rectifier ? { p_photographie: buildPayslipData(row) } : {}),
+        ...(rectifier ? { p_photographie: buildPayslipData(choix.rowHistorique) } : {}),
         p_motif: motif.trim(), p_request_id: crypto.randomUUID(), p_confirme: true,
       })
       if (error || data?.enregistre !== true || (rectifier ? data?.statut !== 'brouillon' || data?.original_id !== choix.protection.bulletin.id : data?.decision !== choix.mode)) throw error || new Error('Réponse non confirmée')
@@ -102,7 +114,7 @@ export default function ConflitPaie({ client, employee, enterpriseId, periodStar
       await relire()
     } catch (error) {
       setRequeteIncertaine(true)
-      const raison = ['Un autre conflit', 'Bulletin original', 'Verrou Planning', 'contrôle fiscal', 'Un autre bulletin', 'Un autre brouillon', 'Prise en charge employeur', 'Place historique inactive', 'Contrôle fiscal serveur']
+      const raison = ['Un autre conflit', 'Bulletin original', 'Verrou Planning', 'contrôle fiscal', 'Un autre bulletin', 'Un autre brouillon', 'Prise en charge employeur', 'Place historique inactive', 'Contrôle fiscal serveur', 'Rémunération historique', 'Mode de rémunération historique']
         .find(debut => typeof error?.message === 'string' && error.message.includes(debut))
       setMessage(`${raison ? `${error.message} ` : ''}Finalisation non confirmée. Vérifiez les brouillons et bulletins avant de recommencer.`)
       await relire()
@@ -139,7 +151,7 @@ export default function ConflitPaie({ client, employee, enterpriseId, periodStar
   const protections = lecture.statut === 'lu' ? lecture.protections : []
   const rectifierPossible = p => conserverPossible(p) && p.bulletin.is_rectification === false &&
     !lecture.rectifications?.some(r => r.original_id === p.bulletin.id) &&
-    !protections.some(r => r.bulletin?.is_rectification === true && r.bulletin?.original_payslip_id === p.bulletin.id) && previewRows?.includes(row) && typeof buildPayslipData === 'function' && !row?.impot_a_verifier && !row?.taxation?.impot_a_verifier
+    !protections.some(r => r.bulletin?.is_rectification === true && r.bulletin?.original_payslip_id === p.bulletin.id) && previewRows?.includes(row) && typeof buildPayslipData === 'function' && typeof calculerRectificationHistorique === 'function' && !envoi
   const ecarterPossible = p => (p.source_type === 'archive' && p.archive) || (p.source_type === 'bulletin' && p.bulletin && p.bulletin.est_vivant === false && p.bulletin.is_rectification === false)
   const cible = predicat => {
     const eligibles = protections.filter(predicat)
@@ -191,7 +203,8 @@ export default function ConflitPaie({ client, employee, enterpriseId, periodStar
           {lecture.statut === 'lu' && choix && <>
             <div className="cp-detail-identite"><FileText size={28} /><div><strong>{nom}</strong><span>{source?.slip_number || choix.protection?.source_id || source?.original_id}</span><span>Période : du {date(choix.protection?.period_start || choix.brouillon?.period_start)} au {date(choix.protection?.period_end || choix.brouillon?.period_end)}</span>{source?.status && <span>État : {source.status}</span>}{source?.payslip_id && <span>Archive du bulletin {source.payslip_id} · {source.motif}</span>}</div></div>
             {(choix.mode === 'conserver' || choix.mode === 'rectifier' || choix.mode === 'finaliser' || choix.mode === 'remettre') && <div className="cp-montants"><span>Salaire brut <strong>{montant(source?.gross_salary, source?.currency)}</strong></span><span>Cotisations <strong>{montant(source?.employee_contributions, source?.currency)}</strong></span><span>Net à payer <strong>{montant(source?.net_salary, source?.currency)}</strong></span><span>Heures <strong>{source?.worked_hours ?? '—'}</strong></span></div>}
-            {choix.mode === 'rectifier' && <div className="cp-montants"><strong>Aperçu corrigé</strong><span>Salaire brut <strong>{montant(row?.grossSalary, buildPayslipData?.(row)?.currency)}</strong></span><span>Net à payer <strong>{montant(row?.netSalary, buildPayslipData?.(row)?.currency)}</strong></span></div>}
+            {choix.mode === 'rectifier' && <div className="cp-montants"><strong>Aperçu corrigé · rémunération du bulletin original</strong><span>Les autres données du recalcul restent à vérifier pour la période.</span><span>Salaire brut <strong>{montant(choix.rowHistorique?.grossSalary, buildPayslipData?.(choix.rowHistorique)?.currency)}</strong></span><span>Net à payer <strong>{montant(choix.rowHistorique?.netSalary, buildPayslipData?.(choix.rowHistorique)?.currency)}</strong></span></div>}
+            {choix.mode === 'rectifier' && choix.rowHistorique?.elementsPaieHistoriqueNonEtabli && <p className="cp-avertissement" role="alert">Ce bulletin ancien ne contient pas la photographie des primes et retenues. Le recalcul utilise les données actuellement accessibles : comparez-les au bulletin original avant de poursuivre.</p>}
             <div className={`cp-avertissement ${choix.mode === 'ecarter' ? 'cp-avertissement-doux' : ''}`}><Info size={21} /><div><strong>{choix.mode === 'conserver' ? 'Attention : aucun second bulletin ne sera établi.' : choix.mode === 'rectifier' ? 'Un brouillon lié sera créé.' : choix.mode === 'remettre' ? 'La rectification sera accessible au salarié.' : choix.mode === 'finaliser' ? 'Un bulletin rectificatif lié sera établi.' : 'L’élément reste dans l’historique.'}</strong><p>{choix.mode === 'conserver' ? 'Cette décision ne modifie pas le document et ne débloque pas un nouvel établissement.' : choix.mode === 'rectifier' ? 'L’original reste inchangé. Le brouillon de travail est conservé séparément ; il ne constitue pas un bulletin finalisé, remis ou payé.' : choix.mode === 'remettre' ? 'Le serveur revérifie la fiche et les protections. La remise ne déclenche pas de paiement.' : choix.mode === 'finaliser' ? 'Le serveur revérifie l’original, les autres conflits et les contrôles. Le bulletin établi ne sera ni remis ni payé.' : 'La décision est tracée, mais les protections restent actives ; l’établissement nécessite une vérification serveur de tous les conflits.'}</p></div></div>
             {(choix.mode === 'finaliser' || choix.mode === 'remettre') && <p><strong>Motif : </strong>{choix.brouillon.motif}</p>}
             {choix.mode !== 'finaliser' && choix.mode !== 'remettre' && <label className="cp-motif">{choix.mode === 'ecarter' ? 'Vérification et motif obligatoire' : choix.mode === 'rectifier' ? 'Motif de la rectification' : 'Source ou motif de vérification'} <textarea value={motif} maxLength={500} placeholder="Expliquez brièvement votre décision…" onChange={e => { setMotif(e.target.value); setConfirmation(false) }} /><small>{motif.length} / 500</small></label>}

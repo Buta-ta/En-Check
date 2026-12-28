@@ -1,0 +1,50 @@
+/* Gestion collective : papier chaud, double trait et ombre franche ENCHECK. */
+.amo-collectif { min-width: 0; color: var(--charte-encre); container-type: inline-size; }
+.amo-collectif *, .amo-collectif *::before, .amo-collectif *::after { box-sizing: border-box; }
+.amo-collectif-titre { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; }
+.amo-collectif-titre svg { flex: 0 0 auto; }
+.amo-collectif-resume, .amo-collectif-carte {
+  border: 2px solid var(--charte-encre) !important;
+  border-radius: 9px !important;
+  background: var(--charte-surface) !important;
+  box-shadow: 3px 3px 0 var(--charte-encre);
+  padding: 16px !important;
+  margin: 0 4px 16px 0 !important;
+  min-width: 0;
+}
+.amo-collectif-resume { background: var(--charte-surface2) !important; }
+.amo-collectif-section-titre { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+.amo-collectif-section-titre > span { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border: 2px solid var(--charte-encre); border-radius: 6px; background: var(--charte-surface2); color: var(--charte-encre); font-size: 12px; font-weight: 800; }
+.amo-collectif-section-titre h4 { margin: 0; color: var(--charte-encre); font-size: 14px; }
+.amo-collectif-section-titre p { margin: 3px 0 0; color: var(--charte-douce); font-size: 12px; line-height: 1.4; }
+.amo-collectif-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+.amo-collectif-grille > div { min-width: 0; }
+.amo-collectif-grille label { display: block; color: var(--charte-encre) !important; font-size: 12px !important; font-weight: 700 !important; }
+.amo-collectif-grille input, .amo-collectif-table input[type='number'] { min-width: 0; max-width: 100%; min-height: 39px; border: 2px solid var(--charte-encre) !important; border-radius: 6px !important; background: var(--charte-surface) !important; color: var(--charte-encre) !important; font: inherit; font-size: 13px !important; }
+.amo-collectif input::placeholder { color: var(--charte-douce); opacity: 1; }
+.amo-collectif input:focus-visible, .amo-collectif button:focus-visible { outline: 3px solid var(--charte-texte); outline-offset: 3px; }
+.amo-collectif input[type='checkbox'] { width: 18px; height: 18px; flex: 0 0 auto; accent-color: var(--charte-aplat); }
+.amo-collectif-exemple { display: block; margin-top: 4px; color: var(--charte-douce); font-size: 11px; }
+.amo-collectif-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 13px; }
+.amo-collectif-bouton, .amo-collectif-enregistrer { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 8px 11px; border: 2px solid var(--charte-encre); border-radius: 6px; box-shadow: 2px 2px 0 var(--charte-encre); background: var(--charte-surface); color: var(--charte-encre); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.amo-collectif-bouton:hover:not(:disabled) { background: var(--charte-surface2); }
+.amo-collectif-enregistrer { margin: 0 3px 4px 0; background: var(--charte-aplat); color: #fff; font-size: 13px; }
+.amo-collectif-enregistrer:disabled { background: var(--charte-surface2); color: var(--charte-encre); box-shadow: none; cursor: not-allowed; }
+.amo-collectif-remplacer { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--charte-bordure); border-radius: 6px; background: var(--charte-surface2); color: var(--charte-encre); font-size: 12px; cursor: pointer; }
+.amo-collectif-tarif { margin: 0 0 14px; padding: 10px 12px; border-left: 4px solid var(--charte-aplat); background: var(--charte-surface2); color: var(--charte-encre); font-size: 12px; line-height: 1.5; }
+.amo-collectif-table-wrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--charte-bordure); border-radius: 6px; }
+.amo-collectif-table { width: 100%; border-collapse: collapse; }
+.amo-collectif-table th { background: var(--charte-surface2); color: var(--charte-encre) !important; }
+.amo-collectif-table td { vertical-align: middle; }
+.amo-collectif-table input:disabled { background: var(--charte-surface2) !important; color: var(--charte-douce) !important; cursor: not-allowed; }
+.amo-collectif-protege td { background: color-mix(in srgb, var(--charte-surface2) 45%, var(--charte-surface)); }
+@container (max-width: 700px) {
+  .amo-collectif-carte, .amo-collectif-resume { padding: 12px !important; }
+  .amo-collectif-table-wrap { overflow: visible; border: 0; }
+  .amo-collectif-table, .amo-collectif-table tbody, .amo-collectif-table tr { display: block; width: 100%; }
+  .amo-collectif-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .amo-collectif-table tr { margin-bottom: 10px; border: 1px solid var(--charte-bordure); border-radius: 6px; overflow: hidden; }
+  .amo-collectif-table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; white-space: normal !important; overflow-wrap: anywhere; }
+  .amo-collectif-table td::before { content: attr(data-label); flex: 0 0 44%; color: var(--charte-encre); font-weight: 700; }
+  .amo-collectif-table td input[type='number'] { flex: 0 1 130px; }
+}

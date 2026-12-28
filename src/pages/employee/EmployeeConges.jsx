@@ -85,6 +85,8 @@ function DocumentViewer({ url, onClose }) {
 export default function EmployeeConges() {
   const [employee, setEmployee] = useState(null)
   const [leaveRequests, setLeaveRequests] = useState([])
+  const [absences, setAbsences] = useState(null)
+  const [absencesError, setAbsencesError] = useState(false)
   const [loading, setLoading] = useState(true)
   const [requestsError, setRequestsError] = useState(false)
   const [balanceError, setBalanceError] = useState(false)
@@ -136,6 +138,7 @@ export default function EmployeeConges() {
     if (!emp.features?.conges) { navigate('/employee/dashboard'); return }
     setEmployee(emp)
     loadLeaveRequests(emp)
+    loadMesAbsences()
     loadLeaveBalance(emp)
   }, [navigate])
 
@@ -197,6 +200,18 @@ export default function EmployeeConges() {
       toast.error('Impossible de charger votre solde de congés')
     }
     setLoadingLeaveBalance(false)
+  }
+
+  const loadMesAbsences = async () => {
+    setAbsences(null)
+    setAbsencesError(false)
+    try {
+      const { data, error } = await db().rpc('encheck_mes_absences')
+      if (error) throw error
+      setAbsences(data || [])
+    } catch {
+      setAbsencesError(true)
+    }
   }
 
   const loadLeaveRequests = async (emp) => {
@@ -434,6 +449,10 @@ export default function EmployeeConges() {
       <section className="ec-soldes" aria-label="Solde des congés">{balances.map(({ key, label, Icon }) => <div key={key} className="ec-solde">{createElement(Icon, { size: 20, 'aria-hidden': true })}<div><h2>{label}</h2><strong>{valueBalance(key)}</strong>{key === 'total_pending' && leaveBalance?.pending_calendar_days > 0 && leaveBalance.pending_calendar_days !== leaveBalance.total_pending && <small>{leaveBalance.pending_calendar_days} j calendaires</small>}</div></div>)}</section>
       {balanceError ? <p className="ec-erreur" role="alert">Impossible de charger votre solde de congés.</p> : leaveBalance && <p className="ec-information">Vos droits sont calculés automatiquement à partir de la configuration de votre entreprise{leaveBalance.calculation_details?.leave_days_per_month ? ` (${leaveBalance.calculation_details.leave_days_per_month} jour(s) acquis par mois)` : ''}.</p>}
       {showHolidaysPanel && <section id="ec-feries" className="ec-panneau"><h2>Jours fériés de votre entreprise</h2><p>Les jours fériés non travaillés sont exclus du décompte de vos congés.</p>{holidaysLoading ? <p role="status">Chargement des jours fériés…</p> : holidaysError ? <p role="alert">Impossible de charger les jours fériés.</p> : upcomingCompanyHolidays.length === 0 ? <p>Aucun jour férié à venir enregistré</p> : <ul className="ec-feries">{upcomingCompanyHolidays.map(holiday => <li key={holiday.id}><CalendarDays size={17} /><span><strong>{holiday.name}</strong><small>{formatDateShortUTC(holiday.date)}</small></span><span>Férié</span></li>)}</ul>}</section>}
+      <section className="ec-demandes" aria-labelledby="ec-absences-titre">
+        <h2 id="ec-absences-titre">Mes absences</h2>
+        {absencesError ? <div className="ec-etat" role="alert">Impossible de charger vos absences. <button type="button" className="ec-bouton" onClick={loadMesAbsences}>Réessayer les absences</button></div> : absences === null ? <p role="status">Chargement des absences…</p> : absences.length === 0 ? <p>Aucune absence enregistrée.</p> : <div className="ec-liste">{absences.map(a => <article className="ec-carte" key={a.id}><div className="ec-corps"><h3>{({ maladie: 'Maladie ou arrêt de travail', conge: 'Congé', maternite: 'Maternité / paternité', formation: 'Formation', autre: 'Autre absence' })[a.reason] || a.reason}</h3><p>Du {formatDateShortUTC(a.start_date)} au {formatDateShortUTC(a.end_date)}</p><span className={`ec-statut ec-statut--${a.status}`}>{statusConfig[a.status] || a.status}</span></div></article>)}</div>}
+      </section>
       <section className="ec-demandes" aria-labelledby="ec-demandes-titre"><h2 id="ec-demandes-titre">Mes demandes</h2><div className="ec-filtres" role="group" aria-label="Filtrer par statut">{[{key:'all',label:'Toutes'},{key:'en_attente',label:'En attente'},{key:'approuve',label:'Approuvées'},{key:'refuse',label:'Refusées'}].map(f => <button type="button" key={f.key} className={`ec-filtre${filter === f.key ? ' ec-filtre--actif' : ''}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}{!loading && !requestsError && countByStatus[f.key] > 0 && <span> {countByStatus[f.key]}</span>}</button>)}</div>
       {loading ? <div className="ec-etat" role="status">Chargement des demandes…</div> : requestsError ? <div className="ec-etat" role="alert"><p>Impossible de charger vos demandes de congé.</p><button type="button" className="ec-bouton" onClick={() => loadLeaveRequests(employee)}>Réessayer</button></div> : filteredRequests.length === 0 ? <div className="ec-etat"><CalendarDays size={30} aria-hidden="true" /><h3>Aucune demande</h3><p>{filter !== 'all' ? 'Aucune demande avec ce statut' : 'Vous n’avez pas encore soumis de demande de congé'}</p>{filter === 'all' && <button type="button" className="ec-bouton" onClick={() => setShowModal(true)}><Plus size={16} /> Faire une demande</button>}</div> : <div className="ec-liste">{filteredRequests.map(request => {
         const isPending = request.status === 'en_attente'

@@ -822,6 +822,9 @@
   background: var(--charte-aplat);
   color: var(--charte-blanc);
 }
+[data-theme='dark'] .empv2-annuaire .empv3-jour.is-aujourdhui b {
+  background: var(--empv3-pointe-fond);
+}
 
 /* Une case = un jour. Trois états seulement, jamais une couleur seule (D-009) :
    la couleur est doublée d'une infobulle et d'un libellé pour lecteur d'écran. */
@@ -1110,6 +1113,13 @@
 .empv2-annuaire .empv3-carte-total { font-size: 11px; }
 
 /* ── 5 · la grille de la semaine respire ── */
+.empv2-annuaire {
+  --empv3-pointe-fond: var(--charte-aplat);
+}
+[data-theme='dark'] .empv2-annuaire {
+  --empv3-pointe-fond: color-mix(in srgb, var(--charte-aplat) 90%, var(--charte-espresso));
+}
+
 .empv2-annuaire .empv3-semaine-tete,
 .empv2-annuaire .empv3-semaine-ligne {
   grid-template-columns: 176px repeat(7, minmax(0, 1fr));
@@ -1121,7 +1131,7 @@
   border-radius: var(--charte-rayon-carte);
   background: var(--charte-surface2);
 }
-.empv2-annuaire .empv3-case--pointe { background: var(--charte-aplat); }
+.empv2-annuaire .empv3-case--pointe { background: var(--empv3-pointe-fond); }
 .empv2-annuaire .empv3-jour { font-size: 10px; }
 .empv2-annuaire .empv3-jour b { font-size: 12px; }
 .empv2-annuaire .empv3-semaine-nom { font-size: 11.5px; }
@@ -1643,7 +1653,19 @@
   cursor: pointer;
 }
 .empv3-fleche:hover:not(:disabled) { background: var(--charte-surface2); }
-.empv3-fleche:disabled { opacity: 0.35; cursor: not-allowed; }
+.empv3-fleche:disabled {
+  background: var(--charte-surface2);
+  border-color: var(--charte-bordure);
+  color: var(--charte-douce);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.empv3-fleche:focus-visible,
+.empv3-chip--bouton:focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
 
 .empv3-chip--bouton {
   cursor: pointer;
@@ -1753,9 +1775,9 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.empv3-etat--en_poste { background: var(--charte-succes); color: var(--charte-blanc); }
-.empv3-etat--en_pause { background: var(--charte-attention); color: var(--charte-encre); }
-.empv3-etat--en_conge { background: var(--charte-erreur); color: var(--charte-blanc); }
+.empv3-etat--en_poste { background: var(--charte-succes); color: var(--charte-sable); }
+.empv3-etat--en_pause { background: var(--charte-alerte); color: var(--charte-sable); }
+.empv3-etat--en_conge { background: var(--charte-erreur); color: var(--charte-sable); }
 .empv3-etat--termine { background: var(--charte-surface2); color: var(--charte-douce); }
 
 /* ── les cases : quatre états lisibles à la forme ── */
@@ -1773,7 +1795,7 @@
 }
 
 .empv2-annuaire .empv3-piste .empv3-case--pointe {
-  background: var(--charte-aplat);
+  background: var(--empv3-pointe-fond);
   border-color: var(--charte-encre);
   color: var(--charte-blanc);
 }
@@ -1782,7 +1804,7 @@
 .empv2-annuaire .empv3-piste .empv3-case--retard {
   position: relative;
   background:
-    linear-gradient(135deg, transparent 46%, var(--charte-attention) 46%, var(--charte-attention) 54%, transparent 54%),
+    linear-gradient(135deg, transparent 46%, var(--charte-alerte) 46%, var(--charte-alerte) 54%, transparent 54%),
     var(--charte-aplat);
   border-color: var(--charte-encre);
   color: var(--charte-blanc);
@@ -1826,7 +1848,7 @@
     repeating-linear-gradient(45deg,
       var(--charte-erreur) 0 5px,
       color-mix(in srgb, var(--charte-erreur) 78%, var(--charte-encre)) 5px 10px);
-  color: var(--charte-blanc);
+  color: var(--charte-sable);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.3px;
@@ -1853,7 +1875,7 @@
 .empv3-legende-pastille--pointe { background: var(--charte-aplat); }
 .empv3-legende-pastille--retard {
   background:
-    linear-gradient(135deg, transparent 44%, var(--charte-attention) 44%, var(--charte-attention) 56%, transparent 56%),
+    linear-gradient(135deg, transparent 44%, var(--charte-alerte) 44%, var(--charte-alerte) 56%, transparent 56%),
     var(--charte-aplat);
 }
 .empv3-legende-pastille--conge {
@@ -1988,14 +2010,14 @@
   line-height: 1;
 }
 .empv3-legende-item .empv3-case--pointe {
-  background: var(--charte-aplat);
+  background: var(--empv3-pointe-fond);
   border-color: var(--charte-encre);
   color: var(--charte-blanc);
 }
 .empv3-legende-item .empv3-case--retard {
   position: relative;
   background:
-    linear-gradient(135deg, transparent 46%, var(--charte-attention) 46%, var(--charte-attention) 54%, transparent 54%),
+    linear-gradient(135deg, transparent 46%, var(--charte-alerte) 46%, var(--charte-alerte) 54%, transparent 54%),
     var(--charte-aplat);
   border-color: var(--charte-encre);
   color: var(--charte-blanc);
@@ -2073,8 +2095,8 @@
 /* ═══════════════════════════════════════════════════════════
    LES INFOBULLES AU SURVOL — plus le `title` gris du navigateur
    Sa demande : « affiche les infos quand on les survole ».
-   Une bulle en encre, posée au-dessus de l'élément, lisible, et
-   qui ne déborde jamais de l'écran (centrée, bridée).
+   Une bulle de surface secondaire et d'encre, lisible dans les deux
+   thèmes, assez large pour éviter de tronquer la phrase.
    ═══════════════════════════════════════════════════════════ */
 
 [data-infobulle] { position: relative; }
@@ -2088,18 +2110,25 @@
   z-index: 60;
   padding: 5px 9px;
   border-radius: var(--charte-rayon-champ);
-  background: var(--charte-encre);
-  color: var(--charte-blanc);
+  border: 1px solid var(--charte-encre);
+  background: var(--charte-surface2);
+  color: var(--charte-encre);
   font-size: 10.5px;
   font-weight: 600;
   font-style: normal;
   letter-spacing: 0;
   text-transform: none;
-  line-height: 1.3;
-  white-space: nowrap;
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
+  writing-mode: horizontal-tb;
+  word-break: normal;
+  white-space: normal;
+  /* Sans largeur intrinsèque, le shrink-to-fit d'une ancre de grille réduit
+     la bulle à la largeur restante de la case : « mar. 22 — Pointé » se
+     casse alors à chaque lettre. Le contenu garde sa largeur naturelle, puis
+     se replie seulement à la limite de lecture/du viewport. */
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
@@ -2146,9 +2175,9 @@
   padding: 8px 10px;
   border: var(--charte-trait) solid var(--charte-bordure);
   border-radius: var(--charte-rayon-carte);
-  background: var(--charte-surface);
+  background: var(--charte-surface2);
   font: inherit;
-  color: inherit;
+  color: var(--charte-encre);
   text-align: left;
   cursor: pointer;
   transition: transform 90ms ease, box-shadow 90ms ease, border-color 90ms ease;
@@ -2159,8 +2188,12 @@
   border-color: var(--charte-encre);
 }
 .empv3-equipe-ligne:focus-visible {
-  outline: var(--charte-trait) solid var(--charte-aplat);
+  outline: var(--charte-trait) solid var(--charte-encre);
   outline-offset: 2px;
+}
+.empv3-equipe-ligne:active {
+  transform: translate(0, 0);
+  box-shadow: var(--charte-ombre-dure);
 }
 
 .empv3-equipe-nom {
@@ -2257,7 +2290,7 @@
 .empv2-annuaire .empv3-piste .empv3-case--retard {
   background: var(--charte-erreur);
   border-color: color-mix(in srgb, var(--charte-erreur) 70%, var(--charte-encre));
-  color: var(--charte-blanc);
+  color: var(--charte-sable);
 }
 
 .empv3-case-plus {
@@ -4039,37 +4072,37 @@
 /* le jour non travaillé : creux, sans couleur d'alerte */
 .empv2-annuaire .empv3-piste .empv3-case--repos {
   background: transparent;
-  border-color: color-mix(in srgb, var(--charte-bordure) 70%, transparent);
+  border-color: var(--charte-douce);
   border-style: solid;
 }
 
 /* le vrai oubli : un trait plein, discret mais présent */
 .empv2-annuaire .empv3-piste .empv3-case--non_pointe {
   background: var(--charte-surface2);
-  border-color: color-mix(in srgb, var(--charte-douce) 60%, transparent);
+  border-color: var(--charte-douce);
 }
 
 /* l'horaire qu'on ignore : pointillés fins + point d'interrogation */
 .empv2-annuaire .empv3-piste .empv3-case--sans_horaire {
   background: transparent;
   border-style: dotted;
-  border-color: color-mix(in srgb, var(--charte-douce) 45%, transparent);
+  border-color: var(--charte-douce);
   color: var(--charte-douce);
   font-size: 10px;
 }
 
 .empv3-legende-item .empv3-case--repos {
   background: transparent;
-  border-color: color-mix(in srgb, var(--charte-bordure) 70%, transparent);
+  border-color: var(--charte-douce);
 }
 .empv3-legende-item .empv3-case--non_pointe {
   background: var(--charte-surface2);
-  border-color: color-mix(in srgb, var(--charte-douce) 60%, transparent);
+  border-color: var(--charte-douce);
 }
 .empv3-legende-item .empv3-case--sans_horaire {
   background: transparent;
   border-style: dotted;
-  border-color: color-mix(in srgb, var(--charte-douce) 45%, transparent);
+  border-color: var(--charte-douce);
 }
 
 /* les jours travaillés, écrits sous le poste */
@@ -4105,9 +4138,9 @@
   gap: 6px;
   margin-top: 8px;
   padding: 8px 10px;
-  border: var(--charte-trait) solid color-mix(in srgb, var(--charte-attention) 55%, var(--charte-bordure));
+  border: var(--charte-trait) solid color-mix(in srgb, var(--charte-alerte) 55%, var(--charte-bordure));
   border-radius: var(--charte-rayon-champ);
-  background: color-mix(in srgb, var(--charte-attention) 14%, var(--charte-surface));
+  background: color-mix(in srgb, var(--charte-alerte) 14%, var(--charte-surface));
   font-size: 11px;
   line-height: 1.45;
   color: var(--charte-encre);
@@ -4116,7 +4149,7 @@
 .empv3-masse-partis svg {
   flex: none;
   margin-top: 1px;
-  color: var(--charte-attention);
+  color: var(--charte-alerte);
 }
 
 /* KPI d'annuaire : quatre petites tuiles, sans élargir les cartes de planning.
@@ -4150,3 +4183,5 @@
 @container (max-width: 480px) {
   .empv3-kpis .empv3-cartes--quatre { grid-template-columns: minmax(0, 1fr); max-width: 360px; }
 }
+
+.empv3-entete-principale { gap: 8px; flex-wrap: wrap; }

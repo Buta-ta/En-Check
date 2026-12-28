@@ -77,13 +77,8 @@ describe('câblage du tableau de bord', () => {
     expect(pageSrc).toContain('retardsAutorises(item.enterprise_id)')
     expect(pageSrc).toContain('retardsOptionActive={retardsOptionActive}')
     // Écran : widget et onglet « Retards » retirés sans l'option
-    expect(dashboardSrc).toContain('retardsOptionActive = false,')
-    expect(dashboardSrc).toContain("available: retardsOptionActive")
-    expect(dashboardSrc).toContain("...(retardsOptionActive ? [{ id: 'late', label: 'Retards' }] : []),")
-    // Et l'onglet actif revient sur « Tous » s'il disparaît : le filtre
-    // retenu est calculé, jamais un état intermédiaire affiché une frame.
-    expect(dashboardSrc).toContain("const filtreActivite = !retardsOptionActive && activityFilter === 'late' ? 'all' : activityFilter")
-    expect(dashboardSrc).toContain('filtreActivite === filter.id')
-    expect(dashboardSrc).toContain('filtreActivite === \'late\'')
+    // Le panneau « Activité récente » (et son onglet « Retards ») n'est plus affiché sur l'accueil
+    expect(dashboardSrc).not.toContain("...(retardsOptionActive ? [{ id: 'late'")
+    expect(dashboardSrc).not.toContain('Activité récente')
   })
 })

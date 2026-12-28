@@ -1,0 +1,9 @@
+.pr-choix { display: grid; gap: 12px; padding: 20px; color: var(--pw-text, inherit); }
+.pr-choix label { display: grid; gap: 6px; font-weight: 700; }
+.pr-choix select, .pr-choix input { box-sizing: border-box; width: 100%; min-height: 42px; padding: 8px; color: inherit; background: transparent; border: 2px solid currentColor; border-radius: 8px; }
+.pr-choix select option { color: #172033; background: #fff; }
+.pr-periode, .pr-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pr-actions button { display: grid; gap: 5px; text-align: left; color: inherit; padding: 14px; border: 2px solid currentColor; border-radius: 10px; background: transparent; box-shadow: 3px 3px 0 currentColor; cursor: pointer; }
+.pr-actions button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.pr-actions button span, .pr-choix small, .pr-choix p { font-size: .85rem; }
+@media (max-width: 540px) { .pr-periode, .pr-actions { grid-template-columns: 1fr; } }

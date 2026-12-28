@@ -22,6 +22,7 @@ import { useNavigate } from 'react-router-dom'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
+import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
 import { DogonBlasonSvg } from '../components/DogonSvg'
 import { useTheme } from '../contexts/ThemeContext'
 import './Geopointage.css'
@@ -71,11 +72,15 @@ const distanceLisible = (metres) =>
       : `${(metres / 1000).toFixed(1)} km`
 
 export default function Geopointage() {
+  const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
+  const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
+  entrepriseActiveIdRef.current = entrepriseActiveIdContexte
+
   const [admin, setAdmin] = useState(null)
   const [loading, setLoading] = useState(true)
   const [mapReady, setMapReady] = useState(false)
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
-  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState('all')
+  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState(() => entrepriseActiveIdContexte || 'all')
   const [entreprises, setEntreprises] = useState([])
   const [pointages, setPointages] = useState([])
   const [zones, setZones] = useState([])
@@ -271,13 +276,16 @@ export default function Geopointage() {
     if (error) { setAvis('La liste des entreprises n’a pas pu être chargée.'); return }
     const liste = data || []
     setEntreprises(liste)
-    const retenue = localStorage.getItem('selected_enterprise_id')
-    if (retenue && liste.some((ent) => ent.id === retenue)) {
+    const retenueContexte = liste.find((ent) => ent.id === entrepriseActiveIdRef.current)
+    const idAncien = localStorage.getItem('selected_enterprise_id')
+    const retenueHistorique = liste.find((ent) => ent.id === idAncien)
+    const choisie = retenueContexte || retenueHistorique
+    if (choisie && choisie.id !== selectedEntrepriseId) {
       demandeCarte.current += 1
       demandeZones.current += 1
       setPointages([]); setZones([]); setEmployees([]); setZonesGestion([])
       setZonesChargees(false)
-      setSelectedEntrepriseId(retenue)
+      setSelectedEntrepriseId(choisie.id)
     }
   }
 
@@ -1063,25 +1071,6 @@ export default function Geopointage() {
               aria-label="Choisir le jour observé"
             />
           </label>
-
-          {admin?.role === 'super_admin' && (
-            <label className="ct-champ ct-champ-select">
-              <span className="ct-etiquette">
-                <Building2 size={11} aria-hidden="true" />
-                Entreprise
-              </span>
-              <select
-                value={selectedEntrepriseId}
-                onChange={(e) => changerEntreprise(e.target.value)}
-                aria-label="Choisir l'entreprise"
-              >
-                <option value="all">Toutes les entreprises</option>
-                {entreprises.map((ent) => (
-                  <option key={ent.id} value={ent.id}>{ent.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
 
           <label className="ct-champ ct-champ-select">
             <span className="ct-etiquette">

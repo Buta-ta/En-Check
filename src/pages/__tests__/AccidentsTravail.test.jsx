@@ -16,16 +16,20 @@
  *    `vi.waitFor` sonde le DOM, ce que l'utilisateur verrait.
  */
 
-import React from 'react'
+import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
+const navigation = vi.hoisted(() => vi.fn())
+let erreurAccidents = false
+let registreVide = false
 let pays = 'BJ'
 const countryCodeCourant = () => pays
 
 const EMPLOYES = () => [
   { id: 's1', first_name: 'Hippo', last_name: 'BIYOKILA', matricule: 'M1', is_active: true },
   { id: 's2', first_name: 'Emma', last_name: 'BAYLE', matricule: 'M2', is_active: true },
+  { id: 's3', first_name: 'Ancien', last_name: 'INACTIF', is_active: false },
 ]
 
 /** Un accident déclaré à la CNSS seulement, 2 h après l'échéance. */
@@ -77,10 +81,10 @@ vi.mock('../../lib/supabase', () => ({
           }]
         }
         if (nom === 'employees') return EMPLOYES()
-        if (nom === 'work_accidents') return accidentsCourants()
+        if (nom === 'work_accidents') return registreVide ? [] : accidentsCourants()
         return []
       }
-      const r = () => ({ data: donnees(), error: null })
+      const r = () => ({ data: erreurAccidents && nom === 'work_accidents' ? null : donnees(), error: erreurAccidents && nom === 'work_accidents' ? { message: 'lecture refusée' } : null })
       const c = {
         select: () => c, eq: () => c, gte: () => c, lte: () => c,
         order: () => Promise.resolve(r()), or: () => c, limit: () => c,
@@ -95,7 +99,7 @@ vi.mock('../../lib/supabase', () => ({
 }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false, toggleTheme: () => {} }) }))
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => () => {},
+  useNavigate: () => navigation,
   Link: ({ children }) => <span>{children}</span>,
 }))
 vi.mock('../../components/coque/CoqueAdmin', () => ({ default: ({ children }) => <div>{children}</div> }))
@@ -110,6 +114,9 @@ let host, root
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   pays = 'BJ'
+  erreurAccidents = false
+  registreVide = false
+  navigation.mockClear()
   localStorage.setItem('admin', JSON.stringify({ id: 'a1', role: 'super_admin', enterprise_id: 'ent-1' }))
   host = document.createElement('div')
   document.body.append(host)
@@ -123,12 +130,12 @@ afterEach(() => {
 })
 
 const N = (t) => String(t ?? '').replace(/[\u00a0\u202f\u2009]/g, ' ')
-const texte = () => N(host.textContent || '')
+const texte = () => N(document.body.textContent || '')
 
 async function monter({ signal = /BIYOKILA/ } = {}) {
   root.render(<AccidentsTravail />)
   await vi.waitFor(() => {
-    expect(host.textContent || '').toMatch(signal)
+    expect(document.body.textContent || '').toMatch(signal)
   }, { timeout: 4000, interval: 25 })
 }
 
@@ -189,14 +196,105 @@ describe('4. Le Congo tient son registre, mais ne juge rien', () => {
   })
 })
 
-describe('5. Les mentions du document viennent de la fiche', () => {
-  it('cite la loi 98-019 sans la coder en dur dans l’écran', async () => {
+describe('5. Une information simple avec une source vérifiable', () => {
+  it('indique les limites du registre et relie la source béninoise', async () => {
     await monter()
-    expect(texte()).toContain('98-019')
+    expect(texte()).toContain('ne remplace pas le formulaire officiel')
+    expect(texte()).toContain('n’envoie aucune déclaration')
+    expect(texte()).not.toMatch(/NON_LU|fiche du pays/)
+    const source = [...document.body.querySelectorAll('a')].find(a => a.textContent.includes('Code de sécurité sociale du Bénin'))
+    expect(source?.href).toBe('https://cnss.bj/wp-content/uploads/2019/11/Benin-Code-securite-sociale-2003-MAJ-2007.pdf')
   })
 
-  it('dit que le document n’est PAS un formulaire officiel', async () => {
+  it('ne présente pas la source béninoise pour le Congo', async () => {
+    pays = 'CG'
     await monter()
-    expect(texte()).toMatch(/PAS un formulaire/i)
+    expect(document.body.querySelector('a[href*="Benin-Code-securite"]')).toBeNull()
   })
+})
+
+describe('Parcours de liaison', () => {
+  it('exclut les salariés inactifs du choix sans effacer le registre', async () => {
+    await monter()
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
+    await act(async () => bouton.click())
+    const dialogue = document.querySelector('[aria-labelledby="acc-nouveau-titre"]')
+    expect(dialogue.textContent).toContain('BIYOKILA')
+    expect(dialogue.textContent).not.toContain('INACTIF')
+  })
+
+  it('confirme le retrait en précisant que les arrêts restent conservés', async () => {
+    await monter()
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Supprimer'))
+    await act(async () => bouton.click())
+    const dialogue = document.querySelector('[aria-labelledby="acc-retrait-titre"]')
+    expect(dialogue.textContent).toContain('Les arrêts liés restent dans Absences')
+    expect(dialogue.querySelector('textarea').required).toBe(true)
+  })
+
+  it('saisit les dates de l’arrêt sans quitter le registre', async () => {
+    await monter()
+    await vi.waitFor(() => expect(texte()).toContain('Enregistrer un arrêt'))
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.trim() === 'Enregistrer un arrêt')
+    await act(async () => bouton.click())
+    expect(document.querySelector('[aria-labelledby="acc-arret-titre"]')).toBeTruthy()
+    expect(navigation).not.toHaveBeenCalledWith('/absences', expect.anything())
+    expect(document.querySelectorAll('[aria-labelledby="acc-arret-titre"] input[type=date]')).toHaveLength(2)
+  })
+
+  it('demande la date réelle avant de marquer une démarche', async () => {
+    await monter()
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Renseigner la démarche'))
+    expect(bouton).toBeTruthy()
+    await act(async () => bouton.click())
+    const modale = document.body.querySelector('[aria-labelledby="demarche-titre"]')
+    expect(modale).toBeTruthy()
+    expect(modale.textContent).toContain('En-Check ne transmet aucune déclaration')
+    expect(modale.querySelector('input[type="datetime-local"][required]')).toBeTruthy()
+  })
+})
+
+
+it('affiche le registre dans une modale avec une scène pour son état vide', async () => {
+  registreVide = true
+  await monter({ signal: /Votre registre est prêt/ })
+  const registre = document.body.querySelector('[aria-labelledby="acc-registre-titre"]')
+  expect(registre?.getAttribute('aria-modal')).toBe('true')
+  expect(registre.querySelector('.acc-scene')).toBeTruthy()
+  expect(registre.textContent).toContain('Aucun accident enregistré pour le moment')
+  const fermer = registre.querySelector('button[aria-label="Fermer"]')
+  await act(async () => fermer.click())
+  expect(navigation).toHaveBeenCalledWith('/employes')
+})
+
+it('ouvre directement la saisie préremplie depuis la fiche salarié', async () => {
+  await act(async () => root.render(<AccidentsTravail enModale entrepriseInitiale="ent-1" salarieInitial="s1" ouvrirFormulaire onClose={() => {}} />))
+  await vi.waitFor(() => expect(document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')).toBeTruthy())
+  const saisie = document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')
+  expect(saisie.querySelector('select').value).toBe('s1')
+  expect(saisie.textContent).toContain('ne transmet aucune déclaration')
+})
+
+it('ouvre un vrai dialogue centré pour saisir un accident sans inventer de date', async () => {
+  await monter()
+  const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
+  await act(async () => bouton.click())
+  const dialogue = document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')
+  expect(dialogue).toBeTruthy()
+  expect(dialogue.getAttribute('aria-modal')).toBe('true')
+  expect(dialogue.textContent).toContain('Enregistrer un accident du travail')
+  expect(dialogue.querySelector('input[type="datetime-local"][required]').value).toBe('')
+  expect(document.activeElement).toBe(dialogue)
+  await act(async () => dialogue.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  expect(document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')).toBeNull()
+  expect(document.body.querySelector('[aria-labelledby="acc-registre-titre"]')).toBeTruthy()
+})
+
+it('ne présente pas une erreur de lecture comme un registre vide', async () => {
+  erreurAccidents = true
+  root.render(<AccidentsTravail />)
+  await vi.waitFor(() => expect(texte()).toContain('Lecture du registre impossible'))
+  expect(texte()).not.toContain('Aucun accident enregistré')
+  const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
+  expect(bouton.disabled).toBe(true)
 })

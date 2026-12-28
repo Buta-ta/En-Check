@@ -102,6 +102,7 @@ export function construireRegistre(salaries = [], options = {}) {
 
     return {
       numero: i + 1,
+      _id: s.id,
       nom,
       matricule: s.matricule || ABSENT,
       emploi: emploi || ABSENT,

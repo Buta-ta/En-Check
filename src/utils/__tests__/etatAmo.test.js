@@ -147,3 +147,17 @@ describe('decrireEtatAmo — ce que l\'écran dit, selon ce qu\'il sait', () => 
     }
   })
 })
+
+it('présente une couverture non établie comme une situation à vérifier, sans conclure à un manquement', () => {
+  const etat = decrireEtatAmo({
+    statutConnu: true,
+    couvertureNonEtablie: true,
+    libelle: 'Couverture non établie pour ce mois',
+    explication: 'Cela ne prouve pas une absence de couverture.',
+    obligationNonHonoree: false,
+  })
+  expect(etat.nature).toBe(NATURES.INCONNU)
+  expect(etat.ton).toBe('attention')
+  expect(etat.montrerTableau).toBe(false)
+  expect(etat.explication).toMatch(/ne prouve pas/)
+})

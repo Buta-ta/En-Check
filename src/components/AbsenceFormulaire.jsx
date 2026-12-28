@@ -1,4 +1,5 @@
 import AbsencesCulturalBand from './AbsencesCulturalBand'
+import './AbsenceOrigineAccident.css'
 // ═══════════════════════════════════════════════════════════
 // 📝 FORMULAIRE D'ABSENCE — TIROIR DE SAISIE
 //
@@ -73,6 +74,7 @@ export default function AbsenceFormulaire({
   onEnregistrer,
   employes = [],
   edition = false,
+  origineAccident = false,
   uploading = false,
   joursDecomptes = 0,
   joursCalendaires = 0,
@@ -202,6 +204,7 @@ export default function AbsenceFormulaire({
           data-testid="abs-formulaire-corps"
           style={{ flex: 1, overflowY: 'auto', padding: '20px 22px 8px' }}
         >
+          {origineAccident && <div className="absence-origine-accident" role="note"><strong>Arrêt lié à un accident</strong><p>Vérifiez les dates et le motif. L’absence sera créée et liée uniquement après confirmation. Le motif peut avoir des conséquences sur la paie.</p></div>}
           {/* ── 1. Qui ── */}
           <Etape numero={1} titre="Qui ?" aide="L'employé concerné" theme={theme}>
             {employes.length > 6 && (

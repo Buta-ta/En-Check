@@ -1900,7 +1900,7 @@
   min-width: 44px;
   height: 44px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--charte-rayon-carte);
 }
 .ot-sr-only {
   position: absolute !important;
@@ -1922,13 +1922,13 @@
   width: max-content;
   max-width: min(260px, 80vw);
   padding: 7px 10px;
-  border: 1px solid var(--ot-encre);
-  border-radius: 5px;
+  border: var(--charte-trait) solid var(--ot-encre);
+  border-radius: var(--charte-rayon-champ);
   background: var(--ot-encre);
   color: var(--ot-bg);
   box-shadow: 2px 2px 0 var(--ot-border);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--charte-taille-micro);
+  font-weight: 700;
   line-height: 1.35;
   text-align: center;
   white-space: normal;
@@ -1961,7 +1961,7 @@
   box-shadow: var(--charte-ombre-dure);
 }
 .ot-complementaires-dialog::backdrop {
-  background: rgb(29 19 12 / 58%);
+  background: color-mix(in srgb, var(--ot-encre) 58%, transparent);
 }
 .ot-complementaires-vide {
   display: grid;
@@ -1976,7 +1976,7 @@
   width: 58px;
   height: 58px;
   border: 2px solid var(--ot-border);
-  border-radius: 16px;
+  border-radius: var(--charte-rayon-carte);
   background: var(--ot-surface);
   color: var(--ot-copper);
   box-shadow: 3px 3px 0 var(--ot-encre);
@@ -1985,7 +1985,7 @@
   max-width: 34ch;
   margin: 0;
   color: var(--ot-muted);
-  font-size: 14px;
+  font-size: var(--charte-taille-corps);
   line-height: 1.55;
 }
 .ot-complementaires-dialog-header {
@@ -2038,7 +2038,7 @@
   letter-spacing: 0.6px;
 }
 .ot-stats strong {
-  font-size: clamp(1.15rem, 1.6vw, var(--charte-taille-titre));
+  font-size: var(--charte-taille-titre);
   line-height: 1.15;
 }
 @media (max-width: 850px) {

@@ -1,3 +1,4 @@
+import { afficherRemuneration } from '../lib/afficherRemuneration'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FileText,
@@ -46,13 +47,6 @@ function jourLisible(valeur) {
   return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
 }
 
-function formaterSalaire(valeur, devise) {
-  if (valeur == null || !Number.isFinite(Number(valeur))) return 'non renseigné'
-  const entier = Math.round(Number(valeur))
-  const deviseAffiche = (devise || 'XOF').toUpperCase()
-  return `${entier.toLocaleString('fr-FR')} ${deviseAffiche}`
-}
-
 /* ═══ VÉRIFICATION DE CONFORMITÉ LOI BÉNIN ═════════════════════════════════════ */
 
 function verifierConformiteBenin(employee, entreprise) {
@@ -61,7 +55,7 @@ function verifierConformiteBenin(employee, entreprise) {
   const duree = employee.duree_hebdomadaire
   const preavis = employee.delai_preavis
   const motif = employee.motif_cdd
-  const salaire = employee.salaire_base
+  const salaire = afficherRemuneration(employee, entreprise?.devise, '')
   const country = entreprise?.country_code
 
   const ecarts = []
@@ -134,7 +128,7 @@ function clausesParType(type, employee, entreprise) {
         <p><strong>1. Nature du contrat.</strong> Le présent contrat est un contrat à durée indéterminée (CDI). Il prend effet à la date d'embauche indiquée ci-dessus et se poursuit jusqu'à sa résiliation par l'une ou l'autre des parties dans les conditions prévues par le Code du travail.</p>
         ${paysBJ ? `<p><strong>2. Durée hebdomadaire.</strong> ${duree} heures par semaine (durée légale : 40 h, art. 142 du Code du travail béninois).</p>` : ''}
         ${paysBJ ? `<p><strong>3. Préavis.</strong> ${preavis} (selon la catégorie professionnelle, art. 53 du Code du travail béninois).</p>` : ''}
-        <p><strong>4. Rémunération.</strong> ${formaterSalaire(employee.salaire_base, entreprise?.devise)}.</p>
+        <p><strong>4. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
       `
     case 'CDD':
       return `
@@ -143,7 +137,7 @@ function clausesParType(type, employee, entreprise) {
         ${paysBJ ? `<p><strong>3. Durée hebdomadaire.</strong> ${duree} heures par semaine (durée légale : 40 h, art. 142 du Code du travail béninois).</p>` : ''}
         ${paysBJ ? `<p><strong>4. Préavis.</strong> ${preavis} (art. 53 du Code du travail béninois).</p>` : ''}
         ${paysBJ ? `<p><strong>5. Indemnité de fin de contrat.</strong> 6 % de la rémunération totale brute perçue (art. 16 de la loi 2017-05), sauf cas d'exonération.</p>` : ''}
-        <p><strong>6. Rémunération.</strong> ${formaterSalaire(employee.salaire_base, entreprise?.devise)}.</p>
+        <p><strong>6. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
       `
     case 'Apprentissage':
       return `
@@ -151,31 +145,31 @@ function clausesParType(type, employee, entreprise) {
         <p><strong>2. Durée.</strong> Le contrat prend effet à la date d'embauche et se termine au terme de la formation.</p>
         ${paysBJ ? `<p><strong>3. Durée hebdomadaire.</strong> ${duree} heures par semaine (durée légale : 40 h, art. 142 du Code du travail béninois).</p>` : ''}
         ${paysBJ ? `<p><strong>4. Préavis.</strong> ${preavis} (art. 53 du Code du travail béninois).</p>` : ''}
-        <p><strong>5. Rémunération.</strong> ${formaterSalaire(employee.salaire_base, entreprise?.devise)}.</p>
+        <p><strong>5. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
       `
     case 'Stage':
       return `
         <p><strong>1. Nature du contrat.</strong> Le présent contrat est une convention de stage. Il n'est pas un contrat de travail au sens du Code du travail.</p>
         <p><strong>2. Durée.</strong> Le stage prend effet à la date d'embauche et prend fin le ${fin}.</p>
-        <p><strong>3. Gratification.</strong> ${formaterSalaire(employee.salaire_base, entreprise?.devise)}.</p>
+        <p><strong>3. Gratification.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
       `
     case 'Interim':
       return `
         <p><strong>1. Nature du contrat.</strong> Le présent contrat est un contrat de travail temporaire (intérim).</p>
         <p><strong>2. Durée.</strong> Il prend effet à la date d'embauche et prend fin le ${fin}.</p>
         ${paysBJ ? `<p><strong>3. Durée hebdomadaire.</strong> ${duree} heures par semaine (durée légale : 40 h, art. 142 du Code du travail béninois).</p>` : ''}
-        <p><strong>4. Rémunération.</strong> ${formaterSalaire(employee.salaire_base, entreprise?.devise)}.</p>
+        <p><strong>4. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
       `
     case 'Freelance':
       return `
         <p><strong>1. Nature du contrat.</strong> Le présent contrat est un contrat de prestation de services (freelance / indépendant). Il ne constitue pas un contrat de travail salarié.</p>
         <p><strong>2. Objet.</strong> ${employee.position || 'Prestation de services'}.</p>
-        <p><strong>3. Rémunération.</strong> ${formaterSalaire(employee.salaire_base, entreprise?.devise)}.</p>
+        <p><strong>3. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
       `
     default:
       return `
         <p><strong>1. Nature du contrat.</strong> Type de contrat non précisé. Les parties conviennent d'un contrat de travail dont les conditions sont précisées ci-dessous.</p>
-        <p><strong>2. Rémunération.</strong> ${formaterSalaire(employee.salaire_base, entreprise?.devise)}.</p>
+        <p><strong>2. Rémunération.</strong> ${afficherRemuneration(employee, entreprise?.devise)}.</p>
       `
   }
 }
@@ -384,8 +378,8 @@ export default function ContratModal({
                 </span>
               </div>
               <div className="contrat-champ">
-                <label>Salaire de base</label>
-                <span className="contrat-valeur">{formaterSalaire(emp?.salaire_base, devise)}</span>
+                <label>Rémunération brute</label>
+                <span className="contrat-valeur">{afficherRemuneration(emp, devise)}</span>
               </div>
             </div>
 

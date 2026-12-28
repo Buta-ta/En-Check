@@ -173,6 +173,7 @@ describe('un jour de repos n’est pas une absence', () => {
       joursTravailles: SEMAINE_ENNOUS,
     })
     expect(etat.etat).toBe('avenir')
+    expect(etat.mot).toBe('À venir')
   })
 
   it('une absence déclarée passe avant tout le reste', () => {

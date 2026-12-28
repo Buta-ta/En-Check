@@ -91,12 +91,18 @@ it('crée un brouillon de rectification lié à partir de l’aperçu vérifié'
   const inventaire = { enterprise_id: 'ent1', employee_id: 's1', debut: '2026-11-01', fin: '2026-11-30', protections: [{ protection_id: 1, source_type: 'bulletin', source_id: 'b1', period_start: '2026-11-01', period_end: '2026-11-30', bulletin }], decisions: [], rectifications: [] }
   const client = { rpc: vi.fn(name => Promise.resolve(name === 'encheck_paie_conflits_lire_v1' ? { data: inventaire } : { data: { enregistre: true, statut: 'brouillon', original_id: 'b1' } })) }
   const row = { employee: { id: 's1' }, grossSalary: 150, netSalary: 100 }
-  const photo = { enterprise_id: 'ent1', employee_id: 's1', details: {}, gross_salary: 150, net_salary: 100 }
-  await act(async () => root.render(<ConflitPaie client={client} employee={row.employee} enterpriseId="ent1" periodStart="2026-11-01" periodEnd="2026-11-30" row={row} previewRows={[row]} requestId="calcul1" buildPayslipData={() => photo} />))
+  const historique = { employee: row.employee, grossSalary: 125, netSalary: 90 }
+  const calculer = vi.fn(async () => historique)
+  const photo = { enterprise_id: 'ent1', employee_id: 's1', details: {}, gross_salary: 125, net_salary: 90 }
+  const construire = vi.fn(() => photo)
+  await act(async () => root.render(<ConflitPaie client={client} employee={row.employee} enterpriseId="ent1" periodStart="2026-11-01" periodEnd="2026-11-30" row={row} previewRows={[row]} requestId="calcul1" buildPayslipData={construire} calculerRectificationHistorique={calculer} />))
   const click = async text => act(async () => [...document.body.querySelectorAll('button')].find(b => b.textContent.includes(text)).click())
   await click('Examiner le conflit')
   await click('Corriger ce bulletin')
   expect(document.body.textContent).toContain('L’original reste inchangé')
+  expect(document.body.textContent).toContain('rémunération du bulletin original')
+  expect(calculer).toHaveBeenCalledWith(inventaire.protections[0], 's1')
+  expect(construire).toHaveBeenCalledWith(historique)
   const textarea = document.body.querySelector('textarea')
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(textarea, 'Correction vérifiée'); textarea.dispatchEvent(new Event('input', { bubbles: true })) })
   await act(async () => document.body.querySelector('input[type=checkbox]').click())
@@ -105,14 +111,29 @@ it('crée un brouillon de rectification lié à partir de l’aperçu vérifié'
   expect(document.body.textContent).toContain('aucun nouveau bulletin n’est remis ou payé')
 })
 
-it('désactive la rectification si le contrôle fiscal reste à faire', async () => {
+it('refuse le brouillon si le recalcul historique exige un contrôle fiscal', async () => {
   const bulletin = { id: 'b1', period_start: '2026-11-01', period_end: '2026-11-30', status: 'sent', sent_at: '2026-12-01', is_deleted: false, est_vivant: true, is_rectification: false }
   const inventaire = { enterprise_id: 'ent1', employee_id: 's1', debut: '2026-11-01', fin: '2026-11-30', protections: [{ protection_id: 1, source_type: 'bulletin', source_id: 'b1', period_start: '2026-11-01', period_end: '2026-11-30', bulletin }], decisions: [], rectifications: [] }
   const client = { rpc: vi.fn(() => Promise.resolve({ data: inventaire })) }
-  const row = { employee: { id: 's1' }, impot_a_verifier: true }
-  await act(async () => root.render(<ConflitPaie client={client} employee={row.employee} enterpriseId="ent1" periodStart="2026-11-01" periodEnd="2026-11-30" row={row} previewRows={[row]} requestId="calcul1" buildPayslipData={() => ({})} />))
+  const row = { employee: { id: 's1' } }
+  const calculer = vi.fn(async () => ({ employee: row.employee, impot_a_verifier: true }))
+  await act(async () => root.render(<ConflitPaie client={client} employee={row.employee} enterpriseId="ent1" periodStart="2026-11-01" periodEnd="2026-11-30" row={row} previewRows={[row]} requestId="calcul1" buildPayslipData={() => ({})} calculerRectificationHistorique={calculer} />))
   await act(async () => document.body.querySelector('button').click())
-  expect([...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Corriger ce bulletin')).disabled).toBe(true)
+  await act(async () => [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Corriger ce bulletin')).click())
+  expect(document.body.textContent).toContain('Contrôle fiscal')
+  expect(client.rpc).not.toHaveBeenCalledWith('encheck_paie_conflit_rectifier_v1', expect.anything())
+})
+
+it('signale un historique absent sans créer de brouillon', async () => {
+  const bulletin = { id: 'b1', period_start: '2026-11-01', period_end: '2026-11-30', status: 'sent', sent_at: '2026-12-01', is_deleted: false, est_vivant: true, is_rectification: false }
+  const inventaire = { enterprise_id: 'ent1', employee_id: 's1', debut: '2026-11-01', fin: '2026-11-30', protections: [{ protection_id: 1, source_type: 'bulletin', source_id: 'b1', period_start: '2026-11-01', period_end: '2026-11-30', bulletin }], decisions: [], rectifications: [] }
+  const client = { rpc: vi.fn(() => Promise.resolve({ data: inventaire })) }
+  const row = { employee: { id: 's1' } }
+  const calculer = vi.fn(async () => { throw new Error('Rémunération historique manquante') })
+  await act(async () => root.render(<ConflitPaie client={client} employee={row.employee} enterpriseId="ent1" periodStart="2026-11-01" periodEnd="2026-11-30" row={row} previewRows={[row]} requestId="calcul1" buildPayslipData={() => ({})} calculerRectificationHistorique={calculer} />))
+  await act(async () => document.body.querySelector('button').click())
+  await act(async () => [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Corriger ce bulletin')).click())
+  expect(document.body.textContent).toContain('Rémunération historique manquante')
   expect(client.rpc).not.toHaveBeenCalledWith('encheck_paie_conflit_rectifier_v1', expect.anything())
 })
 

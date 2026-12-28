@@ -271,8 +271,8 @@
   padding: 0 12px;
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
-  background-color: var(--charte-blanc);
-  color: var(--charte-douce);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
 }
 .eqv2--postit .eqv2-recherche input {
   flex: 1;
@@ -396,10 +396,10 @@
   box-shadow: 5px 5px 0 0 var(--charte-encre);
 }
 .eqv2--postit .empv2-nouvel:disabled {
-  /* le désactivé ne se joue jamais de l'opacité : on change de papier et de mot */
-  background-color: var(--charte-btn-desactive);
+  /* papier secondaire et encre douce, sans baisse d'opacité dans les deux thèmes */
+  background-color: var(--charte-surface2);
   border-color: var(--charte-bordure);
-  color: var(--charte-btn-desactive-texte);
+  color: var(--charte-douce);
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -417,16 +417,17 @@
 
 /* la carte d'une équipe est LAVÉE de sa couleur : `--eqv-teinte` arrive du
    JSX (la teinte est une donnée de la base, `equipe.color`), et le repli est
-   le filet de sable pour les équipes qui n'en ont pas. Douze pour cent de
-   couleur dans le papier, pas davantage : l'encre doit rester au-dessus de
-   14:1 sur le lavis : mesuré au pire des dix feutres (le bleu nuit), 13,97.
+   le filet de sable pour les équipes qui n'en ont pas. La teinte se mêle à la
+   surface du thème, jamais au jeton « blanc » : en sombre, l'encre claire reste
+   sur un papier sombre ; en clair, l'encre brune reste sur un papier clair.
    Un lavis, jamais un aplat : la carte reste du papier, elle ne devient pas
    une pastille. */
 .eqv2--postit .eqv2-carte {
   --eqv-teinte: var(--charte-bordure);
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: 0;
-  background-color: color-mix(in srgb, var(--eqv-teinte) 12%, var(--charte-blanc));
+  background-color: color-mix(in srgb, var(--eqv-teinte) 12%, var(--charte-surface));
+  color: var(--charte-encre);
   background-image: var(--eqv-colle-degrade);
   box-shadow: var(--charte-ombre-dure);
   transition: transform var(--charte-duree) var(--charte-easing),
@@ -436,6 +437,7 @@
    déplace, son ombre s'épaissit. Le trait d'encre reste le même des deux côtés
    pour que la carte ne « chauffe » pas sous le curseur. */
 .eqv2--postit .eqv2-carte:hover,
+.eqv2--postit .eqv2-carte:focus-within,
 .eqv2--postit .eqv2-carte[data-menu='ouvert'] {
   border-color: var(--charte-encre);
   transform: translate(-2px, -2px);
@@ -469,14 +471,39 @@
   padding: 12px 16px calc(var(--eqv-pli) + 4px);
 }
 
+/* Le nom, le badge et le menu occupent des lignes souples : sur une carte
+   étroite, ils passent à la ligne au lieu de rétrécir jusqu'à devenir illisibles. */
+.eqv2--postit .eqv2-carte-tete {
+  flex-wrap: wrap;
+  gap: var(--charte-espace-2);
+}
+
 .eqv2--postit .eqv2-carte-nom {
+  flex: 1 1 12rem;
+  min-width: min(100%, 12rem);
+  margin: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
   font-size: var(--charte-taille-corps);
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--charte-encre);
 }
 .eqv2--postit .eqv2-carte-nom button {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--charte-encre);
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  white-space: inherit;
 }
 /* le nom est souligné d'un trait de feutre à la couleur de l'équipe, et au
    survol ce trait s'assombrit : le geste reste le même (un trait sous le mot),
@@ -493,13 +520,17 @@
   color: var(--charte-douce);
 }
 
+.eqv2--postit .eqv2-carte-menu-wrap {
+  flex: 0 0 auto;
+}
+
 .eqv2--postit .eqv2-plus {
   width: 30px;
   height: 30px;
   border: 1px solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
-  background-color: var(--charte-blanc);
-  color: var(--charte-texte);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
 }
 .eqv2--postit .eqv2-plus:hover,
 .eqv2--postit .eqv2-plus[aria-expanded='true'] {
@@ -516,7 +547,7 @@
   border: var(--charte-trait) solid var(--charte-encre);
   border-radius: 0;
   background: var(--charte-surface2);
-  color: var(--charte-texte);
+  color: var(--charte-encre);
   font-size: 10px;
   font-weight: 800;
 }
@@ -550,10 +581,31 @@
 /* le badge de santé : la couleur est une donnée, elle reste cerclée — le fond
    teinté du registre est assez, aucun aplat plein ne vient porter un mot */
 .eqv2--postit .eqv2-sante-badge {
+  flex: 0 0 auto;
   border-radius: var(--charte-rayon-pilule);
   font-size: var(--charte-taille-micro);
   font-weight: 800;
   letter-spacing: 0.02em;
+}
+.eqv2--postit.eqv2 .eqv2-sante-badge--solide {
+  border-color: var(--charte-succes);
+  background: var(--charte-succes);
+  color: var(--charte-sable);
+}
+.eqv2--postit.eqv2 .eqv2-sante-badge--a-surveiller {
+  border-color: var(--charte-alerte);
+  background: var(--charte-alerte);
+  color: var(--charte-sable);
+}
+.eqv2--postit.eqv2 .eqv2-sante-badge--critique {
+  border-color: var(--charte-erreur);
+  background: var(--charte-erreur);
+  color: var(--charte-sable);
+}
+.eqv2--postit.eqv2 .eqv2-sante-badge--inconnue {
+  border-color: var(--charte-bordure);
+  background: var(--charte-surface2);
+  color: var(--charte-douce);
 }
 
 /* ── 4 · le rail de droite : deux feuilles agrafées, pas deux panneaux ───── */
@@ -594,8 +646,8 @@
 .eqv2--postit .eqv2-btn-mini {
   border: 1px solid var(--charte-encre);
   border-radius: var(--charte-rayon-champ);
-  background-color: var(--charte-blanc);
-  color: var(--charte-texte);
+  background-color: var(--charte-surface);
+  color: var(--charte-encre);
   font-weight: 700;
 }
 .eqv2--postit .eqv2-btn-mini:hover {
@@ -644,7 +696,13 @@
 }
 
 .eqv2--postit .eqv2-chargement {
-  padding: 40px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 170px;
+  box-sizing: border-box;
+  padding: 12px 0;
 }
 .eqv2--postit .eqv2-chargement-texte {
   color: var(--charte-douce);
@@ -712,4 +770,34 @@
   .eqv2--postit .eqv2-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* ── États d’interaction : clavier, appui, désactivation, alertes ─────────── */
+.eqv2--postit :is(button, a, input, select, textarea):focus-visible {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+.eqv2--postit .eqv2-recherche:focus-within {
+  outline: var(--charte-trait) solid var(--charte-encre);
+  outline-offset: 2px;
+}
+.eqv2--postit :is(button, a):active:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+.eqv2--postit :is(button, input, select, textarea):disabled {
+  background-color: var(--charte-surface2);
+  border-color: var(--charte-bordure);
+  color: var(--charte-douce);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+.eqv2--postit .empv2-menu button[data-danger='oui'] {
+  color: var(--charte-erreur);
+}
+[data-theme='dark'] .eqv2--postit .empv2-menu button[data-danger='oui'] {
+  color: color-mix(in srgb, var(--charte-erreur) 70%, var(--charte-blanc));
+}
+[data-theme='dark'] .eqv2--postit .empv2-pied-item[data-grave='oui'] .empv2-pied-item-titre {
+  color: color-mix(in srgb, var(--charte-erreur) 70%, var(--charte-blanc));
 }
