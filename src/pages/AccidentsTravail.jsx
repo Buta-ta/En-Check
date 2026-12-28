@@ -41,9 +41,7 @@ import { supabase } from '../lib/supabase'
 
 import {
   construireRegistreAccidents,
-  mentionsObligatoires,
   delaiLegalHeures,
-  destinatairesPays,
   obligationAccident,
   etatAccident,
   ETAT_DECLARATION,
@@ -212,9 +210,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
     return construireRegistreAccidents(enrichis, codePays, { maintenant: new Date().toISOString() })
   }, [accidents, salaries, codePays, filtreSalarie, donneesEntrepriseId, entrepriseId])
 
-  const mentions = useMemo(() => (codePays ? mentionsObligatoires(codePays) : []), [codePays])
   const limite = codePays ? delaiLegalHeures(codePays) : null
-  const destinataires = codePays ? destinatairesPays(codePays) : []
   const obligationExiste = codePays ? Boolean(obligationAccident(codePays)) : false
 
   // ── 4. L'aperçu du délai pendant la SAISIE ──
@@ -652,27 +648,14 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
           )}
         </section>
 
-        {/* ── Ce que le document doit porter ── */}
-        {mentions.length > 0 && (
-          <section className="acc-carte acc-carte-discrete">
-            <h2><Info size={17} /> Ce que le document doit porter</h2>
-            <ul className="acc-mentions">
-              {mentions.map((m, i) => (
-                <li key={i}>
-                  <span className={`acc-pastille acc-pastille-${m.niveau === 'LOI' ? 'loi' : 'pratique'}`}>
-                    {m.niveau}
-                  </span>
-                  {m.texte}
-                </li>
-              ))}
-            </ul>
-            <p className="acc-note">
-              <Info size={14} /> Le délai et les destinataires affichés viennent de la fiche
-              du pays, jamais de cet écran. {destinataires.length} destinataire(s) déclaré(s)
-              {destinataires.length > 1 && ' — la loi les nomme tous, un seul ne suffit pas'}.
-            </p>
-          </section>
-        )}
+        <section className="acc-conseil" aria-label="À savoir sur la déclaration">
+          <span className="acc-conseil-icone"><Info size={19} /></span>
+          <div className="acc-conseil-contenu">
+            <h2>À savoir pour la déclaration</h2>
+            <p>Ce registre facilite le suivi. Il ne remplace pas le formulaire officiel et n’envoie aucune déclaration.</p>
+            {codePays === 'BJ' && <a href="https://cnss.bj/wp-content/uploads/2019/11/Benin-Code-securite-sociale-2003-MAJ-2007.pdf" target="_blank" rel="noopener noreferrer">Consulter le Code de sécurité sociale du Bénin (version 2007) <span aria-hidden="true">↗</span><span className="acc-sr-only"> (nouvel onglet)</span></a>}
+          </div>
+        </section>
       </main>
   )
   const registreModal = <ModaleAccident registre titre="Registre des accidents du travail" idTitre="acc-registre-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} limite={limite} onClose={onClose || (() => navigate('/employes'))}>{contenu}</ModaleAccident>

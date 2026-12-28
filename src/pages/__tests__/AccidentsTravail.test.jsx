@@ -195,18 +195,22 @@ describe('4. Le Congo tient son registre, mais ne juge rien', () => {
   })
 })
 
-describe('5. Les mentions du document viennent de la fiche', () => {
-  it('cite la loi 98-019 sans la coder en dur dans l’écran', async () => {
+describe('5. Une information simple avec une source vérifiable', () => {
+  it('indique les limites du registre et relie la source béninoise', async () => {
     await monter()
-    expect(texte()).toContain('98-019')
+    expect(texte()).toContain('ne remplace pas le formulaire officiel')
+    expect(texte()).toContain('n’envoie aucune déclaration')
+    expect(texte()).not.toMatch(/NON_LU|fiche du pays/)
+    const source = [...document.body.querySelectorAll('a')].find(a => a.textContent.includes('Code de sécurité sociale du Bénin'))
+    expect(source?.href).toBe('https://cnss.bj/wp-content/uploads/2019/11/Benin-Code-securite-sociale-2003-MAJ-2007.pdf')
   })
 
-  it('dit que le document n’est PAS un formulaire officiel', async () => {
+  it('ne présente pas la source béninoise pour le Congo', async () => {
+    pays = 'CG'
     await monter()
-    expect(texte()).toMatch(/PAS un formulaire/i)
+    expect(document.body.querySelector('a[href*="Benin-Code-securite"]')).toBeNull()
   })
 })
-
 
 describe('Parcours de liaison', () => {
   it('propose de saisir un arrêt sans en créer et dirige vers Absences', async () => {
