@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { LoaderCircle } from 'lucide-react'
+import { ArrowUpRight, LoaderCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import './ReglagesAlertesGenerales.css'
 
 const LIBELLES = { presence: 'Présence & pointage', charge: 'Temps de travail', rh: 'Ressources humaines', cout: 'Paie & coûts' }
+
+function lienReglage(item) {
+  if (!item.configuration_route) return null
+  if (item.signal_code === 'echeance_retraite') return `${item.configuration_route}?ouvrir=reglage-retraite`
+  if (item.signal_code === 'retard') return `${item.configuration_route}?vue=temps-travail#cp-vue-temps-travail`
+  if (item.configuration_route === '/mon-entreprise') return `${item.configuration_route}#regles-temps-travail`
+  return item.configuration_route
+}
 
 export default function ReglagesAlertesGenerales({ enterpriseId }) {
   const [items, setItems] = useState([])
@@ -41,7 +49,7 @@ export default function ReglagesAlertesGenerales({ enterpriseId }) {
           {x.configuration_mode === 'existing_page' && <small>Conservez ce réglage dans la page métier indiquée.</small>}
           {x.configuration_mode === 'source_gap' && <small>Indisponible : la source n’est pas encore fiabilisée.</small>}
         </div>
-        {x.can_toggle ? <label className="rag-switch"><input type="checkbox" checked={x.enabled} disabled={saving === x.signal_code} onChange={(e) => toggle(x, e.target.checked)}/><span>{saving === x.signal_code ? 'Enregistrement…' : x.enabled ? 'Activée' : 'Désactivée'}</span></label> : <span className="rag-managed">Gérée ailleurs</span>}
+        {x.can_toggle ? <label className="rag-switch"><input type="checkbox" checked={x.enabled} disabled={saving === x.signal_code} onChange={(e) => toggle(x, e.target.checked)}/><span>{saving === x.signal_code ? 'Enregistrement…' : x.enabled ? 'Activée' : 'Désactivée'}</span></label> : lienReglage(x) ? <a className="rag-action" href={lienReglage(x)}><span>Ouvrir le réglage</span><ArrowUpRight size={14} aria-hidden="true"/></a> : <span className="rag-managed">Réglage indisponible</span>}
       </article>)}
     </div>)}
     <p className="rag-disclaimer">Les alertes signalent des éléments à vérifier et ne constituent pas un constat juridique. Les règles pays viennent de la fiche pays et des réglages métier associés.</p>

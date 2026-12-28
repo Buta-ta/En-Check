@@ -26,7 +26,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, BellRing, Check, Clock4, History, Info, Lock, ShieldCheck,
 } from 'lucide-react'
@@ -138,6 +138,8 @@ function RetourEntete() {
 
 export default function MonEntreprise() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const ouvrirReglageRetraiteDepuisRadar = searchParams.get('ouvrir') === 'reglage-retraite'
   const { entrepriseId: entrepriseActiveId } = useEntrepriseActiveOptionnel()
   const { darkMode, toggleTheme } = useTheme()
   const demandeRegles = useRef(0)
@@ -459,7 +461,7 @@ export default function MonEntreprise() {
           <div className="me-tete-texte">
             <div className="me-entete-commandes">
               <RetourEntete />
-              <ReglageGeneralRetraiteEntreprise enterpriseId={entrepriseId} adminId={admin?.id} countryCode={entreprise?.country_code} />
+              <ReglageGeneralRetraiteEntreprise enterpriseId={entrepriseId} adminId={admin?.id} countryCode={entreprise?.country_code} ouvrirInitialement={ouvrirReglageRetraiteDepuisRadar} />
             </div>
             <p className="me-surtitre">En-Check · Réglages</p>
             <h1 className="me-titre">Mon entreprise</h1>
@@ -520,7 +522,7 @@ export default function MonEntreprise() {
         <ResumeQuotidienEntreprise key={entrepriseId} entrepriseId={entrepriseId} enCours={enCours} setEnCours={setEnCours} />
 
         {/* ── Règles de temps de travail + historique ───────────────── */}
-        <section className="me-carte me-carte--regles" aria-label="Règles de temps de travail">
+        <section id="regles-temps-travail" className="me-carte me-carte--regles" aria-label="Règles de temps de travail">
           <div className="me-regles-corps">
             <div className="me-regles-principal">
               <h2 className="me-carte-titre">Règles de temps de travail</h2>
