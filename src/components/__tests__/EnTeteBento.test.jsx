@@ -186,7 +186,7 @@ it('en sombre, les surfaces et le double feutre restent contrastés ; le mouveme
   expect(css).toContain("[data-theme='dark'] .eb-feutre::after { background: var(--charte-espresso)")
   expect(css).toContain('prefers-reduced-motion: reduce')
   expect(css).toContain('--eb-couleur-feutre: var(--charte-erreur)')
-  expect(css).toContain('--eb-couleur-feutre: var(--charte-succes)')
+  expect(css).toContain('--eb-couleur-feutre: var(--charte-encre)')
   expect(css).not.toContain('eb-parcours')
   expect(css).not.toContain('eb-lumiere')
 })
