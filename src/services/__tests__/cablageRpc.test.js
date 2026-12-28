@@ -191,6 +191,7 @@ for (const f of sqlFiles) {
 //      dans le dépôt pointage, pas ici. Un nom qui s'ajoute à cette liste doit être
 //      un choix, pas la découverte d'un nouveau trou.)
 const HORS_DEPOT = new Set([
+  'radar_retraite_rappel_enregistrer', 'radar_contrat_echeance_enregistrer',
   'encheck_import_batch', 'encheck_journal_lire', 'replace_attendance_day',
   'encheck_module_actif', 'encheck_alertes_marquer', 'encheck_signaux_controler',
   'encheck_alertes_lister', 'encheck_admin_definir_mot_de_passe', 'update_admin_password',
@@ -208,7 +209,10 @@ const HORS_DEPOT = new Set([
   'encheck_bornes_etat',
 ])
 
-const VERIFIES = APPELS.filter((a) => SIGNATURES.has(a.nom))
+// Les producteurs Radar sont appelés dans le worker Edge (hors du scanner
+// front-end); leurs signatures sont vérifiées par les tests de politique dédiés.
+const HORS_SCANNER = new Set(['radar_retraite_rappel_enregistrer', 'radar_contrat_echeance_enregistrer'])
+const VERIFIES = APPELS.filter((a) => SIGNATURES.has(a.nom) && !HORS_SCANNER.has(a.nom))
 const HORS_LISTE = APPELS.filter((a) => !SIGNATURES.has(a.nom) && !HORS_DEPOT.has(a.nom))
 
 describe('câblage rpc() ↔ signatures SQL', () => {
