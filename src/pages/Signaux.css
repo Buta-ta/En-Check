@@ -236,3 +236,17 @@
 }
 
 .sgx-erreur p { margin: 3px 0 0; }
+
+/* Actions de traitement : état personnel séparé de la résolution entreprise. */
+.sgx-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin:7px 0 0 24px;font-size:10.5px;color:var(--encre-douce,#5b5b5b)}
+.sgx-meta>span{padding:2px 5px;border:1px solid #c9c3b4;background:#fffdf7}
+.sgx-meta .sgx-source-warning{color:#8a3b00;border:1px solid #b45309;background:#fff7e8;font-weight:800}
+.sgx-meta .sgx-delivery{font-weight:700}
+.sgx-actions{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0 0 24px}
+.sgx-actions button{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 8px;border:1.5px solid #1a1a1a;outline:1px solid #1a1a1a;outline-offset:1px;background:#fffdf7;color:#1a1a1a;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer;box-shadow:2px 2px 0 #1a1a1a}
+.sgx-actions button:hover{background:#f1ead8;transform:translate(-1px,-1px);box-shadow:3px 3px 0 #1a1a1a}
+.sgx-actions button:focus-visible{outline:3px solid #2162a5;outline-offset:3px}
+.sgx-actions button:disabled{opacity:.55;cursor:wait;transform:none}
+.sgx-actions .sgx-resoudre{background:#ffdf76}
+.sgx-erreur-action{margin-bottom:12px}
+@media(max-width:580px){.sgx-meta,.sgx-actions{margin-left:0}.sgx-pied{align-items:flex-start;flex-direction:column}.sgx-actions button{flex:1 1 42%}}

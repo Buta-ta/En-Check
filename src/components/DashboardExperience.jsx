@@ -55,6 +55,7 @@ import { chargerRail, sauvegarderRail } from '../lib/navigationPerso'
 import { nettoyerTexte } from '../lib/nettoyageTexte'
 import { finPosteDepassee } from '../lib/etatPresence'
 import NotificationBell from './NotificationBell'
+import { transformerAlertesRadarPourDashboard } from '../lib/notificationsRadarDashboard'
 import SystemMessageBanner from './SystemMessageBanner'
 import DashboardKenteAnalytics from './DashboardKenteAnalytics'
 import AttendanceHeroImage from './AttendanceHeroImage'
@@ -457,7 +458,13 @@ export default function DashboardExperience({
       onAction: () => navigate(isSuperAdmin || moduleRetards ? '/retards' : '/pointages'),
     })
   }
-  const visibleReviewItems = reviewItems.slice(0, 4)
+  // Le card « Notifications du jour » réutilise le flux Radar backend déjà
+  // partagé avec la cloche : pas de second détecteur local dans le dashboard.
+  const alertesRadarAccueil = transformerAlertesRadarPourDashboard(notifications, {
+    navigate,
+    markAsRead: markAsRead || (() => {}),
+  })
+  const visibleReviewItems = [...alertesRadarAccueil, ...reviewItems].slice(0, 4)
   const notificationsAccueil = visibleReviewItems.slice(0, 3)
 
   const quickActionCatalog = [

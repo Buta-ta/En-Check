@@ -1,17 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// 🧪 TESTS UNITAIRES — Socle SQL Radar & Correctifs Revue CEO (B2, B3, B4, B5)
+// 🧪 TESTS UNITAIRES — Socle SQL Radar & correctifs de sécurité
 // ═══════════════════════════════════════════════════════════════════════════
-//
-// POURQUOI CE FICHIER EXISTE
-//   Vérifie automatiquement les 4 exigences techniques de la Revue CEO sur le
-//   socle Radar (`supabase/migrations/20261012000001_radar_foundation.sql`)
-//   et la logique de découpage horaire par fuseau d'entreprise :
-//     • B2 : Planification effective `cron.schedule('radar-run-all', '*/5 * * * *', ...)`
-//     • B3 : Découpage de journée dans le fuseau de l'entreprise (`Africa/Porto-Novo`
-//            UTC+1) et test du cas critique de 00h30 locale (= 23h30 UTC la veille)
-//     • B4 : Politiques RLS (`CREATE POLICY`) présentes sur les 3 tables Radar
-//     • B5 : `SET search_path = public, pg_temp` + `REVOKE ALL ... FROM PUBLIC, anon, authenticated`
-// ═══════════════════════════════════════════════════════════════════════════
+// Vérifie aussi que les pages consultatives ne disposent pas d'écriture directe
+// sur les signaux, les réglages ou les préférences Radar.
 
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
@@ -25,6 +16,19 @@ const MIGRATION_PATH = path.resolve(
   __dirname,
   '../../../supabase/migrations/20261012000001_radar_foundation.sql'
 )
+const VERROU_ECRITURE_PATH = path.resolve(
+  __dirname,
+  '../../../supabase/migrations/20261228000001_radar_client_ecritures_fermees.sql'
+)
+const PLANIFICATION_WORKER_PATH = path.resolve(
+  __dirname,
+  '../../../supabase/migrations/20261228000004_radar_worker_planification.sql'
+)
+const EDGE_CONFIG_PATH = path.resolve(__dirname, '../../../supabase/config.toml')
+const DAILY_REST_MIGRATION_PATH = path.resolve(__dirname, '../../../supabase/migrations/20261228000005_radar_repos_quotidien.sql')
+const DAILY_REST_CRON_PATH = path.resolve(__dirname, '../../../supabase/migrations/20261228000006_radar_repos_quotidien_planification.sql')
+const WEEKLY_PROVENANCE_PATH = path.resolve(__dirname, '../../../supabase/migrations/20261228000007_radar_seuil_hebdomadaire_provenance.sql')
+const RETIREMENT_RPC_PATH = path.resolve(__dirname, '../../../supabase/migrations/20261228000008_radar_retraite_rh.sql')
 
 describe('Socle Radar & Correctifs Revue CEO (B2, B3, B4, B5)', () => {
   const sql = fs.readFileSync(MIGRATION_PATH, 'utf8')
@@ -37,19 +41,10 @@ describe('Socle Radar & Correctifs Revue CEO (B2, B3, B4, B5)', () => {
   })
 
   it('B3 — découpe la journée à 00h30 heure locale de Cotonou (23h30 UTC la veille) sur le bon jour', () => {
-    // Exemple exact de la Revue CEO :
-    // Un gardien prend son poste le 12 octobre 2026 à 00h30 à Cotonou (UTC+1).
-    // L'instant UTC correspondant est le 11 octobre 2026 à 23h30 UTC.
     const instantMinuitTrenteCotonou = '2026-10-11T23:30:00.000Z'
-
-    // En UTC pur, ce serait le 2026-10-11 (FAUX pour Cotonou).
-    // Dans le fuseau de l'entreprise (Africa/Porto-Novo), c'est bien le 2026-10-12 à 00h30 (30 min depuis minuit).
     expect(jourLocal(instantMinuitTrenteCotonou, 'UTC')).toBe('2026-10-11')
     expect(jourLocal(instantMinuitTrenteCotonou, 'Africa/Porto-Novo')).toBe('2026-10-12')
     expect(minutesDepuisMinuit(instantMinuitTrenteCotonou, 'Africa/Porto-Novo')).toBe(30)
-
-    // Vérifie que la migration SQL n'utilise plus `(p_now AT TIME ZONE 'UTC')::date`
-    // mais bien le fuseau de l'entreprise `(p_now AT TIME ZONE v_tz)::date`
     expect(sql).not.toContain("(p_now AT TIME ZONE 'UTC')::date")
     expect(sql).toContain('(p_now AT TIME ZONE v_tz)::date')
     expect(sql).toContain('v_day_start_utc := (v_today::timestamp AT TIME ZONE v_tz)')
@@ -63,14 +58,11 @@ describe('Socle Radar & Correctifs Revue CEO (B2, B3, B4, B5)', () => {
     expect(sql).toContain('CREATE POLICY radar_user_preferences_owner_all')
   })
 
-  it('B5 — verrouille search_path et interdit à un visiteur anonyme (PUBLIC / anon) d’appeler les fonctions privilégiées', () => {
-    // 1. Toutes les fonctions SECURITY DEFINER doivent fixer leur search_path
+  it('B5 — verrouille search_path et interdit à un visiteur anonyme les fonctions privilégiées', () => {
     const securityDefinerCount = (sql.match(/^\s*SECURITY DEFINER\s*$/gm) || []).length
     const searchPathCount = (sql.match(/^\s*SET search_path = public, pg_temp\s*$/gm) || []).length
     expect(securityDefinerCount).toBe(3)
     expect(searchPathCount).toBe(3)
-
-    // 2. Révocation explicite de PUBLIC, anon et authenticated sur les 3 fonctions
     expect(sql).toContain(
       'REVOKE ALL ON FUNCTION public.radar_expire_stale_signals(timestamptz) FROM PUBLIC, anon, authenticated;'
     )
@@ -80,5 +72,56 @@ describe('Socle Radar & Correctifs Revue CEO (B2, B3, B4, B5)', () => {
     expect(sql).toContain(
       'REVOKE ALL ON FUNCTION public.radar_run_all(timestamptz) FROM PUBLIC, anon, authenticated;'
     )
+  })
+
+  it('retire les écritures directes authenticated et conserve la lecture des 3 tables Radar', () => {
+    const verrou = fs.readFileSync(VERROU_ECRITURE_PATH, 'utf8')
+    for (const table of ['radar_signals', 'radar_signal_config', 'radar_user_preferences']) {
+      expect(verrou).toContain(`on public.${table} from authenticated`)
+      expect(verrou).toContain(`grant select on public.${table} to authenticated`)
+    }
+    expect(verrou).toContain('revoke insert, update, delete, truncate, references, trigger')
+  })
+
+  it('planifie le worker mais ne l’active qu’après configuration/déploiement explicites', () => {
+    const sql = fs.readFileSync(PLANIFICATION_WORKER_PATH, 'utf8')
+    const edge = fs.readFileSync(EDGE_CONFIG_PATH, 'utf8')
+    expect(sql).toContain("'encheck-radar-notifications'")
+    expect(sql).toContain("'* * * * *'")
+    expect(sql).toContain("cron.alter_job(jobid, active := false)")
+    expect(sql).toContain("cle='radar_notification_url'")
+    expect(sql).toContain("cle='radar_notification_secret'")
+    expect(edge).toContain('[functions.radar-notifications]')
+    expect(edge).toContain('verify_jwt = false')
+  })
+
+  it('limite l’écriture du signal repos quotidien au service role et garde le cron inactif', () => {
+    const migration = fs.readFileSync(DAILY_REST_MIGRATION_PATH, 'utf8')
+    const cron = fs.readFileSync(DAILY_REST_CRON_PATH, 'utf8')
+    const edge = fs.readFileSync(EDGE_CONFIG_PATH, 'utf8')
+    expect(migration).toContain("coalesce(auth.role(), '') <> 'service_role'")
+    expect(migration).toContain("'repos_quotidien'")
+    expect(migration).toContain('Écart observé inférieur au réglage configuré')
+    expect(migration).toContain('on conflict (enterprise_id,signal_code,dedupe_key) where status=\'open\'')
+    expect(cron).toContain('radar_daily_rest_secret')
+    expect(cron).toContain('cron.alter_job(jobid,active:=false)')
+    expect(edge).toContain('[functions.radar-daily-rest]')
+  })
+
+  it('relie le plafond hebdomadaire au seuil versionné et contextualise la preuve', () => {
+    const sql = fs.readFileSync(WEEKLY_PROVENANCE_PATH, 'utf8')
+    expect(sql).not.toContain('v_seuil    numeric := 48')
+    expect(sql).toContain("'alerte_hebdo_heures'")
+    expect(sql).toContain("'alerte_hebdo_activee'")
+    expect(sql).toContain('date_effet<=v_lundi')
+    expect(sql).toContain("'source_status'")
+    expect(sql).toContain('pas une conclusion juridique')
+  })
+
+  it('réserve les rappels retraite au worker et ne les présente pas comme un verdict légal', () => {
+    const sql = fs.readFileSync(RETIREMENT_RPC_PATH, 'utf8')
+    expect(sql).toContain("coalesce(auth.role(),'') <> 'service_role'")
+    expect(sql).toContain("'echeance_retraite'")
+    expect(sql).toContain('ni décision d’admissibilité ni calcul de pension')
   })
 })
