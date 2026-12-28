@@ -1311,7 +1311,7 @@
   border: 2px solid var(--charte-encre);
   border-radius: 30px;
   background: var(--charte-surface);
-  box-shadow: 6px 6px 0 0 var(--charte-succes), 6px 6px 0 2px var(--charte-encre);
+  box-shadow: 6px 6px 0 0 var(--charte-encre), 6px 6px 0 2px var(--charte-encre);
   backdrop-filter: none;
   isolation: isolate;
   overflow: hidden;
@@ -1735,7 +1735,7 @@
   border-radius: 64px 18px 18px 18px;
   background: #FBF4E9;
   color: #2A1708;
-  box-shadow: 6px 6px 0 0 #3F6B4C, 6px 6px 0 2px #2A1708;
+  box-shadow: 6px 6px 0 0 #2A1708, 6px 6px 0 2px #2A1708;
 }
 .dashboard-kpi-masse-entete { display: flex; flex-direction: column; gap: 4px; }
 .dashboard-kpi-masse-etiquette { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #3F6B4C; }
@@ -1785,12 +1785,12 @@
   cursor: pointer;
   /* Double feutre : un second contour vert forêt décalé, sans pseudo-élément
      (un ::before en z-index négatif passait au-dessus du fond de la carte). */
-  box-shadow: 6px 6px 0 0 #3F6B4C, 6px 6px 0 2px #2A1708;
+  box-shadow: 6px 6px 0 0 #2A1708, 6px 6px 0 2px #2A1708;
   transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 /* Deuxième feutre vert olive, décalé derrière la carte (charte EnCHECK) */
 
-.dashboard-notif-carte:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 0 #3F6B4C, 8px 8px 0 2px #2A1708; }
+.dashboard-notif-carte:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 0 #2A1708, 8px 8px 0 2px #2A1708; }
 .dashboard-notif-carte:focus-visible { outline: 3px solid #232B42; outline-offset: 4px; }
 .dashboard-notif-carte.is-vide { cursor: default; }
 .dashboard-notif-avatar {
@@ -1844,7 +1844,7 @@
   border-radius: 18px;
   background: var(--charte-surface);
   color: var(--charte-encre);
-  box-shadow: 6px 6px 0 0 var(--charte-succes), 6px 6px 0 2px var(--charte-encre);
+  box-shadow: 6px 6px 0 0 var(--charte-encre), 6px 6px 0 2px var(--charte-encre);
 }
 .dm-colonne-accueil { display: flex; flex-direction: column; gap: 22px; }
 .dm-accueil { gap: 10px; }
@@ -1886,7 +1886,7 @@
 .dm-cadre-photo {
   position: relative; overflow: hidden; min-height: 320px;
   border: 2px solid var(--charte-encre); border-radius: 999px 999px 18px 18px;
-  background: var(--charte-tissu); box-shadow: 6px 6px 0 0 var(--charte-succes), 6px 6px 0 2px var(--charte-encre);
+  background: var(--charte-tissu); box-shadow: 6px 6px 0 0 var(--charte-encre), 6px 6px 0 2px var(--charte-encre);
 }
 .dm-cadre-flou {
   position: absolute; top: -10%; left: -10%; width: 120%; height: 120%;
@@ -1906,7 +1906,7 @@
 .dm-notif {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px;
   border: 2px solid var(--charte-encre); border-radius: 14px; background: var(--charte-surface); color: var(--charte-encre);
-  box-shadow: 4px 4px 0 0 var(--charte-succes), 4px 4px 0 2px var(--charte-encre);
+  box-shadow: 4px 4px 0 0 var(--charte-encre), 4px 4px 0 2px var(--charte-encre);
   transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 220ms;
 }
 .dm-notif:hover { transform: translate(-2px, -2px); }
@@ -1994,7 +1994,7 @@
   gap: 16px; padding: 22px 20px 18px;
   border: 3px solid var(--charte-encre); border-radius: 26px;
   background: var(--charte-surface); color: var(--charte-encre);
-  box-shadow: 10px 10px 0 0 var(--charte-succes), 10px 10px 0 3px var(--charte-encre);
+  box-shadow: 10px 10px 0 0 var(--charte-encre), 10px 10px 0 3px var(--charte-encre);
 }
 .dm-notifs-entete { gap: 10px; }
 .dm-notifs-titre { font-size: 26px; font-weight: 900; letter-spacing: -0.01em; line-height: 1.1; }
