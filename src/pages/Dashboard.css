@@ -2063,10 +2063,10 @@
    Carte lisible dans sa colonne : en-tête sur une ligne, filtres sur une ligne qui défilent
    à l'horizontale, liste qui défile à l'intérieur de la carte, lignes compactes. */
 .dm-notifs { gap: 12px; padding: 18px 16px 16px; }
-.dm-notifs-entete { flex-wrap: nowrap; gap: 8px; }
+.dm-notifs-entete { flex-wrap: wrap; gap: 8px; }
 .dm-notifs-titre { font-size: 22px; white-space: nowrap; }
 .dm-notifs-compteur { min-width: 28px; height: 28px; font-size: 13px; }
-.dm-notifs-tout-lu { padding: 5px 10px; font-size: 12.5px; white-space: nowrap; }
+.dm-notifs-tout-lu { padding: 5px 10px; font-size: 12.5px; white-space: nowrap; max-width: 100%; }
 
 .dm-notifs .cloche-onglets { gap: 6px; margin: 0; }
 .dm-notifs .cloche-onglet { padding: 5px 11px; font-size: 12.5px; }

@@ -539,3 +539,44 @@
 .cloche-corps--carte .cloche-liste { max-height: 460px; overflow-y: auto; padding: 0; }
 .cloche-corps--panneau { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; }
 .cloche-corps--panneau .cloche-liste { flex: 1 1 auto; min-height: 0; }
+
+/* ═══ Fenêtre de détail d'une notification — maquette notification-detail-modale ═══
+   Rendue hors de .cloche-corps (portail) : couleurs explicites à partir des jetons de la charte,
+   pour rester lisible sur le tableau de bord comme dans la cloche, en clair et en sombre. */
+.cloche-voile { background: rgba(42, 23, 8, 0.45); }
+.cloche-fenetre {
+  width: min(440px, 100%);
+  padding: 22px 22px 20px;
+  color: var(--charte-encre);
+  background: var(--charte-surface);
+  border: 2.5px solid var(--charte-encre);
+  border-radius: 24px;
+  box-shadow: 8px 8px 0 0 var(--charte-succes);
+  max-height: 85vh;
+}
+.cloche-fenetre-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0; border: 0; }
+.cloche-fenetre-pastille {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: var(--charte-succes); color: var(--charte-surface); font-size: 13px; font-weight: 800;
+}
+.cloche-fenetre .cloche-fermer {
+  flex: 0 0 auto; width: 34px; height: 34px; display: inline-grid; place-items: center;
+  border: 2.5px solid var(--charte-encre); border-radius: 50%; background: var(--charte-surface); color: var(--charte-encre); cursor: pointer;
+}
+.cloche-fenetre-corps { display: grid; gap: 10px; padding: 16px 0 0; }
+.cloche-fenetre-corps h2 { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.2; color: var(--charte-encre); }
+.cloche-fenetre-corps p { margin: 0; font-size: 16px; line-height: 1.45; color: var(--charte-encre); }
+.cloche-fenetre-corps .cloche-fenetre-meta { font-size: 13px; color: var(--charte-douce); }
+.cloche-fenetre-pied {
+  display: flex; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 2px solid var(--charte-encre);
+  justify-content: flex-end; flex-wrap: wrap;
+}
+.cloche-fenetre .cloche-bouton-plein {
+  flex: 1 1 auto; padding: 11px 16px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: var(--charte-aplat); color: var(--charte-blanc); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.cloche-fenetre .cloche-bouton-creux {
+  flex: 1 1 auto; padding: 11px 16px; border: 2.5px solid var(--charte-encre); border-radius: 999px;
+  background: var(--charte-surface); color: var(--charte-encre); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+}
