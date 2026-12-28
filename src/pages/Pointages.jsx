@@ -67,7 +67,7 @@ import ImporterPointages from '../components/ImporterPointages'
 import PhotoSignee from '../components/PhotoSignee'
 import FeatureService, { FEATURES } from '../services/featureService'
 import { chargerDureeTravailPeriode } from '../services/chargerDureeTravailPeriode'
-import { ageAuJour, analyserProtectionMineurs, reglesProtectionMineurs } from '../services/protectionMineurs'
+import { analyserProtectionMineurs, reglesProtectionMineurs } from '../services/protectionMineurs'
 import { analyserTravailNuit } from '../services/travailNuit'
 import { appliquerExceptionHoraireAuPlanning, chargerExceptionsHoraireDatees } from '../services/exceptionsHoraireDatees'
 import HolidayService from '../services/holidayService'
@@ -1280,8 +1280,9 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
         try {
           dureesPeriodes = await chargerDureeTravailPeriode({
             supabase,
-            employes: (employees || []).filter((e) => e.enterprises?.module_heures_supplementaires === true
-              || (reglesProtectionMineurs(e.enterprises?.country_code) && ageAuJour(e.date_of_birth, selectedDate) != null && ageAuJour(e.date_of_birth, selectedDate) < 18)),
+            // Les règles personnalisées de repos ne dépendent pas de l’activation
+            // des heures supplémentaires : inclure chaque personne de l’entreprise.
+            employes: employees || [],
             date: selectedDate,
             entrepriseId: targetEid,
           })

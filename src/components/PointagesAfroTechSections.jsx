@@ -1118,8 +1118,15 @@ export function PointagesPassportGrid({
                           className="pointages-duration-alert is-year"
                         />
                       )}
-                      {reposSemaine?.alerte && (
-                        <ControleReposHebdomadaire employe={p.employee} periode={reposSemaine} entreprise={p.employee?.enterprises} entrepriseId={p.employee?.enterprise_id} className="pointages-duration-alert is-year" />
+                      {(reposSemaine?.alerte || p.dureePeriode?.reposQuotidien?.alerte) && (
+                        <ControleReposHebdomadaire
+                          employe={p.employee}
+                          periode={reposSemaine}
+                          reposQuotidien={p.dureePeriode?.reposQuotidien}
+                          entreprise={p.employee?.enterprises}
+                          entrepriseId={p.employee?.enterprise_id}
+                          className="pointages-duration-alert is-year"
+                        />
                       )}
                       {hasOvertimeFeature && p.overtimeData?.hasOvertime && (
                         <span
