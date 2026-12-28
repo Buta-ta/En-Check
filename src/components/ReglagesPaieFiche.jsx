@@ -12,7 +12,7 @@ const libelles = {
 }
 function valeurEditee(profil) { return Object.fromEntries(champs.map(k => [k, profil[k] ?? (k === 'overtime_eligible' ? false : '')])) }
 
-export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalaire, modifiable, onSaved }) {
+export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalaire, modeHistorique, dateHistorique, frequenceHistorique, jourHistorique, modifiable, onSaved }) {
   const [version, setVersion] = useState(0)
   const [lecture, setLecture] = useState({ cle: '', statut: 'chargement' })
   const [form, setForm] = useState({})
@@ -93,6 +93,10 @@ export default function ReglagesPaieFiche({ enterpriseId, employeeId, modeSalair
       </section>
       <section className="fiche-profil-carte">
         <h3><Wallet size={19} /> Paiement</h3><p>Choisissez comment régler cette personne.</p>
+        {modeHistorique && ({ virement: 'virement_bancaire' }[modeHistorique] || modeHistorique) !== (lecture.profil?.payment_method || '') && <p role="status" className="fiche-profil-note">Ancienne mention de la fiche : {({ virement: 'Virement bancaire', especes: 'Espèces', cheque: 'Chèque', mobile_money: 'Mobile Money' })[modeHistorique] || modeHistorique}. Elle est conservée mais distincte du mode utilisé par Paie ; vérifiez le mode ci-dessous. Aucune copie automatique n’a été faite.</p>}
+        {dateHistorique && <p className="fiche-profil-note">Ancienne date de paiement enregistrée dans la fiche : {dateHistorique.split('-').reverse().join('/')}. Elle est conservée et n’a pas été convertie en jour récurrent.</p>}
+        {frequenceHistorique && frequenceHistorique !== (lecture.profil?.payment_frequency || '') && <p role="status" className="fiche-profil-note">Ancienne fréquence de la fiche : {({ monthly: 'mensuelle', biweekly: 'bimensuelle', weekly: 'hebdomadaire' })[frequenceHistorique] || frequenceHistorique}. Vérifiez la fréquence utilisée par Paie ; aucune copie automatique n’a été faite.</p>}
+        {jourHistorique && Number(jourHistorique) !== Number(lecture.profil?.preferred_payment_day) && <p role="status" className="fiche-profil-note">Ancien jour de paiement de la fiche : {jourHistorique}. Vérifiez le jour utilisé par Paie ; il n’a pas été modifié automatiquement.</p>}
         <div className="fiche-profil-grille">
           <label>Mode de paiement<select value={form.payment_method || ''} disabled={!modifiable || enCours} onChange={e => changer('payment_method', e.target.value)}><option value="">À renseigner</option><option value="virement_bancaire">Virement bancaire</option><option value="mobile_money">Mobile Money</option><option value="especes">Espèces</option><option value="cheque">Chèque</option></select></label>
           <label>Fréquence<select value={form.payment_frequency || ''} disabled={!modifiable || enCours} onChange={e => changer('payment_frequency', e.target.value)}><option value="">À renseigner</option><option value="monthly">Mensuelle</option><option value="biweekly">Bimensuelle</option><option value="weekly">Hebdomadaire</option></select></label>

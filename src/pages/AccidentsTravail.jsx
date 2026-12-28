@@ -28,7 +28,7 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   AlertTriangle, Check, Clock, FileWarning, Plus, RefreshCw,
-  ShieldQuestion, X, Info, Building2, UserRound, Pencil,
+  ShieldQuestion, X, Info, Building2, UserRound, Pencil, Trash2,
 } from 'lucide-react'
 
 import CoqueAdmin from '../components/coque/CoqueAdmin'
@@ -87,6 +87,11 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
   const [salaries, setSalaries] = useState([])
 
   const [accidents, setAccidents] = useState([])
+  const [retrait, setRetrait] = useState(null)
+  const [motifRetrait, setMotifRetrait] = useState('')
+  const [retraitEnCours, setRetraitEnCours] = useState(false)
+  const [datesInitiales, setDatesInitiales] = useState({ debut: '', fin: '' })
+  const idSaisie = useRef(null)
   const [liensAbsences, setLiensAbsences] = useState(null)
   const [filtreSalarie, setFiltreSalarie] = useState(() => salarieInitial || new URLSearchParams(window.location.search).get('salarie') || '')
   const [chargement, setChargement] = useState(false)
@@ -97,6 +102,9 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
   const [enregistrement, setEnregistrement] = useState(false)
   const [demarche, setDemarche] = useState(null)
   const [dateDemarche, setDateDemarche] = useState('')
+  const [arret, setArret] = useState(null)
+  const [datesArret, setDatesArret] = useState({ debut: '', fin: '' })
+  const [enregistrementArret, setEnregistrementArret] = useState(false)
 
   const [form, setForm] = useState({
     employee_id: salarieInitial || '',
@@ -157,7 +165,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
     setDonneesEntrepriseId(null)
     setLiensAbsences(null)
     try {
-      const [sal, acc] = await Promise.all([
+      const [sal, acc, retires] = await Promise.all([
         supabase
           .from('employees')
           .select('id, first_name, last_name, matricule, is_active')
@@ -168,12 +176,15 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
           .select('id, employee_id, survenu_le, informe_le, nature, circonstances, gravite, arret_jours, temoins, declaration_inspection_le, declaration_cnss_le, statut')
           .eq('enterprise_id', entrepriseId)
           .order('survenu_le', { ascending: false }),
+        supabase.from('encheck_accidents_retires').select('accident_id').eq('enterprise_id', entrepriseId),
       ])
       if (sequence !== sequenceLecture.current) return
       if (sal.error) throw sal.error
       if (acc.error) throw acc.error
+      if (retires.error) throw retires.error
+      const idsRetires = new Set((retires.data || []).map(r => r.accident_id))
       setSalaries(sal.data || [])
-      setAccidents(acc.data || [])
+      setAccidents((acc.data || []).filter(a => !idsRetires.has(a.id)))
       setDonneesEntrepriseId(entrepriseId)
       const liens = await supabase.from('accident_absence_liens')
         .select('accident_id, absences(id, start_date, end_date, status)')
@@ -234,7 +245,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
   // ── 5. Enregistrer ──
   const enregistrer = async (e) => {
     e.preventDefault()
-    if (!form.employee_id || !salaries.some(s => s.id === form.employee_id)) { toast.error('Choisissez un salarié accessible de cette entreprise.'); return }
+    if (!form.employee_id || !salaries.some(s => s.id === form.employee_id && s.is_active === true)) { toast.error('Choisissez un salarié accessible de cette entreprise.'); return }
     if (!form.survenu_le) { toast.error('La date de l\'accident est obligatoire.'); return }
     if (form.informe_le && new Date(form.informe_le) < new Date(form.survenu_le)) {
       //  ⚠️ La base refuse déjà (`work_accidents_informe_apres_check`). On le
@@ -243,9 +254,13 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
       toast.error('L\'information de l\'employeur ne peut pas précéder l\'accident.')
       return
     }
+    const avecArret = form.gravite === 'avec_arret' || form.gravite === 'hospitalisation'
+    if (avecArret && (!datesInitiales.debut || !datesInitiales.fin || datesInitiales.fin < datesInitiales.debut)) { toast.error('Indiquez les dates réelles de l’arrêt.'); return }
+    if (!idSaisie.current) idSaisie.current = crypto.randomUUID()
     setEnregistrement(true)
     try {
-      const { error } = await supabase.from('work_accidents').insert({
+      const donnees = {
+        id: idSaisie.current,
         enterprise_id: entrepriseId,
         employee_id: form.employee_id,
         survenu_le: new Date(form.survenu_le).toISOString(),
@@ -257,10 +272,15 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
         temoins: form.temoins || null,
         statut: 'ouvert',
         created_by: context?.admin?.id || null,
-      })
+      }
+      const { error } = avecArret
+        ? await supabase.rpc('encheck_enregistrer_accident_avec_arret', { p_accident: donnees, p_debut: datesInitiales.debut, p_fin: datesInitiales.fin })
+        : await supabase.from('work_accidents').insert(donnees)
       if (error) throw error
+      idSaisie.current = null
+      setDatesInitiales({ debut: '', fin: '' })
 
-      toast.success('Accident enregistré.')
+      toast.success(avecArret ? 'Accident et arrêt enregistrés.' : 'Accident enregistré.')
       setFormulaireOuvert(false)
       setForm({
         employee_id: '', survenu_le: '', informe_le: '',
@@ -273,6 +293,43 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
     } finally {
       setEnregistrement(false)
     }
+  }
+
+  const retirerAccident = async (event) => {
+    event.preventDefault()
+    if (motifRetrait.trim().length < 3) { toast.error('Indiquez le motif du retrait.'); return }
+    setRetraitEnCours(true)
+    try {
+      const { error } = await supabase.from('encheck_accidents_retires').insert({ accident_id: retrait.id, enterprise_id: entrepriseId, employee_id: retrait.employee_id, retire_par: context.admin.id, motif: motifRetrait.trim() })
+      if (error) throw error
+      setRetrait(null)
+      toast.success('Accident retiré du registre. Les arrêts sont conservés.')
+      await charger()
+    } catch (err) { toast.error(err.message || 'Retrait impossible.') }
+    finally { setRetraitEnCours(false) }
+  }
+
+  const enregistrerArret = async (event) => {
+    event.preventDefault()
+    if (!datesArret.debut || !datesArret.fin || datesArret.fin < datesArret.debut) {
+      toast.error('Vérifiez les dates de l’arrêt.')
+      return
+    }
+    setEnregistrementArret(true)
+    try {
+      const { error } = await supabase.rpc('encheck_creer_absence_accident', {
+        p_accident: arret.id, p_debut: datesArret.debut, p_fin: datesArret.fin,
+        p_motif: 'maladie', p_statut: 'approuve', p_notes: 'Arrêt de travail lié à un accident.',
+        p_document_url: null, p_compter_feries: false,
+      })
+      if (error) throw error
+      toast.success('Arrêt enregistré dans Absences.')
+      setArret(null)
+      await charger()
+    } catch (err) {
+      toast.error(err.message || 'Enregistrement de l’arrêt impossible. Relisez avant de réessayer.')
+      await charger()
+    } finally { setEnregistrementArret(false) }
   }
 
   // ── 6. Déclarer à un destinataire ──
@@ -320,7 +377,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
             <button
               type="button"
               className="acc-btn acc-btn-primaire"
-              onClick={() => { if (salaries.some(s => s.id === filtreSalarie)) setForm(f => ({ ...f, employee_id: filtreSalarie })); setFormulaireOuvert(v => !v) }}
+              onClick={() => { if (salaries.some(s => s.id === filtreSalarie && s.is_active === true)) setForm(f => ({ ...f, employee_id: filtreSalarie })); setFormulaireOuvert(v => !v) }}
               disabled={!obligationExiste || chargement || donneesEntrepriseId !== entrepriseId}
             >
               <Plus size={15} /> Enregistrer un accident
@@ -387,7 +444,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
 
         {/* ── Le formulaire ── */}
         {formulaireOuvert && obligationExiste && donneesEntrepriseId === entrepriseId && (
-          <ModaleAccident titre="Enregistrer un accident du travail" idTitre="acc-nouveau-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} limite={limite} occupe={enregistrement} onClose={() => setFormulaireOuvert(false)}>
+          <ModaleAccident titre="Enregistrer un accident du travail" idTitre="acc-nouveau-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} limite={limite} occupe={enregistrement} onClose={() => { setFormulaireOuvert(false); idSaisie.current = null }}>
             <p className="acc-modal-intro">Renseignez les faits connus. L’enregistrement ne transmet aucune déclaration.</p>
             <form className="acc-form acc-modal-form" onSubmit={enregistrer}>
               <label className="acc-salarie">
@@ -398,10 +455,9 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
                   required
                 >
                   <option value="">— choisir —</option>
-                  {salaries.map(s => (
+                  {salaries.filter(s => s.is_active === true).map(s => (
                     <option key={s.id} value={s.id}>
                       {s.last_name} {s.first_name}{s.matricule ? ` (${s.matricule})` : ''}
-                      {s.is_active === false ? ' — inactif' : ''}
                     </option>
                   ))}
                 </select>
@@ -481,16 +537,11 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
                 </select>
               </label>
 
-              <label className="acc-champ-arret">
-                Arrêt (jours)
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="0 si aucun arrêt"
-                  value={form.arret_jours}
-                  onChange={e => setForm(f => ({ ...f, arret_jours: e.target.value }))}
-                />
-              </label>
+              {(form.gravite === 'avec_arret' || form.gravite === 'hospitalisation') && <>
+                <p className="acc-pleine-largeur">L’arrêt sera enregistré dans Absences pour ce salarié. Indiquez ses dates réelles.</p>
+                <label>Début de l’arrêt <input type="date" required value={datesInitiales.debut} onChange={e => setDatesInitiales(d => ({ ...d, debut: e.target.value }))} /></label>
+                <label>Fin de l’arrêt <input type="date" required min={datesInitiales.debut} value={datesInitiales.fin} onChange={e => setDatesInitiales(d => ({ ...d, fin: e.target.value }))} /></label>
+              </>}
 
               <label className="acc-circonstances">
                 Circonstances
@@ -520,6 +571,27 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
                   <Check size={15} /> Enregistrer
                 </button>
               </div>
+            </form>
+          </ModaleAccident>
+        )}
+
+        {retrait && donneesEntrepriseId === entrepriseId && (
+          <ModaleAccident titre="Retirer cet accident ?" idTitre="acc-retrait-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} compacte occupe={retraitEnCours} onClose={() => setRetrait(null)}>
+            <form className="acc-form acc-modal-form" onSubmit={retirerAccident}>
+              <p className="acc-pleine-largeur">L’accident sera retiré du registre actif et une trace sera conservée. Les arrêts liés restent dans Absences et dans l’espace salarié. Corrigez-les séparément si nécessaire.</p>
+              <label className="acc-pleine-largeur">Motif du retrait <textarea required minLength={3} maxLength={500} value={motifRetrait} onChange={e => setMotifRetrait(e.target.value)} /></label>
+              <div className="acc-form-actions"><button type="button" className="acc-btn" disabled={retraitEnCours} onClick={() => setRetrait(null)}>Annuler</button><button type="submit" className="acc-btn acc-btn-primaire" disabled={retraitEnCours}>Retirer l’accident</button></div>
+            </form>
+          </ModaleAccident>
+        )}
+
+        {arret && donneesEntrepriseId === entrepriseId && (
+          <ModaleAccident titre="Enregistrer un arrêt de travail" idTitre="acc-arret-titre" entreprise={entreprise?.name} codePays={codePays} darkMode={darkMode} compacte occupe={enregistrementArret} onClose={() => setArret(null)}>
+            <form className="acc-form acc-modal-form" onSubmit={enregistrerArret}>
+              <p className="acc-pleine-largeur">Indiquez les dates réelles de l’arrêt. Il sera enregistré dans Absences pour ce salarié.</p>
+              <label>Du <input type="date" required value={datesArret.debut} onChange={e => setDatesArret(d => ({ ...d, debut: e.target.value }))} /></label>
+              <label>Au <input type="date" required min={datesArret.debut} value={datesArret.fin} onChange={e => setDatesArret(d => ({ ...d, fin: e.target.value }))} /></label>
+              <div className="acc-form-actions"><button type="button" className="acc-btn" onClick={() => setArret(null)} disabled={enregistrementArret}>Annuler</button><button type="submit" className="acc-btn acc-btn-primaire" disabled={enregistrementArret}>Enregistrer l’arrêt</button></div>
             </form>
           </ModaleAccident>
         )}
@@ -563,6 +635,7 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
                       accident {l.survenu_le ? new Date(l.survenu_le).toLocaleString('fr-FR') : 'sans date'}
                     </span>
                     <PastilleEtat etat={l.etat} />
+                    <button type="button" className="acc-btn-mini" onClick={() => { setMotifRetrait(''); setRetrait(accidents.find(a => a.id === l.id)) }}><Trash2 size={14} /> Supprimer</button>
                   </div>
 
                   <div className="acc-item-corps">
@@ -633,8 +706,8 @@ export default function AccidentsTravail({ enModale = false, entrepriseInitiale 
                     <strong>Arrêt de travail</strong>
                     {liensAbsences === null ? <p>Liens avec Absences indisponibles ou en cours de lecture.</p> : liensAbsences.filter(x => x.accident_id === l.id).length === 0 ? <p>Aucune absence liée.</p> : <ul>{liensAbsences.filter(x => x.accident_id === l.id).map(x => <li key={x.absences?.id}>{x.absences ? `Du ${x.absences.start_date.split('-').reverse().join('/')} au ${x.absences.end_date.split('-').reverse().join('/')} · ${x.absences.status || 'statut non renseigné'}` : 'Absence inaccessible'}</li>)}</ul>}
                     {liensAbsences?.some(x => x.accident_id === l.id) && <button type="button" className="acc-btn" onClick={() => navigate('/absences')}>Voir dans Absences</button>}
-                    {liensAbsences !== null && <button type="button" className="acc-btn" onClick={() => navigate('/absences', { state: { accidentId: l.id } })}>{liensAbsences.some(x => x.accident_id === l.id) ? 'Ajouter une prolongation dans Absences' : 'Enregistrer un arrêt dans Absences'}</button>}
-                    <small>Dates et motif à vérifier. Aucun arrêt n’est créé automatiquement.</small>
+                    {liensAbsences !== null && <button type="button" className="acc-btn" onClick={() => { setDatesArret({ debut: '', fin: '' }); setArret(accidents.find(a => a.id === l.id)) }}>{liensAbsences.some(x => x.accident_id === l.id) ? 'Ajouter une prolongation' : 'Enregistrer un arrêt'}</button>}
+                    <small>Renseignez les dates réelles pour enregistrer l’arrêt dans Absences.</small>
                   </div>}
                   {l.etat.en_retard === true && (
                     <p className="acc-motif acc-motif-retard">

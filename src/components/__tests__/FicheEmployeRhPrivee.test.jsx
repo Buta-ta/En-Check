@@ -410,16 +410,18 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect([...node.querySelectorAll('.fiche-v2-situations label')].find(x => x.textContent.trim() === 'Étudiant').querySelector('input').checked).toBe(true)
     expect([...node.querySelectorAll('select')].some(el => el.value === 'stagiaire')).toBe(true)
   })
-  it('synchronise les deux présentations du contrat et le temps partiel BJ', async () => {
+  it('conserve une seule saisie du contrat et synchronise le temps partiel BJ', async () => {
     await render(); await click('Poste & Contrat')
     const stage = [...node.querySelector('#contrat-type-poste').options].find(x => x.value === 'Stage')
     expect(stage.textContent).toBe('Convention de stage')
     await act(async () => change(node.querySelector('#contrat-type-poste'), 'Stage'))
     await act(async () => change(node.querySelector('#rh-modalite'), 'partiel'))
     await click('Légal BJ — Emploi & Contrat')
-    expect(node.querySelector('#contrat-type-legal').value).toBe('Stage')
-    const tempsPartiel = [...node.querySelectorAll('select')].find(el => [...el.options].some(o => o.textContent === 'Temps partiel'))
-    expect(tempsPartiel.value).toBe('oui')
+    expect(node.querySelector('#contrat-type-legal')).toBeNull()
+    expect(node.textContent).toContain('Le type de contrat et la date d’embauche se renseignent une seule fois')
+    expect(node.textContent).toContain('La modalité temps plein ou partiel se renseigne')
+    await click('Poste & contrat')
+    expect(node.querySelector('#contrat-type-poste').value).toBe('Stage')
   })
   it('ne sauvegarde pas un contrat autre sans précision', async () => {
     await render(); await click('Poste & Contrat')
@@ -675,6 +677,8 @@ describe('fiche salarié : rémunération de référence', () => {
     await render(); await click('Enregistrer')
     expect(m.updates[0]).not.toHaveProperty('salaire_base')
     expect(m.updates[0]).not.toHaveProperty('salary_type')
+    expect(m.updates[0]).not.toHaveProperty('mode_paiement')
+    expect(m.updates[0]).not.toHaveProperty('date_paiement')
   })
   it('signale le conflit sans confirmer un enregistrement si la fiche a changé', async () => {
     m.emp = ficheComplete; m.writeResult = false

@@ -5,6 +5,16 @@ import './FichePrimesRetenues.css'
 import ModificationPonctuelleFiche from './ModificationPonctuelleFiche'
 import ModificationRecurrenteFiche from './ModificationRecurrenteFiche'
 
+// Suggestions descriptives uniquement : elles ne créent aucune règle de paie.
+export const EXEMPLES_PRIMES = [
+  'Indemnité de transport', 'Indemnité de logement', 'Prime de panier / Indemnité repas',
+  "Prime d’ancienneté", 'Prime de responsabilité', 'Prime de technicité', 'Prime de risque',
+  'Prime de pénibilité / salissure', 'Prime de performance', "Prime d’objectif", "Prime d’assiduité",
+  'Prime de rendement', '13ème mois', "Prime de fin d’année", 'Prime de vacances',
+  'Prime de mariage', 'Prime de naissance', 'Prime de rentrée scolaire',
+  'Indemnité de représentation', 'Indemnité téléphone', 'Indemnité carburant',
+  'Indemnité vestimentaire', 'Indemnité télétravail',
+]
 // Le texte reste une mention RH, distincte des éléments réellement enregistrés.
 export function ChoixTypesPrimes({ enterpriseId, valeur, onChange, disabled }) {
   const [etat, setEtat] = useState({ chargement: true, types: [], erreur: false })
@@ -21,13 +31,22 @@ export function ChoixTypesPrimes({ enterpriseId, valeur, onChange, disabled }) {
     if (coche) onChange(valeur.trim() ? `${valeur.replace(/\s+$/, '')}; ${nom}` : nom)
     else onChange(valeur.split(';').filter(v => v.trim() !== nom).join(';').trim())
   }
+  const suggestions = [...EXEMPLES_PRIMES]
+  for (const t of etat.types) {
+    if (t.name && !suggestions.some(nom => nom.toLocaleLowerCase('fr') === t.name.toLocaleLowerCase('fr'))) suggestions.push(t.name)
+  }
   return <div className="fiche-primes-choix">
-    <div className="fiche-primes-types" role="group" aria-label="Types de primes disponibles">
-      {etat.chargement ? <span>Chargement des types…</span> : etat.erreur ? <span role="alert">Types indisponibles. Vous pouvez conserver la mention existante.</span> : etat.types.length ? etat.types.map(t => <label key={t.id} className="fiche-primes-puce"><input type="checkbox" disabled={disabled} checked={valeurs.includes(t.name)} onChange={e => choisir(t.name, e.target.checked)} /><span>{t.name}</span></label>) : <span>Aucun type de prime configuré.</span>}
-    </div>
-    <small>Cette mention ne crée pas de prime en paie. Pour définir son montant, utilisez « Gérer les primes et retenues ».</small>
-    <label htmlFor="fiche-primes-mention">Mention ou précision complémentaire</label>
-    <input id="fiche-primes-mention" type="text" disabled={disabled} value={valeur} onChange={e => onChange(e.target.value)} placeholder="Ex. transport ; logement" />
+    <details className="fiche-primes-mention-details">
+      <summary>Mention ou précision complémentaire</summary>
+      <label htmlFor="fiche-primes-mention">Primes et avantages</label>
+      <input id="fiche-primes-mention" type="text" disabled={disabled} value={valeur} onChange={e => onChange(e.target.value)} placeholder="Ex. transport ; logement" />
+      <div className="fiche-primes-types" role="group" aria-label="Exemples de primes et avantages">
+        {suggestions.map(nom => <label key={nom} className="fiche-primes-puce"><input type="checkbox" disabled={disabled} checked={valeurs.includes(nom)} onChange={e => choisir(nom, e.target.checked)} /><span>{nom}</span></label>)}
+      </div>
+      {etat.erreur && <small role="status">Les types propres à l’entreprise sont indisponibles ; les exemples restent proposés.</small>}
+      <small>Cette mention ne crée pas de prime en paie. Pour définir son montant, utilisez « Gérer les primes et retenues ».</small>
+    </details>
+    {!valeur.trim() ? null : <small>Mention : {valeur}</small>}
   </div>
 }
 

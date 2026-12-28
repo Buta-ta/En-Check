@@ -29,6 +29,7 @@ const countryCodeCourant = () => pays
 const EMPLOYES = () => [
   { id: 's1', first_name: 'Hippo', last_name: 'BIYOKILA', matricule: 'M1', is_active: true },
   { id: 's2', first_name: 'Emma', last_name: 'BAYLE', matricule: 'M2', is_active: true },
+  { id: 's3', first_name: 'Ancien', last_name: 'INACTIF', is_active: false },
 ]
 
 /** Un accident déclaré à la CNSS seulement, 2 h après l'échéance. */
@@ -213,13 +214,32 @@ describe('5. Une information simple avec une source vérifiable', () => {
 })
 
 describe('Parcours de liaison', () => {
-  it('propose de saisir un arrêt sans en créer et dirige vers Absences', async () => {
+  it('exclut les salariés inactifs du choix sans effacer le registre', async () => {
     await monter()
-    await vi.waitFor(() => expect(texte()).toContain('Enregistrer un arrêt dans Absences'))
-    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un arrêt dans Absences'))
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
     await act(async () => bouton.click())
-    expect(navigation).toHaveBeenCalledWith('/absences', { state: { accidentId: 'a1' } })
-    expect(texte()).toContain('Aucun arrêt n’est créé automatiquement')
+    const dialogue = document.querySelector('[aria-labelledby="acc-nouveau-titre"]')
+    expect(dialogue.textContent).toContain('BIYOKILA')
+    expect(dialogue.textContent).not.toContain('INACTIF')
+  })
+
+  it('confirme le retrait en précisant que les arrêts restent conservés', async () => {
+    await monter()
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Supprimer'))
+    await act(async () => bouton.click())
+    const dialogue = document.querySelector('[aria-labelledby="acc-retrait-titre"]')
+    expect(dialogue.textContent).toContain('Les arrêts liés restent dans Absences')
+    expect(dialogue.querySelector('textarea').required).toBe(true)
+  })
+
+  it('saisit les dates de l’arrêt sans quitter le registre', async () => {
+    await monter()
+    await vi.waitFor(() => expect(texte()).toContain('Enregistrer un arrêt'))
+    const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.trim() === 'Enregistrer un arrêt')
+    await act(async () => bouton.click())
+    expect(document.querySelector('[aria-labelledby="acc-arret-titre"]')).toBeTruthy()
+    expect(navigation).not.toHaveBeenCalledWith('/absences', expect.anything())
+    expect(document.querySelectorAll('[aria-labelledby="acc-arret-titre"] input[type=date]')).toHaveLength(2)
   })
 
   it('demande la date réelle avant de marquer une démarche', async () => {
