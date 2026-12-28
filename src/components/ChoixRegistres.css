@@ -1,4 +1,4 @@
-.choix-registres { width: min(94vw, 590px); padding: 26px; border: 2px solid #27180f; border-radius: 20px; background: #fff8ed; color: #27180f; box-shadow: 7px 7px 0 #27180f; }
+.choix-registres { position: fixed; inset: 0; margin: auto; box-sizing: border-box; max-height: calc(100dvh - 32px); overflow-y: auto; width: min(94vw, 590px); padding: 26px; border: 2px solid #27180f; border-radius: 20px; background: #fff8ed; color: #27180f; box-shadow: 7px 7px 0 #27180f; }
 .choix-registres::backdrop { background: rgba(24, 14, 9, .72); }
 .choix-registres-entete { display: flex; justify-content: space-between; gap: 16px; }
 .choix-registres-entete h2 { margin: 5px 0; font-size: 1.6rem; }
