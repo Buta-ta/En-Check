@@ -39,7 +39,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     let updated = false
     let legal = false
     let selection = ''
-    const q = { select: value => { selection = value || ''; m.selects.push(selection); return q }, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
+    const q = { select: value => { selection = value || ''; m.selects.push(selection); return q }, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, lte: () => q, gte: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
       maybeSingle: () => Promise.resolve({
         data: updated
           ? ((legal ? m.legalWriteResult : m.writeResult) ? { id: 'p1' } : null)

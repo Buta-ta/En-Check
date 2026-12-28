@@ -1,3 +1,4 @@
+import { elementsPaieHistoriques, photographierElementsPaie } from '../lib/elementsPaieHistorique'
 import { profilAvecRemunerationHistorique } from '../lib/remunerationHistorique'
 import { diagnostiquerPointagesCnss } from '../lib/diagnosticPointagesCnss'
 import { qualifierGainsConnusCnss } from '../lib/ventilationCnss'
@@ -99,7 +100,9 @@ export async function lirePeriodesRemises(entrepriseIds = []) {
 export async function recalculerPeriode(enterpriseId, periodStart, periodEnd, { originaux = new Map() } = {}) {
   const settings = await PayrollService.getPayrollSettings(enterpriseId)
   const sourceData = await PayrollService.loadPayrollSourceData(enterpriseId, periodStart, periodEnd)
-  const importedMap = await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd)
+  const importedMap = settings.use_imported_variables
+    ? await PayrollService.getImportedVariablesMap(enterpriseId, periodStart, periodEnd, { strict: true })
+    : new Map()
   const profiles = await PayrollService.getEmployeePayrollProfiles(enterpriseId)
 
   /*  ⚖️ ROUND 192 — LE TAUX, LU UNE FOIS POUR TOUTE LA PÉRIODE.
@@ -160,19 +163,20 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd, { 
       )
 
       const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([
-        PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
-        PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd),
-        PayrollService.getPayrollBonuses(enterpriseId, periodStart, periodEnd, emp.id),
-        PayrollService.getPayrollDeductions(enterpriseId, periodStart, periodEnd, emp.id),
+        PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd, { strict: true }),
+        PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd, { strict: true }),
+        PayrollService.getPayrollBonuses(enterpriseId, periodStart, periodEnd, emp.id, { strict: true }),
+        PayrollService.getPayrollDeductions(enterpriseId, periodStart, periodEnd, emp.id, { strict: true }),
       ])
 
+      const historiques = elementsPaieHistoriques(originaux.get(emp.id))
+      const elements = historiques || { recurringAllowances, periodBonuses: pBonuses, recurringDeductions, periodDeductions: pDeductions }
       const slip = await PayrollService.buildPayrollSlip({
         employee: emp, profile, settings, enCheckData,
         importedData: importedMap.get(emp.id) || {},
         periodStart, periodEnd,
         overtimeSettings: sourceData.overtimeSettings,
-        recurringAllowances, periodBonuses: pBonuses,
-        recurringDeductions, periodDeductions: pDeductions,
+        ...elements,
       })
 
       if (!slip || slip.impot_a_verifier || slip.taxation?.impot_a_verifier) throw new Error('Contrôle fiscal à vérifier avant rectification.')
@@ -184,6 +188,8 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd, { 
           employeeId: emp.id, seuils: sourceData.seuilsPointage,
         }) : null,
       }) }
+      if (historiques) slip.elementsPaieSnapshot = photographierElementsPaie(historiques)
+      else slip.elementsPaieHistoriqueNonEtabli = true
       lignes.push({ employee: emp, slip })
     } catch (e) {
       //  ⚠️ Un salarié qui échoue n'empêche pas les autres — mais il sort du
@@ -452,6 +458,9 @@ export function construireChampsRectification(ligne, { original = {}, enterprise
     currency: original.currency || detailsOriginal.currency || null,
     details: {
       profile: slip.profile || detailsOriginal.profile || null,
+      brut_non_arrondi: Number.isFinite(slip.grossSalaryNonArrondi) ? slip.grossSalaryNonArrondi : null,
+      elements_paie_snapshot: slip.elementsPaieSnapshot || null,
+      elements_paie_historique_non_etabli: slip.elementsPaieHistoriqueNonEtabli === true,
       earnings: slip.earnings || [],
       deductions: slip.deductions || [],
       taxation: slip.taxation || null,

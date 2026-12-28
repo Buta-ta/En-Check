@@ -61,7 +61,7 @@ export default function ModalePrimesRetenues({ enterpriseId, employees, initialE
       }
       toast.success('Enregistrement effectué')
       setVue('choix')
-      try { await onSaved?.() } catch { toast.error('Enregistré, mais la liste n’a pas pu être actualisée.') }
+      try { await onSaved?.({ vue, employeeId, periodStart: debut, periodEnd: fin }) } catch { toast.error('Enregistré, mais la liste n’a pas pu être actualisée.') }
     } catch {
       toast.error('Enregistrement non confirmé. Vérifiez les informations et vos droits avant de réessayer.')
     } finally { verrou.current = false; setSaving(false) }

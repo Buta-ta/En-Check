@@ -2369,7 +2369,7 @@ export default function Employes() {
 
         {/* ─── ADD/EDIT EMPLOYEE (ENRICHI) ─── */}
         {choixRegistresOuvert && entrepriseActive?.id && <ChoixRegistres entreprise={entrepriseActive} darkMode={darkMode} onClose={() => setChoixRegistresOuvert(false)} onPersonnel={() => { setChoixRegistresOuvert(false); setRegistreOuvert(true) }} onAccidents={() => { setChoixRegistresOuvert(false); setRegistreAccidents({ entrepriseId: entrepriseActive.id }) }} />}
-        {registreAccidents && <AccidentsTravail enModale entrepriseInitiale={registreAccidents.entrepriseId} salarieInitial={registreAccidents.salarieId} onClose={() => setRegistreAccidents(null)} />}
+        {registreAccidents && <AccidentsTravail enModale entrepriseInitiale={registreAccidents.entrepriseId} salarieInitial={registreAccidents.salarieId} ouvrirFormulaire={registreAccidents.ouvrirFormulaire} onClose={() => setRegistreAccidents(null)} />}
         {registreOuvert && entrepriseActive?.id && <ModaleRegistrePersonnel entreprise={entrepriseActive} entreprises={entreprises} employes={employes} isSuperAdmin={admin?.role === 'super_admin'} vocabulaire={vocabulaire} onClose={() => setRegistreOuvert(false)} onSaved={() => loadData(admin)} />}
         {showModal && (
           <FicheEmployeModal
@@ -2394,7 +2394,7 @@ export default function Employes() {
               setLiaisonALOuverture(false)
             }}
             onSaved={() => loadData(admin)}
-            onVoirAccidents={(employe) => { setShowModal(false); setRegistreAccidents({ entrepriseId: employe.enterprise_id, salarieId: employe.id }) }}
+            onVoirAccidents={(employe) => { setShowModal(false); setRegistreAccidents({ entrepriseId: employe.enterprise_id, salarieId: employe.id, ouvrirFormulaire: true }) }}
             onOpenOrganigramme={ouvrirOrganigramme}
             /*  Un clic sur une carte de l'organigramme (ouvert DEPUIS la
                fiche) change la fiche affichée sans refermer le panneau de
