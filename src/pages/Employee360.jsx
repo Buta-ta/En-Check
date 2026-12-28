@@ -33,7 +33,7 @@ import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import {
   AlertTriangle, ArrowLeft, CalendarRange, ChevronLeft, ChevronRight,
   Clock, Coffee, FolderOpen, Globe, IdCard, LogIn, LogOut, Mail, Phone, QrCode,
-  Timer, UserRound,
+  Timer, UserCog, UserRound,
 } from 'lucide-react'
 import {
   formaterHeureLocaleShort, heureLocaleVersUTC, jourLocal,
