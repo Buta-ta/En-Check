@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom'
 // donc plus le rail de `RaccourcisPages`, et le tissu ne borde plus l'en-tête — il
 // reste dans les deux tiroirs, qui sont des feuilles qui glissent.
 import { soldeMoyen, prochainRetour, formatRetourFr } from '../services/congesRestants'
+import { findConflictForAbsence } from '../services/attendanceConflicts'
 import { BogolanPastilleSvg } from '../components/BogolanMudclothSvg'
 import AbsencesCalendrier from '../components/AbsencesCalendrier'
 import { STATUTS_ABSENCE, getMotifConfig } from '../constants/motifsAbsence'
@@ -1201,7 +1202,10 @@ export default function Absences() {
     setRequestToDelete(null)
   }
 
-  const getConflictForAbsence = useCallback((absenceId) => conflicts.find(c => c.absence_id === absenceId) || null, [conflicts])
+  const getConflictForAbsence = useCallback(
+    (absenceId) => findConflictForAbsence(conflicts, absenceId),
+    [conflicts],
+  )
 
   // Conflits de pointage indexés par absence (pour le calendrier)
   const conflitParAbsence = useMemo(() => {
@@ -1836,6 +1840,17 @@ export default function Absences() {
     setSortBy('date_desc')
   }
 
+  // Le planning n'est pas filtré par la liste. Le raccourci des conflits doit
+  // donc ouvrir explicitement la vue Liste, sans filtres concurrents ni page
+  // précédente, où chaque absence concernée expose son arbitrage habituel.
+  const showPendingConflicts = () => {
+    resetFilters()
+    setFilterConflict('with_conflict')
+    setViewMode('list')
+    setShowFilters(false)
+    setCurrentPage(1)
+  }
+
   // L'entreprise active décide des motifs visibles (globaux + les siens)
   const entrepriseActiveId = admin?.role === 'super_admin'
     ? selectedEntrepriseId
@@ -2050,7 +2065,7 @@ export default function Absences() {
                 plafondConges={leaveConfig.annual_leave_cap || 30}
                 jours={transat.jours}
                 retour={transat.retour}
-                onVoirConflits={() => setFilterConflict('with_conflict')}
+                onVoirConflits={showPendingConflicts}
                 onVoirDemandes={() => setActiveTab('demandes')}
               />
 
@@ -2060,7 +2075,7 @@ export default function Absences() {
                   <p style={{ color: 'var(--abs-orange)', fontSize: 14, fontWeight: 600, margin: 0 }}>
                     {stats.conflitsPending} conflit{stats.conflitsPending > 1 ? 's' : ''} absence/pointage nécessite{stats.conflitsPending > 1 ? 'nt' : ''} votre attention.
                   </p>
-                  <button onClick={() => setFilterConflict('with_conflict')} className="abs-btn">
+                  <button onClick={showPendingConflicts} className="abs-btn">
                     Voir les conflits
                   </button>
                 </div>
@@ -2107,6 +2122,17 @@ export default function Absences() {
                       étaient branchés deux fois, ils ne le sont plus qu'une. */}
                 </div>
               </div>
+
+              {viewMode === 'list' && filterConflict === 'with_conflict' && (
+                <div className="abs-couture-alerte" role="status" aria-live="polite" data-testid="abs-conflits-resultats">
+                  <AlertTriangle size={20} color="var(--abs-orange)" aria-hidden="true" />
+                  <p style={{ color: 'var(--abs-orange)', fontSize: 14, fontWeight: 600, margin: 0 }}>
+                    {filteredAbsences.length > 0
+                      ? `Conflits en attente : ${stats.conflitsPending} · Absences concernées : ${filteredAbsences.length}. Ouvrez l'action d'arbitrage sur une carte.`
+                      : 'Aucun conflit en attente associé aux absences chargées.'}
+                  </p>
+                </div>
+              )}
 
               {showFilters && (
                 <div className="filters-panel" style={S.filtersPanel}>
@@ -2215,7 +2241,11 @@ export default function Absences() {
                       <div style={S.empty}>
                         <CalendarOff size={48} color="var(--abs-text-soft)" style={{ marginBottom: 16 }} />
                         <p style={S.emptyTitle}>Aucune absence trouvée</p>
-                        <p style={S.emptySubtitle}>{searchQuery || filterMotif !== 'all' ? 'Modifiez vos filtres' : 'Aucune absence enregistrée'}</p>
+                        <p style={S.emptySubtitle}>
+                          {filterConflict === 'with_conflict'
+                            ? 'Aucun conflit en attente à afficher.'
+                            : searchQuery || filterMotif !== 'all' ? 'Modifiez vos filtres' : 'Aucune absence enregistrée'}
+                        </p>
                       </div>
                     ) : paginatedAbsences.map((abs, i) => (
                       <AbsenceCard
