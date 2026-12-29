@@ -605,11 +605,11 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(ids.length).toBe(new Set(ids).size)
   })
 
-  it('l’aperçu est calculé, pas écrit : changer un seuil change la démonstration', () => {
-    //  Trois cas, trois verdicts. Un aperçu figé mentirait dès la 1re saisie.
-    expect(PANNEAU).toContain('function apercuSeuils(')
-    expect(PANNEAU).toContain('apercuSeuils(saisieSeuils)')
-    expect(PANNEAU).not.toMatch(/Normale · dépassement 8/)
+  it('la fenêtre reste sobre, comme la maquette : pas d’aperçu ni de bornes de charge', () => {
+    //  Demande du 30/12 : trop de texte. Deux cartes, une ligne d’information.
+    expect(PANNEAU).not.toContain('apercuSeuils')
+    expect(PANNEAU).not.toContain('encheck_seuil_charge_ecrire')
+    expect(PANNEAU).toContain('Sans planning, seule la durée maximale s’applique.')
   })
 })
 
