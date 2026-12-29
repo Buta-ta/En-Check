@@ -2324,7 +2324,37 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             {presenterEtat(etatDirect).libelle}
           </div>
 
-          {/* ═══ NAVIGATION, LIVE PULSE ET FILTRES — ordre du nouveau concept ═══ */}
+          {/* ═══ 4 KPI OPÉRATIONNELS ET FILTRABLES ═══ */}
+          <PointagesExecutiveKpis
+            stats={stats}
+            pointages={state.pointages}
+            selectedDateIsToday={selectedDateIsToday}
+            filterStatus={filterStatus}
+            moduleVisibility={modulesAnalysePointages}
+            onUpdateFilter={updateFilter}
+          />
+
+          {/* ═══ 2 VRAIS GRAPHIQUES D'ANALYSE (FLUX HORAIRE & MÉTHODES) ═══ */}
+          <PointagesAnalyticsCharts
+            pointages={state.pointages}
+          />
+
+          <PointagesLivePulseRibbon
+            pointages={filteredAndSortedPointages}
+            selectedDate={selectedDate}
+            selectedEmployeeId={selectedHeroEmployeeId}
+            onSelectPointage={handleSelectPointage}
+          />
+
+          {/* ═══ PANNEAU ALERTES ═══ */}
+          {state.showAlertsPanel && anomalies.length > 0 && (
+            <AlertsPanel
+              anomalies={anomalies}
+              onClose={() => dispatch({ type: 'TOGGLE_ALERTS_PANEL' })}
+            />
+          )}
+
+          {/* ═══ FILTRES ═══ */}
           <FiltersSection
             selectedDate={selectedDate}
             searchQuery={searchQuery}
@@ -2349,35 +2379,7 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
                 return next
               }, { replace: true })
             }}
-          >
-            <PointagesLivePulseRibbon
-              pointages={filteredAndSortedPointages}
-              selectedDate={selectedDate}
-              selectedEmployeeId={selectedHeroEmployeeId}
-              onSelectPointage={handleSelectPointage}
-            />
-          </FiltersSection>
-
-          {/* ═══ PANNEAU ALERTES ═══ */}
-          {state.showAlertsPanel && anomalies.length > 0 && (
-            <AlertsPanel
-              anomalies={anomalies}
-              onClose={() => dispatch({ type: 'TOGGLE_ALERTS_PANEL' })}
-            />
-          )}
-
-          {/* ═══ 4 KPI OPÉRATIONNELS ET FILTRABLES ═══ */}
-          <PointagesExecutiveKpis
-            stats={stats}
-            pointages={state.pointages}
-            selectedDateIsToday={selectedDateIsToday}
-            filterStatus={filterStatus}
-            moduleVisibility={modulesAnalysePointages}
-            onUpdateFilter={updateFilter}
           />
-
-          {/* ═══ 2 VRAIS GRAPHIQUES D'ANALYSE (FLUX HORAIRE & MÉTHODES) ═══ */}
-          <PointagesAnalyticsCharts pointages={state.pointages} />
 
           {/* ═══ LISTE HEADER (SÉLECTEUR DE VUE SANS DOUBLON) ═══ */}
           <div style={styles.listHeader} data-pointages-liste>
@@ -2762,12 +2764,12 @@ function FiltersSection({
   filterStatus, filterMethode, filterPhotos, filterGPS,
   sortBy, hasOvertimeFeature,
   activeFiltersCount, loading,
-  onChangeDate, onUpdateFilter, onExportCSV, onImport, onRefresh, onResetFilters, children
+  onChangeDate, onUpdateFilter, onExportCSV, onImport, onRefresh, onResetFilters
 }) {
   return (
-    <div className="pointages-toolbar" style={styles.filtersContainer}>
+    <div style={styles.filtersContainer}>
       {/* Navigation date */}
-      <div className="pointages-date-toolbar" style={styles.dateNavRow}>
+      <div style={styles.dateNavRow}>
         <button
           className="afro-nav-btn"
           onClick={() => onChangeDate(-1)}
@@ -2805,17 +2807,10 @@ function FiltersSection({
         >
           Auj.
         </button>
-        <div className="pointages-date-actions">
-          <button className="afro-export-btn" onClick={onExportCSV} aria-label="Exporter CSV"><Download size={16} /><span>CSV</span></button>
-          <button className="afro-import-btn" onClick={onImport} aria-label="Importer des pointages depuis une pointeuse" title="Importer un fichier de pointeuse (clé USB)"><Upload size={16} /><span>Importer</span></button>
-          <button className="afro-nav-btn" onClick={onRefresh} aria-label="Rafraîchir" disabled={loading}><RefreshCw size={16} className={loading ? 'spin-icon' : ''} /></button>
-        </div>
       </div>
 
-      {children}
-
       {/* Barre de recherche */}
-      <div className="pointages-search-row" style={styles.searchRow}>
+      <div style={styles.searchRow}>
         <div style={styles.searchInputWrap}>
           <Search size={16} color="#888" />
           <input
@@ -2846,7 +2841,7 @@ function FiltersSection({
       </div>
 
       {/* Filtres de portée locale : l'entreprise active se choisit dans le rail. */}
-      <div className="pointages-filter-row" style={styles.filterRow}>
+      <div style={styles.filterRow}>
         <div style={styles.filterGroup}>
           <Filter size={14} color="#10B981" />
           <select
@@ -2931,6 +2926,36 @@ function FiltersSection({
           </select>
         </div>
 
+        <button
+          className="afro-export-btn"
+          onClick={onExportCSV}
+          style={styles.exportBtn}
+          aria-label="Exporter CSV"
+        >
+          <Download size={16} />
+          <span className="desktop-only">CSV</span>
+        </button>
+
+        <button
+          className="afro-import-btn"
+          onClick={onImport}
+          style={styles.importBtn}
+          aria-label="Importer des pointages depuis une pointeuse"
+          title="Importer un fichier de pointeuse (clé USB)"
+        >
+          <Upload size={16} />
+          <span className="desktop-only">Importer</span>
+        </button>
+
+        <button
+          className="afro-nav-btn"
+          onClick={onRefresh}
+          style={{ ...styles.dateNavBtn, padding: '10px' }}
+          aria-label="Rafraîchir"
+          disabled={loading}
+        >
+          <RefreshCw size={16} className={loading ? 'spin-icon' : ''} />
+        </button>
       </div>
     </div>
   )
