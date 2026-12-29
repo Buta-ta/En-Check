@@ -2317,6 +2317,49 @@
   .cp-bornes-tableau td { padding: 8px 9px; }
 }
 
+/* ═══ Produits : deux cartes, fenêtre de la borne — maquette
+   mockups/configuration-pointeuse-produits.png et fenetre-borne-pointage.png ═══ */
+.cp-produits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+  margin-top: 8px;
+}
+.cp-produit {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 2.5px solid var(--charte-encre);
+  border-radius: 18px;
+  background: var(--cp-carte);
+  color: var(--charte-encre);
+  box-shadow: 6px 6px 0 0 var(--charte-encre);
+}
+.cp-produit-image {
+  width: 100%;
+  height: 170px;
+  object-fit: contain;
+  border: 2px solid var(--charte-encre);
+  border-radius: 14px;
+  background: var(--cp-coton-doux);
+}
+.cp-produit-titre { margin: 0; font-size: 20px; font-weight: 900; }
+.cp-produit-texte { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+.cp-produit-chiffre { margin: 8px 0 0; font-size: 13px; font-weight: 700; }
+.cp-produit .cp-bouton,
+.cp-produit .cp-bouton-creux { align-self: flex-start; margin-top: auto; }
+.cp-fenetre-image {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  margin-bottom: 14px;
+  border: 2px solid var(--charte-encre);
+  border-radius: 14px;
+  background: var(--cp-coton-doux);
+}
+
 /* ═══════════════════════════════════════════════════════════
    LES BORNES AUTORISÉES — la gestion du parc, en peau brut adouci
    ───────────────────────────────────────────────────────────
