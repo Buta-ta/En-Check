@@ -275,11 +275,9 @@ export function PointagesCulturalHero({ voyant, formattedDate, companyName, disp
             </button>
           )}
           <span className="pointages-binder-mark"><EnCheckSearchTrigger size={34} /></span>
-          <div className="pointages-page-heading">
-            <h1 className="pointages-page-title">
-              <span className="pointages-page-brand" aria-label="Encheck"><span>En</span><span>check</span></span>
-              <span className="pointages-page-title-label">Pointages</span>
-            </h1>
+          <div>
+            <span className="pointages-binder-eyebrow">EN-CHECK{companyName ? ` · ${companyName}` : ''}</span>
+            <h1>Pointages</h1>
             <p>Registre des présences</p>
           </div>
         </div>
