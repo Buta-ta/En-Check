@@ -2,9 +2,9 @@
 
 ## Validation et périmètre
 
-La [maquette du dossier conventionnel Bénin](maquettes/maquette-conventions-benin.png) a été validée par l'utilisateur comme base visuelle. Cette validation ne couvre pas les autres parcours ni ne donne une validation juridique. Les écrans complémentaires seront présentés avant codage frontend. Ne pas modifier la page Paie ni l'onglet Préparation.
+La [maquette du dossier conventionnel Bénin](maquettes/maquette-conventions-benin.png) a été validée par l'utilisateur comme base visuelle. La maquette de vérification a également été validée. Cela ne valide pas les autres parcours ni ne donne une validation juridique. Les écrans complémentaires seront présentés avant codage frontend. Ne pas modifier la page Paie ni l'onglet Préparation.
 
-Ce lot livre `src/lib/conventionsSimulation.js` et ses tests : fonctions pures, sans base de données, réseau, interface, lecture ou écriture des bulletins, ni calcul de montant. Il n'est pas branché à l'application. C'est un socle de contrôles documentaires, pas encore une fonctionnalité utilisateur. La [maquette du détail d'une source](maquettes/maquette-conventions-detail-source.png) est une proposition sélectionnée, à confirmer avant son développement ; l'ajout de document n'est pas encore fonctionnel.
+Le premier lot livre `src/lib/conventionsSimulation.js` et ses tests : fonctions pures, sans base de données, réseau, interface, lecture ou écriture des bulletins, ni calcul de montant. Il n'est pas branché à l'application. La [maquette du détail d'une source](maquettes/maquette-conventions-detail-source.png) a été validée. Un aperçu fictif séparé des deux écrans validés est décrit dans [stockage et aperçu](stockage-acces-et-apercu.md) ; l'ajout de document n'est pas fonctionnel.
 
 ## État du socle et contrat d'intégration proposé
 

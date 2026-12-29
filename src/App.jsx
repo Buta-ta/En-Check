@@ -62,6 +62,7 @@ import ConfigurationPointeuse from './pages/ConfigurationPointeuse'
 import MonEntreprise from './pages/MonEntreprise'
 import ExportSauvegarde from './pages/ExportSauvegarde'
 import SocleJuridique from './pages/SocleJuridique'
+import ConventionsApercu from './pages/ConventionsApercu'
 import Contrats from './pages/Contrats'
 import Remunerations from './pages/Remunerations'
 import FichesPaie from './pages/FichesPaie'
@@ -358,6 +359,8 @@ function App() {
               RPC refusent tout autre rôle (`encheck_est_super_admin`). Une page
               qui ne serait plus gardée ici resterait inutilisable là-bas.
               Round 189 : R1 (le socle) + R2 (cet éditeur). */}
+          {/* Aperçu fictif isolé : réservé au super-admin pendant la construction. */}
+          <Route path="/conventions-apercu" element={<AdminRoute requireSuperAdmin><ConventionsApercu /></AdminRoute>} />
           <Route path="/socle-juridique" element={
             <AdminRoute requireSuperAdmin>
               <SocleJuridique />
