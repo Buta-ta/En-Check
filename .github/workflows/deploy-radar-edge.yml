@@ -37,9 +37,9 @@ jobs:
       - name: Deploy radar-daily-rest
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy radar-daily-rest --project-ref cxggndvhwdolbtyezjde
+        run: supabase functions deploy radar-daily-rest --project-ref cxggndvhwdolbtyezjde --yes
 
       - name: Deploy radar-notifications
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy radar-notifications --project-ref cxggndvhwdolbtyezjde
+        run: supabase functions deploy radar-notifications --project-ref cxggndvhwdolbtyezjde --yes
