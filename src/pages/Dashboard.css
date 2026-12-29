@@ -2064,30 +2064,33 @@
 /* ═══ Carte Notifications — version « résumé » (maquette carte-notifications-resume-v2) ═══
    Carte lisible dans sa colonne : en-tête sur une ligne, filtres sur une ligne qui défilent
    à l'horizontale, liste qui défile à l'intérieur de la carte, lignes compactes. */
-.dm-notifs { gap: 12px; padding: 18px 16px 16px; }
-.dm-notifs-entete { flex-wrap: wrap; gap: 8px; }
-.dm-notifs-titre { font-size: 22px; white-space: nowrap; }
-.dm-notifs-compteur { min-width: 28px; height: 28px; font-size: 13px; }
-.dm-notifs-tout-lu { padding: 5px 10px; font-size: 12.5px; white-space: nowrap; max-width: 100%; }
+.dm-notifs { gap: 10px; padding: 14px 14px 12px; }
+.dm-notifs-entete { flex-wrap: nowrap; gap: 8px; }
+.dm-notifs-titre { font-size: 18px; font-weight: 800; white-space: nowrap; }
+.dm-notifs-compteur { min-width: 24px; height: 24px; padding: 0 6px; border-width: 2px; font-size: 12px; }
+.dm-notifs-tout-lu { padding: 3px 9px; font-size: 12px; white-space: nowrap; max-width: 100%; }
 
-.dm-notifs .cloche-onglets { gap: 6px; margin: 0; }
-.dm-notifs .cloche-onglet { padding: 5px 11px; font-size: 12.5px; }
+.dm-notifs .cloche-onglets { gap: 5px; margin: 0; padding-bottom: 8px; }
+.dm-notifs .cloche-onglet { padding: 3px 10px; font-size: 12px; }
+.dm-notifs .cloche-onglet-nombre { min-width: 18px; height: 18px; font-size: 11px; }
 
-.dm-notifs .cloche-liste { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 2px 6px 6px 0; gap: 10px; }
+/* Lignes compactes : plus d'annonces visibles sans défiler (maquette carte-notifications-entete-compacte) */
+.dm-notifs .cloche-liste { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 2px 6px 6px 0; gap: 0; }
 .dm-notifs .cloche-item {
-  grid-template-columns: 40px minmax(0, 1fr) 12px; gap: 10px;
-  padding: 10px 10px 10px 10px; border-radius: 16px; margin-bottom: 0;
+  grid-template-columns: 34px minmax(0, 1fr) 10px; gap: 8px;
+  padding: 7px 8px; border: 0; border-bottom: 1.5px solid var(--charte-encre); border-radius: 0; margin-bottom: 0;
 }
-.dm-notifs .cloche-item-medaillon { width: 40px; height: 40px; border-radius: 12px; }
+.dm-notifs .cloche-item.est-non-lue, .dm-notifs .cloche-item:last-child { border-bottom-width: 1.5px; }
+.dm-notifs .cloche-item-medaillon { width: 34px; height: 34px; border-radius: 50%; }
 .dm-notifs .cloche-item-titre {
-  font-size: 14.5px; font-weight: 800; line-height: 1.3;
+  font-size: 13px; font-weight: 800; line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.dm-notifs .cloche-item-texte { font-size: 13px; line-height: 1.35; -webkit-line-clamp: 2; }
-.dm-notifs .cloche-item-pied { margin-top: 4px; }
-.dm-notifs .cloche-page { padding: 3px 9px; font-size: 11.5px; }
-.dm-notifs .cloche-item-temps { font-size: 11.5px; }
-.dm-notifs .cloche-item-chevron { width: 12px; height: 12px; }
+.dm-notifs .cloche-item-texte { font-size: 12px; line-height: 1.3; -webkit-line-clamp: 1; }
+.dm-notifs .cloche-item-pied { margin-top: 2px; }
+.dm-notifs .cloche-page { padding: 2px 8px; font-size: 11px; }
+.dm-notifs .cloche-item-temps { font-size: 11px; }
+.dm-notifs .cloche-item-chevron { width: 11px; height: 11px; }
 
 /* Pas de pied de page dans la carte : le compte est déjà dans l'en-tête et les filtres */
 .dm-notifs .cloche-pied { display: none; }

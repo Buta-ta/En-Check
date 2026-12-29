@@ -12,7 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
-import { explicationNotification } from '../lib/explicationNotification'
+import { explicationNotification, initialesEmploye } from '../lib/explicationNotification'
 import {
   AlertTriangle, Bell, Building2, CalendarDays, CalendarOff, Check,
   CheckCheck, ChevronRight, Clock, Coffee, FileText, MapPin, Megaphone,
@@ -265,10 +265,19 @@ export function ListeNotifications({
                       {explication.listeDisponible ? (
                         <ul className="cloche-explication-liste">
                           {explication.elements.map((element, index) => (
-                            <li key={index}>
-                              <strong>{element.employe || 'Employé'}</strong>
-                              {element.detail && <span>{element.detail}</span>}
-                              {element.quand && <span className="cloche-explication-quand">{element.quand}</span>}
+                            <li key={index} className="cloche-explication-ligne">
+                              {element.photoUrl ? (
+                                <img className="cloche-explication-photo" src={element.photoUrl} alt={`Photo de ${element.employe || 'l’employé'}`} />
+                              ) : (
+                                <span className="cloche-explication-photo cloche-explication-initiales" aria-hidden="true">
+                                  {initialesEmploye(element.employe)}
+                                </span>
+                              )}
+                              <span className="cloche-explication-texte">
+                                <strong>{element.employe || 'Employé'}</strong>
+                                {element.detail && <span>{element.detail}</span>}
+                                {element.quand && <span className="cloche-explication-quand">{element.quand}</span>}
+                              </span>
                             </li>
                           ))}
                         </ul>
