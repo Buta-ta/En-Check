@@ -361,7 +361,7 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
         try {
           let query = supabase
             .from('attendance_conflicts')
-            .select('id, created_at, employees(first_name, last_name), absences(reason)')
+            .select('id, created_at, employees(id, first_name, last_name, photo_url), absences(reason)')
             .eq('status', 'pending')
             .order('created_at', { ascending: false })
             .limit(20)
@@ -396,6 +396,8 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
                 employe: `${c.employees?.first_name || ''} ${c.employees?.last_name || ''}`.trim() || 'Employé',
                 detail: c.absences?.reason ? `Absence déclarée : ${c.absences.reason}` : 'Absence déclarée',
                 quand: c.created_at,
+                // Photo du salarié concerné (repli : initiales dans la fenêtre).
+                photoUrl: c.employees?.photo_url || '',
               })),
               icon: 'shield',
               color: '#F97316',
