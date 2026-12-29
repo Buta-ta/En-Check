@@ -96,6 +96,15 @@ describe('3. La preuve est rendue, et sa limite aussi', () => {
     expect(p.limite).toBe('Deux badges rapprochés ne prouvent pas une fraude.')
   })
 
+  it('un rappel de contrat restitue la date RH et dit que ce n’est pas un verdict juridique', () => {
+    const preuve = preuveLisible({ data: {
+      contract_end_date: '2027-01-14', days_remaining: 16,
+      interpretation: 'Rappel de vérification du dossier, pas une conclusion juridique.',
+    } })
+    expect(preuve.lignes.join(' ')).toContain('Fin de contrat déclarée : 2027-01-14 (dans 16 jour(s))')
+    expect(preuve.lignes.join(' ')).toContain('pas une conclusion juridique')
+  })
+
   it('un signal sans preuve ne fabrique pas de lignes', () => {
     expect(preuveLisible({ data: {} }).lignes).toEqual([])
   })

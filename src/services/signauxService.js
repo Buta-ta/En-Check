@@ -79,7 +79,31 @@ export async function lireSignaux({
     }
   }
 
-  return { ok: true, signaux: Array.isArray(data) ? data : [], motif: null, partiel: false }
+  const signaux = Array.isArray(data) ? data : []
+  const employeeIds = [...new Set(signaux
+    .filter((signal) => signal?.target_type === 'employee' && signal?.target_id)
+    .map((signal) => signal.target_id))]
+
+  if (employeeIds.length === 0) return { ok: true, signaux, motif: null, partiel: false }
+
+  const { data: employees, error: employeeError } = await supabase
+    .from('employees')
+    .select('id, first_name, last_name, photo_url')
+    .eq('enterprise_id', entrepriseId)
+    .in('id', employeeIds)
+
+  const byId = new Map((employees || []).map((employee) => [employee.id, employee]))
+  const enriched = signaux.map((signal) => {
+    if (signal?.target_type !== 'employee' || !signal?.target_id) return signal
+    const personne = byId.get(signal.target_id) || null
+    return {
+      ...signal,
+      personne_concernee: personne,
+      personne_status: employeeError ? 'unavailable' : personne ? 'available' : 'not_found',
+    }
+  })
+
+  return { ok: true, signaux: enriched, motif: null, partiel: false }
 }
 
 export async function marquerSignalLu(signalId) {
@@ -137,7 +161,10 @@ export function preuveLisible(signal) {
   if (d.dernier_pointage) lignes.push(`Dernier pointage : ${d.dernier_pointage}`)
   if (d.jours_silence != null) lignes.push(`${d.jours_silence} jours sans badge`)
   if (d.ecart_secondes != null) lignes.push(`${d.ecart_secondes} s entre les deux badges`)
-  if (d.echeance) lignes.push(`Échéance : ${d.echeance} (dans ${d.jours_restants} jour(s))`)
+  const dateContrat = d.contract_end_date || d.echeance
+  const joursContrat = d.days_remaining ?? d.jours_restants
+  if (dateContrat) lignes.push(`Fin de contrat déclarée : ${dateContrat}${joursContrat != null ? ` (dans ${joursContrat} jour(s))` : ''}`)
+  if (d.interpretation) lignes.push(`Contexte : ${d.interpretation}`)
   if (d.salaries_sans_bulletin != null) {
     lignes.push(`${d.salaries_sans_bulletin} salarié(s) sans bulletin sur ${d.salaries_actifs}`)
   }

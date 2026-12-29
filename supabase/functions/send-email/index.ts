@@ -273,6 +273,12 @@ function introduction(lignes: Ligne[], entreprise: string): string {
     ? "attention"
     : "info";
 
+  if (n > 0 && lignes.every((l) => l.type === "radar")) {
+    return n > 1
+      ? `${n} signaux Radar sont ouverts pour l'entreprise ${entreprise}. Consultez leur preuve et la référence de droit lorsqu'elle est établie.`
+      : `Un signal Radar est ouvert pour l'entreprise ${entreprise}. Consultez les faits et la référence de droit lorsqu'elle est établie.`;
+  }
+
   if (n > 1) {
     return gravite === "critique"
       ? `${n} situations viennent d'être détectées sur les pointages de l'entreprise ${entreprise}. Certaines demandent une action de votre part aujourd'hui.`
