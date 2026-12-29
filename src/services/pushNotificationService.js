@@ -51,6 +51,16 @@ class PushNotificationService {
       throw new Error('VITE_VAPID_PUBLIC_KEY manquante')
     }
 
+    // Les abonnements admin sont ciblés par send-push avec admins.user_id
+    // (auth.users.id), pas admins.id. Résoudre la session ici pour éviter toute
+    // divergence entre l'écran d'appel et le destinataire côté serveur.
+    let resolvedUserId = userId
+    if (userType === 'admin') {
+      const { data, error } = await supabase.auth.getUser()
+      if (error || !data?.user?.id) throw new Error('Compte admin authentifié introuvable')
+      resolvedUserId = data.user.id
+    }
+
     // Vérifier les permissions AVANT d'enregistrer le SW
     if (Notification.permission !== 'granted') {
       const permission = await this.requestPermission()
@@ -82,7 +92,7 @@ class PushNotificationService {
         .upsert(
           {
             user_type: userType,                 // 'admin' | 'employee'
-            user_id: userId,                     // admin => auth.users.id ; employee => employees.id
+            user_id: resolvedUserId,             // admin => auth.users.id ; employee => employees.id
             enterprise_id: enterpriseId || null,
             endpoint: sub.endpoint,
             keys_p256dh: sub.keys.p256dh,
