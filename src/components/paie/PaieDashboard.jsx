@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { Balance } from '../MarqueurDroit'
 import { Horloge } from '../MarqueurCalcul'
 import FicheEmployeModal from '../FicheEmployeModal'
+import ModaleVariablesPaie from './ModaleVariablesPaie'
 import ModaleDureePeriode from '../ModaleDureePeriode'
 import ControleReposHebdomadaire from '../ControleReposHebdomadaire'
 import RetirementAlertBadge from '../RetirementAlertBadge'
@@ -34,13 +35,14 @@ const reglesBenin = [
   ['ORTB', 'Redevance audiovisuelle : son application dépend notamment du mois de paie.'],
 ]
 
-export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, onFiscalNavigate }) {
+export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, onFiscalNavigate, ouvrirVariablesInitialement = false, onFermerLienVariables }) {
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [indisponibles, setIndisponibles] = useState([])
   const [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState(null)
+  const [variablesOuvertes, setVariablesOuvertes] = useState(ouvrirVariablesInitialement)
   const [selectedAmo, setSelectedAmo] = useState(false)
   const [amoVisible, setAmoVisible] = useState(null)
   const [amoErreur, setAmoErreur] = useState(false)
@@ -53,13 +55,11 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
   useEffect(() => {
     let actif = true
     // Le chargement reflète une requête réseau et est réinitialisé lors d’un changement d’entreprise.
-    /* eslint-disable react-hooks/set-state-in-effect */
     if (!enterpriseId) { setEmployees([]); setLoading(false); return () => { actif = false } }
     setLoading(true)
     setError('')
     setDureesPeriodes(null)
     setErreurDurees(false)
-    /* eslint-enable react-hooks/set-state-in-effect */
     // Les montants viennent de la fiche ; le paiement du profil de paie.
     const lire = selection => supabase.from('employees').select(selection)
       .eq('enterprise_id', enterpriseId).eq('is_active', true).order('last_name')
@@ -159,7 +159,7 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
   return (
     <div className="paie-dashboard">
       <header className="pd-intro">
-        <h1>Préparation de la paie</h1>
+        <div className="pd-intro-ligne"><h1>Préparation de la paie</h1><button type="button" className="pd-variables-bouton" onClick={() => setVariablesOuvertes(true)}>Variables de la période</button></div>
         <p>Rassurez-vous, toutes les informations sont centralisées ici pour préparer la paie.</p>
       </header>
       {amoErreur && <div className="pd-information" role="status"><span>La couverture AMO n’a pas pu être lue : vérifiez vos accès et réessayez avant le calcul.</span></div>}
@@ -231,6 +231,7 @@ export default function PaieDashboard({ enterpriseId, enterprise, onNavigate, on
         <div className="pd-action-bouton"><button type="button" disabled={!tousComplets || !onNavigate} onClick={() => onNavigate?.('preview')}>Accéder au calcul des bulletins</button>{!tousComplets && <span>Profils incomplets — accès au calcul bloqué ici</span>}</div>
       </section>
       {dureeOuverte && <ModaleDureePeriode pointage={{ employee: dureeOuverte.employee, dureePeriode: dureeOuverte.dureePeriode }} periode={dureeOuverte.periode} vue={dureeOuverte.vue} surFermer={() => setDureeOuverte(null)} />}
+      {variablesOuvertes && <ModaleVariablesPaie enterpriseId={enterpriseId} employees={employees} devise={enterprise?.currency} onOuvrirFiche={id => { const emp = employees.find(e => e.id === id); if (emp) { setVariablesOuvertes(false); onFermerLienVariables?.(); setSelectedAmo(false); setSelected({ ...emp, enterprise_id: enterpriseId }) } }} onClose={() => { setVariablesOuvertes(false); onFermerLienVariables?.() }} />}
       {selected && <FicheEmployeModal employee={selected} champInitial={selectedAmo ? 'amo' : null} mode="edit" entreprises={enterprise ? [enterprise] : []} defaultEnterpriseId={enterpriseId} onClose={() => { setSelected(null); setRevision(n => n + 1) }} onSaved={() => setRevision(n => n + 1)} />}
     </div>
   )

@@ -14,6 +14,8 @@ vi.mock('../../../lib/supabase', () => ({ supabase: { from: table => ({ select: 
   const q = { eq: () => q, order: () => Promise.resolve(resultat()), then: (resolve, reject) => Promise.resolve(resultat()).then(resolve, reject) }
   return q
 } }) } }))
+vi.mock('../../../services/variablesPaieEcriture', () => ({ enregistrerVariablesPaie: vi.fn() }))
+vi.mock('../../../services/variablesPaieLecture', () => ({ lireVariablesPeriode: vi.fn(async () => ({ ponctuels: [], imports: [] })) }))
 vi.mock('../../FicheEmployeModal', () => ({ default: ({ employee, onClose }) => <div>Fiche de {employee.first_name}<button onClick={onClose}>Fermer</button></div> }))
 vi.mock('../../../services/chargerDureeTravailPeriode', () => ({ chargerDureeTravailPeriode: vi.fn(async () => mocks.durees) }))
 import PaieDashboard from '../PaieDashboard'
@@ -83,4 +85,18 @@ describe('Préparation de la paie', () => {
     expect(el.textContent).not.toContain('column employees')
     expect(button('Réessayer')).toBeDefined()
   })
+})
+it('ouvre les variables dans une modale depuis le titre sans changer de page', async () => {
+  mocks.data = [full]
+  const navigate = vi.fn()
+  await render({ onNavigate: navigate })
+  const header = el.querySelector('.pd-intro-ligne')
+  expect(header.textContent).toContain('Préparation de la paie')
+  const access = button('Variables de la période')
+  expect(header.contains(access)).toBe(true)
+  await act(async () => access.click())
+  expect(el.querySelector('[role="dialog"]').textContent).toContain('Variables de la période')
+  expect(navigate).not.toHaveBeenCalled()
+  await act(async () => el.querySelector('[aria-label="Fermer"]').click())
+  expect(el.querySelector('[role="dialog"]')).toBeNull()
 })

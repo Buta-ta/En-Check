@@ -134,6 +134,7 @@ async function hasherPinEmploye(pin) {
 export default function FicheEmployeModal({
   employee = null,
   champInitial = null,
+  periodePaieInitiale = null,
   libelleAnnulation = null,
   mode,
   scheduleInfo = null,
@@ -190,7 +191,7 @@ export default function FicheEmployeModal({
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [gestionPrimesOuverte, setGestionPrimesOuverte] = useState(false)
   const [revisionPrimes, setRevisionPrimes] = useState(0)
-  const [moisPrimeEnregistree, setMoisPrimeEnregistree] = useState('')
+  const [moisPrimeEnregistree, setMoisPrimeEnregistree] = useState(() => periodePaieInitiale?.debut?.slice(0, 7) || '')
   const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
   const [showDocumentsModal, setShowDocumentsModal] = useState(false)
   const [vaultAdminId, setVaultAdminId] = useState(null)
@@ -2855,8 +2856,8 @@ export default function FicheEmployeModal({
                       </div>
                     </div>
                     {!isCreate && effectiveCanEdit && <div className="fiche-v2-field is-full"><button type="button" className="ch-btn-contour" disabled={loadingFullEmployee || employeeReadError || !paysEntrepriseVerifie || formData.enterprise_id !== employee?.enterprise_id} onClick={() => setGestionPrimesOuverte(true)}><Award size={16} /> Gérer les primes et retenues</button></div>}
-                    {!isCreate && effectiveCanEdit && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ResumePrimesRetenues key={moisPrimeEnregistree} moisInitial={moisPrimeEnregistree} enterpriseId={employee.enterprise_id} employeeId={employee.id} revision={revisionPrimes} modifiable={effectiveCanEdit} onChanged={async () => { setRevisionPrimes(n => n + 1); await onSaved?.() }} /></div>}
-                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ReglagesPaieFiche enterpriseId={employee.enterprise_id} employeeId={employee.id} modeHistorique={formData.mode_paiement} dateHistorique={formData.date_paiement} frequenceHistorique={formData.payment_frequency} jourHistorique={formData.preferred_payment_day} modeSalaire={formData.salary_type} modifiable={effectiveCanEdit} onSaved={async () => { setRevisionProfilPaie(n => n + 1); await onSaved?.() }} /></div>}
+                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ResumePrimesRetenues key={moisPrimeEnregistree} moisInitial={moisPrimeEnregistree} enterpriseId={employee.enterprise_id} employeeId={employee.id} revision={revisionPrimes} modifiable={effectiveCanEdit} onChanged={async () => { setRevisionPrimes(n => n + 1); await onSaved?.() }} /></div>}
+                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ReglagesPaieFiche enterpriseId={employee.enterprise_id} employeeId={employee.id} frequenceHistorique={formData.payment_frequency} jourHistorique={formData.preferred_payment_day} modeSalaire={formData.salary_type} modifiable={effectiveCanEdit} onSaved={async () => { setRevisionProfilPaie(n => n + 1); await onSaved?.() }} /></div>}
                     {isCreate && <p className="fiche-v2-field is-full">Enregistrez d’abord la fiche pour consulter les réglages de paie.</p>}
                   </div>
                 )}
@@ -2927,7 +2928,7 @@ export default function FicheEmployeModal({
         </section>
       </div>
 
-      {gestionPrimesOuverte && <ModalePrimesRetenues enterpriseId={employee.enterprise_id} employees={[{ id: employee.id, first_name: formData.first_name, last_name: formData.last_name, matricule: formData.matricule }]} initialEmployeeId={employee.id} onSaved={async ({ vue, periodStart }) => { if (['ponctuelle', 'retenuePonctuelle'].includes(vue) && periodStart) setMoisPrimeEnregistree(periodStart.slice(0, 7)); setRevisionPrimes(n => n + 1); await onSaved?.() }} onClose={() => setGestionPrimesOuverte(false)} />}
+      {gestionPrimesOuverte && <ModalePrimesRetenues enterpriseId={employee.enterprise_id} employees={[{ id: employee.id, first_name: formData.first_name, last_name: formData.last_name, matricule: formData.matricule }]} initialEmployeeId={employee.id} initialPeriodStart={periodePaieInitiale?.debut || ''} initialPeriodEnd={periodePaieInitiale?.fin || ''} onSaved={async ({ vue, periodStart }) => { if (['ponctuelle', 'retenuePonctuelle'].includes(vue) && periodStart) setMoisPrimeEnregistree(periodStart.slice(0, 7)); setRevisionPrimes(n => n + 1); await onSaved?.() }} onClose={() => setGestionPrimesOuverte(false)} />}
 
       {sousModale && formData.enterprise_id && (
         <FicheSousModale type={sousModale} enterpriseId={formData.enterprise_id} employeeId={employee?.id || null} employeeName={`${formData.first_name} ${formData.last_name}`.trim()} darkMode={darkMode} canEdit={effectiveCanEdit} semaineVersionneeInterne={semaineVersionneeInterne}

@@ -48,7 +48,7 @@ it('trois sections et bandeaux validés, éditeur conservé en fiscalité puis r
   expect(host.querySelector('.pw-bogolan-top')).toBeNull()
   // Préparation affiche désormais PaieDashboard ; le brouillon est dans l’éditeur.
   await act(async () => host.querySelector('button[aria-label^="Rubrique"]').click())
-  await act(async () => [...host.querySelectorAll('.pw-rubrique-menu-item')].find(b => b.textContent.includes('Profils salariés')).click())
+  await act(async () => [...host.querySelectorAll('.pw-rubrique-menu-item')].find(b => b.textContent.includes('Fiches calculées')).click())
   const draft = host.querySelector('[aria-label="Brouillon A"]')
   await input(draft, 'En cours')
   await click('Fiscalité')
@@ -65,7 +65,7 @@ it('changement entreprise confirmé : le volet précédent est démonté et les 
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   await render(<MemoryRouter><PaieFiscalite/></MemoryRouter>)
   await act(async () => host.querySelector('button[aria-label^="Rubrique"]').click())
-  await act(async () => [...host.querySelectorAll('.pw-rubrique-menu-item')].find(b => b.textContent.includes('Profils salariés')).click())
+  await act(async () => [...host.querySelectorAll('.pw-rubrique-menu-item')].find(b => b.textContent.includes('Fiches calculées')).click())
   const previous = host.querySelector('[aria-label="Brouillon A"]')
   expect(previous).toBeTruthy()
   // Le bandeau ne contient plus le sélecteur d'entreprise (déjà dans la sidebar,
@@ -166,10 +166,10 @@ it('le bloc de tête est celui des Retards : cadre bogolan, ni raccourcis ni bou
   //  08/12 : « propose des textes utiles et dynamiques ». Le compte a laissé la
   //  place à l'ÉTAPE — où l'on est, ce qui suit, et la jauge de la section.
   const etape = host.querySelector('.pw-rubrique-etape')
-  expect(etape.textContent).toContain('Étape 1 sur 5')
-  expect(etape.textContent).toContain('puis Profils salariés')
+  expect(etape.textContent).toContain('Étape 1 sur 2')
+  expect(etape.textContent).toContain('puis Fiches calculées')
   // Les deux rubriques AMO vivent désormais dans les fiches et la déclaration.
-  expect(etape.querySelector('.pw-rubrique-jauge i').style.width).toBe('20%')
+  expect(etape.querySelector('.pw-rubrique-jauge i').style.width).toBe('50%')
 
   //  Un état ne s'écrit jamais dans la couleur seule (D-009) : le tampon
   //  du pied dit quels MODULES sont ouverts, en toutes lettres — « Le bloc ne
@@ -373,17 +373,17 @@ it('badge Rubrique avec menu déroulant, accessible et contexte entreprise expli
   expect(menu).toBeTruthy()
   const items = menu.querySelectorAll('.pw-rubrique-menu-item')
   // Le registre est désormais dans Employés ; les cinq rubriques de paie restent accessibles.
-  expect(items.length).toBe(5)
+  expect(items.length).toBe(2)
   //  Le 08/12, les sept options existaient déjà et le menu restait invisible :
   //  c'est la feuille qui le rognait. Le test de DOM ne peut pas le voir, mais
   //  il tient celui-ci : le panneau est BIEN un enfant du pied, pas du volet.
   expect(menu.closest('.pw-planche')).toBeTruthy()
   expect(menu.closest('.pw-fixe')).toBeTruthy()
-  expect([...items].map(i => i.textContent.trim())).toEqual(['Préparation', 'Profils salariés', 'Primes & retenues', 'Import variables', 'Fiches calculées'])
+  expect([...items].map(i => i.textContent.trim())).toEqual(['Préparation', 'Fiches calculées'])
   // Sélectionner une autre rubrique
-  const profilesItem = [...items].find(i => i.textContent.includes('Profils salariés'))
+  const profilesItem = [...items].find(i => i.textContent.includes('Fiches calculées'))
   await act(async () => { profilesItem.click() })
-  expect(badge.textContent).toContain('Profils salariés')
+  expect(badge.textContent).toContain('Fiches calculées')
   expect(badge.getAttribute('aria-expanded')).toBe('false')
 })
 
@@ -409,12 +409,11 @@ it('ouvrir une rubrique la SÉLECTIONNE vraiment (le clic qui ne menait nulle pa
   //  Le geste va jusqu'au bout : on choisit « Profils salariés », la rubrique
   //  change, le menu se referme, et l'ÉTAPE suit.
   const item = [...host.querySelectorAll('.pw-rubrique-menu-item')]
-    .find((b) => b.textContent.includes('Profils salariés'))
+    .find((b) => b.textContent.includes('Fiches calculées'))
   await act(async () => { item.click() })
-  expect(host.querySelector('button[aria-label^="Rubrique"]').textContent).toContain('Profils salariés')
+  expect(host.querySelector('button[aria-label^="Rubrique"]').textContent).toContain('Fiches calculées')
   expect(host.querySelector('.pw-rubrique-menu')).toBeNull()
-  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('Étape 2 sur 5')
-  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('puis Primes & retenues')
+  expect(host.querySelector('.pw-rubrique-etape').textContent).toContain('Étape 2 sur 2')
 
   //  Échap referme, et le focus revient au bouton : un menu qui ne s'échappe
   //  pas au clavier est un piège.
@@ -436,4 +435,13 @@ it('place la recherche dans le contenu de page, hors du cadre et de toute la zon
   expect(slot).toBeTruthy()
   expect(slot.closest('.pw-cadre, .pw-planche, header')).toBeNull()
   expect(host.querySelector('.pw-fixe').contains(slot)).toBe(false)
+})
+
+it.each(['profils', 'profiles', 'primes', 'allowances', 'imports'])('redirige l’ancien lien %s vers Préparation', async (ancien) => {
+  await render(<MemoryRouter initialEntries={[`/paie-fiscalite?onglet=${ancien}`]}><PaieFiscalite /></MemoryRouter>)
+  expect(host.querySelector('button[aria-label^="Rubrique"]').textContent).toContain('Préparation')
+  await act(async () => host.querySelector('button[aria-label^="Rubrique"]').click())
+  const labels = [...host.querySelectorAll('.pw-rubrique-menu-item')].map(item => item.textContent.trim())
+  expect(labels).not.toContain('Profils salariés')
+  expect(labels).not.toContain('Primes & retenues')
 })
