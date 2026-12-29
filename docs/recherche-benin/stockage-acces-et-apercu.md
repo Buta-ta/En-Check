@@ -2,9 +2,9 @@
 
 ## État et validation
 
-La maquette du dossier et celle de vérification ont été validées. Le parcours [simulation historique](maquettes/maquette-conventions-simulation.png) est une proposition sélectionnée, pas encore validée. Son texte et ses dates dans l'image sont indicatifs, non une preuve juridique.
+La maquette du dossier et celle de vérification ont été validées. Le parcours [simulation historique](maquettes/maquette-conventions-simulation.png) a également été validé. La [maquette de classification](maquettes/maquette-conventions-classification.png) est sélectionnée mais attend une validation explicite. Son texte et ses dates dans l'image sont indicatifs, non une preuve juridique.
 
-`/conventions-apercu` est un premier aperçu réservé par le routeur au super-administrateur. Il montre exclusivement des données fictives, permet d'ouvrir le détail d'une transcription et de revenir au dossier. Il ne sélectionne ni ne lit une entreprise réelle, ne stocke rien, n'envoie aucun document et ne modifie aucune paie. Le contrôle de dates et la simulation pure précédemment livrés ne sont pas encore connectés à cet aperçu : leur écran attend sa validation. L'accès réel et le rendu en session n'ont pas été vérifiés dans ce lot.
+`/conventions-apercu` est un premier aperçu réservé par le routeur au super-administrateur. Il montre exclusivement des données fictives, permet d'ouvrir le détail d'une transcription et de revenir au dossier. Il ne sélectionne ni ne lit une entreprise réelle, ne stocke rien, n'envoie aucun document et ne modifie aucune paie. La simulation historique ABSU fictive est désormais connectée à cet aperçu : la période saisie est contrôlée localement, sans montant ni attribution à EN NOUS. Le résultat disparaît si les dates changent ou au retour au dossier. Aucune simulation n’est persistée. L'accès réel et le rendu en session n'ont pas été vérifiés dans ce lot.
 
 ## Modèle cible proposé, non implémenté
 
@@ -23,4 +23,4 @@ Tests requis avant migration ou déploiement : accès autorisé et refusé inter
 
 ## Étapes restantes
 
-Faire valider simulation, classification et ajout de document ; préciser conservation, rôles, confidentialité, versionnement et liaison avec le socle ; implémenter puis tester stockage et isolation localement ; brancher progressivement les contrôles informatifs sans effet sur la paie. Aucune activation de calcul sans décision et validation séparées. Poursuivre la recherche des avenants et de la date de publication au JO AMO, qui restent non confirmés.
+Faire valider classification et ajout de document ; préciser conservation, rôles, confidentialité, versionnement et liaison avec le socle ; implémenter puis tester stockage et isolation localement ; brancher progressivement les contrôles informatifs sans effet sur la paie. Aucune activation de calcul sans décision et validation séparées. Poursuivre la recherche des avenants et de la date de publication au JO AMO, qui restent non confirmés.
