@@ -229,3 +229,33 @@ it('enregistre une absence comme correction distincte après aperçu et confirma
   expect(ecrireCorrections.mock.calls[0][0].p_lignes).toEqual([{ employee_id: '1', nature: 'absence', action: 'remplacement', base: 2, quantite: 1, motif: 'Vérifié' }])
   expect(ecriture).not.toHaveBeenCalled()
 })
+
+it('présente les comparaisons par salarié et affiche la photo ou les initiales de la personne associée', async () => {
+  const personnes = [
+    { id: '1', first_name: 'Awa', last_name: 'D', matricule: 'ENN-1', photo_url: 'https://example.test/awa.jpg', salaire_base: 200000, salary_type: 'monthly' },
+    { id: '2', first_name: 'Kofi', last_name: 'B', matricule: 'ENN-2' },
+  ]
+  await act(async () => root.render(<ModaleVariablesPaie enterpriseId="e" employees={personnes} onClose={() => {}} />))
+  await act(async () => bouton('Importer Excel').click())
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Matricule', 'Nom', 'Mode', 'Salaire de base', 'Salaire brut'], ['ENN-1', 'D', 'Mensuel', 249999, 300000], ['ENN-2', 'B', '', '', '']]), 'Paie')
+  const buffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }); const file = new File([buffer], 'paie.xlsx'); file.arrayBuffer = async () => buffer
+  const input = host.querySelector('input[type=file]'); Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+  const carte = host.querySelector('article[aria-label="Ligne 2 : Awa D"]')
+  expect(carte.querySelector('img').getAttribute('src')).toBe('https://example.test/awa.jpg')
+  expect(carte.textContent).toContain('Salaire de base : différent — fichier : 249999 ; fiche salarié : 200000')
+  expect(carte.textContent).toContain('Salaire brut : comparaison indisponible')
+  expect(carte.querySelector('.vp-carte-details').open).toBe(false)
+  expect(host.querySelector('article[aria-label="Ligne 3 : Kofi B"] .vp-carte-photo').textContent).toBe('KB')
+  expect(bouton('Revoir les colonnes')).toBeTruthy()
+  expect(bouton('Enregistrer les variables').disabled).toBe(true)
+  await act(async () => carte.querySelector('img').dispatchEvent(new Event('error')))
+  expect(carte.querySelector('.vp-carte-photo').textContent).toBe('AD')
+  const select = carte.querySelector('select[aria-label="Salarié de la ligne 2"]')
+  await act(async () => { select.value = '2'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  const nouvelleCarte = host.querySelector('article[aria-label="Ligne 2 : Kofi B"]')
+  expect(nouvelleCarte.querySelector('.vp-carte-photo').textContent).toBe('KB')
+  expect(nouvelleCarte.textContent).toContain('Association manuelle')
+  expect(host.textContent).toContain('Salarié déjà associé à une autre ligne')
+})
