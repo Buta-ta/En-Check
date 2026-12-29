@@ -63,6 +63,7 @@ import { resumerHoraireHabituel } from '../lib/resumeHoraireFiche'
 import ModaleGestionPlanning from './planning/ModaleGestionPlanning'
 import ExceptionDateeDepuisFiche from './planning/ExceptionDateeDepuisFiche'
 const RetraiteCnssSection = lazy(() => import('./RetraiteCnssSection'))
+const AccidentsTravail = lazy(() => import('../pages/AccidentsTravail'))
 import FicheSousModale from './FicheSousModale'
 
 const SCOPES_GESTION_PLANNING_FICHE = Object.freeze(['collaborateur', 'date'])
@@ -159,7 +160,6 @@ export default function FicheEmployeModal({
       Fourni par la page Contrats et par Employes. Quand absent, le lien garde
       son comportement de navigation (compatibilité avec les autres pages). */
   onViewContrat,
-  onVoirAccidents,
   onOpenOrganigramme,
   /*  Ouvrir la fiche d'une AUTRE personne depuis l'organigramme. La page
       décide quoi faire du panneau de rattachement en cours : ici on ne fait
@@ -190,6 +190,8 @@ export default function FicheEmployeModal({
   const [profilCompletude, setProfilCompletude] = useState({ cle: '', statut: 'chargement', profil: null })
   const [showBadgeModal, setShowBadgeModal] = useState(false)
   const [gestionPrimesOuverte, setGestionPrimesOuverte] = useState(false)
+  const [accidentsOuverts, setAccidentsOuverts] = useState(false)
+  const reglagesPaieRef = useRef(null)
   const [revisionPrimes, setRevisionPrimes] = useState(0)
   const [moisPrimeEnregistree, setMoisPrimeEnregistree] = useState(() => periodePaieInitiale?.debut?.slice(0, 7) || '')
   const [showRattachement, setShowRattachement] = useState(Boolean(ouvreLiaison))
@@ -225,12 +227,12 @@ export default function FicheEmployeModal({
   // seule touche fermerait les deux couches d'un coup.
   useEffect(() => {
     const surTouche = (evenement) => {
-      if (evenement.key !== 'Escape' || showBadgeModal || showRattachement || gestionPlanningOuverte || exceptionDateeFiche || sousModale || gestionPrimesOuverte) return
+      if (evenement.key !== 'Escape' || saving || showBadgeModal || showRattachement || gestionPlanningOuverte || exceptionDateeFiche || sousModale || gestionPrimesOuverte || accidentsOuverts) return
       onClose?.()
     }
     document.addEventListener('keydown', surTouche)
     return () => document.removeEventListener('keydown', surTouche)
-  }, [onClose, showBadgeModal, showRattachement, gestionPlanningOuverte, exceptionDateeFiche, sousModale, gestionPrimesOuverte])
+  }, [onClose, saving, showBadgeModal, showRattachement, gestionPlanningOuverte, exceptionDateeFiche, sousModale, gestionPrimesOuverte, accidentsOuverts])
 
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(employee?.photo_url || null)
@@ -835,6 +837,11 @@ export default function FicheEmployeModal({
     }
     if (event) event.preventDefault()
     if (!effectiveCanEdit) return false
+    if (reglagesPaieRef.current && !reglagesPaieRef.current.valider()) {
+      setActiveTab('paie_paiement')
+      toast.error('Vérifiez les réglages de paie avant d’enregistrer.')
+      return false
+    }
     if (!isCreate && (loadingFullEmployee || employeeReadError)) {
       toast.error(loadingFullEmployee
         ? 'La fiche est encore en cours de lecture. Réessayez après la fin du chargement.'
@@ -1151,6 +1158,11 @@ export default function FicheEmployeModal({
         }
       }
       dateNaissanceInitialeRef.current = formData.date_of_birth || null
+      if (!isCreate && reglagesPaieRef.current && !(await reglagesPaieRef.current.sauvegarder())) {
+        setActiveTab('paie_paiement')
+        toast.error('La fiche principale est enregistrée, mais les réglages de paie ne sont pas confirmés. Vérifiez-les avant de réessayer.', { duration: 12000 })
+        return false
+      }
       if (!sauvegardePartielle) toast.success(isCreate ? 'Fiche enregistrée' : 'Fiche mise à jour')
 
       // Synchronisation du numéro sur la pointeuse via la RPC dédiée
@@ -1207,7 +1219,7 @@ export default function FicheEmployeModal({
         className="fiche-v2-overlay fiche-v2--postit"
         data-theme={darkMode ? 'dark' : 'light'}
         role="presentation"
-        onClick={onClose}
+        onClick={saving ? undefined : onClose}
       >
         <section
           className="fiche-v2-modal"
@@ -1251,11 +1263,6 @@ export default function FicheEmployeModal({
                   <span>{completudePct}% des points vérifiés</span>
                 </div>
               )}
-              {!isCreate && employee?.id && onVoirAccidents && (
-                <button type="button" className="fiche-v2-org-btn fiche-v2-accident-btn" aria-label="Enregistrer un accident pour cette personne" title="Accidents du travail" onClick={() => {
-                  if (window.confirm('Quitter la fiche ? Les modifications non enregistrées seront perdues.')) onVoirAccidents(employee)
-                }}><Heart size={18} aria-hidden="true" /><span>Enregistrer un accident</span></button>
-              )}
               {/*  Deux boutons, deux métiers : la liaison RÈGLE le rattachement
                   de cette personne ; l'organigramme MONTRE l'entreprise. Le
                   second existait déjà et reste tel quel — la demande du
@@ -1285,6 +1292,7 @@ export default function FicheEmployeModal({
               <button
                 type="button"
                 className="fiche-v2-close-btn"
+                disabled={saving}
                 onClick={onClose}
                 aria-label={vocabulaire ? 'Fermer la fiche' : 'Fermer la fiche employé'}
               >
@@ -2837,8 +2845,8 @@ export default function FicheEmployeModal({
                 )}
 
                 {/* ═══ ONGLET 8 : PAIE & PAIEMENT ═══ */}
-                {activeTab === 'paie_paiement' && (
-                  <div className="fiche-v2-grid">
+                {
+                  <div className="fiche-v2-grid" hidden={activeTab !== 'paie_paiement'} style={activeTab !== 'paie_paiement' ? { display: 'none' } : undefined}>
                     <div className="fiche-v2-field is-full">
                       <div className="fiche-v2-paiement-card">
                         <div className="fiche-v2-paiement-header"><CreditCard size={18} /><span>Rémunération brute</span></div>
@@ -2857,10 +2865,10 @@ export default function FicheEmployeModal({
                     </div>
                     {!isCreate && effectiveCanEdit && <div className="fiche-v2-field is-full"><button type="button" className="ch-btn-contour" disabled={loadingFullEmployee || employeeReadError || !paysEntrepriseVerifie || formData.enterprise_id !== employee?.enterprise_id} onClick={() => setGestionPrimesOuverte(true)}><Award size={16} /> Gérer les primes et retenues</button></div>}
                     {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ResumePrimesRetenues key={moisPrimeEnregistree} moisInitial={moisPrimeEnregistree} enterpriseId={employee.enterprise_id} employeeId={employee.id} revision={revisionPrimes} modifiable={effectiveCanEdit} onChanged={async () => { setRevisionPrimes(n => n + 1); await onSaved?.() }} /></div>}
-                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ReglagesPaieFiche enterpriseId={employee.enterprise_id} employeeId={employee.id} frequenceHistorique={formData.payment_frequency} jourHistorique={formData.preferred_payment_day} modeSalaire={formData.salary_type} modifiable={effectiveCanEdit} onSaved={async () => { setRevisionProfilPaie(n => n + 1); await onSaved?.() }} /></div>}
+                    {!isCreate && !loadingFullEmployee && !employeeReadError && paysEntrepriseVerifie && formData.enterprise_id === employee?.enterprise_id && <div className="fiche-v2-field is-full"><ReglagesPaieFiche ref={reglagesPaieRef} verrouille={saving} enterpriseId={employee.enterprise_id} employeeId={employee.id} frequenceHistorique={formData.payment_frequency} jourHistorique={formData.preferred_payment_day} modeSalaire={formData.salary_type} modifiable={effectiveCanEdit} onSaved={() => setRevisionProfilPaie(n => n + 1)} /></div>}
                     {isCreate && <p className="fiche-v2-field is-full">Enregistrez d’abord la fiche pour consulter les réglages de paie.</p>}
                   </div>
-                )}
+                }
 
                 {/* ═══ ONGLET 9 : COMPLETUDE & PRÉ-PAIE ═══ */}
                 {activeTab === 'completude' && (
@@ -2900,9 +2908,11 @@ export default function FicheEmployeModal({
 
             {/* Pied de modale */}
             <footer className="fiche-v2-footer">
+              {!isCreate && employee?.id && employee?.enterprise_id && <button type="button" className="fiche-v2-btn-accident" aria-label="Déclarer un accident du travail" title="Déclarer un accident du travail" disabled={saving} onClick={() => setAccidentsOuverts(true)}><Heart size={19} aria-hidden="true" /></button>}
               <button
                 type="button"
                 className="fiche-v2-btn-cancel"
+                disabled={saving}
                 onClick={onClose}
               >
                 {libelleAnnulation || 'Annuler'}
@@ -2927,6 +2937,8 @@ export default function FicheEmployeModal({
           </form>
         </section>
       </div>
+
+      {accidentsOuverts && <Suspense fallback={<div role="status">Ouverture du registre des accidents…</div>}><AccidentsTravail enModale entrepriseInitiale={employee.enterprise_id} salarieInitial={employee.id} ouvrirFormulaire onClose={() => setAccidentsOuverts(false)} /></Suspense>}
 
       {gestionPrimesOuverte && <ModalePrimesRetenues enterpriseId={employee.enterprise_id} employees={[{ id: employee.id, first_name: formData.first_name, last_name: formData.last_name, matricule: formData.matricule }]} initialEmployeeId={employee.id} initialPeriodStart={periodePaieInitiale?.debut || ''} initialPeriodEnd={periodePaieInitiale?.fin || ''} onSaved={async ({ vue, periodStart }) => { if (['ponctuelle', 'retenuePonctuelle'].includes(vue) && periodStart) setMoisPrimeEnregistree(periodStart.slice(0, 7)); setRevisionPrimes(n => n + 1); await onSaved?.() }} onClose={() => setGestionPrimesOuverte(false)} />}
 
