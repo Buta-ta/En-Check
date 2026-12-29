@@ -802,8 +802,18 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               category: r.family === 'rh' ? 'rh' : 'pointages',
               actionnable: true, title: r.title, subtitle: r.detail || r.recommended_action?.label || '',
               icon: r.family === 'rh' ? 'users' : 'activity', color: r.severity === 'critical' ? '#EF4444' : r.severity === 'warning' ? '#F59E0B' : '#3B82F6',
-              path, timestamp: r.detected_at, read: Boolean(r.read_at), radar: true }
+              path, timestamp: r.detected_at, read: Boolean(r.read_at), radar: true,
+              employeeId: r.target_type === 'employee' ? r.target_id : null }
           })
+          // Photo du salarié concerné, pour la fenêtre explicative (repli : initiales).
+          const idsSalaries = [...new Set(radarNotifs.map(n => n.employeeId).filter(Boolean))]
+          if (idsSalaries.length > 0) {
+            try {
+              const { data: salaries } = await supabase.from('employees').select('id, photo_url').in('id', idsSalaries)
+              const photos = new Map((salaries || []).map(s => [s.id, s.photo_url || '']))
+              radarNotifs.forEach(n => { if (n.employeeId) n.employePhotoUrl = photos.get(n.employeeId) || '' })
+            } catch (e) { log('Photos radar indisponibles:', e?.message) }
+          }
           allNotifs.push(...radarNotifs)
           // Les alertes urgentes/récentes apparaissent aussi en toast une seule fois par admin.
           emettreToastsRadar(radarNotifs, { adminId: adminParams.id, now, toastFn: toast })

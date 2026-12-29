@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { explicationNotification, pourquoiNotification } from '../explicationNotification'
+import { explicationNotification, initialesEmploye, pourquoiNotification } from '../explicationNotification'
 
 describe('explicationNotification', () => {
   it('explique une anomalie critique regroupée, avec ses éléments', () => {
@@ -43,5 +43,27 @@ describe('radar « absence non déclarée »', () => {
     const e = explicationNotification(n)
     expect(e.listeDisponible).toBe(true)
     expect(e.elements[0].employe).toBe('Emma BAYLE')
+  })
+
+  it('montre la photo du salarié concerné dans une annonce « absence non déclarée »', () => {
+    const e = explicationNotification({
+      key: 'radar_1',
+      title: 'Absence non déclarée : Junior MANSTIAMINA',
+      employePhotoUrl: 'https://example.test/photo.jpg',
+    })
+    expect(e.elements[0]).toMatchObject({ employe: 'Junior MANSTIAMINA', photoUrl: 'https://example.test/photo.jpg' })
+  })
+
+  it('sans photo, la ligne reste vide (le repli affiche les initiales)', () => {
+    const e = explicationNotification({ key: 'radar_2', title: 'Absence non déclarée : Emma BAYLE' })
+    expect(e.elements[0].photoUrl).toBe('')
+  })
+})
+
+describe('initialesEmploye', () => {
+  it('prend la première lettre des deux premiers mots', () => {
+    expect(initialesEmploye('Junior MANSTIAMINA')).toBe('JM')
+    expect(initialesEmploye('  emma  ')).toBe('E')
+    expect(initialesEmploye('')).toBe('?')
   })
 })

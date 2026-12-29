@@ -53,9 +53,20 @@ export function elementsNotification(n = {}) {
   if (Array.isArray(n.elements)) return n.elements
   // Radar « absence non déclarée » : le titre porte le nom du salarié après « : ».
   if (/^Absence non déclarée : /.test(n.title || '')) {
-    return [{ employe: n.title.replace(/^Absence non déclarée : /, ''), detail: 'Aucun pointage ni absence déclarée aujourd’hui' }]
+    return [{
+      employe: n.title.replace(/^Absence non déclarée : /, ''),
+      detail: 'Aucun pointage ni absence déclarée aujourd’hui',
+      photoUrl: n.employePhotoUrl || '',
+    }]
   }
   return []
+}
+
+/** Initiales d'un salarié, pour le repli quand la photo est absente. */
+export function initialesEmploye(nom = '') {
+  const mots = String(nom).trim().split(/\s+/).filter(Boolean)
+  if (mots.length === 0) return '?'
+  return mots.slice(0, 2).map((m) => m[0].toUpperCase()).join('')
 }
 
 /** Dates lisibles pour l'employeur : jour et heure exacts. */
@@ -77,6 +88,7 @@ export function explicationNotification(n = {}) {
       employe: e.employe || e.titre || '',
       detail: e.detail || '',
       quand: quandLisible(e.quand),
+      photoUrl: e.photoUrl || '',
     })),
     // Une annonce sans liste le dit franchement, au lieu d'inventer des noms.
     listeDisponible: elements.length > 0,
