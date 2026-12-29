@@ -2,15 +2,16 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const mock = vi.hoisted(() => ({ modifications: [], filtres: [], absent: false, inactif: false, conflit: false, insertions: [], salaireValide: true }))
+const mock = vi.hoisted(() => ({ modifications: [], filtres: [], absent: false, inactif: false, conflit: false, insertions: [], salaireValide: true, profilsCopie: [] }))
 vi.mock('../../lib/supabase', () => ({ supabase: { from(table) {
   let update = false, insertion = false
   const q = { select() { return q }, insert(obj) { insertion = true; mock.insertions.push(obj); return q }, update(obj) { update = true; mock.modifications.push(obj); return q }, eq(k,v) { mock.filtres.push([k,v]); return q }, is(k,v) { mock.filtres.push([k,v]); return q }, maybeSingle() { return Promise.resolve({ data: insertion ? { id: 'p1' } : update ? (mock.conflit ? null : { id: 'p1' }) : table === 'employees' ? { id: 's1', salary_type: 'monthly', salaire_base: mock.salaireValide ? 200000 : null, hourly_rate: null, daily_rate: null } : mock.absent ? null : { id: 'p1', is_active: !mock.inactif, payment_method: 'especes', preferred_payment_day: 28, transport_allowance: 12000, overtime_eligible: null }, error: null }) } }
+  q.then = (resolve, reject) => Promise.resolve({ data: mock.profilsCopie, error: null }).then(resolve, reject)
   return q
 } } }))
 import ReglagesPaieFiche from '../ReglagesPaieFiche'
 let host, root
-beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; mock.modifications = []; mock.filtres = []; mock.insertions = []; mock.absent = false; mock.inactif = false; mock.conflit = false; mock.salaireValide = true; host = document.createElement('div'); document.body.append(host); root = createRoot(host) })
+beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; mock.modifications = []; mock.filtres = []; mock.insertions = []; mock.absent = false; mock.inactif = false; mock.conflit = false; mock.salaireValide = true; mock.profilsCopie = []; host = document.createElement('div'); document.body.append(host); root = createRoot(host) })
 afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 it('modifie seulement le champ demandé en contrôlant entreprise, salarié et valeur initiale', async () => {
   await act(async () => root.render(<ReglagesPaieFiche enterpriseId="e1" employeeId="s1" modeSalaire="monthly" modifiable />))
@@ -65,11 +66,12 @@ it('signale un profil existant inactif sans tenter de le remplacer ni de le réa
   expect(mock.modifications).toEqual([])
 })
 
-it('signale une ancienne donnée différente sans la recopier automatiquement', async () => {
+it('ne montre pas les anciennes mentions de mode et de date de paiement', async () => {
   await act(async () => root.render(<ReglagesPaieFiche enterpriseId="e1" employeeId="s1" modeSalaire="monthly" modeHistorique="virement" dateHistorique="2026-10-28" modifiable />))
-  await vi.waitFor(() => expect(host.textContent).toContain('Ancienne mention de la fiche : Virement bancaire'))
-  expect(host.textContent).toContain('28/10/2026')
-  expect(host.textContent).toContain('Aucune copie automatique')
+  await vi.waitFor(() => expect(host.textContent).toContain('Mode de paiement'))
+  expect(host.textContent).not.toContain('Ancienne mention de la fiche')
+  expect(host.textContent).not.toContain('Ancienne date de paiement')
+  expect(host.textContent).not.toContain('28/10/2026')
   expect(mock.modifications).toEqual([])
 })
 it('distingue le rythme de paiement de la base de rémunération sans réinterpréter la valeur historique', async () => {
@@ -79,4 +81,19 @@ it('distingue le rythme de paiement de la base de rémunération sans réinterpr
   expect(host.textContent).toContain('Bimensuelle — sens à préciser')
   expect(host.querySelector('option[value="biweekly"]')).not.toBeNull()
   expect(mock.modifications).toEqual([])
+})
+
+it('copie seulement les réglages autorisés dans le brouillon, sans enregistrer ni copier les paiements', async () => {
+  mock.profilsCopie = [{ employee_id: 's2', employees: { first_name: 'Awa', last_name: 'D', is_active: true }, transport_allowance: 5000, overtime_eligible: true, payment_method: 'cheque', base_salary: 999999 }]
+  await act(async () => root.render(<ReglagesPaieFiche enterpriseId="e1" employeeId="s1" modifiable />))
+  await vi.waitFor(() => expect(host.textContent).toContain('Mode de paiement'))
+  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent.includes('Copier des réglages')).click())
+  const source = [...host.querySelectorAll('select')].find(e => e.parentElement.textContent.includes('Salarié source'))
+  await act(async () => { source.value = 's2'; source.dispatchEvent(new Event('change', { bubbles: true })) })
+  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent.includes('Copier dans le formulaire')).click())
+  const mode = [...host.querySelectorAll('select')].find(e => e.parentElement.textContent.includes('Mode de paiement'))
+  expect(mode.value).toBe('especes')
+  expect(mock.modifications).toEqual([])
+  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer les réglages de paie')).click())
+  expect(mock.modifications).toEqual([{ transport_allowance: 5000, overtime_eligible: true }])
 })

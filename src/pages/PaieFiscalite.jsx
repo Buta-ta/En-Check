@@ -2,7 +2,7 @@ import AssistantSearchSlot from '../components/AssistantSearchSlot'
 import PaieWalletLoader from '../components/PaieWalletLoader'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ClipboardCheck, Users, FileText, Landmark, Settings, Globe2, Gift, Upload, Percent, SlidersHorizontal, Eye } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ClipboardCheck, FileText, Landmark, Settings, Globe2, Percent, SlidersHorizontal, Eye } from 'lucide-react'
 import EnCheckSearchTrigger from '../components/EnCheckSearchTrigger'
 import PastilleEntreprise from '../components/paie/PastilleEntreprise'
 import DrapeauPays from '../components/paie/DrapeauPays'
@@ -22,12 +22,12 @@ import './PaieAfroTech.css'
 import './PaieWorkspace.css'
 
 export const PAIE_SECTIONS = [
-  { id: 'bulletins', label: 'Bulletins', icon: FileText, tabs: [['preparation', 'Préparation'], ['profiles', 'Profils salariés'], ['allowances', 'Primes & retenues'], ['imports', 'Import variables'], ['preview', 'Fiches calculées']] },
+  { id: 'bulletins', label: 'Bulletins', icon: FileText, tabs: [['preparation', 'Préparation'], ['preview', 'Fiches calculées']] },
   { id: 'fiscal', label: 'Fiscalité', icon: Landmark, tabs: [['pays', 'Vue d’ensemble'], ['contributions', 'Cotisations'], ['taxes', 'Barème'], ['rules', 'Règles fiscales'], ['simulation', 'Simulation']] },
   { id: 'settings', label: 'Paramètres', icon: Settings, tabs: [['settings', 'Moteur & bulletin']] },
 ]
-const LEGACY = { moteur: 'settings', apercu: 'pays', profils: 'profiles', primes: 'allowances', fiches: 'preview' }
-const TAB_ICONS = { preparation: ClipboardCheck, profiles: Users, allowances: Gift, imports: Upload, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
+const LEGACY = { moteur: 'settings', apercu: 'pays', profils: 'preparation', primes: 'preparation', profiles: 'preparation', allowances: 'preparation', imports: 'preparation', fiches: 'preview' }
+const TAB_ICONS = { preparation: ClipboardCheck, preview: FileText, pays: Globe2, contributions: Landmark, taxes: Percent, rules: SlidersHorizontal, simulation: Eye, settings: Settings }
 export function paieAccess(enterprise, superAdmin) {
   return { fiscal: superAdmin || enterprise?.module_config_fiscale === true, bulletins: superAdmin || enterprise?.module_fiches_paie === true }
 }
@@ -469,10 +469,9 @@ const RubriqueIcon = TAB_ICONS[tab] || FileText
               A new enterprise gets a fresh keyed subtree; stale responses cannot paint into it. */}
           {access.bulletins && (visited[`${enterpriseId}:bulletins`] || !fiscal) && <div hidden={fiscal}>
             {/*  Vue par défaut : tableau de bord de complétude (zéro saisie).
-                 Les onglets de gestion détaillée (profils, primes, retenues…)
-                 restent accessibles via FichesPaie. */}
+                 La saisie des informations individuelles se fait dans la fiche salarié. */}
             {tab === 'preparation' ? (
-              <PaieDashboard enterpriseId={enterpriseId} enterprise={enterprise} onNavigate={go} onFiscalNavigate={access.fiscal ? go : undefined} />
+              <PaieDashboard ouvrirVariablesInitialement={params.get('onglet') === 'imports'} onFermerLienVariables={() => { if (params.get('onglet') === 'imports') setParams({ onglet: 'preparation' }, { replace: true }) }} enterpriseId={enterpriseId} enterprise={enterprise} onNavigate={go} onFiscalNavigate={access.fiscal ? go : undefined} />
             ) : (
               <FichesPaie integre entrepriseIdForce={enterpriseId} zoneHaute={zone.haut} zoneBasse={zone.bas} ongletExterne={tab} onOngletChange={go} onBusyChange={setBulletinsBusy}/>
             )}

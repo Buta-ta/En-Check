@@ -478,6 +478,16 @@ class PayrollService {
 
   static async getPayrollBonuses(enterpriseId, periodStart, periodEnd, employeeId = null, { strict = false } = {}) {
     try {
+      if (strict) {
+        const lignes = await lireSourcePaie({ enterpriseId, construireRequete: () => {
+          let q = db().from('payroll_bonuses').select('*, employees (id, first_name, last_name, matricule), allowance_types (id, code, name, category)', { count: 'exact' })
+            .eq('enterprise_id', enterpriseId).eq('period_start', periodStart).eq('period_end', periodEnd)
+          if (employeeId) q = q.eq('employee_id', employeeId)
+          return q.order('id')
+        } })
+        if (lignes.some(l => l.period_start !== periodStart || l.period_end !== periodEnd || !l.employee_id || (employeeId && l.employee_id !== employeeId))) throw new Error('Périmètre incohérent')
+        return lignes
+      }
       let query = db()
         .from('payroll_bonuses')
         .select(`
@@ -753,6 +763,16 @@ class PayrollService {
 
   static async getPayrollDeductions(enterpriseId, periodStart, periodEnd, employeeId = null, { strict = false } = {}) {
     try {
+      if (strict) {
+        const lignes = await lireSourcePaie({ enterpriseId, construireRequete: () => {
+          let q = db().from('payroll_deductions').select('*, employees (id, first_name, last_name, matricule), deduction_types (id, code, name, category)', { count: 'exact' })
+            .eq('enterprise_id', enterpriseId).eq('period_start', periodStart).eq('period_end', periodEnd)
+          if (employeeId) q = q.eq('employee_id', employeeId)
+          return q.order('id')
+        } })
+        if (lignes.some(l => l.period_start !== periodStart || l.period_end !== periodEnd || !l.employee_id || (employeeId && l.employee_id !== employeeId))) throw new Error('Périmètre incohérent')
+        return lignes
+      }
       let query = db()
         .from('payroll_deductions')
         .select(`
