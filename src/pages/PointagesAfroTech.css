@@ -1159,11 +1159,7 @@
   height: 34px;
   padding: 0;
   aspect-ratio: 1;
-  border: 0;
   border-radius: 50%;
-  color: var(--pt-copper-strong);
-  background: #f4ede2;
-  box-shadow: none;
 }
 .pointages-duration-explain button:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--pt-ink); }
 .pointages-duration-explain button:focus-visible {
@@ -1337,8 +1333,21 @@
   border-radius: 9px;
   background: var(--pt-surface-soft);
 }
-.pointages-passport-empty-status > span { min-width: 0; flex: 1; text-align: center; }
-.pointages-passport-empty-status .retirement-alert-badge { margin-inline-start: 0; }
+.pointages-passport-empty-status > span:not(.retirement-alert-badge) { min-width: 0; flex: 1; text-align: center; }
+/* Badge calendrier : rond net, teinté sur le fond sombre (plus d'ovale pâle). */
+.pointages-passport-empty-status .retirement-alert-badge {
+  flex: 0 0 26px; width: 26px; height: 26px; margin-inline-start: 0;
+  border: 1.5px solid currentColor;
+  background: color-mix(in srgb, currentColor 16%, var(--pt-surface-soft));
+}
+.pointages-passport-empty-status .retirement-alert-badge--missing { color: var(--pt-copper-strong); }
+.pointages-passport-empty-status .retirement-alert-badge--year_only,
+.pointages-passport-empty-status .retirement-alert-badge--verify { color: #805600; }
+.pointages-passport-empty-status .retirement-alert-badge--confirmed { color: #166534; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-passport-empty-status .retirement-alert-badge--missing { color: #ffb08a; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-passport-empty-status .retirement-alert-badge--year_only,
+.pointages-afrotech-shell[data-theme="dark"] .pointages-passport-empty-status .retirement-alert-badge--verify { color: #f0c04a; }
+.pointages-afrotech-shell[data-theme="dark"] .pointages-passport-empty-status .retirement-alert-badge--confirmed { color: #6fd49a; }
 
 .pointages-proof-chip.is-geo {
   color: #0284c7;
