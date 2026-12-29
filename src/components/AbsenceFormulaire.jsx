@@ -130,7 +130,8 @@ export default function AbsenceFormulaire({
   ]
 
   const periodeValide = !!valeurs.start_date && !!valeurs.end_date && valeurs.end_date >= valeurs.start_date
-  const soldeApres = solde ? Math.round((solde.restant - joursDecomptes) * 10) / 10 : null
+  const soldeApplicable = valeurs.reason === 'conge' && !edition ? solde : null
+  const soldeApres = soldeApplicable ? Math.round((soldeApplicable.restant - joursDecomptes) * 10) / 10 : null
   const depassement = soldeApres !== null && soldeApres < 0
 
   if (!ouvert) return null
@@ -526,7 +527,7 @@ export default function AbsenceFormulaire({
                 </div>
               ))}
 
-              {solde && (
+              {soldeApplicable && (
                 <div style={{ padding: '12px 14px', borderTop: `1px solid ${theme.bordure}` }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <span style={{ fontSize: 12, color: theme.texteDoux }}>Solde de congés</span>
@@ -539,15 +540,15 @@ export default function AbsenceFormulaire({
                     background: darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(29,23,19,0.07)',
                   }}>
                     <div style={{
-                      width: `${Math.max(0, Math.min(100, solde.plafond ? (soldeApres / solde.plafond) * 100 : 0))}%`,
+                      width: `${Math.max(0, Math.min(100, soldeApplicable.plafond ? (soldeApres / soldeApplicable.plafond) * 100 : 0))}%`,
                       height: '100%', borderRadius: 999,
                       background: depassement ? '#EF4444' : 'linear-gradient(90deg, #10B981, #059669)',
                     }} />
                   </div>
                   <p style={{ margin: '7px 0 0', fontSize: 11, color: theme.texteDoux }}>
                     {depassement
-                      ? `⚠️ Plafond dépassé de ${Math.abs(soldeApres)} jour${Math.abs(soldeApres) > 1 ? 's' : ''} (${solde.plafond} j accordés)`
-                      : `Reste ${soldeApres} jour${soldeApres > 1 ? 's' : ''} sur ${solde.plafond}`}
+                      ? `⚠️ Solde insuffisant de ${Math.abs(soldeApres)} jour${Math.abs(soldeApres) > 1 ? 's' : ''}`
+                      : `Reste estimé : ${soldeApres} jour${soldeApres > 1 ? 's' : ''}`}
                   </p>
                 </div>
               )}
@@ -561,7 +562,7 @@ export default function AbsenceFormulaire({
               }}>
                 <CheckCircle2 size={16} color="var(--abs-emerald)" />
                 <span style={{ fontSize: 11.5, color: 'var(--abs-emerald)', fontWeight: 600 }}>
-                  Rien à signaler : pas de chevauchement, solde suffisant.
+                  {soldeApplicable ? 'Aucun chevauchement détecté, solde estimé suffisant.' : 'Aucun chevauchement détecté.'}
                 </span>
               </div>
             )}

@@ -13,7 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
-  Scale,
+  ClockPlus,
   X,
 } from 'lucide-react'
 import { useState as useStateModale } from 'react'
@@ -265,12 +265,7 @@ export default function OvertimeDashboard({
           n'appartient qu'à cette rangée : l'action secondaire et l'avis. */}
       {(canEdit || avis) && (
         <div className="ot-actions">
-          {canEdit && (
-            <button className="ch-btn-contour" onClick={regles}>
-              <Settings size={17} aria-hidden="true" />
-              Règles de calcul
-            </button>
-          )}
+
           {/*  ⚖️🕐 LA LÉGENDE DES DEUX SIGNES — SUR LA RANGÉE DU BOUTON
               (14/12/2026). Demande du fondateur : « mettre sous la même ligne
               que le bouton de règles de calcul, une légende pour définir les
@@ -367,6 +362,20 @@ export default function OvertimeDashboard({
             </button>
           </div>
         </div>
+        {canEdit && (
+          <div className="ot-calcul-rules-action">
+            <button
+              type="button"
+              className="ch-btn-contour ot-icon-action"
+              onClick={regles}
+              aria-label="Règles de calcul"
+              data-tooltip="Règles de calcul"
+            >
+              <Settings size={19} aria-hidden="true" />
+              <span className="ot-sr-only">Règles de calcul</span>
+            </button>
+          </div>
+        )}
         <div>
           <span className="ot-label">Vue</span>
           <div
@@ -391,13 +400,15 @@ export default function OvertimeDashboard({
         </div>
         <div className="ot-complementaires-action">
           <button
-            className="ch-btn-contour ot-complementaires-trigger"
+            className="ch-btn-contour ot-complementaires-trigger ot-icon-action"
             type="button"
             onClick={() => setComplementaryInfoOpen(true)}
             aria-haspopup="dialog"
+            aria-label="Règles des heures complémentaires"
+            data-tooltip="Règles des heures complémentaires"
           >
-            <Scale size={17} aria-hidden="true" />
-            <span>Règles des heures complémentaires</span>
+            <ClockPlus size={19} aria-hidden="true" />
+            <span className="ot-sr-only">Règles des heures complémentaires</span>
           </button>
         </div>
       </section>
@@ -666,13 +677,15 @@ export default function OvertimeDashboard({
                 <div className="ot-days">
                   {semainesEmploye(r.days, dates).map((semaine) => (
                     <section key={semaine.lundi} aria-label={`Semaine du ${semaine.debut}`}>
-                      <BandeSemaine
-                        cumul={semaine}
-                        onOuvrir={() => {
-                          setSemaineOuverte({ semaine, employe: r.employee })
-                          setModale('hebdo')
-                        }}
-                      />
+                      {mode !== 'daily' && (
+                        <BandeSemaine
+                          cumul={semaine}
+                          onOuvrir={() => {
+                            setSemaineOuverte({ semaine, employe: r.employee })
+                            setModale('hebdo')
+                          }}
+                        />
+                      )}
                       {semaine.jours.map((day) => (
                         <LigneJourHeuresSup
                           key={day.dateStr}
@@ -751,7 +764,12 @@ export default function OvertimeDashboard({
           {constatComplementaires?.aQuelqueChose ? (
             <ConstatHeuresComplementaires constat={constatComplementaires} />
           ) : (
-            <p className="ot-aide">Aucune heure complémentaire n’est à expliquer pour cette période.</p>
+            <div className="ot-complementaires-vide" role="status">
+              <span className="ot-complementaires-vide-icone" aria-hidden="true">
+                <ClockPlus size={25} strokeWidth={1.8} />
+              </span>
+              <p>Aucune heure complémentaire n’est à expliquer pour cette période.</p>
+            </div>
           )}
         </div>
       </dialog>}

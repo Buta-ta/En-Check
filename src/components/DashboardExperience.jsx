@@ -1024,7 +1024,7 @@ export default function DashboardExperience({
               </section>
 
               <div className="dm-cadre-photo">
-                <img className="dm-cadre-flou" src="/images/dashboard-attendance.jpg" alt="" aria-hidden="true" />
+                <img className="dm-cadre-flou" src="/images/dashboard-attendance-v4.jpg" alt="" aria-hidden="true" />
                 <AttendanceHeroImage />
               </div>
 
@@ -1045,9 +1045,6 @@ export default function DashboardExperience({
                   actionCount={actionCount}
                   markAsRead={markAsRead}
                 />
-                <p className="dm-notifs-pied">
-                  {notifications.length} ligne{notifications.length > 1 ? 's' : ''} · {actionCount} à traiter · actualisation auto
-                </p>
               </section>
             </section>
 

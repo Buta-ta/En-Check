@@ -3,7 +3,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], filters: [], selects: [], errors: [], successes: [], writeResult: true, legalWriteResult: true, emp: null, referenceRead: null, employeeReadError: null, enterpriseReadError: null, enterpriseRead: null, protectionError: null, docs: [], folders: [], docError: false, teams: [], teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [] }))
+const m = vi.hoisted(() => ({ access: { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }, calls: [], updates: [], filters: [], selects: [], errors: [], successes: [], writeResult: true, legalWriteResult: true, emp: null, referenceRead: null, employeeReadError: null, enterpriseReadError: null, enterpriseRead: null, protectionError: null, docs: [], folders: [], docError: false, teams: [], teamError: null, horaire: null, horaireError: null, catalogError: null, inserted: [], profilPaie: null, profilPaieError: null }))
 vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({ darkMode: false }) }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(msg => m.successes.push(msg)), error: vi.fn(msg => m.errors.push(msg)) } }))
 vi.mock('../../lib/supabase', () => ({ supabase: {
@@ -39,13 +39,14 @@ vi.mock('../../lib/supabase', () => ({ supabase: {
     let updated = false
     let legal = false
     let selection = ''
-    const q = { select: value => { selection = value || ''; m.selects.push(selection); return q }, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
+    const q = { select: value => { selection = value || ''; m.selects.push(selection); return q }, eq: (k, v) => { if (updated) m.filters.push([k, v]); return q }, is: (k, v) => { if (updated) m.filters.push([k, v]); return q }, order: () => q, lte: () => q, gte: () => q, insert: payload => { m.inserted.push(payload); return q }, single: () => Promise.resolve({ data: { id: 'p-new' }, error: null }), update: payload => { updated = true; legal = Object.hasOwn(payload, 'lieu_travail') && !Object.hasOwn(payload, 'first_name'); m.updates.push(payload); return q },
       maybeSingle: () => Promise.resolve({
         data: updated
           ? ((legal ? m.legalWriteResult : m.writeResult) ? { id: 'p1' } : null)
           : table === 'enterprises' ? m.enterpriseRead
+            : table === 'employee_payroll_profiles' ? m.profilPaie
             : selection === 'id, hire_date, date_depart_effectif, cnps_number' ? (m.referenceRead || m.emp) : m.emp,
-        error: updated ? null : table === 'enterprises' ? m.enterpriseReadError : m.employeeReadError,
+        error: updated ? null : table === 'enterprises' ? m.enterpriseReadError : table === 'employee_payroll_profiles' ? m.profilPaieError : m.employeeReadError,
       }),
       then: resolve => Promise.resolve({ data: table === 'enterprises' && m.enterpriseRead ? [m.enterpriseRead] : [], error: null }).then(resolve) }
     return q
@@ -84,7 +85,7 @@ function change(el, value) {
 }
 beforeEach(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  m.emp = employee; m.referenceRead = null; m.employeeReadError = null; m.enterpriseReadError = null; m.enterpriseRead = enterprise; m.protectionError = null; m.dateActuelle = dateBureau(); m.calls = []; m.updates = []; m.inserted = []; m.filters = []; m.selects = []; m.errors = []; m.successes = []; m.writeResult = true; m.legalWriteResult = true; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
+  m.emp = employee; m.profilPaie = { id: 'profil-inactif', is_active: false }; m.profilPaieError = null; m.referenceRead = null; m.employeeReadError = null; m.enterpriseReadError = null; m.enterpriseRead = enterprise; m.protectionError = null; m.dateActuelle = dateBureau(); m.calls = []; m.updates = []; m.inserted = []; m.filters = []; m.selects = []; m.errors = []; m.successes = []; m.writeResult = true; m.legalWriteResult = true; m.docs = []; m.folders = []; m.docError = false; m.teams = []; m.teamError = null; m.horaire = { enabled: true, assignments: [], models: [] }; m.horaireError = null; m.catalogError = null; m.access = { can_read: true, can_write: true, can_read_sensitive: true, can_write_sensitive: true, profile: null }
   node = document.createElement('div'); document.body.append(node); root = createRoot(node)
 })
 afterEach(async () => { await act(async () => root.unmount()); node.remove(); localStorage.removeItem('admin'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
@@ -410,16 +411,18 @@ describe('fiche salarié : données RH confidentielles', () => {
     expect([...node.querySelectorAll('.fiche-v2-situations label')].find(x => x.textContent.trim() === 'Étudiant').querySelector('input').checked).toBe(true)
     expect([...node.querySelectorAll('select')].some(el => el.value === 'stagiaire')).toBe(true)
   })
-  it('synchronise les deux présentations du contrat et le temps partiel BJ', async () => {
+  it('conserve une seule saisie du contrat et synchronise le temps partiel BJ', async () => {
     await render(); await click('Poste & Contrat')
     const stage = [...node.querySelector('#contrat-type-poste').options].find(x => x.value === 'Stage')
     expect(stage.textContent).toBe('Convention de stage')
     await act(async () => change(node.querySelector('#contrat-type-poste'), 'Stage'))
     await act(async () => change(node.querySelector('#rh-modalite'), 'partiel'))
     await click('Légal BJ — Emploi & Contrat')
-    expect(node.querySelector('#contrat-type-legal').value).toBe('Stage')
-    const tempsPartiel = [...node.querySelectorAll('select')].find(el => [...el.options].some(o => o.textContent === 'Temps partiel'))
-    expect(tempsPartiel.value).toBe('oui')
+    expect(node.querySelector('#contrat-type-legal')).toBeNull()
+    expect(node.textContent).toContain('Le type de contrat et la date d’embauche se renseignent une seule fois')
+    expect(node.textContent).toContain('La modalité temps plein ou partiel se renseigne')
+    await click('Poste & contrat')
+    expect(node.querySelector('#contrat-type-poste').value).toBe('Stage')
   })
   it('ne sauvegarde pas un contrat autre sans précision', async () => {
     await render(); await click('Poste & Contrat')
@@ -675,6 +678,8 @@ describe('fiche salarié : rémunération de référence', () => {
     await render(); await click('Enregistrer')
     expect(m.updates[0]).not.toHaveProperty('salaire_base')
     expect(m.updates[0]).not.toHaveProperty('salary_type')
+    expect(m.updates[0]).not.toHaveProperty('mode_paiement')
+    expect(m.updates[0]).not.toHaveProperty('date_paiement')
   })
   it('signale le conflit sans confirmer un enregistrement si la fiche a changé', async () => {
     m.emp = ficheComplete; m.writeResult = false
@@ -684,5 +689,41 @@ describe('fiche salarié : rémunération de référence', () => {
     await click('Enregistrer')
     expect(m.errors.some(x => x.includes('fiche ont changé'))).toBe(true)
     expect(m.successes).toHaveLength(0)
+  })
+})
+
+
+describe('préparation de la paie dans la fiche', () => {
+  const complete = { ...employee, date_of_birth: '1990-01-01', nationality: 'BJ', cnps_number: '123', salary_type: 'monthly', salaire_base: 200000, hourly_rate: null, daily_rate: null }
+  const profil = { id: 'pp1', is_active: true, payment_method: 'especes', payment_frequency: 'monthly', overtime_eligible: true }
+  it('montre les points contrôlés mais ne promet jamais un bulletin prêt', async () => {
+    m.emp = complete; m.profilPaie = profil
+    await render(); await click('Complétude & Pré-paie')
+    expect(node.textContent).toContain('100%')
+    expect(node.textContent).toContain('Les points de la fiche contrôlés ici sont renseignés')
+    expect(node.textContent).toContain('ni les paramètres de l’entreprise')
+    expect(node.textContent).not.toContain('le bulletin de paie peut être généré')
+  })
+  it('repère un montant absent même si le salaire mensuel historique existe', async () => {
+    m.emp = { ...complete, salary_type: 'hourly' }; m.profilPaie = { ...profil, overtime_eligible: null, payment_frequency: 'biweekly' }
+    await render(); await click('Complétude & Pré-paie')
+    expect(node.textContent).not.toContain('100%')
+    expect(node.textContent).toContain('Mode et montant de rémunération')
+    expect(node.textContent).toContain('Éligibilité aux heures supplémentaires')
+    expect(node.textContent).toContain('Fréquence de paiement')
+    await click('Ouvrir')
+    expect(node.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain('Paie & Paiement')
+  })
+  it('ne transforme pas une lecture de profil inaccessible ou absent en 100 %', async () => {
+    m.emp = complete; m.profilPaieError = new Error('interdit')
+    await render(); await click('Complétude & Pré-paie')
+    expect(node.textContent).toContain('Lecture des réglages de paie impossible')
+    expect(node.textContent).not.toContain('100%')
+  })
+  it('ne présente pas les contrôles béninois comme des règles pour un autre pays', async () => {
+    const ent = { ...enterprise, country_code: 'CG' }; m.enterpriseRead = ent; m.emp = { ...complete, enterprises: ent }; m.profilPaie = profil
+    await act(async () => root.render(<FicheEmployeModal employee={m.emp} entreprises={[ent]} onClose={vi.fn()} />)); await click('Complétude & Pré-paie')
+    expect(node.textContent).toContain('Les contrôles propres à ce pays ne sont pas encore disponibles')
+    expect(node.textContent).not.toContain('100%')
   })
 })

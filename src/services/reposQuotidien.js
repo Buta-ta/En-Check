@@ -22,7 +22,57 @@
 //   0 h » : c'est un chevauchement, et il est signalé comme tel.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { jourLocal } from '../utils/timezoneUtils'
+
 const HEURE_MS = 3600 * 1000
+
+/**
+ * Résume les entrées/sorties réelles par date locale de début de journée.
+ * Une reprise du jour courant est utilisable avant sa sortie : elle peut déjà
+ * être comparée à la dernière sortie antérieure. Les sorties automatiques ou
+ * remplacées ne servent jamais de preuve d'un repos réellement pris.
+ */
+export function journeesReposDepuisPointages(pointages = [], timezone = 'UTC', jusqua = null) {
+  const journees = new Map()
+  const atts = [...(pointages || [])]
+    .filter((p) => p?.check_time && !p.is_auto_closed && !p.estimation_remplacee_le)
+    .sort((a, b) => new Date(a.check_time) - new Date(b.check_time))
+  let entree = null
+
+  const journee = (date) => {
+    if (!journees.has(date)) journees.set(date, { date, debut: null, fin: null })
+    return journees.get(date)
+  }
+
+  for (const pointage of atts) {
+    const type = String(pointage.check_type || '').toLowerCase()
+    const instant = new Date(pointage.check_time).getTime()
+    if (!Number.isFinite(instant)) continue
+    const dateLocale = jourLocal(pointage.check_time, timezone || 'UTC')
+    if (!dateLocale || (jusqua && dateLocale > jusqua)) continue
+
+    if (['in', 'i', 'entree', 'entrée'].includes(type)) {
+      const jour = journee(dateLocale)
+      if (!jour.debut || instant < new Date(jour.debut).getTime()) jour.debut = pointage.check_time
+      //  Une entrée suivante remplace une session restée ouverte : l'ancien
+      //  jour demeure incomplet, donc aucun repos n'est inventé à sa suite.
+      entree = pointage
+      continue
+    }
+
+    if (['out', 'o', 'sortie'].includes(type) && entree) {
+      const debutMs = new Date(entree.check_time).getTime()
+      if (instant >= debutMs) {
+        const dateEntree = jourLocal(entree.check_time, timezone || 'UTC')
+        const jour = journee(dateEntree)
+        if (!jour.fin || instant > new Date(jour.fin).getTime()) jour.fin = pointage.check_time
+        entree = null
+      }
+    }
+  }
+
+  return [...journees.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
 
 function horodatage(iso) {
   if (!iso) return null
@@ -50,14 +100,17 @@ export function ecartsDeRepos(journees = []) {
       debutISO: j.debut,
       finISO: j.fin,
     }))
-    //  Une journée sans entrée ou sans sortie ne permet pas de mesurer un repos.
-    .filter(j => j.debut !== null && j.fin !== null)
-    .sort((a, b) => a.debut - b.debut)
+    //  Une entrée seule peut déjà signaler une reprise trop tôt : pour le
+    //  repos il faut la sortie précédente et l'entrée suivante, pas la sortie
+    //  de la journée en cours. Une journée sans aucune borne est ignorée.
+    .filter(j => j.debut !== null || j.fin !== null)
+    .sort((a, b) => (a.debut ?? a.fin) - (b.debut ?? b.fin))
 
   const ecarts = []
   for (let i = 1; i < exploitables.length; i += 1) {
     const precedent = exploitables[i - 1]
     const courant = exploitables[i]
+    if (precedent.fin === null || courant.debut === null) continue
     const ms = courant.debut - precedent.fin
     ecarts.push({
       de: precedent.date,
@@ -156,6 +209,7 @@ function jourCourt(cle) {
 }
 
 export default {
+  journeesReposDepuisPointages,
   ecartsDeRepos,
   evaluerReposQuotidien,
   messageRepos,

@@ -1,50 +1,15 @@
 // src/pages/Signaux.jsx
-// ═══════════════════════════════════════════════════════════════════════════
-// 🛡️ ROUND 194 — LA PAGE DES SIGNAUX (R1-fin, LECTURE SEULE)
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// ⚠️ CE QUE CETTE PAGE RÉPARE.
-//
-//   L'audit avait relevé que `radar_signals` n'apparaît dans aucun fichier de
-//   `src/` hors test : « le moteur d'anticipation est une bouteille à la mer.
-//   Il tourne toutes les cinq minutes et personne ne lit jamais ce qu'il
-//   produit. » Sept détecteurs produisent désormais des signaux ; sans cet
-//   écran, ils ne serviraient à rien.
-//
-// ⚠️ LECTURE SEULE, ET CE N'EST PAS DE LA PARESSE.
-//
-//   Cette page n'écrit pas `feedback`, ne résout rien, ne déclenche aucun
-//   détecteur. Trois raisons, dans l'ordre de gravité :
-//
-//     1. Un bouton « ignoré » sur un signal qu'on n'a pas compris apprend à
-//        faire taire le Radar. La boucle d'apprentissage (`useful` / `noise`)
-//        existe en base ; lui donner une interface AVANT que le budget
-//        d'attention (D4) soit tranché reviendrait à régler un volume sonore
-//        sur un appareil dont on ne sait pas encore à qui il parle.
-//
-//     2. Les détecteurs sont `SECURITY DEFINER` et révoqués pour
-//        `authenticated`. Aucune action de cette page ne peut produire un
-//        signal — c'est ce qui garantit qu'un écran ne devient pas un
-//        générateur de bruit.
-//
-//     3. Un signal se constate. Il se corrige dans l'écran qui porte le fait
-//        (pointage, bornes, paie). Cette page y renvoie : c'est le rôle de
-//        `recommended_action`.
-//
-// ⚠️ ET QUAND IL N'Y A RIEN, LA PAGE NE DIT PAS « TOUT VA BIEN ».
-//
-//   Une liste vide peut vouloir dire deux choses très différentes : « les six
-//   détecteurs n'ont rien trouvé » ou « la lecture a échoué ». Les confondre
-//   serait la faute la plus coûteuse de cet écran — même règle que partout
-//   ailleurs dans ce produit : dire son ignorance plutôt que la masquer.
-// ═══════════════════════════════════════════════════════════════════════════
+// File de travail Radar : lecture via RPC authentifiée, état personnel
+// (lu/reporté), résolution métier réservée aux administrateurs et résumé
+// des livraisons vers les canaux de l'administrateur courant. Les détecteurs
+// ne sont jamais appelés depuis le navigateur.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Bell, Info, RefreshCw, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, Bell, Check, CheckCircle2, Clock3, Info, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react'
 import {
   FAMILLES, HORIZONS, SEVERITES,
-  budgetAttention, lireSignaux, preuveLisible, resumer,
+  budgetAttention, lireSignaux, marquerSignalLu, reporterSignal, reactiverSignal, resoudreSignal, preuveLisible, resumer,
 } from '../services/signauxService'
 import './Signaux.css'
 
@@ -80,6 +45,9 @@ const entrepriseActive = () => {
 export default function Signaux() {
   const navigate = useNavigate()
   const [entrepriseId, setEntrepriseId] = useState(null)
+  const [roleAdmin, setRoleAdmin] = useState('')
+  const [signalEnAction, setSignalEnAction] = useState(null)
+  const [erreurAction, setErreurAction] = useState('')
   const [etat, setEtat] = useState({ chargement: true, ok: false, signaux: [], motif: null })
   const [famille, setFamille] = useState('')
   const [severite, setSeverite] = useState('')
@@ -91,6 +59,7 @@ export default function Signaux() {
       return
     }
     setEntrepriseId(id)
+    try { setRoleAdmin(JSON.parse(localStorage.getItem('admin') || '{}')?.role || '') } catch { setRoleAdmin('') }
   }, [navigate])
 
   const charger = useCallback(async () => {
@@ -106,6 +75,26 @@ export default function Signaux() {
 
   useEffect(() => { charger() }, [charger])
 
+  const agirSurSignal = async (signal, action) => {
+    if (signalEnAction) return
+    setSignalEnAction(signal.id); setErreurAction('')
+    try {
+      let result
+      if (action === 'read') result = await marquerSignalLu(signal.id)
+      else if (action === 'snooze-1d') result = await reporterSignal(signal.id, new Date(Date.now() + 86400000).toISOString())
+      else if (action === 'snooze-7d') result = await reporterSignal(signal.id, new Date(Date.now() + 7 * 86400000).toISOString())
+      else if (action === 'unsnooze') result = await reactiverSignal(signal.id)
+      else if (action === 'resolve') {
+        if (!['admin','super_admin'].includes(roleAdmin) || !window.confirm('Résoudre ce signal pour l’entreprise ? Cette action sera visible aux autres administrateurs.')) return
+        result = await resoudreSignal(signal.id)
+      }
+      if (result?.error) throw result.error
+      await charger()
+    } catch (error) {
+      setErreurAction(error?.message || 'L’action sur le signal a échoué.')
+    } finally { setSignalEnAction(null) }
+  }
+
   const resume = useMemo(() => resumer(etat.signaux), [etat.signaux])
   const budget = budgetAttention()
 
@@ -117,8 +106,7 @@ export default function Signaux() {
             <ShieldCheck size={20} aria-hidden="true" /> Signaux
           </h1>
           <p className="sgx-sous-titre">
-            Ce que les détecteurs ont remarqué et qui n’a pas encore été vu.
-            Cette page constate ; elle ne corrige pas.
+            Les signaux ouverts, leur preuve et leur suivi. Corrigez le fait dans la page métier liée ; la résolution clôt le signal pour l’entreprise.
           </p>
         </div>
         <button type="button" className="sgx-recharger" onClick={charger} disabled={etat.chargement}>
@@ -131,6 +119,8 @@ export default function Signaux() {
            L'audit exige que D4 soit tranchée AVANT les détecteurs. Elle ne
            l'est pas. Masquer ce fait dans l'écran reviendrait à présenter une
            décision non prise comme un acquis. */}
+      {erreurAction && <div className="sgx-erreur sgx-erreur-action" role="alert"><AlertTriangle size={15} aria-hidden="true"/><span>{erreurAction}</span></div>}
+
       <div className="sgx-budget" role="note">
         <strong>Budget d’attention : {budget.parMois} alertes par mois — provisoire.</strong>
         <span>{budget.motif}</span>
@@ -224,9 +214,21 @@ export default function Signaux() {
 
                 <div className="sgx-pied">
                   <span className="sgx-date">Détecté le {formatDate(s.detected_at)}</span>
-                  {action?.label && action?.payload?.route && (
-                    <Link className="sgx-action" to={action.payload.route}>{action.label}</Link>
-                  )}
+                  {action?.label && action?.payload?.route && <Link className="sgx-action" to={action.payload.route}>{action.label}</Link>}
+                </div>
+                <div className="sgx-meta">
+                  {s.jurisdiction_code && <span>Pays de règle : {s.jurisdiction_code}{s.legal_rule_version ? ` · version ${s.legal_rule_version}` : ''}</span>}
+                  {s.source_status && s.source_status !== 'complete' && <span className="sgx-source-warning">Source {s.source_status} — vérifiez les données avant toute conclusion.</span>}
+                  {s.read_at && <span>Lu le {formatDate(s.read_at)}</span>}
+                  {s.snoozed_until && new Date(s.snoozed_until).getTime() > Date.now() && <span>Reporté jusqu’au {formatDate(s.snoozed_until)}</span>}
+                  {Array.isArray(s.delivery_status) && s.delivery_status.length > 0 && <span className="sgx-delivery">Livraison : {s.delivery_status.map((d) => `${d.channel === 'email' ? 'e-mail' : 'push'} ${d.status}`).join(' · ')}</span>}
+                </div>
+                <div className="sgx-actions" aria-label={`Actions pour ${s.title}`}>
+                  {!s.read_at && <button type="button" disabled={signalEnAction === s.id} onClick={() => agirSurSignal(s, 'read')}><Check size={13} aria-hidden="true"/>Marquer comme lu</button>}
+                  {s.snoozed_until && new Date(s.snoozed_until).getTime() > Date.now()
+                    ? <button type="button" disabled={signalEnAction === s.id} onClick={() => agirSurSignal(s, 'unsnooze')}><RotateCcw size={13} aria-hidden="true"/>Réactiver</button>
+                    : <><button type="button" disabled={signalEnAction === s.id} onClick={() => agirSurSignal(s, 'snooze-1d')}><Clock3 size={13} aria-hidden="true"/>Reporter 1 jour</button><button type="button" disabled={signalEnAction === s.id} onClick={() => agirSurSignal(s, 'snooze-7d')}><Clock3 size={13} aria-hidden="true"/>Reporter 7 jours</button></>}
+                  {['admin','super_admin'].includes(roleAdmin) && <button type="button" className="sgx-resoudre" disabled={signalEnAction === s.id} onClick={() => agirSurSignal(s, 'resolve')}><CheckCircle2 size={13} aria-hidden="true"/>Résoudre pour l’entreprise</button>}
                 </div>
               </li>
             )

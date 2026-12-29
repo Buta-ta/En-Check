@@ -234,8 +234,8 @@ beforeEach(() => {
 
   faux.tables.enterprises = [{ id: 'ent-1', name: 'Sèmè City', is_active: true }]
   faux.tables.admins = [
-    { id: 'adm-1', first_name: 'Rosine', last_name: 'Adjovi', email: 'rosine@encheck.bj', is_active: true },
-    { id: 'adm-2', first_name: 'Serge', last_name: 'Tossou', email: 'serge@encheck.bj', is_active: true },
+    { id: 'adm-1', user_id: 'auth-1', first_name: 'Rosine', last_name: 'Adjovi', email: 'rosine@encheck.bj', is_active: true },
+    { id: 'adm-2', user_id: 'auth-2', first_name: 'Serge', last_name: 'Tossou', email: 'serge@encheck.bj', is_active: true },
   ]
   faux.tables.employees = [
     { id: 'e-1', first_name: 'Alice', last_name: 'Houngbo', email: 'alice@encheck.bj', is_active: true },
@@ -656,6 +656,22 @@ describe('5. les notifications push', () => {
     expect(charge.user_type).toBeNull()
     expect(options.headers.Authorization).toBe('Bearer jeton-de-test')
     expect(hote.textContent).toContain('26 notifications envoyées')
+  })
+
+  it('cible l’identifiant auth de l’administrateur choisi pour correspondre à son abonnement push', async () => {
+    global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ sent: 1, failed: 0 }) }))
+    await ouvrir('/system-messages?vue=push')
+    const formulaire = document.querySelector('.ms-formulaire')
+    const selects = formulaire.querySelectorAll('select')
+    await choisir(selects[0], 'admin')
+    await choisir(formulaire.querySelectorAll('select')[1], 'auth-1')
+    await ecrire(formulaire.querySelectorAll('input')[0], 'Message individuel')
+    await ecrire(formulaire.querySelector('textarea'), 'Texte ciblé')
+    await cliquer([...formulaire.querySelectorAll('button')].find((b) => b.type === 'submit'))
+
+    const charge = JSON.parse(global.fetch.mock.calls[0][1].body)
+    expect(charge.user_type).toBe('admin')
+    expect(charge.user_ids).toEqual(['auth-1'])
   })
 
   it('n’envoie rien sans titre ni message', async () => {

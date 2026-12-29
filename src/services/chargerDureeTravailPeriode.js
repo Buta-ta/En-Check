@@ -2,6 +2,8 @@ import { agregerDureeTravailPeriodes } from './dureeTravailPeriodes'
 import { reglePays, preuveDuDomaine, DOMAINE_TEMPS, DOMAINE_HS } from '../lib/conformiteTempsTravail'
 import { sourceFondeRegle } from '../lib/socleJuridique'
 import { analyserReposHebdomadaire } from './reposHebdomadaire'
+import { journeesReposDepuisPointages, evaluerReposQuotidien } from './reposQuotidien'
+import { chargerSeuilsPointage } from './seuilsPointage'
 import { analyserProtectionMineurs, reglesProtectionMineurs } from './protectionMineurs'
 import { analyserTravailNuit } from './travailNuit'
 
@@ -30,6 +32,51 @@ async function lireToutesLesPages(construireRequete) {
  * couvre les fuseaux extrêmes; l'agrégateur réattribue les badges au fuseau
  * de chaque entreprise. Toute erreur rend la période indisponible, jamais zéro.
  */
+async function lireRegleReposEffective(supabase, employe, date) {
+  if (typeof supabase?.rpc !== 'function') return { resolution: null, erreur: 'Lecture de la règle indisponible.' }
+  try {
+    const { data, error } = await supabase.rpc('encheck_regle_resolue', {
+      p_entreprise: employe.enterprise_id,
+      p_employe: employe.id,
+      p_cle: 'repos_minimum_heures',
+      p_date: date,
+    })
+    if (error) throw error
+    const resolution = Array.isArray(data) ? data[0] : data
+    return { resolution: resolution || { valeur: null, origine: 'aucune' }, erreur: null }
+  } catch (error) {
+    return { resolution: null, erreur: error?.message || 'Lecture de la règle indisponible.' }
+  }
+}
+
+export function evaluerReposDuJour({ pointages, employe, date, resolution, erreur, seuilEntreprise }) {
+  if (erreur || !resolution) {
+    return { disponible: false, alerte: false, motif: 'règle de repos indisponible', erreur: erreur || null }
+  }
+  // La règle versionnée personnelle/entreprise prévaut; à défaut, respecter le
+  // réglage général de pointage (clé repos_quotidien_heures), s'il est défini.
+  const valeurResolution = resolution.valeur == null || resolution.valeur === '' ? null : Number(resolution.valeur)
+  const minimum = Number.isFinite(valeurResolution) && valeurResolution > 0
+    ? valeurResolution
+    : (Number.isFinite(Number(seuilEntreprise)) && Number(seuilEntreprise) > 0 ? Number(seuilEntreprise) : null)
+  const origine = valeurResolution != null && Number.isFinite(valeurResolution) && valeurResolution > 0
+    ? resolution.origine || 'entreprise'
+    : minimum == null ? 'aucune' : 'reglage_pointage'
+  const journees = journeesReposDepuisPointages(pointages, employe.enterprises?.timezone || 'UTC', date)
+  const evaluation = evaluerReposQuotidien({ journees, minimumHeures: minimum })
+  const ecart = evaluation.ecarts.find((item) => item.vers === date) || null
+  return {
+    disponible: evaluation.disponible,
+    alerte: Boolean(ecart && !ecart.respecte),
+    motif: evaluation.motif,
+    minimum: evaluation.minimum,
+    origine,
+    dateEffet: resolution.dateEffet || resolution.date_effet || null,
+    verrouille: resolution.verrouille === true,
+    ecart,
+  }
+}
+
 async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, entrepriseId = null }) {
   const annee = Number(String(date || '').slice(0, 4))
   if (!Number.isInteger(annee) || annee < 2000 || annee > 9999) throw new Error('Date de période invalide')
@@ -40,7 +87,7 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
 
   const pointages = await lireToutesLesPages((from, to) => {
     let q = supabase.from('attendances')
-      .select('id, employee_id, enterprise_id, check_time, check_type', { count: 'exact' })
+      .select('id, employee_id, enterprise_id, check_time, check_type, is_auto_closed, estimation_validee_le, estimation_remplacee_le', { count: 'exact' })
       .gte('check_time', utcDebut).lt('check_time', utcFin)
       .order('check_time', { ascending: true }).order('id', { ascending: true }).range(from, to)
     if (filtreEntreprise) q = q.eq('enterprise_id', filtreEntreprise)
@@ -93,6 +140,14 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
     if (!pointagesParEmploye.has(badge.employee_id)) pointagesParEmploye.set(badge.employee_id, [])
     pointagesParEmploye.get(badge.employee_id).push(badge)
   }
+  const reglesReposParEmploye = new Map(await Promise.all(employes.map(async (employe) => {
+    const [regle, seuils] = await Promise.all([
+      lireRegleReposEffective(supabase, employe, date),
+      chargerSeuilsPointage(employe.enterprise_id),
+    ])
+    return [employe.id, { ...regle, seuilEntreprise: seuils?.reposQuotidienHeures }]
+  })))
+
   for (const employe of employes) {
     const timezone = employe.enterprises?.timezone || 'UTC'
     const codePays = employe.enterprises?.country_code || null
@@ -145,6 +200,12 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
         pointages: badges, fuseau: timezone, debut, fin: date, embauche: employe.hire_date,
         reposMinimumHeures,
       }) : [],
+      reposQuotidien: evaluerReposDuJour({
+        pointages: badges,
+        employe,
+        date,
+        ...(reglesReposParEmploye.get(employe.id) || {}),
+      }),
       protectionMineurs: reglesJeunes ? analyserProtectionMineurs({
         pointages: badges, dateNaissance: employe.date_of_birth, fuseau: timezone, jusqua: date,
         ...reglesJeunes,

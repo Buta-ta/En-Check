@@ -1,52 +1,9 @@
 // src/services/signauxService.js
-// ═══════════════════════════════════════════════════════════════════════════
-// 🛡️ ROUND 194 — LIRE LES SIGNAUX DU RADAR (R1-fin, LECTURE SEULE)
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// ⚠️ CE QUE CE SERVICE A LE DROIT DE FAIRE, ET RIEN DE PLUS.
-//
-//   LECTURE. L'audit est formel : « aucune interface » — `radar_signals`
-//   n'apparaît dans aucun fichier de `src/` hors test. Sept détecteurs
-//   produisent maintenant des signaux que PERSONNE NE LIT. Une bouteille à la
-//   mer mieux remplie reste une bouteille à la mer.
-//
-//   Ce service ouvre la bouteille. Il ne la remplit pas : aucun détecteur n'est
-//   appelé depuis le navigateur. Les détecteurs sont `SECURITY DEFINER` et
-//   révoqués pour `authenticated` — un écran qui pourrait les déclencher
-//   produirait des signaux à volonté, et le Radar deviendrait un générateur de
-//   bruit.
-//
-// ⚠️ ET LE BUDGET D'ATTENTION (D4) N'EST PAS TRANCHÉ. On le DIT à l'écran,
-//   pas dans un commentaire que personne ne lit. Trois alertes par mois est un
-//   chiffre de travail, pas une décision produit. L'écran doit l'afficher
-//   comme provisoire — sinon il présente une décision non prise comme un
-//   acquis, exactement ce que l'audit reproche à la v1.
-//
-// ⚠️ POURQUOI PAS DE `select('*')`. Le `data` d'un signal porte sa preuve
-//   (dates, écarts, identifiants). `SELECT *` ferait transiter des champs qu'on
-//   n'affiche pas et qui pourraient dériver. On nomme les colonnes : ce qui
-//   n'est pas nommé ne changera pas sous les pieds de l'écran.
-// ═══════════════════════════════════════════════════════════════════════════
+// Contrat de la file de travail Radar : la lecture passe par une RPC
+// authentifiée; les actions utilisent des RPC séparées qui dérivent l'admin
+// depuis la session et contrôlent entreprise, MFA et rôle.
 
 import { supabase } from '../lib/supabase'
-
-const COLONNES = [
-  'id',
-  'signal_code',
-  'family',
-  'horizon',
-  'severity',
-  'target_type',
-  'target_id',
-  'title',
-  'detail',
-  'recommended_action',
-  'detected_at',
-  'valid_until',
-  'status',
-  'feedback',
-  'data',
-].join(', ')
 
 /**
  * Les familles, telles que la base les contraint.
@@ -84,7 +41,7 @@ export function budgetAttention() {
 }
 
 /**
- * Lit les signaux ouverts d'une entreprise.
+ * Lit les signaux ouverts et l'état personnel/livraison via la RPC sécurisée.
  *
  * @param {object} options
  * @param {string} options.entrepriseId
@@ -103,18 +60,12 @@ export async function lireSignaux({
     return { ok: false, signaux: [], motif: 'Entreprise non identifiée.', partiel: false }
   }
 
-  let q = supabase
-    .from('radar_signals')
-    .select(COLONNES)
-    .eq('enterprise_id', entrepriseId)
-    .eq('status', 'open')
-    .order('detected_at', { ascending: false })
-    .limit(Math.max(1, Math.min(200, Number(limite) || 50)))
-
-  if (famille) q = q.eq('family', famille)
-  if (severite) q = q.eq('severity', severite)
-
-  const { data, error } = await q
+  const { data, error } = await supabase.rpc('radar_signal_worklist_for_admin', {
+    p_enterprise: entrepriseId,
+    p_family: famille || null,
+    p_severity: severite || null,
+    p_limit: Math.max(1, Math.min(200, Number(limite) || 50)),
+  })
 
   if (error) {
     /*  ⚠️ ON NE REND PAS UNE LISTE VIDE EN CAS D'ERREUR. Une liste vide se lit
@@ -129,6 +80,22 @@ export async function lireSignaux({
   }
 
   return { ok: true, signaux: Array.isArray(data) ? data : [], motif: null, partiel: false }
+}
+
+export async function marquerSignalLu(signalId) {
+  return supabase.rpc('radar_signal_set_personal_state', { p_signal: signalId, p_action: 'read', p_snoozed_until: null })
+}
+
+export async function reporterSignal(signalId, until) {
+  return supabase.rpc('radar_signal_set_personal_state', { p_signal: signalId, p_action: 'snooze', p_snoozed_until: until })
+}
+
+export async function reactiverSignal(signalId) {
+  return supabase.rpc('radar_signal_set_personal_state', { p_signal: signalId, p_action: 'unsnooze', p_snoozed_until: null })
+}
+
+export async function resoudreSignal(signalId) {
+  return supabase.rpc('radar_signal_resolve', { p_signal: signalId })
 }
 
 /**
@@ -178,4 +145,4 @@ export function preuveLisible(signal) {
   return { lignes, limite: d.limite_de_la_preuve || null, budget: d.budget || null }
 }
 
-export default { lireSignaux, resumer, preuveLisible, budgetAttention, FAMILLES, SEVERITES, HORIZONS }
+export default { lireSignaux, marquerSignalLu, reporterSignal, reactiverSignal, resoudreSignal, resumer, preuveLisible, budgetAttention, FAMILLES, SEVERITES, HORIZONS }

@@ -1,0 +1,46 @@
+.fiche-primes-mention-details { display: grid; border: 1.5px solid currentColor; border-radius: 8px; padding: 10px 12px; }
+.fiche-primes-mention-details summary { cursor: pointer; font-weight: 700; }
+.fiche-primes-mention-details[open] > label { display: block; margin: 12px 0 6px; }
+.fiche-primes-mention-details > input { width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+.fiche-primes-mention-details > small { display: block; margin-top: 9px; }
+.fiche-primes-choix, .fiche-primes-resume { display: grid; gap: 9px; }
+.fiche-primes-types { display: grid; grid-template-columns: 1fr; max-height: 280px; overflow-y: auto; gap: 7px; padding: 10px; border: 2px solid currentColor; border-radius: 9px; box-shadow: inset 0 0 0 2px transparent, 2px 2px 0 currentColor; }
+.fiche-primes-puce { display: inline-flex !important; align-items: center; gap: 5px; border: 1px solid currentColor; border-radius: 6px; padding: 6px 8px; cursor: pointer; }
+.fiche-primes-puce input { width: auto !important; accent-color: #a55f37; }
+.fiche-primes-resume { padding: 17px; border: 2px solid currentColor; border-radius: 11px; box-shadow: 3px 3px 0 currentColor; }
+.fiche-primes-titre, .fiche-primes-mois { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fiche-primes-titre { justify-content: flex-start; }.fiche-primes-titre h3, .fiche-primes-resume h4, .fiche-primes-resume p { margin: 0; }
+.fiche-primes-resume h4 { font-size: .85rem; margin-top: 5px; }
+.fiche-primes-ligne { display: flex; flex-wrap: wrap; gap: 5px 15px; justify-content: space-between; padding: 9px 11px; border: 1px solid currentColor; border-radius: 7px; font-size: .83rem; }
+.fiche-primes-ligne small { opacity: .8; }.fiche-primes-vide { padding: 10px; border: 1px dashed currentColor; border-radius: 7px; font-size: .8rem; opacity: .8; }
+.fiche-primes-mois label { display: inline-flex; gap: 7px; align-items: center; font-size: .8rem; }.fiche-primes-mois input { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 5px; padding: 5px; }
+.fiche-profil-paie p { font-size: .82rem; line-height: 1.45; }
+.fiche-profil-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.fiche-profil-grille label { display: grid; gap: 5px; font-size: .8rem; font-weight: 700; }
+.fiche-profil-grille input:not([type="checkbox"]), .fiche-profil-grille select { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px; border: 1.5px solid currentColor; border-radius: 6px; color: inherit; background: transparent; }
+.fiche-profil-grille select option { color: #2d1b12; background: #fff9ef; }
+.fiche-profil-grille .fiche-profil-case { display: flex; align-items: center; gap: 8px; }
+.fiche-profil-paie { display: grid; gap: 15px; color: var(--charte-texte, inherit); }
+.fiche-profil-carte { padding: 18px; border: 2px solid var(--charte-encre, #4a2b1c); border-radius: 11px 13px 10px 14px; background: var(--charte-surface, #fff8ed); box-shadow: inset 0 0 0 3px var(--charte-surface, #fff8ed), inset 0 0 0 4px var(--charte-bordure, #b99478), 3px 4px 0 var(--charte-encre, #4a2b1c); }
+.fiche-profil-carte h3, .fiche-profil-historique summary { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 1rem; font-weight: 800; }
+.fiche-profil-carte p { margin: 8px 0 14px; opacity: .82; }.fiche-profil-carte small { display: block; margin-top: 10px; font-size: .76rem; }
+.fiche-profil-historique summary { cursor: pointer; list-style: none; }.fiche-profil-historique summary::after { content: '+'; margin-left: auto; font-size: 1.3rem; }.fiche-profil-historique[open] summary::after { content: '−'; }
+.fiche-profil-interrupteur { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-top: 14px; padding: 12px; border: 1.5px solid var(--charte-bordure, #ad876b); border-radius: 8px; cursor: pointer; }
+.fiche-profil-interrupteur small { margin-top: 4px; font-weight: 400; }.fiche-profil-interrupteur input { position: absolute; opacity: 0; }
+.fiche-profil-curseur { position: relative; flex: 0 0 auto; width: 46px; height: 26px; border: 2px solid var(--charte-encre, #4a2b1c); border-radius: 20px; background: #b9a99b; }
+.fiche-profil-curseur::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border: 1px solid #4a2b1c; border-radius: 50%; background: #fff8ed; transition: transform .15s ease; }
+.fiche-profil-interrupteur input:checked + .fiche-profil-curseur { background: #a95e38; }.fiche-profil-interrupteur input:checked + .fiche-profil-curseur::after { transform: translateX(20px); }
+.fiche-profil-interrupteur input:focus-visible + .fiche-profil-curseur { outline: 3px solid #bd7e4e; outline-offset: 3px; }.fiche-profil-interrupteur input:disabled + .fiche-profil-curseur { opacity: .5; }
+.fiche-profil-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }.fiche-profil-actions small { font-size: .76rem; }
+.fiche-profil-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px; border: 1.5px dashed var(--charte-encre, #4a2b1c); border-radius: 8px; }
+.fiche-ponctuel-form { display: grid; gap: 14px; padding: 20px; color: var(--charte-texte, inherit); }
+.fiche-ponctuel-form label { display: grid; gap: 6px; font-weight: 700; }
+.fiche-ponctuel-form input, .fiche-ponctuel-form textarea { padding: 10px; border: 1.5px solid currentColor; border-radius: 7px; color: inherit; background: var(--charte-surface, transparent); font: inherit; }
+.fiche-ponctuel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fiche-ponctuel-actions button { padding: 7px 12px; border: 1.5px solid currentColor; border-radius: 7px; color: inherit; background: transparent; box-shadow: 2px 2px 0 currentColor; cursor: pointer; }
+.fiche-ponctuel-actions button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Ces deux formulaires n'ont pas d'autre en-tête à l'intérieur du tiroir. */
+.fiche-paie-drawer .pw-drawer-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 12px; }
+.fiche-paie-drawer .pw-drawer-titre { margin: 0; color: var(--charte-encre); font-size: 18px; font-weight: 700; line-height: 1.25; }
+.fiche-paie-drawer .pw-drawer-fermer { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto; border: 1px solid var(--charte-encre); background: transparent; color: var(--charte-texte); cursor: pointer; }

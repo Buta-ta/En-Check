@@ -996,7 +996,7 @@ suivre('taches',
 
           <div className="e360-actions">
             <button type="button" className="e360-bouton" onClick={() => setModalFiche(true)}>
-              <UserCog size={14} /> Modifier
+              Modifier
             </button>
             <button
               type="button"
@@ -1013,7 +1013,9 @@ suivre('taches',
                 <QrCode size={14} /> Badge QR
               </button>
             )}
-            {employee && entreprise && entreprise.module_heures_supplementaires === true && (
+          </div>
+          {employee && entreprise && entreprise.module_heures_supplementaires === true && (
+            <div className="e360-icones-hautes" role="group" aria-label="Alertes de durée">
               <AlertesDureeEntree
                 employes={[employee]}
                 entreprise={entreprise}
@@ -1022,8 +1024,8 @@ suivre('taches',
                 page={`fiche-${employee.id}`}
                 afficherReposHebdomadaire={false}
               />
-            )}
-          </div>
+            </div>
+          )}
         </header>
 
         {/* ─────────────── CORPS ─────────────── */}

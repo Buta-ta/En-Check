@@ -2193,8 +2193,9 @@ export default function Absences() {
                     setSelectedCalendarDay(null)
                   }}
                   getHolidaySet={getHolidaySet}
-                  joursPrisParEmploye={joursPrisParEmploye}
-                  plafondConges={leaveConfig.annual_leave_cap || 30}
+                  soldesConges={calendarDate.getFullYear() === anneeSoldes
+                    ? Object.fromEntries(leaveBalancesPreview.map(b => [b.employee_id, b]))
+                    : null}
                   conflitParAbsence={conflitParAbsence}
                   onModifier={handleEdit}
                   onChangerStatut={(a, statut) => handleStatusChange(a.id, statut)}
@@ -2760,12 +2761,12 @@ export default function Absences() {
             // « Reste 30 sur 30 » à un employé qui en avait 24 (09/12/2026). Sans solde
             // calculé, `null` : le bloc se tait au lieu d'inventer.
             const id = formData.employee_id
-            const lu = id && soldesParEmploye ? soldesParEmploye[id] : null
+            const lu = id && soldesParEmploye && formData.start_date?.slice(0, 4) === String(anneeSoldes) && formData.end_date?.slice(0, 4) === String(anneeSoldes) ? soldesParEmploye[id] : null
             if (lu == null || !Number.isFinite(Number(lu))) return null
             return {
               pris: joursPrisParEmploye[id] ?? 0,
               plafond: leaveConfig.annual_leave_cap || 30,
-              restant: Math.max(0, Number(lu)),
+              restant: Number(lu),
             }
           })()}
           onVoirHistorique={(emp) => setShowEmployeeHistory(emp)}

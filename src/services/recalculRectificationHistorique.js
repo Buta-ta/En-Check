@@ -1,3 +1,4 @@
+import { elementsPaieHistoriques, photographierElementsPaie } from '../lib/elementsPaieHistorique'
 import { supabase } from '../lib/supabase'
 import { profilAvecRemunerationHistorique } from '../lib/remunerationHistorique'
 import { enrichirBulletinCnss } from '../lib/enrichirBulletinCnss'
@@ -29,7 +30,11 @@ export async function recalculerRectificationHistorique({ protection, employeeId
     optionsHC({ heuresParMois: profile.contract_hours_per_month, taux: contexte.tauxHC,
       historique: contexte.historiqueHC, countryCode: source.countryCode, seuils: source.seuilsPointage }),
   )
-  const slip = await PayrollService.buildPayrollSlip({ ...argsCalcul, profile, enCheckData })
+  const historiques = elementsPaieHistoriques(original)
+  const argumentsHistoriques = { ...argsCalcul, ...(historiques || {}), profile, enCheckData }
+  const slip = await PayrollService.buildPayrollSlip(argumentsHistoriques)
+  if (historiques) slip.elementsPaieSnapshot = photographierElementsPaie(historiques)
+  else slip.elementsPaieHistoriqueNonEtabli = true
   if (contexteRef.current !== contexte || contexte.request !== requestRef.current) throw new Error('L’aperçu a changé. Recalculez avant de corriger.')
   if (slip?.impot_a_verifier || slip?.taxation?.impot_a_verifier) throw new Error('Contrôle fiscal à vérifier avant rectification.')
   return enrichirBulletinCnss({ slip, sourceData: source, profilObserve, employeeId: original.employee_id })

@@ -137,6 +137,14 @@ const props = {
   isSuperAdmin: true,
   canEdit: true,
 }
+it('montre le lien vers la semaine en vue semaine/mois, mais pas en vue jour', () => {
+  for (const mode of ['weekly', 'monthly']) {
+    const html = renderToStaticMarkup(<OvertimeDashboard {...props} mode={mode} />)
+    expect(html).toContain('Voir la semaine de cet employé')
+  }
+  const daily = renderToStaticMarkup(<OvertimeDashboard {...props} mode="daily" />)
+  expect(daily).not.toContain('Voir la semaine de cet employé')
+})
 it('renders a real summary and collapsed daily detail, not demo numbers', () => {
   const html = renderToStaticMarkup(<OvertimeDashboard {...props} />)
   expect(html).toContain('Heures travaillées')

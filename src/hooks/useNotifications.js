@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import toast from 'react-hot-toast'
+import { emettreToastsRadar } from '../services/radarToastService'
 import HolidayService from '../services/holidayService'
 import { loadNotificationRetardContext } from '../services/notificationRetardContext'
 import { construireRetards } from '../services/retardsService'
@@ -154,6 +156,9 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
     //  Une alerte de pointage lue ici est aussi marquée lue en base — y
     //  compris les alertes contenues dans une ligne agrégée (`alertes_grp_`).
     const idsAlertes = idsAlertesDeClef(key)
+    if (key.startsWith('radar_')) {
+      supabase.rpc('radar_signal_set_personal_state', { p_signal: key.slice(6), p_action: 'read', p_snoozed_until: null }).then(() => {}, () => {})
+    }
     if (idsAlertes.length > 0) {
       supabase.rpc('encheck_alertes_marquer', { p_ids: idsAlertes }).then(() => {}, () => {})
     }
@@ -191,6 +196,9 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
       //  Les alertes de pointage lues ici sont aussi marquées lues en base
       const idsAlertes = prev
         .flatMap(n => idsAlertesDeClef(n.key))
+      prev.filter(n => n.radarSignalId).forEach(n => {
+        supabase.rpc('radar_signal_set_personal_state', { p_signal: n.radarSignalId, p_action: 'read', p_snoozed_until: null }).then(() => {}, () => {})
+      })
       if (idsAlertes.length > 0) {
         supabase.rpc('encheck_alertes_marquer', { p_ids: idsAlertes }).then(() => {}, () => {})
       }
@@ -218,60 +226,6 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
       return prev.map(n => ({ ...n, read: true }))
     })
   }, [adminParams.id, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle])
-
-  // ✅ LES ALERTES QUI COMPTENT PARTENT SUR LE TÉLÉPHONE — une seule fois par alerte.
-  //    `critique` et `attention` partent ; `info` reste dans la cloche. Un patron qui
-  //    reçoit quarante notifications par jour coupe tout au bout de trois jours.
-  const pousserSurLeTelephone = useCallback(async (alertes, severites) => {
-    const aTirer = (alertes || []).filter(a => a && a.id && !a.lu && a.gravite && a.gravite !== 'info')
-    if (aTirer.length === 0) return
-
-    //  On ne pousse jamais « toutes entreprises » : une alerte appartient à une
-    //  entreprise précise, et le téléphone d'un client ne doit pas sonner pour un autre.
-    const entrepriseCible = adminParams.selectedEnterpriseId || adminParams.enterprise_id
-    if (!entrepriseCible) { log('⏭️ envoi téléphone : aucune entreprise sélectionnée'); return }
-
-    const cle = `alertes_poussees_${adminParams.id || 'x'}`
-    let dejaPoussees = {}
-    try { dejaPoussees = JSON.parse(localStorage.getItem(cle) || '{}') || {} } catch { dejaPoussees = {} }
-
-    const nouvelles = aTirer.filter(a => !dejaPoussees[a.id])
-    if (nouvelles.length === 0) return
-
-    let jeton = null
-    try {
-      const { data } = await supabase.auth.getSession()
-      jeton = data?.session?.access_token || null
-    } catch { jeton = null }
-    if (!jeton) return
-
-    for (const a of nouvelles) {
-      try {
-        const reponse = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-push`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${jeton}` },
-          body: JSON.stringify({
-            user_type: 'admin',
-            enterprise_id: entrepriseCible,
-            user_ids: null,
-            title: a.titre || 'En-Check — anomalie de pointage',
-            body: [a.employe, a.detail].filter(Boolean).join(' · ') || 'Ouvre En-Check pour voir le détail.',
-            url: '/pointages',
-            tag: `alerte-${a.id}`,
-            severity: severites[a.gravite] || 'warning',
-            requireInteraction: a.gravite === 'critique',
-            vibrate: a.gravite === 'critique' ? [250, 100, 250, 100, 250] : [200, 80, 200],
-          }),
-        })
-        if (reponse.ok) dejaPoussees[a.id] = Date.now()
-      } catch (e) {
-        log("⚠️ envoi de l'alerte impossible:", e?.message)
-      }
-    }
-    try { localStorage.setItem(cle, JSON.stringify(dejaPoussees)) } catch {
-      // Le cache local ne doit pas empêcher l'affichage des alertes.
-    }
-  }, [adminParams.id, adminParams.selectedEnterpriseId, adminParams.enterprise_id])
 
   // ✅ fetchNotifications optimisé
   const fetchNotifications = useCallback(async () => {
@@ -333,27 +287,11 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
       }
       if (enterpriseId && !signal.aborted) {
         const GRAVITE_PRIORITE = { critique: 'high', attention: 'medium', info: 'low' }
-        const GRAVITE_SEVERITE = { critique: 'critical', attention: 'warning', info: 'info' }
         const GRAVITE_COULEUR  = { critique: '#EF4444', attention: '#F59E0B', info: '#3B82F6' }
         try {
-          // ① le balayage de la journée — au plus une fois toutes les 5 minutes
-          const dernierBalayage = Number(sessionStorage.getItem('alertes_balayage') || 0)
-          if (!voyantSeulement && Date.now() - dernierBalayage > 5 * 60 * 1000) {
-            sessionStorage.setItem('alertes_balayage', String(Date.now()))
-            // Balayage des alertes de pointage.
-            //  ⚠️ Nom NOUVEAU : `encheck_alertes_scan`. L'ancien appel touchait une
-            //  fonction qui avait été RECOUVERTE par un monkey-patch dans une
-            //  migration (deux versions de la même logique, la dernière gagnait
-            //  sans que le code l'appelle). Décision §4.4 : un orchestrateur NOMMÉ,
-            //  appelé explicitement. `encheck_alertes_controler` reste définie comme
-            //  alias sûr (elle ne peut plus écraser de données) pour que le bundle
-            //  déjà déployé sur Vercel continue de fonctionner pendant le déploiement.
-            await supabase.rpc('encheck_alertes_scan', { p_enterprise: enterpriseId })
-            // Balayage des signaux d'assiduité (1 par semaine par personne)
-            await supabase.rpc('encheck_signaux_controler', { p_enterprise: enterpriseId })
-          }
-
-          // ② les alertes à montrer
+          // Les détecteurs s'exécutent désormais côté serveur; le navigateur ne
+          // déclenche plus de fonctions SECURITY DEFINER de production d'alertes.
+          // ① les alertes à montrer
           const { data: alertes, error: errAlertes } = await supabase.rpc('encheck_alertes_lister', {
             p_enterprise: enterpriseId,
             p_limite: 50,
@@ -393,6 +331,10 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               subtitle: libelleNoms(g.noms) || 'Ouvrir les pointages pour examiner',
               count: g.count,
               alerteIds: g.ids,
+              // Détail de chaque alerte regroupée, pour la fenêtre explicative.
+              elements: alertes
+                .filter(a => g.ids.includes(a.id))
+                .map(a => ({ titre: a.titre, employe: a.employe, detail: a.detail, quand: a.quand })),
               typesAlertes: g.ids.map(id => alertes.find(a => a.id === id)?.type || null),
               icon: 'clock',
               color: GRAVITE_COULEUR[g.gravite] || '#3B82F6',
@@ -402,8 +344,6 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
           }
           log('alertes du serveur:', (alertes || []).length, '→', agregerAlertesParGravite(alertes).length, 'ligne(s) agrégée(s)')
 
-          // ③ l'envoi sur le téléphone
-          if (!signal.aborted && !voyantSeulement) await pousserSurLeTelephone(alertes || [], GRAVITE_SEVERITE)
         } catch (e) {
           sourcesPointageDisponibles = false
           if (e?.name !== 'AbortError') log('⚠️ alertes serveur indisponibles:', e?.message)
@@ -451,6 +391,12 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               title: `${data.length} conflit${data.length > 1 ? 's' : ''} absence/pointage à résoudre`,
               subtitle: libelleNoms(noms) || 'Pointage effectué pendant une absence déclarée',
               count: data.length,
+              // Détail de chaque conflit, pour la fenêtre explicative.
+              elements: data.map(c => ({
+                employe: `${c.employees?.first_name || ''} ${c.employees?.last_name || ''}`.trim() || 'Employé',
+                detail: c.absences?.reason ? `Absence déclarée : ${c.absences.reason}` : 'Absence déclarée',
+                quand: c.created_at,
+              })),
               icon: 'shield',
               color: '#F97316',
               path: '/pointages',
@@ -840,6 +786,30 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
         }
       }
 
+      // Radar est la source backend des alertes centralisées : la cloche et le dashboard
+      // consomment ce même flux, sans lancer de détecteur depuis le navigateur.
+      if (enterpriseId && !voyantSeulement) {
+        try {
+          const { data: radar, error: radarError } = await supabase.rpc('radar_signal_feed_for_admin', {
+            p_enterprise: enterpriseId, p_limit: 100,
+          })
+          if (radarError) throw radarError
+          const now = Date.now()
+          const radarNotifs = (radar || []).filter(r => !r.snoozed_until || new Date(r.snoozed_until).getTime() <= now).map(r => {
+            const priority = r.severity === 'critical' ? 'high' : r.severity === 'warning' ? 'medium' : 'low'
+            const path = r.family === 'charge' ? '/heures-supplementaires' : r.family === 'rh' ? '/employes' : '/pointages'
+            return { key: `radar_${r.id}`, radarSignalId: r.id, type: 'alerte', priority,
+              category: r.family === 'rh' ? 'rh' : 'pointages',
+              actionnable: true, title: r.title, subtitle: r.detail || r.recommended_action?.label || '',
+              icon: r.family === 'rh' ? 'users' : 'activity', color: r.severity === 'critical' ? '#EF4444' : r.severity === 'warning' ? '#F59E0B' : '#3B82F6',
+              path, timestamp: r.detected_at, read: Boolean(r.read_at), radar: true }
+          })
+          allNotifs.push(...radarNotifs)
+          // Les alertes urgentes/récentes apparaissent aussi en toast une seule fois par admin.
+          emettreToastsRadar(radarNotifs, { adminId: adminParams.id, now, toastFn: toast })
+        } catch (e) { log('Radar feed indisponible:', e?.message) }
+      }
+
       // Vérifier si annulé avant de mettre à jour l'état
       if (signal.aborted) {
         log('❌ Fetch annulé')
@@ -850,7 +820,7 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
 
       const enriched = allNotifs.map(n => ({
         ...n,
-        read: !!readKeys[n.key],
+        read: Boolean(n.read || readKeys[n.key]),
       }))
 
       const priorityOrder = { high: 0, medium: 1, low: 2 }
@@ -901,7 +871,7 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
         setLoading(false)
       }
     }
-  }, [adminParams, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle, pousserSurLeTelephone, voyantSeulement, domaineVoyant])
+  }, [adminParams, getReadKeys, startTitleBlink, stopTitleBlink, updateDocumentTitle, voyantSeulement, domaineVoyant])
 
   // ✅ Effect principal - dépendances minimales
   useEffect(() => {

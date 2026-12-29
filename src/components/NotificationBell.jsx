@@ -12,6 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
+import { explicationNotification } from '../lib/explicationNotification'
 import {
   AlertTriangle, Bell, Building2, CalendarDays, CalendarOff, Check,
   CheckCheck, ChevronRight, Clock, Coffee, FileText, MapPin, Megaphone,
@@ -133,16 +134,9 @@ export function ListeNotifications({
 
   const ouvrirNotification = (notification) => {
     if (markAsRead) markAsRead(notification.key)
-    if (notification.category === 'assiduite') {
-      setSelection(notification)
-      setDetailOuvert(true)
-      return
-    }
-    if (onFermer) onFermer()
-    if (notification.path) {
-      if (onNavigate) onNavigate()
-      navigate(notification.path)
-    }
+    // Chaque annonce s'explique d'abord ; la page n'est ouverte qu'à la demande.
+    setSelection(notification)
+    setDetailOuvert(true)
   }
 
   const quitterLeDetailVers = (notification) => {
@@ -241,30 +235,62 @@ export function ListeNotifications({
         >
           <div className="cloche-fenetre" role="dialog" aria-modal="true" aria-labelledby="cloche-detail-titre">
             <header className="cloche-fenetre-tete">
-              <span className="cloche-fenetre-icone" aria-hidden="true">
-                {(() => { const { Icone } = pageDeNotification(selection); return <Icone size={17} /> })()}
+              <span className="cloche-fenetre-pastille">
+                {(() => { const { Icone, libelle } = pageDeNotification(selection); return <><Icone size={14} aria-hidden="true" />{libelle && <span>{libelle}</span>}</> })()}
               </span>
-              <div>
-                <p className="cloche-eyebrow">Signal d’assiduité</p>
-                <h2 id="cloche-detail-titre">Détail du signal</h2>
-              </div>
               <button type="button" className="cloche-fermer" onClick={() => setDetailOuvert(false)} aria-label="Fermer le détail">
                 <X size={15} aria-hidden="true" />
               </button>
             </header>
             <div className="cloche-fenetre-corps">
-              <strong>{selection.title}</strong>
-              <p>{selection.subtitle}</p>
+              {(() => {
+                const explication = explicationNotification(selection)
+                return (
+                  <>
+                    <h2 id="cloche-detail-titre">{explication.titre}</h2>
+                    <p className="cloche-fenetre-meta">
+                      {explication.quandAnnonce ? `Signalé le ${explication.quandAnnonce}` : ''}
+                      {' · '}{tempsEcoule(selection.timestamp)}
+                    </p>
+                    <section className="cloche-explication">
+                      <h3>Ce qui s’est passé</h3>
+                      <p>{explication.quoi || 'Aucun détail supplémentaire.'}</p>
+                    </section>
+                    <section className="cloche-explication">
+                      <h3>Pourquoi c’est signalé</h3>
+                      <p>{explication.pourquoi}</p>
+                    </section>
+                    <section className="cloche-explication">
+                      <h3>Personnes ou journées concernées</h3>
+                      {explication.listeDisponible ? (
+                        <ul className="cloche-explication-liste">
+                          {explication.elements.map((element, index) => (
+                            <li key={index}>
+                              <strong>{element.employe || 'Employé'}</strong>
+                              {element.detail && <span>{element.detail}</span>}
+                              {element.quand && <span className="cloche-explication-quand">{element.quand}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="cloche-explication-vide">
+                          La liste détaillée n’est pas disponible ici. Ouvrez la page indiquée pour la voir.
+                        </p>
+                      )}
+                    </section>
+                  </>
+                )
+              })()}
             </div>
             <footer className="cloche-fenetre-pied">
-              <button type="button" className="cloche-bouton-creux" onClick={() => setDetailOuvert(false)}>
-                Fermer
-              </button>
               {selection.path && (
                 <button type="button" className="cloche-bouton-plein" onClick={() => quitterLeDetailVers(selection)}>
                   Ouvrir la page
                 </button>
               )}
+              <button type="button" className="cloche-bouton-creux" onClick={() => setDetailOuvert(false)}>
+                Fermer
+              </button>
             </footer>
           </div>
         </div>,

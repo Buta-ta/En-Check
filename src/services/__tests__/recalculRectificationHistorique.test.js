@@ -40,3 +40,17 @@ it('isole les salariés incomplets et expose leur motif', () => {
   expect(rows).toEqual([{ id: 1 }])
   expect(echecs).toEqual(['B : profil à compléter'])
 })
+
+it('reprend les éléments photographiés plutôt que les primes et prêts actuels', async () => {
+  const photo = { version: 1, recurringAllowances: [{ id: 'a', amount: 1000, calculation_type: 'fixed' }], periodBonuses: [], recurringDeductions: [{ id: 'p', monthly_amount: 500, remaining_balance: 0 }], periodDeductions: [] }
+  query.original.details.elements_paie_snapshot = photo
+  const slip = await recalculerRectificationHistorique(params())
+  expect(PayrollService.buildPayrollSlip).toHaveBeenCalledWith(expect.objectContaining({ recurringAllowances: [expect.objectContaining({ amount: 1000 })], recurringDeductions: [expect.objectContaining({ remaining_balance: 0 })] }))
+  expect(slip.elementsPaieSnapshot).toEqual(photo)
+  expect(slip.elementsPaieHistoriqueNonEtabli).toBeUndefined()
+})
+it('identifie les anciens bulletins sans photographie des éléments', async () => {
+  const slip = await recalculerRectificationHistorique(params())
+  expect(slip.elementsPaieHistoriqueNonEtabli).toBe(true)
+  expect(slip.elementsPaieSnapshot).toBeUndefined()
+})
