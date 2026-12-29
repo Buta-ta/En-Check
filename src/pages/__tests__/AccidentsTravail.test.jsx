@@ -298,3 +298,9 @@ it('ne présente pas une erreur de lecture comme un registre vide', async () => 
   const bouton = [...document.body.querySelectorAll('button')].find(b => b.textContent.includes('Enregistrer un accident'))
   expect(bouton.disabled).toBe(true)
 })
+
+it('refuse une entreprise initiale inaccessible au lieu d’en choisir une autre', async () => {
+  await act(async () => root.render(<AccidentsTravail enModale entrepriseInitiale="inconnue" salarieInitial="s1" ouvrirFormulaire onClose={() => {}} />))
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Cette entreprise n’est pas accessible'))
+  expect(document.body.querySelector('[aria-labelledby="acc-nouveau-titre"]')).toBeNull()
+})

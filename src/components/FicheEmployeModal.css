@@ -1187,3 +1187,22 @@
 
 .fiche-v2--postit .fiche-v2-accident-btn { display: inline-flex; width: auto; min-width: 0; padding: 0 10px; gap: 7px; font-size: .75rem; font-weight: 750; }
 @media (max-width: 560px) { .fiche-v2--postit .fiche-v2-accident-btn { width: auto; height: auto; min-height: 38px; padding: 5px 8px; } }
+
+/* Accident : une action distincte à gauche, sans quitter le brouillon. */
+.fiche-v2--postit .fiche-v2-btn-accident {
+  margin-right: auto;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: var(--charte-trait) solid var(--charte-encre);
+  border-radius: 0;
+  color: var(--charte-encre);
+  background: var(--charte-surface);
+  box-shadow: var(--charte-ombre-dure);
+  cursor: pointer;
+}
+.fiche-v2--postit .fiche-v2-btn-accident:hover { background: var(--fv-surface-soft); transform: translate(-1px, -1px); }
+.fiche-v2--postit .fiche-v2-btn-accident:focus-visible { outline: 3px solid var(--charte-texte); outline-offset: 3px; }
+.fiche-v2--postit .fiche-v2-btn-accident:disabled { opacity: .55; cursor: not-allowed; }
