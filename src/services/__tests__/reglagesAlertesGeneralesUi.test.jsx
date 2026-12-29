@@ -24,7 +24,7 @@ beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   mocks.rpc.mockReset().mockResolvedValue({ data: [
     { signal_code: 'absence_non_declaree', label: 'Absence non déclarée', description: 'Journée sans pointage.', family: 'presence', configuration_mode: 'general_toggle', can_toggle: true, enabled: true, country_code: 'BJ' },
-    { signal_code: 'echeance_retraite', label: 'Rappel retraite', description: 'Réglages retraite.', family: 'rh', configuration_mode: 'existing_page', can_toggle: false, enabled: true, country_code: 'BJ' },
+    { signal_code: 'echeance_retraite', label: 'Rappel retraite', description: 'Réglages retraite.', family: 'rh', configuration_mode: 'existing_page', configuration_route: '/mon-entreprise', can_toggle: false, enabled: true, country_code: 'BJ' },
   ], error: null })
   mocks.maybeSingle.mockResolvedValue({ data: { enabled: true, lead_months: [3,6,12], notify_employee: false }, error: null })
   mocks.upsert.mockResolvedValue({ error: null })
@@ -34,6 +34,11 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks() })
 
 describe('modal Réglage général — alertes', () => {
+  it('ouvre directement les réglages retraite quand la navigation le demande', async () => {
+    await act(async () => root.render(<ReglageGeneralRetraiteEntreprise enterpriseId="ent-1" adminId="admin-1" countryCode="BJ" ouvrirInitialement />))
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Réglage général · retraite & alertes')
+  })
+
   it('montre les alertes dans le même modal, conserve les réglages existants sans doublon et sauvegarde une bascule', async () => {
     await act(async () => root.render(<ReglageGeneralRetraiteEntreprise enterpriseId="ent-1" adminId="admin-1" countryCode="BJ"/>))
     await click(button('Réglage général'))
@@ -41,9 +46,12 @@ describe('modal Réglage général — alertes', () => {
     expect(host.textContent).toContain('Réglage général · retraite & alertes')
     expect(host.textContent).toContain('Autres règles générales')
     expect(host.textContent).toContain('Rappel retraite')
-    expect(host.textContent).toContain('Gérée ailleurs')
+    const goToRetirement = host.querySelector('.rag-action')
+    expect(goToRetirement?.textContent).toContain('Ouvrir le réglage')
+    expect(goToRetirement?.getAttribute('href')).toBe('/mon-entreprise?ouvrir=reglage-retraite')
     const toggle = host.querySelector('.rag-row input[type="checkbox"]')
     await act(async () => toggle.click())
     expect(mocks.rpc).toHaveBeenCalledWith('radar_alerte_activation_definir', { p_entreprise: 'ent-1', p_code: 'absence_non_declaree', p_enabled: false })
+    expect(toggle.checked).toBe(false)
   })
 })
