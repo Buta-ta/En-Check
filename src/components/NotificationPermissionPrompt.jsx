@@ -31,7 +31,7 @@ const handleAllow = async () => {
       if (adminData?.id) {
         await pushNotificationService.subscribe({
           userType: 'admin',
-          userId: adminData.id,
+          userId: adminData.user_id,
           enterpriseId: enterpriseId,
         })
       }

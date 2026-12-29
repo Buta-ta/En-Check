@@ -19,6 +19,7 @@ import {
   Clock,
   Hash,
   Heart,
+  HeartPulse,
   AlertTriangle,
   Layers,
   Link2,
@@ -2908,7 +2909,7 @@ export default function FicheEmployeModal({
 
             {/* Pied de modale */}
             <footer className="fiche-v2-footer">
-              {!isCreate && employee?.id && employee?.enterprise_id && <button type="button" className="fiche-v2-btn-accident" aria-label="Déclarer un accident du travail" title="Déclarer un accident du travail" disabled={saving} onClick={() => setAccidentsOuverts(true)}><Heart size={19} aria-hidden="true" /></button>}
+              {!isCreate && employee?.id && employee?.enterprise_id && <button type="button" className="fiche-v2-btn-accident" aria-label="Déclarer un accident du travail" title="Déclarer un accident du travail" disabled={saving} onClick={() => setAccidentsOuverts(true)}><HeartPulse size={19} aria-hidden="true" /></button>}
               <button
                 type="button"
                 className="fiche-v2-btn-cancel"
