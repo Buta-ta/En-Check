@@ -18,7 +18,8 @@ if (!SUPABASE_URL) throw new Error("SUPABASE_URL manquant");
 if (!SUPABASE_SERVICE_ROLE_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY manquant");
 if (!VAPID_PUBLIC_KEY) throw new Error("VAPID_PUBLIC_KEY manquant");
 if (!VAPID_PRIVATE_KEY) throw new Error("VAPID_PRIVATE_KEY manquant");
-if (!PUSH_TRIGGER_SECRET) throw new Error("PUSH_TRIGGER_SECRET manquant");
+// PUSH_TRIGGER_SECRET is a compatibility fallback; the authoritative trigger
+// secret is read from the protected database parameter `push_secret` at runtime.
 
 webpush.setVapidDetails(
   "mailto:contact@en-check.app",
@@ -51,6 +52,21 @@ const corsHeaders: Record<string, string> = {
 
 function jsonResponse(status: number, data: unknown) {
   return new Response(JSON.stringify(data), { status, headers: corsHeaders });
+}
+
+function secretMatches(candidate: string, expected: string) {
+  if (!candidate || !expected || candidate.length !== expected.length) return false;
+  let difference = 0;
+  for (let i = 0; i < candidate.length; i++) difference |= candidate.charCodeAt(i) ^ expected.charCodeAt(i);
+  return difference === 0;
+}
+
+async function isTriggerSecretAuthorized(candidate: string | null) {
+  if (!candidate) return false;
+  const client = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const { data, error } = await client.from('encheck_parametres').select('valeur').eq('cle', 'push_secret').maybeSingle();
+  const databaseSecret = !error && typeof data?.valeur === 'string' ? data.valeur : '';
+  return secretMatches(candidate, databaseSecret) || secretMatches(candidate, PUSH_TRIGGER_SECRET);
 }
 
 async function isSuperAdminCaller(authHeader: string | null) {
@@ -94,7 +110,7 @@ Deno.serve(async (req: Request) => {
   const triggerSecret = req.headers.get("x-push-trigger-secret");
   const authHeader = req.headers.get("authorization");
 
-  const authorizedByTrigger = !!triggerSecret && triggerSecret === PUSH_TRIGGER_SECRET;
+  const authorizedByTrigger = await isTriggerSecretAuthorized(triggerSecret);
   const authorizedBySuperAdmin = await isSuperAdminCaller(authHeader);
 
   if (!authorizedByTrigger && !authorizedBySuperAdmin) {
