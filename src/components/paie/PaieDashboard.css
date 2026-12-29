@@ -108,3 +108,7 @@
 
 .pd-intro-ligne { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .pd-variables-bouton { border:2px solid var(--charte-encre); background:var(--charte-papier, #fffdf4); color:var(--charte-encre); padding:9px 14px; font-weight:800; border-radius:3px; box-shadow:3px 3px 0 var(--charte-encre); cursor:pointer; }
+
+[data-theme='dark'] .pd-variables-bouton { background:var(--charte-surface2, #382718); color:var(--charte-encre, #f3e9da); border-color:var(--charte-douce, #c9b49a); box-shadow:3px 3px 0 #120a05; }
+[data-theme='dark'] .pd-variables-bouton:hover { background:#523720; }
+[data-theme='dark'] .pd-variables-bouton:focus-visible { outline:3px solid #d3a24b; outline-offset:3px; }
