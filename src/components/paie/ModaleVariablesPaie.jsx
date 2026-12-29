@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
-import { analyserVariablesPaie, montantVariable, montantVariableValide, proposerColonnesVariables } from '../../lib/variablesPaieImport'
+import { analyserVariablesPaie, montantVariable, montantVariableValide, proposerColonnesVariables, natureTempsVariable } from '../../lib/variablesPaieImport'
+import { preparerImportTemps } from '../../lib/preparerImportTemps'
+import { lireReferencesTempsPaie } from '../../services/referenceTempsPaie'
+import { lireCorrectionsTempsCandidat, enregistrerCorrectionsTempsCandidat } from '../../services/correctionsTempsCandidat'
 import { enregistrerVariablesPaie } from '../../services/variablesPaieEcriture'
-import { lireVariablesPeriode } from '../../services/variablesPaieLecture'
+import { lireBulletinsComparaison, lireVariablesPeriode } from '../../services/variablesPaieLecture'
 import './ModaleVariablesPaie.css'
 
 function moisCourant() {
@@ -19,6 +22,7 @@ export default function ModaleVariablesPaie({ enterpriseId, employees, devise, o
   const [brouillon, setBrouillon] = useState({})
   const [fichier, setFichier] = useState(null)
   const [colonnes, setColonnes] = useState([])
+  const [correspondancesManuelles, setCorrespondancesManuelles] = useState({})
   const [erreur, setErreur] = useState('')
   const [revision, setRevision] = useState(0)
   const [occupe, setOccupe] = useState(false)
@@ -28,6 +32,10 @@ export default function ModaleVariablesPaie({ enterpriseId, employees, devise, o
   const [operation, setOperation] = useState(() => { try { const v = sessionStorage.getItem(`encheck:variables:operation:${enterpriseId}`); return v ? JSON.parse(v) : null } catch { return { invalide: true } } })
   const verrou = useRef(false)
   const [enregistres, setEnregistres] = useState({ cle: '', statut: 'chargement', ponctuels: [], imports: [] })
+  const [bulletins, setBulletins] = useState({ cle: '', statut: 'attente', lignes: [] })
+  const [motifTemps, setMotifTemps] = useState('')
+  const [referencesTemps, setReferencesTemps] = useState({ cle: '', statut: 'attente' })
+  const tempsChoisi = vue === 'import' && colonnes.some(c => ['remplacement', 'ajustement'].includes(c.nature))
   const clePeriode = `${enterpriseId}:${periode[0]}:${periode[1]}:${revision}`
   useEffect(() => {
     let actif = true
@@ -35,6 +43,22 @@ export default function ModaleVariablesPaie({ enterpriseId, employees, devise, o
     lireVariablesPeriode(enterpriseId, periode[0], periode[1]).then(data => { if (actif) setEnregistres({ cle: clePeriode, statut: 'ok', ...data }) }, () => { if (actif) setEnregistres({ cle: clePeriode, statut: 'erreur', ponctuels: [], imports: [] }) })
     return () => { actif = false }
   }, [enterpriseId, periode, clePeriode])
+  useEffect(() => {
+    let actif = true
+    if (!fichier || !enterpriseId || !periode[0] || !periode[1] || periode[0] > periode[1]) return () => { actif = false }
+    setBulletins({ cle: '', statut: 'chargement', lignes: [] })
+    lireBulletinsComparaison(enterpriseId, periode[0], periode[1]).then(lignes => {
+      if (actif) setBulletins({ cle: clePeriode, statut: 'ok', lignes })
+    }, () => { if (actif) setBulletins({ cle: clePeriode, statut: 'erreur', lignes: [] }) })
+    return () => { actif = false }
+  }, [enterpriseId, periode, clePeriode, fichier])
+  useEffect(() => {
+    let actif = true
+    if (!tempsChoisi || !enterpriseId || !periode[0] || !periode[1] || periode[0] > periode[1]) return () => { actif = false }
+    Promise.all([lireReferencesTempsPaie(enterpriseId, periode[0], periode[1]), lireCorrectionsTempsCandidat(enterpriseId, periode[0], periode[1], employees)])
+      .then(([references, existantes]) => { if (actif) setReferencesTemps({ cle: clePeriode, statut: 'ok', references, existantes }) }, () => { if (actif) setReferencesTemps({ cle: clePeriode, statut: 'erreur' }) })
+    return () => { actif = false }
+  }, [tempsChoisi, enterpriseId, periode, clePeriode, employees])
   const fermeture = useRef(null)
   const lecture = useRef(0)
   useEffect(() => {
@@ -45,13 +69,26 @@ export default function ModaleVariablesPaie({ enterpriseId, employees, devise, o
     document.addEventListener('keydown', touche)
     return () => { compteurLecture.current++; document.removeEventListener('keydown', touche); precedent?.focus?.() }
   }, [onClose])
-  const resultat = useMemo(() => fichier ? analyserVariablesPaie({ entetes: fichier.entetes, lignes: fichier.lignes, colonnes, employees }) : null, [fichier, colonnes, employees])
+  useEffect(() => { setAccord(false) }, [periode, vue, brouillon, fichier, colonnes, correspondancesManuelles, bulletins, motifTemps, referencesTemps])
+  const resultat = useMemo(() => fichier ? analyserVariablesPaie({ entetes: fichier.entetes, lignes: fichier.lignes, colonnes, employees, correspondancesManuelles, bulletins: bulletins.cle === clePeriode && bulletins.statut === 'ok' ? bulletins.lignes : [] }) : null, [fichier, colonnes, employees, correspondancesManuelles, bulletins, clePeriode])
+  const preparationTemps = useMemo(() => {
+    if (!tempsChoisi || referencesTemps.cle !== clePeriode || referencesTemps.statut !== 'ok' || !resultat?.valide) return null
+    try {
+      if (!motifTemps.trim() || motifTemps.trim().length > 500 || /[\u0000-\u001f\u007f]/.test(motifTemps)) throw new Error('Indiquez un motif de correction valide (500 caractères maximum).')
+      const preparation = preparerImportTemps({ resultat, colonnes, references: referencesTemps.references, debut: periode[0], fin: periode[1], motif: motifTemps })
+      for (const ligne of preparation.lignes) {
+        const existantes = referencesTemps.existantes.get(ligne.employee_id) || []
+        if (existantes.some(c => c.type === ligne.nature && (c.type === 'absence' || c.lignes.some(h => h.lundi === ligne.lundi && h.palier === ligne.palier)))) throw new Error('Une correction existe déjà pour ce salarié, cette semaine et ce palier. Vérifiez avant de continuer.')
+      }
+      return preparation
+    } catch (e) { return { erreur: e.message || 'Correction invalide.' } }
+  }, [tempsChoisi, referencesTemps, clePeriode, resultat, colonnes, periode, motifTemps])
   const lire = async event => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
     const requete = ++lecture.current
-    setFichier(null); setColonnes([]); setErreur('')
+    setFichier(null); setColonnes([]); setCorrespondancesManuelles({}); setErreur('')
     try {
       if (file.size > 5 * 1024 * 1024) throw new Error('Fichier trop volumineux : maximum 5 Mo.')
       const bytes = await file.arrayBuffer()
@@ -93,15 +130,24 @@ export default function ModaleVariablesPaie({ enterpriseId, employees, devise, o
   }
   const elementsImportes = resultat?.valide ? resultat.lignes.flatMap(l => l.elements.map(e => ({ employee_id: l.employee.id, nature: e.nature, nom: e.nom.trim(), montant: e.montant }))) : []
   const elements = vue === 'tableau' ? elementsManuels : elementsImportes
+  // La source est conservée atomiquement dans le registre privé existant.
+  // Ne jamais tronquer une association manuelle : si elle ne tient pas,
+  // l'utilisateur doit scinder le fichier plutôt que perdre la traçabilité.
+  const associations = resultat?.lignes.filter(l => l.associationManuelle && l.employee).map(l => [l.numero, l.matricule, l.employee.id]) || []
+  const sourceImport = associations.length ? `Import : ${JSON.stringify({ fichier: fichier.nom, associations })}` : `Import : ${fichier?.nom || ''}`.slice(0, 200)
+  const sourceTropLongue = vue === 'import' && sourceImport.length > 200
+  const lectureBulletinsEnCours = vue === 'import' && fichier && colonnes.some(c => c.nature === 'comparer' && c.comparaisonSource === 'bulletin') && bulletins.cle !== clePeriode
+  const doublonsVisibles = enregistres.cle === clePeriode && enregistres.statut === 'ok' ? elements.filter(e => enregistres.ponctuels.some(p => p.employee_id === e.employee_id && p.nature === (e.nature === 'gain' ? 'Prime' : 'Retenue') && String(p.name || '').trim().toLowerCase() === e.nom.trim().toLowerCase())) : []
   const periodeValide = Boolean(periode[0] && periode[1] && periode[0] <= periode[1])
-  const peutEnregistrer = !occupe && !operation && periodeValide && enregistres.cle === clePeriode && enregistres.statut === 'ok' && accord && elements.length > 0 && elements.length <= 2000 && !(vue === 'tableau' && saisieInvalide) && (vue !== 'import' || resultat?.valide)
+  const lignesEnregistrement = tempsChoisi ? (preparationTemps?.lignes || []) : elements
+  const peutEnregistrer = !occupe && !operation && periodeValide && enregistres.cle === clePeriode && enregistres.statut === 'ok' && accord && lignesEnregistrement.length > 0 && lignesEnregistrement.length <= 2000 && !preparationTemps?.erreur && !doublonsVisibles.length && !lectureBulletinsEnCours && !(vue === 'tableau' && saisieInvalide) && (vue !== 'import' || (resultat?.valide && !sourceTropLongue))
   const envoyer = async existante => {
     if (verrou.current) return
     let demande = existante
     if (!demande) {
       if (!peutEnregistrer) return
       try {
-        demande = { p_entreprise: enterpriseId, p_debut: periode[0], p_fin: periode[1], p_requete: crypto.randomUUID(), p_source: vue === 'import' ? `Import : ${fichier.nom}`.slice(0, 200) : 'Saisie dans le tableau', p_lignes: elements }
+        demande = { typeLot: tempsChoisi ? 'temps' : 'monetaire', p_entreprise: enterpriseId, p_debut: periode[0], p_fin: periode[1], p_requete: crypto.randomUUID(), p_source: vue === 'import' ? sourceImport : 'Saisie dans le tableau', p_lignes: lignesEnregistrement }
         sessionStorage.setItem(cleStockage, JSON.stringify(demande))
         setOperation(demande)
       } catch { setErreur('Impossible de conserver la clé de cette opération. Aucun enregistrement n’a été lancé.'); return }
@@ -109,7 +155,9 @@ export default function ModaleVariablesPaie({ enterpriseId, employees, devise, o
     if (demande.invalide || demande.p_entreprise !== enterpriseId) { setErreur('Opération locale illisible. Contactez un administrateur avant de continuer.'); return }
     verrou.current = true; setOccupe(true); setErreur('')
     try {
-      await enregistrerVariablesPaie(demande)
+      if (demande.typeLot === 'temps') await enregistrerCorrectionsTempsCandidat(demande)
+      else if (!demande.typeLot || demande.typeLot === 'monetaire') await enregistrerVariablesPaie(demande)
+      else throw new Error('Type de lot inconnu.')
       sessionStorage.removeItem(cleStockage)
       setOperation(null); setBrouillon({}); setFichier(null); setColonnes([]); setAccord(false); setPeriode([demande.p_debut, demande.p_fin]); setRevision(n => n + 1)
       setMessage('Variables enregistrées. Elles seront prises en compte lors du prochain calcul de cette période.')
@@ -147,13 +195,14 @@ export default function ModaleVariablesPaie({ enterpriseId, employees, devise, o
           {saisieInvalide && <p role="alert">Vérifiez les montants : ils doivent être positifs ou nuls, inférieurs à 1 000 milliards et comporter au plus deux décimales.</p>}
           {elementsManuels.length > 2000 && <p role="alert">Un lot ne peut pas dépasser 2000 éléments.</p>}
         </> : <>
-          <h3>Préparer un import</h3><p>Utilisez des montants positifs : la nature de la colonne détermine s’il s’agit d’un gain ou d’une retenue. Les résultats de paie et les temps ne sont pas importables.</p>
+          <h3>Préparer un import</h3><p>Utilisez des montants positifs : la nature de la colonne détermine s’il s’agit d’un gain ou d’une retenue. Les résultats de paie ne sont pas importables. Les absences en jours et les heures en minutes nécessitent un traitement explicite.</p>
           <label className="vp-fichier">Choisir un fichier Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" onChange={lire} /></label>
-          {fichier && <><h4>{fichier.nom}</h4><p>Vérifiez les correspondances proposées. Rien n’est enregistré.</p><div className="vp-defile"><table><thead><tr><th>Colonne du fichier</th><th>Correspondance</th></tr></thead><tbody>{colonnes.map(c => <tr key={c.index}><td>{c.nom}</td><td><select aria-label={`Correspondance ${c.nom}`} value={c.nature} disabled={c.protegee} onChange={e => setColonnes(cols => cols.map(v => v.index === c.index ? { ...v, nature: e.target.value } : v))}><option value="a_definir">À définir</option><option value="matricule">Matricule</option><option value="gain">Gain</option><option value="retenue">Retenue</option><option value="ignorer">Ignorer</option></select>{c.protegee && <small> Information ou résultat exclu</small>}</td></tr>)}</tbody></table></div>
-            <h4>Contrôle des lignes</h4><p>{resultat.ignores} ligne(s) vide(s) ou de totaux ignorée(s).</p>{resultat.erreurs.map(e => <p role="alert" key={e}>{e}</p>)}<div className="vp-defile"><table><thead><tr><th>Ligne</th><th>Salarié</th><th>Éléments proposés</th><th>Contrôle</th></tr></thead><tbody>{resultat.lignes.map(l => <tr key={l.numero}><td>{l.numero}</td><td>{l.matricule} {l.employee && `· ${l.employee.first_name} ${l.employee.last_name}`}</td><td>{l.elements.map(e => `${e.nom} : ${e.nature === 'retenue' ? '−' : '+'}${e.montant.toLocaleString('fr-FR')} ${deviseAffichee}`).join(' ; ') || '—'}</td><td>{l.problemes.join(', ') || 'À confirmer'}</td></tr>)}</tbody></table></div>
+          {fichier && <><h4>{fichier.nom}</h4><p>Vérifiez les correspondances proposées. Rien n’est enregistré.</p><div className="vp-defile"><table><thead><tr><th>Colonne du fichier</th><th>Correspondance</th></tr></thead><tbody>{colonnes.map(c => <tr key={c.index}><td>{c.nom}</td><td><select aria-label={`Correspondance ${c.nom}`} value={c.nature} disabled={c.protegee && !c.comparable} onChange={e => { setCorrespondancesManuelles({}); setColonnes(cols => cols.map(v => v.index === c.index ? { ...v, nature: e.target.value } : v)) }}>{!c.protegee && <><option value="a_definir">À définir</option><option value="matricule">Matricule</option><option value="gain">Gain</option><option value="retenue">Retenue</option></>}{c.comparable && <option value="comparer">Comparer sans modifier</option>}{natureTempsVariable(c.nom) && <><option value="remplacement">Remplacer la quantité de référence</option><option value="ajustement">Ajuster la quantité de référence</option></>}<option value="ignorer">Ignorer</option></select>{c.protegee && <small> {natureTempsVariable(c.nom) ? 'Quantité, jamais un montant.' : c.comparable ? "Comparaison sans modification" : "Non importable comme montant : information, résultat ou quantité"}</small>}{natureTempsVariable(c.nom) === 'heures_supplementaires' && ['remplacement','ajustement'].includes(c.nature) && <div><label>Lundi de la semaine complète<input type="date" value={c.lundi || ''} onChange={e => setColonnes(cols => cols.map(v => v.index === c.index ? { ...v, lundi: e.target.value } : v))} /></label><label>Palier ordinaire<select value={c.palier || ''} onChange={e => setColonnes(cols => cols.map(v => v.index === c.index ? { ...v, palier: e.target.value } : v))}><option value="">Choisir</option><option value="palier1">Palier 1</option><option value="palier2">Palier 2</option></select></label></div>}</td></tr>)}</tbody></table></div>
+            {tempsChoisi && <section aria-label="Corrections de temps"><h4>Corrections de temps</h4><p>Les heures doivent correspondre à une seule semaine complète et un seul palier ordinaire. Un total mensuel non ventilé ne peut pas être utilisé. Les semaines à cheval sont bloquées.</p><label>Motif de correction<input value={motifTemps} maxLength={500} onChange={e => setMotifTemps(e.target.value)} /></label>{referencesTemps.cle !== clePeriode ? <p role="status">Lecture des décomptes de référence…</p> : referencesTemps.statut === 'erreur' ? <p role="alert">Décomptes ou corrections enregistrées indisponibles : aucun enregistrement possible.</p> : null}{preparationTemps?.erreur && <p role="alert">{preparationTemps.erreur}</p>}{preparationTemps?.apercus?.map(a => <div key={a.employee.id}><strong>{a.employee.first_name} {a.employee.last_name}</strong><ul>{a.corrections.map((c, i) => <li key={i}>{c.type === 'absence' ? 'Absences en jours' : `Heures en minutes · semaine du ${c.lundi} · ${c.palier}`} : référence {c.avant}, {c.action} {c.fourni}, résultat {c.apres}</li>)}</ul></div>)}</section>}
+            {lectureBulletinsEnCours && <p role="status">Lecture des bulletins établis de la période…</p>}{bulletins.cle === clePeriode && bulletins.statut === 'erreur' && <p role="alert">Comparaison aux bulletins indisponible. Aucune absence de bulletin n’est déduite de cette erreur.</p>}<p>Les totaux sont comparés uniquement à un bulletin établi visible de la période exacte, pas à un calcul en cours ; sans bulletin lisible, la comparaison est indisponible.</p><h4>Contrôle des lignes</h4><p>{resultat.ignores} ligne(s) vide(s) ou de totaux ignorée(s).</p><p>Les associations manuelles sont enregistrées dans la trace du lot. Vérifiez chaque salarié avant confirmation.</p>{sourceTropLongue && <p role="alert">Les associations manuelles dépassent la capacité de la trace. Raccourcissez le nom du fichier ou répartissez les lignes en plusieurs fichiers.</p>}{resultat.erreurs.map(e => <p role="alert" key={e}>{e}</p>)}<div className="vp-defile"><table><thead><tr><th>Ligne</th><th>Salarié</th><th>Éléments proposés</th><th>Contrôle</th></tr></thead><tbody>{resultat.lignes.map(l => <tr key={l.numero}><td>{l.numero}</td><td>{l.matricule || 'Matricule vide'} {l.employee && `· ${l.employee.first_name} ${l.employee.last_name}`}{l.associationManuelle && <strong> — choix manuel</strong>}<label>Associer un salarié<select aria-label={`Salarié de la ligne ${l.numero}`} value={correspondancesManuelles[l.numero] || ''} onChange={e => setCorrespondancesManuelles(m => ({ ...m, [l.numero]: e.target.value }))}><option value="">Correspondance par matricule</option>{employees.map(emp => <option key={emp.id} value={emp.id}>{emp.matricule || 'Sans matricule'} · {emp.first_name} {emp.last_name}</option>)}</select></label></td><td>{l.elements.map(e => `${e.nom} : ${e.nature === 'retenue' ? '−' : '+'}${e.montant.toLocaleString('fr-FR')} ${deviseAffichee}`).join(' ; ') || '—'}</td><td>{l.problemes.join(', ') || 'À confirmer'}{l.comparaisons.length > 0 && <ul aria-label={`Comparaison ligne ${l.numero}`}>{l.comparaisons.map((c, i) => <li key={`${c.entete}-${i}`}>{c.entete} : {c.statut === 'identique' ? `identique (${c.source === 'bulletin' ? 'bulletin établi' : 'fiche salarié'})` : c.statut === 'different' ? `différent — fichier : ${c.fichier} ; ${c.source === 'bulletin' ? 'bulletin établi' : 'fiche salarié'} : ${c.actuel}` : c.statut === 'absent' ? `absent de la fiche — fichier : ${c.fichier}` : 'comparaison indisponible'}</li>)}</ul>}</td></tr>)}</tbody></table></div><p>Comparaisons indicatives sans modification : fiche salarié accessible et bulletin établi visible. Le salaire de fiche peut différer du profil utilisé au calcul. les textes sont comparés sans tenir compte des accents, de la casse et de la ponctuation.</p>
           </>}
         </>}
-        </fieldset>{!operation && <label className="vp-confirmation"><input type="checkbox" checked={accord} onChange={e => setAccord(e.target.checked)} /> Je confirme la période, les salariés, les montants et le traitement indiqué ci-dessus.</label>}
+        </fieldset>{!operation && <><section aria-label="Bilan avant enregistrement"><h3>Bilan avant enregistrement</h3><p>{tempsChoisi ? `${lignesEnregistrement.length} correction(s) de temps à créer` : `${elements.length} élément(s) monétaire(s) à créer`}. {vue === 'import' && `${colonnes.filter(c => c.nature === 'comparer').length} colonne(s) comparée(s) en lecture seule ; ${colonnes.filter(c => c.nature === 'ignorer').length} ignorée(s).`}</p>{doublonsVisibles.length > 0 && <p role="alert">Un élément de même nature et nom existe déjà pour {doublonsVisibles.length} élément(s) de ce brouillon. Vérifiez les éléments enregistrés avant de continuer.</p>}<p>Les vérifications visibles ne remplacent pas les contrôles effectués au moment de l’enregistrement.</p></section><label className="vp-confirmation"><input type="checkbox" checked={accord} onChange={e => setAccord(e.target.checked)} /> Je confirme la période, les salariés, les valeurs et le traitement indiqué ci-dessus.</label></>}
       </div><footer className="vp-footer"><button type="button" disabled={occupe} onClick={onClose}>Fermer</button>{operation ? <><button type="button" disabled={occupe} onClick={() => { setPeriode([operation.p_debut || periode[0], operation.p_fin || periode[1]]); setRevision(n => n + 1) }}>Relire la période</button><button type="button" disabled={occupe} onClick={() => { if (window.confirm('Abandonner ne revient pas sur un lot déjà enregistré. Vérifiez la période avant de créer une nouvelle demande, sinon des doublons sont possibles. Continuer ?')) { try { sessionStorage.removeItem(cleStockage); setOperation(null); setErreur('') } catch { setErreur('Impossible de retirer la demande locale.') } } }}>Abandonner la demande</button><button type="button" disabled={occupe || operation.invalide} onClick={() => envoyer(operation)}>Relancer la même demande</button></> : <button type="button" disabled={!peutEnregistrer} onClick={() => envoyer(null)}>{occupe ? 'Enregistrement…' : 'Enregistrer les variables'}</button>}</footer>
     </section>
   </div>
