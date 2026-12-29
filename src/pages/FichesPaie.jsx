@@ -16,6 +16,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import FeatureService, { FEATURES } from '../services/featureService'
 import PayrollService from '../services/payrollService'
+import { lireCorrectionsTempsCandidat } from '../services/correctionsTempsCandidat'
 import {
   contexteHeuresComplementaires as contexteHC,
   optionsHeuresComplementaires as optionsHC,
@@ -530,11 +531,12 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             return Number(data)
           }
           const revisionElements = await lireRevisionElements()
-          const [recurringAllowances, recurringDeductions, pBonuses, pDeductions] = await Promise.all([
+          const [recurringAllowances, recurringDeductions, pBonuses, pDeductions, correctionsParSalarie] = await Promise.all([
             PayrollService.getActiveAllowancesForPeriod(enterpriseId, emp.id, periodStart, periodEnd, { strict: true }),
             PayrollService.getActiveDeductionsForPeriod(enterpriseId, emp.id, periodStart, periodEnd, { strict: true }),
             PayrollService.getPayrollBonuses(enterpriseId, periodStart, periodEnd, emp.id, { strict: true }),
             PayrollService.getPayrollDeductions(enterpriseId, periodStart, periodEnd, emp.id, { strict: true }),
+            lireCorrectionsTempsCandidat(enterpriseId, periodStart, periodEnd, [emp]),
           ])
           if (await lireRevisionElements() !== revisionElements) throw new Error('Primes ou retenues modifiées pendant le calcul : recalculez.')
           const argsCalcul = {
@@ -544,6 +546,7 @@ export default function FichesPaie({ integre = false, ongletExterne = null, entr
             overtimeSettings: sourceData.overtimeSettings,
             recurringAllowances, periodBonuses: pBonuses,
             recurringDeductions, periodDeductions: pDeductions,
+            correctionsTemps: correctionsParSalarie.get(emp.id) || [],
           }
           const slip = await PayrollService.buildPayrollSlip(argsCalcul)
           slip.elementsPaieSnapshot = photographierElementsPaie(argsCalcul)

@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { preparerVentilationHeures } from '../../lib/ventilationCorrectionHeures'
+import { appliquerCorrectionHeuresLegales, appliquerCorrectionsTemps, correctionsTempsHistoriques } from '../../lib/variablesPaieTemps'
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  ROUND 178 — LA PAIE CONSOMME-T-ELLE VRAIMENT LE BARÈME DU PAYS ?
@@ -92,6 +94,52 @@ describe('⚖️ avec le Bénin, la paie bascule sur le décompte hebdomadaire',
     expect(r.totalOvertimeAllMinutes).toBe(600)
   })
 
+  it('prépare une ventilation sur les semaines et le barème réellement calculés, sans modifier les pointages', () => {
+    const proposition = preparerVentilationHeures({ remunerationLegale: r.remunerationLegale, lignes: [{ lundi: '2026-03-02', palier: 'palier2', action: 'ajustement', base: 120, minutes: -60, motif: 'Écart vérifié' }] })
+    expect(proposition.apercu[0]).toMatchObject({ avant: 120, apres: 60, taux: 35 })
+    expect(r.totalOvertimeMajorMinutes).toBe(120)
+    expect(r.remunerationLegale.parSemaine[0].palier2).toBe(2)
+  })
+  it('raccorde une correction de palier ordinaire à la paie sans changer les pointages', async () => {
+    vi.spyOn(TaxationService, 'calculateDetailedPayslip').mockResolvedValue({ contributions: { employee: [], employer: [], totalEmployee: 0, totalEmployer: 0 }, tax: { totalTax: 0, details: [] } })
+    const args = { employee: EMP, profile: { salary_type: 'monthly', base_salary: 1733300 }, settings: { include_overtime_in_payroll: true, hourly_divisor: 173.33 }, enCheckData: r, periodStart: '2026-03-01', periodEnd: '2026-03-31' }
+    const correction = { type: 'heures_supplementaires', lignes: [{ lundi: '2026-03-02', palier: 'palier2', action: 'ajustement', base: 120, minutes: -60, motif: 'Écart vérifié' }] }
+    try {
+      const normal = await PayrollService.buildPayrollSlip(args)
+      const rectifie = await PayrollService.buildPayrollSlip({ ...args, correctionsTemps: [correction] })
+      const montant = slip => slip.earnings.filter(l => l.code.startsWith('overtime_legal_')).reduce((n, l) => n + l.amount, 0)
+      expect(montant(normal)).toBe(116600)
+      expect(montant(rectifie)).toBe(103100)
+      expect(rectifie.sources.encheck.correctionsTemps[0]).toMatchObject({ palier: 'palier2', avant: 120, apres: 60, taux: 35 })
+      expect(r.totalOvertimeMajorMinutes).toBe(120)
+    } finally { vi.restoreAllMocks() }
+  })
+  it('refuse les semaines à cheval et relit uniquement la correction photographiée', () => {
+    const ligne = { lundi: '2026-03-02', palier: 'palier2', action: 'ajustement', base: 120, minutes: -60, motif: 'Écart vérifié', provenance: { id:'c1', lotId:'l1', auteur:'a1', source:'feuille.xlsx' } }
+    expect(() => appliquerCorrectionHeuresLegales(r, [ligne], { periodStart: '2026-03-04', periodEnd: '2026-03-31' })).toThrow(/cheval/)
+    const corrige = appliquerCorrectionHeuresLegales(r, [ligne], { periodStart: '2026-03-01', periodEnd: '2026-03-31' })
+    const historiques = correctionsTempsHistoriques({ details: { sources: { encheck: corrige } } })
+    expect(historiques[0].lignes[0]).toMatchObject({ base: 120, minutes: -60, tauxHistorique: 35, provenance: { id:'c1', lotId:'l1', auteur:'a1', source:'feuille.xlsx' } })
+    const repris = appliquerCorrectionHeuresLegales(r, historiques[0].lignes, { periodStart: '2026-03-01', periodEnd: '2026-03-31' })
+    expect(repris.totalOvertimeAllMinutes).toBe(540)
+    expect(repris.remunerationLegale.parSemaine[0]).toMatchObject({ palier1: 8, palier2: 1, heuresSupp: 9 })
+    expect(repris.heuresSupplementairesAvantCorrection.parSemaine[0]).toMatchObject({ palier2: 2, heuresSupp: 10 })
+    const tauxChange = { ...r, remunerationLegale: { ...r.remunerationLegale, bareme: { ...r.remunerationLegale.bareme, tauxPalier2: 40 } } }
+    expect(() => appliquerCorrectionHeuresLegales(tauxChange, historiques[0].lignes, { periodStart: '2026-03-01', periodEnd: '2026-03-31' })).toThrow(/barème historique/)
+    expect(correctionsTempsHistoriques({ details: {} })).toEqual([])
+  })
+  it('traite ensemble absence et heures et photographie les deux pour la rectification', () => {
+    const corrections = [
+      { type: 'absence', action: 'remplacement', base: 0, quantite: 1, motif: 'Absence vérifiée' },
+      { type: 'heures_supplementaires', lignes: [{ lundi: '2026-03-02', palier: 'palier2', action: 'ajustement', base: 120, minutes: -60, motif: 'Heures vérifiées' }] },
+    ]
+    const options = { salaryType:'monthly', deductAbsence:true, includeOvertime:true, periodStart:'2026-03-01', periodEnd:'2026-03-31' }
+    const resultat = appliquerCorrectionsTemps(r, corrections, options)
+    expect(resultat).toMatchObject({ absencesDays: 1, totalOvertimeAllMinutes: 540 })
+    expect(resultat.correctionsTemps.map(c => c.type)).toEqual(['absence','heures_supplementaires'])
+    const historiques = correctionsTempsHistoriques({ details:{ sources:{ encheck:resultat } } })
+    expect(appliquerCorrectionsTemps(r, historiques, options)).toMatchObject({ absencesDays:1, totalOvertimeAllMinutes:540 })
+  })
   it('le barème retenu est bien celui de la fiche, article compris', () => {
     expect(r.remunerationLegale.bareme.tauxPalier1).toBe(12)
     expect(r.remunerationLegale.bareme.tauxPalier2).toBe(35)
