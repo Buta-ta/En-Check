@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Bell, Check, CheckCircle2, Clock3, Info, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react'
+import EmployeeProfilePhoto from '../components/EmployeeProfilePhoto'
 import {
   FAMILLES, HORIZONS, SEVERITES,
   budgetAttention, lireSignaux, marquerSignalLu, reporterSignal, reactiverSignal, resoudreSignal, preuveLisible, resumer,
@@ -186,6 +187,8 @@ export default function Signaux() {
             const Icone = ICONES[s.severity] || Info
             const preuve = preuveLisible(s)
             const action = s.recommended_action || null
+            const actionRoute = action?.payload?.route || action?.payload?.path || null
+            const citationIsUrl = /^https?:\/\//i.test(s.legal_reference || '')
             return (
               <li key={s.id} className={`sgx-signal sgx-${s.severity}`}>
                 <div className="sgx-signal-entete">
@@ -196,6 +199,22 @@ export default function Signaux() {
                   </span>
                 </div>
                 {s.detail && <p className="sgx-detail">{s.detail}</p>}
+
+                {s.target_type === 'employee' && (
+                  <section className="sgx-personnes" aria-label="Personne concernée">
+                    <strong>Personne concernée</strong>
+                    {s.personne_concernee ? (
+                      <div className="sgx-personne">
+                        <EmployeeProfilePhoto employee={s.personne_concernee} className="sgx-avatar" />
+                        <span>{[s.personne_concernee.first_name, s.personne_concernee.last_name].filter(Boolean).join(' ') || 'Nom non renseigné'}</span>
+                      </div>
+                    ) : (
+                      <p role="status">{s.personne_status === 'unavailable'
+                        ? 'La fiche de la personne concernée n’est pas accessible pour le moment.'
+                        : 'La fiche de la personne concernée n’a pas été trouvée dans cette entreprise.'}</p>
+                    )}
+                  </section>
+                )}
 
                 {/*  ⚠️ LA PREUVE EST TOUJOURS VISIBLE, PAS DANS UN MENU.
                      « Toute alerte montre sa preuve » est une règle du chantier
@@ -212,9 +231,25 @@ export default function Signaux() {
                   </p>
                 )}
 
+                {s.legal_reference ? (
+                  <p className="sgx-citation">
+                    <strong>Référence de droit :</strong>{' '}
+                    {citationIsUrl
+                      ? <a href={s.legal_reference} target="_blank" rel="noreferrer">{s.legal_reference}</a>
+                      : s.legal_reference}
+                    {s.legal_effective_date && <span> · applicable depuis le {s.legal_effective_date}</span>}
+                    {s.legal_rule_version && <span> · version {s.legal_rule_version}</span>}
+                  </p>
+                ) : s.jurisdiction_code ? (
+                  <p className="sgx-citation sgx-citation-absente">
+                    <strong>Aucun article validé n’est associé à ce signal.</strong>{' '}
+                    Il ne faut pas l’interpréter comme une conclusion juridique.
+                  </p>
+                ) : null}
+
                 <div className="sgx-pied">
                   <span className="sgx-date">Détecté le {formatDate(s.detected_at)}</span>
-                  {action?.label && action?.payload?.route && <Link className="sgx-action" to={action.payload.route}>{action.label}</Link>}
+                  {action?.label && actionRoute && <Link className="sgx-action" to={actionRoute}>{action.label}</Link>}
                 </div>
                 <div className="sgx-meta">
                   {s.jurisdiction_code && <span>Pays de règle : {s.jurisdiction_code}{s.legal_rule_version ? ` · version ${s.legal_rule_version}` : ''}</span>}

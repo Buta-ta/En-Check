@@ -53,7 +53,7 @@ async function preferenceStillEnabled(delivery: any, signalCode: string) {
   return { enabled, admin }
 }
 
-async function sendEmail(delivery: any, signal: any, admin: any, enterpriseName: string) {
+async function sendEmail(delivery: any, signal: any, admin: any, enterpriseName: string, employeeName: string | null) {
   if (!emailSecret || emailSecret.length < 32 || admin.alertes_email === false || !admin.user_id) {
     return { outcome: 'failed', error: 'email_preference_or_secret_unavailable', reference: null }
   }
@@ -74,9 +74,16 @@ async function sendEmail(delivery: any, signal: any, admin: any, enterpriseName:
       lien: `${appUrl}/signaux`,
       lignes: [{
         titre: signal.title,
-        detail: [enterpriseName, signal.detail].filter(Boolean).join(' · '),
+        detail: [
+          enterpriseName,
+          signal.detail,
+          signal.legal_reference ? `Référence de droit : ${signal.legal_reference}${signal.legal_effective_date ? ` · applicable depuis le ${signal.legal_effective_date}` : ''}` : null,
+          !signal.legal_reference && signal.legal_rule_key ? 'Aucune citation d’article validée n’est associée à ce signal.' : null,
+        ].filter(Boolean).join(' · '),
         quand: signal.detected_at,
         gravite: signal.severity,
+        type: 'radar',
+        employe: employeeName || undefined,
       }],
     }),
     signal: AbortSignal.timeout(15000),
@@ -120,7 +127,7 @@ async function sendPush(delivery: any, signal: any, admin: any) {
 
 async function processDelivery(delivery: any) {
   const { data: signal, error: signalError } = await client.from('radar_signals')
-    .select('id,enterprise_id,signal_code,title,detail,severity,status,valid_until,detected_at')
+    .select('id,enterprise_id,signal_code,title,detail,severity,status,valid_until,detected_at,target_type,target_id,legal_reference,legal_rule_key,legal_effective_date')
     .eq('id', delivery.signal_id).maybeSingle()
   if (signalError) throw signalError
   if (!signal || signal.status !== 'open' || new Date(signal.valid_until).getTime() <= Date.now()) {
@@ -138,10 +145,21 @@ async function processDelivery(delivery: any) {
     .select('name').eq('id', delivery.enterprise_id).maybeSingle()
   if (enterpriseError) throw enterpriseError
 
+  let employeeName: string | null = null
+  if (signal.target_type === 'employee' && signal.target_id) {
+    const { data: employee } = await client.from('employees')
+      .select('first_name,last_name')
+      .eq('id', signal.target_id)
+      .eq('enterprise_id', delivery.enterprise_id)
+      .eq('is_active', true)
+      .maybeSingle()
+    employeeName = [employee?.first_name, employee?.last_name].filter(Boolean).join(' ') || null
+  }
+
   let result
   try {
     result = delivery.channel === 'email'
-      ? await sendEmail(delivery, signal, admin, enterprise?.name || 'Entreprise')
+      ? await sendEmail(delivery, signal, admin, enterprise?.name || 'Entreprise', employeeName)
       : await sendPush(delivery, signal, admin)
   } catch {
     result = { outcome: 'uncertain', error: `${delivery.channel}_transport_uncertain`, reference: null }

@@ -29,6 +29,8 @@ beforeEach(() => {
   localStorage.setItem('admin', JSON.stringify({ role: 'admin', enterprise_id: 'enterprise-1' }))
   mocks.lire.mockReset().mockResolvedValue({ ok: true, motif: null, signaux: [{
     id: 'signal-1', signal_code: 'repos_quotidien', family: 'presence', horizon: 'now', severity: 'warning',
+    target_type: 'employee', target_id: 'employee-1', personne_concernee: { id: 'employee-1', first_name: 'Emma', last_name: 'Bayle', photo_url: null }, personne_status: 'available',
+    legal_reference: 'Code du travail, art. 147', legal_effective_date: '2026-01-01',
     title: 'Repos à vérifier', detail: 'Intervalle mesuré sous le réglage.', detected_at: '2026-11-08T10:00:00Z',
     valid_until: '2026-11-09T00:00:00Z', data: { limite: 'Le contrôle ne certifie pas la conformité.' },
     source_status: 'partial', jurisdiction_code: 'BJ', legal_rule_version: '2026-A', read_at: null,
@@ -58,6 +60,9 @@ describe('page Signaux — file personnelle et actions', () => {
     expect(host.textContent).toContain('Source partial')
     expect(host.textContent).toContain('Pays de règle : BJ')
     expect(host.textContent).toContain('e-mail accepted')
+    expect(host.textContent).toContain('Emma Bayle')
+    expect(host.textContent).toContain('Référence de droit : Code du travail, art. 147')
+    expect(host.textContent).toContain('applicable depuis le 2026-01-01')
     expect(host.textContent).not.toContain('@')
   })
 
