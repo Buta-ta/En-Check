@@ -47,6 +47,7 @@ vi.mock('../../lib/supabase', () => {
   const query = {
     select: () => query, eq: () => query, neq: () => query, order: () => query,
     limit: () => query, in: () => query, is: () => query, or: () => query,
+    lte: () => query, gte: () => query, lt: () => query, gt: () => query,
     ilike: () => query, match: () => query, update: () => query, insert: () => query,
     upsert: () => query, maybeSingle: () => query, single: () => query, delete: () => query,
     then: (suite) => Promise.resolve(suite({ data: [], error: null, count: 0 })),
