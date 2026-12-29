@@ -582,7 +582,10 @@
 }
 
 /* Fenêtre explicative d'une annonce : ce qui s'est passé, pourquoi, qui est concerné. */
-.cloche-fenetre-corps { max-height: min(72vh, 640px); overflow-y: auto; }
+.cloche-fenetre { display: flex; flex-direction: column; overflow: hidden; }
+.cloche-fenetre-tete, .cloche-fenetre-pied { flex: 0 0 auto; }
+/* Un seul défilement : le corps de la fenêtre ; l'en-tête et le pied restent visibles. */
+.cloche-fenetre-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .cloche-explication { display: grid; gap: 5px; padding-top: 12px; border-top: 1px solid var(--charte-surface2); }
 .cloche-explication h3 {
   margin: 0; color: var(--cloche-titre); font-size: 12px; font-weight: 800;

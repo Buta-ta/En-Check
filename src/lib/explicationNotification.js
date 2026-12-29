@@ -40,14 +40,22 @@ export function pourquoiNotification(n = {}) {
     return 'Des devis envoyés n’ont pas reçu de réponse depuis plus de 14 jours.'
   }
   if (cle.startsWith('radar_')) {
-    return n.subtitle || 'Le radar a repéré un écart à examiner.'
+    if (/^Absence non déclarée/.test(n.title || '')) {
+      return 'La règle signale un salarié actif sans aucun pointage aujourd’hui et sans absence déclarée. Elle ne regarde ni son planning ni ses jours de repos : vérifiez qu’il devait travailler.'
+    }
+    return 'Le radar a repéré cet écart à partir des pointages et des plannings. Le détail indique ce qu’il faut vérifier.'
   }
   return 'Cette annonce signale un point à examiner dans la page indiquée.'
 }
 
 /** Liste des personnes ou journées concernées. Vide si la source ne les fournit pas. */
 export function elementsNotification(n = {}) {
-  return Array.isArray(n.elements) ? n.elements : []
+  if (Array.isArray(n.elements)) return n.elements
+  // Radar « absence non déclarée » : le titre porte le nom du salarié après « : ».
+  if (/^Absence non déclarée : /.test(n.title || '')) {
+    return [{ employe: n.title.replace(/^Absence non déclarée : /, ''), detail: 'Aucun pointage ni absence déclarée aujourd’hui' }]
+  }
+  return []
 }
 
 /** Dates lisibles pour l'employeur : jour et heure exacts. */
