@@ -600,6 +600,8 @@
   border-radius: 10px; background: var(--charte-surface2); color: var(--cloche-texte); font-size: 13px;
 }
 .cloche-explication-liste strong { color: var(--cloche-titre); font-size: 13.5px; }
+.cloche-item-photo { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.cloche-item-initiales { display: grid; place-items: center; background: #E9A083; color: #2A1708; font-size: 13px; font-weight: 800; }
 .cloche-explication-liste .cloche-explication-ligne { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; }
 .cloche-explication-liste .cloche-explication-texte { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
 .cloche-explication-photo {

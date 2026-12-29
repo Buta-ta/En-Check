@@ -361,7 +361,7 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
         try {
           let query = supabase
             .from('attendance_conflicts')
-            .select('id, created_at, employees(first_name, last_name), absences(reason)')
+            .select('id, created_at, employees(id, first_name, last_name, photo_url), absences(reason)')
             .eq('status', 'pending')
             .order('created_at', { ascending: false })
             .limit(20)
@@ -382,8 +382,13 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
             const noms = (data || [])
               .map(c => `${c.employees?.first_name || ''} ${c.employees?.last_name || ''}`.trim())
               .filter(Boolean)
+            // Photo de la ligne seulement si une seule personne est concernée.
+            const uniques = new Map((data || []).filter(c => c.employees?.id).map(c => [c.employees.id, c.employees]))
+            const unique = uniques.size === 1 ? [...uniques.values()][0] : null
             allNotifs.push({
               key: `conflits_grp_${(data || []).map(c => c.id).sort().join('_')}`,
+              photoUrl: unique?.photo_url || '',
+              photoNom: unique ? `${unique.first_name || ''} ${unique.last_name || ''}`.trim() : '',
               type: 'conflict',
               priority: 'high',
               category: 'pointages',
@@ -396,6 +401,8 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
                 employe: `${c.employees?.first_name || ''} ${c.employees?.last_name || ''}`.trim() || 'Employé',
                 detail: c.absences?.reason ? `Absence déclarée : ${c.absences.reason}` : 'Absence déclarée',
                 quand: c.created_at,
+                // Photo du salarié concerné (repli : initiales dans la fenêtre).
+                photoUrl: c.employees?.photo_url || '',
               })),
               icon: 'shield',
               color: '#F97316',
@@ -803,7 +810,8 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
               actionnable: true, title: r.title, subtitle: r.detail || r.recommended_action?.label || '',
               icon: r.family === 'rh' ? 'users' : 'activity', color: r.severity === 'critical' ? '#EF4444' : r.severity === 'warning' ? '#F59E0B' : '#3B82F6',
               path, timestamp: r.detected_at, read: Boolean(r.read_at), radar: true,
-              employeeId: r.target_type === 'employee' ? r.target_id : null }
+              employeeId: r.target_type === 'employee' ? r.target_id : null,
+              photoNom: r.target_type === 'employee' ? r.title.replace(/^Absence non déclarée : /, '') : '' }
           })
           // Photo du salarié concerné, pour la fenêtre explicative (repli : initiales).
           const idsSalaries = [...new Set(radarNotifs.map(n => n.employeeId).filter(Boolean))]
@@ -811,7 +819,12 @@ export default function useNotifications(admin, { voyantSeulement = false, domai
             try {
               const { data: salaries } = await supabase.from('employees').select('id, photo_url').in('id', idsSalaries)
               const photos = new Map((salaries || []).map(s => [s.id, s.photo_url || '']))
-              radarNotifs.forEach(n => { if (n.employeeId) n.employePhotoUrl = photos.get(n.employeeId) || '' })
+              radarNotifs.forEach(n => {
+                if (n.employeeId) {
+                  n.employePhotoUrl = photos.get(n.employeeId) || ''
+                  n.photoUrl = n.employePhotoUrl
+                }
+              })
             } catch (e) { log('Photos radar indisponibles:', e?.message) }
           }
           allNotifs.push(...radarNotifs)

@@ -64,7 +64,6 @@ const CATEGORIES = {
   pointages: 'Pointages',
   planning: 'Planning',
   rh: 'RH',
-  commercial: 'Commercial',
   system: 'Système',
 }
 
@@ -188,7 +187,15 @@ export function ListeNotifications({
                 >
                   {/* Le ×N est accroché à l'icône, pas au titre : il dit combien d'éléments sont regroupés. */}
                   <span className="cloche-item-medaillon">
-                    <Icone size={18} aria-hidden="true" />
+                    {notification.photoNom ? (
+                      notification.photoUrl ? (
+                        <img className="cloche-item-photo" src={notification.photoUrl} alt={`Photo de ${notification.photoNom}`} />
+                      ) : (
+                        <span className="cloche-item-photo cloche-item-initiales" aria-hidden="true">{initialesEmploye(notification.photoNom)}</span>
+                      )
+                    ) : (
+                      <Icone size={18} aria-hidden="true" />
+                    )}
                     {notification.count > 1 && (
                       <span className="cloche-item-compteur" aria-label={`${notification.count} éléments regroupés`}>
                         ×{notification.count}
