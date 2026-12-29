@@ -1,0 +1,37 @@
+/* Fenêtre « Temps de travail » — style néobrutaliste adouci, double feutre ENCHECK.
+   Contour d'encre épais, ombre décalée pleine, fond crème. */
+.tdt-dialogue {
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(88vh, 820px);
+  padding: 0;
+  border: 3px solid #2B1D0E;
+  border-radius: 22px;
+  background: #FBF4E8;
+  color: #2B1D0E;
+  box-shadow: 10px 10px 0 0 #2B1D0E;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.tdt-dialogue::backdrop { background: rgba(43, 29, 14, 0.45); }
+
+.tdt-entete {
+  display: flex; align-items: center; gap: 12px;
+  padding: 18px 20px 12px; border-bottom: 2.5px solid #2B1D0E;
+}
+.tdt-entete h2 { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.15; }
+.tdt-surtitre { margin: 0 0 2px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #7d5a3e; }
+.tdt-icone {
+  display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px;
+  border: 2.5px solid #2B1D0E; border-radius: 14px; background: #E9A083; color: #2B1D0E;
+  box-shadow: 3px 3px 0 0 #2B1D0E;
+}
+.tdt-fermer {
+  margin-left: auto; display: grid; place-items: center; width: 36px; height: 36px;
+  border: 2.5px solid #2B1D0E; border-radius: 12px; background: #FBF4E8; color: #2B1D0E; cursor: pointer;
+}
+.tdt-intro { margin: 12px 20px 0; font-size: 14px; line-height: 1.45; }
+.tdt-contenu { overflow-y: auto; padding: 14px 20px 22px; }
+.tdt-contenu .cp-vue-tete,
+.tdt-contenu .cp-titre-vue { display: none; }
+.tdt-contenu .cp-seuil-libelle small { font-size: 13px; line-height: 1.45; }

@@ -106,7 +106,7 @@ describe('⏱️ Seuils de pause — qui a touché, et quoi', () => {
     //  aux présomptions. Une phrase du type « sans grille, aucune des deux
     //  règles ne s'applique » serait donc fausse et ferait croire à un
     //  administrateur que son plafond ne sert à rien.
-    const page = readFileSync('src/pages/ConfigurationPointeuse.jsx', 'utf8')
+    const page = readFileSync('src/components/TempsDeTravailPanneau.jsx', 'utf8')
     expect(page).toContain('même sans grille horaire')
     expect(page).not.toMatch(/sans grille[^.]*aucune de ces deux r[èe]gles/i)
     expect(page).not.toMatch(/aucune des deux r[èe]gles/i)
@@ -163,9 +163,9 @@ describe('⏱️ Seuils de pause — qui a touché, et quoi', () => {
   })
 
   it('un écran ne réécrit aucun seuil en dur : le service est la source', () => {
-    const page = readFileSync('src/pages/ConfigurationPointeuse.jsx', 'utf8')
+    const page = readFileSync('src/components/TempsDeTravailPanneau.jsx', 'utf8')
     expect(page).toContain("validerSeuilsPause")
     expect(page).toContain("encheck_seuil_ecrire")
-    expect(page).toContain("invaliderCacheSeuils(selectedEntId)")
+    expect(page).toContain("invaliderCacheSeuils(entrepriseId)")
   })
 })

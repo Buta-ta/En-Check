@@ -32,6 +32,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext'
 
 import ConfigurationPointeuse from '../../pages/ConfigurationPointeuse'
+import TempsDeTravailPanneau from '../../components/TempsDeTravailPanneau'
 import PostePointage from '../../pages/PostePointage'
 import PageCulturalBand from '../../components/PageCulturalBand'
 import { KorhogoBlasonNuitSvg } from '../../components/KorhogoSvg'
@@ -247,6 +248,9 @@ const ROOT = path.resolve(import.meta.dirname, '../../..')
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
 const PAGE = lire('src/pages/ConfigurationPointeuse.jsx')
+const PANNEAU = lire('src/components/TempsDeTravailPanneau.jsx')
+const MODALE = lire('src/components/TempsDeTravailModale.jsx')
+const MON_ENTREPRISE = lire('src/pages/MonEntreprise.jsx')
 const CSS = lire('src/pages/ConfigurationPointeuse.css')
 const POSTE = lire('src/pages/PostePointage.jsx')
 const POSTE_CSS = lire('src/pages/PostePointage.css')
@@ -338,6 +342,14 @@ async function ouvrir(admin = ADMIN) {
   return hote
 }
 
+async function ouvrirPanneau(entrepriseId) {
+  await act(async () => {
+    racine.render(<TempsDeTravailPanneau entrepriseId={entrepriseId} />)
+  })
+  await laisser()
+  return hote
+}
+
 async function ouvrirPoste() {
   await act(async () => {
     racine.render(
@@ -422,9 +434,10 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(VERROU).not.toContain("'/pointeuses': 'module_pointeuses'")
   })
 
-  it('garde les quatre vues dans la même page', async () => {
+  it('garde les trois vues dans la même page, sans le temps de travail', async () => {
     await ouvrir()
-    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(4)
+    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(3)
+    expect(onglet('Temps de travail')).toBeUndefined()
     expect(hote.querySelector('.cp-onglet[aria-selected="true"]').textContent).toContain('Pointeuses')
 
     await cliquer(onglet('Journal des envois'))
@@ -433,9 +446,6 @@ describe('1. une seule page pour les deux écrans', () => {
     await cliquer(onglet('Poste de pointage'))
     expect(hote.querySelector('#cp-vue-poste')).not.toBeNull()
 
-    //  La quatrième vue : les seuils de pause, réglés par l'entreprise.
-    await cliquer(onglet('Temps de travail'))
-    expect(hote.querySelector('#cp-vue-temps-travail')).not.toBeNull()
     // les chiffres restent visibles dans toutes les vues
     expect(hote.querySelectorAll('.cp-stele')).toHaveLength(4)
   })
@@ -559,42 +569,47 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(bloc).toContain('.cpa .aa-modal {')
   })
 
-  it('l’onglet Temps de travail est câblé : lecture, bornes, RPC unique, cache', () => {
-    //  Vérifié dans la source : le rendu de cet onglet est couvert par le
-    //  test de l'onglet lui-même (présence de #cp-vue-temps-travail) et par
-    //  `seuilsPause.test.js` pour la logique.
-    expect(PAGE).toContain("rpc('encheck_seuils_pause'")
-    expect(PAGE).toContain("rpc('encheck_seuil_ecrire'")
-    expect(PAGE).toContain('validerSeuilsPause(')
+  it('le temps de travail est câblé dans le panneau : lecture, bornes, RPC unique, cache', () => {
+    //  Le panneau porte la logique ; la page Configuration ne la garde plus.
+    expect(PANNEAU).toContain("rpc('encheck_seuils_pause'")
+    expect(PANNEAU).toContain("rpc('encheck_seuil_ecrire'")
+    expect(PANNEAU).toContain('validerSeuilsPause(')
     //  Cache invalidé après écriture : sinon les pages ouvertes gardent
     //  l'ancien chiffre jusqu'au rechargement.
-    expect(PAGE).toContain('invaliderCacheSeuils(selectedEntId)')
-    //  Lecture paresseuse : on ne lit les seuils qu'en arrivant sur l'onglet.
-    expect(PAGE).toMatch(/vue === 'temps-travail' && selectedEntId/)
+    expect(PANNEAU).toContain('invaliderCacheSeuils(entrepriseId)')
+    expect(PAGE).not.toContain("rpc('encheck_seuils_pause'")
+  })
+
+  it('la fenêtre s’ouvre depuis Mon entreprise, comme les voyants', () => {
+    expect(MODALE).toContain('showModal()')
+    expect(MODALE).toContain('<TempsDeTravailPanneau')
+    expect(MON_ENTREPRISE).toContain('TempsDeTravailModale')
+    expect(MON_ENTREPRISE).toContain('Temps de travail</span>')
+    expect(MON_ENTREPRISE).toContain("searchParams.get('ouvrir') === 'temps-travail'")
   })
 
   it('chaque champ de seuil est décrit par un texte qui existe vraiment', () => {
     //  Un `aria-describedby` qui pointe dans le vide est pire que rien :
     //  le lecteur d'écran annonce un champ muet, et personne ne le voit
     //  à l'œil. On vérifie donc la cible, pas seulement l'attribut.
-    const cibles = [...PAGE.matchAll(/aria-describedby="([^"]+)"/g)]
+    const cibles = [...PANNEAU.matchAll(/aria-describedby="([^"]+)"/g)]
       .flatMap((m) => m[1].split(/\s+/))
     expect(cibles.length).toBeGreaterThanOrEqual(4)
     for (const id of cibles) {
-      expect(PAGE, `la cible #${id} doit exister`).toMatch(
+      expect(PANNEAU, `la cible #${id} doit exister`).toMatch(
         new RegExp(`id="${id}"`),
       )
     }
     //  Et chaque identifiant n'est posé qu'une fois dans la page.
-    const ids = [...PAGE.matchAll(/\bid="(cp-[^"]+)"/g)].map((m) => m[1])
+    const ids = [...PANNEAU.matchAll(/\bid="(cp-[^"]+)"/g)].map((m) => m[1])
     expect(ids.length).toBe(new Set(ids).size)
   })
 
   it('l’aperçu est calculé, pas écrit : changer un seuil change la démonstration', () => {
     //  Trois cas, trois verdicts. Un aperçu figé mentirait dès la 1re saisie.
-    expect(PAGE).toContain('function apercuSeuils(')
-    expect(PAGE).toContain('apercuSeuils(saisieSeuils)')
-    expect(PAGE).not.toMatch(/Normale · dépassement 8/)
+    expect(PANNEAU).toContain('function apercuSeuils(')
+    expect(PANNEAU).toContain('apercuSeuils(saisieSeuils)')
+    expect(PANNEAU).not.toMatch(/Normale · dépassement 8/)
   })
 })
 
@@ -1039,11 +1054,10 @@ describe('7. les règles de dessin', () => {
       { enterprise_id: 'ent-1', cle: 'pause_tolerance_minutes', valeur: '10' },
       { enterprise_id: 'ent-2', cle: 'pause_tolerance_minutes', valeur: '25' },
     ]
-    await ouvrir(SUPER)
     let relacher
     faux.delaiSeuils = new Promise(resolve => { relacher = resolve })
-    await cliquer(onglet('Temps de travail'))
-    await choisirEntreprise('ent-2')
+    await ouvrirPanneau('ent-1')
+    await ouvrirPanneau('ent-2')
     const tolerance = () => hote.querySelector('input[aria-describedby="cp-seuil-tol-aide cp-seuil-erreur"]')
     expect(tolerance()?.value).toBe('25')
     await act(async () => { relacher(); await faux.delaiSeuils })
