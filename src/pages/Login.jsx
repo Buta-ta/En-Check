@@ -473,6 +473,7 @@ export default function Login() {
       // 8. Stocker la session (SANS password_hash)
       const adminData = {
         id: admin.id,
+        user_id: authData.user.id,
         email: admin.email,
         username: admin.username,
         first_name: admin.first_name,
@@ -496,7 +497,7 @@ export default function Login() {
         if (pushService.isSupported()) {
           await pushService.subscribe({
             userType: 'admin',
-            userId: admin.id, // ⚠️ C'est l'UUID de la table admins
+            userId: authData.user.id, // Identifiant canonique auth.users, utilisé par send-push
             enterpriseId: selectedEnterprise?.id || admin.enterprise_id || null,
           })
         }
