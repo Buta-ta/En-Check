@@ -1,7 +1,8 @@
 
 [functions.send-push]
 enabled = true
-verify_jwt = true
+# The function authenticates x-push-trigger-secret or a superadmin session itself.
+verify_jwt = false
 import_map = "./functions/send-push/deno.json"
 # Uncomment to specify a custom file path to the entrypoint.
 # Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx

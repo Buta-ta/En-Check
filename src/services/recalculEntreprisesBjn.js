@@ -1,4 +1,5 @@
 import { elementsPaieHistoriques, photographierElementsPaie } from '../lib/elementsPaieHistorique'
+import { correctionsTempsHistoriques } from '../lib/variablesPaieTemps'
 import { profilAvecRemunerationHistorique } from '../lib/remunerationHistorique'
 import { diagnostiquerPointagesCnss } from '../lib/diagnosticPointagesCnss'
 import { qualifierGainsConnusCnss } from '../lib/ventilationCnss'
@@ -173,6 +174,7 @@ export async function recalculerPeriode(enterpriseId, periodStart, periodEnd, { 
       const elements = historiques || { recurringAllowances, periodBonuses: pBonuses, recurringDeductions, periodDeductions: pDeductions }
       const slip = await PayrollService.buildPayrollSlip({
         employee: emp, profile, settings, enCheckData,
+        correctionsTemps: correctionsTempsHistoriques(originaux.get(emp.id)),
         importedData: importedMap.get(emp.id) || {},
         periodStart, periodEnd,
         overtimeSettings: sourceData.overtimeSettings,

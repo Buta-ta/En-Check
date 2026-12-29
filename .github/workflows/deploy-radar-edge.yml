@@ -23,7 +23,7 @@ jobs:
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
 
       - name: Verify required credentials are configured
         env:
@@ -37,9 +37,9 @@ jobs:
       - name: Deploy radar-daily-rest
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy radar-daily-rest --project-ref cxggndvhwdolbtyezjde
+        run: supabase functions deploy radar-daily-rest --project-ref cxggndvhwdolbtyezjde --yes
 
       - name: Deploy radar-notifications
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy radar-notifications --project-ref cxggndvhwdolbtyezjde
+        run: supabase functions deploy radar-notifications --project-ref cxggndvhwdolbtyezjde --yes

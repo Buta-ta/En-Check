@@ -24,7 +24,7 @@
 // ═══════════════════════════════════════════════════════════
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy,
   Download, Eye, EyeOff, FileJson, Gauge, Info, KeyRound, MonitorSmartphone,
@@ -262,6 +262,8 @@ function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit =
 
 export default function ConfigurationPointeuse() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const vueInitiale = searchParams.get('vue')
   const { entrepriseId: entrepriseActiveIdContexte } = useEntrepriseActiveOptionnel()
   const entrepriseActiveIdRef = useRef(entrepriseActiveIdContexte)
   entrepriseActiveIdRef.current = entrepriseActiveIdContexte
@@ -281,7 +283,7 @@ export default function ConfigurationPointeuse() {
   const [loading, setLoading] = useState(true)
   const [rafraichir, setRafraichir] = useState(false)
 
-  const [vue, setVue] = useState('pointeuses')
+  const [vue, setVue] = useState(() => VUES.some((item) => item.cle === vueInitiale) ? vueInitiale : 'pointeuses')
 
   // ── Temps de travail : les deux seuils de pause ───────────────────────────
   //  `seuils` garde ce que le serveur dit ; `saisieSeuils` ce que l'admin tape.

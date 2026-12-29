@@ -9,7 +9,7 @@ const ECHEANCES = [1, 2, 3, 6, 9, 12, 18, 24]
 const moisLibelle = n => n === 1 ? '1 mois avant' : `${n} mois avant`
 const defaut = { enabled: true, lead_months: [12, 6, 3], notify_employee: false }
 
-export default function ReglageGeneralRetraiteEntreprise({ enterpriseId, adminId, countryCode }) {
+export default function ReglageGeneralRetraiteEntreprise({ enterpriseId, adminId, countryCode, ouvrirInitialement = false }) {
   const { theme } = useTheme()
   const dataTheme = theme === 'sombre' ? 'dark' : 'light'
   const [ouvert, setOuvert] = useState(false)
@@ -18,6 +18,10 @@ export default function ReglageGeneralRetraiteEntreprise({ enterpriseId, adminId
   const [enregistrement, setEnregistrement] = useState(false)
   const [erreur, setErreur] = useState('')
   const [termine, setTermine] = useState(false)
+
+  useEffect(() => {
+    if (ouvrirInitialement) { setTermine(false); setOuvert(true) }
+  }, [ouvrirInitialement])
 
   useEffect(() => {
     if (!ouvert || !enterpriseId || countryCode !== 'BJ') return undefined
