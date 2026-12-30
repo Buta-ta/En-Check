@@ -8,5 +8,7 @@ export function revueConventionEchue(row, aujourdHui = dateLocaleRevue()) {
 }
 
 export function filtrerConventionsRevue(rows, filtre, aujourdHui = dateLocaleRevue()) {
-  return filtre === 'echues' ? rows.filter((row) => revueConventionEchue(row, aujourdHui)) : rows
+  if (filtre === 'echues') return rows.filter((row) => revueConventionEchue(row, aujourdHui))
+  if (filtre === 'incompletes') return rows.filter((row) => !row.completed_at)
+  return rows
 }

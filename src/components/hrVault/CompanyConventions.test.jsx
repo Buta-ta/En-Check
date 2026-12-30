@@ -55,3 +55,21 @@ it('enregistre une décision sans supprimer le document', async () => {
   expect(mocks.decision).toHaveBeenCalledWith('Accord', 'envisager_suppression')
   expect(container.textContent).toContain('Aucune pièce n’a été supprimée')
 })
+
+it('isole les dépôts non confirmés et distingue leur reprise selon le déposant', async () => {
+  mocks.list.mockResolvedValue([
+    { ...row('Déposé'), completed_at: '2026-01-01' },
+    { ...row('À reprendre'), review_on: '2000-01-01' },
+    { ...row('Autre déposant'), uploaded_by: 'b' },
+  ])
+  await act(async () => root.render(<CompanyConventions enterpriseId="e1" adminId="a" canWrite busy={false} onBusy={() => {}} />))
+  const select = [...container.querySelectorAll('select')].find((item) => item.textContent.includes('Dépôts à terminer'))
+  expect(select.textContent).toContain('Dépôts à terminer (2)')
+  await act(async () => { select.value = 'incompletes'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(container.textContent).not.toContain('Déposé')
+  expect(container.textContent).toContain('À reprendre')
+  expect(container.textContent).toContain('ne confirme ni sa présence ni son absence')
+  expect(container.textContent).toContain('ne prouvent pas que son contenu est identique')
+  expect(container.textContent).toContain('Seul le déposant autorisé peut reprendre')
+  expect(container.querySelectorAll('.cc-resume')).toHaveLength(1)
+})

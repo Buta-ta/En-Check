@@ -29,6 +29,30 @@ describe('reprise du dépôt conventionnel', () => {
     expect(result.complete).toBe(false)
     expect(remove).not.toHaveBeenCalled()
   })
+  it('relit après une réponse de finalisation perdue sans renvoyer le fichier', async () => {
+    mock.client.from = () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: completion ? { document_id: 'doc' } : null, error: null }) }) }),
+      insert: async () => { completion = true; throw new Error('réponse perdue') },
+    })
+    expect(await reprendreConvention({ document, file, adminId: 'admin' })).toEqual({ complete: true })
+    expect(upload).toHaveBeenCalledOnce()
+    expect(remove).not.toHaveBeenCalled()
+  })
+  it('reste non confirmé si la finalisation et la relecture ne répondent pas', async () => {
+    let lectures = 0
+    mock.client.from = () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => { if (++lectures === 1) return { data: null, error: null }; throw new Error('réseau') } }) }),
+      insert: async () => { throw new Error('réseau') },
+    })
+    expect((await reprendreConvention({ document, file, adminId: 'admin' })).complete).toBe(false)
+    expect(upload).toHaveBeenCalledOnce()
+    expect(remove).not.toHaveBeenCalled()
+  })
+  it('ne renvoie rien si la première vérification échoue', async () => {
+    mock.client.from = () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => { throw new Error('réseau') } }) }) })
+    await expect(reprendreConvention({ document, file, adminId: 'admin' })).rejects.toThrow('Impossible de vérifier')
+    expect(upload).not.toHaveBeenCalled()
+  })
   it('refuse un autre déposant ou un fichier de métadonnées différentes', async () => {
     await expect(reprendreConvention({ document, file, adminId: 'autre' })).rejects.toThrow()
     await expect(reprendreConvention({ document, file: { ...file, size: 16 }, adminId: 'admin' })).rejects.toThrow()
