@@ -92,3 +92,39 @@ describe('fiche employeur : conflit CNSS', () => {
     expect(node.textContent).not.toContain('numéro historique différent')
   })
 })
+
+
+describe('secteur d’activité', () => {
+  it('ouvre les exemples au focus et enregistre le choix', async () => {
+    await mount()
+    const input = node.querySelector('#fiche-employeur-secteur')
+    expect(input.placeholder).toContain('commerce')
+    await act(async () => input.focus())
+    expect(node.textContent).toContain('Exemples de secteurs')
+    await click('Presse')
+    expect(input.value).toBe('Presse')
+    expect(node.textContent).not.toContain('Exemples de secteurs')
+    await click('Enregistrer')
+    expect(m.updates[0].sector).toBe('Presse')
+  })
+  it('conserve un secteur existant sans l’écraser si non modifié', async () => {
+    await mount({ ...ent, sector: 'Métier spécifique' })
+    expect(node.querySelector('#fiche-employeur-secteur').value).toBe('Métier spécifique')
+    await click('Enregistrer')
+    expect(m.updates[0]).not.toHaveProperty('sector')
+  })
+  it('accepte une saisie libre', async () => {
+    await mount({ ...ent, sector: 'Presse' })
+    const input = node.querySelector('#fiche-employeur-secteur')
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '  Activité spécialisée  '); input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click('Enregistrer')
+    expect(m.updates[0].sector).toBe('Activité spécialisée')
+  })
+  it('enregistre l’effacement explicite du secteur', async () => {
+    await mount({ ...ent, sector: 'Presse' })
+    const input = node.querySelector('#fiche-employeur-secteur')
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click('Enregistrer')
+    expect(m.updates[0].sector).toBeNull()
+  })
+})
