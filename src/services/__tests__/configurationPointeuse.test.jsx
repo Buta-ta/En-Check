@@ -440,17 +440,15 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(VERROU).not.toContain("'/pointeuses': 'module_pointeuses'")
   })
 
-  it('garde les trois vues dans la même page, sans le temps de travail', async () => {
+  it('garde les deux vues dans la même page, sans le poste ni le temps de travail', async () => {
     await ouvrir()
-    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(3)
+    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(2)
     expect(onglet('Temps de travail')).toBeUndefined()
+    expect(onglet('Poste de pointage')).toBeUndefined()
     expect(hote.querySelector('.cp-onglet[aria-selected="true"]').textContent).toContain('Pointeuses')
 
     await cliquer(onglet('Journal des envois'))
     expect(hote.querySelector('#cp-vue-journal')).not.toBeNull()
-
-    await cliquer(onglet('Poste de pointage'))
-    expect(hote.querySelector('#cp-vue-poste')).not.toBeNull()
 
     // les chiffres restent visibles dans toutes les vues
     expect(hote.querySelectorAll('.cp-stele')).toHaveLength(4)
@@ -475,7 +473,7 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(hote.querySelector('#cp-fenetre-borne')).toBeNull()
 
     await cliquer(bouton('Gérer le poste'))
-    expect(hote.querySelector('#cp-vue-poste')).not.toBeNull()
+    expect(hote.querySelector('#cp-fenetre-poste')).not.toBeNull()
   })
 
   it('l’onglet Pointeuses porte la supervision des bornes, ouverte au gérant', async () => {
@@ -870,7 +868,7 @@ describe('4. les gestes du registre', () => {
 
   it('dit les chiffres et les états en français, sans nom technique', async () => {
     await ouvrirBorne(SUPER)
-    await cliquer(onglet('Poste de pointage'))
+    await cliquer(bouton('Gérer le poste'))
     const texte = hote.textContent
     expect(texte).not.toMatch(/pagne|teint|métier à perles|collier de perles|atelier/i)
     expect(texte).not.toMatch(/adms_devices|adms_log|face_enrollments|supabase/i)
@@ -885,19 +883,19 @@ describe('4. les gestes du registre', () => {
 describe('5. le poste de pointage', () => {
   it('donne le code de l’entreprise à saisir sur la borne', async () => {
     await ouvrir()
-    await cliquer(onglet('Poste de pointage'))
+    await cliquer(bouton('Gérer le poste'))
 
     expect(hote.querySelector('.cp-code').textContent).toContain('ENC-229')
-    expect(hote.textContent).toContain('Cet appareil n’est pas encore une borne')
+    expect(hote.textContent).toContain('Cet appareil n’est pas encore installé')
     // on peut ouvrir l'écran du poste depuis la page
     expect(PAGE).toContain("navigate('/poste')")
   })
 
   it('installe cet appareil, et le retient', async () => {
     await ouvrir()
-    await cliquer(onglet('Poste de pointage'))
+    await cliquer(bouton('Gérer le poste'))
 
-    await ecrire(hote.querySelector('#cp-vue-poste input'), 'ENC-229')
+    await ecrire(hote.querySelector('.cp-poste-fenetre input'), 'ENC-229')
     await cliquer(bouton('Installer cet appareil'))
 
     const retenu = JSON.parse(localStorage.getItem(CLE_POSTE))
@@ -905,29 +903,29 @@ describe('5. le poste de pointage', () => {
     expect(retenu.nom).toBe('Kossi & Fils SARL')
     expect(retenu.code).toBe('ENC-229')
     expect(retenu.device_id).toMatch(/^poste-/)
-    expect(hote.textContent).toContain('Poste installé ici')
-    expect(hote.textContent).toContain('Détacher cet appareil')
+    expect(hote.textContent).toContain('Installé ici')
+    expect(hote.textContent).toContain('Détacher')
   })
 
   it('détache l’appareil quand on le demande', async () => {
     await ouvrir()
-    await cliquer(onglet('Poste de pointage'))
-    await ecrire(hote.querySelector('#cp-vue-poste input'), 'ENC-229')
+    await cliquer(bouton('Gérer le poste'))
+    await ecrire(hote.querySelector('.cp-poste-fenetre input'), 'ENC-229')
     await cliquer(bouton('Installer cet appareil'))
 
-    await cliquer(bouton('Détacher cet appareil'))
+    await cliquer(bouton('Détacher'))
     expect(localStorage.getItem(CLE_POSTE)).toBeNull()
-    expect(hote.textContent).toContain('Cet appareil n’est pas encore une borne')
+    expect(hote.textContent).toContain('Cet appareil n’est pas encore installé')
   })
 
   it('affiche un refus lisible quand le code ne vaut rien', async () => {
     await ouvrir()
-    await cliquer(onglet('Poste de pointage'))
-    await ecrire(hote.querySelector('#cp-vue-poste input'), 'RIEN')
+    await cliquer(bouton('Gérer le poste'))
+    await ecrire(hote.querySelector('.cp-poste-fenetre input'), 'RIEN')
     await cliquer(bouton('Installer cet appareil'))
 
     // la fausse base ne connaît que ENC-229 : on simule un refus propre
-    expect(hote.querySelector('.cp-erreur') || hote.textContent.includes('Poste installé ici')).toBeTruthy()
+    expect(hote.querySelector('.cp-erreur') || hote.textContent.includes('Installé ici')).toBeTruthy()
   })
 })
 
