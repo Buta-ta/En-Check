@@ -51,7 +51,6 @@ const SEUIL_EN_LIGNE_MIN = 10
 const VUES = [
   { cle: 'pointeuses', libelle: 'Pointeuses', icone: Server },
   { cle: 'journal', libelle: 'Journal des envois', icone: Radio },
-  { cle: 'poste', libelle: 'Poste de pointage', icone: MonitorSmartphone },
 ]
 
 function depuis(iso) {
@@ -221,6 +220,7 @@ export default function ConfigurationPointeuse() {
 
   const [showAjout, setShowAjout] = useState(false)
   const [showBorne, setShowBorne] = useState(false)
+  const [showPoste, setShowPoste] = useState(vueInitiale === 'poste')
   const [form, setForm] = useState({ serial: '', label: '' })
   const [enregistrement, setEnregistrement] = useState(false)
   const [secretCree, setSecretCree] = useState(null)
@@ -954,7 +954,7 @@ export default function ConfigurationPointeuse() {
             <p className="cp-eyebrow">Collecteurs · pointage</p>
             <h1 className="cp-titre">Configuration pointeuse<span>.</span></h1>
             <p className="cp-sous-titre">
-              Les machines à badge, leur journal, et l’écran du poste — dans la même pièce.
+              Bornes de pointage et poste de l’entrée.
             </p>
           </div>
 
@@ -1086,11 +1086,7 @@ export default function ConfigurationPointeuse() {
                 <span className="cp-onglet-nombre">
                   {/*  Un compteur par vue, et un zéro qui veut dire quelque
                        chose : 2 seuils réglables, 1 poste installé ou pas. */}
-                  {cle === 'pointeuses'
-                    ? stats.machines
-                    : cle === 'journal'
-                      ? stats.journal
-                        : (poste ? 1 : 0)}
+                  {cle === 'pointeuses' ? stats.machines : stats.journal}
                 </span>
               </button>
             ))}
@@ -1145,7 +1141,7 @@ export default function ConfigurationPointeuse() {
                 <button
                   type="button"
                   className="cp-bouton-creux"
-                  onClick={() => setVue('poste')}
+                  onClick={() => setShowPoste(true)}
                 >
                   Gérer le poste
                 </button>
@@ -1217,165 +1213,6 @@ export default function ConfigurationPointeuse() {
                 </ul>
               )}
             </div>
-          </section>
-        )}
-
-        {/* ═══ VUE 3 — LE POSTE DE POINTAGE ═══ */}
-        {vue === 'poste' && (
-          <section
-            className="cp-vue"
-            id="cp-vue-poste"
-            role="tabpanel"
-            aria-labelledby="cp-onglet-poste"
-          >
-            <div className="cp-folio">
-              <p className="cp-marque"><strong>En-Check</strong> · Configuration pointeuse</p>
-              <p className="cp-folio-droite">La borne de l’entrée</p>
-            </div>
-
-            <header className="cp-vue-tete">
-              <div>
-                <p className="cp-eyebrow">Pas de pointeuse, pas d’installation</p>
-                <h2 className="cp-titre-vue">Poste de pointage<span>.</span></h2>
-              </div>
-              <p className="cp-tete-note">
-                <Tablet size={11} aria-hidden="true" />
-                une borne par entrée
-              </p>
-            </header>
-
-            <div className="cp-poste">
-              <div className="cp-cartouche">
-                <p className="cp-cartouche-titre">Le code à saisir sur la borne</p>
-                <div className="cp-code">
-                  {codeEntreprise ? (
-                    <>
-                      <code>{codeEntreprise}</code>
-                      <button
-                        type="button"
-                        className="cp-bouton-creux"
-                        onClick={() => copier(codeEntreprise, 'code')}
-                      >
-                        {copie === 'code' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-                        {copie === 'code' ? 'Copié' : 'Copier'}
-                      </button>
-                    </>
-                  ) : (
-                    <p className="cp-code-vide">
-                      Aucun code d’entreprise n’est renseigné. Il se définit sur la fiche de
-                      l’entreprise, et sert à installer un poste.
-                    </p>
-                  )}
-                </div>
-                <p className="cp-aide">
-                  Ce code ne se saisit qu’une fois par borne. Il se lit aussi sur la fiche de
-                  l’entreprise.
-                </p>
-
-                <ol className="cp-etapes">
-                  <li>Ouvrez <strong>/poste</strong> sur la borne de l’entrée.</li>
-                  <li>Saisissez le code de l’entreprise : la borne s’installe et retient son identifiant.</li>
-                  <li>Autorisez la caméra, puis laissez l’écran allumé. Le poste travaille seul.</li>
-                </ol>
-
-                <button
-                  type="button"
-                  className="cp-bouton"
-                  onClick={() => navigate('/poste')}
-                >
-                  <MonitorSmartphone size={14} aria-hidden="true" />
-                  Ouvrir le poste
-                </button>
-              </div>
-
-              <div className="cp-cartouche">
-                <p className="cp-cartouche-titre">Cet appareil est-il déjà une borne ?</p>
-
-                {poste ? (
-                  <>
-                    <p className="cp-sceau" data-ton="ok">Poste installé ici</p>
-                    <dl className="cp-poste-fiche">
-                      <div>
-                        <dt>Entreprise</dt>
-                        <dd>{poste.nom || 'Entreprise non nommée'}</dd>
-                      </div>
-                      <div>
-                        <dt>Identifiant du poste</dt>
-                        <dd><code>{poste.device_id}</code></dd>
-                      </div>
-                      <div>
-                        <dt>Installé le</dt>
-                        <dd>{poste.installe_le ? dateCourte(poste.installe_le) : '—'}</dd>
-                      </div>
-                      <div>
-                        <dt>Écart d’horloge</dt>
-                        <dd>
-                          {Number(poste.ecart_horloge) > 0
-                            ? `${Math.round(Number(poste.ecart_horloge) / 60)} min à corriger`
-                            : 'aucun'}
-                        </dd>
-                      </div>
-                    </dl>
-                    <div className="cp-poste-gestes">
-                      <button type="button" className="cp-bouton" onClick={() => navigate('/poste')}>
-                        <MonitorSmartphone size={14} aria-hidden="true" />
-                        Ouvrir le poste
-                      </button>
-                      <button type="button" className="cp-bouton-creux" onClick={detacherAppareil}>
-                        Détacher cet appareil
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="cp-aide">
-                      Cet appareil n’est pas encore une borne. Installez-le ici si c’est la borne
-                      de l’entrée ; sinon, donnez le code ci-contre à l’appareil qui le sera.
-                    </p>
-                    <label className="cp-champ cp-champ-large">
-                      <span className="cp-etiquette">Code de l’entreprise</span>
-                      <input
-                        type="text"
-                        value={codePoste}
-                        onChange={(evenement) => {
-                          setCodePoste(evenement.target.value)
-                          if (erreurPoste) setErreurPoste('')
-                        }}
-                        onKeyDown={(evenement) => {
-                          if (evenement.key === 'Enter' && !installationPoste) installerCetAppareil()
-                        }}
-                        placeholder="ex. ENC-229"
-                        autoCapitalize="characters"
-                        autoComplete="off"
-                        spellCheck={false}
-                      />
-                    </label>
-                    {erreurPoste && <p className="cp-erreur" role="alert">{erreurPoste}</p>}
-                    <div className="cp-poste-gestes">
-                      <button
-                        type="button"
-                        className="cp-bouton"
-                        onClick={installerCetAppareil}
-                        disabled={installationPoste || !codePoste.trim()}
-                      >
-                        <Tablet size={14} aria-hidden="true" />
-                        {installationPoste ? 'Installation…' : 'Installer cet appareil'}
-                      </button>
-                      <button type="button" className="cp-bouton-creux" onClick={() => navigate('/poste')}>
-                        Ouvrir le poste
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <p className="cp-note">
-              Le poste ne demande ni photo ni empreinte : c’est un poste de bonne foi. Le geste double,
-              le pointage hors zone et la sortie manquante remontent dans la cloche, comme pour les
-              autres collecteurs. Son identifiant d’appareil vit dans la mémoire de la borne et ne
-              change pas tant qu’on ne la réinstalle pas.
-            </p>
           </section>
         )}
 
@@ -1509,6 +1346,97 @@ export default function ConfigurationPointeuse() {
               Une machine en pause garde sa clé : elle reprend dès sa réactivation. La supprimer détruit
               sa clé et l’oblige à être enregistrée de nouveau — les pointages déjà reçus, eux, restent.
             </p>
+        </Fenetre>
+      )}
+
+      {/* ── le poste de pointage : code, installation — dans une fenêtre ── */}
+      {showPoste && (
+        <Fenetre
+          eyebrow="Poste de pointage"
+          titre="La tablette de l’entrée"
+          labelledBy="cp-fenetre-poste"
+          onClose={() => setShowPoste(false)}
+        >
+          <img className="cp-fenetre-image" src="/images/produit-poste-pointage.png" alt="" />
+
+          {poste ? (
+            <div className="cp-poste-fenetre">
+              <p className="cp-sceau" data-ton="ok">Installé ici</p>
+              <dl className="cp-poste-fiche">
+                <div>
+                  <dt>Entreprise</dt>
+                  <dd>{poste.nom || 'Entreprise non nommée'}</dd>
+                </div>
+                <div>
+                  <dt>Installé le</dt>
+                  <dd>{poste.installe_le ? dateCourte(poste.installe_le) : '—'}</dd>
+                </div>
+              </dl>
+              <div className="cp-poste-gestes">
+                <button type="button" className="cp-bouton" onClick={() => navigate('/poste')}>
+                  <MonitorSmartphone size={14} aria-hidden="true" />
+                  Ouvrir le poste
+                </button>
+                <button type="button" className="cp-bouton-creux" onClick={detacherAppareil}>
+                  Détacher
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="cp-poste-fenetre">
+              <p className="cp-aide">Cet appareil n’est pas encore installé.</p>
+
+              <div className="cp-code">
+                <span className="cp-etiquette">Code de l’entreprise</span>
+                {codeEntreprise ? (
+                  <>
+                    <code>{codeEntreprise}</code>
+                    <button type="button" className="cp-bouton-creux" onClick={() => copier(codeEntreprise, 'code')}>
+                      {copie === 'code' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                      {copie === 'code' ? 'Copié' : 'Copier'}
+                    </button>
+                  </>
+                ) : (
+                  <p className="cp-code-vide">Aucun code défini sur la fiche de l’entreprise.</p>
+                )}
+              </div>
+
+              <label className="cp-champ cp-champ-large">
+                <span className="cp-etiquette">Saisir le code ici pour installer</span>
+                <input
+                  type="text"
+                  value={codePoste}
+                  onChange={(evenement) => {
+                    setCodePoste(evenement.target.value)
+                    if (erreurPoste) setErreurPoste('')
+                  }}
+                  onKeyDown={(evenement) => {
+                    if (evenement.key === 'Enter' && !installationPoste) installerCetAppareil()
+                  }}
+                  placeholder="ex. ENC-229"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+              {erreurPoste && <p className="cp-erreur" role="alert">{erreurPoste}</p>}
+
+              <div className="cp-poste-gestes">
+                <button
+                  type="button"
+                  className="cp-bouton"
+                  onClick={installerCetAppareil}
+                  disabled={installationPoste || !codePoste.trim()}
+                >
+                  <Tablet size={14} aria-hidden="true" />
+                  {installationPoste ? 'Installation…' : 'Installer cet appareil'}
+                </button>
+                <button type="button" className="cp-bouton-creux" onClick={() => navigate('/poste')}>
+                  Ouvrir le poste
+                </button>
+              </div>
+            </div>
+          )}
         </Fenetre>
       )}
 

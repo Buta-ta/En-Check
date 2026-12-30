@@ -2360,6 +2360,10 @@
   background: var(--cp-coton-doux);
 }
 
+/* Poste de pointage dans sa fenêtre : peu de texte, les gestes d'abord. */
+.cp-poste-fenetre { display: flex; flex-direction: column; gap: 12px; }
+.cp-poste-fenetre .cp-code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
 /* ═══════════════════════════════════════════════════════════
    LES BORNES AUTORISÉES — la gestion du parc, en peau brut adouci
    ───────────────────────────────────────────────────────────
