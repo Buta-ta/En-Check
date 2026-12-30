@@ -21,6 +21,24 @@ export const pointsSituation = Object.freeze([
   { cle: 'equivalence', question: 'Régime d’équivalence déclaré ?' },
 ])
 
+const pistesParPoint = {
+  nuit: 'Relever les horaires précis des périodes de nuit et vérifier la définition applicable.',
+  dimanche: 'Relever les horaires du dimanche et les éléments relatifs au repos.',
+  ferie: 'Identifier la date, les horaires et le jour férié concerné.',
+  partiel: 'Consulter la durée et la répartition prévues au contrat ainsi que leurs éventuelles modifications.',
+  equivalence: 'Vérifier le texte, le champ et les conditions du régime d’équivalence déclaré.',
+}
+
+// Pistes de collecte uniquement : une réponse positive ou inconnue ne prouve
+// ni l'applicabilité d'un texte ni l'existence d'un droit ou d'une infraction.
+export function pistesSituation(points) {
+  return points.filter((point) => point.reponse !== 'non').map((point) => ({
+    cle: point.cle,
+    statut: point.reponse === 'oui' ? 'Déclaré : à documenter' : 'À préciser : réponse manquante',
+    texte: point.reponse === 'oui' ? pistesParPoint[point.cle] : `Préciser : ${point.question}`,
+  }))
+}
+
 // Ces réponses restent des faits déclarés ; ni leur absence ni « oui » ne
 // déclenchent une règle. La semaine lundi–dimanche est un choix de saisie.
 export function examinerSituationHeures({ debut, valeurs, reponses }) {

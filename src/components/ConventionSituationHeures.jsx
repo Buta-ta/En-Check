@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { examinerSituationHeures, pointsSituation } from '../lib/situationHeuresDeclarees'
+import { examinerSituationHeures, pistesSituation, pointsSituation } from '../lib/situationHeuresDeclarees'
 
 const jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 const afficherDate = (date) => date.split('-').reverse().join('/')
@@ -32,6 +32,10 @@ export default function ConventionSituationHeures() {
     {resultat?.ok && <div className="cep-simulation-result" role="status">
       <strong>Total déclaré du {afficherDate(resultat.debut)} au {afficherDate(resultat.fin)} : {resultat.total.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} heures</strong>
       <ul>{resultat.points.map((point) => <li key={point.cle}>{point.question} <strong>{libelleReponse[point.reponse]}</strong></li>)}</ul>
+      <h5>Pour poursuivre l’examen</h5>
+      <p>Consultez le contrat et les textes dont l’applicabilité et la version ont été vérifiées. Relevez les horaires et pauses précis ainsi que la période de décompte applicable ; ces éléments ne sont pas déduits du total.</p>
+      {pistesSituation(resultat.points).length > 0 && <ul>{pistesSituation(resultat.points).map((piste) => <li key={piste.cle}><strong>{piste.statut}.</strong> {piste.texte}</li>)}</ul>}
+      <p>Ces pistes aident à préparer une revue humaine ; elles ne déterminent pas les règles applicables.</p>
       <p>Somme arithmétique seulement : ce total ne détermine ni les heures supplémentaires, ni une majoration, ni un salaire dû. Les horaires précis, le contrat, les textes applicables et les règles de décompte restent à examiner. Les réponses manquantes ne signifient pas « non ».</p>
     </div>}
   </div>
