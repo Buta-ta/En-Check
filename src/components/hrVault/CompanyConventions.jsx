@@ -14,6 +14,14 @@ const formatDate = (value) => {
 
 const libellesDecision = { conserver: 'Conserver', reexaminer: 'Réexaminer plus tard', envisager_suppression: 'Envisager une suppression' }
 
+const pointsExamenPiece = [
+  'Identifier le texte, sa date, ses signataires et ses annexes éventuelles.',
+  'Comparer cette copie avec une source fiable et rechercher les avenants ou versions ultérieures.',
+  'Vérifier le champ professionnel, territorial et personnel ainsi que le type d’accord.',
+  'Comparer la période examinée avec les dates d’effet et les éventuelles modifications.',
+  'Repérer les clauses utiles, leurs conditions et leur articulation avec les autres textes.',
+]
+
 function RevueConvention({ row, canWrite, busy, save, decide }) {
   const [decision, setDecision] = useState('')
   const [revueConfirmee, setRevueConfirmee] = useState(false)
@@ -27,6 +35,11 @@ function RevueConvention({ row, canWrite, busy, save, decide }) {
         <button type="submit" disabled={busy}>Enregistrer la revue</button>
         <small>Effacez la date pour retirer le rappel.</small>
       </form>
+    </details>}
+    {row.completed_at && <details className="cc-review-edit"><summary>Préparer l’examen documentaire</summary>
+      <p>Repères pour une revue humaine de cette pièce. Ils ne vérifient pas le document automatiquement et ne permettent pas de conclure à son authenticité, sa vigueur ou son applicabilité.</p>
+      <ul>{pointsExamenPiece.map((point) => <li key={point}>{point}</li>)}</ul>
+      <small>Vérifiez le contenu de la pièce et ses sources ; une date manquante ou une recherche sans résultat ne prouve pas qu’aucun texte ne s’applique. Aucun résultat n’est enregistré ici.</small>
     </details>}
     {row.completed_at && <div className="cc-decision">
       <p>{row.review_decision ? `Dernière décision déclarée : ${libellesDecision[row.review_decision.decision] || 'inconnue'}${row.review_decision.decided_at ? ` · ${new Date(row.review_decision.decided_at).toLocaleDateString('fr-FR')}` : ''}` : 'Aucune décision de revue enregistrée.'}</p>
