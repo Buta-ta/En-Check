@@ -2334,18 +2334,6 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             onUpdateFilter={updateFilter}
           />
 
-          {/* ═══ 2 VRAIS GRAPHIQUES D'ANALYSE (FLUX HORAIRE & MÉTHODES) ═══ */}
-          <PointagesAnalyticsCharts
-            pointages={state.pointages}
-          />
-
-          <PointagesLivePulseRibbon
-            pointages={filteredAndSortedPointages}
-            selectedDate={selectedDate}
-            selectedEmployeeId={selectedHeroEmployeeId}
-            onSelectPointage={handleSelectPointage}
-          />
-
           {/* ═══ PANNEAU ALERTES ═══ */}
           {state.showAlertsPanel && anomalies.length > 0 && (
             <AlertsPanel
@@ -2354,8 +2342,10 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
             />
           )}
 
-          {/* ═══ FILTRES ═══ */}
-          <FiltersSection
+          {/* Le flux 24h et ses filtres restent côte à côte sur grand écran. */}
+          <div className="pointages-flow-tools-layout">
+            <PointagesAnalyticsCharts pointages={state.pointages} />
+            <FiltersSection
             selectedDate={selectedDate}
             searchQuery={searchQuery}
             filterStatus={filterStatus}
@@ -2379,6 +2369,14 @@ export default function Pointages({ semaineVersionneeInterne = false }) {
                 return next
               }, { replace: true })
             }}
+          />
+          </div>
+
+          <PointagesLivePulseRibbon
+            pointages={filteredAndSortedPointages}
+            selectedDate={selectedDate}
+            selectedEmployeeId={selectedHeroEmployeeId}
+            onSelectPointage={handleSelectPointage}
           />
 
           {/* ═══ LISTE HEADER (SÉLECTEUR DE VUE SANS DOUBLON) ═══ */}
@@ -2779,7 +2777,7 @@ function FiltersSection({
           <ChevronLeft size={20} />
         </button>
 
-        <div style={styles.dateInputWrap}>
+        <div className="pointages-date-input-wrap" style={styles.dateInputWrap}>
           <Calendar size={16} color="#F59E0B" />
           <input
             type="date"
@@ -2811,7 +2809,7 @@ function FiltersSection({
 
       {/* Barre de recherche */}
       <div style={styles.searchRow}>
-        <div style={styles.searchInputWrap}>
+        <div className="pointages-search-input-wrap" style={styles.searchInputWrap}>
           <Search size={16} color="#888" />
           <input
             type="text"
