@@ -33,6 +33,7 @@ import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext
 
 import ConfigurationPointeuse from '../../pages/ConfigurationPointeuse'
 import TempsDeTravailPanneau from '../../components/TempsDeTravailPanneau'
+import { calculerEtatBornes } from '../../components/EtatBornes'
 import PostePointage from '../../pages/PostePointage'
 import PageCulturalBand from '../../components/PageCulturalBand'
 import { KorhogoBlasonNuitSvg } from '../../components/KorhogoSvg'
@@ -1127,5 +1128,28 @@ describe('7. les règles de dessin', () => {
     expect(CSS).toContain('@media (prefers-reduced-motion: reduce)')
     expect(CSS).toMatch(/\.cp-bouton,\s*\n\.cp-bouton-creux \{[^}]*height: 34px/)
     expect(POSTE_CSS).toMatch(/\.pp-bouton,[\s\S]{0,400}min-height: 44px/)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════
+// 8. L'EN-TÊTE : titre penché, icône de borne, pastille d'état
+// ═══════════════════════════════════════════════════════════
+
+describe('8. l’en-tête de la page', () => {
+  it('la pastille montre l’état des bornes en quatre cas', () => {
+    expect(calculerEtatBornes(0, 0).etat).toBe('aucune')
+    expect(calculerEtatBornes(0, 2).texte).toBe('Hors ligne')
+    expect(calculerEtatBornes(1, 2)).toMatchObject({ etat: 'partielle', texte: '1 / 2 en ligne', voyants: [true, false] })
+    expect(calculerEtatBornes(2, 2)).toMatchObject({ etat: 'en-ligne', texte: '2 / 2 en ligne', voyants: [true, true] })
+  })
+
+  it('le titre est penché, son trait suit l’inclinaison, et l’icône est la borne', () => {
+    expect(PAGE).toContain('cp-titre--penche')
+    expect(PAGE).toContain("import BorneIcone from '../components/BorneIcone'")
+    expect(PAGE).toContain('<EtatBornes enLigne={stats.enLigne} total={stats.machines} />')
+    expect(PAGE).not.toContain('aucune machine en ligne')
+    const bloc = CSS.slice(CSS.indexOf('.cp-titre--penche {'), CSS.indexOf('.cp-titre--penche {') + 500)
+    expect(bloc).toContain('rotate(-3deg)')
+    expect(CSS).toContain('.cp-titre--penche::after')
   })
 })

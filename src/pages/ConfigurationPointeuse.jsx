@@ -33,7 +33,8 @@ import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
-import { KorhogoBlasonNuitSvg } from '../components/KorhogoSvg'
+import BorneIcone from '../components/BorneIcone'
+import EtatBornes from '../components/EtatBornes'
 import { useTheme } from '../contexts/ThemeContext'
 import { lirePoste, installerPoste, oublierPoste } from '../lib/postePointage'
 import BornesSupervision from '../components/bornes/BornesSupervision'
@@ -935,23 +936,18 @@ export default function ConfigurationPointeuse() {
             <ArrowLeft size={16} />
           </button>
 
-          <KorhogoBlasonNuitSvg size={52} />
+          <BorneIcone size={52} />
 
           <div className="cp-titre-bloc">
             <p className="cp-eyebrow">Collecteurs · pointage</p>
-            <h1 className="cp-titre">Configuration pointeuse<span>.</span></h1>
+            <h1 className="cp-titre cp-titre--penche">Configuration pointeuse<span>.</span></h1>
             <p className="cp-sous-titre">
               Bornes de pointage et poste de l’entrée.
             </p>
           </div>
 
           <div className="cp-entete-droite">
-            <span className="cp-pastille" title="Machines vues il y a moins de dix minutes">
-              <i aria-hidden="true" data-etat={stats.enLigne > 0 ? 'ok' : 'faible'} />
-              {stats.enLigne > 0
-                ? `${stats.enLigne} machine${stats.enLigne > 1 ? 's' : ''} en ligne`
-                : 'aucune machine en ligne'}
-            </span>
+            <EtatBornes enLigne={stats.enLigne} total={stats.machines} />
           </div>
         </div>
       </header>
