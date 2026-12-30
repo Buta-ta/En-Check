@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import ReferentielConventionLecture from '../components/ReferentielConventionLecture'
 import { simulerDossierConvention } from '../lib/conventionsSimulation'
 import './ConventionsApercu.css'
 
@@ -18,7 +19,7 @@ export default function ConventionsApercu() {
         <header className="conventions-entete">
           <p className="conventions-marque">ENCHECK</p>
           <div>
-            <p className="conventions-surtexte">Aperçu fictif · aucune donnée réelle</p>
+            <p className="conventions-surtexte">{import.meta.env.VITE_CONVENTIONS_REFERENTIEL === 'true' ? 'Aperçu fictif · référentiel interne distinct' : 'Aperçu fictif · aucune donnée réelle'}</p>
             <h1>{vue === 'detail' ? 'Vérifier une convention' : vue === 'simulation' ? 'Simulation historique' : 'Conventions collectives'}</h1>
             <p className="conventions-pays">EN NOUS <span role="img" aria-label="Drapeau du Bénin">🇧🇯</span> Bénin</p>
           </div>
@@ -89,6 +90,7 @@ export default function ConventionsApercu() {
               <button type="button" className="conventions-bouton" onClick={() => setVue('simulation')}>Ouvrir la simulation</button>
             </section>
             <p className="conventions-note">Informations indicatives : vérifiez les textes applicables.</p>
+            {import.meta.env.VITE_CONVENTIONS_REFERENTIEL === 'true' && <ReferentielConventionLecture />}
           </>
         )}
         <Link className="conventions-lien" to="/dashboard">Retour à l’accueil</Link>

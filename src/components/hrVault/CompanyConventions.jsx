@@ -49,9 +49,10 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
   return <section className="hrv-card" aria-label="Pièces conventionnelles de l’entreprise">
     <h3>Pièces conventionnelles de l’entreprise</h3>
     <p>Documents privés de l’entreprise. Le dépôt ne confirme ni authenticité ni applicabilité et ne modifie pas la paie.</p>
+    <p>Les réservations inachevées restent conservées : aucune purge automatique n’est en place.</p>
     {error && <p className="hrv-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
     <button type="button" onClick={load} disabled={busy}>Actualiser les pièces</button>
-    {rows.length > 0 && <ul>{rows.map((row) => <li key={row.id}><strong>{row.title}</strong> · {row.document_type} · {row.file_name} · {row.completed_at ? <StorageDocumentLink reference={row.file_path} bucket="employee-hr-documents">Ouvrir</StorageDocumentLink> : <><span>En attente de dépôt</span>{row.uploaded_by === adminId && canWrite && <label> Reprendre avec le fichier initial<input type="file" disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx" onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ''; resume(row, chosen) }} /></label>}</>}</li>)}</ul>}
+    {rows.length > 0 && <ul>{rows.map((row) => <li key={row.id}><strong>{row.title}</strong> · {row.document_type} · {row.file_name} · {row.completed_at ? <StorageDocumentLink reference={row.file_path} bucket="employee-hr-documents">Ouvrir</StorageDocumentLink> : <><span>En attente de dépôt{row.created_at && !Number.isNaN(Date.parse(row.created_at)) ? ` · réservée le ${new Date(row.created_at).toLocaleDateString('fr-FR')}` : ''}</span>{row.uploaded_by === adminId && canWrite && <label> Reprendre avec le fichier initial<input type="file" disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx" onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ''; resume(row, chosen) }} /></label>}</>}</li>)}</ul>}
     {canWrite && <form onSubmit={submit}>
       <fieldset disabled={busy}><div className="hrv-metadata">
         <label>Type de pièce<select value={type} onChange={(event) => setType(event.target.value)}><option value="convention">Convention</option><option value="avenant">Avenant</option></select></label>

@@ -29,6 +29,12 @@ grant insert (id, enterprise_id, uploaded_by, document_type, title, effective_fr
 grant insert (document_id) on public.enterprise_convention_document_completions to authenticated;
 create policy company_convention_mfa on public.enterprise_convention_documents as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
 create policy company_convention_completion_mfa on public.enterprise_convention_document_completions as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
+-- Storage interdit actuellement les rôles personnalisés dans ce bucket.
+-- Refuser aussi la réservation et la finalisation, même avec une permission
+-- fine, afin de ne pas créer des dépôts qui ne peuvent pas aboutir.
+-- Cette restriction temporaire devra être revue avec les politiques Storage.
+create policy company_convention_custom_insert_guard on public.enterprise_convention_documents as restrictive for insert to authenticated with check (public.encheck_custom_role_id() is null);
+create policy company_convention_completion_custom_guard on public.enterprise_convention_document_completions as restrictive for insert to authenticated with check (public.encheck_custom_role_id() is null);
 create policy company_convention_read on public.enterprise_convention_documents for select to authenticated using (
  public.current_admin_id() is not null and public.admin_has_access_to_enterprise(enterprise_id)
  and (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','read',enterprise_id)));
