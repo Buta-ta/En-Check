@@ -28,7 +28,15 @@ beforeAll(async () => {
     create policy legacy_delete on storage.objects for delete to authenticated using (true);`)
   await db.exec(file('../../../supabase/migrations/20261230082143_conventions_coffre_entreprise_prepare.sql'))
   await db.exec(file('../../../supabase/migrations/20261230112014_conventions_decisions_revue.sql'))
-  await db.exec(file('../../../supabase/preparations/conventions-suppression/prototype.sql'))
+  const prototype = file('../../../supabase/preparations/conventions-suppression/prototype.sql')
+  // Teste d'abord le fichier réel : il doit échouer avant toute modification.
+  await expect(db.exec(prototype)).rejects.toThrow('Prototype de suppression interdit')
+  await db.exec('rollback')
+  expect((await db.query("select to_regclass('public.prototype_convention_suppression') as nom")).rows[0].nom).toBeNull()
+  const garde = /-- DEBUT_GARDE_PROTOTYPE\n[\s\S]*?-- FIN_GARDE_PROTOTYPE\n/
+  expect(prototype.match(garde)).toHaveLength(1)
+  // Retrait uniquement dans la copie en mémoire PGlite, jamais dans le fichier.
+  await db.exec(prototype.replace(garde, ''))
   await identity()
   await db.query(`insert into public.enterprise_convention_documents(id,enterprise_id,uploaded_by,document_type,title,file_name,file_path,mime_type,size_bytes) values ($1,$2,$3,'convention','Accord','accord.pdf',$4,'application/pdf',10)`, [doc,ent,admin,path])
   await db.query('insert into storage.objects(bucket_id,name) values ($1,$2)',['employee-hr-documents',path])

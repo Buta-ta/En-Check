@@ -2,6 +2,11 @@
 -- Autorisation ponctuelle, suppression Storage explicite puis rapprochement.
 -- À revoir : politiques réellement déployées, concurrence et parcours de reprise.
 begin;
+-- BLOQUAGE INCONDITIONNEL : le SQL ci-dessous est incomplet et dangereux à activer.
+-- Les tests PGlite retirent uniquement ce bloc dans leur copie en mémoire.
+-- DEBUT_GARDE_PROTOTYPE
+DO $$ BEGIN RAISE EXCEPTION 'Prototype de suppression interdit : sérialisation non résolue'; END $$;
+-- FIN_GARDE_PROTOTYPE
 create table public.prototype_convention_suppression (
   document_id uuid primary key references public.enterprise_convention_documents(id),
   demande_id uuid unique not null,
