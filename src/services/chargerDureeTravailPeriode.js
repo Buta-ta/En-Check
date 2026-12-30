@@ -11,6 +11,15 @@ const TAILLE_PAGE = 1000
 const CACHE_MS = 30_000
 const cachePeriodes = new Map()
 
+function dateISOValide(valeur) {
+  const date = String(valeur || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const instant = new Date(`${date}T00:00:00Z`)
+  return !Number.isNaN(instant.getTime()) && instant.toISOString().slice(0, 10) === date
+    ? date
+    : null
+}
+
 async function lireToutesLesPages(construireRequete) {
   const lignes = []
   let attendu = null
@@ -32,6 +41,37 @@ async function lireToutesLesPages(construireRequete) {
  * couvre les fuseaux extrêmes; l'agrégateur réattribue les badges au fuseau
  * de chaque entreprise. Toute erreur rend la période indisponible, jamais zéro.
  */
+export function calculerContingentAnnuelApplicable({ employe, codePays, date }) {
+  const datePeriode = dateISOValide(date)
+  const annee = Number(datePeriode?.slice(0, 4))
+  if (!Number.isInteger(annee) || annee < 2000 || annee > 9999) return null
+
+  const preuveHs = preuveDuDomaine(codePays, DOMAINE_HS)
+  const hsVerifie = Boolean(preuveHs && sourceFondeRegle(preuveHs).ok)
+  const valeurRegle = reglePays(codePays, DOMAINE_HS, 'contingent_annuel')?.valeur
+  const valeurNumerique = (typeof valeurRegle === 'number'
+    || (typeof valeurRegle === 'string' && valeurRegle.trim() !== ''))
+    ? Number(valeurRegle)
+    : null
+  const contingentDuPays = hsVerifie && Number.isFinite(valeurNumerique)
+    ? valeurNumerique
+    : null
+  if (contingentDuPays === null) return null
+
+  const embauche = dateISOValide(employe?.hire_date)
+  const typeContrat = String(employe?.contract_type || '').trim().toLowerCase()
+  if (!embauche || !typeContrat) return null
+
+  let contingentApplicable = contingentDuPays
+  if (contingentDuPays > 0 && typeContrat.includes('cdd') && embauche.slice(0, 4) === String(annee)) {
+    const moisEmbauche = Number(embauche.slice(5, 7))
+    const moisFin = Number(datePeriode.slice(5, 7))
+    const moisPresence = Math.max(0, Math.min(12, moisFin - moisEmbauche + 1))
+    contingentApplicable = Math.round((contingentDuPays * moisPresence) / 12)
+  }
+  return contingentApplicable
+}
+
 async function lireRegleReposEffective(supabase, employe, date) {
   if (typeof supabase?.rpc !== 'function') return { resolution: null, erreur: 'Lecture de la règle indisponible.' }
   try {
@@ -152,27 +192,13 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
     const timezone = employe.enterprises?.timezone || 'UTC'
     const codePays = employe.enterprises?.country_code || null
     const reglesJeunes = reglesProtectionMineurs(codePays)
-    const typeContrat = String(employe.contract_type || '').toLowerCase()
     const preuveTemps = preuveDuDomaine(codePays, DOMAINE_TEMPS)
-    const preuveHs = preuveDuDomaine(codePays, DOMAINE_HS)
     const tempsVerifie = Boolean(preuveTemps && sourceFondeRegle(preuveTemps).ok)
-    const hsVerifie = Boolean(preuveHs && sourceFondeRegle(preuveHs).ok)
     const seuilHebdomadaire = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'duree_hebdomadaire')?.valeur) || null : null
     const plafondJournalier = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'plafond_journalier')?.valeur) || null : null
     const plafondHebdomadaire = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'plafond_hebdomadaire')?.valeur) || null : null
     const reposMinimumHeures = tempsVerifie ? Number(reglePays(codePays, DOMAINE_TEMPS, 'repos_hebdomadaire')?.valeur) || null : null
-    const contingentDuPays = hsVerifie ? Number(reglePays(codePays, DOMAINE_HS, 'contingent_annuel')?.valeur) || null : null
-    const embauche = String(employe.hire_date || '').slice(0, 10)
-    const embaucheConnue = embauche.length === 10 && embauche[4] === '-' && embauche[7] === '-'
-    let contingentApplicable = embaucheConnue ? contingentDuPays : null
-    if (contingentDuPays && embaucheConnue && typeContrat.includes('cdd')) {
-      if (embauche.slice(0, 4) === String(annee)) {
-        const moisEmbauche = Number(embauche.slice(5, 7))
-        const moisFin = Number(String(date).slice(5, 7))
-        const moisPresence = Math.max(0, Math.min(12, moisFin - moisEmbauche + 1))
-        contingentApplicable = Math.round((contingentDuPays * moisPresence) / 12)
-      }
-    }
+    const contingentApplicable = calculerContingentAnnuelApplicable({ employe, codePays, date })
     const badges = pointagesParEmploye.get(employe.id) || []
     const pausesEmploye = { [employe.id]: pausesMinutes[employe.id] || {} }
     const periodeAgregee = agregerDureeTravailPeriodes({
@@ -188,7 +214,8 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
       contingentAnnuelHeures: contingentApplicable,
     })[employe.id] || {
       complet: true, debut, fin: date, secondesAnnee: 0, heuresAnnee: 0,
-      semaines: [], pointagesIncomplets: 0, heuresSupplementairesAnneeEstimees: 0,
+      semaines: [], pointagesIncomplets: 0,
+      heuresSupplementairesAnneeEstimees: seuilHebdomadaire === null ? null : 0,
       seuilHebdomadaireHeures: seuilHebdomadaire,
       plafondJournalierHeures: plafondJournalier,
       plafondHebdomadaireHeures: plafondHebdomadaire,

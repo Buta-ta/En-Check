@@ -34,6 +34,24 @@ import ConstatHeuresComplementaires from './ConstatHeuresComplementaires'
 import { useRetirementAlerts } from '../services/retirementAlerts'
 
 const duration = (seconds) => formaterDureeComplete(seconds || 0)
+const nombreFini = (valeur) => (typeof valeur === 'number' || typeof valeur === 'string')
+  && !(typeof valeur === 'string' && !valeur.trim())
+  && Number.isFinite(Number(valeur))
+const formaterHeuresAnnuelles = (valeur) => Number(valeur).toLocaleString('fr-FR', {
+  maximumFractionDigits: 2,
+})
+const motifContingentInconnu = (employee) => {
+  const manques = []
+  const embauche = String(employee?.hire_date || '').slice(0, 10)
+  const dateValide = /^\d{4}-\d{2}-\d{2}$/.test(embauche)
+    && !Number.isNaN(new Date(`${embauche}T00:00:00Z`).getTime())
+    && new Date(`${embauche}T00:00:00Z`).toISOString().slice(0, 10) === embauche
+  if (!dateValide) manques.push('la date d’embauche')
+  if (!String(employee?.contract_type || '').trim()) manques.push('le type de contrat')
+  return manques.length
+    ? `Renseignez ${manques.join(' et ')}.`
+    : 'La règle applicable n’a pas pu être déterminée.'
+}
 const lundiSemaine = (date) => {
   const d = new Date(`${date}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
@@ -231,8 +249,20 @@ export default function OvertimeDashboard({
   const alertesContingentAnnuel = dureesAnnuelles
     ? employesAvecPeriode.flatMap((employee) => {
         const dureePeriode = dureesAnnuelles[employee.id]
-        if (!dureePeriode?.complet || !(dureePeriode.approcheContingent || dureePeriode.depassementContingentHeures > 0)) return []
-        return [{ employee, dureePeriode }]
+        if (!dureePeriode?.complet) return []
+        const heuresConnues = nombreFini(dureePeriode.heuresSupplementairesAnneeEstimees)
+        const contingentConnu = nombreFini(dureePeriode.contingentAnnuelHeures)
+        const depassementConnu = nombreFini(dureePeriode.depassementContingentHeures)
+          && Number(dureePeriode.depassementContingentHeures) > 0
+        const alerteConnue = contingentConnu && (dureePeriode.approcheContingent || depassementConnu)
+        // Un contingent absent reste affichable si le cumul montre des heures
+        // supplémentaires : elles ne deviennent ni un contingent de zéro ni
+        // un dépassement par défaut.
+        const contingentADeterminer = !contingentConnu
+          && heuresConnues
+          && Number(dureePeriode.heuresSupplementairesAnneeEstimees) > 0
+        if (!alerteConnue && !contingentADeterminer) return []
+        return [{ employee, dureePeriode, contingentConnu, heuresConnues }]
       })
     : []
 
@@ -535,23 +565,40 @@ export default function OvertimeDashboard({
           {alertesContingentAnnuel.length > 0 && (
             <section className="ot-panel ot-contingent-panel" aria-label="Contingent annuel à vérifier">
               <h2>Contingent annuel à vérifier</h2>
-              <p>À partir de 90 % du contingent, vérifiez le restant disponible; au-delà, vérifiez l’autorisation préalable. Estimation sur les semaines complètes disponibles, jamais un verdict juridique ni une correction de paie.</p>
-              {alertesContingentAnnuel.map(({ employee, dureePeriode }) => (
-                <div className="ot-contingent-row" key={employee.id}>
-                  <strong>{employee.first_name} {employee.last_name}</strong>
-                  <span>
-                    {Number(dureePeriode.heuresSupplementairesAnneeEstimees).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h estimées / {Number(dureePeriode.contingentAnnuelHeures).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h · {dureePeriode.depassementContingentHeures > 0 ? 'dépassement estimé' : 'approche du seuil'}
-                  </span>
-                  <div className="ot-contingent-signaux">
-                    <button className="ch-btn-contour" type="button" aria-label={`Expliquer le calcul annuel pour ${employee.first_name} ${employee.last_name}`} title="Calcul du cumul annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'calcul' })}>
-                      <Horloge taille={15} epaisseur={2} />
-                    </button>
-                    <button className="ch-btn-contour" type="button" aria-label={`Expliquer le droit au contingent annuel pour ${employee.first_name} ${employee.last_name}`} title="Règle du contingent annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'droit' })}>
-                      <Balance taille={15} epaisseur={2} />
-                    </button>
+              <p>À 90 % d’un contingent connu, vérifiez le restant disponible; au-delà, vérifiez l’autorisation préalable. Si les informations nécessaires manquent, le contingent est indiqué comme inconnu — jamais comme 0 h. Estimation sur les semaines complètes disponibles, pas un verdict juridique ni une correction de paie.</p>
+              {alertesContingentAnnuel.map(({ employee, dureePeriode, contingentConnu, heuresConnues }) => {
+                const depassement = nombreFini(dureePeriode.depassementContingentHeures)
+                  && Number(dureePeriode.depassementContingentHeures) > 0
+                return (
+                  <div className="ot-contingent-row" key={employee.id}>
+                    <strong>{employee.first_name} {employee.last_name}</strong>
+                    <div className="ot-contingent-detail">
+                      <div className="ot-contingent-mesure">
+                        {heuresConnues
+                          ? <strong>{formaterHeuresAnnuelles(dureePeriode.heuresSupplementairesAnneeEstimees)} h estimées</strong>
+                          : <strong>Estimation annuelle indisponible</strong>}
+                        <span className="ot-contingent-separateur" aria-hidden="true">/</span>
+                        {contingentConnu
+                          ? <span><strong>{formaterHeuresAnnuelles(dureePeriode.contingentAnnuelHeures)} h</strong> de contingent</span>
+                          : <strong className="ot-contingent-inconnu">Contingent inconnu</strong>}
+                      </div>
+                      <p className={`ot-contingent-statut${contingentConnu ? '' : ' ot-contingent-statut--inconnu'}`}>
+                        {contingentConnu
+                          ? (depassement ? 'Dépassement estimé' : 'Approche du seuil')
+                          : `À déterminer. ${motifContingentInconnu(employee)}`}
+                      </p>
+                    </div>
+                    <div className="ot-contingent-signaux" role="group" aria-label={`Explications pour ${employee.first_name} ${employee.last_name}`}>
+                      <button className="ch-btn-contour ot-contingent-action" type="button" aria-label={`Expliquer le calcul annuel pour ${employee.first_name} ${employee.last_name}`} title="Calcul du cumul annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'calcul' })}>
+                        <Horloge taille={19} epaisseur={2.2} />
+                      </button>
+                      <button className="ch-btn-contour ot-contingent-action" type="button" aria-label={`Expliquer le droit au contingent annuel pour ${employee.first_name} ${employee.last_name}`} title="Règle du contingent annuel" onClick={() => setPeriodeAnnuelleOuverte({ employee, dureePeriode, vue: 'droit' })}>
+                        <Balance taille={19} epaisseur={2.2} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </section>
           )}
           <section className="ot-panel ot-list">

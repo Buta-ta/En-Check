@@ -4,6 +4,13 @@
 const TYPE_ENTREE = new Set(['in', 'i', 'entree', 'entrée'])
 const TYPE_SORTIE = new Set(['out', 'o', 'sortie'])
 
+function nombreFiniOuNull(valeur) {
+  if (typeof valeur !== 'number' && typeof valeur !== 'string') return null
+  if (typeof valeur === 'string' && !valeur.trim()) return null
+  const nombre = Number(valeur)
+  return Number.isFinite(nombre) ? nombre : null
+}
+
 function dateDansFuseau(instant, fuseau) {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -72,6 +79,10 @@ export function agregerDureeTravailPeriodes({
   seuilHebdomadaireHeures = null, plafondHebdomadaireHeures = null,
   contingentAnnuelHeures = null, plafondJournalierHeures = null, complet = false,
 } = {}) {
+  const seuilHebdo = nombreFiniOuNull(seuilHebdomadaireHeures)
+  const plafondHebdo = nombreFiniOuNull(plafondHebdomadaireHeures)
+  const plafondJour = nombreFiniOuNull(plafondJournalierHeures)
+  const contingent = nombreFiniOuNull(contingentAnnuelHeures)
   const { totaux, incomplets } = secondesPaires(pointages, fuseau)
   const employes = new Set([...totaux.keys(), ...incomplets.keys()])
   const resultat = {}
@@ -88,12 +99,12 @@ export function agregerDureeTravailPeriodes({
         date,
         secondes,
         heures: secondes / 3600,
-        depassementPlafondSecondes: Number.isFinite(Number(plafondJournalierHeures))
-          ? Math.max(0, secondes - Number(plafondJournalierHeures) * 3600) : null,
-        approchePlafond: Number.isFinite(Number(plafondJournalierHeures))
-          && Number(plafondJournalierHeures) > 0
-          && secondes >= Number(plafondJournalierHeures) * 0.9 * 3600
-          && secondes <= Number(plafondJournalierHeures) * 3600,
+        depassementPlafondSecondes: plafondJour !== null
+          ? Math.max(0, secondes - plafondJour * 3600) : null,
+        approchePlafond: plafondJour !== null
+          && plafondJour > 0
+          && secondes >= plafondJour * 0.9 * 3600
+          && secondes <= plafondJour * 3600,
       })
       const lundi = lundiDe(date)
       semaines.set(lundi, (semaines.get(lundi) || 0) + secondes)
@@ -101,19 +112,19 @@ export function agregerDureeTravailPeriodes({
     }
     const lignesSemaine = [...semaines.entries()].map(([lundi, secondes]) => ({
       lundi, secondes, heures: secondes / 3600,
-      depassementPlafondSecondes: Number.isFinite(Number(plafondHebdomadaireHeures))
-        ? Math.max(0, secondes - Number(plafondHebdomadaireHeures) * 3600) : null,
-      approchePlafond: Number.isFinite(Number(plafondHebdomadaireHeures))
-        && Number(plafondHebdomadaireHeures) > 0
-        && secondes >= Number(plafondHebdomadaireHeures) * 0.9 * 3600
-        && secondes <= Number(plafondHebdomadaireHeures) * 3600,
-      heuresSupplementairesEstimees: Number.isFinite(Number(seuilHebdomadaireHeures))
-        ? Math.max(0, secondes / 3600 - Number(seuilHebdomadaireHeures)) : null,
+      depassementPlafondSecondes: plafondHebdo !== null
+        ? Math.max(0, secondes - plafondHebdo * 3600) : null,
+      approchePlafond: plafondHebdo !== null
+        && plafondHebdo > 0
+        && secondes >= plafondHebdo * 0.9 * 3600
+        && secondes <= plafondHebdo * 3600,
+      heuresSupplementairesEstimees: seuilHebdo !== null
+        ? Math.max(0, secondes / 3600 - seuilHebdo) : null,
     })).sort((a, b) => a.lundi.localeCompare(b.lundi))
     // Le contingent annuel additionne des heures supplémentaires décomptées
     // à la semaine. Les semaines de bord partielles ne sont pas imputées :
     // elles ne permettent pas de conclure au dépassement du seuil hebdomadaire.
-    const hsAnnuel = lignesSemaine.reduce((s, semaine) => {
+    const hsAnnuel = seuilHebdo === null ? null : lignesSemaine.reduce((s, semaine) => {
       const dimanche = new Date(`${semaine.lundi}T00:00:00Z`)
       dimanche.setUTCDate(dimanche.getUTCDate() + 6)
       const finSemaine = dimanche.toISOString().slice(0, 10)
@@ -129,19 +140,20 @@ export function agregerDureeTravailPeriodes({
       jours: jours.sort((a, b) => a.date.localeCompare(b.date)),
       semaines: lignesSemaine,
       pointagesIncomplets: incomplets.get(employeeId) || 0,
-      heuresSupplementairesAnneeEstimees: Number.isFinite(Number(seuilHebdomadaireHeures)) ? hsAnnuel : null,
-      seuilHebdomadaireHeures: Number.isFinite(Number(seuilHebdomadaireHeures)) ? Number(seuilHebdomadaireHeures) : null,
-      plafondJournalierHeures: Number.isFinite(Number(plafondJournalierHeures)) ? Number(plafondJournalierHeures) : null,
-      plafondHebdomadaireHeures: Number.isFinite(Number(plafondHebdomadaireHeures)) ? Number(plafondHebdomadaireHeures) : null,
-      contingentAnnuelHeures: Number.isFinite(Number(contingentAnnuelHeures)) ? Number(contingentAnnuelHeures) : null,
-      depassementContingentHeures: Number.isFinite(Number(contingentAnnuelHeures))
-        ? Math.max(0, hsAnnuel - Number(contingentAnnuelHeures)) : null,
+      heuresSupplementairesAnneeEstimees: seuilHebdo !== null ? hsAnnuel : null,
+      seuilHebdomadaireHeures: seuilHebdo,
+      plafondJournalierHeures: plafondJour,
+      plafondHebdomadaireHeures: plafondHebdo,
+      contingentAnnuelHeures: contingent,
+      depassementContingentHeures: contingent !== null && hsAnnuel !== null
+        ? Math.max(0, hsAnnuel - contingent) : null,
       // Seuil d'approche opérationnel (90 %), distinct du dépassement légal.
       // Reste une estimation tant que l'année et les sources ne sont pas closes.
-      approcheContingent: Number.isFinite(Number(contingentAnnuelHeures))
-        && Number(contingentAnnuelHeures) > 0
-        && hsAnnuel >= Number(contingentAnnuelHeures) * 0.9
-        && hsAnnuel <= Number(contingentAnnuelHeures),
+      approcheContingent: contingent !== null
+        && hsAnnuel !== null
+        && contingent > 0
+        && hsAnnuel >= contingent * 0.9
+        && hsAnnuel <= contingent,
     }
   }
   return resultat
