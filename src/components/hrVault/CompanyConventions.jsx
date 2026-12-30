@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { listerConventionsEntreprise, reserverConvention, reprendreConvention, definirRevueConvention } from '../../services/enterpriseConventionDocuments'
+import { listerConventionsEntreprise, reserverConvention, reprendreConvention, definirRevueConvention, deciderRevueConvention } from '../../services/enterpriseConventionDocuments'
 import StorageDocumentLink from '../StorageDocumentLink'
 import { AlertCircle, CalendarDays, FileText, FolderLock, Plus, RefreshCw, ShieldCheck, Upload } from 'lucide-react'
 import './CompanyConventions.css'
@@ -11,7 +11,10 @@ const formatDate = (value) => {
   return `${day}/${month}/${year}`
 }
 
-function RevueConvention({ row, canWrite, busy, save }) {
+const libellesDecision = { conserver: 'Conserver', reexaminer: 'Réexaminer plus tard', envisager_suppression: 'Envisager une suppression' }
+
+function RevueConvention({ row, canWrite, busy, save, decide }) {
+  const [decision, setDecision] = useState('')
   const [date, setDate] = useState(row.review_on || '')
   const now = new Date()
   const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
@@ -25,6 +28,13 @@ function RevueConvention({ row, canWrite, busy, save }) {
         <small>Effacez la date pour retirer le rappel.</small>
       </form>
     </details>}
+    {row.completed_at && <div className="cc-decision">
+      <p>{row.review_decision ? `Dernière décision déclarée : ${libellesDecision[row.review_decision.decision] || 'inconnue'}${row.review_decision.decided_at ? ` · ${new Date(row.review_decision.decided_at).toLocaleDateString('fr-FR')}` : ''}` : 'Aucune décision de revue enregistrée.'}</p>
+      {canWrite && <details><summary>Enregistrer une décision après examen</summary><form onSubmit={(event) => { event.preventDefault(); if (decision) decide(row.id, decision) }}>
+        <label>Décision pour {row.title}<select required value={decision} disabled={busy} onChange={(event) => setDecision(event.target.value)}><option value="">Choisir une décision</option>{Object.entries(libellesDecision).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <button type="submit" disabled={busy || !decision}>Enregistrer la décision</button><small>Déclaration tracée, sans suppression. « Envisager » ne déclenche ni n’autorise une suppression.</small>
+      </form></details>}
+    </div>}
   </div>
 }
 
@@ -86,6 +96,15 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
     } catch (err) { setError(err.message) }
     finally { await load(false); onBusy(false) }
   }
+  const saveDecision = async (id, decision) => {
+    if (busy || !canWrite) return
+    onBusy(true); setError(''); setMessage('')
+    try {
+      await deciderRevueConvention(id, decision)
+      setMessage('Décision de revue enregistrée. Aucune pièce n’a été supprimée.')
+    } catch (err) { setError(err.message) }
+    finally { await load(false); onBusy(false) }
+  }
   return <section className="cc-panel" aria-label="Pièces conventionnelles de l’entreprise">
     <div className="cc-heading">
       <div><span className="cc-eyebrow"><FolderLock size={15} aria-hidden="true" /> COFFRE DE L’ENTREPRISE</span><h3>Conventions & avenants</h3><p>Conservez les pièces propres à votre entreprise au même endroit.</p></div>
@@ -113,7 +132,7 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
         {row.completed_at ? <StorageDocumentLink className="cc-open" reference={row.file_path} bucket="employee-hr-documents">Ouvrir <span aria-hidden="true">↗</span></StorageDocumentLink> : row.uploaded_by === adminId && canWrite ? <label className="cc-resume">Reprendre<input type="file" disabled={busy} accept={formats} onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ''; resume(row, chosen) }} /></label> : null}
       </div>
       {!row.completed_at && <p className="cc-pending-note">Choisissez le fichier initial pour terminer ce dépôt{row.created_at && !Number.isNaN(Date.parse(row.created_at)) ? ` · réservé le ${new Date(row.created_at).toLocaleDateString('fr-FR')}` : ''}.</p>}
-      <RevueConvention key={`${row.id}:${row.review_on || ''}`} row={row} canWrite={canWrite} busy={busy} save={saveReview} />
+      <RevueConvention key={`${row.id}:${row.review_on || ''}`} row={row} canWrite={canWrite} busy={busy} save={saveReview} decide={saveDecision} />
     </li>)}</ul>}
     <p className="cc-retention"><AlertCircle size={16} aria-hidden="true" /> La date de revue ne déclenche aucune suppression. La suppression manuelle sécurisée n’est pas encore disponible.</p>
   </section>

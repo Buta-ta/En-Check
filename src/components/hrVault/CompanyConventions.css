@@ -36,7 +36,7 @@
 .cc-open[aria-disabled="true"] { opacity: .55; cursor: default; }
 .cc-resume input { max-width: 130px; font-size: 10px; }
 .cc-pending-note { margin: 0 16px 12px 74px; font-size: 12px; color: var(--charte-douce); }
-.cc-review { align-items: flex-start; border-top: 1px solid var(--charte-bordure); padding: 10px 16px; background: color-mix(in srgb, var(--charte-surface2) 24%, var(--charte-surface)); font-size: 12px; }
+.cc-review { flex-wrap: wrap; align-items: flex-start; border-top: 1px solid var(--charte-bordure); padding: 10px 16px; background: color-mix(in srgb, var(--charte-surface2) 24%, var(--charte-surface)); font-size: 12px; }
 .cc-review-summary { display: flex; gap: 7px; align-items: center; color: var(--charte-douce); }
 .cc-review-summary.is-due { color: #8b550d; }
 .cc-review-edit { text-align: right; }
@@ -48,3 +48,11 @@
 .cc-retention { display: flex; align-items: flex-start; gap: 8px; margin: 16px 0 0; color: var(--charte-douce); font-size: 12px; }
 @media (max-width: 800px) { .cc-heading { flex-direction: column; } .cc-form-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 520px) { .cc-heading-actions { width: 100%; } .cc-form-grid { grid-template-columns: 1fr; } .cc-upload { align-items: flex-start; flex-wrap: wrap; } .cc-document-main { flex-wrap: wrap; } .cc-document-info { flex-basis: calc(100% - 60px); } .cc-open, .cc-resume { margin-left: 58px; } .cc-review { flex-direction: column; } .cc-review-edit { text-align: left; } .cc-review-edit form { justify-content: flex-start; } .cc-review-edit small { text-align: left; } .cc-pending-note { margin-left: 16px; } }
+
+.cc-decision { width: 100%; border-top: 1px dashed var(--charte-bordure); padding-top: 10px; }
+.cc-decision p { margin: 0 0 7px; color: var(--charte-douce); }
+.cc-decision summary { cursor: pointer; font-weight: 600; text-decoration: underline; }
+.cc-decision form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cc-decision label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; }
+.cc-decision select { min-height: 38px; max-width: 100%; border: 1px solid var(--charte-bordure); border-radius: 6px; padding: 7px; background: var(--charte-surface); color: var(--charte-encre); }
+.cc-decision small { width: 100%; color: var(--charte-douce); }

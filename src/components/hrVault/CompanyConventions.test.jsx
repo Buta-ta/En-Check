@@ -2,8 +2,8 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-const mocks = vi.hoisted(() => ({ list: vi.fn(), review: vi.fn() }))
-vi.mock('../../services/enterpriseConventionDocuments', () => ({ listerConventionsEntreprise: mocks.list, reserverConvention: vi.fn(), reprendreConvention: vi.fn(), definirRevueConvention: mocks.review }))
+const mocks = vi.hoisted(() => ({ list: vi.fn(), review: vi.fn(), decision: vi.fn() }))
+vi.mock('../../services/enterpriseConventionDocuments', () => ({ listerConventionsEntreprise: mocks.list, reserverConvention: vi.fn(), reprendreConvention: vi.fn(), definirRevueConvention: mocks.review, deciderRevueConvention: mocks.decision }))
 vi.mock('../StorageDocumentLink', () => ({ default: ({ children }) => <span>{children}</span> }))
 import CompanyConventions from './CompanyConventions'
 let container, root
@@ -11,7 +11,7 @@ const pending = () => { let resolve, reject; const promise = new Promise((a,b) =
 const row = (title) => ({ id: title, title, document_type: 'convention', file_name: 'x.pdf', uploaded_by: 'a' })
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  mocks.list.mockReset(); mocks.review.mockReset()
+  mocks.list.mockReset(); mocks.review.mockReset(); mocks.decision.mockReset()
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); delete globalThis.IS_REACT_ACT_ENVIRONMENT })
@@ -39,4 +39,15 @@ it('signale une revue échue et enregistre la date sans proposer de suppression'
   await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
   expect(mocks.review).toHaveBeenCalledWith('Accord', '2000-01-01')
   expect(container.textContent).toContain('Aucune suppression automatique')
+})
+
+it('enregistre une décision sans supprimer le document', async () => {
+  mocks.list.mockResolvedValue([{ ...row('Accord'), completed_at: '2026-01-01' }])
+  mocks.decision.mockResolvedValue()
+  await act(async () => root.render(<CompanyConventions enterpriseId="e1" adminId="a" canWrite busy={false} onBusy={() => {}} />))
+  const select = [...container.querySelectorAll('select')].find((item) => item.textContent.includes('Envisager une suppression'))
+  await act(async () => { select.value = 'envisager_suppression'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  await act(async () => select.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  expect(mocks.decision).toHaveBeenCalledWith('Accord', 'envisager_suppression')
+  expect(container.textContent).toContain('Aucune pièce n’a été supprimée')
 })
