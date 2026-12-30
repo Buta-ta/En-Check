@@ -32,4 +32,17 @@ describe('Heures supplémentaires : contraste sombre', () => {
     expect(css).toMatch(/\[data-theme='dark'\] \.ot-page \.mc-bouton-icone\s*\{[^}]*background:\s*var\(--charte-surface2\);[^}]*color:\s*var\(--charte-encre\)/)
     expect(contraste(token('encre'), token('surface2'))).toBeGreaterThan(4.5)
   })
+
+  it('donne aux commandes du contingent un fond contrasté et un glyphe de 19 px', () => {
+    const bouton = css.match(/\.ot-page \.ot-contingent-signaux \.ot-contingent-action\s*\{([^}]+)\}/)?.[1]
+    const icone = css.match(/\.ot-page \.ot-contingent-signaux \.ot-contingent-action svg\s*\{([^}]+)\}/)?.[1]
+    expect(bouton).toContain('width: 40px')
+    expect(bouton).toContain('padding: 0')
+    expect(bouton).toContain('color: var(--ot-encre)')
+    expect(bouton).toContain('background: var(--ot-lavis)')
+    expect(icone).toContain('width: 19px')
+    expect(icone).toContain('height: 19px')
+    expect(icone).toContain('stroke: currentColor')
+    expect(contraste(token('encre'), token('surface2'))).toBeGreaterThan(4.5)
+  })
 })

@@ -176,6 +176,42 @@ it('hides stale metrics and details while loading or on error', () => {
         composant. */
   }
 })
+it('distingue un contingent connu d’un contingent inconnu et garde ses deux commandes visibles', () => {
+  const employes = [
+    { id: 'chacha', first_name: 'Chacha', last_name: 'Biyokila', contract_type: 'CDI', hire_date: '2026-01-01' },
+    { id: 'emma', first_name: 'Emma', last_name: 'Bayle', contract_type: null, hire_date: null },
+  ]
+  const html = renderToStaticMarkup(<OvertimeDashboard
+    {...props}
+    dureesAnnuelles={{
+      chacha: {
+        complet: true, heuresSupplementairesAnneeEstimees: 230.75,
+        contingentAnnuelHeures: 240, depassementContingentHeures: 0,
+        approcheContingent: true,
+      },
+      emma: {
+        complet: true, heuresSupplementairesAnneeEstimees: 175.3,
+        contingentAnnuelHeures: null, depassementContingentHeures: null,
+        approcheContingent: false,
+      },
+    }}
+    employesAvecPeriode={employes}
+  />)
+  const texte = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+  expect(texte).toContain('230,75 h estimées / 240 h de contingent')
+  expect(texte).toContain('Approche du seuil')
+  expect(texte).toContain('175,3 h estimées / Contingent inconnu')
+  expect(texte).toContain('Renseignez la date d’embauche et le type de contrat.')
+  expect(texte).not.toContain('/ 0 h')
+  expect(texte).not.toContain('Dépassement estimé')
+  expect(html.match(/aria-label="Expliquer le calcul annuel pour/g)).toHaveLength(2)
+  expect(html.match(/aria-label="Expliquer le droit au contingent annuel pour/g)).toHaveLength(2)
+  const debutCarte = html.indexOf('aria-label="Contingent annuel à vérifier"')
+  const finCarte = html.indexOf('</section>', debutCarte)
+  const carte = html.slice(debutCarte, finCarte)
+  expect(carte.match(/width="19" height="19"/g)).toHaveLength(4)
+})
+
 it('uses explicit zero-data and no-overtime messages', () => {
   const html = renderToStaticMarkup(<OvertimeDashboard {...props} rows={[]} />)
   expect(html).toContain('Aucun pointage clôturé')

@@ -34,6 +34,39 @@ export function valeurSocleRegleApplicable(lignes, pays, domaine, cle) {
   return Number(ligne.valeur)
 }
 
+function dateISOValide(valeur) {
+  const date = String(valeur || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const instant = new Date(`${date}T00:00:00Z`)
+  return !Number.isNaN(instant.getTime()) && instant.toISOString().slice(0, 10) === date
+    ? date
+    : null
+}
+
+export function calculerContingentAnnuelApplicable({ employe, codePays, date, reglesSocle }) {
+  const datePeriode = dateISOValide(date)
+  const annee = Number(datePeriode?.slice(0, 4))
+  if (!Number.isInteger(annee) || annee < 2000 || annee > 9999) return null
+
+  const contingentDuPays = valeurSocleRegleApplicable(
+    reglesSocle, codePays, DOMAINE_HS, 'contingent_annuel',
+  )
+  if (contingentDuPays === null) return null
+
+  const embauche = dateISOValide(employe?.hire_date)
+  const typeContrat = String(employe?.contract_type || '').trim().toLowerCase()
+  if (!embauche || !typeContrat) return null
+
+  let contingentApplicable = contingentDuPays
+  if (contingentDuPays > 0 && typeContrat.includes('cdd') && embauche.slice(0, 4) === String(annee)) {
+    const moisEmbauche = Number(embauche.slice(5, 7))
+    const moisFin = Number(datePeriode.slice(5, 7))
+    const moisPresence = Math.max(0, Math.min(12, moisFin - moisEmbauche + 1))
+    contingentApplicable = Math.round((contingentDuPays * moisPresence) / 12)
+  }
+  return contingentApplicable
+}
+
 async function lireToutesLesPages(construireRequete) {
   const lignes = []
   let attendu = null
@@ -184,7 +217,6 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
     const timezone = employe.enterprises?.timezone || 'UTC'
     const codePays = employe.enterprises?.country_code || null
     const reglesJeunes = reglesProtectionMineurs(codePays)
-    const typeContrat = String(employe.contract_type || '').toLowerCase()
     // Attribution par règle, depuis la projection multi-sources du socle.
     const reglesSocle = reglesSocleParPays.get(codePays) || []
     const valeurSiFondementEtabli = (domaine, cle) =>
@@ -193,18 +225,7 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
     const plafondJournalier = valeurSiFondementEtabli(DOMAINE_TEMPS, 'plafond_journalier')
     const plafondHebdomadaire = valeurSiFondementEtabli(DOMAINE_TEMPS, 'plafond_hebdomadaire')
     const reposMinimumHeures = valeurSiFondementEtabli(DOMAINE_TEMPS, 'repos_hebdomadaire')
-    const contingentDuPays = valeurSiFondementEtabli(DOMAINE_HS, 'contingent_annuel')
-    const embauche = String(employe.hire_date || '').slice(0, 10)
-    const embaucheConnue = embauche.length === 10 && embauche[4] === '-' && embauche[7] === '-'
-    let contingentApplicable = embaucheConnue ? contingentDuPays : null
-    if (contingentDuPays && embaucheConnue && typeContrat.includes('cdd')) {
-      if (embauche.slice(0, 4) === String(annee)) {
-        const moisEmbauche = Number(embauche.slice(5, 7))
-        const moisFin = Number(String(date).slice(5, 7))
-        const moisPresence = Math.max(0, Math.min(12, moisFin - moisEmbauche + 1))
-        contingentApplicable = Math.round((contingentDuPays * moisPresence) / 12)
-      }
-    }
+    const contingentApplicable = calculerContingentAnnuelApplicable({ employe, codePays, date, reglesSocle })
     const badges = pointagesParEmploye.get(employe.id) || []
     const pausesEmploye = { [employe.id]: pausesMinutes[employe.id] || {} }
     const periodeAgregee = agregerDureeTravailPeriodes({
@@ -220,7 +241,8 @@ async function chargerEtAgregerDureeTravail({ supabase, employes = [], date, ent
       contingentAnnuelHeures: contingentApplicable,
     })[employe.id] || {
       complet: true, debut, fin: date, secondesAnnee: 0, heuresAnnee: 0,
-      semaines: [], pointagesIncomplets: 0, heuresSupplementairesAnneeEstimees: 0,
+      semaines: [], pointagesIncomplets: 0,
+      heuresSupplementairesAnneeEstimees: seuilHebdomadaire === null ? null : 0,
       seuilHebdomadaireHeures: seuilHebdomadaire,
       plafondJournalierHeures: plafondJournalier,
       plafondHebdomadaireHeures: plafondHebdomadaire,

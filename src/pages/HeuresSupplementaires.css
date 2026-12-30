@@ -644,21 +644,71 @@
 .ot-contingent-panel h2 { margin: 0 0 4px; font-size: var(--charte-taille-corps); }
 .ot-contingent-panel > p { margin: 0 0 10px; color: var(--ot-muted); font-size: var(--charte-taille-micro); }
 .ot-contingent-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(170px, 0.85fr) minmax(220px, 1.5fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 8px 0;
+  padding: 10px 0;
   border-top: var(--ot-trait) solid var(--ot-border);
 }
-.ot-contingent-row > strong { min-width: 170px; }
-.ot-contingent-row > span { color: var(--ot-text); }
-.ot-contingent-signaux { display: inline-flex; gap: 6px; margin-left: auto; }
-.ot-contingent-signaux button {
-  display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center;
-  color: var(--ot-text); border: var(--ot-trait) solid var(--ot-border);
-  border-radius: var(--ot-rayon-champ); background: var(--ot-surface); cursor: pointer;
+.ot-contingent-row > strong { min-width: 0; }
+.ot-contingent-detail { min-width: 0; }
+.ot-contingent-mesure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 7px;
+  color: var(--ot-text);
 }
-.ot-contingent-signaux button:hover { border-color: var(--ot-action); color: var(--ot-action); }
+.ot-contingent-separateur { color: var(--ot-muted); }
+.ot-contingent-inconnu { color: var(--ot-action); }
+.ot-contingent-statut {
+  margin: 4px 0 0;
+  color: var(--ot-muted);
+  font-size: var(--charte-taille-micro);
+  line-height: 1.45;
+}
+.ot-contingent-statut--inconnu { color: var(--ot-action); font-weight: 700; }
+.ot-contingent-signaux {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 8px;
+  flex: none;
+}
+.ot-page .ot-contingent-signaux .ot-contingent-action {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--ot-encre);
+  border: var(--ot-trait) solid var(--ot-encre);
+  border-radius: var(--ot-rayon-champ);
+  background: var(--ot-lavis);
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.ot-page .ot-contingent-signaux .ot-contingent-action svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  stroke: currentColor;
+  opacity: 1;
+}
+.ot-page .ot-contingent-signaux .ot-contingent-action:hover:not(:disabled) {
+  border-color: var(--ot-action);
+  background: var(--ot-action);
+  color: var(--ot-sur-action);
+}
 .ot-contingent-indisponible { padding: 10px 12px; border: var(--ot-trait) solid var(--ot-action); background: var(--ot-lavis); }
 
 .ot-list-heading {
@@ -1866,10 +1916,10 @@
   color: var(--charte-encre);
 }
 
-@media (max-width: 560px) {
-  .ot-contingent-row { align-items: flex-start; flex-wrap: wrap; }
-  .ot-contingent-row > strong { min-width: 0; flex: 1 1 100%; }
-  .ot-contingent-signaux { margin-left: 0; }
+@media (max-width: 650px) {
+  .ot-contingent-row { grid-template-columns: minmax(0, 1fr) auto; align-items: flex-start; }
+  .ot-contingent-row > strong { grid-column: 1 / -1; }
+  .ot-contingent-signaux { grid-column: 2; grid-row: 2; }
 }
 
 /* Accès discret aux explications de temps partiel, aligné à droite des filtres. */

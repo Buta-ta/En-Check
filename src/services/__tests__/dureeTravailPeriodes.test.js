@@ -37,6 +37,26 @@ describe('agregerDureeTravailPeriodes', () => {
     expect(employe.complet).toBe(false)
   })
 
+  it('conserve un contingent inconnu comme inconnu, sans faux zéro ni dépassement', () => {
+    const pointages = [
+      badge('e1', 'in', '2026-06-01T07:00:00Z'), badge('e1', 'out', '2026-06-01T18:00:00Z'),
+      badge('e1', 'in', '2026-06-02T07:00:00Z'), badge('e1', 'out', '2026-06-02T18:00:00Z'),
+    ]
+    const [employe] = Object.values(agregerDureeTravailPeriodes({
+      pointages, fuseau: 'UTC', debut: '2026-06-01', fin: '2026-06-07',
+      seuilHebdomadaireHeures: null, plafondHebdomadaireHeures: null,
+      contingentAnnuelHeures: null, plafondJournalierHeures: null, complet: true,
+    }))
+    expect(employe.complet).toBe(true)
+    expect(employe.heuresAnnee).toBe(22)
+    expect(employe.seuilHebdomadaireHeures).toBeNull()
+    expect(employe.contingentAnnuelHeures).toBeNull()
+    expect(employe.heuresSupplementairesAnneeEstimees).toBeNull()
+    expect(employe.depassementContingentHeures).toBeNull()
+    expect(employe.approcheContingent).toBe(false)
+    expect(employe.semaines[0].heuresSupplementairesEstimees).toBeNull()
+  })
+
   it('signale un dépassement hebdomadaire confirmé et ne compte le contingent annuel que sur une semaine entière', () => {
     const pointages = []
     for (let jour = 1; jour <= 6; jour += 1) {
