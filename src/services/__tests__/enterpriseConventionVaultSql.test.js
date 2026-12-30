@@ -30,7 +30,7 @@ beforeAll(async () => {
     create policy legacy_leaky_insert on storage.objects for insert to authenticated with check (true);
     create policy legacy_leaky_read on storage.objects for select to authenticated using (current_setting('app.legacy',true)='yes');
     create policy legacy_leaky_delete on storage.objects for delete to authenticated using (true);`)
-  await db.exec(readFileSync(new URL('../../../supabase/migrations/20261230100000_conventions_coffre_entreprise_prepare.sql',import.meta.url),'utf8'))
+  await db.exec(readFileSync(new URL('../../../supabase/migrations/20261230082143_conventions_coffre_entreprise_prepare.sql',import.meta.url),'utf8'))
 })
 afterAll(async () => db.close())
 describe('réservation et finalisation du coffre entreprise', () => {

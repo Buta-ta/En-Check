@@ -97,3 +97,5 @@ Cette section remplace les indications antérieures qui décrivent un blocage lo
 ## Conservation : revue manuelle choisie
 
 Choix utilisateur : revue puis suppression manuelle, sans purge automatique. La branche prépare une date de revue facultative par pièce, modifiable ou effaçable par un administrateur autorisé ; l'interface signale les dates échues selon la date locale. Un journal immuable enregistre l'acteur et l'heure côté base. Les mêmes contrôles entreprise, permission et MFA s'appliquent ; aucune date légale n'est calculée et aucune suppression n'est déclenchée. Les tests SQL locaux couvrent l'historique, les refus et l'isolation. **La suppression manuelle elle-même n'est pas encore disponible** : elle exige un mécanisme sûr face aux dépôts et finalisations simultanés, ainsi qu'une réconciliation des objets et métadonnées. La migration et l'interface restent non appliquées/non activées et les accès réels restent à tester.
+
+La migration coffre a été appliquée au projet connecté sous la version `20261230082143`. L’activation de l’interface et les essais utilisateur restent à confirmer.
