@@ -489,7 +489,7 @@ describe('1. une seule page pour les deux écrans', () => {
     }
     //  Il est rendu dans la vue Pointeuses, avant la note de bas de vue.
     const vuePointeuses = PAGE.slice(
-      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{showSupervision && ('),
       PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     expect(vuePointeuses).toContain('<BornesSupervision')
@@ -520,7 +520,7 @@ describe('1. une seule page pour les deux écrans', () => {
     //  ⚠️ Il est rendu APRÈS la supervision : la lecture d'abord, les gestes
     //  ensuite. Un patron qui ouvre l'onglet voit l'état avant les boutons.
     const vue = PAGE.slice(
-      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{showSupervision && ('),
       PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     expect(vue.indexOf('<BornesSupervision')).toBeLessThan(vue.indexOf('<AdminBornes'))
@@ -531,7 +531,7 @@ describe('1. une seule page pour les deux écrans', () => {
     //  super-admin + MFA. Afficher ces boutons à un gérant lui donnerait
     //  quatre gestes qui échouent tous — une promesse qu'on ne tient pas.
     const vue = PAGE.slice(
-      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{showSupervision && ('),
       PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     const bloc = vue.slice(vue.indexOf('<AdminBornes') - 260, vue.indexOf('<AdminBornes'))
@@ -1060,7 +1060,6 @@ describe('7. les règles de dessin', () => {
     await ouvrirBorne(SUPER)
     let relacher
     faux.delaiRegistre = new Promise(resolve => { relacher = resolve })
-    await cliquer(bouton('Actualiser'))
     await choisirEntreprise('ent-2')
     expect(carteMachine('Machine Adjovi')).toBeTruthy()
     await act(async () => { relacher(); await faux.delaiRegistre })
@@ -1141,6 +1140,15 @@ describe('8. l’en-tête de la page', () => {
     expect(calculerEtatBornes(0, 2).texte).toBe('Hors ligne')
     expect(calculerEtatBornes(1, 2)).toMatchObject({ etat: 'partielle', texte: '1 / 2 en ligne', voyants: [true, false] })
     expect(calculerEtatBornes(2, 2)).toMatchObject({ etat: 'en-ligne', texte: '2 / 2 en ligne', voyants: [true, true] })
+  })
+
+  it('la supervision des bornes s’ouvre dans sa fenêtre, depuis la carte des bornes', async () => {
+    await ouvrir()
+    expect(hote.querySelector('#cp-fenetre-supervision')).toBeNull()
+    await cliquer(bouton('Supervision des bornes'))
+    expect(hote.querySelector('#cp-fenetre-supervision')).not.toBeNull()
+    expect(hote.querySelector('.cp-bornes')).not.toBeNull()
+    expect(hote.querySelector('.cp-fenetre--large')).not.toBeNull()
   })
 
   it('le titre est penché, son trait suit l’inclinaison, et l’icône est la borne', () => {
