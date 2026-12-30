@@ -9,14 +9,14 @@ export async function listerConventionsEntreprise(enterpriseId) {
   const rows = []
   let cursor = null
   for (;;) {
-    let query = client.from('enterprise_convention_documents').select(`${champs},enterprise_convention_document_completions(completed_at),enterprise_convention_review_dates(review_on)`).eq('enterprise_id', enterpriseId).order('id', { ascending: true }).limit(500)
+    let query = client.from('enterprise_convention_documents').select(`${champs},enterprise_convention_document_completions(completed_at),enterprise_convention_review_dates(review_on),enterprise_convention_review_decisions(decision,decided_at)`).eq('enterprise_id', enterpriseId).order('id', { ascending: true }).limit(500)
     if (cursor) query = query.gt('id', cursor)
     const result = await query
     if (result.error || !Array.isArray(result.data)) throw new Error('Impossible de charger les pièces conventionnelles. Vérifiez vos droits.')
     if (!result.data.length) return rows.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '') || a.id.localeCompare(b.id))
     const last = result.data[result.data.length - 1]?.id
     if (!last || (cursor && last <= cursor)) throw new Error('Pagination des pièces incohérente. Actualisez après contrôle des droits.')
-    rows.push(...result.data.map((row) => ({ ...row, completed_at: (Array.isArray(row.enterprise_convention_document_completions) ? row.enterprise_convention_document_completions[0] : row.enterprise_convention_document_completions)?.completed_at || null, review_on: (Array.isArray(row.enterprise_convention_review_dates) ? row.enterprise_convention_review_dates[0] : row.enterprise_convention_review_dates)?.review_on || null })))
+    rows.push(...result.data.map((row) => ({ ...row, completed_at: (Array.isArray(row.enterprise_convention_document_completions) ? row.enterprise_convention_document_completions[0] : row.enterprise_convention_document_completions)?.completed_at || null, review_on: (Array.isArray(row.enterprise_convention_review_dates) ? row.enterprise_convention_review_dates[0] : row.enterprise_convention_review_dates)?.review_on || null, review_decision: (Array.isArray(row.enterprise_convention_review_decisions) ? row.enterprise_convention_review_decisions[0] : row.enterprise_convention_review_decisions) || null })))
     cursor = last
   }
 }
@@ -57,4 +57,11 @@ export async function reprendreConvention({ document, file, adminId }) {
   const verification = await client.from('enterprise_convention_document_completions').select('document_id').eq('document_id', document.id).maybeSingle()
   if (!verification.error && verification.data) return { complete: true }
   return { complete: false, message: 'Dépôt non confirmé. La réservation est conservée ; actualisez puis reprenez avec le fichier initial.' }
+}
+
+// Une décision est tracée mais ne lance aucune suppression.
+export async function deciderRevueConvention(documentId, decision) {
+  if (!documentId || !['conserver', 'reexaminer', 'envisager_suppression'].includes(decision)) throw new Error('Décision de revue invalide.')
+  const { error } = await db().rpc('encheck_record_convention_review_decision', { p_document_id: documentId, p_decision: decision })
+  if (error) throw new Error('Décision non confirmée. Actualisez avant de réessayer ; vérifiez vos droits.')
 }
