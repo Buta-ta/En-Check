@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { examinerProfilConvention } from '../lib/conventionsSimulation'
+import ConventionComparaisonHypotheses from './ConventionComparaisonHypotheses'
 
 const contextes = [['heures_supplementaires', 'Heures supplémentaires'], ['classification', 'Classification'], ['minima', 'Minima'], ['primes', 'Primes'], ['conges', 'Congés'], ['autre', 'Autre contexte']]
 
@@ -12,7 +13,7 @@ export default function ConventionExamenProfil({ profile, countryCode }) {
   const examiner = () => setResultat(examinerProfilConvention({ profile, countryCode, contexte, debut, fin }))
   return <details className="cep-simulation">
     <summary>Examiner mon profil enregistré · sans effet paie</summary>
-    <p>Examen documentaire du profil déclaré, sans données de salariés, sans enregistrement du résultat et sans calcul de montant ou de bulletin. Il ne détermine ni l’applicabilité ni la conformité.</p>
+    <p>Examen documentaire du profil déclaré, sans données de salariés, sans enregistrement du résultat ni calcul de bulletin. Une comparaison de montants saisis manuellement est proposée séparément. Il ne détermine ni l’applicabilité ni la conformité.</p>
     <div className="cep-simulation-fields">
       <label className="cep-field">Contexte<select value={contexte} onChange={actualiser(setContexte)}><option value="">Choisir un contexte</option>{contextes.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></label>
       <label className="cep-field">Début de période<input type="date" value={debut} onChange={actualiser(setDebut)} /></label>
@@ -30,7 +31,8 @@ export default function ConventionExamenProfil({ profile, countryCode }) {
         {resultat.repere.source && <p><a href={resultat.repere.source.url} target="_blank" rel="noreferrer">{resultat.repere.source.titre} ↗</a> · {resultat.repere.source.limites}</p>}
       {resultat.repere.source?.referenceComplementaire && <p><a href={resultat.repere.source.referenceComplementaire.url} target="_blank" rel="noreferrer">{resultat.repere.source.referenceComplementaire.titre} ↗</a> · {resultat.repere.source.referenceComplementaire.limites}</p>}
       </>}
-      <p>Fiche pays non raccordée : les règles pays et leur articulation avec les dispositions déclarées restent à vérifier. Aucun résultat chiffré ni décision juridique.</p>
+      <p>Fiche pays non raccordée : les règles pays et leur articulation avec les dispositions déclarées restent à vérifier. Cet examen documentaire ne produit aucune décision juridique.</p>
+      <ConventionComparaisonHypotheses />
     </div>}
   </details>
 }
