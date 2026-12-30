@@ -72,6 +72,12 @@ Pour tester le format sur des cas réels, la fiche locale porte des liens explic
 
 La page d'administration du socle affiche les liens de règle séparément des sources héritées de l'obligation. Le sélecteur d'écriture charge le catalogue du pays et transmet seulement un UUID réellement retourné par la base; une clé comme `code_travail` n'est jamais envoyée au paramètre UUID. Si le catalogue échoue ou est vide, l'écriture est bloquée. Les consommateurs de calcul restent inchangés : ils lisent toujours l'unique `source_id` existant dans le socle. Vérification en attente : confirmer les candidats un par un et contrôler la copie/version/portée, puis valider le contrat multi-liens et planifier l'évolution partagée de l'API/schéma, sans migration de production sans accord.
 
+## Audit des consommateurs avant branchement des liens multiples
+
+Le parcours de calcul existant reste strictement mono-source : `encheck_socle_lignes` renvoie un `source_id`; `baremeDuSocle` charge un détail par UUID et remplit `sourcesParCle` avec une source; `baremeAvecSocle` passe cette source unique à `valeurQuiSApplique`; `sourceFondeRegle` décide alors si la ligne du socle peut primer. Le branchement porte aujourd'hui sur `duree_hebdomadaire`, `majoration_41_48` et `majoration_au_dela_48`. L'écriture admin reçoit maintenant un UUID catalogue réel, mais aucun lien `sourcesRegle` de la fiche n'est encore pris en compte par le calcul.
+
+Conclusion de sécurité : ne pas injecter directement les nouvelles associations dans ce parcours. La migration vers plusieurs sources exige un retour `sources[]` par règle, résolution des clés vers UUID au chargement/import, traitement des rôles (un fondement n'est pas une corroboration), preuves/versions et états d'applicabilité, plus une règle explicite de décision quand plusieurs sources fondatrices sont présentes ou invalides. Une simple boucle « au moins une source lue » ne prouve pas la règle ni son applicabilité; la voie doit échouer fermée si le lien ou son pays est absent/ambigu. Les contrats SQL/API/calculs restent inchangés pour le moment.
+
 ## Questions à trancher entre les deux chantiers
 
 1. Pour chaque règle du tableau des 42, quelle source précise fonde la ligne elle-même, et quelles références ne sont que celles de l'obligation parente?
