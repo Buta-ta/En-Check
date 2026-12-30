@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, CircleAlert, FileText, Plus, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { sourcesConventions } from '../lib/referentielConventions'
+import { sourcesConventions, suggestionsConventions } from '../lib/referentielConventions'
 import './ConventionProfilEntreprise.css'
 
 const initial = { type: 'catalogue', name: '', model: '', terms: '' }
@@ -11,7 +11,7 @@ const details = {
   'bj-absu-2014': { label: 'Accord ABSU-CEP · 2014 (historique)', source: sourcesConventions[1] },
 }
 
-export default function ConventionProfilEntreprise({ enterpriseId, countryCode, legacyName, canEdit }) {
+export default function ConventionProfilEntreprise({ enterpriseId, countryCode, sector, legacyName, canEdit }) {
   const [profile, setProfile] = useState(null)
   const [form, setForm] = useState(initial)
   const [editing, setEditing] = useState(false)
@@ -48,6 +48,7 @@ export default function ConventionProfilEntreprise({ enterpriseId, countryCode, 
   const type = form.type === 'catalogue' && countryCode !== 'BJ' ? 'autre' : form.type
   const selectedSource = type === 'catalogue' ? details['bj-cct-2005'] : details[form.model]
   const currentSource = profile && details[profile.catalogue_key || profile.model_key]
+  const suggestions = suggestionsConventions(countryCode, sector)
   return <section className="cep" aria-label="Profil conventionnel" onKeyDown={(event) => { if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault() }}>
     <div className="cep-head"><div><span className="cep-kicker">PROFIL DE L’ENTREPRISE · {countryCode || 'PAYS NON RENSEIGNÉ'}</span><h3>Convention & dispositions</h3><p>Indiquez le cadre à examiner pour votre entreprise.</p></div>{canEdit && !loading && !error && <button type="button" className="cep-action" disabled={saving || !countryCode} onClick={() => { setForm({ ...initial, type: countryCode === 'BJ' ? 'catalogue' : 'autre' }); setEditing(true); setNotice('') }}><Plus size={16} /> {profile ? 'Modifier le profil' : 'Choisir un profil'}</button>}</div>
     <div className="cep-warning"><ShieldCheck size={18} aria-hidden="true" /><span>Choix documentaire uniquement : aucune applicabilité n’est confirmée et aucune règle de paie n’est modifiée.</span></div>
@@ -58,6 +59,14 @@ export default function ConventionProfilEntreprise({ enterpriseId, countryCode, 
       {profile.custom_terms && <p className="cep-terms">{profile.custom_terms}</p>}
       {currentSource && <p><a href={currentSource.source.url} target="_blank" rel="noreferrer">Consulter la transcription source ↗</a> · {currentSource.source.limites}</p>}
     </article> : !error && <div className="cep-empty"><FileText size={22} /><div><strong>Aucun profil enregistré</strong><p>Choisissez une convention ou créez un profil personnalisé à examiner.</p></div></div>}
+    <aside className="cep-suggestions" aria-label="Pistes documentaires">
+      <h4>Pistes documentaires à examiner</h4>
+      <p>Pays : {countryCode || 'non renseigné'} · Secteur déclaré : {sector?.trim() || 'non renseigné'}. Les suggestions ne confirment pas l’applicabilité et ne modifient ni votre profil ni la paie.</p>
+      {suggestions.map((item) => <div className="cep-suggestion" key={item.titre}><strong>{item.titre}</strong><p>{item.motif}</p><p><a href={item.url} target="_blank" rel="noreferrer">Consulter la transcription ↗</a> · {item.limites}</p></div>)}
+      {countryCode === 'BJ' && suggestions.length === 1 && <p>Aucune correspondance sectorielle documentée n’est proposée pour ce libellé. Cela ne signifie pas qu’il n’existe aucune convention de branche.</p>}
+      {countryCode !== 'BJ' && <p>Aucune suggestion documentée disponible pour ce pays pour le moment ; vous pouvez renseigner une convention ou un profil personnalisé.</p>}
+      <p>À vérifier : activité réelle, champ du texte, signatures, éventuelle extension, version et période applicables. Une piste sectorielle ne peut pas encore être sélectionnée depuis le catalogue ; utilisez la saisie libre si nécessaire.</p>
+    </aside>
     {legacyName && <p className="cep-legacy">Mention existante dans la fiche employeur : <strong>{legacyName}</strong>. Elle reste inchangée et distincte de ce profil.</p>}
     {editing && <div className="cep-editor"><h4>Quel cadre souhaitez-vous renseigner ?</h4><p>Les sources et conditions d’application restent à vérifier.</p>
       <div className="cep-choices">{countryCode === 'BJ' && <label className={type === 'catalogue' ? 'is-selected' : ''}><input type="radio" name="cep-type" checked={type === 'catalogue'} onChange={() => setForm({ ...form, type: 'catalogue' })} /><span><strong>Choisir une convention</strong><small>Convention générale du Bénin · transcription à vérifier</small></span></label>}

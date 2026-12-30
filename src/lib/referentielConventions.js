@@ -21,3 +21,14 @@ export const reperesConventions = Object.freeze([
   { id: 'absu-classification', versionId: 'bj-absu-2014', contexte: 'classification', articles: '5–7, 49–50 et annexes', etat: 'a_verifier', note: 'Grille historique propre à l’établissement ; ne pas extrapoler.' },
   { id: 'absu-primes', versionId: 'bj-absu-2014', contexte: 'primes', articles: '27–34', etat: 'a_verifier', note: 'Clauses et non-cumuls à examiner dans leur contexte.' },
 ])
+
+// Correspondances documentaires volontairement étroites : un mot proche ou une
+// entreprise du même grand secteur ne suffit pas à établir une correspondance.
+export function suggestionsConventions(pays, secteur) {
+  if (pays !== 'BJ') return []
+  const resultat = [{ titre: 'Convention collective générale du travail · 2005', motif: 'Repère général pour le Bénin ; son champ et son actualité restent à vérifier pour votre entreprise.', url: sourcesConventions[0].url, limites: sourcesConventions[0].limites }]
+  const valeur = (secteur || '').trim().toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ')
+  if (['presse', 'presse ecrite', 'entreprise de presse'].includes(valeur)) resultat.push({ titre: 'Convention du personnel de la presse · 2008', motif: 'Le secteur déclaré évoque la presse, visée par le texte transcrit ; l’activité réelle et les personnes concernées restent à vérifier.', url: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/la-convention-collective-applicable-au-personnel-de-la-presse-en-republique-du-benin/', limites: 'Transcription historique ; copie signée et version ultérieure signalée en 2017 non vérifiées.' })
+  if (['manutention portuaire', 'acconage'].includes(valeur)) resultat.push({ titre: 'Convention de la manutention portuaire · date non établie', motif: 'Le secteur déclaré évoque les activités d’acconage et de manutention mentionnées dans le texte.', url: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/convention-collective-nationale-manutention-portuaire/', limites: 'Transcription avec dates et signatures laissées en blanc ; statut, entrée en vigueur et annexes à vérifier.' })
+  return resultat
+}
