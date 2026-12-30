@@ -428,6 +428,24 @@ export default function SocleJuridique() {
           </div>
         )}
 
+        <details className="socle-catalogue">
+          <summary>Catalogue des sources · {erreurSources ? 'indisponible' : sourcesCatalogue.length}</summary>
+          {erreurSources ? <p role="alert">{erreurSources}</p> : sourcesCatalogue.length === 0 ? (
+            <p className="socle-vide-aide">Aucune source dans ce catalogue. Ajoutez le texte réellement consulté avant de créer une règle sourcée.</p>
+          ) : (
+            <ul>
+              {sourcesCatalogue.map((source) => (
+                <li key={source.id}>
+                  <strong>{source.reference}</strong> · {source.cle} · {Socle.libelleNature(source.nature)} · {Socle.libellePreuve(source.preuve)}
+                  {source.lu_le && <span> · lecture {jourLisible(source.lu_le)}</span>}
+                  {source.url && <> · <a href={source.url} target="_blank" rel="noreferrer">support</a></>}
+                  {source.ce_qui_manque && <small> · reste à vérifier : {source.ce_qui_manque}</small>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+
         {chargement ? (
           <p className="socle-vide">Lecture du socle…</p>
         ) : erreur ? (

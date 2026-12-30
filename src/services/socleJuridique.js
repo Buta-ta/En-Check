@@ -97,8 +97,8 @@ export function normaliserLignes(lignes = []) {
 export async function sources({ pays }) {
   if (!pays) throw new Error('Le pays est obligatoire pour charger ses sources.')
   const [national, supra] = await Promise.all([
-    db().from('encheck_socle_sources').select('id, pays_code, cle, nature, reference, preuve, url').eq('pays_code', pays).order('cle'),
-    db().from('encheck_socle_sources').select('id, pays_code, cle, nature, reference, preuve, url').is('pays_code', null).order('cle'),
+    db().from('encheck_socle_sources').select('id, pays_code, cle, nature, reference, preuve, url, editeur, lu, ce_qui_manque, lu_le').eq('pays_code', pays).order('cle'),
+    db().from('encheck_socle_sources').select('id, pays_code, cle, nature, reference, preuve, url, editeur, lu, ce_qui_manque, lu_le').is('pays_code', null).order('cle'),
   ])
   if (national.error) throw traduireErreur(national.error)
   if (supra.error) throw traduireErreur(supra.error)
