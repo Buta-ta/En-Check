@@ -349,6 +349,15 @@
   text-decoration: underline;
 }
 
+.socle-note-provenance {
+  display: block;
+  margin-top: 5px;
+  padding: 4px 6px;
+  border-left: 2px solid var(--charte-alerte, #b54708);
+  font-size: 10px;
+  white-space: normal;
+}
+
 .socle-age[data-ton='attention'] {
   color: var(--charte-alerte);
   font-weight: 700;

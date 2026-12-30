@@ -1745,6 +1745,13 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 1 / 5,
           unite: 'fraction de la durée légale, AU MOINS',
           article: 'loi 2017-05, art. 14',
+          sourcesRegle: [{
+            sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 14',
+            support: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+            preuveSupport: 'controle_documentaire_rapporte_D2',
+          }],
+          applicabilite: 'a_etablir',
+          noteRattachement: 'Le contrôle D2 rapporté relève que le texte dit « légale ou conventionnelle », alors que l’unité de cette ligne ne mentionne que « légale »; écart conservé pour revue, non corrigé ici.',
           //  🔴 LE CŒUR DU ROUND, ET LA RÉPONSE À LA QUESTION DU SEUIL.
           //     « inférieure d'un cinquième au moins à la durée légale » =
           //     au plus 32 h sur une base de 40 h (40 × 4/5), soit AU MOINS
@@ -1958,6 +1965,12 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 8,
           unite: 'jours francs',
           article: 'loi 2017-05, art. 24',
+          sourcesRegle: [{
+            sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 24',
+            support: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+            preuveSupport: 'controle_documentaire_rapporte_D3',
+          }],
+          applicabilite: 'a_etablir',
           nature: 'droit_du_salarie',
           texte:
             'La proposition de modification doit être notifiée par écrit à '
@@ -2734,6 +2747,12 @@ export const OBLIGATIONS_BJ = Object.freeze([
           libelle: 'Licenciement motivé mais irrégulier en la forme',
           valeur: 2, unite: 'mois de salaire brut, au maximum',
           article: 'loi 2017-05, art. 29',
+          sourcesRegle: [{
+            sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 29',
+            support: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+            preuveSupport: 'controle_documentaire_rapporte_D4',
+          }],
+          applicabilite: 'a_etablir',
           condition: 'à compter de un an de travail effectif',
           /**
            * ⚠️ CE N'EST PAS UNE INDEMNITÉ AUTOMATIQUE, ET LE DIRE COMPTE.
@@ -2762,6 +2781,12 @@ export const OBLIGATIONS_BJ = Object.freeze([
           libelle: 'Modification du contrat de travail',
           valeur: 8, unite: 'jours francs',
           article: 'loi 2017-05, art. 24',
+          sourcesRegle: [{
+            sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 24',
+            support: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+            preuveSupport: 'controle_documentaire_rapporte_D3',
+          }],
+          applicabilite: 'a_etablir',
           portee:
             'la proposition est notifiée par écrit ; le refus du travailleur '
             + 'ne peut pas être présumé.',

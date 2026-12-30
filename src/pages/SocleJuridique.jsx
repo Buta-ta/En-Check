@@ -93,8 +93,10 @@ export default function SocleJuridique() {
   const [admin, setAdmin] = useState(null)
   const [pays, setPays] = useState('BJ')
   const [lignesBase, setLignesBase] = useState([])
+  const [sourcesCatalogue, setSourcesCatalogue] = useState([])
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState('')
+  const [erreurSources, setErreurSources] = useState('')
 
   //  L'écriture : une règle visée, quatre preuves, deux gestes.
   const [cible, setCible] = useState(null)
@@ -118,12 +120,20 @@ export default function SocleJuridique() {
   const charger = useCallback(async (codePays) => {
     setChargement(true)
     setErreur('')
+    setErreurSources('')
     try {
       const donnees = await Socle.lignes({ pays: codePays })
       setLignesBase(donnees)
     } catch (e) {
       setLignesBase([])
       setErreur(e?.message || 'Le socle n’a pas pu être lu.')
+    }
+    try {
+      const catalogue = await Socle.sources({ pays: codePays })
+      setSourcesCatalogue(catalogue)
+    } catch (e) {
+      setSourcesCatalogue([])
+      setErreurSources(e?.message || 'Le catalogue des sources n’a pas pu être lu.')
     } finally {
       setChargement(false)
     }
@@ -154,7 +164,10 @@ export default function SocleJuridique() {
     setSaisie({
       valeur: ligne?.valeur !== null && ligne?.valeur !== undefined ? String(ligne.valeur) : '',
       article: ligne?.articleBase || ligne?.article || '',
-      sourceId: ligne?.sourceId || '',
+      // Seul un UUID présent dans le catalogue pays peut être soumis à la RPC.
+      sourceId: sourcesCatalogue.some((source) => source.id === ligne?.sourceId)
+        ? ligne.sourceId
+        : '',
       motif: '',
       dateEffet: '',
     })
@@ -358,13 +371,17 @@ export default function SocleJuridique() {
                         )}
                       </td>
                       <td className="socle-source">
-                        {ligne.sourceBase || ligne.sources?.[0] ? (
+                        {ligne.sourceBase ? (
                           <>
-                            <span>{ligne.sourceBase || ligne.sources[0]}</span>
+                            <span>{ligne.sourceBase}</span>
                             <span className="socle-age" data-ton={age.ton}>{age.texte}</span>
                           </>
+                        ) : ligne.sources?.length > 0 ? (
+                          <span className="socle-absence">
+                            Références de l’obligation parente, non attribuées à cette règle : {ligne.sources.join(', ')}
+                          </span>
                         ) : (
-                          <span className="socle-absence">aucune source enregistrée</span>
+                          <span className="socle-absence">aucune source rattachée à la règle</span>
                         )}
                         {ligne.sourcesRegle?.length > 0 && (
                           <ul className="socle-sources-regle" aria-label="Sources rattachées à cette règle">
@@ -384,6 +401,9 @@ export default function SocleJuridique() {
                               </li>
                             ))}
                           </ul>
+                        )}
+                        {ligne.noteRattachement && (
+                          <span className="socle-note-provenance">{ligne.noteRattachement}</span>
                         )}
                       </td>
                       <td>
@@ -464,19 +484,20 @@ export default function SocleJuridique() {
                     Un champ libre permettrait de citer un texte que personne
                     n'a lu — et c'est exactement ce que la RPC refuserait. */}
                 <label>
-                  <span>Source</span>
+                  <span>Source enregistrée (UUID)</span>
                   <select
                     value={saisie.sourceId}
                     onChange={(e) => setSaisie((s) => ({ ...s, sourceId: e.target.value }))}
+                    disabled={Boolean(erreurSources) || sourcesCatalogue.length === 0}
                   >
-                    <option value="">— choisir une source enregistrée —</option>
-                    {(cible.sources || []).map((cle) => (
-                      <option key={cle} value={cle}>{cle}</option>
+                    <option value="">— choisir une source réelle du pays —</option>
+                    {sourcesCatalogue.map((source) => (
+                      <option key={source.id} value={source.id}>
+                        {source.reference} ({source.cle})
+                      </option>
                     ))}
-                    {cible.sourceId && !(cible.sources || []).includes(cible.sourceId) && (
-                      <option value={cible.sourceId}>{cible.sourceBase || cible.sourceId}</option>
-                    )}
                   </select>
+                  {erreurSources && <small role="alert">{erreurSources} — écriture désactivée sans UUID vérifiable.</small>}
                 </label>
 
                 <label className="socle-champ-large">

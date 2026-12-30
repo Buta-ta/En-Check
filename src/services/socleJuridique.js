@@ -87,6 +87,20 @@ export function normaliserLignes(lignes = []) {
     .sort((a, b) => a.domaine.localeCompare(b.domaine) || a.cle.localeCompare(b.cle))
 }
 
+/** Sources existantes du pays, avec leurs UUID réels pour les sélecteurs d'écriture. */
+export async function sources({ pays }) {
+  if (!pays) throw new Error('Le pays est obligatoire pour charger ses sources.')
+  const { data, error } = await db()
+    .from('encheck_socle_sources')
+    .select('id, pays_code, cle, nature, reference, preuve, url')
+    .eq('pays_code', pays)
+    .order('cle')
+  if (error) throw traduireErreur(error)
+  return (Array.isArray(data) ? data : []).filter((source) => (
+    source?.pays_code === pays && typeof source.id === 'string' && source.id.length > 0
+  ))
+}
+
 /** Toutes les règles légales d'un pays en vigueur à une date. */
 export async function lignes({ pays, date = null }) {
   const { data, error } = await db().rpc('encheck_socle_lignes', {

@@ -71,6 +71,7 @@ export function reglesNumeriques(obligations = []) {
         // automatique du fondement de chaque ligne.
         sourcesRegle: Array.isArray(regle.sourcesRegle) ? regle.sourcesRegle : [],
         applicabilite: regle.applicabilite ?? 'non_renseignee',
+        noteRattachement: regle.noteRattachement ?? null,
         // Compatibilité uniquement : identifiant historique de la première
         // source parente. Ne pas l'interpréter comme fondement lorsque sourcesRegle
         // est vide; les nouveaux consommateurs doivent lire sourcesRegle.

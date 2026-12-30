@@ -71,6 +71,24 @@ describe('1. Le module lit la fiche réelle', () => {
     }
   })
 
+  it('les contrôles documentaires D2–D4 sont rattachés à leurs articles précis, sans trancher les questions ouvertes', () => {
+    const regles = reglesNumeriques(OBLIGATIONS_BJ)
+    const cas = [
+      ['temps_partiel_seuil', 'art. 14', 'controle_documentaire_rapporte_D2'],
+      ['modification_delai_reflexion', 'art. 24', 'controle_documentaire_rapporte_D3'],
+      ['delai_de_reflexion_modification', 'art. 24', 'controle_documentaire_rapporte_D3'],
+      ['indemnite_irregulier_forme', 'art. 29', 'controle_documentaire_rapporte_D4'],
+    ]
+    for (const [cle, article, preuveSupport] of cas) {
+      const r = regles.find((x) => x.cle === cle)
+      expect(r.sourcesRegle[0]).toMatchObject({
+        sourceKey: 'loi_2017_05', role: 'fondement', article, preuveSupport,
+      })
+      expect(r.applicabilite).toBe('a_etablir')
+    }
+    expect(regles.find((x) => x.cle === 'temps_partiel_seuil').noteRattachement).toContain('légale ou conventionnelle')
+  })
+
   it('une source explicitement attachée à une règle ne se confond pas avec celles de son obligation parente', () => {
     const r = reglesNumeriques(OBLIGATIONS_BJ).find((x) => x.cle === 'heures_complementaires_plafond')
     expect(r.sourcesRegle).toEqual([
