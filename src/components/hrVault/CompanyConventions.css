@@ -60,3 +60,5 @@
 .cc-review-filter label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
 .cc-review-filter select { max-width: 100%; min-height: 38px; padding: 7px; border: 1px solid var(--charte-bordure); border-radius: 6px; background: var(--charte-surface); color: var(--charte-encre); }
 .cc-review-filter p { margin: 8px 0 0; font-size: 12px; color: var(--charte-douce); }
+.cc-decision .cc-review-confirm { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; max-width: 440px; font-size: 12px; font-weight: 400; }
+.cc-review-confirm input { flex: none; margin-top: 2px; }

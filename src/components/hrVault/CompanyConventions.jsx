@@ -16,6 +16,7 @@ const libellesDecision = { conserver: 'Conserver', reexaminer: 'Réexaminer plus
 
 function RevueConvention({ row, canWrite, busy, save, decide }) {
   const [decision, setDecision] = useState('')
+  const [revueConfirmee, setRevueConfirmee] = useState(false)
   const [date, setDate] = useState(row.review_on || '')
   const due = revueConventionEchue(row)
   return <div className="cc-review">
@@ -29,9 +30,10 @@ function RevueConvention({ row, canWrite, busy, save, decide }) {
     </details>}
     {row.completed_at && <div className="cc-decision">
       <p>{row.review_decision ? `Dernière décision déclarée : ${libellesDecision[row.review_decision.decision] || 'inconnue'}${row.review_decision.decided_at ? ` · ${new Date(row.review_decision.decided_at).toLocaleDateString('fr-FR')}` : ''}` : 'Aucune décision de revue enregistrée.'}</p>
-      {canWrite && <details><summary>Enregistrer une décision après examen</summary><form onSubmit={(event) => { event.preventDefault(); if (decision) decide(row.id, decision) }}>
-        <label>Décision pour {row.title}<select required value={decision} disabled={busy} onChange={(event) => setDecision(event.target.value)}><option value="">Choisir une décision</option>{Object.entries(libellesDecision).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-        <button type="submit" disabled={busy || !decision}>Enregistrer la décision</button><small>Déclaration tracée, sans suppression. « Envisager » ne déclenche ni n’autorise une suppression.</small>
+      {canWrite && <details><summary>Enregistrer une décision après examen</summary><form onSubmit={(event) => { event.preventDefault(); if (decision && (decision !== 'envisager_suppression' || revueConfirmee)) { decide(row.id, decision); setRevueConfirmee(false) } }}>
+        <label>Décision pour {row.title}<select required value={decision} disabled={busy} onChange={(event) => { setDecision(event.target.value); setRevueConfirmee(false) }}><option value="">Choisir une décision</option>{Object.entries(libellesDecision).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        {decision === 'envisager_suppression' && <label className="cc-review-confirm"><input type="checkbox" checked={revueConfirmee} disabled={busy} onChange={(event) => setRevueConfirmee(event.target.checked)} /> Je déclare avoir examiné cette pièce et souhaite seulement signaler qu’une suppression pourrait être envisagée.</label>}
+        <button type="submit" disabled={busy || !decision || (decision === 'envisager_suppression' && !revueConfirmee)}>Enregistrer la décision</button><small>Déclaration tracée, sans suppression. « Envisager » ne déclenche ni n’autorise une suppression.</small>
       </form></details>}
     </div>}
   </div>
