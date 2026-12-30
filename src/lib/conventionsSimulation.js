@@ -91,3 +91,20 @@ export function simulerRepereConvention({ versionId, contexte, debut, fin } = {}
     avertissement: 'Inventaire incomplet : ni applicabilité, ni conformité, ni montant ne sont établis.',
   }
 }
+
+/** Lecture documentaire d'un profil déclaré, sans établir son applicabilité. */
+export function examinerProfilConvention({ profile, countryCode, contexte, debut, fin } = {}) {
+  if (!profile) return { ok: false, erreur: 'Aucun profil chargé : enregistrez un profil avant cet examen.', sansEffetPaie: true }
+  if (!countryCode || profile.country_code !== countryCode) return { ok: false, erreur: 'Le pays du profil ne correspond pas au pays actuel : vérifiez le profil.', sansEffetPaie: true }
+  if (!dateValide(debut) || !dateValide(fin) || debut > fin) return { ok: false, erreur: 'Renseigner une période valide et ordonnée.', sansEffetPaie: true }
+  if (!['heures_supplementaires', 'classification', 'minima', 'primes', 'conges', 'autre'].includes(contexte)) return { ok: false, erreur: 'Choisissez un contexte à examiner.', sansEffetPaie: true }
+  const versionId = profile.profile_type === 'catalogue' ? profile.catalogue_key : profile.profile_type === 'personnalise' ? profile.model_key : null
+  const version = versionsConventions.find((item) => item.id === versionId && item.pays === countryCode)
+  const repere = version ? simulerRepereConvention({ versionId, contexte, debut, fin }) : null
+  return {
+    ok: true, sansEffetPaie: true, nom: profile.convention_name, type: profile.profile_type,
+    periode: { debut, fin }, repere,
+    modele: profile.profile_type === 'personnalise' && Boolean(version),
+    limite: version ? 'Référence documentaire déclarée ; son champ, sa version et son applicabilité restent à vérifier.' : 'Aucune référence exploitable dans cet inventaire pour ce profil ; cela ne prouve pas l’absence de disposition.',
+  }
+}
