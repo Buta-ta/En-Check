@@ -29,18 +29,12 @@ grant insert (id, enterprise_id, uploaded_by, document_type, title, effective_fr
 grant insert (document_id) on public.enterprise_convention_document_completions to authenticated;
 create policy company_convention_mfa on public.enterprise_convention_documents as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
 create policy company_convention_completion_mfa on public.enterprise_convention_document_completions as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
--- Storage interdit actuellement les rôles personnalisés dans ce bucket.
--- Refuser aussi la réservation et la finalisation, même avec une permission
--- fine, afin de ne pas créer des dépôts qui ne peuvent pas aboutir.
--- Cette restriction temporaire devra être revue avec les politiques Storage.
-create policy company_convention_custom_insert_guard on public.enterprise_convention_documents as restrictive for insert to authenticated with check (public.encheck_custom_role_id() is null);
-create policy company_convention_completion_custom_guard on public.enterprise_convention_document_completions as restrictive for insert to authenticated with check (public.encheck_custom_role_id() is null);
 create policy company_convention_read on public.enterprise_convention_documents for select to authenticated using (
  public.current_admin_id() is not null and public.admin_has_access_to_enterprise(enterprise_id)
  and (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','read',enterprise_id)));
 create policy company_convention_insert on public.enterprise_convention_documents for insert to authenticated with check (
  uploaded_by = public.current_admin_id() and public.admin_has_access_to_enterprise(enterprise_id)
- and (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','update',enterprise_id))
+ and (public.encheck_custom_role_id() is null or (public.encheck_custom_has_permission('employees','read',enterprise_id) and public.encheck_custom_has_permission('employees','update',enterprise_id)))
  and cardinality(string_to_array(file_path,'/')) = 5 and split_part(file_path,'/',5) not in ('','.','..'));
 create policy company_convention_completion_read on public.enterprise_convention_document_completions for select to authenticated using (
  exists (select 1 from public.enterprise_convention_documents d where d.id = document_id));
@@ -58,7 +52,7 @@ begin
    return coalesce(public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','read',eid),false)
      and exists (select 1 from public.enterprise_convention_documents d join public.enterprise_convention_document_completions c on c.document_id=d.id where d.id=did and d.enterprise_id=eid and d.uploaded_by=aid and d.file_path=p_name);
  end if;
- if aid <> public.current_admin_id() or not coalesce(public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','update',eid),false) then return false; end if;
+ if aid <> public.current_admin_id() or not coalesce(public.encheck_custom_role_id() is null or (public.encheck_custom_has_permission('employees','read',eid) and public.encheck_custom_has_permission('employees','update',eid)),false) then return false; end if;
  if not exists (select 1 from public.enterprise_convention_documents d where d.id=did and d.enterprise_id=eid and d.uploaded_by=aid and d.file_path=p_name) then return false; end if;
  if p_action='complete' then
    return exists (select 1 from storage.objects o where o.bucket_id='employee-hr-documents' and o.name=p_name);
@@ -69,6 +63,21 @@ revoke all on function public.encheck_company_convention_object_allowed(text,tex
 grant execute on function public.encheck_company_convention_object_allowed(text,text) to authenticated;
 create policy company_convention_complete on public.enterprise_convention_document_completions for insert to authenticated with check (
  exists (select 1 from public.enterprise_convention_documents d where d.id=document_id and public.encheck_company_convention_object_allowed(d.file_path,'complete')));
+-- L'exception ne concerne que ce préfixe ; les gardes restrictives ci-dessous
+-- contrôlent chaque opération et continuent d'interdire DELETE et UPDATE.
+-- Refuser la migration si la politique de production a changé depuis sa revue.
+do $preflight$
+begin
+ if not exists (select 1 from pg_policies where schemaname='storage' and tablename='objects'
+   and policyname='encheck_custom_channels' and permissive='RESTRICTIVE' and cmd='ALL'
+   and roles = array['authenticated']::name[]
+   and qual = $expected$((bucket_id = 'annonces-accueil'::text) OR (encheck_custom_role_id() IS NULL))$expected$
+   and with_check = $expected$((bucket_id = 'annonces-accueil'::text) OR (encheck_custom_role_id() IS NULL))$expected$)
+ then raise exception 'Politique Storage des rôles personnalisés modifiée : revue obligatoire'; end if;
+end $preflight$;
+alter policy encheck_custom_channels on storage.objects
+ using (bucket_id = 'annonces-accueil' or public.encheck_custom_role_id() is null or (bucket_id = 'employee-hr-documents' and name like 'company-conventions/%'))
+ with check (bucket_id = 'annonces-accueil' or public.encheck_custom_role_id() is null or (bucket_id = 'employee-hr-documents' and name like 'company-conventions/%'));
 create policy company_convention_storage_read on storage.objects for select to authenticated using (bucket_id='employee-hr-documents' and public.encheck_company_convention_object_allowed(name,'read'));
 create policy company_convention_storage_insert on storage.objects for insert to authenticated with check (bucket_id='employee-hr-documents' and public.encheck_company_convention_object_allowed(name,'insert'));
 -- Politiques restrictives : les anciennes politiques permissives s'additionnent.

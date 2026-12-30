@@ -25,7 +25,9 @@ beforeAll(async () => {
     create function public.current_admin_id() returns uuid language sql stable as $$select nullif(current_setting('app.admin',true),'')::uuid$$;
     create function public.admin_has_access_to_enterprise(uuid) returns boolean language sql stable as $$select case when current_setting('app.tenant',true)='null' then null else $1::text=current_setting('app.tenant',true) end$$;
     create function public.encheck_custom_role_id() returns uuid language sql stable as $$select case when current_setting('app.permission',true)='yes' then null else '${doc}'::uuid end$$;
-    create function public.encheck_custom_has_permission(text,text,uuid) returns boolean language sql stable as $$select case when current_setting('app.permission',true)='null' then null else current_setting('app.permission',true)='allow' end$$;
+    create function public.encheck_custom_has_permission(text,text,uuid) returns boolean language sql stable as $$select case when current_setting('app.permission',true)='null' then null else (current_setting('app.permission',true)='allow' or (current_setting('app.permission',true)='read' and $2='read') or (current_setting('app.permission',true)='update' and $2='update')) end$$;
+    create policy encheck_custom_channels on storage.objects as restrictive for all to authenticated using (bucket_id = 'annonces-accueil' or public.encheck_custom_role_id() is null) with check (bucket_id = 'annonces-accueil' or public.encheck_custom_role_id() is null);
+    create policy legacy_leaky_insert on storage.objects for insert to authenticated with check (true);
     create policy legacy_leaky_read on storage.objects for select to authenticated using (current_setting('app.legacy',true)='yes');
     create policy legacy_leaky_delete on storage.objects for delete to authenticated using (true);`)
   await db.exec(readFileSync(new URL('../../../supabase/migrations/20261230100000_conventions_coffre_entreprise_prepare.sql',import.meta.url),'utf8'))
@@ -47,11 +49,6 @@ describe('réservation et finalisation du coffre entreprise', () => {
       await expect(db.query('insert into public.enterprise_convention_document_completions(document_id) values ($1)',[doc])).rejects.toThrow()
     }
     await identity(other,a)
-    await expect(db.query('insert into public.enterprise_convention_document_completions(document_id) values ($1)',[doc])).rejects.toThrow()
-  })
-  it('refuse une réservation personnalisée même avec permission fine tant que Storage reste bloqué', async () => {
-    await identity(admin,a,'allow')
-    await expect(db.query(`insert into public.enterprise_convention_documents(id,enterprise_id,uploaded_by,document_type,title,file_name,file_path,mime_type,size_bytes) values ($1,$2,$3,'convention','Autre','accord.pdf',$4,'application/pdf',10)`, ['30000000-0000-4000-8000-000000000002',a,admin,`company-conventions/${a}/${admin}/30000000-0000-4000-8000-000000000002/accord.pdf`])).rejects.toThrow()
     await expect(db.query('insert into public.enterprise_convention_document_completions(document_id) values ($1)',[doc])).rejects.toThrow()
   })
   it('refuse les résultats indéterminés des contrôles dans la fonction privilégiée', async () => {
@@ -82,4 +79,32 @@ describe('réservation et finalisation du coffre entreprise', () => {
     expect((await db.query('select * from public.enterprise_convention_documents')).rows).toHaveLength(0)
     expect((await db.query('select * from storage.objects')).rows).toHaveLength(0)
   })
+  it('autorise un rôle personnalisé uniquement avec lecture et modification sur la bonne entreprise', async () => {
+    const id = '30000000-0000-4000-8000-000000000002'
+    const object = `company-conventions/${a}/${admin}/${id}/accord.pdf`
+    const reserve = () => db.query(`insert into public.enterprise_convention_documents(id,enterprise_id,uploaded_by,document_type,title,file_name,file_path,mime_type,size_bytes) values ($1,$2,$3,'convention','Autre','accord.pdf',$4,'application/pdf',10)`, [id,a,admin,object])
+    for (const permission of ['no', 'read', 'update']) {
+      await identity(admin,a,permission)
+      await expect(reserve()).rejects.toThrow()
+    }
+    await identity(admin,b,'allow')
+    await expect(reserve()).rejects.toThrow()
+    await identity(admin,a,'allow')
+    await reserve()
+    await db.query('insert into storage.objects(bucket_id,name) values ($1,$2)',['employee-hr-documents',object])
+    await db.query('insert into public.enterprise_convention_document_completions(document_id) values ($1)',[id])
+    expect((await db.query('select name from storage.objects where name=$1',[object])).rows).toHaveLength(1)
+    expect((await db.query('delete from storage.objects where name=$1 returning name',[object])).rows).toHaveLength(0)
+    await expect(db.query('insert into storage.objects(bucket_id,name) values ($1,$2)',['employee-hr-documents','employee/other.pdf'])).rejects.toThrow()
+    await expect(db.query('insert into storage.objects(bucket_id,name) values ($1,$2)',['payroll-assets','other.pdf'])).rejects.toThrow()
+    await identity(admin,a,'read')
+    expect((await db.query('select name from storage.objects where name=$1',[object])).rows).toHaveLength(1)
+    await identity(admin,a,'update')
+    expect((await db.query('select name from storage.objects where name=$1',[object])).rows).toHaveLength(0)
+    await identity(admin,b,'allow')
+    expect((await db.query('select name from storage.objects where name=$1',[object])).rows).toHaveLength(0)
+    await identity(admin,a,'allow'); await db.exec(`set app.mfa='no'`)
+    expect((await db.query('select name from storage.objects where name=$1',[object])).rows).toHaveLength(0)
+  })
+
 })
