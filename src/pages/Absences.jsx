@@ -2,6 +2,7 @@ import { lireAccidentPourAbsence } from '../services/accidentAbsenceService'
 import { rejoindreListeMessager } from '../utils/messageMessager'
 import useVoyantCloche from '../hooks/useVoyantCloche'
 import AbsencesLoadingScreen from '../components/AbsencesLoadingScreen'
+import ConflitAbsenceModal from '../components/ConflitAbsenceModal'
 // ═══════════════════════════════════════════════════════════
 // 🌴 PAGE GESTION DES ABSENCES & CONGÉS - V7
 // Avec jours fériés intégrés + affichage calendrier corrigé
@@ -46,7 +47,7 @@ import useAbsencesKpiVisibility from '../hooks/useAbsencesKpiVisibility'
 import './AbsencesAfroTech.css'
 import HolidayService from '../services/holidayService'
 import LeaveBalanceService from '../services/leaveBalanceService'
-import { Footprints, Trash2, X, Save, CalendarOff, User, FileText, AlertTriangle, Clock, Search, Edit3, Check, XCircle, Download, ChevronLeft, ChevronRight, Calendar, CalendarDays, List, TrendingUp, Timer, BarChart3, Filter, Hourglass, RefreshCw, CheckCircle2, AlertCircle, Upload, Paperclip, Eye, FileImage, File, ZoomIn, ZoomOut, ExternalLink, ShieldCheck, Ban, Inbox, MessageSquare, Scale } from 'lucide-react'
+import { Footprints, Trash2, X, Save, CalendarOff, User, FileText, AlertTriangle, Clock, Search, Edit3, Check, XCircle, Download, ChevronLeft, ChevronRight, Calendar, CalendarDays, List, TrendingUp, Timer, BarChart3, Filter, Hourglass, RefreshCw, CheckCircle2, Upload, Paperclip, Eye, FileImage, File, ZoomIn, ZoomOut, ExternalLink, ShieldCheck, Inbox, MessageSquare, Scale } from 'lucide-react'
 import toast from 'react-hot-toast'
 import './AbsencesFelicitation.css'
 
@@ -78,23 +79,6 @@ function formatDateLong(dateStr) {
   return new Date(dateStr + 'T12:00:00Z').toLocaleDateString('fr-FR', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
   })
-}
-
-function formatDateTimeFr(dateTime, timeZone) {
-  if (!dateTime) return 'Date inconnue'
-  const date = new Date(dateTime)
-  if (Number.isNaN(date.getTime())) return 'Date inconnue'
-  const options = {
-    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-    ...(timeZone ? { timeZone } : {}),
-  }
-  try {
-    return date.toLocaleString('fr-FR', options)
-  } catch {
-    return date.toLocaleString('fr-FR', {
-      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-    })
-  }
 }
 
 function getDaysInMonth(year, month) {
@@ -3060,132 +3044,21 @@ export default function Absences() {
           </div>
         )}
 
-        {/* ═══ MODALE D'ARBITRAGE DU CONFLIT ═══ */}
+        {/* La même modale d’arbitrage est utilisée depuis Absences et le tableau de bord. */}
         {showConflictModal && selectedConflictData && (
-          <div className="abs-conflit-voile" onClick={closeConflictModal} data-testid="abs-conflit-voile">
-            <section
-              className="abs-conflit-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="abs-conflit-titre"
-              aria-describedby="abs-conflit-explication"
-              onClick={(event) => event.stopPropagation()}
-              data-testid="abs-conflit-modal"
-            >
-              <header className="abs-conflit-modal-entete">
-                <div className="abs-conflit-modal-sceau" aria-hidden="true"><AlertTriangle size={24} /></div>
-                <div className="abs-conflit-modal-intro">
-                  <span className="abs-conflit-etiquette">Décision requise</span>
-                  <h2 id="abs-conflit-titre">Arbitrer un conflit pointage / absence</h2>
-                  <p id="abs-conflit-explication">
-                    Une présence a été pointée pendant une absence déclarée. Comparez les événements avant de choisir.
-                  </p>
-                </div>
-                <button type="button" className="abs-conflit-fermer" onClick={closeConflictModal} aria-label="Fermer la fenêtre d’arbitrage">
-                  <X size={20} aria-hidden="true" />
-                </button>
-              </header>
-
-              <div className="abs-conflit-modal-corps">
-                <div className="abs-conflit-identite">
-                  <div className="abs-conflit-collaborateur">
-                    <span>Collaborateur</span>
-                    <strong>{selectedConflictData.absence.employees?.first_name} {selectedConflictData.absence.employees?.last_name}</strong>
-                  </div>
-                  <span className="abs-conflit-motif">
-                    {getMotifConfig(selectedConflictData.absence.reason).label}
-                    {' · '}{formatDateFr(selectedConflictData.absence.start_date)}
-                    {selectedConflictData.absence.start_date !== selectedConflictData.absence.end_date
-                      ? ` → ${formatDateFr(selectedConflictData.absence.end_date)}`
-                      : ''}
-                  </span>
-                </div>
-
-                <div className="abs-conflit-timeline" aria-label="Événements à comparer">
-                  <article className="abs-conflit-evenement abs-conflit-evenement-absence">
-                    <span className="abs-conflit-point" aria-hidden="true" />
-                    <div className="abs-conflit-evenement-texte">
-                      <h3>Absence déclarée</h3>
-                      <p>{formatDateLong(selectedConflictData.absence.start_date)}{selectedConflictData.absence.start_date !== selectedConflictData.absence.end_date ? ` → ${formatDateLong(selectedConflictData.absence.end_date)}` : ''}</p>
-                      <span className="abs-conflit-evenement-sous-texte">{getMotifConfig(selectedConflictData.absence.reason).label}</span>
-                    </div>
-                  </article>
-                  <span className="abs-conflit-lien" aria-hidden="true" />
-                  <article className="abs-conflit-evenement abs-conflit-evenement-pointage" aria-live="polite">
-                    <span className="abs-conflit-point" aria-hidden="true" />
-                    <div className="abs-conflit-evenement-texte">
-                      {selectedConflictData.attendanceLoading ? (
-                        <>
-                          <h3>Présence pointée</h3>
-                          <p className="abs-conflit-chargement"><RefreshCw size={14} aria-hidden="true" /> Lecture du pointage réel…</p>
-                        </>
-                      ) : selectedConflictData.attendance ? (
-                        <>
-                          <h3>Présence pointée <span className="abs-conflit-a-verifier">À vérifier</span></h3>
-                          <p>
-                            {selectedConflictData.attendance.check_type === 'in' ? 'Entrée' : selectedConflictData.attendance.check_type === 'out' ? 'Sortie' : 'Pointage'}
-                            {' · '}{formatDateTimeFr(selectedConflictData.attendance.check_time, selectedConflictData.absence.enterprises?.timezone)}
-                          </p>
-                          <span className="abs-conflit-evenement-sous-texte">
-                            {selectedConflictData.attendance.is_auto_closed || selectedConflictData.attendance.method === 'auto_close'
-                              ? 'Clôture automatique'
-                              : 'Pointage enregistré'}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <h3>Présence pointée</h3>
-                          <p className="abs-conflit-pointage-indisponible">
-                            {selectedConflictData.attendanceError
-                              ? 'Le pointage lié ne peut pas être affiché pour le moment.'
-                              : 'Aucun pointage associé à ce conflit.'}
-                          </p>
-                          <span className="abs-conflit-evenement-sous-texte">Aucune heure fictive n’est affichée.</span>
-                        </>
-                      )}
-                    </div>
-                  </article>
-                </div>
-
-                <p className="abs-conflit-regle"><AlertCircle size={17} aria-hidden="true" />
-                  Rien n’est modifié avant votre choix. Le pointage reste conservé quelle que soit la décision.
-                </p>
-
-                <div className="abs-conflit-note">
-                  <label htmlFor="abs-conflit-note">Note de résolution <span>(facultatif)</span></label>
-                  <textarea
-                    id="abs-conflit-note"
-                    value={conflictNote}
-                    onChange={(event) => setConflictNote(event.target.value)}
-                    placeholder="Ex. : retour anticipé confirmé par le responsable…"
-                    rows={2}
-                  />
-                </div>
-
-                <div className="abs-conflit-decisions" aria-label="Choisir une décision">
-                  {[
-                    { action: 'kept_absence', icon: CheckCircle2, className: 'maintenir', title: 'Maintenir l’absence', subtitle: 'L’absence reste enregistrée ; le pointage est conservé.' },
-                    { action: 'cancelled_absence', icon: ShieldCheck, className: 'annuler', title: 'Annuler l’absence', subtitle: 'L’absence est supprimée ; le pointage reste enregistré.' },
-                    { action: 'ignored_conflict', icon: Ban, className: 'ignorer', title: 'Ignorer le conflit', subtitle: 'Aucune donnée métier ne change ; le conflit passe en ignoré.' },
-                  ].map((item) => (
-                    <button
-                      key={item.action}
-                      type="button"
-                      className={`abs-conflit-decision abs-conflit-decision-${item.className}`}
-                      onClick={() => resolveConflict(item.action)}
-                      disabled={resolvingConflict || selectedConflictData.attendanceLoading}
-                      data-testid={`abs-conflit-action-${item.action}`}
-                    >
-                      <item.icon size={21} aria-hidden="true" />
-                      <span className="abs-conflit-decision-titre">{item.title}</span>
-                      <span className="abs-conflit-decision-texte">{item.subtitle}</span>
-                    </button>
-                  ))}
-                </div>
-                {resolvingConflict && <p className="abs-conflit-en-cours" role="status">Enregistrement de la décision…</p>}
-              </div>
-            </section>
-          </div>
+          <ConflitAbsenceModal
+            idPrefix="absences-conflit"
+            absence={selectedConflictData.absence}
+            employee={selectedConflictData.absence.employees}
+            attendance={selectedConflictData.attendance}
+            attendanceLoading={selectedConflictData.attendanceLoading}
+            attendanceError={selectedConflictData.attendanceError}
+            note={conflictNote}
+            onNoteChange={setConflictNote}
+            resolving={resolvingConflict}
+            onResolve={resolveConflict}
+            onClose={closeConflictModal}
+          />
         )}
 
         {/* ═══ VISUALISEUR DOCUMENT ═══ */}

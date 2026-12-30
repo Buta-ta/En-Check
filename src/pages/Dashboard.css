@@ -1371,17 +1371,10 @@
 .dashboard-conflict-heading-copy p { overflow: hidden; margin: 3px 0 0; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-conflict-close { display: grid; width: 33px; height: 33px; flex: 0 0 33px; place-items: center; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); cursor: pointer; }
 .dashboard-conflict-body { display: grid; gap: 13px; padding: 18px 20px 20px; }
-.dashboard-conflict-context { margin: 0; padding: 10px 12px; color: var(--ink-soft); border-left: 3px solid var(--accent); border-radius: 0 var(--charte-rayon-champ) var(--charte-rayon-champ) 0; background: var(--accent-soft); font-size: 10px; line-height: 1.5; }
 .dashboard-conflict-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .dashboard-conflict-facts div { min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
 .dashboard-conflict-facts span { display: block; color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: 0.07em; }
 .dashboard-conflict-facts strong { display: block; overflow: hidden; margin-top: 5px; color: var(--ink); font-size: 10px; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
-.dashboard-conflict-fact-pointage { grid-column: 1 / -1; }
-.dashboard-conflict-facts .dashboard-conflict-fact-pointage strong { overflow: visible; text-overflow: clip; white-space: normal; }
-.dashboard-conflict-label { color: var(--ink-soft); font-size: 10px; font-weight: 680; }
-.dashboard-conflict-label span { color: var(--muted); font-weight: 450; }
-.dashboard-conflict-note { width: 100%; resize: vertical; padding: 10px 12px; color: var(--ink); font: inherit; font-size: 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-soft); outline: none; }
-.dashboard-conflict-note:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .dashboard-conflict-actions { display: grid; gap: 8px; }
 .dashboard-conflict-option { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 11px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease; }
 .dashboard-conflict-option:hover:not(:disabled) { transform: translateX(2px); }

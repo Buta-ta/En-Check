@@ -5,7 +5,9 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
 
 const MIGRATION = readFileSync('supabase/migrations/20261229000001_radar_absence_fin_de_journee.sql', 'utf8')
+const REMEDIATION = readFileSync('supabase/migrations/20261230091539_radar_absence_non_declaree_apres_fin_journee.sql', 'utf8')
 const ENT = '11111111-1111-4111-8111-111111111111'
+const LEGACY_SIGNAL = '33333333-3333-4333-8333-333333333333'
 // Entreprise séparée pour le jour férié : un férié vaut pour toute l'entreprise.
 const ENT_FERIE = '22222222-2222-4222-8222-222222222222'
 const ID = (n) => `00000000-0000-4000-8000-00000000000${n}`
@@ -28,7 +30,12 @@ beforeAll(async () => {
     create table public.public_holidays(id serial primary key, enterprise_id uuid, country_code text, name text,
       date date, is_recurring boolean default false, is_worked boolean default false);
     create table public.radar_signal_config(enterprise_id uuid, signal_code text, enabled boolean);
+    create table public.radar_alert_catalog(signal_code text primary key, description text not null);
+    insert into public.radar_alert_catalog values ('absence_non_declaree', 'Ancienne description');
     create table public.grilles(employee_id uuid primary key, start_time time, end_time time, work_days int[]);
+    create table public.radar_notification_deliveries(
+      signal_id uuid, status text not null, updated_at timestamptz
+    );
     create table public.radar_signals(
       id uuid primary key default gen_random_uuid(), enterprise_id uuid not null,
       signal_code text not null, family text not null default 'presence', horizon text not null default 'now',
@@ -74,6 +81,29 @@ beforeAll(async () => {
     insert into public.absences (employee_id, start_date, end_date) values ('${ID(9)}', '2026-12-29', '2026-12-29');
   `)
   await db.exec(MIGRATION)
+  // Signal créé par l'ancien détecteur à minuit : il doit disparaître dès le
+  // déploiement du correctif, et sa livraison en attente doit être annulée.
+  await db.exec(`
+    update public.grilles set work_days = '{1,2,3,4,5,6,7}' where employee_id = '${ID(1)}';
+    insert into public.radar_signals (
+      id, enterprise_id, signal_code, family, horizon, severity, target_type, target_id,
+      title, detected_at, valid_until, dedupe_key, data
+    ) values (
+      '${LEGACY_SIGNAL}', '${ENT}', 'absence_non_declaree', 'presence', 'now', 'critical',
+      'employee', '${ID(1)}', 'Absence non déclarée : Travaille Mardi',
+      ((((now() at time zone 'Africa/Porto-Novo')::date)::timestamp) at time zone 'Africa/Porto-Novo') + interval '5 minutes',
+      ((((now() at time zone 'Africa/Porto-Novo')::date + 1)::timestamp) at time zone 'Africa/Porto-Novo'),
+      format('absence_non_declaree:%s:%s', '${ID(1)}', to_char((now() at time zone 'Africa/Porto-Novo')::date, 'YYYY-MM-DD')),
+      jsonb_build_object(
+        'employee_id', '${ID(1)}',
+        'date', to_char((now() at time zone 'Africa/Porto-Novo')::date, 'YYYY-MM-DD'),
+        'timezone', 'Africa/Porto-Novo'
+      )
+    );
+    insert into public.radar_notification_deliveries(signal_id, status)
+      values ('${LEGACY_SIGNAL}', 'pending');
+  `)
+  await db.exec(REMEDIATION)
 })
 
 afterAll(async () => { await db?.close() })
@@ -87,6 +117,22 @@ async function cibles(maintenant) {
 }
 
 describe('absence non déclarée : seulement après la fin de la journée prévue', () => {
+  it('ferme les anciens signaux prématurés et annule leur notification encore en attente', async () => {
+    const { rows } = await db.query(
+      `select s.status, d.status as delivery_status
+         from public.radar_signals s
+         join public.radar_notification_deliveries d on d.signal_id = s.id
+        where s.id = $1`,
+      [LEGACY_SIGNAL],
+    )
+
+    expect(rows).toEqual([{ status: 'resolved', delivery_status: 'cancelled' }])
+    const { rows: catalogue } = await db.query(
+      `select description from public.radar_alert_catalog where signal_code = 'absence_non_declaree'`,
+    )
+    expect(catalogue[0].description).toMatch(/heure de fin prévue/)
+  })
+
   it('ne signale personne à minuit, même un salarié qui devait travailler', async () => {
     expect(await cibles(MINUIT)).toEqual([])
   })
