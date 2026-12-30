@@ -108,6 +108,29 @@ export function preuveDuDomaine(code, domaine) {
   return sources.reduce((pire, s) => (ordre[s.preuve] > ordre[pire.preuve] ? s : pire), sources[0])
 }
 
+/** Le lien local d’une règle est-il assez complet pour autoriser son usage ? */
+export function lienRegleUtilisable(code, domaine, cle) {
+  const regle = reglePays(code, domaine, cle)
+  const liens = regle?.sourcesRegle
+  if (!Array.isArray(liens) || liens.length === 0) return { ok: false, code: 'sources_manquantes' }
+  const fondements = liens.filter((l) => l.role === 'fondement')
+  if (fondements.length !== 1) return { ok: false, code: fondements.length ? 'fondements_ambigus' : 'fondement_absent' }
+  const link = fondements[0]
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(link.sourceId || '')) return { ok: false, code: 'uuid_non_resolu' }
+  if (link.countryCode !== code) return { ok: false, code: 'pays_incoherent' }
+  if (!['official_copy', 'secondary_reproduction', 'transcription', 'bibliographic_notice', 'other'].includes(link.supportType)) return { ok: false, code: 'type_support_inconnu' }
+  if (link.supportType === 'bibliographic_notice') return { ok: false, code: 'notice_seule' }
+  if (link.supportType === 'secondary_reproduction' && link.independenceStatus !== 'independent_confirmed') return { ok: false, code: 'independance_inconnue' }
+  if (link.proofStatus !== 'text_read') return { ok: false, code: 'preuve_insuffisante' }
+  if (link.versionStatus !== 'in_force_confirmed') return { ok: false, code: 'version_non_en_vigueur' }
+  if (!link.effectiveFrom || (link.effectiveTo && link.effectiveTo < link.effectiveFrom)) return { ok: false, code: 'periode_version_invalide' }
+  if (!['none_confirmed', 'reviewed'].includes(link.amendmentStatus)) return { ok: false, code: 'historique_modifications_inconnu' }
+  if (link.humanReviewStatus !== 'approved_for_scope' || !link.reviewedBy || !link.reviewedAt || !link.reviewScope) return { ok: false, code: 'revue_humaine_absente' }
+  if (link.applicability !== 'established') return { ok: false, code: 'applicabilite_inconnue' }
+  if (!link.sourceVersion || !link.article) return { ok: false, code: 'version_ou_article_absent' }
+  return { ok: true, link }
+}
+
 /**
  * Confronte un taux réglé par l'entreprise à un plancher du pays.
  *

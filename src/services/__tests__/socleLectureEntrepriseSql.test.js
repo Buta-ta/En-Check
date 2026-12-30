@@ -28,6 +28,7 @@ import { readFileSync } from 'node:fs'
 
 const MIGRATION_R1 = 'supabase/migrations/20261215090000_socle_juridique_versionne.sql'
 const MIGRATION_191 = 'supabase/migrations/20261217090000_socle_lecture_entreprise.sql'
+const MIGRATION_MULTI = 'supabase/migrations/20261229090000_socle_regle_sources_multi.sql'
 
 const SUPER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const CLIENT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -105,6 +106,7 @@ beforeAll(async () => {
   //  R1, puis le lot 191 — dans cet ordre, comme en production.
   await db.exec(readFileSync(MIGRATION_R1, 'utf8'))
   await db.exec(readFileSync(MIGRATION_191, 'utf8'))
+  await db.exec(readFileSync(MIGRATION_MULTI, 'utf8'))
 
   //  Une source lue, et trois règles : une légale, une d'entreprise, une
   //  nominative. Les deux dernières servent de témoins.
@@ -226,5 +228,100 @@ describe('5. La migration est rejouable', () => {
   it('l’appliquer deux fois ne lève pas', async () => {
     await db.exec('reset role')
     await expect(db.exec(readFileSync(MIGRATION_191, 'utf8'))).resolves.toBeDefined()
+    await expect(db.exec(readFileSync(MIGRATION_MULTI, 'utf8'))).resolves.toBeDefined()
+  })
+})
+
+describe('6. Projection multi-sources par règle — PGlite isolé', () => {
+  it('refuse une clé de pays vide au lieu de renvoyer un résultat ambigu', async () => {
+    await endosser(SUPER)
+    await expect(db.query("select * from public.encheck_socle_lignes_multi('', '2026-06-01')")).rejects.toThrow(/pays obligatoire/i)
+  })
+
+  it('retourne des liens vides explicitement, sans hériter le legacy source_id', async () => {
+    await endosser(SUPER)
+    const { rows } = await db.query("select cle, source_id, sources from public.encheck_socle_lignes_multi('BJ', '2026-06-01') where cle='majoration_41_48'")
+    expect(rows).toHaveLength(1)
+    expect(rows[0].source_id).toBe(sourceLue)
+    expect(rows[0].sources).toEqual([])
+  })
+
+  it('renvoie tous les liens avec UUID réel, rôle, article, version et applicabilité', async () => {
+    await proprietaire()
+    const { rows: rules } = await db.query("select id from public.encheck_socle_regles where cle='majoration_41_48' and nature_regle='legale'")
+    await db.query(`insert into public.encheck_socle_regle_sources
+      (regle_id, source_id, role, article_cite, version_reference, applicabilite, applicabilite_base, motif_maj)
+      values ($1, $2, 'fondement', 'art. 147', 'loi-test-v1', 'established', 'fixture PGlite', 'fixture de test isolé')`, [rules[0].id, sourceLue])
+    await endosser(SUPER)
+    const { rows } = await db.query("select sources from public.encheck_socle_lignes_multi('BJ', '2026-06-01') where cle='majoration_41_48'")
+    expect(rows[0].sources).toHaveLength(1)
+    expect(rows[0].sources[0]).toMatchObject({ sourceId: sourceLue, countryCode: 'BJ', role: 'fondement', article: 'art. 147', sourceVersion: 'loi-test-v1', applicability: 'established' })
+  })
+
+  it('refuse l’association d’une source d’un autre pays', async () => {
+    await proprietaire()
+    const { rows: ruleRows } = await db.query("select id from public.encheck_socle_regles where cle='majoration_41_48' and nature_regle='legale'")
+    const { rows: sourceRows } = await db.query(`insert into public.encheck_socle_sources
+      (pays_code, cle, nature, reference, preuve, lu_le)
+      values ('TG', 'loi_test_tg', 'LOI', 'Loi test Togo', 'LU', '2026-01-15') returning id`)
+    await expect(db.query(`insert into public.encheck_socle_regle_sources
+      (regle_id, source_id, role, article_cite, version_reference, motif_maj)
+      values ($1, $2, 'fondement', 'art. 1', 'v1', 'fixture de test isolé')`, [ruleRows[0].id, sourceRows[0].id])).rejects.toThrow(/pays incoherent/i)
+  })
+
+  it('la RPC résout la clé source, journalise les créations/modifications et refuse les erreurs', async () => {
+    await endosser(SUPER)
+    const { rows: rules } = await db.query("select id from public.encheck_socle_regles where cle='majoration_41_48' and nature_regle='legale'")
+    const args = [rules[0].id, 'loi_test', 'fondement', 'art. 147', 'loi-test-v1', null, null, 'established', 'support fictif PGlite', 'fixture de recette isolée']
+    const { rows: first } = await db.query(`select public.encheck_socle_regle_source_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) id`, args)
+    const { rows: second } = await db.query(`select public.encheck_socle_regle_source_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) id`, [...args.slice(0, 9), 'mise à jour fixture isolée'])
+    expect(second[0].id).toBe(first[0].id)
+    const { rows: audits } = await db.query('select operation, motif from public.encheck_socle_regle_sources_audit where lien_id=$1 order by cree_le, id', [first[0].id])
+    expect(audits).toHaveLength(3)
+    expect(audits.map((a) => a.operation)).toEqual(['INSERT', 'UPDATE', 'UPDATE'])
+    await db.query('select public.encheck_socle_regle_source_desactiver($1,$2)', [first[0].id, 'correction explicite de la provenance'])
+    await endosser(SUPER)
+    const { rows: inactive } = await db.query("select sources from public.encheck_socle_lignes_multi('BJ', '2026-06-01') where cle='majoration_41_48'")
+    expect(inactive[0].sources).toEqual([])
+    await db.query(`select public.encheck_socle_regle_source_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, args)
+    const { rows: reactivated } = await db.query("select sources from public.encheck_socle_lignes_multi('BJ', '2026-06-01') where cle='majoration_41_48'")
+    expect(reactivated[0].sources).toHaveLength(1)
+    await expect(db.query(`select public.encheck_socle_regle_source_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [rules[0].id, 'missing_key', ...args.slice(2, 9), 'un lien ne peut pas être écrit sans source'])).rejects.toThrow(/source absente/i)
+    await expect(db.query(`select public.encheck_socle_regle_source_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [rules[0].id, 'loi_test', 'fondement', null, 'v1', null, null, 'established', 'support', 'motif suffisamment long'])).rejects.toThrow(/article et version/i)
+    await proprietaire()
+    await db.query(`insert into public.encheck_socle_sources (pays_code, cle, nature, reference, preuve, lu_le)
+      values (null, 'loi_test', 'SUPRANATIONAL', 'Source supranationale fictive', 'LU', '2026-01-15')`)
+    await endosser(SUPER)
+    await expect(db.query(`select public.encheck_socle_regle_source_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [...args.slice(0, 1), 'loi_test', ...args.slice(2)])).rejects.toThrow(/source ambigue/i)
+  })
+
+  it('écrit et projette les métadonnées de support, version et revue; les inconnues restent explicites', async () => {
+    await proprietaire()
+    await db.query(`insert into public.encheck_socle_sources (pays_code, cle, nature, reference, preuve, lu_le)
+      values ('BJ', 'loi_meta_test', 'LOI', 'Source de métadonnées fictive', 'LU', '2026-01-15')`)
+    await endosser(SUPER)
+    const { rows: rules } = await db.query("select id from public.encheck_socle_regles where cle='majoration_41_48' and nature_regle='legale'")
+    const meta = { supportType: 'secondary_reproduction', independenceStatus: 'unknown', versionStatus: 'unknown', effectiveFrom: null, effectiveTo: null, amendmentStatus: 'unknown', humanReviewStatus: 'not_reviewed' }
+    await db.query(`select public.encheck_socle_regle_source_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)`, [rules[0].id, 'loi_meta_test', 'fondement', 'art. 147', 'version déclarée inconnue', null, null, 'unknown', null, 'fixture métadonnées inconnues', JSON.stringify(meta)])
+    const { rows } = await db.query("select sources from public.encheck_socle_lignes_multi('BJ', '2026-06-01') where cle='majoration_41_48'")
+    expect(rows[0].sources[0]).toMatchObject({ supportType: 'secondary_reproduction', independenceStatus: 'unknown', versionStatus: 'unknown', amendmentStatus: 'unknown', humanReviewStatus: 'not_reviewed' })
+  })
+
+  it('un compte non super-admin ne peut pas écrire de lien', async () => {
+    await endosser(CLIENT)
+    await expect(db.query(`select public.encheck_socle_regle_source_ecrire($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'loi_test', 'fondement', 'art. 1', 'v1', null, null, 'unknown', null, 'motif suffisamment long'])).rejects.toThrow(/super-administrateur/i)
+  })
+
+  it('un compte authentifié peut lire les liens des règles légales, jamais anon', async () => {
+    await endosser(CLIENT)
+    const { rows } = await db.query("select * from public.encheck_socle_lignes_multi('BJ', '2026-06-01') where cle='majoration_41_48'")
+    expect(rows).toHaveLength(1)
+    const { rows: links } = await db.query('select * from public.encheck_socle_regle_sources')
+    expect(links).toHaveLength(2)
+    await db.exec('reset role')
+    await db.query("select set_config('app.admin_id', '', false)")
+    await db.exec('set role anon')
+    await expect(db.query("select * from public.encheck_socle_lignes_multi('BJ', '2026-06-01')")).rejects.toThrow()
+    await db.exec('reset role')
   })
 })

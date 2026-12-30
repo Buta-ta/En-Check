@@ -442,13 +442,12 @@ export const SOURCES_BJ = Object.freeze([
     reference:
       'Convention collective générale du travail du 30 décembre 2005 (privé et para-public)',
     preuve: PREUVE.LU_PARTIELLEMENT,
-    url: 'https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=73371',
-    editeur: 'OIT — NATLEX (BEN-2005-CA-73371)',
-    lu: 'Articles 50, 63, 66. L\'article 66 recopie l\'article 147 du code à l\'identique.',
+    url: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
+    editeur: 'Transcription secondaire en ligne; la notice OIT NATLEX identifie la convention, mais ne vaut pas lecture de ses articles.',
+    lu: 'Le 08/11/2026, lecture de la transcription pour les art. 1–6, 9, 47–54 et 66. Art. 66 reprend les minima de l’art. 147 du Code, et ajoute le diviseur 173,33 et un décompte par semaine; ce n’est pas une reproduction identique. Texte signé/certifié, indépendance éditoriale, modifications/dénonciations postérieures et état en vigueur restent à vérifier.',
     ne_dit_pas: [
-      "AUCUN arrêté d'extension n'a été trouvé : son application à une entreprise non "
-        + "signataire n'est pas démontrée.",
-      'Elle ne peut pas déroger aux dispositions d\'ordre public (art. 122 du code).',
+      "La transcription ne prouve pas à elle seule qu'un arrêté d'extension existe ou n'existe pas; la recherche de l'extension et de son champ reste à confirmer.",
+      'La convention ne peut pas déroger aux dispositions d’ordre public selon le Code du travail, art. 122; son applicabilité se détermine selon la portée, l’adhésion/extension et la situation concernée.',
     ],
   },
   {
@@ -818,15 +817,10 @@ export const SOURCES_BJ = Object.freeze([
       + "d'embauche, de placement de la main-d'œuvre et de résiliation du "
       + 'contrat de travail en République du Bénin',
     preuve: PREUVE.LU,
-    url: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
-    editeur:
-      "Assemblée nationale du Bénin (PDF officiel, texte natif, servi aussi "
-      + 'par sgg.gouv.bj)',
+    url: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
+    editeur: 'Secrétariat général du Gouvernement du Bénin — publication officielle',
     lu:
-      'Les 64 articles, lus intégralement le 24/10/2026 dans le PDF officiel '
-      + "de l'Assemblée nationale, qui porte une couche de texte. Contrôle "
-      + 'fait sur la première et la dernière page (en-tête, date de '
-      + 'promulgation, signatures, article 64 abrogatif).',
+      'Les 64 articles relus sur le document du portail officiel SGG le 08/11/2026; vérification des articles 14, 24, 29, 60 et 64. L’art. 64 abroge des dispositions antérieures contraires, et l’art. 60 rend la loi applicable aux contrats en cours. La lecture n’établit pas à elle seule l’absence d’une modification postérieure au 08/11/2026 ni la qualification des faits individuels.',
     /**
      * ⚠️ CE QUI A CHANGÉ AU ROUND 166, ET POURQUOI.
      *
@@ -966,31 +960,23 @@ export const SOURCES_BJ = Object.freeze([
   },
 
   {
-    cle: 'decret_2020_454_syndicats',
+    cle: 'decret_2020_458_syndicats',
     nature: NATURE.DECRET,
     reference:
-      "Décret n° 2020-454 du 23 septembre 2020 portant différentes formes "
+      "Décret n° 2020-458 du 23 septembre 2020 portant différentes formes "
       + "d'organisations syndicales de travailleurs et critères de leur "
       + 'représentativité en République du Bénin',
     preuve: PREUVE.LU,
-    url: 'https://drive.google.com/drive/folders/1SI_yFQICvyZ2SH-THEuhKoH-7ycYFOlo',
-    editeur: 'Présidence de la République du Bénin (PDF déposé par le fondateur)',
+    url: 'https://sgg.gouv.bj/doc/decret-2020-458/download',
+    editeur: 'Secrétariat général du Gouvernement du Bénin — dépôt officiel',
     lu:
-      'Les 13 articles, lus intégralement dans le PDF déposé le 24/10/2026. '
-      + 'Texte natif, pas un scan.',
+      'Les 13 articles lus intégralement sur le PDF publié au portail officiel SGG le 08/11/2026. '
+      + 'L’article 5 fixe le seuil de 20 %; l’article 7 sépare les secteurs public et privé; l’article 13 abroge le décret 2013-552. La lecture confirme le texte et les renvois de ces articles, pas une mise à jour juridique postérieure à la date de consultation ni l’applicabilité à une situation donnée.',
     /**
-     * ⚠️ LE FICHIER S'APPELLE « ARRETE ANNEE 2020-024 ». IL N'EST PAS CET
-     *    ARRÊTÉ-LÀ.
-     *
-     *    La liste du ministère désigne un « ARRETE ANNEE 2020-024 » du
-     *    09 juin 2020 sur les services de santé au travail. Le fichier déposé
-     *    sous ce nom contient un DÉCRET du 23 septembre 2020 sur les
-     *    organisations syndicales. Deux textes différents, à trois mois et
-     *    demi d'écart.
-     *
-     *    ⚠️ On n'enregistre QUE ce qui a été lu. Le décret 2020-454 entre ici
-     *       sous son vrai nom ; l'arrêté 2020-024 reste non lu, et la
-     *       recherche reste ouverte.
+     * La première copie secondaire consultée était mal nommée et ne suffisait
+     * pas à établir l'identifiant. Le portail officiel SGG publie le texte
+     * comme décret 2020-458; l'arrêté 2020-024 est un texte distinct et reste
+     * hors de cette source. La copie SGG a été relue le 08/11/2026.
      */
     portee:
       "S'applique aux organisations syndicales de travailleurs. Abroge le "
@@ -1254,7 +1240,7 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 12, unite: 'pour cent minimum', article: 'art. 147',
           sourcesRegle: [
             { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
-            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_rapportee_par_autre_chantier', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
           ],
           applicabilite: 'a_etablir',
         },
@@ -1263,7 +1249,7 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 35, unite: 'pour cent minimum', article: 'art. 147',
           sourcesRegle: [
             { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
-            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_rapportee_par_autre_chantier', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
           ],
           applicabilite: 'a_etablir',
         },
@@ -1272,7 +1258,7 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 50, unite: 'pour cent minimum', article: 'art. 147',
           sourcesRegle: [
             { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
-            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_rapportee_par_autre_chantier', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
           ],
           applicabilite: 'a_etablir',
         },
@@ -1281,7 +1267,7 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 50, unite: 'pour cent minimum', article: 'art. 147',
           sourcesRegle: [
             { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
-            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_rapportee_par_autre_chantier', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
           ],
           applicabilite: 'a_etablir',
         },
@@ -1290,7 +1276,7 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 100, unite: 'pour cent minimum', article: 'art. 147',
           sourcesRegle: [
             { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
-            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_rapportee_par_autre_chantier', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
           ],
           applicabilite: 'a_etablir',
         },
@@ -1767,7 +1753,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
           sourcesRegle: [{
             sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
             support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
-            preuveSupport: 'transcription_secondaire_consultee_rapportee',
+            preuveSupport: 'transcription_secondaire_article_9_lu_2026_11_08',
             version: 'a_verifier',
           }],
           applicabilite: 'a_etablir',
@@ -1783,7 +1769,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
           sourcesRegle: [{
             sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
             support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
-            preuveSupport: 'transcription_secondaire_consultee_rapportee',
+            preuveSupport: 'transcription_secondaire_article_9_lu_2026_11_08',
             version: 'a_verifier',
           }],
           applicabilite: 'a_etablir',
@@ -1798,7 +1784,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
           sourcesRegle: [{
             sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
             support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
-            preuveSupport: 'transcription_secondaire_consultee_rapportee',
+            preuveSupport: 'transcription_secondaire_article_9_lu_2026_11_08',
             version: 'a_verifier',
           }],
           applicabilite: 'a_etablir',
@@ -1844,7 +1830,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
           article: 'loi 2017-05, art. 14',
           sourcesRegle: [{
             sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 14',
-            support: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+            support: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
             preuveSupport: 'controle_documentaire_rapporte_D2',
           }],
           applicabilite: 'a_etablir',
@@ -2064,7 +2050,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
           article: 'loi 2017-05, art. 24',
           sourcesRegle: [{
             sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 24',
-            support: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+            support: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
             preuveSupport: 'controle_documentaire_rapporte_D3',
           }],
           applicabilite: 'a_etablir',
@@ -2891,7 +2877,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
           article: 'loi 2017-05, art. 29',
           sourcesRegle: [{
             sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 29',
-            support: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+            support: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
             preuveSupport: 'controle_documentaire_rapporte_D4',
           }],
           applicabilite: 'a_etablir',
@@ -2925,7 +2911,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
           article: 'loi 2017-05, art. 24',
           sourcesRegle: [{
             sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 24',
-            support: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
+            support: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
             preuveSupport: 'controle_documentaire_rapporte_D3',
           }],
           applicabilite: 'a_etablir',
@@ -2989,7 +2975,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
     libelle: 'Représentativité des organisations syndicales',
     etat: ETAT_PAYS.PROUVE,
     autorite: NATURE.DECRET,
-    sources: ['decret_2020_454_syndicats'],
+    sources: ['decret_2020_458_syndicats'],
     forme: {
       type: FORME_DECLARATION.DOCUMENT_LIBRE,
       regles: [
@@ -2997,9 +2983,9 @@ export const OBLIGATIONS_BJ = Object.freeze([
           cle: 'seuil_representativite',
           libelle: 'Seuil de représentativité',
           valeur: 20, unite: '% des suffrages exprimés',
-          article: 'décret 2020-454, art. 5',
+          article: 'décret 2020-458, art. 5',
           sourcesRegle: [
-            { sourceKey: 'decret_2020_454_syndicats', role: 'fondement', article: 'art. 5', preuve: PREUVE.LU, support: 'https://drive.google.com/drive/folders/1SI_yFQICvyZ2SH-THEuhKoH-7ycYFOlo', preuveSupport: 'lecture_integrale_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'decret_2020_458_syndicats', role: 'fondement', article: 'art. 5', preuve: PREUVE.LU, support: 'https://sgg.gouv.bj/doc/decret-2020-458/download', preuveSupport: 'lecture_integrale_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
           ],
           applicabilite: 'a_etablir',
           portee:
@@ -3011,20 +2997,20 @@ export const OBLIGATIONS_BJ = Object.freeze([
           cle: 'syndicat_majoritaire',
           libelle: 'Syndicat majoritaire',
           valeur: 'le plus grand nombre de voix des votants',
-          article: 'décret 2020-454, art. 6',
+          article: 'décret 2020-458, art. 6',
         },
         {
           cle: 'separation_des_secteurs',
           libelle: 'Mesure de la représentativité',
           valeur: 'secteurs public et privé mesurés séparément',
-          article: 'décret 2020-454, art. 7',
+          article: 'décret 2020-458, art. 7',
           portee: 'le secteur para-public ou mixte est assimilé au privé.',
         },
         {
           cle: 'appui_financier',
           libelle: "Appui financier de l'État ou de l'entreprise",
           valeur: 'réservé aux organisations représentatives',
-          article: 'décret 2020-454, art. 11',
+          article: 'décret 2020-458, art. 11',
         },
       ],
     },

@@ -2,6 +2,8 @@
 
 **Statut : accord de principe technique sur plusieurs points; contrat détaillé encore à valider entre les deux chantiers.** Ce document ne vaut ni décision juridique, ni approbation finale d'un modèle de données, ni autorisation de migration. Aucune migration n'est autorisée.
 
+> **Décision de périmètre plus récente : Bénin uniquement.** Les mentions du Togo ou d'une extension multi-pays ci-dessous sont des pistes historiques, pas une autorisation de travailler sur ces pays. Seul le responsable du projet décidera quand tous les travaux béninois sont terminés et si le périmètre peut s'étendre. Voir [la décision de périmètre et la suite](./decision-perimetre-et-suite.md).
+
 ## Objectif produit partagé
 
 Pour une situation RH, ENCHECK doit distinguer et expliquer :

@@ -80,6 +80,7 @@ export default function AbsencesCalendrier({
   jourInitial,
   getHolidaySet = () => new Set(),
   joursPrisParEmploye = {},
+  soldesParEmploye = null,
   plafondConges = 30,
   conflitParAbsence = {},
   onModifier,
@@ -348,9 +349,11 @@ export default function AbsencesCalendrier({
   }
 
   const soldeDe = (employeeId) => {
+    const valeur = soldesParEmploye?.[employeeId]
+    if (valeur == null || !Number.isFinite(Number(valeur))) return null
     const pris = joursPrisParEmploye[employeeId] ?? 0
     const plafond = plafondConges || 30
-    return { pris, plafond, restant: Math.max(0, plafond - pris) }
+    return { pris, plafond, restant: Math.max(0, Number(valeur)) }
   }
 
   const libellePeriode =
@@ -689,10 +692,10 @@ export default function AbsencesCalendrier({
             const feriers = getHolidaySet(ligne.employe.enterprise_id)
             const nbRangees = ligne.segments.reduce((max, s) => Math.max(max, s.rangeesTotal || 1), 1)
             const solde = soldeDe(ligne.employe.id)
-            // la jauge se remplit de CE QUI EST PRIS, pas du restant : remplie du
-            // restant, un solde épuisé se dirait vierge (le dessin, lui, remplit
-            // d'argile jusqu'à 82 % sous un « 26/30 » — donc du pris)
-            const plein = solde.plafond > 0 ? Math.round((solde.pris / solde.plafond) * 100) : 0
+            // La jauge représente les congés approuvés pris, mais le nombre affiché
+            // vient du solde réellement calculé. Sans donnée de solde, ne pas inventer
+            // un plafond moins les absences.
+            const plein = solde?.plafond > 0 ? Math.round((solde.pris / solde.plafond) * 100) : 0
 
             return (
               <div
@@ -919,16 +922,12 @@ export default function AbsencesCalendrier({
                       « 26/30 » n'est pas une donnée : le nombre se lit nu. */}
                   <div
                     className="abs-pli-solde"
-                    title={`${solde.pris} jour(s) pris · plafond ${solde.plafond} jours`}
+                    title={solde ? `${solde.pris} jour(s) de congé approuvé(s) pris · plafond ${solde.plafond} jours` : 'Solde de congés non calculé'}
                     style={{ '--abs-pli-plein': `${Math.max(0, Math.min(100, plein))}%` }}
                   >
-                    {/* la pilule ne se rend même pas en mois : sous 36 pixels par
-                        jour, ses cinquante pixels et son cerclage ne sont pas une
-                        mesure, c'est un débordement. `title` et l'étage Soldes de
-                        la page gardent le nombre. */}
-                    {mode !== 'mois' && <span className="abs-pli-jauge" aria-hidden="true"><i /></span>}
+                    {solde && mode !== 'mois' && <span className="abs-pli-jauge" aria-hidden="true"><i /></span>}
                     <span className="abs-pli-nombre">
-                      {solde.restant}/{solde.plafond}
+                      {solde ? `${solde.restant}/${solde.plafond}` : '—'}
                     </span>
                   </div>
                 </div>

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import {
   SENS_ECART,
   reglePays,
+  lienRegleUtilisable,
   comparerMajorationAuPlancher,
   decompteConforme,
   contingent,
@@ -74,6 +75,17 @@ const SOLDES_EN_NOUS = {
   s1: { acquired: 24, taken: 0 },
   s2: { acquired: 24, taken: 0 },
 }
+
+describe('0. Aucun chiffre ne devient vérifié par une preuve globale de domaine', () => {
+  it('refuse les candidats actuels tant que UUID, version et applicabilité ne sont pas établis', () => {
+    expect(lienRegleUtilisable('BJ', DOMAINE_TEMPS, 'duree_hebdomadaire').ok).toBe(false)
+    expect(lienRegleUtilisable('BJ', DOMAINE_TEMPS, 'duree_hebdomadaire').code).toBe('uuid_non_resolu')
+  })
+
+  it('ne traite pas une clé absente comme un lien utilisable', () => {
+    expect(lienRegleUtilisable('BJ', DOMAINE_TEMPS, 'cle_inexistante').code).toBe('sources_manquantes')
+  })
+})
 
 describe('1. Le module ne porte aucun chiffre béninois', () => {
   const code = codeSeul(readFileSync(resolve(ICI, '../conformiteTempsTravail.js'), 'utf8'))

@@ -101,6 +101,8 @@ export default function SocleJuridique() {
   //  L'écriture : une règle visée, quatre preuves, deux gestes.
   const [cible, setCible] = useState(null)
   const [saisie, setSaisie] = useState({ valeur: '', article: '', sourceId: '', motif: '', dateEffet: '' })
+  const [lienCible, setLienCible] = useState(null)
+  const [lienSaisie, setLienSaisie] = useState({ sourceKey: '', role: 'fondement', article: '', version: '', supportUrl: '', portee: '', applicabilite: 'unknown', baseApplicabilite: '', supportType: 'unknown', independenceStatus: 'unknown', versionStatus: 'unknown', effectiveFrom: '', effectiveTo: '', amendmentStatus: 'unknown', humanReviewStatus: 'not_reviewed', reviewedBy: '', reviewedAt: '', reviewScope: '', motif: '' })
   const [message, setMessage] = useState('')
   const [enCours, setEnCours] = useState(false)
   const champValeur = useRef(null)
@@ -122,7 +124,7 @@ export default function SocleJuridique() {
     setErreur('')
     setErreurSources('')
     try {
-      const donnees = await Socle.lignes({ pays: codePays })
+      const donnees = await Socle.lignesMulti({ pays: codePays })
       setLignesBase(donnees)
     } catch (e) {
       setLignesBase([])
@@ -214,6 +216,74 @@ export default function SocleJuridique() {
       await charger(pays)
     } catch (e) {
       setMessage(e?.message || 'L’écriture a été refusée.')
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  const ouvrirLiens = (ligne) => {
+    setLienCible(ligne)
+    setMessage('')
+    setLienSaisie({
+      sourceKey: '', role: 'fondement', article: ligne.articleBase || ligne.article || '',
+      version: '', supportUrl: '', portee: '', applicabilite: 'unknown',
+      baseApplicabilite: '', supportType: 'unknown', independenceStatus: 'unknown', versionStatus: 'unknown',
+      effectiveFrom: '', effectiveTo: '', amendmentStatus: 'unknown', humanReviewStatus: 'not_reviewed',
+      reviewedBy: '', reviewedAt: '', reviewScope: '', motif: '',
+    })
+  }
+
+  const desactiverLien = async (lien) => {
+    const motif = window.prompt('Pourquoi désactiver ce lien ? (10 caractères minimum)')
+    if (!motif || motif.trim().length < 10) return
+    setEnCours(true)
+    try {
+      await Socle.desactiverLienRegle({ lienId: lien.id, motif })
+      setMessage('Lien désactivé et trace conservée.')
+      await charger(pays)
+      const actualisee = (await Socle.lignesMulti({ pays })).find((item) => item.cle === lienCible?.cle)
+      if (actualisee) setLienCible((c) => ({ ...c, sourcesRegleBase: actualisee.sources || [] }))
+    } catch (e) {
+      setMessage(e?.message || 'Le lien n’a pas été désactivé.')
+    } finally {
+      setEnCours(false)
+    }
+  }
+
+  const enregistrerLien = async () => {
+    if (!lienCible?.regleIdBase || !lienSaisie.sourceKey || !lienSaisie.article || !lienSaisie.version || lienSaisie.motif.trim().length < 10) return
+    setEnCours(true)
+    setMessage('')
+    try {
+      await Socle.ecrireLienRegle({
+        regleId: lienCible.regleIdBase,
+        sourceKey: lienSaisie.sourceKey,
+        role: lienSaisie.role,
+        article: lienSaisie.article,
+        version: lienSaisie.version,
+        supportUrl: lienSaisie.supportUrl || null,
+        portee: lienSaisie.portee || null,
+        applicabilite: lienSaisie.applicabilite,
+        baseApplicabilite: lienSaisie.baseApplicabilite || null,
+        provenance: {
+          supportType: lienSaisie.supportType,
+          independenceStatus: lienSaisie.independenceStatus,
+          versionStatus: lienSaisie.versionStatus,
+          effectiveFrom: lienSaisie.effectiveFrom || null,
+          effectiveTo: lienSaisie.effectiveTo || null,
+          amendmentStatus: lienSaisie.amendmentStatus,
+          humanReviewStatus: lienSaisie.humanReviewStatus,
+          reviewedBy: lienSaisie.reviewedBy || null,
+          reviewedAt: lienSaisie.reviewedAt || null,
+          reviewScope: lienSaisie.reviewScope || null,
+        },
+        motif: lienSaisie.motif,
+      })
+      setLienCible(null)
+      setMessage('Lien de provenance enregistré avec résolution UUID côté base et trace d’audit. Cela ne constitue pas une validation juridique.')
+      await charger(pays)
+    } catch (e) {
+      setMessage(e?.message || 'Le lien n’a pas été enregistré.')
     } finally {
       setEnCours(false)
     }
@@ -383,25 +453,21 @@ export default function SocleJuridique() {
                         ) : (
                           <span className="socle-absence">aucune source rattachée à la règle</span>
                         )}
-                        {ligne.sourcesRegle?.length > 0 && (
-                          <ul className="socle-sources-regle" aria-label="Sources rattachées à cette règle">
-                            {ligne.sourcesRegle.map((lien, index) => (
-                              <li key={`${lien.sourceKey || 'source'}-${index}`}>
-                                <strong>{lien.sourceKey || 'source sans clé'}</strong>
-                                {lien.article && <span>, {lien.article}</span>}
+                        {ligne.sourcesRegleBase?.length > 0 && (
+                          <ul className="socle-sources-regle" aria-label="Liens réellement enregistrés pour cette règle">
+                            {ligne.sourcesRegleBase.map((lien, index) => (
+                              <li key={`${lien.sourceId || 'source'}-${index}`}>
+                                <strong>{lien.sourceKey || lien.sourceId || 'source inconnue'}</strong>
                                 <span> — {lien.role}</span>
-                                {lien.preuve && <span> · preuve de la source déclarée {lien.preuve}</span>}
-                                {lien.preuveSupport && <span> · {lien.preuveSupport.replaceAll('_', ' ')}</span>}
-                                {lien.statutAttribution && <span> · attribution {lien.statutAttribution.replaceAll('_', ' ')}</span>}
-                                {lien.support && (
-                                  <a href={lien.support} target="_blank" rel="noreferrer"> support consulté</a>
-                                )}
-                                {ligne.applicabilite && ligne.applicabilite !== 'non_renseignee' && (
-                                  <span> · applicabilité {ligne.applicabilite.replaceAll('_', ' ')}</span>
-                                )}
+                                {lien.article && <span> · {lien.article}</span>}
+                                <span> · preuve {lien.proofStatus || 'inconnue'} · applicabilité {lien.applicability || 'inconnue'}</span>
+                                {lien.sourceVersion && <span> · version {lien.sourceVersion}</span>}
                               </li>
                             ))}
                           </ul>
+                        )}
+                        {ligne.sourcesRegle?.length > 0 && (
+                          <span className="socle-note-provenance">Candidats déclarés par la fiche, non équivalents aux liens enregistrés.</span>
                         )}
                         {ligne.noteRattachement && (
                           <span className="socle-note-provenance">{ligne.noteRattachement}</span>
@@ -413,6 +479,9 @@ export default function SocleJuridique() {
                       <td className="socle-action-cellule">
                         <button type="button" className="socle-action" onClick={() => ouvrir(ligne)}>
                           Nouvelle version
+                        </button>
+                        <button type="button" className="socle-action" onClick={() => ouvrirLiens(ligne)} disabled={!ligne.regleIdBase}>
+                          Sources
                         </button>
                       </td>
                     </tr>
@@ -532,6 +601,48 @@ export default function SocleJuridique() {
                 </button>
               </footer>
             </div>
+          </div>
+        )}
+
+        {lienCible && (
+          <div className="socle-voile" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setLienCible(null) }}>
+            <section className="socle-panneau" role="dialog" aria-modal="true" aria-labelledby="socle-liens-titre">
+              <header className="socle-panneau-entete">
+                <div><p className="socle-eyebrow">Provenance par règle</p><h2 id="socle-liens-titre" className="socle-panneau-titre">{lienCible.cle}</h2></div>
+                <button type="button" className="socle-fermer" onClick={() => setLienCible(null)} aria-label="Fermer"><X size={16} /></button>
+              </header>
+              <p className="socle-vide-aide">Choisis la source dans le catalogue. La base résout la clé vers son UUID et vérifie le pays. Un lien enregistré décrit la provenance; il n’atteste pas à lui seul le droit applicable.</p>
+              {lienCible.sourcesRegleBase?.length > 0 && (
+                <ul className="socle-sources-regle" aria-label="Liens déjà enregistrés">
+                  {lienCible.sourcesRegleBase.map((lien, i) => <li key={`${lien.id || lien.sourceId}-${i}`}><strong>{lien.role}</strong> · {lien.sourceKey || lien.sourceId} · {lien.article} · {lien.applicability} · {lien.sourceVersion} · support: {lien.supportType || 'inconnu'} · version: {lien.versionStatus || 'inconnue'} · revue: {lien.humanReviewStatus || 'non revue'} <button type="button" className="socle-action" disabled={enCours || !lien.id} onClick={() => desactiverLien(lien)}>Désactiver</button></li>)}
+                </ul>
+              )}
+              <div className="socle-champs">
+                <label><span>Source du catalogue</span><select value={lienSaisie.sourceKey} onChange={(e) => setLienSaisie((s) => ({ ...s, sourceKey: e.target.value }))}><option value="">— choisir une source —</option>{sourcesCatalogue.map((s) => <option key={s.id} value={s.cle}>{s.reference} · {s.cle} · {s.pays_code || 'supranational'}</option>)}</select></label>
+                <label><span>Rôle</span><select value={lienSaisie.role} onChange={(e) => setLienSaisie((s) => ({ ...s, role: e.target.value }))}><option value="fondement">Fondement</option><option value="corroboration">Corroboration</option><option value="contexte">Contexte</option></select></label>
+                <label><span>Article</span><input value={lienSaisie.article} onChange={(e) => setLienSaisie((s) => ({ ...s, article: e.target.value }))} placeholder="art. 147" /></label>
+                <label><span>Version / édition</span><input value={lienSaisie.version} onChange={(e) => setLienSaisie((s) => ({ ...s, version: e.target.value }))} placeholder="année, numéro ou version vérifiée" /></label>
+                <label><span>Type de support consulté</span><select value={lienSaisie.supportType} onChange={(e) => setLienSaisie((s) => ({ ...s, supportType: e.target.value }))}><option value="unknown">Inconnu</option><option value="official_copy">Copie officielle</option><option value="secondary_reproduction">Reproduction secondaire</option><option value="transcription">Transcription</option><option value="bibliographic_notice">Notice bibliographique</option><option value="other">Autre</option></select></label>
+                <label><span>Indépendance éditoriale</span><select value={lienSaisie.independenceStatus} onChange={(e) => setLienSaisie((s) => ({ ...s, independenceStatus: e.target.value }))}><option value="unknown">Inconnue</option><option value="independent_confirmed">Confirmée</option><option value="not_independent">Non indépendante</option></select></label>
+                <label><span>État de version</span><select value={lienSaisie.versionStatus} onChange={(e) => setLienSaisie((s) => ({ ...s, versionStatus: e.target.value }))}><option value="unknown">Inconnu</option><option value="in_force_confirmed">En vigueur confirmé</option><option value="historical">Historique</option><option value="amended">Modifié</option><option value="repealed">Abrogé</option></select></label>
+                <label><span>Effet à partir du</span><input type="date" value={lienSaisie.effectiveFrom} onChange={(e) => setLienSaisie((s) => ({ ...s, effectiveFrom: e.target.value }))} /></label>
+                <label><span>Effet jusqu’au</span><input type="date" value={lienSaisie.effectiveTo} onChange={(e) => setLienSaisie((s) => ({ ...s, effectiveTo: e.target.value }))} /></label>
+                <label><span>Avenants/abrogation examinés</span><select value={lienSaisie.amendmentStatus} onChange={(e) => setLienSaisie((s) => ({ ...s, amendmentStatus: e.target.value }))}><option value="unknown">Inconnu</option><option value="none_confirmed">Aucun confirmé</option><option value="reviewed">Historique examiné</option></select></label>
+                <label><span>État de revue humaine</span><select value={lienSaisie.humanReviewStatus} onChange={(e) => setLienSaisie((s) => ({ ...s, humanReviewStatus: e.target.value }))}><option value="not_reviewed">Non revue</option><option value="review_requested">Revue demandée</option><option value="approved_for_scope">Approuvée pour la portée</option><option value="rejected">Rejetée</option><option value="expired">Expirée</option></select></label>
+                <label><span>Relecteur / autorité de validation</span><input value={lienSaisie.reviewedBy} onChange={(e) => setLienSaisie((s) => ({ ...s, reviewedBy: e.target.value }))} /></label>
+                <label><span>Date de revue</span><input type="datetime-local" value={lienSaisie.reviewedAt} onChange={(e) => setLienSaisie((s) => ({ ...s, reviewedAt: e.target.value }))} /></label>
+                <label><span>Portée approuvée</span><input value={lienSaisie.reviewScope} onChange={(e) => setLienSaisie((s) => ({ ...s, reviewScope: e.target.value }))} /></label>
+                <label><span>État d’applicabilité</span><select value={lienSaisie.applicabilite} onChange={(e) => setLienSaisie((s) => ({ ...s, applicabilite: e.target.value }))}><option value="unknown">Inconnue</option><option value="declared_unverified">Déclarée, non vérifiée</option><option value="established">Établie</option><option value="not_applicable">Non applicable</option></select></label>
+                <label><span>Base de cette détermination</span><input value={lienSaisie.baseApplicabilite} onChange={(e) => setLienSaisie((s) => ({ ...s, baseApplicabilite: e.target.value }))} /></label>
+                <label><span>Support URL (facultatif)</span><input type="url" value={lienSaisie.supportUrl} onChange={(e) => setLienSaisie((s) => ({ ...s, supportUrl: e.target.value }))} /></label>
+                <label><span>Portée (facultatif)</span><input value={lienSaisie.portee} onChange={(e) => setLienSaisie((s) => ({ ...s, portee: e.target.value }))} /></label>
+                <label className="socle-champ-large"><span>Motif / trace de modification (10 caractères minimum)</span><textarea rows={2} value={lienSaisie.motif} onChange={(e) => setLienSaisie((s) => ({ ...s, motif: e.target.value }))} /></label>
+              </div>
+              <footer className="socle-panneau-pied">
+                <button type="button" className="socle-action" onClick={() => setLienCible(null)}>Annuler</button>
+                <button type="button" className="socle-principal" disabled={enCours || !lienSaisie.sourceKey || !lienSaisie.article.trim() || !lienSaisie.version.trim() || lienSaisie.motif.trim().length < 10 || (['established', 'not_applicable'].includes(lienSaisie.applicabilite) && !lienSaisie.baseApplicabilite.trim())} onClick={enregistrerLien}>{enCours ? 'Enregistrement…' : 'Enregistrer le lien'}</button>
+              </footer>
+            </section>
           </div>
         )}
       </main>

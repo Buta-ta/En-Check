@@ -1219,7 +1219,7 @@ export default function Absences() {
     const map = {}
     absences.forEach(a => {
       if ((a.reason || 'autre') !== 'conge') return
-      if (a.status === 'refuse') return
+      if (a.status !== 'approuve') return
       if (!a.start_date || !a.end_date) return
       if (a.end_date < debutAnnee || a.start_date > finAnnee) return
       const debut = a.start_date < debutAnnee ? debutAnnee : a.start_date
@@ -2194,6 +2194,7 @@ export default function Absences() {
                   }}
                   getHolidaySet={getHolidaySet}
                   joursPrisParEmploye={joursPrisParEmploye}
+                  soldesParEmploye={soldesParEmploye}
                   plafondConges={leaveConfig.annual_leave_cap || 30}
                   conflitParAbsence={conflitParAbsence}
                   onModifier={handleEdit}

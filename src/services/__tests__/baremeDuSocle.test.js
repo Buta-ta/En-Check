@@ -75,13 +75,31 @@ describe('1. Socle vide : le barème de la fiche pays, et rien d’inventé', ()
 })
 
 describe('2. ⭐ Une règle du socle fondée change le calcul', () => {
-  it('majoration 15 % avec source lue → 15 % au barème', async () => {
-    reponseLignes = { data: [LIGNE_MAJORATION], error: null }
+  it('un lien fondement explicite et applicable issu de la RPC peut alimenter le barème', async () => {
+    reponseLignes = { data: [{
+      ...LIGNE_MAJORATION,
+      sources: [{
+        sourceId: 's1', sourceKey: 'code_travail_bj', countryCode: 'BJ', role: 'fondement',
+        article: 'art. 147', sourceVersion: 'loi-98-004', proofStatus: 'text_read',
+        applicability: 'established', source: SOURCE,
+        supportType: 'official_copy', independenceStatus: 'unknown', versionStatus: 'in_force_confirmed',
+        effectiveFrom: '2026-01-01', effectiveTo: null, amendmentStatus: 'none_confirmed',
+        humanReviewStatus: 'approved_for_scope', reviewedBy: 'fixture-reviewer',
+        reviewedAt: '2026-01-02', reviewScope: 'fixture only',
+      }],
+    }], error: null }
     const b = await baremeDuSocle({ pays: 'BJ', reglesPays: reglesBJ })
     expect(b.tauxPalier1).toBe(15)
+    expect(b.comparaisons.find((x) => x.cle === 'majoration_41_48').liensSources.ok).toBe(true)
+  })
+
+  it('l’API mono-source sans contrat de lien explicite est bloquée', async () => {
+    reponseLignes = { data: [LIGNE_MAJORATION], error: null }
+    const b = await baremeDuSocle({ pays: 'BJ', reglesPays: reglesBJ })
+    expect(b.tauxPalier1).toBe(12)
+    expect(b.comparaisons.find((x) => x.cle === 'majoration_41_48').liensSources.code).toBe('sources_manquantes')
     expect(b.reglesLues).toBe(1)
     expect(b.sourcesLues).toBe(1)
-    expect(b.desaccords).toHaveLength(1)
   })
 })
 

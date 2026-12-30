@@ -34,6 +34,7 @@ import { valeurQuiSApplique, ETATS } from './valeurQuiSApplique'
 //     exactement comme un barème vérifié hier. Le chiffre est le même ; ce
 //     qu'on en sait ne l'est pas.
 import { fraicheurDesSources } from './fraicheurDeLaPreuve'
+import { evaluerLiensSourcesRegle } from './liensSourcesRegle'
 
 /** Les clés du barème hebdomadaire, et le domaine du socle qui les porte. */
 export const CLES_BAREME = Object.freeze([
@@ -49,14 +50,14 @@ export const CLES_BAREME = Object.freeze([
  * @param {string} options.pays                 code pays (« BJ »)
  * @param {Array}  options.reglesPays           `reglesPays(pays, DOMAINE_HS)`
  * @param {Map|object} [options.socleParCle]    `{ 'majoration_41_48': ligne }`
- * @param {Object} [options.sourcesParCle]      `{ 'majoration_41_48': source }`
  * @param {'ok'|'erreur'} [options.lectureSocle]
  * @param {string} [options.motifLecture]       pourquoi la lecture a échoué
  */
 export function baremeAvecSocle({
+  pays = null,
   reglesPays = [],
   socleParCle = {},
-  sourcesParCle = {},
+  liensSourcesParCle = {},
   lectureSocle = 'ok',
   motifLecture = null,
 } = {}) {
@@ -74,20 +75,29 @@ export function baremeAvecSocle({
   for (const { cle, domaine } of CLES_BAREME) {
     const duCode = regleCode(cle)
     const duSocle = lireSocle(cle)
-    const source = sourcesParCle instanceof Map
-      ? sourcesParCle.get(cle)
-      : sourcesParCle?.[cle]
+    const liens = liensSourcesParCle instanceof Map
+      ? liensSourcesParCle.get(cle)
+      : liensSourcesParCle?.[cle]
+    const liensDecision = evaluerLiensSourcesRegle(liens, { countryCode: pays })
+    const sourceAutorisee = liensDecision.ok
+      ? (liens || []).find((l) => l.sourceId === liensDecision.foundationId)?.source
+      : null
 
     const decision = valeurQuiSApplique({
       duCode: duCode
         ? { valeur: duCode.valeur, unite: duCode.unite, article: duCode.article, cle }
         : null,
       duSocle: duSocle ? { ...duSocle, cle } : null,
-      sourceSocle: source || null,
+      sourceSocle: sourceAutorisee || null,
       lectureSocle,
     })
 
-    comparaisons.push({ cle, domaine, ...decision })
+    comparaisons.push({
+      cle,
+      domaine,
+      ...decision,
+      liensSources: liensDecision,
+    })
 
     //  ⚠️ ON NE POUSSE LA RÈGLE QUE SI ELLE A UNE VALEUR. Une entrée à
     //     `valeur: null` ferait croire à `baremeHebdomadaire` que la clé existe
@@ -116,7 +126,10 @@ export function baremeAvecSocle({
   const sourcesRetenues = comparaisons
     .filter((c) => c.origine === 'socle')
     .map((c) => {
-      const s = sourcesParCle instanceof Map ? sourcesParCle.get(c.cle) : sourcesParCle?.[c.cle]
+      const ruleLinks = liensSourcesParCle instanceof Map
+        ? liensSourcesParCle.get(c.cle)
+        : liensSourcesParCle?.[c.cle]
+      const s = (ruleLinks || []).find((l) => l.sourceId === c.liensSources?.foundationId)?.source
       return { dateLecture: s?.lu_le || null, reference: s?.reference || null }
     })
   const fraicheur = fraicheurDesSources(sourcesRetenues)
