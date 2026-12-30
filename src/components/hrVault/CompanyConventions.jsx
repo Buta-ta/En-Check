@@ -1,22 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listerConventionsEntreprise, reserverConvention, reprendreConvention, definirRevueConvention } from '../../services/enterpriseConventionDocuments'
 import StorageDocumentLink from '../StorageDocumentLink'
+import { AlertCircle, CalendarDays, FileText, FolderLock, Plus, RefreshCw, ShieldCheck, Upload } from 'lucide-react'
+import './CompanyConventions.css'
+
+const formats = '.pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx'
+const formatDate = (value) => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const [year, month, day] = value.split('-')
+  return `${day}/${month}/${year}`
+}
 
 function RevueConvention({ row, canWrite, busy, save }) {
   const [date, setDate] = useState(row.review_on || '')
   const now = new Date()
   const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
-  return <div>
-    <span>Revue : {row.review_on || 'non définie'}{row.review_on && row.review_on <= today ? ' · À examiner' : ''}</span>
-    {canWrite && <form onSubmit={(event) => { event.preventDefault(); save(row.id, date) }}>
-      <label>Date de revue pour {row.title}<input type="date" value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} /></label>
-      <button type="submit" disabled={busy}>Enregistrer la revue</button>
-    </form>}
+  const due = row.review_on && row.review_on <= today
+  return <div className="cc-review">
+    <div className={`cc-review-summary${due ? ' is-due' : ''}`}><CalendarDays size={16} aria-hidden="true" /><span>{row.review_on ? `Revue le ${formatDate(row.review_on) || row.review_on}` : 'Aucune date de revue'}{due && <strong> · À examiner</strong>}</span></div>
+    {canWrite && <details className="cc-review-edit"><summary>{row.review_on ? 'Modifier' : 'Planifier'}</summary>
+      <form onSubmit={(event) => { event.preventDefault(); save(row.id, date) }}>
+        <label>Date de revue pour {row.title}<input type="date" value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} /></label>
+        <button type="submit" disabled={busy}>Enregistrer la revue</button>
+        <small>Effacez la date pour retirer le rappel.</small>
+      </form>
+    </details>}
   </div>
 }
 
 export default function CompanyConventions({ enterpriseId, adminId, canWrite, busy, onBusy }) {
   const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [file, setFile] = useState(null)
@@ -25,13 +40,16 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const requestId = useRef(0)
-  const load = useCallback(async () => {
+  const load = useCallback(async (clearError = true) => {
     const id = ++requestId.current
+    setLoading(true)
     try {
       const data = await listerConventionsEntreprise(enterpriseId)
-      if (id === requestId.current) { setRows(data); setError('') }
+      if (id === requestId.current) { setRows(data); if (clearError) setError('') }
     } catch (err) {
       if (id === requestId.current) { setRows([]); setError(err.message) }
+    } finally {
+      if (id === requestId.current) setLoading(false)
     }
   }, [enterpriseId])
   useEffect(() => {
@@ -46,9 +64,9 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
       const row = await reserverConvention({ file, enterpriseId, adminId, type, title, effectiveFrom: from, effectiveTo: to })
       const result = await reprendreConvention({ document: row, file, adminId })
       setMessage(result.complete ? 'Pièce déposée. Son authenticité et son applicabilité restent à vérifier.' : result.message)
-      if (result.complete) { setFile(null); setTitle(''); setType('convention'); setFrom(''); setTo(''); event.target.reset() }
+      if (result.complete) { setFile(null); setTitle(''); setType('convention'); setFrom(''); setTo(''); event.target.reset(); setAdding(false) }
     } catch (err) { setError(err.message) }
-    finally { await load(); onBusy(false) }
+    finally { await load(false); onBusy(false) }
   }
   const resume = async (row, selectedFile) => {
     if (!selectedFile || busy || !canWrite) return
@@ -57,7 +75,7 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
       const result = await reprendreConvention({ document: row, file: selectedFile, adminId })
       setMessage(result.complete ? 'Pièce déposée. Son authenticité et son applicabilité restent à vérifier.' : result.message)
     } catch (err) { setError(err.message) }
-    finally { await load(); onBusy(false) }
+    finally { await load(false); onBusy(false) }
   }
   const saveReview = async (id, date) => {
     if (busy || !canWrite) return
@@ -66,23 +84,37 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
       await definirRevueConvention(id, date)
       setMessage('Date de revue enregistrée. Aucune suppression automatique.')
     } catch (err) { setError(err.message) }
-    finally { await load(); onBusy(false) }
+    finally { await load(false); onBusy(false) }
   }
-  return <section className="hrv-card" aria-label="Pièces conventionnelles de l’entreprise">
-    <h3>Pièces conventionnelles de l’entreprise</h3>
-    <p>Documents privés de l’entreprise. Le dépôt ne confirme ni authenticité ni applicabilité et ne modifie pas la paie.</p>
-    <p>La date de revue est choisie par l’entreprise ; elle ne déclenche aucune suppression. La suppression manuelle sécurisée n’est pas encore disponible.</p>
-    {error && <p className="hrv-error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
-    <button type="button" onClick={load} disabled={busy}>Actualiser les pièces</button>
-    {rows.length > 0 && <ul>{rows.map((row) => <li key={row.id}><strong>{row.title}</strong> · {row.document_type} · {row.file_name} · {row.completed_at ? <StorageDocumentLink reference={row.file_path} bucket="employee-hr-documents">Ouvrir</StorageDocumentLink> : <><span>En attente de dépôt{row.created_at && !Number.isNaN(Date.parse(row.created_at)) ? ` · réservée le ${new Date(row.created_at).toLocaleDateString('fr-FR')}` : ''}</span>{row.uploaded_by === adminId && canWrite && <label> Reprendre avec le fichier initial<input type="file" disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx" onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ''; resume(row, chosen) }} /></label>}</>}<RevueConvention key={`${row.id}:${row.review_on || ''}`} row={row} canWrite={canWrite} busy={busy} save={saveReview} /></li>)}</ul>}
-    {canWrite && <form onSubmit={submit}>
-      <fieldset disabled={busy}><div className="hrv-metadata">
-        <label>Type de pièce<select value={type} onChange={(event) => setType(event.target.value)}><option value="convention">Convention</option><option value="avenant">Avenant</option></select></label>
-        <label>Nom du document<input required maxLength={255} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label>Date d’effet si connue<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label>Fin si connue<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
-        <label>Choisir un fichier<input type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx" onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>
-      </div><p>Privé à l’entreprise · 10 Mo maximum</p><button type="submit" disabled={!file || !title.trim() || !adminId}>Déposer dans Documents RH</button></fieldset>
+  return <section className="cc-panel" aria-label="Pièces conventionnelles de l’entreprise">
+    <div className="cc-heading">
+      <div><span className="cc-eyebrow"><FolderLock size={15} aria-hidden="true" /> COFFRE DE L’ENTREPRISE</span><h3>Conventions & avenants</h3><p>Conservez les pièces propres à votre entreprise au même endroit.</p></div>
+      <div className="cc-heading-actions"><button type="button" onClick={() => load()} disabled={busy}><RefreshCw size={16} aria-hidden="true" /> Actualiser</button>{canWrite && <button type="button" className="hrv-primary" onClick={() => setAdding((value) => !value)} disabled={busy} aria-expanded={adding} aria-controls="cc-add-form"><Plus size={17} aria-hidden="true" /> {adding ? 'Fermer le formulaire' : 'Ajouter une pièce'}</button>}</div>
+    </div>
+    <div className="cc-notice"><ShieldCheck size={19} aria-hidden="true" /><p><strong>Privé à votre entreprise.</strong> Le dépôt ne confirme ni l’authenticité ni l’applicabilité du document et ne modifie pas la paie.</p></div>
+    {error && <p className="hrv-error" role="alert">{error}</p>}{message && <p className="hrv-success" role="status">{message}</p>}
+    {canWrite && <form id="cc-add-form" className="cc-add" onSubmit={submit} hidden={!adding}>
+      <fieldset disabled={busy}>
+        <div className="cc-section-heading"><div><span className="cc-eyebrow">NOUVELLE PIÈCE</span><h4>Ajouter un document</h4><p>Une convention, un accord ou un avenant de votre entreprise.</p></div></div>
+        <div className="cc-form-grid">
+          <label>Type de pièce<select value={type} onChange={(event) => setType(event.target.value)}><option value="convention">Convention</option><option value="avenant">Avenant</option></select></label>
+          <label>Nom du document <span aria-hidden="true">*</span><input required maxLength={255} placeholder="Ex. Convention collective de l’entreprise" value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+          <label>Date d’effet <span>facultatif</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+          <label>Date de fin <span>facultatif</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+        </div>
+        <label className="cc-upload"><Upload size={22} aria-hidden="true" /><span><strong>{file ? file.name : 'Choisir un fichier'}</strong><small>PDF, image, document ou texte · 10 Mo maximum</small></span><input type="file" required accept={formats} onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>
+        <div className="cc-form-actions"><button type="button" disabled={busy} onClick={() => setAdding(false)}>Annuler</button><button type="submit" className="hrv-primary" disabled={!file || !title.trim() || !adminId}><Upload size={16} aria-hidden="true" /> Déposer la pièce</button></div>
+      </fieldset>
     </form>}
+    <div className="cc-list-heading"><div><h4>Vos pièces conventionnelles</h4><p>Conventions et avenants déposés pour cette entreprise.</p></div><span className="cc-count">{rows.length} pièce{rows.length > 1 ? 's' : ''}</span></div>
+    {loading ? <p className="cc-empty" role="status">Chargement des pièces…</p> : !error && rows.length === 0 ? <div className="cc-empty"><FileText size={25} aria-hidden="true" /><strong>Aucune pièce pour le moment</strong><span>Ajoutez une convention ou un avenant pour le retrouver ici.</span></div> : null}
+    {rows.length > 0 && <ul className="cc-list">{rows.map((row) => <li className="cc-document" key={row.id}>
+      <div className="cc-document-main"><div className="cc-file-icon"><FileText size={21} aria-hidden="true" /></div><div className="cc-document-info"><div className="cc-document-title"><strong>{row.title}</strong><span className="cc-type">{row.document_type === 'avenant' ? 'Avenant' : 'Convention'}</span>{!row.completed_at && <span className="cc-pending">Dépôt à terminer</span>}</div><span className="cc-file-name">{row.file_name}</span>{(row.effective_from || row.effective_to) && <span className="cc-period">{row.effective_from ? `À partir du ${formatDate(row.effective_from) || row.effective_from}` : 'Début non renseigné'}{row.effective_to ? ` · Jusqu’au ${formatDate(row.effective_to) || row.effective_to}` : ''}</span>}</div>
+        {row.completed_at ? <StorageDocumentLink className="cc-open" reference={row.file_path} bucket="employee-hr-documents">Ouvrir <span aria-hidden="true">↗</span></StorageDocumentLink> : row.uploaded_by === adminId && canWrite ? <label className="cc-resume">Reprendre<input type="file" disabled={busy} accept={formats} onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ''; resume(row, chosen) }} /></label> : null}
+      </div>
+      {!row.completed_at && <p className="cc-pending-note">Choisissez le fichier initial pour terminer ce dépôt{row.created_at && !Number.isNaN(Date.parse(row.created_at)) ? ` · réservé le ${new Date(row.created_at).toLocaleDateString('fr-FR')}` : ''}.</p>}
+      <RevueConvention key={`${row.id}:${row.review_on || ''}`} row={row} canWrite={canWrite} busy={busy} save={saveReview} />
+    </li>)}</ul>}
+    <p className="cc-retention"><AlertCircle size={16} aria-hidden="true" /> La date de revue ne déclenche aucune suppression. La suppression manuelle sécurisée n’est pas encore disponible.</p>
   </section>
 }
