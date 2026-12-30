@@ -1,0 +1,40 @@
+.cep { color: var(--charte-encre); padding: 22px; }
+.cep-head, .cep-current-title, .cep-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.cep-head { align-items: flex-start; }
+.cep-kicker, .cep-current-title span { color: var(--charte-douce); font-size: 10px; font-weight: 700; letter-spacing: .09em; }
+.cep h3 { font-size: 21px; margin: 5px 0; }
+.cep h4 { margin: 4px 0; font-size: 15px; }
+.cep p { line-height: 1.5; }
+.cep-head p, .cep-editor > p, .cep-empty p { margin: 0; font-size: 13px; color: var(--charte-douce); }
+.cep button { font: inherit; cursor: pointer; border: 1px solid var(--charte-bordure); border-radius: 6px; background: var(--charte-surface); color: var(--charte-encre); padding: 9px 12px; }
+.cep button:disabled { opacity: .5; cursor: not-allowed; }
+.cep button.cep-action { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: var(--charte-aplat); border-color: var(--charte-aplat); color: var(--charte-blanc); font-weight: 600; white-space: nowrap; }
+.cep-warning { display: flex; align-items: flex-start; gap: 9px; padding: 12px; margin: 18px 0; border: 1px solid var(--charte-bordure); border-radius: 8px; background: var(--charte-surface2); font-size: 12px; }
+.cep-warning svg { flex: none; }
+.cep-current, .cep-empty, .cep-editor { padding: 17px; border: 1px solid var(--charte-bordure); border-radius: 9px; background: var(--charte-surface); }
+.cep-current-title { justify-content: flex-start; align-items: flex-start; }
+.cep-current-title svg { flex: none; margin-top: 4px; }
+.cep-current-title div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cep-current-title b { border-radius: 20px; background: var(--charte-surface2); padding: 4px 9px; font-size: 11px; white-space: nowrap; }
+.cep-current p, .cep-legacy, .cep-note { margin: 10px 0 0; font-size: 12px; color: var(--charte-douce); }
+.cep-terms { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cep-current a, .cep-source a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.cep-empty { display: flex; align-items: center; gap: 12px; }
+.cep-empty svg { flex: none; color: var(--charte-douce); }
+.cep-editor { margin-top: 18px; }
+.cep-choices { display: grid; gap: 8px; margin: 15px 0; }
+.cep-choices label { display: flex; align-items: flex-start; gap: 10px; padding: 11px; border: 1px solid var(--charte-bordure); border-radius: 7px; cursor: pointer; }
+.cep-choices label.is-selected { border-color: var(--charte-encre); background: var(--charte-surface2); }
+.cep-choices input { margin-top: 4px; }
+.cep-choices span, .cep-source { display: flex; flex-direction: column; gap: 3px; }
+.cep-choices small, .cep-source span, .cep-field span { color: var(--charte-douce); font-size: 11px; }
+.cep-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; margin: 14px 0; }
+.cep-field input, .cep-field select, .cep-field textarea { width: 100%; min-width: 0; padding: 9px; font: inherit; color: inherit; background: var(--charte-surface); border: 1px solid var(--charte-bordure); border-radius: 6px; }
+.cep-field textarea { resize: vertical; }
+.cep-source { margin-top: 15px; background: var(--charte-surface2); padding: 11px; border-radius: 6px; font-size: 12px; }
+.cep-actions { justify-content: flex-end; margin-top: 15px; }
+.cep-error, .cep-success { margin: 12px 0; padding: 10px; border: 1px solid currentColor; border-radius: 6px; font-size: 12px; }
+.cep-error { color: var(--charte-erreur); }
+.cep-success { color: #287249; }
+.cep :is(button, input, select, textarea, a):focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 3px; }
+@media (max-width: 650px) { .cep { padding: 15px; } .cep-head { flex-direction: column; } .cep-current-title { flex-wrap: wrap; } }
