@@ -63,7 +63,7 @@ export default function ConventionProfilEntreprise({ enterpriseId, countryCode, 
     <aside className="cep-suggestions" aria-label="Pistes documentaires">
       <h4>Pistes documentaires à examiner</h4>
       <p>Pays : {countryCode || 'non renseigné'} · Secteur déclaré : {sector?.trim() || 'non renseigné'}. Les suggestions ne confirment pas l’applicabilité et ne modifient ni votre profil ni la paie.</p>
-      {suggestions.map((item) => <div className="cep-suggestion" key={item.titre}><strong>{item.titre}</strong><p>{item.motif}</p><p><a href={item.url} target="_blank" rel="noreferrer">Consulter la transcription ↗</a> · {item.limites}</p></div>)}
+      {suggestions.map((item) => <div className="cep-suggestion" key={item.titre}><strong>{item.titre}</strong><p>{item.motif}</p><p><a href={item.url} target="_blank" rel="noreferrer">{item.lien || 'Consulter la transcription ↗'}</a> · {item.limites}</p></div>)}
       {countryCode === 'BJ' && suggestions.length === 1 && <p>Aucune correspondance sectorielle documentée n’est proposée pour ce libellé. Cela ne signifie pas qu’il n’existe aucune convention de branche.</p>}
       {countryCode !== 'BJ' && <p>Aucune suggestion documentée disponible pour ce pays pour le moment ; vous pouvez renseigner une convention ou un profil personnalisé.</p>}
       <p>À vérifier : activité réelle, champ du texte, signatures, éventuelle extension, version et période applicables. Une piste sectorielle ne peut pas encore être sélectionnée depuis le catalogue ; utilisez la saisie libre si nécessaire.</p>
