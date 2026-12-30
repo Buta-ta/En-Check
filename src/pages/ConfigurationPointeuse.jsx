@@ -26,17 +26,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy,
-  Download, Eye, EyeOff, FileJson, Info, KeyRound, MonitorSmartphone,
-  PauseCircle, PlayCircle, Plus, Radio, RefreshCw, Server, Tablet,
-  Trash2, Wifi, WifiOff, X,
+  AlertTriangle, ArrowLeft, Building2, Check, CheckCircle2, Copy, Download, Eye, EyeOff, FileJson, Info, KeyRound, MonitorSmartphone, PauseCircle, PlayCircle, Plus, Radio, Server, Tablet, Trash2, Wifi, WifiOff, X,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import CoqueAdmin from '../components/coque/CoqueAdmin'
 import SidebarUnique from '../components/SidebarUnique'
 import { sectionsNavAdmin } from '../components/coque/sectionsNavAdmin'
 import { useEntrepriseActiveOptionnel } from '../contexts/EntrepriseActiveContext'
-import { KorhogoBlasonNuitSvg } from '../components/KorhogoSvg'
+import BorneIcone from '../components/BorneIcone'
+import EtatBornes from '../components/EtatBornes'
 import { useTheme } from '../contexts/ThemeContext'
 import { lirePoste, installerPoste, oublierPoste } from '../lib/postePointage'
 import BornesSupervision from '../components/bornes/BornesSupervision'
@@ -47,11 +45,6 @@ import './ConfigurationPointeuse.css'
 // minutes : elle interroge le receveur toutes les dix à trente secondes.
 const SEUIL_EN_LIGNE_MIN = 10
 
-
-const VUES = [
-  { cle: 'pointeuses', libelle: 'Pointeuses', icone: Server },
-  { cle: 'journal', libelle: 'Journal des envois', icone: Radio },
-]
 
 function depuis(iso) {
   if (!iso) return null
@@ -160,7 +153,7 @@ function Chargement({ texte = 'Chargement du registre…', note = 'Les machines 
   )
 }
 
-function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit = false }) {
+function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit = false, large = false }) {
   return (
     <div
       className="cp-voile"
@@ -169,7 +162,7 @@ function Fenetre({ eyebrow, titre, onClose, children, pied, labelledBy, etroit =
       }}
     >
       <div
-        className={`cp-fenetre${etroit ? ' cp-fenetre--etroit' : ''}`}
+        className={`cp-fenetre${etroit ? ' cp-fenetre--etroit' : ''}${large ? ' cp-fenetre--large' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
@@ -216,10 +209,11 @@ export default function ConfigurationPointeuse() {
   const [loading, setLoading] = useState(true)
   const [rafraichir, setRafraichir] = useState(false)
 
-  const [vue, setVue] = useState(() => VUES.some((item) => item.cle === vueInitiale) ? vueInitiale : 'pointeuses')
 
   const [showAjout, setShowAjout] = useState(false)
   const [showBorne, setShowBorne] = useState(false)
+  const [showJournal, setShowJournal] = useState(false)
+  const [showSupervision, setShowSupervision] = useState(false)
   const [showPoste, setShowPoste] = useState(vueInitiale === 'poste')
   const [form, setForm] = useState({ serial: '', label: '' })
   const [enregistrement, setEnregistrement] = useState(false)
@@ -364,11 +358,6 @@ export default function ConfigurationPointeuse() {
   useEffect(() => {
     if (selectedEntId) chargerTout(selectedEntId)
   }, [selectedEntId, chargerTout])
-
-  const actualiser = () => {
-    setRafraichir(true)
-    chargerTout(selectedEntId)
-  }
 
   // ── les chiffres de la page ──────────────────────────────
   const stats = useMemo(() => {
@@ -948,44 +937,23 @@ export default function ConfigurationPointeuse() {
             <ArrowLeft size={16} />
           </button>
 
-          <KorhogoBlasonNuitSvg size={52} />
+          <BorneIcone size={52} />
 
           <div className="cp-titre-bloc">
             <p className="cp-eyebrow">Collecteurs · pointage</p>
-            <h1 className="cp-titre">Configuration pointeuse<span>.</span></h1>
+            <h1 className="cp-titre cp-titre--penche">Configuration pointeuse<span>.</span></h1>
             <p className="cp-sous-titre">
               Bornes de pointage et poste de l’entrée.
             </p>
           </div>
 
           <div className="cp-entete-droite">
-            <span className="cp-pastille" title="Machines vues il y a moins de dix minutes">
-              <i aria-hidden="true" data-etat={stats.enLigne > 0 ? 'ok' : 'faible'} />
-              {stats.enLigne > 0
-                ? `${stats.enLigne} machine${stats.enLigne > 1 ? 's' : ''} en ligne`
-                : 'aucune machine en ligne'}
-            </span>
+            <EtatBornes enLigne={stats.enLigne} total={stats.machines} />
           </div>
         </div>
       </header>
 
       <main className="cp-coque">
-        {/* ── le seuil : l'entreprise et son code ── */}
-        <section className="cp-seuil" aria-label="Entreprise">
-          <div className="cp-seuil-entreprise">
-            <span className="cp-seuil-libelle">Entreprise</span>
-            <span className="cp-seuil-nom">{nomAffiche}</span>
-            <span className="cp-seuil-fait">
-              {codeEntreprise
-                ? <>Code <strong>{codeEntreprise}</strong> · </>
-                : <>Code non renseigné · </>}
-              {fuseauRenseigne ? entreprise.timezone : 'fuseau à renseigner'}
-            </span>
-          </div>
-
-
-        </section>
-
         {avis && (
           <p className="cp-avis" data-ton={avis.ton} role="status">
             {avis.ton === 'ok'
@@ -1030,81 +998,8 @@ export default function ConfigurationPointeuse() {
           </div>
         )}
 
-        {/* ── les registres de chiffres ── */}
-        <section className="cp-registres" aria-label="Les chiffres de la configuration pointeuse">
-          {[
-            { icone: Server, ton: 'ocre', valeur: stats.machines, libelle: 'Pointeuses', note: stats.enPause > 0 ? `${stats.enPause} en pause` : 'toutes en service' },
-            { icone: Wifi, ton: 'ok', valeur: stats.enLigne, libelle: 'En ligne', note: 'vu il y a moins de 10 min' },
-            { icone: KeyRound, ton: 'attente', valeur: stats.sansPin, libelle: 'Numéros manquants', note: stats.sansPin > 0 ? 'pointage non rattaché' : 'tout est attribué' },
-            { icone: Radio, ton: 'or', valeur: stats.journal, libelle: 'Envois au journal', note: 'les 25 derniers' },
-          ].map(({ icone: Icone, ton, valeur, libelle, note }) => (
-            <div className="cp-stele" key={libelle} data-ton={ton}>
-              <span className="cp-stele-marque"><Icone size={17} aria-hidden="true" /></span>
-              <span className="cp-stele-texte">
-                <span className="cp-stele-nombre">{valeur}</span>
-                <span className="cp-stele-libelle">{libelle}</span>
-                <span className="cp-stele-note">{note}</span>
-              </span>
-            </div>
-          ))}
-        </section>
-
-        {/* ── le fuseau : la seule chose qui peut tout faire échouer ── */}
-        <p className="cp-fanion" data-etat={fuseauRenseigne ? 'ok' : 'alerte'}>
-          {fuseauRenseigne ? <CheckCircle2 size={13} aria-hidden="true" /> : <AlertTriangle size={13} aria-hidden="true" />}
-          {fuseauRenseigne ? (
-            <>
-              <strong>Fuseau horaire : {entreprise.timezone}.</strong>
-              {' '}Renseigné — sans lui, les pointages de cette entreprise seraient écartés à l’arrivée.
-            </>
-          ) : (
-            <>
-              <strong>Fuseau horaire à renseigner.</strong>
-              {' '}Sans fuseau, l’heure des pointages ne peut pas être interprétée : les envois de
-              cette entreprise sont écartés. Renseignez-le depuis la page <strong>Entreprises</strong>.
-            </>
-          )}
-        </p>
-
-        {/* ── le sommaire : trois vues, une page ── */}
-        <div className="cp-sommaire">
-          <p className="cp-sommaire-titre">Sommaire</p>
-          <div className="cp-sommaire-liste" role="tablist" aria-label="Vues de la configuration pointeuse">
-            {VUES.map(({ cle, libelle, icone: Icone }) => (
-              <button
-                key={cle}
-                type="button"
-                role="tab"
-                id={`cp-onglet-${cle}`}
-                aria-selected={vue === cle}
-                aria-controls={`cp-vue-${cle}`}
-                className="cp-onglet"
-                onClick={() => setVue(cle)}
-              >
-                <Icone size={14} aria-hidden="true" />
-                {libelle}
-                <span className="cp-onglet-nombre">
-                  {/*  Un compteur par vue, et un zéro qui veut dire quelque
-                       chose : 2 seuils réglables, 1 poste installé ou pas. */}
-                  {cle === 'pointeuses' ? stats.machines : stats.journal}
-                </span>
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="cp-bouton-creux cp-onglet-action"
-            onClick={actualiser}
-            disabled={rafraichir || loading}
-          >
-            <RefreshCw size={13} aria-hidden="true" className={rafraichir || loading ? 'cp-tourne' : undefined} />
-            Actualiser
-          </button>
-        </div>
-
         {/* ═══ VUE 1 — LES POINTEUSES ═══ */}
-        {vue === 'pointeuses' && (
-          <section
+        <section
             className="cp-vue"
             id="cp-vue-pointeuses"
             role="tabpanel"
@@ -1121,14 +1016,31 @@ export default function ConfigurationPointeuse() {
                     {' · '}<strong>{stats.enLigne}</strong> en ligne
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="cp-bouton"
-                  onClick={() => setShowBorne(true)}
-                  disabled={!selectedEntId}
-                >
-                  Gérer les bornes
-                </button>
+                <div className="cp-produit-gestes">
+                  <button
+                    type="button"
+                    className="cp-bouton"
+                    onClick={() => setShowBorne(true)}
+                    disabled={!selectedEntId}
+                  >
+                    Gérer les bornes
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-bouton-creux"
+                    onClick={() => setShowJournal(true)}
+                  >
+                    Journal des envois
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-bouton-creux"
+                    onClick={() => setShowSupervision(true)}
+                    disabled={!selectedEntId}
+                  >
+                    Supervision des bornes
+                  </button>
+                </div>
               </article>
 
               <article className="cp-produit">
@@ -1148,75 +1060,24 @@ export default function ConfigurationPointeuse() {
               </article>
             </div>
           </section>
-        )}
-
-        {/* ═══ VUE 2 — LE JOURNAL ═══ */}
-        {vue === 'journal' && (
-          <section
-            className="cp-vue"
-            id="cp-vue-journal"
-            role="tabpanel"
-            aria-labelledby="cp-onglet-journal"
-          >
-            <div className="cp-folio">
-              <p className="cp-marque"><strong>En-Check</strong> · Configuration pointeuse</p>
-              <p className="cp-folio-droite">Les 25 derniers envois</p>
-            </div>
-
-            <header className="cp-vue-tete">
-              <div>
-                <p className="cp-eyebrow">Ce que les machines ont déposé</p>
-                <h2 className="cp-titre-vue">Journal des envois<span>.</span></h2>
-              </div>
-              <p className="cp-tete-note">
-                <Clock size={11} aria-hidden="true" />
-                {journal.length > 0 ? `du ${dateHeure(journal[journal.length - 1].recu_le)} au ${dateHeure(journal[0].recu_le)}` : 'aucun envoi'}
-              </p>
-            </header>
-
-            {vuJournal}
-
-            <div className="cp-depannage">
-              <button
-                type="button"
-                className="cp-depannage-bouton"
-                aria-expanded={ouvrirDepannage}
-                onClick={() => setOuvrirDepannage((v) => !v)}
-              >
-                <Info size={13} aria-hidden="true" />
-                Dépannage rapide
-                <span className="cp-depannage-chevron" aria-hidden="true" data-ouvert={ouvrirDepannage ? 'oui' : 'non'} />
-              </button>
-
-              {ouvrirDepannage && (
-                <ul className="cp-depannage-liste">
-                  <li>
-                    <strong>Rien n’apparaît dans le journal</strong> — la machine n’atteint pas le
-                    receveur. Vérifiez l’adresse saisie dans <code>Cloud Server Setting</code> (celle du
-                    poste qui exécute le receveur), et autorisez ce poste à recevoir des connexions
-                    entrantes.
-                  </li>
-                  <li>
-                    <strong>Des pointages reçus, aucun accepté</strong> — consultez la colonne
-                    « Numéros non attribués » : ce sont ces numéros qu’il faut rattacher aux employés,
-                    depuis la fiche de l’employé, champ « Numéro sur la pointeuse ».
-                  </li>
-                  <li>
-                    <strong>« Jamais connectée » après la configuration</strong> — le numéro de série
-                    ne correspond pas. Actualisez, puis comparez le numéro affiché ici avec celui de la
-                    machine (<code>Menu → Info</code>).
-                  </li>
-                  <li>
-                    <strong>Un pointage à un horaire décalé</strong> — c’est le fuseau de l’entreprise,
-                    et non la machine.
-                  </li>
-                </ul>
-              )}
-            </div>
-          </section>
-        )}
 
       </main>
+
+      {/* ── la supervision des bornes — lecture seule, dans une fenêtre ── */}
+      {showSupervision && (
+        <Fenetre
+          eyebrow="Le parc de bornes"
+          titre="Supervision"
+          labelledBy="cp-fenetre-supervision"
+          large
+          onClose={() => setShowSupervision(false)}
+        >
+          <BornesSupervision
+            enterpriseId={selectedEntId}
+            enterpriseNom={admin?.selectedEnterprise?.name || ''}
+          />
+        </Fenetre>
+      )}
 
       {/* ── la borne : registre, supervision, gestion — dans une fenêtre ── */}
       {showBorne && (
@@ -1317,17 +1178,6 @@ export default function ConfigurationPointeuse() {
             )}
 
             {vuRegistre}
-
-            {/*  ═══ LES BORNES DE POINTAGE — LA SUPERVISION ═══
-                Le brief de l'app de pointage (le serveur est prêt) : une ligne
-                par tablette, son état, sa fraîcheur. Ce panneau LIT seulement ;
-                la gestion du parc reste à l'écran super-admin, sous double
-                authentification. */}
-            <BornesSupervision
-              enterpriseId={selectedEntId}
-              enterpriseNom={admin?.selectedEnterprise?.name || ''}
-            />
-
             {/*  ═══ LES BORNES DE POINTAGE — LA GESTION DU PARC ═══
                 Ce panneau vivait dans la page « Administrateurs ». Il rejoint
                 la supervision : les deux technologies de pointage — les
@@ -1346,6 +1196,56 @@ export default function ConfigurationPointeuse() {
               Une machine en pause garde sa clé : elle reprend dès sa réactivation. La supprimer détruit
               sa clé et l’oblige à être enregistrée de nouveau — les pointages déjà reçus, eux, restent.
             </p>
+        </Fenetre>
+      )}
+
+      {/* ── le journal des envois — dans une fenêtre ── */}
+      {showJournal && (
+        <Fenetre
+          eyebrow="Ce que les machines ont déposé"
+          titre="Journal des envois"
+          labelledBy="cp-fenetre-journal"
+          onClose={() => setShowJournal(false)}
+        >
+            {vuJournal}
+
+            <div className="cp-depannage">
+              <button
+                type="button"
+                className="cp-depannage-bouton"
+                aria-expanded={ouvrirDepannage}
+                onClick={() => setOuvrirDepannage((v) => !v)}
+              >
+                <Info size={13} aria-hidden="true" />
+                Dépannage rapide
+                <span className="cp-depannage-chevron" aria-hidden="true" data-ouvert={ouvrirDepannage ? 'oui' : 'non'} />
+              </button>
+
+              {ouvrirDepannage && (
+                <ul className="cp-depannage-liste">
+                  <li>
+                    <strong>Rien n’apparaît dans le journal</strong> — la machine n’atteint pas le
+                    receveur. Vérifiez l’adresse saisie dans <code>Cloud Server Setting</code> (celle du
+                    poste qui exécute le receveur), et autorisez ce poste à recevoir des connexions
+                    entrantes.
+                  </li>
+                  <li>
+                    <strong>Des pointages reçus, aucun accepté</strong> — consultez la colonne
+                    « Numéros non attribués » : ce sont ces numéros qu’il faut rattacher aux employés,
+                    depuis la fiche de l’employé, champ « Numéro sur la pointeuse ».
+                  </li>
+                  <li>
+                    <strong>« Jamais connectée » après la configuration</strong> — le numéro de série
+                    ne correspond pas. Actualisez, puis comparez le numéro affiché ici avec celui de la
+                    machine (<code>Menu → Info</code>).
+                  </li>
+                  <li>
+                    <strong>Un pointage à un horaire décalé</strong> — c’est le fuseau de l’entreprise,
+                    et non la machine.
+                  </li>
+                </ul>
+              )}
+            </div>
         </Fenetre>
       )}
 

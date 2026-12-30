@@ -185,6 +185,38 @@
   color: var(--charte-alerte);
 }
 
+/* ═══ LE CATALOGUE DES SOURCES ═══════════════════════════════════════ */
+
+.socle-catalogue {
+  margin: 0 0 var(--charte-espace-4);
+  padding: var(--charte-espace-3);
+  border: 1px solid var(--charte-bordure);
+  border-radius: var(--charte-rayon-carte);
+  background: var(--charte-surface);
+  font-size: var(--charte-taille-micro);
+}
+
+.socle-catalogue summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.socle-catalogue ul {
+  display: grid;
+  gap: var(--charte-espace-2);
+  margin: var(--charte-espace-3) 0 0;
+  padding-left: var(--charte-espace-4);
+}
+
+.socle-catalogue a {
+  color: var(--charte-btn-lien);
+}
+
+.socle-catalogue small {
+  display: block;
+  color: var(--charte-douce);
+}
+
 /* ═══ LES MESSAGES ═══════════════════════════════════════════════════ */
 
 .socle-message {
@@ -330,6 +362,32 @@
   margin-top: 2px;
   font-family: var(--charte-mono);
   font-size: 10px;
+}
+
+.socle-sources-regle {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: var(--charte-encre);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.socle-sources-regle li + li {
+  margin-top: 3px;
+}
+
+.socle-sources-regle a {
+  color: var(--charte-lien, #175cd3);
+  text-decoration: underline;
+}
+
+.socle-note-provenance {
+  display: block;
+  margin-top: 5px;
+  padding: 4px 6px;
+  border-left: 2px solid var(--charte-alerte, #b54708);
+  font-size: 10px;
+  white-space: normal;
 }
 
 .socle-age[data-ton='attention'] {

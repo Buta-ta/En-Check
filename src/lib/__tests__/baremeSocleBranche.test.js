@@ -21,6 +21,15 @@ const SOURCE_LUE = {
   reference: 'Loi n° 98-004 du 27 janvier 1998 — articles 142, 147',
   preuve: 'LU',
 }
+const LIEN_FONDEMENT = {
+  sourceId: 'uuid-code', countryCode: 'BJ', role: 'fondement', article: 'art. 147',
+  sourceVersion: 'loi-98-004', proofStatus: 'text_read', applicability: 'established',
+  supportType: 'official_copy', independenceStatus: 'unknown', versionStatus: 'in_force_confirmed',
+  effectiveFrom: '2026-01-01', effectiveTo: null, amendmentStatus: 'none_confirmed',
+  humanReviewStatus: 'approved_for_scope', reviewedBy: 'fixture-reviewer', reviewedAt: '2026-01-02', reviewScope: 'fixture only',
+  source: SOURCE_LUE,
+}
+const liens = (cle) => ({ [cle]: [LIEN_FONDEMENT] })
 
 describe('1. Sans socle, le barème reste celui de la fiche pays', () => {
   it('40 h et 12 % — comme avant le branchement', () => {
@@ -41,6 +50,7 @@ describe('2. ⭐ Le socle l’emporte quand il est fondé et plus récent', () =
     const b = baremeAvecSocle({
       pays: 'BJ',
       reglesPays: reglesBJ,
+      liensSourcesParCle: liens('majoration_41_48'),
       socleParCle: { majoration_41_48: { valeur: 15, unite: '%', articleCite: 'art. 148' } },
       sourcesParCle: { majoration_41_48: SOURCE_LUE },
     })
@@ -54,6 +64,7 @@ describe('2. ⭐ Le socle l’emporte quand il est fondé et plus récent', () =
     const b = baremeAvecSocle({
       pays: 'BJ',
       reglesPays: reglesBJ,
+      liensSourcesParCle: liens('duree_hebdomadaire'),
       socleParCle: { duree_hebdomadaire: { valeur: 35, unite: 'h', articleCite: 'art. 142' } },
       sourcesParCle: { duree_hebdomadaire: SOURCE_LUE },
     })
@@ -64,6 +75,7 @@ describe('2. ⭐ Le socle l’emporte quand il est fondé et plus récent', () =
     const b = baremeAvecSocle({
       pays: 'BJ',
       reglesPays: reglesBJ,
+      liensSourcesParCle: liens('majoration_41_48'),
       socleParCle: { majoration_41_48: { valeur: 12, unite: '%', articleCite: 'art. 147' } },
       sourcesParCle: { majoration_41_48: SOURCE_LUE },
     })

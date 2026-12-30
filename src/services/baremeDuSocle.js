@@ -47,7 +47,7 @@ import { normaliserLignes } from './socleJuridique'
 async function chargerSources() {
   const { data, error } = await db()
     .from('encheck_socle_sources')
-    .select('id, cle, reference, preuve, abroge_par, articles_remplaces, lu_le')
+    .select('id, cle, reference, preuve, lu_le')
   if (error) return { ok: false, motif: error.message || 'lecture des sources impossible', parId: new Map() }
 
   const parId = new Map()
@@ -96,7 +96,7 @@ export async function baremeDuSocle({ pays, reglesPays = [], date = null } = {})
   //  ── ① Les règles ───────────────────────────────────────────────────────
   let lignes = []
   try {
-    const { data, error } = await db().rpc('encheck_socle_lignes', {
+    const { data, error } = await db().rpc('encheck_socle_lignes_multi', {
       p_pays: pays,
       ...(date ? { p_date: date } : {}),
     })
@@ -116,19 +116,22 @@ export async function baremeDuSocle({ pays, reglesPays = [], date = null } = {})
 
   //  ── ③ La confrontation ─────────────────────────────────────────────────
   const socleParCle = {}
-  const sourcesParCle = {}
+  const liensSourcesParCle = {}
   for (const ligne of lignes) {
     socleParCle[ligne.cle] = ligne
-    if (ligne.sourceId && sources.parId.has(ligne.sourceId)) {
-      sourcesParCle[ligne.cle] = sources.parId.get(ligne.sourceId)
-    }
+    // Links are emitted by the new RPC as JSON. Never reconstruct provenance
+    // from the legacy single source_id field.
+    liensSourcesParCle[ligne.cle] = (ligne.sources || []).map((link) => ({
+      ...link,
+      source: link.sourceId ? sources.parId.get(link.sourceId) || null : null,
+    }))
   }
 
   const bareme = baremeAvecSocle({
     pays,
     reglesPays,
     socleParCle,
-    sourcesParCle,
+    liensSourcesParCle,
     lectureSocle: 'ok',
   })
 

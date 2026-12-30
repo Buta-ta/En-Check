@@ -59,8 +59,7 @@ import {
 import FeatureService from "../services/featureService";
 import { evaluerReposPlanning } from "../services/reposPlanning";
 import { chargerPublicationsPlanningAdmin } from "../services/planningPublicationSemaine";
-import { reglesPays, reglePays, preuveDuDomaine, DOMAINE_HS, DOMAINE_TEMPS } from "../lib/conformiteTempsTravail"
-import { sourceFondeRegle } from "../lib/socleJuridique"
+import { reglesPays, reglePays, lienRegleUtilisable, DOMAINE_HS, DOMAINE_TEMPS } from "../lib/conformiteTempsTravail"
 import ModaleAlertePlanning from "../components/ModaleAlertePlanning"
 import ModaleReposPlanning from "../components/ModaleReposPlanning"
 import AlerteTravailNuitPlanifie from "../components/AlerteTravailNuitPlanifie"
@@ -2014,12 +2013,15 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     if (planningView !== 'semaine' || !emp || emp.enterprises?.module_planning !== true || weekDays.length !== 7) return null;
     const enterprise = entreprises.find((item) => item.id === emp.enterprise_id);
     const pays = enterprise?.country_code || null;
-    const preuve = preuveDuDomaine(pays, DOMAINE_TEMPS);
-    if (!preuve || !sourceFondeRegle(preuve).ok) return null;
     const seuilHebdo = reglePays(pays, DOMAINE_TEMPS, 'duree_hebdomadaire');
     const plafondHebdo = reglePays(pays, DOMAINE_TEMPS, 'plafond_hebdomadaire');
     const plafondJour = reglePays(pays, DOMAINE_TEMPS, 'plafond_journalier');
-    const limitesConnues = [seuilHebdo, plafondHebdo, plafondJour].every((r) => Number.isFinite(Number(r?.valeur)) && r?.article);
+    const limitesConnues = [
+      ['duree_hebdomadaire', seuilHebdo],
+      ['plafond_hebdomadaire', plafondHebdo],
+      ['plafond_journalier', plafondJour],
+    ].every(([cle, regle]) => lienRegleUtilisable(pays, DOMAINE_TEMPS, cle).ok
+      && Number.isFinite(Number(regle?.valeur)) && regle?.article);
     if (!limitesConnues) return null;
 
     const jours = weekDays.map((day) => {
@@ -2046,6 +2048,12 @@ export default function Planning({ semaineVersionneeInterne = false }) {
       hebdoAuDelaSeuil,
       hebdoAuDelaPlafond,
       articles: [seuilHebdo.article, plafondHebdo.article, plafondJour.article],
+      sourcesRegle: [
+        ['duree_hebdomadaire', seuilHebdo],
+        ['plafond_hebdomadaire', plafondHebdo],
+        ['plafond_journalier', plafondJour],
+      ].map(([ruleKey, regle]) => ({ ruleKey, label: regle?.libelle || ruleKey, applicabilite: regle?.applicabilite, links: regle?.sourcesRegle || [] })),
+
     };
   };
 
@@ -2055,10 +2063,10 @@ export default function Planning({ semaineVersionneeInterne = false }) {
     if (!publication || publication.jours.length !== 7) return null;
     const enterprise = entreprises.find((item) => item.id === emp.enterprise_id);
     const pays = enterprise?.country_code || null;
-    const preuve = preuveDuDomaine(pays, DOMAINE_TEMPS);
     const repos = reglePays(pays, DOMAINE_TEMPS, 'repos_hebdomadaire');
     const reposHeures = Number(repos?.valeur);
-    if (!preuve || !sourceFondeRegle(preuve).ok || !Number.isFinite(reposHeures) || reposHeures <= 0 || !repos?.article) return null;
+    if (!lienRegleUtilisable(pays, DOMAINE_TEMPS, 'repos_hebdomadaire').ok
+      || !Number.isFinite(reposHeures) || reposHeures <= 0 || !repos?.article) return null;
     const jours = publication.jours.map((jour) => jour.etat === 'travail'
       ? { start_time: jour.debut, end_time: jour.fin }
       : { isRest: true, isHoliday: jour.etat === 'ferie', isAbsence: ['absence', 'conge'].includes(jour.etat) });

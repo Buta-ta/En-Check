@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluerReposDuJour } from '../chargerDureeTravailPeriode'
+import { evaluerReposDuJour, valeurSocleRegleApplicable } from '../chargerDureeTravailPeriode'
 
 const pointages = [
   { check_time: '2026-12-27T09:03:20Z', check_type: 'in' },
@@ -8,6 +8,24 @@ const pointages = [
 ]
 const employe = { id: 'employee-1', enterprises: { timezone: 'Africa/Porto-Novo' } }
 const resolutionSansRegle = { valeur: null, origine: 'aucune' }
+
+describe('consommation d’une règle socle dans le calcul de période', () => {
+  const lien = {
+    sourceId: 's1', countryCode: 'BJ', role: 'fondement', article: 'art. 142',
+    sourceVersion: 'v1', proofStatus: 'text_read', applicability: 'established',
+    supportType: 'official_copy', independenceStatus: 'unknown', versionStatus: 'in_force_confirmed',
+    effectiveFrom: '2026-01-01', effectiveTo: null, amendmentStatus: 'none_confirmed',
+    humanReviewStatus: 'approved_for_scope', reviewedBy: 'fixture-reviewer', reviewedAt: '2026-01-02', reviewScope: 'fixture only',
+  }
+  it('lit seulement la valeur portant un lien fondement admissible par règle', () => {
+    expect(valeurSocleRegleApplicable([{ domaine: 'temps_travail', cle: 'duree_hebdomadaire', valeur: 40, sources: [lien] }], 'BJ', 'temps_travail', 'duree_hebdomadaire')).toBe(40)
+  })
+  it('refuse une ligne sans lien, corroboration seule ou applicabilité inconnue', () => {
+    expect(valeurSocleRegleApplicable([{ domaine: 'temps_travail', cle: 'duree_hebdomadaire', valeur: 40, sources: [] }], 'BJ', 'temps_travail', 'duree_hebdomadaire')).toBeNull()
+    expect(valeurSocleRegleApplicable([{ domaine: 'temps_travail', cle: 'duree_hebdomadaire', valeur: 40, sources: [{ ...lien, role: 'corroboration' }] }], 'BJ', 'temps_travail', 'duree_hebdomadaire')).toBeNull()
+    expect(valeurSocleRegleApplicable([{ domaine: 'temps_travail', cle: 'duree_hebdomadaire', valeur: 40, sources: [{ ...lien, applicability: 'unknown' }] }], 'BJ', 'temps_travail', 'duree_hebdomadaire')).toBeNull()
+  })
+})
 
 describe('Alerte quotidienne intégrée au calcul des périodes', () => {
   it('applique une règle personnelle effective avant le réglage général', () => {

@@ -33,6 +33,7 @@ import { EntrepriseActiveProvider } from '../../contexts/EntrepriseActiveContext
 
 import ConfigurationPointeuse from '../../pages/ConfigurationPointeuse'
 import TempsDeTravailPanneau from '../../components/TempsDeTravailPanneau'
+import { calculerEtatBornes } from '../../components/EtatBornes'
 import PostePointage from '../../pages/PostePointage'
 import PageCulturalBand from '../../components/PageCulturalBand'
 import { KorhogoBlasonNuitSvg } from '../../components/KorhogoSvg'
@@ -440,18 +441,13 @@ describe('1. une seule page pour les deux écrans', () => {
     expect(VERROU).not.toContain("'/pointeuses': 'module_pointeuses'")
   })
 
-  it('garde les deux vues dans la même page, sans le poste ni le temps de travail', async () => {
-    await ouvrir()
-    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(2)
+  it('la page n’a plus d’onglets : le journal s’ouvre depuis la carte des bornes', async () => {
+    //  Demande du 30/12 : plus de sommaire, plus de bandeau de chiffres.
+    await ouvrirBorne()
+    expect(hote.querySelectorAll('.cp-onglet')).toHaveLength(0)
+    expect(hote.querySelector('.cp-sommaire')).toBeNull()
+    expect(hote.querySelector('.cp-stele')).toBeNull()
     expect(onglet('Temps de travail')).toBeUndefined()
-    expect(onglet('Poste de pointage')).toBeUndefined()
-    expect(hote.querySelector('.cp-onglet[aria-selected="true"]').textContent).toContain('Pointeuses')
-
-    await cliquer(onglet('Journal des envois'))
-    expect(hote.querySelector('#cp-vue-journal')).not.toBeNull()
-
-    // les chiffres restent visibles dans toutes les vues
-    expect(hote.querySelectorAll('.cp-stele')).toHaveLength(4)
   })
 
   it('montre deux produits, chacun avec son image, et ouvre sa fenêtre', async () => {
@@ -493,7 +489,7 @@ describe('1. une seule page pour les deux écrans', () => {
     }
     //  Il est rendu dans la vue Pointeuses, avant la note de bas de vue.
     const vuePointeuses = PAGE.slice(
-      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{showSupervision && ('),
       PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     expect(vuePointeuses).toContain('<BornesSupervision')
@@ -524,7 +520,7 @@ describe('1. une seule page pour les deux écrans', () => {
     //  ⚠️ Il est rendu APRÈS la supervision : la lecture d'abord, les gestes
     //  ensuite. Un patron qui ouvre l'onglet voit l'état avant les boutons.
     const vue = PAGE.slice(
-      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{showSupervision && ('),
       PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     expect(vue.indexOf('<BornesSupervision')).toBeLessThan(vue.indexOf('<AdminBornes'))
@@ -535,7 +531,7 @@ describe('1. une seule page pour les deux écrans', () => {
     //  super-admin + MFA. Afficher ces boutons à un gérant lui donnerait
     //  quatre gestes qui échouent tous — une promesse qu'on ne tient pas.
     const vue = PAGE.slice(
-      PAGE.indexOf('{showBorne && ('),
+      PAGE.indexOf('{showSupervision && ('),
       PAGE.indexOf('{/* ── enregistrer une pointeuse'),
     )
     const bloc = vue.slice(vue.indexOf('<AdminBornes') - 260, vue.indexOf('<AdminBornes'))
@@ -790,11 +786,11 @@ describe('3. les contrats du registre', () => {
 describe('4. les gestes du registre', () => {
   it('compte les machines réelles et les montre', async () => {
     await ouvrirBorne()
-    const chiffres = [...hote.querySelectorAll('.cp-stele-nombre')].map((n) => n.textContent)
-    expect(chiffres).toEqual(['1', '1', '1', '1'])
+    const chiffres = hote.querySelector('.cp-produit-chiffre').textContent
+    expect(chiffres).toContain('1 enregistrée')
+    expect(chiffres).toContain('1 en ligne')
     expect(hote.textContent).toContain('Pointeuse entrée dépôt')
     expect(hote.textContent).toContain('AANF123456789')
-    expect(hote.textContent).toContain('Africa/Douala')
   })
 
   it('enregistre une pointeuse et affiche sa clé', async () => {
@@ -856,7 +852,7 @@ describe('4. les gestes du registre', () => {
 
   it('montre le journal et signale les numéros non attribués', async () => {
     await ouvrirBorne()
-    await cliquer(onglet('Journal des envois'))
+    await cliquer(bouton('Journal des envois'))
 
     const lignes = hote.querySelectorAll('.cp-tableau tbody tr')
     expect(lignes).toHaveLength(1)
@@ -1017,8 +1013,6 @@ describe('7. les règles de dessin', () => {
     expect(CSS).toMatch(/\.cp-depannage-chevron/)
     expect(CSS).toMatch(/\.cp-onglet\[aria-selected='true'\]/)
     expect(CSS).toMatch(/\.cp-sceau/)
-    expect(PAGE).toContain('role="tablist"')
-    expect(PAGE).toContain('role="tabpanel"')
   })
 
   it('a un chargement dessiné, pas une roue photo', () => {
@@ -1066,7 +1060,6 @@ describe('7. les règles de dessin', () => {
     await ouvrirBorne(SUPER)
     let relacher
     faux.delaiRegistre = new Promise(resolve => { relacher = resolve })
-    await cliquer(bouton('Actualiser'))
     await choisirEntreprise('ent-2')
     expect(carteMachine('Machine Adjovi')).toBeTruthy()
     await act(async () => { relacher(); await faux.delaiRegistre })
@@ -1134,5 +1127,37 @@ describe('7. les règles de dessin', () => {
     expect(CSS).toContain('@media (prefers-reduced-motion: reduce)')
     expect(CSS).toMatch(/\.cp-bouton,\s*\n\.cp-bouton-creux \{[^}]*height: 34px/)
     expect(POSTE_CSS).toMatch(/\.pp-bouton,[\s\S]{0,400}min-height: 44px/)
+  })
+})
+
+// ═══════════════════════════════════════════════════════════
+// 8. L'EN-TÊTE : titre penché, icône de borne, pastille d'état
+// ═══════════════════════════════════════════════════════════
+
+describe('8. l’en-tête de la page', () => {
+  it('la pastille montre l’état des bornes en quatre cas', () => {
+    expect(calculerEtatBornes(0, 0).etat).toBe('aucune')
+    expect(calculerEtatBornes(0, 2).texte).toBe('Hors ligne')
+    expect(calculerEtatBornes(1, 2)).toMatchObject({ etat: 'partielle', texte: '1 / 2 en ligne', voyants: [true, false] })
+    expect(calculerEtatBornes(2, 2)).toMatchObject({ etat: 'en-ligne', texte: '2 / 2 en ligne', voyants: [true, true] })
+  })
+
+  it('la supervision des bornes s’ouvre dans sa fenêtre, depuis la carte des bornes', async () => {
+    await ouvrir()
+    expect(hote.querySelector('#cp-fenetre-supervision')).toBeNull()
+    await cliquer(bouton('Supervision des bornes'))
+    expect(hote.querySelector('#cp-fenetre-supervision')).not.toBeNull()
+    expect(hote.querySelector('.cp-bornes')).not.toBeNull()
+    expect(hote.querySelector('.cp-fenetre--large')).not.toBeNull()
+  })
+
+  it('le titre est penché, son trait suit l’inclinaison, et l’icône est la borne', () => {
+    expect(PAGE).toContain('cp-titre--penche')
+    expect(PAGE).toContain("import BorneIcone from '../components/BorneIcone'")
+    expect(PAGE).toContain('<EtatBornes enLigne={stats.enLigne} total={stats.machines} />')
+    expect(PAGE).not.toContain('aucune machine en ligne')
+    const bloc = CSS.slice(CSS.indexOf('.cp-titre--penche {'), CSS.indexOf('.cp-titre--penche {') + 500)
+    expect(bloc).toContain('rotate(-3deg)')
+    expect(CSS).toContain('.cp-titre--penche::after')
   })
 })

@@ -442,13 +442,12 @@ export const SOURCES_BJ = Object.freeze([
     reference:
       'Convention collective générale du travail du 30 décembre 2005 (privé et para-public)',
     preuve: PREUVE.LU_PARTIELLEMENT,
-    url: 'https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=73371',
-    editeur: 'OIT — NATLEX (BEN-2005-CA-73371)',
-    lu: 'Articles 50, 63, 66. L\'article 66 recopie l\'article 147 du code à l\'identique.',
+    url: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
+    editeur: 'Transcription secondaire en ligne; la notice OIT NATLEX identifie la convention, mais ne vaut pas lecture de ses articles.',
+    lu: 'Le 08/11/2026, lecture de la transcription pour les art. 1–6, 9, 47–54 et 66. Art. 66 reprend les minima de l’art. 147 du Code, et ajoute le diviseur 173,33 et un décompte par semaine; ce n’est pas une reproduction identique. Texte signé/certifié, indépendance éditoriale, modifications/dénonciations postérieures et état en vigueur restent à vérifier.',
     ne_dit_pas: [
-      "AUCUN arrêté d'extension n'a été trouvé : son application à une entreprise non "
-        + "signataire n'est pas démontrée.",
-      'Elle ne peut pas déroger aux dispositions d\'ordre public (art. 122 du code).',
+      "La transcription ne prouve pas à elle seule qu'un arrêté d'extension existe ou n'existe pas; la recherche de l'extension et de son champ reste à confirmer.",
+      'La convention ne peut pas déroger aux dispositions d’ordre public selon le Code du travail, art. 122; son applicabilité se détermine selon la portée, l’adhésion/extension et la situation concernée.',
     ],
   },
   {
@@ -818,15 +817,10 @@ export const SOURCES_BJ = Object.freeze([
       + "d'embauche, de placement de la main-d'œuvre et de résiliation du "
       + 'contrat de travail en République du Bénin',
     preuve: PREUVE.LU,
-    url: 'https://www.documentation-anbenin.org/files/original/212/Loi_N_2017-05_du_29_aout_2017.pdf',
-    editeur:
-      "Assemblée nationale du Bénin (PDF officiel, texte natif, servi aussi "
-      + 'par sgg.gouv.bj)',
+    url: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
+    editeur: 'Secrétariat général du Gouvernement du Bénin — publication officielle',
     lu:
-      'Les 64 articles, lus intégralement le 24/10/2026 dans le PDF officiel '
-      + "de l'Assemblée nationale, qui porte une couche de texte. Contrôle "
-      + 'fait sur la première et la dernière page (en-tête, date de '
-      + 'promulgation, signatures, article 64 abrogatif).',
+      'Les 64 articles relus sur le document du portail officiel SGG le 08/11/2026; vérification des articles 14, 24, 29, 60 et 64. L’art. 64 abroge des dispositions antérieures contraires, et l’art. 60 rend la loi applicable aux contrats en cours. La lecture n’établit pas à elle seule l’absence d’une modification postérieure au 08/11/2026 ni la qualification des faits individuels.',
     /**
      * ⚠️ CE QUI A CHANGÉ AU ROUND 166, ET POURQUOI.
      *
@@ -966,31 +960,23 @@ export const SOURCES_BJ = Object.freeze([
   },
 
   {
-    cle: 'decret_2020_454_syndicats',
+    cle: 'decret_2020_458_syndicats',
     nature: NATURE.DECRET,
     reference:
-      "Décret n° 2020-454 du 23 septembre 2020 portant différentes formes "
+      "Décret n° 2020-458 du 23 septembre 2020 portant différentes formes "
       + "d'organisations syndicales de travailleurs et critères de leur "
       + 'représentativité en République du Bénin',
     preuve: PREUVE.LU,
-    url: 'https://drive.google.com/drive/folders/1SI_yFQICvyZ2SH-THEuhKoH-7ycYFOlo',
-    editeur: 'Présidence de la République du Bénin (PDF déposé par le fondateur)',
+    url: 'https://sgg.gouv.bj/doc/decret-2020-458/download',
+    editeur: 'Secrétariat général du Gouvernement du Bénin — dépôt officiel',
     lu:
-      'Les 13 articles, lus intégralement dans le PDF déposé le 24/10/2026. '
-      + 'Texte natif, pas un scan.',
+      'Les 13 articles lus intégralement sur le PDF publié au portail officiel SGG le 08/11/2026. '
+      + 'L’article 5 fixe le seuil de 20 %; l’article 7 sépare les secteurs public et privé; l’article 13 abroge le décret 2013-552. La lecture confirme le texte et les renvois de ces articles, pas une mise à jour juridique postérieure à la date de consultation ni l’applicabilité à une situation donnée.',
     /**
-     * ⚠️ LE FICHIER S'APPELLE « ARRETE ANNEE 2020-024 ». IL N'EST PAS CET
-     *    ARRÊTÉ-LÀ.
-     *
-     *    La liste du ministère désigne un « ARRETE ANNEE 2020-024 » du
-     *    09 juin 2020 sur les services de santé au travail. Le fichier déposé
-     *    sous ce nom contient un DÉCRET du 23 septembre 2020 sur les
-     *    organisations syndicales. Deux textes différents, à trois mois et
-     *    demi d'écart.
-     *
-     *    ⚠️ On n'enregistre QUE ce qui a été lu. Le décret 2020-454 entre ici
-     *       sous son vrai nom ; l'arrêté 2020-024 reste non lu, et la
-     *       recherche reste ouverte.
+     * La première copie secondaire consultée était mal nommée et ne suffisait
+     * pas à établir l'identifiant. Le portail officiel SGG publie le texte
+     * comme décret 2020-458; l'arrêté 2020-024 est un texte distinct et reste
+     * hors de cette source. La copie SGG a été relue le 08/11/2026.
      */
     portee:
       "S'applique aux organisations syndicales de travailleurs. Abroge le "
@@ -1078,6 +1064,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'duree_hebdomadaire', libelle: 'Durée légale hebdomadaire',
           valeur: 40, unite: 'heures', article: 'art. 142',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 142', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           portee: 'tous établissements sauf agricoles',
           /**
            * ⚠️ DEUX TEXTES, ET ILS SONT D'ACCORD — ce qui est rare.
@@ -1097,6 +1087,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'duree_annuelle_agricole', libelle: 'Durée légale annuelle (établissements agricoles)',
           valeur: 2400, unite: 'heures', article: 'art. 143',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 143', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'heures_equivalence', libelle: 'Heures d’équivalence par secteur',
@@ -1131,6 +1125,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'plafond_journalier', libelle: "Durée effective maximale d'une journée",
           valeur: 12, unite: 'heures', article: 'art. 146',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 146', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           //  ⚠️ C'est un PLAFOND D'HEURES SUPPLÉMENTAIRES COMPRISES, pas une
           //     durée normale. Confondre les deux paie 12 h au tarif normal.
           nature: 'plafond_heures_sup_comprises',
@@ -1138,10 +1136,18 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'plafond_hebdomadaire', libelle: 'Durée effective maximale sur une semaine',
           valeur: 60, unite: 'heures', article: 'art. 146',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 146', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'repos_hebdomadaire', libelle: 'Repos hebdomadaire minimum',
           valeur: 24, unite: 'heures', article: 'art. 156',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 156', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           note: 'consécutives, en principe le dimanche',
         },
       ],
@@ -1214,6 +1220,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'contingent_annuel', libelle: 'Contingent annuel sans autorisation',
           valeur: 240, unite: 'heures par année civile et par salarié', article: 'art. 145',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 145', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           //  ⚠️ CE N'EST PAS UN PLAFOND. Au-delà, la loi n'interdit pas : elle
           //     exige l'autorisation préalable de l'inspecteur du travail.
           nature: 'contingent_pas_plafond',
@@ -1228,22 +1238,47 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'majoration_41_48', libelle: 'Majoration de la 41e à la 48e heure (jour)',
           valeur: 12, unite: 'pour cent minimum', article: 'art. 147',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'majoration_au_dela_48', libelle: 'Majoration au-delà de la 48e heure (jour)',
           valeur: 35, unite: 'pour cent minimum', article: 'art. 147',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'majoration_dimanche_ferie_jour', libelle: 'Majoration dimanche et jour férié (jour)',
           valeur: 50, unite: 'pour cent minimum', article: 'art. 147',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'majoration_nuit_semaine', libelle: 'Majoration de nuit en semaine',
           valeur: 50, unite: 'pour cent minimum', article: 'art. 147',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'majoration_nuit_dimanche_ferie', libelle: 'Majoration de nuit dimanche et jour férié',
           valeur: 100, unite: 'pour cent minimum', article: 'art. 147',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 147', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+            { sourceKey: 'cct_2005', role: 'corroboration', article: 'art. 66', preuve: PREUVE.LU_PARTIELLEMENT, support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuveSupport: 'lecture_article_66_transcription_lue_2026_11_08', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
       ],
       non_fixe_par_la_loi: [
@@ -1307,6 +1342,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'repos_quotidien_jeunes', libelle: 'Repos quotidien des moins de 18 ans',
           valeur: 12, unite: 'heures consécutives', article: 'art. 155',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 155', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           note: 'comprenant la période de nuit',
         },
       ],
@@ -1355,6 +1394,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'acquisition_mensuelle', libelle: 'Acquisition par mois de service effectif',
           valeur: 2, unite: 'jours ouvrables', article: 'art. 158',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 158', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           //  ⚠️ « jours ouvrables » a un sens précis ici, donné par le texte :
           //     tous les jours SAUF le repos hebdomadaire et les jours fériés.
           //     Ce n'est ni 2 jours calendaires, ni 2 jours ouvrés.
@@ -1363,23 +1406,43 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'acquisition_annuelle', libelle: 'Droit annuel de référence',
           valeur: 24, unite: 'jours ouvrables pour 12 mois', article: 'art. 158',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 158', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'periode_reference', libelle: 'Période de référence avant jouissance',
           valeur: 1, unite: 'an de service effectif', article: 'art. 160',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 160', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'plafond_total', libelle: 'Plafond du congé exigible',
           valeur: 30, unite: 'jours ouvrables pour 12 mois', article: 'art. 158',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 158', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           note: "suppléments d'ancienneté et pour enfants compris",
         },
         {
           cle: 'prise_effective', libelle: 'Délai de prise effective',
           valeur: 12, unite: 'mois suivant la période de référence', article: 'art. 161',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 161', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'fractionnement_repos_minimum', libelle: 'Repos minimal en cas de fractionnement',
           valeur: 14, unite: 'jours consécutifs', article: 'art. 162',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 162', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           note: 'jours de repos hebdomadaire et jours fériés compris',
         },
         {
@@ -1395,6 +1458,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
         {
           cle: 'prescription', libelle: 'Prescription du droit au congé',
           valeur: 3, unite: 'ans', article: 'art. 163',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 163', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           note: 'à compter de la cessation du travail',
         },
       ],
@@ -1487,6 +1554,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 1,
           unite: 'mois',
           article: 'art. 221',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 221', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           //  ⚠️ Le texte dit « à intervalles réguliers ne pouvant excéder […]
           //     un mois ». Ce n'est pas « une fois par mois à date fixe » :
           //     c'est un INTERVALLE MAXIMAL. Un employeur qui paie le 2 puis le
@@ -1506,6 +1577,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 15,
           unite: 'jours',
           article: 'art. 221',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 221', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'delai_apres_fin_de_mois',
@@ -1513,6 +1588,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 8,
           unite: 'jours',
           article: 'art. 222',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 222', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           //  ⚠️ C'EST LA RÈGLE QUI A CHANGÉ LA DÉCISION DU ROUND 186.
           //     Le décalage de période de paie (« juin ne paie que les semaines
           //     finies ») reportait au mois suivant des sommes exigibles au
@@ -1529,6 +1608,10 @@ const OBLIGATIONS_CONDITIONS_BJ = [
           valeur: 50,
           unite: 'pour cent de la quotité mensuelle de base',
           article: 'art. 221',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 221', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           nature: 'droit_du_salarie',
           //  ⚠️ Ce n'est pas une tolérance de l'employeur : c'est un droit du
           //     salarié qui en fait la demande, et la situation doit être
@@ -1665,6 +1748,15 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 15,
           unite: 'jours',
           article: 'CCT 2005, art. 9',
+          // Proposition documentaire du chantier conventions : rattachement à la
+          // CCT, distinct de la notice source et sans conclure à son applicabilité.
+          sourcesRegle: [{
+            sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
+            support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
+            preuveSupport: 'transcription_secondaire_article_9_lu_2026_11_08',
+            version: 'a_verifier',
+          }],
+          applicabilite: 'a_etablir',
           texte: '15 jours pour les travailleurs engagés à titre occasionnel, '
             + 'saisonnier ou temporaire',
         },
@@ -1674,6 +1766,13 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 1,
           unite: 'mois',
           article: 'CCT 2005, art. 9',
+          sourcesRegle: [{
+            sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
+            support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
+            preuveSupport: 'transcription_secondaire_article_9_lu_2026_11_08',
+            version: 'a_verifier',
+          }],
+          applicabilite: 'a_etablir',
           texte: '01 mois pour les agents d’exécution (manœuvres, employés ou ouvriers)',
         },
         {
@@ -1682,6 +1781,13 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 3,
           unite: 'mois',
           article: 'CCT 2005, art. 9',
+          sourcesRegle: [{
+            sourceKey: 'cct_2005', role: 'fondement_conventionnel_propose', article: 'art. 9',
+            support: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/',
+            preuveSupport: 'transcription_secondaire_article_9_lu_2026_11_08',
+            version: 'a_verifier',
+          }],
+          applicabilite: 'a_etablir',
           texte: '03 mois pour les agents de maîtrise, cadres et assimilés',
         },
         {
@@ -1722,6 +1828,13 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 1 / 5,
           unite: 'fraction de la durée légale, AU MOINS',
           article: 'loi 2017-05, art. 14',
+          sourcesRegle: [{
+            sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 14',
+            support: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
+            preuveSupport: 'controle_documentaire_rapporte_D2',
+          }],
+          applicabilite: 'a_etablir',
+          noteRattachement: 'Le contrôle D2 rapporté relève que le texte dit « légale ou conventionnelle », alors que l’unité de cette ligne ne mentionne que « légale »; écart conservé pour revue, non corrigé ici.',
           //  🔴 LE CŒUR DU ROUND, ET LA RÉPONSE À LA QUESTION DU SEUIL.
           //     « inférieure d'un cinquième au moins à la durée légale » =
           //     au plus 32 h sur une base de 40 h (40 × 4/5), soit AU MOINS
@@ -1784,6 +1897,13 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 1 / 10,
           unite: 'fraction de la durée contractuelle, AU PLUS',
           article: 'arrêté 469 du 31/12/2004, art. 5',
+          // Rattachement propre à cette règle (pas hérité des sources parentes).
+          // La preuve reste RESUME_SEULEMENT et l'applicabilité au cas concret
+          // n'est pas déduite ici. Format de travail, sans contrat DB approuvé.
+          sourcesRegle: [
+            { sourceKey: 'arrete_temps_partiel_2004', role: 'fondement', article: 'art. 5', preuve: PREUVE.RESUME_SEULEMENT },
+          ],
+          applicabilite: 'a_etablir',
           nature: 'plafond',
           /**
            * ⚠️ POURQUOI 1/10 ET NON UN NOMBRE D'HEURES.
@@ -1809,6 +1929,12 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 'duree_legale',
           unite: 'mur à ne pas franchir',
           article: 'arrêté 469 du 31/12/2004, art. 5',
+          // Même fondement cité, mais règle distincte; ne pas hériter de
+          // l'obligation parente comme si elle prouvait chaque ligne.
+          sourcesRegle: [
+            { sourceKey: 'arrete_temps_partiel_2004', role: 'fondement', article: 'art. 5', preuve: PREUVE.RESUME_SEULEMENT },
+          ],
+          applicabilite: 'a_etablir',
           nature: 'plafond_absolu',
           /**
            * 🔴 C'EST LE PLAFOND LE PLUS GRAVE DES DEUX, et il est distinct du
@@ -1922,6 +2048,12 @@ export const OBLIGATIONS_BJ = Object.freeze([
           valeur: 8,
           unite: 'jours francs',
           article: 'loi 2017-05, art. 24',
+          sourcesRegle: [{
+            sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 24',
+            support: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
+            preuveSupport: 'controle_documentaire_rapporte_D3',
+          }],
+          applicabilite: 'a_etablir',
           nature: 'droit_du_salarie',
           texte:
             'La proposition de modification doit être notifiée par écrit à '
@@ -2294,7 +2426,16 @@ export const OBLIGATIONS_BJ = Object.freeze([
       type: FORME_DECLARATION.DOCUMENT_LIBRE,
       regles: [
         { cle: 'nuit_interdite', libelle: 'Travail de nuit interdit', seuil_age: 18, article: 'art. 153' },
-        { cle: 'repos_minimum', libelle: 'Repos quotidien minimum', valeur: 12, unite: 'heures', article: 'art. 155' },
+        {
+          cle: 'repos_minimum', libelle: 'Repos quotidien minimum', valeur: 12,
+          unite: 'heures', article: 'art. 155',
+          sourcesRegle: [{
+            sourceKey: 'code_travail', role: 'fondement', article: 'art. 155', preuve: PREUVE.LU,
+            support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf',
+            preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire',
+          }],
+          applicabilite: 'a_etablir',
+        },
       ],
     },
     /** ⚠️ Pas de délai : ce sont des règles de calcul, pas des échéances. */
@@ -2323,6 +2464,10 @@ export const OBLIGATIONS_BJ = Object.freeze([
         {
           cle: 'conges_maternite_avant', libelle: 'Congé avant la date présumée',
           valeur: 6, unite: 'semaines', article: 'art. 170',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 170', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           //  ⚠️ « commence obligatoirement » : ce n'est pas un droit que la
           //     salariée prend quand elle veut, c'est une date imposée.
           nature: 'obligatoire_pour_la_salariee',
@@ -2330,10 +2475,18 @@ export const OBLIGATIONS_BJ = Object.freeze([
         {
           cle: 'conges_maternite_apres', libelle: 'Congé après l’accouchement',
           valeur: 8, unite: 'semaines', article: 'art. 170',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 170', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'conges_maternite_total', libelle: 'Durée totale du congé de maternité',
           valeur: 14, unite: 'semaines', article: 'art. 170',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 170', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           //  ⚠️ Le total n'est pas seulement 6 + 8 : le texte prévoit que si
           //     l'accouchement survient avant la date présumée, le repos est
           //     prorogé jusqu'à 14 semaines ACCOMPLIES. Ce cas est écrit plus bas.
@@ -2342,6 +2495,10 @@ export const OBLIGATIONS_BJ = Object.freeze([
         {
           cle: 'conge_prenatal_si_accouchement_tardif', libelle: 'Reprise après un accouchement tardif',
           valeur: 8, unite: 'semaines après l’accouchement', article: 'art. 170',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 170', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           note:
             "si l'accouchement a lieu APRÈS la date présumée, la salariée ne reprend "
             + 'son travail qu’après huit semaines suivant l’accouchement — même si '
@@ -2350,6 +2507,10 @@ export const OBLIGATIONS_BJ = Object.freeze([
         {
           cle: 'prorogation', libelle: 'Prorogation pour maladie constatée',
           valeur: 4, unite: 'semaines', article: 'art. 170',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 170', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           condition:
             'maladie dûment constatée résultant soit de la grossesse, soit des couches',
           cumul_avec_total: false,
@@ -2387,6 +2548,10 @@ export const OBLIGATIONS_BJ = Object.freeze([
         {
           cle: 'delai_justification_grossesse', libelle: 'Délai pour justifier de son état',
           valeur: 15, unite: 'jours', article: 'art. 171',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 171', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           condition: 'licenciement prononcé dans l’ignorance de la grossesse',
           effet: 'licenciement annulé, sauf si l’un des deux motifs ci-dessus le fonde',
         },
@@ -2405,16 +2570,28 @@ export const OBLIGATIONS_BJ = Object.freeze([
         {
           cle: 'dommages_interets_minimum', libelle: 'Indemnité minimale pour licenciement irrégulier',
           valeur: 12, unite: 'mois de salaire, au minimum', article: 'art. 172',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 172', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           cumul:
             'sans préjudice des autres indemnités ou dommages et intérêts dus pour la rupture',
         },
         {
           cle: 'allaitement_duree', libelle: 'Repos pour allaitement',
           valeur: 1, unite: 'heure par journée de travail, au maximum', article: 'art. 173',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 173', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'allaitement_periode', libelle: 'Période pendant laquelle l’allaitement est dû',
           valeur: 15, unite: 'mois à compter de la reprise du travail', article: 'art. 173',
+          sourcesRegle: [
+            { sourceKey: 'code_travail', role: 'fondement', article: 'art. 173', preuve: PREUVE.LU, support: 'https://assemblee-nationale.bj/wp-content/uploads/2020/03/code-du-travail.pdf', preuveSupport: 'lecture_article_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
         },
         {
           cle: 'rupture_pendant_allaitement', libelle: 'Droit de quitter l’entreprise sans préavis',
@@ -2698,6 +2875,12 @@ export const OBLIGATIONS_BJ = Object.freeze([
           libelle: 'Licenciement motivé mais irrégulier en la forme',
           valeur: 2, unite: 'mois de salaire brut, au maximum',
           article: 'loi 2017-05, art. 29',
+          sourcesRegle: [{
+            sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 29',
+            support: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
+            preuveSupport: 'controle_documentaire_rapporte_D4',
+          }],
+          applicabilite: 'a_etablir',
           condition: 'à compter de un an de travail effectif',
           /**
            * ⚠️ CE N'EST PAS UNE INDEMNITÉ AUTOMATIQUE, ET LE DIRE COMPTE.
@@ -2726,6 +2909,12 @@ export const OBLIGATIONS_BJ = Object.freeze([
           libelle: 'Modification du contrat de travail',
           valeur: 8, unite: 'jours francs',
           article: 'loi 2017-05, art. 24',
+          sourcesRegle: [{
+            sourceKey: 'loi_2017_05', role: 'fondement', article: 'art. 24',
+            support: 'https://sgg.gouv.bj/doc/loi-2017-05/download',
+            preuveSupport: 'controle_documentaire_rapporte_D3',
+          }],
+          applicabilite: 'a_etablir',
           portee:
             'la proposition est notifiée par écrit ; le refus du travailleur '
             + 'ne peut pas être présumé.',
@@ -2786,7 +2975,7 @@ export const OBLIGATIONS_BJ = Object.freeze([
     libelle: 'Représentativité des organisations syndicales',
     etat: ETAT_PAYS.PROUVE,
     autorite: NATURE.DECRET,
-    sources: ['decret_2020_454_syndicats'],
+    sources: ['decret_2020_458_syndicats'],
     forme: {
       type: FORME_DECLARATION.DOCUMENT_LIBRE,
       regles: [
@@ -2794,7 +2983,11 @@ export const OBLIGATIONS_BJ = Object.freeze([
           cle: 'seuil_representativite',
           libelle: 'Seuil de représentativité',
           valeur: 20, unite: '% des suffrages exprimés',
-          article: 'décret 2020-454, art. 5',
+          article: 'décret 2020-458, art. 5',
+          sourcesRegle: [
+            { sourceKey: 'decret_2020_458_syndicats', role: 'fondement', article: 'art. 5', preuve: PREUVE.LU, support: 'https://sgg.gouv.bj/doc/decret-2020-458/download', preuveSupport: 'lecture_integrale_declaree_dans_la_fiche', statutAttribution: 'candidat_documentaire' },
+          ],
+          applicabilite: 'a_etablir',
           portee:
             "s'applique au syndicat de base comme aux centrales et "
             + 'confédérations.',
@@ -2804,20 +2997,20 @@ export const OBLIGATIONS_BJ = Object.freeze([
           cle: 'syndicat_majoritaire',
           libelle: 'Syndicat majoritaire',
           valeur: 'le plus grand nombre de voix des votants',
-          article: 'décret 2020-454, art. 6',
+          article: 'décret 2020-458, art. 6',
         },
         {
           cle: 'separation_des_secteurs',
           libelle: 'Mesure de la représentativité',
           valeur: 'secteurs public et privé mesurés séparément',
-          article: 'décret 2020-454, art. 7',
+          article: 'décret 2020-458, art. 7',
           portee: 'le secteur para-public ou mixte est assimilé au privé.',
         },
         {
           cle: 'appui_financier',
           libelle: "Appui financier de l'État ou de l'entreprise",
           valeur: 'réservé aux organisations représentatives',
-          article: 'décret 2020-454, art. 11',
+          article: 'décret 2020-458, art. 11',
         },
       ],
     },

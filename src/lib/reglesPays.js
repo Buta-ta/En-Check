@@ -237,6 +237,7 @@ export const MOTIFS_REFUS = Object.freeze({
   AMBIGUE: 'AMBIGUE', // deux règles couvrent la même demande
   HORS_PERIODE: 'HORS_PERIODE', // aucune règle ne couvre la date demandée
   PAYS_VIDE: 'PAYS_VIDE',
+  PLANCHER_ABSENT: 'PLANCHER_ABSENT', // convention trouvée, mais plancher légal non établi
 })
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -911,23 +912,50 @@ export function regleApplicable({
  *   `surcharge` vaut `true` quand la règle retenue n'est pas le plancher
  *   légal, c'est-à-dire quand une norme supérieure a joué.
  */
+/** Fail-closed guard: a convention cannot be selected before its legal floor is known. */
+export function refuserConventionSansPlancherLegal(legal, conventionnel) {
+  if (legal?.regle || !conventionnel?.regle) return null
+  return {
+    ...legal,
+    regle: null,
+    motif: MOTIFS_REFUS.PLANCHER_ABSENT,
+    motifRefus: 'La convention est identifiée, mais le plancher légal applicable n’est pas établi. Vérifiez le droit impératif avant tout calcul.',
+    candidats: conventionnel.candidats || [conventionnel.regle],
+    candidatConventionnel: conventionnel.regle,
+    surcharge: false,
+    comparee: null,
+  }
+}
+
 export function regleApplicableAvecHierarchie({
   pays,
+  paysEntreprise = pays,
   champ = 'temps_plein_non_agricole',
   date = null,
 } = {}) {
-  const legal = regleApplicable({ pays, regime: REGIMES.LEGAL, champ, date })
+  const juridiction = String(paysEntreprise || '').trim().toUpperCase()
+  const legal = regleApplicable({ pays: juridiction, regime: REGIMES.LEGAL, champ, date })
   const conventionnel = regleApplicable({
-    pays,
+    pays: juridiction,
     regime: REGIMES.CONVENTIONNEL,
     champ,
     date,
   })
+  const avecContexte = (decision) => ({
+    ...decision,
+    paysEntreprise: juridiction || null,
+    plancherLegal: legal.regle || null,
+    candidatConventionnel: conventionnel.regle || decision.candidatConventionnel || null,
+    limites: {
+      legal: legal.regle?.alerte || null,
+      conventionnelle: conventionnel.regle?.alerte || null,
+    },
+  })
 
   // 1. Deux lectures au même niveau : on refuse, on ne devine pas.
-  if (legal.motif === MOTIFS_REFUS.AMBIGUE) return { ...legal, surcharge: false }
+  if (legal.motif === MOTIFS_REFUS.AMBIGUE) return avecContexte({ ...legal, surcharge: false })
   if (conventionnel.motif === MOTIFS_REFUS.AMBIGUE) {
-    return { ...conventionnel, surcharge: false }
+    return avecContexte({ ...conventionnel, surcharge: false })
   }
 
   const legalOk = Boolean(legal.regle)
@@ -935,20 +963,21 @@ export function regleApplicableAvecHierarchie({
 
   // 2. Rien d'utilisable : on remonte le motif le plus parlant (le légal).
   if (!legalOk && !convOk) {
-    return { ...legal, surcharge: false }
+    return avecContexte({ ...legal, surcharge: false })
   }
 
-  // 3. Seul le conventionnel est utilisable : c'est lui qui s'applique.
-  //    (Cas d'une convention établie sur un pays dont le plancher légal
-  //    n'est pas encore documenté — on ne descend quand même pas sous lui
-  //    puisqu'il est inconnu, mais on ne l'invente pas non plus.)
+  // 3. Une convention seule ne suffit jamais à établir le minimum légal.
+  //    Sans plancher légal applicable (ou constat documenté qu'il n'en existe
+  //    pas), on ne peut garantir que la convention ne passe pas sous une règle
+  //    impérative inconnue. La règle conventionnelle reste consultable dans
+  //    `candidats`, mais aucune valeur n'est autorisée au calcul.
   if (!legalOk && convOk) {
-    return { ...conventionnel, surcharge: true, comparee: null }
+    return avecContexte(refuserConventionSansPlancherLegal(legal, conventionnel))
   }
 
   // 4. Seul le légal est utilisable : c'est le plancher qui s'applique.
   if (legalOk && !convOk) {
-    return { ...legal, surcharge: false, comparee: null }
+    return avecContexte({ ...legal, surcharge: false, comparee: null })
   }
 
   // 5. Les deux sont utilisables : la plus favorable au salarié l'emporte.
@@ -959,12 +988,12 @@ export function regleApplicableAvecHierarchie({
   if (plusFavorable === 0) {
     // Égalité : on garde la conventionnelle, elle est plus spécifique au
     // secteur et c'est elle que l'employeur doit pouvoir citer.
-    return { ...conventionnel, surcharge: true, comparee: legal.regle }
+    return avecContexte({ ...conventionnel, surcharge: true, comparee: legal.regle })
   }
   if (plusFavorable > 0) {
-    return { ...conventionnel, surcharge: true, comparee: legal.regle }
+    return avecContexte({ ...conventionnel, surcharge: true, comparee: legal.regle })
   }
-  return { ...legal, surcharge: false, comparee: conventionnel.regle }
+  return avecContexte({ ...legal, surcharge: false, comparee: conventionnel.regle })
 }
 
 /**
@@ -1028,6 +1057,8 @@ export function messageRefus({ pays, motif, date = null }) {
       return `Aucune règle de majoration ne couvre ce pays à cette date${quand}.`
     case MOTIFS_REFUS.AMBIGUE:
       return `Plusieurs lectures de la règle s’opposent pour ce pays (${code}) : elles doivent être tranchées avant tout calcul.`
+    case MOTIFS_REFUS.PLANCHER_ABSENT:
+      return `Une convention est référencée pour ${code}, mais le plancher légal applicable n’est pas établi. Aucun taux conventionnel n’est utilisable avant cette vérification.`
     case MOTIFS_REFUS.NON_VALIDEE:
     default:
       return `Règles de majoration non validées pour ce régime et cette période (${code || 'pays non renseigné'})${quand}.`

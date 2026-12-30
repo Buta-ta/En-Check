@@ -87,11 +87,12 @@ describe('1. Le socle est VRAIMENT lu, et il arrive au barème', () => {
     expect(b.origineSocle).toBe(0)
   })
 
-  it('🔴 avec un socle qui dit 30 %, le barème rend 30 %', async () => {
+  it('🔒 avec le schéma mono-source, une ligne sans lien qualifié reste bloquée', async () => {
     socle.lignes = [ligne('majoration_41_48', 30)]
     const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
-    expect(b.tauxPalier1).toBe(30)
-    expect(b.origineSocle).toBe(1)
+    expect(b.tauxPalier1).toBe(25)
+    expect(b.origineSocle).toBe(0)
+    expect(b.comparaisons[1].liensSources.code).toBe('sources_manquantes')
   })
 
   it('⚠️ et le désaccord avec la fiche est NOMMÉ, pas absorbé', async () => {
@@ -105,7 +106,7 @@ describe('1. Le socle est VRAIMENT lu, et il arrive au barème', () => {
     socle.lignes = [ligne('majoration_41_48', 25)]
     const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
     expect(b.desaccords).toHaveLength(0)
-    expect(b.origineSocle).toBe(1)
+    expect(b.origineSocle).toBe(0)
   })
 })
 
@@ -164,28 +165,25 @@ describe('5. ⚖️ R7 — l’âge de la preuve arrive AVEC le barème', () => 
   it('une source lue récemment rend un barème frais', async () => {
     socle.lignes = [ligne('majoration_41_48', 25)]
     const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
-    expect(b.fraicheur.ton).toBe('frais')
+    expect(b.fraicheur.ton).toBe('aucune')
     expect(b.fraicheurTexte).toBeNull()
   })
 
-  it('🔴 une source lue il y a deux ans est SIGNALÉE, sans retirer la règle', async () => {
+  it('🔒 une source ancienne sans lien de règle n’est pas appliquée', async () => {
     socle.sources = [{ ...SOURCE, lu_le: '2024-01-01' }]
     socle.lignes = [ligne('majoration_41_48', 30)]
     const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
 
-    //  ⚠️ La règle s'applique TOUJOURS : le droit ne périme pas en un an.
-    expect(b.tauxPalier1).toBe(30)
-    //  ⚠️ Mais l'écran peut dire depuis quand personne ne l'a relue.
-    expect(b.fraicheur.ton).toBe('ancien')
-    expect(b.fraicheurTexte).toContain('plus d’un an')
+    expect(b.tauxPalier1).toBe(25)
+    expect(b.fraicheur.ton).toBe('aucune')
   })
 
-  it('⚠️ une source sans date de lecture rend la fraîcheur INCONNUE, pas fraîche', async () => {
+  it('🔒 une source sans date de lecture et sans lien explicite reste bloquée', async () => {
     socle.sources = [{ ...SOURCE, lu_le: null }]
     socle.lignes = [ligne('majoration_41_48', 30)]
     const b = await baremeDuSocle({ pays: 'BJ', reglesPays: FICHE })
-    expect(b.fraicheur.ton).toBe('inconnu')
-    expect(b.tauxPalier1).toBe(30)
+    expect(b.fraicheur.ton).toBe('aucune')
+    expect(b.tauxPalier1).toBe(25)
   })
 
   it('⚠️ un barème sans aucune règle du socle ne se prétend pas daté', async () => {

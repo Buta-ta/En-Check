@@ -141,9 +141,7 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
             {enterpriseNom ? <span className="cp-bornes-ent"> · {enterpriseNom}</span> : null}
           </h3>
           <p className="cp-bornes-sous-titre">
-            Ce que chaque borne a rapporté au serveur. « En ligne » signifie une
-            manifestation de moins de {SEUIL_EN_LIGNE_MIN} minutes — un seuil décidé
-            par le serveur, pas par cet écran.
+            « En ligne » : vue il y a moins de {SEUIL_EN_LIGNE_MIN} min (seuil du serveur).
           </p>
           {/*  ⚠️ LA FRAÎCHEUR, ÉCRITE. Un écran de supervision qui ne dit pas
               de quand date ce qu'il montre demande une confiance qu'il ne peut
@@ -227,10 +225,8 @@ export default function BornesSupervision({ enterpriseId, enterpriseNom = '' }) 
           <div className="cp-bornes-tableau-cadre">
             <table className="cp-bornes-tableau">
               <caption className="cp-bornes-legende">
-                Une ligne par borne. Les données vides sont écrites « non vérifiée »
-                ou « non rapportée » : elles n’ont jamais été reçues, ce qui n’est pas
-                la même chose qu’une valeur à zéro. La colonne « Pointage » dit si
-                révoquer couperait vraiment les arrivées et les départs.
+                Une case vide dit « non vérifiée » ou « non rapportée » : jamais un zéro inventé.
+                La colonne « Pointage » dit si révoquer couperait les pointages.
               </caption>
               <thead>
                 <tr>

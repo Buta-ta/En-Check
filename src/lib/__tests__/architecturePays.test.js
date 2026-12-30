@@ -114,7 +114,7 @@ describe('1. Le socle ne connaît aucun pays', () => {
     //       · 10 domaines d'origine ;
     //       · `retenue_sur_salaire` (art. 218, art. 174 AUPSRVE) ;
     //       · `rupture_contrat` et `representation_syndicale` (loi 2017-05,
-    //         décret 2020-454) — le produit gérait des licenciements sans
+    //         décret 2020-458) — le produit gérait des licenciements sans
     //         savoir quand ils sont réguliers, ni combien ils coûtent ;
     //       · `paiement_salaire` (art. 221-222) — ajouté au round 187 dans la
     //         fiche BJ, et OUBLIÉ ICI. Le round 188 le rattrape : pendant un

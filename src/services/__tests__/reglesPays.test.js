@@ -45,6 +45,7 @@ import {
   peutFinaliserBulletin,
   regleApplicable,
   regleApplicableAvecHierarchie,
+  refuserConventionSansPlancherLegal,
   reglesDuPays,
 } from '../../lib/reglesPays'
 
@@ -370,14 +371,28 @@ describe('la hiérarchie des normes : le légal est un plancher', () => {
     //  C'est le point qui rendait le « conflit » stérile : la convention de
     //  2005 recopie l'art. 147. La question « y a-t-il une convention ? »
     //  ne change donc rien au montant.
-    const { regle, surcharge } = regleApplicableAvecHierarchie({
-      pays: 'BJ',
+    const resolution = regleApplicableAvecHierarchie({
+      paysEntreprise: 'BJ',
       date: '2026-10-24',
     })
+    const { regle, surcharge } = resolution
+    expect(resolution.paysEntreprise).toBe('BJ')
+    expect(resolution.plancherLegal.regime).toBe(REGIMES.LEGAL)
+    expect(resolution.candidatConventionnel.regime).toBe(REGIMES.CONVENTIONNEL)
+    expect(resolution.limites.legal).toEqual(resolution.plancherLegal.alerte)
     expect(regle.montant.paliers.at(-1).majoration_pct).toBe(35)
     expect(regle.montant.nuit_ferie_pct).toBe(100)
     //  À égalité, la convention l'emporte : elle est plus spécifique.
     expect(surcharge).toBe(true)
+  })
+
+  it('refuse une convention connue tant que le plancher légal du pays n’est pas établi', () => {
+    const conventionnelle = { regle: { montant: { paliers: [{ majoration_pct: 80 }] } }, candidats: [{ id: 'convention-fixture' }] }
+    const refus = refuserConventionSansPlancherLegal({ regle: null, motif: MOTIFS_REFUS.NON_VALIDEE, candidats: [] }, conventionnelle)
+    expect(refus.regle).toBeNull()
+    expect(refus.motif).toBe(MOTIFS_REFUS.PLANCHER_ABSENT)
+    expect(refus.candidatConventionnel).toBe(conventionnelle.regle)
+    expect(refuserConventionSansPlancherLegal({ regle: { montant: {} } }, conventionnelle)).toBeNull()
   })
 
   it('un pays sans règle utilisable refuse, même en hiérarchie', () => {

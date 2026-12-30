@@ -31,6 +31,7 @@ beforeAll(async () => {
     create policy legacy_leaky_read on storage.objects for select to authenticated using (current_setting('app.legacy',true)='yes');
     create policy legacy_leaky_delete on storage.objects for delete to authenticated using (true);`)
   await db.exec(readFileSync(new URL('../../../supabase/migrations/20261230082143_conventions_coffre_entreprise_prepare.sql',import.meta.url),'utf8'))
+  await db.exec(readFileSync(new URL('../../../supabase/migrations/20261230112014_conventions_decisions_revue.sql',import.meta.url),'utf8'))
 })
 afterAll(async () => db.close())
 describe('réservation et finalisation du coffre entreprise', () => {
@@ -128,6 +129,28 @@ describe('réservation et finalisation du coffre entreprise', () => {
     await identity(admin,a)
     events = (await db.query('select * from public.enterprise_convention_review_events')).rows
     expect(events).toHaveLength(2)
+  })
+
+  it('trace une décision après dépôt complet sans ouverture de suppression', async () => {
+    await identity(admin,a)
+    await db.query("select public.encheck_record_convention_review_decision($1,'envisager_suppression')", [doc])
+    const decisions = (await db.query('select * from public.enterprise_convention_review_decisions')).rows
+    expect(decisions[0].decision).toBe('envisager_suppression')
+    expect(decisions[0].decided_by).toBe(admin)
+    expect((await db.query('select * from public.enterprise_convention_review_decision_events')).rows).toHaveLength(1)
+    expect((await db.query('delete from storage.objects where name=$1 returning name',[path])).rows).toHaveLength(0)
+    await expect(db.query("insert into public.enterprise_convention_review_decisions values ($1,'conserver',now(),$2)",[doc,admin])).rejects.toThrow()
+    await expect(db.query("select public.encheck_record_convention_review_decision($1,'autre')",[doc])).rejects.toThrow()
+    for (const [tenant,permission] of [[b,'allow'], [a,'read'], [a,'update'], ['null','yes'], [a,'null']]) {
+      await identity(admin,tenant,permission)
+      await expect(db.query("select public.encheck_record_convention_review_decision($1,'conserver')",[doc])).rejects.toThrow()
+    }
+    await identity(admin,a); await db.exec("set app.mfa='no'")
+    await expect(db.query("select public.encheck_record_convention_review_decision($1,'conserver')",[doc])).rejects.toThrow()
+    await identity(admin,a)
+    await expect(db.query("select public.encheck_record_convention_review_decision($1,'conserver')",['30000000-0000-4000-8000-000000000099'])).rejects.toThrow()
+    await db.query("select public.encheck_record_convention_review_decision($1,'conserver')",[doc])
+    expect((await db.query('select * from public.enterprise_convention_review_decision_events')).rows).toHaveLength(2)
   })
 
 })

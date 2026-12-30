@@ -1,11 +1,10 @@
 // Deux questions, deux réponses : l'horloge explique le calcul de l'entreprise ;
 // la balance confronte uniquement ce qui est réellement connu au droit du pays.
 import { useEffect, useState } from 'react'
-import PanneauDroit, { sourcesDuDomaine } from './PanneauDroit'
+import PanneauDroit from './PanneauDroit'
 import { hhmm, jourCourt } from './LigneJourHeuresSup'
 import { plafondJournalierPays } from '../services/plafondJournalierPays'
-import { reglePays, DOMAINE_HS } from '../lib/conformiteTempsTravail'
-import { sourceFondeRegle } from '../lib/socleJuridique'
+import { reglePays, lienRegleUtilisable, DOMAINE_HS, DOMAINE_TEMPS } from '../lib/conformiteTempsTravail'
 
 const duree = (secondes) => secondes == null || !Number.isFinite(Number(secondes))
   ? 'durée inconnue' : Number(secondes) > 0 ? hhmm(secondes) : '0 h 00'
@@ -29,10 +28,14 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
 
   if (vue === 'droit') {
     const plafond = plafondJournalierPays(pays)
-    const sourcesTemps = pays ? sourcesDuDomaine(pays, 'temps_travail') : { sources: [] }
-    const sourceConnue = sourcesTemps.sources.some((s) => sourceFondeRegle(s).ok)
+    const reglePlafond = reglePays(pays, DOMAINE_TEMPS, 'plafond_journalier')
+    const sourceConnue = lienRegleUtilisable(pays, DOMAINE_TEMPS, 'plafond_journalier').ok
     const mesureConnue = jour?.totalSecondes != null
       && Number.isFinite(Number(jour.totalSecondes)) && Number(jour.totalSecondes) >= 0
+    const sourcesRegle = [{
+      ruleKey: 'plafond_journalier', label: reglePlafond?.libelle || 'Plafond journalier',
+      applicabilite: reglePlafond?.applicabilite, links: reglePlafond?.sourcesRegle || [],
+    }]
     const verifiable = Boolean(plafond?.article && sourceConnue && mesureConnue)
     const auDela = verifiable && Number(jour.totalSecondes) > plafond.valeur * 3600
 
@@ -41,10 +44,17 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
     const base = reglePays(pays, DOMAINE_HS, 'decompte')
     const premier = reglePays(pays, DOMAINE_HS, 'majoration_41_48')
     const second = reglePays(pays, DOMAINE_HS, 'majoration_au_dela_48')
-    const sourcesHS = pays ? sourcesDuDomaine(pays, DOMAINE_HS).sources : []
+    sourcesRegle.push(
+      { ruleKey: 'decompte', label: base?.libelle || 'Mode de décompte', applicabilite: base?.applicabilite, links: base?.sourcesRegle || [] },
+      { ruleKey: 'majoration_41_48', label: premier?.libelle || 'Majoration première tranche', applicabilite: premier?.applicabilite, links: premier?.sourcesRegle || [] },
+      { ruleKey: 'majoration_au_dela_48', label: second?.libelle || 'Majoration tranche suivante', applicabilite: second?.applicabilite, links: second?.sourcesRegle || [] },
+    )
     const hsConnue = base?.valeur === 'hebdomadaire' && base.article
       && premier?.article && second?.article && Number.isFinite(premier.valeur)
-      && Number.isFinite(second.valeur) && sourcesHS.some((s) => sourceFondeRegle(s).ok)
+      && Number.isFinite(second.valeur)
+      && lienRegleUtilisable(pays, DOMAINE_HS, 'decompte').ok
+      && lienRegleUtilisable(pays, DOMAINE_HS, 'majoration_41_48').ok
+      && lienRegleUtilisable(pays, DOMAINE_HS, 'majoration_au_dela_48').ok
 
     // Le domaine peut contenir plusieurs textes : répéter l'article du code
     // sur chaque source attribuerait cet article à un décret distinct.
@@ -53,6 +63,7 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
         titre={`La règle du ${jourCourt(jour?.dateStr)}`}
         pays={pays}
         domaine="temps_travail"
+        sourcesRegle={sourcesRegle}
         article={verifiable ? plafond.article : null}
         articleSurSources={false}
         verdict={!verifiable ? 'Contrôle du plafond indisponible' : auDela ? 'Plafond journalier dépassé' : 'Plafond journalier non dépassé'}
@@ -71,12 +82,6 @@ export default function ModaleCalculJour({ jour, pays, vue = 'calcul', surFermer
               {' '}{premier.libelle} : au moins {premier.valeur} % ; {second.libelle} : au moins {second.valeur} % ({second.article}).
               Les tranches de la journée sont un calcul distinct ; la semaine complète et les règles applicables restent à vérifier.
             </p>
-            {sourcesHS.map((source) => (
-              <p className="pd-consequence" key={source.cle}>
-                {source.reference} · {source.apparence.mot}
-                {source.url && <> · <a href={source.url} target="_blank" rel="noreferrer noopener">Consulter le texte</a></>}
-              </p>
-            ))}
           </section>
         )}
       </PanneauDroit>

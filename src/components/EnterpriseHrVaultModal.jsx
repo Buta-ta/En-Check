@@ -292,7 +292,7 @@ export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = 
 
         </div>
         <footer className="hrv-footer">
-          <p aria-live="polite">{saving ? progress || 'Traitement…' : tab === 'documents' ? `${files.length} document${files.length > 1 ? 's' : ''} · ${selectedPeople.length} destinataire${selectedPeople.length > 1 ? 's' : ''}` : tab === 'vault' ? 'Coffre privé de l’entreprise' : `${pending.length} demande${pending.length > 1 ? 's' : ''} en attente · Tous les employés`}</p>
+          <p aria-live="polite">{saving ? progress || 'Traitement…' : tab === 'documents' ? `${files.length} document${files.length > 1 ? 's' : ''} · ${selectedPeople.length} destinataire${selectedPeople.length > 1 ? 's' : ''}` : tab === 'vault' ? 'Coffre privé de l’entreprise' : tab === 'conventions' ? 'Pièces privées de l’entreprise · aucune modification de la paie' : `${pending.length} demande${pending.length > 1 ? 's' : ''} en attente · Tous les employés`}</p>
           <button type="button" onClick={close} disabled={saving}>{tab === 'documents' ? 'Annuler' : 'Fermer'}</button>
           {tab === 'documents' && <button type="submit" form={`${id}-send`} className="hrv-primary" disabled={saving || !canWrite || !adminId || contextLoading || Boolean(contextError) || !files.length || !selectedPeople.length}><Upload size={16} aria-hidden="true" />{saving ? 'Envoi en cours…' : `Envoyer à ${selectedPeople.length} personne${selectedPeople.length > 1 ? 's' : ''}`}</button>}
         </footer>
