@@ -28,6 +28,7 @@ export default function ConventionExamenProfil({ profile, countryCode }) {
       {resultat.repere && <><p>Référence : {resultat.repere.version} · {resultat.repere.periode.motif}</p>
         {resultat.repere.reperes.length ? resultat.repere.reperes.map((item, index) => <p key={index}><strong>Articles {item.articles} · à vérifier :</strong> {item.note}</p>) : <p>Aucun repère disponible pour ce contexte dans cet inventaire incomplet ; cela ne signifie pas qu’aucune disposition n’existe.</p>}
         {resultat.repere.source && <p><a href={resultat.repere.source.url} target="_blank" rel="noreferrer">{resultat.repere.source.titre} ↗</a> · {resultat.repere.source.limites}</p>}
+      {resultat.repere.source?.referenceComplementaire && <p><a href={resultat.repere.source.referenceComplementaire.url} target="_blank" rel="noreferrer">{resultat.repere.source.referenceComplementaire.titre} ↗</a> · {resultat.repere.source.referenceComplementaire.limites}</p>}
       </>}
       <p>Fiche pays non raccordée : les règles pays et leur articulation avec les dispositions déclarées restent à vérifier. Aucun résultat chiffré ni décision juridique.</p>
     </div>}

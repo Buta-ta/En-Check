@@ -38,6 +38,7 @@ export default function ConventionSimulation() {
       <p><strong>Période :</strong> {resultat.repere.periode.motif}</p>
       {resultat.repere.reperes.length ? resultat.repere.reperes.map((repere, index) => <p key={index}><strong>Articles {repere.articles} · à vérifier :</strong> {repere.note}</p>) : <p>Aucun repère disponible dans cet inventaire pour ce contexte. Cela ne signifie pas qu’aucune disposition n’existe.</p>}
       {resultat.repere.source && <p><a href={resultat.repere.source.url} target="_blank" rel="noreferrer">{resultat.repere.source.titre} ↗</a> · {resultat.repere.source.limites}</p>}
+      {resultat.repere.source?.referenceComplementaire && <p><a href={resultat.repere.source.referenceComplementaire.url} target="_blank" rel="noreferrer">{resultat.repere.source.referenceComplementaire.titre} ↗</a> · {resultat.repere.source.referenceComplementaire.limites}</p>}
       {resultat.dossier.limites.map((limite) => <p key={limite}>{limite}</p>)}
       <p>{resultat.repere.avertissement}</p>
     </div>}

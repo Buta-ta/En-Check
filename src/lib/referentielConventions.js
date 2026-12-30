@@ -4,7 +4,7 @@
  * décision d'applicabilité. Les fins inconnues restent inconnues.
  */
 export const sourcesConventions = Object.freeze([
-  { id: 'bj-cct-2005-transcription', pays: 'BJ', nature: 'transcription', titre: 'Convention collective générale du travail, 2005', url: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuve: 'lecture_partielle', limites: 'Copie signée, modifications et applicabilité à vérifier.' },
+  { id: 'bj-cct-2005-transcription', pays: 'BJ', nature: 'transcription', titre: 'Convention collective générale du travail, 2005', url: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/benin---convention-collective-generale-du-travail/', preuve: 'lecture_partielle', limites: 'Copie signée, modifications et applicabilité à vérifier.', referenceComplementaire: { titre: 'Notice NATLEX · CCT 2005', url: 'https://natlex.ilo.org/dyn/natlex2/r/natlex/fe/details?p3_isn=73371', limites: 'Notice bibliographique distincte, pas copie signée ni preuve de la version applicable.' } },
   { id: 'bj-absu-2014-transcription', pays: 'BJ', nature: 'transcription', titre: 'Accord d’établissement ABSU-CEP, 2014', url: 'https://wageindicator.org/fr-bj/travail-au-benin/convention-collective/accord-d-etablissement-applicable-entre-l-agence-b-ninoise-du-service-universel-des-communications-electroniques-et-de-la-poste-absu-cep-et-les-travailleurs-de-l-absu-cep---2014/', preuve: 'lecture_partielle', limites: 'Accord historique propre à cet établissement ; copie signée et devenir non vérifiés.' },
 ])
 

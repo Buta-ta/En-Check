@@ -86,7 +86,7 @@ export function simulerRepereConvention({ versionId, contexte, debut, fin } = {}
   const periode = controlePeriodeConvention({ debut, fin, effet: version.debut, finEffet: version.fin })
   return {
     ok: true, sansEffetPaie: true, version: version.titre, contexte, periode,
-    source: source ? { titre: source.titre, url: source.url, nature: source.nature, limites: source.limites } : null,
+    source: source ? { titre: source.titre, url: source.url, nature: source.nature, limites: source.limites, referenceComplementaire: source.referenceComplementaire || null } : null,
     reperes: reperes.map(({ articles, etat, note }) => ({ articles, etat, note })),
     avertissement: 'Inventaire incomplet : ni applicabilité, ni conformité, ni montant ne sont établis.',
   }
