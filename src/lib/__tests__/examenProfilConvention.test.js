@@ -10,6 +10,7 @@ describe('examen documentaire du profil réel', () => {
     expect(result.sansEffetPaie).toBe(true)
     expect(result.repere.periode.etat).toBe('a_verifier')
     expect(result.repere.reperes[0].articles).toBe('65, 68')
+    expect(result.repere.source.referenceComplementaire.url).toContain('p3_isn=73371')
   })
   it('distingue modèle emprunté et saisie libre inconnue', () => {
     const modele = examinerProfilConvention({ ...params, profile: { ...profile, profile_type: 'personnalise', model_key: 'bj-absu-2014' } })
