@@ -1,3 +1,5 @@
+import { sourcesConventions, versionsConventions, reperesConventions } from './referentielConventions'
+
 // Simulation documentaire isolée : aucun accès réseau, stockage ou calcul de paie.
 // Les résultats sont des pistes de vérification, jamais une décision juridique.
 
@@ -62,5 +64,30 @@ export function simulerDossierConvention({ scenario, debut, fin } = {}) {
       'Prise d’effet du 1er janvier 2015 selon la transcription ; devenir et modifications non établis.',
       'La grille historique et ses anomalies apparentes ne permettent aucun calcul automatique.',
     ],
+  }
+}
+
+/**
+ * État documentaire d'un repère choisi explicitement, sans application ni
+ * calcul. Une version absente, un contexte absent ou une fin inconnue ne
+ * devient jamais une présomption de couverture juridique.
+ */
+export function simulerRepereConvention({ versionId, contexte, debut, fin } = {}) {
+  // Référentiel statique préparatoire, pas la base ni un profil d'entreprise.
+  const version = versionsConventions.find((item) => item.id === versionId)
+  if (!version || !['heures_supplementaires', 'classification', 'primes'].includes(contexte)) {
+    return { ok: false, erreur: 'Version ou contexte non disponible dans cet inventaire.', sansEffetPaie: true }
+  }
+  if (!dateValide(debut) || !dateValide(fin) || debut > fin) {
+    return { ok: false, erreur: 'Renseigner une période valide et ordonnée.', sansEffetPaie: true }
+  }
+  const source = sourcesConventions.find((item) => item.id === version.sourceId)
+  const reperes = reperesConventions.filter((item) => item.versionId === version.id && item.contexte === contexte)
+  const periode = controlePeriodeConvention({ debut, fin, effet: version.debut, finEffet: version.fin })
+  return {
+    ok: true, sansEffetPaie: true, version: version.titre, contexte, periode,
+    source: source ? { titre: source.titre, url: source.url, nature: source.nature, limites: source.limites } : null,
+    reperes: reperes.map(({ articles, etat, note }) => ({ articles, etat, note })),
+    avertissement: 'Inventaire incomplet : ni applicabilité, ni conformité, ni montant ne sont établis.',
   }
 }

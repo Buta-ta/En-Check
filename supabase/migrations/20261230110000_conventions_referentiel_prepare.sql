@@ -52,6 +52,10 @@ grant insert (pays_code, titre, champ) on public.convention_textes to authentica
 grant insert (texte_id, source_id, libelle, debut, fin, fin_statut, limites) on public.convention_versions to authenticated;
 grant insert (version_id, contexte, articles, description, limites) on public.convention_regles_documentaires to authenticated;
 grant insert (regle_id, nature, decision, justification) on public.convention_examens to authenticated;
+create policy convention_textes_mfa on public.convention_textes as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
+create policy convention_versions_mfa on public.convention_versions as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
+create policy convention_regles_mfa on public.convention_regles_documentaires as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
+create policy convention_examens_mfa on public.convention_examens as restrictive for all to authenticated using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
 create policy convention_textes_read on public.convention_textes for select to authenticated using (public.encheck_est_super_admin());
 create policy convention_textes_insert on public.convention_textes for insert to authenticated with check (auth.uid() is not null and public.encheck_est_super_admin());
 create policy convention_versions_read on public.convention_versions for select to authenticated using (public.encheck_est_super_admin());

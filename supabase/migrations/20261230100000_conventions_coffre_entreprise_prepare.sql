@@ -20,6 +20,8 @@ create table public.enterprise_convention_documents (
 alter table public.enterprise_convention_documents enable row level security;
 revoke all on public.enterprise_convention_documents from public, anon, authenticated;
 grant select, insert on public.enterprise_convention_documents to authenticated;
+create policy company_convention_mfa on public.enterprise_convention_documents as restrictive for all to authenticated
+ using (public.encheck_mfa_access_allowed()) with check (public.encheck_mfa_access_allowed());
 create policy company_convention_read on public.enterprise_convention_documents for select to authenticated using (
   public.current_admin_id() is not null and public.admin_has_access_to_enterprise(enterprise_id)
   and (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','read',enterprise_id))
@@ -38,7 +40,7 @@ begin
      or parts[5] in ('.','..') or p_action not in ('read','insert','cleanup','attach') then return false; end if;
   begin eid := parts[2]::uuid; aid := parts[3]::uuid; perform parts[4]::uuid;
   exception when invalid_text_representation then return false; end;
-  if public.current_admin_id() is null or not public.admin_has_access_to_enterprise(eid) then return false; end if;
+  if not coalesce(public.encheck_mfa_access_allowed(), false) or public.current_admin_id() is null or not public.admin_has_access_to_enterprise(eid) then return false; end if;
   if p_action = 'read' then
     return (public.encheck_custom_role_id() is null or public.encheck_custom_has_permission('employees','read',eid))
       and exists(select 1 from public.enterprise_convention_documents d where d.file_path = p_name and d.enterprise_id = eid);

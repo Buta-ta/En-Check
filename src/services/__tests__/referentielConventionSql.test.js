@@ -5,11 +5,12 @@ let db
 const user = '20000000-0000-4000-8000-000000000001'
 const source = '30000000-0000-4000-8000-000000000001'
 async function identity(superAdmin) {
-  await db.exec(`reset role; set app.user_id='${user}'; set app.super='${superAdmin ? 'yes' : 'no'}'; set role authenticated`)
+  await db.exec(`reset role; set app.mfa = 'yes'; set app.user_id='${user}'; set app.super='${superAdmin ? 'yes' : 'no'}'; set role authenticated`)
 }
 beforeAll(async () => {
   db = new PGlite()
-  await db.exec(`create role anon; create role authenticated; create schema auth;
+  await db.exec(`create role anon; create role authenticated;
+    create function public.encheck_mfa_access_allowed() returns boolean language sql stable as $$select current_setting('app.mfa',true) = 'yes'$$; create schema auth;
     grant usage on schema auth to authenticated;
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.user_id',true),'')::uuid$$;
     create function public.encheck_est_super_admin() returns boolean language sql stable as $$select current_setting('app.super',true)='yes'$$;
@@ -34,6 +35,12 @@ describe('référentiel documentaire préparé', () => {
     await expect(db.query(`insert into public.convention_examens(regle_id,nature,decision,justification,examine_par) values ($1,'juridique','validee','test',$2)`,[regle.id,user])).rejects.toThrow()
     await expect(db.query('update public.convention_examens set decision = $1',['validee'])).rejects.toThrow()
     await expect(db.query('delete from public.convention_regles_documentaires')).rejects.toThrow()
+  })
+  it('bloque la lecture et l’écriture si la garde MFA refuse la session', async () => {
+    await identity(true)
+    await db.exec(`set app.mfa = 'no'`)
+    expect((await db.query('select * from public.convention_textes')).rows).toHaveLength(0)
+    await expect(db.query(`insert into public.convention_textes(pays_code,titre,champ) values ('BJ','Test','Test')`)).rejects.toThrow()
   })
   it('bloque les comptes non super-admin et les sources inexistantes', async () => {
     await identity(false)

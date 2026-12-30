@@ -9,11 +9,12 @@ const admin = '20000000-0000-4000-8000-000000000001'
 const doc = '30000000-0000-4000-8000-000000000001'
 const path = `company-conventions/${a}/${admin}/${doc}/accord.pdf`
 async function identity(id, tenant, permission = 'yes') {
-  await db.exec(`reset role; set app.admin = '${id}'; set app.tenant = '${tenant}'; set app.permission = '${permission}'; set role authenticated`)
+  await db.exec(`reset role; set app.mfa = 'yes'; set app.admin = '${id}'; set app.tenant = '${tenant}'; set app.permission = '${permission}'; set role authenticated`)
 }
 beforeAll(async () => {
   db = new PGlite()
-  await db.exec(`create role anon; create role authenticated; create schema storage;
+  await db.exec(`create role anon; create role authenticated;
+    create function public.encheck_mfa_access_allowed() returns boolean language sql stable as $$select current_setting('app.mfa',true) = 'yes'$$; create schema storage;
     create table public.enterprises(id uuid primary key);
     insert into public.enterprises values ('${a}'), ('${b}');
     create table storage.objects(id integer generated always as identity, bucket_id text, name text);
@@ -60,6 +61,12 @@ describe('coffre convention entreprise — RLS locale', () => {
     await db.exec(`set app.legacy = 'yes'`)
     expect((await db.query('select * from storage.objects where name=$1', [path])).rows).toHaveLength(0)
     await db.exec(`set app.legacy = 'no'`)
+  })
+  it('refuse lecture et actions quand la politique MFA bloque la session', async () => {
+    await identity(admin,a)
+    await db.exec(`set app.mfa = 'no'`)
+    expect((await db.query('select * from public.enterprise_convention_documents')).rows).toHaveLength(0)
+    expect((await db.query('select * from storage.objects')).rows).toHaveLength(0)
   })
   it('refuse une fiche sans objet ou un chemin d’une autre entreprise', async () => {
     await identity(admin,a)

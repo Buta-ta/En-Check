@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { controlePeriodeConvention, simulerDossierConvention } from '../conventionsSimulation'
+import { controlePeriodeConvention, simulerDossierConvention, simulerRepereConvention } from '../conventionsSimulation'
 
 describe('contrôle documentaire des périodes', () => {
   it('refuse les dates invalides et les périodes inversées', () => {
@@ -39,5 +39,25 @@ describe('simulations isolées', () => {
   it('refuse un scénario inconnu ou une période non valide', () => {
     expect(simulerDossierConvention({ scenario: 'inconnu' }).ok).toBe(false)
     expect(simulerDossierConvention({ scenario: 'absu_historique', debut: '2015-01-01', fin: '2014-01-01' }).ok).toBe(false)
+  })
+})
+
+
+describe('simulation documentaire par contexte', () => {
+  it('conserve les limites, la source et la période incertaine sans résultat de paie', () => {
+    const r = simulerRepereConvention({ versionId: 'bj-cct-2005', contexte: 'primes', debut: '2025-01-01', fin: '2025-01-31' })
+    expect(r.ok).toBe(true)
+    expect(r.periode.etat).toBe('a_verifier')
+    expect(r.source.nature).toBe('transcription')
+    expect(r.reperes[0].etat).toBe('a_verifier')
+    expect(r.sansEffetPaie).toBe(true)
+    expect(r).not.toHaveProperty('montant')
+  })
+  it('montre un contexte absent sans fabriquer de règle et refuse un texte ou des dates inconnus', () => {
+    const r = simulerRepereConvention({ versionId: 'bj-absu-2014', contexte: 'heures_supplementaires', debut: '2015-01-01', fin: '2015-01-31' })
+    expect(r.reperes).toEqual([])
+    expect(r.avertissement).toContain('incomplet')
+    expect(simulerRepereConvention({ versionId: 'absent', contexte: 'primes' }).ok).toBe(false)
+    expect(simulerRepereConvention({ versionId: 'bj-cct-2005', contexte: 'primes', debut: '2025-02-30', fin: '2025-03-01' }).ok).toBe(false)
   })
 })
