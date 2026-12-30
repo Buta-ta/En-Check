@@ -1,0 +1,47 @@
+import { db } from '../lib/db'
+import { HR_DOCUMENT_BUCKET, validerFichierRh } from './employeeHrDocuments'
+
+const champs = 'id,enterprise_id,uploaded_by,document_type,title,effective_from,effective_to,file_name,file_path,mime_type,size_bytes,created_at'
+const nomSecurise = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(-180) || 'document'
+
+export async function listerConventionsEntreprise(enterpriseId) {
+  const client = db()
+  const rows = []
+  for (let offset = 0; ; offset += 500) {
+    const result = await client.from('enterprise_convention_documents').select(`${champs},enterprise_convention_document_completions(completed_at)`).eq('enterprise_id', enterpriseId).order('created_at', { ascending: false }).order('id').range(offset, offset + 499)
+    if (result.error) throw new Error('Impossible de charger les pièces conventionnelles. Vérifiez vos droits.')
+    rows.push(...(result.data || []).map((row) => ({ ...row, completed_at: (Array.isArray(row.enterprise_convention_document_completions) ? row.enterprise_convention_document_completions[0] : row.enterprise_convention_document_completions)?.completed_at || null })))
+    if (!result.data || result.data.length < 500) return rows
+  }
+}
+
+// La fiche est enregistrée avant le fichier. En cas de résultat incertain, on
+// conserve la même réservation et on ne supprime jamais l'objet côté client.
+export async function reserverConvention({ file, enterpriseId, adminId, type, title, effectiveFrom, effectiveTo }) {
+  validerFichierRh(file)
+  if (file.name.length > 255) throw new Error('Le nom du fichier est limité à 255 caractères.')
+  if (!file.size || !enterpriseId || !adminId || !['convention', 'avenant'].includes(type) || !title?.trim() || title.trim().length > 255) throw new Error('Renseignez les informations de la pièce.')
+  if (effectiveFrom && effectiveTo && effectiveTo < effectiveFrom) throw new Error('La date de fin précède la date d’effet.')
+  const id = crypto.randomUUID()
+  const row = { id, enterprise_id: enterpriseId, uploaded_by: adminId, document_type: type, title: title.trim(), effective_from: effectiveFrom || null, effective_to: effectiveTo || null, file_name: file.name.slice(0, 255), file_path: `company-conventions/${enterpriseId}/${adminId}/${id}/${nomSecurise(file.name)}`, mime_type: file.type, size_bytes: file.size }
+  const { error } = await db().from('enterprise_convention_documents').insert(row)
+  if (error) throw new Error('Réservation non confirmée. Actualisez la liste avant de réessayer pour éviter un doublon.')
+  return row
+}
+
+export async function reprendreConvention({ document, file, adminId }) {
+  validerFichierRh(file)
+  if (!document?.id || document.uploaded_by !== adminId || document.file_name !== file.name || document.mime_type !== file.type || Number(document.size_bytes) !== file.size) throw new Error('Seul le déposant peut reprendre avec un fichier de même nom, format et taille. Vérifiez que c’est le fichier initial.')
+  const client = db()
+  const prior = await client.from('enterprise_convention_document_completions').select('document_id').eq('document_id', document.id).maybeSingle()
+  if (prior.error) throw new Error('Impossible de vérifier l’état du dépôt. Actualisez avant de réessayer.')
+  if (prior.data) return { complete: true }
+  // Si la réponse de dépôt est perdue ou si un autre onglet a déjà envoyé le
+  // même objet, la finalisation côté serveur vérifie son existence. Aucun upsert.
+  await client.storage.from(HR_DOCUMENT_BUCKET).upload(document.file_path, file, { contentType: file.type, cacheControl: '300', upsert: false }).catch(() => null)
+  const completion = await client.from('enterprise_convention_document_completions').insert({ document_id: document.id })
+  if (!completion.error) return { complete: true }
+  const verification = await client.from('enterprise_convention_document_completions').select('document_id').eq('document_id', document.id).maybeSingle()
+  if (!verification.error && verification.data) return { complete: true }
+  return { complete: false, message: 'Dépôt non confirmé. La réservation est conservée ; actualisez puis reprenez avec le fichier initial.' }
+}
