@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listerConventionsEntreprise, reserverConvention, reprendreConvention, definirRevueConvention, deciderRevueConvention } from '../../services/enterpriseConventionDocuments'
 import StorageDocumentLink from '../StorageDocumentLink'
+import { dateLocaleRevue, filtrerConventionsRevue, revueConventionEchue } from '../../lib/revueConventions'
 import { AlertCircle, CalendarDays, FileText, FolderLock, Plus, RefreshCw, ShieldCheck, Upload } from 'lucide-react'
 import './CompanyConventions.css'
 
@@ -16,9 +17,7 @@ const libellesDecision = { conserver: 'Conserver', reexaminer: 'Réexaminer plus
 function RevueConvention({ row, canWrite, busy, save, decide }) {
   const [decision, setDecision] = useState('')
   const [date, setDate] = useState(row.review_on || '')
-  const now = new Date()
-  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
-  const due = row.review_on && row.review_on <= today
+  const due = revueConventionEchue(row)
   return <div className="cc-review">
     <div className={`cc-review-summary${due ? ' is-due' : ''}`}><CalendarDays size={16} aria-hidden="true" /><span>{row.review_on ? `Revue le ${formatDate(row.review_on) || row.review_on}` : 'Aucune date de revue'}{due && <strong> · À examiner</strong>}</span></div>
     {canWrite && <details className="cc-review-edit"><summary>{row.review_on ? 'Modifier' : 'Planifier'}</summary>
@@ -40,6 +39,7 @@ function RevueConvention({ row, canWrite, busy, save, decide }) {
 
 export default function CompanyConventions({ enterpriseId, adminId, canWrite, busy, onBusy }) {
   const [rows, setRows] = useState([])
+  const [filtreRevue, setFiltreRevue] = useState('toutes')
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
@@ -105,6 +105,9 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
     } catch (err) { setError(err.message) }
     finally { await load(false); onBusy(false) }
   }
+  const aujourdHui = dateLocaleRevue()
+  const nombreEchues = filtrerConventionsRevue(rows, 'echues', aujourdHui).length
+  const piecesVisibles = filtrerConventionsRevue(rows, filtreRevue, aujourdHui)
   return <section className="cc-panel" aria-label="Pièces conventionnelles de l’entreprise">
     <div className="cc-heading">
       <div><span className="cc-eyebrow"><FolderLock size={15} aria-hidden="true" /> COFFRE DE L’ENTREPRISE</span><h3>Conventions & avenants</h3><p>Conservez les pièces propres à votre entreprise au même endroit.</p></div>
@@ -127,7 +130,9 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
     </form>}
     <div className="cc-list-heading"><div><h4>Vos pièces conventionnelles</h4><p>Conventions et avenants déposés pour cette entreprise.</p></div><span className="cc-count">{rows.length} pièce{rows.length > 1 ? 's' : ''}</span></div>
     {loading ? <p className="cc-empty" role="status">Chargement des pièces…</p> : !error && rows.length === 0 ? <div className="cc-empty"><FileText size={25} aria-hidden="true" /><strong>Aucune pièce pour le moment</strong><span>Ajoutez une convention ou un avenant pour le retrouver ici.</span></div> : null}
-    {rows.length > 0 && <ul className="cc-list">{rows.map((row) => <li className="cc-document" key={row.id}>
+    {!loading && !error && rows.length > 0 && <div className="cc-review-filter"><label>Afficher les pièces <select value={filtreRevue} onChange={(event) => setFiltreRevue(event.target.value)}><option value="toutes">Toutes les pièces ({rows.length})</option><option value="echues">À examiner ({nombreEchues})</option></select></label><p>« À examiner » indique une date de revue arrivée ou dépassée, même si une décision précédente existe. Aucune pièce n’est supprimée.</p></div>}
+    {!loading && !error && rows.length > 0 && piecesVisibles.length === 0 && <p className="cc-empty">Aucune pièce à examiner à cette date.</p>}
+    {!loading && !error && piecesVisibles.length > 0 && <ul className="cc-list">{piecesVisibles.map((row) => <li className="cc-document" key={row.id}>
       <div className="cc-document-main"><div className="cc-file-icon"><FileText size={21} aria-hidden="true" /></div><div className="cc-document-info"><div className="cc-document-title"><strong>{row.title}</strong><span className="cc-type">{row.document_type === 'avenant' ? 'Avenant' : 'Convention'}</span>{!row.completed_at && <span className="cc-pending">Dépôt à terminer</span>}</div><span className="cc-file-name">{row.file_name}</span>{(row.effective_from || row.effective_to) && <span className="cc-period">{row.effective_from ? `À partir du ${formatDate(row.effective_from) || row.effective_from}` : 'Début non renseigné'}{row.effective_to ? ` · Jusqu’au ${formatDate(row.effective_to) || row.effective_to}` : ''}</span>}</div>
         {row.completed_at ? <StorageDocumentLink className="cc-open" reference={row.file_path} bucket="employee-hr-documents">Ouvrir <span aria-hidden="true">↗</span></StorageDocumentLink> : row.uploaded_by === adminId && canWrite ? <label className="cc-resume">Reprendre<input type="file" disabled={busy} accept={formats} onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ''; resume(row, chosen) }} /></label> : null}
       </div>
