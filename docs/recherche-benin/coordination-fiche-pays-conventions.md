@@ -1,0 +1,89 @@
+# Coordination — fiche pays, droit et conventions collectives (Bénin)
+
+**Statut : proposition de coordination à valider entre les deux chantiers.** Ce document ne vaut ni décision juridique, ni approbation d'un modèle de données, ni autorisation de migration. Aucune modification commune n'est proposée comme déjà acceptée.
+
+## Objectif produit partagé
+
+Pour une situation RH, ENCHECK doit distinguer et expliquer :
+
+1. les règles légales/réglementaires du pays et leurs textes;
+2. les clauses d'une convention collective donnée, sa version et son périmètre;
+3. la convention déclarée/choisie par l'entreprise et l'état de vérification de son applicabilité;
+4. les faits RH fournis, les hypothèses de calcul et les incertitudes.
+
+Un chiffre ne détermine pas sa catégorie juridique. Une convention ne devient pas la loi parce qu'une obligation parente est étiquetée `LOI`; une convention ne s'applique pas automatiquement parce qu'elle figure dans la fiche ou le catalogue.
+
+## Constats à tenir séparés des décisions
+
+- La fonction locale `reglesNumeriques()` copie les références de l'obligation parente dans chaque entrée numérique et prend la première comme `sourceId`. Cela ne démontre pas que cette source fonde l'article cité sur chaque ligne.
+- Dans l'exemple `heures_complementaires_plafond`, la ligne cite l'arrêté 469, art. 5, alors que les sources de l'obligation parente sont `loi_2017_05` et `cct_2005`. `arrete_temps_partiel_2004` existe séparément et déclare `RESUME_SEULEMENT`. Ce rattachement est à corriger/clarifier dans la donnée avant import; aucune valeur n'est déclarée juridiquement validée par ce constat technique.
+- Le rapport de l'autre chantier documente des contrôles ponctuels D1–D4 et A, avec supports et limites. Nous les traitons comme résultats documentaires rapportés par ce chantier; ils ne remplacent pas une validation commune ni une revue de la version et de la portée.
+- La page et le calcul des heures supplémentaires ont un chemin de lecture du socle, mais le projet Supabase connecté ne contient pas les tables/fonctions attendues. Les migrations locales et le code du lecteur ont aussi un décalage de colonnes à résoudre avant tout test intégré.
+
+## Proposition de contrat de provenance à discuter
+
+### 1. Source rattachée à la règle précise
+
+Ne pas inférer le fondement d'une règle numérique par `obligation.sources[0]`. Chaque valeur/règle devrait identifier explicitement :
+
+- l'article cité;
+- la source qui fonde cette valeur, si identifiée;
+- les sources de corroboration ou de contexte, avec leurs rôles distincts;
+- le niveau de preuve et la date/étendue de lecture réellement déclarés;
+- les limites et incertitudes qui affectent l'application.
+
+Deux options de stockage à arbitrer ensemble, sans migration avant décision :
+
+- source fondatrice unique + références de corroboration séparées; ou
+- liens règle–source multiples avec un rôle explicite (fondement, corroboration, contexte), et une règle d'intégrité convenue sur le nombre de fondements principaux.
+
+Les clés lisibles de la fiche (p. ex. `code_travail`) et les UUID de base sont des identifiants différents : l'interface ne doit jamais envoyer une clé de source à un paramètre UUID.
+
+### 2. Couches d'autorité/application distinctes
+
+Garder des catégories de données distinctes au minimum pour :
+
+- loi/décret/arrêté national;
+- clause conventionnelle, liée à la convention et à sa version;
+- choix ou déclaration de l'entreprise (y compris convention qu'elle déclare applicable);
+- fait concernant le salarié/situation;
+- résultat de calcul ou hypothèse.
+
+Une même matière peut être décrite dans plusieurs couches. Une reprise textuelle ou un taux identique ne fusionne pas ces couches. Un écart ne se résout pas automatiquement en retenant le taux le plus élevé : l'applicabilité et l'effet juridique restent à qualifier.
+
+### 3. Statuts d'information obligatoires
+
+Distinguer au minimum : vérifié pour une portée indiquée; preuve partielle/résumé/non lu; non renseigné; non trouvé dans la base/inventaire; erreur d'accès/lecture; désaccord; applicabilité non établie; non-applicabilité confirmée avec motif. Une absence dans la fiche ou une panne technique ne devient jamais « aucune règle de droit ».
+
+## Parcours pilote proposé : heures supplémentaires
+
+Pour un scénario de paie fictif, afficher séparément :
+
+1. **Cadre légal** : texte et article, version/portée vérifiées, état de lecture; ne pas confondre dépassement d'horaire et droit à une majoration sans établir le déclencheur.
+2. **Convention déclarée** : nom, version/support, éléments d'applicabilité déclarés, état de vérification et dispositions pertinentes séparées de la loi.
+3. **Faits de situation** : période, détail d'heures effectives, pauses, jour/nuit, dimanche/jour férié, régime de travail, secteur/activité et éléments nécessaires, sans combler les inconnues par zéro.
+4. **Calcul/simulation** : règles retenues et données d'entrée visibles; résultat arithmétique présenté comme simulation jusqu'à validation du fondement et du champ.
+5. **Blocage/limites** : source indisponible, lecture en erreur, convention/applicabilité non établie, conflit, cumul non tranché ou période chevauchante — chacun avec son état, jamais un repli présenté comme droit vérifié.
+
+## Questions à trancher entre les deux chantiers
+
+1. Pour chaque règle du tableau des 42, quelle source précise fonde la ligne elle-même, et quelles références ne sont que celles de l'obligation parente?
+2. Quelle structure de liens règle–source retenons-nous (fondement unique + corroboration, ou association multi-rôle)? Qui possède la clé métier et qui la mappe vers l'UUID?
+3. Quelles règles sont des dispositions de la CCT générale 2005, lesquelles sont des minima légaux distincts, et lesquelles ne peuvent être qualifiées sans vérifier champ/texte/version? L'article CCT 2005, art. 9 sur les essais doit rester conventionnel dans l'interface, même si la fiche parente dit `autorite: LOI`.
+4. Quelle procédure permet à l'entreprise de déclarer une convention, fournir son support/version et noter les critères d'applicabilité sans que le produit l'attribue automatiquement?
+5. Qui valide l'évolution des migrations/API partagées? À quel environnement isolé (compatible avec le plan Supabase gratuit) les tests pourront-ils être exécutés avant tout déploiement?
+
+## Répartition de travail proposée
+
+- **Chantier conventions** : propriété de l'analyse et de l'implémentation des textes conventionnels, versions, profils déclarés et règles d'applicabilité conventionnelle.
+- **Chantier fiche pays/socle** : provenance des règles nationales dans les fiches, états de preuve, affichage des limites et comportement de lecture/repli du socle.
+- **Décisions communes obligatoires** : identifiants et liens sources, règles présentes dans plusieurs couches, contrats d'API, migrations et scénarios de recette de bout en bout.
+
+Jusqu'à accord explicite sur les questions ci-dessus : ne pas importer les 42 valeurs, ne pas fusionner les sources, ne pas modifier silencieusement les fichiers du chantier de l'autre IA, et ne pas appliquer de migration à la production.
+
+## Documents de travail
+
+- [Rapport de l'autre chantier sur les 42 entrées et le parcours heures supplémentaires (GitHub)](https://github.com/Buta-ta/En-Check/blob/arena/8ea910e4-en-check/docs/recherche-benin/inventaire-42-et-parcours-heures-supplementaires.md)
+- [Rapport de l'autre chantier (Drive)](https://docs.google.com/document/d/1sJBBTnBJo86RuAOdF1NpgQm6dcg7w6I9IQnc-tBsURw/edit?usp=drivesdk)
+- [Inventaire technique de ce chantier (GitHub)](https://github.com/Buta-ta/En-Check/blob/arena/329875d3-en-check/docs/recherche-benin/inventaire-technique-regles-numeriques-bj.md)
+- [Inventaire technique de ce chantier (Drive)](https://docs.google.com/document/d/1SyaRuVKI8bZ0Tl6Ns5QiEkGyoeloEC4mLujdtgEM58s/edit?usp=drivesdk)
