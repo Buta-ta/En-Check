@@ -7,12 +7,13 @@
 - Source d’extraction : `fichePays('BJ').obligations`, aplatie par `reglesNumeriques()` dans `src/lib/socleVersionne.js`.
 - Résultat reproduit localement : **42 règles numériques**, **42 clés domaine/règle distinctes**, réparties dans 10 domaines.
 - Les règles non numériques, les limites formulées dans `non_fixe_par_la_loi`, les conditions de champ, les exceptions et les situations individuelles ne sont pas représentées par ce tableau.
-- Chaque ligne hérite de l’autorité et de l’état de son obligation parente. La fiche donne parfois plusieurs sources à une obligation; cette liste ne signifie pas que leurs effets sont interchangeables.
+- Chaque ligne hérite de l’autorité, de l’état et du tableau de sources de son obligation parente. **Le tableau de sources est recopié au niveau de l’obligation : il ne prouve pas que chaque source fonde chaque valeur de cette obligation.** Le code choisit aussi la première source comme `sourceId`, même lorsqu’un article individuel cite un autre texte. Ne pas traiter ces références comme un rattachement juridique ligne par ligne.
+- Exemple vérifié dans le code : `heures_complementaires_plafond` cite l’arrêté 469, art. 5, mais l’obligation parente ne liste que `loi_2017_05` et `cct_2005`; la source `arrete_temps_partiel_2004` existe à part, avec preuve déclarée `RESUME_SEULEMENT`. Le premier `sourceId` automatique ne fonde donc pas cette ligne.
 - La base connectée ne contient pas les tables/fonctions du socle : aucune de ces lignes n’est présentée ici comme déjà enregistrée en base.
 
 ## Inventaire des 42 lignes extraites
 
-| Domaine | Clé | Libellé de la fiche | Valeur / unité | Article déclaré | Autorité / état de l’obligation parente | Sources déclarées (nature et preuve) |
+| Domaine | Clé | Libellé de la fiche | Valeur / unité | Article déclaré | Autorité / état de l’obligation parente | Sources listées par l’obligation parente (nature et preuve déclarées) |
 |---|---|---|---|---|---|---|
 | contrat_travail | `essai_occasionnel_saisonnier` | Essai — travailleur occasionnel, saisonnier ou temporaire | 15 jours | CCT 2005, art. 9 | LOI / PLANCHER_LEGAL | `loi_2017_05` (LOI, preuve déclarée : LU)<br>`cct_2005` (CONVENTION, preuve déclarée : LU_PARTIELLEMENT) |
 | contrat_travail | `essai_execution` | Essai — agent d’exécution (manœuvre, employé, ouvrier) | 1 mois | CCT 2005, art. 9 | LOI / PLANCHER_LEGAL | `loi_2017_05` (LOI, preuve déclarée : LU)<br>`cct_2005` (CONVENTION, preuve déclarée : LU_PARTIELLEMENT) |
@@ -72,11 +73,12 @@ Les URLs sont celles inscrites dans les métadonnées locales; leur disponibilit
 
 ## Points de coordination et de prudence
 
-1. **Conventions distinctes.** 19 lignes citent une source de nature `CONVENTION` en plus ou parmi leurs sources déclarées. Il faut examiner leur portée conventionnelle séparément; ne pas les transformer automatiquement en minimum légal général ni choisir une convention pour l’entreprise sans donnée ou décision appropriée.
-2. **Sources multiples / stockage.** Le modèle de règle versionnée porte un seul `source_id`, tandis que la fiche peut présenter plusieurs sources. Le choix de la source qui fonde la valeur et le traitement des sources de corroboration doivent être explicités, en coordination avec l’implémentation conventions.
+1. **Références conventionnelles héritées.** 19 lignes numériques héritent d’une liste de sources d’obligation qui contient une source de nature `CONVENTION`. Ce décompte ne signifie pas que ces 19 valeurs sont fondées sur la convention : la source exacte de chaque ligne reste à déterminer. Ne pas les transformer automatiquement en minimum légal général ni choisir une convention pour l’entreprise sans donnée ou décision appropriée.
+2. **Sources multiples / stockage.** Le modèle de règle versionnée porte un seul `source_id`, tandis que la fiche peut présenter plusieurs sources. `reglesNumeriques()` reprend la liste de l’obligation et choisit le premier élément comme `sourceId`; cet aplatissement ne prouve pas la source de l’article individuel. Le choix de la source qui fonde chaque valeur et le traitement des sources de corroboration doivent être explicités.
 3. **Traçabilité de lecture.** La fiche déclare un niveau `preuve` mais n’a pas de date de lecture par source dans les métadonnées extraites; la fraîcheur présentée par le socle ne peut donc être déduite de ces seules données.
 4. **Valeurs non suffisantes pour décider.** Le chiffre seul peut omettre un champ d’application, un seuil, une exception ou une interprétation déjà décrite ailleurs dans l’obligation. Ce tableau est un index, pas un jeu de règles prêt à être appliqué dans un calcul.
-5. **Prochaine vérification juridique.** Pour chaque règle candidate, ouvrir le texte officiel cité, vérifier précisément l’article et la version en vigueur, noter la date et la portée de lecture, puis faire relire les cas conventionnels par le chantier correspondant. Jusqu’à ce travail, conserver le statut de la fiche comme déclaration interne à confirmer.
+5. **Vérifications documentaires de l’autre chantier.** L’autre IA rapporte des contrôles ponctuels D1–D4 et A (périodes d’essai, temps partiel, délai de réflexion, licenciement irrégulier en la forme et arrêté 469), avec leurs supports et limites dans son rapport. Je les conserve comme résultats rapportés par ce chantier, pas comme vérifications indépendantes faites ici : [rapport GitHub](https://github.com/Buta-ta/En-Check/blob/arena/8ea910e4-en-check/docs/recherche-benin/inventaire-42-et-parcours-heures-supplementaires.md) · [rapport Drive](https://docs.google.com/document/d/1sJBBTnBJo86RuAOdF1NpgQm6dcg7w6I9IQnc-tBsURw/edit?usp=drivesdk).
+6. **Prochaine vérification juridique.** Pour chaque règle candidate, ouvrir le texte officiel cité, vérifier précisément l’article et la version en vigueur, noter la date et la portée de lecture, puis faire relire les cas conventionnels par le chantier correspondant. Jusqu’à ce travail, conserver le statut de la fiche comme déclaration interne à confirmer.
 
 ## Parcours pilote proposé : heures supplémentaires (Bénin)
 
