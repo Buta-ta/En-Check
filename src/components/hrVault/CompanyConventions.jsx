@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { listerConventionsEntreprise, reserverConvention, reprendreConvention } from '../../services/enterpriseConventionDocuments'
 import StorageDocumentLink from '../StorageDocumentLink'
 
@@ -11,11 +11,20 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
   const [title, setTitle] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const requestId = useRef(0)
   const load = useCallback(async () => {
-    try { setRows(await listerConventionsEntreprise(enterpriseId)); setError('') }
-    catch (err) { setError(err.message) }
+    const id = ++requestId.current
+    try {
+      const data = await listerConventionsEntreprise(enterpriseId)
+      if (id === requestId.current) { setRows(data); setError('') }
+    } catch (err) {
+      if (id === requestId.current) { setRows([]); setError(err.message) }
+    }
   }, [enterpriseId])
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+    return () => { requestId.current += 1 }
+  }, [load])
   const submit = async (event) => {
     event.preventDefault()
     if (busy || !canWrite) return
@@ -24,7 +33,7 @@ export default function CompanyConventions({ enterpriseId, adminId, canWrite, bu
       const row = await reserverConvention({ file, enterpriseId, adminId, type, title, effectiveFrom: from, effectiveTo: to })
       const result = await reprendreConvention({ document: row, file, adminId })
       setMessage(result.complete ? 'Pièce déposée. Son authenticité et son applicabilité restent à vérifier.' : result.message)
-      if (result.complete) { setFile(null); setTitle(''); event.target.reset() }
+      if (result.complete) { setFile(null); setTitle(''); setType('convention'); setFrom(''); setTo(''); event.target.reset() }
     } catch (err) { setError(err.message) }
     finally { await load(); onBusy(false) }
   }

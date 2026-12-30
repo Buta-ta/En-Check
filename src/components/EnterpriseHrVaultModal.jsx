@@ -285,7 +285,7 @@ export default function EnterpriseHrVaultModal({ enterpriseId, enterpriseName = 
           <div role="tabpanel" id={`${id}-vault-panel`} aria-labelledby={`${id}-vault-tab`} hidden={tab !== 'vault'}>
             <VaultBrowser enterpriseCountryCode={enterpriseCountryCode} initialEmployeeId={initialEmployeeId} documents={documents} folders={configuredFolders} people={people} enterpriseId={enterpriseId} adminId={adminId} loading={documentsLoading} error={documentsError} onRefresh={loadDocuments} onRefreshFolders={loadFolders} onAdd={() => setTab('documents')} busy={saving} onBusy={setBusy} canWrite={canWrite} canDelete={canDelete} onFeedback={setFeedback} />
           </div>
-          {tab === 'conventions' && <div role="tabpanel" id={`${id}-conventions-panel`} aria-labelledby={`${id}-conventions-tab`}><CompanyConventions enterpriseId={enterpriseId} adminId={adminId} canWrite={canWrite && !contextLoading && !contextError} busy={saving} onBusy={setBusy} /></div>}
+          {tab === 'conventions' && <div role="tabpanel" id={`${id}-conventions-panel`} aria-labelledby={`${id}-conventions-tab`}><CompanyConventions key={`${enterpriseId}:${adminId}`} enterpriseId={enterpriseId} adminId={adminId} canWrite={canWrite && !contextLoading && !contextError} busy={saving} onBusy={setBusy} /></div>}
           <div role="tabpanel" id={`${id}-corrections-panel`} aria-labelledby={`${id}-corrections-tab`} hidden={tab !== 'corrections'}>
             <CorrectionInbox requests={requests} people={people} loading={correctionsLoading} error={correctionsError} onRefresh={loadCorrections} canWrite={canWrite} busy={saving} onBusy={setBusy} onFeedback={setFeedback} />
           </div>
