@@ -2764,10 +2764,15 @@ function FiltersSection({
   activeFiltersCount, loading,
   onChangeDate, onUpdateFilter, onExportCSV, onImport, onRefresh, onResetFilters
 }) {
+  const dateLabel = selectedDate
+    ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${selectedDate}T00:00:00Z`))
+    : ''
+
   return (
-    <div style={styles.filtersContainer}>
+    <div className="pointages-toolbar" style={styles.filtersContainer}>
+      <div className="pointages-filter-line">
       {/* Navigation date */}
-      <div style={styles.dateNavRow}>
+      <div className="pointages-date-toolbar" style={styles.dateNavRow}>
         <button
           className="afro-nav-btn"
           onClick={() => onChangeDate(-1)}
@@ -2777,16 +2782,18 @@ function FiltersSection({
           <ChevronLeft size={20} />
         </button>
 
-        <div className="pointages-date-input-wrap" style={styles.dateInputWrap}>
+        <label className="pointages-date-input-wrap" style={styles.dateInputWrap}>
           <Calendar size={16} color="#F59E0B" />
+          <span className="pointages-date-label">{dateLabel}</span>
           <input
+            className="pointages-date-native"
             type="date"
             value={selectedDate}
             onChange={(e) => onUpdateFilter('date', e.target.value)}
             style={styles.dateInput}
             aria-label="Sélectionner une date"
           />
-        </div>
+        </label>
 
         <button
           className="afro-nav-btn"
@@ -2807,39 +2814,8 @@ function FiltersSection({
         </button>
       </div>
 
-      {/* Barre de recherche */}
-      <div style={styles.searchRow}>
-        <div className="pointages-search-input-wrap" style={styles.searchInputWrap}>
-          <Search size={16} color="#888" />
-          <input
-            type="text"
-            placeholder="Rechercher (nom, matricule, poste)..."
-            value={searchQuery}
-            onChange={(e) => onUpdateFilter('q', e.target.value)}
-            style={styles.searchInput}
-            aria-label="Rechercher un employé"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => onUpdateFilter('q', '')}
-              style={styles.searchClearBtn}
-              aria-label="Effacer"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        {activeFiltersCount > 0 && (
-          <button onClick={onResetFilters} style={styles.clearAllFiltersBtn}>
-            <X size={14} />
-            <span>{activeFiltersCount} filtre{activeFiltersCount > 1 ? 's' : ''}</span>
-          </button>
-        )}
-      </div>
-
       {/* Filtres de portée locale : l'entreprise active se choisit dans le rail. */}
-      <div style={styles.filterRow}>
+      <div className="pointages-filter-row" style={styles.filterRow}>
         <div style={styles.filterGroup}>
           <Filter size={14} color="#10B981" />
           <select
@@ -2923,7 +2899,8 @@ function FiltersSection({
             {hasOvertimeFeature && <option value="overtime_desc">H.Sup ↓</option>}
           </select>
         </div>
-
+        </div>
+        <div className="pointages-toolbar-actions">
         <button
           className="afro-export-btn"
           onClick={onExportCSV}
@@ -2954,7 +2931,39 @@ function FiltersSection({
         >
           <RefreshCw size={16} className={loading ? 'spin-icon' : ''} />
         </button>
+        </div>
       </div>
+      {/* Barre de recherche */}
+      <div style={styles.searchRow}>
+        <div className="pointages-search-input-wrap" style={styles.searchInputWrap}>
+          <Search size={16} color="#888" />
+          <input
+            type="text"
+            placeholder="Rechercher (nom, matricule, poste)..."
+            value={searchQuery}
+            onChange={(e) => onUpdateFilter('q', e.target.value)}
+            style={styles.searchInput}
+            aria-label="Rechercher un employé"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => onUpdateFilter('q', '')}
+              style={styles.searchClearBtn}
+              aria-label="Effacer"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
+        {activeFiltersCount > 0 && (
+          <button onClick={onResetFilters} style={styles.clearAllFiltersBtn}>
+            <X size={14} />
+            <span>{activeFiltersCount} filtre{activeFiltersCount > 1 ? 's' : ''}</span>
+          </button>
+        )}
+      </div>
+
     </div>
   )
 }
