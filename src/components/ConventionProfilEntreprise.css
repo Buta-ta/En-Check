@@ -50,3 +50,6 @@
 .cep-simulation-result a { color: inherit; text-decoration: underline; }
 .cep summary:focus-visible { outline: 2px solid var(--charte-encre); outline-offset: 3px; }
 @media (max-width: 650px) { .cep-simulation-fields { grid-template-columns: 1fr; } }
+
+.cep-comparaison { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--charte-bordure); }
+.cep-comparaison h4 { margin: 0; font-size: 14px; }
